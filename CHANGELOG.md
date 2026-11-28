@@ -3,6 +3,21 @@
 Lo que trae cada versión, para quien usa y despliega MalphasOS. El detalle de cada decisión y de cómo se
 construyó está en `SecondBrain/`; los requisitos, en la ERS de `Documentation/`.
 
+## [1.5.1] — 2026-11-28
+
+El PDF se ve en un teléfono.
+
+### Pantallas
+
+- **La hoja de vida y el informe de un reporte se ven en un teléfono**, una hoja debajo de otra. Hasta ahora
+  Chrome en Android enseñaba el nombre del archivo y un botón «Abrir» que no abría nada, y Safari en el
+  iPhone solo la primera hoja. En un ordenador sigue el visor del navegador.
+
+### Actualizar desde la 1.5.0
+
+- **No hay migraciones.** Basta reconstruir el frontend; su `nginx.conf` sirve ahora el trabajador de pdf.js
+  como JavaScript.
+
 ## [1.5.0] — 2026-11-28
 
 Un registro INVIMA para varios modelos.
