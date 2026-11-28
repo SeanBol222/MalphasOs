@@ -158,10 +158,11 @@
 
     <!--
       Quien tiene la sesión, y su ventana: datos, firma digital y cerrar sesión (2026-10-17). Toda la fila
-      es el botón, y abierta lleva la misma franja que el destino activo del menú.
+      es el botón, y abierta lleva la misma franja que el destino activo del menú. El hueco entre el botón
+      y la campanita es para que el sombreado del botón no llegue a tocarla (2026-11-28).
     -->
     <div
-      class="mt-auto items-center border-t border-neutral-800 md:flex"
+      class="mt-auto items-center gap-2 border-t border-neutral-800 md:flex"
       [class.hidden]="!menuAbierto()"
       [class.flex]="menuAbierto()"
     >
