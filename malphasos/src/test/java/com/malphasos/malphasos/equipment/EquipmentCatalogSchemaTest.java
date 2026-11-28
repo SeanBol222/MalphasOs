@@ -337,30 +337,30 @@ class EquipmentCatalogSchemaTest {
     }
 
     @Test
-    @DisplayName("el registro INVIMA no se repite, pero varios modelos pueden no tenerlo")
-    void invimaUnicoPeroOpcional() {
-        UUID fabricante = UUID.randomUUID();
-        jdbcTemplate.update(
-                "INSERT INTO fabricante (k_id_fabricante, n_nombre_fabricante) VALUES (?, ?)",
-                fabricante, "Fabricante " + unico());
-
+    @DisplayName("un registro INVIMA cubre varios modelos, y un modelo puede no tenerlo (V62)")
+    void invimaCompartidoYOpcional() {
+        // V5 lo hacía único; V62 lo quitó: el INVIMA registra un producto, y el registro lista los modelos que
+        // cubre. Las tres piezas de mano NSK Pana-Max de la migración comparten uno.
+        UUID fabricante = insertManufacturerRow();
         UUID equipo = insertEquipment(insertType(), insertBrand());
         String invima = "INVIMA-" + unico();
 
-        jdbcTemplate.update(
-                INSERT_MODELO, UUID.randomUUID(), "Uno " + unico(), invima, fabricante, equipo);
+        assertThatCode(() -> {
+                    jdbcTemplate.update(
+                            INSERT_MODELO, UUID.randomUUID(), "Uno " + unico(), invima, fabricante, equipo);
+                    jdbcTemplate.update(
+                            INSERT_MODELO, UUID.randomUUID(), "Otro " + unico(), invima, fabricante, equipo);
+                })
+                .describedAs("dos modelos con el mismo registro")
+                .doesNotThrowAnyException();
 
-        assertThatThrownBy(() -> jdbcTemplate.update(
-                        INSERT_MODELO, UUID.randomUUID(), "Otro " + unico(), invima, fabricante, equipo))
-                .isInstanceOf(DataIntegrityViolationException.class);
-
-        // Varios modelos sin registro conviven: Postgres admite nulos repetidos bajo UNIQUE.
         assertThatCode(() -> {
                     jdbcTemplate.update(
                             INSERT_MODELO, UUID.randomUUID(), "Tres " + unico(), null, fabricante, equipo);
                     jdbcTemplate.update(
                             INSERT_MODELO, UUID.randomUUID(), "Cuatro " + unico(), null, fabricante, equipo);
                 })
+                .describedAs("dos modelos sin registro")
                 .doesNotThrowAnyException();
     }
 

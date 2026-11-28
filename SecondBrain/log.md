@@ -3307,3 +3307,14 @@ Tocadas [[docker-compose]] y [[hoja-de-ruta-producto]].
 **Probado levantándolo**: la pila de producción con `localhost` y un Caddy aparte en la red `web` con el
 bloque copiado de la guía. El frontend, el API —401 sin token—, el emisor de Keycloak en `https://` y la
 consola bloqueada con 404, todo a través de ese Caddy.
+
+## [2026-11-28] ingest | El registro INVIMA deja de ser único (V62)
+
+Al poner los registros INVIMA de los modelos de la migración apareció que la unicidad de `V5` era falsa: un
+registro sanitario cubre varios modelos de un producto. `V62` quita `UQ_modelo_invima`, la entidad deja de
+declararla y la prueba de esquema exige ahora que dos modelos compartan registro; sin `V62` falla. Tocadas
+[[decisiones-tecnicas-malphasos]] y [[esquema-bd-malphasos]] —62 migraciones—; el cambio está también en el
+artifact del esquema.
+
+**1879** pruebas en el backend, **170** clases, cero fallos —la prueba cambió, no se sumó ninguna—; el
+frontend no cambió.
