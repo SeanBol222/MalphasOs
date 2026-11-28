@@ -1217,3 +1217,20 @@ oficial que sí lo trae, igual que la de documentos, está detrás de un reCAPTC
 cruce por marca y tipo propone candidatos, el usuario los confirma en una página de revisión, y los dudosos
 se consultan en la página oficial con el usuario marcando el captcha. Nada de esto vive en el repositorio:
 el conversor, los candidatos y las decisiones están en `raw/` y en el artefacto de revisión.
+
+## El PDF en un teléfono, dibujado con pdf.js (2026-11-28)
+
+**El problema, visto por el usuario desde su teléfono**: la hoja de vida y el informe mostraban el PDF en
+un `<iframe>` con una dirección `blob:`. Chrome en Android no pinta un PDF dentro de la página: enseña el
+nombre del archivo y un botón «Abrir» que no abre nada, porque esa dirección solo existe en la página.
+Safari en el iPhone enseña la primera hoja. Solo funcionaba «Exportar PDF».
+
+**La decisión**: un visor compartido, `shared/visor-pdf/`. En un ordenador sigue el visor del navegador,
+con su barra para acercar e imprimir; en un teléfono cada hoja se dibuja en un lienzo con **pdf.js**
+(`pdfjs-dist`), la librería del visor de Firefox, que se descarga solo ahí y la primera vez. Se decide por
+`navigator.pdfViewerEnabled` y por un puntero táctil sin ratón, en un `InjectionToken` que las pruebas
+sustituyen; si el navegador no declara nada se confía en él, que es lo que se hacía.
+
+**Lo que las pruebas no podían ver**: el trabajador de pdf.js es un `.mjs`, que el `mime.types` de nginx
+1.27 no conoce. Lo servía como `application/octet-stream` y Firefox lo rechazaba. Apareció probándolo en el
+navegador con una imagen que forzaba el modo teléfono; `nginx.conf` lo declara en `/pdfjs/`.
