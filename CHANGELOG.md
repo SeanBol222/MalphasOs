@@ -3,6 +3,25 @@
 Lo que trae cada versión, para quien usa y despliega MalphasOS. El detalle de cada decisión y de cómo se
 construyó está en `SecondBrain/`; los requisitos, en la ERS de `Documentation/`.
 
+## [1.5.0] — 2026-11-28
+
+Un registro INVIMA para varios modelos.
+
+### Catálogo
+
+- **El registro INVIMA de un modelo ya no es único**: el INVIMA concede un registro a un producto y ese
+  registro cubre varios modelos o referencias, así que dos modelos pueden llevar el mismo. Sigue siendo
+  opcional. Hasta ahora, cargar o dar de alta el segundo modelo de un mismo registro fallaba.
+
+### Pantallas
+
+- **El botón del usuario, al pie del menú, ya no toca la campanita** al resaltarse: hay un hueco entre los dos.
+
+### Actualizar desde la 1.4.0
+
+- **Una migración, `V62`**, que solo quita una restricción: ninguna fila cambia. La aplica el backend al
+  arrancar.
+
 ## [1.4.0] — 2026-11-26
 
 MalphasOS detrás del Caddy que el servidor ya tiene, y una primera auditoría de calidad.
