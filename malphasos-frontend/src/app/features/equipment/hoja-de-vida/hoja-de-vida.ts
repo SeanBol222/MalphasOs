@@ -8,7 +8,6 @@ import {
   OnDestroy,
   signal,
 } from '@angular/core';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { Sesion } from '../../../core/auth/sesion';
 import { traducirError } from '../../../core/errores/traducir';
@@ -16,6 +15,7 @@ import { EncuadreDeFoto } from '../../../shared/foto/encuadre-de-foto';
 import { REDUCIR_FOTO } from '../../../shared/foto/reducir-foto';
 import { EquipoApi } from '../equipo-api';
 import { HistorialExterno } from './historial-externo';
+import { VisorPdf } from '../../../shared/visor-pdf/visor-pdf';
 
 /**
  * La hoja de vida de un equipo instalado (RF-22): el PDF que compone y convierte el servidor, a la vista
@@ -39,7 +39,7 @@ import { HistorialExterno } from './historial-externo';
  */
 @Component({
   selector: 'app-hoja-de-vida',
-  imports: [RouterLink, EncuadreDeFoto, HistorialExterno],
+  imports: [RouterLink, EncuadreDeFoto, HistorialExterno, VisorPdf],
   template: `
     <div class="flex flex-wrap items-center gap-2">
       <h2 class="titulo-seccion">Hoja de vida</h2>
@@ -154,13 +154,8 @@ import { HistorialExterno } from './historial-externo';
       <div class="mt-3 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
         <p class="font-semibold">{{ mensajeDeError() }}</p>
       </div>
-    } @else if (visor(); as visor) {
-      <iframe
-        class="mt-3 block h-[80vh] w-full border border-neutral-300 bg-white"
-        title="Hoja de vida del equipo en PDF"
-        data-visor
-        [src]="visor"
-      ></iframe>
+    } @else if (direccion(); as direccion) {
+      <app-visor-pdf [direccion]="direccion" titulo="Hoja de vida del equipo en PDF" />
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -170,7 +165,6 @@ import { HistorialExterno } from './historial-externo';
 export class HojaDeVida implements OnDestroy {
   readonly id = input.required<string>();
 
-  private readonly sanitizer = inject(DomSanitizer);
   private readonly api = inject(EquipoApi);
   private readonly reducir = inject(REDUCIR_FOTO);
 
@@ -215,12 +209,6 @@ export class HojaDeVida implements OnDestroy {
     const hoja = this.pdf.data();
 
     return hoja ? URL.createObjectURL(hoja.pdf) : null;
-  });
-  protected readonly visor = computed<SafeResourceUrl | null>(() => {
-    const direccion = this.direccion();
-
-    // Una dirección blob: creada aquí mismo, no un dato del servidor: es lo único que se marca seguro.
-    return direccion ? this.sanitizer.bypassSecurityTrustResourceUrl(direccion) : null;
   });
 
   private anterior: string | null = null;

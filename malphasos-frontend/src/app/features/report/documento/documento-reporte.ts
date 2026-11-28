@@ -7,10 +7,10 @@ import {
   input,
   OnDestroy,
 } from '@angular/core';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { ReporteApi } from '../reporte-api';
 import { traducirError } from '../../../core/errores/traducir';
+import { VisorPdf } from '../../../shared/visor-pdf/visor-pdf';
 
 /**
  * El informe de un reporte (RF-17): el PDF que compone y convierte el servidor, a la vista y con su botón
@@ -23,7 +23,7 @@ import { traducirError } from '../../../core/errores/traducir';
  */
 @Component({
   selector: 'app-documento-reporte',
-  imports: [RouterLink],
+  imports: [RouterLink, VisorPdf],
   template: `
     <div class="flex flex-wrap items-center gap-2">
       <h2 class="titulo-seccion">Informe de mantenimiento</h2>
@@ -66,13 +66,8 @@ import { traducirError } from '../../../core/errores/traducir';
       <div class="mt-3 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
         <p class="font-semibold">{{ mensajeDeError() }}</p>
       </div>
-    } @else if (visor(); as visor) {
-      <iframe
-        class="mt-3 block h-[80vh] w-full border border-neutral-300 bg-white"
-        title="Informe de mantenimiento en PDF"
-        data-visor
-        [src]="visor"
-      ></iframe>
+    } @else if (direccion(); as direccion) {
+      <app-visor-pdf [direccion]="direccion" titulo="Informe de mantenimiento en PDF" />
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -81,7 +76,6 @@ export class DocumentoReporte implements OnDestroy {
   readonly id = input.required<string>();
 
   private readonly api = inject(ReporteApi);
-  private readonly sanitizer = inject(DomSanitizer);
 
   protected readonly pdf = this.api.pdf(this.id);
   private readonly reporte = this.api.detalle(this.id);
@@ -98,12 +92,6 @@ export class DocumentoReporte implements OnDestroy {
     const informe = this.pdf.data();
 
     return informe ? URL.createObjectURL(informe.pdf) : null;
-  });
-  protected readonly visor = computed<SafeResourceUrl | null>(() => {
-    const direccion = this.direccion();
-
-    // Una dirección blob: creada aquí mismo, no un dato del servidor: es lo único que se marca seguro.
-    return direccion ? this.sanitizer.bypassSecurityTrustResourceUrl(direccion) : null;
   });
 
   private anterior: string | null = null;
