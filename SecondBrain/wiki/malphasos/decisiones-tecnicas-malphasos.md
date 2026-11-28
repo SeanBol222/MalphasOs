@@ -2,7 +2,7 @@
 name: decisiones-tecnicas-malphasos
 description: Registro cronológico de decisiones técnicas tomadas al construir MalphasOS, con su justificación y en qué se apartan del proyecto original
 tags: [malphasos, decisiones, adr, "describe:malphasos"]
-updated: 2026-11-25
+updated: 2026-11-28
 ---
 
 # Decisiones técnicas de MalphasOS
@@ -1197,3 +1197,23 @@ botella es el PDF de la hoja de vida, que pasa por Gotenberg; de lo que responde
 es lo más lento, entre 43 y 68 ms. **Nada de esto vive en el repositorio**: el plan, los guiones y las
 evidencias están en `raw/auditoria/`, ignorado por git, porque fue un taller de la universidad y no parte
 del producto. Lo que sí queda como pendiente real: repetir la carga en el servidor de producción.
+
+## El registro INVIMA deja de ser único (2026-11-28, `V62`)
+
+**Lo que la pidió**: al poner los registros INVIMA de los modelos de la migración. `V5` hizo único
+`modelo.n_invima` con la idea de que un registro identifica a un modelo, y **no es así**: el INVIMA concede
+el registro sanitario a un **producto**, y ese registro lista los modelos o referencias que cubre. Las tres
+piezas de mano NSK Pana-Max de la migración comparten uno, y con la restricción la carga rechazaba la
+segunda. Decidido por el usuario.
+
+**Qué cambia**: `V62` quita `UQ_modelo_invima` y comenta la columna; `ModelEntity` deja de declararla
+`unique`. Sigue opcional y de 50 caracteres, y **sin índice**: nadie busca por ella para decidir nada.
+Ninguna otra pieza dependía de la unicidad —ni el servicio, ni la carga, ni el frontend, ni los contratos—.
+La prueba de esquema que la exigía exige ahora lo contrario, y **se mutó**: sin `V62` falla justo esa.
+
+**De dónde salen los registros**: el dato abierto del INVIMA en datos.gov.co (`y4qt-w6tk`) se descarga
+entero, pero **no trae el modelo** —solo registro, producto, marca, titular, riesgo y estado—, y la consulta
+oficial que sí lo trae, igual que la de documentos, está detrás de un reCAPTCHA que no se salta. Así que el
+cruce por marca y tipo propone candidatos, el usuario los confirma en una página de revisión, y los dudosos
+se consultan en la página oficial con el usuario marcando el captcha. Nada de esto vive en el repositorio:
+el conversor, los candidatos y las decisiones están en `raw/` y en el artefacto de revisión.
