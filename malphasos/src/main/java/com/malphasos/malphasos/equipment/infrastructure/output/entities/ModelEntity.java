@@ -27,7 +27,7 @@ public class ModelEntity {
     @Column(name = "n_nombre_modelo", nullable = false, length = 50)
     private String nombre;
 
-    @Column(name = "n_invima", unique = true)
+    @Column(name = "n_invima", length = 50)
     private String invima;
 
     @Column(name = "k_id_fabricante", nullable = false)
