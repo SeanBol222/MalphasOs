@@ -3318,3 +3318,11 @@ artifact del esquema.
 
 **1879** pruebas en el backend, **170** clases, cero fallos —la prueba cambió, no se sumó ninguna—; el
 frontend no cambió.
+
+## [2026-11-28] ingest | El PDF en un teléfono, dibujado con pdf.js
+
+La hoja de vida y el informe no se veían en un teléfono: Chrome en Android no pinta un PDF en un `<iframe>`.
+Un visor compartido dibuja las hojas con pdf.js en un teléfono y deja el del navegador en un ordenador; el
+trabajador `.mjs` necesitó su tipo en `nginx.conf`. Tocada [[decisiones-tecnicas-malphasos]].
+
+**990** pruebas en el frontend —cuatro nuevas del visor—, cero fallos; el backend no cambió.
