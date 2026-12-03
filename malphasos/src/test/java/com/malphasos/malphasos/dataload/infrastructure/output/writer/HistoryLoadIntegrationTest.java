@@ -32,6 +32,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
@@ -197,6 +198,37 @@ class HistoryLoadIntegrationTest {
                 .isInstanceOfSatisfying(DataLoadRejectedException.class, e -> {
                     assertThat(e.problema().ruta()).isEqualTo("/ordenes/0/reportes/0/verificaciones/0/lecturas/0/punto");
                     assertThat(e.problema().mensaje()).contains("999").contains("puntosAnteriores");
+                });
+    }
+
+    @Test
+    @DisplayName("la orden entra con su supervisor, y sus informes imprimen solo a ese; sin el, ninguno (V63)")
+    void elSupervisorDeLaOrden() {
+        assertThat(carga.apply(List.of(CATALOGO, CLIENTE, HISTORIAL)).errores()).isEmpty();
+        UUID laura = personas.findAll().stream().filter(p -> p.getCedula().equals("1000000002")).findFirst()
+                .orElseThrow().getIdentificador();
+
+        WorkOrder conSupervisor = susOrdenes().getFirst();
+        assertThat(conSupervisor.getIdSupervisor()).isEqualTo(laura);
+        assertThat(deLaOrden(conSupervisor)).allSatisfy(r ->
+                assertThat(r.getDocumento().cliente().responsables()).containsExactly("Laura Díaz"));
+
+        // La segunda no lo trae: no se pone ninguno, aunque el cliente tenga uno, porque la carga no lo dijo.
+        WorkOrder sinSupervisor = susOrdenes().get(1);
+        assertThat(sinSupervisor.getIdSupervisor()).isNull();
+        assertThat(deLaOrden(sinSupervisor)).allSatisfy(r ->
+                assertThat(r.getDocumento().cliente().responsables()).isEmpty());
+    }
+
+    @Test
+    @DisplayName("el supervisor de una orden tiene que ser de los de su cliente, y se dice en su campo")
+    void supervisorAjeno() {
+        DataLoadFile ajeno = historial("\"supervisor\": \"per-sup-1\"", "\"supervisor\": \"per-ing-1\"");
+
+        assertThat(carga.validate(List.of(CATALOGO, CLIENTE, ajeno)).errores())
+                .anySatisfy(problema -> {
+                    assertThat(problema.ruta()).isEqualTo("/ordenes/0/supervisor");
+                    assertThat(problema.mensaje()).contains("per-ing-1").contains("supervisores del cliente");
                 });
     }
 }

@@ -45,6 +45,8 @@ final class ContentRules {
         // persona del catálogo: un ingeniero no supervisa a un cliente, como en la pantalla.
         Map<String, LoadDocument.Person> personaPorRef = new HashMap<>();
         archivos.forEach(a -> a.documento().personas().forEach(p -> personaPorRef.put(p.ref(), p)));
+        Map<String, LoadDocument.Client> clientePorRef = new HashMap<>();
+        archivos.forEach(a -> a.documento().clientes().forEach(c -> clientePorRef.put(c.ref(), c)));
 
         for (ReadFile archivo : archivos) {
             LoadDocument documento = archivo.documento();
@@ -74,6 +76,8 @@ final class ContentRules {
             }
             for (int o = 0; o < documento.ordenes().size(); o++) {
                 unReportePorEquipo(documento.ordenes().get(o), nombre, "/ordenes/" + o, errores);
+                supervisorDeLaOrden(documento.ordenes().get(o), clientePorRef.get(documento.cliente()), personaPorRef,
+                        nombre, "/ordenes/" + o + "/supervisor", errores);
             }
             for (int c = 0; c < documento.clientes().size(); c++) {
                 LoadDocument.Client cliente = documento.clientes().get(c);
@@ -92,6 +96,25 @@ final class ContentRules {
             }
         }
         return errores;
+    }
+
+    /**
+     * El supervisor de una orden (V63) es uno de los supervisores de su cliente, nombrado en la misma carga: es
+     * la regla del servicio al programar, y la carga entra sin pasar por él. Una ref sin destino ya es un error
+     * de las refs.
+     */
+    private static void supervisorDeLaOrden(LoadDocument.Order orden, LoadDocument.Client cliente,
+            Map<String, LoadDocument.Person> personaPorRef, String archivo, String ruta, List<DataLoadProblem> errores) {
+        if (orden.supervisor() == null || !personaPorRef.containsKey(orden.supervisor())) {
+            return;
+        }
+        boolean loSupervisa = cliente != null && cliente.supervisores().stream()
+                .anyMatch(s -> orden.supervisor().equals(s.persona()));
+        if (!loSupervisa) {
+            errores.add(new DataLoadProblem(archivo, ruta, "«" + orden.supervisor() + "» no está entre los supervisores"
+                    + " del cliente de la orden: el supervisor de una orden es uno de los de su cliente, y se nombra en"
+                    + " el archivo del cliente"));
+        }
     }
 
     /**

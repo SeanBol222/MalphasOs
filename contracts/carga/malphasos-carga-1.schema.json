@@ -847,6 +847,10 @@
         "ingeniero": {
           "$ref": "#/$defs/ref"
         },
+        "supervisor": {
+          "$ref": "#/$defs/ref",
+          "description": "El supervisor del cliente que responde por la orden: uno de los supervisores de su cliente. Opcional; sin él, la orden queda sin supervisor hasta que se escoja en MalphasOS."
+        },
         "reportes": {
           "type": "array",
           "minItems": 1,

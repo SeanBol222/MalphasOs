@@ -11,6 +11,7 @@
       "periodicidad": "ANUAL",
       "tipoServicio": "PREVENTIVO",
       "ingeniero": "per-ing-1",
+      "supervisor": "per-sup-1",
       "reportes": [
         {
           "ref": "rep-9001",
