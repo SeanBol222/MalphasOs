@@ -4,6 +4,7 @@ import com.malphasos.malphasos.client.application.ports.input.ClientServicePort;
 import com.malphasos.malphasos.client.application.ports.input.HeadquarterServicePort;
 import com.malphasos.malphasos.client.application.ports.input.ServiceAreaServicePort;
 import com.malphasos.malphasos.client.domain.client.Client;
+import com.malphasos.malphasos.client.domain.client.ClientSupervisor;
 import com.malphasos.malphasos.client.domain.headquarter.Headquarter;
 import com.malphasos.malphasos.client.domain.serviceArea.ServiceArea;
 import com.malphasos.malphasos.equipment.application.ports.input.ClientEquipmentServicePort;
@@ -22,12 +23,14 @@ import com.malphasos.malphasos.workorder.domain.workOrderStandards.WorkOrderStan
 import com.malphasos.malphasos.workorder.application.services.workOrder.commands.AddEquipmentToWorkOrderCommand;
 import com.malphasos.malphasos.workorder.application.services.workOrder.commands.AssignWorkOrderCommand;
 import com.malphasos.malphasos.workorder.application.services.workOrder.commands.CancelWorkOrderCommand;
+import com.malphasos.malphasos.workorder.application.services.workOrder.commands.EntrustWorkOrderCommand;
 import com.malphasos.malphasos.workorder.application.services.workOrder.commands.ExecuteWorkOrderCommand;
 import com.malphasos.malphasos.workorder.application.services.workOrder.commands.RemoveEquipmentFromWorkOrderCommand;
 import com.malphasos.malphasos.workorder.application.services.workOrder.commands.ScheduleWorkOrderCommand;
 import com.malphasos.malphasos.workorder.application.services.workOrder.commands.StartWorkOrderCommand;
 import com.malphasos.malphasos.workorder.domain.exception.WorkOrderHasOpenReportsException;
 import com.malphasos.malphasos.workorder.domain.exception.WorkOrderNotFoundException;
+import com.malphasos.malphasos.workorder.domain.exception.WorkOrderWithoutSupervisorException;
 import com.malphasos.malphasos.workorder.domain.workOrder.ExecutionState;
 import com.malphasos.malphasos.workorder.domain.workOrder.WorkOrder;
 import com.malphasos.malphasos.workorder.domain.workOrder.WorkOrderDocument;
@@ -203,8 +206,9 @@ public class WorkOrderService implements WorkOrderServicePort {
     @Override
     @Transactional
     public WorkOrder schedule(ScheduleWorkOrderCommand command) {
-        requireActiveClient(command.idCliente());
+        Client cliente = requireActiveClient(command.idCliente());
         requireActiveHeadquarterOf(command.idSede(), command.idCliente());
+        UUID supervisor = supervisorAlProgramar(cliente, command.idSupervisor());
 
         return persistAndPublish(conNumeroLibre(() -> WorkOrder.schedule(
                 command.idCliente(),
@@ -212,7 +216,50 @@ public class WorkOrderService implements WorkOrderServicePort {
                 command.fechaMantenimiento(),
                 command.periodicidad(),
                 command.tipoServicio(),
-                command.garantia())));
+                command.garantia(),
+                supervisor)));
+    }
+
+    /**
+     * El supervisor de una orden nueva (V63): el escogido, si es uno vigente del cliente; si no se escogió, el
+     * único que tiene; y ninguno si no tiene. Con varios hay que escoger: tomar uno sería decidir algo que nadie
+     * decidió.
+     */
+    private UUID supervisorAlProgramar(Client cliente, UUID escogido) {
+        List<UUID> vigentes = supervisoresVigentes(cliente);
+
+        if (escogido != null) {
+            exigirSupervisorDe(escogido, vigentes, cliente.getId());
+            return escogido;
+        }
+        if (vigentes.size() > 1) {
+            throw new IllegalArgumentException("El cliente " + cliente.getId() + " tiene " + vigentes.size()
+                    + " supervisores: escoja el que responde por la orden");
+        }
+
+        return vigentes.isEmpty() ? null : vigentes.getFirst();
+    }
+
+    /**
+     * Quienes supervisan hoy al cliente: nombrados, con la ficha activa y de tipo {@code SUPERVISOR}. Se mira el
+     * tipo además del nombramiento por lo mismo que la aprobación: a una persona nombrada a la que después se le
+     * cambió el tipo no le queda nada que supervisar.
+     */
+    private List<UUID> supervisoresVigentes(Client cliente) {
+        return cliente.getSupervisores().stream()
+                .map(ClientSupervisor::idPersona)
+                .filter(id -> {
+                    PersonCommunicationResponse persona = personCommunicationPort.findById(id);
+                    return persona.estadoActivo() && persona.tipoPersona() == PersonType.SUPERVISOR;
+                })
+                .toList();
+    }
+
+    private static void exigirSupervisorDe(UUID idPersona, List<UUID> vigentes, UUID idCliente) {
+        if (!vigentes.contains(idPersona)) {
+            throw new IllegalArgumentException(
+                    "La persona " + idPersona + " no es un supervisor vigente del cliente " + idCliente);
+        }
     }
 
     static final int INTENTOS_DE_NUMERO = 10;
@@ -376,10 +423,37 @@ public class WorkOrderService implements WorkOrderServicePort {
         return persistAndPublish(orden);
     }
 
+    /**
+     * Deja la orden a cargo de un supervisor vigente de su cliente (V63). Hasta cuándo se puede lo decide el
+     * agregado: mientras no esté ejecutada, o una vez si se ejecutó sin ninguno.
+     */
+    @Override
+    @Transactional
+    public WorkOrder entrust(EntrustWorkOrderCommand command) {
+        WorkOrder orden = findById(command.id(), ReadScope.unrestricted());
+        Client cliente = clientServicePort.findById(orden.getIdCliente(), ReadScope.unrestricted());
+        exigirSupervisorDe(command.idSupervisor(), supervisoresVigentes(cliente), cliente.getId());
+
+        orden.entrustTo(command.idSupervisor());
+
+        return persistAndPublish(orden);
+    }
+
+    /**
+     * Arranca el trabajo. Sin supervisor no se empieza si el cliente tiene a quién poner (V63): los informes que
+     * se cierren en la visita imprimen quién responde por ella. Solo se pregunta a una orden que se puede
+     * empezar; si no, el agregado dice por qué no.
+     */
     @Override
     @Transactional
     public WorkOrder start(StartWorkOrderCommand command) {
         WorkOrder orden = findById(command.id(), ReadScope.unrestricted());
+        if (orden.isEstadoActivo() && orden.getEstadoEjecucion() == ExecutionState.CREADA
+                && orden.getIdSupervisor() == null
+                && !supervisoresVigentes(clientServicePort.findById(orden.getIdCliente(), ReadScope.unrestricted()))
+                        .isEmpty()) {
+            throw new WorkOrderWithoutSupervisorException(orden.getId(), "empezarla");
+        }
         orden.start(workOrderReportsPort.activeReports(orden.getId()).size());
 
         return persistAndPublish(orden);
@@ -439,7 +513,7 @@ public class WorkOrderService implements WorkOrderServicePort {
         return guardada;
     }
 
-    private void requireActiveClient(UUID idCliente) {
+    private Client requireActiveClient(UUID idCliente) {
         // Sin restriccion: es una validacion de escritura, y escribir una orden no lo hace nadie
         // del grupo clients.
         Client cliente = clientServicePort.findById(idCliente, ReadScope.unrestricted());
@@ -448,6 +522,8 @@ public class WorkOrderService implements WorkOrderServicePort {
             throw new IllegalArgumentException(
                     "No se programa un mantenimiento a un cliente retirado: " + idCliente);
         }
+
+        return cliente;
     }
 
     /** La sede existe, opera, y es de ese cliente. */

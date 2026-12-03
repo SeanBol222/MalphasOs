@@ -2,6 +2,7 @@ package com.malphasos.malphasos.workorder.application.ports.input;
 
 import com.malphasos.malphasos.workorder.application.services.workOrder.commands.AddEquipmentToWorkOrderCommand;
 import com.malphasos.malphasos.workorder.application.services.workOrder.commands.AssignWorkOrderCommand;
+import com.malphasos.malphasos.workorder.application.services.workOrder.commands.EntrustWorkOrderCommand;
 import com.malphasos.malphasos.workorder.application.services.workOrder.commands.CancelWorkOrderCommand;
 import com.malphasos.malphasos.workorder.application.services.workOrder.commands.ExecuteWorkOrderCommand;
 import com.malphasos.malphasos.workorder.application.services.workOrder.commands.RemoveEquipmentFromWorkOrderCommand;
@@ -74,6 +75,12 @@ public interface WorkOrderServicePort {
     WorkOrder schedule(ScheduleWorkOrderCommand command);
 
     WorkOrder assign(AssignWorkOrderCommand command);
+
+    /**
+     * Deja la orden a cargo de un supervisor vigente de su cliente (V63): el que la aprueba y el que imprime su
+     * informe.
+     */
+    WorkOrder entrust(EntrustWorkOrderCommand command);
 
     WorkOrder addEquipment(AddEquipmentToWorkOrderCommand command);
 

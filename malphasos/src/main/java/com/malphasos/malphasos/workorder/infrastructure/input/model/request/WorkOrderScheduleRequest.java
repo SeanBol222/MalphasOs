@@ -26,5 +26,9 @@ public record WorkOrderScheduleRequest(
 
         @Schema(description = "Un correctivo en garantia. Opcional: ausente es falso. Solo un correctivo"
                 + " puede estarlo")
-        Boolean garantia) {
+        Boolean garantia,
+
+        @Schema(description = "El supervisor del cliente que responde por la orden (V63). Opcional si el "
+                + "cliente tiene uno, que se pone solo, o ninguno; obligatorio si tiene varios")
+        UUID idSupervisor) {
 }

@@ -15,6 +15,8 @@ import com.malphasos.malphasos.workorder.infrastructure.input.rest.WorkOrderStan
 import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardNotFoundException;
 import com.malphasos.malphasos.workorder.domain.exception.NoSavedSignatureException;
 import com.malphasos.malphasos.workorder.domain.exception.NotSupervisorOfClientException;
+import com.malphasos.malphasos.workorder.domain.exception.NotWorkOrderSupervisorException;
+import com.malphasos.malphasos.workorder.domain.exception.WorkOrderWithoutSupervisorException;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -104,6 +106,21 @@ public class WorkOrderControllerAdvice {
     public WorkOrderErrorResponse handleWithoutEngineer(WorkOrderWithoutEngineerException ex) {
         return WorkOrderErrorResponse.of(
                 WorkOrderErrorCatalog.WORK_ORDER_WITHOUT_ENGINEER, List.of(ex.getMessage()));
+    }
+
+    /** Sin supervisor no se empieza ni se aprueba (V63): 409, con código propio para que se escoja. */
+    @ResponseStatus(HttpStatus.CONFLICT)
+    @ExceptionHandler(WorkOrderWithoutSupervisorException.class)
+    public WorkOrderErrorResponse handleWithoutSupervisor(WorkOrderWithoutSupervisorException ex) {
+        return WorkOrderErrorResponse.of(
+                WorkOrderErrorCatalog.WORK_ORDER_WITHOUT_SUPERVISOR, List.of(ex.getMessage()));
+    }
+
+    /** Solo aprueba el supervisor de la orden (V63). */
+    @ResponseStatus(HttpStatus.CONFLICT)
+    @ExceptionHandler(NotWorkOrderSupervisorException.class)
+    public WorkOrderErrorResponse handleNotWorkOrderSupervisor(NotWorkOrderSupervisorException ex) {
+        return WorkOrderErrorResponse.of(WorkOrderErrorCatalog.NOT_WORK_ORDER_SUPERVISOR, List.of(ex.getMessage()));
     }
 
     /** Sin equipos tampoco. */

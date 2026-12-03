@@ -286,8 +286,17 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "idSupervisor" : {
+            "description" : "El supervisor del cliente que responde por la orden y la aprueba (V63); nulo si el cliente no tiene o aun no se ha escogido entre varios",
+            "format" : "uuid",
+            "type" : "string"
+          },
           "nombreIngeniero" : {
             "description" : "El nombre del ingeniero, para que quien lee la orden lo nombre sin leer personas (2026-11-02); nulo sin ingeniero",
+            "type" : "string"
+          },
+          "nombreSupervisor" : {
+            "description" : "Su nombre; nulo sin supervisor",
             "type" : "string"
           },
           "numero" : {
@@ -322,6 +331,11 @@
             "type" : "string"
           },
           "idSede" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "idSupervisor" : {
+            "description" : "El supervisor del cliente que responde por la orden (V63). Opcional si el cliente tiene uno, que se pone solo, o ninguno; obligatorio si tiene varios",
             "format" : "uuid",
             "type" : "string"
           },
@@ -639,7 +653,7 @@
     },
     "/v1/api/work-orders/pending-approval" : {
       "get" : {
-        "description" : "Las ejecutadas, activas y sin aprobacion vigente al alcance de quien llama: a un supervisor, las de los clientes que supervisa.",
+        "description" : "Las ejecutadas, activas y sin aprobacion vigente al alcance de quien llama: a un supervisor, las que estan a su cargo, porque solo el supervisor de la orden la aprueba.",
         "operationId" : "pending",
         "responses" : {
           "200" : {
@@ -1506,7 +1520,7 @@
     },
     "/v1/api/work-orders/{id}/start" : {
       "patch" : {
-        "description" : "Exige ingeniero asignado y al menos un equipo en la orden.",
+        "description" : "Exige ingeniero asignado, al menos un equipo en la orden y, si el cliente tiene supervisores, el de la orden.",
         "operationId" : "start",
         "parameters" : [ {
           "in" : "path",
@@ -1570,6 +1584,83 @@
           }
         },
         "summary" : "Arrancar el trabajo",
+        "tags" : [ "WorkOrder" ]
+      }
+    },
+    "/v1/api/work-orders/{id}/supervisor/{idSupervisor}" : {
+      "patch" : {
+        "description" : "La persona debe supervisar hoy al cliente de la orden (V63). Se cambia mientras la orden no este ejecutada; una ejecutada sin supervisor lo recibe una vez.",
+        "operationId" : "entrust",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "idSupervisor",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WorkOrderResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WorkOrderErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WorkOrderErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Dejar la orden a cargo de un supervisor del cliente",
         "tags" : [ "WorkOrder" ]
       }
     }

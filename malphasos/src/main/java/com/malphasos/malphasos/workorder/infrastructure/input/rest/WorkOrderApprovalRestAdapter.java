@@ -1,6 +1,7 @@
 package com.malphasos.malphasos.workorder.infrastructure.input.rest;
 
 import com.malphasos.malphasos.client.infrastructure.input.security.ReadScopeResolver;
+import com.malphasos.malphasos.shared.application.model.ReadScope;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderApprovalServicePort;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderServicePort;
 import com.malphasos.malphasos.workorder.application.services.approval.ApprovalStart;
@@ -97,11 +98,17 @@ public class WorkOrderApprovalRestAdapter {
 
     @Operation(summary = "Ordenes por aprobar",
             description = "Las ejecutadas, activas y sin aprobacion vigente al alcance de quien llama: a un "
-                    + "supervisor, las de los clientes que supervisa.")
+                    + "supervisor, las que estan a su cargo, porque solo el supervisor de la orden la aprueba.")
     @PreAuthorize("hasAuthority('work-order.read')")
     @GetMapping("/pending-approval")
     public List<WorkOrderResponse> pending(Authentication autenticacion) {
-        List<WorkOrder> pendientes = approvalServicePort.pending(readScopeResolver.scopeFor(autenticacion));
+        ReadScope alcance = readScopeResolver.scopeFor(autenticacion);
+        UUID yo = sesion(autenticacion);
+        // Un alcance acotado es el de un supervisor (V63): de las de sus clientes, solo le esperan las suyas.
+        // La casa ve todas, porque registra aprobaciones en sitio de cualquier supervisor.
+        List<WorkOrder> pendientes = approvalServicePort.pending(alcance).stream()
+                .filter(orden -> alcance.coversEverything() || (yo != null && yo.equals(orden.getIdSupervisor())))
+                .toList();
 
         return mapper.toList(
                 pendientes, workOrderServicePort.equipmentOf(pendientes.stream().map(WorkOrder::getId).toList()));

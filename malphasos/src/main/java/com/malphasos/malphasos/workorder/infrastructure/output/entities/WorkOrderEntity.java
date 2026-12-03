@@ -65,6 +65,10 @@ public class WorkOrderEntity {
     @Column(name = "k_id_ingeniero")
     private UUID idIngeniero;
 
+    /** El supervisor del cliente que responde por la orden (V63). */
+    @Column(name = "k_id_supervisor")
+    private UUID idSupervisor;
+
     @Column(name = "b_estado_activo", nullable = false)
     private boolean estadoActivo;
 

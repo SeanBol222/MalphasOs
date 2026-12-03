@@ -37,6 +37,7 @@ public class WorkOrderPersistenceMapper {
                 entity.isGarantia(),
                 ExecutionState.valueOf(entity.getEstadoEjecucion()),
                 entity.getIdIngeniero(),
+                entity.getIdSupervisor(),
                 entity.isEstadoActivo(),
                 entity.getDocumento() == null ? null : JSON.readValue(entity.getDocumento(), WorkOrderDocument.class),
                 entity.isDocumentoTardio());
@@ -59,6 +60,7 @@ public class WorkOrderPersistenceMapper {
         entity.setGarantia(orden.isGarantia());
         entity.setEstadoEjecucion(orden.getEstadoEjecucion().name());
         entity.setIdIngeniero(orden.getIdIngeniero());
+        entity.setIdSupervisor(orden.getIdSupervisor());
         entity.setEstadoActivo(orden.isEstadoActivo());
         entity.setDocumento(orden.getDocumento() == null ? null : JSON.writeValueAsString(orden.getDocumento()));
         entity.setDocumentoTardio(orden.isDocumentoTardio());

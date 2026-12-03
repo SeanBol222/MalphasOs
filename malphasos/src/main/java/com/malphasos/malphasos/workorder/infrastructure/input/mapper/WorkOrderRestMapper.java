@@ -50,6 +50,8 @@ public class WorkOrderRestMapper {
                 .estadoEjecucion(orden.getEstadoEjecucion())
                 .idIngeniero(orden.getIdIngeniero())
                 .nombreIngeniero(orden.getIdIngeniero() == null ? null : nombres.get(orden.getIdIngeniero()))
+                .idSupervisor(orden.getIdSupervisor())
+                .nombreSupervisor(orden.getIdSupervisor() == null ? null : nombres.get(orden.getIdSupervisor()))
                 .equipos(equipos)
                 .estadoActivo(orden.isEstadoActivo())
                 .documento(orden.getDocumento() == null ? null : WorkOrderDocumentResponse.from(orden.getDocumento()))
@@ -67,10 +69,10 @@ public class WorkOrderRestMapper {
                 .toList();
     }
 
-    /** Los ingenieros de todas las órdenes en una consulta, y no una por orden. */
+    /** Los ingenieros y los supervisores de todas las órdenes en una consulta, y no una por orden. */
     private Map<UUID, String> nombresDe(List<WorkOrder> ordenes) {
         return personCommunicationPort.namesOf(ordenes.stream()
-                .map(WorkOrder::getIdIngeniero)
+                .flatMap(orden -> java.util.stream.Stream.of(orden.getIdIngeniero(), orden.getIdSupervisor()))
                 .filter(java.util.Objects::nonNull)
                 .toList());
     }

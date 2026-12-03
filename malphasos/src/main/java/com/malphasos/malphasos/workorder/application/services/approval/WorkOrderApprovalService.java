@@ -18,6 +18,8 @@ import com.malphasos.malphasos.workorder.application.services.approval.commands.
 import com.malphasos.malphasos.workorder.domain.approval.WorkOrderApproval;
 import com.malphasos.malphasos.workorder.domain.exception.NoSavedSignatureException;
 import com.malphasos.malphasos.workorder.domain.exception.NotSupervisorOfClientException;
+import com.malphasos.malphasos.workorder.domain.exception.NotWorkOrderSupervisorException;
+import com.malphasos.malphasos.workorder.domain.exception.WorkOrderWithoutSupervisorException;
 import com.malphasos.malphasos.workorder.domain.workOrder.ExecutionState;
 import com.malphasos.malphasos.workorder.domain.workOrder.WorkOrder;
 import java.time.LocalDateTime;
@@ -35,7 +37,9 @@ import org.springframework.transaction.annotation.Transactional;
  * <ol>
  *   <li>Se aprueba una orden <b>ejecutada</b> y activa: se aprueba trabajo terminado. Ejecutar no exige
  *       aprobar, para que una visita no se quede esperando a que el supervisor revise.
- *   <li>Quien aprueba es un <b>supervisor activo del cliente de la orden</b>, en ese momento.
+ *   <li>Quien aprueba es un <b>supervisor activo del cliente de la orden</b>, en ese momento, y desde V63
+ *       <b>el de la orden</b>: solo la aprueba el suyo, decidido por el usuario el 2026-12-03. Una orden sin
+ *       supervisor no se aprueba hasta que se le escoja.
  *   <li>Una sola vigente por orden: aprobar dos veces es un conflicto, no una sustitución.
  *   <li>En sitio, la firma se <b>dibuja</b>; desde la cuenta se usa la guardada, y quien aprueba es quien
  *       llama.
@@ -128,10 +132,21 @@ public class WorkOrderApprovalService implements WorkOrderApprovalServicePort {
     }
 
     /**
-     * Un supervisor activo del cliente de la orden. Se mira el tipo además del nombramiento porque una
-     * persona nombrada a la que después se le cambió el tipo deja de supervisar, aunque su fila siga.
+     * El supervisor de la orden (V63), y que siga siendo un supervisor activo del cliente. Se mira el tipo
+     * además del nombramiento porque una persona nombrada a la que después se le cambió el tipo deja de
+     * supervisar, aunque su fila siga.
+     *
+     * <p>Primero que la orden tenga supervisor, luego que sea este, y al final que siga supervisando: cada
+     * negativa dice lo que hay que hacer —escogerlo, que apruebe el suyo, o nombrarlo de nuevo—.
      */
     private void requireSupervisorOf(UUID idSupervisor, WorkOrder orden) {
+        if (orden.getIdSupervisor() == null) {
+            throw new WorkOrderWithoutSupervisorException(orden.getId(), "aprobarla");
+        }
+        if (!orden.getIdSupervisor().equals(idSupervisor)) {
+            throw new NotWorkOrderSupervisorException(idSupervisor, orden.getId());
+        }
+
         PersonCommunicationResponse persona = personCommunicationPort.findById(idSupervisor);
         boolean supervisa = persona.estadoActivo()
                 && persona.tipoPersona() == PersonType.SUPERVISOR
