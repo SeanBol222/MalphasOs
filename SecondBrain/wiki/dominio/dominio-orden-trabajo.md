@@ -4,7 +4,7 @@ description: El modulo de ordenes de trabajo de MalphasOS, completo en sus cuatr
 tags: [dominio, work-order, esquema, mantenimiento, "describe:ambos"]
 source: malphasos/src/main/java/com/malphasos/malphasos/workorder/ y malphasos/src/main/resources/db/migration/V6__work_order.sql
 estado: estable
-updated: 2026-11-01
+updated: 2026-12-03
 ---
 
 # Órdenes de trabajo — el módulo completo
@@ -519,7 +519,8 @@ prueba `WorkOrderWithoutBridgeMigrationTest`, con un caso por regla.
 
 ## La aprobación del supervisor (2026-11-01, `V54`)
 
-Una orden ejecutada la aprueba **un supervisor de su cliente**, y eso es lo que permite facturarla.
+Una orden ejecutada la aprueba **un supervisor de su cliente**, y eso es lo que permite facturarla. **Desde
+`V63` (2026-12-03), el de la orden y solo él**: ver más abajo.
 Decidido por el usuario: quien recibe el equipo en sitio no es siempre quien revisa y aprueba el trabajo.
 
 - **Un agregado aparte**, `WorkOrderApproval`, y no un estado de la orden: se retira —sustituir un reporte
@@ -555,6 +556,33 @@ Decidido por el usuario: quien recibe el equipo en sitio no es siempre quien rev
   después de cerrar los reportes (`V51`) y de ejecutar la orden (`V49`), así que se lee de
   `aprobacion_orden` al componer cada documento, como la firma de quien recibe. Sin aprobación, la línea
   queda para firmar a mano; sustituir un reporte la retira y la línea vuelve a quedar en blanco.
+
+## El supervisor de la orden (2026-12-03, `V63`)
+
+**Una orden tiene un solo supervisor del cliente**, decidido por el usuario: la ficha de la orden, la del
+reporte y el informe enseñaban a todos los del cliente. Desde `V63` la orden guarda el suyo,
+`orden_trabajo.k_id_supervisor`, y **solo él la aprueba**.
+
+- **Al programar**: con un supervisor vigente —nombrado, activo y de tipo `SUPERVISOR`— se pone solo; con
+  varios hay que escoger, y el servidor no toma uno por su cuenta; sin ninguno queda vacío.
+- **Se cambia** con `PATCH /work-orders/{id}/supervisor/{idSupervisor}` (`work-order.write`) mientras la
+  orden no esté ejecutada. **Una ejecutada sin supervisor lo recibe una vez**, para poder aprobarla; una
+  que ya lo tiene lo conserva, porque sus informes ya lo imprimieron. Lo decide el agregado,
+  `WorkOrder.entrustTo`, que emite `work-order.supervisor-entrusted`.
+- **Sin supervisor no se empieza** si el cliente tiene a quién poner: los informes que se cierren en la
+  visita lo imprimen. Código propio, `ERR_WORK_ORDER_016`, que también sale al aprobar una orden sin él.
+- **Aprobar**: primero que la orden tenga supervisor, luego que sea quien aprueba
+  (`ERR_WORK_ORDER_015` si es otro supervisor del mismo cliente) y al final que siga supervisando
+  (`ERR_WORK_ORDER_012`). «Por aprobar» de un supervisor trae solo las suyas; la casa ve todas.
+- **El informe** pone en `cliente.responsables` del documento del reporte solo al de la orden, o a ninguno;
+  la forma del documento no cambió y lo congelado antes no se tocó. La hoja de vida del equipo sigue
+  nombrando a todos los del cliente: es del equipo, no de una orden.
+- **La carga de datos** admite `supervisor` en cada orden, uno de los supervisores de su cliente —si no, la
+  rechaza en ese campo—. El conversor de la migración lo saca del «SUPERVISOR RESPONSABLE» de cada Excel; si los
+  informes de una orden nombran a varios —22 órdenes—, va el que más firma.
+- **Las pantallas**: la ficha de la orden dice «Supervisor del cliente», en singular, con «Cambiar de
+  supervisor» o «Escoger el supervisor»; el bloque de aprobación ya no pregunta quién firma; el alta
+  pregunta solo si el cliente tiene varios. Quién recibe al final se sigue escogiendo entre todos (`V55`).
 
 ## Lo que falta
 

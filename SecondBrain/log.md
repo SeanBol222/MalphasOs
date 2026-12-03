@@ -3326,3 +3326,16 @@ Un visor compartido dibuja las hojas con pdf.js en un teléfono y deja el del na
 trabajador `.mjs` necesitó su tipo en `nginx.conf`. Tocada [[decisiones-tecnicas-malphasos]].
 
 **990** pruebas en el frontend —cuatro nuevas del visor—, cero fallos; el backend no cambió.
+
+## [2026-12-03] ingest | Una orden, un supervisor del cliente (V63)
+
+La ficha de la orden, la del reporte y el informe enseñaban a todos los supervisores del cliente. Decidido por
+el usuario: la orden guarda el suyo y solo él la aprueba, y los informes de la migración llevan el que dice su
+Excel. `V63` añade `orden_trabajo.k_id_supervisor`, en cascada al actualizar —lo exigió la prueba de las
+foráneas hacia `persona`, que la cazó sin la cláusula—, y rellena las que había sin adivinar. El formato de
+carga admite `supervisor` en cada orden. Tocadas [[dominio-orden-trabajo]], [[decisiones-tecnicas-malphasos]]
+y [[esquema-bd-malphasos]] —63 migraciones, 48 foráneas; su descripción decía 34 tablas y 46 foráneas, y ya
+eran 35 y 47—; el cambio está también en el artifact del esquema.
+
+**1900** pruebas en el backend, **171** clases, cero fallos; **999** en el frontend, cero fallos. Dos
+mutaciones muertas: el relleno por aprobación de `V63` y la regla de que solo aprueba el de la orden en la ficha.

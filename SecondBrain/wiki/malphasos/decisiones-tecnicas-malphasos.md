@@ -2,7 +2,7 @@
 name: decisiones-tecnicas-malphasos
 description: Registro cronológico de decisiones técnicas tomadas al construir MalphasOS, con su justificación y en qué se apartan del proyecto original
 tags: [malphasos, decisiones, adr, "describe:malphasos"]
-updated: 2026-11-28
+updated: 2026-12-03
 ---
 
 # Decisiones técnicas de MalphasOS
@@ -1234,3 +1234,35 @@ sustituyen; si el navegador no declara nada se confía en él, que es lo que se 
 **Lo que las pruebas no podían ver**: el trabajador de pdf.js es un `.mjs`, que el `mime.types` de nginx
 1.27 no conoce. Lo servía como `application/octet-stream` y Firefox lo rechazaba. Apareció probándolo en el
 navegador con una imagen que forzaba el modo teléfono; `nginx.conf` lo declara en `/pdfjs/`.
+
+## Una orden, un supervisor del cliente (2026-12-03, `V63`)
+
+**Lo que la pidió**: el usuario vio en la ficha de la orden, en la del reporte y en el informe a **todos** los
+supervisores del cliente. Una orden la revisa y la aprueba una persona; escoger quién recibe al final ya
+existía (`V55`) y no se tocó.
+
+**Lo decidido por el usuario**: la orden guarda su supervisor y **solo él la aprueba**. Y los informes de la
+migración llevan el que dice su Excel, el «SUPERVISOR RESPONSABLE».
+
+**Lo decidido al construirlo**, con su porqué:
+
+- **Foránea a `persona`, no a `supervisor_cliente`**: la orden no guarda el cliente desde `V47`, y apuntar al
+  par obligaría a copiarlo. Que supervise al cliente de la sede lo comprueba el servicio.
+- **En cascada al actualizar**: lo exigió la batería, no el diseño. `V56` puso en cascada toda foránea hacia
+  `persona` para «Dar acceso», y una prueba pregunta al catálogo por las que no lo están: la nueva salió la
+  primera vez sin la cláusula y la prueba lo cazó. Es la prueba que se escribió para esto.
+- **Con varios supervisores el servidor no escoge**: tomar uno sería decidir algo que nadie decidió. Con uno
+  se pone solo.
+- **Hasta cuándo se cambia**: mientras no esté ejecutada —sus informes lo imprimen al cerrarse—, y una
+  ejecutada sin supervisor lo recibe una vez, para que las órdenes de antes de `V63` de clientes con varios
+  se puedan aprobar.
+- **El relleno de `V63`** no adivina: la aprobada toma a quien la aprobó y la de un cliente con un solo
+  supervisor, ese; las demás quedan vacías. Lo congelado no se reescribe.
+- **La carga** admite `supervisor` en la orden, opcional y validado contra los supervisores del cliente. En
+  el paquete de la migración lo llevan **2711 de 2809** órdenes: las 98 restantes no traen supervisor del
+  cliente —87 sin nadie en esa casilla y 11 con un ingeniero de la casa, que el conversor ya quitaba de los
+  supervisores—. Veintidós órdenes tienen informes con más de un supervisor: va el que más firma, y el
+  conversor lo avisa. Nada de esto vive en el repositorio: el conversor está en `raw/`.
+
+**Lo que no cambió**: la hoja de vida del equipo sigue nombrando a todos los supervisores del cliente, porque
+es del equipo y no de una orden.
