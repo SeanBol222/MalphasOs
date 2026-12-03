@@ -26,22 +26,39 @@
     } @else if (!candidatos().length) {
       <p class="mt-1 text-neutral-700">Ninguno de los patrones del catálogo está vigente hoy.</p>
     }
-    <ul class="mt-1">
+    <ul
+      class="mt-1"
+      [class.border-t]="candidatos().length"
+      [class.border-neutral-200]="candidatos().length"
+    >
       @for (candidato of candidatos(); track candidato.patron.id) {
-        <li [attr.data-patron]="candidato.patron.id">
-          <label class="flex min-h-tactil cursor-pointer items-start gap-2 py-1">
+        <li class="border-b border-neutral-200" [attr.data-patron]="candidato.patron.id">
+          <!--
+            Elegido se ve en la fila entera, oscura y con letra blanca, como al añadir equipos a la orden
+            (2026-12-03, pedido por el usuario). La casilla sigue ahi, fuera de la vista, para el teclado
+            y el lector de pantalla; el foco se pinta en la fila, porque la casilla no se ve.
+          -->
+          <label
+            class="-mx-2 flex min-h-[3.5rem] items-center px-2 py-1 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:-outline-offset-2 has-[input:focus-visible]:outline-accent"
+            [class.cursor-pointer]="editable() && !asignacion.isPending()"
+            [class.bg-ink]="candidato.elegido"
+            [class.text-white]="candidato.elegido"
+            [attr.data-marcado]="candidato.elegido ? '' : null"
+          >
             <input
-              class="mt-1"
+              class="sr-only"
               type="checkbox"
               [checked]="candidato.elegido"
               [disabled]="!editable() || asignacion.isPending()"
               (change)="alternar(candidato.patron.id!)"
             />
-            <span>
-              <span class="block" [class.font-bold]="candidato.elegido">{{
-                candidato.patron.nombre
-              }}</span>
-              <span class="block text-sm text-neutral-700">
+            <span class="min-w-0">
+              <span class="block font-semibold">{{ candidato.patron.nombre }}</span>
+              <span
+                class="block text-sm"
+                [class.text-neutral-700]="!candidato.elegido"
+                [class.text-neutral-300]="candidato.elegido"
+              >
                 Serie {{ candidato.patron.serie }}
                 @if (candidato.patron.codigoInterno) {
                   · {{ candidato.patron.codigoInterno }}
