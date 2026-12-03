@@ -1298,3 +1298,22 @@ tipo, cuya ficha pasa a contar dos datos, y del formato de carga, que lo rechaza
 **Dos consecuencias para la documentación**: RF-22 lo pide entre las características técnicas de la hoja de vida,
 y RF-45, la cotización prevista, lo habría usado como precio de partida. Las dos quedan anotadas como desviación
 en el wiki de `Documentation/`.
+
+## Retoques de las pantallas de la orden (2026-12-03)
+
+Pedidos por el usuario, sin tocar el backend:
+
+- **Añadir equipos**: la barra de «Añadir» y «Volver a la orden» queda **fija al pie de la ventana**, con el
+  fondo de la página para que no se lea lo de debajo; un **buscador de áreas** arriba filtra por nombre sin
+  tildes ni mayúsculas, y **solo esconde**: lo marcado en un área oculta sigue contando; y el botón vacío dice
+  «Marque los equipos».
+- **Ficha de la orden**: una **lupa** a la derecha de la explicación de los reportes despliega un buscador
+  por área o por tipo, marca, serie y hoja de vida. Desplegado recibe el foco y cerrarlo lo vacía; el avance
+  sigue contando la orden entera.
+- **Patrones de la orden**: elegir uno **oscurece la fila entera**, como al añadir equipos, con la casilla
+  fuera de la vista para el teclado.
+
+**Una trampa de Tailwind que apareció con la lupa**: una clase fija como `bg-white` gana a una condicional
+`[class.bg-ink]`, porque las dos tocan la misma propiedad y decide el orden de la hoja de estilos, no el del
+atributo. La lupa abierta salía blanca sobre blanco. Cuando dos estados cambian la misma propiedad, van los
+dos en un `[class]` con una condición, nunca uno fijo y otro condicional.

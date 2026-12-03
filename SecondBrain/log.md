@@ -3364,3 +3364,11 @@ un esquema viejo conservan la columna, y las dos que siembran el viejo y el de h
 [[migracion-equipment-hallazgos]]; en el wiki de la documentación, RF-22 y RF-45 quedan como desviación.
 
 **1901** pruebas en el backend, **172** clases, cero fallos; **999** en el frontend, cero fallos.
+
+## [2026-12-03] ingest | Retoques de las pantallas de la orden
+
+La barra de añadir equipos fija al pie, el buscador de áreas, el botón «Marque los equipos», la lupa que busca
+en los equipos de la orden y la fila oscura al elegir patrones, pedidos por el usuario. Tocada
+[[decisiones-tecnicas-malphasos]], con la trampa de Tailwind de una clase fija contra una condicional.
+
+**1011** pruebas en el frontend, cero fallos; el backend no cambió.
