@@ -37,8 +37,8 @@ import { PatronesDeLaVisita } from '../patrones/patrones-de-la-visita';
  * alterarlo—, así que el selector solo se ve con ella.
  *
  * <p><b>Rehecha el 2026-10-11 con el rediseño</b> —la maqueta «A-Orden»—: cabecera con la línea de
- * estado, los equipos agrupados por área con su avance, y a un lado los datos, el ingeniero y los
- * supervisores del cliente —hasta V53, los encargados del sitio—. Cada equipo del alcance llega como
+ * estado, los equipos agrupados por área con su avance, y a un lado los datos, el ingeniero y el
+ * supervisor de la orden —hasta V63, todos los del cliente; hasta V53, los encargados del sitio—. Cada equipo del alcance llega como
  * identificador, y lo que se sabe de él —tipo, modelo, hoja de vida, serie y área— sale del listado de
  * equipos pedido por esos identificadores, en una petición. Hasta ese día se cruzaba la lista entera de equipos con una petición por área.
  *
@@ -348,8 +348,62 @@ export class DetalleOrden {
     }));
   });
 
+  /**
+   * El supervisor de la orden (V63, 2026-12-03): el único que la aprueba y el que imprime su informe, y no
+   * todos los del cliente. El nombre viene con la orden; el cargo, con el cliente, si se puede leer.
+   */
+  protected readonly supervisorDeLaOrden = computed(() => {
+    const orden = this.orden.data();
+
+    if (!orden?.idSupervisor) {
+      return null;
+    }
+
+    const delCliente = this.supervisoresDelCliente().find((s) => s.id === orden.idSupervisor);
+
+    return {
+      id: orden.idSupervisor,
+      nombre: orden.nombreSupervisor ?? delCliente?.nombre ?? 'Nombre no disponible',
+      cargo: delCliente?.cargo ?? null,
+    };
+  });
+
+  /**
+   * Se cambia mientras la orden no esté ejecutada, y una ejecutada sin supervisor lo recibe una vez —la
+   * misma regla del servidor—. Y solo si hay a quién más poner.
+   */
+  protected readonly puedeCambiarSupervisor = computed(() => {
+    const orden = this.orden.data();
+    const actual = this.supervisorDeLaOrden();
+
+    return (
+      this.puedeEscribir() &&
+      !!orden?.estadoActivo &&
+      (orden.estadoEjecucion !== 'EJECUTADA' || !actual) &&
+      this.supervisoresDelCliente().some((s) => s.id !== actual?.id)
+    );
+  });
+
+  protected readonly cambiandoSupervisor = signal(false);
+  protected readonly supervisorElegido = new FormControl('', { nonNullable: true });
+  protected readonly encargo = this.api.encargarSupervisor();
+
+  protected encargar(): void {
+    const idSupervisor = this.supervisorElegido.value;
+
+    if (!idSupervisor) {
+      return;
+    }
+
+    this.encargo.mutate(
+      { id: this.id(), idSupervisor },
+      { onSuccess: () => this.cambiandoSupervisor.set(false) },
+    );
+  }
+
   protected readonly hayError = computed(
     () =>
+      this.encargo.isError() ||
       this.orden.isError() ||
       this.inicio.isError() ||
       this.ejecucion.isError() ||
@@ -361,7 +415,8 @@ export class DetalleOrden {
   );
   protected readonly mensajeDeError = computed(() =>
     traducirError(
-      this.orden.error() ??
+      this.encargo.error() ??
+        this.orden.error() ??
         this.inicio.error() ??
         this.ejecucion.error() ??
         this.anulacion.error() ??
@@ -385,9 +440,14 @@ export class DetalleOrden {
   /** Aprobar pide {@code work-order.approve}: el supervisor desde su cuenta, el ingeniero o el administrador en sitio. */
   protected readonly aprueba = computed(() => this.sesion.puede('work-order.approve'));
 
-  /** Si quien tiene la sesión es supervisor de este cliente: entonces aprueba con su firma guardada. */
-  protected readonly soySupervisor = computed(() =>
-    this.supervisoresDelCliente().some((s) => !!s.id && s.id === this.sesion.identificador()),
+  /**
+   * Si quien tiene la sesión es el supervisor de la orden: entonces aprueba con su firma guardada. Otro
+   * supervisor del mismo cliente no la aprueba (V63).
+   */
+  protected readonly soySupervisor = computed(
+    () =>
+      !!this.supervisorDeLaOrden() &&
+      this.supervisorDeLaOrden()?.id === this.sesion.identificador(),
   );
 
   /**
@@ -403,7 +463,6 @@ export class DetalleOrden {
   protected readonly aprobacionDesdeMiCuenta = this.api.aprobarDesdeMiCuenta();
   protected readonly firmaDelRecibido = this.reporteApi.firmarRecibido();
 
-  protected readonly supervisorQueAprueba = new FormControl('', { nonNullable: true });
   protected readonly tambienRecibe = new FormControl(false, { nonNullable: true });
   protected readonly trazoDeAprobacion = signal<string | null>(null);
   protected readonly faltaParaAprobar = signal('');
@@ -438,7 +497,11 @@ export class DetalleOrden {
       return null;
     }
 
-    const supervisor = this.supervisoresDelCliente().find((s) => s.id === aprobacion.idSupervisor);
+    const supervisor =
+      this.supervisoresDelCliente().find((s) => s.id === aprobacion.idSupervisor) ??
+      (this.supervisorDeLaOrden()?.id === aprobacion.idSupervisor
+        ? this.supervisorDeLaOrden()
+        : null);
 
     return {
       quien: supervisor?.nombre ?? 'el supervisor del cliente',
@@ -458,11 +521,12 @@ export class DetalleOrden {
    * orden queda aprobada y el aviso de error lo dice; el recibido se firma después desde cada reporte.
    */
   protected aprobarEnSitio(): void {
-    const idSupervisor = this.supervisorQueAprueba.value;
+    // Aprueba el supervisor de la orden, y solo él (V63): no se elige aquí.
+    const idSupervisor = this.supervisorDeLaOrden()?.id;
     const imagen = this.trazoDeAprobacion();
 
     if (!idSupervisor) {
-      this.faltaParaAprobar.set('Elija qué supervisor aprueba.');
+      this.faltaParaAprobar.set('La orden no tiene supervisor: escójalo antes de aprobarla.');
       return;
     }
     if (!imagen) {

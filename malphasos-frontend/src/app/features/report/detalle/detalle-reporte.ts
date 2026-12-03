@@ -392,20 +392,27 @@ export class DetalleReporte {
   });
 
   /**
-   * Quienes supervisan al cliente de la orden, por nombre: quien revisa y aprueba este servicio (V53,
-   * 2026-11-01). Hasta entonces era el encargado de la sede, que salió con los encargados.
+   * El supervisor de la orden, por nombre: quien revisa y aprueba este servicio y el que imprime el informe
+   * (V63, 2026-12-03). Hasta entonces salían todos los del cliente unidos por «·»; hasta V53, el encargado
+   * de la sede.
    */
-  protected readonly supervisores = computed(() => {
-    const idCliente = this.orden.data()?.idCliente;
-    const cliente = (this.clientes.data() ?? []).find((c) => c.id === idCliente);
+  protected readonly supervisor = computed(() => {
+    const orden = this.orden.data();
 
-    return (cliente?.supervisores ?? [])
-      .filter((supervisor) => !!supervisor.idPersona)
-      .map((supervisor) => supervisor.nombre ?? 'No disponible')
-      .join(' · ');
+    return orden?.idSupervisor ? (orden.nombreSupervisor ?? 'No disponible') : '';
   });
 
-  /** Los mismos, con su identificador y su cargo, para elegir quién recibe en la entrega (V55). */
+  /** Si el cliente tiene supervisores, para decir que falta escoger el de la orden y no que no hay. */
+  protected readonly clienteConSupervisores = computed(() => {
+    const idCliente = this.orden.data()?.idCliente;
+
+    return !!(this.clientes.data() ?? []).find((c) => c.id === idCliente)?.supervisores?.length;
+  });
+
+  /**
+   * Todos los supervisores del cliente, con su identificador y su cargo, para elegir quién recibe en la
+   * entrega (V55): recibe quien esté, no solo el de la orden.
+   */
   protected readonly supervisoresQueReciben = computed<SupervisorQueRecibe[]>(() => {
     const idCliente = this.orden.data()?.idCliente;
     const cliente = (this.clientes.data() ?? []).find((c) => c.id === idCliente);

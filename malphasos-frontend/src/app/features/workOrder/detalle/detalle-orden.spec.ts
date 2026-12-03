@@ -452,16 +452,75 @@ describe('Ficha de una orden de trabajo', () => {
     });
   });
 
-  describe('Los supervisores del cliente (V53)', () => {
-    it('con client.read enseña quién supervisa al cliente, con su cargo', async () => {
+  describe('El supervisor de la orden (V63, 2026-12-03)', () => {
+    const seccion = () => raiz().querySelector('section[aria-labelledby="supervisor"]');
+    /** El cliente de las pruebas con una segunda supervisora. */
+    const conDos = [
+      {
+        ...CLIENTES[0],
+        supervisores: [
+          ...CLIENTES[0].supervisores,
+          { idPersona: 'p9', nombre: 'Marta Gil', cargo: 'Jefa de enfermería' },
+        ],
+      },
+    ];
+
+    async function abrirConDos(laOrden: object): Promise<void> {
       TestBed.resetTestingModule();
       montar([...TODAS, 'client.read']);
-      await abrir();
+      fixture.detectChanges();
+      await responderA(fixture, http, URL, laOrden);
+      http.match(URL_CLIENTES).forEach((p) => p.flush(conDos));
+      await asentar(fixture);
+      http.match(() => true).forEach((p) => p.flush([]));
+      await asentar(fixture);
+    }
 
-      const seccion = raiz().querySelector('section[aria-labelledby="supervisores"]')!;
-      expect(seccion.textContent).toContain('Luis Peña');
-      expect(seccion.textContent).toContain('Ingeniero biomédico');
-      expect(texto()).not.toContain('Encargados del sitio');
+    it('enseña solo el de la orden, con su cargo, y no a los demás del cliente', async () => {
+      await abrirConDos(orden({ idSupervisor: 'p2' }));
+
+      expect(seccion()?.textContent).toContain('Supervisor del cliente');
+      expect(seccion()?.querySelectorAll('[data-supervisor]')).toHaveLength(1);
+      expect(seccion()?.textContent).toContain('Luis Peña');
+      expect(seccion()?.textContent).toContain('Ingeniero biomédico');
+      expect(seccion()?.textContent).not.toContain('Marta Gil');
+    });
+
+    it('sin escoger entre varios, lo dice; y escogerlo manda quién a la orden', async () => {
+      await abrirConDos(orden());
+
+      expect(seccion()?.querySelector('[data-sin-supervisor]')?.textContent).toContain(
+        'tiene 2 supervisores',
+      );
+      seccion()!.querySelector<HTMLButtonElement>('[data-cambiar-supervisor]')!.click();
+      fixture.detectChanges();
+      const select = raiz().querySelector<HTMLSelectElement>('#supervisorDeLaOrden')!;
+      select.value = 'p9';
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      raiz().querySelector<HTMLButtonElement>('[data-guardar-supervisor]')!.click();
+      await asentar(fixture);
+
+      const peticion = http.expectOne({ method: 'PATCH', url: `${URL}/supervisor/p9` });
+      peticion.flush(orden({ idSupervisor: 'p9' }));
+      await asentar(fixture);
+      http.match(() => true).forEach((p) => p.flush([]));
+      await asentar(fixture);
+    });
+
+    it('una ejecutada que ya lo tiene no ofrece cambiarlo: sus informes ya lo imprimieron', async () => {
+      await abrirConDos(orden({ idSupervisor: 'p2', estadoEjecucion: 'EJECUTADA' }));
+
+      expect(seccion()?.textContent).toContain('Luis Peña');
+      expect(seccion()?.querySelector('[data-cambiar-supervisor]')).toBeNull();
+    });
+
+    it('con un solo supervisor que ya es el suyo, no hay a quién cambiarlo', async () => {
+      TestBed.resetTestingModule();
+      montar([...TODAS, 'client.read']);
+      await abrir(orden({ idSupervisor: 'p2' }));
+
+      expect(seccion()?.querySelector('[data-cambiar-supervisor]')).toBeNull();
     });
 
     it('sin supervisores lo dice: nadie podría aprobar la orden', async () => {
@@ -474,15 +533,13 @@ describe('Ficha de una orden de trabajo', () => {
       http.match(() => true).forEach((p) => p.flush([]));
       await asentar(fixture);
 
-      expect(
-        raiz().querySelector('section[aria-labelledby="supervisores"]')?.textContent,
-      ).toContain('nadie puede aprobar esta orden');
+      expect(seccion()?.textContent).toContain('nadie puede aprobar esta orden');
     });
 
-    it('sin client.read no se ve la sección', async () => {
+    it('sin client.read y sin supervisor en la orden no se ve la sección', async () => {
       await abrir();
 
-      expect(raiz().querySelector('section[aria-labelledby="supervisores"]')).toBeNull();
+      expect(seccion()).toBeNull();
     });
   });
 
@@ -492,19 +549,13 @@ describe('Ficha de una orden de trabajo', () => {
     const ejecutada = () =>
       orden({
         estadoEjecucion: 'EJECUTADA',
+        idSupervisor: SUPERVISOR,
         equipos: [{ idEquipoCliente: ID_EQUIPO, idReporteServicio: ID_REPORTE }],
       });
     const bloque = () => raiz().querySelector('[data-aprobacion]');
 
     function dibujar(): void {
       fixture.debugElement.query(By.directive(LienzoDeFirma)).componentInstance.cambio.emit(PNG);
-      fixture.detectChanges();
-    }
-
-    function elegirSupervisor(id: string): void {
-      const select = raiz().querySelector<HTMLSelectElement>('#supervisorQueAprueba')!;
-      select.value = id;
-      select.dispatchEvent(new Event('change'));
       fixture.detectChanges();
     }
 
@@ -517,26 +568,36 @@ describe('Ficha de una orden de trabajo', () => {
       expect(http.match(`${URL}/approval`)).toHaveLength(0);
     });
 
-    it('ejecutada y sin aprobar: por aprobar, con «Firmar aquí» para quien registra en sitio', async () => {
+    it('ejecutada y sin aprobar: por aprobar, con «Firmar aquí» para el supervisor de la orden, sin elegir quién', async () => {
       TestBed.resetTestingModule();
       montar([...TODAS, 'client.read', 'work-order.approve']);
       await abrir(ejecutada());
 
-      expect(bloque()?.textContent).toContain('Por aprobar');
+      expect(bloque()?.textContent?.replace(/\s+/g, ' ')).toContain(
+        'la revisa y la aprueba Luis Peña',
+      );
       expect(raiz().querySelector('[data-aprobar-en-sitio]')).not.toBeNull();
+      expect(raiz().querySelector('[data-quien-aprueba]')?.textContent).toContain('Luis Peña');
+      expect(raiz().querySelector('#supervisorQueAprueba')).toBeNull();
       expect(raiz().querySelector('[data-aprobar-con-mi-firma]')).toBeNull();
     });
 
-    it('sin elegir supervisor o sin firma no se aprueba, y dice qué falta', async () => {
+    it('una ejecutada sin supervisor no ofrece firmar: hay que escogerlo antes (V63)', async () => {
+      TestBed.resetTestingModule();
+      montar([...TODAS, 'client.read', 'work-order.approve']);
+      await abrir(orden({ estadoEjecucion: 'EJECUTADA' }));
+
+      expect(raiz().querySelector('[data-aprobar-en-sitio]')).toBeNull();
+      expect(bloque()?.querySelector('[data-aprobar-sin-supervisor]')?.textContent).toContain(
+        'escójalo arriba',
+      );
+    });
+
+    it('sin firma no se aprueba, y dice qué falta', async () => {
       TestBed.resetTestingModule();
       montar([...TODAS, 'client.read', 'work-order.approve']);
       await abrir(ejecutada());
 
-      raiz().querySelector<HTMLButtonElement>('[data-boton-aprobar]')!.click();
-      fixture.detectChanges();
-      expect(bloque()?.textContent).toContain('Elija qué supervisor aprueba');
-
-      elegirSupervisor(SUPERVISOR);
       raiz().querySelector<HTMLButtonElement>('[data-boton-aprobar]')!.click();
       await asentar(fixture);
       const aprobaciones = http.match((r) => r.method === 'POST' && r.url.endsWith('/approval'));
@@ -552,7 +613,6 @@ describe('Ficha de una orden de trabajo', () => {
       TestBed.resetTestingModule();
       montar([...TODAS, 'client.read', 'work-order.approve']);
       await abrir(ejecutada(), [reporte({ estado: 'FINALIZADO' })]);
-      elegirSupervisor(SUPERVISOR);
       dibujar();
 
       raiz().querySelector<HTMLButtonElement>('[data-boton-aprobar]')!.click();
@@ -574,7 +634,6 @@ describe('Ficha de una orden de trabajo', () => {
       TestBed.resetTestingModule();
       montar([...TODAS, 'client.read', 'work-order.approve']);
       await abrir(ejecutada(), [reporte({ estado: 'FINALIZADO' })]);
-      elegirSupervisor(SUPERVISOR);
       dibujar();
       raiz().querySelector<HTMLInputElement>('[data-tambien-recibe]')!.click();
       fixture.detectChanges();
@@ -624,6 +683,30 @@ describe('Ficha de una orden de trabajo', () => {
         .match(() => true)
         .forEach((p) => p.flush(null, { status: 204, statusText: 'No Content' }));
       await asentar(fixture);
+    });
+
+    it('otro supervisor del mismo cliente no la aprueba desde su cuenta: es de otro (V63)', async () => {
+      TestBed.resetTestingModule();
+      montar([...TODAS, 'client.read', 'work-order.approve'], 'p9');
+      fixture.detectChanges();
+      await responderA(fixture, http, URL, ejecutada());
+      // p9 también supervisa al cliente, pero la orden es de p2.
+      http.match(URL_CLIENTES).forEach((p) =>
+        p.flush([
+          {
+            ...CLIENTES[0],
+            supervisores: [...CLIENTES[0].supervisores, { idPersona: 'p9', nombre: 'Marta Gil' }],
+          },
+        ]),
+      );
+      await asentar(fixture);
+      http
+        .match(() => true)
+        .forEach((p) => p.flush(null, { status: 204, statusText: 'No Content' }));
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-aprobar-con-mi-firma]')).toBeNull();
+      expect(raiz().querySelector('[data-quien-aprueba]')?.textContent).toContain('Luis Peña');
     });
 
     describe('el supervisor, desde su cuenta (2026-11-02)', () => {
