@@ -28,6 +28,11 @@ public record WorkOrderResponse(
         @Schema(description = "El nombre del ingeniero, para que quien lee la orden lo nombre sin leer "
                 + "personas (2026-11-02); nulo sin ingeniero")
         String nombreIngeniero,
+        @Schema(description = "El supervisor del cliente que responde por la orden y la aprueba (V63); nulo si "
+                + "el cliente no tiene o aun no se ha escogido entre varios")
+        UUID idSupervisor,
+        @Schema(description = "Su nombre; nulo sin supervisor")
+        String nombreSupervisor,
         List<WorkOrderEquipmentResponse> equipos,
         boolean estadoActivo,
         @Schema(description = "Lo que la orden era al ejecutarse (V49). Nulo mientras no se ha ejecutado")

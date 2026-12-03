@@ -67,16 +67,22 @@ class ReportDocumentComposerTest {
     private final ServiceReport reporte = ServiceReport.open(ORDEN, EQUIPO);
 
     private static WorkOrder orden(UUID ingeniero) {
+        return orden(ingeniero, null);
+    }
+
+    private static final UUID SUPERVISORA = UUID.randomUUID();
+
+    private static WorkOrder orden(UUID ingeniero, UUID supervisor) {
         return WorkOrder.rehydrate(ORDEN, UUID.randomUUID(), UUID.randomUUID(), LocalDate.of(2026, 10, 1),
                 Periodicity.TRIMESTRAL, ServiceType.CORRECTIVO, true, ExecutionState.EN_EJECUCION, ingeniero,
-                true);
+                supervisor, true, null, false);
     }
 
     private static LifeSheet hoja() {
         return new LifeSheet(
                 new LifeSheet.Identificacion(EQUIPO, "HV-CDN-0007", "SN-77", "INV-1", "BAS-3", null, null, null,
                         "Clínica del Norte", "900.111.222-3", "Sede Norte", "Calle 1", "Ciudad", "Urgencias", true,
-                        List.of("Ana Encargada"), List.of("601 1"), List.of("c@n.example"), null),
+                        List.of("Ana Encargada", "Beatriz Supervisora"), List.of("601 1"), List.of("c@n.example"), null),
                 new LifeSheet.Tecnica("Báscula", null, "Electrónica", null, "Pesar pacientes", null, "Kern",
                         "MS-200", null,
                         new TechnicalSheet(RiskClass.IIA, null, "AC", new BigDecimal("110"), 20, new BigDecimal("0.5"), 60),
@@ -107,10 +113,21 @@ class ReportDocumentComposerTest {
     }
 
     @Test
+    @DisplayName("una orden sin supervisor no imprime ninguno: no los de todo el cliente (V63)")
+    void sinSupervisor() {
+        when(workOrderServicePort.findById(ORDEN, ReadScope.unrestricted())).thenReturn(orden(null, null));
+        when(serviceCompanyServicePort.find()).thenReturn(Optional.empty());
+
+        assertThat(composer.compose(reporte, tipo()).documento().cliente().responsables()).isEmpty();
+    }
+
+    @Test
     @DisplayName("copia la orden, el cliente, el equipo con su ficha, la verificación del tipo, la empresa y el ingeniero")
     void todo() {
-        when(workOrderServicePort.findById(ORDEN, ReadScope.unrestricted())).thenReturn(orden(INGENIERO));
+        when(workOrderServicePort.findById(ORDEN, ReadScope.unrestricted())).thenReturn(orden(INGENIERO, SUPERVISORA));
         when(personCommunicationPort.findById(INGENIERO)).thenReturn(ingeniero());
+        when(personCommunicationPort.findById(SUPERVISORA)).thenReturn(new PersonCommunicationResponse(SUPERVISORA,
+                "2", "Ana", null, "Encargada", null, null, true, List.of(), List.of()));
         when(personSignatureServicePort.find(INGENIERO)).thenReturn(Optional.empty());
         CompanyLogo logo = CompanyLogo.of(PNG);
         ServiceCompany empresa = ServiceCompany.rehydrate(UUID.randomUUID(),
@@ -129,6 +146,7 @@ class ReportDocumentComposerTest {
         assertThat(documento.orden()).isEqualTo(new ReportDocument.Orden(
                 orden(INGENIERO).numero(), "CORRECTIVO", true, "TRIMESTRAL", LocalDate.of(2026, 10, 1)));
         assertThat(documento.cliente()).isEqualTo(new ReportDocument.Cliente("Clínica del Norte", "900.111.222-3",
+                // De los dos que supervisan al cliente, solo el de la orden (V63).
                 "Sede Norte", "Calle 1", "Ciudad", "Urgencias", List.of("Ana Encargada"), List.of("601 1"),
                 List.of("c@n.example")));
         assertThat(documento.equipo()).isEqualTo(new ReportDocument.Equipo("Báscula", "Kern", "MS-200", "SN-77",

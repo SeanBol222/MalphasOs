@@ -5,6 +5,7 @@ import com.malphasos.malphasos.client.infrastructure.input.security.ReadScopeRes
 import com.malphasos.malphasos.shared.application.model.ReadScope;
 import com.malphasos.malphasos.workorder.application.services.workOrder.commands.AddEquipmentToWorkOrderCommand;
 import com.malphasos.malphasos.workorder.application.services.workOrder.commands.AssignWorkOrderCommand;
+import com.malphasos.malphasos.workorder.application.services.workOrder.commands.EntrustWorkOrderCommand;
 import com.malphasos.malphasos.workorder.application.services.workOrder.commands.CancelWorkOrderCommand;
 import com.malphasos.malphasos.workorder.application.services.workOrder.commands.ExecuteWorkOrderCommand;
 import com.malphasos.malphasos.workorder.application.services.workOrder.commands.RemoveEquipmentFromWorkOrderCommand;
@@ -152,7 +153,8 @@ public class WorkOrderRestAdapter {
                         request.fechaMantenimiento(),
                         request.periodicidad(),
                         request.tipoServicio(),
-                        Boolean.TRUE.equals(request.garantia()))));
+                        Boolean.TRUE.equals(request.garantia()),
+                        request.idSupervisor())));
 
         return ResponseEntity.status(HttpStatus.CREATED).body(creada);
     }
@@ -191,8 +193,18 @@ public class WorkOrderRestAdapter {
                 workOrderServicePort.assign(new AssignWorkOrderCommand(id, idIngeniero)));
     }
 
+    @Operation(summary = "Dejar la orden a cargo de un supervisor del cliente",
+            description = "La persona debe supervisar hoy al cliente de la orden (V63). Se cambia mientras la "
+                    + "orden no este ejecutada; una ejecutada sin supervisor lo recibe una vez.")
+    @PreAuthorize("hasAuthority('work-order.write')")
+    @PatchMapping("/{id}/supervisor/{idSupervisor}")
+    public WorkOrderResponse entrust(@PathVariable UUID id, @PathVariable UUID idSupervisor) {
+        return responder(workOrderServicePort.entrust(new EntrustWorkOrderCommand(id, idSupervisor)));
+    }
+
     @Operation(summary = "Arrancar el trabajo",
-            description = "Exige ingeniero asignado y al menos un equipo en la orden.")
+            description = "Exige ingeniero asignado, al menos un equipo en la orden y, si el cliente tiene "
+                    + "supervisores, el de la orden.")
     @PreAuthorize("hasAuthority('work-order.write')")
     @PatchMapping("/{id}/start")
     public WorkOrderResponse start(@PathVariable UUID id) {

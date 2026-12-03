@@ -127,8 +127,11 @@
             Supervisor del cliente
           </dt>
           <dd class="font-semibold" data-supervisor>
-            @if (supervisores()) {
-              {{ supervisores() }}
+            <!-- El de la orden y no todos los del cliente (V63, 2026-12-03). -->
+            @if (supervisor()) {
+              {{ supervisor() }}
+            } @else if (clienteConSupervisores()) {
+              <span class="font-normal text-neutral-700">Sin escoger en la orden</span>
             } @else {
               <span class="font-normal text-neutral-700">El cliente no tiene supervisor</span>
             }

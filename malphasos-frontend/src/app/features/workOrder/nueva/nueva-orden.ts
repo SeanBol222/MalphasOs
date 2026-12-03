@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   input,
+  signal,
   untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -65,6 +66,7 @@ export class NuevaOrden {
     periodicidad: ['MENSUAL' as (typeof PERIODICIDADES)[number], Validators.required],
     tipoServicio: ['PREVENTIVO' as (typeof TIPOS_DE_SERVICIO)[number], Validators.required],
     garantia: [false],
+    idSupervisor: [''],
   });
 
   /** Los formularios reactivos no son senales; sin esto, la sede no se recargaria al cambiar de cliente. */
@@ -89,6 +91,26 @@ export class NuevaOrden {
       .filter((cliente) => !!cliente.id && !!cliente.razonSocial)
       .map((cliente) => ({ id: cliente.id!, etiqueta: cliente.razonSocial! })),
   );
+
+  /**
+   * Los supervisores del cliente elegido (V63, 2026-12-03): con uno, la orden lo lleva sin preguntar; con
+   * varios, se escoge el que la revisa y la aprueba, porque el servidor no toma uno por su cuenta.
+   */
+  protected readonly supervisoresDelCliente = computed(() => {
+    const idCliente = this.valores().idCliente;
+    const cliente = (this.clientes.data() ?? []).find((c) => c.id === idCliente);
+
+    return (cliente?.supervisores ?? []).map(({ idPersona, nombre, cargo }) => ({
+      id: idPersona ?? '',
+      nombre: nombre ?? 'Nombre no disponible',
+      cargo: cargo ?? null,
+    }));
+  });
+
+  protected readonly hayQueEscogerSupervisor = computed(
+    () => this.supervisoresDelCliente().length > 1,
+  );
+  protected readonly faltaSupervisor = signal(false);
 
   protected readonly sedesAbiertas = computed(() =>
     (this.sedes.data() ?? []).filter((sede) => sede.estadoActivo),
@@ -118,9 +140,11 @@ export class NuevaOrden {
     if (cliente !== this.clienteAnterior) {
       this.clienteAnterior = cliente;
 
-      if (this.formulario.getRawValue().idSede) {
-        this.formulario.patchValue({ idSede: '' });
+      // El supervisor escogido es del cliente anterior: con otro, no vale.
+      if (this.formulario.getRawValue().idSede || this.formulario.getRawValue().idSupervisor) {
+        this.formulario.patchValue({ idSede: '', idSupervisor: '' });
       }
+      this.faltaSupervisor.set(false);
     }
   });
 
@@ -162,19 +186,24 @@ export class NuevaOrden {
   private clienteAnterior = '';
 
   protected enviar(): void {
-    if (this.formulario.invalid) {
+    const sinSupervisor =
+      this.hayQueEscogerSupervisor() && !this.formulario.getRawValue().idSupervisor;
+    this.faltaSupervisor.set(sinSupervisor);
+
+    if (this.formulario.invalid || sinSupervisor) {
       this.formulario.markAllAsTouched();
 
       return;
     }
 
-    const valores = this.formulario.getRawValue();
+    const { idSupervisor, ...valores } = this.formulario.getRawValue();
     // Marcada y luego cambiado el tipo, la casilla se esconde pero conserva su valor: el servidor
     // rechazaría la garantía de un preventivo, así que solo viaja con un correctivo.
     const garantia = valores.tipoServicio === 'CORRECTIVO' && valores.garantia;
 
     this.alta.mutate(
-      { ...valores, garantia },
+      // Sin escoger viaja vacío: con un solo supervisor, el servidor pone ese.
+      { ...valores, garantia, idSupervisor: idSupervisor || undefined },
       {
         // A la ficha y no al listado: lo siguiente es anadirle los equipos, y estan ahi.
         onSuccess: (orden) => void this.router.navigate(['/ordenes', orden.id]),

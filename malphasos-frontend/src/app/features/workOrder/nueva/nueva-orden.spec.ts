@@ -126,6 +126,54 @@ describe('Programar una orden de trabajo', () => {
     await asentar(fixture);
   });
 
+  describe('El supervisor del cliente (V63, 2026-12-03)', () => {
+    const CON_DOS = [
+      {
+        ...CLIENTES[0],
+        supervisores: [
+          ...CLIENTES[0].supervisores,
+          { idPersona: 'p9', nombre: 'Marta Gil', cargo: 'Jefa de enfermería' },
+        ],
+      },
+    ];
+
+    async function llenarConDos(): Promise<void> {
+      fixture.detectChanges();
+      await responderA(fixture, http, URL_CLIENTES, CON_DOS);
+      await elegirClienteYSede();
+      escribir('fechaMantenimiento', '2026-11-20');
+    }
+
+    it('con uno, lo dice y no pregunta: el servidor lo pone', async () => {
+      await abrir();
+      await elegirClienteYSede();
+
+      expect(raiz().querySelector('[data-supervisor-unico]')?.textContent).toContain('Luis Peña');
+      expect(raiz().querySelector('#idSupervisor')).toBeNull();
+    });
+
+    it('con varios, sin escoger no llega al servidor y dice qué falta', async () => {
+      await llenarConDos();
+      await enviar();
+
+      http.expectNone({ method: 'POST', url: URL_ORDENES });
+      expect(texto()).toContain('elija el de esta orden');
+    });
+
+    it('con varios, el escogido viaja con la orden', async () => {
+      await llenarConDos();
+      escribir('idSupervisor', 'p9');
+      await enviar();
+
+      const alta = http.expectOne({ method: 'POST', url: URL_ORDENES });
+      expect(alta.request.body.idSupervisor).toBe('p9');
+      alta.flush({ id: ID_ORDEN });
+      await asentar(fixture);
+      http.match(() => true).forEach((p) => p.flush([]));
+      await asentar(fixture);
+    });
+  });
+
   it('la garantía solo se ofrece para un correctivo, y viaja marcada', async () => {
     // Decidido el 2026-10-16: es una marca del correctivo, no un tipo de servicio.
     await abrir();

@@ -35,7 +35,10 @@ public enum WorkOrderErrorCatalog {
     NOT_SUPERVISOR_OF_CLIENT("ERR_WORK_ORDER_012", "That person does not supervise the client of this work order"),
     NO_SAVED_SIGNATURE("ERR_WORK_ORDER_013", "No saved signature to approve with"),
     // Los patrones de la orden (V60): uno pedido que el catalogo no tiene.
-    REFERENCE_STANDARD_NOT_FOUND("ERR_WORK_ORDER_014", "Reference standard not found");
+    REFERENCE_STANDARD_NOT_FOUND("ERR_WORK_ORDER_014", "Reference standard not found"),
+    // El supervisor de la orden (V63): solo aprueba el suyo, y sin el no se empieza ni se aprueba.
+    NOT_WORK_ORDER_SUPERVISOR("ERR_WORK_ORDER_015", "Only the supervisor of this work order approves it"),
+    WORK_ORDER_WITHOUT_SUPERVISOR("ERR_WORK_ORDER_016", "Work order has no client supervisor");
 
     private final String code;
     private final String message;

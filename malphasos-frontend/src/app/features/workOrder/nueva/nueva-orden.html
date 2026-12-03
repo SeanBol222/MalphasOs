@@ -66,6 +66,42 @@
     }
   </div>
 
+  <!--
+    El supervisor de la orden (V63, 2026-12-03): el que la revisa y la aprueba, y el que imprime su informe.
+    Con uno se pone solo y se dice; con varios, se escoge.
+  -->
+  @if (hayQueEscogerSupervisor()) {
+    <div class="mb-3">
+      <label class="block font-semibold" for="idSupervisor">
+        Supervisor del cliente <span class="text-accent-700" aria-hidden="true">*</span>
+      </label>
+      <select
+        id="idSupervisor"
+        class="campo mt-1 min-h-tactil w-full"
+        formControlName="idSupervisor"
+        aria-required="true"
+        [attr.aria-invalid]="faltaSupervisor() || null"
+      >
+        <option value="">Elija quién revisa y aprueba la orden</option>
+        @for (supervisor of supervisoresDelCliente(); track supervisor.id) {
+          <option [value]="supervisor.id">
+            {{ supervisor.nombre }}{{ supervisor.cargo ? ' · ' + supervisor.cargo : '' }}
+          </option>
+        }
+      </select>
+      @if (faltaSupervisor()) {
+        <p class="mt-1 font-semibold text-accent-700">
+          El cliente tiene varios supervisores: elija el de esta orden.
+        </p>
+      }
+    </div>
+  } @else if (supervisoresDelCliente().length === 1) {
+    <p class="mb-3 text-neutral-700" data-supervisor-unico>
+      Supervisor del cliente: <strong>{{ supervisoresDelCliente()[0].nombre }}</strong
+      >.
+    </p>
+  }
+
   <div class="mb-3">
     <label class="block font-semibold" for="fechaMantenimiento">
       Fecha del mantenimiento <span class="text-accent-700" aria-hidden="true">*</span>

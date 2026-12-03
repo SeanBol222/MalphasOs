@@ -101,8 +101,27 @@ class WorkOrderServiceTest {
     }
 
     private static Client unCliente(boolean activo) {
+        return unCliente(activo, new UUID[0]);
+    }
+
+    private static final UUID SUPERVISORA = UUID.randomUUID();
+    private static final UUID OTRA_SUPERVISORA = UUID.randomUUID();
+
+    /** Un cliente con estos supervisores nombrados (V63). */
+    private static Client unCliente(boolean activo, UUID... supervisores) {
         return Client.rehydrate(CLIENTE, "900123456", IdentificationType.NIT_JURIDICO, "Hospital", "CLI",
-                UUID.randomUUID(), activo, List.of(), List.of(), List.of());
+                UUID.randomUUID(), activo, List.of(), List.of(),
+                java.util.Arrays.stream(supervisores)
+                        .map(id -> new com.malphasos.malphasos.client.domain.client.ClientSupervisor(id, null))
+                        .toList());
+    }
+
+    /** Las personas nombradas son supervisoras activas, salvo que la prueba diga otra cosa. */
+    private void sonSupervisoras(UUID... ids) {
+        for (UUID id : ids) {
+            when(personCommunicationPort.findById(id)).thenReturn(new PersonCommunicationResponse(id, "2020202020",
+                    "Ada", null, "Lovelace", null, PersonType.SUPERVISOR, true, List.of(), List.of()));
+        }
     }
 
     private static Headquarter unaSede(UUID idCliente, boolean activa) {
@@ -158,6 +177,63 @@ class WorkOrderServiceTest {
             assertThat(creada.getIdCliente()).isEqualTo(CLIENTE);
             assertThat(creada.getIdSede()).isEqualTo(SEDE);
             verify(eventDispatcherPort).dispatch(any());
+        }
+
+        @Test
+        @DisplayName("con un solo supervisor, la orden lo lleva sin escogerlo (V63)")
+        void unSupervisorSePoneSolo() {
+            when(clientServicePort.findById(CLIENTE, ReadScope.unrestricted())).thenReturn(unCliente(true, SUPERVISORA));
+            when(headquarterServicePort.findById(SEDE, ReadScope.unrestricted())).thenReturn(unaSede(CLIENTE, true));
+            sonSupervisoras(SUPERVISORA);
+            elAlmacenGuardaYDevuelve();
+
+            assertThat(service.schedule(elComando()).getIdSupervisor()).isEqualTo(SUPERVISORA);
+        }
+
+        @Test
+        @DisplayName("con varios hay que escoger: no se toma uno por su cuenta (V63)")
+        void variosHayQueEscoger() {
+            when(clientServicePort.findById(CLIENTE, ReadScope.unrestricted()))
+                    .thenReturn(unCliente(true, SUPERVISORA, OTRA_SUPERVISORA));
+            when(headquarterServicePort.findById(SEDE, ReadScope.unrestricted())).thenReturn(unaSede(CLIENTE, true));
+            sonSupervisoras(SUPERVISORA, OTRA_SUPERVISORA);
+
+            assertThatThrownBy(() -> service.schedule(elComando()))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("2 supervisores");
+            verify(workOrderPersistencePort, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("con varios, la escogida es la de la orden")
+        void escogida() {
+            when(clientServicePort.findById(CLIENTE, ReadScope.unrestricted()))
+                    .thenReturn(unCliente(true, SUPERVISORA, OTRA_SUPERVISORA));
+            when(headquarterServicePort.findById(SEDE, ReadScope.unrestricted())).thenReturn(unaSede(CLIENTE, true));
+            sonSupervisoras(SUPERVISORA, OTRA_SUPERVISORA);
+            elAlmacenGuardaYDevuelve();
+
+            WorkOrder creada = service.schedule(new ScheduleWorkOrderCommand(
+                    CLIENTE, SEDE, MANANA, Periodicity.ANUAL, ServiceType.PREVENTIVO, false, OTRA_SUPERVISORA));
+
+            assertThat(creada.getIdSupervisor()).isEqualTo(OTRA_SUPERVISORA);
+        }
+
+        @Test
+        @DisplayName("no se escoge a quien no supervisa al cliente, ni a una supervisora dada de baja")
+        void escogidaAjena() {
+            when(clientServicePort.findById(CLIENTE, ReadScope.unrestricted())).thenReturn(unCliente(true, SUPERVISORA));
+            when(headquarterServicePort.findById(SEDE, ReadScope.unrestricted())).thenReturn(unaSede(CLIENTE, true));
+            when(personCommunicationPort.findById(SUPERVISORA)).thenReturn(new PersonCommunicationResponse(SUPERVISORA,
+                    "2020202020", "Ada", null, "Lovelace", null, PersonType.SUPERVISOR, false, List.of(), List.of()));
+
+            for (UUID quien : new UUID[] {OTRA_SUPERVISORA, SUPERVISORA}) {
+                assertThatThrownBy(() -> service.schedule(new ScheduleWorkOrderCommand(
+                                CLIENTE, SEDE, MANANA, Periodicity.ANUAL, ServiceType.PREVENTIVO, false, quien)))
+                        .isInstanceOf(IllegalArgumentException.class)
+                        .hasMessageContaining("no es un supervisor vigente");
+            }
+            verify(workOrderPersistencePort, never()).save(any());
         }
 
         @Test
@@ -412,10 +488,40 @@ class WorkOrderServiceTest {
     class AlEmpezar {
 
         private WorkOrder conIngeniero() {
+            return conIngeniero(SUPERVISORA);
+        }
+
+        private WorkOrder conIngeniero(UUID supervisor) {
             WorkOrder asignada = WorkOrder.rehydrate(orden.getId(), CLIENTE, SEDE, MANANA, Periodicity.ANUAL,
-                    ServiceType.PREVENTIVO, ExecutionState.CREADA, INGENIERO, true);
+                    ServiceType.PREVENTIVO, false, ExecutionState.CREADA, INGENIERO, supervisor, true, null, false);
             when(workOrderPersistencePort.findById(orden.getId())).thenReturn(Optional.of(asignada));
             return asignada;
+        }
+
+        @Test
+        @DisplayName("sin supervisor no empieza si el cliente tiene a quien poner (V63)")
+        void sinSupervisorNoEmpieza() {
+            conIngeniero(null);
+            when(clientServicePort.findById(CLIENTE, ReadScope.unrestricted()))
+                    .thenReturn(unCliente(true, SUPERVISORA, OTRA_SUPERVISORA));
+            sonSupervisoras(SUPERVISORA, OTRA_SUPERVISORA);
+
+            assertThatThrownBy(() -> service.start(new StartWorkOrderCommand(orden.getId())))
+                    .isInstanceOf(com.malphasos.malphasos.workorder.domain.exception.WorkOrderWithoutSupervisorException.class);
+            verify(workOrderPersistencePort, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("un cliente sin supervisores no tiene a quien poner, y la orden empieza sin el")
+        void clienteSinSupervisores() {
+            conIngeniero(null);
+            when(clientServicePort.findById(CLIENTE, ReadScope.unrestricted())).thenReturn(unCliente(true));
+            when(workOrderReportsPort.activeReports(orden.getId()))
+                    .thenReturn(List.of(new WorkOrderReportsPort.ActiveReport(UUID.randomUUID(), EQUIPO, "ABC123", false)));
+            elAlmacenGuardaYDevuelve();
+
+            assertThat(service.start(new StartWorkOrderCommand(orden.getId())).getEstadoEjecucion())
+                    .isEqualTo(ExecutionState.EN_EJECUCION);
         }
 
         @Test
@@ -438,6 +544,40 @@ class WorkOrderServiceTest {
 
             assertThatThrownBy(() -> service.start(new StartWorkOrderCommand(orden.getId())))
                     .isInstanceOf(WorkOrderWithoutEquipmentException.class);
+            verify(workOrderPersistencePort, never()).save(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("Al cambiar el supervisor (V63)")
+    class AlCambiarElSupervisor {
+
+        @Test
+        @DisplayName("queda a cargo de otra supervisora vigente del cliente")
+        void otraVigente() {
+            laOrdenExiste();
+            when(clientServicePort.findById(CLIENTE, ReadScope.unrestricted()))
+                    .thenReturn(unCliente(true, SUPERVISORA, OTRA_SUPERVISORA));
+            sonSupervisoras(SUPERVISORA, OTRA_SUPERVISORA);
+            elAlmacenGuardaYDevuelve();
+
+            WorkOrder cambiada = service.entrust(new com.malphasos.malphasos.workorder.application.services.workOrder
+                    .commands.EntrustWorkOrderCommand(orden.getId(), OTRA_SUPERVISORA));
+
+            assertThat(cambiada.getIdSupervisor()).isEqualTo(OTRA_SUPERVISORA);
+            verify(eventDispatcherPort).dispatch(any());
+        }
+
+        @Test
+        @DisplayName("no se pone a quien no supervisa al cliente")
+        void ajena() {
+            laOrdenExiste();
+            when(clientServicePort.findById(CLIENTE, ReadScope.unrestricted())).thenReturn(unCliente(true, SUPERVISORA));
+            sonSupervisoras(SUPERVISORA);
+
+            assertThatThrownBy(() -> service.entrust(new com.malphasos.malphasos.workorder.application.services
+                    .workOrder.commands.EntrustWorkOrderCommand(orden.getId(), OTRA_SUPERVISORA)))
+                    .isInstanceOf(IllegalArgumentException.class);
             verify(workOrderPersistencePort, never()).save(any());
         }
     }

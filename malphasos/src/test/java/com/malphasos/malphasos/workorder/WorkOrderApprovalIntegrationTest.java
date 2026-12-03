@@ -23,6 +23,8 @@ import com.malphasos.malphasos.workorder.application.services.workOrder.commands
 import com.malphasos.malphasos.workorder.domain.approval.WorkOrderApproval;
 import com.malphasos.malphasos.workorder.domain.exception.NoSavedSignatureException;
 import com.malphasos.malphasos.workorder.domain.exception.NotSupervisorOfClientException;
+import com.malphasos.malphasos.workorder.domain.exception.NotWorkOrderSupervisorException;
+import com.malphasos.malphasos.workorder.domain.exception.WorkOrderWithoutSupervisorException;
 import com.malphasos.malphasos.workorder.domain.workOrder.WorkOrder;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -167,6 +169,8 @@ class WorkOrderApprovalIntegrationTest {
         jdbcTemplate.update(
                 "INSERT INTO supervisor_cliente (k_identificador, k_id_cliente, n_cargo) VALUES (?, ?, 'Ingeniera biomédica')",
                 supervisor, cliente);
+        // El supervisor de la orden (V63): el único que la aprueba.
+        jdbcTemplate.update("UPDATE orden_trabajo SET k_id_supervisor = ? WHERE k_id_orden_trabajo = ?", supervisor, orden);
 
         return new Escenario(cliente, orden, reporte, supervisor, ingeniero);
     }
@@ -221,19 +225,40 @@ class WorkOrderApprovalIntegrationTest {
     }
 
     @Test
-    @DisplayName("solo aprueba un supervisor activo de ese cliente: ni el de otro, ni un relevado, ni un ingeniero")
+    @DisplayName("solo aprueba el supervisor de la orden: ni el de otro cliente, ni otro del mismo, ni un ingeniero (V63)")
     void soloSuSupervisor() {
         Escenario e = unaOrdenEjecutada();
         Escenario otro = unaOrdenEjecutada();
-        UUID relevado = unaPersona("SUPERVISOR");
-        jdbcTemplate.update(
-                "INSERT INTO supervisor_cliente (k_identificador, k_id_cliente, b_estado_activo) VALUES (?, ?, false)",
-                relevado, e.cliente());
+        UUID otroDelMismo = unaPersona("SUPERVISOR");
+        jdbcTemplate.update("INSERT INTO supervisor_cliente (k_identificador, k_id_cliente) VALUES (?, ?)",
+                otroDelMismo, e.cliente());
 
-        for (UUID quien : new UUID[] {otro.supervisor(), relevado, e.ingeniero()}) {
+        for (UUID quien : new UUID[] {otro.supervisor(), otroDelMismo, e.ingeniero()}) {
             assertThatThrownBy(() -> enSitio(e, quien, e.ingeniero()))
-                    .isInstanceOf(NotSupervisorOfClientException.class);
+                    .isInstanceOf(NotWorkOrderSupervisorException.class);
         }
+        assertThat(aprobaciones.findActive(e.orden(), ReadScope.unrestricted())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("el supervisor de la orden, si lo relevaron, ya no la aprueba")
+    void relevado() {
+        Escenario e = unaOrdenEjecutada();
+        jdbcTemplate.update("UPDATE supervisor_cliente SET b_estado_activo = false WHERE k_identificador = ?",
+                e.supervisor());
+
+        assertThatThrownBy(() -> enSitio(e, e.supervisor(), e.ingeniero()))
+                .isInstanceOf(NotSupervisorOfClientException.class);
+    }
+
+    @Test
+    @DisplayName("una orden sin supervisor no se aprueba hasta que se le escoja (V63)")
+    void sinSupervisor() {
+        Escenario e = unaOrdenEjecutada();
+        jdbcTemplate.update("UPDATE orden_trabajo SET k_id_supervisor = NULL WHERE k_id_orden_trabajo = ?", e.orden());
+
+        assertThatThrownBy(() -> enSitio(e, e.supervisor(), e.ingeniero()))
+                .isInstanceOf(WorkOrderWithoutSupervisorException.class);
         assertThat(aprobaciones.findActive(e.orden(), ReadScope.unrestricted())).isEmpty();
     }
 

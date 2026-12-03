@@ -169,6 +169,10 @@ aparatos, a uno se le quita la serie en el archivo y recibe la provisional.
   la instalación declara desde qué día se aprueba, `APP_APPROVAL_SINCE` —ver `DESPLIEGUE.md`—, y lo
   ejecutado antes no la espera. Si una orden del archivo se ejecutó después de ese día, sí saldrá: la
   fecha se elige posterior a la última orden de la carga.
+  **Su `supervisor` es opcional** (2026-12-03): el supervisor del cliente que respondió por ella, uno de
+  los `supervisores` de su cliente —si no, la carga se rechaza en ese campo—. Es el que imprimen sus
+  informes, y no todos los del cliente. Sin él, la orden queda sin supervisor y sus informes no imprimen
+  ninguno.
 - **Reportes**: entran **cerrados**, y MalphasOS los cierra como cualquier otro: compone y congela su
   documento con **el formato actual** y la firma guardada del ingeniero. El documento **no dice que es
   importado**: sale como cualquier reporte, con los recuadros de las firmas que falten vacíos.

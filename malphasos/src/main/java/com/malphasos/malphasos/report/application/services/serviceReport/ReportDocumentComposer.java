@@ -27,6 +27,7 @@ import com.malphasos.malphasos.shared.domain.image.DocumentImage;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderServicePort;
 import com.malphasos.malphasos.workorder.domain.workOrder.WorkOrder;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -104,7 +105,7 @@ public class ReportDocumentComposer {
         return new Composed(new ReportDocument(
                 ReportDocument.VERSION,
                 orden(orden),
-                cliente(hoja.identificacion()),
+                cliente(hoja.identificacion(), supervisorDe(orden)),
                 equipo(hoja.identificacion(), hoja.tecnica()),
                 catalogo.verificaciones(),
                 empresa.map(e -> empresa(e.getDatos(), serviceCompanyServicePort.cityName(e), logo)).orElse(null),
@@ -167,10 +168,22 @@ public class ReportDocumentComposer {
                 orden.getFechaMantenimiento());
     }
 
-    private static ReportDocument.Cliente cliente(LifeSheet.Identificacion identificacion) {
+    /**
+     * Quién responde por el equipo en el informe: el supervisor de la orden (V63, 2026-12-03), y no todos los
+     * del cliente, como sacaba la hoja de vida. Una lista para no cambiar la forma del documento, con uno o
+     * ninguno: ninguno si la orden no tiene, porque escoger aquí sería decidir algo que nadie decidió.
+     */
+    private List<String> supervisorDe(WorkOrder orden) {
+        return orden.getIdSupervisor() == null
+                ? List.of()
+                : List.of(personCommunicationPort.findById(orden.getIdSupervisor()).nombreCompleto());
+    }
+
+    private static ReportDocument.Cliente cliente(LifeSheet.Identificacion identificacion,
+            List<String> responsables) {
         return new ReportDocument.Cliente(identificacion.cliente(), identificacion.documentoCliente(),
                 identificacion.sede(), identificacion.direccionSede(), identificacion.ciudadSede(),
-                identificacion.areaServicio(), identificacion.responsables(), identificacion.telefonosCliente(),
+                identificacion.areaServicio(), responsables, identificacion.telefonosCliente(),
                 identificacion.correosCliente());
     }
 

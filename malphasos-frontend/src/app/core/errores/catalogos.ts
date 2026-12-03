@@ -108,6 +108,11 @@ export const CATALOGO_WORK_ORDER: Readonly<Record<string, string>> = {
   ERR_WORK_ORDER_012:
     'Esa persona no supervisa al cliente de esta orden. Solo la aprueba un supervisor del cliente.',
   ERR_WORK_ORDER_013: 'Todavía no ha guardado su firma. Guárdela en su cuenta y vuelva a aprobar.',
+  // El supervisor de la orden (V63, 2026-12-03).
+  ERR_WORK_ORDER_015:
+    'Esta orden la aprueba su supervisor, y es otra persona. Solo la aprueba el supervisor de la orden.',
+  ERR_WORK_ORDER_016:
+    'La orden no tiene supervisor del cliente. Escójalo en la ficha de la orden antes de seguir.',
 };
 
 /**

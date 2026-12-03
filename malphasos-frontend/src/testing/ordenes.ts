@@ -99,6 +99,7 @@ export function orden(
     tipoServicio: string;
     garantia: boolean;
     idIngeniero: string | undefined;
+    idSupervisor: string | undefined;
     equipos: { idEquipoCliente: string; idReporteServicio: string }[];
   }> = {},
 ) {
@@ -117,5 +118,7 @@ export function orden(
     ...cambios,
     // Con la orden viene el nombre de su ingeniero, como lo manda el servidor.
     nombreIngeniero: cambios.idIngeniero ? NOMBRES[cambios.idIngeniero] : undefined,
+    // Y el de su supervisor (V63).
+    nombreSupervisor: cambios.idSupervisor ? NOMBRES[cambios.idSupervisor] : undefined,
   };
 }

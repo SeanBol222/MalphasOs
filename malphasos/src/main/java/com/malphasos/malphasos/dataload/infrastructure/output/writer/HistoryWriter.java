@@ -224,6 +224,7 @@ class HistoryWriter {
                 Periodicity.valueOf(orden.periodicidad()), ServiceType.valueOf(orden.tipoServicio()),
                 Boolean.TRUE.equals(orden.garantia()),
                 documento == null ? ExecutionState.EN_EJECUCION : ExecutionState.EJECUTADA, refs.id(orden.ingeniero()),
+                orden.supervisor() == null ? null : refs.id(orden.supervisor()),
                 true, documento, documento != null);
     }
 

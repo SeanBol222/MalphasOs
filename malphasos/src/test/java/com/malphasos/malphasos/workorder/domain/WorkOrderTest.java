@@ -278,6 +278,78 @@ class WorkOrderTest {
     }
 
     @Nested
+    @DisplayName("El supervisor (V63)")
+    class ElSupervisor {
+
+        private static final UUID SUPERVISORA = UUID.randomUUID();
+        private static final UUID OTRA = UUID.randomUUID();
+
+        private WorkOrder ejecutada(UUID supervisor) {
+            return WorkOrder.rehydrate(UUID.randomUUID(), CLIENTE, SEDE, MANANA, Periodicity.ANUAL,
+                    ServiceType.PREVENTIVO, false, ExecutionState.EJECUTADA, INGENIERO, supervisor, true, DOCUMENTO,
+                    false);
+        }
+
+        @Test
+        @DisplayName("se programa con el suyo, y se cambia mientras no esté ejecutada")
+        void seCambia() {
+            WorkOrder orden = WorkOrder.schedule(CLIENTE, SEDE, MANANA, Periodicity.ANUAL, ServiceType.PREVENTIVO,
+                    false, SUPERVISORA);
+            orden.pullEvents();
+            assertThat(orden.getIdSupervisor()).isEqualTo(SUPERVISORA);
+
+            orden.entrustTo(OTRA);
+
+            assertThat(orden.getIdSupervisor()).isEqualTo(OTRA);
+            assertThat(tiposDe(orden)).containsExactly(
+                    com.malphasos.malphasos.workorder.domain.workOrder.events.WorkOrderSupervisorEntrustedEvent.TYPE);
+        }
+
+        @Test
+        @DisplayName("ponerle el que ya tiene no emite nada")
+        void elMismo() {
+            WorkOrder orden = WorkOrder.schedule(CLIENTE, SEDE, MANANA, Periodicity.ANUAL, ServiceType.PREVENTIVO,
+                    false, SUPERVISORA);
+            orden.pullEvents();
+
+            orden.entrustTo(SUPERVISORA);
+
+            assertThat(orden.pullEvents()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("una ejecutada conserva el suyo: sus informes ya lo imprimieron")
+        void ejecutadaLoConserva() {
+            WorkOrder orden = ejecutada(SUPERVISORA);
+
+            assertThatIllegalStateException().isThrownBy(() -> orden.entrustTo(OTRA))
+                    .withMessageContaining("conserva su supervisor");
+            assertThat(orden.getIdSupervisor()).isEqualTo(SUPERVISORA);
+        }
+
+        @Test
+        @DisplayName("una ejecutada sin supervisor lo recibe una vez, para que la puedan aprobar")
+        void ejecutadaSinSupervisor() {
+            WorkOrder orden = ejecutada(null);
+
+            orden.entrustTo(OTRA);
+
+            assertThat(orden.getIdSupervisor()).isEqualTo(OTRA);
+        }
+
+        @Test
+        @DisplayName("ni nulo, ni en una orden cancelada")
+        void nuloOCancelada() {
+            WorkOrder orden = unaOrden();
+            assertThatIllegalArgumentException().isThrownBy(() -> orden.entrustTo(null));
+
+            orden.cancel();
+            assertThatIllegalStateException().isThrownBy(() -> orden.entrustTo(OTRA))
+                    .withMessageContaining("cancelada");
+        }
+    }
+
+    @Nested
     @DisplayName("El ciclo de vida")
     class ElCicloDeVida {
 

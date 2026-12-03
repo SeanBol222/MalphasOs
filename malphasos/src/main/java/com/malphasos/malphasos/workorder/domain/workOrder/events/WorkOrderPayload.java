@@ -12,6 +12,8 @@ import java.util.UUID;
  *
  * <p>No lleva la lista de equipos: cambia por su cuenta y tiene eventos propios. Quien escuche un
  * cambio de estado no necesita el inventario entero para saber qué pasó.
+ *
+ * <p>Lleva el supervisor del cliente que responde por la orden desde {@code V63}, nulo si no tiene.
  */
 public record WorkOrderPayload(
         UUID idCliente,
@@ -21,6 +23,7 @@ public record WorkOrderPayload(
         ServiceType tipoServicio,
         boolean garantia,
         ExecutionState estadoEjecucion,
-        UUID idIngeniero)
+        UUID idIngeniero,
+        UUID idSupervisor)
         implements Payload {
 }

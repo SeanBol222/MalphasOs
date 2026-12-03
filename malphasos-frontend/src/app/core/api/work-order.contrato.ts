@@ -57,7 +57,7 @@ export interface paths {
         };
         /**
          * Ordenes por aprobar
-         * @description Las ejecutadas, activas y sin aprobacion vigente al alcance de quien llama: a un supervisor, las de los clientes que supervisa.
+         * @description Las ejecutadas, activas y sin aprobacion vigente al alcance de quien llama: a un supervisor, las que estan a su cargo, porque solo el supervisor de la orden la aprueba.
          */
         get: operations["pending"];
         put?: never;
@@ -268,9 +268,29 @@ export interface paths {
         head?: never;
         /**
          * Arrancar el trabajo
-         * @description Exige ingeniero asignado y al menos un equipo en la orden.
+         * @description Exige ingeniero asignado, al menos un equipo en la orden y, si el cliente tiene supervisores, el de la orden.
          */
         patch: operations["start"];
+        trace?: never;
+    };
+    "/v1/api/work-orders/{id}/supervisor/{idSupervisor}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Dejar la orden a cargo de un supervisor del cliente
+         * @description La persona debe supervisar hoy al cliente de la orden (V63). Se cambia mientras la orden no este ejecutada; una ejecutada sin supervisor lo recibe una vez.
+         */
+        patch: operations["entrust"];
         trace?: never;
     };
 }
@@ -405,8 +425,15 @@ export interface components {
             idIngeniero?: string;
             /** Format: uuid */
             idSede?: string;
+            /**
+             * Format: uuid
+             * @description El supervisor del cliente que responde por la orden y la aprueba (V63); nulo si el cliente no tiene o aun no se ha escogido entre varios
+             */
+            idSupervisor?: string;
             /** @description El nombre del ingeniero, para que quien lee la orden lo nombre sin leer personas (2026-11-02); nulo sin ingeniero */
             nombreIngeniero?: string;
+            /** @description Su nombre; nulo sin supervisor */
+            nombreSupervisor?: string;
             /**
              * @description Los seis primeros caracteres del identificador, en mayusculas
              * @example 4F2A9C
@@ -429,6 +456,11 @@ export interface components {
             idCliente: string;
             /** Format: uuid */
             idSede: string;
+            /**
+             * Format: uuid
+             * @description El supervisor del cliente que responde por la orden (V63). Opcional si el cliente tiene uno, que se pone solo, o ninguno; obligatorio si tiene varios
+             */
+            idSupervisor?: string;
             /** @enum {string} */
             periodicidad: "MENSUAL" | "TRIMESTRAL" | "SEMESTRAL" | "ANUAL";
             /** @enum {string} */
@@ -1350,6 +1382,65 @@ export interface operations {
             header?: never;
             path: {
                 id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WorkOrderResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WorkOrderErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WorkOrderErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+        };
+    };
+    entrust: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                idSupervisor: string;
             };
             cookie?: never;
         };

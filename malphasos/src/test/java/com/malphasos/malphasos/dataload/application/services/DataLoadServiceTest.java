@@ -649,7 +649,10 @@ class DataLoadServiceTest {
     void supervisorQueNoLoEs() {
         DataLoadReport informe = conCliente("\"persona\": \"per-sup-1\"", "\"persona\": \"per-ing-1\"");
 
-        assertThat(informe.errores()).singleElement().satisfies(e -> {
+        // Y la orden del historial que la nombraba como supervisora deja de tener a una del cliente (V63).
+        assertThat(informe.errores()).extracting(DataLoadProblem::ruta)
+                .containsExactlyInAnyOrder("/clientes/0/supervisores/0/persona", "/ordenes/0/supervisor");
+        assertThat(informe.errores()).filteredOn(e -> e.ruta().startsWith("/clientes")).singleElement().satisfies(e -> {
             assertThat(e.ruta()).isEqualTo("/clientes/0/supervisores/0/persona");
             assertThat(e.mensaje()).contains("«per-ing-1»").contains("ENGINEER");
         });

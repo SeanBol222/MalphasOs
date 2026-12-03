@@ -66,7 +66,7 @@ class WorkOrderRestAdapterTest {
 
     private static WorkOrderScheduleRequest unaPeticion() {
         return new WorkOrderScheduleRequest(CLIENTE, SEDE, LocalDate.now().plusDays(1),
-                Periodicity.TRIMESTRAL, ServiceType.PREVENTIVO, null);
+                Periodicity.TRIMESTRAL, ServiceType.PREVENTIVO, null, null);
     }
 
     @Test
@@ -108,7 +108,7 @@ class WorkOrderRestAdapterTest {
         mockMvc.perform(post("/v1/api/work-orders")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(jsonMapper.writeValueAsString(new WorkOrderScheduleRequest(CLIENTE, SEDE,
-                                LocalDate.now().plusDays(1), Periodicity.MENSUAL, ServiceType.CORRECTIVO, true))))
+                                LocalDate.now().plusDays(1), Periodicity.MENSUAL, ServiceType.CORRECTIVO, true, null))))
                 .andExpect(status().isCreated());
         mockMvc.perform(post("/v1/api/work-orders")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -127,7 +127,7 @@ class WorkOrderRestAdapterTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(jsonMapper.writeValueAsString(new WorkOrderScheduleRequest(
                                 null, SEDE, LocalDate.now(), Periodicity.ANUAL,
-                                ServiceType.PREVENTIVO, null))))
+                                ServiceType.PREVENTIVO, null, null))))
                 .andExpect(status().isBadRequest());
 
         verify(workOrderServicePort, never()).schedule(any());
@@ -414,6 +414,35 @@ class WorkOrderRestAdapterTest {
         mockMvc.perform(get("/v1/api/work-orders").param("desde", "2026-10-31").param("hasta", "2026-10-01"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("ERR_WORK_ORDER_002"));
+    }
+
+    @Test
+    @DisplayName("cambiar el supervisor devuelve la orden con el suyo y su nombre (V63)")
+    void supervisor() throws Exception {
+        UUID supervisora = UUID.randomUUID();
+        WorkOrder orden = WorkOrder.schedule(CLIENTE, SEDE, LocalDate.now().plusDays(1), Periodicity.ANUAL,
+                ServiceType.PREVENTIVO, false, supervisora);
+        when(workOrderServicePort.entrust(new com.malphasos.malphasos.workorder.application.services.workOrder
+                .commands.EntrustWorkOrderCommand(orden.getId(), supervisora))).thenReturn(orden);
+        when(personCommunicationPort.namesOf(any())).thenReturn(java.util.Map.of(supervisora, "Ada Lovelace"));
+
+        mockMvc.perform(patch("/v1/api/work-orders/" + orden.getId() + "/supervisor/" + supervisora))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.idSupervisor").value(supervisora.toString()))
+                .andExpect(jsonPath("$.nombreSupervisor").value("Ada Lovelace"));
+    }
+
+    @Test
+    @DisplayName("empezar sin supervisor responde 409 con su propio codigo (V63)")
+    void sinSupervisor() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(workOrderServicePort.start(any()))
+                .thenThrow(new com.malphasos.malphasos.workorder.domain.exception.WorkOrderWithoutSupervisorException(
+                        id, "empezarla"));
+
+        mockMvc.perform(patch("/v1/api/work-orders/" + id + "/start"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ERR_WORK_ORDER_016"));
     }
 
     @Test

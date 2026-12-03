@@ -9,6 +9,7 @@ import com.malphasos.malphasos.workorder.domain.workOrder.events.WorkOrderDeacti
 import com.malphasos.malphasos.workorder.domain.workOrder.events.WorkOrderExecutedEvent;
 import com.malphasos.malphasos.workorder.domain.workOrder.events.WorkOrderPayload;
 import com.malphasos.malphasos.workorder.domain.workOrder.events.WorkOrderStartedEvent;
+import com.malphasos.malphasos.workorder.domain.workOrder.events.WorkOrderSupervisorEntrustedEvent;
 import java.time.LocalDate;
 import java.util.UUID;
 import lombok.EqualsAndHashCode;
@@ -66,6 +67,13 @@ public class WorkOrder extends AggregateRoot {
     /** Ingeniero a cargo. Nulo mientras la orden está creada pero sin asignar. */
     private UUID idIngeniero;
 
+    /**
+     * El supervisor del cliente que responde por la orden (V63): el único que la aprueba y el que imprime su
+     * informe. Nulo si el cliente no tiene supervisores o todavía no se ha escogido entre varios. Que supervise
+     * al cliente de la sede lo comprueba el servicio.
+     */
+    private UUID idSupervisor;
+
     private boolean estadoActivo;
 
     /** Lo que la orden era al ejecutarse (V49). Nulo mientras no se ha ejecutado. */
@@ -84,6 +92,7 @@ public class WorkOrder extends AggregateRoot {
             boolean garantia,
             ExecutionState estadoEjecucion,
             UUID idIngeniero,
+            UUID idSupervisor,
             boolean estadoActivo,
             WorkOrderDocument documento,
             boolean documentoTardio) {
@@ -97,6 +106,7 @@ public class WorkOrder extends AggregateRoot {
         this.garantia = garantia;
         this.estadoEjecucion = estadoEjecucion;
         this.idIngeniero = idIngeniero;
+        this.idSupervisor = idSupervisor;
         this.estadoActivo = estadoActivo;
         this.documento = documento;
         this.documentoTardio = documentoTardio;
@@ -127,6 +137,22 @@ public class WorkOrder extends AggregateRoot {
             ServiceType tipoServicio,
             boolean garantia) {
 
+        return schedule(idCliente, idSede, fechaMantenimiento, periodicidad, tipoServicio, garantia, null);
+    }
+
+    /**
+     * Lo mismo, con el supervisor del cliente que responde por ella (V63), o nulo si el cliente no tiene. Cuál
+     * puede ser lo decide el servicio, que conoce a los supervisores del cliente.
+     */
+    public static WorkOrder schedule(
+            UUID idCliente,
+            UUID idSede,
+            LocalDate fechaMantenimiento,
+            Periodicity periodicidad,
+            ServiceType tipoServicio,
+            boolean garantia,
+            UUID idSupervisor) {
+
         exigir(tipoServicio, "tipo de servicio");
         if (garantia && tipoServicio != ServiceType.CORRECTIVO) {
             throw new IllegalArgumentException("Solo un correctivo puede estar en garantia, y esta orden es "
@@ -143,6 +169,7 @@ public class WorkOrder extends AggregateRoot {
                 garantia,
                 ExecutionState.CREADA,
                 null,
+                idSupervisor,
                 true,
                 null,
                 false);
@@ -199,8 +226,28 @@ public class WorkOrder extends AggregateRoot {
             WorkOrderDocument documento,
             boolean documentoTardio) {
 
+        return rehydrate(id, idCliente, idSede, fechaMantenimiento, periodicidad, tipoServicio, garantia,
+                estadoEjecucion, idIngeniero, null, estadoActivo, documento, documentoTardio);
+    }
+
+    /** Con su supervisor (V63). */
+    public static WorkOrder rehydrate(
+            UUID id,
+            UUID idCliente,
+            UUID idSede,
+            LocalDate fechaMantenimiento,
+            Periodicity periodicidad,
+            ServiceType tipoServicio,
+            boolean garantia,
+            ExecutionState estadoEjecucion,
+            UUID idIngeniero,
+            UUID idSupervisor,
+            boolean estadoActivo,
+            WorkOrderDocument documento,
+            boolean documentoTardio) {
+
         return new WorkOrder(id, idCliente, idSede, fechaMantenimiento, periodicidad, tipoServicio,
-                garantia, estadoEjecucion, idIngeniero, estadoActivo, documento, documentoTardio);
+                garantia, estadoEjecucion, idIngeniero, idSupervisor, estadoActivo, documento, documentoTardio);
     }
 
     public static final int LARGO_NUMERO = 6;
@@ -255,6 +302,31 @@ public class WorkOrder extends AggregateRoot {
         this.idIngeniero = ingeniero;
         registerEvent(new WorkOrderAssignedEvent(
                 metadataFor(WorkOrderAssignedEvent.TYPE), payload()));
+    }
+
+    /**
+     * Deja la orden a cargo de un supervisor del cliente (V63). Ponerle el que ya tiene no hace nada.
+     *
+     * <p>Se cambia mientras la orden no esté ejecutada. Una ejecutada sin supervisor —las de un cliente con
+     * varios, de antes de V63— lo recibe una vez, para que alguien pueda aprobarla; una ejecutada que ya lo
+     * tiene lo conserva, porque sus informes cerrados ya lo imprimieron y su aprobación es de él.
+     */
+    public void entrustTo(UUID idSupervisor) {
+        exigirActiva("cambiar el supervisor");
+
+        UUID supervisor = exigir(idSupervisor, "supervisor");
+
+        if (supervisor.equals(this.idSupervisor)) {
+            return;
+        }
+        if (estadoEjecucion.esFinal() && this.idSupervisor != null) {
+            throw new IllegalStateException(
+                    "Una orden ejecutada conserva su supervisor: sus informes ya lo imprimieron");
+        }
+
+        this.idSupervisor = supervisor;
+        registerEvent(new WorkOrderSupervisorEntrustedEvent(
+                metadataFor(WorkOrderSupervisorEntrustedEvent.TYPE), payload()));
     }
 
     /**
@@ -333,7 +405,7 @@ public class WorkOrder extends AggregateRoot {
 
     private WorkOrderPayload payload() {
         return new WorkOrderPayload(idCliente, idSede, fechaMantenimiento, periodicidad,
-                tipoServicio, garantia, estadoEjecucion, idIngeniero);
+                tipoServicio, garantia, estadoEjecucion, idIngeniero, idSupervisor);
     }
 
     /**

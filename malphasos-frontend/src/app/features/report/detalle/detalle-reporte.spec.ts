@@ -211,8 +211,17 @@ describe('Ficha de un reporte de servicio', () => {
     expect(texto()).toContain('Sede Norte');
     expect(texto()).toContain('Preventivo · Trimestral');
     expect(texto()).toContain('2026-10-15');
-    // El supervisor sale de la ficha del cliente de la orden (V53): hasta entonces era el encargado de la sede.
-    expect(raiz().querySelector('[data-supervisor]')?.textContent).toContain('Luis Peña');
+    // Sin escoger en la orden no se nombra a ninguno, aunque el cliente tenga (V63).
+    expect(raiz().querySelector('[data-supervisor]')?.textContent).toContain(
+      'Sin escoger en la orden',
+    );
+  });
+
+  it('el supervisor es el de la orden, no todos los del cliente (V63, 2026-12-03)', async () => {
+    await abrir(reporte(), { ...EMPEZADA, idSupervisor: 'p2', nombreSupervisor: 'Luis Peña' });
+
+    expect(raiz().querySelector('[data-supervisor]')?.textContent?.trim()).toContain('Luis Peña');
+    expect(raiz().querySelector('[data-supervisor]')?.textContent).not.toContain('·');
   });
 
   it('lo autocompletado no tiene ningún campo que editar (RNF-07)', async () => {

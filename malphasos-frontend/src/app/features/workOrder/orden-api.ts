@@ -128,6 +128,20 @@ export class OrdenApi {
     }));
   }
 
+  /**
+   * Deja la orden a cargo de un supervisor del cliente (V63): el único que la aprueba y el que imprime su
+   * informe. Caduca también los reportes, porque un borrador lee de la orden a quién imprime.
+   */
+  encargarSupervisor() {
+    return injectMutation(() => ({
+      mutationFn: ({ id, idSupervisor }: { id: string; idSupervisor: string }) =>
+        firstValueFrom(
+          this.http.patch<OrdenDeTrabajo>(`${this.url}/${id}/supervisor/${idSupervisor}`, {}),
+        ),
+      onSuccess: () => this.invalidarConLosReportes(),
+    }));
+  }
+
   iniciar() {
     return this.transicion('start');
   }
@@ -192,7 +206,7 @@ export class OrdenApi {
     }));
   }
 
-  /** Las órdenes ejecutadas sin aprobar al alcance de quien pregunta: a un supervisor, las de sus clientes. */
+  /** Las órdenes ejecutadas sin aprobar al alcance de quien pregunta: a un supervisor, las que están a su cargo (V63). */
   porAprobar(habilitada?: Signal<boolean>) {
     return injectQuery(() => ({
       queryKey: [...OrdenApi.CLAVE, 'por-aprobar'] as const,

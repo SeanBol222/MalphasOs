@@ -323,21 +323,84 @@
           />
         }
 
-        @if (puedeVerSupervisores()) {
-          <section class="superficie" aria-labelledby="supervisores">
-            <h2 id="supervisores" class="titulo-seccion">Supervisores del cliente</h2>
-            @for (supervisor of supervisoresDelCliente(); track supervisor.id) {
+        @if (puedeVerSupervisores() || supervisorDeLaOrden()) {
+          <!--
+            Un solo supervisor por orden (V63, 2026-12-03, pedido por el usuario): el que la aprueba y el que
+            imprime su informe. Hasta entonces salían aquí todos los del cliente.
+          -->
+          <section class="superficie" aria-labelledby="supervisor">
+            <h2 id="supervisor" class="titulo-seccion">Supervisor del cliente</h2>
+            @if (supervisorDeLaOrden(); as supervisor) {
               <p class="mt-1.5 text-sm" data-supervisor>
                 <strong>{{ supervisor.nombre }}</strong>
                 @if (supervisor.cargo) {
                   <span class="block text-neutral-700">{{ supervisor.cargo }}</span>
                 }
               </p>
-            } @empty {
+            } @else if (supervisoresDelCliente().length) {
+              <p class="mt-1 text-sm font-semibold" data-sin-supervisor>
+                Sin escoger. El cliente tiene {{ supervisoresDelCliente().length }} supervisores:
+                escoja el que revisa y aprueba esta orden.
+              </p>
+            } @else {
               <p class="mt-1 text-sm text-neutral-800">
                 El cliente no tiene supervisor: nadie puede aprobar esta orden hasta que se le
                 nombre uno.
               </p>
+            }
+
+            @if (puedeCambiarSupervisor()) {
+              @if (cambiandoSupervisor()) {
+                <div class="mt-2">
+                  <label class="block text-sm font-semibold" for="supervisorDeLaOrden">
+                    Supervisor <span aria-hidden="true">*</span>
+                  </label>
+                  <select
+                    id="supervisorDeLaOrden"
+                    class="campo mt-1 min-h-tactil w-full text-sm"
+                    aria-required="true"
+                    [formControl]="supervisorElegido"
+                  >
+                    <option value="">Elija quién</option>
+                    @for (supervisor of supervisoresDelCliente(); track supervisor.id) {
+                      <option [value]="supervisor.id">
+                        {{ supervisor.nombre
+                        }}{{ supervisor.cargo ? ' · ' + supervisor.cargo : '' }}
+                      </option>
+                    }
+                  </select>
+                  <div class="mt-2 flex flex-wrap gap-1">
+                    <button
+                      class="boton-primario min-h-tactil"
+                      type="button"
+                      data-guardar-supervisor
+                      [disabled]="encargo.isPending() || !supervisorElegido.value"
+                      (click)="encargar()"
+                    >
+                      {{ encargo.isPending() ? 'Guardando…' : 'Guardar' }}
+                    </button>
+                    <button
+                      class="boton-secundario min-h-tactil"
+                      type="button"
+                      (click)="cambiandoSupervisor.set(false)"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              } @else {
+                <button
+                  class="mt-1 min-h-tactil font-semibold underline"
+                  type="button"
+                  data-cambiar-supervisor
+                  (click)="
+                    supervisorElegido.setValue(supervisorDeLaOrden()?.id ?? '');
+                    cambiandoSupervisor.set(true)
+                  "
+                >
+                  {{ supervisorDeLaOrden() ? 'Cambiar de supervisor' : 'Escoger el supervisor' }}
+                </button>
+              }
             }
           </section>
         }
@@ -359,7 +422,12 @@
               </p>
             } @else if (aprobacion.isSuccess()) {
               <p class="mt-1 text-sm" data-por-aprobar>
-                Por aprobar: la revisa y la aprueba el supervisor del cliente.
+                Por aprobar: la revisa y la aprueba
+                {{
+                  supervisorDeLaOrden()
+                    ? supervisorDeLaOrden()!.nombre
+                    : 'el supervisor de la orden'
+                }}.
               </p>
               @if (errorAlAprobar()) {
                 <p
@@ -387,23 +455,14 @@
                     {{ aprobando() ? 'Aprobando…' : 'Aprobar con mi firma' }}
                   </button>
                 }
-              } @else if (aprueba() && supervisoresDelCliente().length) {
+              } @else if (aprueba() && supervisorDeLaOrden(); as supervisor) {
+                <!-- Firma el supervisor de la orden, y solo él (V63): no se elige quién aprueba. -->
                 <div class="mt-1.5 border-t border-neutral-200 pt-1.5" data-aprobar-en-sitio>
                   <h3 class="text-sm font-bold">Firmar aquí</h3>
-                  <label class="mt-1 block text-sm font-semibold" for="supervisorQueAprueba">
-                    Supervisor que aprueba <span aria-hidden="true">*</span>
-                  </label>
-                  <select
-                    id="supervisorQueAprueba"
-                    class="campo min-h-tactil w-full text-sm"
-                    aria-required="true"
-                    [formControl]="supervisorQueAprueba"
-                  >
-                    <option value="">Elija quién</option>
-                    @for (supervisor of supervisoresDelCliente(); track supervisor.id) {
-                      <option [value]="supervisor.id">{{ supervisor.nombre }}</option>
-                    }
-                  </select>
+                  <p class="mt-1 text-sm" data-quien-aprueba>
+                    Firma <strong>{{ supervisor.nombre }}</strong
+                    >{{ supervisor.cargo ? ' (' + supervisor.cargo + ')' : '' }}.
+                  </p>
                   <div class="mt-1">
                     <app-lienzo-de-firma
                       etiqueta="Área para la firma del supervisor"
@@ -447,6 +506,10 @@
                     {{ aprobando() ? 'Aprobando…' : 'Aprobar la orden' }}
                   </button>
                 </div>
+              } @else if (aprueba() && supervisoresDelCliente().length) {
+                <p class="mt-1 text-sm text-neutral-800" data-aprobar-sin-supervisor>
+                  La orden no tiene supervisor: escójalo arriba para poder aprobarla.
+                </p>
               } @else if (aprueba()) {
                 <p class="mt-1 text-sm text-neutral-800">
                   El cliente no tiene supervisor: nómbrelo en su ficha para poder aprobar.

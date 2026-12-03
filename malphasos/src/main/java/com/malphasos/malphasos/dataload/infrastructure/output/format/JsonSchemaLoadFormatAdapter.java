@@ -134,6 +134,7 @@ public class JsonSchemaLoadFormatAdapter implements LoadFormatPort {
                 declarar(orden, ruta, RefKind.ORDEN);
                 usar(orden.path("sede"), ruta + "/sede", RefKind.SEDE);
                 usar(orden.path("ingeniero"), ruta + "/ingeniero", RefKind.PERSONA);
+                usar(orden.path("supervisor"), ruta + "/supervisor", RefKind.PERSONA);
                 cada(orden.path("reportes"), ruta + "/reportes", (reporte, rr) -> {
                     declarar(reporte, rr, RefKind.REPORTE);
                     usar(reporte.path("equipo"), rr + "/equipo", RefKind.EQUIPO);

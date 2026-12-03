@@ -264,6 +264,7 @@ class PersonPersistenceAdapterTest {
                 Integer.class);
 
         assertThat(sinCascada).isEmpty();
-        assertThat(foraneas).isEqualTo(8);
+        // Nueve desde V63, con el supervisor de la orden.
+        assertThat(foraneas).isEqualTo(9);
     }
 }
