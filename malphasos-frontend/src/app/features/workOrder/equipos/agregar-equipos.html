@@ -136,7 +136,15 @@
     </section>
   }
 
-  <div class="mt-3 flex flex-wrap items-center gap-2">
+  <!--
+    Fija al pie de la ventana: con muchas areas abiertas, añadir o volver no obliga a bajar hasta el
+    final (2026-12-03, pedido por el usuario). Lleva el fondo de la pagina y una linea arriba para que lo
+    que pasa por debajo no se lea a traves, y se estira hasta los bordes del contenido.
+  -->
+  <div
+    class="sticky bottom-0 z-10 -mx-2 mt-3 flex flex-wrap items-center gap-2 border-t border-neutral-300 bg-paper px-2 py-2 md:-mx-6 md:px-6"
+    data-barra-de-acciones
+  >
     <button
       class="boton-primario min-h-tactil"
       type="button"

@@ -285,6 +285,15 @@ describe('Añadir equipos a una orden', () => {
     });
   });
 
+  describe('Buscador de áreas y barra fija (2026-12-03)', () => {
+    it('la barra de añadir y volver queda fija al pie de la ventana', async () => {
+      await abrir();
+
+      expect(raiz().querySelector('[data-barra-de-acciones]')!.classList).toContain('sticky');
+      expect(raiz().querySelector('[data-barra-de-acciones]')!.classList).toContain('bottom-0');
+    });
+  });
+
   describe('Cada equipo dice qué es (2026-10-27)', () => {
     it('ofrece cada equipo con su tipo y su marca, y debajo su serie', async () => {
       await abrir();
