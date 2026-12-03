@@ -995,6 +995,109 @@ describe('Ficha de una orden de trabajo', () => {
     });
   });
 
+  describe('El buscador de equipos de la orden (2026-12-03)', () => {
+    const conDosEquipos = () =>
+      orden({
+        equipos: [
+          { idEquipoCliente: ID_EQUIPO, idReporteServicio: ID_REPORTE },
+          { idEquipoCliente: 'ec2', idReporteServicio: 'r2' },
+        ],
+      });
+
+    const areas = () => [...raiz().querySelectorAll('h3')].map((h) => h.textContent?.trim());
+    const equipos = () =>
+      [...raiz().querySelectorAll('[data-equipo]')].map((e) => e.getAttribute('data-equipo'));
+
+    const lupa = () => raiz().querySelector<HTMLButtonElement>('[data-lupa]')!;
+
+    function buscar(textoBuscado: string): void {
+      if (!raiz().querySelector('#buscarEnLaOrden')) {
+        lupa().click();
+        fixture.detectChanges();
+      }
+
+      const campo = raiz().querySelector<HTMLInputElement>('#buscarEnLaOrden')!;
+      campo.value = textoBuscado;
+      campo.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    it('por el nombre del área enseña el área entera, sin distinguir tildes ni mayúsculas', async () => {
+      await abrir(conDosEquipos());
+      buscar('URGÉNCIAS');
+
+      expect(areas()).toEqual(['Urgencias']);
+      expect(equipos()).toEqual([ID_EQUIPO]);
+    });
+
+    it('encuentra un equipo por su tipo, su marca, su serie o su hoja de vida', async () => {
+      await abrir(conDosEquipos());
+
+      for (const [buscado, esperado] of [
+        ['balanza', 'ec2'],
+        ['mindray', ID_EQUIPO],
+        ['sn-0002', 'ec2'],
+        ['hv-hce-0001', ID_EQUIPO],
+      ]) {
+        buscar(buscado);
+        expect(equipos()).toEqual([esperado]);
+      }
+    });
+
+    it('borrar lo buscado devuelve todo, y el avance sigue siendo de la orden entera', async () => {
+      await abrir(conDosEquipos());
+      buscar('kern');
+
+      expect(areas()).toEqual(['Laboratorio']);
+      expect(texto()).toContain('0 de 2 con reporte cerrado');
+
+      buscar('');
+
+      expect(areas()).toEqual(['Laboratorio', 'Urgencias']);
+    });
+
+    it('el buscador está plegado tras la lupa, y desplegarlo pone el cursor en él', async () => {
+      await abrir(conDosEquipos());
+
+      expect(raiz().querySelector('#buscarEnLaOrden')).toBeNull();
+      expect(lupa().getAttribute('aria-expanded')).toBe('false');
+
+      lupa().click();
+      fixture.detectChanges();
+      await asentar(fixture);
+
+      expect(lupa().getAttribute('aria-expanded')).toBe('true');
+      expect(document.activeElement).toBe(raiz().querySelector('#buscarEnLaOrden'));
+    });
+
+    it('la lupa va a la derecha de la explicación de los reportes', async () => {
+      await abrir(conDosEquipos());
+
+      expect(lupa().parentElement?.textContent).toContain('Los reportes se llenan cuando');
+    });
+
+    it('cerrar el buscador borra lo buscado y vuelve a enseñarlo todo', async () => {
+      await abrir(conDosEquipos());
+      buscar('kern');
+
+      expect(areas()).toEqual(['Laboratorio']);
+
+      lupa().click();
+      fixture.detectChanges();
+
+      expect(raiz().querySelector('#buscarEnLaOrden')).toBeNull();
+      expect(areas()).toEqual(['Laboratorio', 'Urgencias']);
+    });
+
+    it('si nada coincide lo dice', async () => {
+      await abrir(conDosEquipos());
+      buscar('desfibrilador');
+
+      expect(equipos()).toEqual([]);
+      expect(texto()).toContain('Ningún área ni equipo de esta orden coincide con «desfibrilador»');
+    });
+  });
+
   describe('Los informes de la orden en un ZIP (2026-10-31)', () => {
     const DOS = [
       { idEquipoCliente: ID_EQUIPO, idReporteServicio: ID_REPORTE },

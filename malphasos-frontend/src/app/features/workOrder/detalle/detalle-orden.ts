@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ClienteApi } from '../../client/cliente-api';
@@ -21,6 +31,7 @@ import {
 import { fechaCorta } from '../../../core/fechas';
 import { Buscador, Opcion } from '../../../shared/buscador/buscador';
 import { traducirError } from '../../../core/errores/traducir';
+import { normalizar } from '../../../core/texto';
 import { guardarArchivo } from '../../../core/api/pdf';
 import { LienzoDeFirma } from '../../../shared/lienzo-de-firma/lienzo-de-firma';
 import { PatronesDeLaVisita } from '../patrones/patrones-de-la-visita';
@@ -316,6 +327,51 @@ export class DetalleOrden {
     }
 
     return alfabeticos([...grupos.values()]);
+  });
+
+  /** Lo escrito en el buscador de equipos de la orden. */
+  protected readonly busqueda = signal('');
+  /** El buscador se despliega con la lupa; cerrado no ocupa sitio. */
+  protected readonly buscadorAbierto = signal(false);
+  private readonly campoDeBusqueda = viewChild<ElementRef<HTMLInputElement>>('campoDeBusqueda');
+
+  /** Al desplegarse, el cursor va al campo: quien pulsa la lupa es para escribir. */
+  private readonly enfocarAlAbrir = effect(() => this.campoDeBusqueda()?.nativeElement.focus());
+
+  /** Cerrar el buscador borra lo buscado: un filtro que no se ve no puede seguir escondiendo equipos. */
+  protected alternarBuscador(): void {
+    if (this.buscadorAbierto()) {
+      this.busqueda.set('');
+    }
+
+    this.buscadorAbierto.update((abierto) => !abierto);
+  }
+
+  /**
+   * Lo que el buscador deja ver (2026-12-03, pedido por el usuario): en una orden con cientos de
+   * equipos, encontrar uno por su área, su tipo, su marca, su serie o su hoja de vida. Si lo buscado está
+   * en el nombre del área, el área sale entera; si no, solo los equipos que lo llevan. Sin distinguir
+   * tildes ni mayúsculas. Solo esconde: el avance y los conteos siguen siendo de la orden entera.
+   */
+  protected readonly gruposVisibles = computed(() => {
+    const buscado = normalizar(this.busqueda());
+
+    if (!buscado) {
+      return this.grupos();
+    }
+
+    return this.grupos()
+      .map((grupo) =>
+        normalizar(grupo.area).includes(buscado)
+          ? grupo
+          : {
+              ...grupo,
+              equipos: grupo.equipos.filter((equipo) =>
+                normalizar(`${equipo.nombre} ${equipo.detalle}`).includes(buscado),
+              ),
+            },
+      )
+      .filter((grupo) => grupo.equipos.length > 0);
   });
 
   protected readonly totalDeEquipos = computed(
