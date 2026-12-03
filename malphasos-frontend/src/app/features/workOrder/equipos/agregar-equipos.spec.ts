@@ -110,7 +110,7 @@ describe('Añadir equipos a una orden', () => {
     await abrir();
 
     const boton = [...raiz().querySelectorAll('button')].find((b) =>
-      (b.textContent ?? '').includes('Marque los equipos'),
+      (b.textContent ?? '').trim() === 'Marque los equipos',
     )!;
 
     expect(boton.hasAttribute('disabled')).toBe(true);
