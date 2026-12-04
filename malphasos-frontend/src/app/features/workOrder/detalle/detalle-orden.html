@@ -155,7 +155,7 @@
 
           <!--
             La lupa despliega el buscador (2026-12-03, pedido por el usuario): cerrado no ocupa sitio, y
-            va a la derecha de la explicacion de los reportes, o sola en su fila si la orden ya empezo.
+            va a la derecha de la explicacion de los reportes, que cambia con el estado de la orden.
           -->
           <div class="flex items-center gap-2">
             @if (sinEmpezar()) {
@@ -166,6 +166,17 @@
               -->
               <p class="min-w-0 flex-1 text-neutral-800">
                 Los reportes se llenan cuando la orden empieza: primero hay que iniciar el trabajo.
+              </p>
+            } @else if (datos.estadoActivo && datos.estadoEjecucion === 'EN_EJECUCION') {
+              <!-- Y en cada estado, lo que toca hacer con los reportes (2026-12-03, pedido por el usuario). -->
+              <p class="min-w-0 flex-1 text-neutral-800" data-explicacion>
+                Cada equipo tiene su reporte: pulse «Continuar» para llenarlo y ciérrelo al
+                terminar.
+              </p>
+            } @else if (ejecutada()) {
+              <p class="min-w-0 flex-1 text-neutral-800" data-explicacion>
+                La orden está ejecutada y sus reportes, cerrados. Para corregir uno, ábralo y
+                sustitúyalo.
               </p>
             }
             <button

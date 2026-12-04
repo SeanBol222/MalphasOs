@@ -1006,6 +1006,25 @@ describe('Ficha de una orden de trabajo', () => {
     });
   });
 
+  describe('La explicación junto a la lupa, según el estado (2026-12-03)', () => {
+    const explicacion = () => raiz().querySelector('[data-explicacion]')?.textContent?.trim() ?? '';
+    // La explicación va sobre los equipos: sin ninguno, la sección dice otra cosa.
+    const CON_UN_EQUIPO = [{ idEquipoCliente: ID_EQUIPO, idReporteServicio: ID_REPORTE }];
+
+    it('en ejecución dice que cada reporte se continúa y se cierra', async () => {
+      await abrir(orden({ estadoEjecucion: 'EN_EJECUCION', equipos: CON_UN_EQUIPO }));
+
+      expect(explicacion()).toContain('pulse «Continuar» para llenarlo');
+    });
+
+    it('ejecutada dice que sus reportes están cerrados y cómo se corrige uno', async () => {
+      await abrir(orden({ estadoEjecucion: 'EJECUTADA', equipos: CON_UN_EQUIPO }));
+
+      expect(explicacion()).toContain('sus reportes, cerrados');
+      expect(explicacion()).toContain('sustitúyalo');
+    });
+  });
+
   describe('El buscador de equipos de la orden (2026-12-03)', () => {
     const conDosEquipos = () =>
       orden({
