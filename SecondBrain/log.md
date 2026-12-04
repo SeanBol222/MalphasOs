@@ -3394,3 +3394,13 @@ filtros de Equipos por nombre, las filas centradas en las tablas de áreas y de 
 [[decisiones-tecnicas-malphasos]], con la trampa de `target/classes` al cambiar de rama.
 
 **1910** pruebas en el backend, **172** clases, cero fallos; **1027** en el frontend, cero fallos.
+
+## [2026-12-04] ingest | La lista de órdenes, ligera y por tandas
+
+Pedido por el usuario, que la notaba lenta con 2811 órdenes. Medido en el navegador: 384 peticiones al abrirla, unas
+165 por sedes sueltas, y las 2811 filas pintadas de golpe al pulsar «Todas», que no pedía nada al servidor. Cada
+orden de un listado trae ahora los nombres de su cliente y su sede y su fecha de ejecución, sin el documento
+congelado, que solo trae la ficha; la tabla se pinta de 15 en 15 con la directiva común `appAlLlegar`. Abrirla hace
+9 peticiones. Tocadas [[decisiones-tecnicas-malphasos]] y [[arquitectura-frontend-malphasos]].
+
+**1912** pruebas en el backend, **173** clases, cero fallos; **1033** en el frontend, cero fallos.

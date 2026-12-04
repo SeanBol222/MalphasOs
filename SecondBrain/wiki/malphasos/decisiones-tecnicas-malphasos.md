@@ -2,7 +2,7 @@
 name: decisiones-tecnicas-malphasos
 description: Registro cronológico de decisiones técnicas tomadas al construir MalphasOS, con su justificación y en qué se apartan del proyecto original
 tags: [malphasos, decisiones, adr, "describe:malphasos"]
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # Decisiones técnicas de MalphasOS
@@ -1395,3 +1395,35 @@ Pedidos por el usuario:
 **Una trampa de Maven al cambiar de rama**: `target/classes` conserva los recursos de la rama anterior. Volviendo
 de la de `V65` a una sin ella, la migración seguía allí, las pruebas la aplicaban y una clase entera fallaba al
 validar el esquema. Al cambiar de rama con migraciones distintas, se borra `target/classes` antes de probar.
+
+## La lista de órdenes, ligera y por tandas (2026-12-04)
+
+Pedido por el usuario, que la notaba muy lenta con las 2811 órdenes de la carga y creía que se pedían todas a la
+vez. **Se pedían en una sola petición, y no era eso lo lento.** Medido en el navegador, abrirla hacía **384
+peticiones**: unas 165 `GET /headquarters/{id}`, una por sede y solo para nombrarla, cada una con su `OPTIONS`; y
+pulsar «Todas» **no pedía nada al servidor**, pero pintaba las 2811 filas de golpe, cada una con su barra.
+
+- **Cada orden trae los nombres de su cliente y de su sede** (`nombreCliente`, `nombreSede`), con los de todo el
+  listado en una consulta: `HeadquarterLocationPort`, publicado por `client` con el patrón de
+  `ServiceAreaLocationPort`. La lista y la agenda del inicio dejan de pedir los clientes y cada sede. Las personas
+  se siguen pidiendo, solo para el filtro de ingeniero, que distingue por la cédula a dos que se llaman igual.
+- **Un listado no lleva el documento congelado de cada orden**: ninguna pantalla que lista lo pinta, y eran unos
+  2,5 MB en la base. Solo la ficha de una orden —`GET /work-orders/{id}`— lo trae. De él la lista usaba la fecha de
+  ejecución, para «Por aprobar» y la campanita, y va ahora aparte, en `fechaEjecucion`. La prueba de la ficha
+  **cazó un defecto antes de pasar**: la operación de una sola orden respondía por el método del listado, y se
+  habría quedado sin documento.
+- **La tabla se pinta de 15 en 15** y añade la tanda siguiente al acercarse al final, con la directiva común
+  `appAlLlegar` —un `IntersectionObserver` con 400 px de adelanto, que vuelve a observar tras cada aviso para no
+  quedarse corto en una pantalla alta— sobre un botón «Ver 15 más», que vale para el teclado y donde no hay
+  observador. **Se pinta por tandas, no se pide por tandas**: el usuario lo eligió así frente a paginar en el
+  servidor, que habría obligado a llevar allí los filtros, las cuentas de cada botón, el buscador y el orden por
+  columna. Cambiar un filtro, el cliente, el ingeniero, lo buscado o el orden vuelve a la primera tanda; refrescar
+  los datos por detrás no.
+
+Abrir la lista hace ahora **9 peticiones**. `GET /clients` sigue entre ellas, pero es de la campanita de avisos, que
+está en todas las pantallas.
+
+**Una mutación sobrevivió y enseñó algo de la propia pantalla**: quitar el filtro de lo que reinicia las tandas no
+rompía la prueba, porque **mientras no se elige columna el orden por defecto depende del filtro** —«Por hacer» de la
+más próxima, las demás de la más reciente— y cambiar de filtro cambiaba también el orden. La prueba pasaba por el
+orden. Ahora elige una columna antes de cambiar de filtro, y la mutación muere.
