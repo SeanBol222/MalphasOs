@@ -49,8 +49,11 @@ class LifeSheetHtmlRendererTest {
         Document documento = pintar(new UnaHojaDeVida());
 
         assertThat(hojas(documento)).hasSize(2);
-        assertThat(documento.selectFirst(".hv-banda__titulo").text()).isEqualTo("Báscula Kern MS-200");
-        assertThat(documento.selectFirst(".hv-banda__rotulo").text()).isEqualTo("Hoja de vida · HV-CDN-0001");
+        // Con el formato de la cabecera del informe técnico (2026-12-03).
+        assertThat(documento.selectFirst(".hv-banda__titulo").text()).isEqualTo("Hoja de vida N.º HV-CDN-0001");
+        assertThat(documento.selectFirst(".hv-banda__rotulo").text()).isEqualTo("Clínica de Ejemplo · Urgencias");
+        assertThat(documento.selectFirst("[data-equipo]").text()).isEqualTo("Báscula · Kern · MS-200 · Serie SN-1");
+        assertThat(documento.selectFirst("[data-equipo] strong").text()).isEqualTo("Báscula");
         assertThat(documento.selectFirst(".hv-qr svg").attr("aria-label"))
                 .endsWith("https://malphasos.example/equipos/" + UnaHojaDeVida.ID + "/hoja-de-vida");
         assertThat(documento.selectFirst(".hv-qr path").attr("d")).isNotBlank();
@@ -161,8 +164,8 @@ class LifeSheetHtmlRendererTest {
     @Test
     @DisplayName("un equipo dado de baja lo dice en la banda")
     void deBaja() {
-        assertThat(pintar(new UnaHojaDeVida().deBaja()).selectFirst(".hv-banda__resumen").text())
+        assertThat(pintar(new UnaHojaDeVida().deBaja()).selectFirst("[data-equipo]").text())
                 .endsWith("· De baja");
-        assertThat(pintar(new UnaHojaDeVida()).selectFirst(".hv-banda__resumen").text()).doesNotContain("De baja");
+        assertThat(pintar(new UnaHojaDeVida()).selectFirst("[data-equipo]").text()).doesNotContain("De baja");
     }
 }

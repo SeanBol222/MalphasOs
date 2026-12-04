@@ -157,12 +157,16 @@
         min-width: 0;
       }
 
+      /*
+        La cabecera con el formato de la del informe técnico (2026-12-03, pedido por el usuario): empresa,
+        cliente y área, «Hoja de vida N.º …» de título y el equipo debajo, con su tipo en negrita.
+      */
       .hv-logo {
         display: flex;
         align-items: center;
         gap: 10px;
-        margin-bottom: 10px;
-        font-size: 14px;
+        margin-bottom: 6px;
+        font-size: 13px;
         font-weight: 500;
         letter-spacing: 1px;
       }
@@ -191,7 +195,7 @@
       }
 
       .hv-banda__titulo {
-        font-size: 36px;
+        font-size: 30px;
         font-weight: 900;
         letter-spacing: -0.8px;
         line-height: 1;
@@ -203,6 +207,16 @@
       }
 
       .hv-banda__resumen strong {
+        color: #f3f2f2;
+      }
+
+      /* Un poco más grande que la del informe, pedido por el usuario. */
+      .hv-banda__equipo {
+        font-size: 15px;
+        color: #d7d3d3;
+      }
+
+      .hv-banda__equipo strong {
         color: #f3f2f2;
       }
 
@@ -533,10 +547,11 @@
             <img th:if="${hoja.empresa.logo}" th:src="${hoja.empresa.logo}" alt="" width="48" height="48" />
             <span th:text="${hoja.empresa.nombre}">Empresa</span>
           </p>
-          <p class="hv-banda__rotulo" th:text="'Hoja de vida · ' + ${hoja.numeroHojaVida}">Hoja de vida</p>
-          <h1 class="hv-banda__titulo" th:text="${hoja.nombreDelEquipo}">Equipo</h1>
-          <p class="hv-banda__resumen">
-            <span th:text="'Serie ' + ${hoja.serie} + ' · ' + ${hoja.area} + ' · ' + ${hoja.cliente}">Serie</span
+          <p class="hv-banda__rotulo" th:text="${hoja.cliente} + ' · ' + ${hoja.area}">Cliente</p>
+          <h1 class="hv-banda__titulo" th:text="'Hoja de vida N.º ' + ${hoja.numeroHojaVida}">Hoja de vida</h1>
+          <p class="hv-banda__equipo" data-equipo>
+            <strong th:text="${hoja.identificacion.tipo}">Tipo</strong> ·
+            <span th:text="${hoja.identificacion.marcaYModelo} + ' · Serie ' + ${hoja.serie}">Marca</span
             ><th:block th:if="${hoja.deBaja}"> · <strong>De baja</strong></th:block>
           </p>
         </div>
