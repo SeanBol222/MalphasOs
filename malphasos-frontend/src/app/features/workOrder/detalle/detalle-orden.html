@@ -269,8 +269,18 @@
                     -->
                     <div class="ml-auto flex flex-wrap justify-end gap-1">
                       @if (equipo.idReporte) {
+                        <!--
+                          «Continuar» va en rojo, con el relleno del botón principal: en una orden
+                          empezada es lo que queda por hacer (2026-12-03, pedido por el usuario). Las
+                          dos clases en un solo [class], porque una fija le ganaría a la condicional.
+                        -->
                         <a
-                          class="boton-secundario flex min-h-tactil items-center text-sm"
+                          [class]="
+                            !equipo.cerrado && !sinEmpezar()
+                              ? 'boton-primario flex min-h-tactil items-center text-sm'
+                              : 'boton-secundario flex min-h-tactil items-center text-sm'
+                          "
+                          [attr.data-continuar]="!equipo.cerrado && !sinEmpezar() ? '' : null"
                           [routerLink]="['/reportes', equipo.idReporte]"
                         >
                           {{

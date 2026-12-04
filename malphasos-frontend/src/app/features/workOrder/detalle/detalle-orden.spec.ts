@@ -912,6 +912,9 @@ describe('Ficha de una orden de trabajo', () => {
       expect(fila.textContent).toContain('Cerrado');
       expect(enlace?.textContent?.trim()).toBe('Ver reporte');
       expect(enlace?.getAttribute('href')).toBe(`/reportes/${ID_REPORTE}`);
+      // Lo cerrado ya no pide nada: no va en rojo.
+      expect(enlace?.classList).toContain('boton-secundario');
+      expect(enlace?.classList).not.toContain('boton-primario');
     });
 
     it('un borrador pesa más que lo cerrado y se continúa, no se abre otro', async () => {
@@ -925,6 +928,10 @@ describe('Ficha de una orden de trabajo', () => {
 
       const fila = raiz().querySelector(`[data-equipo="${ID_EQUIPO}"]`)!;
       expect(fila.querySelector('a')?.textContent?.trim()).toBe('Continuar');
+      // En rojo, con el relleno del botón principal: es lo que queda por hacer (2026-12-03).
+      expect(fila.querySelector('a')?.classList).toContain('boton-primario');
+      expect(fila.querySelector('a')?.classList).not.toContain('boton-secundario');
+      expect(fila.querySelector('a')?.hasAttribute('data-continuar')).toBe(true);
       expect(
         [...fila.querySelectorAll('span')].find((s) => s.textContent?.trim() === 'Borrador')
           ?.classList,
@@ -958,6 +965,10 @@ describe('Ficha de una orden de trabajo', () => {
 
       expect(raiz().querySelector(`[data-equipo="${ID_EQUIPO}"] a`)?.textContent?.trim()).toBe(
         'Ver borrador',
+      );
+      // Sin empezar no hay nada que continuar: tampoco va en rojo.
+      expect(raiz().querySelector(`[data-equipo="${ID_EQUIPO}"] a`)?.classList).not.toContain(
+        'boton-primario',
       );
       expect(texto()).toContain('Los reportes se llenan cuando la orden empieza');
     });
