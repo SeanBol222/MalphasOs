@@ -799,31 +799,25 @@ public class ServiceReport extends AggregateRoot {
     }
 
     /**
-     * Lo que se hizo, en una línea, para la hoja de vida del equipo.
+     * Lo que se hizo, corto, para el historial de la hoja de vida del equipo.
      *
-     * <p>Decidido por el usuario el 2026-10-10: los nombres de los pasos hechos, en su orden, y detrás
-     * el trabajo adicional que se escribió a mano. Los que no aplicaron no salen: no se hicieron. Sin
-     * pasos es el texto escrito, como antes de V22. Si no cabe en la columna de la hoja de vida se
-     * recorta con puntos suspensivos; el reporte conserva el detalle entero.
+     * <p>Decidido por el usuario el 2026-12-03: una frase con el tipo de servicio —«Mantenimiento
+     * preventivo»—, «y verificación metrológica» si hubo lecturas y «bajo protocolo» si se hizo algún paso,
+     * y detrás, como antes, lo escrito a mano y los repuestos. Hasta entonces, desde el 2026-10-10, la línea
+     * enumeraba los pasos hechos uno a uno, y la columna se llenaba con el protocolo entero. El reporte
+     * conserva el detalle.
      *
-     * <p>Desde V51 los nombres y su orden salen del documento, que es como se llama la hoja de vida al
-     * cerrar: un borrador no tiene documento, y su descripción es solo el texto escrito.
+     * <p>La frase sale del documento, que dice el tipo de servicio de la orden: un borrador no tiene
+     * documento, y su descripción es solo lo escrito.
      */
     public String descripcionDelServicio() {
-        List<String> hechos = documento == null
-                ? List.of()
-                : documento.pasos().stream()
-                        .filter(paso -> pasos.stream().anyMatch(fila ->
-                                fila.idProtocolo().equals(paso.idProtocolo()) && fila.estado() == StepState.HECHO))
-                        .map(ReportDocument.Paso::nombre)
-                        .toList();
+        String frase = documento == null ? null : fraseDelServicio();
 
         String descripcion;
-        if (hechos.isEmpty()) {
+        if (frase == null) {
             descripcion = procedimientos;
         } else {
-            descripcion = String.join("; ", hechos) + "."
-                    + (procedimientos == null ? "" : " Además: " + procedimientos);
+            descripcion = frase + "." + (procedimientos == null ? "" : " Además: " + procedimientos);
         }
 
         // Los repuestos cambiados se dicen en la hoja de vida: es lo que alguien busca cuando vuelve a
@@ -837,6 +831,25 @@ public class ServiceReport extends AggregateRoot {
         }
 
         return descripcion.substring(0, LARGO_DESCRIPCION_DEL_SERVICIO - 1) + "…";
+    }
+
+    /** «Mantenimiento preventivo y verificación metrológica bajo protocolo». */
+    private String fraseDelServicio() {
+        String tipo = documento.orden().tipoServicio();
+        String frase = switch (tipo == null ? "" : tipo) {
+            case "PREVENTIVO" -> "Mantenimiento preventivo";
+            case "CORRECTIVO" -> "Mantenimiento correctivo";
+            case "CALIBRACION" -> "Calibración";
+            default -> "Servicio técnico";
+        };
+        if (!lecturasActivas().isEmpty()) {
+            frase += " y verificación metrológica";
+        }
+        if (pasos.stream().anyMatch(paso -> paso.estado() == StepState.HECHO)) {
+            frase += " bajo protocolo";
+        }
+
+        return frase;
     }
 
     // ---------------------------------------------------------------------------

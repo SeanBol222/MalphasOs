@@ -520,6 +520,16 @@
         background: rgb(234 231 231 / 55%);
       }
 
+      /* Dos renglones como mucho, con puntos suspensivos (2026-12-03, pedido por el usuario): el detalle está
+         en el reporte. */
+      .hv-descripcion {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        overflow: hidden;
+      }
+
       .hv-responsable {
         display: block;
         font-size: 12px;
@@ -754,7 +764,7 @@
                       <td class="hv-negrita" th:text="${linea.fecha}">Fecha</td>
                       <td th:text="${linea.servicio}">Tipo</td>
                       <td>
-                        <th:block th:text="${linea.descripcion}">Descripción</th:block>
+                        <span class="hv-descripcion" th:text="${linea.descripcion}">Descripción</span>
                         <span class="hv-responsable" th:text="${linea.responsable}">Responsable</span>
                       </td>
                       <td>
