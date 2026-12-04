@@ -344,12 +344,12 @@ class EquipmentRestAdapterTest {
         UUID area = UUID.randomUUID();
         UUID modelo = UUID.randomUUID();
         when(clientEquipmentServicePort.register(any())).thenReturn(ClientEquipment.rehydrate(
-                UUID.randomUUID(), "SN-001", modelo, area, null, null, null, null, null, null, true));
+                UUID.randomUUID(), "SN-001", modelo, area, null, null, null, null, null, true));
 
         mockMvc.perform(post("/v1/api/service-areas/" + area + "/equipments")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(jsonMapper.writeValueAsString(new ClientEquipmentRegisterRequest(
-                                "SN-001", modelo, "INV-42", LocalDate.now().minusYears(1), 5_000_000L, null, null))))
+                                "SN-001", modelo, "INV-42", LocalDate.now().minusYears(1), 5_000_000L, null))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.idAreaServicio").value(area.toString()));
 
@@ -367,7 +367,7 @@ class EquipmentRestAdapterTest {
         UUID modelo = UUID.randomUUID();
         UUID id = UUID.randomUUID();
         when(clientEquipmentServicePort.register(any())).thenReturn(ClientEquipment.rehydrate(
-                id, "P:" + id.toString().substring(0, 6), modelo, area, null, null, null, null, null, null, true));
+                id, "P:" + id.toString().substring(0, 6), modelo, area, null, null, null, null, null, true));
 
         mockMvc.perform(post("/v1/api/service-areas/" + area + "/equipments")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -386,7 +386,7 @@ class EquipmentRestAdapterTest {
     void conSerieNoEsProvisional() throws Exception {
         UUID id = UUID.randomUUID();
         when(clientEquipmentServicePort.findById(any(), any())).thenReturn(ClientEquipment.rehydrate(
-                id, "SN-001", UUID.randomUUID(), UUID.randomUUID(), null, null, null, null, null, null, true));
+                id, "SN-001", UUID.randomUUID(), UUID.randomUUID(), null, null, null, null, null, true));
 
         mockMvc.perform(get("/v1/api/client-equipments/" + id))
                 .andExpect(status().isOk())
@@ -398,7 +398,7 @@ class EquipmentRestAdapterTest {
     void editarConSerie() throws Exception {
         UUID id = UUID.randomUUID();
         when(clientEquipmentServicePort.update(any())).thenReturn(ClientEquipment.rehydrate(
-                id, "SN-REAL", UUID.randomUUID(), UUID.randomUUID(), null, null, null, null, null, null, true));
+                id, "SN-REAL", UUID.randomUUID(), UUID.randomUUID(), null, null, null, null, null, true));
 
         mockMvc.perform(patch("/v1/api/client-equipments/" + id)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -419,7 +419,7 @@ class EquipmentRestAdapterTest {
         mockMvc.perform(post("/v1/api/service-areas/" + UUID.randomUUID() + "/equipments")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(jsonMapper.writeValueAsString(new ClientEquipmentRegisterRequest(
-                                "SN-001", UUID.randomUUID(), null, LocalDate.now().plusDays(1), null, null, null))))
+                                "SN-001", UUID.randomUUID(), null, LocalDate.now().plusDays(1), null, null))))
                 .andExpect(status().isBadRequest());
 
         verify(clientEquipmentServicePort, never()).register(any());
@@ -435,7 +435,7 @@ class EquipmentRestAdapterTest {
         mockMvc.perform(post("/v1/api/service-areas/" + area + "/equipments")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(jsonMapper.writeValueAsString(new ClientEquipmentRegisterRequest(
-                                "SN-001", UUID.randomUUID(), null, null, null, null, null))))
+                                "SN-001", UUID.randomUUID(), null, null, null, null))))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("ERR_EQUIPMENT_009"));
     }
@@ -551,7 +551,7 @@ class EquipmentRestAdapterTest {
         mockMvc.perform(post("/v1/api/service-areas/" + UUID.randomUUID() + "/equipments")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(jsonMapper.writeValueAsString(new ClientEquipmentRegisterRequest(
-                                "SN-001", UUID.randomUUID(), null, null, null, null, null))))
+                                "SN-001", UUID.randomUUID(), null, null, null, null))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("ERR_EQUIPMENT_007"));
     }

@@ -223,12 +223,12 @@ class EquipmentChainServiceTest {
         void editarPoneLaSerieReal() {
             UUID id = UUID.randomUUID();
             when(unitPort.findById(id)).thenReturn(Optional.of(ClientEquipment.rehydrate(
-                    id, "P:" + id.toString().substring(0, 6), MODELO, AREA, null, null, null, null, null,
+                    id, "P:" + id.toString().substring(0, 6), MODELO, AREA, null, null, null, null,
                     "HV-CDN-0001", true)));
             when(unitPort.save(any(ClientEquipment.class))).thenAnswer(i -> i.getArgument(0));
 
             ClientEquipment editada = service().update(new UpdateClientEquipmentCommand(
-                    id, null, null, null, null, null, "SN-REAL"));
+                    id, null, null, null, null, "SN-REAL"));
 
             assertThat(editada.getSerie()).isEqualTo("SN-REAL");
             verify(unitPort).save(editada);
@@ -293,7 +293,7 @@ class EquipmentChainServiceTest {
             elAreaEsta(true);
             sonDelMismoCliente(areaActual, AREA, cliente);
             when(unitPort.findById(id)).thenReturn(Optional.of(ClientEquipment.rehydrate(
-                    id, "SN-001", MODELO, areaActual, null, null, null, null, null, null, true)));
+                    id, "SN-001", MODELO, areaActual, null, null, null, null, null, true)));
             when(unitPort.save(any(ClientEquipment.class))).thenAnswer(i -> i.getArgument(0));
 
             service().relocate(new RelocateClientEquipmentCommand(id, AREA));
@@ -311,7 +311,7 @@ class EquipmentChainServiceTest {
             elAreaEsta(true);
             sonDelMismoCliente(areaActual, AREA, UUID.randomUUID());
             when(unitPort.findById(id)).thenReturn(Optional.of(ClientEquipment.rehydrate(
-                    id, "SN-001", MODELO, areaActual, null, null, null, null, null, null, true)));
+                    id, "SN-001", MODELO, areaActual, null, null, null, null, null, true)));
             when(workOrderAttendance.inUnexecutedWorkOrder(id)).thenReturn(true);
 
             assertThatThrownBy(() -> service().relocate(new RelocateClientEquipmentCommand(id, AREA)))
@@ -329,7 +329,7 @@ class EquipmentChainServiceTest {
             elAreaEsta(true);
             sonDelMismoCliente(AREA, AREA, UUID.randomUUID());
             when(unitPort.findById(id)).thenReturn(Optional.of(ClientEquipment.rehydrate(
-                    id, "SN-001", MODELO, AREA, null, null, null, null, null, null, true)));
+                    id, "SN-001", MODELO, AREA, null, null, null, null, null, true)));
             when(unitPort.save(any(ClientEquipment.class))).thenAnswer(i -> i.getArgument(0));
             // Estubado para que, si la guarda no mirara el area, fuera esto lo que la frenara.
             org.mockito.Mockito.lenient().when(workOrderAttendance.inUnexecutedWorkOrder(id)).thenReturn(true);
@@ -354,7 +354,7 @@ class EquipmentChainServiceTest {
             // sedes distintas por construccion, al ser UUID generados sin relacion entre si.
             sonDelMismoCliente(areaActual, AREA, cliente);
             when(unitPort.findById(id)).thenReturn(Optional.of(ClientEquipment.rehydrate(
-                    id, "SN-001", MODELO, areaActual, null, null, null, null, null, null, true)));
+                    id, "SN-001", MODELO, areaActual, null, null, null, null, null, true)));
             when(unitPort.save(any(ClientEquipment.class))).thenAnswer(i -> i.getArgument(0));
 
             ClientEquipment resultado = service().relocate(new RelocateClientEquipmentCommand(id, AREA));
@@ -373,7 +373,7 @@ class EquipmentChainServiceTest {
             elAreaEsta(true);
             sonDelMismoCliente(AREA, AREA, cliente);
             when(unitPort.findById(id)).thenReturn(Optional.of(ClientEquipment.rehydrate(
-                    id, "SN-001", MODELO, AREA, null, null, null, null, null, null, true)));
+                    id, "SN-001", MODELO, AREA, null, null, null, null, null, true)));
             when(unitPort.save(any(ClientEquipment.class))).thenAnswer(i -> i.getArgument(0));
 
             service().relocate(new RelocateClientEquipmentCommand(id, AREA));
@@ -393,7 +393,7 @@ class EquipmentChainServiceTest {
             when(areaService.findOwningClient(AREA)).thenReturn(UUID.randomUUID());
             when(areaService.findOwningClient(areaActual)).thenReturn(UUID.randomUUID());
             when(unitPort.findById(id)).thenReturn(Optional.of(ClientEquipment.rehydrate(
-                    id, "SN-001", MODELO, areaActual, null, null, null, null, null, null, true)));
+                    id, "SN-001", MODELO, areaActual, null, null, null, null, null, true)));
 
             assertThatThrownBy(() -> service().relocate(new RelocateClientEquipmentCommand(id, AREA)))
                     .isInstanceOf(CrossClientRelocationException.class);

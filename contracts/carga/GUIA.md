@@ -162,6 +162,10 @@ aparatos, a uno se le quita la serie en el archivo y recibe la provisional.
   serie recibe una provisional**, `P:` y los seis primeros caracteres de su identificador —`P:3f9a1c`—,
   y es **la regla de todo equipo**, no solo de los cargados: el alta desde la pantalla hace lo mismo. Se
   cambia por la real cuando alguien lea la placa. Uno `retirado` entra dado de baja, con su historial.
+  **El código interno no se carga** (V64, 2026-12-03): es el comienzo del identificador del equipo
+  —`3F9A1C`—, único, y lo pone MalphasOS. El código que el cliente le daba a su máquina va en
+  `numeroInventario`, junto a la placa si es otro: «`AF 07515 · LAB1`». Un archivo que traiga
+  `codigoInterno` en un equipo no pasa la validación.
 - **Patrones**: el catálogo se queda con el certificado **más reciente**. Cada reporte usa el que estaba
   **vigente el día del servicio**, que es lo que imprime.
 - **Órdenes**: entran **ejecutadas**. No se puede seguir trabajando en ellas, como en cualquier orden

@@ -77,4 +77,10 @@ public class ClientEquipmentPersistenceAdapter implements ClientEquipmentPersist
         // INSERT ocurriria al confirmar, despues de devolver una unidad sin numero.
         return mapper.toDomain(clientEquipmentRepository.saveAndFlush(mapper.toEntity(clientEquipment)));
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean codeTaken(String codigoInterno) {
+        return clientEquipmentRepository.existsByCodigo(codigoInterno);
+    }
 }

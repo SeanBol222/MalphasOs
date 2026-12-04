@@ -141,7 +141,7 @@ class ClientEquipmentRelocationPersistenceTest {
         assertThat(serieEnLaFila(otra.getId())).isEqualTo("P:" + otra.getId().toString().substring(0, 6));
 
         clientEquipmentServicePort.update(new UpdateClientEquipmentCommand(
-                una.getId(), null, null, null, null, null, "SN-REAL-" + unico()));
+                una.getId(), null, null, null, null, "SN-REAL-" + unico()));
 
         assertThat(serieEnLaFila(una.getId())).startsWith("SN-REAL-");
         assertThat(clientEquipmentServicePort.findById(una.getId(), ReadScope.unrestricted()).isSerieProvisional())

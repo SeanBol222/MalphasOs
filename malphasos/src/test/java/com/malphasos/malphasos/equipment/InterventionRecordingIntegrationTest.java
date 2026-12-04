@@ -420,14 +420,16 @@ class InterventionRecordingIntegrationTest {
 
         jdbcTemplate.update(
                 """
-                UPDATE equipo_cliente SET n_codigo_interno = 'BAL-07', n_proveedor = 'Distribuidora Medica'
+                UPDATE equipo_cliente SET n_proveedor = 'Distribuidora Medica'
                 WHERE k_id_equipo_cliente = ?
                 """,
                 contexto.equipo());
 
         LifeSheet hoja = lifeSheetServicePort.findByEquipment(contexto.equipo(), ReadScope.unrestricted());
 
-        assertThat(hoja.identificacion().codigoInterno()).isEqualTo("BAL-07");
+        // El código interno es el identificador corto del equipo (V64), no un dato que se escriba.
+        assertThat(hoja.identificacion().codigoInterno())
+                .isEqualTo(contexto.equipo().toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT));
         assertThat(hoja.identificacion().proveedor()).isEqualTo("Distribuidora Medica");
         assertThat(hoja.tecnica().fichaTecnica().riesgo()).isEqualTo(RiskClass.IIA);
         assertThat(hoja.tecnica().fichaTecnica().voltaje()).isEqualByComparingTo("110");

@@ -43,9 +43,6 @@ public class ClientEquipmentEntity {
     @Column(name = "v_valor_compra")
     private Long valorCompra;
 
-    @Column(name = "n_codigo_interno")
-    private String codigoInterno;
-
     @Column(name = "n_proveedor")
     private String proveedor;
 

@@ -47,12 +47,6 @@
       },
       "ClientEquipmentRegisterRequest" : {
         "properties" : {
-          "codigoInterno" : {
-            "description" : "El codigo que el cliente le pone a su maquina",
-            "maxLength" : 50,
-            "minLength" : 0,
-            "type" : "string"
-          },
           "fechaCompra" : {
             "format" : "date",
             "type" : "string"
@@ -89,6 +83,7 @@
       "ClientEquipmentResponse" : {
         "properties" : {
           "codigoInterno" : {
+            "description" : "Los seis primeros caracteres del identificador, en mayusculas (V64)",
             "type" : "string"
           },
           "estadoActivo" : {

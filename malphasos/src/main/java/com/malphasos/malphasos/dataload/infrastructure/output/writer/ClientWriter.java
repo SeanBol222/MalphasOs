@@ -126,10 +126,26 @@ class ClientWriter {
         return nuevo;
     }
 
+    static final int INTENTOS_DE_CODIGO = 10;
+
+    /**
+     * Cada equipo con un código interno —el prefijo de su identificador— que no tenga ya otro (V64), como
+     * los que se registran desde la pantalla. Los anteriores de la carga ya están guardados, así que la
+     * consulta los ve.
+     */
     private ClientEquipment nuevoEquipo(LoadDocument.Equipment equipo, UUID idModelo, LoadRefs refs) {
-        ClientEquipment nuevo = ClientEquipment.register(equipo.serie(), idModelo, refs.id(equipo.area()),
-                equipo.numeroInventario(), equipo.fechaCompra(), equipo.valorCompra(), equipo.codigoInterno(),
-                equipo.proveedor());
+        ClientEquipment nuevo = null;
+        for (int intento = 0; intento < INTENTOS_DE_CODIGO && nuevo == null; intento++) {
+            ClientEquipment candidato = ClientEquipment.register(equipo.serie(), idModelo, refs.id(equipo.area()),
+                    equipo.numeroInventario(), equipo.fechaCompra(), equipo.valorCompra(), equipo.proveedor());
+            if (!equipos.codeTaken(candidato.getCodigoInterno())) {
+                nuevo = candidato;
+            }
+        }
+        if (nuevo == null) {
+            throw new IllegalStateException("No se encontro un codigo interno libre en " + INTENTOS_DE_CODIGO
+                    + " intentos");
+        }
         if (Boolean.TRUE.equals(equipo.retirado())) {
             nuevo.decommission();
         }
