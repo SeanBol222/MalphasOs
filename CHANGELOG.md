@@ -3,6 +3,59 @@
 Lo que trae cada versión, para quien usa y despliega MalphasOS. El detalle de cada decisión y de cómo se
 construyó está en `SecondBrain/`; los requisitos, en la ERS de `Documentation/`.
 
+## [1.6.0] — 2026-12-04
+
+Un supervisor por orden, el código interno de cada equipo, el informe técnico y la hoja de vida con cabecera en
+todas sus páginas.
+
+### Órdenes de trabajo
+
+- **Cada orden tiene un solo supervisor del cliente**, el único que la aprueba y el que firma su informe. Al
+  programarla se pone solo si el cliente tiene uno; con varios hay que escogerlo. Se cambia mientras la orden no
+  esté ejecutada, y una ejecutada sin supervisor lo recibe una vez. Sin supervisor no se empieza si el cliente lo
+  tiene.
+- **La ficha de la orden explica, según su estado, qué hacer con los reportes**, con «Continuar» en rojo en una
+  orden empezada. **Una orden anulada bloquea sus reportes abiertos** —dicen «Anulado»— y ya no ofrece
+  ejecutarla ni cambiar de ingeniero.
+- **Añadir equipos**: los botones quedan fijos al pie, hay un buscador de áreas, y una lupa busca entre los
+  equipos de la orden. Elegir un patrón oscurece su fila.
+
+### Reportes
+
+- **Los pasos del protocolo se marcan pulsando la fila entera**: hecho la oscurece y bloquea «No aplica»; «No
+  aplica» oscurece solo su botón.
+- **El PDF se llama «Informe técnico N.º …»**, con el tipo de equipo en negrita. Cuando no cabe en una hoja, **la
+  banda se repite en cada página**, con las marcas de agua y el número de página real; las firmas pasan de página
+  junto con lo que se hizo, y no solas. El QR es más grande.
+
+### Equipos
+
+- **El código interno de un equipo es el comienzo de su identificador** —`2F2DE2`—, único y puesto por
+  MalphasOS. El código que el cliente le daba pasa a la placa de inventario, junto a la que ya tuviera:
+  «AF 07515 · LAB1». Los informes, también los ya cerrados, imprimen el código nuevo.
+- **El tipo de equipo deja de llevar valor de mantenimiento.**
+- **La hoja de vida sigue al informe**: «Hoja de vida N.º …» de título, el mismo QR, y cabecera y escudo en cada
+  página del historial. **El historial dice cada servicio en una frase** —«Mantenimiento preventivo bajo
+  protocolo»—, en dos renglones como mucho.
+- **Crear un modelo desde el alta de un equipo**: el tipo es el del formulario, la marca y el fabricante nuevos
+  se crean con un «+», y las marcas que ya hacen ese tipo salen primero.
+- Los filtros de tipo y de cliente de Equipos van en orden alfabético.
+
+### Carga de datos
+
+- **Cada orden puede traer su supervisor**, uno de los de su cliente.
+- **Un equipo ya no lleva `codigoInterno`**, y un tipo ya no lleva `valorUnitarioMantenimiento`: un archivo que
+  los traiga no pasa la validación. El código del cliente va en `numeroInventario`.
+
+### Actualizar desde la 1.5.1
+
+- **Tres migraciones**, que aplica el backend al arrancar. **Respaldar la base antes**: `V64` mueve datos.
+  - `V63` añade el supervisor de cada orden y rellena las que había: la aprobada, con quien la aprobó; la de un
+    cliente con un solo supervisor, con ese.
+  - `V64` pasa el código interno de cada equipo a su placa y quita la columna.
+  - `V65` quita el valor de mantenimiento del tipo de equipo.
+- **Un paquete de carga hecho para la 1.5.1 hay que regenerarlo** con el formato nuevo.
+
 ## [1.5.1] — 2026-11-28
 
 El PDF se ve en un teléfono.
