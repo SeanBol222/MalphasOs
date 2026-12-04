@@ -1369,3 +1369,29 @@ Pedido por el usuario sobre el PDF del informe:
   hoja, y `@page nombre:first` tampoco la distingue en Chromium. Por eso la banda repetida va en el flujo y no en
   el margen.
 
+
+## La hoja de vida como el informe, y retoques del alta de equipos (2026-12-03)
+
+Pedidos por el usuario:
+
+- **La hoja de vida sigue al informe técnico**: el QR del mismo tamaño, 100 px con el margen dentro del dibujo;
+  la cabecera con el cliente y el área en el rótulo, «Hoja de vida N.º HV-…» de título y el equipo debajo con su
+  tipo en negrita; la segunda hoja con «Hoja de vida» y el número a la derecha, como la verificación del informe.
+  **Y cada página de continuación del historial repite esa cabecera y lleva el escudo**, con las mismas dos
+  técnicas que el informe: un `thead` que Chromium repite y un escudo `position: fixed` centrado.
+- **El historial dice cada servicio en una frase**: tipo de servicio, «y verificación metrológica» si hubo
+  lecturas y «bajo protocolo» si se hizo algún paso; detrás, lo escrito y los repuestos, y en el PDF dos renglones
+  como mucho. Sustituye a la regla del 2026-10-10, que enumeraba los pasos hechos y llenaba la columna. Los
+  reportes migrados repiten la idea —su texto escrito es «Mantenimiento preventivo realizado bajo protocolo…»—, y
+  el usuario decidió dejarlo así.
+- **Equipos ordena por nombre** sus filtros de tipo y de cliente, sin tildes ni mayúsculas.
+- **Las tablas de áreas de una sede y de equipos de un área centran sus filas a lo alto**, por sus botones; la
+  tabla común sigue alineando arriba.
+- **El panel «Crear un modelo»** toma el tipo del formulario de arriba sin dejar elegirlo —un tipo nuevo se crea en
+  el catálogo—, crea marca y fabricante con un «+» a la derecha de su desplegable y agrupa las marcas en «de este
+  tipo» y «otras», para no tener que repetir una marca que empieza a hacer otro tipo. Un primer intento, crear la
+  marca abriendo el panel entero, no era lo pedido y se deshizo.
+
+**Una trampa de Maven al cambiar de rama**: `target/classes` conserva los recursos de la rama anterior. Volviendo
+de la de `V65` a una sin ella, la migración seguía allí, las pruebas la aplicaban y una clase entera fallaba al
+validar el esquema. Al cambiar de rama con migraciones distintas, se borra `target/classes` antes de probar.

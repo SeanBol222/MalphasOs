@@ -3384,3 +3384,13 @@ texto girado y no acepta una bajada que añada páginas. Tocadas [[decisiones-te
 [[hoja-de-ruta-producto]], donde se corrige el título fijo del informe.
 
 **1904** pruebas en el backend, **171** clases, cero fallos; **1021** en el frontend, cero fallos.
+
+## [2026-12-03] ingest | La hoja de vida como el informe, y retoques del alta de equipos
+
+Pedidos por el usuario: el QR y la cabecera de la hoja de vida al estilo del informe, su segunda hoja con el número
+a la derecha, la cabecera y el escudo en cada página de continuación, la descripción corta del historial, los
+filtros de Equipos por nombre, las filas centradas en las tablas de áreas y de equipos de un área, y el panel
+«Crear un modelo» con el tipo del formulario, el «+» de marca y fabricante y las marcas agrupadas. Tocada
+[[decisiones-tecnicas-malphasos]], con la trampa de `target/classes` al cambiar de rama.
+
+**1910** pruebas en el backend, **172** clases, cero fallos; **1027** en el frontend, cero fallos.
