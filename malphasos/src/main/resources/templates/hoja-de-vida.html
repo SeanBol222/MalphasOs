@@ -214,12 +214,14 @@
         flex-shrink: 0;
       }
 
+      /*
+        Del mismo tamaño que el del informe técnico, 100 px con dos módulos de margen dentro del dibujo, para
+        que los dos documentos se lean igual (2026-12-03, pedido por el usuario). Era de 84 px con 4 de relleno.
+      */
       .hv-qr svg {
         display: block;
-        width: 84px;
-        height: 84px;
-        padding: 4px;
-        background: #ffffff;
+        width: 100px;
+        height: 100px;
       }
 
       .hv-qr figcaption {
@@ -540,11 +542,11 @@
         </div>
         <figure class="hv-qr">
           <svg
-            th:attr="viewBox='0 0 ' + ${qr.lado} + ' ' + ${qr.lado},aria-label='Código QR que abre esta hoja de vida: ' + ${qr.direccion}"
+            th:attr="viewBox='-2 -2 ' + (${qr.lado} + 4) + ' ' + (${qr.lado} + 4),aria-label='Código QR que abre esta hoja de vida: ' + ${qr.direccion}"
             shape-rendering="crispEdges"
             role="img"
           >
-            <rect th:attr="width=${qr.lado},height=${qr.lado}" fill="#ffffff" />
+            <rect x="-2" y="-2" th:attr="width=${qr.lado} + 4,height=${qr.lado} + 4" fill="#ffffff" />
             <path th:attr="d=${qr.trazo}" fill="#201e1d" />
           </svg>
           <figcaption>Versión digital</figcaption>

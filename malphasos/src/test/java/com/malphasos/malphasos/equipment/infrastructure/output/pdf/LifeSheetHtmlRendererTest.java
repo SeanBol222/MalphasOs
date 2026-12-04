@@ -54,6 +54,8 @@ class LifeSheetHtmlRendererTest {
         assertThat(documento.selectFirst(".hv-qr svg").attr("aria-label"))
                 .endsWith("https://malphasos.example/equipos/" + UnaHojaDeVida.ID + "/hoja-de-vida");
         assertThat(documento.selectFirst(".hv-qr path").attr("d")).isNotBlank();
+        // Con dos módulos de margen dentro del dibujo, como el del informe técnico (2026-12-03).
+        assertThat(documento.selectFirst(".hv-qr svg").attr("viewBox")).startsWith("-2 -2 ");
     }
 
     @Test
