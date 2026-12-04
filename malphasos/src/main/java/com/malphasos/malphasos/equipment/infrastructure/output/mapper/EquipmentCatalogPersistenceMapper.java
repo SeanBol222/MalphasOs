@@ -76,7 +76,6 @@ public class EquipmentCatalogPersistenceMapper {
                 entity.getUso(),
                 entity.getLimpiezaCotidiana(),
                 entity.getVerificaciones().stream().map(this::toDomain).toList(),
-                entity.getValorUnitarioMantenimiento(),
                 entity.isEstadoActivo());
     }
 
@@ -136,7 +135,6 @@ public class EquipmentCatalogPersistenceMapper {
         entity.setTecnologiaPredominante(tipo.getTecnologiaPredominante());
         entity.setUso(tipo.getUso());
         entity.setLimpiezaCotidiana(tipo.getLimpiezaCotidiana());
-        entity.setValorUnitarioMantenimiento(tipo.getValorUnitarioMantenimiento());
         entity.setEstadoActivo(tipo.isEstadoActivo());
 
         Map<UUID, TypeVerificationEntity> filas = entity.getVerificaciones().stream()

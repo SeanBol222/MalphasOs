@@ -139,14 +139,15 @@ describe('Alta de un tipo de equipo', () => {
       expect(raiz().querySelector<HTMLElement>('#seccionFicha')!.hidden).toBe(true);
     });
 
-    it('la cabecera de la ficha dice cuantos de sus tres datos lleva', async () => {
+    it('la cabecera de la ficha dice cuantos de sus dos datos lleva', async () => {
       expect(seccion('ficha').textContent).toContain('Sin completar');
 
       escribir('uso', 'Consulta externa');
-      escribir('valorUnitarioMantenimiento', '120000');
       await asentar(fixture);
 
-      expect(seccion('ficha').textContent).toContain('2 de 3');
+      expect(seccion('ficha').textContent).toContain('1 de 2');
+      // El valor de mantenimiento salió el 2026-12-03 (V65): el formulario no tiene dónde escribirlo.
+      expect(raiz().querySelector('#valorUnitarioMantenimiento')).toBeNull();
     });
   });
 
@@ -457,7 +458,6 @@ describe('Alta de un tipo de equipo', () => {
     rellenarObligatorios();
     escribir('uso', ' Medir la presion arterial ');
     escribir('limpiezaCotidiana', 'Paño con alcohol al 70 %');
-    escribir('valorUnitarioMantenimiento', '80000');
     await enviar();
 
     const alta = http.expectOne({ method: 'POST', url: URL_TIPOS });
@@ -469,7 +469,6 @@ describe('Alta de un tipo de equipo', () => {
       recomendacionesCuidado: 'No golpear',
       uso: 'Medir la presion arterial',
       limpiezaCotidiana: 'Paño con alcohol al 70 %',
-      valorUnitarioMantenimiento: 80000,
     });
     alta.flush({ id: 't9' });
     await asentar(fixture);

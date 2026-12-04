@@ -206,7 +206,7 @@ class ServiceReportServiceTest {
 
     private static EquipmentType tipoCon(List<TypeVerification> verificaciones) {
         return EquipmentType.rehydrate(TIPO, "Tensiometro", "Definicion", "Cuidados", "Electronica",
-                null, null, verificaciones, 150_000L, true);
+                null, null, verificaciones, true);
     }
 
     /** La única verificación activa del tipo, que es a la que apuntan casi todas las lecturas. */

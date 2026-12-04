@@ -73,9 +73,8 @@ class EquipmentCatalogSchemaTest {
         jdbcTemplate.update(
                 """
                 INSERT INTO tipo_equipo (k_id_tipo_equipo, n_nombre_tipo_equipo, t_definicion_tecnica,
-                                         t_recomendaciones_cuidado, t_tecnologia_predominante,
-                                         m_valor_unitario_mantenimiento)
-                VALUES (?, ?, 'Definicion', 'Cuidados', 'Electronica', 150000)
+                                         t_recomendaciones_cuidado, t_tecnologia_predominante)
+                VALUES (?, ?, 'Definicion', 'Cuidados', 'Electronica')
                 """,
                 id, "Tipo " + unico());
 
@@ -298,18 +297,11 @@ class EquipmentCatalogSchemaTest {
     }
 
     @Test
-    @DisplayName("el valor del mantenimiento no puede ser negativo")
-    void valorNoNegativo() {
-        assertThatThrownBy(() -> jdbcTemplate.update(
-                        """
-                        INSERT INTO tipo_equipo (k_id_tipo_equipo, n_nombre_tipo_equipo,
-                                                 t_definicion_tecnica, t_recomendaciones_cuidado,
-                                                 t_tecnologia_predominante,
-                                                 m_valor_unitario_mantenimiento)
-                        VALUES (?, ?, 'D', 'C', 'E', -1)
-                        """,
-                        UUID.randomUUID(), "Tipo " + unico()))
-                .isInstanceOf(DataIntegrityViolationException.class);
+    @DisplayName("el tipo de equipo ya no lleva valor unitario de mantenimiento (V65)")
+    void sinValorDeMantenimiento() {
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM information_schema.columns"
+                + " WHERE table_name = 'tipo_equipo' AND column_name = 'm_valor_unitario_mantenimiento'",
+                Integer.class)).isZero();
     }
 
     @Test

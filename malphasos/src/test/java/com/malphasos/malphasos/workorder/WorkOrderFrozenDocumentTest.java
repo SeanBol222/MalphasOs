@@ -143,13 +143,16 @@ class WorkOrderFrozenDocumentTest {
                 d.zona(), d.nombreZona(), d.sede());
         destino.update("INSERT INTO area_servicio (k_id_area_servicio, n_nombre_area, k_id_sede) VALUES (?, ?, ?)",
                 d.area(), d.nombreArea(), d.sede());
+        // La misma siembra va a un esquema de antes de V65, donde el tipo lleva todavía su valor de
+        // mantenimiento obligatorio, y al de hoy, donde ya no existe (2026-12-03).
+        boolean conValor = destino.queryForObject("SELECT count(*) FROM information_schema.columns"
+                + " WHERE table_schema = current_schema() AND table_name = 'tipo_equipo'"
+                + " AND column_name = 'm_valor_unitario_mantenimiento'", Integer.class) > 0;
         destino.update(
-                """
-                INSERT INTO tipo_equipo (k_id_tipo_equipo, n_nombre_tipo_equipo, t_definicion_tecnica,
-                                         t_recomendaciones_cuidado, t_tecnologia_predominante,
-                                         m_valor_unitario_mantenimiento)
-                VALUES (?, ?, 'Definicion', 'Cuidados', 'Electronica', 150000)
-                """,
+                "INSERT INTO tipo_equipo (k_id_tipo_equipo, n_nombre_tipo_equipo, t_definicion_tecnica,"
+                        + " t_recomendaciones_cuidado, t_tecnologia_predominante"
+                        + (conValor ? ", m_valor_unitario_mantenimiento" : "")
+                        + ") VALUES (?, ?, 'Definicion', 'Cuidados', 'Electronica'" + (conValor ? ", 150000" : "") + ")",
                 d.tipo(), d.nombreTipo());
         destino.update("INSERT INTO marca (k_id_marca, n_nombre_marca) VALUES (?, ?)", d.marca(), d.nombreMarca());
         destino.update("INSERT INTO equipo (k_id_equipo, k_id_tipo_equipo, k_id_marca) VALUES (?, ?, ?)",

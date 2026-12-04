@@ -62,9 +62,6 @@ public class EquipmentTypeEntity {
     @OneToMany(mappedBy = "tipoEquipo", cascade = CascadeType.ALL, fetch = jakarta.persistence.FetchType.LAZY)
     private List<TypeVerificationEntity> verificaciones = new ArrayList<>();
 
-    @Column(name = "m_valor_unitario_mantenimiento", nullable = false)
-    private long valorUnitarioMantenimiento;
-
     @Column(name = "b_estado_activo", nullable = false)
     private boolean estadoActivo;
 }

@@ -76,7 +76,7 @@ class VerificationStandardsServiceTest {
 
     private EquipmentType tipo(boolean activo) {
         return EquipmentType.rehydrate(
-                idTipo, "Tensiometro", "D", "C", "E", null, null, List.of(retirada, presion), 1000L, activo);
+                idTipo, "Tensiometro", "D", "C", "E", null, null, List.of(retirada, presion), activo);
     }
 
     private ReferenceStandard patron(boolean activo) {

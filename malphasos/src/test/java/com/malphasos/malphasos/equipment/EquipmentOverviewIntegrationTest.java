@@ -108,9 +108,8 @@ class EquipmentOverviewIntegrationTest {
         jdbcTemplate.update(
                 """
                 INSERT INTO tipo_equipo (k_id_tipo_equipo, n_nombre_tipo_equipo, t_definicion_tecnica,
-                                         t_recomendaciones_cuidado, t_tecnologia_predominante,
-                                         m_valor_unitario_mantenimiento)
-                VALUES (?, ?, 'Definicion', 'Cuidados', 'Electronica', 150000)
+                                         t_recomendaciones_cuidado, t_tecnologia_predominante)
+                VALUES (?, ?, 'Definicion', 'Cuidados', 'Electronica')
                 """,
                 tipo, nombreTipo + " " + unico());
 

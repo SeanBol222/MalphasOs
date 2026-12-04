@@ -72,8 +72,6 @@ public class EquipmentType extends AggregateRoot {
      */
     private final List<TypeVerification> verificaciones = new ArrayList<>();
 
-    private long valorUnitarioMantenimiento;
-
     private boolean estadoActivo;
 
     private EquipmentType(
@@ -85,7 +83,6 @@ public class EquipmentType extends AggregateRoot {
             String uso,
             String limpiezaCotidiana,
             List<TypeVerification> verificaciones,
-            long valorUnitarioMantenimiento,
             boolean estadoActivo) {
 
         this.id = id;
@@ -95,7 +92,6 @@ public class EquipmentType extends AggregateRoot {
         this.tecnologiaPredominante = tecnologiaPredominante;
         this.uso = uso;
         this.limpiezaCotidiana = limpiezaCotidiana;
-        this.valorUnitarioMantenimiento = valorUnitarioMantenimiento;
         this.estadoActivo = estadoActivo;
 
         if (verificaciones != null) {
@@ -110,8 +106,7 @@ public class EquipmentType extends AggregateRoot {
             String tecnologiaPredominante,
             String uso,
             String limpiezaCotidiana,
-            List<TypeVerification> verificaciones,
-            long valorUnitarioMantenimiento) {
+            List<TypeVerification> verificaciones) {
 
         List<TypeVerification> declaradas = exigirMagnitudesDistintas(verificaciones);
 
@@ -124,7 +119,6 @@ public class EquipmentType extends AggregateRoot {
                 opcional(uso),
                 opcional(limpiezaCotidiana),
                 declaradas,
-                validarValor(valorUnitarioMantenimiento),
                 true);
 
         tipo.registerEvent(new EquipmentTypeCreatedEvent(
@@ -142,14 +136,12 @@ public class EquipmentType extends AggregateRoot {
             String uso,
             String limpiezaCotidiana,
             List<TypeVerification> verificaciones,
-            long valorUnitarioMantenimiento,
             boolean estadoActivo) {
 
         // Sin validar: leer de la base no es un hecho del dominio, y una fila vieja que ya no cumple una
         // regla nueva tiene que poder cargarse para poder corregirla.
         return new EquipmentType(id, nombre, definicionTecnica, recomendacionesCuidado,
-                tecnologiaPredominante, uso, limpiezaCotidiana, verificaciones,
-                valorUnitarioMantenimiento, estadoActivo);
+                tecnologiaPredominante, uso, limpiezaCotidiana, verificaciones, estadoActivo);
     }
 
     /** Las verificaciones, retiradas incluidas, como copia inmutable. */
@@ -196,8 +188,7 @@ public class EquipmentType extends AggregateRoot {
             String recomendacionesCuidado,
             String tecnologiaPredominante,
             String uso,
-            String limpiezaCotidiana,
-            Long valorUnitarioMantenimiento) {
+            String limpiezaCotidiana) {
 
         boolean cambio = false;
 
@@ -224,10 +215,6 @@ public class EquipmentType extends AggregateRoot {
         if (limpiezaCotidiana != null
                 && !java.util.Objects.equals(opcional(limpiezaCotidiana), this.limpiezaCotidiana)) {
             this.limpiezaCotidiana = opcional(limpiezaCotidiana);
-            cambio = true;
-        }
-        if (valorUnitarioMantenimiento != null) {
-            this.valorUnitarioMantenimiento = validarValor(valorUnitarioMantenimiento);
             cambio = true;
         }
 
@@ -325,7 +312,7 @@ public class EquipmentType extends AggregateRoot {
     }
 
     private EquipmentTypePayload payload() {
-        return new EquipmentTypePayload(nombre, isVerificable(), valorUnitarioMantenimiento);
+        return new EquipmentTypePayload(nombre, isVerificable());
     }
 
     private static String exigirTexto(String valor, String campo) {
@@ -341,12 +328,4 @@ public class EquipmentType extends AggregateRoot {
         return valor == null || valor.isBlank() ? null : valor.trim();
     }
 
-    private static long validarValor(long valor) {
-        if (valor < 0) {
-            throw new IllegalArgumentException(
-                    "El valor del mantenimiento no puede ser negativo, y se recibio " + valor);
-        }
-
-        return valor;
-    }
 }

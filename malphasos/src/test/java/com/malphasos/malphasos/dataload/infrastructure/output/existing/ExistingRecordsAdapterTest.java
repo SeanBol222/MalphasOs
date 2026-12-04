@@ -56,8 +56,8 @@ class ExistingRecordsAdapterTest {
         UUID tipo = UUID.randomUUID();
         jdbcTemplate.update("""
                 INSERT INTO tipo_equipo (k_id_tipo_equipo, n_nombre_tipo_equipo, t_definicion_tecnica,
-                                         t_recomendaciones_cuidado, t_tecnologia_predominante, m_valor_unitario_mantenimiento)
-                VALUES (?, ?, 'Definicion', 'Cuidados', 'Electronica', 0)""", tipo, "Tipo " + u);
+                                         t_recomendaciones_cuidado, t_tecnologia_predominante)
+                VALUES (?, ?, 'Definicion', 'Cuidados', 'Electronica')""", tipo, "Tipo " + u);
         UUID marca = UUID.randomUUID();
         jdbcTemplate.update("INSERT INTO marca (k_id_marca, n_nombre_marca) VALUES (?, ?)", marca, "Marca " + u);
         UUID asociacion = UUID.randomUUID();

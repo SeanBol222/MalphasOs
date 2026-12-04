@@ -3354,3 +3354,13 @@ regla dice, contrastadas una a una contra el respaldo.
 
 **1903** pruebas en el backend, **172** clases, cero fallos; **999** en el frontend, cero fallos (la rama
 sale de `main`, sin los retoques de `feat/visual-improvements`).
+
+## [2026-12-03] ingest | El tipo de equipo deja de llevar valor de mantenimiento (`V65`)
+
+Pedido por el usuario: fuera de la base, el agregado, el API, los formularios del tipo y el formato de carga. En
+desarrollo los 247 tipos lo tenían en 0; la base se respaldó en `raw/` antes de aplicarla. Las pruebas que siembran
+un esquema viejo conservan la columna, y las dos que siembran el viejo y el de hoy miran si existe. Tocadas
+[[decisiones-tecnicas-malphasos]], [[esquema-bd-malphasos]], [[hoja-de-vida-formato-impreso]] y
+[[migracion-equipment-hallazgos]]; en el wiki de la documentación, RF-22 y RF-45 quedan como desviación.
+
+**1901** pruebas en el backend, **172** clases, cero fallos; **999** en el frontend, cero fallos.

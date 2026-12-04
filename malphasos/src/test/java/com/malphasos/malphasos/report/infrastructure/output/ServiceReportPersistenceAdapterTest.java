@@ -180,8 +180,7 @@ class ServiceReportPersistenceAdapterTest {
         return equipmentTypeAdapter.save(EquipmentType.create(
                 "Tipo " + unico(), "Definicion", "Cuidados", "Electronica", null, null,
                 List.of(TypeVerification.of(presion, mmhg, VerificationMode.PATRON_CONSTANTE, 2,
-                        List.of(VerificationPoint.of(new BigDecimal("50"))))),
-                100_000L));
+                        List.of(VerificationPoint.of(new BigDecimal("50")))))));
     }
 
     private UUID unModeloDe(EquipmentType tipo) {

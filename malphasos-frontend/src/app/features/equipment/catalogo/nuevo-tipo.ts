@@ -16,8 +16,8 @@ import { normalizar } from '../../../core/texto';
  * Alta de un tipo de equipo, la unica pieza del catalogo con ficha tecnica.
  *
  * <p>Cuatro campos son obligatorios porque el contrato los exige: nombre, definicion tecnica,
- * recomendaciones de cuidado y tecnologia predominante. Los demas —uso, limpieza cotidiana, valor de
- * mantenimiento y verificaciones— son opcionales, y se dice cuales lo son en vez de dejar que se
+ * recomendaciones de cuidado y tecnologia predominante. Los demas —uso, limpieza cotidiana y
+ * verificaciones— son opcionales, y se dice cuales lo son en vez de dejar que se
  * descubra al guardar. (Voltaje y amperaje estuvieron aqui hasta el 2026-10-05: bajaron al modelo.)
  *
  * <p>Las cotas salen del contrato: 50 caracteres para nombre y tecnologia, 250 para los dos textos
@@ -71,10 +71,10 @@ export class NuevoTipo {
     const llenos = [
       valores.uso?.trim(),
       valores.limpiezaCotidiana?.trim(),
-      valores.valorUnitarioMantenimiento !== null && valores.valorUnitarioMantenimiento !== undefined,
     ].filter(Boolean).length;
 
-    return llenos ? `${llenos} de 3` : 'Sin completar';
+    // El valor de mantenimiento salió el 2026-12-03 (V65): eran tres.
+    return llenos ? `${llenos} de 2` : 'Sin completar';
   });
 
   /** Mientras dura la cadena entera: el tipo, sus protocolos y sus modelos. */
@@ -118,7 +118,6 @@ export class NuevoTipo {
     recomendacionesCuidado: ['', [Validators.required, Validators.maxLength(250)]],
     uso: ['', Validators.maxLength(250)],
     limpiezaCotidiana: ['', Validators.maxLength(250)],
-    valorUnitarioMantenimiento: [null as number | null],
   });
 
   /** Los valores como senal: un formulario reactivo no lo es, y el resumen de la ficha depende de ellos. */
@@ -223,9 +222,6 @@ export class NuevoTipo {
       ...(datos.limpiezaCotidiana.trim()
         ? { limpiezaCotidiana: datos.limpiezaCotidiana.trim() }
         : {}),
-      ...(datos.valorUnitarioMantenimiento === null
-        ? {}
-        : { valorUnitarioMantenimiento: datos.valorUnitarioMantenimiento }),
     };
   }
 

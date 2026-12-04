@@ -19,6 +19,5 @@ public record CreateEquipmentTypeCommand(
         String tecnologiaPredominante,
         String uso,
         String limpiezaCotidiana,
-        List<TypeVerificationCommand> verificaciones,
-        long valorUnitarioMantenimiento) {
+        List<TypeVerificationCommand> verificaciones) {
 }

@@ -26,6 +26,5 @@ public record EquipmentTypeResponse(
         String limpiezaCotidiana,
         boolean verificable,
         List<TypeVerificationResponse> verificaciones,
-        long valorUnitarioMantenimiento,
         boolean estadoActivo) {
 }

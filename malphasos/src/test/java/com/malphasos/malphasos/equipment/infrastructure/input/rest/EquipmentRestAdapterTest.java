@@ -88,7 +88,7 @@ class EquipmentRestAdapterTest {
 
     private EquipmentType tipoCon(List<TypeVerification> verificaciones) {
         return EquipmentType.rehydrate(UUID.randomUUID(), "Monitor", "Def", "Cuid", "Electronica",
-                "Monitoreo", "Paño seco", verificaciones, 150_000L, true);
+                "Monitoreo", "Paño seco", verificaciones, true);
     }
 
     /** Las modalidades constantes traen su cantidad y un punto; la variable, ninguno de los dos. */
@@ -313,19 +313,6 @@ class EquipmentRestAdapterTest {
                                 new DeclareVerificationsRequest(List.of()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.verificable").value(false));
-    }
-
-    @Test
-    @DisplayName("un valor de mantenimiento negativo se rechaza")
-    void valorNegativo() throws Exception {
-        mockMvc.perform(post("/v1/api/equipment-types")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(jsonMapper.writeValueAsString(new EquipmentTypeCreateRequest(
-                                "Monitor", "Def", "Cuid", "Electronica", null, null,
-                                List.of(), -1L))))
-                .andExpect(status().isBadRequest());
-
-        verify(equipmentTypeServicePort, never()).create(any());
     }
 
     @Test

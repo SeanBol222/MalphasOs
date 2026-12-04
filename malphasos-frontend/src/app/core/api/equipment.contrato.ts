@@ -950,8 +950,6 @@ export interface components {
              * @example Pesaje de pacientes
              */
             uso?: string;
-            /** Format: int64 */
-            valorUnitarioMantenimiento?: number;
             /** @description Que se le verifica. Vacia o ausente significa que este tipo no se verifica */
             verificaciones?: components["schemas"]["TypeVerificationRequest"][];
         };
@@ -965,8 +963,6 @@ export interface components {
             recomendacionesCuidado?: string;
             tecnologiaPredominante?: string;
             uso?: string;
-            /** Format: int64 */
-            valorUnitarioMantenimiento?: number;
             verificable?: boolean;
             verificaciones?: components["schemas"]["TypeVerificationResponse"][];
         };
@@ -979,8 +975,6 @@ export interface components {
             tecnologiaPredominante?: string;
             /** @description Para que se usa; en blanco lo vacia */
             uso?: string;
-            /** Format: int64 */
-            valorUnitarioMantenimiento?: number;
         };
         /** @description Algo que otra empresa le hizo al equipo */
         ExternalInterventionRequest: {

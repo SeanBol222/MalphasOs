@@ -99,7 +99,7 @@ class ReportDocumentComposerTest {
                 masa, kg, VerificationMode.PATRON_CONSTANTE, 3, List.of(punto));
 
         return EquipmentType.rehydrate(UUID.randomUUID(), "Báscula", null, null, null, null, null,
-                List.of(verificacion), 0L, true);
+                List.of(verificacion), true);
     }
 
     private static PersonCommunicationResponse ingeniero() {

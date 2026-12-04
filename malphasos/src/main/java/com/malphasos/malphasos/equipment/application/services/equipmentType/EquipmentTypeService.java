@@ -63,8 +63,7 @@ public class EquipmentTypeService implements EquipmentTypeServicePort {
                 command.tecnologiaPredominante(),
                 command.uso(),
                 command.limpiezaCotidiana(),
-                verificacionesDe(command.verificaciones()),
-                command.valorUnitarioMantenimiento()));
+                verificacionesDe(command.verificaciones())));
     }
 
     @Override
@@ -77,8 +76,7 @@ public class EquipmentTypeService implements EquipmentTypeServicePort {
                 command.recomendacionesCuidado(),
                 command.tecnologiaPredominante(),
                 command.uso(),
-                command.limpiezaCotidiana(),
-                command.valorUnitarioMantenimiento());
+                command.limpiezaCotidiana());
 
         return persistAndPublish(tipo);
     }

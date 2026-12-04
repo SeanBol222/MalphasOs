@@ -113,7 +113,7 @@ class ClientEquipmentRelocationPersistenceTest {
         Brand marca = brandAdapter.save(Brand.create("Marca " + unico()));
         EquipmentType tipo = equipmentTypeAdapter.save(EquipmentType.create(
                 "Tipo " + unico(), "Definicion", "Cuidados", "Electronica", null, null,
-                java.util.List.of(), 100_000L));
+                java.util.List.of()));
         Equipment asociacion = equipmentAdapter.save(Equipment.create(tipo.getId(), marca.getId()));
         Model modelo = modelAdapter.save(Model.create("Modelo " + unico(), null, fabricante.getId(), asociacion.getId()));
 
