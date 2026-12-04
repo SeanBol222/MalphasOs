@@ -188,12 +188,17 @@ export class DetalleOrden {
     return cada ? `${tipo} · ${cada}` : tipo;
   });
 
-  /** Solo se puede iniciar una orden creada, y ejecutar una en ejecución. Lo mismo comprueba el backend. */
+  /**
+   * Solo se puede iniciar una orden creada, y ejecutar una en ejecución; las dos, activas. Lo mismo
+   * comprueba el backend. Ejecutar no miraba si estaba anulada, y una anulada en ejecución ofrecía
+   * «Marcar como ejecutada» y el aviso de lo que faltaba para hacerlo (2026-12-03).
+   */
   protected readonly puedeIniciar = computed(
     () => this.orden.data()?.estadoEjecucion === 'CREADA' && !!this.orden.data()?.estadoActivo,
   );
   protected readonly puedeEjecutar = computed(
-    () => this.orden.data()?.estadoEjecucion === 'EN_EJECUCION',
+    () =>
+      this.orden.data()?.estadoEjecucion === 'EN_EJECUCION' && !!this.orden.data()?.estadoActivo,
   );
 
   /**

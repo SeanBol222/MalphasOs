@@ -173,6 +173,11 @@
                 Cada equipo tiene su reporte: pulse «Continuar» para llenarlo y ciérrelo al
                 terminar.
               </p>
+            } @else if (!datos.estadoActivo) {
+              <p class="min-w-0 flex-1 text-neutral-800" data-explicacion>
+                La orden está anulada: sus reportes abiertos ya no se llenan. Los cerrados se pueden
+                consultar.
+              </p>
             } @else if (ejecutada()) {
               <p class="min-w-0 flex-1 text-neutral-800" data-explicacion>
                 La orden está ejecutada y sus reportes, cerrados. Para corregir uno, ábralo y
@@ -279,7 +284,21 @@
                       un teléfono la fila se parte y el botón caía a la izquierda, bajo el nombre.
                     -->
                     <div class="ml-auto flex flex-wrap justify-end gap-1">
-                      @if (equipo.idReporte) {
+                      @if (equipo.idReporte && !datos.estadoActivo && !equipo.cerrado) {
+                        <!--
+                          En una orden anulada un reporte abierto ya no se llena: el botón queda
+                          bloqueado, sin color y diciendo por qué (2026-12-03, pedido por el usuario).
+                          Uno cerrado se sigue pudiendo ver, porque cuenta un servicio que se prestó.
+                        -->
+                        <button
+                          class="boton-secundario flex min-h-tactil items-center text-sm"
+                          type="button"
+                          disabled
+                          data-anulado
+                        >
+                          Anulado
+                        </button>
+                      } @else if (equipo.idReporte) {
                         <!--
                           «Continuar» va en rojo, con el relleno del botón principal: en una orden
                           empezada es lo que queda por hacer (2026-12-03, pedido por el usuario). Las
@@ -360,7 +379,8 @@
             </p>
           }
 
-          @if (puedeAsignar()) {
+          <!-- Una orden anulada no se reparte: nadie va a hacerla (2026-12-03). -->
+          @if (puedeAsignar() && datos.estadoActivo) {
             @if (asignando()) {
               <div class="mt-2">
                 <app-buscador

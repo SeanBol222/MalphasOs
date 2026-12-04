@@ -1023,6 +1023,56 @@ describe('Ficha de una orden de trabajo', () => {
       expect(explicacion()).toContain('sus reportes, cerrados');
       expect(explicacion()).toContain('sustitúyalo');
     });
+
+    it('anulada dice que sus reportes abiertos ya no se llenan', async () => {
+      await abrir(
+        orden({ estadoEjecucion: 'EN_EJECUCION', estadoActivo: false, equipos: CON_UN_EQUIPO }),
+      );
+
+      expect(explicacion()).toContain('La orden está anulada');
+    });
+
+    it('anulada bloquea el reporte abierto: sin color y diciendo «Anulado»', async () => {
+      await abrir(
+        orden({ estadoEjecucion: 'EN_EJECUCION', estadoActivo: false, equipos: CON_UN_EQUIPO }),
+        [reporte({ idEquipoCliente: ID_EQUIPO, estado: 'BORRADOR' })],
+      );
+
+      const fila = raiz().querySelector(`[data-equipo="${ID_EQUIPO}"]`)!;
+      const anulado = fila.querySelector<HTMLButtonElement>('[data-anulado]')!;
+      expect(anulado.textContent?.trim()).toBe('Anulado');
+      expect(anulado.disabled).toBe(true);
+      expect(anulado.classList).not.toContain('boton-primario');
+      expect(fila.querySelector('a')).toBeNull();
+      expect(fila.querySelector('[data-continuar]')).toBeNull();
+    });
+
+    it('anulada no ofrece ejecutarla, ni dice qué falta para hacerlo, ni cambiar de ingeniero', async () => {
+      await abrir(
+        orden({
+          estadoEjecucion: 'EN_EJECUCION',
+          estadoActivo: false,
+          idIngeniero: ID_INGENIERO,
+          equipos: CON_UN_EQUIPO,
+        }),
+        [reporte({ idEquipoCliente: ID_EQUIPO, estado: 'BORRADOR' })],
+      );
+
+      expect(texto()).not.toContain('Marcar como ejecutada');
+      expect(texto()).not.toContain('Para darla por ejecutada');
+      expect(texto()).not.toContain('Cambiar de ingeniero');
+    });
+
+    it('anulada, el reporte cerrado se sigue pudiendo ver', async () => {
+      await abrir(
+        orden({ estadoEjecucion: 'EN_EJECUCION', estadoActivo: false, equipos: CON_UN_EQUIPO }),
+        [reporte({ idEquipoCliente: ID_EQUIPO, estado: 'FINALIZADO' })],
+      );
+
+      const fila = raiz().querySelector(`[data-equipo="${ID_EQUIPO}"]`)!;
+      expect(fila.querySelector('a')?.textContent?.trim()).toBe('Ver reporte');
+      expect(fila.querySelector('[data-anulado]')).toBeNull();
+    });
   });
 
   describe('El buscador de equipos de la orden (2026-12-03)', () => {
