@@ -4,7 +4,7 @@ description: Todo lo que hace falta para producir en la aplicación la hoja de v
 tags: [malphasos, hoja-de-vida, frontend, impresion, diseno, "describe:malphasos"]
 source: el lienzo de diseño «Hoja de vida de equipos — propuestas», propuesta C2; malphasos/.../equipment/application/services/lifeSheet/LifeSheetService.java
 estado: incompleto
-updated: 2026-11-08
+updated: 2026-12-03
 ---
 
 # La hoja de vida impresa: qué hace falta para producirla
@@ -173,7 +173,8 @@ confirmarlos**: la landing page de Bolívar tiene esos campos todavía en blanco
 ### Lo que el diseño no muestra, a propósito
 
 - El **valor unitario de mantenimiento** del tipo: RF-22 lo pide, pero es un precio interno de
-  Bolívar, y no debe salir en el papel del cliente. **Decisión abierta**: confirmarlo.
+  Bolívar, y no debe salir en el papel del cliente. **Decisión abierta**: confirmarlo. **Cerrada el
+  2026-12-03**: el usuario pidió quitarlo de todas partes, y `V65` borró la columna.
 - El **valor de compra** sí sale, en la línea de «Qué es». **Decisión abierta**: si al cliente le
   sirve verlo, o es de los datos que se quedan en la pantalla.
 

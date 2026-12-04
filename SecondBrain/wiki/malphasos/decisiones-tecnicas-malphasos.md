@@ -1286,3 +1286,15 @@ texto libre que el cliente le ponía a su máquina (`V16`), y la placa de invent
   calculado; el formulario de alta pierde el campo. **La carga** lo rechaza en un equipo (el esquema no admite
   propiedades de más), y el conversor lo une a la placa con la misma regla.
 - **El código interno de los patrones no cambia**: es el que la empresa pone a sus patrones, único desde `V35`.
+
+## El tipo de equipo deja de llevar valor de mantenimiento (2026-12-03, `V65`)
+
+Pedido por el usuario: «quita de todas partes el valor mantenimiento». `tipo_equipo.m_valor_unitario_mantenimiento`
+venía de `V5`, copiado del original como precio de referencia de un mantenimiento. Nada lo usaba más que para
+guardarlo —la hoja de vida no lo imprimía, por ser un precio interno— y en desarrollo los 247 tipos lo tenían en
+0. Sale de la base, del agregado y de su evento, del API —alta, edición y respuesta—, de los dos formularios del
+tipo, cuya ficha pasa a contar dos datos, y del formato de carga, que lo rechaza si llega.
+
+**Dos consecuencias para la documentación**: RF-22 lo pide entre las características técnicas de la hoja de vida,
+y RF-45, la cotización prevista, lo habría usado como precio de partida. Las dos quedan anotadas como desviación
+en el wiki de `Documentation/`.

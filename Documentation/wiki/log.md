@@ -402,3 +402,10 @@ El frontend avisa desde el 2026-11-21 de los patrones vencidos o que vencen en 3
 [[rf-alertas-calibracion]] por qué los dos requisitos siguen previstos: el aviso se calcula al mirar, sin
 tarea diaria ni estado de alerta en el servidor.
 
+
+## [2026-12-03] ingest | El valor unitario de mantenimiento sale de MalphasOS (`V65`)
+
+A pedido del usuario se quitó `tipo_equipo.m_valor_unitario_mantenimiento` de la base, el API y las pantallas.
+Dos requisitos quedan afectados y lo dicen sus notas: [[rf-hojas-vida]] —RF-22 lo pide entre las características
+técnicas, y la hoja de vida ya no lo trae ni lo puede traer: desviación consciente— y [[rf-modulo-comercial]]
+—RF-45 lo habría usado como precio de partida de una cotización—.

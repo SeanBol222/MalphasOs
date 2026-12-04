@@ -4,7 +4,7 @@ description: RF-22, 24, 26, 27, Hojas de Vida de los Equipos (ERS 3.2.5). Los cu
 tags: [requisitos, rf, hojas-de-vida, equipos]
 fuente: "Documentation/IEEE830/IEEE830.tex, apartado 3.2.5"
 estado: vigente
-updated: 2026-10-05
+updated: 2026-12-03
 ---
 
 # 3.2.5. Hojas de Vida de los Equipos (RF-22, 24, 26, 27)
@@ -48,14 +48,16 @@ updated: 2026-10-05
 > dato**. Y un matiz que nadie había anotado: RF-22 pide el **valor unitario de mantenimiento** entre
 > las características técnicas y **la hoja de vida no lo trae**; el diseño impreso aprobado el
 > 2026-10-05 lo deja fuera a propósito, por ser un precio interno, pendiente de que el usuario lo
-> confirme. Ver `SecondBrain/wiki/malphasos/hoja-de-vida-formato-impreso.md`.
+> confirme. Ver `SecondBrain/wiki/malphasos/hoja-de-vida-formato-impreso.md`. **Resuelto el
+> 2026-12-03, y más allá**: el usuario pidió quitar el valor de todas partes, y `V65` borró la columna.
+> MalphasOS no guarda ese dato: es una **desviación consciente** de RF-22, que la ERS debería recoger.
 
 Es la precisión más importante de esta categoría: los datos que RF-22 pide están repartidos por la cadena del catálogo de equipos, y **cada eslabón tiene su propio recurso REST**:
 
 | Sección de la hoja de vida (según el criterio de aceptación) | Dónde vive |
 |---|---|
 | Identificación de la unidad (número de serie, número de inventario del cliente, fecha y valor de compra, área de servicio) | Tabla `equipo_cliente`, agregado `ClientEquipment`. `POST /v1/api/service-areas/{idAreaServicio}/equipments` |
-| Características técnicas (definición técnica, recomendaciones de cuidado, tecnología, valor unitario de mantenimiento) | Tipo de equipo. `/v1/api/equipment-types`. **Voltaje y amperaje** —que RF-22 pone aquí— **viven en el modelo desde el 2026-10-05** (`V15`), en su ficha técnica, junto con la clase de riesgo y tres datos eléctricos más: son de cada modelo y no de la clase. (Esta fila los situaba en el tipo: cierto hasta ese día.) |
+| Características técnicas (definición técnica, recomendaciones de cuidado, tecnología; el valor unitario de mantenimiento **salió con `V65`, el 2026-12-03**, por decisión del usuario) | Tipo de equipo. `/v1/api/equipment-types`. **Voltaje y amperaje** —que RF-22 pone aquí— **viven en el modelo desde el 2026-10-05** (`V15`), en su ficha técnica, junto con la clase de riesgo y tres datos eléctricos más: son de cada modelo y no de la clase. (Esta fila los situaba en el tipo: cierto hasta ese día.) |
 | Fabricante y país de origen | `/v1/api/manufacturers` |
 | Marca | `/v1/api/brands` |
 | Modelo, incluido su registro INVIMA | `/v1/api/models` |
