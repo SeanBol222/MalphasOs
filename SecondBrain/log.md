@@ -3411,3 +3411,12 @@ Pedido por el usuario. Equipos ya pedía páginas al servidor y nada por fila; c
 tandas de 15 pedidas al bajar, con `injectInfiniteQuery` y `appAlLlegar`. Tocada [[decisiones-tecnicas-malphasos]].
 
 **1035** pruebas en el frontend, cero fallos; el backend no cambió.
+
+## [2026-12-04] ingest | Clientes, contado en el servidor y por tandas
+
+Pedido por el usuario. La lista bajaba los clientes con sus contactos, las sedes con sus áreas, los equipos por área
+y las 1350 ciudades para nombrar 20, y lo cruzaba en el navegador. Ahora `GET /clients/overview` lo cuenta en el
+servidor, con los equipos de `equipment` por `ClientEquipmentStatsPort`, y la pantalla lo pide de 15 en 15 al bajar.
+Tocada [[decisiones-tecnicas-malphasos]].
+
+**1923** pruebas en el backend, **175** clases, cero fallos; **1040** en el frontend, cero fallos.

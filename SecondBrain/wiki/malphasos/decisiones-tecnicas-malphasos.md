@@ -1442,3 +1442,31 @@ Dos cosas que salieron de probarlo. **El aviso de llegar al final puede repetirs
 ya está pidiendo**, y `fetchNextPage` cancela por defecto la petición en curso y lanza otra por la misma página: va
 con `cancelRefetch: false`. Y una mutación sobrevivió hasta que hubo una prueba de **una lista que acaba justo al
 final de una tanda** —15 de 15—, donde un `<=` en lugar de `<` ofrecería una tanda vacía de más.
+
+## Clientes, contado en el servidor y por tandas (2026-12-04)
+
+Pedido por el usuario tras Órdenes y Equipos. Medido antes de cambiar nada: **cuatro peticiones y ninguna por
+fila**, pero de un tamaño que no se usaba. `GET /clients` traía los 108 clientes con sus correos, teléfonos y
+supervisores, `GET /headquarters/summary` las 184 sedes con sus 765 áreas por nombre, `GET
+/client-equipments/summary` 708 registros por área, y `GET /cities` **las 1350 ciudades para nombrar 20**. La
+pantalla lo cruzaba todo y pintaba los 108 de golpe.
+
+El usuario eligió, entre pintar por tandas y llevar el conteo al servidor, lo segundo:
+
+- **`GET /clients/overview`**, en `client`, devuelve cada cliente ya contado —sus sedes abiertas, las ciudades de
+  esas sedes por nombre, sus equipos en servicio y el último servicio de alguno— con la búsqueda —razón social,
+  sigla y documento, sin tildes ni mayúsculas—, activos o retirados, por páginas de 15 y con los **totales del
+  encabezado**, que son de todos los activos que se pueden ver y no cambian con la búsqueda. Sedes y ciudades salen
+  de una consulta SQL de la página, como el listado de equipos.
+- **Los equipos los da `equipment` por área** con `ClientEquipmentStatsPort`, que **declara `client` e implementa
+  `equipment`** —la inversión de `WorkOrderReportsPort`, porque `equipment` ya dependía de `client`—, sobre el
+  mismo conteo por área del resumen que ya existía. El servicio los suma por cliente.
+- **Sin `equipment.read` no se cuentan**: la operación exige `client.read` y, como antes la pantalla no pedía el
+  resumen de equipos sin esa autoridad, ahora es el servidor quien no los cuenta y los manda nulos. Las ciudades,
+  que llegan con nombre, **dejan de depender de `location.read`**: la columna sale para todos.
+- **La pantalla** se recorre bajando con `injectInfiniteQuery` y `appAlLlegar`, como Equipos. Abrirla hace **una
+  petición** de 15 clientes.
+
+**Las pruebas REST corren con `app.security.enabled` apagado**: `@PreAuthorize` no actúa en ellas, aunque las
+autoridades de `jwt()` sí llegan a la `Authentication`. Una prueba de «sin `client.read` responde 403» no tiene sitio
+allí; esa exigencia la vigila `RestAuthorizationCoverageTest` para todos los controladores.
