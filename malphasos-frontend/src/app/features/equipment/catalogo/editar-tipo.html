@@ -112,19 +112,6 @@
     ></textarea>
   </div>
 
-  <div class="mb-3 grid gap-3 sm:grid-cols-3">
-    <div>
-      <label class="block font-semibold" for="valorUnitarioMantenimiento">Valor mantenimiento</label>
-      <input
-        id="valorUnitarioMantenimiento"
-        class="campo mt-1 min-h-tactil w-full"
-        type="number"
-        inputmode="numeric"
-        formControlName="valorUnitarioMantenimiento"
-      />
-    </div>
-  </div>
-
   <app-protocolos-del-tipo
     [inicial]="protocolosActuales.data() ?? null"
     (cambio)="protocolos.set($event)"

@@ -49,7 +49,6 @@ export class EditarTipo {
     recomendacionesCuidado: ['', [Validators.required, Validators.maxLength(250)]],
     uso: ['', Validators.maxLength(250)],
     limpiezaCotidiana: ['', Validators.maxLength(250)],
-    valorUnitarioMantenimiento: [null as number | null],
   });
 
   constructor() {
@@ -64,7 +63,6 @@ export class EditarTipo {
           recomendacionesCuidado: datos.recomendacionesCuidado ?? '',
           uso: datos.uso ?? '',
           limpiezaCotidiana: datos.limpiezaCotidiana ?? '',
-          valorUnitarioMantenimiento: datos.valorUnitarioMantenimiento ?? null,
         });
       }
     });
@@ -109,9 +107,6 @@ export class EditarTipo {
           // forma de quitar un uso que ya no aplica.
           uso: datos.uso,
           limpiezaCotidiana: datos.limpiezaCotidiana,
-          ...(datos.valorUnitarioMantenimiento === null
-            ? {}
-            : { valorUnitarioMantenimiento: datos.valorUnitarioMantenimiento }),
         },
       },
       { onSuccess: () => this.guardarProtocolos() },
