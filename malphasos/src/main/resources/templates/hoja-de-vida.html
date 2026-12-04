@@ -62,7 +62,6 @@
         /* La carta menos el margen del pie. Mínima y no fija: la hoja 2 crece con el historial y sigue en
            la página siguiente; la hoja 1 solo lleva lo que tiene tamaño fijo y cabe. */
         min-height: [(${altoDeHoja})];
-        background: #ffffff;
         break-after: page;
       }
 
@@ -70,20 +69,39 @@
         break-after: auto;
       }
 
-      /* El logo de la empresa como marca de agua: centrado, a 620 px, al 6 %. */
+      /*
+        El logo de la empresa como marca de agua, a 620 px y al 6 %: fijo y centrado, porque Chromium repite en
+        cada página lo que va fijo, y así sale también en las continuaciones del historial (2026-12-03, pedido
+        por el usuario). Debajo de todo, con las hojas transparentes. Con márgenes automáticos y no con un
+        translate, que dejaba la caja sin trasladar fuera de la página, como en el informe.
+      */
       .hv-escudo {
-        position: absolute;
-        top: 300px;
-        left: 50%;
+        position: fixed;
+        z-index: -1;
+        inset: 0;
         width: 620px;
         height: 620px;
-        transform: translateX(-50%);
+        margin: auto;
         opacity: 0.06;
         object-fit: contain;
       }
 
-      .hv-escudo--segunda {
-        top: 250px;
+      /*
+        La banda de la hoja 2 se repite arriba de cada página en que siga el historial (2026-12-03, pedido por
+        el usuario): va como encabezado de una tabla que envuelve la hoja, y Chromium repite el encabezado en
+        cada página por la que pasa la tabla.
+      */
+      .hv-marco {
+        flex: 1;
+        width: 100%;
+        border-collapse: collapse;
+        border-spacing: 0;
+      }
+
+      .hv-marco > thead > tr > td,
+      .hv-marco > tbody > tr > td {
+        padding: 0;
+        vertical-align: top;
       }
 
       .hv-banda,
@@ -201,12 +219,26 @@
         line-height: 1;
       }
 
-      .hv-banda__resumen {
-        font-size: 14px;
+      .hv-banda__numero {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 2px;
+        flex-shrink: 0;
+        text-align: right;
+        font-size: 12px;
         color: #d7d3d3;
       }
 
-      .hv-banda__resumen strong {
+      .hv-banda__numero-rotulo {
+        font-size: 15px;
+        font-weight: 600;
+        color: #f3f2f2;
+      }
+
+      .hv-banda__numero strong {
+        font-size: 20px;
+        font-weight: 900;
         color: #f3f2f2;
       }
 
@@ -538,8 +570,9 @@
   </head>
   <body>
     <!-- Hoja 1: quién es el equipo. Solo lo que tiene tamaño fijo, para que quepa siempre. -->
+    <img th:if="${hoja.empresa.logo}" class="hv-escudo" th:src="${hoja.empresa.logo}" alt="" />
+
     <div class="hv-hoja">
-      <img th:if="${hoja.empresa.logo}" class="hv-escudo" th:src="${hoja.empresa.logo}" alt="" />
 
       <header class="hv-banda">
         <div class="hv-banda__texto">
@@ -644,113 +677,130 @@
 
     <!-- Hoja 2: lo que se le hace al equipo. Crece con el protocolo y con el historial, y se parte. -->
     <div class="hv-hoja">
-      <img th:if="${hoja.empresa.logo}" class="hv-escudo hv-escudo--segunda" th:src="${hoja.empresa.logo}" alt="" />
+      <table class="hv-marco">
+        <thead>
+          <tr>
+            <td>
+            <header class="hv-banda hv-banda--estrecha">
+              <p class="hv-logo">
+                <img th:if="${hoja.empresa.logo}" th:src="${hoja.empresa.logo}" alt="" width="48" height="48" />
+                <span th:text="${hoja.empresa.nombre}">Empresa</span>
+              </p>
+              <!--
+                A la derecha, como el número de la hoja de verificación del informe: «Hoja de vida», el número y
+                debajo el equipo (2026-12-03, pedido por el usuario). Antes era una sola línea.
+              -->
+              <div class="hv-banda__numero" data-numero>
+                <span class="hv-banda__numero-rotulo">Hoja de vida</span>
+                <strong th:text="'N.º ' + ${hoja.numeroHojaVida}">N.º</strong>
+                <span th:text="${hoja.nombreDelEquipo} + ' · Serie ' + ${hoja.serie}">Equipo</span>
+              </div>
+            </header>
+            </td>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
 
-      <header class="hv-banda hv-banda--estrecha">
-        <p class="hv-logo">
-          <img th:if="${hoja.empresa.logo}" th:src="${hoja.empresa.logo}" alt="" width="48" height="48" />
-          <span th:text="${hoja.empresa.nombre}">Empresa</span>
-        </p>
-        <p class="hv-banda__resumen">
-          <span th:text="${hoja.numeroHojaVida}">HV</span> · <strong th:text="${hoja.nombreDelEquipo}">Equipo</strong>
-          · <span th:text="'Serie ' + ${hoja.serie}">Serie</span>
-        </p>
-      </header>
+            <div class="hv-cuerpo">
+              <div class="hv-dos">
+                <section>
+                  <h2>Protocolo preventivo</h2>
+                  <ol class="hv-lista" th:if="${!hoja.protocolo.isEmpty()}">
+                    <li th:each="paso : ${hoja.protocolo}">
+                      <strong th:text="${paso.nombre} + '.'">Paso.</strong> <th:block th:text="${paso.descripcion}">Descripción</th:block>
+                      <span class="hv-indicacion" th:if="${paso.indicacion}" th:text="'Para este equipo: ' + ${paso.indicacion}"
+                        >Indicación</span
+                      >
+                    </li>
+                  </ol>
+                  <p class="hv-nota" th:if="${hoja.protocolo.isEmpty()}">Sin protocolo registrado.</p>
+                </section>
+                <section>
+                  <h2>Cuidado y limpieza</h2>
+                  <ul class="hv-lista" th:if="${!hoja.cuidado.isEmpty() or hoja.limpiezaCotidiana != null}">
+                    <li th:each="consejo : ${hoja.cuidado}" th:text="${consejo}">Consejo</li>
+                    <li th:if="${hoja.limpiezaCotidiana}">
+                      <strong>Cada día:</strong> <th:block th:text="${hoja.limpiezaCotidiana}">Limpieza</th:block>
+                    </li>
+                  </ul>
+                  <p class="hv-nota" th:if="${hoja.cuidado.isEmpty() and hoja.limpiezaCotidiana == null}">—</p>
+                </section>
+              </div>
 
-      <div class="hv-cuerpo">
-        <div class="hv-dos">
-          <section>
-            <h2>Protocolo preventivo</h2>
-            <ol class="hv-lista" th:if="${!hoja.protocolo.isEmpty()}">
-              <li th:each="paso : ${hoja.protocolo}">
-                <strong th:text="${paso.nombre} + '.'">Paso.</strong> <th:block th:text="${paso.descripcion}">Descripción</th:block>
-                <span class="hv-indicacion" th:if="${paso.indicacion}" th:text="'Para este equipo: ' + ${paso.indicacion}"
-                  >Indicación</span
-                >
-              </li>
-            </ol>
-            <p class="hv-nota" th:if="${hoja.protocolo.isEmpty()}">Sin protocolo registrado.</p>
-          </section>
-          <section>
-            <h2>Cuidado y limpieza</h2>
-            <ul class="hv-lista" th:if="${!hoja.cuidado.isEmpty() or hoja.limpiezaCotidiana != null}">
-              <li th:each="consejo : ${hoja.cuidado}" th:text="${consejo}">Consejo</li>
-              <li th:if="${hoja.limpiezaCotidiana}">
-                <strong>Cada día:</strong> <th:block th:text="${hoja.limpiezaCotidiana}">Limpieza</th:block>
-              </li>
-            </ul>
-            <p class="hv-nota" th:if="${hoja.cuidado.isEmpty() and hoja.limpiezaCotidiana == null}">—</p>
-          </section>
-        </div>
+              <section>
+                <div class="hv-encabezado">
+                  <h2 class="hv-titulo">Historial de servicio técnico</h2>
+                  <!-- Las marcas se distinguen por la forma, no solo por el color: se leen en blanco y negro. -->
+                  <ul class="hv-leyenda">
+                    <li><span class="hv-marca hv-marca--OPERATIVO"></span>Operativo</li>
+                    <li><span class="hv-marca hv-marca--OPERATIVO_CON_RESTRICCIONES"></span>Con restricciones</li>
+                    <li><span class="hv-marca hv-marca--FUERA_DE_SERVICIO"></span>Fuera de servicio</li>
+                  </ul>
+                </div>
 
-        <section>
-          <div class="hv-encabezado">
-            <h2 class="hv-titulo">Historial de servicio técnico</h2>
-            <!-- Las marcas se distinguen por la forma, no solo por el color: se leen en blanco y negro. -->
-            <ul class="hv-leyenda">
-              <li><span class="hv-marca hv-marca--OPERATIVO"></span>Operativo</li>
-              <li><span class="hv-marca hv-marca--OPERATIVO_CON_RESTRICCIONES"></span>Con restricciones</li>
-              <li><span class="hv-marca hv-marca--FUERA_DE_SERVICIO"></span>Fuera de servicio</li>
-            </ul>
-          </div>
+                <table class="hv-tabla">
+                  <thead>
+                    <tr>
+                      <th scope="col">Fecha</th>
+                      <th scope="col">Tipo</th>
+                      <th scope="col">Descripción y responsable</th>
+                      <th scope="col">Resultado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr class="hv-fila" th:each="linea : ${hoja.historial}">
+                      <td class="hv-negrita" th:text="${linea.fecha}">Fecha</td>
+                      <td th:text="${linea.servicio}">Tipo</td>
+                      <td>
+                        <th:block th:text="${linea.descripcion}">Descripción</th:block>
+                        <span class="hv-responsable" th:text="${linea.responsable}">Responsable</span>
+                      </td>
+                      <td>
+                        <span class="hv-resultado" th:classappend="${linea.enRojo} ? 'hv-rojo'"
+                          ><span th:if="${!#strings.isEmpty(linea.marca)}" th:class="'hv-marca hv-marca--' + ${linea.marca}"></span
+                          ><th:block th:text="${linea.resultado}">Resultado</th:block></span
+                        >
+                      </td>
+                    </tr>
+                    <!-- No se esconde: una hoja de vida existe desde que el equipo se registra, y un historial
+                         vacío es un dato. -->
+                    <tr th:if="${hoja.historial.isEmpty()}">
+                      <td colspan="4" class="hv-nota">
+                        Sin intervenciones todavía. Se anotan solas al cerrar un reporte de servicio.
+                      </td>
+                    </tr>
+                    <tr class="hv-en-blanco" th:each="vacia : ${#numbers.sequence(1, filasEnBlanco)}">
+                      <td></td>
+                      <td></td>
+                      <td></td>
+                      <td></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </section>
 
-          <table class="hv-tabla">
-            <thead>
-              <tr>
-                <th scope="col">Fecha</th>
-                <th scope="col">Tipo</th>
-                <th scope="col">Descripción y responsable</th>
-                <th scope="col">Resultado</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr class="hv-fila" th:each="linea : ${hoja.historial}">
-                <td class="hv-negrita" th:text="${linea.fecha}">Fecha</td>
-                <td th:text="${linea.servicio}">Tipo</td>
-                <td>
-                  <th:block th:text="${linea.descripcion}">Descripción</th:block>
-                  <span class="hv-responsable" th:text="${linea.responsable}">Responsable</span>
-                </td>
-                <td>
-                  <span class="hv-resultado" th:classappend="${linea.enRojo} ? 'hv-rojo'"
-                    ><span th:if="${!#strings.isEmpty(linea.marca)}" th:class="'hv-marca hv-marca--' + ${linea.marca}"></span
-                    ><th:block th:text="${linea.resultado}">Resultado</th:block></span
-                  >
-                </td>
-              </tr>
-              <!-- No se esconde: una hoja de vida existe desde que el equipo se registra, y un historial
-                   vacío es un dato. -->
-              <tr th:if="${hoja.historial.isEmpty()}">
-                <td colspan="4" class="hv-nota">
-                  Sin intervenciones todavía. Se anotan solas al cerrar un reporte de servicio.
-                </td>
-              </tr>
-              <tr class="hv-en-blanco" th:each="vacia : ${#numbers.sequence(1, filasEnBlanco)}">
-                <td></td>
-                <td></td>
-                <td></td>
-                <td></td>
-              </tr>
-            </tbody>
-          </table>
-        </section>
-
-        <div class="hv-cierre" th:style="${estiloDelCierre}">
-          <section class="hv-tarjeta">
-            <h2>Servicio técnico</h2>
-            <address class="hv-empresa">
-              <strong th:text="${hoja.empresa.nombre}">Empresa</strong>
-              <span th:if="${!hoja.empresa.direccion.isEmpty()}" th:text="${hoja.empresa.direccion}">Dirección</span>
-              <span th:if="${!hoja.empresa.telefonos.isEmpty()}" th:text="${hoja.empresa.telefonos}">Teléfonos</span>
-              <span th:if="${!hoja.empresa.correo.isEmpty()}" th:text="${hoja.empresa.correo}">Correo</span>
-            </address>
-          </section>
-          <section class="hv-firmas">
-            <div><span class="hv-linea"></span><th:block th:text="'Elaboró · ' + ${hoja.empresa.nombre}">Elaboró</th:block></div>
-            <div><span class="hv-linea"></span>Recibió · Profesional responsable</div>
-          </section>
-        </div>
-      </div>
+              <div class="hv-cierre" th:style="${estiloDelCierre}">
+                <section class="hv-tarjeta">
+                  <h2>Servicio técnico</h2>
+                  <address class="hv-empresa">
+                    <strong th:text="${hoja.empresa.nombre}">Empresa</strong>
+                    <span th:if="${!hoja.empresa.direccion.isEmpty()}" th:text="${hoja.empresa.direccion}">Dirección</span>
+                    <span th:if="${!hoja.empresa.telefonos.isEmpty()}" th:text="${hoja.empresa.telefonos}">Teléfonos</span>
+                    <span th:if="${!hoja.empresa.correo.isEmpty()}" th:text="${hoja.empresa.correo}">Correo</span>
+                  </address>
+                </section>
+                <section class="hv-firmas">
+                  <div><span class="hv-linea"></span><th:block th:text="'Elaboró · ' + ${hoja.empresa.nombre}">Elaboró</th:block></div>
+                  <div><span class="hv-linea"></span>Recibió · Profesional responsable</div>
+                </section>
+              </div>
+            </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </body>
 </html>

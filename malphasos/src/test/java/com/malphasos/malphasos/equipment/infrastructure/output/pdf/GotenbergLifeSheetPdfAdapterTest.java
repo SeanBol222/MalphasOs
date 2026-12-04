@@ -84,6 +84,22 @@ class GotenbergLifeSheetPdfAdapterTest {
         byte[] pdf = adaptador.render(new UnaHojaDeVida().conPasos(9).conServicios(40).impresa());
 
         assertThat(paginas(pdf)).isGreaterThan(3);
+        // Cada página de la hoja 2, también las de continuación, abre con su cabecera (2026-12-03).
+        for (int pagina = 2; pagina <= paginas(pdf); pagina++) {
+            assertThat(textoDe(pdf, pagina)).as("la página %d", pagina).contains("N.º HV-CDN-0001");
+        }
+    }
+
+    private static String textoDe(byte[] pdf, int pagina) {
+        try (org.apache.pdfbox.pdmodel.PDDocument documento = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            org.apache.pdfbox.text.PDFTextStripper texto = new org.apache.pdfbox.text.PDFTextStripper();
+            texto.setStartPage(pagina);
+            texto.setEndPage(pagina);
+
+            return texto.getText(documento);
+        } catch (java.io.IOException ilegible) {
+            throw new java.io.UncheckedIOException(ilegible);
+        }
     }
 
     @ParameterizedTest(name = "con {0} servicios")
