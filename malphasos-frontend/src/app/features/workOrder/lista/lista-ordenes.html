@@ -106,7 +106,10 @@
   </div>
 
   @if (!filas().length) {
-    <p class="superficie mt-3 text-neutral-800">No hay órdenes que coincidan con estos filtros.</p>
+    <!-- Todo el ancho, como la tabla a la que sustituye: sin max-w-none, el tope de 70ch de los párrafos lo cortaba. -->
+    <p class="superficie mt-3 max-w-none text-neutral-800">
+      No hay órdenes que coincidan con estos filtros.
+    </p>
   } @else {
     <!--
       En una ventana estrecha la tabla se desplaza de lado con su barra, dentro de su caja. Con el
