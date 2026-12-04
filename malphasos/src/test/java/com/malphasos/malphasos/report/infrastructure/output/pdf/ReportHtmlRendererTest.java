@@ -100,6 +100,8 @@ class ReportHtmlRendererTest {
         assertThat(texto(hoja, "[data-equipo]"))
                 .isEqualTo("Tensiómetro · Welch Allyn · ProBP 2400 · Serie SN-0001 · HV-HCE-0007");
         assertThat(texto(hoja, "[data-equipo] strong[data-tipo]")).isEqualTo("Tensiómetro");
+        // La tarjeta del equipo lleva su tipo (2026-12-03).
+        assertThat(texto(hoja, "[data-titulo-equipo]")).isEqualTo("Equipo · Tensiómetro");
     }
 
     @Test

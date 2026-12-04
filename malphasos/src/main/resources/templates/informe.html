@@ -689,7 +689,13 @@
                       </dl>
                     </section>
                     <section class="rs-tarjeta">
-                      <h2>Equipo</h2>
+                      <!-- Con el tipo de equipo (2026-12-03, pedido por el usuario). -->
+                      <h2
+                        data-titulo-equipo
+                        th:text="${hoja.lineaDelEquipo.tipo} != null ? 'Equipo · ' + ${hoja.lineaDelEquipo.tipo} : 'Equipo'"
+                      >
+                        Equipo
+                      </h2>
                       <dl>
                         <div>
                           <dt>Marca · Modelo</dt>
