@@ -334,8 +334,6 @@ export interface components {
             tipoIdentificacion: "NIT_JURIDICO" | "NIT_NATURAL" | "CC" | "CE";
         };
         ClientEquipmentRegisterRequest: {
-            /** @description El codigo que el cliente le pone a su maquina */
-            codigoInterno?: string;
             /** Format: date */
             fechaCompra?: string;
             /** Format: uuid */
@@ -349,6 +347,7 @@ export interface components {
             valorCompra?: number;
         };
         ClientEquipmentResponse: {
+            /** @description Los seis primeros caracteres del identificador, en mayusculas (V64) */
             codigoInterno?: string;
             estadoActivo?: boolean;
             /** Format: date */
