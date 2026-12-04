@@ -3404,3 +3404,10 @@ congelado, que solo trae la ficha; la tabla se pinta de 15 en 15 con la directiv
 9 peticiones. Tocadas [[decisiones-tecnicas-malphasos]] y [[arquitectura-frontend-malphasos]].
 
 **1912** pruebas en el backend, **173** clases, cero fallos; **1033** en el frontend, cero fallos.
+
+## [2026-12-04] ingest | Equipos también se recorre bajando
+
+Pedido por el usuario. Equipos ya pedía páginas al servidor y nada por fila; cambian «Anterior» y «Siguiente» por
+tandas de 15 pedidas al bajar, con `injectInfiniteQuery` y `appAlLlegar`. Tocada [[decisiones-tecnicas-malphasos]].
+
+**1035** pruebas en el frontend, cero fallos; el backend no cambió.

@@ -1427,3 +1427,18 @@ está en todas las pantallas.
 rompía la prueba, porque **mientras no se elige columna el orden por defecto depende del filtro** —«Por hacer» de la
 más próxima, las demás de la más reciente— y cambiar de filtro cambiaba también el orden. La prueba pasaba por el
 orden. Ahora elige una columna antes de cambiar de filtro, y la mutación muere.
+
+## Equipos también se recorre bajando (2026-12-04)
+
+Pedido por el usuario tras la lista de órdenes. **Equipos no tenía su problema**: ya pedía páginas al servidor
+—`GET /client-equipments/overview`, de 25—, cada fila llegaba con todos sus nombres y el servidor hace tres
+consultas por página, no por fila. Lo que cambia es cómo se avanza: «Anterior» y «Siguiente» se van y la lista
+**pide al servidor la tanda siguiente de 15** al acercarse al final, con la misma `appAlLlegar`. Aquí sí se pide por
+tandas, y no solo se pinta, porque el servidor ya filtra, busca y cuenta. Es `injectInfiniteQuery` de TanStack: cada
+página es una petición, las traídas se quedan, y cada búsqueda es una consulta aparte que empieza en su primera
+tanda.
+
+Dos cosas que salieron de probarlo. **El aviso de llegar al final puede repetirse antes de que la consulta diga que
+ya está pidiendo**, y `fetchNextPage` cancela por defecto la petición en curso y lanza otra por la misma página: va
+con `cancelRefetch: false`. Y una mutación sobrevivió hasta que hubo una prueba de **una lista que acaba justo al
+final de una tanda** —15 de 15—, donde un `<=` en lugar de `<` ofrecería una tanda vacía de más.
