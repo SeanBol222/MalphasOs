@@ -82,6 +82,21 @@ export class ListaEquipos {
   protected readonly clientes = inject(ClienteApi).listar(this.puedeFiltrarPorCliente);
   protected readonly tipos = inject(CatalogoApi).listarTipos();
 
+  /**
+   * Los clientes y los tipos de los filtros en orden alfabético, sin distinguir tildes ni mayúsculas
+   * (2026-12-03, pedido por el usuario): el API los da en el orden en que se crearon.
+   */
+  protected readonly clientesOrdenados = computed(() =>
+    [...(this.clientes.data() ?? [])].sort((a, b) =>
+      (a.razonSocial ?? '').localeCompare(b.razonSocial ?? '', 'es', { sensitivity: 'base' }),
+    ),
+  );
+  protected readonly tiposOrdenados = computed(() =>
+    [...(this.tipos.data() ?? [])].sort((a, b) =>
+      (a.nombre ?? '').localeCompare(b.nombre ?? '', 'es', { sensitivity: 'base' }),
+    ),
+  );
+
   protected readonly puedeRegistrar = computed(() => this.sesion.puede('equipment.assign'));
 
   protected readonly filas = computed(() => (this.resumen.data()?.filas ?? []).map(aFila));

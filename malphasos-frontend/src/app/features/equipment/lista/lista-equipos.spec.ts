@@ -282,6 +282,52 @@ describe('Listado de equipos', () => {
       expect(await responderResumen()).toEqual({ pagina: '0', tamano: String(TAMANO_DE_PAGINA) });
     });
 
+    it('el filtro de cliente los ordena alfabéticamente, sin distinguir tildes ni mayúsculas (2026-12-03)', async () => {
+      fixture.detectChanges();
+      await responderResumen();
+      await responderA(fixture, http, URL_CLIENTES, [
+        { ...CLIENTES[0], id: 'c1', razonSocial: 'Subred Sur' },
+        { ...CLIENTES[0], id: 'c2', razonSocial: 'clínica Modelia' },
+        { ...CLIENTES[0], id: 'c3', razonSocial: 'Árbol de la Vida IPS' },
+        { ...CLIENTES[0], id: 'c4', razonSocial: 'Hospital Central' },
+      ]);
+      await responderA(fixture, http, URL_TIPOS, TIPOS);
+
+      const opciones = [...raiz().querySelectorAll<HTMLOptionElement>('#filtroCliente option')].map(
+        (o) => o.textContent?.trim(),
+      );
+      expect(opciones).toEqual([
+        'Cliente: todos',
+        'Árbol de la Vida IPS',
+        'clínica Modelia',
+        'Hospital Central',
+        'Subred Sur',
+      ]);
+    });
+
+    it('el filtro de tipo los ordena alfabéticamente, sin distinguir tildes ni mayúsculas (2026-12-03)', async () => {
+      fixture.detectChanges();
+      await responderResumen();
+      await responderA(fixture, http, URL_CLIENTES, CLIENTES);
+      await responderA(fixture, http, URL_TIPOS, [
+        { ...TIPOS[0], id: 't1', nombre: 'Termómetro' },
+        { ...TIPOS[0], id: 't2', nombre: 'autoclave' },
+        { ...TIPOS[0], id: 't3', nombre: 'Electrocardiógrafo' },
+        { ...TIPOS[0], id: 't4', nombre: 'Báscula' },
+      ]);
+
+      const opciones = [...raiz().querySelectorAll<HTMLOptionElement>('#filtroTipo option')].map(
+        (o) => o.textContent?.trim(),
+      );
+      expect(opciones).toEqual([
+        'Tipo: todos',
+        'autoclave',
+        'Báscula',
+        'Electrocardiógrafo',
+        'Termómetro',
+      ]);
+    });
+
     it('sin client.read no ofrece el filtro de cliente ni pide la lista de clientes', async () => {
       TestBed.resetTestingModule();
       montar(['equipment.read']);
