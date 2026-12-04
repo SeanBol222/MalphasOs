@@ -64,6 +64,14 @@ const FILAS = [
   },
 ];
 
+/** Una tanda llena de equipos con identificadores propios, desde el número dado. */
+const tanda = (desde: number, cuantos = TAMANO_DE_PAGINA) =>
+  Array.from({ length: cuantos }, (_, i) => ({
+    ...FILAS[0],
+    id: `ec-${desde + i}`,
+    numeroHojaVida: `HV-CDN-${String(desde + i + 1).padStart(4, '0')}`,
+  }));
+
 const pagina = (filas: object[] = FILAS, total = filas.length, numero = 0) => ({
   filas,
   total,
@@ -213,12 +221,12 @@ describe('Listado de equipos', () => {
       );
     });
 
-    it('cuenta los equipos que hay, no los de la página', async () => {
-      await abrir(pagina(FILAS, 312));
+    it('cuenta los equipos que hay, no los traídos', async () => {
+      await abrir(pagina(tanda(0), 312));
 
       expect(texto()).toContain('312 equipos instalados');
       expect(texto()).not.toContain('con estos filtros');
-      expect(texto()).toContain(`1–${TAMANO_DE_PAGINA} de 312`);
+      expect(texto()).toContain(`${TAMANO_DE_PAGINA} de 312`);
     });
   });
 
@@ -340,34 +348,70 @@ describe('Listado de equipos', () => {
     });
   });
 
-  describe('Las páginas', () => {
+  describe('Por tandas (2026-12-04)', () => {
     beforeEach(() => montar());
 
-    it('«Siguiente» pide la página siguiente y «Anterior» vuelve', async () => {
-      await abrir(pagina(FILAS, 60));
-      expect(boton('Anterior').disabled).toBe(true);
+    const verMas = () => raiz().querySelector<HTMLButtonElement>('[data-ver-mas]');
+    const pintadas = () => raiz().querySelector('[data-pintadas]')?.textContent?.trim();
 
-      await pulsar('Siguiente');
-      expect((await responderResumen(pagina(FILAS, 60, 1)))['pagina']).toBe('1');
-      expect(texto()).toContain(`${TAMANO_DE_PAGINA + 1}–${2 * TAMANO_DE_PAGINA} de 60`);
+    it('trae quince y «Ver más» pide al servidor la tanda siguiente, que se suma', async () => {
+      expect((await abrir(pagina(tanda(0), 40)))['tamano']).toBe(String(TAMANO_DE_PAGINA));
+      expect(TAMANO_DE_PAGINA).toBe(15);
+      expect(filas()).toHaveLength(15);
+      expect(pintadas()).toBe('15 de 40');
 
-      await pulsar('Anterior');
-      expect((await responderResumen(pagina(FILAS, 60, 0)))['pagina']).toBe('0');
+      verMas()!.click();
+      expect((await responderResumen(pagina(tanda(15), 40, 1)))['pagina']).toBe('1');
+      expect(filas()).toHaveLength(30);
+      // La primera tanda sigue a la vista: se suma, no se sustituye.
+      expect(filas()[0].textContent).toContain('HV-CDN-0001');
+      // La última dice cuántas quedan, no quince.
+      expect(verMas()!.textContent?.trim()).toBe('Ver 10 más');
+
+      verMas()!.click();
+      expect((await responderResumen(pagina(tanda(30, 10), 40, 2)))['pagina']).toBe('2');
+      expect(filas()).toHaveLength(40);
+      expect(pintadas()).toBe('40 de 40');
+      expect(verMas()).toBeNull();
     });
 
-    it('en la última página no hay siguiente', async () => {
+    it('mientras llega una tanda no la pide otra vez: el aviso de llegar al final puede repetirse', async () => {
+      await abrir(pagina(tanda(0), 40));
+
+      verMas()!.click();
+      fixture.detectChanges();
+      verMas()!.click();
+      fixture.detectChanges();
+
+      expect(http.match(delResumen)).toHaveLength(1);
+    });
+
+    it('si cabe todo en una tanda no ofrece más', async () => {
       await abrir(pagina(FILAS, 3));
 
-      expect(boton('Siguiente').disabled).toBe(true);
+      expect(pintadas()).toBe('3 de 3');
+      expect(verMas()).toBeNull();
     });
 
-    it('cambiar un filtro vuelve a la primera página', async () => {
-      await abrir(pagina(FILAS, 60));
-      await pulsar('Siguiente');
-      await responderResumen(pagina(FILAS, 60, 1));
+    it('una lista que acaba justo al final de una tanda no ofrece una más, vacía', async () => {
+      await abrir(pagina(tanda(0), 15));
+
+      expect(pintadas()).toBe('15 de 15');
+      expect(verMas()).toBeNull();
+    });
+
+    it('cambiar un filtro empieza otra lista desde su primera tanda', async () => {
+      await abrir(pagina(tanda(0), 40));
+      verMas()!.click();
+      await responderResumen(pagina(tanda(15), 40, 1));
+      expect(filas()).toHaveLength(30);
 
       await pulsar('Fuera de servicio');
-      expect((await responderResumen())['pagina']).toBe('0');
+      const parametros = await responderResumen(pagina(tanda(100), 20));
+
+      expect(parametros['pagina']).toBe('0');
+      expect(filas()).toHaveLength(15);
+      expect(pintadas()).toBe('15 de 20');
     });
   });
 

@@ -192,14 +192,16 @@ export type EquiposDeArea = equipos['schemas']['EquipmentAreaSummaryResponse'];
 export type ProtocolosDeTipo = equipos['schemas']['ProtocolsOfTypeResponse'];
 export type FilaDeResumenDeEquipos = equipos['schemas']['EquipmentOverviewRow'];
 
-/** Lo que se le pide al listado de equipos. Los campos ausentes no filtran. */
+/**
+ * Lo que se le pide al listado de equipos. Los campos ausentes no filtran. Sin página desde el 2026-12-04:
+ * la pone la consulta, que pide una tras otra al bajar.
+ */
 export interface ConsultaDeEquipos {
   readonly q?: string;
   readonly idCliente?: string;
   readonly idTipoEquipo?: string;
   readonly resultado?: ResultadoDeServicio;
   readonly dadosDeBaja?: boolean;
-  readonly pagina: number;
   readonly tamano: number;
 }
 

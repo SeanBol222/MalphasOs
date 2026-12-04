@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, Signal } from '@angular/core';
 import {
+  injectInfiniteQuery,
   injectMutation,
   injectQuery,
   injectQueryClient,
@@ -224,29 +225,39 @@ export class EquipoApi {
   }
 
   /**
-   * Una pagina del listado de equipos, filtrada y paginada en el servidor (2026-10-11).
+   * El listado de equipos, filtrado y paginado en el servidor (2026-10-11), pedido por tandas: la primera
+   * página al abrir y la siguiente con {@code siguiente()} (2026-12-04). Cada página es una petición, y
+   * las ya traídas se quedan: es el scroll infinito de la pantalla.
    *
-   * <p>Mientras llega la pagina nueva se queda la anterior a la vista: cambiar de pagina o escribir en
-   * el buscador no debe vaciar la tabla en cada tecla.
+   * <p>Mientras llega la primera página de otra búsqueda se queda la anterior a la vista: escribir en el
+   * buscador no debe vaciar la tabla en cada tecla.
    */
   resumen(consulta: Signal<ConsultaDeEquipos>) {
-    return injectQuery(() => {
-      const { q, idCliente, idTipoEquipo, resultado, dadosDeBaja, pagina, tamano } = consulta();
-      const parametros: Record<string, string | number | boolean> = { pagina, tamano };
-      if (q) parametros['q'] = q;
-      if (idCliente) parametros['idCliente'] = idCliente;
-      if (idTipoEquipo) parametros['idTipoEquipo'] = idTipoEquipo;
-      if (resultado) parametros['resultado'] = resultado;
-      if (dadosDeBaja) parametros['dadosDeBaja'] = true;
+    return injectInfiniteQuery(() => {
+      const { q, idCliente, idTipoEquipo, resultado, dadosDeBaja, tamano } = consulta();
+      const filtros: Record<string, string | number | boolean> = { tamano };
+      if (q) filtros['q'] = q;
+      if (idCliente) filtros['idCliente'] = idCliente;
+      if (idTipoEquipo) filtros['idTipoEquipo'] = idTipoEquipo;
+      if (resultado) filtros['resultado'] = resultado;
+      if (dadosDeBaja) filtros['dadosDeBaja'] = true;
 
       return {
-        queryKey: [...EquipoApi.CLAVE_RESUMEN, parametros],
-        queryFn: () =>
+        queryKey: [...EquipoApi.CLAVE_RESUMEN, filtros],
+        queryFn: ({ pageParam }: { pageParam: number }) =>
           firstValueFrom(
             this.http.get<ResumenDeEquipos>(`${this.api}/client-equipments/overview`, {
-              params: parametros,
+              params: { ...filtros, pagina: pageParam },
             }),
           ),
+        initialPageParam: 0,
+        // La siguiente, mientras queden: la última página dice cuántas hay en total.
+        getNextPageParam: (ultima: ResumenDeEquipos) => {
+          const pagina = ultima.pagina ?? 0;
+          return (pagina + 1) * (ultima.tamano ?? tamano) < (ultima.total ?? 0)
+            ? pagina + 1
+            : undefined;
+        },
         placeholderData: keepPreviousData,
       };
     });
