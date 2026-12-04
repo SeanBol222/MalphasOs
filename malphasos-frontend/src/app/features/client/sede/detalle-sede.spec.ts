@@ -422,6 +422,13 @@ describe('Ficha de una sede', () => {
       expect(celdas('a2').slice(0, 2)).toEqual(['Bodega vieja Cerrada', '0']);
     });
 
+    it('las celdas de cada área van centradas a lo alto, con sus botones (2026-12-03)', async () => {
+      await abrirConTodo();
+
+      // La tabla común alinea arriba; aquí los botones son más altos que el nombre y desparejaban la fila.
+      expect(fila('a1').classList).toContain('[&>td]:align-middle');
+    });
+
     it('registrar un equipo se ofrece en las áreas abiertas, y solo con equipment.assign', async () => {
       await abrirConTodo();
 

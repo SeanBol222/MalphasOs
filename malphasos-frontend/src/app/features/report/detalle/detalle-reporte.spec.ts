@@ -492,6 +492,56 @@ describe('Ficha de un reporte de servicio', () => {
       expect((await responderPaso(1, conPasos())).estado).toBe('PENDIENTE');
     });
 
+    describe('Sin casilla: la fila se pulsa entera (2026-12-03)', () => {
+      const fila = (orden: number) => raiz().querySelector<HTMLElement>(`li[data-paso="${orden}"]`)!;
+      const noAplica = (orden: number) =>
+        fila(orden).querySelector<HTMLButtonElement>('button[aria-label$=": no aplica"]')!;
+
+      it('no hay recuadro de casilla: lo que se pulsa es la fila con el nombre del paso', async () => {
+        await abrir(conPasos());
+
+        expect(casilla(1).textContent).toContain('Limpieza');
+        expect(casilla(1).textContent).toContain('Paño.');
+        expect(fila(1).querySelector('svg')).toBeNull();
+      });
+
+      it('hecho pone la fila entera en negro y bloquea «No aplica»', async () => {
+        await abrir(conPasos({ pasos: [{ ...PASOS[0], estado: 'HECHO' }, PASOS[1]] }));
+
+        expect(fila(1).classList).toContain('bg-ink');
+        expect(fila(1).classList).toContain('text-white');
+        // Nada gris sobre negro: no se leeria.
+        expect(fila(1).querySelector('.text-neutral-700')).toBeNull();
+        expect(fila(1).textContent).toContain('— hecho');
+        expect(noAplica(1).disabled).toBe(true);
+
+        expect(fila(2).classList).not.toContain('bg-ink');
+        expect(noAplica(2).disabled).toBe(false);
+      });
+
+      it('«no aplica» pone en negro solo su botón y bloquea la fila', async () => {
+        await abrir(conPasos({ pasos: [{ ...PASOS[0], estado: 'NO_APLICA', nota: 'No tiene' }, PASOS[1]] }));
+
+        expect(fila(1).classList).not.toContain('bg-ink');
+        expect(noAplica(1).classList).toContain('bg-ink');
+        expect(noAplica(1).classList).toContain('text-white');
+        expect(noAplica(1).getAttribute('aria-pressed')).toBe('true');
+        expect(noAplica(1).disabled).toBe(false);
+        expect(casilla(1).disabled).toBe(true);
+        expect(fila(1).textContent).toContain('— no aplica');
+
+        expect(noAplica(2).classList).not.toContain('bg-ink');
+      });
+
+      it('volver a pulsar «No aplica» deja el paso pendiente, sin pedir nota', async () => {
+        await abrir(conPasos({ pasos: [{ ...PASOS[0], estado: 'NO_APLICA', nota: 'No tiene' }, PASOS[1]] }));
+        noAplica(1).click();
+        await asentar(fixture);
+
+        expect(await responderPaso(1, conPasos())).toEqual({ estado: 'PENDIENTE' });
+      });
+    });
+
     it('«no aplica» pide la nota y no deja marcarlo sin ella', async () => {
       await abrir(conPasos());
       pulsar('No aplica');

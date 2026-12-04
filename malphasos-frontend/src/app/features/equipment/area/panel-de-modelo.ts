@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  OnInit,
+  output,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { map } from 'rxjs';
@@ -58,10 +68,24 @@ export class PanelDeModelo implements OnInit {
 
   ngOnInit(): void {
     this.formulario.patchValue({
-      ...(this.tipoInicial() ? { idTipo: this.tipoInicial() } : {}),
       ...(this.marcaInicial() ? { idMarca: this.marcaInicial() } : {}),
     });
   }
+
+  /**
+   * El tipo es siempre el del formulario de arriba, y lo sigue si cambia (2026-12-03, pedido por el
+   * usuario): el panel no lo elige ni crea uno nuevo. Un tipo nuevo se crea en el catálogo.
+   */
+  private readonly seguirAlTipo = effect(() => {
+    this.formulario.controls.idTipo.setValue(this.tipoInicial());
+  });
+
+  /** El nombre del tipo de arriba, o nada si no se ha elegido. */
+  protected readonly nombreDelTipo = computed(() => {
+    const idTipo = this.valores().idTipo;
+
+    return idTipo ? ((this.tipos.data() ?? []).find((tipo) => tipo.id === idTipo)?.nombre ?? '') : '';
+  });
 
   /** Se pide cerrar el panel sin crear nada. */
   readonly cancelado = output<void>();
@@ -78,7 +102,6 @@ export class PanelDeModelo implements OnInit {
   private readonly equipos = this.api.listarEquipos();
 
   private readonly altaDeMarca = this.api.crearMarca();
-  private readonly altaDeTipo = this.api.crearTipo();
   private readonly altaDeFabricante = this.api.crearFabricante();
   private readonly altaDeEquipo = this.api.crearEquipo();
   private readonly altaDeModelo = this.api.crearModelo();
@@ -89,10 +112,6 @@ export class PanelDeModelo implements OnInit {
 
   protected readonly formulario = this.formBuilder.nonNullable.group({
     idTipo: ['', Validators.required],
-    nombreDeTipo: [''],
-    tecnologiaDeTipo: [''],
-    definicionDeTipo: [''],
-    cuidadoDeTipo: [''],
     idMarca: ['', Validators.required],
     nombreDeMarca: [''],
     idFabricante: ['', Validators.required],
@@ -128,25 +147,42 @@ export class PanelDeModelo implements OnInit {
     const valores = this.valores();
 
     return [
-      valores.idTipo === PanelDeModelo.NUEVO ? 'un tipo' : '',
       valores.idMarca === PanelDeModelo.NUEVO ? 'una marca' : '',
       valores.idFabricante === PanelDeModelo.NUEVO ? 'un fabricante' : '',
     ].filter(Boolean);
   });
 
-  protected readonly tiposActivos = computed(() =>
-    (this.tipos.data() ?? []).filter((t) => t.estadoActivo),
-  );
-  protected readonly marcasActivas = computed(() =>
-    (this.marcas.data() ?? []).filter((m) => m.estadoActivo),
-  );
+  /**
+   * Las marcas, en dos grupos (2026-12-03, pedido por el usuario): primero las que ya se combinan con el
+   * tipo elegido, que son las que se buscan, y después las demás, porque una marca que ya existe puede
+   * empezar a hacer ese tipo y no debe tener que crearse otra vez. Con un tipo nuevo, o sin tipo
+   * todavía, ninguna se combina y van todas juntas, sin grupos.
+   */
+  protected readonly gruposDeMarcas = computed(() => {
+    const idTipo = this.valores().idTipo;
+    const activas = (this.marcas.data() ?? [])
+      .filter((m) => m.estadoActivo)
+      .sort((una, otra) => (una.nombre ?? '').localeCompare(otra.nombre ?? '', 'es', { sensitivity: 'base' }));
+
+    if (!idTipo || idTipo === PanelDeModelo.NUEVO) {
+      return { delTipo: [], otras: activas, agrupadas: false };
+    }
+
+    const ids = new Set(
+      (this.equipos.data() ?? [])
+        .filter((equipo) => equipo.estadoActivo && equipo.idTipoEquipo === idTipo)
+        .map((equipo) => equipo.idMarca),
+    );
+
+    return {
+      delTipo: activas.filter((marca) => ids.has(marca.id)),
+      otras: activas.filter((marca) => !ids.has(marca.id)),
+      agrupadas: true,
+    };
+  });
   protected readonly fabricantesActivos = computed(() =>
     (this.fabricantes.data() ?? []).filter((f) => f.estadoActivo),
   );
-
-  protected creandoTipo(): boolean {
-    return this.formulario.getRawValue().idTipo === PanelDeModelo.NUEVO;
-  }
 
   protected creandoMarca(): boolean {
     return this.formulario.getRawValue().idMarca === PanelDeModelo.NUEVO;
@@ -156,18 +192,21 @@ export class PanelDeModelo implements OnInit {
     return this.formulario.getRawValue().idFabricante === PanelDeModelo.NUEVO;
   }
 
+  /** El «+» de la marca: pasa a escribir una nueva, y el «×» vuelve a la lista (2026-12-03). */
+  protected alternarMarcaNueva(): void {
+    this.formulario.patchValue({ idMarca: this.creandoMarca() ? '' : PanelDeModelo.NUEVO });
+  }
+
+  /** Lo mismo con el fabricante. */
+  protected alternarFabricanteNuevo(): void {
+    this.formulario.patchValue({ idFabricante: this.creandoFabricante() ? '' : PanelDeModelo.NUEVO });
+  }
+
   /** Lo que falta por rellenar segun lo que se este creando, dicho antes de intentar guardar. */
   protected readonly incompleto = computed(() => {
     const v = this.valores();
 
     if (!v.idTipo || !v.idMarca || !v.idFabricante) {
-      return true;
-    }
-
-    if (
-      v.idTipo === PanelDeModelo.NUEVO &&
-      !(v.nombreDeTipo && v.tecnologiaDeTipo && v.definicionDeTipo && v.cuidadoDeTipo)
-    ) {
       return true;
     }
 
@@ -198,16 +237,7 @@ export class PanelDeModelo implements OnInit {
     this.fallo.set(null);
 
     try {
-      const idTipo = this.creandoTipo()
-        ? (
-            await this.altaDeTipo.mutateAsync({
-              nombre: v.nombreDeTipo,
-              tecnologiaPredominante: v.tecnologiaDeTipo,
-              definicionTecnica: v.definicionDeTipo,
-              recomendacionesCuidado: v.cuidadoDeTipo,
-            })
-          ).id!
-        : v.idTipo;
+      const idTipo = v.idTipo;
 
       const idMarca = this.creandoMarca()
         ? (await this.altaDeMarca.mutateAsync({ nombre: v.nombreDeMarca })).id!

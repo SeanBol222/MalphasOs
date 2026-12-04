@@ -17,6 +17,8 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
@@ -62,6 +64,19 @@ class ReportHtmlRendererTest {
         return Jsoup.parse(RENDERER.render(ReportSheetComposer.compose(informe.vista())));
     }
 
+    /**
+     * Las hojas de estilo de la plantilla, ya leídas: la cabecera y el pie de cada página van en sus reglas
+     * {@code @page}, y Thymeleaf escapa lo que mete en el CSS —{@code \B7} es «·», {@code \ } un espacio—.
+     */
+    private static String estilos(Document hoja) {
+        String css = hoja.select("style").stream().map(Element::data).collect(Collectors.joining("\n"));
+
+        return Pattern.compile("\\\\(?:([0-9A-Fa-f]{1,6}) ?|(.))").matcher(css).replaceAll(escape -> Matcher
+                .quoteReplacement(escape.group(1) != null
+                        ? Character.toString(Integer.parseInt(escape.group(1), 16))
+                        : escape.group(2)));
+    }
+
     private static String texto(Document hoja, String selector) {
         Element elemento = hoja.selectFirst(selector);
 
@@ -73,15 +88,35 @@ class ReportHtmlRendererTest {
     }
 
     @Test
-    @DisplayName("la banda dice el número, el título único, la orden y el equipo")
+    @DisplayName("la banda dice el título con el número, la orden y el equipo con su tipo en negrita")
     void laBanda() {
         Document hoja = pintar(new UnInforme());
 
-        assertThat(texto(hoja, "[data-numero]")).isEqualTo("Informe N.º 1DC6F5");
+        // El número va en el título y no se repite en el rótulo, que se queda con la orden (2026-12-03).
+        assertThat(texto(hoja, "h1")).isEqualTo("Informe técnico N.º 1DC6F5");
+        assertThat(texto(hoja, ".rs-banda__rotulo")).isEqualTo("Orden N.º 4F2A9C");
         assertThat(texto(hoja, "[data-numero-orden]")).isEqualTo("Orden N.º 4F2A9C");
-        assertThat(texto(hoja, "h1")).isEqualTo("Informe de mantenimiento");
+        assertThat(texto(hoja, "title")).isEqualTo("Informe técnico N.º 1DC6F5");
         assertThat(texto(hoja, "[data-equipo]"))
-                .isEqualTo("Tensiómetro · Welch Allyn ProBP 2400 · Serie SN-0001 · HV-HCE-0007");
+                .isEqualTo("Tensiómetro · Welch Allyn · ProBP 2400 · Serie SN-0001 · HV-HCE-0007");
+        assertThat(texto(hoja, "[data-equipo] strong[data-tipo]")).isEqualTo("Tensiómetro");
+        // La tarjeta del equipo lleva su tipo (2026-12-03).
+        assertThat(texto(hoja, "[data-titulo-equipo]")).isEqualTo("Equipo · Tensiómetro");
+    }
+
+    @Test
+    @DisplayName("la banda de la primera página va en el encabezado de la tabla de la hoja 1, que se repite (2026-12-03)")
+    void laBandaSeRepite() {
+        Document hoja = pintar(new UnInforme().conLecturas());
+
+        // Chromium repite el encabezado de una tabla en cada página por la que pasa: la continuación de la
+        // hoja 1 abre con la misma banda. La hoja de la verificación tiene la suya, fuera de la tabla.
+        assertThat(hoja.select("[data-pagina=1] > table.rs-marco > thead header.rs-banda h1"))
+                .singleElement()
+                .extracting(Element::text)
+                .isEqualTo("Informe técnico N.º 1DC6F5");
+        assertThat(hoja.select("[data-pagina=1] > table.rs-marco > tbody [data-cierre]")).hasSize(1);
+        assertThat(hoja.select("[data-pagina=2] table.rs-marco")).isEmpty();
     }
 
     @Test
@@ -367,11 +402,29 @@ class ReportHtmlRendererTest {
             assertThat(texto(hoja, "[data-aclaracion]"))
                     .isEqualTo("Aclaración del proceso. Mantenimiento realizado bajo el protocolo de la empresa.");
             assertThat(texto(hoja, "[data-garantia]")).isEqualTo("Garantía. " + UnInforme.GARANTIA);
-            assertThat(texto(hoja, "[data-pie]"))
-                    .isEqualTo("FT-002 · Versión 1 · Carrera 1 N.º 2-3, Ciudad de Ejemplo · 300 000 0000");
+            // El pie va en el margen de cada página desde el 2026-12-03, con su número: lo pinta Chromium.
+            assertThat(estilos(hoja))
+                    .contains("content: 'FT-002 · Versión 1 · Carrera 1 N.º 2-3, Ciudad de Ejemplo · 300 000 0000'")
+                    .contains("content: 'Página ' counter(page) ' de ' counter(pages)");
             assertThat(texto(hoja, ".rs-logo")).isEqualTo("Servicios de Ejemplo S.A.S.");
             assertThat(hoja.select("img.rs-escudo")).hasSize(1);
             assertThat(hoja.selectFirst(".rs-logo img").attr("src")).isEqualTo(PNG.dataUri());
+        }
+
+        @Test
+        @DisplayName("el logo va en la cabecera de cada hoja, también en la de la verificación metrológica")
+        void elLogoEnCadaHoja() {
+            UnInforme informe = new UnInforme().conLecturas();
+            informe.logo = PNG;
+            Document hoja = pintar(informe);
+
+            for (String pagina : List.of("1", "2")) {
+                assertThat(hoja.select("[data-pagina=" + pagina + "] .rs-banda .rs-logo img"))
+                        .as("la hoja %s", pagina)
+                        .singleElement()
+                        .extracting(img -> img.attr("src"))
+                        .isEqualTo(PNG.dataUri());
+            }
         }
 
         @Test
@@ -384,7 +437,7 @@ class ReportHtmlRendererTest {
             Document hoja = pintar(informe);
 
             assertThat(hoja.select("[data-aclaracion], [data-garantia], img")).isEmpty();
-            assertThat(texto(hoja, "[data-pie]")).isEmpty();
+            assertThat(estilos(hoja)).contains("content: '';").doesNotContain("background-image");
         }
     }
 
@@ -410,8 +463,7 @@ class ReportHtmlRendererTest {
             assertThat(pagina.select("circle[data-fuera]")).hasSize(1);
             assertThat(pagina.select("rect[data-banda]")).hasSize(1);
             assertThat(texto(hoja, "[data-tolerancia]")).isEqualTo("tolerancia ±0,5 mmHg");
-            assertThat(pagina.text()).contains("1 de 2 lecturas conformes", "Contra: Manómetro patrón",
-                    "Página 2 de 2");
+            assertThat(pagina.text()).contains("1 de 2 lecturas conformes", "Contra: Manómetro patrón");
             // La garantía cierra el informe: va solo en la segunda hoja, sin repetirse.
             assertThat(hoja.select("[data-garantia]")).hasSize(1);
             assertThat(pagina.select("[data-garantia]")).hasSize(1);
@@ -423,7 +475,6 @@ class ReportHtmlRendererTest {
             Document hoja = pintar(new UnInforme());
 
             assertThat(hoja.select("[data-pagina=2]")).isEmpty();
-            assertThat(hoja.text()).contains("Página 1 de 1");
             assertThat(hoja.select("[data-pagina=1] [data-garantia]")).hasSize(1);
         }
 

@@ -3364,3 +3364,33 @@ un esquema viejo conservan la columna, y las dos que siembran el viejo y el de h
 [[migracion-equipment-hallazgos]]; en el wiki de la documentación, RF-22 y RF-45 quedan como desviación.
 
 **1901** pruebas en el backend, **172** clases, cero fallos; **999** en el frontend, cero fallos.
+
+## [2026-12-03] ingest | Retoques de las pantallas de la orden
+
+La barra de añadir equipos fija al pie, el buscador de áreas, el botón «Marque los equipos», la lupa que busca
+en los equipos de la orden y la fila oscura al elegir patrones, pedidos por el usuario. Tocada
+[[decisiones-tecnicas-malphasos]], con la trampa de Tailwind de una clase fija contra una condicional.
+
+**1011** pruebas en el frontend, cero fallos; el backend no cambió.
+
+## [2026-12-03] ingest | La ficha de la orden según su estado, los pasos sin casilla y el informe técnico
+
+Pedidos por el usuario. En el frontend, el «Continuar» rojo, la explicación por estado junto a la lupa, la orden
+anulada que bloquea sus reportes abiertos —ejecutar no miraba si estaba activa—, el listado vacío a todo lo
+ancho y los pasos del protocolo que se marcan pulsando la fila. En el PDF, «Informe técnico N.º …», la banda
+repetida en cada página de la hoja 1, el pie numerado en el margen de la página, las marcas de agua fijas y
+centradas, y las firmas que pasan de página con lo que se hizo. Dos arreglos en `ClosingAtBottom`: ignora el
+texto girado y no acepta una bajada que añada páginas. Tocadas [[decisiones-tecnicas-malphasos]] y
+[[hoja-de-ruta-producto]], donde se corrige el título fijo del informe.
+
+**1904** pruebas en el backend, **171** clases, cero fallos; **1021** en el frontend, cero fallos.
+
+## [2026-12-03] ingest | La hoja de vida como el informe, y retoques del alta de equipos
+
+Pedidos por el usuario: el QR y la cabecera de la hoja de vida al estilo del informe, su segunda hoja con el número
+a la derecha, la cabecera y el escudo en cada página de continuación, la descripción corta del historial, los
+filtros de Equipos por nombre, las filas centradas en las tablas de áreas y de equipos de un área, y el panel
+«Crear un modelo» con el tipo del formulario, el «+» de marca y fabricante y las marcas agrupadas. Tocada
+[[decisiones-tecnicas-malphasos]], con la trampa de `target/classes` al cambiar de rama.
+
+**1910** pruebas en el backend, **172** clases, cero fallos; **1027** en el frontend, cero fallos.

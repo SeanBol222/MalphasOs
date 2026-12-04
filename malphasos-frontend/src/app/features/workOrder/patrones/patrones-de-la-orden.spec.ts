@@ -118,6 +118,27 @@ describe('Patrones de la orden', () => {
     expect(texto()).toContain('Guardado. Ya llegó a los reportes abiertos.');
   });
 
+  it('elegir un patrón oscurece su fila entera, y quitarlo la devuelve (2026-12-03)', async () => {
+    await abrir();
+    const fila = (id: string) => casilla(id).closest('label')!;
+
+    expect(fila(ID_PATRON).classList).not.toContain('bg-ink');
+
+    casilla(ID_PATRON).click();
+    await asentar(fixture);
+
+    expect(fila(ID_PATRON).classList).toContain('bg-ink');
+    expect(fila(ID_PATRON).classList).toContain('text-white');
+    expect(fila(OTRA_PESA.id).classList).not.toContain('bg-ink');
+    // La casilla no se ve, pero sigue ahi para el teclado y el lector de pantalla.
+    expect(casilla(ID_PATRON).classList).toContain('sr-only');
+
+    casilla(ID_PATRON).click();
+    await asentar(fixture);
+
+    expect(fila(ID_PATRON).classList).not.toContain('bg-ink');
+  });
+
   it('sin cambios no deja guardar', async () => {
     await abrir({ elegidos: [ID_PATRON] });
 

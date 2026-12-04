@@ -110,7 +110,7 @@ describe('Añadir equipos a una orden', () => {
     await abrir();
 
     const boton = [...raiz().querySelectorAll('button')].find((b) =>
-      (b.textContent ?? '').includes('Marque los equipos'),
+      (b.textContent ?? '').trim() === 'Marque los equipos',
     )!;
 
     expect(boton.hasAttribute('disabled')).toBe(true);
@@ -282,6 +282,73 @@ describe('Añadir equipos a una orden', () => {
       fixture.detectChanges();
 
       expect(fila().classList).not.toContain('bg-ink');
+    });
+  });
+
+  describe('Buscador de áreas y barra fija (2026-12-03)', () => {
+    /** Tres áreas, una con equipos: basta para ver qué esconde el filtro. */
+    async function abrirConTresAreas(): Promise<void> {
+      fixture.detectChanges();
+      await responderA(fixture, http, URL, orden());
+      await responderA(fixture, http, urlAreasDeSede(ID_SEDE), [
+        { id: ID_AREA, nombre: 'Urgencias', idSede: ID_SEDE, estadoActivo: true },
+        { id: 'a3', nombre: 'Laboratorio', idSede: ID_SEDE, estadoActivo: true },
+        { id: 'a4', nombre: 'Área de partos', idSede: ID_SEDE, estadoActivo: true },
+      ]);
+      http.match(urlEquiposDeArea(ID_AREA)).forEach((peticion) => peticion.flush(EQUIPOS));
+      http.match(() => true).forEach((peticion) => peticion.flush([]));
+      await asentar(fixture);
+      http.match((r) => r.url === URL_LISTADO).forEach((peticion) => peticion.flush(LISTADO));
+      await asentar(fixture);
+    }
+
+    const nombres = () =>
+      [...raiz().querySelectorAll('[data-area] .titulo-seccion')].map((e) => e.textContent?.trim());
+
+    function buscar(textoBuscado: string): void {
+      const campo = raiz().querySelector<HTMLInputElement>('#buscarAreas')!;
+      campo.value = textoBuscado;
+      campo.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    it('filtra las áreas por su nombre, sin distinguir tildes ni mayúsculas', async () => {
+      await abrirConTresAreas();
+      buscar('AREA');
+
+      expect(nombres()).toEqual(['Área de partos']);
+
+      buscar('');
+
+      expect(nombres()).toEqual(['Área de partos', 'Laboratorio', 'Urgencias']);
+    });
+
+    it('lo marcado en un área que el filtro esconde sigue marcado y cuenta', async () => {
+      await abrirConTresAreas();
+      cabeceras()[2].click();
+      fixture.detectChanges();
+      casillas()[0].click();
+      fixture.detectChanges();
+
+      buscar('labo');
+
+      expect(nombres()).toEqual(['Laboratorio']);
+      expect(texto()).toContain('Añadir 1 equipo(s)');
+    });
+
+    it('si ninguna área coincide lo dice', async () => {
+      await abrirConTresAreas();
+      buscar('quirófano');
+
+      expect(nombres()).toEqual([]);
+      expect(texto()).toContain('Ninguna área coincide con «quirófano»');
+    });
+
+    it('la barra de añadir y volver queda fija al pie de la ventana', async () => {
+      await abrir();
+
+      expect(raiz().querySelector('[data-barra-de-acciones]')!.classList).toContain('sticky');
+      expect(raiz().querySelector('[data-barra-de-acciones]')!.classList).toContain('bottom-0');
     });
   });
 

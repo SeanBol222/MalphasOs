@@ -114,6 +114,27 @@ class ServiceHistoryAdapterTest {
         assertThat(linea.resultado()).isEqualTo(InterventionResult.OPERATIVO);
         assertThat(linea.fechaServicio()).isEqualTo(MARZO);
         assertThat(linea.responsable()).isEqualTo("Ana Pérez");
-        assertThat(linea.descripcion()).isEqualTo("Limpieza. Además: Cambio de pila");
+        // El tipo de servicio sale del documento: aquí, una calibración (2026-12-03).
+        assertThat(linea.descripcion()).isEqualTo("Calibración bajo protocolo. Además: Cambio de pila");
+    }
+
+    @Test
+    @DisplayName("con lecturas dice «y verificación metrológica», y los repuestos van al final (2026-12-03)")
+    void conLecturasYRepuestos() {
+        UUID limpieza = UUID.randomUUID();
+        var lectura = com.malphasos.malphasos.report.domain.serviceReport.VerificationReading.rehydrate(
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), 1,
+                new java.math.BigDecimal("100"), new java.math.BigDecimal("100.2"), true);
+        ServiceReport reporte = ServiceReport.rehydrate(UUID.randomUUID(), UUID.randomUUID(), EQUIPO,
+                ReportState.FINALIZADO, null, null, null, null, null, "Pila 9 V", List.of(), null, null,
+                List.of(), null, ServiceResult.OPERATIVO, MARZO, List.of(lectura),
+                List.of(new ReportStep(UUID.randomUUID(), limpieza, StepState.HECHO, null)), true,
+                documento("PREVENTIVO", "Ana Pérez",
+                        List.of(new ReportDocument.Paso(limpieza, 1, "Limpieza", "Paño", null))),
+                false, null);
+        when(serviceReportPersistencePort.findByEquipment(EQUIPO)).thenReturn(List.of(reporte));
+
+        assertThat(adapter.historyOf(EQUIPO).getFirst().descripcion())
+                .isEqualTo("Mantenimiento preventivo y verificación metrológica bajo protocolo. Repuestos: Pila 9 V.");
     }
 }

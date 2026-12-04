@@ -115,7 +115,11 @@
                 </thead>
                 <tbody>
                   @for (area of filasDeAreas(); track area.id) {
-                    <tr [attr.data-area]="area.id">
+                    <!--
+                      Centradas a lo alto (2026-12-03, pedido por el usuario): los botones de acción son
+                      más altos que el nombre y el número, y alineados arriba quedaban desparejos.
+                    -->
+                    <tr class="[&>td]:align-middle" [attr.data-area]="area.id">
                       @if (renombrando() === area.id) {
                         <td [attr.colspan]="2 + (veEquipos() ? 1 : 0)">
                           <span class="flex flex-wrap items-center gap-1">

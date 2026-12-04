@@ -91,6 +91,13 @@ describe('Equipos de un area', () => {
     expect(texto()).not.toContain(ID_MODELO);
   });
 
+  it('las celdas de cada equipo van centradas a lo alto (2026-12-03)', async () => {
+    await abrir();
+
+    // La tabla común alinea arriba; aquí la serie provisional y los botones desparejaban la fila.
+    expect(raiz().querySelector('tbody tr')!.classList).toContain('[&>td]:align-middle');
+  });
+
   it('un equipo sin numero de inventario no deja la celda en blanco', async () => {
     await abrir();
 

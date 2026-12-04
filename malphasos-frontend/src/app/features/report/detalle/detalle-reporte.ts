@@ -101,13 +101,21 @@ export class DetalleReporte {
    */
   protected readonly notaEnCurso = signal<{ idProtocolo: string; texto: string } | null>(null);
 
-  /** Hecho y pendiente se alternan con la casilla; un «no aplica» se deshace con ella tambien. */
+  /**
+   * Sin casilla desde el 2026-12-03, pedido por el usuario: la fila entera alterna entre hecho y
+   * pendiente, y bloquea «No aplica» mientras esta hecha; un «no aplica» bloquea la fila hasta deshacerlo.
+   */
   protected alternarHecho(paso: PasoDeReporte): void {
     this.marcar(paso.idProtocolo!, paso.estado === 'HECHO' ? 'PENDIENTE' : 'HECHO');
   }
 
-  protected empezarNoAplica(paso: PasoDeReporte): void {
-    this.notaEnCurso.set({ idProtocolo: paso.idProtocolo!, texto: paso.nota ?? '' });
+  /** Un paso pendiente pide la nota antes de quedar en «no aplica»; uno que ya lo esta vuelve a pendiente. */
+  protected alternarNoAplica(paso: PasoDeReporte): void {
+    if (paso.estado === 'NO_APLICA') {
+      this.marcar(paso.idProtocolo!, 'PENDIENTE');
+    } else {
+      this.notaEnCurso.set({ idProtocolo: paso.idProtocolo!, texto: paso.nota ?? '' });
+    }
   }
 
   /**

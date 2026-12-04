@@ -54,7 +54,8 @@
           </thead>
           <tbody>
             @for (fila of filas(); track fila.id) {
-              <tr>
+              <!-- Centradas a lo alto, como las áreas de la sede (2026-12-03, pedido por el usuario). -->
+              <tr class="[&>td]:align-middle">
                 <td class="font-semibold">
                   {{ fila.serie }}
                   @if (fila.serieProvisional) {

@@ -19,6 +19,7 @@ import { OrdenApi } from '../orden-api';
 import { environment } from '../../../../environments/environment';
 import { EquipoDeCliente } from '../../../core/api/tipos';
 import { traducirError } from '../../../core/errores/traducir';
+import { normalizar } from '../../../core/texto';
 
 /**
  * Elegir los equipos de una orden: por área de la sede, varios a la vez.
@@ -47,6 +48,10 @@ import { traducirError } from '../../../core/errores/traducir';
  * tiene y cuántos lleva marcados, para que cerrarla no esconda lo elegido. Un equipo marcado se ve
  * por la fila entera, oscura, y no por una casilla: la casilla sigue ahí para el teclado y el lector de
  * pantalla.
+ *
+ * <p><b>Y un buscador arriba filtra las áreas por su nombre</b> (2026-12-03, pedido por el usuario): en
+ * una sede con decenas de áreas, encontrar una es más rápido escribiendo que recorriendo. Solo esconde:
+ * lo marcado en un área que el filtro oculta sigue marcado y cuenta en el botón de añadir.
  */
 @Component({
   selector: 'app-agregar-equipos',
@@ -133,6 +138,18 @@ export class AgregarEquipos {
             ALFABETICO.compare(a.descripcion || a.serie || '', b.descripcion || b.serie || ''),
           ),
       }));
+  });
+
+  /** Lo escrito en el buscador de áreas. */
+  protected readonly busqueda = signal('');
+
+  /** Las áreas cuyo nombre contiene lo buscado, sin distinguir tildes ni mayúsculas. */
+  protected readonly gruposVisibles = computed(() => {
+    const buscado = normalizar(this.busqueda().trim());
+
+    return buscado
+      ? this.grupos().filter((grupo) => normalizar(grupo.nombre ?? '').includes(buscado))
+      : this.grupos();
   });
 
   /** Que no haya nada que elegir es distinto de que no haya llegado. */

@@ -153,14 +153,93 @@
             <div class="h-1 bg-ink" [style.width.%]="avance()"></div>
           </div>
 
-          @if (sinEmpezar()) {
-            <!--
-              Es la regla del servidor, no una decision de esta pantalla: un reporte cuenta lo que se
-              hizo, y en una orden que nadie ha empezado no se ha hecho nada. Cada equipo ya tiene su
-              borrador desde que se anadio (V50); lo que espera es poder escribirse.
-            -->
-            <p class="text-neutral-800">
-              Los reportes se llenan cuando la orden empieza: primero hay que iniciar el trabajo.
+          <!--
+            La lupa despliega el buscador (2026-12-03, pedido por el usuario): cerrado no ocupa sitio, y
+            va a la derecha de la explicacion de los reportes, que cambia con el estado de la orden.
+          -->
+          <div class="flex items-center gap-2">
+            @if (sinEmpezar()) {
+              <!--
+                Es la regla del servidor, no una decision de esta pantalla: un reporte cuenta lo que se
+                hizo, y en una orden que nadie ha empezado no se ha hecho nada. Cada equipo ya tiene su
+                borrador desde que se anadio (V50); lo que espera es poder escribirse.
+              -->
+              <p class="min-w-0 flex-1 text-neutral-800">
+                Los reportes se llenan cuando la orden empieza: primero hay que iniciar el trabajo.
+              </p>
+            } @else if (datos.estadoActivo && datos.estadoEjecucion === 'EN_EJECUCION') {
+              <!-- Y en cada estado, lo que toca hacer con los reportes (2026-12-03, pedido por el usuario). -->
+              <p class="min-w-0 flex-1 text-neutral-800" data-explicacion>
+                Cada equipo tiene su reporte: pulse «Continuar» para llenarlo y ciérrelo al
+                terminar.
+              </p>
+            } @else if (!datos.estadoActivo) {
+              <p class="min-w-0 flex-1 text-neutral-800" data-explicacion>
+                La orden está anulada: sus reportes abiertos ya no se llenan. Los cerrados se pueden
+                consultar.
+              </p>
+            } @else if (ejecutada()) {
+              <p class="min-w-0 flex-1 text-neutral-800" data-explicacion>
+                La orden está ejecutada y sus reportes, cerrados. Para corregir uno, ábralo y
+                sustitúyalo.
+              </p>
+            }
+            <button
+              class="ml-auto flex h-tactil w-tactil flex-none items-center justify-center border"
+              [class]="
+                buscadorAbierto()
+                  ? 'border-ink bg-ink text-white'
+                  : 'border-neutral-300 bg-white text-ink'
+              "
+              type="button"
+              aria-controls="buscador-de-la-orden"
+              [attr.aria-expanded]="buscadorAbierto()"
+              [attr.aria-label]="
+                buscadorAbierto() ? 'Cerrar el buscador' : 'Buscar por área, equipo, marca o serie'
+              "
+              data-lupa
+              (click)="alternarBuscador()"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-4-4" />
+              </svg>
+            </button>
+          </div>
+
+          @if (buscadorAbierto()) {
+            <div
+              id="buscador-de-la-orden"
+              role="search"
+              aria-label="Buscar en los equipos de la orden"
+            >
+              <label class="campo flex min-h-tactil min-w-0 items-center gap-1 bg-white">
+                <span class="sr-only">Buscar por área, equipo, marca o serie</span>
+                <input
+                  #campoDeBusqueda
+                  id="buscarEnLaOrden"
+                  class="min-w-0 flex-1 bg-transparent outline-none"
+                  type="search"
+                  placeholder="Área, equipo, marca o serie"
+                  [value]="busqueda()"
+                  (input)="busqueda.set($any($event.target).value)"
+                  (keydown.escape)="alternarBuscador()"
+                />
+              </label>
+            </div>
+          }
+
+          @if (!gruposVisibles().length) {
+            <p class="text-neutral-800" role="status">
+              Ningún área ni equipo de esta orden coincide con «{{ busqueda() }}».
             </p>
           }
 
@@ -168,7 +247,7 @@
             Cada equipo lleva su reporte al lado, que es como RF-09 pide llegar a el: «se puede acceder
             al reporte desde la orden de trabajo». Hay uno por equipo, no uno por orden.
           -->
-          @for (grupo of grupos(); track grupo.area) {
+          @for (grupo of gruposVisibles(); track grupo.area) {
             <section class="border border-neutral-300 bg-white" [attr.aria-label]="grupo.area">
               <h3
                 class="border-b border-neutral-300 bg-neutral-100 px-2 py-1 text-sm font-bold tracking-[0.08em] uppercase"
@@ -205,9 +284,33 @@
                       un teléfono la fila se parte y el botón caía a la izquierda, bajo el nombre.
                     -->
                     <div class="ml-auto flex flex-wrap justify-end gap-1">
-                      @if (equipo.idReporte) {
-                        <a
+                      @if (equipo.idReporte && !datos.estadoActivo && !equipo.cerrado) {
+                        <!--
+                          En una orden anulada un reporte abierto ya no se llena: el botón queda
+                          bloqueado, sin color y diciendo por qué (2026-12-03, pedido por el usuario).
+                          Uno cerrado se sigue pudiendo ver, porque cuenta un servicio que se prestó.
+                        -->
+                        <button
                           class="boton-secundario flex min-h-tactil items-center text-sm"
+                          type="button"
+                          disabled
+                          data-anulado
+                        >
+                          Anulado
+                        </button>
+                      } @else if (equipo.idReporte) {
+                        <!--
+                          «Continuar» va en rojo, con el relleno del botón principal: en una orden
+                          empezada es lo que queda por hacer (2026-12-03, pedido por el usuario). Las
+                          dos clases en un solo [class], porque una fija le ganaría a la condicional.
+                        -->
+                        <a
+                          [class]="
+                            !equipo.cerrado && !sinEmpezar()
+                              ? 'boton-primario flex min-h-tactil items-center text-sm'
+                              : 'boton-secundario flex min-h-tactil items-center text-sm'
+                          "
+                          [attr.data-continuar]="!equipo.cerrado && !sinEmpezar() ? '' : null"
                           [routerLink]="['/reportes', equipo.idReporte]"
                         >
                           {{
@@ -276,7 +379,8 @@
             </p>
           }
 
-          @if (puedeAsignar()) {
+          <!-- Una orden anulada no se reparte: nadie va a hacerla (2026-12-03). -->
+          @if (puedeAsignar() && datos.estadoActivo) {
             @if (asignando()) {
               <div class="mt-2">
                 <app-buscador

@@ -912,6 +912,9 @@ describe('Ficha de una orden de trabajo', () => {
       expect(fila.textContent).toContain('Cerrado');
       expect(enlace?.textContent?.trim()).toBe('Ver reporte');
       expect(enlace?.getAttribute('href')).toBe(`/reportes/${ID_REPORTE}`);
+      // Lo cerrado ya no pide nada: no va en rojo.
+      expect(enlace?.classList).toContain('boton-secundario');
+      expect(enlace?.classList).not.toContain('boton-primario');
     });
 
     it('un borrador pesa más que lo cerrado y se continúa, no se abre otro', async () => {
@@ -925,6 +928,10 @@ describe('Ficha de una orden de trabajo', () => {
 
       const fila = raiz().querySelector(`[data-equipo="${ID_EQUIPO}"]`)!;
       expect(fila.querySelector('a')?.textContent?.trim()).toBe('Continuar');
+      // En rojo, con el relleno del botón principal: es lo que queda por hacer (2026-12-03).
+      expect(fila.querySelector('a')?.classList).toContain('boton-primario');
+      expect(fila.querySelector('a')?.classList).not.toContain('boton-secundario');
+      expect(fila.querySelector('a')?.hasAttribute('data-continuar')).toBe(true);
       expect(
         [...fila.querySelectorAll('span')].find((s) => s.textContent?.trim() === 'Borrador')
           ?.classList,
@@ -959,6 +966,10 @@ describe('Ficha de una orden de trabajo', () => {
       expect(raiz().querySelector(`[data-equipo="${ID_EQUIPO}"] a`)?.textContent?.trim()).toBe(
         'Ver borrador',
       );
+      // Sin empezar no hay nada que continuar: tampoco va en rojo.
+      expect(raiz().querySelector(`[data-equipo="${ID_EQUIPO}"] a`)?.classList).not.toContain(
+        'boton-primario',
+      );
       expect(texto()).toContain('Los reportes se llenan cuando la orden empieza');
     });
 
@@ -992,6 +1003,178 @@ describe('Ficha de una orden de trabajo', () => {
       expect([...raiz().querySelectorAll('a')].map((a) => a.textContent?.trim())).not.toContain(
         'Añadir equipos',
       );
+    });
+  });
+
+  describe('La explicación junto a la lupa, según el estado (2026-12-03)', () => {
+    const explicacion = () => raiz().querySelector('[data-explicacion]')?.textContent?.trim() ?? '';
+    // La explicación va sobre los equipos: sin ninguno, la sección dice otra cosa.
+    const CON_UN_EQUIPO = [{ idEquipoCliente: ID_EQUIPO, idReporteServicio: ID_REPORTE }];
+
+    it('en ejecución dice que cada reporte se continúa y se cierra', async () => {
+      await abrir(orden({ estadoEjecucion: 'EN_EJECUCION', equipos: CON_UN_EQUIPO }));
+
+      expect(explicacion()).toContain('pulse «Continuar» para llenarlo');
+    });
+
+    it('ejecutada dice que sus reportes están cerrados y cómo se corrige uno', async () => {
+      await abrir(orden({ estadoEjecucion: 'EJECUTADA', equipos: CON_UN_EQUIPO }));
+
+      expect(explicacion()).toContain('sus reportes, cerrados');
+      expect(explicacion()).toContain('sustitúyalo');
+    });
+
+    it('anulada dice que sus reportes abiertos ya no se llenan', async () => {
+      await abrir(
+        orden({ estadoEjecucion: 'EN_EJECUCION', estadoActivo: false, equipos: CON_UN_EQUIPO }),
+      );
+
+      expect(explicacion()).toContain('La orden está anulada');
+    });
+
+    it('anulada bloquea el reporte abierto: sin color y diciendo «Anulado»', async () => {
+      await abrir(
+        orden({ estadoEjecucion: 'EN_EJECUCION', estadoActivo: false, equipos: CON_UN_EQUIPO }),
+        [reporte({ idEquipoCliente: ID_EQUIPO, estado: 'BORRADOR' })],
+      );
+
+      const fila = raiz().querySelector(`[data-equipo="${ID_EQUIPO}"]`)!;
+      const anulado = fila.querySelector<HTMLButtonElement>('[data-anulado]')!;
+      expect(anulado.textContent?.trim()).toBe('Anulado');
+      expect(anulado.disabled).toBe(true);
+      expect(anulado.classList).not.toContain('boton-primario');
+      expect(fila.querySelector('a')).toBeNull();
+      expect(fila.querySelector('[data-continuar]')).toBeNull();
+    });
+
+    it('anulada no ofrece ejecutarla, ni dice qué falta para hacerlo, ni cambiar de ingeniero', async () => {
+      await abrir(
+        orden({
+          estadoEjecucion: 'EN_EJECUCION',
+          estadoActivo: false,
+          idIngeniero: ID_INGENIERO,
+          equipos: CON_UN_EQUIPO,
+        }),
+        [reporte({ idEquipoCliente: ID_EQUIPO, estado: 'BORRADOR' })],
+      );
+
+      expect(texto()).not.toContain('Marcar como ejecutada');
+      expect(texto()).not.toContain('Para darla por ejecutada');
+      expect(texto()).not.toContain('Cambiar de ingeniero');
+    });
+
+    it('anulada, el reporte cerrado se sigue pudiendo ver', async () => {
+      await abrir(
+        orden({ estadoEjecucion: 'EN_EJECUCION', estadoActivo: false, equipos: CON_UN_EQUIPO }),
+        [reporte({ idEquipoCliente: ID_EQUIPO, estado: 'FINALIZADO' })],
+      );
+
+      const fila = raiz().querySelector(`[data-equipo="${ID_EQUIPO}"]`)!;
+      expect(fila.querySelector('a')?.textContent?.trim()).toBe('Ver reporte');
+      expect(fila.querySelector('[data-anulado]')).toBeNull();
+    });
+  });
+
+  describe('El buscador de equipos de la orden (2026-12-03)', () => {
+    const conDosEquipos = () =>
+      orden({
+        equipos: [
+          { idEquipoCliente: ID_EQUIPO, idReporteServicio: ID_REPORTE },
+          { idEquipoCliente: 'ec2', idReporteServicio: 'r2' },
+        ],
+      });
+
+    const areas = () => [...raiz().querySelectorAll('h3')].map((h) => h.textContent?.trim());
+    const equipos = () =>
+      [...raiz().querySelectorAll('[data-equipo]')].map((e) => e.getAttribute('data-equipo'));
+
+    const lupa = () => raiz().querySelector<HTMLButtonElement>('[data-lupa]')!;
+
+    function buscar(textoBuscado: string): void {
+      if (!raiz().querySelector('#buscarEnLaOrden')) {
+        lupa().click();
+        fixture.detectChanges();
+      }
+
+      const campo = raiz().querySelector<HTMLInputElement>('#buscarEnLaOrden')!;
+      campo.value = textoBuscado;
+      campo.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    it('por el nombre del área enseña el área entera, sin distinguir tildes ni mayúsculas', async () => {
+      await abrir(conDosEquipos());
+      buscar('URGÉNCIAS');
+
+      expect(areas()).toEqual(['Urgencias']);
+      expect(equipos()).toEqual([ID_EQUIPO]);
+    });
+
+    it('encuentra un equipo por su tipo, su marca, su serie o su hoja de vida', async () => {
+      await abrir(conDosEquipos());
+
+      for (const [buscado, esperado] of [
+        ['balanza', 'ec2'],
+        ['mindray', ID_EQUIPO],
+        ['sn-0002', 'ec2'],
+        ['hv-hce-0001', ID_EQUIPO],
+      ]) {
+        buscar(buscado);
+        expect(equipos()).toEqual([esperado]);
+      }
+    });
+
+    it('borrar lo buscado devuelve todo, y el avance sigue siendo de la orden entera', async () => {
+      await abrir(conDosEquipos());
+      buscar('kern');
+
+      expect(areas()).toEqual(['Laboratorio']);
+      expect(texto()).toContain('0 de 2 con reporte cerrado');
+
+      buscar('');
+
+      expect(areas()).toEqual(['Laboratorio', 'Urgencias']);
+    });
+
+    it('el buscador está plegado tras la lupa, y desplegarlo pone el cursor en él', async () => {
+      await abrir(conDosEquipos());
+
+      expect(raiz().querySelector('#buscarEnLaOrden')).toBeNull();
+      expect(lupa().getAttribute('aria-expanded')).toBe('false');
+
+      lupa().click();
+      fixture.detectChanges();
+      await asentar(fixture);
+
+      expect(lupa().getAttribute('aria-expanded')).toBe('true');
+      expect(document.activeElement).toBe(raiz().querySelector('#buscarEnLaOrden'));
+    });
+
+    it('la lupa va a la derecha de la explicación de los reportes', async () => {
+      await abrir(conDosEquipos());
+
+      expect(lupa().parentElement?.textContent).toContain('Los reportes se llenan cuando');
+    });
+
+    it('cerrar el buscador borra lo buscado y vuelve a enseñarlo todo', async () => {
+      await abrir(conDosEquipos());
+      buscar('kern');
+
+      expect(areas()).toEqual(['Laboratorio']);
+
+      lupa().click();
+      fixture.detectChanges();
+
+      expect(raiz().querySelector('#buscarEnLaOrden')).toBeNull();
+      expect(areas()).toEqual(['Laboratorio', 'Urgencias']);
+    });
+
+    it('si nada coincide lo dice', async () => {
+      await abrir(conDosEquipos());
+      buscar('desfibrilador');
+
+      expect(equipos()).toEqual([]);
+      expect(texto()).toContain('Ningún área ni equipo de esta orden coincide con «desfibrilador»');
     });
   });
 

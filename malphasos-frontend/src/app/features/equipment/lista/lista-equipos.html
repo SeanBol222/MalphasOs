@@ -53,7 +53,7 @@
       <span class="sr-only">Cliente</span>
       <select id="filtroCliente" class="campo min-h-tactil w-full" [formControl]="cliente">
         <option value="">Cliente: todos</option>
-        @for (opcion of clientes.data() ?? []; track opcion.id) {
+        @for (opcion of clientesOrdenados(); track opcion.id) {
           <option [value]="opcion.id">{{ opcion.razonSocial }}</option>
         }
       </select>
@@ -64,7 +64,7 @@
     <span class="sr-only">Tipo de equipo</span>
     <select id="filtroTipo" class="campo min-h-tactil w-full" [formControl]="tipo">
       <option value="">Tipo: todos</option>
-      @for (opcion of tipos.data() ?? []; track opcion.id) {
+      @for (opcion of tiposOrdenados(); track opcion.id) {
         <option [value]="opcion.id">{{ opcion.nombre }}</option>
       }
     </select>

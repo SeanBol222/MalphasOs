@@ -183,7 +183,7 @@ class ServiceReportStepsTest {
     }
 
     @Test
-    @DisplayName("la línea de la hoja de vida: los pasos hechos en el orden del documento, y detrás el trabajo adicional")
+    @DisplayName("la línea de la hoja de vida: el tipo de servicio, «bajo protocolo» si se hizo un paso, y detrás lo escrito (2026-12-03)")
     void lineaDeLaHojaDeVida() {
         Protocolo limpieza = Protocolo.de(1, "Limpieza");
         Protocolo bateria = Protocolo.de(2, "Batería");
@@ -196,8 +196,22 @@ class ServiceReportStepsTest {
 
         reporte.finish(conTextos(limpieza, bateria, electrico));
 
-        // «No aplica» no sale: no se hizo. Y el orden es el del documento, no el de las filas.
-        assertThat(reporte.descripcionDelServicio()).isEqualTo("Limpieza; Eléctrico. Además: Cambio de fusible");
+        // Ya no enumera los pasos: el protocolo entero llenaba la columna. El detalle está en el reporte.
+        assertThat(reporte.descripcionDelServicio())
+                .isEqualTo("Mantenimiento preventivo bajo protocolo. Además: Cambio de fusible");
+    }
+
+    @Test
+    @DisplayName("sin ningún paso hecho no dice «bajo protocolo», y sin texto escrito no dice «Además»")
+    void lineaSinPasosHechos() {
+        Protocolo bateria = Protocolo.de(1, "Batería");
+        ServiceReport reporte = conPasos(bateria);
+        reporte.markStep(bateria.id(), StepState.NO_APLICA, "No tiene");
+        reporte.fill(null, null, null, null, ServiceResult.OPERATIVO);
+
+        reporte.finish(conTextos(bateria));
+
+        assertThat(reporte.descripcionDelServicio()).isEqualTo("Mantenimiento preventivo.");
     }
 
     @Test

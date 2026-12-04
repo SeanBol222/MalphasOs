@@ -30,13 +30,14 @@ public class ReportHtmlRenderer {
             "ABAJO", ReportSheet.Grafica.ABAJO);
 
     /**
-     * Las firmas y el pie de la hoja 1 al final de su última página (2026-11-21): si el protocolo y el
-     * relato no caben en una carta, siguen en otra y las firmas van al pie de esa, no arriba. La marca es
-     * el número de página del pie, que la hoja 2 no lleva igual; sin pie de Gotenberg, el límite es la
-     * carta entera.
+     * Las firmas de la hoja 1 al final de su última página (2026-11-21): si el protocolo y el relato no
+     * caben en una carta, siguen en otra y las firmas van al pie de esa, no arriba. La marca es el cargo
+     * fijo de la primera firma, que solo está ahí. Era el número de página del pie, «Página 1 de», hasta
+     * que el pie pasó al margen de cada página (2026-12-03): desde entonces está en todas, y el límite deja
+     * fuera ese margen, de 30 px.
      */
     public static final ClosingAtBottom.Spec CIERRE =
-            new ClosingAtBottom.Spec("Página 1 de", 775.5, 11 * 72);
+            new ClosingAtBottom.Spec("Profesional de servicio", 752.25, 11 * 72 - 30 * 0.75);
 
     private final ITemplateEngine plantillas;
     private final String frontend;

@@ -1298,3 +1298,100 @@ tipo, cuya ficha pasa a contar dos datos, y del formato de carga, que lo rechaza
 **Dos consecuencias para la documentación**: RF-22 lo pide entre las características técnicas de la hoja de vida,
 y RF-45, la cotización prevista, lo habría usado como precio de partida. Las dos quedan anotadas como desviación
 en el wiki de `Documentation/`.
+
+## Retoques de las pantallas de la orden (2026-12-03)
+
+Pedidos por el usuario, sin tocar el backend:
+
+- **Añadir equipos**: la barra de «Añadir» y «Volver a la orden» queda **fija al pie de la ventana**, con el
+  fondo de la página para que no se lea lo de debajo; un **buscador de áreas** arriba filtra por nombre sin
+  tildes ni mayúsculas, y **solo esconde**: lo marcado en un área oculta sigue contando; y el botón vacío dice
+  «Marque los equipos».
+- **Ficha de la orden**: una **lupa** a la derecha de la explicación de los reportes despliega un buscador
+  por área o por tipo, marca, serie y hoja de vida. Desplegado recibe el foco y cerrarlo lo vacía; el avance
+  sigue contando la orden entera.
+- **Patrones de la orden**: elegir uno **oscurece la fila entera**, como al añadir equipos, con la casilla
+  fuera de la vista para el teclado.
+
+**Una trampa de Tailwind que apareció con la lupa**: una clase fija como `bg-white` gana a una condicional
+`[class.bg-ink]`, porque las dos tocan la misma propiedad y decide el orden de la hoja de estilos, no el del
+atributo. La lupa abierta salía blanca sobre blanco. Cuando dos estados cambian la misma propiedad, van los
+dos en un `[class]` con una condición, nunca uno fijo y otro condicional.
+
+## La ficha de la orden según su estado, y los pasos sin casilla (2026-12-03)
+
+Pedidos por el usuario, solo en el frontend:
+
+- **«Continuar» en rojo**: en una orden empezada, el reporte abierto de cada equipo lleva el relleno del botón
+  principal; lo cerrado y lo que espera a que la orden empiece siguen en blanco.
+- **Junto a la lupa, una explicación por estado**: en ejecución, que cada reporte se continúa y se cierra;
+  ejecutada, que están cerrados y uno se corrige sustituyéndolo; anulada, que los abiertos ya no se llenan.
+- **Una orden anulada bloquea sus reportes abiertos**: el botón dice «Anulado», sin color y desactivado, y
+  desaparecen «Marcar como ejecutada», el aviso de lo que faltaba para hacerlo y «Cambiar de ingeniero». Lo
+  cerrado se sigue viendo. **Ejecutar no miraba si la orden estaba activa**, al contrario que iniciar: el
+  backend sí, y la pantalla ofrecía algo que el servidor iba a rechazar.
+- **El listado vacío a todo lo ancho**: el tope de 70ch de los párrafos cortaba el recuadro que sustituye a la
+  tabla.
+- **Los pasos del protocolo, sin casilla**: la fila entera se pulsa para darlo por hecho y se pone oscura, y
+  bloquea «No aplica»; con «No aplica», tras la nota, solo ese botón se oscurece y la fila se bloquea. Volver a
+  pulsar lo elegido deja el paso pendiente.
+
+## El informe técnico, y cada página con su cabecera (2026-12-03)
+
+Pedido por el usuario sobre el PDF del informe:
+
+- **Se llama «Informe técnico N.º …»**, con el número en el título; el rótulo de encima se queda con la orden.
+  Decía «Informe de mantenimiento», el título fijo que decidió el diseño único del 2026-10-16 —ver
+  [[hoja-de-ruta-producto]]—. Bajo el título, **el tipo de equipo en negrita** y un punto también entre marca y
+  modelo; para la negrita, `ReportSheet` lleva el tipo aparte del resto de la línea.
+- **Cuando la hoja 1 no cabe en una carta**, la continuación salía sin cabecera, sin marcas de agua y con el pie
+  diciendo «Página 1 de 1». Ahora:
+  - **la banda grande se repite** arriba de cada página de la hoja 1, con 16 px de aire debajo. Va como
+    **encabezado de una tabla** que envuelve la hoja: Chromium repite el `thead` en cada página por la que
+    pasa la tabla, y es lo único que repite un bloque entero con su QR —las cajas del margen de `@page` solo
+    llevan una línea de texto—. Se probó antes una cabecera angosta en el margen, y el usuario prefirió esta;
+  - **el pie va en las cajas del margen de la página**, `@bottom-left` y `@bottom-right`, con
+    `counter(page)` y `counter(pages)`: solo Chromium sabe cuántas páginas salen;
+  - **el escudo y «BORRADOR» van fijos y centrados**: lo `position: fixed` se repite en cada página impresa.
+    Sin la hoja blanca encima —`z-index: -1` y hojas transparentes— quedan debajo de todo, como antes;
+  - **lo que se encontró y se hizo, la aclaración y las firmas van en un bloque que no se parte**: si las firmas
+    no caben, pasan con todo eso, y no solas. Con la plantilla anterior, de 14 a 23 pasos de protocolo las firmas
+    caían solas en la página siguiente. Hubo que quitar `overflow: hidden` de la hoja, que recortaba el bloque
+    al pasarlo entero;
+  - la hoja de la verificación lleva el logo, más pequeño, y **el QR crece a 100 px**.
+- **Dos arreglos en `ClosingAtBottom`**, que baja las firmas al pie y comparte la hoja de vida. **Ignora el texto
+  girado**: con «BORRADOR» centrado, sus letras caían por debajo de donde el CSS deja las firmas y se tomaban por
+  la última línea, de modo que el cierre se quedaba 30 puntos arriba. Y **descarta una bajada que añada
+  páginas**: rozar el pie empujaba el relleno de debajo a una hoja en blanco —pasaba con 24 pasos, ya antes de
+  esto—. La marca del cierre es ahora «Profesional de servicio», porque «Página 1 de» está en todas las páginas,
+  y su línea objetivo, **752,25** puntos, se midió contra Gotenberg.
+- **Una trampa de los márgenes de página**: `@page :first` es la primera página del documento, no la de cada
+  hoja, y `@page nombre:first` tampoco la distingue en Chromium. Por eso la banda repetida va en el flujo y no en
+  el margen.
+
+
+## La hoja de vida como el informe, y retoques del alta de equipos (2026-12-03)
+
+Pedidos por el usuario:
+
+- **La hoja de vida sigue al informe técnico**: el QR del mismo tamaño, 100 px con el margen dentro del dibujo;
+  la cabecera con el cliente y el área en el rótulo, «Hoja de vida N.º HV-…» de título y el equipo debajo con su
+  tipo en negrita; la segunda hoja con «Hoja de vida» y el número a la derecha, como la verificación del informe.
+  **Y cada página de continuación del historial repite esa cabecera y lleva el escudo**, con las mismas dos
+  técnicas que el informe: un `thead` que Chromium repite y un escudo `position: fixed` centrado.
+- **El historial dice cada servicio en una frase**: tipo de servicio, «y verificación metrológica» si hubo
+  lecturas y «bajo protocolo» si se hizo algún paso; detrás, lo escrito y los repuestos, y en el PDF dos renglones
+  como mucho. Sustituye a la regla del 2026-10-10, que enumeraba los pasos hechos y llenaba la columna. Los
+  reportes migrados repiten la idea —su texto escrito es «Mantenimiento preventivo realizado bajo protocolo…»—, y
+  el usuario decidió dejarlo así.
+- **Equipos ordena por nombre** sus filtros de tipo y de cliente, sin tildes ni mayúsculas.
+- **Las tablas de áreas de una sede y de equipos de un área centran sus filas a lo alto**, por sus botones; la
+  tabla común sigue alineando arriba.
+- **El panel «Crear un modelo»** toma el tipo del formulario de arriba sin dejar elegirlo —un tipo nuevo se crea en
+  el catálogo—, crea marca y fabricante con un «+» a la derecha de su desplegable y agrupa las marcas en «de este
+  tipo» y «otras», para no tener que repetir una marca que empieza a hacer otro tipo. Un primer intento, crear la
+  marca abriendo el panel entero, no era lo pedido y se deshizo.
+
+**Una trampa de Maven al cambiar de rama**: `target/classes` conserva los recursos de la rama anterior. Volviendo
+de la de `V65` a una sin ella, la migración seguía allí, las pruebas la aplicaban y una clase entera fallaba al
+validar el esquema. Al cambiar de rama con migraciones distintas, se borra `target/classes` antes de probar.

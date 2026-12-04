@@ -112,6 +112,76 @@ class GotenbergReportPdfAdapterTest {
         assertThat(paginas(pdf)).isEqualTo(3);
         assertThat(cierre.pagina()).isEqualTo(2);
         assertThat(cierre.base()).isCloseTo(ReportHtmlRenderer.CIERRE.baseObjetivo(), within(2.0));
+
+        // La continuación repite la banda grande de la primera, con su título; la verificación lleva la
+        // suya. Y todas se numeran de verdad: antes la continuación salía sin cabecera y su pie decía
+        // «Página 1 de 1» (2026-12-03).
+        assertThat(textoDe(pdf, 1)).contains("Informe técnico N.º 1DC6F5", "Página 1 de 3");
+        assertThat(textoDe(pdf, 2)).contains("Informe técnico N.º 1DC6F5", "Versión digital", "Página 2 de 3");
+        assertThat(textoDe(pdf, 3)).doesNotContain("Informe técnico N.º 1DC6F5").contains("Página 3 de 3");
+        // Y la marca de borrador, que va fija, sale en las tres, la continuación incluida. Va girada, y el
+        // texto del PDF la da letra por letra.
+        for (int pagina = 1; pagina <= 3; pagina++) {
+            assertThat(textoDe(pdf, pagina).replaceAll("\\s+", "")).as("la página %d", pagina).contains("BORRADOR");
+        }
+    }
+
+    private static UnInforme conPasos(int cuantos) {
+        UnInforme informe = new UnInforme().conLecturas();
+        for (int i = 0; i < cuantos; i++) {
+            informe.conPaso("Paso número " + i + " del protocolo, con un nombre más bien largo",
+                    com.malphasos.malphasos.report.domain.serviceReport.StepState.HECHO,
+                    i % 3 == 0 ? "Una nota del paso" : null);
+        }
+
+        return informe;
+    }
+
+    /** La página donde está el texto, sin contar espacios, o -1. */
+    private static int paginaCon(byte[] pdf, String texto) {
+        for (int pagina = 1; pagina <= paginas(pdf); pagina++) {
+            if (textoDe(pdf, pagina).replaceAll("\\s+", "").contains(texto.replaceAll("\\s+", ""))) {
+                return pagina;
+            }
+        }
+
+        return -1;
+    }
+
+    @Test
+    @DisplayName("si las firmas no caben, pasan a la página siguiente con lo que se encontró y se hizo (2026-12-03)")
+    void firmasConElRelato() {
+        // Con 18 pasos, lo que se encontró y se hizo cabía en la primera página y las firmas no: pasaban
+        // solas a la segunda. Ahora pasan juntos.
+        byte[] pdf = adaptador.render(ReportSheetComposer.compose(conPasos(18).vista()));
+
+        assertThat(paginaCon(pdf, "LO QUE SE ENCONTRÓ Y SE HIZO")).isEqualTo(2);
+        assertThat(paginaCon(pdf, "Profesional de servicio")).isEqualTo(2);
+        assertThat(paginas(pdf)).isEqualTo(3);
+        assertThat(ClosingAtBottom.posicion(pdf, ReportHtmlRenderer.CIERRE).orElseThrow().base())
+                .isCloseTo(ReportHtmlRenderer.CIERRE.baseObjetivo(), within(2.0));
+    }
+
+    @Test
+    @DisplayName("bajar las firmas al pie no deja una página en blanco detrás (2026-12-03)")
+    void sinPaginaEnBlanco() {
+        // Con 24 pasos, bajarlas hasta rozar el pie empujaba el relleno de debajo a una hoja nueva.
+        byte[] pdf = adaptador.render(ReportSheetComposer.compose(conPasos(24).vista()));
+
+        assertThat(paginas(pdf)).isEqualTo(3);
+        assertThat(paginaCon(pdf, "Profesional de servicio")).isEqualTo(2);
+    }
+
+    private static String textoDe(byte[] pdf, int pagina) {
+        try (org.apache.pdfbox.pdmodel.PDDocument documento = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            org.apache.pdfbox.text.PDFTextStripper texto = new org.apache.pdfbox.text.PDFTextStripper();
+            texto.setStartPage(pagina);
+            texto.setEndPage(pagina);
+
+            return texto.getText(documento);
+        } catch (java.io.IOException ilegible) {
+            throw new java.io.UncheckedIOException(ilegible);
+        }
     }
 
     @Test

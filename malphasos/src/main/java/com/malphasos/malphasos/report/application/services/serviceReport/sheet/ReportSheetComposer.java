@@ -179,10 +179,14 @@ public final class ReportSheetComposer {
         return documento.verificacion(idVerificacion).map(ReportDocument.Verificacion::tolerancia).orElse(null);
     }
 
-    /** «Termohigrómetro · Genérico Digital · Serie T-9 · HV-CDN-0014». */
-    private static String lineaDelEquipo(ReportDocument.Equipo equipo) {
-        return unir(" · ", equipo.tipo(), unir(" ", equipo.marca(), equipo.modelo()),
-                equipo.serie() == null ? null : "Serie " + equipo.serie(), equipo.numeroHojaVida());
+    /**
+     * «<b>Termohigrómetro</b> · Genérico · Digital · Serie T-9 · HV-CDN-0014»: el tipo aparte, para la negrita,
+     * y un punto también entre marca y modelo (2026-12-03, pedido por el usuario; iban con un espacio).
+     */
+    private static ReportSheet.LineaDelEquipo lineaDelEquipo(ReportDocument.Equipo equipo) {
+        return new ReportSheet.LineaDelEquipo(vacioANulo(equipo.tipo()),
+                vacioANulo(unir(" · ", equipo.marca(), equipo.modelo(),
+                        equipo.serie() == null ? null : "Serie " + equipo.serie(), equipo.numeroHojaVida())));
     }
 
     /** «AC · 110 V · 60 Hz»: lo que la ficha técnica del modelo diga, en ese orden. */

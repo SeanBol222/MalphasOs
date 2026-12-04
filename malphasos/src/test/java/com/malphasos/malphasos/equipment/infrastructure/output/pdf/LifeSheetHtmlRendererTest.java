@@ -49,11 +49,22 @@ class LifeSheetHtmlRendererTest {
         Document documento = pintar(new UnaHojaDeVida());
 
         assertThat(hojas(documento)).hasSize(2);
-        assertThat(documento.selectFirst(".hv-banda__titulo").text()).isEqualTo("Báscula Kern MS-200");
-        assertThat(documento.selectFirst(".hv-banda__rotulo").text()).isEqualTo("Hoja de vida · HV-CDN-0001");
+        // Con el formato de la cabecera del informe técnico (2026-12-03).
+        assertThat(documento.selectFirst(".hv-banda__titulo").text()).isEqualTo("Hoja de vida N.º HV-CDN-0001");
+        assertThat(documento.selectFirst(".hv-banda__rotulo").text()).isEqualTo("Clínica de Ejemplo · Urgencias");
+        assertThat(documento.selectFirst("[data-equipo]").text()).isEqualTo("Báscula · Kern · MS-200 · Serie SN-1");
+        assertThat(documento.selectFirst("[data-equipo] strong").text()).isEqualTo("Báscula");
+        // La banda de la hoja 2 va en el encabezado de la tabla que la envuelve: se repite en cada página
+        // del historial (2026-12-03).
+        assertThat(hojas(documento).get(1).select("table.hv-marco > thead header.hv-banda")).hasSize(1);
+        // La segunda hoja, con el número a la derecha como la verificación del informe (2026-12-03).
+        assertThat(hojas(documento).get(1).selectFirst("header [data-numero]").text())
+                .isEqualTo("Hoja de vida N.º HV-CDN-0001 Báscula Kern MS-200 · Serie SN-1");
         assertThat(documento.selectFirst(".hv-qr svg").attr("aria-label"))
                 .endsWith("https://malphasos.example/equipos/" + UnaHojaDeVida.ID + "/hoja-de-vida");
         assertThat(documento.selectFirst(".hv-qr path").attr("d")).isNotBlank();
+        // Con dos módulos de margen dentro del dibujo, como el del informe técnico (2026-12-03).
+        assertThat(documento.selectFirst(".hv-qr svg").attr("viewBox")).startsWith("-2 -2 ");
     }
 
     @Test
@@ -150,6 +161,18 @@ class LifeSheetHtmlRendererTest {
     }
 
     @Test
+    @DisplayName("con logo, un solo escudo, fijo y fuera de las hojas: se repite en cada página (2026-12-03)")
+    void unSoloEscudo() {
+        Document documento = pintar(new UnaHojaDeVida().conLogo(new com.malphasos.malphasos.company.domain
+                .serviceCompany.CompanyLogo(new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 1},
+                        "image/png")));
+
+        assertThat(documento.select("img.hv-escudo")).singleElement()
+                .satisfies(escudo -> assertThat(escudo.parent().tagName()).isEqualTo("body"));
+        assertThat(documento.select(".hv-hoja img.hv-escudo")).isEmpty();
+    }
+
+    @Test
     @DisplayName("sin logo no hay escudo ni imagen en la banda, y sin empresa el documento sale igual")
     void sinLogoNiEmpresa() {
         assertThat(pintar(new UnaHojaDeVida()).select("img")).isEmpty();
@@ -159,8 +182,8 @@ class LifeSheetHtmlRendererTest {
     @Test
     @DisplayName("un equipo dado de baja lo dice en la banda")
     void deBaja() {
-        assertThat(pintar(new UnaHojaDeVida().deBaja()).selectFirst(".hv-banda__resumen").text())
+        assertThat(pintar(new UnaHojaDeVida().deBaja()).selectFirst("[data-equipo]").text())
                 .endsWith("· De baja");
-        assertThat(pintar(new UnaHojaDeVida()).selectFirst(".hv-banda__resumen").text()).doesNotContain("De baja");
+        assertThat(pintar(new UnaHojaDeVida()).selectFirst("[data-equipo]").text()).doesNotContain("De baja");
     }
 }
