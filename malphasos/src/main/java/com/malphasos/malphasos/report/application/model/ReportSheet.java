@@ -20,7 +20,7 @@ public record ReportSheet(
         String numeroOrden,
         String empresa,
         String logo,
-        String lineaDelEquipo,
+        LineaDelEquipo lineaDelEquipo,
         UUID idReporte,
         Estado estado,
         Cliente cliente,
@@ -46,6 +46,13 @@ public record ReportSheet(
         relato = List.copyOf(relato);
         trazabilidad = List.copyOf(trazabilidad);
         medidas = List.copyOf(medidas);
+    }
+
+    /**
+     * Bajo el título: el tipo, que la plantilla pone en negrita, y el resto —marca · modelo · serie · hoja de
+     * vida—, separado aparte para eso (2026-12-03, pedido por el usuario). Cualquiera de los dos puede ser nulo.
+     */
+    public record LineaDelEquipo(String tipo, String resto) {
     }
 
     /** La fila de estado: lo que se mira primero. */

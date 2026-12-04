@@ -73,15 +73,18 @@ class ReportHtmlRendererTest {
     }
 
     @Test
-    @DisplayName("la banda dice el número, el título único, la orden y el equipo")
+    @DisplayName("la banda dice el título con el número, la orden y el equipo con su tipo en negrita")
     void laBanda() {
         Document hoja = pintar(new UnInforme());
 
-        assertThat(texto(hoja, "[data-numero]")).isEqualTo("Informe N.º 1DC6F5");
+        // El número va en el título y no se repite en el rótulo, que se queda con la orden (2026-12-03).
+        assertThat(texto(hoja, "h1")).isEqualTo("Informe técnico N.º 1DC6F5");
+        assertThat(texto(hoja, ".rs-banda__rotulo")).isEqualTo("Orden N.º 4F2A9C");
         assertThat(texto(hoja, "[data-numero-orden]")).isEqualTo("Orden N.º 4F2A9C");
-        assertThat(texto(hoja, "h1")).isEqualTo("Informe de mantenimiento");
+        assertThat(texto(hoja, "title")).isEqualTo("Informe técnico N.º 1DC6F5");
         assertThat(texto(hoja, "[data-equipo]"))
-                .isEqualTo("Tensiómetro · Welch Allyn ProBP 2400 · Serie SN-0001 · HV-HCE-0007");
+                .isEqualTo("Tensiómetro · Welch Allyn · ProBP 2400 · Serie SN-0001 · HV-HCE-0007");
+        assertThat(texto(hoja, "[data-equipo] strong[data-tipo]")).isEqualTo("Tensiómetro");
     }
 
     @Test

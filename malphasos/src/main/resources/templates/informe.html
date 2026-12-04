@@ -13,7 +13,7 @@
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
   <head>
     <meta charset="utf-8" />
-    <title th:text="'Informe N.º ' + ${hoja.numero}">Informe</title>
+    <title th:text="'Informe técnico N.º ' + ${hoja.numero}">Informe técnico</title>
     <style th:inline="css">
       /* La fuente de la marca va dentro: Gotenberg no sale a internet a buscarla. */
       @font-face {
@@ -510,7 +510,7 @@
     </style>
   </head>
   <body>
-    <article class="rs" aria-label="Informe de mantenimiento">
+    <article class="rs" aria-label="Informe técnico">
       <div class="rs-hoja" data-pagina="1">
         <img th:if="${hoja.logo}" class="rs-escudo" th:src="${hoja.logo}" alt="" />
         <p th:if="${hoja.borrador}" class="rs-marca-borrador" data-borrador>BORRADOR</p>
@@ -521,14 +521,24 @@
               <img th:if="${hoja.logo}" th:src="${hoja.logo}" alt="" width="48" height="48" />
               <span th:text="${hoja.empresa}">Empresa</span>
             </p>
-            <p class="rs-banda__rotulo">
-              <span data-numero th:text="'Informe N.º ' + ${hoja.numero}">Informe N.º</span>
-              <th:block th:if="${hoja.numeroOrden}">
-                · <span data-numero-orden th:text="'Orden N.º ' + ${hoja.numeroOrden}">Orden</span>
-              </th:block>
+            <!--
+              El número del informe va en el título, «Informe técnico N.º …», y no se repite en el
+              rótulo de encima, que se queda con la orden (2026-12-03, pedido por el usuario).
+            -->
+            <p class="rs-banda__rotulo" th:if="${hoja.numeroOrden}">
+              <span data-numero-orden th:text="'Orden N.º ' + ${hoja.numeroOrden}">Orden</span>
             </p>
-            <h1 class="rs-banda__titulo">Informe de mantenimiento</h1>
-            <p class="rs-banda__equipo" data-equipo th:text="${hoja.lineaDelEquipo}">Equipo</p>
+            <h1 class="rs-banda__titulo" data-numero th:text="'Informe técnico N.º ' + ${hoja.numero}">
+              Informe técnico N.º
+            </h1>
+            <p class="rs-banda__equipo" data-equipo>
+              <!-- El tipo en negrita y el resto tras un punto: marca · modelo · serie · hoja de vida. -->
+              <strong data-tipo th:if="${hoja.lineaDelEquipo.tipo}" th:text="${hoja.lineaDelEquipo.tipo}"
+                >Tipo</strong
+              ><th:block th:if="${hoja.lineaDelEquipo.tipo != null and hoja.lineaDelEquipo.resto != null}">
+                · </th:block
+              ><span th:if="${hoja.lineaDelEquipo.resto}" th:text="${hoja.lineaDelEquipo.resto}">Equipo</span>
+            </p>
           </div>
           <figure class="rs-qr">
             <svg
@@ -748,7 +758,14 @@
           <div class="rs-banda__texto">
             <p class="rs-logo"><span th:text="${hoja.empresa}">Empresa</span></p>
             <h2 class="rs-banda__titulo rs-banda__titulo--segunda">Verificación metrológica</h2>
-            <p class="rs-banda__equipo" th:text="${hoja.lineaDelEquipo}">Equipo</p>
+            <p class="rs-banda__equipo">
+              <!-- El tipo en negrita y el resto tras un punto: marca · modelo · serie · hoja de vida. -->
+              <strong data-tipo th:if="${hoja.lineaDelEquipo.tipo}" th:text="${hoja.lineaDelEquipo.tipo}"
+                >Tipo</strong
+              ><th:block th:if="${hoja.lineaDelEquipo.tipo != null and hoja.lineaDelEquipo.resto != null}">
+                · </th:block
+              ><span th:if="${hoja.lineaDelEquipo.resto}" th:text="${hoja.lineaDelEquipo.resto}">Equipo</span>
+            </p>
           </div>
           <div class="rs-banda__numero">
             <span>Informe</span>

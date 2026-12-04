@@ -26,7 +26,7 @@ import { VisorPdf } from '../../../shared/visor-pdf/visor-pdf';
   imports: [RouterLink, VisorPdf],
   template: `
     <div class="flex flex-wrap items-center gap-2">
-      <h2 class="titulo-seccion">Informe de mantenimiento</h2>
+      <h2 class="titulo-seccion">Informe técnico</h2>
       @if (pdf.data(); as informe) {
         <a
           class="boton-primario ml-auto flex min-h-tactil items-center"
@@ -67,7 +67,7 @@ import { VisorPdf } from '../../../shared/visor-pdf/visor-pdf';
         <p class="font-semibold">{{ mensajeDeError() }}</p>
       </div>
     } @else if (direccion(); as direccion) {
-      <app-visor-pdf [direccion]="direccion" titulo="Informe de mantenimiento en PDF" />
+      <app-visor-pdf [direccion]="direccion" titulo="Informe técnico en PDF" />
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
