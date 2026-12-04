@@ -1,5 +1,6 @@
 package com.malphasos.malphasos.client.infrastructure.output;
 
+import com.malphasos.malphasos.client.application.model.HeadquarterLocation;
 import com.malphasos.malphasos.client.application.ports.output.HeadquarterPersistencePort;
 import com.malphasos.malphasos.client.domain.headquarter.Headquarter;
 import com.malphasos.malphasos.client.infrastructure.output.mapper.HeadquarterPersistenceMapper;
@@ -38,6 +39,11 @@ public class HeadquarterPersistenceAdapter implements HeadquarterPersistencePort
     @Override
     public List<Headquarter> findByClients(Collection<UUID> idsClientes) {
         return headquarterPersistenceMapper.toDomainList(headquarterRepository.findByIdClienteIn(idsClientes));
+    }
+
+    @Override
+    public List<HeadquarterLocation> locate(Collection<UUID> idsSedes) {
+        return headquarterRepository.locate(idsSedes);
     }
 
     @Override

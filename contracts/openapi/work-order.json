@@ -242,7 +242,7 @@
         "properties" : {
           "documento" : {
             "$ref" : "#/components/schemas/WorkOrderDocumentResponse",
-            "description" : "Lo que la orden era al ejecutarse (V49). Nulo mientras no se ha ejecutado"
+            "description" : "Lo que la orden era al ejecutarse (V49). Nulo mientras no se ha ejecutado, y siempre en los listados: solo lo trae la ficha de una orden (2026-12-04)"
           },
           "documentoTardio" : {
             "description" : "El documento se compuso despues de ejecutarla, con los datos de ese dia",
@@ -259,6 +259,11 @@
           },
           "estadoEjecucion" : {
             "enum" : [ "CREADA", "EN_EJECUCION", "EJECUTADA" ],
+            "type" : "string"
+          },
+          "fechaEjecucion" : {
+            "description" : "El dia en que se ejecuto, en la zona de la empresa: lo dice el documento congelado. Nula mientras no se ha ejecutado y en las congeladas tarde",
+            "format" : "date",
             "type" : "string"
           },
           "fechaMantenimiento" : {
@@ -291,8 +296,16 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "nombreCliente" : {
+            "description" : "La razon social del cliente, para que un listado la pinte sin pedir los clientes (2026-12-04)",
+            "type" : "string"
+          },
           "nombreIngeniero" : {
             "description" : "El nombre del ingeniero, para que quien lee la orden lo nombre sin leer personas (2026-11-02); nulo sin ingeniero",
+            "type" : "string"
+          },
+          "nombreSede" : {
+            "description" : "El nombre de la sede, para que un listado lo pinte sin pedir cada sede (2026-12-04)",
             "type" : "string"
           },
           "nombreSupervisor" : {

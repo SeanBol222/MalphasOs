@@ -1,5 +1,6 @@
 package com.malphasos.malphasos.client.application.ports.output;
 
+import com.malphasos.malphasos.client.application.model.HeadquarterLocation;
 import com.malphasos.malphasos.client.domain.headquarter.Headquarter;
 import java.util.Collection;
 import java.util.List;
@@ -16,6 +17,9 @@ public interface HeadquarterPersistencePort {
     List<Headquarter> findByClient(UUID idCliente);
 
     List<Headquarter> findByClients(Collection<UUID> idsClientes);
+
+    /** Sede y cliente de cada sede pedida, en una sola consulta. */
+    List<HeadquarterLocation> locate(Collection<UUID> idsSedes);
 
     Headquarter save(Headquarter headquarter);
 }

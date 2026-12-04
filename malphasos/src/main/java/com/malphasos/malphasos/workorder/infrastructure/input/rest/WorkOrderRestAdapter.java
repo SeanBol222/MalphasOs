@@ -121,9 +121,13 @@ public class WorkOrderRestAdapter {
         return responder(workOrderServicePort.findAll(alcance));
     }
 
-    /** Una orden con sus equipos, que desde V50 son sus reportes activos. */
+    /**
+     * Una orden con sus equipos, que desde V50 son sus reportes activos, y con su documento: es la ficha.
+     * No pasa por el listado, que desde el 2026-12-04 no lo lleva.
+     */
     private WorkOrderResponse responder(WorkOrder orden) {
-        return responder(List.of(orden)).getFirst();
+        return mapper.toResponse(orden, workOrderServicePort.equipmentOf(List.of(orden.getId()))
+                .getOrDefault(orden.getId(), List.of()));
     }
 
     /** Varias, con los equipos de todas en una sola consulta: el listado y la agenda piden decenas. */

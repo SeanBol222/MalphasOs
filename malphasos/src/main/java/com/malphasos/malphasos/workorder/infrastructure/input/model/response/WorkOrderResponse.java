@@ -17,8 +17,16 @@ public record WorkOrderResponse(
         @Schema(description = "Los seis primeros caracteres del identificador, en mayusculas", example = "4F2A9C")
         String numero,
         UUID idCliente,
+        @Schema(description = "La razon social del cliente, para que un listado la pinte sin pedir los clientes "
+                + "(2026-12-04)")
+        String nombreCliente,
         UUID idSede,
+        @Schema(description = "El nombre de la sede, para que un listado lo pinte sin pedir cada sede (2026-12-04)")
+        String nombreSede,
         LocalDate fechaMantenimiento,
+        @Schema(description = "El dia en que se ejecuto, en la zona de la empresa: lo dice el documento congelado. "
+                + "Nula mientras no se ha ejecutado y en las congeladas tarde")
+        LocalDate fechaEjecucion,
         Periodicity periodicidad,
         ServiceType tipoServicio,
         @Schema(description = "Un correctivo en garantia") boolean garantia,
@@ -35,7 +43,8 @@ public record WorkOrderResponse(
         String nombreSupervisor,
         List<WorkOrderEquipmentResponse> equipos,
         boolean estadoActivo,
-        @Schema(description = "Lo que la orden era al ejecutarse (V49). Nulo mientras no se ha ejecutado")
+        @Schema(description = "Lo que la orden era al ejecutarse (V49). Nulo mientras no se ha ejecutado, y "
+                + "siempre en los listados: solo lo trae la ficha de una orden (2026-12-04)")
         WorkOrderDocumentResponse documento,
         @Schema(description = "El documento se compuso despues de ejecutarla, con los datos de ese dia")
         boolean documentoTardio) {
