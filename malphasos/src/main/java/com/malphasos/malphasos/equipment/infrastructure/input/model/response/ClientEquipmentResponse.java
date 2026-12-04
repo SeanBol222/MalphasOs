@@ -19,6 +19,7 @@ public record ClientEquipmentResponse(
         String numeroInventario,
         LocalDate fechaCompra,
         Long valorCompra,
+        @Schema(description = "Los seis primeros caracteres del identificador, en mayusculas (V64)")
         String codigoInterno,
         String proveedor,
         UUID idModelo,

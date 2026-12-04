@@ -661,17 +661,26 @@ class CatalogAggregatesTest {
 
         private ClientEquipment unaUnidad() {
             return ClientEquipment.register("SN-001", MODELO, AREA, "INV-42",
-                    LocalDate.now().minusYears(1), 5_000_000L, null, null);
+                    LocalDate.now().minusYears(1), 5_000_000L, null);
         }
 
         @Test
-        @DisplayName("el codigo interno y el proveedor son opcionales, y un blanco es no tenerlos")
-        void codigoYProveedorOpcionales() {
-            ClientEquipment unidad = ClientEquipment.register("SN-002", MODELO, AREA, null, null, null,
-                    "  BAL-07 ", " ");
+        @DisplayName("el proveedor es opcional, y un blanco es no tenerlo")
+        void proveedorOpcional() {
+            ClientEquipment unidad = ClientEquipment.register("SN-002", MODELO, AREA, null, null, null, " ");
 
-            assertThat(unidad.getCodigoInterno()).isEqualTo("BAL-07");
             assertThat(unidad.getProveedor()).isNull();
+        }
+
+        @Test
+        @DisplayName("el codigo interno es el comienzo del identificador, en mayusculas (V64)")
+        void codigoInternoEsElIdentificadorCorto() {
+            ClientEquipment unidad = ClientEquipment.rehydrate(UUID.fromString("2f2de2a0-0000-4000-8000-000000000001"),
+                    "SN-003", MODELO, AREA, null, null, null, null, null, true);
+
+            assertThat(unidad.getCodigoInterno()).isEqualTo("2F2DE2");
+            assertThat(ClientEquipment.register("SN-004", MODELO, AREA, null, null, null, null).getCodigoInterno())
+                    .hasSize(6).isUpperCase();
         }
 
         @Test
@@ -680,15 +689,15 @@ class CatalogAggregatesTest {
             ClientEquipment unidad = unaUnidad();
             unidad.pullEvents();
 
-            unidad.update(null, null, null, null, "Distribuidora Medica");
+            unidad.update(null, null, null, "Distribuidora Medica");
             assertThat(unidad.getProveedor()).isEqualTo("Distribuidora Medica");
             assertThat(unidad.pullEvents()).hasSize(1);
 
-            unidad.update(null, null, null, null, null);
+            unidad.update(null, null, null, null);
             assertThat(unidad.getProveedor()).isEqualTo("Distribuidora Medica");
             assertThat(unidad.pullEvents()).isEmpty();
 
-            unidad.update(null, null, null, null, " ");
+            unidad.update(null, null, null, " ");
             assertThat(unidad.getProveedor()).isNull();
         }
 
@@ -708,9 +717,9 @@ class CatalogAggregatesTest {
         void referenciasObligatorias() {
             // Hasta el 2026-11-03 tambien se rechazaba sin serie. Desde entonces recibe la provisional:
             // ver sinSerieRecibeLaProvisional.
-            assertThatThrownBy(() -> ClientEquipment.register("SN", null, AREA, null, null, null, null, null))
+            assertThatThrownBy(() -> ClientEquipment.register("SN", null, AREA, null, null, null, null))
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> ClientEquipment.register("SN", MODELO, null, null, null, null, null, null))
+            assertThatThrownBy(() -> ClientEquipment.register("SN", MODELO, null, null, null, null, null))
                     .isInstanceOf(IllegalArgumentException.class);
         }
 
@@ -719,7 +728,7 @@ class CatalogAggregatesTest {
         @ValueSource(strings = {"   "})
         @DisplayName("una unidad sin serie recibe la provisional: P: y el comienzo de su identificador")
         void sinSerieRecibeLaProvisional(String serie) {
-            ClientEquipment unidad = ClientEquipment.register(serie, MODELO, AREA, null, null, null, null, null);
+            ClientEquipment unidad = ClientEquipment.register(serie, MODELO, AREA, null, null, null, null);
 
             assertThat(unidad.getSerie()).isEqualTo("P:" + unidad.getId().toString().substring(0, 6));
             assertThat(unidad.isSerieProvisional()).isTrue();
@@ -735,12 +744,12 @@ class CatalogAggregatesTest {
         @ValueSource(strings = {"P:123456", "p:abc", "  P:x"})
         @DisplayName("nadie escribe una serie con la marca de las provisionales")
         void laMarcaEsDeMalphasOS(String serie) {
-            assertThatThrownBy(() -> ClientEquipment.register(serie, MODELO, AREA, null, null, null, null, null))
+            assertThatThrownBy(() -> ClientEquipment.register(serie, MODELO, AREA, null, null, null, null))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("provisionales");
 
-            ClientEquipment sinSerie = ClientEquipment.register(null, MODELO, AREA, null, null, null, null, null);
-            assertThatThrownBy(() -> sinSerie.update(null, null, null, null, null, serie))
+            ClientEquipment sinSerie = ClientEquipment.register(null, MODELO, AREA, null, null, null, null);
+            assertThatThrownBy(() -> sinSerie.update(null, null, null, null, serie))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("provisionales");
         }
@@ -748,10 +757,10 @@ class CatalogAggregatesTest {
         @Test
         @DisplayName("la provisional se reemplaza por la real, y eso es un cambio")
         void laProvisionalSeReemplaza() {
-            ClientEquipment unidad = ClientEquipment.register(null, MODELO, AREA, null, null, null, null, null);
+            ClientEquipment unidad = ClientEquipment.register(null, MODELO, AREA, null, null, null, null);
             unidad.pullEvents();
 
-            unidad.update(null, null, null, null, null, "  SN-REAL ");
+            unidad.update(null, null, null, null, "  SN-REAL ");
 
             assertThat(unidad.getSerie()).isEqualTo("SN-REAL");
             assertThat(unidad.isSerieProvisional()).isFalse();
@@ -764,14 +773,14 @@ class CatalogAggregatesTest {
             ClientEquipment unidad = unaUnidad();
             unidad.pullEvents();
 
-            assertThatThrownBy(() -> unidad.update(null, null, null, null, null, "OTRA"))
+            assertThatThrownBy(() -> unidad.update(null, null, null, null, "OTRA"))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("SN-001");
             assertThat(unidad.getSerie()).isEqualTo("SN-001");
 
-            ClientEquipment reemplazada = ClientEquipment.register(null, MODELO, AREA, null, null, null, null, null);
-            reemplazada.update(null, null, null, null, null, "SN-REAL");
-            assertThatThrownBy(() -> reemplazada.update(null, null, null, null, null, "SN-OTRA"))
+            ClientEquipment reemplazada = ClientEquipment.register(null, MODELO, AREA, null, null, null, null);
+            reemplazada.update(null, null, null, null, "SN-REAL");
+            assertThatThrownBy(() -> reemplazada.update(null, null, null, null, "SN-OTRA"))
                     .isInstanceOf(IllegalArgumentException.class);
         }
 
@@ -781,8 +790,8 @@ class CatalogAggregatesTest {
             ClientEquipment unidad = unaUnidad();
             unidad.pullEvents();
 
-            unidad.update(null, null, null, null, null, "SN-001");
-            unidad.update(null, null, null, null, null, " ");
+            unidad.update(null, null, null, null, "SN-001");
+            unidad.update(null, null, null, null, " ");
 
             assertThat(unidad.getSerie()).isEqualTo("SN-001");
             assertThat(unidad.pullEvents()).isEmpty();
@@ -792,7 +801,7 @@ class CatalogAggregatesTest {
         @DisplayName("un equipo no se compro en el futuro")
         void fechaDeCompraNoFutura() {
             assertThatThrownBy(() -> ClientEquipment.register("SN", MODELO, AREA, null,
-                            LocalDate.now().plusDays(1), null, null, null))
+                            LocalDate.now().plusDays(1), null, null))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("futuro");
         }
@@ -852,7 +861,7 @@ class CatalogAggregatesTest {
         assertThat(Manufacturer.rehydrate(id, "Uno", null, true).hasPendingEvents()).isFalse();
         assertThat(Equipment.rehydrate(id, TIPO, MARCA, true).hasPendingEvents()).isFalse();
         assertThat(Model.rehydrate(id, "IdeaPad 3", null, FABRICANTE, EQUIPO, TechnicalSheet.EMPTY, true).hasPendingEvents()).isFalse();
-        assertThat(ClientEquipment.rehydrate(id, "SN", MODELO, AREA, null, null, null, null, null, null, true)
+        assertThat(ClientEquipment.rehydrate(id, "SN", MODELO, AREA, null, null, null, null, null, true)
                         .hasPendingEvents())
                 .isFalse();
     }

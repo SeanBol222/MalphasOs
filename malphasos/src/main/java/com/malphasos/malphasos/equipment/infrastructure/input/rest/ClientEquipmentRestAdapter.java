@@ -75,7 +75,6 @@ public class ClientEquipmentRestAdapter {
                         request.numeroInventario(),
                         request.fechaCompra(),
                         request.valorCompra(),
-                        request.codigoInterno(),
                         request.proveedor())));
 
         return ResponseEntity.status(HttpStatus.CREATED).body(creada);
@@ -107,7 +106,7 @@ public class ClientEquipmentRestAdapter {
 
         return mapper.toResponse(clientEquipmentServicePort.update(new UpdateClientEquipmentCommand(
                 id, request.numeroInventario(), request.fechaCompra(), request.valorCompra(),
-                request.codigoInterno(), request.proveedor(), request.serie())));
+                request.proveedor(), request.serie())));
     }
 
     @Operation(summary = "Trasladar una unidad a otra area de servicio",

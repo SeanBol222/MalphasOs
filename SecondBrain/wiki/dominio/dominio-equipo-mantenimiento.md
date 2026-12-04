@@ -312,7 +312,9 @@ la de siempre con un fallo raro: mirar primero lo último que se tocó, y lo úl
 **Voltaje y amperaje dejaron el tipo de equipo** con `V15`: estaban ahí por herencia del original, y
 son de cada modelo. Junto con ellos, el modelo tiene ahora una `TechnicalSheet` con la clase de riesgo,
 las características y los cinco datos eléctricos; el tipo gana su **uso** y su **limpieza cotidiana**, y
-el equipo instalado su **código interno** y su **proveedor** (`V16`). El reparto sigue una regla que
+el equipo instalado su **código interno** y su **proveedor** (`V16`) —**el código interno salió con `V64`,
+el 2026-12-03**: es el comienzo del identificador del equipo, y el que escribía el cliente pasó a la placa;
+ver [[esquema-bd-malphasos]]—. El reparto sigue una regla que
 conviene tener a mano para lo que venga: **en el tipo, lo que comparten todas las máquinas de esa clase;
 en el modelo, lo que dice la placa; en la unidad, lo que es de esa máquina**. Detalle y porqués en
 [[hoja-de-vida-formato-impreso]].

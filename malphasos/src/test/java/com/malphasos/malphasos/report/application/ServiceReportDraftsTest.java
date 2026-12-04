@@ -67,7 +67,7 @@ class ServiceReportDraftsTest {
     /** La cadena del catálogo hasta el tipo, y los protocolos de ese tipo. */
     private void estubarProtocolos(AssignedProtocolDetail... protocolos) {
         when(clientEquipmentServicePort.findById(EQUIPO, ReadScope.unrestricted())).thenReturn(
-                ClientEquipment.rehydrate(EQUIPO, "SN-1", MODELO, UUID.randomUUID(), null, null, null, null, null,
+                ClientEquipment.rehydrate(EQUIPO, "SN-1", MODELO, UUID.randomUUID(), null, null, null, null,
                         null, true));
         when(modelServicePort.findById(MODELO)).thenReturn(
                 Model.rehydrate(MODELO, "IdeaPad 3", null, UUID.randomUUID(), EQUIPO_CATALOGO, TechnicalSheet.EMPTY, true));
@@ -155,7 +155,7 @@ class ServiceReportDraftsTest {
         lenient().when(protocolServicePort.protocolsOf(any()))
                 .thenReturn(List.of(new AssignedProtocolDetail(Protocol.create("Limpieza", "x"), 1, null)));
         lenient().when(clientEquipmentServicePort.findById(EQUIPO, ReadScope.unrestricted())).thenReturn(
-                ClientEquipment.rehydrate(EQUIPO, "SN-1", MODELO, UUID.randomUUID(), null, null, null, null, null,
+                ClientEquipment.rehydrate(EQUIPO, "SN-1", MODELO, UUID.randomUUID(), null, null, null, null,
                         null, true));
         lenient().when(modelServicePort.findById(MODELO)).thenReturn(
                 Model.rehydrate(MODELO, "IdeaPad 3", null, UUID.randomUUID(), EQUIPO_CATALOGO, TechnicalSheet.EMPTY, true));
@@ -174,7 +174,7 @@ class ServiceReportDraftsTest {
     void recibeLosDeLaOrden() {
         // Un correctivo no copia pasos, pero sus lecturas se toman igual contra un patron.
         when(clientEquipmentServicePort.findById(EQUIPO, ReadScope.unrestricted())).thenReturn(
-                ClientEquipment.rehydrate(EQUIPO, "SN-1", MODELO, UUID.randomUUID(), null, null, null, null, null,
+                ClientEquipment.rehydrate(EQUIPO, "SN-1", MODELO, UUID.randomUUID(), null, null, null, null,
                         null, true));
         when(modelServicePort.findById(MODELO)).thenReturn(
                 Model.rehydrate(MODELO, "IdeaPad 3", null, UUID.randomUUID(), EQUIPO_CATALOGO, TechnicalSheet.EMPTY, true));

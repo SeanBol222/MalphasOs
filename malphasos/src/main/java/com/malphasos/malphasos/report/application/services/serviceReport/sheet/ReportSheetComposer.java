@@ -111,7 +111,10 @@ public final class ReportSheetComposer {
                         unidos(cliente.correos())),
                 new ReportSheet.Equipo(
                         oRaya(equipo.marca()) + " · " + oRaya(equipo.modelo()),
-                        oRaya(equipo.numeroInventario()) + " · " + oRaya(equipo.codigoInterno()),
+                        // El código interno es el identificador corto del equipo (V64), también en los
+                        // informes cerrados antes: el congelado era el texto del cliente, que pasó a la placa.
+                        oRaya(equipo.numeroInventario()) + " · "
+                                + ServiceReport.numeroDe(reporte.getIdEquipoCliente()),
                         cliente.area(),
                         oRaya(equipo.tecnologia()) + " · " + oRaya(equipo.uso()),
                         equipo.riesgo() == null ? SIN_DATO : RIESGO.getOrDefault(equipo.riesgo(), equipo.riesgo()),

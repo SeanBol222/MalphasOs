@@ -478,7 +478,7 @@ empresa puede vivir en el código.
 | Falla y diagnóstico | **Opcionales en todo reporte** —ya lo eran—, obligatorios en el correctivo hasta el **2026-10-27**, cuando el usuario los dejó opcionales también ahí; impresos solo con texto |
 | Para cerrar | **Exige además las dos verificaciones al ingreso**. Quién recibe, no |
 | Protocolo | **Con ✓ o N/A por paso**, y la nota del N/A |
-| Placa de inventario | **No se añade**: basta el código interno |
+| Placa de inventario | **No se añade**: basta el código interno. **Corregido el 2026-12-03**: la placa ya existía —`n_no_inventario`, «N.º de inventario»—, y es el código interno el que sale: con `V64` es el comienzo del identificador, y el texto del cliente pasó a la placa. Ver [[esquema-bd-malphasos]] |
 | Firmas | **Tres líneas para firmar a mano**, con el nombre debajo, mientras no haya firma digital. **Superado el 2026-10-17**: la 1.0.0 trae la firma digital —ver la sección siguiente—, y a mano queda solo la del supervisor |
 | La orden | **Lleva número**, los seis primeros caracteres de su identificador como el reporte, y el informe lo imprime |
 | Al cerrar | **El informe se congela**: el reporte guarda copia de lo que imprime, incluidos los datos de la empresa *(esto último, de la sesión)* |

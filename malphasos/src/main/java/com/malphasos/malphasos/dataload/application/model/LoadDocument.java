@@ -111,7 +111,7 @@ public record LoadDocument(String formato, String contenido, String cliente, Str
     public record Area(String ref, String nombre) {}
 
     public record Equipment(String ref, String area, String modelo, String serie, String numeroInventario,
-            String codigoInterno, String proveedor, LocalDate fechaCompra, Long valorCompra, Boolean retirado) {}
+            String proveedor, LocalDate fechaCompra, Long valorCompra, Boolean retirado) {}
 
     /** {@code supervisor} es opcional (V63): uno de los supervisores del cliente, o nulo. */
     public record Order(String ref, String sede, LocalDate fecha, String periodicidad, String tipoServicio,

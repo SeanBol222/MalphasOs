@@ -26,5 +26,8 @@ public interface ClientEquipmentPersistencePort {
      */
     Map<UUID, UUID> findEquipmentTypes(Collection<UUID> idsEquipos);
 
+    /** Si alguna unidad, retirada o no, tiene ya ese código interno: el prefijo de su identificador (V64). */
+    boolean codeTaken(String codigoInterno);
+
     ClientEquipment save(ClientEquipment clientEquipment);
 }

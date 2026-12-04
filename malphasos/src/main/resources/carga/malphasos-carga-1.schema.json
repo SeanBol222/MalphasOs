@@ -776,12 +776,8 @@
         },
         "numeroInventario": {
           "$ref": "#/$defs/texto",
-          "maxLength": 50
-        },
-        "codigoInterno": {
-          "$ref": "#/$defs/texto",
           "maxLength": 50,
-          "description": "El código que el cliente le da a la máquina."
+          "description": "La placa de inventario. El código que el cliente le da a la máquina, si es otro, va aquí también: «AF 07515 · LAB1». El código interno de un equipo en MalphasOS es su identificador corto, y no se carga."
         },
         "proveedor": {
           "$ref": "#/$defs/texto",

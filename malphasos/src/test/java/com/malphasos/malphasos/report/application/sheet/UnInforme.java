@@ -28,6 +28,8 @@ import java.util.UUID;
 public final class UnInforme {
 
     public static final UUID ID = UUID.fromString("1dc6f5c8-0000-4000-8000-000000000001");
+    /** El equipo: su código interno es el comienzo de este identificador, 7A3E91 (V64). */
+    public static final UUID EQUIPO = UUID.fromString("7a3e91b0-0000-4000-8000-000000000001");
     public static final UUID VERIFICACION = UUID.fromString("0e0e0e0e-0000-4000-8000-000000000001");
     public static final UUID PUNTO = UUID.fromString("0e0e0e0e-0000-4000-8000-000000000002");
     public static final String GARANTIA = "La garantía cubre lo que se reporte en los cinco días siguientes.";
@@ -103,7 +105,7 @@ public final class UnInforme {
     }
 
     public ReportDocumentView vista() {
-        ServiceReport reporte = ServiceReport.rehydrate(ID, UUID.randomUUID(), UUID.randomUUID(), estado,
+        ServiceReport reporte = ServiceReport.rehydrate(ID, UUID.randomUUID(), EQUIPO, estado,
                 fallaReportada, diagnostico, procedimientos, observaciones, causa, repuestos, patrones,
                 ingresoFisico, ingresoOperativo, accesorios, recibe, resultado, finalizado, lecturas, pasos, true,
                 null, false, null);

@@ -349,7 +349,9 @@ protocolo y la foto, que tienen su propia tanda.
   misma forma que `V10`: un dato que estaba un nivel por encima del que le corresponde. El tipo gana
   `t_uso` y `t_limpieza_cotidiana`.
 - **`V16` da a cada equipo instalado su código interno y su proveedor**, que son de esa máquina y no
-  de su modelo. Texto libre: un catálogo de proveedores no lo pidió nadie.
+  de su modelo. Texto libre: un catálogo de proveedores no lo pidió nadie. **Corregido el 2026-12-03**:
+  con `V64` el código interno es el comienzo del identificador del equipo y lo pone MalphasOS; el que
+  escribía el cliente pasó a la placa. La hoja sigue diciendo «Placa · Código interno».
 - **La ficha es un valor del modelo, no siete campos sueltos**, y se corrige **entera** por ruta
   propia, `PATCH /models/{id}/technical-sheet`, como el INVIMA. Lo que no viaja queda vacío.
 - **El amperaje se normaliza a dos decimales y rechaza un tercero** en vez de redondearlo. No es

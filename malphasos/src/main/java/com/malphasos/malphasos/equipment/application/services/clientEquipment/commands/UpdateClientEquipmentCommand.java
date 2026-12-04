@@ -12,18 +12,16 @@ public record UpdateClientEquipmentCommand(
         String numeroInventario,
         LocalDate fechaCompra,
         Long valorCompra,
-        String codigoInterno,
         String proveedor,
         String serie) {
 
     public UpdateClientEquipmentCommand(
-            UUID id, String numeroInventario, LocalDate fechaCompra, Long valorCompra,
-            String codigoInterno, String proveedor) {
-        this(id, numeroInventario, fechaCompra, valorCompra, codigoInterno, proveedor, null);
+            UUID id, String numeroInventario, LocalDate fechaCompra, Long valorCompra, String proveedor) {
+        this(id, numeroInventario, fechaCompra, valorCompra, proveedor, null);
     }
 
     public UpdateClientEquipmentCommand(
             UUID id, String numeroInventario, LocalDate fechaCompra, Long valorCompra) {
-        this(id, numeroInventario, fechaCompra, valorCompra, null, null, null);
+        this(id, numeroInventario, fechaCompra, valorCompra, null, null);
     }
 }

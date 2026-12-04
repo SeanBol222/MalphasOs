@@ -125,15 +125,36 @@ public class ClientEquipmentService implements ClientEquipmentServicePort {
 
         requireActiveServiceArea(command.idAreaServicio());
 
-        return persistAndPublish(ClientEquipment.register(
+        return persistAndPublish(conCodigoLibre(() -> ClientEquipment.register(
                 command.serie(),
                 command.idModelo(),
                 command.idAreaServicio(),
                 command.numeroInventario(),
                 command.fechaCompra(),
                 command.valorCompra(),
-                command.codigoInterno(),
-                command.proveedor()));
+                command.proveedor())));
+    }
+
+    static final int INTENTOS_DE_CODIGO = 10;
+
+    /**
+     * Registra la unidad con un identificador cuyo código interno —su prefijo— no tenga ya otra (V64).
+     *
+     * <p>Como el número de reportes y órdenes: un código impreso en una hoja de vida entregada no puede
+     * alargarse después, así que se elige otro identificador. Las descartadas no emiten nada, porque no se
+     * guardan.
+     */
+    private ClientEquipment conCodigoLibre(java.util.function.Supplier<ClientEquipment> nueva) {
+        for (int intento = 0; intento < INTENTOS_DE_CODIGO; intento++) {
+            ClientEquipment unidad = nueva.get();
+
+            if (!clientEquipmentPersistencePort.codeTaken(unidad.getCodigoInterno())) {
+                return unidad;
+            }
+        }
+
+        throw new IllegalStateException("No se encontro un codigo interno libre en "
+                + INTENTOS_DE_CODIGO + " intentos");
     }
 
     @Override
@@ -168,7 +189,7 @@ public class ClientEquipmentService implements ClientEquipmentServicePort {
     public ClientEquipment update(UpdateClientEquipmentCommand command) {
         ClientEquipment unidad = findById(command.id(), ReadScope.unrestricted());
         unidad.update(command.numeroInventario(), command.fechaCompra(), command.valorCompra(),
-                command.codigoInterno(), command.proveedor(), command.serie());
+                command.proveedor(), command.serie());
 
         return persistAndPublish(unidad);
     }

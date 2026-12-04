@@ -27,6 +27,11 @@ import lombok.Getter;
  * reportes y órdenes. La {@code P} dice que no es la de la placa, y por eso nadie puede escribir una serie
  * que empiece así. La serie no cambia, salvo la provisional: se reemplaza una vez por la real, cuando
  * alguien la lee.
+ *
+ * <p><b>Su código interno es su identificador corto</b> (2026-12-03, V64): los seis primeros caracteres
+ * en mayúsculas, como el número de reportes y órdenes. Hasta entonces era un texto que escribía el
+ * cliente; lo que había pasó a la placa de inventario. Único: lo garantiza el índice de V64, y quien
+ * registra la unidad elige otro identificador si el prefijo está tomado.
  */
 @Getter
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
@@ -51,9 +56,6 @@ public class ClientEquipment extends AggregateRoot {
 
     private Long valorCompra;
 
-    /** El código que el cliente le pone a su máquina, como la placa. Opcional; entró con {@code V16}. */
-    private String codigoInterno;
-
     /** Quien vendió esta máquina, en texto libre. Opcional; entró con {@code V16}. */
     private String proveedor;
 
@@ -74,7 +76,6 @@ public class ClientEquipment extends AggregateRoot {
             String numeroInventario,
             LocalDate fechaCompra,
             Long valorCompra,
-            String codigoInterno,
             String proveedor,
             String numeroHojaVida,
             boolean estadoActivo) {
@@ -86,7 +87,6 @@ public class ClientEquipment extends AggregateRoot {
         this.numeroInventario = numeroInventario;
         this.fechaCompra = fechaCompra;
         this.valorCompra = valorCompra;
-        this.codigoInterno = codigoInterno;
         this.proveedor = proveedor;
         this.numeroHojaVida = numeroHojaVida;
         this.estadoActivo = estadoActivo;
@@ -99,7 +99,6 @@ public class ClientEquipment extends AggregateRoot {
             String numeroInventario,
             LocalDate fechaCompra,
             Long valorCompra,
-            String codigoInterno,
             String proveedor) {
 
         UUID id = UUID.randomUUID();
@@ -111,7 +110,6 @@ public class ClientEquipment extends AggregateRoot {
                 normalizar(numeroInventario),
                 validarFecha(fechaCompra),
                 validarValor(valorCompra),
-                normalizar(codigoInterno),
                 normalizar(proveedor),
                 null,
                 true);
@@ -130,13 +128,12 @@ public class ClientEquipment extends AggregateRoot {
             String numeroInventario,
             LocalDate fechaCompra,
             Long valorCompra,
-            String codigoInterno,
             String proveedor,
             String numeroHojaVida,
             boolean estadoActivo) {
 
         return new ClientEquipment(id, serie, idModelo, idAreaServicio, numeroInventario,
-                fechaCompra, valorCompra, codigoInterno, proveedor, numeroHojaVida, estadoActivo);
+                fechaCompra, valorCompra, proveedor, numeroHojaVida, estadoActivo);
     }
 
     /** Traslada la unidad a otra área de servicio. */
@@ -157,9 +154,8 @@ public class ClientEquipment extends AggregateRoot {
             String numeroInventario,
             LocalDate fechaCompra,
             Long valorCompra,
-            String codigoInterno,
             String proveedor) {
-        update(numeroInventario, fechaCompra, valorCompra, codigoInterno, proveedor, null);
+        update(numeroInventario, fechaCompra, valorCompra, proveedor, null);
     }
 
     /**
@@ -173,7 +169,6 @@ public class ClientEquipment extends AggregateRoot {
             String numeroInventario,
             LocalDate fechaCompra,
             Long valorCompra,
-            String codigoInterno,
             String proveedor,
             String serie) {
         boolean cambio = false;
@@ -198,10 +193,6 @@ public class ClientEquipment extends AggregateRoot {
         }
         if (valorCompra != null && !valorCompra.equals(this.valorCompra)) {
             this.valorCompra = validarValor(valorCompra);
-            cambio = true;
-        }
-        if (codigoInterno != null && !Objects.equals(normalizar(codigoInterno), this.codigoInterno)) {
-            this.codigoInterno = normalizar(codigoInterno);
             cambio = true;
         }
         if (proveedor != null && !Objects.equals(normalizar(proveedor), this.proveedor)) {
@@ -234,6 +225,17 @@ public class ClientEquipment extends AggregateRoot {
     @Override
     protected String aggregateId() {
         return id.toString();
+    }
+
+    public static final int LARGO_CODIGO = 6;
+
+    /** El código interno: los seis primeros caracteres del identificador, en mayúsculas (V64). */
+    public String getCodigoInterno() {
+        return codigoDe(id);
+    }
+
+    public static String codigoDe(UUID id) {
+        return id.toString().substring(0, LARGO_CODIGO).toUpperCase(java.util.Locale.ROOT);
     }
 
     /** Si la serie es la que puso MalphasOS porque la unidad se registró sin ella. */

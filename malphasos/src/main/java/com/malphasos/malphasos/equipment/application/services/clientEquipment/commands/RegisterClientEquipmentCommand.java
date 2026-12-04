@@ -11,13 +11,12 @@ public record RegisterClientEquipmentCommand(
         String numeroInventario,
         LocalDate fechaCompra,
         Long valorCompra,
-        String codigoInterno,
         String proveedor) {
 
-    /** Un alta sin código interno ni proveedor, que es como llega casi siempre. */
+    /** Un alta sin proveedor, que es como llega casi siempre. */
     public RegisterClientEquipmentCommand(
             String serie, UUID idModelo, UUID idAreaServicio, String numeroInventario,
             LocalDate fechaCompra, Long valorCompra) {
-        this(serie, idModelo, idAreaServicio, numeroInventario, fechaCompra, valorCompra, null, null);
+        this(serie, idModelo, idAreaServicio, numeroInventario, fechaCompra, valorCompra, null);
     }
 }

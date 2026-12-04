@@ -1266,3 +1266,23 @@ migración llevan el que dice su Excel, el «SUPERVISOR RESPONSABLE».
 
 **Lo que no cambió**: la hoja de vida del equipo sigue nombrando a todos los supervisores del cliente, porque
 es del equipo y no de una orden.
+
+## El código interno de un equipo es su identificador corto (2026-12-03, `V64`)
+
+Decidido por el usuario, sobre una propuesta en el artifact del esquema. Hasta aquí el código interno era un
+texto libre que el cliente le ponía a su máquina (`V16`), y la placa de inventario otro (`n_no_inventario`,
+«N.º de inventario» en pantalla y «Placa» en los documentos).
+
+- **El código interno es el comienzo del identificador**, en mayúsculas —`2F2DE2`—, como el número de reportes
+  y órdenes, y **no se guarda**: `ClientEquipment.getCodigoInterno()` lo calcula. Lo garantiza el índice único
+  `UQ_equipo_cliente_codigo`, no parcial; al registrar, el servicio y la carga eligen otro identificador si el
+  prefijo está tomado, con el mismo reintento que la orden (`codeTaken` en el puerto).
+- **Lo que había pasó a la placa**, también decidido por el usuario, porque el cliente reconoce sus máquinas
+  por ese código: sin placa la ocupa, igual se queda uno, distinto se une —«`AF 07515 · LAB1`»—. En desarrollo,
+  2031 equipos: 1341, 12 y 678. Antes de migrar, respaldo de la base y CSV de los códigos en `raw/`.
+- **Los informes cerrados imprimen el código corto**, decidido por el usuario, aunque su documento congelado
+  traiga el del cliente: un equipo se llama igual en todos sus informes. Lo congelado no se reescribe.
+- **El API** deja de aceptar `codigoInterno` en el alta y la edición, y lo sigue dando en las respuestas,
+  calculado; el formulario de alta pierde el campo. **La carga** lo rechaza en un equipo (el esquema no admite
+  propiedades de más), y el conversor lo une a la placa con la misma regla.
+- **El código interno de los patrones no cambia**: es el que la empresa pone a sus patrones, único desde `V35`.

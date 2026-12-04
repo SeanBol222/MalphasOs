@@ -129,7 +129,9 @@ class ReportHtmlRendererTest {
                 .containsEntry("Teléfono", "3001112233")
                 .containsEntry("Correo", "compras@hospital.co")
                 .containsEntry("Marca · Modelo", "Welch Allyn · ProBP 2400")
-                .containsEntry("Placa · Código interno", "INV-77 · MON-03")
+                // El código interno es el identificador corto del equipo (V64), aunque el documento congelado
+                // traiga el que escribía el cliente, como los informes cerrados antes.
+                .containsEntry("Placa · Código interno", "INV-77 · 7A3E91")
                 .containsEntry("Área", "Urgencias")
                 .containsEntry("Tecnología · Uso", "Electrónica · Medir la presión arterial")
                 .containsEntry("Riesgo", "Clase IIa")

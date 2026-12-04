@@ -142,7 +142,7 @@ class ClientLoadIntegrationTest {
     @Transactional
     @DisplayName("un equipo retirado entra dado de baja")
     void retirado() {
-        DataLoadFile conRetirado = cliente("\"codigoInterno\": \"TEN-01\"", "\"codigoInterno\": \"TEN-01\", \"retirado\": true");
+        DataLoadFile conRetirado = cliente("\"numeroInventario\": \"TEN-01\"", "\"numeroInventario\": \"TEN-01\", \"retirado\": true");
 
         assertThat(carga.apply(List.of(CATALOGO, conRetirado)).errores()).isEmpty();
 
