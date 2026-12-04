@@ -86,7 +86,9 @@ public final class ClosingAtBottom {
                 break;
             }
 
-            if (ahora.get().pagina() != donde.get().pagina()) {
+            // Tampoco vale una que añada páginas: bajar el cierre hasta rozar el pie podía empujar el relleno
+            // de debajo a una hoja nueva, en blanco salvo la cabecera y el pie (2026-12-03).
+            if (ahora.get().pagina() != donde.get().pagina() || paginas(candidato) > paginas(pdf)) {
                 paso /= 2;
                 continue;
             }
@@ -123,6 +125,15 @@ public final class ClosingAtBottom {
         return Optional.empty();
     }
 
+    /** Cuántas páginas tiene el PDF, o ninguna si no se puede leer. */
+    static int paginas(byte[] pdf) {
+        try (PDDocument documento = Loader.loadPDF(pdf)) {
+            return documento.getNumberOfPages();
+        } catch (IOException ilegible) {
+            return 0;
+        }
+    }
+
     /** El estilo que baja el cierre en la plantilla, o nada. Con punto decimal, sea cual sea el idioma. */
     public static String estilo(double pixeles) {
         return pixeles > 0 ? String.format(Locale.ROOT, "margin-top: %.2fpx", pixeles) : null;
@@ -133,7 +144,12 @@ public final class ClosingAtBottom {
         return texto.replaceAll("\\s+", "");
     }
 
-    /** La línea de base más baja de la página por encima del límite. */
+    /**
+     * La línea de base más baja de la página por encima del límite, sin el texto girado: el de una marca de
+     * agua, como el «BORRADOR» del informe. Desde que va centrado en cada página (2026-12-03) sus letras
+     * caen por debajo de donde el CSS deja las firmas de una continuación, y se tomaban por la última línea:
+     * el cierre se quedaba 30 puntos por encima del pie.
+     */
     private static final class Lineas extends PDFTextStripper {
 
         private final double limite;
@@ -146,12 +162,17 @@ public final class ClosingAtBottom {
         @Override
         protected void writeString(String texto, List<TextPosition> letras) throws IOException {
             for (TextPosition letra : letras) {
-                if (letra.getYDirAdj() < limite && !letra.getUnicode().isBlank()) {
+                if (letra.getYDirAdj() < limite && !letra.getUnicode().isBlank() && !girada(letra)) {
                     masBaja = Math.max(masBaja, letra.getYDirAdj());
                 }
             }
 
             super.writeString(texto, letras);
+        }
+
+        /** Escrita en ángulo: su matriz de texto tiene giro. */
+        private static boolean girada(TextPosition letra) {
+            return Math.abs(letra.getTextMatrix().getShearY()) > 0.01;
         }
     }
 }

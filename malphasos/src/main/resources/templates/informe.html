@@ -33,9 +33,63 @@
           U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
       }
 
+      /*
+        El pie de cada página, con su número (2026-12-03, pedido por el usuario): va en las cajas del margen
+        de la página porque solo Chromium sabe dónde parte el informe y cuántas páginas salen. Antes la
+        continuación de la hoja 1 decía «Página 1 de 1».
+      */
       @page {
         size: letter;
-        margin: 0;
+        margin: 0 0 30px;
+
+        @bottom-left {
+          padding-left: 48px;
+          border-top: 1px solid #d7d3d3;
+          font-family: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+          font-size: 11px;
+          color: #605d5d;
+          vertical-align: middle;
+          content: '[[${hoja.pie}]]';
+        }
+
+        @bottom-right {
+          padding-right: 48px;
+          border-top: 1px solid #d7d3d3;
+          font-family: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+          font-size: 11px;
+          color: #605d5d;
+          vertical-align: middle;
+          content: 'Página ' counter(page) ' de ' counter(pages);
+        }
+      }
+
+      /*
+        La banda de la primera página se repite arriba de cada página en que siga la hoja 1 (2026-12-03,
+        pedido por el usuario): va como encabezado de una tabla que envuelve la hoja, y Chromium repite el
+        encabezado en cada página por la que pasa la tabla.
+      */
+      .rs-marco {
+        width: 100%;
+        border-collapse: collapse;
+        border-spacing: 0;
+      }
+
+      .rs-marco > thead > tr > td,
+      .rs-marco > tbody > tr > td {
+        padding: 0;
+        vertical-align: top;
+      }
+
+      /*
+        Aire en blanco bajo la banda repetida, antes de lo que sigue (2026-12-03, pedido por el usuario). En
+        la primera página no hace falta: la fila de estado sube lo mismo y queda pegada a la banda, como antes.
+      */
+      .rs-marco > thead > tr > td {
+        padding-bottom: 16px;
+      }
+
+      .rs-marco > tbody > tr > td > .rs-estado:first-child {
+        margin-top: -16px;
       }
 
       * {
@@ -53,17 +107,17 @@
         -webkit-print-color-adjust: exact;
       }
 
+      /* Sin overflow oculto desde que las marcas de agua van fijas, fuera de la hoja: recortaba el cierre
+         cuando pasaba entero a la página siguiente (2026-12-03). */
       .rs-hoja {
         position: relative;
-        overflow: hidden;
         display: flex;
         flex-direction: column;
         width: 8.5in;
         /* Minima y no fija: con altura fija y overflow oculto, lo que no cabia se recortaba del PDF sin
            avisar -sesenta lecturas daban dos hojas y la mitad desaparecia-. Asi la hoja crece y sigue en
            la siguiente, como hacia el navegador. */
-        min-height: 11in;
-        background: #ffffff;
+        min-height: calc(11in - 30px);
         break-after: page;
       }
 
@@ -71,22 +125,35 @@
         break-after: auto;
       }
 
+      /*
+        Las dos marcas de agua, fijas: Chromium repite en cada página lo que va fijo, así que salen también
+        en la continuación de la hoja 1 (2026-12-03, pedido por el usuario), y debajo de todo, con las hojas
+        transparentes.
+      */
       .rs-escudo {
-        position: absolute;
-        top: 340px;
-        left: 50%;
+        position: fixed;
+        z-index: -1;
+        /*
+          Centradas en la página, a lo alto y a lo ancho (2026-12-03, pedido por el usuario), con márgenes
+          automáticos y no con «top: 50%» y un translate: la caja sin trasladar se salía por abajo, y eso le
+          descuadraba a ClosingAtBottom las firmas de la continuación.
+        */
+        inset: 0;
+        margin: auto;
         width: 620px;
         height: 620px;
-        transform: translateX(-50%);
         object-fit: contain;
         opacity: 0.05;
       }
 
       .rs-marca-borrador {
-        position: absolute;
-        top: 480px;
-        left: 50%;
-        transform: translateX(-50%) rotate(-30deg);
+        position: fixed;
+        z-index: -1;
+        inset: 0;
+        width: max-content;
+        height: max-content;
+        margin: auto;
+        transform: rotate(-30deg);
         font-size: 120px;
         font-weight: 900;
         letter-spacing: 8px;
@@ -191,9 +258,10 @@
         margin: 0;
       }
 
+      /* Más grande desde el 2026-12-03, pedido por el usuario: era de 74 px. */
       .rs-qr svg {
-        width: 74px;
-        height: 74px;
+        width: 100px;
+        height: 100px;
       }
 
       .rs-qr figcaption {
@@ -329,6 +397,15 @@
         font-weight: 800;
       }
 
+      /* Un bloque que no se parte; llena lo que queda de la hoja para que las firmas sigan al pie. */
+      .rs-cierre {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: 12px;
+        break-inside: avoid;
+      }
+
       .rs-relato {
         display: flex;
         flex-direction: column;
@@ -372,21 +449,12 @@
         border-bottom: 1px solid #201e1d;
       }
 
-      .rs-pie {
-        break-before: avoid;
-        display: flex;
-        justify-content: space-between;
-        gap: 16px;
-        padding-top: 8px;
-        border-top: 1px solid #d7d3d3;
-        font-size: 11px;
-        color: #605d5d;
-      }
-
       /* La página 2 */
 
-      .rs-escudo--segunda {
-        top: 260px;
+      .rs-logo--segunda {
+        gap: 8px;
+        margin-bottom: 2px;
+        font-size: 10px;
       }
 
       .rs-banda--segunda {
@@ -511,252 +579,273 @@
   </head>
   <body>
     <article class="rs" aria-label="Informe técnico">
+      <img th:if="${hoja.logo}" class="rs-escudo" th:src="${hoja.logo}" alt="" />
+      <p th:if="${hoja.borrador}" class="rs-marca-borrador" data-borrador>BORRADOR</p>
+
       <div class="rs-hoja" data-pagina="1">
-        <img th:if="${hoja.logo}" class="rs-escudo" th:src="${hoja.logo}" alt="" />
-        <p th:if="${hoja.borrador}" class="rs-marca-borrador" data-borrador>BORRADOR</p>
 
-        <header class="rs-banda">
-          <div class="rs-banda__texto">
-            <p class="rs-logo">
-              <img th:if="${hoja.logo}" th:src="${hoja.logo}" alt="" width="48" height="48" />
-              <span th:text="${hoja.empresa}">Empresa</span>
-            </p>
-            <!--
-              El número del informe va en el título, «Informe técnico N.º …», y no se repite en el
-              rótulo de encima, que se queda con la orden (2026-12-03, pedido por el usuario).
-            -->
-            <p class="rs-banda__rotulo" th:if="${hoja.numeroOrden}">
-              <span data-numero-orden th:text="'Orden N.º ' + ${hoja.numeroOrden}">Orden</span>
-            </p>
-            <h1 class="rs-banda__titulo" data-numero th:text="'Informe técnico N.º ' + ${hoja.numero}">
-              Informe técnico N.º
-            </h1>
-            <p class="rs-banda__equipo" data-equipo>
-              <!-- El tipo en negrita y el resto tras un punto: marca · modelo · serie · hoja de vida. -->
-              <strong data-tipo th:if="${hoja.lineaDelEquipo.tipo}" th:text="${hoja.lineaDelEquipo.tipo}"
-                >Tipo</strong
-              ><th:block th:if="${hoja.lineaDelEquipo.tipo != null and hoja.lineaDelEquipo.resto != null}">
-                · </th:block
-              ><span th:if="${hoja.lineaDelEquipo.resto}" th:text="${hoja.lineaDelEquipo.resto}">Equipo</span>
-            </p>
-          </div>
-          <figure class="rs-qr">
-            <svg
-              th:attr="viewBox='-2 -2 ' + (${qr.lado} + 4) + ' ' + (${qr.lado} + 4),aria-label='Código QR: ' + ${qr.direccion}"
-              role="img"
-              data-qr
-            >
-              <rect
-                x="-2"
-                y="-2"
-                th:attr="width=${qr.lado} + 4,height=${qr.lado} + 4"
-                fill="#fff"
-              />
-              <path th:attr="d=${qr.trazo}" fill="#201e1d" />
-            </svg>
-            <figcaption>Versión digital</figcaption>
-          </figure>
-        </header>
+        <!-- La banda, en el encabezado de la tabla: se repite en cada página de la hoja 1. -->
+        <table class="rs-marco">
+          <thead>
+            <tr>
+              <td>
+                <header class="rs-banda">
+                  <div class="rs-banda__texto">
+                    <p class="rs-logo">
+                      <img th:if="${hoja.logo}" th:src="${hoja.logo}" alt="" width="48" height="48" />
+                      <span th:text="${hoja.empresa}">Empresa</span>
+                    </p>
+                    <!--
+                      El número del informe va en el título, «Informe técnico N.º …», y no se repite en el
+                      rótulo de encima, que se queda con la orden (2026-12-03, pedido por el usuario).
+                    -->
+                    <p class="rs-banda__rotulo" th:if="${hoja.numeroOrden}">
+                      <span data-numero-orden th:text="'Orden N.º ' + ${hoja.numeroOrden}">Orden</span>
+                    </p>
+                    <h1 class="rs-banda__titulo" data-numero th:text="'Informe técnico N.º ' + ${hoja.numero}">
+                      Informe técnico N.º
+                    </h1>
+                    <p class="rs-banda__equipo" data-equipo>
+                      <!-- El tipo en negrita y el resto tras un punto: marca · modelo · serie · hoja de vida. -->
+                      <strong data-tipo th:if="${hoja.lineaDelEquipo.tipo}" th:text="${hoja.lineaDelEquipo.tipo}"
+                        >Tipo</strong
+                      ><th:block th:if="${hoja.lineaDelEquipo.tipo != null and hoja.lineaDelEquipo.resto != null}">
+                        · </th:block
+                      ><span th:if="${hoja.lineaDelEquipo.resto}" th:text="${hoja.lineaDelEquipo.resto}">Equipo</span>
+                    </p>
+                  </div>
+                  <figure class="rs-qr">
+                    <svg
+                      th:attr="viewBox='-2 -2 ' + (${qr.lado} + 4) + ' ' + (${qr.lado} + 4),aria-label='Código QR: ' + ${qr.direccion}"
+                      role="img"
+                      data-qr
+                    >
+                      <rect
+                        x="-2"
+                        y="-2"
+                        th:attr="width=${qr.lado} + 4,height=${qr.lado} + 4"
+                        fill="#fff"
+                      />
+                      <path th:attr="d=${qr.trazo}" fill="#201e1d" />
+                    </svg>
+                    <figcaption>Versión digital</figcaption>
+                  </figure>
+                </header>
+              </td>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
 
-        <div class="rs-estado">
-          <div>
-            <span>Resultado a la entrega</span
-            ><strong data-resultado th:text="${hoja.estado.resultado}">Resultado</strong>
-          </div>
-          <div>
-            <span>Fecha del servicio</span
-            ><strong data-fecha th:text="${hoja.estado.fechaDelServicio}">Fecha</strong>
-          </div>
-          <div>
-            <span>Próximo servicio</span
-            ><strong data-proximo th:text="${hoja.estado.proximoServicio}">Próximo</strong>
-          </div>
-          <div>
-            <span>Verificación</span
-            ><strong data-verificacion th:text="${hoja.estado.verificacion}">Verificación</strong>
-          </div>
-        </div>
+                <div class="rs-estado">
+                  <div>
+                    <span>Resultado a la entrega</span
+                    ><strong data-resultado th:text="${hoja.estado.resultado}">Resultado</strong>
+                  </div>
+                  <div>
+                    <span>Fecha del servicio</span
+                    ><strong data-fecha th:text="${hoja.estado.fechaDelServicio}">Fecha</strong>
+                  </div>
+                  <div>
+                    <span>Próximo servicio</span
+                    ><strong data-proximo th:text="${hoja.estado.proximoServicio}">Próximo</strong>
+                  </div>
+                  <div>
+                    <span>Verificación</span
+                    ><strong data-verificacion th:text="${hoja.estado.verificacion}">Verificación</strong>
+                  </div>
+                </div>
 
-        <div class="rs-cuerpo">
-          <div class="rs-tarjetas">
-            <section class="rs-tarjeta">
-              <h2>Cliente</h2>
-              <dl>
-                <div class="rs-ancho">
-                  <dt>Razón social · NIT</dt>
-                  <dd data-cliente th:text="${hoja.cliente.razonSocialNit}">Cliente</dd>
-                </div>
-                <div>
-                  <dt>Sede · Ciudad</dt>
-                  <dd th:text="${hoja.cliente.sedeCiudad}">Sede</dd>
-                </div>
-                <div>
-                  <dt>Dirección</dt>
-                  <dd th:text="${hoja.cliente.direccion}">Dirección</dd>
-                </div>
-                <div>
-                  <dt>Supervisor responsable</dt>
-                  <dd data-supervisor th:text="${hoja.cliente.supervisor}">Supervisor</dd>
-                </div>
-                <div>
-                  <dt>Teléfono</dt>
-                  <dd th:text="${hoja.cliente.telefono}">Teléfono</dd>
-                </div>
-                <div class="rs-ancho">
-                  <dt>Correo</dt>
-                  <dd th:text="${hoja.cliente.correo}">Correo</dd>
-                </div>
-              </dl>
-            </section>
-            <section class="rs-tarjeta">
-              <h2>Equipo</h2>
-              <dl>
-                <div>
-                  <dt>Marca · Modelo</dt>
-                  <dd data-marca-modelo th:text="${hoja.equipo.marcaModelo}">Marca</dd>
-                </div>
-                <div>
-                  <dt>Placa · Código interno</dt>
-                  <dd th:text="${hoja.equipo.placaCodigo}">Placa</dd>
-                </div>
-                <div>
-                  <dt>Área</dt>
-                  <dd th:text="${hoja.equipo.area}">Área</dd>
-                </div>
-                <div>
-                  <dt>Tecnología · Uso</dt>
-                  <dd th:text="${hoja.equipo.tecnologiaUso}">Tecnología</dd>
-                </div>
-                <div>
-                  <dt>Riesgo</dt>
-                  <dd data-riesgo th:text="${hoja.equipo.riesgo}">Riesgo</dd>
-                </div>
-                <div>
-                  <dt>Alimentación</dt>
-                  <dd data-alimentacion th:text="${hoja.equipo.alimentacion}">Alimentación</dd>
-                </div>
-              </dl>
-            </section>
-          </div>
+                <div class="rs-cuerpo">
+                  <div class="rs-tarjetas">
+                    <section class="rs-tarjeta">
+                      <h2>Cliente</h2>
+                      <dl>
+                        <div class="rs-ancho">
+                          <dt>Razón social · NIT</dt>
+                          <dd data-cliente th:text="${hoja.cliente.razonSocialNit}">Cliente</dd>
+                        </div>
+                        <div>
+                          <dt>Sede · Ciudad</dt>
+                          <dd th:text="${hoja.cliente.sedeCiudad}">Sede</dd>
+                        </div>
+                        <div>
+                          <dt>Dirección</dt>
+                          <dd th:text="${hoja.cliente.direccion}">Dirección</dd>
+                        </div>
+                        <div>
+                          <dt>Supervisor responsable</dt>
+                          <dd data-supervisor th:text="${hoja.cliente.supervisor}">Supervisor</dd>
+                        </div>
+                        <div>
+                          <dt>Teléfono</dt>
+                          <dd th:text="${hoja.cliente.telefono}">Teléfono</dd>
+                        </div>
+                        <div class="rs-ancho">
+                          <dt>Correo</dt>
+                          <dd th:text="${hoja.cliente.correo}">Correo</dd>
+                        </div>
+                      </dl>
+                    </section>
+                    <section class="rs-tarjeta">
+                      <h2>Equipo</h2>
+                      <dl>
+                        <div>
+                          <dt>Marca · Modelo</dt>
+                          <dd data-marca-modelo th:text="${hoja.equipo.marcaModelo}">Marca</dd>
+                        </div>
+                        <div>
+                          <dt>Placa · Código interno</dt>
+                          <dd th:text="${hoja.equipo.placaCodigo}">Placa</dd>
+                        </div>
+                        <div>
+                          <dt>Área</dt>
+                          <dd th:text="${hoja.equipo.area}">Área</dd>
+                        </div>
+                        <div>
+                          <dt>Tecnología · Uso</dt>
+                          <dd th:text="${hoja.equipo.tecnologiaUso}">Tecnología</dd>
+                        </div>
+                        <div>
+                          <dt>Riesgo</dt>
+                          <dd data-riesgo th:text="${hoja.equipo.riesgo}">Riesgo</dd>
+                        </div>
+                        <div>
+                          <dt>Alimentación</dt>
+                          <dd data-alimentacion th:text="${hoja.equipo.alimentacion}">Alimentación</dd>
+                        </div>
+                      </dl>
+                    </section>
+                  </div>
 
-          <section class="rs-servicio">
-            <h2>Tipo de servicio</h2>
-            <span
-              th:each="casilla : ${hoja.casillas}"
-              th:classappend="${casilla.marcada} ? 'rs-marcada'"
-              th:attr="data-casilla=${casilla.texto},data-marcada=${casilla.marcada}"
-              th:text="(${casilla.marcada} ? '■ ' : '□ ') + ${casilla.texto}"
-              >□ Tipo</span
-            >
-          </section>
+                  <section class="rs-servicio">
+                    <h2>Tipo de servicio</h2>
+                    <span
+                      th:each="casilla : ${hoja.casillas}"
+                      th:classappend="${casilla.marcada} ? 'rs-marcada'"
+                      th:attr="data-casilla=${casilla.texto},data-marcada=${casilla.marcada}"
+                      th:text="(${casilla.marcada} ? '■ ' : '□ ') + ${casilla.texto}"
+                      >□ Tipo</span
+                    >
+                  </section>
 
-          <section>
-            <h2>Verificaciones al ingreso</h2>
-            <table class="rs-tabla">
-              <tbody>
-                <tr th:each="fila : ${hoja.ingreso}" th:attr="data-accesorio=${fila.accesorio} ? 'si' : null">
-                  <td class="rs-tabla__que" th:text="${fila.texto}">Qué</td>
-                  <td class="rs-tabla__estado" th:text="${fila.estado}">Estado</td>
-                  <td class="rs-gris" th:text="${fila.observacion}">Observación</td>
-                </tr>
-              </tbody>
-            </table>
-          </section>
+                  <section>
+                    <h2>Verificaciones al ingreso</h2>
+                    <table class="rs-tabla">
+                      <tbody>
+                        <tr th:each="fila : ${hoja.ingreso}" th:attr="data-accesorio=${fila.accesorio} ? 'si' : null">
+                          <td class="rs-tabla__que" th:text="${fila.texto}">Qué</td>
+                          <td class="rs-tabla__estado" th:text="${fila.estado}">Estado</td>
+                          <td class="rs-gris" th:text="${fila.observacion}">Observación</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </section>
 
-          <section th:unless="${#lists.isEmpty(hoja.pasos)}" data-protocolo>
-            <h2>Protocolo de mantenimiento preventivo</h2>
-            <ol class="rs-pasos">
-              <li th:each="paso : ${hoja.pasos}">
-                <span class="rs-pasos__marca" th:text="${paso.marca}">✓</span>
-                <span
-                  ><th:block th:text="${paso.nombre}">Paso</th:block>
-                  <span th:if="${paso.nota}" class="rs-gris" th:text="'— ' + ${paso.nota}">— nota</span></span
-                >
-              </li>
-            </ol>
-          </section>
+                  <section th:unless="${#lists.isEmpty(hoja.pasos)}" data-protocolo>
+                    <h2>Protocolo de mantenimiento preventivo</h2>
+                    <ol class="rs-pasos">
+                      <li th:each="paso : ${hoja.pasos}">
+                        <span class="rs-pasos__marca" th:text="${paso.marca}">✓</span>
+                        <span
+                          ><th:block th:text="${paso.nombre}">Paso</th:block>
+                          <span th:if="${paso.nota}" class="rs-gris" th:text="'— ' + ${paso.nota}">— nota</span></span
+                        >
+                      </li>
+                    </ol>
+                  </section>
 
-          <section th:unless="${#lists.isEmpty(hoja.relato)}" class="rs-relato" data-relato>
-            <h2>Lo que se encontró y se hizo</h2>
-            <p th:each="parte : ${hoja.relato}">
-              <strong th:text="${parte.titulo} + '.'">Título.</strong>
-              <th:block th:text="${parte.texto}">Texto</th:block>
-            </p>
-          </section>
+                  <!--
+                    Lo que se encontró y se hizo, la aclaración, las observaciones y las firmas van juntos: si las
+                    firmas no caben al final de la página, pasan a la siguiente con todo esto, y no solas
+                    (2026-12-03, pedido por el usuario).
+                  -->
+                  <div class="rs-cierre" data-cierre>
+                    <section th:unless="${#lists.isEmpty(hoja.relato)}" class="rs-relato" data-relato>
+                      <h2>Lo que se encontró y se hizo</h2>
+                      <p th:each="parte : ${hoja.relato}">
+                        <strong th:text="${parte.titulo} + '.'">Título.</strong>
+                        <th:block th:text="${parte.texto}">Texto</th:block>
+                      </p>
+                    </section>
 
-          <section class="rs-relato">
-            <!-- La aclaración y la garantía son textos de la empresa: sin ellos no salen. -->
-            <p th:if="${hoja.aclaracion}" data-aclaracion>
-              <strong>Aclaración del proceso.</strong> <th:block th:text="${hoja.aclaracion}" />
-            </p>
-            <p data-observaciones>
-              <strong>Observaciones.</strong> <th:block th:text="${hoja.observaciones}" />
-            </p>
-            <!-- La garantía cierra el informe: en esta hoja si es la única, y si no en la segunda. -->
-            <p th:if="${hoja.paginas == 1 and hoja.garantia != null}" class="rs-garantia" data-garantia>
-              <strong>Garantía.</strong> <th:block th:text="${hoja.garantia}" />
-            </p>
-          </section>
+                    <section class="rs-relato">
+                      <!-- La aclaración y la garantía son textos de la empresa: sin ellos no salen. -->
+                      <p th:if="${hoja.aclaracion}" data-aclaracion>
+                        <strong>Aclaración del proceso.</strong> <th:block th:text="${hoja.aclaracion}" />
+                      </p>
+                      <p data-observaciones>
+                        <strong>Observaciones.</strong> <th:block th:text="${hoja.observaciones}" />
+                      </p>
+                      <!-- La garantía cierra el informe: en esta hoja si es la única, y si no en la segunda. -->
+                      <p th:if="${hoja.paginas == 1 and hoja.garantia != null}" class="rs-garantia" data-garantia>
+                        <strong>Garantía.</strong> <th:block th:text="${hoja.garantia}" />
+                      </p>
+                    </section>
 
-          <section class="rs-firmas" aria-label="Firmas" th:style="${estiloDelCierre}">
-            <div>
-              <div class="rs-firmas__linea">
-                <img
-                  th:if="${hoja.firmas.firmaIngeniero}"
-                  class="rs-firmas__trazo"
-                  data-firma-ingeniero
-                  th:src="${hoja.firmas.firmaIngeniero}"
-                  alt="Firma del profesional"
-                />
-              </div>
-              <strong data-firma-profesional th:text="${hoja.firmas.ingeniero}">Ingeniero</strong>
-              <span>Profesional de servicio</span>
-            </div>
-            <div>
-              <!-- V54: quien aprobó la orden firma aquí; mientras nadie apruebe, la línea es para firmar a mano. -->
-              <div class="rs-firmas__linea">
-                <img
-                  th:if="${hoja.firmas.firmaSupervisor}"
-                  class="rs-firmas__trazo"
-                  data-firma-supervisor
-                  th:src="${hoja.firmas.firmaSupervisor}"
-                  alt="Firma del supervisor"
-                />
-              </div>
-              <strong data-firma-supervisor-nombre th:text="${hoja.firmas.supervisor}">Supervisor</strong>
-              <span data-firma-supervisor-detalle th:text="${hoja.firmas.detalleSupervisor}"
-                >Supervisor responsable</span
-              >
-            </div>
-            <div>
-              <div class="rs-firmas__linea">
-                <img
-                  th:if="${hoja.firmas.firmaRecibe}"
-                  class="rs-firmas__trazo"
-                  data-firma-recibe-trazo
-                  th:src="${hoja.firmas.firmaRecibe}"
-                  alt="Firma de quien recibe"
-                />
-              </div>
-              <strong data-firma-recibe th:text="${hoja.firmas.recibe}">Recibe</strong>
-              <span th:text="${hoja.firmas.cargoRecibe}">Recibe</span>
-            </div>
-          </section>
+                    <section class="rs-firmas" aria-label="Firmas" th:style="${estiloDelCierre}">
+                      <div>
+                        <div class="rs-firmas__linea">
+                          <img
+                            th:if="${hoja.firmas.firmaIngeniero}"
+                            class="rs-firmas__trazo"
+                            data-firma-ingeniero
+                            th:src="${hoja.firmas.firmaIngeniero}"
+                            alt="Firma del profesional"
+                          />
+                        </div>
+                        <strong data-firma-profesional th:text="${hoja.firmas.ingeniero}">Ingeniero</strong>
+                        <span>Profesional de servicio</span>
+                      </div>
+                      <div>
+                        <!-- V54: quien aprobó la orden firma aquí; mientras nadie apruebe, la línea es para firmar a mano. -->
+                        <div class="rs-firmas__linea">
+                          <img
+                            th:if="${hoja.firmas.firmaSupervisor}"
+                            class="rs-firmas__trazo"
+                            data-firma-supervisor
+                            th:src="${hoja.firmas.firmaSupervisor}"
+                            alt="Firma del supervisor"
+                          />
+                        </div>
+                        <strong data-firma-supervisor-nombre th:text="${hoja.firmas.supervisor}">Supervisor</strong>
+                        <span data-firma-supervisor-detalle th:text="${hoja.firmas.detalleSupervisor}"
+                          >Supervisor responsable</span
+                        >
+                      </div>
+                      <div>
+                        <div class="rs-firmas__linea">
+                          <img
+                            th:if="${hoja.firmas.firmaRecibe}"
+                            class="rs-firmas__trazo"
+                            data-firma-recibe-trazo
+                            th:src="${hoja.firmas.firmaRecibe}"
+                            alt="Firma de quien recibe"
+                          />
+                        </div>
+                        <strong data-firma-recibe th:text="${hoja.firmas.recibe}">Recibe</strong>
+                        <span th:text="${hoja.firmas.cargoRecibe}">Recibe</span>
+                      </div>
+                    </section>
+                  </div>
 
-          <footer class="rs-pie">
-            <span data-pie th:text="${hoja.pie}">Pie</span>
-            <span th:text="'Página 1 de ' + ${hoja.paginas}">Página 1 de 1</span>
-          </footer>
-        </div>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
       <div th:if="${hoja.paginas == 2}" class="rs-hoja" data-pagina="2">
-        <img th:if="${hoja.logo}" class="rs-escudo rs-escudo--segunda" th:src="${hoja.logo}" alt="" />
-        <p th:if="${hoja.borrador}" class="rs-marca-borrador">BORRADOR</p>
 
         <header class="rs-banda rs-banda--segunda">
           <div class="rs-banda__texto">
-            <p class="rs-logo"><span th:text="${hoja.empresa}">Empresa</span></p>
+            <!-- Con el logo, como la primera hoja, pero más pequeño (2026-12-03, pedido por el usuario). -->
+            <p class="rs-logo rs-logo--segunda">
+              <img th:if="${hoja.logo}" th:src="${hoja.logo}" alt="" width="30" height="30" />
+              <span th:text="${hoja.empresa}">Empresa</span>
+            </p>
             <h2 class="rs-banda__titulo rs-banda__titulo--segunda">Verificación metrológica</h2>
             <p class="rs-banda__equipo">
               <!-- El tipo en negrita y el resto tras un punto: marca · modelo · serie · hoja de vida. -->
@@ -911,10 +1000,6 @@
             <strong>Garantía.</strong> <th:block th:text="${hoja.garantia}" />
           </p>
 
-          <footer class="rs-pie">
-            <span th:text="${hoja.pie}">Pie</span>
-            <span>Página 2 de 2</span>
-          </footer>
         </div>
       </div>
     </article>
