@@ -515,7 +515,8 @@ describe('Registro de un equipo en un area', () => {
       await asentar(fixture);
 
       expect(texto()).toContain('Crear un modelo');
-      expect(raiz().querySelector('#idTipo')).toBeTruthy();
+      // El panel no elige el tipo: muestra el de arriba (2026-12-03).
+      expect(raiz().querySelector('[data-tipo-del-panel]')).toBeTruthy();
     });
 
     it('lo creado en el panel queda elegido en la cascada: tipo, marca y modelo', async () => {
@@ -551,7 +552,7 @@ describe('Registro de un equipo en un area', () => {
       http.match(() => true).forEach((p) => p.flush([]));
       await asentar(fixture);
 
-      expect(raiz().querySelector<HTMLSelectElement>('#idTipo')!.value).toBe(ID_TIPO);
+      expect(raiz().querySelector('[data-tipo-del-panel]')!.textContent?.trim()).toBe('Tensiómetro');
       expect(raiz().querySelector<HTMLSelectElement>('#idMarca')!.value).toBe(ID_MARCA);
     });
 

@@ -1,8 +1,8 @@
 <div class="border-l-2 border-ink bg-neutral-100 p-2" [formGroup]="formulario">
   <h2 class="titulo-seccion">Crear un modelo</h2>
   <p class="text-neutral-700">
-    Elija las piezas que ya existan y cree las que falten. Si el tipo y la marca ya están combinados, se
-    reutiliza esa combinación.
+    Del tipo elegido arriba: elija la marca y el fabricante, o créelos con «+». Si la marca ya hace ese
+    tipo, se reutiliza esa combinación.
   </p>
 
   @if (mensajeDeError()) {
@@ -16,123 +16,122 @@
     </div>
   }
 
+  <!--
+    El tipo no se elige aquí: es el del formulario de arriba, y lo sigue si cambia (2026-12-03, pedido por
+    el usuario). Un tipo nuevo se crea en el catálogo.
+  -->
   <div class="mt-2">
-    <label class="block font-semibold" for="idTipo">Tipo de equipo <span class="text-accent-700" aria-hidden="true">*</span></label>
-    <select
-      id="idTipo"
-      class="campo mt-1 min-h-tactil w-full"
-      formControlName="idTipo"
-      aria-required="true"
-    >
-      <option value="">Elija un tipo</option>
-      @for (tipo of tiposActivos(); track tipo.id) {
-        <option [value]="tipo.id">{{ tipo.nombre }}</option>
-      }
-      <option [value]="NUEVO">Crear un tipo nuevo…</option>
-    </select>
+    <p class="font-semibold">Tipo de equipo</p>
+    @if (nombreDelTipo(); as nombre) {
+      <p class="mt-1 min-h-tactil content-center" data-tipo-del-panel>{{ nombre }}</p>
+    } @else {
+      <p class="mt-1 font-semibold text-accent-700" data-tipo-del-panel>
+        Elija primero el tipo de equipo en el formulario.
+      </p>
+    }
   </div>
 
-  @if (creandoTipo()) {
-    <div class="mt-2 grid gap-2 sm:grid-cols-2">
-      <div>
-        <label class="block font-semibold" for="nombreDeTipo">Nombre del tipo</label>
-        <input
-          id="nombreDeTipo"
-          class="campo mt-1 min-h-tactil w-full"
-          formControlName="nombreDeTipo"
-          maxlength="50"
-        />
-      </div>
-      <div>
-        <label class="block font-semibold" for="tecnologiaDeTipo">Tecnología predominante</label>
-        <input
-          id="tecnologiaDeTipo"
-          class="campo mt-1 min-h-tactil w-full"
-          formControlName="tecnologiaDeTipo"
-          maxlength="50"
-        />
-      </div>
-      <div>
-        <label class="block font-semibold" for="definicionDeTipo">Definición técnica</label>
-        <textarea
-          id="definicionDeTipo"
-          class="campo mt-1 min-h-tactil w-full"
-          rows="2"
-          formControlName="definicionDeTipo"
-          maxlength="250"
-        ></textarea>
-      </div>
-      <div>
-        <label class="block font-semibold" for="cuidadoDeTipo">Recomendaciones de cuidado</label>
-        <textarea
-          id="cuidadoDeTipo"
-          class="campo mt-1 min-h-tactil w-full"
-          rows="2"
-          formControlName="cuidadoDeTipo"
-          maxlength="250"
-        ></textarea>
-      </div>
-    </div>
-    <p class="mt-1 text-neutral-700">
-      La modalidad de verificación y los datos eléctricos se completan después, en el catálogo.
-    </p>
-  }
-
+  <!--
+    La marca y el fabricante nuevos se crean con el «+» de su derecha, no con una opción del desplegable
+    (2026-12-03, pedido por el usuario): el desplegable se cambia por el nombre, y «×» vuelve a la lista.
+  -->
   <div class="mt-2">
-    <label class="block font-semibold" for="idMarca">Marca <span class="text-accent-700" aria-hidden="true">*</span></label>
-    <select
-      id="idMarca"
-      class="campo mt-1 min-h-tactil w-full"
-      formControlName="idMarca"
-      aria-required="true"
-    >
-      <option value="">Elija una marca</option>
-      @for (marca of marcasActivas(); track marca.id) {
-        <option [value]="marca.id">{{ marca.nombre }}</option>
+    <label class="block font-semibold" [for]="creandoMarca() ? 'nombreDeMarca' : 'idMarca'">
+      {{ creandoMarca() ? 'Nombre de la marca nueva' : 'Marca' }}
+      <span class="text-accent-700" aria-hidden="true">*</span>
+    </label>
+    <div class="mt-1 flex gap-1">
+      @if (creandoMarca()) {
+        <input
+          id="nombreDeMarca"
+          class="campo min-h-tactil min-w-0 flex-1"
+          formControlName="nombreDeMarca"
+          maxlength="50"
+          aria-required="true"
+        />
+      } @else {
+        <select
+          id="idMarca"
+          class="campo min-h-tactil min-w-0 flex-1"
+          formControlName="idMarca"
+          aria-required="true"
+        >
+          <option value="">Elija una marca</option>
+          @if (gruposDeMarcas().agrupadas) {
+            @if (gruposDeMarcas().delTipo.length) {
+              <optgroup label="Marcas de este tipo">
+                @for (marca of gruposDeMarcas().delTipo; track marca.id) {
+                  <option [value]="marca.id">{{ marca.nombre }}</option>
+                }
+              </optgroup>
+            }
+            @if (gruposDeMarcas().otras.length) {
+              <optgroup label="Otras marcas">
+                @for (marca of gruposDeMarcas().otras; track marca.id) {
+                  <option [value]="marca.id">{{ marca.nombre }}</option>
+                }
+              </optgroup>
+            }
+          } @else {
+            @for (marca of gruposDeMarcas().otras; track marca.id) {
+              <option [value]="marca.id">{{ marca.nombre }}</option>
+            }
+          }
+        </select>
       }
-      <option [value]="NUEVO">Crear una marca nueva…</option>
-    </select>
+      <button
+        class="boton-secundario min-h-tactil w-tactil flex-none px-0 text-lg"
+        type="button"
+        [attr.aria-label]="creandoMarca() ? 'Elegir una marca existente' : 'Crear una marca nueva'"
+        [attr.title]="creandoMarca() ? 'Elegir una marca existente' : 'Crear una marca nueva'"
+        (click)="alternarMarcaNueva()"
+      >
+        {{ creandoMarca() ? '×' : '+' }}
+      </button>
+    </div>
   </div>
 
-  @if (creandoMarca()) {
-    <div class="mt-2">
-      <label class="block font-semibold" for="nombreDeMarca">Nombre de la marca</label>
-      <input
-        id="nombreDeMarca"
-        class="campo mt-1 min-h-tactil w-full"
-        formControlName="nombreDeMarca"
-        maxlength="50"
-      />
-    </div>
-  }
-
   <div class="mt-2">
-    <label class="block font-semibold" for="idFabricante">Fabricante <span class="text-accent-700" aria-hidden="true">*</span></label>
-    <select
-      id="idFabricante"
-      class="campo mt-1 min-h-tactil w-full"
-      formControlName="idFabricante"
-      aria-required="true"
-    >
-      <option value="">Elija un fabricante</option>
-      @for (fabricante of fabricantesActivos(); track fabricante.id) {
-        <option [value]="fabricante.id">{{ fabricante.nombre }}</option>
+    <label class="block font-semibold" [for]="creandoFabricante() ? 'nombreDeFabricante' : 'idFabricante'">
+      {{ creandoFabricante() ? 'Nombre del fabricante nuevo' : 'Fabricante' }}
+      <span class="text-accent-700" aria-hidden="true">*</span>
+    </label>
+    <div class="mt-1 flex gap-1">
+      @if (creandoFabricante()) {
+        <input
+          id="nombreDeFabricante"
+          class="campo min-h-tactil min-w-0 flex-1"
+          formControlName="nombreDeFabricante"
+          maxlength="50"
+          aria-required="true"
+        />
+      } @else {
+        <select
+          id="idFabricante"
+          class="campo min-h-tactil min-w-0 flex-1"
+          formControlName="idFabricante"
+          aria-required="true"
+        >
+          <option value="">Elija un fabricante</option>
+          @for (fabricante of fabricantesActivos(); track fabricante.id) {
+            <option [value]="fabricante.id">{{ fabricante.nombre }}</option>
+          }
+        </select>
       }
-      <option [value]="NUEVO">Crear un fabricante nuevo…</option>
-    </select>
+      <button
+        class="boton-secundario min-h-tactil w-tactil flex-none px-0 text-lg"
+        type="button"
+        [attr.aria-label]="creandoFabricante() ? 'Elegir un fabricante existente' : 'Crear un fabricante nuevo'"
+        [attr.title]="creandoFabricante() ? 'Elegir un fabricante existente' : 'Crear un fabricante nuevo'"
+        (click)="alternarFabricanteNuevo()"
+      >
+        {{ creandoFabricante() ? '×' : '+' }}
+      </button>
+    </div>
   </div>
 
   @if (creandoFabricante()) {
-    <div class="mt-2 grid gap-2 sm:grid-cols-2">
-      <div>
-        <label class="block font-semibold" for="nombreDeFabricante">Nombre del fabricante</label>
-        <input
-          id="nombreDeFabricante"
-          class="campo mt-1 min-h-tactil w-full"
-          formControlName="nombreDeFabricante"
-          maxlength="50"
-        />
-      </div>
+    <div class="mt-2 sm:max-w-[50%]">
       <div>
         <app-buscador
           formControlName="paisDeFabricante"
@@ -171,7 +170,7 @@
 
   @if (incompleto() && formulario.touched) {
     <p class="mt-2 font-semibold text-accent-700">
-      Elija o cree el tipo, la marca y el fabricante. De un tipo nuevo hacen falta sus cuatro datos.
+      Elija el tipo de equipo en el formulario, y elija o cree la marca y el fabricante.
     </p>
   }
 
