@@ -93,7 +93,7 @@ class EquipmentCatalogPersistenceTest {
 
     private EquipmentType unTipo(List<TypeVerification> verificaciones) {
         return EquipmentType.create("Tipo " + unico(), "Definicion", "Cuidados", "Electronica",
-                "Pesaje de pacientes", "Paño con alcohol al 70 %", verificaciones, 150_000L);
+                "Pesaje de pacientes", "Paño con alcohol al 70 %", verificaciones);
     }
 
     private TypeVerification enTemperatura(Integer cantidad, String... valores) {

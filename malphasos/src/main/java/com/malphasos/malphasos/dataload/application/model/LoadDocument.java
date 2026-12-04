@@ -45,7 +45,7 @@ public record LoadDocument(String formato, String contenido, String cliente, Str
     public record Protocol(String ref, String nombre, String descripcion) {}
 
     public record EquipmentType(String ref, String nombre, String definicionTecnica, String recomendacionesCuidado,
-            String tecnologiaPredominante, String uso, String limpiezaCotidiana, Long valorUnitarioMantenimiento,
+            String tecnologiaPredominante, String uso, String limpiezaCotidiana,
             List<TypeProtocol> protocolos, List<Verification> verificaciones) {
         public EquipmentType {
             protocolos = lista(protocolos);

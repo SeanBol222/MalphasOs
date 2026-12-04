@@ -57,7 +57,7 @@ class ModelTechnicalSheetPersistenceTest {
         Manufacturer fabricante = manufacturerAdapter.save(Manufacturer.create("Beurer " + unico(), null));
         Brand marca = brandAdapter.save(Brand.create("Beurer " + unico()));
         EquipmentType tipo = equipmentTypeAdapter.save(EquipmentType.create(
-                "Balanza " + unico(), "Definicion", "Cuidados", "Electronica", null, null, List.of(), 1000L));
+                "Balanza " + unico(), "Definicion", "Cuidados", "Electronica", null, null, List.of()));
         Equipment asociacion = equipmentAdapter.save(Equipment.create(tipo.getId(), marca.getId()));
 
         return modelAdapter.save(

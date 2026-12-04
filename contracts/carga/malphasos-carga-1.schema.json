@@ -234,10 +234,6 @@
           "$ref": "#/$defs/texto",
           "maxLength": 250
         },
-        "valorUnitarioMantenimiento": {
-          "type": "integer",
-          "minimum": 0
-        },
         "protocolos": {
           "type": "array",
           "description": "Los pasos que se siguen en este tipo, en orden: la posición es la prioridad.",

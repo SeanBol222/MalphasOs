@@ -73,8 +73,7 @@ public class EquipmentTypeRestAdapter {
                         request.tecnologiaPredominante(),
                         request.uso(),
                         request.limpiezaCotidiana(),
-                        verificacionesDe(request.verificaciones()),
-                        request.valorUnitarioMantenimiento())));
+                        verificacionesDe(request.verificaciones()))));
 
         return ResponseEntity.status(HttpStatus.CREATED).body(creado);
     }
@@ -93,8 +92,7 @@ public class EquipmentTypeRestAdapter {
                 request.recomendacionesCuidado(),
                 request.tecnologiaPredominante(),
                 request.uso(),
-                request.limpiezaCotidiana(),
-                request.valorUnitarioMantenimiento())));
+                request.limpiezaCotidiana())));
     }
 
     @Operation(summary = "Declarar que se verifica en el tipo",

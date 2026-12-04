@@ -89,7 +89,7 @@ class EquipmentTypeServiceTest {
     private CreateEquipmentTypeCommand alta(TypeVerificationCommand... verificaciones) {
         return new CreateEquipmentTypeCommand(
                 "Tensiometro", "Definicion", "Cuidados", "Electronica", null, null,
-                List.of(verificaciones), 150_000L);
+                List.of(verificaciones));
     }
 
     private TypeVerificationCommand enPresion(UUID magnitud, UUID unidad) {
@@ -186,7 +186,7 @@ class EquipmentTypeServiceTest {
         UUID id = UUID.randomUUID();
         UUID inventada = UUID.randomUUID();
         when(typePort.findById(id)).thenReturn(Optional.of(EquipmentType.rehydrate(
-                id, "Tensiometro", "D", "C", "E", null, null, List.of(), 1000L, true)));
+                id, "Tensiometro", "D", "C", "E", null, null, List.of(), true)));
         when(catalogPort.findMagnitudeById(ID_PRESION)).thenReturn(Optional.of(PRESION));
         when(catalogPort.findUnitById(MMHG.id())).thenReturn(Optional.of(MMHG));
         when(catalogPort.findMagnitudeById(inventada)).thenReturn(Optional.empty());
@@ -204,7 +204,7 @@ class EquipmentTypeServiceTest {
     void dejarDeVerificar() {
         UUID id = UUID.randomUUID();
         when(typePort.findById(id)).thenReturn(Optional.of(EquipmentType.rehydrate(
-                id, "Tensiometro", "D", "C", "E", null, null, List.of(), 1000L, true)));
+                id, "Tensiometro", "D", "C", "E", null, null, List.of(), true)));
         when(typePort.save(any(EquipmentType.class))).thenAnswer(i -> i.getArgument(0));
 
         EquipmentType guardado =
@@ -218,7 +218,7 @@ class EquipmentTypeServiceTest {
     /** Un tensiómetro guardado con una verificación de presión a 100 mmHg y esta tolerancia. */
     private EquipmentType tensiometroConPresion(UUID id, TypeVerification presion) {
         return EquipmentType.rehydrate(
-                id, "Tensiometro", "D", "C", "E", null, null, List.of(presion), 1000L, true);
+                id, "Tensiometro", "D", "C", "E", null, null, List.of(presion), true);
     }
 
     @Test

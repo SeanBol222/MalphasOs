@@ -3,7 +3,6 @@ package com.malphasos.malphasos.equipment.infrastructure.input.model.request;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
@@ -44,8 +43,5 @@ public record EquipmentTypeCreateRequest(
 
         @Valid
         @Schema(description = "Que se le verifica. Vacia o ausente significa que este tipo no se verifica")
-        List<TypeVerificationRequest> verificaciones,
-
-        @PositiveOrZero(message = "El valor del mantenimiento no puede ser negativo")
-        long valorUnitarioMantenimiento) {
+        List<TypeVerificationRequest> verificaciones) {
 }

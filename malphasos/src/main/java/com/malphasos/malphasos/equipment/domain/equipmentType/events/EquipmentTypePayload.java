@@ -10,6 +10,6 @@ import com.malphasos.malphasos.shared.domain.events.Payload;
  * booleano derivado, que es la única afirmación que sigue siendo cierta a este nivel: si a este tipo se
  * le verifica algo o no.
  */
-public record EquipmentTypePayload(String nombre, boolean verificable, long valorUnitarioMantenimiento)
+public record EquipmentTypePayload(String nombre, boolean verificable)
         implements Payload {
 }

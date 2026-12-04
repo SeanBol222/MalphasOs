@@ -125,13 +125,16 @@ class ClosedReportDocumentTest {
                 d.sede(), d.cliente(), ciudad);
         destino.update("INSERT INTO area_servicio (k_id_area_servicio, n_nombre_area, k_id_sede) VALUES (?, 'Urgencias', ?)",
                 d.area(), d.sede());
+        // La misma siembra va a un esquema de antes de V65, donde el tipo lleva todavía su valor de
+        // mantenimiento obligatorio, y al de hoy, donde ya no existe (2026-12-03).
+        boolean conValor = destino.queryForObject("SELECT count(*) FROM information_schema.columns"
+                + " WHERE table_schema = current_schema() AND table_name = 'tipo_equipo'"
+                + " AND column_name = 'm_valor_unitario_mantenimiento'", Integer.class) > 0;
         destino.update(
-                """
-                INSERT INTO tipo_equipo (k_id_tipo_equipo, n_nombre_tipo_equipo, t_definicion_tecnica,
-                                         t_recomendaciones_cuidado, t_tecnologia_predominante,
-                                         m_valor_unitario_mantenimiento)
-                VALUES (?, ?, 'Definicion', 'Cuidados', 'Electronica', 150000)
-                """,
+                "INSERT INTO tipo_equipo (k_id_tipo_equipo, n_nombre_tipo_equipo, t_definicion_tecnica,"
+                        + " t_recomendaciones_cuidado, t_tecnologia_predominante"
+                        + (conValor ? ", m_valor_unitario_mantenimiento" : "")
+                        + ") VALUES (?, ?, 'Definicion', 'Cuidados', 'Electronica'" + (conValor ? ", 150000" : "") + ")",
                 d.tipo(), "Tensiómetro " + d.sufijo());
         verificacion(destino, d.presion(), d.tipo(), "mmHg", "0.5", true);
         // Retirada y sin lecturas: el documento la lleva igual, y su tolerancia sale del tipo.

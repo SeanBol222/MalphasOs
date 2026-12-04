@@ -64,7 +64,7 @@ class CatalogAggregatesTest {
                         constante ? List.of(VerificationPoint.of(new BigDecimal("100"))) : List.of()));
 
         return EquipmentType.create("Monitor", "Definicion", "Cuidados", "Electronica",
-                "Pesaje de pacientes", "Paño con alcohol al 70 %", verificaciones, 150_000L);
+                "Pesaje de pacientes", "Paño con alcohol al 70 %", verificaciones);
     }
 
     @Nested
@@ -158,7 +158,7 @@ class CatalogAggregatesTest {
         @Test
         @DisplayName("el uso y la limpieza cotidiana son opcionales, y un texto en blanco es no tenerlos")
         void usoYLimpiezaOpcionales() {
-            EquipmentType tipo = EquipmentType.create("M", "D", "C", "E", "  ", null, List.of(), 1000L);
+            EquipmentType tipo = EquipmentType.create("M", "D", "C", "E", "  ", null, List.of());
 
             assertThat(tipo.getUso()).isNull();
             assertThat(tipo.getLimpiezaCotidiana()).isNull();
@@ -171,30 +171,22 @@ class CatalogAggregatesTest {
             EquipmentType tipo = unTipo(null);
             tipo.pullEvents();
 
-            tipo.update(null, null, null, null, null, null, null);
+            tipo.update(null, null, null, null, null, null);
             assertThat(tipo.getUso()).isEqualTo("Pesaje de pacientes");
             assertThat(tipo.pullEvents()).isEmpty();
 
-            tipo.update(null, null, null, null, " ", "Paño seco", null);
+            tipo.update(null, null, null, null, " ", "Paño seco");
             assertThat(tipo.getUso()).isNull();
             assertThat(tipo.getLimpiezaCotidiana()).isEqualTo("Paño seco");
             assertThat(tipo.pullEvents()).hasSize(1);
         }
 
         @Test
-        @DisplayName("el valor del mantenimiento no puede ser negativo")
-        void valorNoNegativo() {
-            assertThatThrownBy(() -> EquipmentType.create("M", "D", "C", "E", null, null, List.of(), -1L))
-                    .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("negativo");
-        }
-
-        @Test
         @DisplayName("los cuatro textos descriptivos son obligatorios")
         void textosObligatorios() {
-            assertThatThrownBy(() -> EquipmentType.create(" ", "D", "C", "E", null, null, List.of(), 0L))
+            assertThatThrownBy(() -> EquipmentType.create(" ", "D", "C", "E", null, null, List.of()))
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> EquipmentType.create("M", " ", "C", "E", null, null, List.of(), 0L))
+            assertThatThrownBy(() -> EquipmentType.create("M", " ", "C", "E", null, null, List.of()))
                     .isInstanceOf(IllegalArgumentException.class);
         }
 
@@ -204,7 +196,7 @@ class CatalogAggregatesTest {
 
             private EquipmentType conVerificaciones(List<TypeVerification> verificaciones) {
                 return EquipmentType.create("Monitor", "D", "C", "E", null, null,
-                        verificaciones, 1000L);
+                        verificaciones);
             }
 
             private TypeVerification temperatura(

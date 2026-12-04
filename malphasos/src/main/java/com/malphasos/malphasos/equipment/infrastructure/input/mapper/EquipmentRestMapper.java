@@ -66,7 +66,6 @@ public class EquipmentRestMapper {
                 // por los reportes que se hicieron con ello, y devolverlo lo pondria a competir con lo
                 // de ahora.
                 .verificaciones(tipo.verificacionesActivas().stream().map(this::toResponse).toList())
-                .valorUnitarioMantenimiento(tipo.getValorUnitarioMantenimiento())
                 .estadoActivo(tipo.isEstadoActivo())
                 .build();
     }

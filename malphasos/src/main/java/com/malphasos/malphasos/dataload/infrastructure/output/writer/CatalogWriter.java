@@ -176,7 +176,7 @@ class CatalogWriter {
         List<TypeVerification> verificaciones = tipo.verificaciones().stream().map(this::verificacion).toList();
         EquipmentType nuevo = tipos.save(EquipmentType.create(tipo.nombre(), tipo.definicionTecnica(),
                 tipo.recomendacionesCuidado(), tipo.tecnologiaPredominante(), tipo.uso(), tipo.limpiezaCotidiana(),
-                verificaciones, tipo.valorUnitarioMantenimiento() == null ? 0 : tipo.valorUnitarioMantenimiento()));
+                verificaciones));
 
         if (!tipo.protocolos().isEmpty()) {
             ProtocolAssignment asignacion = ProtocolAssignment.empty(nuevo.getId());

@@ -14,6 +14,5 @@ public record UpdateEquipmentTypeCommand(
         String recomendacionesCuidado,
         String tecnologiaPredominante,
         String uso,
-        String limpiezaCotidiana,
-        Long valorUnitarioMantenimiento) {
+        String limpiezaCotidiana) {
 }
