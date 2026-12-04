@@ -260,122 +260,127 @@
               </div>
               <ol class="list-none" aria-label="Pasos del protocolo">
                 @for (paso of pasos(); track paso.idProtocolo) {
+                  <!--
+                    Sin casilla (2026-12-03, pedido por el usuario): la fila entera se pulsa para darlo
+                    por hecho y se pone oscura, como los patrones de la orden, y «No aplica» se bloquea.
+                    Con «No aplica» solo ese boton se pone oscuro y la fila se bloquea. Volver a pulsar
+                    lo elegido deja el paso pendiente.
+                  -->
+                  @let hecho = paso.estado === 'HECHO';
+                  @let noAplica = paso.estado === 'NO_APLICA';
+                  @let escribiendo = notaEnCurso()?.idProtocolo === paso.idProtocolo;
                   <li
                     class="flex flex-wrap items-start gap-2 border-b border-neutral-200 px-3 py-2"
+                    [class.bg-ink]="hecho"
+                    [class.text-white]="hecho"
                     [attr.data-paso]="paso.orden"
+                    [attr.data-marcado]="hecho ? '' : null"
                   >
                     <button
-                      class="flex h-[1.75rem] w-[1.75rem] flex-none items-center justify-center border-2 border-ink"
-                      [class.bg-ink]="paso.estado === 'HECHO'"
-                      [class.text-white]="paso.estado === 'HECHO'"
+                      class="-my-1 block min-w-0 flex-[1_1_18rem] py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      [class.cursor-pointer]="editable() && !noAplica && !escribiendo"
                       type="button"
                       role="checkbox"
-                      [attr.aria-checked]="paso.estado === 'HECHO'"
+                      data-fila
+                      [attr.aria-checked]="hecho"
                       [attr.aria-label]="paso.nombre + ': hecho'"
-                      [disabled]="!editable() || marca.isPending()"
+                      [disabled]="!editable() || marca.isPending() || noAplica || escribiendo"
                       (click)="alternarHecho(paso)"
                     >
-                      @if (paso.estado === 'HECHO') {
-                        <svg
-                          width="16"
-                          height="16"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="3"
-                          aria-hidden="true"
+                      <span class="flex items-baseline gap-1">
+                        <span
+                          [class]="
+                            hecho ? 'text-sm tabular-nums' : 'text-sm text-neutral-700 tabular-nums'
+                          "
+                          >{{ paso.orden ?? '—' }}</span
                         >
-                          <path d="M5 12l5 5 9-10" />
-                        </svg>
+                        <span class="font-bold" [class.line-through]="noAplica">
+                          {{ paso.nombre }}
+                        </span>
+                        @if (hecho) {
+                          <span class="flex-none text-sm font-semibold whitespace-nowrap"
+                            >— hecho</span
+                          >
+                        } @else if (noAplica) {
+                          <span class="flex-none text-sm font-semibold whitespace-nowrap"
+                            >— no aplica</span
+                          >
+                        }
+                      </span>
+                      <span [class]="hecho ? 'block text-sm' : 'block text-sm text-neutral-700'">
+                        {{ paso.descripcion }}
+                      </span>
+                      @if (paso.indicacion) {
+                        <span class="mt-0.5 block text-sm">
+                          <span class="font-semibold">Para este tipo:</span> {{ paso.indicacion }}
+                        </span>
+                      }
+                      @if (paso.nota && !escribiendo) {
+                        <span class="mt-0.5 block text-sm">
+                          <span class="font-semibold">Nota:</span> {{ paso.nota }}
+                        </span>
                       }
                     </button>
 
-                    <div class="min-w-0 flex-[1_1_18rem]">
-                      <p class="flex items-baseline gap-1">
-                        <span class="text-sm text-neutral-700 tabular-nums">{{
-                          paso.orden ?? '—'
-                        }}</span>
-                        <span
-                          class="font-bold"
-                          [class.line-through]="paso.estado === 'NO_APLICA'"
-                          [class.text-neutral-700]="paso.estado === 'NO_APLICA'"
-                        >
-                          {{ paso.nombre }}
-                        </span>
-                        @if (paso.estado === 'NO_APLICA') {
-                          <span class="text-sm font-semibold">— no aplica</span>
-                        }
-                      </p>
-                      <p class="text-sm text-neutral-700">{{ paso.descripcion }}</p>
-                      @if (paso.indicacion) {
-                        <p class="mt-0.5 text-sm">
-                          <span class="font-semibold">Para este tipo:</span> {{ paso.indicacion }}
-                        </p>
-                      }
-                      @if (paso.nota && notaEnCurso()?.idProtocolo !== paso.idProtocolo) {
-                        <p class="mt-0.5 text-sm">
-                          <span class="font-semibold">Nota:</span> {{ paso.nota }}
-                        </p>
-                      }
-
-                      @if (notaEnCurso()?.idProtocolo === paso.idProtocolo) {
-                        <div class="mt-1 flex flex-wrap items-end gap-1.5">
-                          <div class="min-w-0 flex-[1_1_14rem]">
-                            <label
-                              class="block text-sm font-semibold"
-                              [for]="'nota-' + paso.idProtocolo"
-                            >
-                              Por qué no aplica
-                              <span class="text-accent-700" aria-hidden="true">*</span>
-                            </label>
-                            <input
-                              class="campo mt-0.5 min-h-tactil w-full"
-                              [id]="'nota-' + paso.idProtocolo"
-                              type="text"
-                              maxlength="300"
-                              aria-required="true"
-                              [value]="notaEnCurso()!.texto"
-                              (input)="
-                                notaEnCurso.set({
-                                  idProtocolo: paso.idProtocolo!,
-                                  texto: $any($event.target).value,
-                                })
-                              "
-                              (keydown.enter)="$event.preventDefault(); confirmarNoAplica()"
-                            />
-                          </div>
-                          <button
-                            class="boton-primario min-h-tactil"
-                            type="button"
-                            [disabled]="!notaEnCurso()!.texto.trim() || marca.isPending()"
-                            (click)="confirmarNoAplica()"
-                          >
-                            Marcar no aplica
-                          </button>
-                          <button
-                            class="boton-secundario min-h-tactil"
-                            type="button"
-                            (click)="notaEnCurso.set(null)"
-                          >
-                            Cancelar
-                          </button>
-                        </div>
-                      }
-                    </div>
-
-                    @if (
-                      editable() &&
-                      paso.estado !== 'NO_APLICA' &&
-                      notaEnCurso()?.idProtocolo !== paso.idProtocolo
-                    ) {
+                    @if (editable() && !escribiendo) {
                       <button
-                        class="boton-secundario min-h-tactil"
+                        [class]="
+                          noAplica
+                            ? 'min-h-tactil cursor-pointer border border-ink bg-ink px-5 font-bold text-white'
+                            : 'boton-secundario min-h-tactil'
+                        "
                         type="button"
+                        [attr.aria-pressed]="noAplica"
                         [attr.aria-label]="paso.nombre + ': no aplica'"
-                        (click)="empezarNoAplica(paso)"
+                        [disabled]="marca.isPending() || hecho"
+                        (click)="alternarNoAplica(paso)"
                       >
                         No aplica
                       </button>
+                    }
+
+                    @if (escribiendo) {
+                      <div class="flex basis-full flex-wrap items-end gap-1.5">
+                        <div class="min-w-0 flex-[1_1_14rem]">
+                          <label
+                            class="block text-sm font-semibold"
+                            [for]="'nota-' + paso.idProtocolo"
+                          >
+                            Por qué no aplica
+                            <span class="text-accent-700" aria-hidden="true">*</span>
+                          </label>
+                          <input
+                            class="campo mt-0.5 min-h-tactil w-full"
+                            [id]="'nota-' + paso.idProtocolo"
+                            type="text"
+                            maxlength="300"
+                            aria-required="true"
+                            [value]="notaEnCurso()!.texto"
+                            (input)="
+                              notaEnCurso.set({
+                                idProtocolo: paso.idProtocolo!,
+                                texto: $any($event.target).value,
+                              })
+                            "
+                            (keydown.enter)="$event.preventDefault(); confirmarNoAplica()"
+                          />
+                        </div>
+                        <button
+                          class="boton-primario min-h-tactil"
+                          type="button"
+                          [disabled]="!notaEnCurso()!.texto.trim() || marca.isPending()"
+                          (click)="confirmarNoAplica()"
+                        >
+                          Marcar no aplica
+                        </button>
+                        <button
+                          class="boton-secundario min-h-tactil"
+                          type="button"
+                          (click)="notaEnCurso.set(null)"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
                     }
                   </li>
                 }
