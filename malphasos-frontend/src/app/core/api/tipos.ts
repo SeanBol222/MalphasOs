@@ -29,6 +29,16 @@ export type NuevoContacto = components['schemas']['ContactRequest'];
 
 export type Sede = components['schemas']['HeadquarterResponse'];
 export type ResumenDeSede = components['schemas']['HeadquarterSummaryResponse'];
+/** Una página del listado de clientes, con lo que tiene cada uno ya contado (2026-12-04). */
+export type ResumenDeClientes = components['schemas']['ClientOverviewResponse'];
+export type FilaDeResumenDeClientes = components['schemas']['ClientOverviewRow'];
+
+/** Lo que se le pide al listado de clientes. La página la pone la consulta, que pide una tras otra. */
+export interface ConsultaDeClientes {
+  readonly q?: string;
+  readonly retirados?: boolean;
+  readonly tamano: number;
+}
 export type NuevaSede = components['schemas']['HeadquarterCreateRequest'];
 export type CambioDeSede = components['schemas']['HeadquarterUpdateRequest'];
 

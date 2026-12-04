@@ -1,13 +1,21 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, Signal } from '@angular/core';
 import {
+  injectInfiniteQuery,
   injectMutation,
   injectQuery,
   injectQueryClient,
+  keepPreviousData,
 } from '@tanstack/angular-query-experimental';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { CambioDeCliente, Cliente, NuevoCliente } from '../../core/api/tipos';
+import {
+  CambioDeCliente,
+  Cliente,
+  ConsultaDeClientes,
+  NuevoCliente,
+  ResumenDeClientes,
+} from '../../core/api/tipos';
 
 /**
  * La unica puerta al servidor para el agregado cliente.
@@ -55,6 +63,42 @@ export class ClienteApi {
       queryFn: () => firstValueFrom(this.http.get<Cliente[]>(this.url)),
       enabled: habilitada ? habilitada() : true,
     }));
+  }
+
+  /**
+   * El listado de clientes, buscado, contado y paginado en el servidor y pedido por tandas (2026-12-04):
+   * la primera página al abrir y la siguiente con {@code fetchNextPage()}. Hasta ese día la pantalla
+   * pedía los clientes enteros, las sedes con sus áreas, los equipos de cada área y las 1350 ciudades.
+   *
+   * <p>Cuelga de {@link CLAVE_LISTA}, así que lo recarga cualquier escritura de un cliente o de una sede,
+   * que ya invalidan ese prefijo. Mientras llega la primera página de otra búsqueda se queda la anterior.
+   */
+  resumen(consulta: Signal<ConsultaDeClientes>) {
+    return injectInfiniteQuery(() => {
+      const { q, retirados, tamano } = consulta();
+      const filtros: Record<string, string | number | boolean> = { tamano };
+      if (q) filtros['q'] = q;
+      if (retirados) filtros['retirados'] = true;
+
+      return {
+        queryKey: [...ClienteApi.CLAVE_LISTA, 'resumen', filtros],
+        queryFn: ({ pageParam }: { pageParam: number }) =>
+          firstValueFrom(
+            this.http.get<ResumenDeClientes>(`${this.url}/overview`, {
+              params: { ...filtros, pagina: pageParam },
+            }),
+          ),
+        initialPageParam: 0,
+        // La siguiente, mientras queden: la última página dice cuántas hay en total.
+        getNextPageParam: (ultima: ResumenDeClientes) => {
+          const pagina = ultima.pagina ?? 0;
+          return (pagina + 1) * (ultima.tamano ?? tamano) < (ultima.total ?? 0)
+            ? pagina + 1
+            : undefined;
+        },
+        placeholderData: keepPreviousData,
+      };
+    });
   }
 
   /**
