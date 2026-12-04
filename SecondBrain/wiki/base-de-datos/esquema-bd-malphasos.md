@@ -82,7 +82,7 @@ lo demás sigue dependiendo de leer el diagrama contra `\d tabla`.
 
 | | |
 |---|---|
-| Migraciones aplicadas | **63** (`V1`…`V63`): `V63` pone en la orden su supervisor del cliente, el 2026-12-03 —decía **62** hasta entonces—; `V62` quita la unicidad del registro INVIMA del modelo, el 2026-11-28 —decía **61** hasta entonces—; `V61` lo que otras empresas le hicieron a un equipo, el 2026-11-23 —decía **60** hasta entonces—; `V60` los patrones de cada verificación y de cada orden, el 2026-11-19; `V59` muda lo que el reporte dice a un documento JSON, el 2026-11-19 —decía **58** hasta entonces—; `V58` la foto de cada equipo del cliente, el 2026-11-08 —decía **57** hasta entonces—; la refactorización a 3FN acabó en `V52`, `V53` puso al supervisor del cliente, `V54` la aprobación de la orden, `V55` a quien recibe como persona registrada, `V56` en cascada las foráneas hacia `persona` y `V57` el voltaje decimal del modelo, que rehace su `CHECK` sin cambiar la cuenta. Decía **56** hasta el 2026-11-07 |
+| Migraciones aplicadas | **64** (`V1`…`V64`): `V64` hace del código interno de un equipo el comienzo de su identificador, el 2026-12-03 —decía **63** unas horas—; `V63` pone en la orden su supervisor del cliente, el 2026-12-03 —decía **62** hasta entonces—; `V62` quita la unicidad del registro INVIMA del modelo, el 2026-11-28 —decía **61** hasta entonces—; `V61` lo que otras empresas le hicieron a un equipo, el 2026-11-23 —decía **60** hasta entonces—; `V60` los patrones de cada verificación y de cada orden, el 2026-11-19; `V59` muda lo que el reporte dice a un documento JSON, el 2026-11-19 —decía **58** hasta entonces—; `V58` la foto de cada equipo del cliente, el 2026-11-08 —decía **57** hasta entonces—; la refactorización a 3FN acabó en `V52`, `V53` puso al supervisor del cliente, `V54` la aprobación de la orden, `V55` a quien recibe como persona registrada, `V56` en cascada las foráneas hacia `persona` y `V57` el voltaje decimal del modelo, que rehace su `CHECK` sin cambiar la cuenta. Decía **56** hasta el 2026-11-07 |
 | Tablas de dominio | **35** — `V61` añade `intervencion_externa`, el 2026-11-23; **34** con `V60`, que añade `patron_verificacion` y `patron_orden_trabajo`; **32** con `V59`; eran **36** hasta `V58`: `V59` quitó las cuatro hijas del reporte; **35** hasta `V57`, **34** hasta `V54`, **36** hasta `V53`, **37** hasta `V52` y **38** hasta `V50` |
 | Llaves foráneas | **48** —`V63` añade la del supervisor de la orden, el 2026-12-03—; **47** con `V61`, que añade la de `intervencion_externa` al equipo; **46** con `V60`, que añade cinco, todas simples; **41** con `V59`; **50** hasta `V58`, que añadió las dos de la foto; `V59` se llevó nueve con las tablas hijas del reporte—, **ninguna compuesta** desde `V59` —la última, la de la lectura con su punto, salió con `dato_verificacion`—, y **9 con `ON UPDATE CASCADE`** —las que apuntan a `persona`, desde `V56`; ninguna antes; **8** hasta `V63`— — eran **47** hasta `V55`, **43** hasta `V54`, **47** hasta `V53`, **50** hasta `V52`, y **52** y **2** compuestas hasta `V50` |
 | Restricciones `CHECK` propias | **61** — `V61` añade cuatro: tipo, resultado y los dos textos no vacíos; **57** con `V60`, y eran **70** hasta `V58`: `V59` quitó las de las tablas hijas y las de los textos del reporte, rehízo dos que mezclaban columna y documento y añadió la de la forma del documento; **69** hasta `V53`, **73** hasta `V52`, **77** hasta `V51` y **76** hasta `V49` |
@@ -573,7 +573,7 @@ erDiagram
         varchar k_serie
         date f_fecha_compra
         varchar n_numero_hoja_vida UK "HV-CDN-0001 - V20, lo pone un trigger"
-        varchar n_codigo_interno "V16"
+        varchar n_no_inventario "la placa; desde V64 trae tambien el codigo del cliente"
         varchar n_proveedor "V16"
         boolean b_estado_activo
     }
@@ -792,6 +792,14 @@ cascada al actualizar como todas las que apuntan allí desde `V56`, y no a `supe
 que la aprobación: la orden no guarda el cliente. Que supervise al cliente de la sede lo comprueba el
 servicio. La migración rellenó las que había: la aprobada, con quien la aprobó; la de un cliente con un solo
 supervisor vigente, con ese; las demás, vacías. Ver [[dominio-orden-trabajo]].
+
+**Desde `V64` (2026-12-03) el código interno de un equipo es el comienzo de su identificador**, como el
+número de reportes y órdenes, y no se guarda: `n_codigo_interno` (V16), el texto que escribía el cliente,
+**salió**. Lo que había **pasó a la placa** (`n_no_inventario`), decidido por el usuario: sin placa la
+ocupa, igual se queda uno, distinto se une con « · » —«`AF 07515 · LAB1`»—. En desarrollo, 2031 equipos con
+código: 1341 sin placa, 12 iguales y 678 unidos, el más largo de 45 caracteres. El índice único
+`UQ_equipo_cliente_codigo`, sobre `left(k_id_equipo_cliente::text, 6)`, no es parcial, como el del reporte;
+quien registra un equipo elige otro identificador si el prefijo está tomado.
 
 **Desde `V60` (2026-11-19) la orden dice qué patrones lleva a su visita, por tipo de equipo**, en
 `patron_orden_trabajo`: las pesas de 5 kg para las pesa bebé y las de 20 kg para las de piso, en la misma

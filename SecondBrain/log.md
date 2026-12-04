@@ -3339,3 +3339,18 @@ eran 35 y 47—; el cambio está también en el artifact del esquema.
 
 **1900** pruebas en el backend, **171** clases, cero fallos; **999** en el frontend, cero fallos. Dos
 mutaciones muertas: el relleno por aprobación de `V63` y la regla de que solo aprueba el de la orden en la ficha.
+
+## [2026-12-03] ingest | El código interno de un equipo es su identificador corto (`V64`)
+
+Decidido por el usuario sobre la propuesta del artifact del esquema: el código interno es el comienzo del
+identificador del equipo, calculado y único; el texto del cliente pasó a la placa de inventario —ocupándola,
+quedándose uno o uniéndose con « · »—; los informes cerrados imprimen el código corto. Fuera del alta, del API
+de escritura y del formato de carga; el conversor de `raw/` lo une a la placa. Los patrones no cambian.
+Tocadas [[esquema-bd-malphasos]], [[decisiones-tecnicas-malphasos]], [[dominio-equipo-mantenimiento]],
+[[hoja-de-vida-formato-impreso]] y [[hoja-de-ruta-producto]], con sus correcciones fechadas.
+
+Aplicada en desarrollo tras respaldar la base y los 2031 códigos en `raw/`: las 2031 filas quedaron como la
+regla dice, contrastadas una a una contra el respaldo.
+
+**1903** pruebas en el backend, **172** clases, cero fallos; **999** en el frontend, cero fallos (la rama
+sale de `main`, sin los retoques de `feat/visual-improvements`).
