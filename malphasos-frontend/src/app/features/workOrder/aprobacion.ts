@@ -2,7 +2,8 @@ import { OrdenDeTrabajo } from '../../core/api/tipos';
 
 /** El día en que se ejecutó, o el programado si la orden se congeló tarde y no lo sabe. */
 export function ejecutadaEl(orden: OrdenDeTrabajo): string {
-  return orden.documento?.fechaEjecucion ?? orden.fechaMantenimiento ?? '';
+  // Va aparte del documento desde el 2026-12-04: los listados ya no traen el documento.
+  return orden.fechaEjecucion ?? orden.fechaMantenimiento ?? '';
 }
 
 /**

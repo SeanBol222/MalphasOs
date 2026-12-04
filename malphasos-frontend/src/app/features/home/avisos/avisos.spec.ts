@@ -70,7 +70,8 @@ describe('Avisos', () => {
         {
           id: 'tardia',
           fechaMantenimiento: '2026-10-30',
-          documento: { fechaEjecucion: '2026-11-08' },
+          // Aparte del documento, que un listado no trae (2026-12-04).
+          fechaEjecucion: '2026-11-08',
         },
         { id: 'nueva', fechaMantenimiento: '2026-11-05' },
       ],

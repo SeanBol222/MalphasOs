@@ -4,15 +4,7 @@ import { provideRouter } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, responderA } from '../../../../testing/pantalla';
-import {
-  CLIENTES,
-  ID_SEDE,
-  orden,
-  SEDE,
-  URL_CLIENTES,
-  URL_ORDENES,
-  urlSede,
-} from '../../../../testing/ordenes';
+import { orden, URL_ORDENES } from '../../../../testing/ordenes';
 import { HOY } from '../../../core/fechas';
 import { Agenda } from './agenda';
 
@@ -44,12 +36,12 @@ describe('Agenda del inicio', () => {
     ) as HTMLButtonElement;
   const titulo = () => raiz().querySelector('[aria-live="polite"]')!.textContent!.trim();
 
-  /** Responde el periodo con esas ordenes, y los nombres que la agenda cruza. */
+  /**
+   * Responde el periodo con esas ordenes, que traen ya los nombres de cliente y sede (2026-12-04): la
+   * agenda no pide ni los clientes ni cada sede, y si lo hiciera, http.verify() lo delataria.
+   */
   async function responder(url: string, ordenes: object[]): Promise<void> {
     await responderA(fixture, http, url, ordenes);
-    http.match(URL_CLIENTES).forEach((peticion) => peticion.flush(CLIENTES));
-    http.match(urlSede(ID_SEDE)).forEach((peticion) => peticion.flush(SEDE));
-    await asentar(fixture);
   }
 
   async function pulsar(texto: string): Promise<void> {

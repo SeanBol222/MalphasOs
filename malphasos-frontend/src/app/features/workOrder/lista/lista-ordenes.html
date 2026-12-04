@@ -159,7 +159,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (fila of filas(); track fila.id) {
+            @for (fila of filasPintadas(); track fila.id) {
               <tr [attr.data-orden]="fila.id">
                 <td class="whitespace-nowrap">
                   <a
@@ -210,6 +210,25 @@
           </tbody>
         </table>
       </div>
+      <!--
+        Por tandas (2026-12-04): al acercarse al final, appAlLlegar pide la siguiente sola; el botón queda
+        para quien navega con el teclado o con un lector de pantalla, y dice cuántas hay.
+      -->
+      <p class="mt-3 text-sm text-neutral-700" aria-live="polite" data-pintadas>
+        {{ filasPintadas().length }} de {{ filas().length }}
+        {{ filas().length === 1 ? 'orden' : 'órdenes' }}
+      </p>
+      @if (faltan() > 0) {
+        <button
+          class="boton-secundario mt-2"
+          type="button"
+          data-ver-mas
+          (appAlLlegar)="verMas()"
+          (click)="verMas()"
+        >
+          Ver {{ faltan() < TANDA ? faltan() : TANDA }} más
+        </button>
+      }
     </div>
   }
 }

@@ -109,7 +109,10 @@ export function orden(
     garantia: false,
     fechaMantenimiento: '2026-10-15',
     idCliente: ID_CLIENTE,
+    // Con la orden vienen los nombres de su cliente y de su sede (2026-12-04), como los manda el servidor.
+    nombreCliente: 'Hospital Central',
     idSede: ID_SEDE,
+    nombreSede: 'Sede Norte',
     tipoServicio: 'PREVENTIVO',
     periodicidad: 'TRIMESTRAL',
     estadoEjecucion: 'CREADA',

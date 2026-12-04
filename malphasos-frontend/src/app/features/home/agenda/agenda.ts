@@ -1,8 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { ClienteApi } from '../../client/cliente-api';
-import { SedeApi } from '../../client/sede-api';
 import { OrdenApi } from '../../workOrder/orden-api';
 import { Sesion } from '../../../core/auth/sesion';
 import { desdeIso, fechaIso, HOY, lunesDe, sumarDias } from '../../../core/fechas';
@@ -110,11 +108,6 @@ export class Agenda {
   );
 
   protected readonly ordenes = inject(OrdenApi).periodo(this.desde, this.hasta, this.idIngeniero);
-  private readonly clientes = inject(ClienteApi).listar();
-  private readonly idsDeSedes = computed(() => [
-    ...new Set((this.ordenes.data() ?? []).map((orden) => orden.idSede!).filter(Boolean)),
-  ]);
-  private readonly sedes = inject(SedeApi).variasPorId(this.idsDeSedes);
 
   protected readonly titulo = computed(() => {
     const dias = this.dias();
@@ -132,12 +125,11 @@ export class Agenda {
     return `${primero.getDate()}${mesPrimero} al ${ultimo.getDate()} de ${MESES[ultimo.getMonth()]} de ${ultimo.getFullYear()}`;
   });
 
-  private readonly bloques = computed(() => {
-    const clientes = new Map((this.clientes.data() ?? []).map((c) => [c.id, c.razonSocial]));
-    const sedes = new Map((this.sedes.data() ?? []).map((s) => [s.id, s.nombre]));
-
-    return (this.ordenes.data() ?? []).map((orden) => this.bloque(orden, clientes, sedes));
-  });
+  // Cliente y sede llegan nombrados dentro de cada orden (2026-12-04): antes se pedían todos los clientes
+  // y cada sede por separado.
+  private readonly bloques = computed(() =>
+    (this.ordenes.data() ?? []).map((orden) => this.bloque(orden)),
+  );
 
   protected readonly celdas = computed(() => {
     const mes = this.referencia().getMonth();
@@ -196,11 +188,7 @@ export class Agenda {
     this.elegida.set(id);
   }
 
-  private bloque(
-    orden: OrdenDeTrabajo,
-    clientes: Map<string | undefined, string | undefined>,
-    sedes: Map<string | undefined, string | undefined>,
-  ): BloqueDeOrden {
+  private bloque(orden: OrdenDeTrabajo): BloqueDeOrden {
     const estado = orden.estadoActivo === false ? 'ANULADA' : (orden.estadoEjecucion ?? 'CREADA');
     const etiquetaEstado = estado === 'ANULADA' ? 'Anulada' : ETIQUETA_DE_ESTADO[estado];
     const equipos = orden.equipos?.length ?? 0;
@@ -209,8 +197,8 @@ export class Agenda {
       id: orden.id!,
       fecha: orden.fechaMantenimiento!,
       fechaLarga: fechaLarga(orden.fechaMantenimiento!),
-      cliente: clientes.get(orden.idCliente) ?? 'Cliente no disponible',
-      sede: sedes.get(orden.idSede) ?? 'Sede no disponible',
+      cliente: orden.nombreCliente ?? 'Cliente no disponible',
+      sede: orden.nombreSede ?? 'Sede no disponible',
       servicio: orden.tipoServicio ? ETIQUETA_DE_TIPO_DE_SERVICIO[orden.tipoServicio] : '',
       periodicidad: orden.periodicidad ? ETIQUETA_DE_PERIODICIDAD[orden.periodicidad] : '',
       estado,
