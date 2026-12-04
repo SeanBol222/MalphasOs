@@ -4,7 +4,7 @@ description: Que falta por construir en MalphasOS -backend y frontend- ordenado 
 tags: [malphasos, planificacion, hoja-de-ruta, "describe:malphasos"]
 source: Documentation/IEEE830/IEEE830.tex apartado 3.2 y Documentation/wiki/ (28 notas), contrastados contra malphasos/
 estado: estable
-updated: 2026-11-22
+updated: 2026-12-03
 ---
 
 # Hoja de ruta del producto
@@ -471,7 +471,7 @@ empresa puede vivir en el código.
 | Pregunta | Decisión |
 |---|---|
 | Formatos | **Ninguno.** Se retira el formato del tipo de equipo (`V32`) y su selector |
-| Título | **Fijo**, «Informe de mantenimiento», con las casillas Preventivo · Correctivo · Calibración · V. Metrológica · Garantía |
+| Título | **Fijo**, «Informe de mantenimiento», con las casillas Preventivo · Correctivo · Calibración · V. Metrológica · Garantía. **Corregido el 2026-12-03**: el usuario lo cambió a «Informe técnico N.º …», con el número; ver [[decisiones-tecnicas-malphasos]] |
 | Secciones que no aplican | **No se imprimen.** Sin lecturas no hay trazabilidad ni gráfica, y el informe cabe en una hoja |
 | Garantía | **Una marca del correctivo** en la orden; solo un correctivo puede llevarla |
 | Resultado | **Tres valores guardados, dos impresos**: Operativo y Con restricciones son «Apto» —la restricción va en las observaciones—, Fuera de servicio es «No apto» |

@@ -1317,3 +1317,55 @@ Pedidos por el usuario, sin tocar el backend:
 `[class.bg-ink]`, porque las dos tocan la misma propiedad y decide el orden de la hoja de estilos, no el del
 atributo. La lupa abierta salía blanca sobre blanco. Cuando dos estados cambian la misma propiedad, van los
 dos en un `[class]` con una condición, nunca uno fijo y otro condicional.
+
+## La ficha de la orden según su estado, y los pasos sin casilla (2026-12-03)
+
+Pedidos por el usuario, solo en el frontend:
+
+- **«Continuar» en rojo**: en una orden empezada, el reporte abierto de cada equipo lleva el relleno del botón
+  principal; lo cerrado y lo que espera a que la orden empiece siguen en blanco.
+- **Junto a la lupa, una explicación por estado**: en ejecución, que cada reporte se continúa y se cierra;
+  ejecutada, que están cerrados y uno se corrige sustituyéndolo; anulada, que los abiertos ya no se llenan.
+- **Una orden anulada bloquea sus reportes abiertos**: el botón dice «Anulado», sin color y desactivado, y
+  desaparecen «Marcar como ejecutada», el aviso de lo que faltaba para hacerlo y «Cambiar de ingeniero». Lo
+  cerrado se sigue viendo. **Ejecutar no miraba si la orden estaba activa**, al contrario que iniciar: el
+  backend sí, y la pantalla ofrecía algo que el servidor iba a rechazar.
+- **El listado vacío a todo lo ancho**: el tope de 70ch de los párrafos cortaba el recuadro que sustituye a la
+  tabla.
+- **Los pasos del protocolo, sin casilla**: la fila entera se pulsa para darlo por hecho y se pone oscura, y
+  bloquea «No aplica»; con «No aplica», tras la nota, solo ese botón se oscurece y la fila se bloquea. Volver a
+  pulsar lo elegido deja el paso pendiente.
+
+## El informe técnico, y cada página con su cabecera (2026-12-03)
+
+Pedido por el usuario sobre el PDF del informe:
+
+- **Se llama «Informe técnico N.º …»**, con el número en el título; el rótulo de encima se queda con la orden.
+  Decía «Informe de mantenimiento», el título fijo que decidió el diseño único del 2026-10-16 —ver
+  [[hoja-de-ruta-producto]]—. Bajo el título, **el tipo de equipo en negrita** y un punto también entre marca y
+  modelo; para la negrita, `ReportSheet` lleva el tipo aparte del resto de la línea.
+- **Cuando la hoja 1 no cabe en una carta**, la continuación salía sin cabecera, sin marcas de agua y con el pie
+  diciendo «Página 1 de 1». Ahora:
+  - **la banda grande se repite** arriba de cada página de la hoja 1, con 16 px de aire debajo. Va como
+    **encabezado de una tabla** que envuelve la hoja: Chromium repite el `thead` en cada página por la que
+    pasa la tabla, y es lo único que repite un bloque entero con su QR —las cajas del margen de `@page` solo
+    llevan una línea de texto—. Se probó antes una cabecera angosta en el margen, y el usuario prefirió esta;
+  - **el pie va en las cajas del margen de la página**, `@bottom-left` y `@bottom-right`, con
+    `counter(page)` y `counter(pages)`: solo Chromium sabe cuántas páginas salen;
+  - **el escudo y «BORRADOR» van fijos y centrados**: lo `position: fixed` se repite en cada página impresa.
+    Sin la hoja blanca encima —`z-index: -1` y hojas transparentes— quedan debajo de todo, como antes;
+  - **lo que se encontró y se hizo, la aclaración y las firmas van en un bloque que no se parte**: si las firmas
+    no caben, pasan con todo eso, y no solas. Con la plantilla anterior, de 14 a 23 pasos de protocolo las firmas
+    caían solas en la página siguiente. Hubo que quitar `overflow: hidden` de la hoja, que recortaba el bloque
+    al pasarlo entero;
+  - la hoja de la verificación lleva el logo, más pequeño, y **el QR crece a 100 px**.
+- **Dos arreglos en `ClosingAtBottom`**, que baja las firmas al pie y comparte la hoja de vida. **Ignora el texto
+  girado**: con «BORRADOR» centrado, sus letras caían por debajo de donde el CSS deja las firmas y se tomaban por
+  la última línea, de modo que el cierre se quedaba 30 puntos arriba. Y **descarta una bajada que añada
+  páginas**: rozar el pie empujaba el relleno de debajo a una hoja en blanco —pasaba con 24 pasos, ya antes de
+  esto—. La marca del cierre es ahora «Profesional de servicio», porque «Página 1 de» está en todas las páginas,
+  y su línea objetivo, **752,25** puntos, se midió contra Gotenberg.
+- **Una trampa de los márgenes de página**: `@page :first` es la primera página del documento, no la de cada
+  hoja, y `@page nombre:first` tampoco la distingue en Chromium. Por eso la banda repetida va en el flujo y no en
+  el margen.
+
