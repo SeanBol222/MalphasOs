@@ -1,18 +1,22 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable, Signal } from '@angular/core';
 import {
+  injectInfiniteQuery,
   injectMutation,
   injectQuery,
   injectQueryClient,
+  keepPreviousData,
 } from '@tanstack/angular-query-experimental';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   AccesoNuevo,
   CambioDePersona,
+  ConsultaDePersonas,
   CuentaDePersona,
   NuevoUsuario,
   Persona,
+  ResumenDePersonas,
 } from '../../core/api/tipos';
 
 /**
@@ -44,6 +48,9 @@ export class PersonaApi {
 
   static readonly CLAVE = ['personas'] as const;
 
+  /** El listado armado en el servidor: cuelga de {@code CLAVE}, y lo recarga cualquier escritura de aquí. */
+  static readonly CLAVE_RESUMEN = [...PersonaApi.CLAVE, 'resumen'] as const;
+
   static claveDetalle(id: string) {
     return [...PersonaApi.CLAVE, id] as const;
   }
@@ -55,6 +62,41 @@ export class PersonaApi {
       queryFn: () => firstValueFrom(this.http.get<Persona[]>(this.url)),
       enabled: habilitada ? habilitada() : true,
     }));
+  }
+
+  /**
+   * El listado de personas, de quince en quince, buscado y filtrado en el servidor (2026-12-04).
+   *
+   * <p>Una consulta infinita: cada página se pide al llegar al final de la anterior, y otra búsqueda u
+   * otro filtro empiezan otra lista. Mientras llega la primera página de otra búsqueda se queda la
+   * anterior.
+   */
+  resumen(consulta: Signal<ConsultaDePersonas>) {
+    return injectInfiniteQuery(() => {
+      const { q, tipos, tamano } = consulta();
+      const filtros: Record<string, string | number | readonly string[]> = { tamano };
+      if (q) filtros['q'] = q;
+      if (tipos.length) filtros['tipo'] = [...tipos].sort();
+
+      return {
+        queryKey: [...PersonaApi.CLAVE_RESUMEN, filtros],
+        queryFn: ({ pageParam }: { pageParam: number }) =>
+          firstValueFrom(
+            this.http.get<ResumenDePersonas>(`${this.url}/overview`, {
+              params: { ...filtros, pagina: pageParam },
+            }),
+          ),
+        initialPageParam: 0,
+        // La siguiente, mientras queden: la última página dice cuántas hay en total.
+        getNextPageParam: (ultima: ResumenDePersonas) => {
+          const pagina = ultima.pagina ?? 0;
+          return (pagina + 1) * (ultima.tamano ?? tamano) < (ultima.total ?? 0)
+            ? pagina + 1
+            : undefined;
+        },
+        placeholderData: keepPreviousData,
+      };
+    });
   }
 
   /**

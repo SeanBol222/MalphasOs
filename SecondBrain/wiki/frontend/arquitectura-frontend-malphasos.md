@@ -4,7 +4,7 @@ description: Como se construye el frontend de MalphasOS -Angular, por modulo de 
 tags: [frontend, arquitectura, angular, "describe:malphasos"]
 source: Documentation/FrontendDesign/DeclaracionDeDisenoFrontend.tex
 estado: estable
-updated: 2026-11-08
+updated: 2026-12-04
 ---
 
 # Arquitectura del frontend de MalphasOS
@@ -372,6 +372,17 @@ que es de donde salió —hay prueba, y quitar esa línea la tumba—. En escrit
 oscurece el contenido, no la barra; en un teléfono ocupa la pantalla sobre el menú abierto y «Volver al
 menú» la cierra. La consulta de la ficha la comparten el armazón —para el rol bajo el nombre— y la
 ventana, por clave. Sustituye a la página «Mi firma». Ver [[decisiones-tecnicas-malphasos]].
+
+## Listas largas: se pinta por tandas (2026-12-04)
+
+La lista de órdenes llegó a 2811 filas con la carga real y pintarlas todas era lo que se notaba. **Se pinta de 15 en
+15** con la directiva común `appAlLlegar` (`shared/al-llegar/`): se pone en el botón «Ver más» del final y avisa
+cuando está a punto de entrar en pantalla. El botón se queda, para el teclado y donde no hay
+`IntersectionObserver` —incluido el entorno de pruebas, que se recorre pulsándolo—. **Los datos llegan enteros**:
+filtros, cuentas y orden siguen sobre todas, y lo que se reparte es el dibujo. La tanda vuelve a la primera con
+`linkedSignal` cuando cambia lo que la define —filtro, búsqueda, orden—, no cuando los datos se refrescan por
+detrás. Y un listado no cruza nombres con otras listas si el servidor puede mandarlos: cada orden trae ya los de
+su cliente y su sede. Ver [[decisiones-tecnicas-malphasos]].
 
 ## Por dónde se empieza
 

@@ -102,7 +102,7 @@ describe('Catálogo de equipos', () => {
     ).toBe('Modelos');
   });
 
-  it('cada pestaña dice cuántas vigentes hay de su pieza, sin las retiradas', async () => {
+  it('cada pestaña dice cuántas vigentes hay de su pieza, con una sola petición de siete números (2026-12-04)', async () => {
     TestBed.configureTestingModule({
       providers: [
         ...proveerApiSimulado(),
@@ -116,14 +116,23 @@ describe('Catálogo de equipos', () => {
     await harness.navigateByUrl('/catalogo/marcas');
     harness.detectChanges();
     await asentar(harness.fixture);
+
+    // La cabecera ya no pide las listas: solo la pieza abierta pide la suya.
+    expect(http.match((r) => r.url.endsWith('/models') || r.url.endsWith('/equipments'))).toEqual(
+      [],
+    );
     http
-      .match((r) => r.url.endsWith('/brands'))
+      .match((r) => r.url.endsWith('/catalog/counts'))
       .forEach((p) =>
-        p.flush([
-          { id: 'm1', estadoActivo: true },
-          { id: 'm2', estadoActivo: true },
-          { id: 'm3', estadoActivo: false },
-        ]),
+        p.flush({
+          tipos: 247,
+          marcas: 534,
+          fabricantes: 530,
+          equipos: 880,
+          modelos: 1442,
+          protocolos: 452,
+          patrones: 15,
+        }),
       );
     http.match(() => true).forEach((peticion) => peticion.flush([]));
     await asentar(harness.fixture);
@@ -132,7 +141,7 @@ describe('Catálogo de equipos', () => {
       a.querySelector('span')?.textContent?.trim(),
     );
 
-    expect(cifras).toEqual(['0', '2', '0', '0', '0', '0', '0']);
+    expect(cifras).toEqual(['247', '534', '530', '880', '1442', '452', '15']);
   });
 
   it('desde una pieza se salta a otra sin volver al menú', async () => {

@@ -402,7 +402,7 @@ export interface components {
             timestamp?: string;
         };
         WorkOrderResponse: {
-            /** @description Lo que la orden era al ejecutarse (V49). Nulo mientras no se ha ejecutado */
+            /** @description Lo que la orden era al ejecutarse (V49). Nulo mientras no se ha ejecutado, y siempre en los listados: solo lo trae la ficha de una orden (2026-12-04) */
             documento?: components["schemas"]["WorkOrderDocumentResponse"];
             /** @description El documento se compuso despues de ejecutarla, con los datos de ese dia */
             documentoTardio?: boolean;
@@ -410,6 +410,11 @@ export interface components {
             estadoActivo?: boolean;
             /** @enum {string} */
             estadoEjecucion?: "CREADA" | "EN_EJECUCION" | "EJECUTADA";
+            /**
+             * Format: date
+             * @description El dia en que se ejecuto, en la zona de la empresa: lo dice el documento congelado. Nula mientras no se ha ejecutado y en las congeladas tarde
+             */
+            fechaEjecucion?: string;
             /** Format: date */
             fechaMantenimiento?: string;
             /** @description Un correctivo en garantia */
@@ -430,8 +435,12 @@ export interface components {
              * @description El supervisor del cliente que responde por la orden y la aprueba (V63); nulo si el cliente no tiene o aun no se ha escogido entre varios
              */
             idSupervisor?: string;
+            /** @description La razon social del cliente, para que un listado la pinte sin pedir los clientes (2026-12-04) */
+            nombreCliente?: string;
             /** @description El nombre del ingeniero, para que quien lee la orden lo nombre sin leer personas (2026-11-02); nulo sin ingeniero */
             nombreIngeniero?: string;
+            /** @description El nombre de la sede, para que un listado lo pinte sin pedir cada sede (2026-12-04) */
+            nombreSede?: string;
             /** @description Su nombre; nulo sin supervisor */
             nombreSupervisor?: string;
             /**

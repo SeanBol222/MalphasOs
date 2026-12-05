@@ -19,10 +19,11 @@ import { CatalogoApi } from '../catalogo-api';
  * <p>Entrar en {@code /catalogo} redirige a la primera, porque una pagina que solo tiene un menu no es
  * una pagina.
  *
- * <p><b>Desde el rediseño del 2026-10-11 cada pestaña dice cuántos hay</b> —la maqueta «A-Catalogo»—,
- * y para eso esta pantalla pide las seis listas. No es una consulta de más: son las mismas claves que
- * cada pieza pide al abrirse, de modo que la pieza encuentra su lista ya en caché. Se cuentan solo las
- * vigentes: lo retirado no está en el catálogo de hoy.
+ * <p><b>Desde el rediseño del 2026-10-11 cada pestaña dice cuántos hay</b> —la maqueta «A-Catalogo»—.
+ * Se cuentan solo las vigentes: lo retirado no está en el catálogo de hoy. Hasta el 2026-12-04 esta
+ * pantalla pedía las siete listas enteras —unos 1,7 MB, con los 1442 modelos— para contarlas aquí, con
+ * el argumento de que cada pieza las encontraba luego en caché; desde ese día los cuenta el servidor,
+ * {@code GET /catalog/counts}, en una petición de siete números, y cada pieza pide solo lo suyo.
  */
 @Component({
   selector: 'app-catalogo',
@@ -35,26 +36,17 @@ export class Catalogo {
   protected readonly piezas =
     NAVEGACION.find((entrada) => entrada.ruta === 'catalogo')?.hijos ?? [];
 
-  private readonly api = inject(CatalogoApi);
-  private readonly listas = {
-    tipos: this.api.listarTipos(),
-    marcas: this.api.listarMarcas(),
-    fabricantes: this.api.listarFabricantes(),
-    equipos: this.api.listarEquipos(),
-    modelos: this.api.listarModelos(),
-    protocolos: this.api.listarProtocolos(),
-    patrones: this.api.listarPatrones(),
-  } as const;
+  private readonly conteos = inject(CatalogoApi).conteos();
 
-  /** Cuántas vigentes hay de cada pieza, por su ruta. Vacío mientras la lista no ha llegado. */
-  protected readonly cuantos = computed(
-    () =>
-      Object.fromEntries(
-        Object.entries(this.listas).map(([ruta, consulta]) => {
-          const datos = consulta.data() as readonly { estadoActivo?: boolean }[] | undefined;
+  /** Cuántas vigentes hay de cada pieza, por su ruta. Vacío mientras los conteos no han llegado. */
+  protected readonly cuantos = computed(() => {
+    const conteos = this.conteos.data() as Record<string, number | undefined> | undefined;
 
-          return [ruta, datos ? String(datos.filter((d) => d.estadoActivo).length) : ''];
-        }),
-      ) as Record<string, string>,
-  );
+    return Object.fromEntries(
+      this.piezas.map((pieza) => [
+        pieza.ruta,
+        conteos?.[pieza.ruta] === undefined ? '' : String(conteos[pieza.ruta]),
+      ]),
+    ) as Record<string, string>;
+  });
 }

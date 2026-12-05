@@ -58,6 +58,7 @@ class WorkOrderRestAdapterTest {
 
     @MockitoBean private WorkOrderServicePort workOrderServicePort;
     @MockitoBean private com.malphasos.malphasos.person.application.ports.input.PersonCommunicationPort personCommunicationPort;
+    @MockitoBean private com.malphasos.malphasos.client.application.ports.input.HeadquarterLocationPort headquarterLocationPort;
 
     private static WorkOrder unaOrden() {
         return WorkOrder.schedule(CLIENTE, SEDE, LocalDate.now().plusDays(1),
@@ -469,5 +470,63 @@ class WorkOrderRestAdapterTest {
         verify(personCommunicationPort, org.mockito.Mockito.times(2)).namesOf(pedidos.capture());
         org.assertj.core.api.Assertions.assertThat(pedidos.getAllValues())
                 .allSatisfy(ids -> org.assertj.core.api.Assertions.assertThat(ids).containsExactly(ingeniero));
+    }
+
+    /** Una orden ejecutada el 28 de octubre, con su documento congelado. */
+    private static WorkOrder unaEjecutada() {
+        WorkOrder orden = unaOrden();
+        orden.assignTo(UUID.randomUUID());
+        orden.start(1);
+        orden.execute(new com.malphasos.malphasos.workorder.domain.workOrder.WorkOrderDocument(
+                com.malphasos.malphasos.workorder.domain.workOrder.WorkOrderDocument.VERSION, orden.numero(),
+                "PREVENTIVO", false, "TRIMESTRAL", LocalDate.of(2026, 10, 27), LocalDate.of(2026, 10, 28),
+                new com.malphasos.malphasos.workorder.domain.workOrder.WorkOrderDocument.Cliente("Hospital", "900"),
+                new com.malphasos.malphasos.workorder.domain.workOrder.WorkOrderDocument.Sede(
+                        "Norte", "Calle 1 # 2 - 3", "Bogota"),
+                "Ana Perez", List.of()));
+        return orden;
+    }
+
+    @Test
+    @DisplayName("un listado no lleva el documento, si su fecha de ejecucion y los nombres de cliente y sede (2026-12-04)")
+    void elListadoSinDocumento() throws Exception {
+        // La lista de ordenes descargaba los 2809 documentos congelados sin pintar ninguno, y pedia cada sede
+        // por separado para nombrarla.
+        WorkOrder ejecutada = unaEjecutada();
+        WorkOrder creada = unaOrden();
+        when(workOrderServicePort.findAll(ReadScope.unrestricted())).thenReturn(List.of(ejecutada, creada));
+        when(headquarterLocationPort.locate(any())).thenReturn(java.util.Map.of(SEDE,
+                new com.malphasos.malphasos.client.application.model.HeadquarterLocation(
+                        SEDE, "Sede Norte", CLIENTE, "Clinica del Norte")));
+
+        mockMvc.perform(get("/v1/api/work-orders"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].documento").isEmpty())
+                .andExpect(jsonPath("$[0].fechaEjecucion").value("2026-10-28"))
+                .andExpect(jsonPath("$[0].nombreCliente").value("Clinica del Norte"))
+                .andExpect(jsonPath("$[0].nombreSede").value("Sede Norte"))
+                .andExpect(jsonPath("$[1].fechaEjecucion").isEmpty())
+                .andExpect(jsonPath("$[1].nombreSede").value("Sede Norte"));
+
+        // Las sedes de todas las ordenes, una vez cada una y en una sola consulta.
+        ArgumentCaptor<java.util.Collection<UUID>> pedidas = ArgumentCaptor.forClass(java.util.Collection.class);
+        verify(headquarterLocationPort, org.mockito.Mockito.times(1)).locate(pedidas.capture());
+        assertThat(pedidas.getValue()).containsExactly(SEDE);
+    }
+
+    @Test
+    @DisplayName("la ficha de una orden si lleva su documento, ademas de los nombres (2026-12-04)")
+    void laFichaConDocumento() throws Exception {
+        WorkOrder ejecutada = unaEjecutada();
+        when(workOrderServicePort.findById(ejecutada.getId(), ReadScope.unrestricted())).thenReturn(ejecutada);
+        when(headquarterLocationPort.locate(any())).thenReturn(java.util.Map.of(SEDE,
+                new com.malphasos.malphasos.client.application.model.HeadquarterLocation(
+                        SEDE, "Sede Norte", CLIENTE, "Clinica del Norte")));
+
+        mockMvc.perform(get("/v1/api/work-orders/" + ejecutada.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.documento.sede.nombre").value("Norte"))
+                .andExpect(jsonPath("$.fechaEjecucion").value("2026-10-28"))
+                .andExpect(jsonPath("$.nombreSede").value("Sede Norte"));
     }
 }

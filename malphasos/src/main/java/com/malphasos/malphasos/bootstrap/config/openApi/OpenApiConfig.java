@@ -114,7 +114,9 @@ public class OpenApiConfig {
                         // /equipment-types/**, que ya estaba.
                         API + "/protocols/**",
                         // Los equipos patrón, del 2026-10-14.
-                        API + "/reference-standards/**")
+                        API + "/reference-standards/**",
+                        // Los conteos de las pestañas del catálogo, del 2026-12-04.
+                        API + "/catalog/**")
                 .build();
     }
 

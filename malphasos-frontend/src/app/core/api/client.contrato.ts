@@ -22,6 +22,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/api/clients/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los clientes, con sus sedes, ciudades, equipos y ultimo servicio
+         * @description Busca en la razon social, la sigla y el documento sin distinguir mayusculas ni tildes. Ordenados por razon social.
+         */
+        get: operations["list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/api/clients/{idCliente}/headquarters": {
         parameters: {
             query?: never;
@@ -375,6 +395,68 @@ export interface components {
             /** Format: date-time */
             timestamp?: string;
         };
+        /** @description Una pagina del listado de clientes, con lo que tiene cada uno */
+        ClientOverviewResponse: {
+            filas?: components["schemas"]["ClientOverviewRow"][];
+            /**
+             * Format: int32
+             * @description La pagina, empezando en cero
+             */
+            pagina?: number;
+            /** Format: int32 */
+            tamano?: number;
+            /**
+             * Format: int64
+             * @description Cuantos clientes cumplen la busqueda, no cuantos trae esta pagina
+             */
+            total?: number;
+            /** @description De todos los clientes activos que se pueden ver: no cambia con la busqueda */
+            totales?: components["schemas"]["ClientOverviewTotals"];
+        };
+        ClientOverviewRow: {
+            /** @description Las ciudades de sus sedes abiertas, por nombre y sin repetir */
+            ciudades?: string[];
+            documento?: string;
+            /**
+             * Format: int64
+             * @description Sus equipos en servicio; nulo sin equipment.read
+             */
+            equipos?: number;
+            estadoActivo?: boolean;
+            /** Format: uuid */
+            id?: string;
+            razonSocial?: string;
+            /**
+             * Format: int64
+             * @description Sus sedes abiertas
+             */
+            sedes?: number;
+            sigla?: string;
+            /** @enum {string} */
+            tipoIdentificacion?: "NIT_JURIDICO" | "NIT_NATURAL" | "CC" | "CE";
+            /**
+             * Format: date-time
+             * @description El ultimo servicio de alguno de sus equipos; nulo si no hay, o sin equipment.read
+             */
+            ultimoServicio?: string;
+        };
+        ClientOverviewTotals: {
+            /**
+             * Format: int64
+             * @description Clientes activos
+             */
+            clientes?: number;
+            /**
+             * Format: int64
+             * @description Sus equipos en servicio; nulo sin equipment.read
+             */
+            equipos?: number;
+            /**
+             * Format: int64
+             * @description Sus sedes abiertas
+             */
+            sedes?: number;
+        };
         ClientResponse: {
             correos?: components["schemas"]["ContactResponse"][];
             documento?: string;
@@ -612,6 +694,51 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ClientErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: {
+                /** @description Texto a buscar */
+                q?: string;
+                /** @description true para listar los retirados */
+                retirados?: boolean;
+                pagina?: number;
+                tamano?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClientOverviewResponse"];
                 };
             };
             /** @description Conflict */

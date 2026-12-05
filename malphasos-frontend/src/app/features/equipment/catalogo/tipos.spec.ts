@@ -1,28 +1,22 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpTestingController } from '@angular/common/http/testing';
+import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
-import { asentar, atenderRefresco, responderA } from '../../../../testing/pantalla';
+import { asentar, responderA } from '../../../../testing/pantalla';
 import {
   ID_MMHG,
   ID_PRESION,
-  ID_EQUIPO,
   ID_TIPO,
-  EQUIPOS,
   MAGNITUDES,
-  MODELOS,
   TIPOS,
   UNIDADES,
-  URL_EQUIPOS,
   URL_MAGNITUDES,
-  URL_MODELOS,
-  URL_PROTOCOLOS,
   URL_TIPOS,
   URL_UNIDADES_DE,
   buscarConLaLupa,
 } from '../../../../testing/catalogo';
-import { TiposDeEquipo } from './tipos';
+import { ESPERA_DEL_BUSCADOR_MS, TAMANO_DE_TANDA, TiposDeEquipo } from './tipos';
 
 describe('Tipos de equipo', () => {
   let fixture: ComponentFixture<TiposDeEquipo>;
@@ -43,33 +37,62 @@ describe('Tipos de equipo', () => {
   const raiz = () => fixture.nativeElement as HTMLElement;
   const texto = () => raiz().textContent ?? '';
 
-  /** Los protocolos de cada tipo, como los da el servidor: el tipo de prueba tiene dos. */
-  const POR_TIPO = [
-    {
-      idTipoEquipo: ID_TIPO,
-      protocolos: [
-        { idProtocolo: 'pr1', nombre: 'Limpieza y desinfección', prioridad: 1 },
-        { idProtocolo: 'pr2', nombre: 'Verificación eléctrica', prioridad: 2 },
-      ],
-    },
-  ];
+  const URL_RESUMEN = `${URL_TIPOS}/overview`;
+  const delResumen = (peticion: { url: string }) => peticion.url === URL_RESUMEN;
 
-  async function abrir(
-    datos: { tipos?: object; modelos?: object; porTipo?: object } = {},
-  ): Promise<void> {
-    fixture.detectChanges();
-    await responderA(fixture, http, URL_TIPOS, datos.tipos ?? TIPOS);
-    await responderA(fixture, http, URL_MODELOS, datos.modelos ?? MODELOS);
-    await responderA(fixture, http, URL_EQUIPOS, EQUIPOS);
-    await responderA(fixture, http, `${URL_PROTOCOLOS}/by-type`, datos.porTipo ?? POR_TIPO);
+  /** Una fila del listado como la arma el servidor: el tipo de prueba tiene dos pasos y un modelo. */
+  const fila = (tipo: object = TIPOS[0], extra: object = {}) => ({
+    tipo,
+    modelos: 1,
+    pasos: 2,
+    primerPaso: 'Limpieza y desinfección',
+    ...extra,
+  });
+
+  const pagina = (filas: object[] = [fila()], total = filas.length, numero = 0) => ({
+    filas,
+    total,
+    pagina: numero,
+    tamano: TAMANO_DE_TANDA,
+  });
+
+  /** Una tanda llena de tipos con identificadores propios, desde el número dado. */
+  const tanda = (desde: number, cuantos = TAMANO_DE_TANDA) =>
+    Array.from({ length: cuantos }, (_, i) =>
+      fila({ ...TIPOS[0], id: `t-${desde + i}`, nombre: `Tipo ${desde + i}` }),
+    );
+
+  /** Responde la consulta del listado que esté pendiente y devuelve sus parámetros. */
+  async function responder(cuerpo: object = pagina()): Promise<Record<string, string>> {
+    let peticion: TestRequest | undefined;
+    for (let intento = 0; intento < 20 && !peticion; intento += 1) {
+      fixture.detectChanges();
+      peticion = http.match(delResumen).at(-1);
+      if (!peticion) {
+        await new Promise((r) => setTimeout(r));
+      }
+    }
+    if (!peticion) {
+      throw new Error('La pantalla no pidió el listado');
+    }
+    const parametros = Object.fromEntries(
+      peticion.request.params.keys().map((clave) => [clave, peticion!.request.params.get(clave)!]),
+    );
+    peticion.flush(cuerpo);
+    await asentar(fixture);
+
+    return parametros;
   }
 
-  /** Lo que una escritura del catálogo vuelve a pedir: todo cuelga de la misma clave. */
+  async function abrir(cuerpo: object = pagina()): Promise<Record<string, string>> {
+    fixture.detectChanges();
+    return responder(cuerpo);
+  }
+
+  /** Lo que una escritura del catálogo vuelve a pedir: el listado cuelga de la clave de los tipos. */
   async function atenderRecargas(): Promise<void> {
-    await atenderRefresco(fixture, http, URL_TIPOS, TIPOS);
-    await atenderRefresco(fixture, http, URL_MODELOS, MODELOS);
-    await atenderRefresco(fixture, http, URL_EQUIPOS, EQUIPOS);
-    await atenderRefresco(fixture, http, `${URL_PROTOCOLOS}/by-type`, POR_TIPO);
+    http.match(delResumen).forEach((peticion) => peticion.flush(pagina()));
+    await asentar(fixture);
   }
 
   const celdas = () =>
@@ -191,7 +214,7 @@ describe('Tipos de equipo', () => {
     const conTolerancia = [
       { ...TIPOS[0], verificaciones: [{ ...TIPOS[0].verificaciones[0], tolerancia: 0.5 }] },
     ];
-    await abrir({ tipos: conTolerancia });
+    await abrir(pagina([fila(conTolerancia[0])]));
 
     expect(texto()).toContain('Presión (mmHg, ±0,5)');
 
@@ -223,30 +246,27 @@ describe('Tipos de equipo', () => {
     await atenderRecargas();
   });
 
+  it('pide una sola cosa, el listado armado por el servidor, de quince en quince (2026-12-04)', async () => {
+    // Ni los tipos enteros, ni los modelos, ni los equipos del catálogo, ni los protocolos con su
+    // texto: http.verify() delataría cualquier otra petición.
+    expect(await abrir()).toEqual({ tamano: '15', orden: 'asc', pagina: '0' });
+  });
+
   it('dice cuántos pasos tiene su protocolo y cuál va primero, y cuántos modelos vigentes tiene', async () => {
-    await abrir({
-      modelos: [
-        ...MODELOS,
-        { id: 'mo2', nombre: 'Otro', idEquipo: ID_EQUIPO, estadoActivo: true },
-        // Retirado: no cuenta.
-        { id: 'mo3', nombre: 'Viejo', idEquipo: ID_EQUIPO, estadoActivo: false },
-        // De un equipo que no es de este tipo: tampoco.
-        { id: 'mo4', nombre: 'Ajeno', idEquipo: 'otro-equipo', estadoActivo: true },
-      ],
-    });
+    await abrir(pagina([fila(TIPOS[0], { modelos: 2 })]));
 
     expect(celdas().slice(2, 4)).toEqual(['2 pasos 1. Limpieza y desinfección', '2']);
   });
 
   it('un tipo sin protocolo lo dice, y dice qué pasa entonces', async () => {
-    await abrir({ porTipo: [] });
+    await abrir(pagina([fila(TIPOS[0], { pasos: 0, primerPaso: undefined })]));
 
     expect(celdas()[2]).toBe('Sin protocolo Los preventivos se llenan con texto libre');
   });
 
   it('un tipo sin verificaciones lo dice, en vez de dejar el hueco en blanco', async () => {
     // Antes se decia con «Sin definir» a partir de una modalidad nula. Ahora es la ausencia de filas.
-    await abrir({ tipos: [{ ...TIPOS[0], verificaciones: [], verificable: false }] });
+    await abrir(pagina([fila({ ...TIPOS[0], verificaciones: [], verificable: false })]));
 
     expect(texto()).toContain('Sin verificación');
   });
@@ -260,81 +280,142 @@ describe('Tipos de equipo', () => {
     expect(enlaces).toContain(`/catalogo/tipos/${ID_TIPO}/editar`);
   });
 
-  describe('el buscador', () => {
-    const TRES_TIPOS = [
-      TIPOS[0],
-      {
-        ...TIPOS[0],
-        id: 't2',
-        nombre: 'Termohigrómetro',
-        tecnologiaPredominante: 'Electrónica',
-        verificaciones: [{ ...TIPOS[0].verificaciones[0], magnitud: 'Temperatura' }],
-      },
-      {
-        ...TIPOS[0],
-        id: 't3',
-        nombre: 'Báscula',
-        tecnologiaPredominante: 'Mecánica',
-        verificaciones: [{ ...TIPOS[0].verificaciones[0], magnitud: 'Masa' }],
-      },
-    ];
+  it('sin ningún tipo registrado lo dice, en vez de una tabla vacía', async () => {
+    await abrir(pagina([], 0));
 
+    expect(texto()).toContain('Todavía no hay tipos de equipo registrados.');
+  });
+
+  describe('el buscador', () => {
     const nombres = () =>
       [...raiz().querySelectorAll('tr[data-tipo] td:first-child span:first-child')].map((s) =>
         s.textContent!.trim(),
       );
 
-    const buscar = (valor: string) => buscarConLaLupa(fixture, 'filtroTipos', valor);
+    /** Escribe en la lupa y deja pasar la espera del buscador. */
+    async function buscar(valor: string): Promise<void> {
+      await buscarConLaLupa(fixture, 'filtroTipos', valor);
+      await new Promise((r) => setTimeout(r, ESPERA_DEL_BUSCADOR_MS + 50));
+    }
 
-    beforeEach(() => abrir({ tipos: TRES_TIPOS }));
+    it('espera a que se deje de escribir y manda el texto al servidor', async () => {
+      await abrir();
 
-    it('sin buscar ensena todos, en orden alfabetico', () => {
-      expect(nombres()).toEqual(['Báscula', 'Tensiómetro', 'Termohigrómetro']);
-    });
+      await buscar(' temperatura ');
+      const parametros = await responder(
+        pagina([fila({ ...TIPOS[0], id: 't2', nombre: 'Termohigrómetro' })]),
+      );
 
-    it('encuentra por el nombre sin tildes ni mayusculas', async () => {
-      await buscar('TERMOHIGROMETRO');
-
+      expect(parametros['q']).toBe('temperatura');
+      expect(parametros['pagina']).toBe('0');
       expect(nombres()).toEqual(['Termohigrómetro']);
     });
 
-    it('encuentra por la tecnologia y por lo que se le mide', async () => {
-      await buscar('mecanica');
-      expect(nombres()).toEqual(['Báscula']);
+    it('escribir letra a letra hace una sola petición, la del texto entero', async () => {
+      await abrir();
 
-      await buscar('temperatura');
-      expect(nombres()).toEqual(['Termohigrómetro']);
+      await buscarConLaLupa(fixture, 'filtroTipos', 't');
+      await buscarConLaLupa(fixture, 'filtroTipos', 'te');
+      await buscarConLaLupa(fixture, 'filtroTipos', 'ter');
+      await new Promise((r) => setTimeout(r, ESPERA_DEL_BUSCADOR_MS + 50));
+      fixture.detectChanges();
+
+      const pedidas = http.match(delResumen);
+      expect(pedidas.map((p) => p.request.params.get('q'))).toEqual(['ter']);
+      pedidas.forEach((p) => p.flush(pagina()));
     });
 
     it('si nada coincide, lo dice con lo buscado', async () => {
+      await abrir();
+
       await buscar('desfibrilador');
+      await responder(pagina([], 0));
 
       expect(nombres()).toEqual([]);
       expect(texto()).toContain('Ningún tipo coincide con «desfibrilador»');
     });
-    it('la cabecera invierte el orden, y otra pulsacion lo devuelve de la A a la Z', async () => {
+
+    it('la cabecera pide el orden inverso al servidor, y otra pulsación lo devuelve de la A a la Z', async () => {
+      await abrir();
       const cabecera = () => raiz().querySelector<HTMLElement>('th[aria-sort]')!;
-      const ordenar = async () => {
-        raiz().querySelector<HTMLButtonElement>('[data-ordenar]')!.click();
-        await asentar(fixture);
-      };
+      const ordenar = () => raiz().querySelector<HTMLButtonElement>('[data-ordenar]')!.click();
 
       expect(cabecera().getAttribute('aria-sort')).toBe('ascending');
 
-      await ordenar();
-      expect(nombres()).toEqual(['Termohigrómetro', 'Tensiómetro', 'Báscula']);
+      ordenar();
+      expect((await responder())['orden']).toBe('desc');
       expect(cabecera().getAttribute('aria-sort')).toBe('descending');
 
-      await ordenar();
-      expect(nombres()).toEqual(['Báscula', 'Tensiómetro', 'Termohigrómetro']);
+      ordenar();
+      // La de la A a la Z ya está en caché: si se vuelve a pedir, es para refrescarla.
+      fixture.detectChanges();
+      await asentar(fixture);
+      http.match(delResumen).forEach((p) => p.flush(pagina()));
+      await asentar(fixture);
       expect(cabecera().getAttribute('aria-sort')).toBe('ascending');
     });
 
     it('el orden elegido se mantiene al buscar', async () => {
+      await abrir();
       raiz().querySelector<HTMLButtonElement>('[data-ordenar]')!.click();
-      await buscar('electronica');
+      await responder();
 
-      expect(nombres()).toEqual(['Termohigrómetro', 'Tensiómetro']);
+      await buscar('electronica');
+      const parametros = await responder();
+
+      expect(parametros).toEqual({ q: 'electronica', orden: 'desc', tamano: '15', pagina: '0' });
+    });
+  });
+
+  describe('Por tandas (2026-12-04)', () => {
+    const verMas = () => raiz().querySelector<HTMLButtonElement>('[data-ver-mas]');
+    const pintadas = () => raiz().querySelector('[data-pintadas]')?.textContent?.trim();
+    const filas = () => raiz().querySelectorAll('tr[data-tipo]');
+
+    it('«Ver más» pide al servidor la tanda siguiente, que se suma a la anterior', async () => {
+      await abrir(pagina(tanda(0), 40));
+      expect(filas()).toHaveLength(15);
+      expect(pintadas()).toBe('15 de 40');
+
+      verMas()!.click();
+      expect((await responder(pagina(tanda(15), 40, 1)))['pagina']).toBe('1');
+      expect(filas()).toHaveLength(30);
+      expect(verMas()!.textContent?.trim()).toBe('Ver 10 más');
+
+      verMas()!.click();
+      await responder(pagina(tanda(30, 10), 40, 2));
+      expect(pintadas()).toBe('40 de 40');
+      expect(verMas()).toBeNull();
+    });
+
+    it('mientras llega una tanda no la pide otra vez', async () => {
+      await abrir(pagina(tanda(0), 40));
+
+      verMas()!.click();
+      fixture.detectChanges();
+      verMas()!.click();
+      fixture.detectChanges();
+
+      expect(http.match(delResumen)).toHaveLength(1);
+    });
+
+    it('una lista que acaba justo al final de una tanda no ofrece una más, vacía', async () => {
+      await abrir(pagina(tanda(0), 15));
+
+      expect(pintadas()).toBe('15 de 15');
+      expect(verMas()).toBeNull();
+    });
+
+    it('cambiar el orden empieza otra lista desde su primera tanda', async () => {
+      await abrir(pagina(tanda(0), 40));
+      verMas()!.click();
+      await responder(pagina(tanda(15), 40, 1));
+
+      raiz().querySelector<HTMLButtonElement>('[data-ordenar]')!.click();
+      const parametros = await responder(pagina(tanda(100), 40));
+
+      expect(parametros['pagina']).toBe('0');
+      expect(filas()).toHaveLength(15);
     });
   });
 

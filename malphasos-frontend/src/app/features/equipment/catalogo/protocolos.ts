@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CatalogoApi } from '../catalogo-api';
@@ -8,6 +15,10 @@ import { mismoNombreQue, normalizar, parecidosA } from './parecidos';
 import { CabeceraDePieza } from './cabecera-de-pieza';
 import { OrdenMovil } from './orden-movil';
 import { ColumnaOrdenable, Sentido, compararEn, invertido } from './columna-ordenable';
+import { AlLlegar } from '../../../shared/al-llegar/al-llegar';
+
+/** Cuántos protocolos se pintan de una vez: los primeros al abrir y otros tantos al bajar (2026-12-04). */
+export const TANDA = 15;
 
 /**
  * El catalogo de protocolos de mantenimiento preventivo (RF-14), del 2026-10-10.
@@ -19,10 +30,15 @@ import { ColumnaOrdenable, Sentido, compararEn, invertido } from './columna-orde
  * <p><b>Crear uno avisa de los parecidos mientras se escribe</b>, igual que el panel dentro del tipo:
  * pedido para que no sea facil repetirlos. Y retirar uno que usan tipos vigentes no se puede; lo dice el
  * servidor, con cuantos, y la pantalla lo muestra tal cual.
+ *
+ * <p><b>Se pinta por tandas de {@link TANDA}</b> (2026-12-04), como Marcas: son 452, cada uno con su
+ * descripción, y se pintaban todos al abrir. La lista sigue llegando entera porque el aviso de parecidos
+ * compara contra todos, y la comparte la lista de protocolos de cada tipo; buscar y ordenar siguen en
+ * memoria, y buscar o invertir el orden vuelve a la primera tanda.
  */
 @Component({
   selector: 'app-protocolos',
-  imports: [ReactiveFormsModule, CabeceraDePieza, ColumnaOrdenable, OrdenMovil],
+  imports: [ReactiveFormsModule, CabeceraDePieza, ColumnaOrdenable, OrdenMovil, AlLlegar],
   templateUrl: './protocolos.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -63,6 +79,25 @@ export class Protocolos {
       })
       .sort((a, b) => compararEn(this.sentido(), a.nombre, b.nombre));
   });
+
+  /** Cuántos se pintan: vuelve a una tanda cuando cambia lo buscado o el orden. */
+  protected readonly cuantosSePintan = linkedSignal({
+    source: () => ({ busqueda: this.busqueda(), sentido: this.sentido() }),
+    computation: () => TANDA,
+  });
+
+  protected readonly pintados = computed(() => this.visibles().slice(0, this.cuantosSePintan()));
+
+  /** Los que quedan por pintar; la siguiente tanda pinta como mucho {@link TANDA}. */
+  protected readonly faltan = computed(() => this.visibles().length - this.pintados().length);
+
+  protected readonly TANDA = TANDA;
+
+  protected verMas(): void {
+    if (this.faltan() > 0) {
+      this.cuantosSePintan.update((cuantos) => cuantos + TANDA);
+    }
+  }
 
   protected invertirOrden(): void {
     this.sentido.update(invertido);

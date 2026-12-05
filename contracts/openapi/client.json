@@ -150,6 +150,103 @@
         },
         "type" : "object"
       },
+      "ClientOverviewResponse" : {
+        "description" : "Una pagina del listado de clientes, con lo que tiene cada uno",
+        "properties" : {
+          "filas" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ClientOverviewRow"
+            },
+            "type" : "array"
+          },
+          "pagina" : {
+            "description" : "La pagina, empezando en cero",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "tamano" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "total" : {
+            "description" : "Cuantos clientes cumplen la busqueda, no cuantos trae esta pagina",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totales" : {
+            "$ref" : "#/components/schemas/ClientOverviewTotals",
+            "description" : "De todos los clientes activos que se pueden ver: no cambia con la busqueda"
+          }
+        },
+        "type" : "object"
+      },
+      "ClientOverviewRow" : {
+        "properties" : {
+          "ciudades" : {
+            "description" : "Las ciudades de sus sedes abiertas, por nombre y sin repetir",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "documento" : {
+            "type" : "string"
+          },
+          "equipos" : {
+            "description" : "Sus equipos en servicio; nulo sin equipment.read",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "estadoActivo" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "razonSocial" : {
+            "type" : "string"
+          },
+          "sedes" : {
+            "description" : "Sus sedes abiertas",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "sigla" : {
+            "type" : "string"
+          },
+          "tipoIdentificacion" : {
+            "enum" : [ "NIT_JURIDICO", "NIT_NATURAL", "CC", "CE" ],
+            "type" : "string"
+          },
+          "ultimoServicio" : {
+            "description" : "El ultimo servicio de alguno de sus equipos; nulo si no hay, o sin equipment.read",
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ClientOverviewTotals" : {
+        "properties" : {
+          "clientes" : {
+            "description" : "Clientes activos",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "equipos" : {
+            "description" : "Sus equipos en servicio; nulo sin equipment.read",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "sedes" : {
+            "description" : "Sus sedes abiertas",
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "ClientResponse" : {
         "properties" : {
           "correos" : {
@@ -636,6 +733,82 @@
         },
         "summary" : "Registrar un cliente",
         "tags" : [ "Client" ]
+      }
+    },
+    "/v1/api/clients/overview" : {
+      "get" : {
+        "description" : "Busca en la razon social, la sigla y el documento sin distinguir mayusculas ni tildes. Ordenados por razon social.",
+        "operationId" : "list",
+        "parameters" : [ {
+          "description" : "Texto a buscar",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "true para listar los retirados",
+          "in" : "query",
+          "name" : "retirados",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "default" : 0,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "tamano",
+          "required" : false,
+          "schema" : {
+            "default" : 15,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClientOverviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Listar los clientes, con sus sedes, ciudades, equipos y ultimo servicio",
+        "tags" : [ "ClientOverview" ]
       }
     },
     "/v1/api/clients/{idCliente}/headquarters" : {
@@ -2439,6 +2612,9 @@
   "tags" : [ {
     "description" : "Gestion de sedes de clientes",
     "name" : "Headquarter"
+  }, {
+    "description" : "Listado de clientes",
+    "name" : "ClientOverview"
   }, {
     "description" : "Gestion de clientes",
     "name" : "Client"

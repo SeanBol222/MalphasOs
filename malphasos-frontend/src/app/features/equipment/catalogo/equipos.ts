@@ -1,13 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { debounceTime, distinctUntilChanged, map } from 'rxjs';
 import { CatalogoApi } from '../catalogo-api';
-import { normalizar } from '../../../core/texto';
 import { CabeceraDePieza } from './cabecera-de-pieza';
 import { OrdenMovil } from './orden-movil';
 import { Buscador, Opcion, opcionesDe } from '../../../shared/buscador/buscador';
-import { ColumnaOrdenable, Sentido, compararEn, invertido } from './columna-ordenable';
+import { ColumnaOrdenable, Sentido, invertido } from './columna-ordenable';
 import { Sesion } from '../../../core/auth/sesion';
 import { traducirError } from '../../../core/errores/traducir';
+import { ConsultaDeEquiposDelCatalogo } from '../../../core/api/tipos';
+import { AlLlegar } from '../../../shared/al-llegar/al-llegar';
+
+/** Cuántos equipos trae cada tanda: los primeros al abrir y otros tantos al bajar (2026-12-04). */
+export const TAMANO_DE_TANDA = 15;
+
+/** Lo que espera el buscador antes de preguntar: una petición por palabra, no por tecla. */
+export const ESPERA_DEL_BUSCADOR_MS = 300;
 
 /**
  * Los equipos del catalogo: la combinacion de un <b>tipo</b> con una <b>marca</b>.
@@ -16,8 +25,11 @@ import { traducirError } from '../../../core/errores/traducir';
  * Welch Allyn» como categoria. La maquina concreta —con su serie— es el equipo de un cliente, y se
  * registra en un area. Esta pantalla lo dice en voz alta para que nadie busque aqui su tensiometro.
  *
- * <p>La respuesta solo trae identificadores, de modo que cada fila se compone cruzando las listas de
- * tipos y marcas. Es la misma ausencia que tenían los encargados: el API no devuelve nombres.
+ * <p>La respuesta solo traía identificadores, de modo que cada fila se componía cruzando las listas de
+ * tipos y marcas: los 247 tipos enteros, con su ficha técnica, para quedarse con el nombre. <b>Desde el
+ * 2026-12-04 los nombres los pone el servidor</b> —{@code GET /equipments/overview}—, que además busca,
+ * ordena y pagina, y la lista se recorre bajando, de {@link TAMANO_DE_TANDA} en {@link TAMANO_DE_TANDA}.
+ * Los tipos y las marcas se piden solo al abrir «Nuevo equipo», que los necesita para sus buscadores.
  */
 /** Una copia de las opciones en orden alfabetico, en castellano. */
 function alfabetico(opciones: readonly Opcion[]): readonly Opcion[] {
@@ -26,7 +38,7 @@ function alfabetico(opciones: readonly Opcion[]): readonly Opcion[] {
 
 @Component({
   selector: 'app-equipos-de-catalogo',
-  imports: [ReactiveFormsModule, CabeceraDePieza, ColumnaOrdenable, OrdenMovil, Buscador],
+  imports: [ReactiveFormsModule, CabeceraDePieza, ColumnaOrdenable, OrdenMovil, Buscador, AlLlegar],
   templateUrl: './equipos.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -34,9 +46,10 @@ export class EquiposDeCatalogo {
   private readonly api = inject(CatalogoApi);
   private readonly sesion = inject(Sesion);
 
-  private readonly equipos = this.api.listarEquipos();
-  protected readonly tipos = this.api.listarTipos();
-  protected readonly marcas = this.api.listarMarcas();
+  /** El alta abierta: solo entonces se piden los tipos y las marcas para sus buscadores. */
+  protected readonly abierto = signal(false);
+  protected readonly tipos = this.api.listarTipos(this.abierto);
+  protected readonly marcas = this.api.listarMarcas(this.abierto);
   protected readonly alta = this.api.crearEquipo();
   protected readonly baja = this.api.retirarEquipo();
 
@@ -47,34 +60,25 @@ export class EquiposDeCatalogo {
 
   private readonly formBuilder = inject(FormBuilder);
 
-  /** El formulario de la combinacion se abre con «Nuevo equipo» y se cierra al combinar o cancelar. */
-  protected readonly abierto = signal(false);
-
   protected readonly formulario = this.formBuilder.nonNullable.group({
     idTipoEquipo: ['', Validators.required],
     idMarca: ['', Validators.required],
   });
 
-  protected readonly cargando = computed(() => this.equipos.isPending());
-
-  /** Cada equipo con su tipo y su marca en palabras, que es lo unico legible de esta lista. */
-  protected readonly filas = computed(() => {
-    const tipos = new Map((this.tipos.data() ?? []).map((t) => [t.id, t.nombre]));
-    const marcas = new Map((this.marcas.data() ?? []).map((m) => [m.id, m.nombre]));
-
-    return (this.equipos.data() ?? []).map((equipo) => ({
-      id: equipo.id!,
-      estadoActivo: equipo.estadoActivo,
-      // Si la pieza no esta en la lista, se dice: un UUID en pantalla no sirve de nada.
-      tipo: tipos.get(equipo.idTipoEquipo!) ?? 'Tipo no disponible',
-      marca: marcas.get(equipo.idMarca!) ?? 'Marca no disponible',
-    }));
-  });
-
   /** Lo escrito en la lupa de la cabecera. */
   protected readonly busqueda = signal('');
 
-  /** El sentido del orden por tipo —y dentro de cada tipo, por marca—: de la A a la Z por defecto. */
+  /** Lo buscado, cuando se deja de escribir: una petición por palabra, no por tecla. */
+  private readonly buscado = toSignal(
+    toObservable(this.busqueda).pipe(
+      debounceTime(ESPERA_DEL_BUSCADOR_MS),
+      map((valor) => valor.trim()),
+      distinctUntilChanged(),
+    ),
+    { initialValue: '' },
+  );
+
+  /** El sentido del orden por tipo, y dentro del tipo por marca: de la A a la Z por defecto. */
   protected readonly sentido = signal<Sentido>('asc');
 
   protected invertirOrden(): void {
@@ -82,32 +86,53 @@ export class EquiposDeCatalogo {
   }
 
   /**
-   * Las filas que casan con lo buscado, sin tildes ni mayusculas, y en orden alfabetico por tipo y
-   * marca. Cada palabra puede caer en el tipo o en la marca: «tensiometro welch» encuentra la
-   * combinacion aunque ninguna de las dos piezas contenga la frase entera.
+   * Los equipos, de {@link TAMANO_DE_TANDA} en {@link TAMANO_DE_TANDA}, con los nombres de su tipo y su
+   * marca, buscados y ordenados en el servidor (2026-12-04). Cada palabra puede caer en el tipo o en la
+   * marca.
    */
-  protected readonly visibles = computed(() => {
-    const palabras = normalizar(this.busqueda()).split(' ').filter(Boolean);
+  private readonly consulta = computed<ConsultaDeEquiposDelCatalogo>(() => ({
+    q: this.buscado() || undefined,
+    orden: this.sentido(),
+    tamano: TAMANO_DE_TANDA,
+  }));
 
-    return this.filas()
-      .filter((fila) => {
-        const texto = normalizar(`${fila.tipo} ${fila.marca}`);
+  protected readonly listado = this.api.resumenDeEquipos(this.consulta);
 
-        return palabras.every((palabra) => texto.includes(palabra));
-      })
-      .sort(
-        (a, b) =>
-          compararEn(this.sentido(), a.tipo, b.tipo) ||
-          compararEn(this.sentido(), a.marca, b.marca),
-      );
-  });
+  private readonly ultima = computed(() => this.listado.data()?.pages.at(-1));
 
-  /** Solo se ofrecen piezas activas: el backend rechaza una referencia retirada. */
+  protected readonly cargando = computed(() => this.listado.isPending());
+
+  /** Las tandas traídas, una detrás de otra. */
+  protected readonly filas = computed(() =>
+    (this.listado.data()?.pages ?? [])
+      .flatMap((pagina) => pagina.filas ?? [])
+      .map((equipo) => ({
+        id: equipo.id!,
+        estadoActivo: !!equipo.estadoActivo,
+        tipo: equipo.tipo ?? '',
+        marca: equipo.marca ?? '',
+      })),
+  );
+  protected readonly total = computed(() => this.ultima()?.total ?? 0);
+
+  /** «30 de 880»: cuántos hay a la vista. */
+  protected readonly rango = computed(() => `${this.filas().length} de ${this.total()}`);
+  protected readonly faltan = computed(() => Math.max(this.total() - this.filas().length, 0));
+  protected readonly TAMANO_DE_TANDA = TAMANO_DE_TANDA;
+
+  /** Sin buscar y sin ningún equipo: no es que la búsqueda no encuentre, es que no hay. */
+  protected readonly sinEquipos = computed(() => !this.buscado() && this.ultima()?.total === 0);
+
   /**
-   * Tipo y marca se escriben y se eligen de lo que casa, o se recorren enteros al abrir el campo
-   * (2026-11-20, pedido por el usuario), como en el alta de un modelo: con cientos, un desplegable
-   * obligaba a recorrerlo. En orden alfabetico.
+   * La tanda siguiente, si queda alguna. El aviso de llegar al final puede repetirse antes de que la
+   * consulta diga que ya está pidiendo: {@code cancelRefetch: false} hace que las repetidas no hagan nada.
    */
+  protected verMas(): void {
+    if (this.listado.hasNextPage()) {
+      void this.listado.fetchNextPage({ cancelRefetch: false });
+    }
+  }
+
   protected readonly opcionesDeTipo = computed(() => alfabetico(opcionesDe(this.tiposActivos())));
   protected readonly opcionesDeMarca = computed(() => alfabetico(opcionesDe(this.marcasActivas())));
 
@@ -119,10 +144,10 @@ export class EquiposDeCatalogo {
   );
 
   protected readonly hayError = computed(
-    () => this.equipos.isError() || this.alta.isError() || this.baja.isError(),
+    () => this.listado.isError() || this.alta.isError() || this.baja.isError(),
   );
   protected readonly mensajeDeError = computed(() =>
-    traducirError(this.equipos.error() ?? this.alta.error() ?? this.baja.error()),
+    traducirError(this.listado.error() ?? this.alta.error() ?? this.baja.error()),
   );
 
   protected agregar(): void {

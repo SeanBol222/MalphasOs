@@ -5,13 +5,11 @@ import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, responderA } from '../../../../testing/pantalla';
 import {
-  CLIENTES,
   ID_CLIENTE,
   ID_INGENIERO,
   ID_SEDE,
   orden,
   PERSONAS,
-  SEDE,
   URL_CLIENTES,
   URL_ORDENES,
   URL_PERSONAS,
@@ -57,11 +55,8 @@ describe('Listado de órdenes de trabajo', () => {
   async function abrir(ordenes: object[], avance: object[] = []): Promise<void> {
     fixture.detectChanges();
     await responderA(fixture, http, URL_ORDENES, ordenes);
-    http.match(URL_CLIENTES).forEach((p) => p.flush(CLIENTES));
     http.match(URL_PERSONAS).forEach((p) => p.flush(PERSONAS));
     http.match(URL_AVANCE).forEach((p) => p.flush(avance));
-    await asentar(fixture);
-    http.match(urlSede(ID_SEDE)).forEach((p) => p.flush(SEDE));
     await asentar(fixture);
   }
 
@@ -218,13 +213,14 @@ describe('Listado de órdenes de trabajo', () => {
     fixture.detectChanges();
     await responderA(fixture, http, URL_ORDENES, [
       orden({ id: 'o1', fechaMantenimiento: '2026-10-01', idIngeniero: ID_INGENIERO }),
-      orden({ id: 'o2', fechaMantenimiento: '2026-10-02', idIngeniero: 'p9' }),
+      // El nombre lo manda el servidor con la orden; la cédula, la lista de personas.
+      {
+        ...orden({ id: 'o2', fechaMantenimiento: '2026-10-02', idIngeniero: 'p9' }),
+        nombreIngeniero: 'Ana Ruiz',
+      },
     ]);
-    http.match(URL_CLIENTES).forEach((p) => p.flush(CLIENTES));
     http.match(URL_PERSONAS).forEach((p) => p.flush([...PERSONAS, homonimo]));
     http.match(URL_AVANCE).forEach((p) => p.flush([]));
-    await asentar(fixture);
-    http.match(urlSede(ID_SEDE)).forEach((p) => p.flush(SEDE));
     await asentar(fixture);
 
     const opciones = [...raiz().querySelectorAll('#filtroIngeniero option')].map((o) =>
@@ -236,14 +232,18 @@ describe('Listado de órdenes de trabajo', () => {
   it('filtra por cliente, y solo ofrece los que tienen órdenes', async () => {
     await abrir([
       orden({ id: 'o1', fechaMantenimiento: '2026-10-01' }),
-      { ...orden({ id: 'o2', fechaMantenimiento: '2026-10-02' }), idCliente: 'otro' },
+      {
+        ...orden({ id: 'o2', fechaMantenimiento: '2026-10-02' }),
+        idCliente: 'otro',
+        nombreCliente: 'Clínica del Sur',
+      },
     ]);
 
     const opciones = [...raiz().querySelectorAll('#filtroCliente option')].map((o) =>
       (o.textContent ?? '').trim(),
     );
-    // Por nombre; un cliente que no se pudo resolver se ofrece igual, para poder filtrar su orden.
-    expect(opciones).toEqual(['Todos', 'Hospital Central', 'No disponible']);
+    // Por nombre, con el que trae cada orden.
+    expect(opciones).toEqual(['Todos', 'Clínica del Sur', 'Hospital Central']);
 
     elegir('filtroCliente', ID_CLIENTE);
     expect(filas().map((f) => f.getAttribute('data-orden'))).toEqual(['o1']);
@@ -283,6 +283,78 @@ describe('Listado de órdenes de trabajo', () => {
 
     expect(http.match(URL_AVANCE)).toHaveLength(0);
     await abrir([orden()]);
+  });
+
+  it('no pide los clientes ni cada sede: los nombres vienen con la orden (2026-12-04)', async () => {
+    await abrir([orden()]);
+
+    // Antes eran todos los clientes y una petición por sede, unas 165 para 2811 órdenes.
+    expect(http.match(URL_CLIENTES)).toHaveLength(0);
+    expect(http.match(urlSede(ID_SEDE))).toHaveLength(0);
+    expect(filas()[0].textContent).toContain('Hospital Central');
+    expect(filas()[0].textContent).toContain('Sede Norte');
+  });
+
+  /** Cuarenta órdenes por hacer, un día cada una, para que la tabla tenga tres tandas. */
+  const cuarenta = () =>
+    Array.from({ length: 40 }, (_, i) =>
+      orden({
+        id: `o${i}`,
+        fechaMantenimiento: `2026-10-${String((i % 28) + 1).padStart(2, '0')}`,
+      }),
+    );
+  const verMas = () => raiz().querySelector<HTMLButtonElement>('[data-ver-mas]');
+  const pintadas = () =>
+    (raiz().querySelector('[data-pintadas]')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  it('pinta las órdenes de quince en quince, y «Ver más» pinta la tanda siguiente (2026-12-04)', async () => {
+    await abrir(cuarenta());
+
+    expect(filas()).toHaveLength(15);
+    expect(pintadas()).toBe('15 de 40 órdenes');
+    // Los recuentos y filtros siguen sobre todas: lo que se reparte es el dibujo.
+    expect(texto()).toContain('Por hacer · 40');
+
+    verMas()!.click();
+    fixture.detectChanges();
+    expect(filas()).toHaveLength(30);
+    // La última tanda dice cuántas quedan, no quince.
+    expect(verMas()!.textContent?.trim()).toBe('Ver 10 más');
+
+    verMas()!.click();
+    fixture.detectChanges();
+    expect(filas()).toHaveLength(40);
+    expect(pintadas()).toBe('40 de 40 órdenes');
+    expect(verMas()).toBeNull();
+  });
+
+  it('cambiar de filtro, de cliente o de orden vuelve a la primera tanda', async () => {
+    await abrir(cuarenta().map((o) => ({ ...o, estadoEjecucion: 'EJECUTADA' })));
+    const masUna = () => {
+      verMas()!.click();
+      fixture.detectChanges();
+      expect(filas()).toHaveLength(30);
+    };
+    const ordenarPor = (columna: string) => {
+      raiz().querySelector<HTMLButtonElement>(`[data-ordenar="${columna}"]`)!.click();
+      fixture.detectChanges();
+    };
+
+    pulsar('Todas');
+    // Con una columna elegida el orden ya no depende del filtro: si no, cambiar de filtro cambiaría
+    // también el orden por defecto, y la prueba pasaría por el orden aunque el filtro no contara.
+    ordenarPor('cliente');
+    masUna();
+    pulsar('Ejecutadas');
+    expect(filas()).toHaveLength(15);
+
+    masUna();
+    elegir('filtroCliente', ID_CLIENTE);
+    expect(filas()).toHaveLength(15);
+
+    masUna();
+    ordenarPor('fecha');
+    expect(filas()).toHaveLength(15);
   });
 
   it('sin órdenes explica cómo se programa una', async () => {

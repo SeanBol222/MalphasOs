@@ -5,7 +5,7 @@ import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, elegirEnBuscador, responderA } from '../../../../testing/pantalla';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
 import { FABRICANTES, URL_FABRICANTES, buscarConLaLupa } from '../../../../testing/catalogo';
-import { Fabricantes } from './fabricantes';
+import { Fabricantes, TANDA } from './fabricantes';
 
 const URL_PAISES = 'http://localhost:8081/v1/api/countries';
 const PAISES = [{ id: 'co', nombre: 'Colombia', codigoIso: 'CO', estadoActivo: true }];
@@ -219,6 +219,73 @@ describe('Fabricantes del catalogo', () => {
     http.match(() => true).forEach((p) => p.flush([]));
     await asentar(fixture);
     expect(texto()).not.toContain('¿Seguro que quiere retirar');
+  });
+
+  describe('Por tandas (2026-12-04)', () => {
+    /** Muchos fabricantes, con nombres que se ordenan como se numeran; el primero, de Colombia. */
+    const muchos = (cuantos: number) =>
+      Array.from({ length: cuantos }, (_, i) => ({
+        id: `f-${i}`,
+        nombre: `Fabricante ${String(i + 1).padStart(3, '0')}`,
+        estadoActivo: true,
+        ...(i === 0 ? { idPais: 'co' } : {}),
+      }));
+    const filas = () => raiz().querySelectorAll('tbody tr[data-fabricante]');
+    const verMas = () => raiz().querySelector<HTMLButtonElement>('[data-ver-mas]');
+    const pintados = () =>
+      raiz().querySelector('[data-pintadas]')?.textContent?.replace(/\s+/g, ' ').trim();
+
+    it('pinta quince y la siguiente tanda al pedirla, sin volver a pedir nada al servidor', async () => {
+      await abrir(muchos(40));
+      expect(TANDA).toBe(15);
+      expect(filas()).toHaveLength(15);
+      expect(pintados()).toBe('15 de 40');
+      expect(filas()[0].textContent).toContain('Colombia');
+
+      verMas()!.click();
+      fixture.detectChanges();
+      expect(filas()).toHaveLength(30);
+      expect(verMas()!.textContent?.trim()).toBe('Ver 10 más');
+
+      verMas()!.click();
+      fixture.detectChanges();
+      expect(pintados()).toBe('40 de 40');
+      expect(verMas()).toBeNull();
+    });
+
+    it('una lista que acaba justo al final de una tanda no ofrece una más, vacía', async () => {
+      await abrir(muchos(15));
+
+      expect(pintados()).toBe('15 de 15');
+      expect(verMas()).toBeNull();
+    });
+
+    it('buscar vuelve a la primera tanda, y encuentra por el país aunque no esté pintado', async () => {
+      await abrir([...muchos(40).slice(1), { ...muchos(40)[0], nombre: 'Zeta' }]);
+      verMas()!.click();
+      fixture.detectChanges();
+      expect(filas()).toHaveLength(30);
+
+      // Lo buscado casa con los cuarenta: si no volviera a la primera tanda, seguirían treinta.
+      await buscarConLaLupa(fixture, 'filtroFabricantes', 'fabricante');
+      expect(pintados()).toBe('15 de 39');
+
+      await buscarConLaLupa(fixture, 'filtroFabricantes', 'colombia');
+      expect(pintados()).toBe('1 de 1');
+      expect(filas()[0].textContent).toContain('Zeta');
+    });
+
+    it('invertir el orden vuelve a la primera tanda, y empieza por el último', async () => {
+      await abrir(muchos(40));
+      verMas()!.click();
+      fixture.detectChanges();
+
+      raiz().querySelector<HTMLButtonElement>('[data-ordenar]')!.click();
+      await asentar(fixture);
+
+      expect(filas()).toHaveLength(15);
+      expect(filas()[0].textContent).toContain('Fabricante 040');
+    });
   });
 
   afterEach(() => {

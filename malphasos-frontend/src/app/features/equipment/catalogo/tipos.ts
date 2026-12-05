@@ -6,14 +6,16 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { debounceTime, distinctUntilChanged, map } from 'rxjs';
 import { CatalogoApi } from '../catalogo-api';
-import { normalizar } from '../../../core/texto';
 import { CabeceraDePieza } from './cabecera-de-pieza';
 import { OrdenMovil } from './orden-movil';
-import { ColumnaOrdenable, Sentido, compararEn, invertido } from './columna-ordenable';
+import { ColumnaOrdenable, Sentido, invertido } from './columna-ordenable';
 import { Sesion } from '../../../core/auth/sesion';
 import {
+  ConsultaDeTipos,
   ETIQUETA_DE_MODALIDAD,
   ModalidadDeVerificacion,
   TipoDeEquipo,
@@ -21,9 +23,22 @@ import {
 import { ConfiguracionDeVerificacion, Verificacion } from './verificacion';
 import { VerificacionEnCurso } from './panel-de-verificacion';
 import { traducirError } from '../../../core/errores/traducir';
+import { AlLlegar } from '../../../shared/al-llegar/al-llegar';
+
+/** Cuántos tipos trae cada tanda: los primeros al abrir y otros tantos al bajar (2026-12-04). */
+export const TAMANO_DE_TANDA = 15;
+
+/** Lo que espera el buscador antes de preguntar: una petición por palabra, no por tecla. */
+export const ESPERA_DEL_BUSCADOR_MS = 300;
 
 /**
  * Los tipos de equipo: que clase de aparato es, con su ficha tecnica.
+ *
+ * <p><b>Desde el 2026-12-04 la lista la arma el servidor</b>, {@code GET /equipment-types/overview}: hasta
+ * ese día se pedían los tipos, los 1442 modelos, los 880 equipos del catálogo y los protocolos de cada
+ * tipo con su texto entero —cerca de un mega— para contar modelos y pasos aquí, y se pintaban los 247
+ * de golpe. Ahora llegan de quince en quince al bajar, ya contados, y la búsqueda y el orden van al
+ * servidor.
  *
  * <p>Es la unica pieza del catalogo que no cabe en una linea —definicion tecnica, recomendaciones de
  * cuidado, tecnologia, uso y limpieza—, asi que su alta y su edicion tienen
@@ -40,18 +55,13 @@ import { traducirError } from '../../../core/errores/traducir';
  */
 @Component({
   selector: 'app-tipos-de-equipo',
-  imports: [RouterLink, Verificacion, CabeceraDePieza, ColumnaOrdenable, OrdenMovil],
+  imports: [RouterLink, Verificacion, CabeceraDePieza, ColumnaOrdenable, OrdenMovil, AlLlegar],
   templateUrl: './tipos.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TiposDeEquipo {
   private readonly api = inject(CatalogoApi);
   private readonly sesion = inject(Sesion);
-
-  protected readonly tipos = this.api.listarTipos();
-  private readonly modelos = this.api.listarModelos();
-  private readonly equiposDelCatalogo = this.api.listarEquipos();
-  private readonly protocolos = this.api.protocolosPorTipo();
 
   /** El sentido del orden por nombre: de la A a la Z por defecto, y la cabecera lo invierte. */
   protected readonly sentido = signal<Sentido>('asc');
@@ -63,65 +73,68 @@ export class TiposDeEquipo {
   /** Lo escrito en la lupa de la cabecera. */
   protected readonly busqueda = signal('');
 
-  /**
-   * Los tipos que casan con lo buscado, sin tildes ni mayusculas, en orden alfabetico en el sentido
-   * elegido. Cada palabra
-   * puede caer en el nombre, en la tecnologia o en lo que se le mide: «temperatura» encuentra el
-   * termohigrometro y la nevera aunque ninguno lo lleve en el nombre.
-   */
-  protected readonly visibles = computed(() => {
-    const palabras = normalizar(this.busqueda()).split(' ').filter(Boolean);
-
-    return (this.tipos.data() ?? [])
-      .filter((tipo) => {
-        const texto = normalizar(
-          [
-            tipo.nombre,
-            tipo.tecnologiaPredominante,
-            ...(tipo.verificaciones ?? []).map((verificacion) => verificacion.magnitud),
-          ].join(' '),
-        );
-
-        return palabras.every((palabra) => texto.includes(palabra));
-      })
-      .sort((a, b) => compararEn(this.sentido(), a.nombre, b.nombre));
-  });
+  /** Lo buscado, cuando se deja de escribir: una petición por palabra, no por tecla. */
+  private readonly buscado = toSignal(
+    toObservable(this.busqueda).pipe(
+      debounceTime(ESPERA_DEL_BUSCADOR_MS),
+      map((valor) => valor.trim()),
+      distinctUntilChanged(),
+    ),
+    { initialValue: '' },
+  );
 
   /**
-   * Lo que la tabla del rediseño (2026-10-11) dice de cada tipo además de su nombre: cuántos modelos
-   * vigentes tiene —el modelo cuelga de un equipo del catálogo, que es de un tipo— y su protocolo
-   * preventivo, cuántos pasos y cuál va primero. Sin protocolo, el reporte preventivo se llena a mano.
+   * Los tipos, de {@link TAMANO_DE_TANDA} en {@link TAMANO_DE_TANDA}, buscados y ordenados en el
+   * servidor (2026-12-04). Cada palabra puede caer en el nombre, en la tecnologia o en lo que se le
+   * mide: «temperatura» encuentra el termohigrometro y la nevera aunque ninguno lo lleve en el nombre.
    */
-  protected readonly detalles = computed(() => {
-    const tipoDeEquipo = new Map(
-      (this.equiposDelCatalogo.data() ?? []).map((equipo) => [equipo.id, equipo.idTipoEquipo]),
-    );
-    const modelos = new Map<string, number>();
-    for (const modelo of this.modelos.data() ?? []) {
-      const tipo = tipoDeEquipo.get(modelo.idEquipo);
-      if (modelo.estadoActivo && tipo) {
-        modelos.set(tipo, (modelos.get(tipo) ?? 0) + 1);
-      }
+  private readonly consulta = computed<ConsultaDeTipos>(() => ({
+    q: this.buscado() || undefined,
+    orden: this.sentido(),
+    tamano: TAMANO_DE_TANDA,
+  }));
+
+  protected readonly listado = this.api.resumenDeTipos(this.consulta);
+
+  private readonly ultima = computed(() => this.listado.data()?.pages.at(-1));
+
+  /**
+   * Las tandas traídas, una detrás de otra: cada tipo con lo que la tabla del rediseño (2026-10-11)
+   * dice de él además de su nombre —cuántos modelos vigentes tiene y su protocolo preventivo, cuántos
+   * pasos y cuál va primero—, contado en el servidor. Sin protocolo, el reporte preventivo se llena a
+   * mano.
+   */
+  protected readonly filas = computed(() =>
+    (this.listado.data()?.pages ?? [])
+      .flatMap((pagina) => pagina.filas ?? [])
+      .filter((fila) => !!fila.tipo)
+      .map((fila) => ({
+        tipo: fila.tipo!,
+        modelos: fila.modelos ?? 0,
+        pasos: fila.pasos ?? 0,
+        primero: fila.primerPaso ? `1. ${fila.primerPaso}` : '',
+      })),
+  );
+  protected readonly total = computed(() => this.ultima()?.total ?? 0);
+
+  /** «30 de 247»: cuántos hay a la vista. */
+  protected readonly rango = computed(() => `${this.filas().length} de ${this.total()}`);
+  protected readonly faltan = computed(() => Math.max(this.total() - this.filas().length, 0));
+  protected readonly TAMANO_DE_TANDA = TAMANO_DE_TANDA;
+
+  /** Sin buscar y sin ningún tipo: no es que la búsqueda no encuentre, es que no hay tipos. */
+  protected readonly sinTipos = computed(() => !this.buscado() && this.ultima()?.total === 0);
+
+  /**
+   * La tanda siguiente, si queda alguna. El aviso de llegar al final puede repetirse antes de que la
+   * consulta diga que ya está pidiendo: {@code cancelRefetch: false} hace que las repetidas no hagan nada.
+   */
+  protected verMas(): void {
+    if (this.listado.hasNextPage()) {
+      void this.listado.fetchNextPage({ cancelRefetch: false });
     }
-    const protocolos = new Map(
-      (this.protocolos.data() ?? []).map((tipo) => [tipo.idTipoEquipo, tipo.protocolos ?? []]),
-    );
+  }
 
-    return new Map(
-      (this.tipos.data() ?? []).map((tipo) => {
-        const pasos = protocolos.get(tipo.id) ?? [];
-
-        return [
-          tipo.id,
-          {
-            modelos: modelos.get(tipo.id!) ?? 0,
-            pasos: pasos.length,
-            primero: pasos.length ? `1. ${pasos[0].nombre}` : '',
-          },
-        ] as const;
-      }),
-    );
-  });
   protected readonly baja = this.api.retirarTipo();
 
   /**
@@ -150,10 +163,10 @@ export class TiposDeEquipo {
   private readonly bloqueDeVerificacion = viewChild(Verificacion);
 
   protected readonly hayError = computed(
-    () => this.tipos.isError() || this.baja.isError() || this.cambioDeVerificaciones.isError(),
+    () => this.listado.isError() || this.baja.isError() || this.cambioDeVerificaciones.isError(),
   );
   protected readonly mensajeDeError = computed(() =>
-    traducirError(this.tipos.error() ?? this.baja.error() ?? this.cambioDeVerificaciones.error()),
+    traducirError(this.listado.error() ?? this.baja.error() ?? this.cambioDeVerificaciones.error()),
   );
 
   protected etiquetaDeModalidad(modalidad: ModalidadDeVerificacion | undefined): string {

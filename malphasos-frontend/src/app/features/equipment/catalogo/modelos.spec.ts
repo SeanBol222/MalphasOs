@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { HttpTestingController } from '@angular/common/http/testing';
+import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, elegirEnBuscador, escribirEnBuscador } from '../../../../testing/pantalla';
@@ -10,15 +10,18 @@ import {
   MODELOS,
   ID_EQUIPO,
   ID_FABRICANTE,
-  ID_MARCA,
   ID_TIPO,
   responderAlCatalogo,
+  FABRICANTES,
   TIPOS,
   URL_EQUIPOS,
+  URL_FABRICANTES,
+  URL_MARCAS,
+  URL_TIPOS,
   URL_MODELOS,
   buscarConLaLupa,
 } from '../../../../testing/catalogo';
-import { Modelos } from './modelos';
+import { ESPERA_DEL_BUSCADOR_MS, Modelos, TAMANO_DE_TANDA } from './modelos';
 
 describe('Modelos del catalogo', () => {
   let fixture: ComponentFixture<Modelos>;
@@ -42,7 +45,66 @@ describe('Modelos del catalogo', () => {
   const raiz = () => fixture.nativeElement as HTMLElement;
   const texto = () => raiz().textContent ?? '';
 
-  async function abrir(datos: Parameters<typeof responderAlCatalogo>[2] = {}): Promise<void> {
+  const URL_RESUMEN = `${URL_MODELOS}/overview`;
+  const delResumen = (peticion: { url: string }) => peticion.url === URL_RESUMEN;
+
+  /** Una fila como la arma el servidor: con su tipo, su marca y su fabricante por nombre. */
+  const fila = (extra: object = {}) => ({
+    id: MODELOS[0].id,
+    nombre: 'Connex Spot',
+    idEquipo: ID_EQUIPO,
+    tipo: 'Tensiómetro',
+    marca: 'Welch Allyn',
+    idFabricante: ID_FABRICANTE,
+    fabricante: 'Medtronic',
+    invima: 'INV-1',
+    estadoActivo: true,
+    ...extra,
+  });
+
+  const pagina = (filas: object[] = [fila()], total = filas.length, numero = 0) => ({
+    filas,
+    total,
+    pagina: numero,
+    tamano: TAMANO_DE_TANDA,
+  });
+
+  /** Una tanda llena de modelos con identificadores propios, desde el número dado. */
+  const tanda = (desde: number, cuantos = TAMANO_DE_TANDA) =>
+    Array.from({ length: cuantos }, (_, i) =>
+      fila({ id: `mo-${desde + i}`, nombre: `Modelo ${String(desde + i).padStart(4, '0')}` }),
+    );
+
+  /** Responde la consulta del listado que esté pendiente y devuelve sus parámetros. */
+  async function responder(cuerpo: object = pagina()): Promise<Record<string, string>> {
+    let peticion: TestRequest | undefined;
+    for (let intento = 0; intento < 20 && !peticion; intento += 1) {
+      fixture.detectChanges();
+      peticion = http.match(delResumen).at(-1);
+      if (!peticion) {
+        await new Promise((r) => setTimeout(r));
+      }
+    }
+    if (!peticion) {
+      throw new Error('La pantalla no pidió el listado');
+    }
+    const parametros = Object.fromEntries(
+      peticion.request.params.keys().map((clave) => [clave, peticion!.request.params.get(clave)!]),
+    );
+    peticion.flush(cuerpo);
+    await asentar(fixture);
+
+    return parametros;
+  }
+
+  async function abrir(cuerpo: object = pagina()): Promise<Record<string, string>> {
+    fixture.detectChanges();
+    return responder(cuerpo);
+  }
+
+  /** Abre el alta y responde las cuatro listas que pide para sus buscadores. */
+  async function abrirElAlta(datos: Parameters<typeof responderAlCatalogo>[2] = {}): Promise<void> {
+    pulsar('Nuevo modelo');
     await responderAlCatalogo(fixture, http, datos);
   }
 
@@ -77,6 +139,7 @@ describe('Modelos del catalogo', () => {
   /** Lo que una escritura del catalogo vuelve a pedir: todo cuelga de la misma clave. */
   async function atenderRecargas(): Promise<void> {
     await asentar(fixture);
+    http.match(delResumen).forEach((p) => p.flush(pagina()));
     http.match(() => true).forEach((p) => p.flush([]));
     await asentar(fixture);
   }
@@ -114,7 +177,6 @@ describe('Modelos del catalogo', () => {
       await asentar(fixture);
       // La recarga trae el modelo otra vez: si la pregunta se va es porque se cerró, no porque la
       // lista llegó vacía.
-      http.match(URL_MODELOS).forEach((p) => p.flush(MODELOS));
       await atenderRecargas();
 
       expect(raiz().querySelector('tbody tr')).not.toBeNull();
@@ -140,7 +202,13 @@ describe('Modelos del catalogo', () => {
     expect(texto()).toContain('Lo que se instala en un cliente.');
   });
 
-  it('una fila se lee cruzando cuatro listas: tipo, marca, fabricante e INVIMA', async () => {
+  it('pide una sola cosa, el listado con los nombres puestos, de quince en quince (2026-12-04)', async () => {
+    // Ni los modelos enteros, ni los equipos, ni los tipos, ni las marcas, ni los fabricantes:
+    // http.verify() delataría cualquier otra petición. Las listas del alta esperan a que se abra.
+    expect(await abrir()).toEqual({ tamano: '15', orden: 'asc', pagina: '0' });
+  });
+
+  it('una fila trae del servidor su tipo, su marca, su fabricante y su INVIMA', async () => {
     await abrir();
 
     const celdas = [...raiz().querySelectorAll('tbody tr:first-child td')].map((td) =>
@@ -159,7 +227,7 @@ describe('Modelos del catalogo', () => {
     await abrir();
     expect(raiz().querySelector('form')).toBeNull();
 
-    pulsar('Nuevo modelo');
+    await abrirElAlta();
     expect(raiz().querySelector('form')).not.toBeNull();
     // Abierto, el boton sobra: ya se esta creando uno.
     expect([...raiz().querySelectorAll('button')].map((b) => b.textContent?.trim())).not.toContain(
@@ -172,7 +240,7 @@ describe('Modelos del catalogo', () => {
 
   it('el alta va en dos recuadros, como la de un patrón: de qué es el modelo, y el modelo con los botones', async () => {
     await abrir();
-    pulsar('Nuevo modelo');
+    await abrirElAlta();
     const clasificacion = raiz().querySelector('[data-columna="clasificacion"]')!;
     const modelo = raiz().querySelector('[data-columna="modelo"]')!;
 
@@ -193,8 +261,8 @@ describe('Modelos del catalogo', () => {
   });
 
   it('la marca espera al tipo, y despues ofrece primero las que ya fabrican ese tipo', async () => {
-    await abrir({ marcas: CON_OMRON });
-    pulsar('Nuevo modelo');
+    await abrir();
+    await abrirElAlta({ marcas: CON_OMRON });
 
     expect(raiz().querySelector<HTMLInputElement>('#marcaDelModelo')!.disabled).toBe(true);
 
@@ -207,8 +275,8 @@ describe('Modelos del catalogo', () => {
   });
 
   it('al hacer clic sin escribir, cada campo ofrece su lista entera', async () => {
-    await abrir({ marcas: CON_OMRON, tipos: CON_BASCULA });
-    pulsar('Nuevo modelo');
+    await abrir();
+    await abrirElAlta({ marcas: CON_OMRON, tipos: CON_BASCULA });
     const ofrecidas = (campo: string) =>
       [...raiz().querySelectorAll(`#${campo}-lista [role="option"]`)].map((o) =>
         o.textContent?.trim(),
@@ -227,8 +295,8 @@ describe('Modelos del catalogo', () => {
   });
 
   it('las asociadas son las del tipo elegido, no las de cualquiera', async () => {
-    await abrir({ marcas: CON_OMRON, tipos: CON_BASCULA });
-    pulsar('Nuevo modelo');
+    await abrir();
+    await abrirElAlta({ marcas: CON_OMRON, tipos: CON_BASCULA });
     await elegir('tipoDelModelo', 'Báscula');
 
     // Ninguna fabrica basculas: el orden es solo el alfabetico.
@@ -236,8 +304,8 @@ describe('Modelos del catalogo', () => {
   });
 
   it('cambiar de tipo suelta la marca elegida', async () => {
-    await abrir({ tipos: CON_BASCULA });
-    pulsar('Nuevo modelo');
+    await abrir();
+    await abrirElAlta({ tipos: CON_BASCULA });
     await elegir('tipoDelModelo', 'Tensiómetro');
     await elegir('marcaDelModelo', 'Welch Allyn');
     await elegir('tipoDelModelo', 'Báscula');
@@ -246,8 +314,8 @@ describe('Modelos del catalogo', () => {
   });
 
   it('cambiar de tipo borra tambien una marca escrita a medias, sin elegir', async () => {
-    await abrir({ tipos: CON_BASCULA });
-    pulsar('Nuevo modelo');
+    await abrir();
+    await abrirElAlta({ tipos: CON_BASCULA });
     await elegir('tipoDelModelo', 'Tensiómetro');
     await escribirEnBuscador(fixture, 'marcaDelModelo', 'wel');
     await elegir('tipoDelModelo', 'Báscula');
@@ -257,7 +325,7 @@ describe('Modelos del catalogo', () => {
 
   it('borrar el tipo desactiva otra vez la marca', async () => {
     await abrir();
-    pulsar('Nuevo modelo');
+    await abrirElAlta();
     await elegir('tipoDelModelo', 'Tensiómetro');
     await escribirEnBuscador(fixture, 'tipoDelModelo', '');
 
@@ -267,7 +335,7 @@ describe('Modelos del catalogo', () => {
   it('sin nombre no llega al servidor', async () => {
     // La validacion del formulario corre antes: es lo que evita un 400 que nadie sabria leer.
     await abrir();
-    pulsar('Nuevo modelo');
+    await abrirElAlta();
     await elegir('tipoDelModelo', 'Tensiómetro');
     await elegir('marcaDelModelo', 'Welch Allyn');
     await elegir('fabricanteDelModelo', 'Medtronic');
@@ -279,7 +347,7 @@ describe('Modelos del catalogo', () => {
 
   it('con una marca ya asociada reutiliza la combinacion y manda los cuatro campos', async () => {
     await abrir();
-    pulsar('Nuevo modelo');
+    await abrirElAlta();
     await elegir('tipoDelModelo', 'Tensiómetro');
     await elegir('marcaDelModelo', 'Welch Allyn');
     await elegir('fabricanteDelModelo', 'Medtronic');
@@ -303,8 +371,8 @@ describe('Modelos del catalogo', () => {
   });
 
   it('con una marca sin asociar crea antes la combinacion, y el modelo cuelga de ella', async () => {
-    await abrir({ marcas: CON_OMRON });
-    pulsar('Nuevo modelo');
+    await abrir();
+    await abrirElAlta({ marcas: CON_OMRON });
     await elegir('tipoDelModelo', 'Tensiómetro');
     await elegir('marcaDelModelo', 'Omron');
     await elegir('fabricanteDelModelo', 'Medtronic');
@@ -329,7 +397,7 @@ describe('Modelos del catalogo', () => {
 
   it('si el alta falla, lo dice y el formulario sigue abierto con lo escrito', async () => {
     await abrir();
-    pulsar('Nuevo modelo');
+    await abrirElAlta();
     await elegir('tipoDelModelo', 'Tensiómetro');
     await elegir('marcaDelModelo', 'Welch Allyn');
     await elegir('fabricanteDelModelo', 'Medtronic');
@@ -347,63 +415,174 @@ describe('Modelos del catalogo', () => {
 
   it('sin nada elegido no llega al servidor y dice que falta', async () => {
     await abrir();
-    pulsar('Nuevo modelo');
+    await abrirElAlta();
     await enviar();
 
     http.expectNone({ method: 'POST', url: URL_MODELOS });
     expect(texto()).toContain('Elija el tipo, la marca y el fabricante');
   });
 
+  it('crear espera a que lleguen las listas del alta: sin los equipos no sabe si la combinación existe', async () => {
+    await abrir();
+    pulsar('Nuevo modelo');
+    await asentar(fixture);
+
+    const crear = [...raiz().querySelectorAll<HTMLButtonElement>('form button')].find(
+      (b) => b.type === 'submit',
+    )!;
+    expect(crear.disabled).toBe(true);
+    expect(crear.textContent?.trim()).toBe('Cargando el catálogo…');
+
+    await responderAlCatalogo(fixture, http);
+    expect(crear.disabled).toBe(false);
+    expect(crear.textContent?.trim()).toBe('Crear modelo');
+  });
+
+  it('con todo elegido pero sin los equipos todavía, enviar no crea nada: podría duplicar la combinación', async () => {
+    await abrir();
+    pulsar('Nuevo modelo');
+    await asentar(fixture);
+    // Llegan las tres listas con que se elige, y la de los equipos no.
+    http.match(URL_TIPOS).forEach((p) => p.flush(TIPOS));
+    http.match(URL_MARCAS).forEach((p) => p.flush(MARCAS));
+    http.match(URL_FABRICANTES).forEach((p) => p.flush(FABRICANTES));
+    await asentar(fixture);
+
+    await elegir('tipoDelModelo', 'Tensiómetro');
+    await elegir('marcaDelModelo', 'Welch Allyn');
+    await elegir('fabricanteDelModelo', 'Medtronic');
+    escribir('nombreDelModelo', 'IdeaPad 3');
+    await enviar();
+
+    http.expectNone({ method: 'POST', url: URL_EQUIPOS });
+    http.expectNone({ method: 'POST', url: URL_MODELOS });
+    http.match(URL_EQUIPOS).forEach((p) => p.flush([]));
+    await asentar(fixture);
+  });
+
+  it('un modelo retirado lo dice, y sin INVIMA pone una raya', async () => {
+    await abrir(pagina([fila({ estadoActivo: false, invima: undefined })]));
+
+    const celdas = [...raiz().querySelectorAll('tbody tr:first-child td')].map((td) =>
+      td.textContent!.trim(),
+    );
+    expect(celdas[0]).toBe('Connex Spot · Retirado');
+    expect(celdas[3]).toBe('—');
+  });
+
+  it('sin ningún modelo registrado lo dice, en vez de una tabla vacía', async () => {
+    await abrir(pagina([], 0));
+
+    expect(texto()).toContain('Todavía no hay modelos');
+  });
+
   describe('el buscador', () => {
-    const TRES_MODELOS = [
-      MODELOS[0],
-      { ...MODELOS[0], id: 'mo2', nombre: 'Accutorr 7', invima: 'INV-77' },
-      { ...MODELOS[0], id: 'mo3', nombre: 'Vital Signs', idEquipo: 'e3', invima: undefined },
-    ];
-    const DOS_EQUIPOS = [
-      { id: ID_EQUIPO, idTipoEquipo: ID_TIPO, idMarca: ID_MARCA, estadoActivo: true },
-      { id: 'e3', idTipoEquipo: ID_TIPO, idMarca: 'm3', estadoActivo: true },
-    ];
+    /** Escribe en la lupa y deja pasar la espera del buscador. */
+    async function buscar(valor: string): Promise<void> {
+      await buscarConLaLupa(fixture, 'filtroModelos', valor);
+      await new Promise((r) => setTimeout(r, ESPERA_DEL_BUSCADOR_MS + 50));
+    }
 
-    const nombres = () =>
-      [...raiz().querySelectorAll('tbody tr td:first-child')].map((td) => td.textContent!.trim());
+    it('espera a que se deje de escribir y manda el texto al servidor', async () => {
+      await abrir();
 
-    const buscar = (valor: string) => buscarConLaLupa(fixture, 'filtroModelos', valor);
+      await buscar(' tensiometro omron ');
+      const parametros = await responder();
 
-    it('la cabecera invierte el orden por nombre', async () => {
-      raiz().querySelector<HTMLButtonElement>('[data-ordenar]')!.click();
-      await asentar(fixture);
-
-      expect(nombres()).toEqual(['Vital Signs', 'Connex Spot', 'Accutorr 7']);
+      expect(parametros['q']).toBe('tensiometro omron');
+      expect(parametros['pagina']).toBe('0');
     });
 
-    beforeEach(() => abrir({ modelos: TRES_MODELOS, equipos: DOS_EQUIPOS, marcas: CON_OMRON }));
+    it('escribir letra a letra hace una sola petición, la del texto entero', async () => {
+      await abrir();
 
-    it('sin buscar ensena todos, en orden alfabetico', () => {
-      expect(nombres()).toEqual(['Accutorr 7', 'Connex Spot', 'Vital Signs']);
-    });
+      await buscarConLaLupa(fixture, 'filtroModelos', 'a');
+      await buscarConLaLupa(fixture, 'filtroModelos', 'ac');
+      await buscarConLaLupa(fixture, 'filtroModelos', 'acc');
+      await new Promise((r) => setTimeout(r, ESPERA_DEL_BUSCADOR_MS + 50));
+      fixture.detectChanges();
 
-    it('encuentra por el nombre sin tildes ni mayusculas', async () => {
-      await buscar('ACCUTORR');
-      expect(nombres()).toEqual(['Accutorr 7']);
-    });
-
-    it('cada palabra puede caer en el tipo, la marca, el fabricante o el INVIMA', async () => {
-      await buscar('tensiometro omron');
-      expect(nombres()).toEqual(['Vital Signs']);
-
-      await buscar('inv-77');
-      expect(nombres()).toEqual(['Accutorr 7']);
-
-      await buscar('medtronic welch');
-      expect(nombres()).toEqual(['Accutorr 7', 'Connex Spot']);
+      const pedidas = http.match(delResumen);
+      expect(pedidas.map((p) => p.request.params.get('q'))).toEqual(['acc']);
+      pedidas.forEach((p) => p.flush(pagina()));
     });
 
     it('si nada coincide, lo dice con lo buscado', async () => {
-      await buscar('desfibrilador');
+      await abrir();
 
-      expect(nombres()).toEqual([]);
+      await buscar('desfibrilador');
+      await responder(pagina([], 0));
+
+      expect(raiz().querySelector('tbody tr')).toBeNull();
       expect(texto()).toContain('Ningún modelo coincide con «desfibrilador»');
+    });
+
+    it('la cabecera pide el orden inverso al servidor, y el orden se mantiene al buscar', async () => {
+      await abrir();
+
+      raiz().querySelector<HTMLButtonElement>('[data-ordenar]')!.click();
+      expect((await responder())['orden']).toBe('desc');
+
+      await buscar('inv-77');
+      expect(await responder()).toEqual({ q: 'inv-77', orden: 'desc', tamano: '15', pagina: '0' });
+    });
+
+    it('en un telefono, encima de las tarjetas, dice cuantos hay en total', async () => {
+      await abrir(pagina(tanda(0), 1442));
+
+      expect(raiz().querySelector('[data-cuantos]')!.textContent!.trim()).toBe('1442 resultados');
+    });
+  });
+
+  describe('Por tandas (2026-12-04)', () => {
+    const verMas = () => raiz().querySelector<HTMLButtonElement>('[data-ver-mas]');
+    const pintadas = () => raiz().querySelector('[data-pintadas]')?.textContent?.trim();
+    const filas = () => raiz().querySelectorAll('tbody tr[data-modelo]');
+
+    it('«Ver más» pide al servidor la tanda siguiente, que se suma a la anterior', async () => {
+      await abrir(pagina(tanda(0), 40));
+      expect(filas()).toHaveLength(15);
+      expect(pintadas()).toBe('15 de 40');
+
+      verMas()!.click();
+      expect((await responder(pagina(tanda(15), 40, 1)))['pagina']).toBe('1');
+      expect(filas()).toHaveLength(30);
+      expect(verMas()!.textContent?.trim()).toBe('Ver 10 más');
+
+      verMas()!.click();
+      await responder(pagina(tanda(30, 10), 40, 2));
+      expect(pintadas()).toBe('40 de 40');
+      expect(verMas()).toBeNull();
+    });
+
+    it('mientras llega una tanda no la pide otra vez', async () => {
+      await abrir(pagina(tanda(0), 40));
+
+      verMas()!.click();
+      fixture.detectChanges();
+      verMas()!.click();
+      fixture.detectChanges();
+
+      expect(http.match(delResumen)).toHaveLength(1);
+    });
+
+    it('una lista que acaba justo al final de una tanda no ofrece una más, vacía', async () => {
+      await abrir(pagina(tanda(0), 15));
+
+      expect(pintadas()).toBe('15 de 15');
+      expect(verMas()).toBeNull();
+    });
+
+    it('cambiar el orden empieza otra lista desde su primera tanda', async () => {
+      await abrir(pagina(tanda(0), 40));
+      verMas()!.click();
+      await responder(pagina(tanda(15), 40, 1));
+
+      raiz().querySelector<HTMLButtonElement>('[data-ordenar]')!.click();
+      const parametros = await responder(pagina(tanda(100), 40));
+
+      expect(parametros['pagina']).toBe('0');
+      expect(filas()).toHaveLength(15);
     });
   });
 

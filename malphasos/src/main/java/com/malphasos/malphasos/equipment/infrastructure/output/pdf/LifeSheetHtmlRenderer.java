@@ -5,6 +5,7 @@ import com.malphasos.malphasos.shared.infrastructure.output.pdf.ClosingAtBottom;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.PdfFonts;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.QrSvg;
 import java.util.Locale;
+import java.util.OptionalDouble;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.thymeleaf.ITemplateEngine;
@@ -44,6 +45,49 @@ public class LifeSheetHtmlRenderer {
 
     /** El margen del cierre sobre el historial, el de la plantilla. */
     private static final double MARGEN_DEL_CIERRE = 8;
+
+    /** Un texto de la cabecera del historial, que se repite en cada página por la que pasa la tabla. */
+    static final String CABECERA_DEL_HISTORIAL = "Descripción y responsable";
+
+    /**
+     * Lo que baja de más el cierre cuando las primeras filas llegan a su página, en píxeles CSS: los márgenes
+     * que Chromium quita a lo primero de una página y que vuelven al dejar de serlo. Medido el 2026-12-05 en
+     * las hojas de vida reales cuyo cierre estaba solo en su página: 15 en todas.
+     */
+    static final double LO_QUE_REAPARECE = 15;
+
+    /**
+     * Y si tras las filas que caben quedan en la página de antes menos de {@link #HUECO_QUE_RETIENE} píxeles,
+     * la primera fila que llega a la del cierre lo baja otros tantos. Medido igual, y barriendo la bajada
+     * píxel a píxel en dos hojas: con 26 o más sobrando, nada; con 22 o menos, 44 más.
+     */
+    static final double LO_QUE_PASA_SI_NO_HAY_HUECO = 44;
+
+    static final double HUECO_QUE_RETIENE = 24;
+
+    /**
+     * Cuánto pedir en la primera vuelta (2026-12-05). Bajar el cierre con filas es lineal mientras el historial
+     * llega a la página del cierre. Cuando el cierre no cupo detrás del historial y está solo en su página, no:
+     * las primeras filas caen en el hueco que dejó en la anterior, sin moverlo, y cuando llegan a su página
+     * vuelven sus márgenes. Contarlo a mano costaba una o dos conversiones más en una de cada tres hojas de vida,
+     * y en una de cada catorce otra página. Aquí se mide el hueco en el primer PDF —dónde acaba de verdad la
+     * última línea del historial— y se piden esas filas de más. Si no acierta, las vueltas siguientes corrigen.
+     */
+    static double primeraBajada(byte[] pdf, ClosingAtBottom.Posicion donde, double pixeles) {
+        if (donde.pagina() < 2 || ClosingAtBottom.contiene(pdf, donde.pagina(), CABECERA_DEL_HISTORIAL)) {
+            return pixeles;
+        }
+        OptionalDouble borde = ClosingAtBottom.bordeMasBajo(pdf, donde.pagina() - 1, CIERRE.limite());
+        if (borde.isEmpty()) {
+            return pixeles;
+        }
+        double hueco = (CIERRE.limite() - borde.getAsDouble()) * 4 / 3;
+        int caben = (int) Math.floor(hueco / ALTO_DE_FILA);
+        double sobra = hueco - caben * ALTO_DE_FILA;
+
+        return pixeles + caben * ALTO_DE_FILA - LO_QUE_REAPARECE
+                - (sobra < HUECO_QUE_RETIENE ? LO_QUE_PASA_SI_NO_HAY_HUECO : 0);
+    }
 
     private final ITemplateEngine plantillas;
     private final String frontend;

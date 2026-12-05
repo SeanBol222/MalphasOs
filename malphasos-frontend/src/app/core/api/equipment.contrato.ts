@@ -44,6 +44,26 @@ export interface paths {
         patch: operations["rename_1"];
         trace?: never;
     };
+    "/v1/api/catalog/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contar las piezas vigentes del catalogo
+         * @description Tipos, marcas, fabricantes, equipos, modelos, protocolos y patrones, en una consulta.
+         */
+        get: operations["counts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/api/client-equipments": {
         parameters: {
             query?: never;
@@ -295,6 +315,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/api/equipment-types/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los tipos de equipo, con sus modelos y su protocolo contados
+         * @description Cada palabra buscada tiene que estar en el nombre, la tecnologia o una magnitud que se le verifica, sin distinguir mayusculas ni tildes. Ordenados por nombre.
+         */
+        get: operations["listTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/api/equipment-types/{id}": {
         parameters: {
             query?: never;
@@ -422,6 +462,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/api/equipments/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los equipos del catalogo, con el nombre de su tipo y de su marca
+         * @description Cada palabra buscada tiene que estar en el tipo o en la marca, sin distinguir mayusculas ni tildes. Ordenados por tipo y luego por marca.
+         */
+        get: operations["listEquipments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/api/equipments/{id}": {
         parameters: {
             query?: never;
@@ -541,6 +601,26 @@ export interface paths {
          * @description La asociacion marca-tipo debe estar activa.
          */
         post: operations["create_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/api/models/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los modelos del catalogo, con su tipo, su marca y su fabricante
+         * @description Cada palabra buscada tiene que estar en el nombre, el tipo, la marca, el fabricante o el registro INVIMA, sin distinguir mayusculas ni tildes. Ordenados por nombre.
+         */
+        get: operations["listModels"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -789,6 +869,86 @@ export interface components {
             id?: string;
             nombre?: string;
         };
+        /** @description Cuantas piezas vigentes tiene el catalogo, para sus pestanas */
+        CatalogCountsResponse: {
+            /** Format: int64 */
+            equipos?: number;
+            /** Format: int64 */
+            fabricantes?: number;
+            /** Format: int64 */
+            marcas?: number;
+            /** Format: int64 */
+            modelos?: number;
+            /** Format: int64 */
+            patrones?: number;
+            /** Format: int64 */
+            protocolos?: number;
+            /** Format: int64 */
+            tipos?: number;
+        };
+        /** @description Una pagina del listado de equipos del catalogo */
+        CatalogEquipmentOverviewResponse: {
+            filas?: components["schemas"]["CatalogEquipmentOverviewRow"][];
+            /**
+             * Format: int32
+             * @description La pagina, empezando en cero
+             */
+            pagina?: number;
+            /** Format: int32 */
+            tamano?: number;
+            /**
+             * Format: int64
+             * @description Cuantos equipos cumplen la busqueda, no cuantos trae esta pagina
+             */
+            total?: number;
+        };
+        CatalogEquipmentOverviewRow: {
+            estadoActivo?: boolean;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            idMarca?: string;
+            /** Format: uuid */
+            idTipoEquipo?: string;
+            /** @description El nombre de su marca */
+            marca?: string;
+            /** @description El nombre de su tipo */
+            tipo?: string;
+        };
+        /** @description Una pagina del listado de modelos del catalogo */
+        CatalogModelOverviewResponse: {
+            filas?: components["schemas"]["CatalogModelOverviewRow"][];
+            /**
+             * Format: int32
+             * @description La pagina, empezando en cero
+             */
+            pagina?: number;
+            /** Format: int32 */
+            tamano?: number;
+            /**
+             * Format: int64
+             * @description Cuantos modelos cumplen la busqueda, no cuantos trae esta pagina
+             */
+            total?: number;
+        };
+        CatalogModelOverviewRow: {
+            estadoActivo?: boolean;
+            /** @description El nombre de su fabricante */
+            fabricante?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            idEquipo?: string;
+            /** Format: uuid */
+            idFabricante?: string;
+            /** @description Su registro INVIMA; nulo si no tiene */
+            invima?: string;
+            /** @description El nombre de la marca de su equipo del catalogo */
+            marca?: string;
+            nombre?: string;
+            /** @description El nombre del tipo de su equipo del catalogo */
+            tipo?: string;
+        };
         ClientEquipmentRegisterRequest: {
             /** Format: date */
             fechaCompra?: string;
@@ -952,6 +1112,38 @@ export interface components {
             uso?: string;
             /** @description Que se le verifica. Vacia o ausente significa que este tipo no se verifica */
             verificaciones?: components["schemas"]["TypeVerificationRequest"][];
+        };
+        /** @description Una pagina del listado de tipos de equipo */
+        EquipmentTypeOverviewResponse: {
+            filas?: components["schemas"]["EquipmentTypeOverviewRow"][];
+            /**
+             * Format: int32
+             * @description La pagina, empezando en cero
+             */
+            pagina?: number;
+            /** Format: int32 */
+            tamano?: number;
+            /**
+             * Format: int64
+             * @description Cuantos tipos cumplen la busqueda, no cuantos trae esta pagina
+             */
+            total?: number;
+        };
+        EquipmentTypeOverviewRow: {
+            /**
+             * Format: int64
+             * @description Sus modelos vigentes
+             */
+            modelos?: number;
+            /**
+             * Format: int32
+             * @description Los protocolos que tiene asignados hoy
+             */
+            pasos?: number;
+            /** @description El nombre del protocolo de mas prioridad; nulo sin protocolo */
+            primerPaso?: string;
+            /** @description El tipo entero, con sus verificaciones activas */
+            tipo?: components["schemas"]["EquipmentTypeResponse"];
         };
         EquipmentTypeResponse: {
             definicionTecnica?: string;
@@ -1854,6 +2046,44 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+        };
+    };
+    counts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CatalogCountsResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
                 };
             };
         };
@@ -3026,6 +3256,51 @@ export interface operations {
             };
         };
     };
+    listTypes: {
+        parameters: {
+            query?: {
+                /** @description Texto a buscar */
+                q?: string;
+                /** @description asc, de la A a la Z, o desc */
+                orden?: string;
+                pagina?: number;
+                tamano?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentTypeOverviewResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+        };
+    };
     getById_4: {
         parameters: {
             query?: never;
@@ -3710,6 +3985,51 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+        };
+    };
+    listEquipments: {
+        parameters: {
+            query?: {
+                /** @description Texto a buscar */
+                q?: string;
+                /** @description asc, de la A a la Z, o desc */
+                orden?: string;
+                pagina?: number;
+                tamano?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CatalogEquipmentOverviewResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
                 };
             };
         };
@@ -4448,6 +4768,51 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+        };
+    };
+    listModels: {
+        parameters: {
+            query?: {
+                /** @description Texto a buscar */
+                q?: string;
+                /** @description asc, de la A a la Z, o desc */
+                orden?: string;
+                pagina?: number;
+                tamano?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CatalogModelOverviewResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
                 };
             };
         };

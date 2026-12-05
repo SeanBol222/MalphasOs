@@ -2,7 +2,7 @@
 name: decisiones-tecnicas-malphasos
 description: Registro cronológico de decisiones técnicas tomadas al construir MalphasOS, con su justificación y en qué se apartan del proyecto original
 tags: [malphasos, decisiones, adr, "describe:malphasos"]
-updated: 2026-12-03
+updated: 2026-12-05
 ---
 
 # Decisiones técnicas de MalphasOS
@@ -767,7 +767,9 @@ se tenga que preocupar». Se le propuso antes un puerto de carga por módulo, co
 la regla normal que relaja, y eligió esto sabiendo el precio: **`rehydrate` no valida**, porque existe para
 leer de la base, así que lo que no cubren el esquema, `dataload` o las restricciones de la base solo lo
 garantiza el conversor; y si mañana cambia una regla de un módulo, `dataload` no se entera solo. No se
-salta ninguna reacción: **ningún evento de dominio tiene consumidor** desde `V52`.
+salta ninguna reacción: **ningún evento de dominio tiene consumidor** desde `V52`. (**Corregido el 2026-12-05**:
+desde ese día el cierre de un reporte lo escucha `ReportPdfOnFinishListener`, que guarda su PDF. Los reportes
+cargados no lo disparan, y no hace falta: su PDF se guarda la primera vez que alguien lo pide.)
 
 **Los reportes cargados salen tardíos**: `freezeClosedWithoutDocument()` los marca, y la pantalla del
 reporte dice que su informe se congeló después de cerrarse, con los datos del día de la carga. Es
@@ -1395,3 +1397,365 @@ Pedidos por el usuario:
 **Una trampa de Maven al cambiar de rama**: `target/classes` conserva los recursos de la rama anterior. Volviendo
 de la de `V65` a una sin ella, la migración seguía allí, las pruebas la aplicaban y una clase entera fallaba al
 validar el esquema. Al cambiar de rama con migraciones distintas, se borra `target/classes` antes de probar.
+
+## La lista de órdenes, ligera y por tandas (2026-12-04)
+
+Pedido por el usuario, que la notaba muy lenta con las 2811 órdenes de la carga y creía que se pedían todas a la
+vez. **Se pedían en una sola petición, y no era eso lo lento.** Medido en el navegador, abrirla hacía **384
+peticiones**: unas 165 `GET /headquarters/{id}`, una por sede y solo para nombrarla, cada una con su `OPTIONS`; y
+pulsar «Todas» **no pedía nada al servidor**, pero pintaba las 2811 filas de golpe, cada una con su barra.
+
+- **Cada orden trae los nombres de su cliente y de su sede** (`nombreCliente`, `nombreSede`), con los de todo el
+  listado en una consulta: `HeadquarterLocationPort`, publicado por `client` con el patrón de
+  `ServiceAreaLocationPort`. La lista y la agenda del inicio dejan de pedir los clientes y cada sede. Las personas
+  se siguen pidiendo, solo para el filtro de ingeniero, que distingue por la cédula a dos que se llaman igual.
+- **Un listado no lleva el documento congelado de cada orden**: ninguna pantalla que lista lo pinta, y eran unos
+  2,5 MB en la base. Solo la ficha de una orden —`GET /work-orders/{id}`— lo trae. De él la lista usaba la fecha de
+  ejecución, para «Por aprobar» y la campanita, y va ahora aparte, en `fechaEjecucion`. La prueba de la ficha
+  **cazó un defecto antes de pasar**: la operación de una sola orden respondía por el método del listado, y se
+  habría quedado sin documento.
+- **La tabla se pinta de 15 en 15** y añade la tanda siguiente al acercarse al final, con la directiva común
+  `appAlLlegar` —un `IntersectionObserver` con 400 px de adelanto, que vuelve a observar tras cada aviso para no
+  quedarse corto en una pantalla alta— sobre un botón «Ver 15 más», que vale para el teclado y donde no hay
+  observador. **Se pinta por tandas, no se pide por tandas**: el usuario lo eligió así frente a paginar en el
+  servidor, que habría obligado a llevar allí los filtros, las cuentas de cada botón, el buscador y el orden por
+  columna. Cambiar un filtro, el cliente, el ingeniero, lo buscado o el orden vuelve a la primera tanda; refrescar
+  los datos por detrás no.
+
+Abrir la lista hace ahora **9 peticiones**. `GET /clients` sigue entre ellas, pero es de la campanita de avisos, que
+está en todas las pantallas.
+
+**Una mutación sobrevivió y enseñó algo de la propia pantalla**: quitar el filtro de lo que reinicia las tandas no
+rompía la prueba, porque **mientras no se elige columna el orden por defecto depende del filtro** —«Por hacer» de la
+más próxima, las demás de la más reciente— y cambiar de filtro cambiaba también el orden. La prueba pasaba por el
+orden. Ahora elige una columna antes de cambiar de filtro, y la mutación muere.
+
+## Equipos también se recorre bajando (2026-12-04)
+
+Pedido por el usuario tras la lista de órdenes. **Equipos no tenía su problema**: ya pedía páginas al servidor
+—`GET /client-equipments/overview`, de 25—, cada fila llegaba con todos sus nombres y el servidor hace tres
+consultas por página, no por fila. Lo que cambia es cómo se avanza: «Anterior» y «Siguiente» se van y la lista
+**pide al servidor la tanda siguiente de 15** al acercarse al final, con la misma `appAlLlegar`. Aquí sí se pide por
+tandas, y no solo se pinta, porque el servidor ya filtra, busca y cuenta. Es `injectInfiniteQuery` de TanStack: cada
+página es una petición, las traídas se quedan, y cada búsqueda es una consulta aparte que empieza en su primera
+tanda.
+
+Dos cosas que salieron de probarlo. **El aviso de llegar al final puede repetirse antes de que la consulta diga que
+ya está pidiendo**, y `fetchNextPage` cancela por defecto la petición en curso y lanza otra por la misma página: va
+con `cancelRefetch: false`. Y una mutación sobrevivió hasta que hubo una prueba de **una lista que acaba justo al
+final de una tanda** —15 de 15—, donde un `<=` en lugar de `<` ofrecería una tanda vacía de más.
+
+## Clientes, contado en el servidor y por tandas (2026-12-04)
+
+Pedido por el usuario tras Órdenes y Equipos. Medido antes de cambiar nada: **cuatro peticiones y ninguna por
+fila**, pero de un tamaño que no se usaba. `GET /clients` traía los 108 clientes con sus correos, teléfonos y
+supervisores, `GET /headquarters/summary` las 184 sedes con sus 765 áreas por nombre, `GET
+/client-equipments/summary` 708 registros por área, y `GET /cities` **las 1350 ciudades para nombrar 20**. La
+pantalla lo cruzaba todo y pintaba los 108 de golpe.
+
+El usuario eligió, entre pintar por tandas y llevar el conteo al servidor, lo segundo:
+
+- **`GET /clients/overview`**, en `client`, devuelve cada cliente ya contado —sus sedes abiertas, las ciudades de
+  esas sedes por nombre, sus equipos en servicio y el último servicio de alguno— con la búsqueda —razón social,
+  sigla y documento, sin tildes ni mayúsculas—, activos o retirados, por páginas de 15 y con los **totales del
+  encabezado**, que son de todos los activos que se pueden ver y no cambian con la búsqueda. Sedes y ciudades salen
+  de una consulta SQL de la página, como el listado de equipos.
+- **Los equipos los da `equipment` por área** con `ClientEquipmentStatsPort`, que **declara `client` e implementa
+  `equipment`** —la inversión de `WorkOrderReportsPort`, porque `equipment` ya dependía de `client`—, sobre el
+  mismo conteo por área del resumen que ya existía. El servicio los suma por cliente.
+- **Sin `equipment.read` no se cuentan**: la operación exige `client.read` y, como antes la pantalla no pedía el
+  resumen de equipos sin esa autoridad, ahora es el servidor quien no los cuenta y los manda nulos. Las ciudades,
+  que llegan con nombre, **dejan de depender de `location.read`**: la columna sale para todos.
+- **La pantalla** se recorre bajando con `injectInfiniteQuery` y `appAlLlegar`, como Equipos. Abrirla hace **una
+  petición** de 15 clientes.
+
+**Las pruebas REST corren con `app.security.enabled` apagado**: `@PreAuthorize` no actúa en ellas, aunque las
+autoridades de `jwt()` sí llegan a la `Authentication`. Una prueba de «sin `client.read` responde 403» no tiene sitio
+allí; esa exigencia la vigila `RestAuthorizationCoverageTest` para todos los controladores.
+
+## Personas, armado en el servidor y por tandas (2026-12-04)
+
+Pedido por el usuario tras Clientes. Medido antes de cambiar nada: **dos peticiones y ninguna por fila**. `GET
+/persons` traía las 157 personas —14 ingenieros y 143 supervisores— con sus listas de correos y teléfonos, y `GET
+/clients` **los 108 clientes enteros, con sus contactos, solo para decir de quién es cada supervisor**. La pantalla
+buscaba, filtraba y contaba en el navegador, y pintaba las 157 de golpe. El backend no tenía N+1: correos y
+teléfonos van con `@BatchSize(50)`.
+
+El usuario eligió llevarlo al servidor, como en Clientes:
+
+- **`GET /persons/overview`**, en `person`, devuelve cada persona con su **correo** —el principal, o el primero
+  activo— y **los clientes que supervisa hoy** con su cargo, con la búsqueda —nombre completo sin tildes ni
+  mayúsculas, y cédula—, el filtro por **tipos** (`tipo` repetido: «Administradores» pide `ADMIN` y `SUPER_ADMIN`),
+  por páginas de 15 y con **cuántas hay de cada tipo**, activas o no, que no cambia con la búsqueda. Ordenadas por
+  nombre completo. Las retiradas se listan, como antes.
+- **Los clientes los da `client`** con `PersonSupervisedClientsPort`, que **declara `person` e implementa
+  `client`** —`client` ya dependía de `person`—: solo los nombramientos vigentes de `supervisor_cliente`, como el
+  agregado, aunque el cliente esté retirado. Se pregunta solo por las personas de la página.
+- **Sin `client.read` no se dicen**: la operación exige `person.read` y los clientes van nulos, como los equipos
+  del listado de clientes sin `equipment.read`.
+- **Sin alcance por dueño**, como `GET /persons`: `person.read` la tienen administradores e ingenieros, que leen a
+  todos. Si algún día la tiene un grupo acotado, esto hay que acotarlo.
+- **La pantalla** se recorre bajando con `injectInfiniteQuery` y `appAlLlegar`. Abrirla hace **una petición** de 15
+  personas. Como el listado dice qué clientes supervisa cada una, **toda escritura de `ClienteApi` caduca también
+  `['personas','resumen']`**: nombrar o relevar a un supervisor lo cambia.
+
+Una mutación sobrevivió hasta reforzar la prueba: el orden de los clientes de cada persona salía bien **por azar**,
+porque los identificadores eran aleatorios; ahora el que va primero por nombre tiene el identificador más alto. Y
+otra en el frontend: quitar la espera del buscador no rompía nada hasta una prueba que escribe letra a letra y
+exige **una sola petición**. Ese hueco lo tiene igual la prueba de Clientes.
+
+## Catálogo › Tipos, armado en el servidor, y las pestañas contadas (2026-12-04)
+
+Pedido por el usuario tras Personas. Medido antes de cambiar nada: abrir **cualquier** pestaña del catálogo hacía
+**ocho peticiones, unos 1,7 MB**. La cabecera pedía las siete listas enteras —247 tipos, 534 marcas, 534
+fabricantes, 880 equipos, **1442 modelos con su ficha**, 452 protocolos y 15 patrones— **solo para contar las
+vigentes de cada pestaña**, con el argumento, escrito en `catalogo.ts`, de que cada pieza las encontraba luego en
+caché. Y Tipos añadía `GET /protocols/by-type`, 1431 asignaciones **con el texto entero de cada protocolo
+repetido**, para decir cuántos pasos tiene cada tipo y cuál va primero; cruzaba modelos con equipos para contar
+modelos, y pintaba los 247 de golpe. Sin N+1 en el servidor: el costo era lo que viajaba.
+
+El usuario eligió las dos piezas:
+
+- **`GET /catalog/counts`** devuelve los siete números en una consulta, y la cabecera ya no pide ninguna lista.
+  Cada pestaña pide solo lo suyo: las demás —Marcas, Modelos…— siguen bajando su lista entera al abrirse, y se
+  optimizarán una a una.
+- **`GET /equipment-types/overview`** devuelve cada tipo **entero**, con sus verificaciones activas —el botón
+  «Verificación» abre su panel con lo guardado—, más sus modelos vigentes, cuántos protocolos tiene asignados hoy
+  y el nombre del de más prioridad. Busca **palabra por palabra** en el nombre, la tecnología y las magnitudes que
+  se le verifican hoy, sin tildes ni mayúsculas —la misma regla que tenía la pantalla—, ordena por nombre en los
+  dos sentidos —la cabecera de la columna lo pide al servidor— y pagina de 15 en 15.
+- **Qué tipos van en la página lo decide una consulta SQL; los de la página se leen por el agregado**, con un
+  `findAllById` nuevo en `EquipmentTypePersistencePort`, y el servicio respeta el orden de la consulta. Lo contado
+  sale de otra consulta, solo para esos tipos. Un tipo que desapareciera entre las dos se salta.
+- **La pantalla** se recorre bajando con `injectInfiniteQuery` y `appAlLlegar`, con la búsqueda esperando 300 ms.
+  Abrir Tipos hace **dos peticiones de pocos KB**. El listado cuelga de la clave de los tipos, así que toda
+  escritura del catálogo lo recarga, como antes.
+
+Una mutación sobrevivió a la prueba de integración: quitar el filtro del tipo que desaparece entre las dos consultas,
+que contra la base no se puede provocar. La cubre una prueba unitaria del servicio.
+
+## Catálogo › Marcas, pintado por tandas (2026-12-04)
+
+Pedido por el usuario tras Tipos. Medido antes de cambiar nada: con las pestañas ya contadas en el servidor, abrir
+Marcas hace **dos peticiones**, los conteos y `GET /brands`, **534 marcas de tres campos, unos 45 KB**, que además
+comparten el alta de un equipo y los filtros. **No cruza nada**: cada fila es lo que llega. Lo que costaba era
+**pintar las 534 filas con sus botones** al abrir.
+
+Por eso, a diferencia de Clientes, Personas y Tipos, **no se llevó al servidor**: el usuario eligió, de las dos
+opciones, pintar por tandas de 15 con `appAlLlegar`, como Órdenes. La lista sigue llegando entera, buscar y ordenar
+siguen siendo inmediatos, y un `linkedSignal` vuelve a la primera tanda al buscar o al invertir el orden. Un
+endpoint paginado tendría sentido si las marcas llegan a varios miles.
+
+Una mutación sobrevive y es **equivalente**: cambiar la guarda `faltan() > 0` de `verMas()` por `>= 0`. Sin nada por
+pintar, sumar una tanda no cambia lo pintado, porque se pinta un `slice` de la lista; y el botón no existe entonces.
+La misma guarda está en Órdenes.
+
+## Catálogo › Fabricantes, pintado por tandas (2026-12-04)
+
+Pedido por el usuario tras Marcas, y con la misma forma: abrir Fabricantes hace tres peticiones —los conteos, `GET
+/manufacturers` con **534 fabricantes de cuatro campos**, unos 60 KB, y `GET /countries`, los 249 países con
+vigencia larga, que el alta necesita igual— y lo que costaba era **pintar las 534 filas** con sus botones. Se pintan
+de 15 en 15 con `appAlLlegar`; buscar y ordenar siguen en memoria, y un `linkedSignal` vuelve a la primera tanda.
+
+**Y el país de cada fila salía de recorrer los 249 países**, dos veces por fila —al filtrar y al pintar—: más de un
+cuarto de millón de comparaciones por recálculo. Ahora sale de un `Map` armado una vez cada vez que llega el
+catálogo. Al medirlo apareció que **ninguno de los 534 fabricantes de la base de desarrollo tiene país**: la columna
+dice «Sin especificar» en todas las filas, y la carga de datos no lo trae.
+
+La primera prueba de «buscar vuelve a la primera tanda» buscaba algo con un solo resultado, de modo que no volver a
+la primera tanda daba lo mismo y la mutación sobrevivía. Ahora busca algo que casa con todos.
+
+## Catálogo › Equipos, armado en el servidor (2026-12-04)
+
+Pedido por el usuario tras Fabricantes. Medido antes de cambiar nada: abrir Equipos hacía cuatro peticiones, **unos
+440 KB**. `GET /equipments` traía los 880 equipos del catálogo **sin nombres**, y para nombrar cada fila se pedían
+**los 247 tipos enteros —con su ficha técnica, unos 275 KB— para quedarse con el nombre**, y las 534 marcas. Luego se
+buscaba, se ordenaba y se pintaban los 880 de golpe. A diferencia de Marcas y Fabricantes, aquí sí se cruzaba, y la
+descarga más pesada era la menos aprovechada; por eso el usuario eligió llevarlo al servidor:
+
+- **`GET /equipments/overview`**, en el mismo controlador de los listados del catálogo, devuelve cada equipo con el
+  nombre de su tipo y de su marca, busca palabra por palabra en los dos —sin tildes ni mayúsculas—, ordena por tipo
+  y luego por marca en los dos sentidos, y pagina de 15 en 15. Lo arma entero una consulta SQL: son tres campos y
+  dos nombres, sin agregado que leer. La búsqueda por palabras se sacó a un ayudante que comparte con la de Tipos.
+- **Los tipos y las marcas se piden solo al abrir «Nuevo equipo»**, que los necesita para sus buscadores:
+  `listarTipos` y `listarMarcas` admiten ahora la señal que los apaga. Abrir la pantalla hace **dos peticiones de
+  unos 2 KB**.
+- **Desapareció «Tipo no disponible»**: la fila ya no se compone cruzando dos listas que podían no traer la pieza,
+  porque el servidor la une con un `JOIN`.
+
+## Catálogo › Modelos, armado en el servidor (2026-12-04)
+
+Pedido por el usuario tras Equipos. Era **la pantalla más pesada del catálogo**: seis peticiones, **más de un mega**.
+`GET /models` traía los 1442 modelos enteros —con su ficha técnica, unos 540 KB— y cada fila se nombraba con una
+**cadena de tres cruces**: modelo → equipo del catálogo → tipo y marca, más el fabricante, con los 880 equipos, los
+247 tipos enteros, las 534 marcas y los 534 fabricantes. Luego se pintaban los 1442 de golpe.
+
+- **`GET /models/overview`**, en el mismo controlador de los listados del catálogo, devuelve cada modelo con su tipo,
+  su marca y su fabricante por nombre y su INVIMA, busca palabra por palabra en los cinco, ordena por nombre en los
+  dos sentidos y pagina de 15 en 15. Una consulta SQL une las cinco tablas.
+- **Las cuatro listas del alta se piden solo al abrir «Nuevo modelo»**: tipos, marcas y fabricantes para los
+  buscadores, y **los equipos del catálogo**, que el alta necesita para dos cosas que no se ven: reutilizar la
+  combinación de tipo y marca si ya existe, y poner primero las marcas que ya fabrican el tipo. Abrir la pantalla
+  hace **dos peticiones de unos 3 KB**.
+- **Y crear espera a las cuatro**, con el botón diciendo «Cargando el catálogo…» y una guarda en `agregar()`: sin los
+  equipos el alta no sabría que la combinación existe, la crearía otra vez y el servidor la rechazaría por
+  `UQ_equipo_tipo_marca`. Antes no hacía falta porque las listas llegaban al abrir la pantalla. Dos mutaciones —quitar
+  la espera de los equipos y quitar la guarda— sobrevivieron a la primera prueba, que respondía las cuatro listas a la
+  vez; las mata una que deja los equipos sin llegar, rellena el formulario y envía.
+
+## Catálogo › Protocolos, pintado por tandas (2026-12-04)
+
+Pedido por el usuario tras Modelos, y con la forma de Marcas: abrir Protocolos hace dos peticiones —los conteos y
+`GET /protocols`, **452 protocolos con descripciones de hasta 500 caracteres**, unos 160 KB— y no cruza nada. Lo que
+costaba era **pintar las 452 filas** con su descripción y sus botones. Se pintan de 15 en 15 con `appAlLlegar`, y un
+`linkedSignal` vuelve a la primera tanda al buscar o invertir el orden.
+
+**La lista sigue llegando entera, y no solo por la búsqueda**: el alta avisa de los protocolos con nombre parecido o
+igual comparando contra los 452, y la pantalla de protocolos de cada tipo la comparte. Llevarla al servidor habría
+obligado a darle al aviso de parecidos una consulta propia. Una mutación —calcular los parecidos sobre lo pintado—
+sobrevivió a la primera prueba, que miraba el «Ya existe», calculado aparte; la mata una que mira la lista de
+parecidos.
+
+## Gotenberg con Chromium arrancado y menos reinicios (2026-12-05)
+
+Pedido por el usuario como la primera de cuatro mejoras de los PDF. Cada conversión del informe, la hoja de vida
+o la orden pasa por el Chromium de Gotenberg, y la imagen trae dos valores por defecto que la hacían más lenta de
+lo necesario: **Chromium no arrancaba hasta la primera conversión**, que pagaba ese arranque, y **se reiniciaba
+cada 100 conversiones**. Un informe gasta tres o cuatro —`ClosingAtBottom` lo mide y lo reconvierte—, de modo que
+el reinicio caía cada veintitantos informes, con una conversión lenta detrás, y en mitad de un ZIP.
+
+El servicio `gotenberg` de los dos `docker-compose` arranca ahora con
+`--chromium-auto-start=true --chromium-restart-after=1000`. Medido en local: la primera conversión tras subir el
+contenedor tarda **0,14 s**, contra **0,28 s** en un contenedor sin la opción. El reinicio periódico no se quita:
+es lo que libera la memoria que Chromium acumula. **No se le dio más CPU**, porque depende del servidor en línea.
+En el servidor basta recrear ese contenedor; no toca datos.
+
+## Las firmas del informe al pie en dos conversiones (2026-12-05)
+
+Pedido por el usuario como la segunda de las cuatro mejoras de los PDF. `ClosingAtBottom` convierte una vez, mide
+dónde cayeron las firmas, las baja lo que les falta y vuelve a convertir. **Medido con 80 informes cerrados de la base
+de desarrollo**, con una prueba temporal contra un Gotenberg propio: cada informe se convertía **3,4 veces** de
+media —ninguno una sola, 37 dos, 26 cuatro y 14 seis—, unos **710 ms** cada uno.
+
+La causa era una sola: la línea objetivo está **en el borde mismo** de lo que cabe en la hoja, y bajar justo lo
+calculado pasaba las firmas a la página siguiente **por medio píxel** de redondeo de Chromium. Esa vuelta se
+descartaba y se probaba con la mitad, y luego con lo que faltaba: en 43 de los 80, la bajada que acababa valiendo era
+la primera menos 0,5 px. Y 6 se quedaban entre 6 y 20 puntos por encima del pie, porque se agotaban las vueltas.
+
+Ahora la bajada **deja un píxel** —`HOLGURA`—, solo hacia abajo: subir nunca pasa nada de página. Con los mismos 80:
+**2 conversiones** —78 dos y 2 una—, unos **410 ms** cada uno, y **todos** a 0,75 puntos del pie, dentro de los 2 de
+tolerancia que ya había. Una prueba con tres informes sintéticos que antes daban cuatro o seis exige dos, y muere si
+la holgura vuelve a cero.
+
+**Lo que no se tocó**: la hoja de vida baja su cierre con **filas enteras** de historial en blanco, de 44 px, y al
+cruzar de página la tabla repite su cabecera, de modo que lo que baja no es lo que se pide. Con 40 hojas medidas da
+2,33 conversiones de media con o sin la holgura; arreglarlo es otro trabajo y gana poco. (**Hecho ese mismo día**, a
+petición del usuario: ver «La hoja de vida acierta a la segunda», más abajo.) Tampoco el caso en que bajar
+las firmas empuja el relleno de debajo a una hoja nueva —23 o 24 pasos en los informes sintéticos—, que sigue dando
+seis vueltas y no apareció entre los 80 reales.
+
+## El ZIP de una orden, convertido en paralelo y fuera de la transacción (2026-12-05)
+
+Pedido por el usuario como la tercera de las cuatro mejoras de los PDF. `pdfsOfWorkOrder` convertía el resumen, el
+cronograma y cada informe **uno tras otro**, y con la transacción de lectura abierta todo ese tiempo. Ahora se lee y
+se compone todo en una transacción de solo lectura —un `TransactionTemplate`, porque el método ya no lleva
+`@Transactional`—, que se cierra, y las hojas compuestas se convierten en un ejecutor común,
+`pdfConversions`. El ZIP conserva su orden, y si una conversión falla se cancelan las que no han empezado y sale el
+mismo `ReportPdfUnavailableException` de antes, sin envolver. Sin el ejecutor —las pruebas que construyen el
+servicio a mano— se convierte en el mismo hilo.
+
+**Se pensó de cuatro en cuatro y se dejó en uno**, `app.pdf.parallel-conversions`, porque se midió. Las fases de una
+orden real de 36 archivos: componer, 0,2 s; convertir, 12,2. Y un Gotenberg solo, con 24 conversiones del mismo
+informe en una máquina de 12 núcleos, tardó 4,2 s una a una, 3,0 de dos en dos, 2,9 de cuatro en cuatro y 2,9 de ocho
+en ocho, sin pasar de unos cuatro núcleos. **Su Chromium serializa parte del trabajo**: cada conversión de más solo
+alarga las demás —de 175 ms a 469 con cuatro—, y eso lo paga quien abre un informe suelto mientras otro descarga un
+ZIP. El ZIP de las tres órdenes con más informes de la base de desarrollo, de 32 a 36 archivos:
+
+| Hilos | 36 archivos | 33 | 32 |
+|---|---|---|---|
+| 1 | 13,8 s | 13,1 | 12,1 |
+| 2 | 8,8 | 8,2 | 7,9 |
+| 4 | 9,0 | 8,3 | 8,1 |
+| 8 | 9,0 | 8,3 | 7,9 |
+
+**Y el servidor en línea tiene dos vCPU** —un KVM 2: dos vCPU, 8 GB de RAM, 100 GB NVMe—, compartidas con PostgreSQL,
+Keycloak y el backend, mientras que una conversión sola ya ocupa unos dos núcleos. Con Gotenberg limitado a dos CPU,
+24 conversiones tardaron 4,4 s una a una, 5,0 de dos en dos y 5,5 de cuatro en cuatro: en paralelo se disputan los
+núcleos y cada una tarda más del doble. **Por eso el valor por defecto es uno**, que en ese servidor convierte tan
+rápido como antes, y de este cambio queda lo otro: la conversión fuera de la transacción, sin una conexión ocupada
+durante todo el ZIP. Con más núcleos se sube a dos con la propiedad. Para ir más rápido en ese servidor no sirven los
+hilos: sirve no convertir, guardando el PDF de los informes cerrados. Tres pruebas del servicio fijan la conversión simultánea, que ninguna ocurra con la transacción abierta y
+el error sin envolver; las tres mutaciones —en serie, dentro de la transacción y sin desenvolver— mueren cada una en
+la suya.
+
+## El PDF de un informe cerrado se convierte una vez (2026-12-05)
+
+Pedido por el usuario como la cuarta de las cuatro mejoras de los PDF, y la que más gana en el servidor en línea:
+con dos vCPU, una conversión ocupa los dos núcleos, y el ZIP de una orden convertía cada informe **cada vez** que
+alguien lo bajaba. Ahora el PDF de un informe cerrado se guarda y se entrega sin convertir. Medido con una orden real
+de 30 informes y Gotenberg limitado a dos CPU: el ZIP tarda **13,6 s** la primera vez y **0,5 s** las siguientes,
+que es lo que cuestan el resumen y el cronograma, que no se guardan.
+
+**Dos decisiones del usuario.** **En disco, no en la base**: un volumen, `malphasos-informes`, fuera del respaldo
+diario, porque son regenerables y en la base engordarían cada respaldo hasta en unos 2 GB —7526 informes de unos
+300 KB—. Y **se generan al cerrar**, en segundo plano, y **los históricos al pedirlos**: no se convirtieron los
+7526 de una vez.
+
+**No hay reglas de cuándo regenerar: hay una huella.** Un informe cerrado no cambia, pero su PDF sí: la firma de
+quien recibe llega después del cierre, la aprobación de la orden también, y una versión nueva puede cambiar la
+plantilla. Enumerar esas causas a mano es como se cuela un PDF viejo. `StoredReportPdfAdapter` —el `ReportPdfPort`
+principal, que envuelve al de Gotenberg— guarda cada PDF con el SHA-256 del **HTML que se mandaría a Gotenberg**,
+que lleva dentro la plantilla, las fuentes, el logo, las firmas y cada dato; componerlo cuesta milisegundos. Si la
+huella no coincide, se convierte y se reemplaza. Lo que cambia el PDF sin cambiar el HTML —la versión de Gotenberg,
+cómo `ClosingAtBottom` baja las firmas— va en una constante, `VERSION`, que **hay que cambiar a mano** cuando eso
+cambie. Un borrador se convierte siempre. Se comprobó con informes reales que la huella no varía entre peticiones:
+sin eso, no se guardaría nunca nada.
+
+`ReportPdfFileStore` escribe `<id>.<huella>.pdf` con un movimiento atómico y borra las huellas viejas del mismo
+informe; lo que no lee es que no está y lo que no escribe queda sin guardar, con un aviso, porque nada de esto es
+un error para quien pide el PDF. **Y el cierre vuelve a tener un consumidor**, el primero desde `V52`:
+`ReportPdfOnFinishListener`, después del commit y en el ejecutor de las conversiones; si Gotenberg no responde,
+avisa y el PDF se convertirá al pedirlo. Se apaga con `app.pdf.generate-on-finish`, y las pruebas lo apagan.
+
+Nueve pruebas y cinco mutaciones —no guardar, guardar los borradores, no borrar los viejos, una huella que no mira
+el HTML y convertir en el hilo de quien cierra—, que mueren todas. **La hoja de vida no se guarda**: cambia con cada
+reporte que se cierra, y queda para otra vez si hace falta.
+
+## La hoja de vida acierta a la segunda (2026-12-05)
+
+Pedido por el usuario tras medir cuánto tarda la hoja de vida: unos **0,44 s** de mediana con Gotenberg limitado a
+dos CPU, el 93 % en Gotenberg —~200 ms por conversión— y lo demás en leer la base (13 ms) y componer. Lo que lo
+decidía era cuántas conversiones: **2,27 de media**, y una de cada tres hojas necesitaba tres o cuatro.
+
+**La causa, medida y no supuesta.** Todas las lentas tenían las firmas **solas arriba de su última página**: no
+cupieron tras el historial, y la página de antes acaba con un hueco. Bajar el cierre con filas de 44 px deja de ser
+lineal ahí: las primeras filas caen en ese hueco sin moverlo, y cuando una llega a la página del cierre vuelven los
+márgenes que Chromium quita a lo primero de una página. Barriendo la bajada píxel a píxel en dos hojas reales, la
+respuesta es lineal —0,75 puntos por píxel, como el informe— salvo por ese salto, que es de **15 px** si en la
+página de antes sobran 24 px o más tras las filas que caben, y de **59** si sobran menos. Una primera hipótesis,
+42, salía de medir en el borde del pie, donde la curva hace dientes de sierra, y no de barrer.
+
+**Lo construido.** `ClosingAtBottom` acepta una `PrimeraBajada`: lo que pedir en la primera vuelta, calculado por
+el documento sobre el primer PDF. Por omisión es lo que falta, y el informe no cambia. La hoja de vida
+—`LifeSheetHtmlRenderer.primeraBajada`— mira si la cabecera de su historial está en la página del cierre; si no lo
+está, mide con `bordeMasBajo` dónde acaba de verdad lo pintado en la página de antes —las líneas en blanco no
+tienen texto—, cuenta las filas que caben en el hueco y descuenta el salto. **`bordeMasBajo` cuenta solo lo que se
+pinta**: Chromium declara recortes a página entera, y contarlos daría el borde del recorte. Si la estimación se
+equivoca, las vueltas de siempre corrigen: no puede quedar peor que antes.
+
+Medido con 130 hojas reales en dos CPU:
+
+| | Antes | Ahora |
+|---|---|---|
+| Conversiones de media | 2,27 | **1,87** |
+| Con tres o cuatro | 24 de 70 | **3 de 130** |
+| Media | 487 ms | **433 ms** |
+| Percentil 90 | 665 ms | **503 ms** |
+
+Las tres que quedan tienen otra cabecera —el cierre a 177, 186 o 192 puntos y no a 188— y las corrige el bucle. Una
+hoja que acierta paga unos 40 ms más por leer el primer PDF dos veces. Las constantes —15, 44 y el umbral de 24—
+están medidas, como `ALTO_DE_FILA`: **si cambia la plantilla de la hoja de vida, hay que medirlas otra vez**, y lo
+dirá `cierreSoloEnDosConversiones`, que cuenta las conversiones de seis hojas contra un Gotenberg real. Siete
+mutaciones —sin estimación, sin el salto, sin los 15, recortes que cuentan, sin mirar la cabecera, el umbral con
+`<=` y la del borde de la fila— mueren todas menos la última, que es **equivalente**: contar o no una fila de 44 px
+justos da la misma bajada por los dos caminos, y por eso se quitó.

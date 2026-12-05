@@ -99,8 +99,14 @@
           </p>
         }
         <div class="mt-2 flex flex-wrap gap-2">
-          <button class="boton-primario min-h-tactil" type="submit" [disabled]="creando()">
-            {{ creando() ? 'Creando…' : 'Crear modelo' }}
+          <button
+            class="boton-primario min-h-tactil"
+            type="submit"
+            [disabled]="creando() || !listasDelAlta()"
+          >
+            {{
+              creando() ? 'Creando…' : listasDelAlta() ? 'Crear modelo' : 'Cargando el catálogo…'
+            }}
           </button>
           <button class="boton-secundario min-h-tactil" type="button" (click)="cancelar()">
             Cancelar
@@ -112,16 +118,16 @@
 
   @if (cargando()) {
     <p class="mt-2 text-neutral-700" role="status">Cargando modelos…</p>
-  } @else if (!filas().length) {
+  } @else if (sinModelos()) {
     <p class="mt-2 text-neutral-700">Todavía no hay modelos. Cree el primero con «Nuevo modelo».</p>
-  } @else if (!visibles().length) {
+  } @else if (!filas().length) {
     <p class="mt-2 text-neutral-700">Ningún modelo coincide con «{{ busqueda() }}».</p>
   } @else {
     <!-- En un telefono la tabla se lee como tarjetas, y el orden y el contador van encima. -->
     <app-orden-movil
       etiqueta="Modelo"
       [sentido]="sentido()"
-      [cuantos]="visibles().length"
+      [cuantos]="total()"
       (invertir)="invertirOrden()"
     />
     <!--
@@ -156,7 +162,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (fila of visibles(); track fila.id) {
+          @for (fila of filas(); track fila.id) {
             <tr [attr.data-modelo]="fila.id">
               <!-- El nombre primero: es lo que identifica al modelo. -->
               <td [class.font-bold]="fila.estadoActivo">
@@ -219,6 +225,33 @@
           }
         </tbody>
       </table>
+    </div>
+    <!--
+      Por tandas (2026-12-04): al acercarse al final, appAlLlegar pide la siguiente al servidor; el botón
+      queda para el teclado y el lector de pantalla, y dice cuántos trae.
+    -->
+    <div
+      class="flex flex-wrap items-center gap-2 border border-t-0 border-neutral-300 bg-white px-2 py-1.5 text-sm"
+    >
+      <span class="tabular-nums text-neutral-800" aria-live="polite" data-pintadas>{{
+        rango()
+      }}</span>
+      @if (listado.hasNextPage()) {
+        <button
+          type="button"
+          class="boton-secundario ml-auto min-h-tactil"
+          data-ver-mas
+          [disabled]="listado.isFetchingNextPage()"
+          (appAlLlegar)="verMas()"
+          (click)="verMas()"
+        >
+          {{
+            listado.isFetchingNextPage()
+              ? 'Cargando…'
+              : 'Ver ' + (faltan() < TAMANO_DE_TANDA ? faltan() : TAMANO_DE_TANDA) + ' más'
+          }}
+        </button>
+      }
     </div>
   }
 </section>

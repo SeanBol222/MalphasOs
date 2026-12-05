@@ -197,29 +197,32 @@
       </div>
     </div>
 
-    <nav
+    <!--
+      Por tandas (2026-12-04): al acercarse al final, appAlLlegar pide la siguiente al servidor; el botón
+      queda para el teclado y el lector de pantalla, y dice cuántas trae.
+    -->
+    <div
       class="flex flex-wrap items-center gap-2 border border-t-0 border-neutral-300 bg-white px-2 py-1.5 text-sm"
-      aria-label="Páginas del listado"
     >
-      <span class="tabular-nums text-neutral-800">{{ rango() }}</span>
-      <div class="ml-auto flex gap-1">
+      <span class="tabular-nums text-neutral-800" aria-live="polite" data-pintadas>{{
+        rango()
+      }}</span>
+      @if (resumen.hasNextPage()) {
         <button
           type="button"
-          class="boton-secundario min-h-tactil"
-          [disabled]="!hayAnterior()"
-          (click)="anterior()"
+          class="boton-secundario ml-auto min-h-tactil"
+          data-ver-mas
+          [disabled]="resumen.isFetchingNextPage()"
+          (appAlLlegar)="verMas()"
+          (click)="verMas()"
         >
-          Anterior
+          {{
+            resumen.isFetchingNextPage()
+              ? 'Cargando…'
+              : 'Ver ' + (faltan() < TAMANO_DE_PAGINA ? faltan() : TAMANO_DE_PAGINA) + ' más'
+          }}
         </button>
-        <button
-          type="button"
-          class="boton-secundario min-h-tactil"
-          [disabled]="!haySiguiente()"
-          (click)="siguiente()"
-        >
-          Siguiente
-        </button>
-      </div>
-    </nav>
+      }
+    </div>
   </div>
 }

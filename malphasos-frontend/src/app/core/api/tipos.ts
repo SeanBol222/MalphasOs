@@ -29,6 +29,16 @@ export type NuevoContacto = components['schemas']['ContactRequest'];
 
 export type Sede = components['schemas']['HeadquarterResponse'];
 export type ResumenDeSede = components['schemas']['HeadquarterSummaryResponse'];
+/** Una página del listado de clientes, con lo que tiene cada uno ya contado (2026-12-04). */
+export type ResumenDeClientes = components['schemas']['ClientOverviewResponse'];
+export type FilaDeResumenDeClientes = components['schemas']['ClientOverviewRow'];
+
+/** Lo que se le pide al listado de clientes. La página la pone la consulta, que pide una tras otra. */
+export interface ConsultaDeClientes {
+  readonly q?: string;
+  readonly retirados?: boolean;
+  readonly tamano: number;
+}
 export type NuevaSede = components['schemas']['HeadquarterCreateRequest'];
 export type CambioDeSede = components['schemas']['HeadquarterUpdateRequest'];
 
@@ -63,6 +73,32 @@ export type Marca = equipos['schemas']['BrandResponse'];
 export type NuevoNombre = equipos['schemas']['NamedRequest'];
 
 export type TipoDeEquipo = equipos['schemas']['EquipmentTypeResponse'];
+
+/** Una página del listado de tipos, con lo contado de cada uno (2026-12-04). */
+export type ResumenDeTipos = equipos['schemas']['EquipmentTypeOverviewResponse'];
+export type FilaDeResumenDeTipos = equipos['schemas']['EquipmentTypeOverviewRow'];
+
+/** Lo que se le pide al listado de tipos. La página la pone la consulta, que pide una tras otra. */
+export interface ConsultaDeTipos {
+  readonly q?: string;
+  readonly orden: 'asc' | 'desc';
+  readonly tamano: number;
+}
+
+/** Una página del listado de equipos del catálogo, con el nombre de su tipo y su marca (2026-12-04). */
+export type ResumenDeEquiposDelCatalogo = equipos['schemas']['CatalogEquipmentOverviewResponse'];
+export type FilaDeResumenDeEquiposDelCatalogo = equipos['schemas']['CatalogEquipmentOverviewRow'];
+/** Lo que se le pide: lo mismo que al de tipos, qué buscar, en qué sentido y de cuántos en cuántos. */
+export type ConsultaDeEquiposDelCatalogo = ConsultaDeTipos;
+
+/** Una página del listado de modelos, con su tipo, su marca y su fabricante por nombre (2026-12-04). */
+export type ResumenDeModelos = equipos['schemas']['CatalogModelOverviewResponse'];
+export type FilaDeResumenDeModelos = equipos['schemas']['CatalogModelOverviewRow'];
+/** Lo que se le pide: lo mismo que al de tipos, qué buscar, en qué sentido y de cuántos en cuántos. */
+export type ConsultaDeModelos = ConsultaDeTipos;
+
+/** Cuántas piezas vigentes tiene el catálogo, para sus pestañas (2026-12-04). */
+export type ConteosDelCatalogo = equipos['schemas']['CatalogCountsResponse'];
 
 /**
  * Los protocolos de mantenimiento preventivo, del 2026-10-10: una actividad reutilizable que se asigna
@@ -192,14 +228,16 @@ export type EquiposDeArea = equipos['schemas']['EquipmentAreaSummaryResponse'];
 export type ProtocolosDeTipo = equipos['schemas']['ProtocolsOfTypeResponse'];
 export type FilaDeResumenDeEquipos = equipos['schemas']['EquipmentOverviewRow'];
 
-/** Lo que se le pide al listado de equipos. Los campos ausentes no filtran. */
+/**
+ * Lo que se le pide al listado de equipos. Los campos ausentes no filtran. Sin página desde el 2026-12-04:
+ * la pone la consulta, que pide una tras otra al bajar.
+ */
 export interface ConsultaDeEquipos {
   readonly q?: string;
   readonly idCliente?: string;
   readonly idTipoEquipo?: string;
   readonly resultado?: ResultadoDeServicio;
   readonly dadosDeBaja?: boolean;
-  readonly pagina: number;
   readonly tamano: number;
 }
 
@@ -326,6 +364,18 @@ export type CorreoDePersona = personas['schemas']['EmailPersonResponse'];
 export type TelefonoDePersona = personas['schemas']['PhonePersonResponse'];
 /** Si la persona tiene cuenta y con qué usuario entra (2026-11-02). */
 export type CuentaDePersona = personas['schemas']['PersonAccountResponse'];
+
+/** Una página del listado de personas, armada en el servidor (2026-12-04). */
+export type ResumenDePersonas = personas['schemas']['PersonOverviewResponse'];
+export type FilaDeResumenDePersonas = personas['schemas']['PersonOverviewRow'];
+
+/** Lo que se le pide al listado de personas. La página la pone la consulta, que pide una tras otra. */
+export interface ConsultaDePersonas {
+  readonly q?: string;
+  /** Los tipos que se listan; vacío, todos. */
+  readonly tipos: readonly TipoDePersona[];
+  readonly tamano: number;
+}
 export type AccesoNuevo = personas['schemas']['AccountGrantRequest'];
 
 /** Sale del tipo de la PETICION: en la respuesta es opcional y ese undefined se colaria al cuerpo. */

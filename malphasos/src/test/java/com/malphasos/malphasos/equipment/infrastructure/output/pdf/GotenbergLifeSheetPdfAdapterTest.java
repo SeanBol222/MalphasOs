@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
@@ -117,6 +118,34 @@ class GotenbergLifeSheetPdfAdapterTest {
                 LifeSheetHtmlRenderer.CIERRE.baseObjetivo() - 2, LifeSheetHtmlRenderer.CIERRE.limite());
     }
 
+    @ParameterizedTest(name = "con {0} pasos y {1} servicios")
+    @CsvSource({"9, 4", "9, 5", "9, 20", "3, 7", "9, 10", "3, 25"})
+    @DisplayName("con el cierre al final del historial o solo en su última página, llega al pie en dos conversiones (2026-12-05)")
+    void cierreSoloEnDosConversiones(int pasos, int servicios) {
+        // En los cuatro primeros el cierre no cupo tras el historial y la página de antes acaba con un hueco:
+        // de 97, 41, 25 y 47 píxeles. Las primeras filas caían en él sin mover el cierre, y costaba tres
+        // conversiones. En los dos últimos el historial llega a la página del cierre: bajarlo es lineal, y
+        // contar el hueco de la página de antes lo estropearía.
+        java.util.concurrent.atomic.AtomicInteger conversiones = new java.util.concurrent.atomic.AtomicInteger();
+        GotenbergLifeSheetPdfAdapter contado = new GotenbergLifeSheetPdfAdapter(
+                new LifeSheetHtmlRenderer(motor(), "http://localhost:5173"),
+                new GotenbergPdfConverter("http://" + GOTENBERG.getHost() + ":" + GOTENBERG.getMappedPort(3000)) {
+                    @Override
+                    public byte[] convert(String html, String pie, double margenInferior) {
+                        conversiones.incrementAndGet();
+
+                        return super.convert(html, pie, margenInferior);
+                    }
+                });
+
+        byte[] pdf = contado.render(new UnaHojaDeVida().conPasos(pasos).conServicios(servicios).impresa());
+
+        ClosingAtBottom.Posicion cierre = ClosingAtBottom.posicion(pdf, LifeSheetHtmlRenderer.CIERRE).orElseThrow();
+        assertThat(conversiones).hasValue(2);
+        assertThat(cierre.pagina()).isEqualTo(paginas(pdf));
+        assertThat(cierre.base()).isCloseTo(LifeSheetHtmlRenderer.CIERRE.baseObjetivo(), org.assertj.core.api.Assertions.within(2.0));
+    }
+
     @Test
     @DisplayName("si el conversor no responde, lo dice con la excepción de la hoja de vida")
     void sinConversor() {
@@ -140,7 +169,8 @@ class GotenbergLifeSheetPdfAdapterTest {
                 Mockito.any(),
                 pie.capture(),
                 Mockito.eq(LifeSheetHtmlRenderer.MARGEN_DEL_PIE),
-                Mockito.eq(LifeSheetHtmlRenderer.CIERRE));
+                Mockito.eq(LifeSheetHtmlRenderer.CIERRE),
+                Mockito.any());
         assertThat(pie.getValue()).contains("pageNumber", "totalPages", "FT-HV-01");
     }
 }

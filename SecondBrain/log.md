@@ -3394,3 +3394,123 @@ filtros de Equipos por nombre, las filas centradas en las tablas de áreas y de 
 [[decisiones-tecnicas-malphasos]], con la trampa de `target/classes` al cambiar de rama.
 
 **1910** pruebas en el backend, **172** clases, cero fallos; **1027** en el frontend, cero fallos.
+
+## [2026-12-04] ingest | La lista de órdenes, ligera y por tandas
+
+Pedido por el usuario, que la notaba lenta con 2811 órdenes. Medido en el navegador: 384 peticiones al abrirla, unas
+165 por sedes sueltas, y las 2811 filas pintadas de golpe al pulsar «Todas», que no pedía nada al servidor. Cada
+orden de un listado trae ahora los nombres de su cliente y su sede y su fecha de ejecución, sin el documento
+congelado, que solo trae la ficha; la tabla se pinta de 15 en 15 con la directiva común `appAlLlegar`. Abrirla hace
+9 peticiones. Tocadas [[decisiones-tecnicas-malphasos]] y [[arquitectura-frontend-malphasos]].
+
+**1912** pruebas en el backend, **173** clases, cero fallos; **1033** en el frontend, cero fallos.
+
+## [2026-12-04] ingest | Equipos también se recorre bajando
+
+Pedido por el usuario. Equipos ya pedía páginas al servidor y nada por fila; cambian «Anterior» y «Siguiente» por
+tandas de 15 pedidas al bajar, con `injectInfiniteQuery` y `appAlLlegar`. Tocada [[decisiones-tecnicas-malphasos]].
+
+**1035** pruebas en el frontend, cero fallos; el backend no cambió.
+
+## [2026-12-04] ingest | Clientes, contado en el servidor y por tandas
+
+Pedido por el usuario. La lista bajaba los clientes con sus contactos, las sedes con sus áreas, los equipos por área
+y las 1350 ciudades para nombrar 20, y lo cruzaba en el navegador. Ahora `GET /clients/overview` lo cuenta en el
+servidor, con los equipos de `equipment` por `ClientEquipmentStatsPort`, y la pantalla lo pide de 15 en 15 al bajar.
+Tocada [[decisiones-tecnicas-malphasos]].
+
+**1923** pruebas en el backend, **175** clases, cero fallos; **1040** en el frontend, cero fallos.
+
+## [2026-12-04] ingest | Personas, armado en el servidor y por tandas
+
+Pedido por el usuario. La lista bajaba las 157 personas enteras y los 108 clientes enteros para decir de quién es
+cada supervisor, y buscaba, filtraba y contaba en el navegador. Ahora `GET /persons/overview` arma cada fila en el
+servidor, con los clientes de `client` por `PersonSupervisedClientsPort`, y la pantalla lo pide de 15 en 15 al
+bajar. Tocada [[decisiones-tecnicas-malphasos]].
+
+**1934** pruebas en el backend, **177** clases, cero fallos; **1048** en el frontend, cero fallos.
+
+## [2026-12-04] ingest | Catálogo › Tipos, armado en el servidor, y las pestañas contadas
+
+Pedido por el usuario. Cualquier pestaña del catálogo bajaba las siete listas enteras —1,7 MB— para contar las
+pestañas, y Tipos además los protocolos de cada tipo con su texto repetido. Ahora `GET /catalog/counts` da los siete
+números y `GET /equipment-types/overview` cada tipo con sus modelos y su protocolo contados, de 15 en 15 al bajar.
+Tocada [[decisiones-tecnicas-malphasos]].
+
+**1942** pruebas en el backend, **179** clases, cero fallos, medidas antes de añadir la prueba unitaria del servicio
+—tres más, en verde por separado—; **1053** en el frontend, cero fallos.
+
+## [2026-12-04] ingest | Catálogo › Marcas, pintado por tandas
+
+Pedido por el usuario. Marcas bajaba 534 marcas de tres campos —unos 45 KB, sin cruces— y las pintaba todas con sus
+botones. Se pintan de 15 en 15 al bajar, con la lista entera en memoria para buscar y ordenar al instante; sin
+endpoint nuevo. Tocada [[decisiones-tecnicas-malphasos]].
+
+**1057** pruebas en el frontend, cero fallos; el backend no cambió.
+
+## [2026-12-04] ingest | Catálogo › Fabricantes, pintado por tandas
+
+Pedido por el usuario. Fabricantes pintaba los 534 con sus botones, y nombraba el país de cada fila recorriendo los
+249 países dos veces por fila. Se pintan de 15 en 15 al bajar y el país sale de un mapa. Ninguno de los 534 tiene
+país en la base de desarrollo. Tocada [[decisiones-tecnicas-malphasos]].
+
+**1061** pruebas en el frontend, cero fallos; el backend no cambió.
+
+## [2026-12-04] ingest | Catálogo › Equipos, armado en el servidor
+
+Pedido por el usuario. Equipos bajaba los 880 equipos sin nombres, los 247 tipos enteros y las 534 marcas —unos 440
+KB— para nombrar cada fila. Ahora `GET /equipments/overview` los nombra, busca, ordena y pagina, la pantalla los pide
+de 15 en 15 al bajar, y los tipos y las marcas esperan a que se abra el alta. Tocada [[decisiones-tecnicas-malphasos]].
+
+**1948** pruebas en el backend, **180** clases, cero fallos; **1063** en el frontend, cero fallos.
+
+## [2026-12-04] ingest | Catálogo › Modelos, armado en el servidor
+
+Pedido por el usuario. Modelos bajaba más de un mega —los 1442 modelos enteros y cuatro listas más— para nombrar
+cada fila con tres cruces. Ahora `GET /models/overview` la nombra, busca, ordena y pagina, la pantalla la pide de 15
+en 15 al bajar, y las listas del alta esperan a que se abra, con el botón de crear esperándolas. Tocada
+[[decisiones-tecnicas-malphasos]].
+
+**1951** pruebas en el backend, **180** clases, cero fallos; **1072** en el frontend, cero fallos.
+
+## [2026-12-04] ingest | Catálogo › Protocolos, pintado por tandas
+
+Pedido por el usuario. Protocolos pintaba los 452 con sus descripciones al abrir. Se pintan de 15 en 15 al bajar,
+con la lista entera en memoria para buscar, ordenar y avisar de los parecidos; sin endpoint nuevo. Tocada
+[[decisiones-tecnicas-malphasos]].
+
+**1077** pruebas en el frontend, cero fallos; el backend no cambió.
+
+## [2026-12-05] ingest | Gotenberg con Chromium arrancado y menos reinicios
+
+Pedido por el usuario, primera de cuatro mejoras de los PDF. Gotenberg arranca Chromium al subir y lo reinicia cada
+1000 conversiones en vez de cada 100: la primera conversión baja de 0,28 s a 0,14 s. Solo los dos
+`docker-compose`. Tocada [[decisiones-tecnicas-malphasos]].
+
+## [2026-12-05] ingest | Las firmas del informe al pie en dos conversiones
+
+Pedido por el usuario, segunda de cuatro mejoras de los PDF. Medido con 80 informes reales: se convertían 3,4 veces
+de media porque bajar las firmas justo lo calculado las pasaba de página por medio píxel. Bajarlas un píxel menos
+deja 2 conversiones y 410 ms por informe, contra 710. La hoja de vida no cambia. Tocada
+[[decisiones-tecnicas-malphasos]].
+
+## [2026-12-05] ingest | El ZIP de una orden, en paralelo y fuera de la transacción
+
+Pedido por el usuario, tercera de cuatro mejoras de los PDF. El ZIP compone en una transacción de solo lectura y
+convierte después, uno a uno por defecto: el servidor en línea tiene dos vCPU, y medido con Gotenberg limitado a dos
+CPU, convertir en paralelo es más lento. Con doce núcleos y dos hilos, una orden de 33 informes baja de 12,3 s a 8,2. Tocada [[decisiones-tecnicas-malphasos]].
+
+## [2026-12-05] ingest | El PDF de un informe cerrado se convierte una vez
+
+Pedido por el usuario, cuarta de cuatro mejoras de los PDF. El PDF de un informe cerrado se guarda en disco con la
+huella de su HTML, se genera al cerrar y los históricos al pedirlos: el ZIP de una orden de 30 informes pasa de 13,6
+s a 0,5 la segunda vez. El cierre vuelve a tener un consumidor de evento, el primero desde `V52`, y se corrigió
+donde el wiki decía que no había ninguno. Tocadas [[decisiones-tecnicas-malphasos]] y [[hoja-de-vida]], más
+`CONVENCIONES.md` y `DESPLIEGUE.md`.
+
+## [2026-12-05] ingest | La hoja de vida acierta a la segunda
+
+Pedido por el usuario. La hoja de vida tardaba unos 0,44 s, casi todo en Gotenberg, con 2,27 conversiones de media:
+cuando las firmas quedaban solas en su página, las primeras filas de relleno caían en el hueco de la anterior.
+Ahora mide ese hueco en el primer PDF y acierta a la segunda: 1,87 de media, y el percentil 90 de 665 ms a 503.
+Tocada [[decisiones-tecnicas-malphasos]].

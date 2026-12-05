@@ -105,6 +105,10 @@ services:
   gotenberg:
     # Convierte el informe en PDF. Version fijada: el PDF depende del Chromium que trae.
     image: gotenberg/gotenberg:8.38.1
+    # Chromium arrancado al subir el contenedor, y no a la primera conversion, que esperaba ese arranque; y
+    # reiniciado cada 1000 conversiones en vez de cada 100: un informe gasta varias, y el reinicio caia cada
+    # veintitantos informes con una conversion lenta detras (2026-12-04).
+    command: ["gotenberg", "--chromium-auto-start=true", "--chromium-restart-after=1000"]
     networks:
       - interna
     restart: unless-stopped
@@ -143,6 +147,9 @@ services:
       # Desde que dia una orden ejecutada espera aprobacion; ver DESPLIEGUE.md.
       APP_APPROVAL_SINCE: ${APP_APPROVAL_SINCE:-}
       GOTENBERG_URL: http://gotenberg:3000
+      # Los PDF de los informes cerrados, guardados para no convertirlos cada vez (2026-12-05). Son
+      # regenerables: el volumen no entra en el respaldo, y si se borra se vuelven a convertir.
+      APP_PDF_STORE_DIR: /var/lib/malphasos/informes
       # Sin documentacion publica del API en produccion.
       SPRINGDOC_API_DOCS_ENABLED: "false"
       SPRINGDOC_SWAGGER_UI_ENABLED: "false"
@@ -150,6 +157,7 @@ services:
     volumes:
       # Opcional: config/empresa.yaml siembra la empresa en el primer arranque.
       - ./config:/app/config:ro
+      - malphasos-informes:/var/lib/malphasos/informes
     depends_on:
       postgres:
         condition: service_healthy
@@ -217,6 +225,7 @@ services:
 
 volumes:
   postgres-data:
+  malphasos-informes:
 
 networks:
   interna:

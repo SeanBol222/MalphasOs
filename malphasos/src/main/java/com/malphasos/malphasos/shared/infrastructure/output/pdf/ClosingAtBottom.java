@@ -1,12 +1,18 @@
 package com.malphasos.malphasos.shared.infrastructure.output.pdf;
 
+import java.awt.geom.Point2D;
 import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.function.DoubleFunction;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.contentstream.PDFGraphicsStreamEngine;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImage;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.text.TextPosition;
 
@@ -47,7 +53,39 @@ public final class ClosingAtBottom {
     /** Dónde cayó el cierre: en qué página, contada desde 1, y la línea de base de su última línea. */
     public record Posicion(int pagina, double base) {}
 
-    /** Cuántas conversiones más, como mucho, para llegar al pie. Casi siempre bastan una o dos. */
+    /**
+     * Cuánto pedir en la primera vuelta, para un documento que sabe que bajar su cierre no es lineal
+     * (2026-12-05): la hoja de vida lo baja con filas enteras, y las primeras pueden caer en la página de
+     * antes. Si se equivoca, las vueltas siguientes corrigen como siempre.
+     */
+    @FunctionalInterface
+    public interface PrimeraBajada {
+
+        /**
+         * @param pdf la primera conversión, con el cierre donde lo dejó el CSS
+         * @param donde dónde cayó el cierre en ella
+         * @param pixeles lo que habría que bajarlo si bajar fuera lineal, en píxeles CSS
+         * @return lo que pedirle a la plantilla, en píxeles CSS
+         */
+        double pixeles(byte[] pdf, Posicion donde, double pixeles);
+    }
+
+    /** Lo que se pide si bajar es lineal: lo que falta. */
+    private static final PrimeraBajada LINEAL = (pdf, donde, pixeles) -> pixeles;
+
+    /**
+     * Lo que se deja sin bajar, en píxeles CSS (2026-12-05). La línea objetivo está en el borde mismo de lo
+     * que cabe: bajar justo lo calculado lo pasaba de página por medio píxel de redondeo de Chromium, y
+     * la vuelta se descartaba y seguía a mitades. Medido con 80 informes de la base de desarrollo: 43 caían
+     * ahí, y cada informe se convertía 3,4 veces de media; con este píxel, 2. Queda a 0,75 puntos del pie,
+     * por debajo de {@link #YA_ESTA}.
+     */
+    static final double HOLGURA = 1;
+
+    /**
+     * Cuántas conversiones más, como mucho, para llegar al pie. En un informe, con {@link #HOLGURA}, basta
+     * una; en la hoja de vida también desde que calcula su {@link PrimeraBajada}, salvo en alguna hoja rara.
+     */
     static final int VUELTAS = 5;
 
     /**
@@ -63,6 +101,11 @@ public final class ClosingAtBottom {
      * @param convertir el PDF, dados los píxeles CSS que hay que bajar el cierre
      */
     public static byte[] acomodar(DoubleFunction<byte[]> convertir, Spec cierre) {
+        return acomodar(convertir, cierre, LINEAL);
+    }
+
+    /** Lo mismo, con lo que se pide en la primera vuelta calculado por el documento: ver {@link PrimeraBajada}. */
+    public static byte[] acomodar(DoubleFunction<byte[]> convertir, Spec cierre, PrimeraBajada primera) {
         byte[] pdf = convertir.apply(0);
         Optional<Posicion> donde = posicion(pdf, cierre);
         double bajada = 0;
@@ -71,11 +114,15 @@ public final class ClosingAtBottom {
         for (int vuelta = 0; vuelta < VUELTAS && donde.isPresent(); vuelta++) {
             if (paso == 0) {
                 double falta = cierre.baseObjetivo() - donde.get().base();
-                // Hacia arriba solo deshace lo que se bajó: lo que dejó el CSS no se sube.
-                paso = Math.max(falta * 4 / 3, -bajada);
+                // Hacia arriba solo deshace lo que se bajó: lo que dejó el CSS no se sube. Hacia abajo, un
+                // píxel menos, que subir nunca lo pasa de página.
+                paso = Math.max(falta * 4 / 3 - (falta > 0 ? HOLGURA : 0), -bajada);
 
                 if (Math.abs(paso) * 3 / 4 < YA_ESTA) {
                     break;
+                }
+                if (vuelta == 0) {
+                    paso = primera.pixeles(pdf, donde.get(), paso);
                 }
             }
 
@@ -125,6 +172,36 @@ public final class ClosingAtBottom {
         return Optional.empty();
     }
 
+    /** Si la página, contada desde 1, tiene ese texto, sin contar espacios. Falso si no se puede leer. */
+    public static boolean contiene(byte[] pdf, int pagina, String texto) {
+        try (PDDocument documento = Loader.loadPDF(pdf)) {
+            PDFTextStripper lector = new PDFTextStripper();
+            lector.setStartPage(pagina);
+            lector.setEndPage(pagina);
+
+            return normalizar(lector.getText(documento)).contains(normalizar(texto));
+        } catch (IOException ilegible) {
+            return false;
+        }
+    }
+
+    /**
+     * El borde más bajo de lo dibujado en la página por encima del límite, en puntos desde arriba: dónde
+     * acaba de verdad lo que hay en ella, aunque no tenga texto, como las líneas en blanco de un historial.
+     * Cuenta solo lo que se pinta —relleno o trazo—, no los recortes, que Chromium declara a página entera.
+     */
+    public static OptionalDouble bordeMasBajo(byte[] pdf, int pagina, double limite) {
+        try (PDDocument documento = Loader.loadPDF(pdf)) {
+            PDPage hoja = documento.getPage(pagina - 1);
+            Trazos trazos = new Trazos(hoja, limite);
+            trazos.processPage(hoja);
+
+            return trazos.masBajo < 0 ? OptionalDouble.empty() : OptionalDouble.of(trazos.masBajo);
+        } catch (IOException | IndexOutOfBoundsException ilegible) {
+            return OptionalDouble.empty();
+        }
+    }
+
     /** Cuántas páginas tiene el PDF, o ninguna si no se puede leer. */
     static int paginas(byte[] pdf) {
         try (PDDocument documento = Loader.loadPDF(pdf)) {
@@ -142,6 +219,96 @@ public final class ClosingAtBottom {
     /** El PDF parte los espacios como quiere: la marca se compara sin ellos. */
     private static String normalizar(String texto) {
         return texto.replaceAll("\\s+", "");
+    }
+
+    /** Lo pintado en una página: el borde inferior más bajo por encima del límite, de arriba abajo. */
+    private static final class Trazos extends PDFGraphicsStreamEngine {
+
+        private final double alto;
+        private final double limite;
+        private double enCurso = -1;
+        private double masBajo = -1;
+
+        Trazos(PDPage hoja, double limite) {
+            super(hoja);
+            this.alto = hoja.getMediaBox().getHeight();
+            this.limite = limite;
+        }
+
+        private void punto(double y) {
+            enCurso = Math.max(enCurso, alto - y);
+        }
+
+        private void pintar() {
+            if (enCurso >= 0 && enCurso < limite) {
+                masBajo = Math.max(masBajo, enCurso);
+            }
+            enCurso = -1;
+        }
+
+        @Override
+        public void appendRectangle(Point2D p0, Point2D p1, Point2D p2, Point2D p3) {
+            for (Point2D esquina : new Point2D[] {p0, p1, p2, p3}) {
+                punto(esquina.getY());
+            }
+        }
+
+        @Override
+        public void moveTo(float x, float y) {
+            punto(y);
+        }
+
+        @Override
+        public void lineTo(float x, float y) {
+            punto(y);
+        }
+
+        @Override
+        public void curveTo(float x1, float y1, float x2, float y2, float x3, float y3) {
+            punto(y3);
+        }
+
+        @Override
+        public void strokePath() {
+            pintar();
+        }
+
+        @Override
+        public void fillPath(int regla) {
+            pintar();
+        }
+
+        @Override
+        public void fillAndStrokePath(int regla) {
+            pintar();
+        }
+
+        @Override
+        public void endPath() {
+            enCurso = -1;
+        }
+
+        @Override
+        public void clip(int regla) {
+            // Un recorte no se pinta: lo descarta el endPath que lo sigue.
+        }
+
+        @Override
+        public void closePath() {
+        }
+
+        @Override
+        public Point2D getCurrentPoint() {
+            return new Point2D.Float(0, 0);
+        }
+
+        @Override
+        public void drawImage(PDImage imagen) {
+        }
+
+        @Override
+        public void shadingFill(COSName sombreado) {
+        }
     }
 
     /**

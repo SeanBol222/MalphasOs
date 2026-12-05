@@ -1,21 +1,19 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpTestingController } from '@angular/common/http/testing';
+import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar } from '../../../../testing/pantalla';
-import { ListaPersonas } from './lista-personas';
+import { ESPERA_DEL_BUSCADOR_MS, ListaPersonas, TAMANO_DE_TANDA } from './lista-personas';
 
 /**
  * El listado de personas. No tenía prueba propia hasta el rediseño del 2026-10-11: lo cubrían de
- * refilón las de las altas.
+ * refilón las de las altas. Desde el 2026-12-04 la página la arma el servidor y llega por tandas.
  */
 const API = 'http://localhost:8081/v1/api';
-const URL_PERSONAS = `${API}/persons`;
-const URL_CLIENTES = `${API}/clients`;
-const URL_RESUMEN_SEDES = `${API}/headquarters/summary`;
+const URL_RESUMEN = `${API}/persons/overview`;
 
-const PERSONAS = [
+const FILAS = [
   {
     identificador: 'p1',
     primerNombre: 'Laura',
@@ -23,10 +21,8 @@ const PERSONAS = [
     cedula: '1018456321',
     tipoPersona: 'ADMIN',
     estadoActivo: true,
-    emailPersonList: [
-      { correoPersona: 'vieja@empresa.example', estadoActivo: false },
-      { correoPersona: 'laura@empresa.example', estadoActivo: true },
-    ],
+    correo: 'laura@empresa.example',
+    clientes: [],
   },
   {
     identificador: 'p2',
@@ -35,6 +31,7 @@ const PERSONAS = [
     cedula: '7778889990',
     tipoPersona: 'ENGINEER',
     estadoActivo: false,
+    clientes: [],
   },
   {
     identificador: 'p3',
@@ -43,6 +40,7 @@ const PERSONAS = [
     cedula: '52887412',
     tipoPersona: 'SUPERVISOR',
     estadoActivo: true,
+    clientes: [{ idCliente: 'c1', razonSocial: 'Clínica del Norte' }],
   },
   {
     identificador: 'p4',
@@ -51,22 +49,7 @@ const PERSONAS = [
     cedula: '39774102',
     tipoPersona: 'SUPERVISOR',
     estadoActivo: true,
-  },
-  {
-    identificador: 'p5',
-    primerNombre: 'Julián',
-    primerApellido: 'Castro',
-    cedula: '80123998',
-    tipoPersona: 'SUPERVISOR',
-    estadoActivo: true,
-  },
-  {
-    identificador: 'p6',
-    primerNombre: 'Root',
-    primerApellido: 'Admin',
-    cedula: '1',
-    tipoPersona: 'SUPER_ADMIN',
-    estadoActivo: true,
+    clientes: [],
   },
   // Supervisa a dos clientes, con cargos distintos (V53).
   {
@@ -76,23 +59,29 @@ const PERSONAS = [
     cedula: '1020774512',
     tipoPersona: 'SUPERVISOR',
     estadoActivo: true,
+    clientes: [
+      { idCliente: 'c1', razonSocial: 'Clínica del Norte', cargo: 'Ingeniero biomédico' },
+      { idCliente: 'c2', razonSocial: 'Consultorio Sur', cargo: 'Asesor' },
+    ],
   },
 ];
 
-const CLIENTES = [
-  {
-    id: 'c1',
-    razonSocial: 'Clínica del Norte',
-    supervisores: [{ idPersona: 'p3' }, { idPersona: 'p7', cargo: 'Ingeniero biomédico' }],
-    estadoActivo: true,
-  },
-  {
-    id: 'c2',
-    razonSocial: 'Consultorio Sur',
-    supervisores: [{ idPersona: 'p7', cargo: 'Asesor' }],
-    estadoActivo: true,
-  },
-];
+const POR_TIPO = { ENGINEER: 1, ADMIN: 1, SUPER_ADMIN: 1, SUPERVISOR: 4 };
+
+const pagina = (
+  filas: object[] = FILAS,
+  total = filas.length,
+  numero = 0,
+  porTipo: object = POR_TIPO,
+) => ({ filas, total, pagina: numero, tamano: TAMANO_DE_TANDA, porTipo });
+
+/** Una tanda llena de personas con identificadores propios, desde el número dado. */
+const tanda = (desde: number, cuantas = TAMANO_DE_TANDA) =>
+  Array.from({ length: cuantas }, (_, i) => ({
+    ...FILAS[3],
+    identificador: `p-${desde + i}`,
+    primerNombre: `Persona ${String(desde + i + 1).padStart(3, '0')}`,
+  }));
 
 /** Un administrador: ve todo y registra a la gente del cliente, no a la de la casa. */
 const ADMIN = ['person.read', 'person.write', 'client.read'];
@@ -126,18 +115,52 @@ describe('Listado de personas', () => {
     [...raiz().querySelectorAll('[data-persona]')].map((f) => f.getAttribute('data-persona'));
   const boton = (empieza: string) =>
     [...raiz().querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith(empieza))!;
+  const verMas = () => raiz().querySelector<HTMLButtonElement>('[data-ver-mas]');
+  const pintadas = () => raiz().querySelector('[data-pintadas]')?.textContent?.trim();
+  const delResumen = (peticion: { url: string }) => peticion.url === URL_RESUMEN;
 
-  async function abrir(): Promise<void> {
-    fixture.detectChanges();
+  /** Responde la consulta del listado que esté pendiente y devuelve sus parámetros. */
+  async function responder(cuerpo: object = pagina()): Promise<Record<string, string[]>> {
+    let peticion: TestRequest | undefined;
+    for (let intento = 0; intento < 20 && !peticion; intento += 1) {
+      fixture.detectChanges();
+      peticion = http.match(delResumen).at(-1);
+      if (!peticion) {
+        await new Promise((r) => setTimeout(r));
+      }
+    }
+    if (!peticion) {
+      throw new Error('La pantalla no pidió el listado');
+    }
+    const parametros = Object.fromEntries(
+      peticion.request.params
+        .keys()
+        .map((clave) => [clave, peticion!.request.params.getAll(clave)!]),
+    );
+    peticion.flush(cuerpo);
     await asentar(fixture);
-    http.match(URL_PERSONAS).forEach((p) => p.flush(PERSONAS));
-    http.match(URL_CLIENTES).forEach((p) => p.flush(CLIENTES));
-    await asentar(fixture);
+
+    return parametros;
   }
 
-  it('cada persona con sus iniciales, su correo vigente, su función y su cliente', async () => {
+  async function escribir(buscado: string): Promise<void> {
+    const entrada = raiz().querySelector<HTMLInputElement>('#buscarPersonas')!;
+    entrada.value = buscado;
+    entrada.dispatchEvent(new Event('input'));
+    await new Promise((r) => setTimeout(r, ESPERA_DEL_BUSCADOR_MS + 50));
+  }
+
+  it('pide una sola cosa, el listado armado por el servidor, de quince en quince (2026-12-04)', async () => {
     montar();
-    await abrir();
+    expect(await responder()).toEqual({ tamano: ['15'], pagina: ['0'] });
+
+    // Ni las personas enteras ni los clientes enteros: http.verify() delataría cualquier otra petición.
+    expect(TAMANO_DE_TANDA).toBe(15);
+  });
+
+  it('cada persona con sus iniciales, su correo, su función y su cliente', async () => {
+    montar();
+    await responder();
 
     expect(celdas('p1')).toEqual([
       'LM Laura Méndez laura@empresa.example',
@@ -153,7 +176,7 @@ describe('Listado de personas', () => {
 
   it('un supervisor de dos clientes los dice los dos, cada uno con su cargo', async () => {
     montar();
-    await abrir();
+    await responder();
 
     expect(celdas('p7')[3]).toBe(
       'Clínica del Norte (Ingeniero biomédico) · Consultorio Sur (Asesor)',
@@ -164,7 +187,7 @@ describe('Listado de personas', () => {
 
   it('las iniciales de la casa van en tinta y las del cliente en papel', async () => {
     montar();
-    await abrir();
+    await responder();
 
     expect(fila('p1')!.querySelector('[aria-hidden="true"]')!.className).toContain('bg-ink');
     expect(fila('p3')!.querySelector('[aria-hidden="true"]')!.className).toContain(
@@ -174,7 +197,7 @@ describe('Listado de personas', () => {
 
   it('el estado se marca por peso: la retirada no pesa', async () => {
     montar();
-    await abrir();
+    await responder();
 
     expect(fila('p1')!.querySelector('td:last-child')!.className).toContain('font-bold');
     expect(fila('p2')!.querySelector('td:last-child')!.className).not.toContain('font-bold');
@@ -183,37 +206,113 @@ describe('Listado de personas', () => {
   describe('Filtrar', () => {
     it('cada botón dice cuántas hay, y el super usuario cuenta como administrador', async () => {
       montar();
-      await abrir();
+      await responder();
 
       expect(
         [...raiz().querySelectorAll('[role="group"] button')].map((b) => b.textContent?.trim()),
       ).toEqual(['Todas · 7', 'Ingenieros · 1', 'Administradores · 2', 'Supervisores · 4']);
     });
 
-    it('elegir una función deja solo esa, y se marca pulsada', async () => {
+    it('elegir una función la pide al servidor, y se marca pulsada', async () => {
       montar();
-      await abrir();
+      await responder();
       boton('Supervisores').click();
-      await asentar(fixture);
 
-      expect(ids()).toEqual(['p3', 'p4', 'p5', 'p7']);
+      expect((await responder(pagina([FILAS[2]])))['tipo']).toEqual(['SUPERVISOR']);
+      expect(ids()).toEqual(['p3']);
       expect(boton('Supervisores').getAttribute('aria-pressed')).toBe('true');
     });
 
-    it('el buscador encuentra por nombre sin tildes y por cédula', async () => {
+    it('los administradores piden a los dos de la casa', async () => {
       montar();
-      await abrir();
-      const entrada = raiz().querySelector<HTMLInputElement>('#buscarPersonas')!;
+      await responder();
+      boton('Administradores').click();
 
-      entrada.value = 'velez';
-      entrada.dispatchEvent(new Event('input'));
-      await asentar(fixture);
+      expect((await responder(pagina([FILAS[0]])))['tipo']).toEqual(['ADMIN', 'SUPER_ADMIN']);
+    });
+
+    it('escribir letra a letra hace una sola petición, la del texto entero', async () => {
+      montar();
+      await responder();
+
+      const entrada = raiz().querySelector<HTMLInputElement>('#buscarPersonas')!;
+      for (const parcial of ['v', 've', 'vel']) {
+        entrada.value = parcial;
+        entrada.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+      }
+      await new Promise((r) => setTimeout(r, ESPERA_DEL_BUSCADOR_MS + 50));
+      fixture.detectChanges();
+
+      const pedidas = http.match(delResumen);
+      expect(pedidas.map((p) => p.request.params.get('q'))).toEqual(['vel']);
+      pedidas.forEach((p) => p.flush(pagina([FILAS[2]])));
+    });
+
+    it('el buscador espera a que se deje de escribir y manda el texto al servidor', async () => {
+      montar();
+      await responder();
+
+      await escribir(' velez ');
+      expect((await responder(pagina([FILAS[2]])))['q']).toEqual(['velez']);
       expect(ids()).toEqual(['p3']);
 
-      entrada.value = '3977';
-      entrada.dispatchEvent(new Event('input'));
-      await asentar(fixture);
-      expect(ids()).toEqual(['p4']);
+      await escribir('zzz');
+      await responder(pagina([]));
+      expect(texto()).toContain('No hay personas que coincidan');
+    });
+  });
+
+  describe('Por tandas (2026-12-04)', () => {
+    it('«Ver más» pide al servidor la tanda siguiente, que se suma a la anterior', async () => {
+      montar();
+      await responder(pagina(tanda(0), 40));
+      expect(ids()).toHaveLength(15);
+      expect(pintadas()).toBe('15 de 40');
+
+      verMas()!.click();
+      expect((await responder(pagina(tanda(15), 40, 1)))['pagina']).toEqual(['1']);
+      expect(ids()).toHaveLength(30);
+      expect(ids()[0]).toBe('p-0');
+      expect(verMas()!.textContent?.trim()).toBe('Ver 10 más');
+
+      verMas()!.click();
+      await responder(pagina(tanda(30, 10), 40, 2));
+      expect(pintadas()).toBe('40 de 40');
+      expect(verMas()).toBeNull();
+    });
+
+    it('mientras llega una tanda no la pide otra vez', async () => {
+      montar();
+      await responder(pagina(tanda(0), 40));
+
+      verMas()!.click();
+      fixture.detectChanges();
+      verMas()!.click();
+      fixture.detectChanges();
+
+      expect(http.match(delResumen)).toHaveLength(1);
+    });
+
+    it('una lista que acaba justo al final de una tanda no ofrece una más, vacía', async () => {
+      montar();
+      await responder(pagina(tanda(0), 15));
+
+      expect(pintadas()).toBe('15 de 15');
+      expect(verMas()).toBeNull();
+    });
+
+    it('filtrar empieza otra lista desde su primera tanda', async () => {
+      montar();
+      await responder(pagina(tanda(0), 40));
+      verMas()!.click();
+      await responder(pagina(tanda(15), 40, 1));
+
+      boton('Ingenieros').click();
+      const parametros = await responder(pagina(tanda(100), 20));
+
+      expect(parametros['pagina']).toEqual(['0']);
+      expect(ids()).toHaveLength(15);
     });
   });
 
@@ -223,7 +322,7 @@ describe('Listado de personas', () => {
 
     it('despliega las altas que la escalera permite: un administrador, solo las del cliente', async () => {
       montar();
-      await abrir();
+      await responder();
       expect(raiz().querySelector('#altas-de-personas')).toBeNull();
 
       boton('Registrar persona').click();
@@ -235,7 +334,7 @@ describe('Listado de personas', () => {
 
     it('con super.person.write ofrece también las de la casa', async () => {
       montar([...ADMIN, 'super.person.write']);
-      await abrir();
+      await responder();
       boton('Registrar persona').click();
       await asentar(fixture);
 
@@ -248,7 +347,7 @@ describe('Listado de personas', () => {
 
     it('Escape lo cierra', async () => {
       montar();
-      await abrir();
+      await responder();
       boton('Registrar persona').click();
       await asentar(fixture);
       boton('Registrar persona').dispatchEvent(
@@ -261,22 +360,37 @@ describe('Listado de personas', () => {
 
     it('sin ninguna de las dos autoridades no hay botón', async () => {
       montar(['person.read']);
-      await abrir();
+      await responder();
 
       expect(texto()).not.toContain('Registrar persona');
     });
   });
 
-  it('sin client.read no pide clientes ni pinta la columna; y las sedes ya no las pide nadie', async () => {
+  it('sin client.read no pinta la columna de clientes', async () => {
     montar(['person.read']);
-    fixture.detectChanges();
-    await asentar(fixture);
+    await responder(pagina(FILAS.map((f) => ({ ...f, clientes: undefined }))));
 
-    expect(http.match(URL_CLIENTES)).toHaveLength(0);
-    expect(http.match((r) => r.url === URL_RESUMEN_SEDES)).toHaveLength(0);
-    await abrir();
     expect([...raiz().querySelectorAll('th')].map((th) => th.textContent?.trim())).not.toContain(
       'Cliente',
     );
+  });
+
+  it('un fallo del API se enseña traducido', async () => {
+    montar();
+    let peticion: TestRequest | undefined;
+    for (let intento = 0; intento < 20 && !peticion; intento += 1) {
+      fixture.detectChanges();
+      peticion = http.match(delResumen).at(-1);
+      if (!peticion) await new Promise((r) => setTimeout(r));
+    }
+    peticion!.flush(null, { status: 500, statusText: 'Server Error' });
+    await asentar(fixture);
+    // El cliente de pruebas reintenta una vez si así se configuró: se responde lo que quede.
+    http
+      .match(delResumen)
+      .forEach((p) => p.flush(null, { status: 500, statusText: 'Server Error' }));
+    await asentar(fixture);
+
+    expect(raiz().querySelector('[role="alert"]')).not.toBeNull();
   });
 });

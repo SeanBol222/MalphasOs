@@ -133,7 +133,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (protocolo of visibles(); track protocolo.id) {
+          @for (protocolo of pintados(); track protocolo.id) {
             <tr [attr.data-protocolo]="protocolo.id">
               @if (editando() === protocolo.id) {
                 <td colspan="4">
@@ -242,6 +242,28 @@
           }
         </tbody>
       </table>
+    </div>
+    <!--
+      Por tandas (2026-12-04): al acercarse al final, appAlLlegar pinta la siguiente; el botón queda
+      para el teclado y el lector de pantalla, y dice cuántos trae.
+    -->
+    <div
+      class="flex flex-wrap items-center gap-2 border border-t-0 border-neutral-300 bg-white px-2 py-1.5 text-sm"
+    >
+      <span class="tabular-nums text-neutral-800" aria-live="polite" data-pintadas
+        >{{ pintados().length }} de {{ visibles().length }}</span
+      >
+      @if (faltan() > 0) {
+        <button
+          type="button"
+          class="boton-secundario ml-auto min-h-tactil"
+          data-ver-mas
+          (appAlLlegar)="verMas()"
+          (click)="verMas()"
+        >
+          Ver {{ faltan() < TANDA ? faltan() : TANDA }} más
+        </button>
+      }
     </div>
   }
 </section>

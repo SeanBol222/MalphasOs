@@ -7,6 +7,7 @@ import { ClienteApi } from '../../client/cliente-api';
 import { CatalogoApi } from '../catalogo-api';
 import { EquipoApi } from '../equipo-api';
 import { Sesion } from '../../../core/auth/sesion';
+import { AlLlegar } from '../../../shared/al-llegar/al-llegar';
 import { traducirError } from '../../../core/errores/traducir';
 import { fechaCorta } from '../../../core/fechas';
 import {
@@ -16,8 +17,11 @@ import {
   ResultadoDeServicio,
 } from '../../../core/api/tipos';
 
-/** Cuantas filas trae cada pagina. */
-export const TAMANO_DE_PAGINA = 25;
+/**
+ * Cuántas filas trae cada tanda: la primera al abrir y otra cada vez que se llega al final (2026-12-04).
+ * Hasta ese día eran páginas de 25 con «Anterior» y «Siguiente».
+ */
+export const TAMANO_DE_PAGINA = 15;
 
 /** Lo que espera el buscador antes de preguntar: una peticion por palabra, no por tecla. */
 export const ESPERA_DEL_BUSCADOR_MS = 300;
@@ -33,10 +37,14 @@ export const ESPERA_DEL_BUSCADOR_MS = 300;
  *
  * <p>El estado de cada equipo se distingue <b>por peso tipografico y un cuadro de tinta</b>, no por
  * colores nuevos: es la regla del manual de marca.
+ *
+ * <p><b>Se recorre bajando</b> (2026-12-04), como la lista de órdenes: llega una tanda de
+ * {@link TAMANO_DE_PAGINA} y, al acercarse al final, se pide la siguiente al servidor. Aquí sí se pide por
+ * tandas, y no solo se pinta, porque el servidor ya filtra, busca y cuenta: no hay nada que llevarle.
  */
 @Component({
   selector: 'app-lista-equipos',
-  imports: [RouterLink, ReactiveFormsModule],
+  imports: [RouterLink, ReactiveFormsModule, AlLlegar],
   templateUrl: './lista-equipos.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -60,7 +68,6 @@ export class ListaEquipos {
 
   protected readonly soloFueraDeServicio = signal(false);
   protected readonly dadosDeBaja = signal(false);
-  protected readonly pagina = signal(0);
 
   private readonly consulta = computed<ConsultaDeEquipos>(() => ({
     q: this.texto() || undefined,
@@ -68,7 +75,6 @@ export class ListaEquipos {
     idTipoEquipo: this.idTipo() || undefined,
     resultado: this.soloFueraDeServicio() ? 'FUERA_DE_SERVICIO' : undefined,
     dadosDeBaja: this.dadosDeBaja() || undefined,
-    pagina: this.pagina(),
     tamano: TAMANO_DE_PAGINA,
   }));
 
@@ -99,8 +105,11 @@ export class ListaEquipos {
 
   protected readonly puedeRegistrar = computed(() => this.sesion.puede('equipment.assign'));
 
-  protected readonly filas = computed(() => (this.resumen.data()?.filas ?? []).map(aFila));
-  protected readonly total = computed(() => this.resumen.data()?.total ?? 0);
+  /** Las tandas traídas, una detrás de otra. */
+  protected readonly filas = computed(() =>
+    (this.resumen.data()?.pages ?? []).flatMap((pagina) => pagina.filas ?? []).map(aFila),
+  );
+  protected readonly total = computed(() => this.resumen.data()?.pages.at(-1)?.total ?? 0);
 
   /** «312 equipos instalados», «1 equipo dado de baja»: el participio concuerda con el número. */
   protected readonly recuento = computed(() => {
@@ -117,22 +126,12 @@ export class ListaEquipos {
     return `${total} ${uno ? 'equipo' : 'equipos'} ${estado}${this.filtrando() ? ' con estos filtros' : ''}`;
   });
 
-  /** «1–25 de 312». */
-  protected readonly rango = computed(() => {
-    const total = this.total();
-    if (!total) {
-      return '0 equipos';
-    }
-    const desde = this.pagina() * TAMANO_DE_PAGINA + 1;
-    const hasta = Math.min(desde + TAMANO_DE_PAGINA - 1, total);
+  /** «30 de 312»: cuántas hay a la vista. */
+  protected readonly rango = computed(() => `${this.filas().length} de ${this.total()}`);
 
-    return `${desde}–${hasta} de ${total}`;
-  });
-
-  protected readonly hayAnterior = computed(() => this.pagina() > 0);
-  protected readonly haySiguiente = computed(
-    () => (this.pagina() + 1) * TAMANO_DE_PAGINA < this.total(),
-  );
+  /** Las que quedan por traer; la siguiente tanda trae como mucho {@link TAMANO_DE_PAGINA}. */
+  protected readonly faltan = computed(() => Math.max(this.total() - this.filas().length, 0));
+  protected readonly TAMANO_DE_PAGINA = TAMANO_DE_PAGINA;
 
   protected readonly filtrando = computed(
     () =>
@@ -144,29 +143,26 @@ export class ListaEquipos {
   protected readonly hayError = computed(() => this.resumen.isError());
   protected readonly mensajeDeError = computed(() => traducirError(this.resumen.error()));
 
-  constructor() {
-    // Cambiar un filtro vuelve a la primera pagina: la tercera de otra busqueda no significa nada.
-    this.buscador.valueChanges.subscribe(() => this.pagina.set(0));
-    this.cliente.valueChanges.subscribe(() => this.pagina.set(0));
-    this.tipo.valueChanges.subscribe(() => this.pagina.set(0));
-  }
+  // Cambiar un filtro empieza otra lista desde su primera tanda sin que nada lo pida: cada búsqueda es
+  // una consulta aparte, con sus propias tandas.
 
   protected alternarFueraDeServicio(): void {
     this.soloFueraDeServicio.update((valor) => !valor);
-    this.pagina.set(0);
   }
 
   protected alternarDadosDeBaja(): void {
     this.dadosDeBaja.update((valor) => !valor);
-    this.pagina.set(0);
   }
 
-  protected anterior(): void {
-    this.pagina.update((pagina) => Math.max(pagina - 1, 0));
-  }
-
-  protected siguiente(): void {
-    this.pagina.update((pagina) => pagina + 1);
+  /**
+   * La tanda siguiente, si queda alguna. El aviso de llegar al final puede repetirse antes de que la
+   * consulta diga que ya está pidiendo, y por defecto cada llamada cancelaría la anterior y saldría otra
+   * petición por la misma página: {@code cancelRefetch: false} hace que las repetidas no hagan nada.
+   */
+  protected verMas(): void {
+    if (this.resumen.hasNextPage()) {
+      void this.resumen.fetchNextPage({ cancelRefetch: false });
+    }
   }
 
   protected limpiar(): void {

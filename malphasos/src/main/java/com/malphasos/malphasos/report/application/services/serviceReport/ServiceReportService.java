@@ -82,10 +82,19 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.Executor;
+import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Orquesta los reportes de servicio.
@@ -139,6 +148,27 @@ public class ServiceReportService implements ServiceReportServicePort {
      */
     @Autowired(required = false)
     private List<WorkOrderArchiveExtension> extensionesDelZip = List.of();
+
+    /** El nombre del ejecutor que convierte los PDF del ZIP de una orden: ver {@link #pdfsOfWorkOrder}. */
+    public static final String CONVERSIONES_DE_PDF = "pdfConversions";
+
+    /**
+     * Dónde se convierten los PDF del ZIP de una orden (2026-12-05). Sin el bean, aquí mismo y uno tras otro,
+     * que es lo que ven las pruebas que construyen el servicio a mano.
+     */
+    @Autowired(required = false)
+    @Qualifier(CONVERSIONES_DE_PDF)
+    private Executor conversiones = Runnable::run;
+
+    /** La transacción de lectura del ZIP, que no abarca las conversiones. Sin gestor, ninguna. */
+    private TransactionOperations lectura = TransactionOperations.withoutTransaction();
+
+    @Autowired(required = false)
+    void usarTransacciones(PlatformTransactionManager gestor) {
+        TransactionTemplate soloLectura = new TransactionTemplate(gestor);
+        soloLectura.setReadOnly(true);
+        this.lectura = soloLectura;
+    }
     private final ServiceCompanyServicePort serviceCompanyServicePort;
     private final ServiceReportDrafts serviceReportDrafts;
 
@@ -639,24 +669,65 @@ public class ServiceReportService implements ServiceReportServicePort {
      * periodicidad: sin ella no hay próximo mantenimiento.
      *
      * <p>Se comprueba antes de convertir ninguno, porque cada conversión es una llamada al conversor.
+     *
+     * <p><b>Las conversiones van en paralelo y fuera de la transacción</b> (2026-12-05). Eran una tras otra
+     * —dos por informe, unos 0,4 s cada informe—, y la transacción seguía abierta mientras tanto, con su
+     * conexión. Ahora se lee y se compone todo en una transacción de solo lectura, que se cierra, y las hojas
+     * se convierten en {@link #conversiones}: un ejecutor común a todas las descargas, para que dos ZIP a la
+     * vez no pidan a Gotenberg más de lo que da. El ZIP conserva su orden, y si una conversión falla se
+     * cancelan las que no han empezado y sale el mismo error que antes.
      */
     @Override
-    @Transactional(readOnly = true)
     public ReportArchive pdfsOfWorkOrder(UUID idOrdenTrabajo, ReadScope alcance) {
+        ArchivoPorConvertir porConvertir = lectura.execute(estado -> componerArchivo(idOrdenTrabajo, alcance));
+
+        return new ReportArchive(porConvertir.nombre(), convertir(porConvertir.archivos()));
+    }
+
+    /** El ZIP de una orden con sus hojas compuestas y sin convertir: cada archivo, por hacer. */
+    private record ArchivoPorConvertir(String nombre, List<Supplier<ReportPdf>> archivos) {}
+
+    private ArchivoPorConvertir componerArchivo(UUID idOrdenTrabajo, ReadScope alcance) {
         WorkOrder orden = workOrderServicePort.findById(idOrdenTrabajo, alcance);
         List<ServiceReport> cerrados = cerradosDe(orden);
         WorkOrderDocument documento = workOrderServicePort.documentOf(orden);
 
-        List<ReportPdf> archivos = new ArrayList<>();
+        List<Supplier<ReportPdf>> archivos = new ArrayList<>();
         WorkOrderSummarySheet resumen = resumenDe(orden, documento, cerrados);
-        archivos.add(new ReportPdf("orden-" + orden.numero() + ".pdf", workOrderSummaryPdfPort.render(resumen)));
-        extensionesDelZip.forEach(extension -> archivos.add(extension.fileFor(resumen)));
+        archivos.add(() -> new ReportPdf("orden-" + orden.numero() + ".pdf", workOrderSummaryPdfPort.render(resumen)));
+        extensionesDelZip.forEach(extension -> archivos.add(() -> extension.fileFor(resumen)));
         if (WorkOrderScheduleComposer.applies(documento)) {
             archivos.add(cronogramaDe(orden, documento, cerrados));
         }
-        cerrados.forEach(reporte -> archivos.add(pdfOf(reporte)));
+        cerrados.forEach(reporte -> archivos.add(porConvertir(reporte)));
 
-        return new ReportArchive("informes-orden-" + orden.numero() + ".zip", archivos);
+        return new ArchivoPorConvertir("informes-orden-" + orden.numero() + ".zip", archivos);
+    }
+
+    /** Lanza todas las conversiones y las recoge en su orden. */
+    private List<ReportPdf> convertir(List<Supplier<ReportPdf>> archivos) {
+        List<CompletableFuture<ReportPdf>> enCurso = archivos.stream()
+                .map(archivo -> CompletableFuture.supplyAsync(archivo, conversiones))
+                .toList();
+
+        try {
+            return enCurso.stream().map(CompletableFuture::join).toList();
+        } catch (CompletionException | CancellationException fallo) {
+            // Las que no han empezado no empiezan: el ZIP ya no se va a entregar.
+            enCurso.forEach(conversion -> conversion.cancel(false));
+            if (fallo.getCause() instanceof RuntimeException causa) {
+                throw causa;
+            }
+            throw fallo;
+        }
+    }
+
+    /** Un informe del ZIP: compuesto ya, convertido cuando se pida. */
+    private Supplier<ReportPdf> porConvertir(ServiceReport reporte) {
+        ReportDocumentView vista = documentOf(reporte);
+        var hoja = ReportSheetComposer.compose(vista);
+
+        return () -> new ReportPdf("informe-" + vista.reporte().numero() + ".pdf", reportPdfPort.render(hoja));
     }
 
     /** Los reportes activos de una orden por número, si los hay y están todos cerrados. */
@@ -688,12 +759,12 @@ public class ServiceReportService implements ServiceReportServicePort {
     }
 
     /** Como el resumen: la empresa de hoy. Lanza si la orden no tiene periodicidad. */
-    private ReportPdf cronogramaDe(WorkOrder orden, WorkOrderDocument documento, List<ServiceReport> cerrados) {
+    private Supplier<ReportPdf> cronogramaDe(WorkOrder orden, WorkOrderDocument documento, List<ServiceReport> cerrados) {
         Optional<ServiceCompany> empresa = serviceCompanyServicePort.find();
         WorkOrderScheduleSheet hoja = WorkOrderScheduleComposer.compose(orden.getId(), documento, cerrados,
                 empresa.map(e -> e.getDatos().nombre()).orElse(null), logoDe(empresa), aprobacionDe(orden.getId()));
 
-        return new ReportPdf("cronograma-orden-" + orden.numero() + ".pdf", workOrderSchedulePdfPort.render(hoja));
+        return () -> new ReportPdf("cronograma-orden-" + orden.numero() + ".pdf", workOrderSchedulePdfPort.render(hoja));
     }
 
     private static DocumentImage logoDe(Optional<ServiceCompany> empresa) {

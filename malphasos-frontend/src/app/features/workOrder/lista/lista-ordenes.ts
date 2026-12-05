@@ -1,10 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ClienteApi } from '../../client/cliente-api';
-import { SedeApi } from '../../client/sede-api';
-import { nombreCompleto, PersonaApi } from '../../person/persona-api';
+import { PersonaApi } from '../../person/persona-api';
 import { ReporteApi } from '../../report/reporte-api';
 import { OrdenApi } from '../orden-api';
 import { Sesion } from '../../../core/auth/sesion';
@@ -18,6 +23,10 @@ import { desdeIso, fechaCorta } from '../../../core/fechas';
 import { normalizar } from '../../../core/texto';
 import { traducirError } from '../../../core/errores/traducir';
 import { esperaAprobacion } from '../aprobacion';
+import { AlLlegar } from '../../../shared/al-llegar/al-llegar';
+
+/** Cuántas filas se pintan de una vez: las primeras al abrir y otras tantas al bajar (2026-12-04). */
+export const TANDA = 15;
 
 /** Lo que dice cada botón del filtro de estado. */
 type Filtro = 'POR_HACER' | 'TODAS' | 'EJECUTADAS' | 'POR_APROBAR' | 'ANULADAS';
@@ -84,13 +93,19 @@ const RANGO_DE_ESTADO: Readonly<Record<string, number>> = {
  * dice. Mientras no se pulse ninguna rige el orden de arriba, por fecha. Se ordena aquí y no en el
  * servidor porque la lista ya está entera aquí, y los filtros también se aplican aquí.
  *
- * <p>Cliente, sede e ingeniero llegan como identificadores y se cruzan con sus listas, como en el resto
- * del frontend. El ingeniero exige {@code person.read}, que el grupo de clientes no tiene: sin él la
- * columna y su filtro no se pintan, en lugar de pintarse vacíos.
+ * <p>Cliente, sede e ingeniero llegan con su nombre dentro de cada orden (2026-12-04). Las personas se
+ * piden solo para el filtro de ingeniero, que distingue por la cédula a dos que se llaman igual. El
+ * ingeniero exige {@code person.read}, que el grupo de clientes no tiene: sin él la columna y su filtro
+ * no se pintan, en lugar de pintarse vacíos.
+ *
+ * <p><b>Se pinta por tandas de {@link TANDA}</b> (2026-12-04): las primeras al abrir y la siguiente al
+ * acercarse al final, con un botón «Ver más» que hace lo mismo al pulsarlo. Los datos llegan enteros en
+ * una petición, de modo que filtros, cuentas, buscador y orden siguen sobre todas las órdenes; lo que se
+ * reparte es el dibujo.
  */
 @Component({
   selector: 'app-lista-ordenes',
-  imports: [RouterLink, ReactiveFormsModule],
+  imports: [RouterLink, ReactiveFormsModule, AlLlegar],
   templateUrl: './lista-ordenes.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -98,19 +113,11 @@ export class ListaOrdenes {
   private readonly sesion = inject(Sesion);
 
   protected readonly ordenes = inject(OrdenApi).listar();
-  private readonly clientes = inject(ClienteApi).listar();
 
   protected readonly veIngenieros = computed(() => this.sesion.puede('person.read'));
   private readonly leeReportes = computed(() => this.sesion.puede('report.read'));
   private readonly personas = inject(PersonaApi).listar(this.veIngenieros);
   private readonly avance = inject(ReporteApi).avancePorOrden(this.leeReportes);
-
-  /** Las sedes que aparecen de verdad en la lista, sin repetir. */
-  private readonly idsDeSedes = computed(() => [
-    ...new Set((this.ordenes.data() ?? []).map((orden) => orden.idSede!).filter(Boolean)),
-  ]);
-
-  private readonly sedes = inject(SedeApi).variasPorId(this.idsDeSedes);
 
   protected readonly puedeProgramar = computed(() => this.sesion.puede('work-order.write'));
 
@@ -194,14 +201,18 @@ export class ListaOrdenes {
   /** Valor del filtro de ingeniero que pide las órdenes sin nadie asignado. */
   protected readonly SIN_ASIGNAR = 'sin-asignar';
 
-  private readonly nombresDeClientes = computed(
-    () => new Map((this.clientes.data() ?? []).map((c) => [c.id!, c.razonSocial ?? ''])),
+  /**
+   * Los nombres los trae cada orden desde el 2026-12-04: antes se pedían todos los clientes y cada sede
+   * por separado —unas 165 peticiones para 2811 órdenes— solo para nombrarlos.
+   */
+  private readonly nombresDeClientes = computed(() =>
+    this.nombresDe((orden) => [orden.idCliente, orden.nombreCliente]),
   );
-  private readonly nombresDeSedes = computed(
-    () => new Map((this.sedes.data() ?? []).map((s) => [s.id!, s.nombre ?? ''])),
+  private readonly nombresDeSedes = computed(() =>
+    this.nombresDe((orden) => [orden.idSede, orden.nombreSede]),
   );
-  private readonly nombresDePersonas = computed(
-    () => new Map((this.personas.data() ?? []).map((p) => [p.identificador!, nombreCompleto(p)])),
+  private readonly nombresDePersonas = computed(() =>
+    this.nombresDe((orden) => [orden.idIngeniero, orden.nombreIngeniero]),
   );
 
   /** Los clientes que tienen alguna orden, por nombre: ofrecer los demás sería ofrecer una lista vacía. */
@@ -362,8 +373,54 @@ export class ListaOrdenes {
     return columna === 'fecha' ? 0 : String(a.fecha).localeCompare(String(b.fecha));
   }
 
+  /**
+   * Cuántas filas se pintan (2026-12-04): una tanda al abrir, y otra cada vez que se llega al final. Con
+   * 2811 órdenes, pintarlas todas al pulsar «Todas» era lo que se notaba. Vuelve a una tanda al cambiar
+   * un filtro o el orden, que es empezar otra lista; no cuando se refrescan los datos por detrás.
+   */
+  protected readonly cuantasSePintan = linkedSignal({
+    source: () => ({
+      filtro: this.filtro(),
+      orden: this.orden(),
+      texto: this.texto(),
+      cliente: this.idCliente(),
+      ingeniero: this.idIngeniero(),
+    }),
+    computation: () => TANDA,
+  });
+
+  protected readonly filasPintadas = computed(() => this.filas().slice(0, this.cuantasSePintan()));
+
+  /** Las que quedan por pintar; la siguiente tanda pinta como mucho {@link TANDA}. */
+  protected readonly faltan = computed(() => this.filas().length - this.filasPintadas().length);
+
+  protected readonly TANDA = TANDA;
+
+  protected verMas(): void {
+    if (this.faltan() > 0) {
+      this.cuantasSePintan.update((cuantas) => cuantas + TANDA);
+    }
+  }
+
   protected readonly hayError = computed(() => this.ordenes.isError());
   protected readonly mensajeDeError = computed(() => traducirError(this.ordenes.error()));
+
+  /** Identificador y nombre de lo que traen las órdenes, sin repetir. */
+  private nombresDe(
+    par: (orden: OrdenDeTrabajo) => [string | undefined, string | undefined],
+  ): Map<string, string> {
+    const nombres = new Map<string, string>();
+
+    for (const orden of this.ordenes.data() ?? []) {
+      const [id, nombre] = par(orden);
+
+      if (id && nombre && !nombres.has(id)) {
+        nombres.set(id, nombre);
+      }
+    }
+
+    return nombres;
+  }
 
   private opciones(
     ids: readonly (string | undefined)[],

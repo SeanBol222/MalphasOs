@@ -4,7 +4,7 @@ description: Que es la hoja de vida de un equipo en MalphasOS -un compilado de s
 tags: [dominio, equipos, reportes, hoja-de-vida, "describe:malphasos"]
 source: malphasos/src/main/java/com/malphasos/malphasos/equipment/application/services/lifeSheet/LifeSheetService.java
 estado: estable
-updated: 2026-11-23
+updated: 2026-12-05
 ---
 
 # La hoja de vida de un equipo
@@ -151,7 +151,8 @@ encontrando una línea; seis mutaciones, las seis caen.
 ## El oyente: el primer consumidor de un evento de dominio
 
 > **Retirado con `V52`**, el 2026-10-28: no queda nada que anotar al cerrar un reporte, y con él el sistema
-> vuelve a no tener ningún evento de dominio escuchado.
+> vuelve a no tener ningún evento de dominio escuchado. (**Hasta el 2026-12-05**: `ReportPdfOnFinishListener`
+> escucha el mismo cierre para guardar el PDF del informe. Ver [[decisiones-tecnicas-malphasos]].)
 
 `ServiceReportFinishedListener` anota la intervención al cerrarse un reporte. **Es el primero**: hay
 **51** eventos de dominio declarados en cinco módulos y, hasta él, ninguno escuchado.

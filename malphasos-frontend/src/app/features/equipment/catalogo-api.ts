@@ -1,9 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, Signal } from '@angular/core';
 import {
+  injectInfiniteQuery,
   injectMutation,
   injectQuery,
   injectQueryClient,
+  keepPreviousData,
 } from '@tanstack/angular-query-experimental';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -11,6 +13,10 @@ import {
   AsignacionDePatrones,
   AsignacionDeProtocolos,
   CambioDeTipoDeEquipo,
+  ConsultaDeEquiposDelCatalogo,
+  ConsultaDeModelos,
+  ConsultaDeTipos,
+  ConteosDelCatalogo,
   EquipoDeCatalogo,
   Fabricante,
   FichaTecnica,
@@ -30,6 +36,9 @@ import {
   Protocolo,
   ProtocoloAsignado,
   ProtocolosDeTipo,
+  ResumenDeEquiposDelCatalogo,
+  ResumenDeModelos,
+  ResumenDeTipos,
   TipoDeEquipo,
   UnidadDeMedida,
 } from '../../core/api/tipos';
@@ -72,8 +81,9 @@ export class CatalogoApi {
 
   // --- Marcas ---------------------------------------------------------------
 
-  listarMarcas() {
-    return this.listar<Marca>('marcas', 'brands');
+  /** Admite una señal que la apaga: el alta de un equipo del catálogo las pide solo al abrirse. */
+  listarMarcas(habilitada?: Signal<boolean>) {
+    return this.listar<Marca>('marcas', 'brands', habilitada);
   }
 
   crearMarca() {
@@ -90,8 +100,53 @@ export class CatalogoApi {
 
   // --- Tipos de equipo ------------------------------------------------------
 
-  listarTipos() {
-    return this.listar<TipoDeEquipo>('tipos', 'equipment-types');
+  /** Admite una señal que la apaga: el alta de un equipo del catálogo los pide solo al abrirse. */
+  listarTipos(habilitada?: Signal<boolean>) {
+    return this.listar<TipoDeEquipo>('tipos', 'equipment-types', habilitada);
+  }
+
+  /**
+   * El listado de tipos, de quince en quince, buscado y ordenado en el servidor, con sus modelos y su
+   * protocolo contados (2026-12-04). Cuelga de la clave de los tipos, así que toda escritura del catálogo
+   * lo recarga.
+   */
+  resumenDeTipos(consulta: Signal<ConsultaDeTipos>) {
+    return injectInfiniteQuery(() => {
+      const { q, orden, tamano } = consulta();
+      const filtros: Record<string, string | number> = { tamano, orden };
+      if (q) filtros['q'] = q;
+
+      return {
+        queryKey: [...CatalogoApi.clave('tipos'), 'resumen', filtros],
+        queryFn: ({ pageParam }: { pageParam: number }) =>
+          firstValueFrom(
+            this.http.get<ResumenDeTipos>(`${this.api}/equipment-types/overview`, {
+              params: { ...filtros, pagina: pageParam },
+            }),
+          ),
+        initialPageParam: 0,
+        // La siguiente, mientras queden: la última página dice cuántos hay en total.
+        getNextPageParam: (ultima: ResumenDeTipos) => {
+          const pagina = ultima.pagina ?? 0;
+          return (pagina + 1) * (ultima.tamano ?? tamano) < (ultima.total ?? 0)
+            ? pagina + 1
+            : undefined;
+        },
+        placeholderData: keepPreviousData,
+      };
+    });
+  }
+
+  /**
+   * Cuántas piezas vigentes hay de cada clase, para las pestañas: una petición con siete números, en vez
+   * de las siete listas enteras (2026-12-04).
+   */
+  conteos() {
+    return injectQuery(() => ({
+      queryKey: CatalogoApi.clave('conteos'),
+      queryFn: () =>
+        firstValueFrom(this.http.get<ConteosDelCatalogo>(`${this.api}/catalog/counts`)),
+    }));
   }
 
   /** Un tipo por su identificador, para la pantalla de edicion. */
@@ -191,8 +246,9 @@ export class CatalogoApi {
 
   // --- Fabricantes ----------------------------------------------------------
 
-  listarFabricantes() {
-    return this.listar<Fabricante>('fabricantes', 'manufacturers');
+  /** Admite una señal que la apaga: el alta de un modelo los pide solo al abrirse. */
+  listarFabricantes(habilitada?: Signal<boolean>) {
+    return this.listar<Fabricante>('fabricantes', 'manufacturers', habilitada);
   }
 
   crearFabricante() {
@@ -209,8 +265,41 @@ export class CatalogoApi {
 
   // --- Equipos del catalogo: tipo x marca -----------------------------------
 
-  listarEquipos() {
-    return this.listar<EquipoDeCatalogo>('equipos', 'equipments');
+  /** Admite una señal que la apaga: el alta de un modelo los pide solo al abrirse. */
+  listarEquipos(habilitada?: Signal<boolean>) {
+    return this.listar<EquipoDeCatalogo>('equipos', 'equipments', habilitada);
+  }
+
+  /**
+   * Los equipos del catálogo, de quince en quince, con el nombre de su tipo y de su marca, buscados y
+   * ordenados en el servidor (2026-12-04). Cuelga de la clave de los equipos, así que toda escritura
+   * del catálogo lo recarga.
+   */
+  resumenDeEquipos(consulta: Signal<ConsultaDeEquiposDelCatalogo>) {
+    return injectInfiniteQuery(() => {
+      const { q, orden, tamano } = consulta();
+      const filtros: Record<string, string | number> = { tamano, orden };
+      if (q) filtros['q'] = q;
+
+      return {
+        queryKey: [...CatalogoApi.clave('equipos'), 'resumen', filtros],
+        queryFn: ({ pageParam }: { pageParam: number }) =>
+          firstValueFrom(
+            this.http.get<ResumenDeEquiposDelCatalogo>(`${this.api}/equipments/overview`, {
+              params: { ...filtros, pagina: pageParam },
+            }),
+          ),
+        initialPageParam: 0,
+        // La siguiente, mientras queden: la última página dice cuántos hay en total.
+        getNextPageParam: (ultima: ResumenDeEquiposDelCatalogo) => {
+          const pagina = ultima.pagina ?? 0;
+          return (pagina + 1) * (ultima.tamano ?? tamano) < (ultima.total ?? 0)
+            ? pagina + 1
+            : undefined;
+        },
+        placeholderData: keepPreviousData,
+      };
+    });
   }
 
   crearEquipo() {
@@ -225,6 +314,38 @@ export class CatalogoApi {
 
   listarModelos() {
     return this.listar<Modelo>('modelos', 'models');
+  }
+
+  /**
+   * Los modelos del catálogo, de quince en quince, con su tipo, su marca y su fabricante por nombre,
+   * buscados y ordenados en el servidor (2026-12-04). Cuelga de la clave de los modelos, así que toda
+   * escritura del catálogo lo recarga.
+   */
+  resumenDeModelos(consulta: Signal<ConsultaDeModelos>) {
+    return injectInfiniteQuery(() => {
+      const { q, orden, tamano } = consulta();
+      const filtros: Record<string, string | number> = { tamano, orden };
+      if (q) filtros['q'] = q;
+
+      return {
+        queryKey: [...CatalogoApi.clave('modelos'), 'resumen', filtros],
+        queryFn: ({ pageParam }: { pageParam: number }) =>
+          firstValueFrom(
+            this.http.get<ResumenDeModelos>(`${this.api}/models/overview`, {
+              params: { ...filtros, pagina: pageParam },
+            }),
+          ),
+        initialPageParam: 0,
+        // La siguiente, mientras queden: la última página dice cuántos hay en total.
+        getNextPageParam: (ultima: ResumenDeModelos) => {
+          const pagina = ultima.pagina ?? 0;
+          return (pagina + 1) * (ultima.tamano ?? tamano) < (ultima.total ?? 0)
+            ? pagina + 1
+            : undefined;
+        },
+        placeholderData: keepPreviousData,
+      };
+    });
   }
 
   crearModelo() {

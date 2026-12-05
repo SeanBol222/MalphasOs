@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpTestingController } from '@angular/common/http/testing';
+import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, elegirEnBuscador, escribirEnBuscador } from '../../../../testing/pantalla';
@@ -9,14 +9,13 @@ import {
   ID_MARCA,
   ID_TIPO,
   MARCAS,
-  responderAlCatalogo,
   TIPOS,
   URL_EQUIPOS,
   URL_MARCAS,
   URL_TIPOS,
   buscarConLaLupa,
 } from '../../../../testing/catalogo';
-import { EquiposDeCatalogo } from './equipos';
+import { ESPERA_DEL_BUSCADOR_MS, EquiposDeCatalogo, TAMANO_DE_TANDA } from './equipos';
 
 describe('Equipos del catalogo', () => {
   let fixture: ComponentFixture<EquiposDeCatalogo>;
@@ -24,29 +23,97 @@ describe('Equipos del catalogo', () => {
 
   let desinstalarAlmacenamiento: () => void;
 
-  beforeEach(() => {
-    // Los campos que predicen guardan lo ya elegido en localStorage.
-    desinstalarAlmacenamiento = instalarAlmacenamiento();
+  const URL_RESUMEN = `${URL_EQUIPOS}/overview`;
+  const delResumen = (peticion: { url: string }) => peticion.url === URL_RESUMEN;
+
+  /** Una fila como la arma el servidor: con el nombre de su tipo y de su marca. */
+  const fila = (extra: object = {}) => ({
+    id: EQUIPOS[0].id,
+    idTipoEquipo: ID_TIPO,
+    tipo: 'Tensiómetro',
+    idMarca: ID_MARCA,
+    marca: 'Welch Allyn',
+    estadoActivo: true,
+    ...extra,
+  });
+
+  const pagina = (filas: object[] = [fila()], total = filas.length, numero = 0) => ({
+    filas,
+    total,
+    pagina: numero,
+    tamano: TAMANO_DE_TANDA,
+  });
+
+  /** Una tanda llena de equipos con identificadores propios, desde el número dado. */
+  const tanda = (desde: number, cuantos = TAMANO_DE_TANDA) =>
+    Array.from({ length: cuantos }, (_, i) =>
+      fila({ id: `e-${desde + i}`, tipo: `Tipo ${String(desde + i).padStart(3, '0')}` }),
+    );
+
+  function montar(autoridades: readonly string[] = ['equipment.read', 'equipment.write']): void {
     TestBed.configureTestingModule({
-      providers: [
-        ...proveerApiSimulado(),
-        ...proveerSesionFalsa({ autoridades: ['equipment.read', 'equipment.write'] }),
-      ],
+      providers: [...proveerApiSimulado(), ...proveerSesionFalsa({ autoridades })],
     });
     fixture = TestBed.createComponent(EquiposDeCatalogo);
     http = TestBed.inject(HttpTestingController);
+  }
+
+  beforeEach(() => {
+    // Los campos que predicen guardan lo ya elegido en localStorage.
+    desinstalarAlmacenamiento = instalarAlmacenamiento();
+    montar();
   });
 
   const raiz = () => fixture.nativeElement as HTMLElement;
   const texto = () => raiz().textContent ?? '';
 
-  async function abrir(datos: Parameters<typeof responderAlCatalogo>[2] = {}): Promise<void> {
-    await responderAlCatalogo(fixture, http, datos);
+  /** Responde la consulta del listado que esté pendiente y devuelve sus parámetros. */
+  async function responder(cuerpo: object = pagina()): Promise<Record<string, string>> {
+    let peticion: TestRequest | undefined;
+    for (let intento = 0; intento < 20 && !peticion; intento += 1) {
+      fixture.detectChanges();
+      peticion = http.match(delResumen).at(-1);
+      if (!peticion) {
+        await new Promise((r) => setTimeout(r));
+      }
+    }
+    if (!peticion) {
+      throw new Error('La pantalla no pidió el listado');
+    }
+    const parametros = Object.fromEntries(
+      peticion.request.params.keys().map((clave) => [clave, peticion!.request.params.get(clave)!]),
+    );
+    peticion.flush(cuerpo);
+    await asentar(fixture);
+
+    return parametros;
+  }
+
+  async function abrir(cuerpo: object = pagina()): Promise<Record<string, string>> {
+    fixture.detectChanges();
+    return responder(cuerpo);
   }
 
   function pulsar(etiqueta: string): void {
     [...raiz().querySelectorAll('button')].find((b) => b.textContent?.trim() === etiqueta)!.click();
     fixture.detectChanges();
+  }
+
+  /** Abre el alta y responde lo que pide para sus buscadores: los tipos y las marcas. */
+  async function abrirElAlta(marcas: object = MARCAS): Promise<void> {
+    pulsar('Nuevo equipo');
+    await asentar(fixture);
+    http.match(URL_TIPOS).forEach((p) => p.flush(TIPOS));
+    http.match(URL_MARCAS).forEach((p) => p.flush(marcas));
+    await asentar(fixture);
+  }
+
+  /** Lo que una escritura del catálogo vuelve a pedir. */
+  async function atenderRecargas(): Promise<void> {
+    http.match(delResumen).forEach((p) => p.flush(pagina()));
+    http.match(URL_TIPOS).forEach((p) => p.flush(TIPOS));
+    http.match(URL_MARCAS).forEach((p) => p.flush(MARCAS));
+    await asentar(fixture);
   }
 
   it('dice en una linea que es: que marcas hacen cada tipo', async () => {
@@ -56,8 +123,10 @@ describe('Equipos del catalogo', () => {
     expect(texto()).toContain('Qué marcas hacen cada tipo.');
   });
 
-  it('cada fila se compone cruzando tipos y marcas, porque el API devuelve identificadores', async () => {
-    await abrir();
+  it('pide una sola cosa, el listado con los nombres puestos, de quince en quince (2026-12-04)', async () => {
+    // Ni los equipos sin nombres, ni los tipos enteros, ni las marcas: http.verify() delataría
+    // cualquier otra petición. Los tipos y las marcas esperan a que se abra el alta.
+    expect(await abrir()).toEqual({ tamano: '15', orden: 'asc', pagina: '0' });
 
     expect(texto()).toContain('Tensiómetro');
     expect(texto()).toContain('Welch Allyn');
@@ -66,18 +135,25 @@ describe('Equipos del catalogo', () => {
     expect(texto()).not.toContain(ID_MARCA);
   });
 
-  it('si una pieza no esta en la lista, lo dice en vez de ensenar un UUID', async () => {
-    // Puede pasar de verdad: el catalogo se pagina o alguien retira un tipo mientras se mira.
-    await abrir({ tipos: [] });
+  it('un equipo retirado lo dice, y pesa menos', async () => {
+    await abrir(pagina([fila({ estadoActivo: false })]));
 
-    expect(texto()).toContain('Tipo no disponible');
+    const primera = raiz().querySelector('tbody td')!;
+    expect(primera.textContent).toContain('Tensiómetro · Retirado');
+    expect(primera.className).not.toContain('font-bold');
+  });
+
+  it('sin ningún equipo registrado lo dice, en vez de una tabla vacía', async () => {
+    await abrir(pagina([], 0));
+
+    expect(texto()).toContain('Todavía no hay combinaciones');
   });
 
   it('el formulario no esta a la vista: se abre con «Nuevo equipo» y se cierra con «Cancelar»', async () => {
     await abrir();
     expect(raiz().querySelector('form')).toBeNull();
 
-    pulsar('Nuevo equipo');
+    await abrirElAlta();
     expect(raiz().querySelector('form')).not.toBeNull();
     // Abierto, el boton sobra: ya se esta creando uno.
     expect(texto()).not.toContain('Nuevo equipo');
@@ -89,8 +165,8 @@ describe('Equipos del catalogo', () => {
   it('tipo y marca ofrecen su lista entera al hacer clic, solo con lo activo', async () => {
     // Desde el 2026-11-20 son campos que predicen y se recorren al abrirlos, como en el alta de un
     // modelo. El backend rechaza una referencia retirada, así que la retirada no se ofrece.
-    await abrir({ marcas: [...MARCAS, { id: 'm3', nombre: 'Omron', estadoActivo: true }] });
-    pulsar('Nuevo equipo');
+    await abrir();
+    await abrirElAlta([...MARCAS, { id: 'm3', nombre: 'Omron', estadoActivo: true }]);
     const ofrecidas = (campo: string) =>
       [...raiz().querySelectorAll(`#${campo}-lista [role="option"]`)].map((o) =>
         o.textContent?.trim(),
@@ -108,7 +184,7 @@ describe('Equipos del catalogo', () => {
 
   it('combinar manda los dos identificadores y nada mas, y cierra el formulario', async () => {
     await abrir();
-    pulsar('Nuevo equipo');
+    await abrirElAlta();
     await elegirEnBuscador(fixture, 'tipoDelEquipo', 'Tensiómetro');
     await elegirEnBuscador(fixture, 'marcaDelEquipo', 'Welch Allyn');
     raiz().querySelector('form')!.dispatchEvent(new Event('submit'));
@@ -119,22 +195,14 @@ describe('Equipos del catalogo', () => {
     expect(alta.request.body).toEqual({ idTipoEquipo: ID_TIPO, idMarca: ID_MARCA });
     alta.flush({ id: 'e2' });
     await asentar(fixture);
-    // La escritura invalida el catalogo entero: crear un equipo cambia lo que puede elegirse al
-    // crear un modelo.
-    for (const url of [URL_MARCAS, URL_TIPOS, URL_EQUIPOS]) {
-      http.match(url).forEach((p) => p.flush(url === URL_MARCAS ? MARCAS : url === URL_TIPOS ? TIPOS : EQUIPOS));
-    }
-    await asentar(fixture);
+    // La escritura invalida el catalogo entero, el listado incluido.
+    await atenderRecargas();
     expect(raiz().querySelector('form')).toBeNull();
   });
 
   it('sin permiso de escritura no hay boton para crear', async () => {
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
-      providers: [...proveerApiSimulado(), ...proveerSesionFalsa({ autoridades: ['equipment.read'] })],
-    });
-    fixture = TestBed.createComponent(EquiposDeCatalogo);
-    http = TestBed.inject(HttpTestingController);
+    montar(['equipment.read']);
     await abrir();
 
     expect(texto()).not.toContain('Nuevo equipo');
@@ -142,7 +210,7 @@ describe('Equipos del catalogo', () => {
 
   it('sin elegir las dos piezas no llega al servidor', async () => {
     await abrir();
-    pulsar('Nuevo equipo');
+    await abrirElAlta();
     raiz().querySelector('form')!.dispatchEvent(new Event('submit'));
     await asentar(fixture);
 
@@ -166,106 +234,119 @@ describe('Equipos del catalogo', () => {
     await asentar(fixture);
     http.expectOne({ method: 'DELETE', url: `${URL_EQUIPOS}/${EQUIPOS[0].id}` }).flush(null);
     await asentar(fixture);
-    for (const url of [URL_MARCAS, URL_TIPOS, URL_EQUIPOS]) {
-      http.match(url).forEach((p) => p.flush(url === URL_MARCAS ? MARCAS : url === URL_TIPOS ? TIPOS : EQUIPOS));
-    }
-    await asentar(fixture);
+    await atenderRecargas();
     // La recarga trae la combinación otra vez: si la pregunta se va es porque se cerró.
     expect(raiz().querySelector('tbody tr')).not.toBeNull();
     expect(texto()).not.toContain('¿Seguro que quiere retirar');
   });
 
   describe('el buscador', () => {
-    const DOS_TIPOS = [...TIPOS, { ...TIPOS[0], id: 't2', nombre: 'Báscula' }];
-    const TRES_EQUIPOS = [
-      ...EQUIPOS,
-      { id: 'e2', idTipoEquipo: 't2', idMarca: ID_MARCA, estadoActivo: true },
-      { id: 'e3', idTipoEquipo: ID_TIPO, idMarca: 'm3', estadoActivo: true },
-    ];
-    const TRES_MARCAS = [...MARCAS, { id: 'm3', nombre: 'Omron', estadoActivo: true }];
+    /** Escribe en la lupa y deja pasar la espera del buscador. */
+    async function buscar(valor: string): Promise<void> {
+      await buscarConLaLupa(fixture, 'filtroEquipos', valor);
+      await new Promise((r) => setTimeout(r, ESPERA_DEL_BUSCADOR_MS + 50));
+    }
 
-    /** Cada fila como «tipo · marca», sin las acciones. */
-    const filas = () =>
-      [...raiz().querySelectorAll('tbody tr')].map((tr) =>
-        [...tr.querySelectorAll('td')]
-          .slice(0, 2)
-          .map((td) => td.textContent!.trim())
-          .join(' · '),
-      );
+    it('espera a que se deje de escribir y manda el texto al servidor', async () => {
+      await abrir();
 
-    const buscar = (valor: string) => buscarConLaLupa(fixture, 'filtroEquipos', valor);
+      await buscar(' tensiometro welch ');
+      const parametros = await responder();
 
-    beforeEach(() => abrir({ tipos: DOS_TIPOS, equipos: TRES_EQUIPOS, marcas: TRES_MARCAS }));
-
-    it('la cabecera invierte el orden, por tipo y dentro de cada tipo por marca', async () => {
-      raiz().querySelector<HTMLButtonElement>('[data-ordenar]')!.click();
-      await asentar(fixture);
-
-      expect(filas()).toEqual([
-        'Tensiómetro · Welch Allyn',
-        'Tensiómetro · Omron',
-        'Báscula · Welch Allyn',
-      ]);
+      expect(parametros['q']).toBe('tensiometro welch');
+      expect(parametros['pagina']).toBe('0');
     });
 
-    it('en un telefono, encima de las tarjetas, dice cuantos hay y el boton de orden lo invierte', async () => {
-      const cuantos = () => raiz().querySelector('[data-cuantos]')!.textContent!.trim();
-      expect(cuantos()).toBe('3 resultados');
-      expect(raiz().querySelector('[data-ordenar-movil]')!.textContent).toContain('de la A a la Z');
+    it('escribir letra a letra hace una sola petición, la del texto entero', async () => {
+      await abrir();
 
-      raiz().querySelector<HTMLButtonElement>('[data-ordenar-movil]')!.click();
-      await asentar(fixture);
+      await buscarConLaLupa(fixture, 'filtroEquipos', 'b');
+      await buscarConLaLupa(fixture, 'filtroEquipos', 'ba');
+      await buscarConLaLupa(fixture, 'filtroEquipos', 'bas');
+      await new Promise((r) => setTimeout(r, ESPERA_DEL_BUSCADOR_MS + 50));
+      fixture.detectChanges();
 
-      expect(filas()[0]).toBe('Tensiómetro · Welch Allyn');
-      expect(raiz().querySelector('[data-ordenar-movil]')!.textContent).toContain('de la Z a la A');
-
-      await buscar('bascula');
-      expect(cuantos()).toBe('1 resultado');
-    });
-
-    it('la tabla se lee como tarjetas en un telefono: cada dato lleva su etiqueta', async () => {
-      expect(raiz().querySelector('table')!.classList).toContain('tabla-tarjetas');
-      const fila = raiz().querySelector('tbody tr')!;
-      expect(fila.querySelector('td:nth-child(2)')!.getAttribute('data-etiqueta')).toBe('Marca');
-      expect(fila.querySelector('td[data-acciones]')!.textContent).toContain('Retirar');
-    });
-
-    it('cerrar la lupa borra lo buscado y vuelve a ensenar todo', async () => {
-      await buscar('bascula');
-      expect(filas()).toHaveLength(1);
-
-      raiz().querySelector<HTMLButtonElement>('[data-lupa]')!.click();
-      await asentar(fixture);
-
-      expect(raiz().querySelector('#filtroEquipos')).toBeNull();
-      expect(filas()).toHaveLength(3);
-    });
-
-    it('sin buscar ensena todos, por tipo y luego por marca', () => {
-      expect(filas()).toEqual([
-        'Báscula · Welch Allyn',
-        'Tensiómetro · Omron',
-        'Tensiómetro · Welch Allyn',
-      ]);
-    });
-
-    it('encuentra sin tildes ni mayusculas', async () => {
-      await buscar('BASCULA');
-
-      expect(filas()).toEqual(['Báscula · Welch Allyn']);
-    });
-
-    it('cada palabra puede caer en el tipo o en la marca', async () => {
-      await buscar('tensiometro welch');
-
-      expect(filas()).toEqual(['Tensiómetro · Welch Allyn']);
+      const pedidas = http.match(delResumen);
+      expect(pedidas.map((p) => p.request.params.get('q'))).toEqual(['bas']);
+      pedidas.forEach((p) => p.flush(pagina()));
     });
 
     it('si nada coincide, lo dice con lo buscado', async () => {
-      await buscar('desfibrilador');
+      await abrir();
 
-      expect(filas()).toEqual([]);
+      await buscar('desfibrilador');
+      await responder(pagina([], 0));
+
+      expect(raiz().querySelector('tbody tr')).toBeNull();
       expect(texto()).toContain('Ningún equipo coincide con «desfibrilador»');
+    });
+
+    it('la cabecera pide el orden inverso al servidor, y el orden se mantiene al buscar', async () => {
+      await abrir();
+
+      raiz().querySelector<HTMLButtonElement>('[data-ordenar]')!.click();
+      expect((await responder())['orden']).toBe('desc');
+
+      await buscar('omron');
+      expect(await responder()).toEqual({ q: 'omron', orden: 'desc', tamano: '15', pagina: '0' });
+    });
+
+    it('en un telefono, encima de las tarjetas, dice cuantos hay en total', async () => {
+      await abrir(pagina(tanda(0), 880));
+
+      expect(raiz().querySelector('[data-cuantos]')!.textContent!.trim()).toBe('880 resultados');
+    });
+  });
+
+  describe('Por tandas (2026-12-04)', () => {
+    const verMas = () => raiz().querySelector<HTMLButtonElement>('[data-ver-mas]');
+    const pintadas = () => raiz().querySelector('[data-pintadas]')?.textContent?.trim();
+    const filas = () => raiz().querySelectorAll('tbody tr[data-equipo]');
+
+    it('«Ver más» pide al servidor la tanda siguiente, que se suma a la anterior', async () => {
+      await abrir(pagina(tanda(0), 40));
+      expect(filas()).toHaveLength(15);
+      expect(pintadas()).toBe('15 de 40');
+
+      verMas()!.click();
+      expect((await responder(pagina(tanda(15), 40, 1)))['pagina']).toBe('1');
+      expect(filas()).toHaveLength(30);
+      expect(verMas()!.textContent?.trim()).toBe('Ver 10 más');
+
+      verMas()!.click();
+      await responder(pagina(tanda(30, 10), 40, 2));
+      expect(pintadas()).toBe('40 de 40');
+      expect(verMas()).toBeNull();
+    });
+
+    it('mientras llega una tanda no la pide otra vez', async () => {
+      await abrir(pagina(tanda(0), 40));
+
+      verMas()!.click();
+      fixture.detectChanges();
+      verMas()!.click();
+      fixture.detectChanges();
+
+      expect(http.match(delResumen)).toHaveLength(1);
+    });
+
+    it('una lista que acaba justo al final de una tanda no ofrece una más, vacía', async () => {
+      await abrir(pagina(tanda(0), 15));
+
+      expect(pintadas()).toBe('15 de 15');
+      expect(verMas()).toBeNull();
+    });
+
+    it('cambiar el orden empieza otra lista desde su primera tanda', async () => {
+      await abrir(pagina(tanda(0), 40));
+      verMas()!.click();
+      await responder(pagina(tanda(15), 40, 1));
+
+      raiz().querySelector<HTMLButtonElement>('[data-ordenar]')!.click();
+      const parametros = await responder(pagina(tanda(100), 40));
+
+      expect(parametros['pagina']).toBe('0');
+      expect(filas()).toHaveLength(15);
     });
   });
 

@@ -1,0 +1,118 @@
+package com.malphasos.malphasos.report.infrastructure.output.pdf;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.malphasos.malphasos.report.application.model.ReportSheet;
+import com.malphasos.malphasos.report.application.services.serviceReport.sheet.ReportSheetComposer;
+import com.malphasos.malphasos.report.application.sheet.UnInforme;
+import com.malphasos.malphasos.report.domain.serviceReport.IntakeCheck;
+import com.malphasos.malphasos.report.domain.serviceReport.IntakeState;
+import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.thymeleaf.spring6.SpringTemplateEngine;
+import org.thymeleaf.templatemode.TemplateMode;
+import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
+
+/**
+ * El PDF de un informe cerrado se convierte una vez (2026-12-05): con la plantilla de verdad, para que la
+ * huella salga del HTML real, y sin Gotenberg, que se cuenta.
+ */
+class StoredReportPdfAdapterTest {
+
+    @TempDir
+    Path directorio;
+
+    private final GotenbergReportPdfAdapter conversor = mock(GotenbergReportPdfAdapter.class);
+    private StoredReportPdfAdapter adaptador;
+
+    private static SpringTemplateEngine motor() {
+        ClassLoaderTemplateResolver plantillas = new ClassLoaderTemplateResolver();
+        plantillas.setPrefix("templates/");
+        plantillas.setSuffix(".html");
+        plantillas.setTemplateMode(TemplateMode.HTML);
+        plantillas.setCharacterEncoding("UTF-8");
+        SpringTemplateEngine motor = new SpringTemplateEngine();
+        motor.setTemplateResolver(plantillas);
+
+        return motor;
+    }
+
+    @BeforeEach
+    void montar() {
+        adaptador = new StoredReportPdfAdapter(conversor, new ReportHtmlRenderer(motor(), "http://localhost:5173"),
+                new ReportPdfFileStore(directorio.toString()));
+        when(conversor.render(any())).thenReturn(new byte[] {1}, new byte[] {2}, new byte[] {3});
+    }
+
+    private static ReportSheet cerrado(UnInforme informe) {
+        return ReportSheetComposer.compose(informe.cerrado(ServiceResult.OPERATIVO).vista());
+    }
+
+    private long guardados() throws IOException {
+        try (Stream<Path> todos = Files.list(directorio)) {
+            return todos.count();
+        }
+    }
+
+    @Test
+    @DisplayName("un informe cerrado se convierte la primera vez, y la segunda se entrega lo guardado")
+    void unaVez() throws IOException {
+        byte[] primero = adaptador.render(cerrado(new UnInforme().conLecturas()));
+        // Compuesto otra vez desde cero, como en otra petición: la huella no depende de la instancia.
+        byte[] segundo = adaptador.render(cerrado(new UnInforme().conLecturas()));
+
+        assertThat(segundo).isEqualTo(primero).isEqualTo(new byte[] {1});
+        verify(conversor, times(1)).render(any());
+        assertThat(guardados()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("si cambia lo que dice —una firma que llega después, la aprobación—, se convierte otra vez")
+    void cambiaLoQueDice() throws IOException {
+        adaptador.render(cerrado(new UnInforme()));
+        UnInforme corregido = new UnInforme();
+        corregido.ingresoOperativo = new IntakeCheck(IntakeState.NO_CONFORME, "No enciende la pantalla ni el piloto");
+
+        byte[] nuevo = adaptador.render(cerrado(corregido));
+
+        assertThat(nuevo).isEqualTo(new byte[] {2});
+        verify(conversor, times(2)).render(any());
+        // Y el viejo se borra: uno por informe.
+        assertThat(guardados()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("un borrador se convierte siempre, y no se guarda")
+    void borrador() throws IOException {
+        ReportSheet borrador = ReportSheetComposer.compose(new UnInforme().vista());
+
+        adaptador.render(borrador);
+        adaptador.render(borrador);
+
+        assertThat(borrador.borrador()).isTrue();
+        verify(conversor, times(2)).render(any());
+        assertThat(guardados()).isZero();
+    }
+
+    @Test
+    @DisplayName("la huella es del HTML entero, y la versión del conversor entra en ella")
+    void laHuella() {
+        ReportSheet hoja = cerrado(new UnInforme());
+
+        assertThat(adaptador.huella(hoja)).hasSize(64).isEqualTo(adaptador.huella(cerrado(new UnInforme())));
+        verify(conversor, never()).render(any());
+    }
+}

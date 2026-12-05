@@ -33,6 +33,9 @@ app:
   frontend-url: http://localhost:5173
   gotenberg:
     url: http://localhost:3000
+  pdf:
+    # Sin Gotenberg en las pruebas de contexto: cerrar un informe no lo convierte en segundo plano.
+    generate-on-finish: false
   # Una empresa inventada, la misma de config/empresa.example.yaml: MalphasOS no lleva los datos de
   # ninguna empresa real, tampoco en sus pruebas. Desde el 2026-10-17 solo siembra la base de pruebas
   # en el primer arranque del contexto, como en una instalación nueva.
