@@ -11,8 +11,12 @@ import java.time.LocalDate;
 public record ExternalInterventionRequest(
         @Schema(description = "El dia en que se hizo; no puede ser futuro", example = "2026-11-20")
         @NotNull LocalDate realizada,
-        @Schema(description = "PREVENTIVO, CORRECTIVO, CALIBRACION u OTRO", example = "CALIBRACION")
+        @Schema(description = "PREVENTIVO, CORRECTIVO, CALIBRACION, VERIFICACION_METROLOGICA u OTRO",
+                example = "CALIBRACION")
         @NotBlank String tipoServicio,
+        @Schema(description = "Que fue, obligatorio si el tipo es OTRO y vacio en los demas",
+                example = "Prueba de seguridad electrica")
+        @Size(max = 80) String tipoOtro,
         @Schema(description = "Que se hizo", example = "Calibracion de presion en tres puntos")
         @NotBlank @Size(max = 500) String descripcion,
         @Schema(description = "La empresa que lo hizo", example = "Metrologia S.A.S.")

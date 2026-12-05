@@ -482,19 +482,24 @@ class EquipmentRestAdapterTest {
         ArgumentCaptor<DescribeModelCommand> comando = ArgumentCaptor.forClass(DescribeModelCommand.class);
         when(modelServicePort.describe(any())).thenReturn(Model.rehydrate(id, "GS14", null, UUID.randomUUID(),
                 UUID.randomUUID(), new TechnicalSheet(RiskClass.I, null, "Baterias", null, null,
-                        new BigDecimal("0.50"), null), true));
+                        new BigDecimal("0.50"), null, "0 a 200 kg", "0,1 kg"), true));
 
         mockMvc.perform(patch("/v1/api/models/" + id + "/technical-sheet")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"riesgo\":\"I\",\"alimentacion\":\"Baterias\",\"amperaje\":0.5}"))
+                        .content("{\"riesgo\":\"I\",\"alimentacion\":\"Baterias\",\"amperaje\":0.5,"
+                                + "\"rango\":\"0 a 200 kg\",\"resolucion\":\"0,1 kg\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.fichaTecnica.riesgo").value("I"))
-                .andExpect(jsonPath("$.fichaTecnica.alimentacion").value("Baterias"));
+                .andExpect(jsonPath("$.fichaTecnica.alimentacion").value("Baterias"))
+                .andExpect(jsonPath("$.fichaTecnica.rango").value("0 a 200 kg"))
+                .andExpect(jsonPath("$.fichaTecnica.resolucion").value("0,1 kg"));
 
         verify(modelServicePort).describe(comando.capture());
         assertThat(comando.getValue().id()).isEqualTo(id);
         assertThat(comando.getValue().fichaTecnica().riesgo()).isEqualTo(RiskClass.I);
         assertThat(comando.getValue().fichaTecnica().voltaje()).isNull();
+        assertThat(comando.getValue().fichaTecnica().rango()).isEqualTo("0 a 200 kg");
+        assertThat(comando.getValue().fichaTecnica().resolucion()).isEqualTo("0,1 kg");
     }
 
     @Test

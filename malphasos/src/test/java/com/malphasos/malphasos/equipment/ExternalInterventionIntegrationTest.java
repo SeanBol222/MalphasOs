@@ -102,6 +102,39 @@ class ExternalInterventionIntegrationTest {
     }
 
     @Test
+    @DisplayName("una de tipo Otro dice qué fue, y vuelve en la lista y en la hoja de vida; sin decirlo, 400 (V66)")
+    void otroDiceQueFue() throws Exception {
+        mockMvc.perform(post(ruta()).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"realizada":"2026-11-20","tipoServicio":"OTRO","tipoOtro":"Prueba de seguridad eléctrica",
+                         "descripcion":"Sin fugas","empresa":"Laboratorio S.A.S."}
+                        """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.tipoOtro").value("Prueba de seguridad eléctrica"));
+        mockMvc.perform(post(ruta()).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"realizada":"2026-11-20","tipoServicio":"OTRO","descripcion":"Sin fugas","empresa":"Otra"}
+                        """))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get(ruta()))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].tipoOtro").value("Prueba de seguridad eléctrica"));
+        mockMvc.perform(get("/v1/api/client-equipments/" + tensiometro + "/life-sheet"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.servicioTecnico[0].tipoServicio").value("OTRO"))
+                .andExpect(jsonPath("$.servicioTecnico[0].tipoOtro").value("Prueba de seguridad eléctrica"));
+    }
+
+    @Test
+    @DisplayName("una verificación metrológica de un laboratorio se anota como tal (V66)")
+    void verificacionMetrologica() throws Exception {
+        mockMvc.perform(post(ruta()).contentType(MediaType.APPLICATION_JSON)
+                        .content(cuerpo("2026-11-20", "VERIFICACION_METROLOGICA")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.tipoServicio").value("VERIFICACION_METROLOGICA"))
+                .andExpect(jsonPath("$.tipoOtro").doesNotExist());
+    }
+
+    @Test
     @DisplayName("en un equipo que no existe responde 404")
     void equipoQueNoExiste() throws Exception {
         mockMvc.perform(post("/v1/api/client-equipments/" + UUID.randomUUID() + "/external-interventions")

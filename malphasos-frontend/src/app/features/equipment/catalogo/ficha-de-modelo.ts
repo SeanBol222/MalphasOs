@@ -56,6 +56,9 @@ export class FichaDeModelo {
       [Validators.min(0.01), Validators.pattern(/^\d+(\.\d{1,2})?$/)],
     ],
     frecuencia: [null as number | null, Validators.min(1)],
+    // V67: texto libre con su unidad, como en el equipo patrón.
+    rango: ['', Validators.maxLength(120)],
+    resolucion: ['', Validators.maxLength(80)],
   });
 
   constructor() {
@@ -73,6 +76,8 @@ export class FichaDeModelo {
           potencia: ficha.potencia ?? null,
           amperaje: ficha.amperaje ?? null,
           frecuencia: ficha.frecuencia ?? null,
+          rango: ficha.rango ?? '',
+          resolucion: ficha.resolucion ?? '',
         });
       }
     });
@@ -112,6 +117,8 @@ export class FichaDeModelo {
         potencia: numero(datos.potencia),
         amperaje: numero(datos.amperaje),
         frecuencia: numero(datos.frecuencia),
+        rango: texto(datos.rango),
+        resolucion: texto(datos.resolucion),
       }).filter(([, valor]) => valor !== undefined),
     );
 

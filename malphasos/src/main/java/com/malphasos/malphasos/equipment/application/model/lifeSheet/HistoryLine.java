@@ -23,6 +23,7 @@ import java.util.stream.Stream;
  * @param idIntervencionExterna la externa de la que sale, o nulo si es de un reporte
  * @param empresaExterna quién la hizo, en una externa
  * @param documento el certificado o informe del tercero, en una externa, si se anotó
+ * @param tipoOtro qué fue, en una externa de tipo OTRO que lo dice (V66); nulo en las demás
  */
 public record HistoryLine(
         LocalDate fecha,
@@ -34,7 +35,8 @@ public record HistoryLine(
         UUID idReporteServicio,
         UUID idIntervencionExterna,
         String empresaExterna,
-        String documento) {
+        String documento,
+        String tipoOtro) {
 
     /** De la más reciente a la más antigua. */
     public static final Comparator<HistoryLine> RECIENTE_PRIMERO =
@@ -44,13 +46,13 @@ public record HistoryLine(
     public static HistoryLine of(Intervention intervencion) {
         return new HistoryLine(intervencion.fechaServicio().toLocalDate(), intervencion.fechaServicio(),
                 intervencion.tipoServicio().name(), intervencion.resultado(), intervencion.descripcion(),
-                intervencion.responsable(), intervencion.idReporteServicio(), null, null, null);
+                intervencion.responsable(), intervencion.idReporteServicio(), null, null, null, null);
     }
 
     public static HistoryLine of(ExternalIntervention externa) {
         return new HistoryLine(externa.getRealizada(), externa.getRegistrada(), externa.getTipoServicio().name(),
                 externa.getResultado(), externa.getDescripcion(), null, null, externa.getId(), externa.getEmpresa(),
-                externa.getDocumento());
+                externa.getDocumento(), externa.getTipoOtro());
     }
 
     /** Las de los reportes y las externas, juntas y de la más reciente a la más antigua. */

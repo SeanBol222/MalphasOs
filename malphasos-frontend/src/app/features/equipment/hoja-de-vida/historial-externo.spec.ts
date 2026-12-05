@@ -136,6 +136,7 @@ describe('Historia adicional, en la hoja de vida', () => {
       'Preventivo',
       'Correctivo',
       'Calibración',
+      'Verificación metrológica',
       'Otro',
     ]);
     const estado = [...raiz().querySelectorAll('fieldset')].find((f) =>
@@ -167,6 +168,69 @@ describe('Historia adicional, en la hoja de vida', () => {
 
     const peticion = http.expectOne({ method: 'POST', url: URL });
     expect(peticion.request.body.resultado).toBe('OPERATIVO_CON_RESTRICCIONES');
+    peticion.flush(CALIBRACION);
+    await asentar(fixture);
+    http.match(URL).forEach((p) => p.flush([CALIBRACION]));
+    await asentar(fixture);
+  });
+
+  it('con «Otro» pide qué fue, y lo manda recortado (V66)', async () => {
+    await abrir();
+    boton('Agregar al historial').click();
+    await asentar(fixture);
+    expect(raiz().querySelector('#externa-otro')).toBeNull();
+
+    escribir('externa-fecha', '2026-11-20');
+    await elegirTipo('OTRO');
+    escribir('externa-descripcion', 'Sin fugas');
+    escribir('externa-empresa', 'Laboratorio S.A.S.');
+    boton('Guardar').click();
+    await asentar(fixture);
+    expect(texto()).toContain('Falta qué tipo de servicio fue.');
+    http.expectNone({ method: 'POST', url: URL });
+
+    escribir('externa-otro', '  Prueba de seguridad eléctrica  ');
+    boton('Guardar').click();
+    await asentar(fixture);
+
+    const peticion = http.expectOne({ method: 'POST', url: URL });
+    expect(peticion.request.body.tipoServicio).toBe('OTRO');
+    expect(peticion.request.body.tipoOtro).toBe('Prueba de seguridad eléctrica');
+    peticion.flush({
+      ...CALIBRACION,
+      tipoServicio: 'OTRO',
+      tipoOtro: 'Prueba de seguridad eléctrica',
+    });
+    await asentar(fixture);
+    http
+      .match(URL)
+      .forEach((p) =>
+        p.flush([
+          { ...CALIBRACION, tipoServicio: 'OTRO', tipoOtro: 'Prueba de seguridad eléctrica' },
+        ]),
+      );
+    await asentar(fixture);
+
+    expect(texto()).toContain('20 nov 2026 · Prueba de seguridad eléctrica · Metrología S.A.S.');
+  });
+
+  it('lo que se escribió en «Otro» no viaja si al final se elige otro tipo (V66)', async () => {
+    await abrir();
+    boton('Agregar al historial').click();
+    await asentar(fixture);
+    escribir('externa-fecha', '2026-11-20');
+    await elegirTipo('OTRO');
+    escribir('externa-otro', 'Inspección');
+    await elegirTipo('VERIFICACION_METROLOGICA');
+    expect(raiz().querySelector('#externa-otro')).toBeNull();
+    escribir('externa-descripcion', 'Verificación de masa');
+    escribir('externa-empresa', 'Laboratorio S.A.S.');
+    boton('Guardar').click();
+    await asentar(fixture);
+
+    const peticion = http.expectOne({ method: 'POST', url: URL });
+    expect(peticion.request.body.tipoServicio).toBe('VERIFICACION_METROLOGICA');
+    expect(peticion.request.body.tipoOtro).toBeUndefined();
     peticion.flush(CALIBRACION);
     await asentar(fixture);
     http.match(URL).forEach((p) => p.flush([CALIBRACION]));

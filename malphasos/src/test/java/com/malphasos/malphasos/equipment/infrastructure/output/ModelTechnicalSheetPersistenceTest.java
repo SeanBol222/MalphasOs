@@ -65,10 +65,10 @@ class ModelTechnicalSheetPersistenceTest {
     }
 
     @Test
-    @DisplayName("la ficha va y vuelve entera, con el riesgo y los dos decimales del amperaje")
+    @DisplayName("la ficha va y vuelve entera, con el riesgo, los dos decimales del amperaje y su rango y resolución")
     void vaYVuelve() {
-        TechnicalSheet ficha = TechnicalSheet.of(
-                RiskClass.IIB, "Pantalla LCD", "Red electrica", new BigDecimal("110"), 45, new BigDecimal("2.5"), 60);
+        TechnicalSheet ficha = TechnicalSheet.of(RiskClass.IIB, "Pantalla LCD", "Red electrica", new BigDecimal("110"),
+                45, new BigDecimal("2.5"), 60, "0 a 200 kg", "0,1 kg");
 
         Model guardado = guardar(ficha);
 
@@ -80,7 +80,7 @@ class ModelTechnicalSheetPersistenceTest {
     @Test
     @DisplayName("un voltaje de 1,5 V va y vuelve con sus decimales: la columna es numeric desde V57")
     void voltajeDecimal() {
-        TechnicalSheet ficha = TechnicalSheet.of(null, null, "Pila", new BigDecimal("1.5"), null, null, null);
+        TechnicalSheet ficha = TechnicalSheet.of(null, null, "Pila", new BigDecimal("1.5"), null, null, null, null, null);
 
         Model guardado = guardar(ficha);
 
@@ -111,6 +111,15 @@ class ModelTechnicalSheetPersistenceTest {
                         "UPDATE modelo SET d_voltaje = 0 WHERE k_id_modelo = ?", id))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("CHK_modelo_voltaje");
+        // V67: el rango y la resolución, nunca en blanco.
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                        "UPDATE modelo SET t_rango = '  ' WHERE k_id_modelo = ?", id))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("CHK_modelo_rango");
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                        "UPDATE modelo SET t_resolucion = '' WHERE k_id_modelo = ?", id))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("CHK_modelo_resolucion");
     }
 
     @Test

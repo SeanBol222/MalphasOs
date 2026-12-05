@@ -115,6 +115,30 @@
     </p>
   }
 
+  <!-- En qué rango mide y con qué resolución, con su unidad (V67, 2026-12-05). -->
+  <div class="mb-3 grid gap-3 sm:grid-cols-2">
+    <div>
+      <label class="block font-semibold" for="rango">Rango</label>
+      <input
+        id="rango"
+        class="campo mt-1 min-h-tactil w-full"
+        formControlName="rango"
+        maxlength="120"
+        placeholder="0 a 200 kg"
+      />
+    </div>
+    <div>
+      <label class="block font-semibold" for="resolucion">Resolución</label>
+      <input
+        id="resolucion"
+        class="campo mt-1 min-h-tactil w-full"
+        formControlName="resolucion"
+        maxlength="80"
+        placeholder="0,1 kg"
+      />
+    </div>
+  </div>
+
   <div class="flex gap-2">
     <button
       class="boton-primario min-h-tactil"

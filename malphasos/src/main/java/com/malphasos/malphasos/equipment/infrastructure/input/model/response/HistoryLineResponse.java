@@ -14,6 +14,7 @@ public record HistoryLineResponse(
         @Schema(description = "El dia en que se hizo", example = "2026-11-20") LocalDate fecha,
         @Schema(description = "REPORTE o EXTERNA", example = "REPORTE") String origen,
         @Schema(example = "CALIBRACION") String tipoServicio,
+        @Schema(description = "Que fue, en una externa de tipo OTRO que lo dice") String tipoOtro,
         @Schema(description = "Como quedo el equipo; en una externa puede ser nulo") String resultado,
         String descripcion,
         @Schema(description = "El ingeniero, en una de reporte") String responsable,
@@ -25,6 +26,7 @@ public record HistoryLineResponse(
 
     public static HistoryLineResponse from(HistoryLine linea) {
         return new HistoryLineResponse(linea.fecha(), linea.externa() ? "EXTERNA" : "REPORTE", linea.tipoServicio(),
+                linea.tipoOtro(),
                 linea.resultado() == null ? null : linea.resultado().name(), linea.descripcion(), linea.responsable(),
                 linea.idReporteServicio(), linea.numeroReporte(), linea.idIntervencionExterna(),
                 linea.empresaExterna(), linea.documento());

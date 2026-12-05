@@ -129,7 +129,8 @@ public class EquipmentRestMapper {
 
     public TechnicalSheetResponse toResponse(TechnicalSheet ficha) {
         return new TechnicalSheetResponse(ficha.riesgo(), ficha.caracteristicas(), ficha.alimentacion(),
-                ficha.voltaje(), ficha.potencia(), ficha.amperaje(), ficha.frecuencia());
+                ficha.voltaje(), ficha.potencia(), ficha.amperaje(), ficha.frecuencia(), ficha.rango(),
+                ficha.resolucion());
     }
 
     /** Lo que llega por HTTP, sin validar todavia: lo valida el dominio al construir la ficha. */
@@ -137,7 +138,8 @@ public class EquipmentRestMapper {
         return ficha == null
                 ? null
                 : new TechnicalSheetCommand(ficha.riesgo(), ficha.caracteristicas(), ficha.alimentacion(),
-                        ficha.voltaje(), ficha.potencia(), ficha.amperaje(), ficha.frecuencia());
+                        ficha.voltaje(), ficha.potencia(), ficha.amperaje(), ficha.frecuencia(), ficha.rango(),
+                        ficha.resolucion());
     }
 
     public List<ModelResponse> toModelList(List<Model> modelos) {

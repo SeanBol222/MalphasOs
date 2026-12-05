@@ -110,6 +110,8 @@ public final class LifeSheetPrintComposer {
                         (ficha.voltaje() == null ? SIN_DATO + " V" : numero(ficha.voltaje()) + " V") + " · "
                                 + (ficha.amperaje() == null ? SIN_DATO + " A" : numero(ficha.amperaje()) + " A"),
                         conUnidad(ficha.potencia(), "W") + " · " + conUnidad(ficha.frecuencia(), "Hz"),
+                        oRaya(ficha.rango()),
+                        oRaya(ficha.resolucion()),
                         oRaya(ficha.caracteristicas())),
                 tecnica.protocoloPreventivo().stream()
                         .map(paso -> new LifeSheetPrint.Paso(paso.nombre(), paso.descripcion(), vacioANulo(paso.indicacion())))
@@ -148,7 +150,8 @@ public final class LifeSheetPrintComposer {
 
         return new LifeSheetPrint.Linea(
                 fecha(linea.fecha()),
-                servicio(linea.tipoServicio()),
+                // Una externa de tipo Otro que dice qué fue se nombra por lo que fue (V66).
+                linea.tipoOtro() != null ? linea.tipoOtro() : servicio(linea.tipoServicio()),
                 // Los procedimientos del reporte, congelados al cerrarse (V17), o lo que anotó quien metió la
                 // externa; uno viejo sin ellos, la raya.
                 oRaya(linea.descripcion()),
@@ -181,6 +184,7 @@ public final class LifeSheetPrintComposer {
             case "PREVENTIVO" -> "Preventivo";
             case "CORRECTIVO" -> "Correctivo";
             case "CALIBRACION" -> "Calibración";
+            case "VERIFICACION_METROLOGICA" -> "Verificación metrológica";
             case "OTRO" -> "Otro";
             default -> tipo;
         };

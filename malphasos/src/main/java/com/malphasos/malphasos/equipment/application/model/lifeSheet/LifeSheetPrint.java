@@ -57,10 +57,13 @@ public record LifeSheetPrint(
             String correos) {
     }
 
-    /** Voltaje con corriente y potencia con frecuencia, de dos en dos (2026-12-05, pedido por el usuario). */
+    /**
+     * Voltaje con corriente y potencia con frecuencia, de dos en dos, y el rango y la resolución del modelo (V67)
+     * (2026-12-05, pedido por el usuario).
+     */
     public record Caracteristicas(
             String tecnologia, String uso, String alimentacion, String voltajeYCorriente,
-            String potenciaYFrecuencia, String especificas) {
+            String potenciaYFrecuencia, String rango, String resolucion, String especificas) {
     }
 
     /** Un paso del protocolo preventivo, en el orden de su prioridad. */

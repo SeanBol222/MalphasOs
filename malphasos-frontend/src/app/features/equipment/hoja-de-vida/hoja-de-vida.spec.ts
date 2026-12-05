@@ -51,6 +51,8 @@ const HOJA: DatosDeHojaDeVida = {
       amperaje: 0.5,
       potencia: 60,
       frecuencia: 60,
+      rango: '0 a 300 mmHg',
+      resolucion: '1 mmHg',
     },
     protocoloPreventivo: [
       { nombre: 'Prueba de alarmas', descripcion: 'Sonoras y visuales.', prioridad: 2 },
@@ -84,6 +86,16 @@ const HOJA: DatosDeHojaDeVida = {
       documento: 'CERT-0412',
       idIntervencionExterna: 'x1',
       resultado: undefined,
+    },
+    {
+      origen: 'EXTERNA',
+      fecha: '2025-12-01',
+      tipoServicio: 'OTRO',
+      tipoOtro: 'Prueba de seguridad eléctrica',
+      descripcion: 'Sin fugas.',
+      empresaExterna: 'Laboratorio de ejemplo',
+      idIntervencionExterna: 'x2',
+      resultado: 'OPERATIVO',
     },
     {
       origen: 'REPORTE',
@@ -251,6 +263,7 @@ describe('Hoja de vida', () => {
     expect(dato('hv-identificacion', 'Placa · UUID')).toBe('—');
     expect(dato('hv-identificacion', 'Fecha de compra')).toBe('—');
     expect(dato('hv-tecnicas', 'Voltaje · Corriente')).toBe('—');
+    expect(dato('hv-tecnicas', 'Rango')).toBe('—');
     expect(raiz().querySelector('[data-definicion]')).toBeNull();
   });
 
@@ -262,6 +275,9 @@ describe('Hoja de vida', () => {
     expect(dato('hv-tecnicas', 'Alimentación')).toBe('Red y batería');
     expect(dato('hv-tecnicas', 'Voltaje · Corriente')).toBe('110 V · 0,5 A');
     expect(dato('hv-tecnicas', 'Potencia · Frecuencia')).toBe('60 W · 60 Hz');
+    // V67: del modelo.
+    expect(dato('hv-tecnicas', 'Rango')).toBe('0 a 300 mmHg');
+    expect(dato('hv-tecnicas', 'Resolución')).toBe('1 mmHg');
   });
 
   it('el protocolo por prioridad, los cuidados uno por renglón y la limpieza cotidiana aparte', async () => {
@@ -287,7 +303,7 @@ describe('Hoja de vida', () => {
     await abrir();
 
     const lineas = [...raiz().querySelectorAll('[data-linea]')];
-    expect(lineas).toHaveLength(3);
+    expect(lineas).toHaveLength(4);
     expect(texto(lineas[0])).toBe(
       '14 oct 2026 Preventivo Mantenimiento preventivo. Todo conforme. Carla Ruiz · Informe 1DC6F5 Operativo',
     );
@@ -295,7 +311,9 @@ describe('Hoja de vida', () => {
     expect(texto(lineas[1])).toBe(
       '18 mar 2026 Calibración Otra empresa Calibración de presión. Proveedor de ejemplo · CERT-0412 Sin anotar',
     );
-    expect(texto(lineas[2])).toContain('Fuera de servicio');
+    // Una externa de tipo Otro se nombra por lo que fue (V66).
+    expect(texto(lineas[2])).toContain('01 dic 2025 Prueba de seguridad eléctrica Otra empresa');
+    expect(texto(lineas[3])).toContain('Fuera de servicio');
   });
 
   it('sin servicios lo dice, y el estado también', async () => {
@@ -313,7 +331,7 @@ describe('Hoja de vida', () => {
 
     expect(texto(raiz().querySelector('[data-estado]'))).toBe('Operativo');
     expect(dato('estado-del-equipo', 'Último servicio')).toBe('14 oct 2026');
-    expect(dato('estado-del-equipo', 'Intervenciones')).toBe('3');
+    expect(dato('estado-del-equipo', 'Intervenciones')).toBe('4');
     expect(dato('estado-del-equipo', 'UUID')).toBe('7A3E91');
     expect(texto(raiz().querySelector('[data-sello]'))).toBe(
       'Operativo · último servicio 14 oct 2026',

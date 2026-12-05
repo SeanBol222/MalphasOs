@@ -69,7 +69,7 @@ public class ExternalInterventionService implements ExternalInterventionServiceP
         clientEquipmentServicePort.findById(command.idEquipoCliente(), alcance);
 
         ExternalIntervention intervencion = ExternalIntervention.create(command.idEquipoCliente(),
-                command.realizada(), command.tipoServicio(), command.descripcion(), command.empresa(),
+                command.realizada(), command.tipoServicio(), command.tipoOtro(), command.descripcion(), command.empresa(),
                 command.resultado(), command.documento(), LocalDate.now(reloj));
         ExternalIntervention guardada = externalInterventionPersistencePort.save(intervencion);
         eventDispatcherPort.dispatchAll(intervencion.pullEvents());

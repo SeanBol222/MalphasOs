@@ -20,8 +20,8 @@ class ExternalInterventionTest {
     private static final UUID EQUIPO = UUID.randomUUID();
 
     private static ExternalIntervention una(LocalDate dia, String descripcion, String empresa, String documento) {
-        return ExternalIntervention.create(EQUIPO, dia, ExternalServiceType.CALIBRACION, descripcion, empresa,
-                null, documento, HOY);
+        return ExternalIntervention.create(EQUIPO, dia, ExternalServiceType.CALIBRACION, null, descripcion,
+                empresa, null, documento, HOY);
     }
 
     @Test
@@ -60,11 +60,44 @@ class ExternalInterventionTest {
     @DisplayName("sin fecha, sin tipo o sin equipo no se anota")
     void sinLoQueLaIdentifica() {
         assertThatThrownBy(() -> una(null, "Calibración", "Otra", null)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> ExternalIntervention.create(EQUIPO, HOY, null, "Calibración", "Otra", null, null, HOY))
+        assertThatThrownBy(() -> ExternalIntervention.create(EQUIPO, HOY, null, null, "Calibración", "Otra", null,
+                        null, HOY))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> ExternalIntervention.create(null, HOY, ExternalServiceType.OTRO, "Algo", "Otra",
-                        InterventionResult.OPERATIVO, null, HOY))
+        assertThatThrownBy(() -> ExternalIntervention.create(null, HOY, ExternalServiceType.OTRO, "Inspección", "Algo",
+                        "Otra", InterventionResult.OPERATIVO, null, HOY))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static ExternalIntervention deTipo(ExternalServiceType tipo, String tipoOtro) {
+        return ExternalIntervention.create(EQUIPO, HOY, tipo, tipoOtro, "Algo", "Otra", null, null, HOY);
+    }
+
+    @Test
+    @DisplayName("una verificación metrológica es un tipo propio (V66)")
+    void verificacionMetrologica() {
+        assertThat(deTipo(ExternalServiceType.VERIFICACION_METROLOGICA, null).getTipoServicio())
+                .isEqualTo(ExternalServiceType.VERIFICACION_METROLOGICA);
+    }
+
+    @Test
+    @DisplayName("una de tipo Otro dice qué fue, recortado y con su largo; sin decirlo no se anota (V66)")
+    void otroDiceQueFue() {
+        assertThat(deTipo(ExternalServiceType.OTRO, "  Prueba de seguridad eléctrica ").getTipoOtro())
+                .isEqualTo("Prueba de seguridad eléctrica");
+        assertThatThrownBy(() -> deTipo(ExternalServiceType.OTRO, null))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Otro");
+        assertThatThrownBy(() -> deTipo(ExternalServiceType.OTRO, "   "))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> deTipo(ExternalServiceType.OTRO, "x".repeat(81)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("solo una de tipo Otro dice qué fue: en las demás, se rechaza (V66)")
+    void soloOtroDiceQueFue() {
+        assertThatThrownBy(() -> deTipo(ExternalServiceType.CALIBRACION, "Inspección"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Solo");
+        assertThat(deTipo(ExternalServiceType.CALIBRACION, "  ").getTipoOtro()).isNull();
     }
 
     @Test

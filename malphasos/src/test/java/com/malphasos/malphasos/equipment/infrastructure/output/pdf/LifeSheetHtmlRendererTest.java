@@ -109,8 +109,10 @@ class LifeSheetHtmlRendererTest {
                 "Registro INVIMA: INVIMA 2020DM-0001", "Riesgo: Clase IIa", "Área: Urgencias");
         Element area = tarjetas.get(1).select("dl > div").last();
         assertThat(area.classNames()).contains("hv-ancho", "hv-area");
-        assertThat(pares(primera.selectFirst(".hv-rejilla"))).contains(
-                "Voltaje · Corriente: 110 V · 0,1 A", "Potencia · Frecuencia: 20 W · 60 Hz");
+        assertThat(pares(primera.selectFirst(".hv-rejilla"))).containsExactly(
+                "Tecnología: Electrónica", "Uso: Clínico", "Alimentación: Red eléctrica",
+                "Voltaje · Corriente: 110 V · 0,1 A", "Potencia · Frecuencia: 20 W · 60 Hz", "Rango: 0 a 200 kg",
+                "Resolución: 0,1 kg", "Específicas: —");
     }
 
     @Test

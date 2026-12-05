@@ -23,7 +23,7 @@ class ModelTechnicalSheetTest {
     private static TechnicalSheet ficha(String voltaje, String amperaje) {
         return TechnicalSheet.of(RiskClass.IIA, "Pantalla LCD", "Red electrica",
                 voltaje == null ? null : new BigDecimal(voltaje), 50,
-                amperaje == null ? null : new BigDecimal(amperaje), 60);
+                amperaje == null ? null : new BigDecimal(amperaje), 60, null, null);
     }
 
     @Test
@@ -42,9 +42,9 @@ class ModelTechnicalSheetTest {
     void positivos() {
         assertThatThrownBy(() -> ficha("0", null)).hasMessageContaining("voltaje");
         assertThatThrownBy(() -> ficha("110", "-1")).hasMessageContaining("amperaje");
-        assertThatThrownBy(() -> TechnicalSheet.of(null, null, null, null, 0, null, null))
+        assertThatThrownBy(() -> TechnicalSheet.of(null, null, null, null, 0, null, null, null, null))
                 .hasMessageContaining("potencia");
-        assertThatThrownBy(() -> TechnicalSheet.of(null, null, null, null, null, null, -60))
+        assertThatThrownBy(() -> TechnicalSheet.of(null, null, null, null, null, null, -60, null, null))
                 .hasMessageContaining("frecuencia");
     }
 
@@ -79,7 +79,7 @@ class ModelTechnicalSheetTest {
     @Test
     @DisplayName("un texto en blanco es no tenerlo")
     void textosEnBlanco() {
-        TechnicalSheet blanca = TechnicalSheet.of(null, "  ", "", null, null, null, null);
+        TechnicalSheet blanca = TechnicalSheet.of(null, "  ", "", null, null, null, null, null, null);
 
         assertThat(blanca).isEqualTo(TechnicalSheet.EMPTY);
     }
@@ -104,9 +104,25 @@ class ModelTechnicalSheetTest {
     void seReemplazaEntera() {
         Model modelo = Model.create("GS14", null, FABRICANTE, EQUIPO, ficha("110", "2.5"));
 
-        modelo.describe(TechnicalSheet.of(RiskClass.I, null, null, null, null, null, null));
+        modelo.describe(TechnicalSheet.of(RiskClass.I, null, null, null, null, null, null, null, null));
 
         assertThat(modelo.getFichaTecnica().voltaje()).isNull();
         assertThat(modelo.getFichaTecnica().riesgo()).isEqualTo(RiskClass.I);
+    }
+
+    @Test
+    @DisplayName("el rango y la resolución se recortan, en blanco son no tenerlos, y tienen su largo (V67)")
+    void rangoYResolucion() {
+        TechnicalSheet ficha = TechnicalSheet.of(null, null, null, null, null, null, null, "  0 a 200 kg ", " 0,1 kg ");
+
+        assertThat(ficha.rango()).isEqualTo("0 a 200 kg");
+        assertThat(ficha.resolucion()).isEqualTo("0,1 kg");
+        assertThat(TechnicalSheet.of(null, null, null, null, null, null, null, "   ", "").rango()).isNull();
+        assertThat(TechnicalSheet.of(null, null, null, null, null, null, null, "x".repeat(120), "x".repeat(80))
+                .rango()).hasSize(120);
+        assertThatThrownBy(() -> TechnicalSheet.of(null, null, null, null, null, null, null, "x".repeat(121), null))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("rango");
+        assertThatThrownBy(() -> TechnicalSheet.of(null, null, null, null, null, null, null, null, "x".repeat(81)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("resolucion");
     }
 }

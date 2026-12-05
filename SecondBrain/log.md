@@ -3531,3 +3531,17 @@ Pedido por el usuario sobre la plantilla actual, en un artifact: el UUID en la f
 izquierda y el equipo a la derecha con su riesgo y su área, «Definición y uso», las características de dos en
 dos, los cuidados y la limpieza aparte y la empresa del encabezado en una línea. Y el historial separa con «·» y
 no con «Además:». Tocada [[decisiones-tecnicas-malphasos]].
+
+## [2026-12-05] ingest | La historia adicional admite verificación metrológica y dice qué fue un «Otro»
+
+Primer pendiente de backend de la hoja de vida como ficha, con `V66`: el tipo `VERIFICACION_METROLOGICA` y
+`n_otro_tipo`, obligatorio en las nuevas de tipo Otro. Decididos los otros dos: rango y resolución por modelo, y
+el próximo servicio como el último preventivo más su periodicidad. Tocadas [[decisiones-tecnicas-malphasos]],
+[[hoja-de-ruta-producto]] y [[esquema-bd-malphasos]], y la lista de migraciones de `CONVENCIONES.md`.
+
+## [2026-12-05] ingest | El rango y la resolución, en la ficha técnica del modelo
+
+Segundo pendiente de backend de la hoja de vida, con `V67`: `t_rango` y `t_resolucion` en `modelo`, como los del
+equipo patrón de `V29`, de la ficha técnica a la hoja de vida y la carga. Queda el próximo servicio. Tocadas
+[[decisiones-tecnicas-malphasos]], [[hoja-de-ruta-producto]] y [[esquema-bd-malphasos]], y la lista de migraciones
+de `CONVENCIONES.md`.

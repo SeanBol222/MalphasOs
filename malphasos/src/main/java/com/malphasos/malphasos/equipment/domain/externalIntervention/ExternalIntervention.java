@@ -27,6 +27,7 @@ public class ExternalIntervention extends AggregateRoot {
     static final int LARGO_DESCRIPCION = 500;
     static final int LARGO_EMPRESA = 120;
     static final int LARGO_DOCUMENTO = 80;
+    static final int LARGO_OTRO_TIPO = 80;
 
     @EqualsAndHashCode.Include
     private final UUID id;
@@ -37,6 +38,13 @@ public class ExternalIntervention extends AggregateRoot {
     private final LocalDate realizada;
 
     private final ExternalServiceType tipoServicio;
+
+    /**
+     * Qué fue, cuando el tipo es {@link ExternalServiceType#OTRO} (V66, 2026-12-05): una inspección, una
+     * actualización de software. Obligatorio en las nuevas de ese tipo y nulo en las demás; las anotadas antes
+     * de V66 no lo tienen.
+     */
+    private final String tipoOtro;
 
     private final String descripcion;
 
@@ -54,13 +62,14 @@ public class ExternalIntervention extends AggregateRoot {
     private boolean estadoActivo;
 
     private ExternalIntervention(
-            UUID id, UUID idEquipoCliente, LocalDate realizada, ExternalServiceType tipoServicio,
+            UUID id, UUID idEquipoCliente, LocalDate realizada, ExternalServiceType tipoServicio, String tipoOtro,
             String descripcion, String empresa, InterventionResult resultado, String documento,
             LocalDateTime registrada, boolean estadoActivo) {
         this.id = id;
         this.idEquipoCliente = idEquipoCliente;
         this.realizada = realizada;
         this.tipoServicio = tipoServicio;
+        this.tipoOtro = tipoOtro;
         this.descripcion = descripcion;
         this.empresa = empresa;
         this.resultado = resultado;
@@ -73,8 +82,8 @@ public class ExternalIntervention extends AggregateRoot {
      * @param hoy el día de hoy en la zona de la empresa: lo que pasó no puede ser de mañana
      */
     public static ExternalIntervention create(
-            UUID idEquipoCliente, LocalDate realizada, ExternalServiceType tipoServicio, String descripcion,
-            String empresa, InterventionResult resultado, String documento, LocalDate hoy) {
+            UUID idEquipoCliente, LocalDate realizada, ExternalServiceType tipoServicio, String tipoOtro,
+            String descripcion, String empresa, InterventionResult resultado, String documento, LocalDate hoy) {
         if (idEquipoCliente == null) {
             throw new IllegalArgumentException("Una intervencion externa necesita el equipo");
         }
@@ -87,9 +96,16 @@ public class ExternalIntervention extends AggregateRoot {
         if (tipoServicio == null) {
             throw new IllegalArgumentException("Una intervencion externa necesita el tipo de servicio");
         }
+        String otro = opcional(tipoOtro, "que tipo de servicio fue", LARGO_OTRO_TIPO);
+        if (tipoServicio == ExternalServiceType.OTRO && otro == null) {
+            throw new IllegalArgumentException("Una intervencion externa de tipo Otro necesita decir que fue");
+        }
+        if (tipoServicio != ExternalServiceType.OTRO && otro != null) {
+            throw new IllegalArgumentException("Solo una intervencion externa de tipo Otro dice que fue");
+        }
 
         ExternalIntervention intervencion = new ExternalIntervention(UUID.randomUUID(), idEquipoCliente, realizada,
-                tipoServicio, obligatorio(descripcion, "que se hizo", LARGO_DESCRIPCION),
+                tipoServicio, otro, obligatorio(descripcion, "que se hizo", LARGO_DESCRIPCION),
                 obligatorio(empresa, "la empresa que lo hizo", LARGO_EMPRESA), resultado,
                 opcional(documento, "el documento", LARGO_DOCUMENTO), null, true);
         intervencion.registerEvent(new ExternalInterventionRecordedEvent(
@@ -99,10 +115,10 @@ public class ExternalIntervention extends AggregateRoot {
     }
 
     public static ExternalIntervention rehydrate(
-            UUID id, UUID idEquipoCliente, LocalDate realizada, ExternalServiceType tipoServicio,
+            UUID id, UUID idEquipoCliente, LocalDate realizada, ExternalServiceType tipoServicio, String tipoOtro,
             String descripcion, String empresa, InterventionResult resultado, String documento,
             LocalDateTime registrada, boolean estadoActivo) {
-        return new ExternalIntervention(id, idEquipoCliente, realizada, tipoServicio, descripcion, empresa,
+        return new ExternalIntervention(id, idEquipoCliente, realizada, tipoServicio, tipoOtro, descripcion, empresa,
                 resultado, documento, registrada, estadoActivo);
     }
 

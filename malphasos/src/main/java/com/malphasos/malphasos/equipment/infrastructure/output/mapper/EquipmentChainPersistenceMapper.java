@@ -54,6 +54,8 @@ public class EquipmentChainPersistenceMapper {
         entity.setPotencia(ficha.potencia());
         entity.setAmperaje(ficha.amperaje());
         entity.setFrecuencia(ficha.frecuencia());
+        entity.setRango(ficha.rango());
+        entity.setResolucion(ficha.resolucion());
         entity.setEstadoActivo(modelo.isEstadoActivo());
 
         return entity;
@@ -68,7 +70,9 @@ public class EquipmentChainPersistenceMapper {
                 entity.getVoltaje(),
                 entity.getPotencia(),
                 entity.getAmperaje(),
-                entity.getFrecuencia());
+                entity.getFrecuencia(),
+                entity.getRango(),
+                entity.getResolucion());
     }
 
     public ClientEquipment toDomain(ClientEquipmentEntity entity) {

@@ -58,6 +58,12 @@ public class ModelEntity {
     @Column(name = "i_frecuencia")
     private Integer frecuencia;
 
+    @Column(name = "t_rango")
+    private String rango;
+
+    @Column(name = "t_resolucion")
+    private String resolucion;
+
     @Column(name = "b_estado_activo", nullable = false)
     private boolean estadoActivo;
 }

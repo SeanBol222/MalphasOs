@@ -132,7 +132,9 @@
         "nombre": "DS44",
         "fichaTecnica": {
           "riesgo": "IIA",
-          "alimentacion": "No aplica"
+          "alimentacion": "No aplica",
+          "rango": "0 a 300 mmHg",
+          "resolucion": "2 mmHg"
         }
       },
       {

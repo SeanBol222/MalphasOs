@@ -755,8 +755,15 @@
             "description" : "Opcional: OPERATIVO, OPERATIVO_CON_RESTRICCIONES o FUERA_DE_SERVICIO",
             "type" : "string"
           },
+          "tipoOtro" : {
+            "description" : "Que fue, obligatorio si el tipo es OTRO y vacio en los demas",
+            "example" : "Prueba de seguridad electrica",
+            "maxLength" : 80,
+            "minLength" : 0,
+            "type" : "string"
+          },
           "tipoServicio" : {
-            "description" : "PREVENTIVO, CORRECTIVO, CALIBRACION u OTRO",
+            "description" : "PREVENTIVO, CORRECTIVO, CALIBRACION, VERIFICACION_METROLOGICA u OTRO",
             "example" : "CALIBRACION",
             "minLength" : 1,
             "type" : "string"
@@ -800,6 +807,10 @@
           },
           "resultado" : {
             "description" : "Como quedo el equipo; nulo si no se anoto",
+            "type" : "string"
+          },
+          "tipoOtro" : {
+            "description" : "Que fue, en una de tipo OTRO; nulo en las demas",
             "type" : "string"
           },
           "tipoServicio" : {
@@ -876,6 +887,10 @@
           },
           "resultado" : {
             "description" : "Como quedo el equipo; en una externa puede ser nulo",
+            "type" : "string"
+          },
+          "tipoOtro" : {
+            "description" : "Que fue, en una externa de tipo OTRO que lo dice",
             "type" : "string"
           },
           "tipoServicio" : {
@@ -1527,6 +1542,20 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "rango" : {
+            "description" : "En que rango mide, con su unidad",
+            "example" : "0 a 200 kg",
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "resolucion" : {
+            "description" : "La menor diferencia que distingue, con su unidad",
+            "example" : "0,1 kg",
+            "maxLength" : 80,
+            "minLength" : 0,
+            "type" : "string"
+          },
           "riesgo" : {
             "description" : "Clasificacion por riesgo del dispositivo medico",
             "enum" : [ "I", "IIA", "IIB", "III" ],
@@ -1560,6 +1589,16 @@
             "description" : "En W",
             "format" : "int32",
             "type" : "integer"
+          },
+          "rango" : {
+            "description" : "En que rango mide, con su unidad",
+            "example" : "0 a 200 kg",
+            "type" : "string"
+          },
+          "resolucion" : {
+            "description" : "La menor diferencia que distingue, con su unidad",
+            "example" : "0,1 kg",
+            "type" : "string"
           },
           "riesgo" : {
             "enum" : [ "I", "IIA", "IIB", "III" ],

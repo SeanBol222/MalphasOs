@@ -13,6 +13,7 @@ const TIPO: Readonly<Record<string, string>> = {
   PREVENTIVO: 'Preventivo',
   CORRECTIVO: 'Correctivo',
   CALIBRACION: 'Calibración',
+  VERIFICACION_METROLOGICA: 'Verificación metrológica',
   OTRO: 'Otro',
 };
 
@@ -48,9 +49,9 @@ function juntos(...partes: (string | null | undefined)[]): string {
  * {@link FotoDelEquipo}, y <b>lo que hicieron otras empresas</b> (V61), en {@link HistorialExterno}, que
  * entra en el historial por su fecha.
  *
- * <p>La maqueta tenía cinco cosas que el servidor todavía no da —rango, resolución, el próximo servicio, el
- * tipo «Verificación metrológica» y el texto libre de «Otro»—. Se dejaron fuera, decidido por el usuario:
- * nada sale en pantalla sin un dato detrás. Están anotadas en la hoja de ruta.
+ * <p>La maqueta tenía cinco cosas que el servidor todavía no daba. El tipo «Verificación metrológica» y el
+ * texto libre de «Otro» entraron con V66, y el rango y la resolución del modelo con V67; el próximo servicio
+ * sigue pendiente, anotado en la hoja de ruta.
  */
 @Component({
   selector: 'app-hoja-de-vida',
@@ -132,6 +133,9 @@ export class HojaDeVida {
         etiqueta: 'Potencia · Frecuencia',
         valor: juntos(conUnidad(f.potencia, 'W'), conUnidad(f.frecuencia, 'Hz')),
       },
+      // V67: del modelo, en texto con su unidad.
+      { etiqueta: 'Rango', valor: f.rango || '—' },
+      { etiqueta: 'Resolución', valor: f.resolucion || '—' },
     ];
   });
 
@@ -158,7 +162,8 @@ export class HojaDeVida {
     (this.hoja.data()?.servicioTecnico ?? []).map((linea) => ({
       clave: linea.idReporteServicio ?? linea.idIntervencionExterna ?? linea.fecha,
       fecha: fechaCorta(linea.fecha),
-      tipo: TIPO[linea.tipoServicio ?? ''] ?? linea.tipoServicio ?? '—',
+      // Una externa de tipo Otro que dice qué fue se nombra por lo que fue (V66).
+      tipo: linea.tipoOtro ?? TIPO[linea.tipoServicio ?? ''] ?? linea.tipoServicio ?? '—',
       externa: linea.origen === 'EXTERNA',
       descripcion: linea.descripcion || '—',
       responsable: linea.responsable ?? null,

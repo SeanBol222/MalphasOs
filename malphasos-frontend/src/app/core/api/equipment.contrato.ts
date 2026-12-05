@@ -1194,7 +1194,12 @@ export interface components {
             /** @description Opcional: OPERATIVO, OPERATIVO_CON_RESTRICCIONES o FUERA_DE_SERVICIO */
             resultado?: string;
             /**
-             * @description PREVENTIVO, CORRECTIVO, CALIBRACION u OTRO
+             * @description Que fue, obligatorio si el tipo es OTRO y vacio en los demas
+             * @example Prueba de seguridad electrica
+             */
+            tipoOtro?: string;
+            /**
+             * @description PREVENTIVO, CORRECTIVO, CALIBRACION, VERIFICACION_METROLOGICA u OTRO
              * @example CALIBRACION
              */
             tipoServicio: string;
@@ -1223,6 +1228,8 @@ export interface components {
             registrada?: string;
             /** @description Como quedo el equipo; nulo si no se anoto */
             resultado?: string;
+            /** @description Que fue, en una de tipo OTRO; nulo en las demas */
+            tipoOtro?: string;
             /** @example CALIBRACION */
             tipoServicio?: string;
         };
@@ -1270,6 +1277,8 @@ export interface components {
             responsable?: string;
             /** @description Como quedo el equipo; en una externa puede ser nulo */
             resultado?: string;
+            /** @description Que fue, en una externa de tipo OTRO que lo dice */
+            tipoOtro?: string;
             /** @example CALIBRACION */
             tipoServicio?: string;
         };
@@ -1594,6 +1603,16 @@ export interface components {
              */
             potencia?: number;
             /**
+             * @description En que rango mide, con su unidad
+             * @example 0 a 200 kg
+             */
+            rango?: string;
+            /**
+             * @description La menor diferencia que distingue, con su unidad
+             * @example 0,1 kg
+             */
+            resolucion?: string;
+            /**
              * @description Clasificacion por riesgo del dispositivo medico
              * @enum {string}
              */
@@ -1616,6 +1635,16 @@ export interface components {
              * @description En W
              */
             potencia?: number;
+            /**
+             * @description En que rango mide, con su unidad
+             * @example 0 a 200 kg
+             */
+            rango?: string;
+            /**
+             * @description La menor diferencia que distingue, con su unidad
+             * @example 0,1 kg
+             */
+            resolucion?: string;
             /** @enum {string} */
             riesgo?: "I" | "IIA" | "IIB" | "III";
             /** @description En V */

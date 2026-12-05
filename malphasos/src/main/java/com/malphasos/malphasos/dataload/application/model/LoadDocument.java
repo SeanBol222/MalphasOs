@@ -67,7 +67,7 @@ public record LoadDocument(String formato, String contenido, String cliente, Str
             TechnicalSheet fichaTecnica) {}
 
     public record TechnicalSheet(String riesgo, String alimentacion, BigDecimal voltaje, Integer potencia,
-            BigDecimal amperaje, Integer frecuencia, String caracteristicas) {}
+            BigDecimal amperaje, Integer frecuencia, String caracteristicas, String rango, String resolucion) {}
 
     public record ReferenceStandard(String ref, String nombre, String marca, String modelo, String serie,
             String codigoInterno, String rango, String resolucion, List<Certificate> certificados) {

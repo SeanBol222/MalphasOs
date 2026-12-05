@@ -730,10 +730,10 @@ dejaron fuera de la pantalla hasta tenerlas, con la anotación de que hay que ha
 
 | Pendiente | Qué hace falta |
 |---|---|
-| **Rango** y **resolución** en «Características técnicas» | Decidir si son del modelo —un rango por equipo— o de cada verificación del tipo —uno por magnitud, como la unidad y la tolerancia—; migración y artifact del esquema |
-| **Próximo servicio** en «Estado del equipo» | Calcularlo en el servidor: la hoja de vida no lo trae, aunque el cronograma de la orden ya sabe hacerlo con su periodicidad |
-| **«Verificación metrológica»** como tipo de la historia adicional | Añadir el valor al tipo de servicio de las intervenciones externas, que hoy acepta Preventivo, Correctivo, Calibración y Otro |
-| **El texto de «Otro»** en la historia adicional | Una columna para escribir qué fue; aparece un campo al elegir «Otro» |
+| ~~**Rango** y **resolución** en «Características técnicas»~~ | **Hecho el 2026-12-05** con `V67`: uno por modelo, en su ficha técnica, decidido por el usuario |
+| **Próximo servicio** en «Estado del equipo» | **Decidido el 2026-12-05: el último preventivo más la periodicidad de su orden**, como el informe y el cronograma; sin preventivos con periodicidad, la raya |
+| ~~**«Verificación metrológica»** como tipo de la historia adicional~~ | **Hecho el 2026-12-05** con `V66`, en `feat/life-sheet-backend-pending` |
+| ~~**El texto de «Otro»** en la historia adicional~~ | **Hecho el 2026-12-05** con `V66`: `n_otro_tipo`, obligatorio en las nuevas de tipo Otro |
 
 Cuando entren, cada una vuelve a la ficha donde la ponía la maqueta.
 

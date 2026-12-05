@@ -74,6 +74,9 @@ class LifeSheetPrintComposerTest {
         // De dos en dos, como los pidió el usuario el 2026-12-05.
         assertThat(hoja.caracteristicas().voltajeYCorriente()).isEqualTo("110 V · 0,1 A");
         assertThat(hoja.caracteristicas().potenciaYFrecuencia()).isEqualTo("20 W · 60 Hz");
+        // V67: el rango y la resolución del modelo.
+        assertThat(hoja.caracteristicas().rango()).isEqualTo("0 a 200 kg");
+        assertThat(hoja.caracteristicas().resolucion()).isEqualTo("0,1 kg");
     }
 
     @Test
@@ -115,6 +118,20 @@ class LifeSheetPrintComposerTest {
     void deBaja() {
         assertThat(new UnaHojaDeVida().deBaja().impresa().deBaja()).isTrue();
         assertThat(new UnaHojaDeVida().impresa().deBaja()).isFalse();
+    }
+
+    @Test
+    @DisplayName("una externa de tipo Otro se nombra por lo que fue, y la verificación metrológica por su nombre (V66)")
+    void tiposNuevosDeLasExternas() {
+        LifeSheetPrint hoja = new UnaHojaDeVida()
+                .conExterna(ExternalServiceType.OTRO, "Prueba de seguridad eléctrica", null, LocalDate.of(2026, 11, 2))
+                .conExterna(ExternalServiceType.VERIFICACION_METROLOGICA, null, LocalDate.of(2026, 11, 1))
+                .conExterna(ExternalServiceType.OTRO, null, LocalDate.of(2026, 10, 1))
+                .impresa();
+
+        // La de antes de V66, sin decir qué fue, sigue siendo «Otro».
+        assertThat(hoja.historial()).extracting(LifeSheetPrint.Linea::servicio)
+                .containsExactly("Prueba de seguridad eléctrica", "Verificación metrológica", "Otro");
     }
 
     @Test
