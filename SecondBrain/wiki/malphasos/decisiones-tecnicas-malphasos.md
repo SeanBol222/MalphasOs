@@ -1580,3 +1580,23 @@ descarga más pesada era la menos aprovechada; por eso el usuario eligió llevar
   unos 2 KB**.
 - **Desapareció «Tipo no disponible»**: la fila ya no se compone cruzando dos listas que podían no traer la pieza,
   porque el servidor la une con un `JOIN`.
+
+## Catálogo › Modelos, armado en el servidor (2026-12-04)
+
+Pedido por el usuario tras Equipos. Era **la pantalla más pesada del catálogo**: seis peticiones, **más de un mega**.
+`GET /models` traía los 1442 modelos enteros —con su ficha técnica, unos 540 KB— y cada fila se nombraba con una
+**cadena de tres cruces**: modelo → equipo del catálogo → tipo y marca, más el fabricante, con los 880 equipos, los
+247 tipos enteros, las 534 marcas y los 534 fabricantes. Luego se pintaban los 1442 de golpe.
+
+- **`GET /models/overview`**, en el mismo controlador de los listados del catálogo, devuelve cada modelo con su tipo,
+  su marca y su fabricante por nombre y su INVIMA, busca palabra por palabra en los cinco, ordena por nombre en los
+  dos sentidos y pagina de 15 en 15. Una consulta SQL une las cinco tablas.
+- **Las cuatro listas del alta se piden solo al abrir «Nuevo modelo»**: tipos, marcas y fabricantes para los
+  buscadores, y **los equipos del catálogo**, que el alta necesita para dos cosas que no se ven: reutilizar la
+  combinación de tipo y marca si ya existe, y poner primero las marcas que ya fabrican el tipo. Abrir la pantalla
+  hace **dos peticiones de unos 3 KB**.
+- **Y crear espera a las cuatro**, con el botón diciendo «Cargando el catálogo…» y una guarda en `agregar()`: sin los
+  equipos el alta no sabría que la combinación existe, la crearía otra vez y el servidor la rechazaría por
+  `UQ_equipo_tipo_marca`. Antes no hacía falta porque las listas llegaban al abrir la pantalla. Dos mutaciones —quitar
+  la espera de los equipos y quitar la guarda— sobrevivieron a la primera prueba, que respondía las cuatro listas a la
+  vez; las mata una que deja los equipos sin llegar, rellena el formulario y envía.

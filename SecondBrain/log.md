@@ -3463,3 +3463,12 @@ KB— para nombrar cada fila. Ahora `GET /equipments/overview` los nombra, busca
 de 15 en 15 al bajar, y los tipos y las marcas esperan a que se abra el alta. Tocada [[decisiones-tecnicas-malphasos]].
 
 **1948** pruebas en el backend, **180** clases, cero fallos; **1063** en el frontend, cero fallos.
+
+## [2026-12-04] ingest | Catálogo › Modelos, armado en el servidor
+
+Pedido por el usuario. Modelos bajaba más de un mega —los 1442 modelos enteros y cuatro listas más— para nombrar
+cada fila con tres cruces. Ahora `GET /models/overview` la nombra, busca, ordena y pagina, la pantalla la pide de 15
+en 15 al bajar, y las listas del alta esperan a que se abra, con el botón de crear esperándolas. Tocada
+[[decisiones-tecnicas-malphasos]].
+
+**1951** pruebas en el backend, **180** clases, cero fallos; **1072** en el frontend, cero fallos.
