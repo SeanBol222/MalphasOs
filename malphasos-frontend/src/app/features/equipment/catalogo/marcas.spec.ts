@@ -4,7 +4,7 @@ import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, atenderRefresco, responderA } from '../../../../testing/pantalla';
 import { MARCAS, URL_MARCAS, buscarConLaLupa } from '../../../../testing/catalogo';
-import { Marcas } from './marcas';
+import { Marcas, TANDA } from './marcas';
 
 describe('Marcas del catalogo', () => {
   let fixture: ComponentFixture<Marcas>;
@@ -215,4 +215,67 @@ describe('Marcas del catalogo', () => {
   });
 
   afterEach(() => http.verify());
+
+  describe('Por tandas (2026-12-04)', () => {
+    /** Muchas marcas, con nombres que se ordenan como se numeran. */
+    const muchas = (cuantas: number) =>
+      Array.from({ length: cuantas }, (_, i) => ({
+        id: `m-${i}`,
+        nombre: `Marca ${String(i + 1).padStart(3, '0')}`,
+        estadoActivo: true,
+      }));
+    const filas = () => raiz().querySelectorAll('tbody tr[data-marca]');
+    const verMas = () => raiz().querySelector<HTMLButtonElement>('[data-ver-mas]');
+    const pintadas = () =>
+      raiz().querySelector('[data-pintadas]')?.textContent?.replace(/\s+/g, ' ').trim();
+
+    it('pinta quince y la siguiente tanda al pedirla, sin volver a pedir nada al servidor', async () => {
+      await abrir(muchas(40));
+      expect(TANDA).toBe(15);
+      expect(filas()).toHaveLength(15);
+      expect(pintadas()).toBe('15 de 40');
+
+      verMas()!.click();
+      fixture.detectChanges();
+      expect(filas()).toHaveLength(30);
+      expect(verMas()!.textContent?.trim()).toBe('Ver 10 más');
+
+      verMas()!.click();
+      fixture.detectChanges();
+      expect(pintadas()).toBe('40 de 40');
+      expect(verMas()).toBeNull();
+      // http.verify() delataría otra petición de las marcas.
+    });
+
+    it('una lista que acaba justo al final de una tanda no ofrece una más, vacía', async () => {
+      await abrir(muchas(15));
+
+      expect(pintadas()).toBe('15 de 15');
+      expect(verMas()).toBeNull();
+    });
+
+    it('buscar vuelve a la primera tanda de lo encontrado', async () => {
+      await abrir(muchas(40));
+      verMas()!.click();
+      fixture.detectChanges();
+      expect(filas()).toHaveLength(30);
+
+      await buscarConLaLupa(fixture, 'filtroMarcas', 'marca 0');
+
+      expect(filas()).toHaveLength(15);
+      expect(pintadas()).toBe('15 de 40');
+    });
+
+    it('invertir el orden vuelve a la primera tanda, y empieza por la última marca', async () => {
+      await abrir(muchas(40));
+      verMas()!.click();
+      fixture.detectChanges();
+
+      raiz().querySelector<HTMLButtonElement>('[data-ordenar]')!.click();
+      await asentar(fixture);
+
+      expect(filas()).toHaveLength(15);
+      expect(filas()[0].textContent).toContain('Marca 040');
+    });
+  });
 });

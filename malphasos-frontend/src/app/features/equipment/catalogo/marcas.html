@@ -99,7 +99,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (marca of visibles(); track marca.id) {
+          @for (marca of pintadas(); track marca.id) {
             <tr [attr.data-marca]="marca.id">
               @if (renombrando() === marca.id) {
                 <td colspan="3">
@@ -187,6 +187,28 @@
           }
         </tbody>
       </table>
+    </div>
+    <!--
+      Por tandas (2026-12-04): al acercarse al final, appAlLlegar pinta la siguiente; el botón queda
+      para el teclado y el lector de pantalla, y dice cuántas trae.
+    -->
+    <div
+      class="flex flex-wrap items-center gap-2 border border-t-0 border-neutral-300 bg-white px-2 py-1.5 text-sm"
+    >
+      <span class="tabular-nums text-neutral-800" aria-live="polite" data-pintadas
+        >{{ pintadas().length }} de {{ visibles().length }}</span
+      >
+      @if (faltan() > 0) {
+        <button
+          type="button"
+          class="boton-secundario ml-auto min-h-tactil"
+          data-ver-mas
+          (appAlLlegar)="verMas()"
+          (click)="verMas()"
+        >
+          Ver {{ faltan() < TANDA ? faltan() : TANDA }} más
+        </button>
+      }
     </div>
   }
 </section>

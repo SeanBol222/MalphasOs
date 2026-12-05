@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CatalogoApi } from '../catalogo-api';
 import { Sesion } from '../../../core/auth/sesion';
@@ -7,6 +14,10 @@ import { normalizar } from '../../../core/texto';
 import { CabeceraDePieza } from './cabecera-de-pieza';
 import { OrdenMovil } from './orden-movil';
 import { ColumnaOrdenable, Sentido, compararEn, invertido } from './columna-ordenable';
+import { AlLlegar } from '../../../shared/al-llegar/al-llegar';
+
+/** Cuántas marcas se pintan de una vez: las primeras al abrir y otras tantas al bajar (2026-12-04). */
+export const TANDA = 15;
 
 /**
  * Las marcas del catalogo: el primer eslabon de la cadena.
@@ -16,10 +27,15 @@ import { ColumnaOrdenable, Sentido, compararEn, invertido } from './columna-orde
  *
  * <p>Desde el 2026-11-20 es una tabla, como las demas piezas del catalogo, con la lupa y el alta en la
  * cabecera: el alta se abre con «Nueva marca» encima de la tabla.
+ *
+ * <p><b>Se pinta por tandas de {@link TANDA}</b> (2026-12-04): son 534 y se pintaban todas con sus
+ * botones al abrir. La lista sigue llegando entera en una petición pequeña —un nombre por marca, y la
+ * comparten otras pantallas—, de modo que buscar y ordenar siguen siendo inmediatos; solo se pinta lo
+ * que se ve, y la tanda siguiente al acercarse al final. Buscar o invertir el orden vuelve a la primera.
  */
 @Component({
   selector: 'app-marcas',
-  imports: [ReactiveFormsModule, CabeceraDePieza, ColumnaOrdenable, OrdenMovil],
+  imports: [ReactiveFormsModule, CabeceraDePieza, ColumnaOrdenable, OrdenMovil, AlLlegar],
   templateUrl: './marcas.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -75,6 +91,25 @@ export class Marcas {
       })
       .sort((a, b) => compararEn(this.sentido(), a.nombre, b.nombre));
   });
+
+  /** Cuántas se pintan: vuelve a una tanda cuando cambia lo buscado o el orden. */
+  protected readonly cuantasSePintan = linkedSignal({
+    source: () => ({ busqueda: this.busqueda(), sentido: this.sentido() }),
+    computation: () => TANDA,
+  });
+
+  protected readonly pintadas = computed(() => this.visibles().slice(0, this.cuantasSePintan()));
+
+  /** Las que quedan por pintar; la siguiente tanda pinta como mucho {@link TANDA}. */
+  protected readonly faltan = computed(() => this.visibles().length - this.pintadas().length);
+
+  protected readonly TANDA = TANDA;
+
+  protected verMas(): void {
+    if (this.faltan() > 0) {
+      this.cuantasSePintan.update((cuantas) => cuantas + TANDA);
+    }
+  }
 
   protected invertirOrden(): void {
     this.sentido.update(invertido);
