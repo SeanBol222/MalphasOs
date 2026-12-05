@@ -3420,3 +3420,12 @@ servidor, con los equipos de `equipment` por `ClientEquipmentStatsPort`, y la pa
 Tocada [[decisiones-tecnicas-malphasos]].
 
 **1923** pruebas en el backend, **175** clases, cero fallos; **1040** en el frontend, cero fallos.
+
+## [2026-12-04] ingest | Personas, armado en el servidor y por tandas
+
+Pedido por el usuario. La lista bajaba las 157 personas enteras y los 108 clientes enteros para decir de quién es
+cada supervisor, y buscaba, filtraba y contaba en el navegador. Ahora `GET /persons/overview` arma cada fila en el
+servidor, con los clientes de `client` por `PersonSupervisedClientsPort`, y la pantalla lo pide de 15 en 15 al
+bajar. Tocada [[decisiones-tecnicas-malphasos]].
+
+**1934** pruebas en el backend, **177** clases, cero fallos; **1048** en el frontend, cero fallos.

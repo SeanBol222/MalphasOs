@@ -1470,3 +1470,34 @@ El usuario eligió, entre pintar por tandas y llevar el conteo al servidor, lo s
 **Las pruebas REST corren con `app.security.enabled` apagado**: `@PreAuthorize` no actúa en ellas, aunque las
 autoridades de `jwt()` sí llegan a la `Authentication`. Una prueba de «sin `client.read` responde 403» no tiene sitio
 allí; esa exigencia la vigila `RestAuthorizationCoverageTest` para todos los controladores.
+
+## Personas, armado en el servidor y por tandas (2026-12-04)
+
+Pedido por el usuario tras Clientes. Medido antes de cambiar nada: **dos peticiones y ninguna por fila**. `GET
+/persons` traía las 157 personas —14 ingenieros y 143 supervisores— con sus listas de correos y teléfonos, y `GET
+/clients` **los 108 clientes enteros, con sus contactos, solo para decir de quién es cada supervisor**. La pantalla
+buscaba, filtraba y contaba en el navegador, y pintaba las 157 de golpe. El backend no tenía N+1: correos y
+teléfonos van con `@BatchSize(50)`.
+
+El usuario eligió llevarlo al servidor, como en Clientes:
+
+- **`GET /persons/overview`**, en `person`, devuelve cada persona con su **correo** —el principal, o el primero
+  activo— y **los clientes que supervisa hoy** con su cargo, con la búsqueda —nombre completo sin tildes ni
+  mayúsculas, y cédula—, el filtro por **tipos** (`tipo` repetido: «Administradores» pide `ADMIN` y `SUPER_ADMIN`),
+  por páginas de 15 y con **cuántas hay de cada tipo**, activas o no, que no cambia con la búsqueda. Ordenadas por
+  nombre completo. Las retiradas se listan, como antes.
+- **Los clientes los da `client`** con `PersonSupervisedClientsPort`, que **declara `person` e implementa
+  `client`** —`client` ya dependía de `person`—: solo los nombramientos vigentes de `supervisor_cliente`, como el
+  agregado, aunque el cliente esté retirado. Se pregunta solo por las personas de la página.
+- **Sin `client.read` no se dicen**: la operación exige `person.read` y los clientes van nulos, como los equipos
+  del listado de clientes sin `equipment.read`.
+- **Sin alcance por dueño**, como `GET /persons`: `person.read` la tienen administradores e ingenieros, que leen a
+  todos. Si algún día la tiene un grupo acotado, esto hay que acotarlo.
+- **La pantalla** se recorre bajando con `injectInfiniteQuery` y `appAlLlegar`. Abrirla hace **una petición** de 15
+  personas. Como el listado dice qué clientes supervisa cada una, **toda escritura de `ClienteApi` caduca también
+  `['personas','resumen']`**: nombrar o relevar a un supervisor lo cambia.
+
+Una mutación sobrevivió hasta reforzar la prueba: el orden de los clientes de cada persona salía bien **por azar**,
+porque los identificadores eran aleatorios; ahora el que va primero por nombre tiene el identificador más alto. Y
+otra en el frontend: quitar la espera del buscador no rompía nada hasta una prueba que escribe letra a letra y
+exige **una sola petición**. Ese hueco lo tiene igual la prueba de Clientes.
