@@ -1799,6 +1799,103 @@ class ServiceReportServiceTest {
             assertThat(recibidos).containsExactly(alPdf.getValue());
         }
 
+        /** Tres informes cerrados, por número: AAAAAA, BBBBBB y CCCCCC. */
+        private List<ServiceReport> tresCerrados() {
+            return List.of(cerrado(UUID.fromString("cccccc00-0000-0000-0000-000000000000"), UUID.randomUUID()),
+                    cerrado(UUID.fromString("aaaaaa00-0000-0000-0000-000000000000"), UUID.randomUUID()),
+                    cerrado(UUID.fromString("bbbbbb00-0000-0000-0000-000000000000"), UUID.randomUUID()));
+        }
+
+        @Test
+        @DisplayName("los PDF del ZIP se convierten a la vez, y salen en su orden (2026-12-05)")
+        void enParalelo() throws Exception {
+            when(serviceReportPersistencePort.findByWorkOrder(ORDEN)).thenReturn(tresCerrados());
+            estubarResumen(sinPeriodicidad());
+            // Cada informe espera a que los otros dos estén convirtiéndose: uno tras otro, no acabaría nunca.
+            java.util.concurrent.CyclicBarrier juntos = new java.util.concurrent.CyclicBarrier(3);
+            java.util.concurrent.atomic.AtomicInteger orden = new java.util.concurrent.atomic.AtomicInteger();
+            when(reportPdfPort.render(any())).thenAnswer(invocacion -> {
+                juntos.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                // Y acaban al revés de como empezaron, para que el orden del ZIP no salga del de llegada.
+                Thread.sleep(50L * (3 - orden.incrementAndGet()));
+                return new byte[] {1};
+            });
+            java.util.concurrent.ExecutorService hilos = java.util.concurrent.Executors.newFixedThreadPool(4);
+            org.springframework.test.util.ReflectionTestUtils.setField(service, "conversiones", hilos);
+
+            try {
+                ReportArchive archivo = service.pdfsOfWorkOrder(ORDEN, ReadScope.unrestricted());
+
+                assertThat(archivo.informes()).extracting(ReportPdf::nombre).containsExactly(
+                        "orden-" + unaOrdenEnEjecucion().numero() + ".pdf", "informe-AAAAAA.pdf",
+                        "informe-BBBBBB.pdf", "informe-CCCCCC.pdf");
+            } finally {
+                hilos.shutdownNow();
+            }
+        }
+
+        @Test
+        @DisplayName("ninguna conversión ocurre con la transacción abierta, y lo que se lee, sí (2026-12-05)")
+        void fueraDeLaTransaccion() {
+            when(serviceReportPersistencePort.findByWorkOrder(ORDEN)).thenReturn(tresCerrados());
+            estubarResumen();
+            boolean[] abierta = {false};
+            org.springframework.test.util.ReflectionTestUtils.setField(service, "lectura",
+                    new org.springframework.transaction.support.TransactionOperations() {
+                        @Override
+                        public <T> T execute(org.springframework.transaction.support.TransactionCallback<T> accion) {
+                            abierta[0] = true;
+                            try {
+                                return accion.doInTransaction(null);
+                            } finally {
+                                abierta[0] = false;
+                            }
+                        }
+                    });
+            List<Boolean> conversiones = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+            List<Boolean> lecturas = new java.util.ArrayList<>();
+            when(reportPdfPort.render(any())).thenAnswer(invocacion -> {
+                conversiones.add(abierta[0]);
+                return new byte[] {1};
+            });
+            when(workOrderSummaryPdfPort.render(any())).thenAnswer(invocacion -> {
+                conversiones.add(abierta[0]);
+                return new byte[] {2};
+            });
+            when(workOrderSchedulePdfPort.render(any())).thenAnswer(invocacion -> {
+                conversiones.add(abierta[0]);
+                return new byte[] {3};
+            });
+            when(serviceCompanyServicePort.find()).thenAnswer(invocacion -> {
+                lecturas.add(abierta[0]);
+                return Optional.empty();
+            });
+
+            service.pdfsOfWorkOrder(ORDEN, ReadScope.unrestricted());
+
+            assertThat(conversiones).hasSize(5).containsOnly(false);
+            assertThat(lecturas).isNotEmpty().containsOnly(true);
+        }
+
+        @Test
+        @DisplayName("si una conversión falla, el ZIP falla con el mismo error, y no envuelto (2026-12-05)")
+        void unaConversionFalla() {
+            when(serviceReportPersistencePort.findByWorkOrder(ORDEN)).thenReturn(tresCerrados());
+            estubarResumen(sinPeriodicidad());
+            com.malphasos.malphasos.report.application.ports.output.ReportPdfUnavailableException caido =
+                    new com.malphasos.malphasos.report.application.ports.output.ReportPdfUnavailableException(
+                            new RuntimeException("Gotenberg no responde"));
+            when(reportPdfPort.render(any())).thenReturn(new byte[] {1}).thenThrow(caido);
+            java.util.concurrent.ExecutorService hilos = java.util.concurrent.Executors.newFixedThreadPool(4);
+            org.springframework.test.util.ReflectionTestUtils.setField(service, "conversiones", hilos);
+
+            try {
+                assertThatThrownBy(() -> service.pdfsOfWorkOrder(ORDEN, ReadScope.unrestricted())).isSameAs(caido);
+            } finally {
+                hilos.shutdownNow();
+            }
+        }
+
         @Test
         @DisplayName("con un reporte en borrador no se descarga, y no se convierte ninguno")
         void unoSinCerrar() {
