@@ -3429,3 +3429,13 @@ servidor, con los clientes de `client` por `PersonSupervisedClientsPort`, y la p
 bajar. Tocada [[decisiones-tecnicas-malphasos]].
 
 **1934** pruebas en el backend, **177** clases, cero fallos; **1048** en el frontend, cero fallos.
+
+## [2026-12-04] ingest | Catálogo › Tipos, armado en el servidor, y las pestañas contadas
+
+Pedido por el usuario. Cualquier pestaña del catálogo bajaba las siete listas enteras —1,7 MB— para contar las
+pestañas, y Tipos además los protocolos de cada tipo con su texto repetido. Ahora `GET /catalog/counts` da los siete
+números y `GET /equipment-types/overview` cada tipo con sus modelos y su protocolo contados, de 15 en 15 al bajar.
+Tocada [[decisiones-tecnicas-malphasos]].
+
+**1942** pruebas en el backend, **179** clases, cero fallos, medidas antes de añadir la prueba unitaria del servicio
+—tres más, en verde por separado—; **1053** en el frontend, cero fallos.

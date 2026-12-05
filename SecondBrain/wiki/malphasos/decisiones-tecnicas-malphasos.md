@@ -1501,3 +1501,33 @@ Una mutación sobrevivió hasta reforzar la prueba: el orden de los clientes de 
 porque los identificadores eran aleatorios; ahora el que va primero por nombre tiene el identificador más alto. Y
 otra en el frontend: quitar la espera del buscador no rompía nada hasta una prueba que escribe letra a letra y
 exige **una sola petición**. Ese hueco lo tiene igual la prueba de Clientes.
+
+## Catálogo › Tipos, armado en el servidor, y las pestañas contadas (2026-12-04)
+
+Pedido por el usuario tras Personas. Medido antes de cambiar nada: abrir **cualquier** pestaña del catálogo hacía
+**ocho peticiones, unos 1,7 MB**. La cabecera pedía las siete listas enteras —247 tipos, 534 marcas, 534
+fabricantes, 880 equipos, **1442 modelos con su ficha**, 452 protocolos y 15 patrones— **solo para contar las
+vigentes de cada pestaña**, con el argumento, escrito en `catalogo.ts`, de que cada pieza las encontraba luego en
+caché. Y Tipos añadía `GET /protocols/by-type`, 1431 asignaciones **con el texto entero de cada protocolo
+repetido**, para decir cuántos pasos tiene cada tipo y cuál va primero; cruzaba modelos con equipos para contar
+modelos, y pintaba los 247 de golpe. Sin N+1 en el servidor: el costo era lo que viajaba.
+
+El usuario eligió las dos piezas:
+
+- **`GET /catalog/counts`** devuelve los siete números en una consulta, y la cabecera ya no pide ninguna lista.
+  Cada pestaña pide solo lo suyo: las demás —Marcas, Modelos…— siguen bajando su lista entera al abrirse, y se
+  optimizarán una a una.
+- **`GET /equipment-types/overview`** devuelve cada tipo **entero**, con sus verificaciones activas —el botón
+  «Verificación» abre su panel con lo guardado—, más sus modelos vigentes, cuántos protocolos tiene asignados hoy
+  y el nombre del de más prioridad. Busca **palabra por palabra** en el nombre, la tecnología y las magnitudes que
+  se le verifican hoy, sin tildes ni mayúsculas —la misma regla que tenía la pantalla—, ordena por nombre en los
+  dos sentidos —la cabecera de la columna lo pide al servidor— y pagina de 15 en 15.
+- **Qué tipos van en la página lo decide una consulta SQL; los de la página se leen por el agregado**, con un
+  `findAllById` nuevo en `EquipmentTypePersistencePort`, y el servicio respeta el orden de la consulta. Lo contado
+  sale de otra consulta, solo para esos tipos. Un tipo que desapareciera entre las dos se salta.
+- **La pantalla** se recorre bajando con `injectInfiniteQuery` y `appAlLlegar`, con la búsqueda esperando 300 ms.
+  Abrir Tipos hace **dos peticiones de pocos KB**. El listado cuelga de la clave de los tipos, así que toda
+  escritura del catálogo lo recarga, como antes.
+
+Una mutación sobrevivió a la prueba de integración: quitar el filtro del tipo que desaparece entre las dos consultas,
+que contra la base no se puede provocar. La cubre una prueba unitaria del servicio.
