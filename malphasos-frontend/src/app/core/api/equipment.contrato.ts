@@ -462,6 +462,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/api/equipments/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los equipos del catalogo, con el nombre de su tipo y de su marca
+         * @description Cada palabra buscada tiene que estar en el tipo o en la marca, sin distinguir mayusculas ni tildes. Ordenados por tipo y luego por marca.
+         */
+        get: operations["listEquipments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/api/equipments/{id}": {
         parameters: {
             query?: never;
@@ -845,6 +865,35 @@ export interface components {
             protocolos?: number;
             /** Format: int64 */
             tipos?: number;
+        };
+        /** @description Una pagina del listado de equipos del catalogo */
+        CatalogEquipmentOverviewResponse: {
+            filas?: components["schemas"]["CatalogEquipmentOverviewRow"][];
+            /**
+             * Format: int32
+             * @description La pagina, empezando en cero
+             */
+            pagina?: number;
+            /** Format: int32 */
+            tamano?: number;
+            /**
+             * Format: int64
+             * @description Cuantos equipos cumplen la busqueda, no cuantos trae esta pagina
+             */
+            total?: number;
+        };
+        CatalogEquipmentOverviewRow: {
+            estadoActivo?: boolean;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            idMarca?: string;
+            /** Format: uuid */
+            idTipoEquipo?: string;
+            /** @description El nombre de su marca */
+            marca?: string;
+            /** @description El nombre de su tipo */
+            tipo?: string;
         };
         ClientEquipmentRegisterRequest: {
             /** Format: date */
@@ -3882,6 +3931,51 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+        };
+    };
+    listEquipments: {
+        parameters: {
+            query?: {
+                /** @description Texto a buscar */
+                q?: string;
+                /** @description asc, de la A a la Z, o desc */
+                orden?: string;
+                pagina?: number;
+                tamano?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CatalogEquipmentOverviewResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
                 };
             };
         };

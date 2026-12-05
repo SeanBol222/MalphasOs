@@ -85,6 +85,12 @@ export interface ConsultaDeTipos {
   readonly tamano: number;
 }
 
+/** Una página del listado de equipos del catálogo, con el nombre de su tipo y su marca (2026-12-04). */
+export type ResumenDeEquiposDelCatalogo = equipos['schemas']['CatalogEquipmentOverviewResponse'];
+export type FilaDeResumenDeEquiposDelCatalogo = equipos['schemas']['CatalogEquipmentOverviewRow'];
+/** Lo que se le pide: lo mismo que al de tipos, qué buscar, en qué sentido y de cuántos en cuántos. */
+export type ConsultaDeEquiposDelCatalogo = ConsultaDeTipos;
+
 /** Cuántas piezas vigentes tiene el catálogo, para sus pestañas (2026-12-04). */
 export type ConteosDelCatalogo = equipos['schemas']['CatalogCountsResponse'];
 

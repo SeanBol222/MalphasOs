@@ -13,6 +13,7 @@ import {
   AsignacionDePatrones,
   AsignacionDeProtocolos,
   CambioDeTipoDeEquipo,
+  ConsultaDeEquiposDelCatalogo,
   ConsultaDeTipos,
   ConteosDelCatalogo,
   EquipoDeCatalogo,
@@ -34,6 +35,7 @@ import {
   Protocolo,
   ProtocoloAsignado,
   ProtocolosDeTipo,
+  ResumenDeEquiposDelCatalogo,
   ResumenDeTipos,
   TipoDeEquipo,
   UnidadDeMedida,
@@ -77,8 +79,9 @@ export class CatalogoApi {
 
   // --- Marcas ---------------------------------------------------------------
 
-  listarMarcas() {
-    return this.listar<Marca>('marcas', 'brands');
+  /** Admite una señal que la apaga: el alta de un equipo del catálogo las pide solo al abrirse. */
+  listarMarcas(habilitada?: Signal<boolean>) {
+    return this.listar<Marca>('marcas', 'brands', habilitada);
   }
 
   crearMarca() {
@@ -95,8 +98,9 @@ export class CatalogoApi {
 
   // --- Tipos de equipo ------------------------------------------------------
 
-  listarTipos() {
-    return this.listar<TipoDeEquipo>('tipos', 'equipment-types');
+  /** Admite una señal que la apaga: el alta de un equipo del catálogo los pide solo al abrirse. */
+  listarTipos(habilitada?: Signal<boolean>) {
+    return this.listar<TipoDeEquipo>('tipos', 'equipment-types', habilitada);
   }
 
   /**
@@ -260,6 +264,38 @@ export class CatalogoApi {
 
   listarEquipos() {
     return this.listar<EquipoDeCatalogo>('equipos', 'equipments');
+  }
+
+  /**
+   * Los equipos del catálogo, de quince en quince, con el nombre de su tipo y de su marca, buscados y
+   * ordenados en el servidor (2026-12-04). Cuelga de la clave de los equipos, así que toda escritura
+   * del catálogo lo recarga.
+   */
+  resumenDeEquipos(consulta: Signal<ConsultaDeEquiposDelCatalogo>) {
+    return injectInfiniteQuery(() => {
+      const { q, orden, tamano } = consulta();
+      const filtros: Record<string, string | number> = { tamano, orden };
+      if (q) filtros['q'] = q;
+
+      return {
+        queryKey: [...CatalogoApi.clave('equipos'), 'resumen', filtros],
+        queryFn: ({ pageParam }: { pageParam: number }) =>
+          firstValueFrom(
+            this.http.get<ResumenDeEquiposDelCatalogo>(`${this.api}/equipments/overview`, {
+              params: { ...filtros, pagina: pageParam },
+            }),
+          ),
+        initialPageParam: 0,
+        // La siguiente, mientras queden: la última página dice cuántos hay en total.
+        getNextPageParam: (ultima: ResumenDeEquiposDelCatalogo) => {
+          const pagina = ultima.pagina ?? 0;
+          return (pagina + 1) * (ultima.tamano ?? tamano) < (ultima.total ?? 0)
+            ? pagina + 1
+            : undefined;
+        },
+        placeholderData: keepPreviousData,
+      };
+    });
   }
 
   crearEquipo() {
