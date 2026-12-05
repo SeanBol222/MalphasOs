@@ -809,23 +809,27 @@ public class ServiceReport extends AggregateRoot {
      *
      * <p>La frase sale del documento, que dice el tipo de servicio de la orden: un borrador no tiene
      * documento, y su descripción es solo lo escrito.
+     *
+     * <p>Las partes van separadas por un punto medio (2026-12-05, pedido por el usuario): «Mantenimiento
+     * preventivo bajo protocolo · Cambio de fusible · Repuestos: Fusible 2 A». Hasta entonces lo escrito
+     * entraba tras «. Además:» y los repuestos se pegaban detrás sin separador. Como el historial se compone
+     * al pedirlo, los reportes cerrados antes también salen así.
      */
     public String descripcionDelServicio() {
-        String frase = documento == null ? null : fraseDelServicio();
-
-        String descripcion;
-        if (frase == null) {
-            descripcion = procedimientos;
-        } else {
-            descripcion = frase + "." + (procedimientos == null ? "" : " Además: " + procedimientos);
+        List<String> partes = new ArrayList<>();
+        if (documento != null) {
+            partes.add(fraseDelServicio());
         }
-
+        if (procedimientos != null) {
+            partes.add(procedimientos);
+        }
         // Los repuestos cambiados se dicen en la hoja de vida: es lo que alguien busca cuando vuelve a
         // fallar la misma pieza. Desde V24.
         if (repuestos != null) {
-            descripcion = (descripcion == null ? "" : descripcion + " ") + "Repuestos: " + repuestos + ".";
+            partes.add("Repuestos: " + repuestos);
         }
 
+        String descripcion = partes.isEmpty() ? null : String.join(" · ", partes);
         if (descripcion == null || descripcion.length() <= LARGO_DESCRIPCION_DEL_SERVICIO) {
             return descripcion;
         }

@@ -81,13 +81,14 @@ public final class LifeSheetPrintComposer {
                         estadoActual,
                         historial.isEmpty() ? SIN_DATO : historial.getFirst().fecha(),
                         historial.size(),
-                        ficha.riesgo() == null ? SIN_DATO : riesgo(ficha.riesgo())),
+                        oRaya(id.codigoInterno())),
                 new LifeSheetPrint.Identificacion(
                         oRaya(tecnica.tipoEquipo()),
                         oRaya(tecnica.marca()) + " · " + oRaya(tecnica.modelo()),
                         oRaya(id.serie()),
                         oRaya(id.numeroInventario()) + " · " + oRaya(id.codigoInterno()),
                         oRaya(tecnica.registroInvima()),
+                        ficha.riesgo() == null ? SIN_DATO : riesgo(ficha.riesgo()),
                         oRaya(id.areaServicio())),
                 new LifeSheetPrint.Cliente(
                         oRaya(id.cliente()) + " · " + oRaya(id.documentoCliente()),
@@ -106,10 +107,9 @@ public final class LifeSheetPrintComposer {
                         oRaya(tecnica.tecnologiaPredominante()),
                         oRaya(tecnica.uso()),
                         oRaya(ficha.alimentacion()),
-                        conUnidad(ficha.frecuencia(), "Hz"),
-                        ficha.voltaje() == null ? SIN_DATO + " V" : numero(ficha.voltaje()) + " V",
-                        conUnidad(ficha.potencia(), "W"),
-                        ficha.amperaje() == null ? SIN_DATO + " A" : numero(ficha.amperaje()) + " A",
+                        (ficha.voltaje() == null ? SIN_DATO + " V" : numero(ficha.voltaje()) + " V") + " · "
+                                + (ficha.amperaje() == null ? SIN_DATO + " A" : numero(ficha.amperaje()) + " A"),
+                        conUnidad(ficha.potencia(), "W") + " · " + conUnidad(ficha.frecuencia(), "Hz"),
                         oRaya(ficha.caracteristicas())),
                 tecnica.protocoloPreventivo().stream()
                         .map(paso -> new LifeSheetPrint.Paso(paso.nombre(), paso.descripcion(), vacioANulo(paso.indicacion())))

@@ -817,7 +817,7 @@ class ServiceReportTest {
             ServiceReport reporte = unReporte();
             reporte.fill(null, null, "Cambio de fusible", null, null, "Fusible 2 A", null);
 
-            assertThat(reporte.descripcionDelServicio()).isEqualTo("Cambio de fusible Repuestos: Fusible 2 A.");
+            assertThat(reporte.descripcionDelServicio()).isEqualTo("Cambio de fusible · Repuestos: Fusible 2 A");
         }
 
         @Test

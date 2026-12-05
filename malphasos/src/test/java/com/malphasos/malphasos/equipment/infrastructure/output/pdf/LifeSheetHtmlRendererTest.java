@@ -83,6 +83,47 @@ class LifeSheetHtmlRendererTest {
         assertThat(pintar(new UnaHojaDeVida()).select(".hv-que-es img")).isEmpty();
     }
 
+    /** Los pares etiqueta-valor de un {@code dl}, en su orden. */
+    private static List<String> pares(Element lista) {
+        return lista.select("> div").stream()
+                .map(dato -> dato.selectFirst("dt").text() + ": " + dato.selectFirst("dd").text())
+                .toList();
+    }
+
+    @Test
+    @DisplayName("el UUID en la fila de estado, y el equipo a la derecha del cliente con su riesgo y su área abajo (2026-12-05)")
+    void estadoEIdentificacion() {
+        Element primera = hojas(pintar(new UnaHojaDeVida())).get(0);
+
+        Element uuid = primera.select(".hv-estado > div").last();
+        assertThat(uuid.selectFirst("dt").text()).isEqualTo("UUID");
+        assertThat(uuid.selectFirst("dd").text()).isEqualTo("INT-7");
+        assertThat(uuid.selectFirst("dd").hasClass("hv-rojo")).isTrue();
+        assertThat(primera.select(".hv-estado dt").eachText()).doesNotContain("Riesgo");
+
+        List<Element> tarjetas = primera.select(".hv-dos > .hv-tarjeta");
+        assertThat(tarjetas).extracting(tarjeta -> tarjeta.selectFirst("h2").text())
+                .containsExactly("Cliente", "Identificación del equipo");
+        assertThat(pares(tarjetas.get(1).selectFirst("dl"))).containsExactly(
+                "Tipo: Báscula", "Marca · Modelo: Kern · MS-200", "Serie: SN-1", "Placa · UUID: — · INT-7",
+                "Registro INVIMA: INVIMA 2020DM-0001", "Riesgo: Clase IIa", "Área: Urgencias");
+        Element area = tarjetas.get(1).select("dl > div").last();
+        assertThat(area.classNames()).contains("hv-ancho", "hv-area");
+        assertThat(pares(primera.selectFirst(".hv-rejilla"))).contains(
+                "Voltaje · Corriente: 110 V · 0,1 A", "Potencia · Frecuencia: 20 W · 60 Hz");
+    }
+
+    @Test
+    @DisplayName("los cuidados y la limpieza cotidiana van aparte, cada uno con su título (2026-12-05)")
+    void cuidadosYLimpieza() {
+        Element segunda = hojas(pintar(new UnaHojaDeVida())).get(1);
+
+        assertThat(segunda.select("h2").eachText()).contains("Cuidados del equipo", "Limpieza cotidiana")
+                .doesNotContain("Cuidado y limpieza");
+        assertThat(segunda.selectFirst(".hv-limpieza").text()).isEqualTo("Paño con alcohol al 70 %");
+        assertThat(segunda.text()).doesNotContain("Cada día:");
+    }
+
     @Test
     @DisplayName("la hoja 1 solo lleva lo de tamaño fijo; el protocolo, el cuidado y el historial van en la 2")
     void queVaEnCadaHoja() {
@@ -91,9 +132,11 @@ class LifeSheetHtmlRendererTest {
         Element primera = hojas(documento).get(0);
         Element segunda = hojas(documento).get(1);
 
-        assertThat(primera.text()).contains("Identificación", "Cliente", "Qué es", "Características técnicas")
+        assertThat(primera.text()).contains("Identificación del equipo", "Cliente", "Definición y uso",
+                        "Características técnicas")
                 .doesNotContain("Protocolo preventivo", "Historial de servicio técnico");
-        assertThat(segunda.text()).contains("Protocolo preventivo", "Cuidado y limpieza", "Historial de servicio técnico");
+        assertThat(segunda.text()).contains("Protocolo preventivo", "Cuidados del equipo", "Limpieza cotidiana",
+                "Historial de servicio técnico");
         assertThat(segunda.select("ol.hv-lista > li")).hasSize(3);
         assertThat(segunda.selectFirst("ol.hv-lista > li").text())
                 .isEqualTo("Paso 1. Qué se hace en el paso 1 Para este equipo: Alcohol isopropílico");

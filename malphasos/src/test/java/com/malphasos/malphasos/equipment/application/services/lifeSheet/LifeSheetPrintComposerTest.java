@@ -27,7 +27,9 @@ class LifeSheetPrintComposerTest {
         assertThat(hoja.estado().actual()).isEqualTo("Operativo con restricciones");
         assertThat(hoja.estado().ultimoServicio()).isEqualTo("04 oct 2026");
         assertThat(hoja.estado().intervenciones()).isEqualTo(2);
-        assertThat(hoja.estado().riesgo()).isEqualTo("Clase IIa");
+        // El UUID donde estaba el riesgo, que bajó a la identificación (2026-12-05).
+        assertThat(hoja.estado().uuid()).isEqualTo("INT-7");
+        assertThat(hoja.identificacion().riesgo()).isEqualTo("Clase IIa");
     }
 
     @Test
@@ -64,20 +66,22 @@ class LifeSheetPrintComposerTest {
     void rayasYPesos() {
         LifeSheetPrint hoja = new UnaHojaDeVida().impresa();
 
-        assertThat(hoja.identificacion().placaYCodigo()).isEqualTo("— · INT-7");
+        assertThat(hoja.identificacion().placaYUuid()).isEqualTo("— · INT-7");
         assertThat(hoja.notaDeCompra())
                 .startsWith("Fabricante Kern & Sohn · Alemania · Proveedor Proveedor Ejemplo · Compra 05 mar 2024")
                 .contains("1.250.000")
                 .doesNotContain(",00");
-        assertThat(hoja.caracteristicas().corriente()).isEqualTo("0,1 A");
-        assertThat(hoja.caracteristicas().voltaje()).isEqualTo("110 V");
+        // De dos en dos, como los pidió el usuario el 2026-12-05.
+        assertThat(hoja.caracteristicas().voltajeYCorriente()).isEqualTo("110 V · 0,1 A");
+        assertThat(hoja.caracteristicas().potenciaYFrecuencia()).isEqualTo("20 W · 60 Hz");
     }
 
     @Test
     @DisplayName("un voltaje con decimales se escribe con coma y sin ceros de sobra: 1,5 V")
     void voltajeConDecimales() {
         // V57: el termometro a pila de los informes de la aplicacion anterior quedaba en «1 V».
-        assertThat(new UnaHojaDeVida().conVoltaje("1.50").impresa().caracteristicas().voltaje()).isEqualTo("1,5 V");
+        assertThat(new UnaHojaDeVida().conVoltaje("1.50").impresa().caracteristicas().voltajeYCorriente())
+                .startsWith("1,5 V ·");
     }
 
     @Test

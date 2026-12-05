@@ -3524,3 +3524,10 @@ adicional a la columna oscura. Rango, resolución, el próximo servicio, «Verif
 [[hoja-de-ruta-producto]].
 
 **1099** pruebas en el frontend, cero fallos; el backend no cambió.
+
+## [2026-12-05] ingest | La hoja de vida impresa, retocada
+
+Pedido por el usuario sobre la plantilla actual, en un artifact: el UUID en la fila de estado, el cliente a la
+izquierda y el equipo a la derecha con su riesgo y su área, «Definición y uso», las características de dos en
+dos, los cuidados y la limpieza aparte y la empresa del encabezado en una línea. Y el historial separa con «·» y
+no con «Además:». Tocada [[decisiones-tecnicas-malphasos]].
