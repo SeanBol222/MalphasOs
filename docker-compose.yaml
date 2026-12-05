@@ -133,6 +133,9 @@ services:
       # El PDF del informe lo convierte Gotenberg, por la red interna; y el QR de cada informe lleva a su
       # version digital, en la direccion publica del frontend.
       GOTENBERG_URL: http://gotenberg:3000
+      # Los PDF de los informes cerrados, guardados para no convertirlos cada vez (2026-12-05). Son
+      # regenerables: el volumen no entra en el respaldo, y si se borra se vuelven a convertir.
+      APP_PDF_STORE_DIR: /var/lib/malphasos/informes
       APP_FRONTEND_URL: ${APP_FRONTEND_URL:-http://localhost:5173}
       # Desde que dia una orden ejecutada espera aprobacion: en desarrollo, el dia que entro V54. Lo
       # ejecutado antes -el historial cargado- no la espera. Ver ApprovalStart.
@@ -141,6 +144,7 @@ services:
       MALPHASOS_CONFIG_DIR: /app/config
     volumes:
       - ./config:/app/config:ro
+      - malphasos-informes:/var/lib/malphasos/informes
     ports:
       - "${APP_HOST_PORT}:8081"
     depends_on:
@@ -220,6 +224,8 @@ services:
 volumes:
   malphasos-postgres-data:
     name: malphasos-postgres-data
+  malphasos-informes:
+    name: malphasos-informes
 
 networks:
   malphasos-network:

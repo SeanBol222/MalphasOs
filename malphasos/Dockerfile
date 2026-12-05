@@ -28,6 +28,9 @@ FROM eclipse-temurin:21-jre-alpine
 # La aplicacion no necesita privilegios de root. Si alguien lograra ejecutar codigo
 # dentro del contenedor, lo haria como un usuario sin permisos.
 RUN addgroup -S malphasos && adduser -S -G malphasos malphasos
+# Donde se guardan los PDF de los informes cerrados (2026-12-05): un volumen con nombre se crea con el dueno
+# de la carpeta de la imagen, asi que tiene que existir aqui y ser del usuario de la aplicacion.
+RUN mkdir -p /var/lib/malphasos/informes && chown malphasos:malphasos /var/lib/malphasos/informes
 
 WORKDIR /app
 COPY --from=build --chown=malphasos:malphasos /build/target/*.jar app.jar
