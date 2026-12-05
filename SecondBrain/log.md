@@ -3499,3 +3499,11 @@ deja 2 conversiones y 410 ms por informe, contra 710. La hoja de vida no cambia.
 Pedido por el usuario, tercera de cuatro mejoras de los PDF. El ZIP compone en una transacción de solo lectura y
 convierte después, uno a uno por defecto: el servidor en línea tiene dos vCPU, y medido con Gotenberg limitado a dos
 CPU, convertir en paralelo es más lento. Con doce núcleos y dos hilos, una orden de 33 informes baja de 12,3 s a 8,2. Tocada [[decisiones-tecnicas-malphasos]].
+
+## [2026-12-05] ingest | El PDF de un informe cerrado se convierte una vez
+
+Pedido por el usuario, cuarta de cuatro mejoras de los PDF. El PDF de un informe cerrado se guarda en disco con la
+huella de su HTML, se genera al cerrar y los históricos al pedirlos: el ZIP de una orden de 30 informes pasa de 13,6
+s a 0,5 la segunda vez. El cierre vuelve a tener un consumidor de evento, el primero desde `V52`, y se corrigió
+donde el wiki decía que no había ninguno. Tocadas [[decisiones-tecnicas-malphasos]] y [[hoja-de-vida]], más
+`CONVENCIONES.md` y `DESPLIEGUE.md`.

@@ -767,7 +767,9 @@ se tenga que preocupar». Se le propuso antes un puerto de carga por módulo, co
 la regla normal que relaja, y eligió esto sabiendo el precio: **`rehydrate` no valida**, porque existe para
 leer de la base, así que lo que no cubren el esquema, `dataload` o las restricciones de la base solo lo
 garantiza el conversor; y si mañana cambia una regla de un módulo, `dataload` no se entera solo. No se
-salta ninguna reacción: **ningún evento de dominio tiene consumidor** desde `V52`.
+salta ninguna reacción: **ningún evento de dominio tiene consumidor** desde `V52`. (**Corregido el 2026-12-05**:
+desde ese día el cierre de un reporte lo escucha `ReportPdfOnFinishListener`, que guarda su PDF. Los reportes
+cargados no lo disparan, y no hace falta: su PDF se guarda la primera vez que alguien lo pide.)
 
 **Los reportes cargados salen tardíos**: `freezeClosedWithoutDocument()` los marca, y la pantalla del
 reporte dice que su informe se congeló después de cerrarse, con los datos del día de la carga. Es
@@ -1684,3 +1686,36 @@ durante todo el ZIP. Con más núcleos se sube a dos con la propiedad. Para ir m
 hilos: sirve no convertir, guardando el PDF de los informes cerrados. Tres pruebas del servicio fijan la conversión simultánea, que ninguna ocurra con la transacción abierta y
 el error sin envolver; las tres mutaciones —en serie, dentro de la transacción y sin desenvolver— mueren cada una en
 la suya.
+
+## El PDF de un informe cerrado se convierte una vez (2026-12-05)
+
+Pedido por el usuario como la cuarta de las cuatro mejoras de los PDF, y la que más gana en el servidor en línea:
+con dos vCPU, una conversión ocupa los dos núcleos, y el ZIP de una orden convertía cada informe **cada vez** que
+alguien lo bajaba. Ahora el PDF de un informe cerrado se guarda y se entrega sin convertir. Medido con una orden real
+de 30 informes y Gotenberg limitado a dos CPU: el ZIP tarda **13,6 s** la primera vez y **0,5 s** las siguientes,
+que es lo que cuestan el resumen y el cronograma, que no se guardan.
+
+**Dos decisiones del usuario.** **En disco, no en la base**: un volumen, `malphasos-informes`, fuera del respaldo
+diario, porque son regenerables y en la base engordarían cada respaldo hasta en unos 2 GB —7526 informes de unos
+300 KB—. Y **se generan al cerrar**, en segundo plano, y **los históricos al pedirlos**: no se convirtieron los
+7526 de una vez.
+
+**No hay reglas de cuándo regenerar: hay una huella.** Un informe cerrado no cambia, pero su PDF sí: la firma de
+quien recibe llega después del cierre, la aprobación de la orden también, y una versión nueva puede cambiar la
+plantilla. Enumerar esas causas a mano es como se cuela un PDF viejo. `StoredReportPdfAdapter` —el `ReportPdfPort`
+principal, que envuelve al de Gotenberg— guarda cada PDF con el SHA-256 del **HTML que se mandaría a Gotenberg**,
+que lleva dentro la plantilla, las fuentes, el logo, las firmas y cada dato; componerlo cuesta milisegundos. Si la
+huella no coincide, se convierte y se reemplaza. Lo que cambia el PDF sin cambiar el HTML —la versión de Gotenberg,
+cómo `ClosingAtBottom` baja las firmas— va en una constante, `VERSION`, que **hay que cambiar a mano** cuando eso
+cambie. Un borrador se convierte siempre. Se comprobó con informes reales que la huella no varía entre peticiones:
+sin eso, no se guardaría nunca nada.
+
+`ReportPdfFileStore` escribe `<id>.<huella>.pdf` con un movimiento atómico y borra las huellas viejas del mismo
+informe; lo que no lee es que no está y lo que no escribe queda sin guardar, con un aviso, porque nada de esto es
+un error para quien pide el PDF. **Y el cierre vuelve a tener un consumidor**, el primero desde `V52`:
+`ReportPdfOnFinishListener`, después del commit y en el ejecutor de las conversiones; si Gotenberg no responde,
+avisa y el PDF se convertirá al pedirlo. Se apaga con `app.pdf.generate-on-finish`, y las pruebas lo apagan.
+
+Nueve pruebas y cinco mutaciones —no guardar, guardar los borradores, no borrar los viejos, una huella que no mira
+el HTML y convertir en el hilo de quien cierra—, que mueren todas. **La hoja de vida no se guarda**: cambia con cada
+reporte que se cierra, y queda para otra vez si hace falta.

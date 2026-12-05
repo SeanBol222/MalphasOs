@@ -25,7 +25,8 @@ informes y las hojas de vida, y **el respaldo diario**. Swagger y pgAdmin no exi
 
 - **Linux con Docker** 24 o posterior, con el plugin `docker compose`.
 - **4 GB de memoria** como mínimo: Keycloak, el backend y el Chromium de Gotenberg son lo que más pesa.
-- **Unos 5 GB de disco** para las imágenes, más lo que ocupen los datos y sus respaldos.
+- **Unos 5 GB de disco** para las imágenes, más lo que ocupen los datos y sus respaldos, y hasta unos 2 GB
+  para los PDF guardados de los informes cerrados —ver «Respaldos»—.
 - **Un dominio** con un registro DNS que apunte a la IP del servidor.
 - **Caddy, corriendo en Docker, con una red externa** a la que se unen las aplicaciones que publica —`web`
   en el servidor de hoy—. Si se llama de otra forma, se pone en `MALPHASOS_PROXY_NETWORK`. Si no existe:
@@ -181,6 +182,13 @@ docker compose -f docker-compose.prod.yaml --env-file .env.prod exec respaldo re
 > ⚠️ **Los respaldos quedan en el mismo servidor.** Eso protege de un error —un borrado, una
 > actualización que sale mal—, no de perder el disco o el servidor. **Copiarlos fuera de él es
 > responsabilidad de quien despliega**, por ejemplo con `rsync` o `rclone` programado.
+
+**Los PDF de los informes cerrados no entran en el respaldo, a propósito.** Desde el 2026-12-05 se guardan
+en el volumen `malphasos-informes` para no convertirlos cada vez que alguien los baja, y son regenerables:
+cada uno lleva la huella de lo que dice, y si falta o ya no coincide —una firma que llegó después, una
+versión nueva de la plantilla— se vuelve a convertir al pedirlo. Tras restaurar un respaldo no hay que
+hacer nada con ellos, y si el disco aprieta se puede vaciar el volumen sin perder nada más que tiempo de
+conversión.
 
 ## Restaurar
 
