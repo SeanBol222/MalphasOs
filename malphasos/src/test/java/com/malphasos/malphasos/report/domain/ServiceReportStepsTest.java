@@ -198,11 +198,11 @@ class ServiceReportStepsTest {
 
         // Ya no enumera los pasos: el protocolo entero llenaba la columna. El detalle está en el reporte.
         assertThat(reporte.descripcionDelServicio())
-                .isEqualTo("Mantenimiento preventivo bajo protocolo. Además: Cambio de fusible");
+                .isEqualTo("Mantenimiento preventivo bajo protocolo · Cambio de fusible");
     }
 
     @Test
-    @DisplayName("sin ningún paso hecho no dice «bajo protocolo», y sin texto escrito no dice «Además»")
+    @DisplayName("sin ningún paso hecho no dice «bajo protocolo», y sin texto escrito no lleva nada detrás")
     void lineaSinPasosHechos() {
         Protocolo bateria = Protocolo.de(1, "Batería");
         ServiceReport reporte = conPasos(bateria);
@@ -211,7 +211,7 @@ class ServiceReportStepsTest {
 
         reporte.finish(conTextos(bateria));
 
-        assertThat(reporte.descripcionDelServicio()).isEqualTo("Mantenimiento preventivo.");
+        assertThat(reporte.descripcionDelServicio()).isEqualTo("Mantenimiento preventivo");
     }
 
     @Test

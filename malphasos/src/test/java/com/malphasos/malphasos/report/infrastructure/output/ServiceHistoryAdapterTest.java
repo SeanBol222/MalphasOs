@@ -115,7 +115,7 @@ class ServiceHistoryAdapterTest {
         assertThat(linea.fechaServicio()).isEqualTo(MARZO);
         assertThat(linea.responsable()).isEqualTo("Ana Pérez");
         // El tipo de servicio sale del documento: aquí, una calibración (2026-12-03).
-        assertThat(linea.descripcion()).isEqualTo("Calibración bajo protocolo. Además: Cambio de pila");
+        assertThat(linea.descripcion()).isEqualTo("Calibración bajo protocolo · Cambio de pila");
     }
 
     @Test
@@ -135,6 +135,6 @@ class ServiceHistoryAdapterTest {
         when(serviceReportPersistencePort.findByEquipment(EQUIPO)).thenReturn(List.of(reporte));
 
         assertThat(adapter.historyOf(EQUIPO).getFirst().descripcion())
-                .isEqualTo("Mantenimiento preventivo y verificación metrológica bajo protocolo. Repuestos: Pila 9 V.");
+                .isEqualTo("Mantenimiento preventivo y verificación metrológica bajo protocolo · Repuestos: Pila 9 V");
     }
 }

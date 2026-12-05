@@ -235,7 +235,7 @@ class InterventionRecordingIntegrationTest {
         // Desde V17, tambien que se hizo: los procedimientos, y no la falla ni el diagnostico; desde el
         // 2026-12-03, detras del tipo de servicio. La orden de este contexto no tiene ingeniero, de modo que el
         // responsable queda vacio.
-        assertThat(historial.getFirst().descripcion()).isEqualTo("Mantenimiento correctivo. Además: Se cambio la fuente");
+        assertThat(historial.getFirst().descripcion()).isEqualTo("Mantenimiento correctivo · Se cambio la fuente");
         assertThat(historial.getFirst().responsable()).isNull();
     }
 
