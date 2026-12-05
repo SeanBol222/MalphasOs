@@ -1759,3 +1759,32 @@ dirá `cierreSoloEnDosConversiones`, que cuenta las conversiones de seis hojas c
 mutaciones —sin estimación, sin el salto, sin los 15, recortes que cuentan, sin mirar la cabecera, el umbral con
 `<=` y la del borde de la fila— mueren todas menos la última, que es **equivalente**: contar o no una fila de 44 px
 justos da la misma bajada por los dos caminos, y por eso se quitó.
+
+## La hoja de vida como ficha, y el PDF detrás de «Ver documento» (2026-12-05)
+
+Pedido por el usuario sobre una maqueta que aprobó y fue retocando: al abrir la hoja de vida de un equipo ya no
+aparece el PDF, sino una **ficha con el diseño del reporte**. Arriba, «Dónde se encuentra» —cliente, sede con su
+ciudad, área, supervisor y riesgo—, de solo lectura como «De la orden». A la izquierda, cuatro bloques numerados:
+**identificación del equipo** —con «Placa · UUID», «Fabricante · País de origen», la fecha de compra y
+«Definición y uso»—, **características técnicas** —voltaje con corriente y potencia con frecuencia—, **protocolo
+preventivo y cuidado** —los cuidados del equipo uno por renglón y la limpieza cotidiana aparte— y el **historial**,
+con el informe de cada reporte enlazado y lo de otras empresas marcado. A la derecha, en tinta como «Para cerrar
+el reporte»: el **estado del equipo** —el resultado del último servicio, su fecha, cuántos hubo y el UUID—,
+**«Ver documento»**, **la foto** y **la historia adicional**.
+
+**El PDF vive en su página**, `equipos/:id/hoja-de-vida/documento` —`DocumentoHojaDeVida`—, como el informe
+técnico de un reporte. **La ficha no convierte nada**: pide la hoja como datos (`GET /life-sheet`), que ya
+existía y que hasta ese día la pantalla usaba solo para sacar la foto. Abrir la hoja de vida pasó de esperar a
+Gotenberg a esperar una consulta.
+
+Tres piezas: la ficha (`HojaDeVida`, con su plantilla aparte), **`FotoDelEquipo`** —la foto salió de la
+pantalla a su componente, con su lógica intacta, y al arrastrar una foto encima el bloque se aclara y dice
+«Suelte la foto aquí», pedido por el usuario— y **`HistorialExterno`**, en la columna, con el tipo como lista
+que se despliega y «Estado operativo del equipo» en una cuadrícula de dos por dos. Quien solo lee ve la foto sin
+botones; antes no la veía fuera del PDF.
+
+**Lo que la maqueta tenía y el servidor no da se dejó fuera**, decidido por el usuario —nada sale en pantalla
+sin un dato detrás—, con la anotación en [[hoja-de-ruta-producto]]: rango, resolución, el próximo servicio, el
+tipo «Verificación metrológica» y el texto libre de «Otro». Cinco mutaciones —el último servicio tomado del
+final, el protocolo sin ordenar, el informe enlazado sin `report.read`, soltar una foto sin permiso y el aviso
+que se quita al pasar sobre lo de dentro— mueren todas.

@@ -4,7 +4,7 @@ description: Que falta por construir en MalphasOS -backend y frontend- ordenado 
 tags: [malphasos, planificacion, hoja-de-ruta, "describe:malphasos"]
 source: Documentation/IEEE830/IEEE830.tex apartado 3.2 y Documentation/wiki/ (28 notas), contrastados contra malphasos/
 estado: estable
-updated: 2026-12-03
+updated: 2026-12-05
 ---
 
 # Hoja de ruta del producto
@@ -716,6 +716,26 @@ el 2026-11-19 al revisar el esquema por demasiado acoplado. Ver [[esquema-bd-mal
 **Lo que el ensayo de `V60` dejó para el usuario**: con los certificados de hoy, **28** tipos tendrían un solo
 patrón vigente, **10** varios y **5** ninguno —cuatro con el certificado vencido y la báscula de mesa tipo
 reloj, que nunca se midió—. Probablemente faltan certificados renovados que el sistema anterior no registró.
+
+## La hoja de vida como ficha (2026-12-05)
+
+Pedido por el usuario sobre una maqueta que aprobó: la pantalla de la hoja de vida deja de ser el PDF y pasa a
+ser una ficha con el diseño del reporte —«Dónde se encuentra» arriba, cuatro bloques numerados, una columna
+oscura con el estado, la foto y la historia adicional— y el PDF se abre con «Ver documento», en
+`equipos/:id/hoja-de-vida/documento`. **El frontend se construyó primero**, en `feat/life-sheet-screen`, con
+lo que el servidor ya daba. Ver [[decisiones-tecnicas-malphasos]].
+
+**Pendiente en el backend**, decidido por el usuario: la maqueta tenía cinco cosas que el servidor no da, y se
+dejaron fuera de la pantalla hasta tenerlas, con la anotación de que hay que hacerlas.
+
+| Pendiente | Qué hace falta |
+|---|---|
+| **Rango** y **resolución** en «Características técnicas» | Decidir si son del modelo —un rango por equipo— o de cada verificación del tipo —uno por magnitud, como la unidad y la tolerancia—; migración y artifact del esquema |
+| **Próximo servicio** en «Estado del equipo» | Calcularlo en el servidor: la hoja de vida no lo trae, aunque el cronograma de la orden ya sabe hacerlo con su periodicidad |
+| **«Verificación metrológica»** como tipo de la historia adicional | Añadir el valor al tipo de servicio de las intervenciones externas, que hoy acepta Preventivo, Correctivo, Calibración y Otro |
+| **El texto de «Otro»** en la historia adicional | Una columna para escribir qué fue; aparece un campo al elegir «Otro» |
+
+Cuando entren, cada una vuelve a la ficha donde la ponía la maqueta.
 
 ## El orden propuesto
 

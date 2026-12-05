@@ -36,90 +36,110 @@ const ETIQUETA_DE_RESULTADO: Record<string, string> = Object.fromEntries(
  * resultado y el certificado opcionales, sin adjunto. Lo anotan ingenieros, administradores y el supervisor
  * del cliente, que a veces es quien contrata la calibración; el servidor limita al supervisor a sus equipos.
  * Una mal anotada se retira y se anota otra: no se edita.
+ *
+ * <p>Desde el 2026-12-05 vive en la columna oscura de la ficha de la hoja de vida: el tipo es una lista que se
+ * despliega y el estado en que quedó el equipo, una cuadrícula de dos por dos.
  */
 @Component({
   selector: 'app-historial-externo',
   imports: [ReactiveFormsModule],
   template: `
-    <section class="superficie mt-3" aria-labelledby="hv-externas" data-historial-externo>
-      <div class="flex flex-wrap items-center gap-2">
-        <div class="min-w-0 flex-[1_1_18rem]">
-          <h3 id="hv-externas" class="font-bold">Historia adicional</h3>
-          <p class="text-sm text-neutral-700">
-            Mantenimientos, calibraciones y demás que no hizo esta empresa. Entran en el historial
-            de la hoja de vida por su fecha.
-          </p>
-        </div>
-        @if (!abierto()) {
-          <button
-            class="boton-primario ml-auto min-h-tactil"
-            type="button"
-            data-anadir
-            (click)="abrir()"
+    <section
+      class="border-t border-neutral-800 pt-2.5"
+      aria-labelledby="hv-externas"
+      data-historial-externo
+    >
+      <h3 id="hv-externas" class="text-xs font-bold tracking-[0.14em] text-accent-400 uppercase">
+        Historia adicional
+      </h3>
+      <p class="mt-1 text-sm text-neutral-300">
+        Mantenimientos, calibraciones y demás que no hizo esta empresa. Entran en el historial de la
+        hoja de vida por su fecha.
+      </p>
+
+      @if (!abierto()) {
+        <button
+          class="mt-1.5 flex min-h-tactil w-full items-center justify-center gap-1 border border-paper font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          type="button"
+          data-anadir
+          (click)="abrir()"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
           >
-            Añadir al historial
-          </button>
-        }
-      </div>
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          Agregar al historial
+        </button>
+      }
 
       @if (abierto()) {
-        <form class="mt-2 max-w-[720px]" [formGroup]="formulario" (ngSubmit)="guardar()">
-          <p class="text-sm text-neutral-700">Los campos con * son obligatorios.</p>
+        <form
+          class="mt-2 flex flex-col gap-2 border border-neutral-600 bg-brand-black p-2"
+          [formGroup]="formulario"
+          (ngSubmit)="guardar()"
+        >
+          <p class="text-sm text-neutral-400">Los campos con * son obligatorios.</p>
 
-          <label class="mt-1.5 block font-semibold" for="externa-fecha"
-            >Fecha en que se hizo *</label
-          >
-          <input
-            id="externa-fecha"
-            class="campo mt-0.5 min-h-tactil"
-            type="date"
-            aria-required="true"
-            [max]="hoy()"
-            formControlName="realizada"
-          />
+          <div class="flex flex-col gap-0.5">
+            <label class="font-semibold" for="externa-fecha">Fecha en que se hizo *</label>
+            <input
+              id="externa-fecha"
+              [class]="campo"
+              type="date"
+              aria-required="true"
+              [max]="hoy()"
+              formControlName="realizada"
+            />
+          </div>
 
-          <fieldset class="mt-2">
-            <legend class="font-semibold">Tipo de servicio *</legend>
-            <div class="mt-0.5 flex flex-wrap gap-1">
+          <div class="flex flex-col gap-0.5">
+            <label class="font-semibold" for="externa-tipo">Tipo de servicio *</label>
+            <select
+              id="externa-tipo"
+              [class]="campo"
+              aria-required="true"
+              formControlName="tipoServicio"
+            >
+              <option value="">Elija el tipo…</option>
               @for (tipo of TIPOS; track tipo.valor) {
-                <label [class]="recuadro">
-                  <input
-                    class="sr-only"
-                    type="radio"
-                    formControlName="tipoServicio"
-                    [value]="tipo.valor"
-                    [attr.data-tipo]="tipo.valor"
-                  />
-                  {{ tipo.etiqueta }}
-                </label>
+                <option [value]="tipo.valor">{{ tipo.etiqueta }}</option>
               }
-            </div>
-          </fieldset>
+            </select>
+          </div>
 
-          <label class="mt-2 block font-semibold" for="externa-descripcion">Qué se hizo *</label>
-          <textarea
-            id="externa-descripcion"
-            class="campo mt-0.5 w-full"
-            rows="3"
-            maxlength="500"
-            aria-required="true"
-            formControlName="descripcion"
-          ></textarea>
+          <div class="flex flex-col gap-0.5">
+            <label class="font-semibold" for="externa-descripcion">Qué se hizo *</label>
+            <textarea
+              id="externa-descripcion"
+              [class]="campo + ' py-1'"
+              rows="3"
+              maxlength="500"
+              aria-required="true"
+              formControlName="descripcion"
+            ></textarea>
+          </div>
 
-          <label class="mt-2 block font-semibold" for="externa-empresa"
-            >Empresa que lo hizo *</label
-          >
-          <input
-            id="externa-empresa"
-            class="campo mt-0.5 min-h-tactil w-full"
-            maxlength="120"
-            aria-required="true"
-            formControlName="empresa"
-          />
+          <div class="flex flex-col gap-0.5">
+            <label class="font-semibold" for="externa-empresa">Empresa que lo hizo *</label>
+            <input
+              id="externa-empresa"
+              [class]="campo"
+              maxlength="120"
+              aria-required="true"
+              formControlName="empresa"
+            />
+          </div>
 
-          <fieldset class="mt-2">
-            <legend class="font-semibold">Cómo quedó el equipo</legend>
-            <div class="mt-0.5 flex flex-wrap gap-1">
+          <fieldset>
+            <legend class="font-semibold">Estado operativo del equipo</legend>
+            <div class="mt-0.5 grid grid-cols-2 gap-1">
               @for (resultado of RESULTADOS; track resultado.valor) {
                 <label [class]="recuadro">
                   <input
@@ -134,34 +154,40 @@ const ETIQUETA_DE_RESULTADO: Record<string, string> = Object.fromEntries(
             </div>
           </fieldset>
 
-          <label class="mt-2 block font-semibold" for="externa-documento"
-            >N.º del certificado o informe</label
-          >
-          <input
-            id="externa-documento"
-            class="campo mt-0.5 min-h-tactil w-full max-w-[20rem]"
-            maxlength="80"
-            formControlName="documento"
-          />
+          <div class="flex flex-col gap-0.5">
+            <label class="font-semibold" for="externa-documento"
+              >N.º del certificado o informe</label
+            >
+            <input
+              id="externa-documento"
+              [class]="campo"
+              maxlength="80"
+              formControlName="documento"
+            />
+          </div>
 
           @if (intentado() && falta()) {
-            <p class="mt-2 font-semibold text-accent-700" role="alert">{{ falta() }}</p>
+            <p class="font-semibold text-accent-400" role="alert">{{ falta() }}</p>
           }
           @if (anotar.error(); as fallo) {
-            <p class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">
+            <p class="border-l-2 border-accent bg-ink p-1.5" role="alert">
               {{ mensaje(fallo) }}
             </p>
           }
 
-          <div class="mt-2 flex flex-wrap gap-1.5">
+          <div class="grid grid-cols-2 gap-1">
             <button
-              class="boton-primario min-h-tactil"
+              class="min-h-tactil bg-accent-700 font-bold text-white hover:bg-accent-800 disabled:bg-neutral-700"
               type="submit"
               [disabled]="anotar.isPending()"
             >
               {{ anotar.isPending() ? 'Guardando…' : 'Guardar' }}
             </button>
-            <button class="boton-secundario min-h-tactil" type="button" (click)="cerrar()">
+            <button
+              class="min-h-tactil border border-paper font-semibold"
+              type="button"
+              (click)="cerrar()"
+            >
               Cancelar
             </button>
           </div>
@@ -170,29 +196,29 @@ const ETIQUETA_DE_RESULTADO: Record<string, string> = Object.fromEntries(
 
       @if (externas.data(); as lista) {
         @if (lista.length) {
-          <ul class="mt-2 border-t border-neutral-300">
+          <ul class="mt-2 border-t border-neutral-800">
             @for (externa of lista; track externa.id) {
               <li
-                class="flex flex-wrap items-start gap-2 border-b border-neutral-200 py-1.5"
+                class="flex items-start gap-1.5 border-b border-neutral-800 py-1.5"
                 [attr.data-externa]="externa.id"
               >
-                <div class="min-w-0 flex-[1_1_18rem]">
-                  <p class="font-bold">
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm font-bold">
                     {{ fecha(externa.realizada) }} · {{ tipo(externa.tipoServicio) }} ·
                     {{ externa.empresa }}
                   </p>
                   <p class="text-sm">{{ externa.descripcion }}</p>
-                  <p class="text-sm text-neutral-700">
+                  <p class="text-sm text-neutral-400">
                     {{ resultado(externa.resultado) }}
                     @if (externa.documento) {
                       · {{ externa.documento }}
                     }
                   </p>
                 </div>
-                <div class="ml-auto flex flex-wrap justify-end gap-1">
+                <div class="flex flex-wrap justify-end gap-1">
                   @if (porRetirar() === externa.id) {
                     <button
-                      class="boton-primario min-h-tactil text-sm"
+                      class="min-h-tactil bg-accent-700 px-1.5 text-sm font-bold text-white"
                       type="button"
                       [disabled]="retirar.isPending()"
                       (click)="confirmarRetiro(externa.id!)"
@@ -200,7 +226,7 @@ const ETIQUETA_DE_RESULTADO: Record<string, string> = Object.fromEntries(
                       Retirar
                     </button>
                     <button
-                      class="boton-secundario min-h-tactil text-sm"
+                      class="min-h-tactil border border-paper px-1.5 text-sm"
                       type="button"
                       (click)="porRetirar.set(null)"
                     >
@@ -221,13 +247,13 @@ const ETIQUETA_DE_RESULTADO: Record<string, string> = Object.fromEntries(
             }
           </ul>
         } @else if (!abierto()) {
-          <p class="mt-1.5 text-sm text-neutral-700" data-sin-externas>
+          <p class="mt-1.5 text-sm text-neutral-400" data-sin-externas>
             No hay nada anotado de otras empresas.
           </p>
         }
       }
       @if (retirar.error(); as fallo) {
-        <p class="mt-1.5 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">
+        <p class="mt-1.5 border-l-2 border-accent bg-brand-black p-1.5" role="alert">
           {{ mensaje(fallo) }}
         </p>
       }
@@ -240,9 +266,16 @@ export class HistorialExterno {
 
   protected readonly TIPOS = TIPOS;
   protected readonly RESULTADOS = RESULTADOS;
-  /** Un recuadro entero que se pone en tinta al elegirlo, sin el circulito: como en el reporte. */
+  /**
+   * Un recuadro entero que se pone en papel al elegirlo, sin el circulito: el del reporte, en la columna
+   * oscura de la hoja de vida (2026-12-05). Los cuatro forman una cuadrícula de dos por dos.
+   */
   protected readonly recuadro =
-    'flex min-h-tactil cursor-pointer items-center border border-neutral-700 px-1.5 text-sm font-semibold has-[:checked]:border-2 has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent';
+    'flex min-h-tactil cursor-pointer items-center justify-center border border-paper px-1 text-center text-sm font-medium has-[:checked]:bg-paper has-[:checked]:font-extrabold has-[:checked]:text-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent';
+
+  /** Un campo sobre la tinta: la fecha y la lista se pintan oscuras con {@code color-scheme}. */
+  protected readonly campo =
+    'min-h-tactil w-full border border-neutral-500 bg-ink px-1 text-paper [color-scheme:dark] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
   private readonly api = inject(EquipoApi);
   private readonly ahora = inject(HOY);

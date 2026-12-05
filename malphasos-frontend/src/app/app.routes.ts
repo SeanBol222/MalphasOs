@@ -168,6 +168,16 @@ export const routes: Routes = [
         canActivate: [requiereAutoridad('person.read')],
       },
       {
+        // El PDF de la hoja de vida (2026-12-05): lo que se entrega, abierto desde la ficha con «Ver
+        // documento», como el informe técnico desde su reporte. Antes que la ficha solo por legibilidad.
+        path: 'equipos/:id/hoja-de-vida/documento',
+        loadComponent: () =>
+          import('./features/equipment/hoja-de-vida/documento-hoja-de-vida').then(
+            (m) => m.DocumentoHojaDeVida,
+          ),
+        canActivate: [requiereAutoridad('equipment.read')],
+      },
+      {
         // La hoja de vida de un equipo: las cuatro secciones de RF-22, de solo lectura. Exige
         // equipment.read porque es un documento del equipo; su historial sale de reportes cerrados,
         // pero ya compilado por el servidor.

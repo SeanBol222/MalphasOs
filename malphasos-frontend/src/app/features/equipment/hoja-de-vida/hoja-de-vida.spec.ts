@@ -1,219 +1,134 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
+import { Component, input, output } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar } from '../../../../testing/pantalla';
-import { Component, input, output } from '@angular/core';
+import { HojaDeVida as DatosDeHojaDeVida } from '../../../core/api/tipos';
 import { EncuadreDeFoto } from '../../../shared/foto/encuadre-de-foto';
 import { REDUCIR_FOTO } from '../../../shared/foto/reducir-foto';
+import { FotoDelEquipo } from './foto-del-equipo';
 import { HojaDeVida } from './hoja-de-vida';
 
 const ID = 'e1';
-const URL_PDF = `http://localhost:8081/v1/api/client-equipments/${ID}/life-sheet/pdf`;
-const PDF = new Blob(['%PDF-1.7'], { type: 'application/pdf' });
+const API = 'http://localhost:8081/v1/api/client-equipments';
+const URL_HOJA = `${API}/${ID}/life-sheet`;
+const URL_PDF = `${URL_HOJA}/pdf`;
+const URL_EXTERNAS = `${API}/${ID}/external-interventions`;
+const URL_FOTO = `${API}/${ID}/photo`;
+const FOTO = 'data:image/png;base64,iVBORw0KGgo=';
 
-/**
- * La hoja de vida como el PDF del servidor (2026-10-18). Lo que el PDF imprime lo fijan las pruebas del
- * backend —{@code LifeSheetHtmlRendererTest} y {@code LifeSheetPrintComposerTest}—, que heredaron los casos
- * de esta cuando la hoja la pintaba Angular y se imprimía desde el navegador. Aquí, que se pida, se
- * muestre, se exporte y que sus errores se expliquen.
- */
-describe('Hoja de vida', () => {
-  let fixture: ComponentFixture<HojaDeVida>;
-  let http: HttpTestingController;
-  let creadas: string[];
-  let liberadas: string[];
-  const { createObjectURL, revokeObjectURL } = URL;
+const HOJA: DatosDeHojaDeVida = {
+  identificacion: {
+    idEquipoCliente: ID,
+    numeroHojaVida: 'HV-CLI-0042',
+    cliente: 'Clínica de Ejemplo S.A.S.',
+    sede: 'Sede Norte',
+    ciudadSede: 'Bogotá',
+    areaServicio: 'Urgencias',
+    responsables: ['Laura Gómez'],
+    serie: 'SN-2041-7788',
+    numeroInventario: 'INV-00318',
+    codigoInterno: '7A3E91',
+    fechaCompra: '2019-02-12',
+    estadoActivo: true,
+    foto: FOTO,
+  },
+  fabricante: { nombre: 'Fabricante de ejemplo', pais: 'China' },
+  tecnica: {
+    tipoEquipo: 'Monitor de signos vitales',
+    marca: 'Marca de ejemplo',
+    modelo: 'MX-300',
+    registroInvima: '2019DM-0000000',
+    definicionTecnica: 'Mide y muestra en continuo los signos vitales del paciente.',
+    tecnologiaPredominante: 'Electrónica',
+    uso: 'Diagnóstico',
+    fichaTecnica: {
+      riesgo: 'IIB',
+      alimentacion: 'Red y batería',
+      voltaje: 110,
+      amperaje: 0.5,
+      potencia: 60,
+      frecuencia: 60,
+    },
+    protocoloPreventivo: [
+      { nombre: 'Prueba de alarmas', descripcion: 'Sonoras y visuales.', prioridad: 2 },
+      {
+        nombre: 'Inspección visual',
+        descripcion: 'Carcasa y cables.',
+        indicacion: 'Mirar el conector del brazalete.',
+        prioridad: 1,
+      },
+    ],
+    recomendacionesCuidado: '- No sumergir los accesorios.\n- Guardar los cables sin doblar.',
+    limpiezaCotidiana: 'Paño húmedo con el equipo apagado.',
+  },
+  servicioTecnico: [
+    {
+      origen: 'REPORTE',
+      fecha: '2026-10-14',
+      tipoServicio: 'PREVENTIVO',
+      descripcion: 'Mantenimiento preventivo. Todo conforme.',
+      responsable: 'Carla Ruiz',
+      idReporteServicio: 'r1',
+      numeroReporte: '1DC6F5',
+      resultado: 'OPERATIVO',
+    },
+    {
+      origen: 'EXTERNA',
+      fecha: '2026-03-18',
+      tipoServicio: 'CALIBRACION',
+      descripcion: 'Calibración de presión.',
+      empresaExterna: 'Proveedor de ejemplo',
+      documento: 'CERT-0412',
+      idIntervencionExterna: 'x1',
+      resultado: undefined,
+    },
+    {
+      origen: 'REPORTE',
+      fecha: '2025-10-10',
+      tipoServicio: 'PREVENTIVO',
+      descripcion: 'La batería no sostuvo la prueba.',
+      responsable: 'Andrés Mora',
+      idReporteServicio: 'r0',
+      numeroReporte: '9F21C0',
+      resultado: 'FUERA_DE_SERVICIO',
+    },
+  ],
+};
 
-  beforeEach(() => {
-    // jsdom no implementa las direcciones blob:.
-    creadas = [];
-    liberadas = [];
-    let siguiente = 0;
-    URL.createObjectURL = () => {
-      const direccion = `blob:prueba/${++siguiente}`;
-      creadas.push(direccion);
-      return direccion;
-    };
-    URL.revokeObjectURL = (direccion: string) => liberadas.push(direccion);
-
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter([]),
-        ...proveerApiSimulado(),
-        ...proveerSesionFalsa({ autoridades: ['equipment.read'] }),
-      ],
-    });
-    fixture = TestBed.createComponent(HojaDeVida);
-    fixture.componentRef.setInput('id', ID);
-    http = TestBed.inject(HttpTestingController);
-  });
-
-  afterEach(() => {
-    // En finally: si verify() lanza, el doble no se queda puesto para el archivo siguiente.
-    try {
-      http.verify();
-    } finally {
-      URL.createObjectURL = createObjectURL;
-      URL.revokeObjectURL = revokeObjectURL;
-    }
-  });
-
-  const raiz = () => fixture.nativeElement as HTMLElement;
-  const texto = () => (raiz().textContent ?? '').replace(/\s+/g, ' ').trim();
-
-  async function abrir(
-    responder: (peticion: ReturnType<HttpTestingController['expectOne']>) => void = (peticion) =>
-      peticion.flush(PDF, {
-        headers: { 'Content-Disposition': 'inline; filename="hoja-de-vida-HV-CDN-0001.pdf"' },
-      }),
-  ): Promise<void> {
-    fixture.detectChanges();
-    await asentar(fixture);
-    responder(http.expectOne(URL_PDF));
-    await asentar(fixture);
-  }
-
-  it('muestra el PDF del servidor en el visor, sin pasar por la impresión del navegador', async () => {
-    await abrir();
-
-    expect(raiz().querySelector('iframe[data-visor]')!.getAttribute('src')).toBe('blob:prueba/1');
-    expect(texto()).not.toContain('Imprimir');
-  });
-
-  it('«Exportar PDF» lo descarga con el nombre que da el servidor', async () => {
-    await abrir();
-    const exportar = raiz().querySelector('[data-exportar]')!;
-
-    expect(exportar.textContent?.trim()).toBe('Exportar PDF');
-    expect(exportar.getAttribute('href')).toBe('blob:prueba/1');
-    expect(exportar.getAttribute('download')).toBe('hoja-de-vida-HV-CDN-0001.pdf');
-  });
-
-  it('sin nombre en la respuesta, se descarga con uno que dice qué es', async () => {
-    await abrir((peticion) => peticion.flush(PDF));
-
-    expect(raiz().querySelector('[data-exportar]')!.getAttribute('download')).toBe(
-      'hoja-de-vida.pdf',
-    );
-  });
-
-  it('mientras llega, lo dice; y no ofrece exportar lo que no hay', async () => {
-    fixture.detectChanges();
-    await asentar(fixture);
-
-    expect(texto()).toContain('Preparando el PDF…');
-    expect(raiz().querySelector('[data-exportar]')).toBeNull();
-
-    http.expectOne(URL_PDF).flush(PDF);
-    await asentar(fixture);
-  });
-
-  it('enlaza los reportes del equipo y la vuelta al listado', async () => {
-    await abrir();
-
-    expect(raiz().querySelector(`a[href="/equipos/${ID}/historial"]`)?.textContent?.trim()).toBe(
-      'Ver los reportes',
-    );
-    expect(raiz().querySelector('a[href="/equipos"]')).not.toBeNull();
-  });
-
-  it('si el conversor no responde, lo dice con el mensaje del catálogo, leído del cuerpo binario', async () => {
-    // Una petición binaria recibe el error también como Blob: sin leerlo, el mensaje sería el genérico.
-    await abrir((peticion) =>
-      peticion.flush(
-        new Blob([JSON.stringify({ code: 'ERR_EQUIPMENT_020' })], { type: 'application/json' }),
-        {
-          status: 503,
-          statusText: 'Service Unavailable',
-        },
-      ),
-    );
-
-    expect(raiz().querySelector('[role="alert"]')?.textContent).toContain(
-      'No se pudo generar el PDF de la hoja de vida',
-    );
-    expect(raiz().querySelector('iframe')).toBeNull();
-    expect(raiz().querySelector('[data-exportar]')).toBeNull();
-  });
-
-  it('un equipo que no existe, o que no se ve, lo dice', async () => {
-    await abrir((peticion) =>
-      peticion.flush(
-        new Blob([JSON.stringify({ code: 'ERR_EQUIPMENT_006' })], { type: 'application/json' }),
-        {
-          status: 404,
-          statusText: 'Not Found',
-        },
-      ),
-    );
-
-    expect(raiz().querySelector('[role="alert"]')).not.toBeNull();
-    expect(raiz().querySelector('iframe')).toBeNull();
-  });
-
-  it('al salir de la pantalla libera la memoria del PDF', async () => {
-    await abrir();
-
-    fixture.destroy();
-
-    expect(liberadas).toEqual(['blob:prueba/1']);
-  });
-});
-
-/** Lo que el recorte devuelve en las pruebas: el encuadre real necesita un lienzo, que jsdom no tiene. */
-const RECORTE = new Blob(['recorte cuadrado'], { type: 'image/png' });
-
-/** El encuadre, sustituido: dice qué foto le llegó y guarda, cancela o falla a voluntad. */
+/** El encuadre, sustituido: el de verdad necesita un lienzo, que jsdom no tiene. */
 @Component({
   selector: 'app-encuadre-de-foto',
-  template: `
-    <div data-encuadre [attr.data-archivo]="archivo().name">
-      <button type="button" (click)="listo.emit(recorte)">Guardar encuadre</button>
-      <button type="button" (click)="cancelado.emit()">Cancelar encuadre</button>
-      <button type="button" (click)="fallo.emit()">Fallar encuadre</button>
-    </div>
-  `,
+  template: `<button type="button" (click)="listo.emit(recorte)">Guardar encuadre</button>`,
 })
 class EncuadreFalso {
   readonly archivo = input.required<File>();
   readonly listo = output<Blob>();
   readonly cancelado = output<void>();
   readonly fallo = output<void>();
-  protected readonly recorte = RECORTE;
+  protected readonly recorte = new Blob(['recorte'], { type: 'image/png' });
 }
 
-/** La foto del equipo (V58, 2026-11-08): se pone, se cambia y se quita desde la hoja de vida. */
-describe('Hoja de vida: la foto del equipo', () => {
-  const URL_HOJA = `http://localhost:8081/v1/api/client-equipments/${ID}/life-sheet`;
-  const URL_FOTO = `http://localhost:8081/v1/api/client-equipments/${ID}/photo`;
-  const FOTO = 'data:image/png;base64,iVBORw0KGgo=';
-  const REDUCIDA = new Blob(['png reducido'], { type: 'image/png' });
-
+/**
+ * La hoja de vida como ficha (2026-12-05): los datos de la hoja con el diseño del reporte, y el PDF detrás de
+ * «Ver documento». Lo que el PDF imprime lo prueban el backend y {@code DocumentoHojaDeVida}.
+ */
+describe('Hoja de vida', () => {
   let fixture: ComponentFixture<HojaDeVida>;
   let http: HttpTestingController;
-  let reducidas: Blob[];
-  let reducir: (archivo: Blob) => Promise<Blob>;
-  const { createObjectURL, revokeObjectURL } = URL;
 
-  function montar(autoridades: readonly string[] = ['equipment.read', 'equipment.write']): void {
-    URL.createObjectURL = () => 'blob:prueba/1';
-    URL.revokeObjectURL = () => undefined;
-    reducidas = [];
-    reducir = async (archivo) => {
-      reducidas.push(archivo);
-      return REDUCIDA;
-    };
+  function montar(autoridades: readonly string[] = ['equipment.read', 'report.read']): void {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         ...proveerApiSimulado(),
         ...proveerSesionFalsa({ autoridades }),
-        { provide: REDUCIR_FOTO, useValue: (archivo: Blob) => reducir(archivo) },
+        { provide: REDUCIR_FOTO, useValue: async (recorte: Blob) => recorte },
       ],
     });
-    TestBed.overrideComponent(HojaDeVida, {
+    TestBed.overrideComponent(FotoDelEquipo, {
       remove: { imports: [EncuadreDeFoto] },
       add: { imports: [EncuadreFalso] },
     });
@@ -222,308 +137,238 @@ describe('Hoja de vida: la foto del equipo', () => {
     http = TestBed.inject(HttpTestingController);
   }
 
-  afterEach(() => {
-    try {
-      http.verify();
-    } finally {
-      URL.createObjectURL = createObjectURL;
-      URL.revokeObjectURL = revokeObjectURL;
-    }
-  });
+  afterEach(() => http.verify());
 
   const raiz = () => fixture.nativeElement as HTMLElement;
-  const bloque = () => raiz().querySelector<HTMLElement>('[data-foto]');
-  const boton = (texto: string) =>
-    [...raiz().querySelectorAll('button')].find((b) => b.textContent?.trim() === texto);
+  const texto = (elemento: Element | null = raiz()) =>
+    (elemento?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const seccion = (id: string) => raiz().querySelector(`[aria-labelledby="${id}"]`);
+  /** El valor de un dato por su etiqueta, dentro de una sección. */
+  const dato = (id: string, etiqueta: string) => {
+    const termino = [...(seccion(id)?.querySelectorAll('dt') ?? [])].find(
+      (dt) => texto(dt) === etiqueta,
+    );
+    return termino ? texto(termino.nextElementSibling) : undefined;
+  };
 
-  /** La hoja de vida con la foto que diga, y su PDF. */
-  async function responderHoja(foto: string | null): Promise<void> {
-    await asentar(fixture);
-    for (const peticion of http.match(URL_HOJA)) {
-      peticion.flush({ identificacion: { foto } });
-    }
-    for (const peticion of http.match(URL_PDF)) {
-      peticion.flush(PDF);
-    }
-    await asentar(fixture);
-  }
-
-  async function abrir(foto: string | null = null): Promise<void> {
+  async function abrir(hoja: DatosDeHojaDeVida = HOJA): Promise<void> {
     fixture.detectChanges();
-    await responderHoja(foto);
-  }
-
-  const encuadre = () => raiz().querySelector<HTMLElement>('[data-encuadre]');
-
-  /** Guarda el encuadre abierto: lo que se sube es su recorte. */
-  async function guardarEncuadre(): Promise<void> {
-    boton('Guardar encuadre')!.click();
+    await asentar(fixture);
+    http.expectOne(URL_HOJA).flush(hoja);
     await asentar(fixture);
   }
 
-  async function elegir(archivo: File): Promise<void> {
+  it('pide la hoja de vida como datos, y no el PDF: ese se abre con «Ver documento»', async () => {
+    montar();
+    await abrir();
+
+    http.expectNone(URL_PDF);
+    const documento = raiz().querySelector('a[data-ver-documento]')!;
+    expect(texto(documento)).toBe('Ver documento');
+    expect(documento.getAttribute('href')).toBe(`/equipos/${ID}/hoja-de-vida/documento`);
+  });
+
+  it('mientras llega, lo dice', async () => {
+    montar();
+    fixture.detectChanges();
+    await asentar(fixture);
+
+    expect(texto()).toContain('Cargando la hoja de vida…');
+
+    http.expectOne(URL_HOJA).flush(HOJA);
+    await asentar(fixture);
+  });
+
+  it('un equipo que no existe, o que no se ve, lo dice', async () => {
+    montar();
+    fixture.detectChanges();
+    await asentar(fixture);
+    http
+      .expectOne(URL_HOJA)
+      .flush({ code: 'ERR_EQUIPMENT_006' }, { status: 404, statusText: 'Not Found' });
+    await asentar(fixture);
+
+    expect(raiz().querySelector('[role="alert"]')).not.toBeNull();
+    expect(raiz().querySelector('[data-ver-documento]')).toBeNull();
+  });
+
+  it('la cabecera dice el número de la hoja y el tipo, y enlaza los equipos y los reportes', async () => {
+    montar();
+    await abrir();
+
+    expect(texto(raiz().querySelector('[data-numero]'))).toBe('N.º HV-CLI-0042');
+    expect(texto(raiz().querySelector('h1'))).toBe('Hoja de vida de Monitor de signos vitales');
+    expect(raiz().querySelector('a[href="/equipos"]')).not.toBeNull();
+    expect(texto(raiz().querySelector(`a[href="/equipos/${ID}/historial"]`))).toBe(
+      'Ver los reportes',
+    );
+  });
+
+  it('sin report.read no enlaza los reportes, ni los del historial', async () => {
+    montar(['equipment.read']);
+    await abrir();
+
+    expect(raiz().querySelector(`a[href="/equipos/${ID}/historial"]`)).toBeNull();
+    expect(raiz().querySelector('a[href^="/reportes/"]')).toBeNull();
+    expect(texto(seccion('hv-historial'))).toContain('Carla Ruiz · Informe 1DC6F5');
+  });
+
+  it('«Dónde se encuentra»: cliente, sede con su ciudad, área, supervisor y riesgo', async () => {
+    montar();
+    await abrir();
+
+    expect(dato('donde-se-encuentra', 'Cliente')).toBe('Clínica de Ejemplo S.A.S.');
+    expect(dato('donde-se-encuentra', 'Sede')).toBe('Sede Norte · Bogotá');
+    expect(dato('donde-se-encuentra', 'Área')).toBe('Urgencias');
+    expect(dato('donde-se-encuentra', 'Supervisor')).toBe('Laura Gómez');
+    expect(dato('donde-se-encuentra', 'Riesgo')).toBe('IIb');
+  });
+
+  it('la identificación del equipo, con su placa y su UUID, el fabricante con su país y la fecha de compra', async () => {
+    montar();
+    await abrir();
+
+    expect(dato('hv-identificacion', 'Marca · Modelo')).toBe('Marca de ejemplo · MX-300');
+    expect(dato('hv-identificacion', 'Placa · UUID')).toBe('INV-00318 · 7A3E91');
+    expect(dato('hv-identificacion', 'Fabricante · País de origen')).toBe(
+      'Fabricante de ejemplo · China',
+    );
+    expect(dato('hv-identificacion', 'Fecha de compra')).toBe('12 feb 2019');
+    expect(texto(raiz().querySelector('[data-definicion]'))).toBe(
+      'Definición y uso. Mide y muestra en continuo los signos vitales del paciente.',
+    );
+  });
+
+  it('lo que no tiene sale con una raya, y sin definición no hay párrafo', async () => {
+    montar();
+    await abrir({
+      identificacion: { idEquipoCliente: ID, estadoActivo: true },
+      tecnica: { tipoEquipo: 'Balanza' },
+      servicioTecnico: [],
+    });
+
+    expect(dato('hv-identificacion', 'Serie')).toBe('—');
+    expect(dato('hv-identificacion', 'Placa · UUID')).toBe('—');
+    expect(dato('hv-identificacion', 'Fecha de compra')).toBe('—');
+    expect(dato('hv-tecnicas', 'Voltaje · Corriente')).toBe('—');
+    expect(raiz().querySelector('[data-definicion]')).toBeNull();
+  });
+
+  it('las características técnicas, con voltaje y corriente juntos y potencia y frecuencia juntas', async () => {
+    montar();
+    await abrir();
+
+    expect(dato('hv-tecnicas', 'Tecnología')).toBe('Electrónica');
+    expect(dato('hv-tecnicas', 'Alimentación')).toBe('Red y batería');
+    expect(dato('hv-tecnicas', 'Voltaje · Corriente')).toBe('110 V · 0,5 A');
+    expect(dato('hv-tecnicas', 'Potencia · Frecuencia')).toBe('60 W · 60 Hz');
+  });
+
+  it('el protocolo por prioridad, los cuidados uno por renglón y la limpieza cotidiana aparte', async () => {
+    montar();
+    await abrir();
+
+    const pasos = [...raiz().querySelectorAll('[data-protocolo] li')].map((li) => texto(li));
+    expect(pasos).toEqual([
+      'Inspección visual — Carcasa y cables. Mirar el conector del brazalete.',
+      'Prueba de alarmas — Sonoras y visuales.',
+    ]);
+    expect([...raiz().querySelectorAll('[data-cuidados] li')].map((li) => texto(li))).toEqual([
+      'No sumergir los accesorios.',
+      'Guardar los cables sin doblar.',
+    ]);
+    expect(texto(raiz().querySelector('[data-limpieza]'))).toBe(
+      'Paño húmedo con el equipo apagado.',
+    );
+  });
+
+  it('el historial: los reportes con su informe enlazado, y lo de otras empresas con su empresa y certificado', async () => {
+    montar();
+    await abrir();
+
+    const lineas = [...raiz().querySelectorAll('[data-linea]')];
+    expect(lineas).toHaveLength(3);
+    expect(texto(lineas[0])).toBe(
+      '14 oct 2026 Preventivo Mantenimiento preventivo. Todo conforme. Carla Ruiz · Informe 1DC6F5 Operativo',
+    );
+    expect(lineas[0].querySelector('a')!.getAttribute('href')).toBe('/reportes/r1');
+    expect(texto(lineas[1])).toBe(
+      '18 mar 2026 Calibración Otra empresa Calibración de presión. Proveedor de ejemplo · CERT-0412 Sin anotar',
+    );
+    expect(texto(lineas[2])).toContain('Fuera de servicio');
+  });
+
+  it('sin servicios lo dice, y el estado también', async () => {
+    montar();
+    await abrir({ ...HOJA, servicioTecnico: [] });
+
+    expect(raiz().querySelector('[data-sin-historial]')).not.toBeNull();
+    expect(texto(raiz().querySelector('[data-estado]'))).toBe('Sin servicios');
+    expect(texto(raiz().querySelector('[data-sello]'))).toBe('Sin servicios');
+  });
+
+  it('la columna dice el estado del último servicio, su fecha, cuántos hubo y el UUID', async () => {
+    montar();
+    await abrir();
+
+    expect(texto(raiz().querySelector('[data-estado]'))).toBe('Operativo');
+    expect(dato('estado-del-equipo', 'Último servicio')).toBe('14 oct 2026');
+    expect(dato('estado-del-equipo', 'Intervenciones')).toBe('3');
+    expect(dato('estado-del-equipo', 'UUID')).toBe('7A3E91');
+    expect(texto(raiz().querySelector('[data-sello]'))).toBe(
+      'Operativo · último servicio 14 oct 2026',
+    );
+  });
+
+  it('un equipo retirado lo dice, por encima del último servicio', async () => {
+    montar();
+    await abrir({ ...HOJA, identificacion: { ...HOJA.identificacion, estadoActivo: false } });
+
+    expect(texto(raiz().querySelector('[data-estado]'))).toBe('Retirado');
+    expect(raiz().querySelector('[data-sello]')!.classList).toContain('border-dashed');
+  });
+
+  it('la foto de la hoja va a su recuadro de la columna', async () => {
+    montar();
+    await abrir();
+
+    expect(raiz().querySelector('[data-foto] img')!.getAttribute('src')).toBe(FOTO);
+  });
+
+  it('poner la foto recarga la hoja de vida, que la trae', async () => {
+    montar(['equipment.read', 'equipment.write']);
+    await abrir({ ...HOJA, identificacion: { ...HOJA.identificacion, foto: undefined } });
+
     const entrada = raiz().querySelector<HTMLInputElement>('#hv-foto-archivo')!;
-    Object.defineProperty(entrada, 'files', { value: [archivo], configurable: true });
+    Object.defineProperty(entrada, 'files', {
+      value: [new File(['x'], 'foto.jpg', { type: 'image/jpeg' })],
+    });
     entrada.dispatchEvent(new Event('change'));
     await asentar(fixture);
-  }
-
-  it('quien solo lee no ve el bloque ni pide la hoja de vida: la foto le llega en el PDF', async () => {
-    montar(['equipment.read']);
-    fixture.detectChanges();
+    [...raiz().querySelectorAll('button')].find((b) => texto(b) === 'Guardar encuadre')!.click();
     await asentar(fixture);
-    http.expectOne(URL_PDF).flush(PDF);
-    await asentar(fixture);
-
-    expect(bloque()).toBeNull();
-    http.expectNone(URL_HOJA);
-  });
-
-  it('sin foto lo dice y ofrece subirla, con la cámara en un teléfono', async () => {
-    montar();
-    await abrir();
-
-    expect(bloque()!.querySelector('[data-sin-foto]')).not.toBeNull();
-    expect(bloque()!.querySelector('label')!.textContent?.trim()).toBe('Subir foto');
-    const entrada = raiz().querySelector<HTMLInputElement>('#hv-foto-archivo')!;
-    expect(entrada.getAttribute('accept')).toBe('image/*');
-    expect(entrada.getAttribute('capture')).toBe('environment');
-    expect(boton('Quitar')).toBeUndefined();
-  });
-
-  it('con foto la muestra y ofrece cambiarla o quitarla', async () => {
-    montar();
-    await abrir(FOTO);
-
-    expect(bloque()!.querySelector('img')!.getAttribute('src')).toBe(FOTO);
-    expect(bloque()!.querySelector('label')!.textContent?.trim()).toBe('Cambiar foto');
-    expect(boton('Quitar')).toBeDefined();
-  });
-
-  it('la foto elegida se encuadra primero, y no se sube nada hasta guardar el encuadre', async () => {
-    montar();
-    await abrir();
-
-    await elegir(new File(['foto de 4 MB'], 'IMG_0001.jpg', { type: 'image/jpeg' }));
-
-    expect(encuadre()!.dataset['archivo']).toBe('IMG_0001.jpg');
-    http.expectNone({ method: 'PATCH', url: URL_FOTO });
-    expect(reducidas).toEqual([]);
-    expect(raiz().querySelector<HTMLInputElement>('#hv-foto-archivo')!.disabled).toBe(true);
-  });
-
-  it('cancelar el encuadre no sube nada y deja la foto como estaba', async () => {
-    montar();
-    await abrir(FOTO);
-
-    await elegir(new File(['otra'], 'otra.jpg', { type: 'image/jpeg' }));
-    boton('Cancelar encuadre')!.click();
-    await asentar(fixture);
-
-    expect(encuadre()).toBeNull();
-    expect(reducidas).toEqual([]);
-    http.expectNone({ method: 'PATCH', url: URL_FOTO });
-    expect(bloque()!.querySelector('img')!.getAttribute('src')).toBe(FOTO);
-  });
-
-  it('si el encuadre no puede leer la imagen, lo dice y no sube nada', async () => {
-    montar();
-    await abrir();
-
-    await elegir(new File(['dañada'], 'foto.jpg', { type: 'image/jpeg' }));
-    boton('Fallar encuadre')!.click();
-    await asentar(fixture);
-
-    expect(encuadre()).toBeNull();
-    expect(bloque()!.querySelector('[role="alert"]')!.textContent?.trim()).toBe(
-      'No se pudo leer la foto. Elija una imagen.',
-    );
-    http.expectNone({ method: 'PATCH', url: URL_FOTO });
-  });
-
-  it('al guardar el encuadre se reduce su recorte y se sube, no la foto original', async () => {
-    montar();
-    await abrir();
-    const original = new File(['foto de 4 MB'], 'IMG_0001.jpg', { type: 'image/jpeg' });
-
-    await elegir(original);
-    await guardarEncuadre();
-
-    expect(encuadre()).toBeNull();
-    expect(reducidas).toEqual([RECORTE]);
-    const subida = http.expectOne({ method: 'PATCH', url: URL_FOTO });
-    const enviado = (subida.request.body as FormData).get('archivo') as File;
-    expect(enviado.size).toBe(REDUCIDA.size);
-    expect(enviado.type).toBe('image/png');
-    expect(enviado.name).toBe('foto.png');
-    subida.flush({ imagen: FOTO, actualizada: '2026-11-08T10:00:00' });
-
-    // poner la foto caduca la hoja de vida: se vuelven a pedir sus datos y su PDF, ya con la foto
-    await responderHoja(FOTO);
-    expect(bloque()!.querySelector('img')!.getAttribute('src')).toBe(FOTO);
-  });
-
-  it('quitarla la borra y el recuadro vuelve a decir que no hay', async () => {
-    montar();
-    await abrir(FOTO);
-
-    boton('Quitar')!.click();
-    await asentar(fixture);
-    http
-      .expectOne({ method: 'DELETE', url: URL_FOTO })
-      .flush(null, { status: 204, statusText: 'No Content' });
-    await responderHoja(null);
-
-    expect(bloque()!.querySelector('[data-sin-foto]')).not.toBeNull();
-  });
-
-  it('si la imagen no se puede leer lo dice y no sube nada', async () => {
-    montar();
-    await abrir();
-    reducir = async () => {
-      throw new Error('no es una imagen');
-    };
-
-    await elegir(new File(['dañada'], 'foto.jpg', { type: 'image/jpeg' }));
-    await guardarEncuadre();
-
-    expect(bloque()!.querySelector('[role="alert"]')!.textContent?.trim()).toBe(
-      'No se pudo leer la foto. Elija una imagen.',
-    );
-    http.expectNone({ method: 'PATCH', url: URL_FOTO });
-  });
-
-  it('lo que no es una imagen ni se intenta reducir: lo dice y no sube nada', async () => {
-    montar();
-    await abrir();
-
-    await elegir(new File(['texto'], 'notas.txt', { type: 'text/plain' }));
-
-    expect(reducidas).toEqual([]);
-    expect(bloque()!.querySelector('[role="alert"]')!.textContent?.trim()).toBe(
-      'Eso no es una imagen. Elija una foto.',
-    );
-    http.expectNone({ method: 'PATCH', url: URL_FOTO });
-  });
-
-  /** jsdom no implementa DataTransfer: el evento lleva sus archivos puestos a mano. */
-  function evento(
-    tipo: string,
-    propiedad: 'dataTransfer' | 'clipboardData',
-    archivos: File[],
-  ): Event {
-    const e = new Event(tipo, { bubbles: true, cancelable: true });
-    Object.defineProperty(e, propiedad, { value: { files: archivos } });
-    return e;
-  }
-
-  it('una foto soltada en el bloque se reduce y se sube, y el bloque se marca mientras se arrastra', async () => {
-    montar();
-    await abrir();
-    const foto = new File(['foto'], 'arrastrada.jpg', { type: 'image/jpeg' });
-
-    const encima = evento('dragover', 'dataTransfer', [foto]);
-    bloque()!.dispatchEvent(encima);
-    await asentar(fixture);
-    expect(encima.defaultPrevented).toBe(true);
-    expect(bloque()!.classList).toContain('outline-dashed');
-
-    const suelta = evento('drop', 'dataTransfer', [foto]);
-    bloque()!.dispatchEvent(suelta);
-    await asentar(fixture);
-
-    expect(suelta.defaultPrevented).toBe(true);
-    expect(bloque()!.classList).not.toContain('outline-dashed');
-    expect(encuadre()!.dataset['archivo']).toBe('arrastrada.jpg');
-    await guardarEncuadre();
-    expect(reducidas).toEqual([RECORTE]);
     http.expectOne({ method: 'PATCH', url: URL_FOTO }).flush({ imagen: FOTO });
-    await responderHoja(FOTO);
-  });
-
-  it('Ctrl+V con una imagen en el portapapeles la pone como foto', async () => {
-    montar();
-    await abrir();
-    const captura = new File(['captura'], 'image.png', { type: 'image/png' });
-
-    const pegado = evento('paste', 'clipboardData', [captura]);
-    window.dispatchEvent(pegado);
+    await asentar(fixture);
+    http.expectOne(URL_HOJA).flush(HOJA);
     await asentar(fixture);
 
-    expect(pegado.defaultPrevented).toBe(true);
-    expect(encuadre()!.dataset['archivo']).toBe('image.png');
-    await guardarEncuadre();
-    expect(reducidas).toEqual([RECORTE]);
-    http.expectOne({ method: 'PATCH', url: URL_FOTO }).flush({ imagen: FOTO });
-    await responderHoja(FOTO);
+    expect(raiz().querySelector('[data-foto] img')!.getAttribute('src')).toBe(FOTO);
   });
 
-  it('un pegado sin imagen no se toca: sigue su camino', async () => {
-    montar();
+  it('la historia adicional está en la columna solo para quien puede anotarla', async () => {
+    montar(['equipment.read', 'equipment-history.write']);
     await abrir();
-
-    const pegado = evento('paste', 'clipboardData', []);
-    window.dispatchEvent(pegado);
+    http.expectOne(URL_EXTERNAS).flush([]);
     await asentar(fixture);
 
-    expect(pegado.defaultPrevented).toBe(false);
-    expect(reducidas).toEqual([]);
+    expect(raiz().querySelector('aside [data-historial-externo]')).not.toBeNull();
   });
 
-  it('con el encuadre abierto, pegar otra imagen no lo reemplaza', async () => {
-    montar();
-    await abrir();
-    await elegir(new File(['primera'], 'primera.jpg', { type: 'image/jpeg' }));
-
-    window.dispatchEvent(
-      evento('paste', 'clipboardData', [new File(['otra'], 'otra.png', { type: 'image/png' })]),
-    );
-    await asentar(fixture);
-
-    expect(encuadre()!.dataset['archivo']).toBe('primera.jpg');
-  });
-
-  it('pegar un archivo que no es una imagen tampoco se toca, ni avisa de nada', async () => {
-    montar();
-    await abrir();
-
-    const pegado = evento('paste', 'clipboardData', [
-      new File(['notas'], 'notas.txt', { type: 'text/plain' }),
-    ]);
-    window.dispatchEvent(pegado);
-    await asentar(fixture);
-
-    expect(pegado.defaultPrevented).toBe(false);
-    expect(bloque()!.querySelector('[role="alert"]')).toBeNull();
-  });
-
-  it('quien solo lee no pone una foto pegándola', async () => {
+  it('sin equipment-history.write no hay historia adicional que anotar', async () => {
     montar(['equipment.read']);
-    fixture.detectChanges();
-    await asentar(fixture);
-    http.expectOne(URL_PDF).flush(PDF);
-    await asentar(fixture);
-
-    window.dispatchEvent(
-      evento('paste', 'clipboardData', [new File(['x'], 'a.png', { type: 'image/png' })]),
-    );
-    await asentar(fixture);
-
-    expect(reducidas).toEqual([]);
-    http.expectNone({ method: 'PATCH', url: URL_FOTO });
-  });
-
-  it('si el servidor la rechaza, lo avisa', async () => {
-    montar();
     await abrir();
 
-    await elegir(new File(['x'], 'foto.png', { type: 'image/png' }));
-    await guardarEncuadre();
-    http
-      .expectOne({ method: 'PATCH', url: URL_FOTO })
-      .flush({ code: 'ERR_EQUIPMENT_007' }, { status: 400, statusText: 'Bad Request' });
-    await asentar(fixture);
-
-    expect(bloque()!.querySelector('[role="alert"]')).not.toBeNull();
+    expect(raiz().querySelector('[data-historial-externo]')).toBeNull();
+    http.expectNone(URL_EXTERNAS);
   });
 });

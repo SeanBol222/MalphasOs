@@ -58,8 +58,11 @@ describe('Historia adicional, en la hoja de vida', () => {
     control.dispatchEvent(new Event('input'));
   }
 
-  async function elegir(selector: string): Promise<void> {
-    raiz().querySelector<HTMLInputElement>(selector)!.click();
+  /** El tipo es una lista que se despliega desde el 2026-12-05. */
+  async function elegirTipo(valor: string): Promise<void> {
+    const lista = raiz().querySelector<HTMLSelectElement>('#externa-tipo')!;
+    lista.value = valor;
+    lista.dispatchEvent(new Event('change'));
     await asentar(fixture);
   }
 
@@ -78,7 +81,7 @@ describe('Historia adicional, en la hoja de vida', () => {
 
   it('el formulario abre con la fecha de hoy, en la zona local, y no deja guardar sin tipo', async () => {
     await abrir();
-    boton('Añadir al historial').click();
+    boton('Agregar al historial').click();
     await asentar(fixture);
 
     // A las diez de la noche en Bogotá, hoy sigue siendo el 23.
@@ -95,10 +98,10 @@ describe('Historia adicional, en la hoja de vida', () => {
 
   it('guardar manda lo escrito, sin el resultado si no se sabe, y cierra el formulario', async () => {
     await abrir();
-    boton('Añadir al historial').click();
+    boton('Agregar al historial').click();
     await asentar(fixture);
     escribir('externa-fecha', '2026-11-20');
-    await elegir('[data-tipo="CALIBRACION"]');
+    await elegirTipo('CALIBRACION');
     escribir('externa-descripcion', '  Calibración de presión  ');
     escribir('externa-empresa', 'Metrología S.A.S.');
     boton('Guardar').click();
@@ -122,12 +125,60 @@ describe('Historia adicional, en la hoja de vida', () => {
     expect(raiz().querySelector('[data-externa="x1"]')).not.toBeNull();
   });
 
+  it('el tipo se elige en una lista, y el estado operativo en cuatro recuadros', async () => {
+    await abrir();
+    boton('Agregar al historial').click();
+    await asentar(fixture);
+
+    const opciones = [...raiz().querySelectorAll<HTMLOptionElement>('#externa-tipo option')];
+    expect(opciones.map((o) => o.textContent?.trim())).toEqual([
+      'Elija el tipo…',
+      'Preventivo',
+      'Correctivo',
+      'Calibración',
+      'Otro',
+    ]);
+    const estado = [...raiz().querySelectorAll('fieldset')].find((f) =>
+      f.querySelector('legend')?.textContent?.includes('Estado operativo del equipo'),
+    )!;
+    expect([...estado.querySelectorAll('label')].map((l) => l.textContent?.trim())).toEqual([
+      'No se sabe',
+      'Operativo',
+      'Con restricciones',
+      'Fuera de servicio',
+    ]);
+  });
+
+  it('el estado operativo elegido viaja con lo anotado', async () => {
+    await abrir();
+    boton('Agregar al historial').click();
+    await asentar(fixture);
+    escribir('externa-fecha', '2026-11-20');
+    await elegirTipo('PREVENTIVO');
+    escribir('externa-descripcion', 'Preventivo del proveedor');
+    escribir('externa-empresa', 'Metrología S.A.S.');
+    [...raiz().querySelectorAll('label')]
+      .find((l) => l.textContent?.trim() === 'Con restricciones')!
+      .querySelector('input')!
+      .click();
+    await asentar(fixture);
+    boton('Guardar').click();
+    await asentar(fixture);
+
+    const peticion = http.expectOne({ method: 'POST', url: URL });
+    expect(peticion.request.body.resultado).toBe('OPERATIVO_CON_RESTRICCIONES');
+    peticion.flush(CALIBRACION);
+    await asentar(fixture);
+    http.match(URL).forEach((p) => p.flush([CALIBRACION]));
+    await asentar(fixture);
+  });
+
   it('una fecha futura no se guarda', async () => {
     await abrir();
-    boton('Añadir al historial').click();
+    boton('Agregar al historial').click();
     await asentar(fixture);
     escribir('externa-fecha', '2026-11-24');
-    await elegir('[data-tipo="OTRO"]');
+    await elegirTipo('OTRO');
     escribir('externa-descripcion', 'Algo');
     escribir('externa-empresa', 'Otra');
     boton('Guardar').click();
