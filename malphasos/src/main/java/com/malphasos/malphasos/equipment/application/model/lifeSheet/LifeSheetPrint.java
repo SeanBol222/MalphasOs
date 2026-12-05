@@ -38,12 +38,18 @@ public record LifeSheetPrint(
         public static final Empresa NINGUNA = new Empresa("", null, "", "", "");
     }
 
-    /** La fila de estado: lo que se sabe del equipo en tres segundos. */
-    public record Estado(String actual, String ultimoServicio, int intervenciones, String riesgo) {
+    /**
+     * La fila de estado: lo que se sabe del equipo en tres segundos. Desde el 2026-12-05 termina en el UUID
+     * —el comienzo del identificador, que es su código interno desde V64— y no en el riesgo, que bajó a la
+     * identificación (pedido por el usuario).
+     */
+    public record Estado(String actual, String ultimoServicio, int intervenciones, String uuid) {
     }
 
+    /** Del equipo: el riesgo va al lado del registro INVIMA, y el área abajo, a todo el ancho (2026-12-05). */
     public record Identificacion(
-            String tipo, String marcaYModelo, String serie, String placaYCodigo, String invima, String area) {
+            String tipo, String marcaYModelo, String serie, String placaYUuid, String invima, String riesgo,
+            String area) {
     }
 
     public record Cliente(
@@ -51,9 +57,10 @@ public record LifeSheetPrint(
             String correos) {
     }
 
+    /** Voltaje con corriente y potencia con frecuencia, de dos en dos (2026-12-05, pedido por el usuario). */
     public record Caracteristicas(
-            String tecnologia, String uso, String alimentacion, String frecuencia, String voltaje, String potencia,
-            String corriente, String especificas) {
+            String tecnologia, String uso, String alimentacion, String voltajeYCorriente,
+            String potenciaYFrecuencia, String especificas) {
     }
 
     /** Un paso del protocolo preventivo, en el orden de su prioridad. */

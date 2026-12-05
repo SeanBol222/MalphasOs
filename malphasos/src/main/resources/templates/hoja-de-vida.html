@@ -189,11 +189,12 @@
         letter-spacing: 1px;
       }
 
+      /* La empresa en una sola línea, como en la banda de la hoja 1 (2026-12-05, pedido por el usuario). */
       .hv-banda--estrecha .hv-logo {
         margin: 0;
         font-size: 13px;
         flex-shrink: 0;
-        max-width: 40%;
+        white-space: nowrap;
       }
 
       .hv-logo span {
@@ -351,6 +352,12 @@
         grid-column: span 2;
       }
 
+      /* El área, un poco más grande y más negra: es lo que se busca para encontrar el equipo. */
+      .hv-area dd {
+        font-size: 15px;
+        font-weight: 800;
+      }
+
       .hv-que-es {
         display: flex;
         gap: 16px;
@@ -393,6 +400,15 @@
       .hv-rejilla > div {
         padding: 8px 10px 8px 0;
         border-bottom: 1px solid #d7d3d3;
+      }
+
+      .hv-subtitulo {
+        margin-top: 14px;
+      }
+
+      .hv-limpieza {
+        font-size: 12px;
+        line-height: 1.4;
       }
 
       .hv-lista {
@@ -624,26 +640,15 @@
           <dt>Intervenciones</dt>
           <dd th:text="${hoja.estado.intervenciones}">0</dd>
         </div>
+        <!-- El UUID donde estaba el riesgo, que bajó a la identificación (2026-12-05, pedido por el usuario). -->
         <div>
-          <dt>Riesgo</dt>
-          <dd class="hv-rojo" th:text="${hoja.estado.riesgo}">—</dd>
+          <dt>UUID</dt>
+          <dd class="hv-rojo" th:text="${hoja.estado.uuid}">—</dd>
         </div>
       </dl>
 
       <div class="hv-cuerpo">
         <div class="hv-dos">
-          <section class="hv-tarjeta">
-            <h2>Identificación</h2>
-            <dl class="hv-datos">
-              <div><dt>Tipo</dt><dd th:text="${hoja.identificacion.tipo}">—</dd></div>
-              <div><dt>Marca · Modelo</dt><dd th:text="${hoja.identificacion.marcaYModelo}">—</dd></div>
-              <div><dt>Serie</dt><dd th:text="${hoja.identificacion.serie}">—</dd></div>
-              <div><dt>Placa · Código interno</dt><dd th:text="${hoja.identificacion.placaYCodigo}">—</dd></div>
-              <div><dt>Registro INVIMA</dt><dd th:text="${hoja.identificacion.invima}">—</dd></div>
-              <div><dt>Área</dt><dd th:text="${hoja.identificacion.area}">—</dd></div>
-            </dl>
-          </section>
-
           <section class="hv-tarjeta">
             <h2>Cliente</h2>
             <dl class="hv-datos">
@@ -657,13 +662,31 @@
               <div class="hv-ancho"><dt>Correo</dt><dd th:text="${hoja.datosDelCliente.correos}">—</dd></div>
             </dl>
           </section>
+
+          <!--
+            El cliente a la izquierda y el equipo a la derecha (2026-12-05, pedido por el usuario): el riesgo al
+            lado del registro INVIMA y el área abajo, a todo el ancho y un poco más grande, que es lo que se busca
+            para encontrar el equipo.
+          -->
+          <section class="hv-tarjeta">
+            <h2>Identificación del equipo</h2>
+            <dl class="hv-datos">
+              <div><dt>Tipo</dt><dd th:text="${hoja.identificacion.tipo}">—</dd></div>
+              <div><dt>Marca · Modelo</dt><dd th:text="${hoja.identificacion.marcaYModelo}">—</dd></div>
+              <div><dt>Serie</dt><dd th:text="${hoja.identificacion.serie}">—</dd></div>
+              <div><dt>Placa · UUID</dt><dd th:text="${hoja.identificacion.placaYUuid}">—</dd></div>
+              <div><dt>Registro INVIMA</dt><dd th:text="${hoja.identificacion.invima}">—</dd></div>
+              <div><dt>Riesgo</dt><dd class="hv-rojo" th:text="${hoja.identificacion.riesgo}">—</dd></div>
+              <div class="hv-ancho hv-area"><dt>Área</dt><dd th:text="${hoja.identificacion.area}">—</dd></div>
+            </dl>
+          </section>
         </div>
 
         <section class="hv-que-es">
           <div class="hv-foto" th:if="${hoja.foto == null}">Foto del equipo</div>
           <img class="hv-foto" th:if="${hoja.foto != null}" th:src="${hoja.foto}" alt="Foto del equipo" />
           <div>
-            <h2>Qué es</h2>
+            <h2>Definición y uso</h2>
             <p th:text="${hoja.definicion}">—</p>
             <p class="hv-nota" th:text="${hoja.notaDeCompra}">Fabricante</p>
           </div>
@@ -675,10 +698,8 @@
             <div><dt>Tecnología</dt><dd th:text="${hoja.caracteristicas.tecnologia}">—</dd></div>
             <div><dt>Uso</dt><dd th:text="${hoja.caracteristicas.uso}">—</dd></div>
             <div><dt>Alimentación</dt><dd th:text="${hoja.caracteristicas.alimentacion}">—</dd></div>
-            <div><dt>Frecuencia</dt><dd th:text="${hoja.caracteristicas.frecuencia}">—</dd></div>
-            <div><dt>Voltaje</dt><dd th:text="${hoja.caracteristicas.voltaje}">—</dd></div>
-            <div><dt>Potencia</dt><dd th:text="${hoja.caracteristicas.potencia}">—</dd></div>
-            <div><dt>Corriente</dt><dd th:text="${hoja.caracteristicas.corriente}">—</dd></div>
+            <div><dt>Voltaje · Corriente</dt><dd th:text="${hoja.caracteristicas.voltajeYCorriente}">—</dd></div>
+            <div><dt>Potencia · Frecuencia</dt><dd th:text="${hoja.caracteristicas.potenciaYFrecuencia}">—</dd></div>
             <div><dt>Específicas</dt><dd th:text="${hoja.caracteristicas.especificas}">—</dd></div>
           </dl>
         </section>
@@ -728,14 +749,15 @@
                   <p class="hv-nota" th:if="${hoja.protocolo.isEmpty()}">Sin protocolo registrado.</p>
                 </section>
                 <section>
-                  <h2>Cuidado y limpieza</h2>
-                  <ul class="hv-lista" th:if="${!hoja.cuidado.isEmpty() or hoja.limpiezaCotidiana != null}">
+                  <!-- Los cuidados y la limpieza de cada día, cada uno con su título (2026-12-05, pedido por el usuario). -->
+                  <h2>Cuidados del equipo</h2>
+                  <ul class="hv-lista" th:if="${!hoja.cuidado.isEmpty()}">
                     <li th:each="consejo : ${hoja.cuidado}" th:text="${consejo}">Consejo</li>
-                    <li th:if="${hoja.limpiezaCotidiana}">
-                      <strong>Cada día:</strong> <th:block th:text="${hoja.limpiezaCotidiana}">Limpieza</th:block>
-                    </li>
                   </ul>
-                  <p class="hv-nota" th:if="${hoja.cuidado.isEmpty() and hoja.limpiezaCotidiana == null}">—</p>
+                  <p class="hv-nota" th:if="${hoja.cuidado.isEmpty()}">—</p>
+                  <h2 class="hv-subtitulo">Limpieza cotidiana</h2>
+                  <p class="hv-limpieza" th:if="${hoja.limpiezaCotidiana}" th:text="${hoja.limpiezaCotidiana}">Limpieza</p>
+                  <p class="hv-nota" th:if="${hoja.limpiezaCotidiana == null}">—</p>
                 </section>
               </div>
 
