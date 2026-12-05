@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CatalogoApi } from '../catalogo-api';
 import { UbicacionApi } from '../../location/ubicacion-api';
@@ -9,6 +16,10 @@ import { CabeceraDePieza } from './cabecera-de-pieza';
 import { OrdenMovil } from './orden-movil';
 import { ColumnaOrdenable, Sentido, compararEn, invertido } from './columna-ordenable';
 import { Buscador, opcionesDe } from '../../../shared/buscador/buscador';
+import { AlLlegar } from '../../../shared/al-llegar/al-llegar';
+
+/** Cuántos fabricantes se pintan de una vez: los primeros al abrir y otros tantos al bajar (2026-12-04). */
+export const TANDA = 15;
 
 /**
  * Los fabricantes del catalogo, con su pais de origen.
@@ -20,10 +31,15 @@ import { Buscador, opcionesDe } from '../../../shared/buscador/buscador';
  * <p><b>Fabricante y marca no son lo mismo</b>, y es la confusion mas probable de esta pantalla: la
  * marca es la linea comercial del equipo y el fabricante es quien lo produce, que puede ser otra
  * empresa y en otro pais. El esquema los separa y el modelo los junta.
+ *
+ * <p><b>Se pinta por tandas de {@link TANDA}</b> (2026-12-04), como Marcas: son 534 y se pintaban todos
+ * con sus botones al abrir. La lista sigue llegando entera —la comparte el alta de un modelo—, de modo
+ * que buscar y ordenar siguen siendo inmediatos. Y el pais de cada fila sale de un mapa armado una vez,
+ * no de recorrer los 249 paises por cada fila al filtrar y otra vez al pintar.
  */
 @Component({
   selector: 'app-fabricantes',
-  imports: [ReactiveFormsModule, Buscador, CabeceraDePieza, ColumnaOrdenable, OrdenMovil],
+  imports: [ReactiveFormsModule, Buscador, CabeceraDePieza, ColumnaOrdenable, OrdenMovil, AlLlegar],
   templateUrl: './fabricantes.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -81,6 +97,25 @@ export class Fabricantes {
       .sort((a, b) => compararEn(this.sentido(), a.nombre, b.nombre));
   });
 
+  /** Cuántos se pintan: vuelve a una tanda cuando cambia lo buscado o el orden. */
+  protected readonly cuantosSePintan = linkedSignal({
+    source: () => ({ busqueda: this.busqueda(), sentido: this.sentido() }),
+    computation: () => TANDA,
+  });
+
+  protected readonly pintados = computed(() => this.visibles().slice(0, this.cuantosSePintan()));
+
+  /** Los que quedan por pintar; la siguiente tanda pinta como mucho {@link TANDA}. */
+  protected readonly faltan = computed(() => this.visibles().length - this.pintados().length);
+
+  protected readonly TANDA = TANDA;
+
+  protected verMas(): void {
+    if (this.faltan() > 0) {
+      this.cuantosSePintan.update((cuantos) => cuantos + TANDA);
+    }
+  }
+
   protected invertirOrden(): void {
     this.sentido.update(invertido);
   }
@@ -126,13 +161,18 @@ export class Fabricantes {
     );
   }
 
+  /** Los paises por su identificador, armado una vez por cada vez que llega el catalogo. */
+  private readonly nombreDePais = computed(
+    () => new Map((this.paises.data() ?? []).map((p) => [p.id, p.nombre ?? ''])),
+  );
+
   /** El pais de cada fabricante, en palabras. Sin catalogo no se inventa: se dice que no esta. */
   protected pais(idPais: string | undefined): string {
     if (!idPais) {
       return 'Sin especificar';
     }
 
-    return this.paises.data()?.find((p) => p.id === idPais)?.nombre ?? 'No disponible';
+    return this.nombreDePais().get(idPais) || 'No disponible';
   }
 
   protected agregar(): void {
