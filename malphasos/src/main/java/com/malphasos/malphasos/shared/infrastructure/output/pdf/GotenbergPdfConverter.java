@@ -84,6 +84,12 @@ public class GotenbergPdfConverter {
         return ClosingAtBottom.acomodar(bajada -> convert(html.apply(bajada), pie, margenInferior), cierre);
     }
 
+    /** Lo mismo, con lo que se pide en la primera vuelta calculado por el documento. */
+    public byte[] convertWithClosingAtBottom(DoubleFunction<String> html, String pie, double margenInferior,
+            ClosingAtBottom.Spec cierre, ClosingAtBottom.PrimeraBajada primera) {
+        return ClosingAtBottom.acomodar(bajada -> convert(html.apply(bajada), pie, margenInferior), cierre, primera);
+    }
+
     private static MultiValueMap<String, Object> partes(String html) {
         MultiValueMap<String, Object> partes = new LinkedMultiValueMap<>();
         // Gotenberg exige que la página se llame así.

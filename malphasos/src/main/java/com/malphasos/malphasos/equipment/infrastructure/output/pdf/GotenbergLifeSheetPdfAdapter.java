@@ -26,7 +26,8 @@ public class GotenbergLifeSheetPdfAdapter implements LifeSheetPdfPort {
                     bajada -> renderer.render(hoja, bajada),
                     renderer.renderPie(hoja),
                     LifeSheetHtmlRenderer.MARGEN_DEL_PIE,
-                    LifeSheetHtmlRenderer.CIERRE);
+                    LifeSheetHtmlRenderer.CIERRE,
+                    LifeSheetHtmlRenderer::primeraBajada);
         } catch (PdfConverterUnavailableException caido) {
             throw new LifeSheetPdfUnavailableException(caido);
         }
