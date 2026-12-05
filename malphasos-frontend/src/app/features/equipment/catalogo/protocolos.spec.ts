@@ -4,7 +4,7 @@ import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, atenderRefresco, responderA } from '../../../../testing/pantalla';
 import { PROTOCOLOS, URL_PROTOCOLOS, buscarConLaLupa } from '../../../../testing/catalogo';
-import { Protocolos } from './protocolos';
+import { Protocolos, TANDA } from './protocolos';
 
 /** El catalogo de protocolos de mantenimiento, del 2026-10-10. */
 describe('Protocolos del catálogo', () => {
@@ -200,5 +200,93 @@ describe('Protocolos del catálogo', () => {
 
     expect(raiz().querySelector('#protocoloNombre')).toBeNull();
     expect([...raiz().querySelectorAll('tbody button')]).toHaveLength(0);
+  });
+
+  describe('Por tandas (2026-12-04)', () => {
+    /** Muchos protocolos, con nombres que se ordenan como se numeran; el último, de esterilizar. */
+    const muchos = (cuantos: number) =>
+      Array.from({ length: cuantos }, (_, i) => ({
+        id: `p-${i}`,
+        nombre: `Protocolo ${String(i + 1).padStart(3, '0')}`,
+        clave: `protocolo ${i + 1}`,
+        descripcion: i === cuantos - 1 ? 'Esterilizar en autoclave' : 'Limpiar con paño seco',
+        estadoActivo: true,
+      }));
+    const verMas = () => raiz().querySelector<HTMLButtonElement>('[data-ver-mas]');
+    const pintados = () =>
+      raiz().querySelector('[data-pintadas]')?.textContent?.replace(/\s+/g, ' ').trim();
+
+    it('pinta quince y la siguiente tanda al pedirla, sin volver a pedir nada al servidor', async () => {
+      montar();
+      await abrir(muchos(40));
+      expect(TANDA).toBe(15);
+      expect(filas()).toHaveLength(15);
+      expect(pintados()).toBe('15 de 40');
+
+      verMas()!.click();
+      fixture.detectChanges();
+      expect(filas()).toHaveLength(30);
+      expect(verMas()!.textContent?.trim()).toBe('Ver 10 más');
+
+      verMas()!.click();
+      fixture.detectChanges();
+      expect(pintados()).toBe('40 de 40');
+      expect(verMas()).toBeNull();
+    });
+
+    it('una lista que acaba justo al final de una tanda no ofrece una más, vacía', async () => {
+      montar();
+      await abrir(muchos(15));
+
+      expect(pintados()).toBe('15 de 15');
+      expect(verMas()).toBeNull();
+    });
+
+    it('buscar vuelve a la primera tanda, y encuentra en la descripción aunque no esté pintado', async () => {
+      montar();
+      await abrir(muchos(40));
+      verMas()!.click();
+      fixture.detectChanges();
+      expect(filas()).toHaveLength(30);
+
+      // Lo buscado casa con los cuarenta: si no volviera a la primera tanda, seguirían treinta.
+      await buscarConLaLupa(fixture, 'filtroProtocolos', 'protocolo');
+      expect(pintados()).toBe('15 de 40');
+
+      await buscarConLaLupa(fixture, 'filtroProtocolos', 'autoclave');
+      expect(pintados()).toBe('1 de 1');
+      expect(filas()[0].textContent).toContain('Protocolo 040');
+    });
+
+    it('invertir el orden vuelve a la primera tanda, y empieza por el último', async () => {
+      montar();
+      await abrir(muchos(40));
+      verMas()!.click();
+      fixture.detectChanges();
+
+      raiz().querySelector<HTMLButtonElement>('[data-ordenar]')!.click();
+      await asentar(fixture);
+
+      expect(filas()).toHaveLength(15);
+      expect(filas()[0].textContent).toContain('Protocolo 040');
+    });
+
+    it('el aviso de parecidos compara contra todos, también contra los que no están pintados', async () => {
+      montar();
+      await abrir(muchos(40));
+      await pulsar('Nuevo protocolo');
+
+      await escribir('protocoloNombre', 'Protocolo 040');
+
+      expect(
+        raiz().querySelector('[aria-labelledby="protocolo-nuevo"] [role="status"]')?.textContent,
+      ).toContain('Ya existe «Protocolo 040»');
+      // Y en la lista de parecidos, que sale de todos: con solo los pintados no estaría.
+      const parecidos = [
+        ...raiz().querySelectorAll('[aria-labelledby="protocolo-nuevo"] [role="status"] li'),
+      ].map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
+      expect(parecidos).toContain('Protocolo 040 — Esterilizar en autoclave');
+      expect(filas()).toHaveLength(15);
+    });
   });
 });
