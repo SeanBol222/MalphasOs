@@ -1547,3 +1547,18 @@ endpoint paginado tendría sentido si las marcas llegan a varios miles.
 Una mutación sobrevive y es **equivalente**: cambiar la guarda `faltan() > 0` de `verMas()` por `>= 0`. Sin nada por
 pintar, sumar una tanda no cambia lo pintado, porque se pinta un `slice` de la lista; y el botón no existe entonces.
 La misma guarda está en Órdenes.
+
+## Catálogo › Fabricantes, pintado por tandas (2026-12-04)
+
+Pedido por el usuario tras Marcas, y con la misma forma: abrir Fabricantes hace tres peticiones —los conteos, `GET
+/manufacturers` con **534 fabricantes de cuatro campos**, unos 60 KB, y `GET /countries`, los 249 países con
+vigencia larga, que el alta necesita igual— y lo que costaba era **pintar las 534 filas** con sus botones. Se pintan
+de 15 en 15 con `appAlLlegar`; buscar y ordenar siguen en memoria, y un `linkedSignal` vuelve a la primera tanda.
+
+**Y el país de cada fila salía de recorrer los 249 países**, dos veces por fila —al filtrar y al pintar—: más de un
+cuarto de millón de comparaciones por recálculo. Ahora sale de un `Map` armado una vez cada vez que llega el
+catálogo. Al medirlo apareció que **ninguno de los 534 fabricantes de la base de desarrollo tiene país**: la columna
+dice «Sin especificar» en todas las filas, y la carga de datos no lo trae.
+
+La primera prueba de «buscar vuelve a la primera tanda» buscaba algo con un solo resultado, de modo que no volver a
+la primera tanda daba lo mismo y la mutación sobrevivía. Ahora busca algo que casa con todos.

@@ -3447,3 +3447,11 @@ botones. Se pintan de 15 en 15 al bajar, con la lista entera en memoria para bus
 endpoint nuevo. Tocada [[decisiones-tecnicas-malphasos]].
 
 **1057** pruebas en el frontend, cero fallos; el backend no cambió.
+
+## [2026-12-04] ingest | Catálogo › Fabricantes, pintado por tandas
+
+Pedido por el usuario. Fabricantes pintaba los 534 con sus botones, y nombraba el país de cada fila recorriendo los
+249 países dos veces por fila. Se pintan de 15 en 15 al bajar y el país sale de un mapa. Ninguno de los 534 tiene
+país en la base de desarrollo. Tocada [[decisiones-tecnicas-malphasos]].
+
+**1061** pruebas en el frontend, cero fallos; el backend no cambió.
