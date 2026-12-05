@@ -3472,3 +3472,11 @@ en 15 al bajar, y las listas del alta esperan a que se abra, con el botón de cr
 [[decisiones-tecnicas-malphasos]].
 
 **1951** pruebas en el backend, **180** clases, cero fallos; **1072** en el frontend, cero fallos.
+
+## [2026-12-04] ingest | Catálogo › Protocolos, pintado por tandas
+
+Pedido por el usuario. Protocolos pintaba los 452 con sus descripciones al abrir. Se pintan de 15 en 15 al bajar,
+con la lista entera en memoria para buscar, ordenar y avisar de los parecidos; sin endpoint nuevo. Tocada
+[[decisiones-tecnicas-malphasos]].
+
+**1077** pruebas en el frontend, cero fallos; el backend no cambió.

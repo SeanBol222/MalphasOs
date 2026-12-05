@@ -1600,3 +1600,16 @@ Pedido por el usuario tras Equipos. Era **la pantalla más pesada del catálogo*
   `UQ_equipo_tipo_marca`. Antes no hacía falta porque las listas llegaban al abrir la pantalla. Dos mutaciones —quitar
   la espera de los equipos y quitar la guarda— sobrevivieron a la primera prueba, que respondía las cuatro listas a la
   vez; las mata una que deja los equipos sin llegar, rellena el formulario y envía.
+
+## Catálogo › Protocolos, pintado por tandas (2026-12-04)
+
+Pedido por el usuario tras Modelos, y con la forma de Marcas: abrir Protocolos hace dos peticiones —los conteos y
+`GET /protocols`, **452 protocolos con descripciones de hasta 500 caracteres**, unos 160 KB— y no cruza nada. Lo que
+costaba era **pintar las 452 filas** con su descripción y sus botones. Se pintan de 15 en 15 con `appAlLlegar`, y un
+`linkedSignal` vuelve a la primera tanda al buscar o invertir el orden.
+
+**La lista sigue llegando entera, y no solo por la búsqueda**: el alta avisa de los protocolos con nombre parecido o
+igual comparando contra los 452, y la pantalla de protocolos de cada tipo la comparte. Llevarla al servidor habría
+obligado a darle al aviso de parecidos una consulta propia. Una mutación —calcular los parecidos sobre lo pintado—
+sobrevivió a la primera prueba, que miraba el «Ya existe», calculado aparte; la mata una que mira la lista de
+parecidos.
