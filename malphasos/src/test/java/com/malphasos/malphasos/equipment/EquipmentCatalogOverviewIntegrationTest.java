@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.malphasos.malphasos.TestcontainersConfiguration;
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogCounts;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverview;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverviewQuery;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverview;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverviewQuery;
 import com.malphasos.malphasos.equipment.application.ports.input.EquipmentCatalogOverviewServicePort;
@@ -220,5 +222,65 @@ class EquipmentCatalogOverviewIntegrationTest {
         assertThat(despues.fabricantes()).isEqualTo(antes.fabricantes() + 2);
         assertThat(despues.protocolos()).isEqualTo(antes.protocolos() + 1);
         assertThat(despues.patrones()).isEqualTo(antes.patrones());
+    }
+
+    /** Un equipo del catálogo: el tipo dado de una marca nueva con ese nombre. */
+    private UUID unEquipo(UUID tipo, String nombreMarca, boolean activo) {
+        UUID marcaId = UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO marca (k_id_marca, n_nombre_marca) VALUES (?, ?)",
+                marcaId, nombreMarca + " " + UUID.randomUUID().toString().substring(0, 6));
+        marcas.add(marcaId);
+        UUID equipo = UUID.randomUUID();
+        jdbcTemplate.update(
+                "INSERT INTO equipo (k_id_equipo, k_id_tipo_equipo, k_id_marca, b_estado_activo) VALUES (?, ?, ?, ?)",
+                equipo, tipo, marcaId, activo);
+        return equipo;
+    }
+
+    private CatalogEquipmentOverview equipos(String texto, boolean descendente, int pagina, int tamano) {
+        return servicio.listEquipments(new CatalogEquipmentOverviewQuery(texto, descendente, pagina, tamano));
+    }
+
+    private static List<String> tipoYMarca(CatalogEquipmentOverview listado) {
+        return listado.filas().stream()
+                .map(fila -> fila.tipo().split(" ")[0] + "/" + fila.marca().split(" ")[0])
+                .toList();
+    }
+
+    @Test
+    @DisplayName("equipos del catalogo con sus nombres, por tipo y luego marca, en los dos sentidos y por paginas")
+    void equiposOrdenYPaginas() {
+        UUID autoclave = unTipo("Autoclave", "Vapor", true);
+        UUID balanza = unTipo("Balanza", "Digital", true);
+        unEquipo(balanza, "Beta", true);
+        unEquipo(autoclave, "Zeta", false);
+        UUID alfa = unEquipo(autoclave, "Álfa", true);
+
+        CatalogEquipmentOverview primera = equipos(marca, false, 0, 2);
+
+        assertThat(tipoYMarca(primera)).containsExactly("Autoclave/Álfa", "Autoclave/Zeta");
+        assertThat(tipoYMarca(equipos(marca, false, 1, 2))).containsExactly("Balanza/Beta");
+        assertThat(tipoYMarca(equipos(marca, true, 0, 3)))
+                .containsExactly("Balanza/Beta", "Autoclave/Zeta", "Autoclave/Álfa");
+        assertThat(primera.total()).isEqualTo(3);
+        assertThat(primera.filas().get(0).id()).isEqualTo(alfa);
+        assertThat(primera.filas().get(0).idTipoEquipo()).isEqualTo(autoclave);
+        // Los retirados también se listan, y dicen que lo están.
+        assertThat(primera.filas().get(1).estadoActivo()).isFalse();
+    }
+
+    @Test
+    @DisplayName("cada palabra buscada puede caer en el tipo o en la marca, sin tildes ni mayusculas")
+    void equiposBusqueda() {
+        UUID autoclave = unTipo("Autoclave", "Vapor", true);
+        UUID balanza = unTipo("Balanza", "Digital", true);
+        unEquipo(autoclave, "Zeta", true);
+        unEquipo(autoclave, "Álfa", true);
+        unEquipo(balanza, "Alfa", true);
+
+        assertThat(tipoYMarca(equipos(marca + " ALFA", false, 0, 15)))
+                .containsExactly("Autoclave/Álfa", "Balanza/Alfa");
+        assertThat(tipoYMarca(equipos("autoclave alfa " + marca, false, 0, 15))).containsExactly("Autoclave/Álfa");
+        assertThat(equipos(marca + "%", false, 0, 15).total()).isZero();
     }
 }

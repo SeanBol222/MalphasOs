@@ -116,6 +116,60 @@
         },
         "type" : "object"
       },
+      "CatalogEquipmentOverviewResponse" : {
+        "description" : "Una pagina del listado de equipos del catalogo",
+        "properties" : {
+          "filas" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CatalogEquipmentOverviewRow"
+            },
+            "type" : "array"
+          },
+          "pagina" : {
+            "description" : "La pagina, empezando en cero",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "tamano" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "total" : {
+            "description" : "Cuantos equipos cumplen la busqueda, no cuantos trae esta pagina",
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "CatalogEquipmentOverviewRow" : {
+        "properties" : {
+          "estadoActivo" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "idMarca" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "idTipoEquipo" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "marca" : {
+            "description" : "El nombre de su marca",
+            "type" : "string"
+          },
+          "tipo" : {
+            "description" : "El nombre de su tipo",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "ClientEquipmentRegisterRequest" : {
         "properties" : {
           "fechaCompra" : {
@@ -4387,6 +4441,82 @@
         },
         "summary" : "Registrar que una marca fabrica un tipo de equipo",
         "tags" : [ "Equipment" ]
+      }
+    },
+    "/v1/api/equipments/overview" : {
+      "get" : {
+        "description" : "Cada palabra buscada tiene que estar en el tipo o en la marca, sin distinguir mayusculas ni tildes. Ordenados por tipo y luego por marca.",
+        "operationId" : "listEquipments",
+        "parameters" : [ {
+          "description" : "Texto a buscar",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "asc, de la A a la Z, o desc",
+          "in" : "query",
+          "name" : "orden",
+          "required" : false,
+          "schema" : {
+            "default" : "asc",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "default" : 0,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "tamano",
+          "required" : false,
+          "schema" : {
+            "default" : 15,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CatalogEquipmentOverviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Listar los equipos del catalogo, con el nombre de su tipo y de su marca",
+        "tags" : [ "EquipmentCatalogOverview" ]
       }
     },
     "/v1/api/equipments/{id}" : {

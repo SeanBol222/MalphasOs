@@ -1,6 +1,8 @@
 package com.malphasos.malphasos.equipment.application.services.catalog;
 
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogCounts;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverview;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverviewQuery;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverview;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverviewQuery;
 import com.malphasos.malphasos.equipment.application.ports.input.EquipmentCatalogOverviewServicePort;
@@ -54,6 +56,13 @@ public class EquipmentCatalogOverviewService implements EquipmentCatalogOverview
                 pagina.total(),
                 consulta.pagina(),
                 consulta.tamano());
+    }
+
+    /** Los equipos del catálogo los arma entera la consulta: son tres campos y dos nombres. */
+    @Override
+    @Transactional(readOnly = true)
+    public CatalogEquipmentOverview listEquipments(CatalogEquipmentOverviewQuery consulta) {
+        return equipmentCatalogOverviewPersistencePort.findEquipmentPage(consulta);
     }
 
     @Override

@@ -1,11 +1,14 @@
 package com.malphasos.malphasos.equipment.infrastructure.input.rest;
 
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogCounts;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverview;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverviewQuery;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverview;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverviewQuery;
 import com.malphasos.malphasos.equipment.application.ports.input.EquipmentCatalogOverviewServicePort;
 import com.malphasos.malphasos.equipment.infrastructure.input.mapper.EquipmentRestMapper;
 import com.malphasos.malphasos.equipment.infrastructure.input.model.response.CatalogCountsResponse;
+import com.malphasos.malphasos.equipment.infrastructure.input.model.response.CatalogEquipmentOverviewResponse;
 import com.malphasos.malphasos.equipment.infrastructure.input.model.response.EquipmentTypeOverviewResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -18,10 +21,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Las lecturas del catálogo armadas en el servidor: el listado de tipos y los conteos de las pestañas
- * (2026-12-04).
+ * Las lecturas del catálogo armadas en el servidor: el listado de tipos, el de equipos y los conteos de
+ * las pestañas (2026-12-04).
  *
- * <p>Rutas aparte de {@code GET /equipment-types} y de las demás listas, que se quedan como están: las
+ * <p>Rutas aparte de {@code GET /equipment-types}, {@code GET /equipments} y de las demás listas, que se quedan como están: las
  * usan las pantallas que eligen un tipo, una marca o un modelo.
  */
 @RestController
@@ -51,6 +54,30 @@ public class EquipmentCatalogOverviewRestAdapter {
                 listado.filas().stream()
                         .map(fila -> new EquipmentTypeOverviewResponse.Fila(
                                 mapper.toResponse(fila.tipo()), fila.modelos(), fila.pasos(), fila.primerPaso()))
+                        .toList(),
+                listado.total(),
+                listado.pagina(),
+                listado.tamano());
+    }
+
+    @Operation(summary = "Listar los equipos del catalogo, con el nombre de su tipo y de su marca",
+            description = "Cada palabra buscada tiene que estar en el tipo o en la marca, sin distinguir "
+                    + "mayusculas ni tildes. Ordenados por tipo y luego por marca.")
+    @PreAuthorize("hasAuthority('equipment.read')")
+    @GetMapping("/equipments/overview")
+    public CatalogEquipmentOverviewResponse listEquipments(
+            @Parameter(description = "Texto a buscar") @RequestParam(required = false) String q,
+            @Parameter(description = "asc, de la A a la Z, o desc") @RequestParam(defaultValue = "asc") String orden,
+            @RequestParam(defaultValue = "0") int pagina,
+            @RequestParam(defaultValue = "" + CatalogEquipmentOverviewQuery.TAMANO_POR_DEFECTO) int tamano) {
+
+        CatalogEquipmentOverview listado = equipmentCatalogOverviewServicePort.listEquipments(
+                new CatalogEquipmentOverviewQuery(q, "desc".equalsIgnoreCase(orden), pagina, tamano));
+
+        return new CatalogEquipmentOverviewResponse(
+                listado.filas().stream()
+                        .map(fila -> new CatalogEquipmentOverviewResponse.Fila(fila.id(), fila.idTipoEquipo(),
+                                fila.tipo(), fila.idMarca(), fila.marca(), fila.estadoActivo()))
                         .toList(),
                 listado.total(),
                 listado.pagina(),

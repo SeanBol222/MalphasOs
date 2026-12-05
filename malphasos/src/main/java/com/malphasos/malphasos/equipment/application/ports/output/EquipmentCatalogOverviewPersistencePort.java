@@ -1,6 +1,8 @@
 package com.malphasos.malphasos.equipment.application.ports.output;
 
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogCounts;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverview;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverviewQuery;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverview;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverviewQuery;
 import java.util.Collection;
@@ -15,6 +17,9 @@ public interface EquipmentCatalogOverviewPersistencePort {
 
     /** Modelos vigentes y protocolos de cada tipo pedido; uno sin nada no aparece. */
     Map<UUID, EquipmentTypeOverview.Stats> typeStats(Collection<UUID> idsTipos);
+
+    /** La página pedida de equipos del catálogo, con los nombres de su tipo y su marca. */
+    CatalogEquipmentOverview findEquipmentPage(CatalogEquipmentOverviewQuery consulta);
 
     CatalogCounts counts();
 }

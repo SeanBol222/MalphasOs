@@ -1,6 +1,8 @@
 package com.malphasos.malphasos.equipment.infrastructure.output;
 
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogCounts;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverview;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverviewQuery;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverview;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverviewQuery;
 import com.malphasos.malphasos.equipment.application.ports.output.EquipmentCatalogOverviewPersistencePort;
@@ -104,6 +106,42 @@ public class EquipmentCatalogOverviewPersistenceAdapter implements EquipmentCata
 
     @Override
     @Transactional(readOnly = true)
+    public CatalogEquipmentOverview findEquipmentPage(CatalogEquipmentOverviewQuery consulta) {
+        MapSqlParameterSource parametros = new MapSqlParameterSource();
+        String desde = """
+                FROM equipo e
+                JOIN tipo_equipo t ON t.k_id_tipo_equipo = e.k_id_tipo_equipo
+                JOIN marca m ON m.k_id_marca = e.k_id_marca
+                """;
+        String donde = palabras(consulta.texto(),
+                NORMALIZAR.formatted("concat_ws(' ', t.n_nombre_tipo_equipo, m.n_nombre_marca)"), parametros);
+
+        Long total = jdbc.queryForObject("SELECT count(*) " + desde + donde, parametros, Long.class);
+
+        parametros.addValue("limite", consulta.tamano());
+        parametros.addValue("desplazamiento", (long) consulta.pagina() * consulta.tamano());
+        String sentido = consulta.descendente() ? "DESC" : "ASC";
+        List<CatalogEquipmentOverview.Row> filas = jdbc.query(
+                "SELECT e.k_id_equipo, t.k_id_tipo_equipo, t.n_nombre_tipo_equipo, m.k_id_marca, m.n_nombre_marca, "
+                        + "e.b_estado_activo " + desde + donde
+                        + "ORDER BY " + NORMALIZAR.formatted("t.n_nombre_tipo_equipo") + " " + sentido + ", "
+                        + NORMALIZAR.formatted("m.n_nombre_marca") + " " + sentido
+                        + ", e.k_id_equipo " + sentido + "\n"
+                        + "LIMIT :limite OFFSET :desplazamiento",
+                parametros,
+                (fila, numero) -> new CatalogEquipmentOverview.Row(
+                        fila.getObject("k_id_equipo", UUID.class),
+                        fila.getObject("k_id_tipo_equipo", UUID.class),
+                        fila.getString("n_nombre_tipo_equipo"),
+                        fila.getObject("k_id_marca", UUID.class),
+                        fila.getString("n_nombre_marca"),
+                        fila.getBoolean("b_estado_activo")));
+
+        return new CatalogEquipmentOverview(filas, total == null ? 0 : total, consulta.pagina(), consulta.tamano());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public CatalogCounts counts() {
         return jdbc.queryForObject(
                 """
@@ -123,16 +161,21 @@ public class EquipmentCatalogOverviewPersistenceAdapter implements EquipmentCata
     }
 
     private static String donde(EquipmentTypeOverviewQuery consulta, MapSqlParameterSource parametros) {
-        if (consulta.texto() == null) {
+        return palabras(consulta.texto(), TEXTO, parametros);
+    }
+
+    /** Cada palabra de lo buscado, sin tildes ni mayúsculas, tiene que estar en el texto dado. */
+    private static String palabras(String buscado, String texto, MapSqlParameterSource parametros) {
+        if (buscado == null) {
             return "";
         }
 
         List<String> condiciones = new ArrayList<>();
-        List<String> palabras = Arrays.stream(sinTildes(consulta.texto()).split(" "))
+        List<String> palabras = Arrays.stream(sinTildes(buscado).split(" "))
                 .filter(palabra -> !palabra.isBlank())
                 .toList();
         for (int i = 0; i < palabras.size(); i++) {
-            condiciones.add(TEXTO + " LIKE :palabra" + i + " ESCAPE '\\'");
+            condiciones.add(texto + " LIKE :palabra" + i + " ESCAPE '\\'");
             parametros.addValue("palabra" + i, "%" + escaparLike(palabras.get(i)) + "%");
         }
 

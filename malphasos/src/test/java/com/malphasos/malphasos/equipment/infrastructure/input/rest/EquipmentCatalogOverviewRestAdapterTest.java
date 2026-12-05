@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.malphasos.malphasos.TestcontainersConfiguration;
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogCounts;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverview;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverviewQuery;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverview;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverviewQuery;
 import com.malphasos.malphasos.equipment.application.ports.input.EquipmentCatalogOverviewServicePort;
@@ -84,6 +86,33 @@ class EquipmentCatalogOverviewRestAdapterTest {
     }
 
     @Test
+    @DisplayName("los equipos del catalogo, con sus nombres; la busqueda, el sentido y la pagina llegan a la consulta")
+    void equipos() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID tipo = UUID.randomUUID();
+        when(servicio.listEquipments(any())).thenReturn(new CatalogEquipmentOverview(
+                List.of(new CatalogEquipmentOverview.Row(id, tipo, "Tensiómetro", UUID.randomUUID(), "Welch Allyn",
+                        true)),
+                880, 2, 15));
+
+        mockMvc.perform(get("/v1/api/equipments/overview").param("q", " welch ").param("orden", "desc")
+                        .param("pagina", "2")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("equipment.read"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.filas[0].id").value(id.toString()))
+                .andExpect(jsonPath("$.filas[0].idTipoEquipo").value(tipo.toString()))
+                .andExpect(jsonPath("$.filas[0].tipo").value("Tensiómetro"))
+                .andExpect(jsonPath("$.filas[0].marca").value("Welch Allyn"))
+                .andExpect(jsonPath("$.filas[0].estadoActivo").value(true))
+                .andExpect(jsonPath("$.total").value(880));
+
+        ArgumentCaptor<CatalogEquipmentOverviewQuery> consulta =
+                ArgumentCaptor.forClass(CatalogEquipmentOverviewQuery.class);
+        verify(servicio).listEquipments(consulta.capture());
+        assertThat(consulta.getValue()).isEqualTo(new CatalogEquipmentOverviewQuery("welch", true, 2, 15));
+    }
+
+    @Test
     @DisplayName("los conteos de las pestanas, en una respuesta")
     void conteos() throws Exception {
         when(servicio.counts()).thenReturn(new CatalogCounts(247, 534, 530, 880, 1442, 452, 15));
@@ -98,12 +127,12 @@ class EquipmentCatalogOverviewRestAdapterTest {
     }
 
     @Test
-    @DisplayName("las dos rutas aparecen en el grupo de OpenAPI del modulo")
+    @DisplayName("las tres rutas aparecen en el grupo de OpenAPI del modulo")
     void documentado() throws Exception {
         String docs = mockMvc.perform(get("/v3/api-docs/equipment"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(docs).contains(RUTA).contains("/v1/api/catalog/counts");
+        assertThat(docs).contains(RUTA).contains("/v1/api/catalog/counts").contains("/v1/api/equipments/overview");
     }
 }
