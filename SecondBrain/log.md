@@ -3507,3 +3507,10 @@ huella de su HTML, se genera al cerrar y los históricos al pedirlos: el ZIP de 
 s a 0,5 la segunda vez. El cierre vuelve a tener un consumidor de evento, el primero desde `V52`, y se corrigió
 donde el wiki decía que no había ninguno. Tocadas [[decisiones-tecnicas-malphasos]] y [[hoja-de-vida]], más
 `CONVENCIONES.md` y `DESPLIEGUE.md`.
+
+## [2026-12-05] ingest | La hoja de vida acierta a la segunda
+
+Pedido por el usuario. La hoja de vida tardaba unos 0,44 s, casi todo en Gotenberg, con 2,27 conversiones de media:
+cuando las firmas quedaban solas en su página, las primeras filas de relleno caían en el hueco de la anterior.
+Ahora mide ese hueco en el primer PDF y acierta a la segunda: 1,87 de media, y el percentil 90 de 665 ms a 503.
+Tocada [[decisiones-tecnicas-malphasos]].

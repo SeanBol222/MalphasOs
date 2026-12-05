@@ -1649,7 +1649,8 @@ la holgura vuelve a cero.
 
 **Lo que no se tocó**: la hoja de vida baja su cierre con **filas enteras** de historial en blanco, de 44 px, y al
 cruzar de página la tabla repite su cabecera, de modo que lo que baja no es lo que se pide. Con 40 hojas medidas da
-2,33 conversiones de media con o sin la holgura; arreglarlo es otro trabajo y gana poco. Tampoco el caso en que bajar
+2,33 conversiones de media con o sin la holgura; arreglarlo es otro trabajo y gana poco. (**Hecho ese mismo día**, a
+petición del usuario: ver «La hoja de vida acierta a la segunda», más abajo.) Tampoco el caso en que bajar
 las firmas empuja el relleno de debajo a una hoja nueva —23 o 24 pasos en los informes sintéticos—, que sigue dando
 seis vueltas y no apareció entre los 80 reales.
 
@@ -1719,3 +1720,42 @@ avisa y el PDF se convertirá al pedirlo. Se apaga con `app.pdf.generate-on-fini
 Nueve pruebas y cinco mutaciones —no guardar, guardar los borradores, no borrar los viejos, una huella que no mira
 el HTML y convertir en el hilo de quien cierra—, que mueren todas. **La hoja de vida no se guarda**: cambia con cada
 reporte que se cierra, y queda para otra vez si hace falta.
+
+## La hoja de vida acierta a la segunda (2026-12-05)
+
+Pedido por el usuario tras medir cuánto tarda la hoja de vida: unos **0,44 s** de mediana con Gotenberg limitado a
+dos CPU, el 93 % en Gotenberg —~200 ms por conversión— y lo demás en leer la base (13 ms) y componer. Lo que lo
+decidía era cuántas conversiones: **2,27 de media**, y una de cada tres hojas necesitaba tres o cuatro.
+
+**La causa, medida y no supuesta.** Todas las lentas tenían las firmas **solas arriba de su última página**: no
+cupieron tras el historial, y la página de antes acaba con un hueco. Bajar el cierre con filas de 44 px deja de ser
+lineal ahí: las primeras filas caen en ese hueco sin moverlo, y cuando una llega a la página del cierre vuelven los
+márgenes que Chromium quita a lo primero de una página. Barriendo la bajada píxel a píxel en dos hojas reales, la
+respuesta es lineal —0,75 puntos por píxel, como el informe— salvo por ese salto, que es de **15 px** si en la
+página de antes sobran 24 px o más tras las filas que caben, y de **59** si sobran menos. Una primera hipótesis,
+42, salía de medir en el borde del pie, donde la curva hace dientes de sierra, y no de barrer.
+
+**Lo construido.** `ClosingAtBottom` acepta una `PrimeraBajada`: lo que pedir en la primera vuelta, calculado por
+el documento sobre el primer PDF. Por omisión es lo que falta, y el informe no cambia. La hoja de vida
+—`LifeSheetHtmlRenderer.primeraBajada`— mira si la cabecera de su historial está en la página del cierre; si no lo
+está, mide con `bordeMasBajo` dónde acaba de verdad lo pintado en la página de antes —las líneas en blanco no
+tienen texto—, cuenta las filas que caben en el hueco y descuenta el salto. **`bordeMasBajo` cuenta solo lo que se
+pinta**: Chromium declara recortes a página entera, y contarlos daría el borde del recorte. Si la estimación se
+equivoca, las vueltas de siempre corrigen: no puede quedar peor que antes.
+
+Medido con 130 hojas reales en dos CPU:
+
+| | Antes | Ahora |
+|---|---|---|
+| Conversiones de media | 2,27 | **1,87** |
+| Con tres o cuatro | 24 de 70 | **3 de 130** |
+| Media | 487 ms | **433 ms** |
+| Percentil 90 | 665 ms | **503 ms** |
+
+Las tres que quedan tienen otra cabecera —el cierre a 177, 186 o 192 puntos y no a 188— y las corrige el bucle. Una
+hoja que acierta paga unos 40 ms más por leer el primer PDF dos veces. Las constantes —15, 44 y el umbral de 24—
+están medidas, como `ALTO_DE_FILA`: **si cambia la plantilla de la hoja de vida, hay que medirlas otra vez**, y lo
+dirá `cierreSoloEnDosConversiones`, que cuenta las conversiones de seis hojas contra un Gotenberg real. Siete
+mutaciones —sin estimación, sin el salto, sin los 15, recortes que cuentan, sin mirar la cabecera, el umbral con
+`<=` y la del borde de la fila— mueren todas menos la última, que es **equivalente**: contar o no una fila de 44 px
+justos da la misma bajada por los dos caminos, y por eso se quitó.
