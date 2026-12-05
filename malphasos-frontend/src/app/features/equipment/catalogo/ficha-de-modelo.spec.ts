@@ -109,6 +109,23 @@ describe('Ficha tecnica de un modelo', () => {
     expect(TestBed.inject(Router).url).toBe('/catalogo/modelos');
   });
 
+  it('el rango y la resolución se abren con lo que tienen y viajan recortados (V67)', async () => {
+    await abrir({ rango: '0 a 200 kg' });
+    expect(campo('rango').value).toBe('0 a 200 kg');
+    expect(campo('resolucion').value).toBe('');
+
+    escribir('rango', '  0 a 300 kg ');
+    escribir('resolucion', ' 0,1 kg ');
+    await guardar();
+
+    const cambio = http.expectOne({ method: 'PATCH', url: URL_FICHA });
+    expect(cambio.request.body).toEqual({ rango: '0 a 300 kg', resolucion: '0,1 kg' });
+    cambio.flush(modelo());
+    await asentar(fixture);
+    http.match(() => true).forEach((p) => p.flush([]));
+    await asentar(fixture);
+  });
+
   it('guardar la ficha deja caducada la hoja de vida, que imprime esos datos', async () => {
     // La hoja de vida lee la ficha del modelo. Sin esto, una hoja ya en cache seguiria imprimiendo el
     // voltaje viejo hasta recargar. La invalidacion es de todo el catalogo, y esta es la escritura que

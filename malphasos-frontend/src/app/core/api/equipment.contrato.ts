@@ -1603,6 +1603,16 @@ export interface components {
              */
             potencia?: number;
             /**
+             * @description En que rango mide, con su unidad
+             * @example 0 a 200 kg
+             */
+            rango?: string;
+            /**
+             * @description La menor diferencia que distingue, con su unidad
+             * @example 0,1 kg
+             */
+            resolucion?: string;
+            /**
              * @description Clasificacion por riesgo del dispositivo medico
              * @enum {string}
              */
@@ -1625,6 +1635,16 @@ export interface components {
              * @description En W
              */
             potencia?: number;
+            /**
+             * @description En que rango mide, con su unidad
+             * @example 0 a 200 kg
+             */
+            rango?: string;
+            /**
+             * @description La menor diferencia que distingue, con su unidad
+             * @example 0,1 kg
+             */
+            resolucion?: string;
             /** @enum {string} */
             riesgo?: "I" | "IIA" | "IIB" | "III";
             /** @description En V */
