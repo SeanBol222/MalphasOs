@@ -166,6 +166,10 @@ services:
   gotenberg:
     container_name: malphasos-gotenberg
     image: gotenberg/gotenberg:8.38.1
+    # Chromium arrancado al subir el contenedor, y no a la primera conversion, que esperaba ese arranque; y
+    # reiniciado cada 1000 conversiones en vez de cada 100: un informe gasta varias, y el reinicio caia cada
+    # veintitantos informes con una conversion lenta detras (2026-12-04).
+    command: ["gotenberg", "--chromium-auto-start=true", "--chromium-restart-after=1000"]
     networks:
       - malphasos-network
     restart: unless-stopped
