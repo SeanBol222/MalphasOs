@@ -1627,3 +1627,26 @@ El servicio `gotenberg` de los dos `docker-compose` arranca ahora con
 contenedor tarda **0,14 s**, contra **0,28 s** en un contenedor sin la opción. El reinicio periódico no se quita:
 es lo que libera la memoria que Chromium acumula. **No se le dio más CPU**, porque depende del servidor en línea.
 En el servidor basta recrear ese contenedor; no toca datos.
+
+## Las firmas del informe al pie en dos conversiones (2026-12-05)
+
+Pedido por el usuario como la segunda de las cuatro mejoras de los PDF. `ClosingAtBottom` convierte una vez, mide
+dónde cayeron las firmas, las baja lo que les falta y vuelve a convertir. **Medido con 80 informes cerrados de la base
+de desarrollo**, con una prueba temporal contra un Gotenberg propio: cada informe se convertía **3,4 veces** de
+media —ninguno una sola, 37 dos, 26 cuatro y 14 seis—, unos **710 ms** cada uno.
+
+La causa era una sola: la línea objetivo está **en el borde mismo** de lo que cabe en la hoja, y bajar justo lo
+calculado pasaba las firmas a la página siguiente **por medio píxel** de redondeo de Chromium. Esa vuelta se
+descartaba y se probaba con la mitad, y luego con lo que faltaba: en 43 de los 80, la bajada que acababa valiendo era
+la primera menos 0,5 px. Y 6 se quedaban entre 6 y 20 puntos por encima del pie, porque se agotaban las vueltas.
+
+Ahora la bajada **deja un píxel** —`HOLGURA`—, solo hacia abajo: subir nunca pasa nada de página. Con los mismos 80:
+**2 conversiones** —78 dos y 2 una—, unos **410 ms** cada uno, y **todos** a 0,75 puntos del pie, dentro de los 2 de
+tolerancia que ya había. Una prueba con tres informes sintéticos que antes daban cuatro o seis exige dos, y muere si
+la holgura vuelve a cero.
+
+**Lo que no se tocó**: la hoja de vida baja su cierre con **filas enteras** de historial en blanco, de 44 px, y al
+cruzar de página la tabla repite su cabecera, de modo que lo que baja no es lo que se pide. Con 40 hojas medidas da
+2,33 conversiones de media con o sin la holgura; arreglarlo es otro trabajo y gana poco. Tampoco el caso en que bajar
+las firmas empuja el relleno de debajo a una hoja nueva —23 o 24 pasos en los informes sintéticos—, que sigue dando
+seis vueltas y no apareció entre los 80 reales.

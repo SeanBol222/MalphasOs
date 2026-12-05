@@ -3486,3 +3486,10 @@ con la lista entera en memoria para buscar, ordenar y avisar de los parecidos; s
 Pedido por el usuario, primera de cuatro mejoras de los PDF. Gotenberg arranca Chromium al subir y lo reinicia cada
 1000 conversiones en vez de cada 100: la primera conversión baja de 0,28 s a 0,14 s. Solo los dos
 `docker-compose`. Tocada [[decisiones-tecnicas-malphasos]].
+
+## [2026-12-05] ingest | Las firmas del informe al pie en dos conversiones
+
+Pedido por el usuario, segunda de cuatro mejoras de los PDF. Medido con 80 informes reales: se convertían 3,4 veces
+de media porque bajar las firmas justo lo calculado las pasaba de página por medio píxel. Bajarlas un píxel menos
+deja 2 conversiones y 410 ms por informe, contra 710. La hoja de vida no cambia. Tocada
+[[decisiones-tecnicas-malphasos]].
