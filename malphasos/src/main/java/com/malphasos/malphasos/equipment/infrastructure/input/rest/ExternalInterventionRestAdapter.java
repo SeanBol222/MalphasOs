@@ -61,7 +61,7 @@ public class ExternalInterventionRestAdapter {
             @Valid @RequestBody ExternalInterventionRequest request,
             Authentication autenticacion) {
         RecordExternalInterventionCommand command = new RecordExternalInterventionCommand(id, request.realizada(),
-                tipo(request.tipoServicio()), request.descripcion(), request.empresa(),
+                tipo(request.tipoServicio()), request.tipoOtro(), request.descripcion(), request.empresa(),
                 resultado(request.resultado()), request.documento());
 
         return ResponseEntity.status(HttpStatus.CREATED).body(ExternalInterventionResponse.from(

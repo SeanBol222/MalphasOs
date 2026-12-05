@@ -93,6 +93,40 @@ class ExternalInterventionSchemaTest {
     }
 
     @Test
+    @DisplayName("admite la verificación metrológica, con sus 24 caracteres (V66)")
+    void verificacionMetrologica() {
+        UUID id = insertar(tensiometro, "VERIFICACION_METROLOGICA", "Verificación de masa", "Laboratorio", null);
+
+        assertThat(jdbcTemplate.queryForObject("SELECT t_tipo_servicio FROM intervencion_externa"
+                + " WHERE k_id_intervencion_externa = ?", String.class, id)).isEqualTo("VERIFICACION_METROLOGICA");
+    }
+
+    private static final String PONER_QUE_FUE =
+            "UPDATE intervencion_externa SET n_otro_tipo = ? WHERE k_id_intervencion_externa = ?";
+
+    @Test
+    @DisplayName("qué fue se dice en una de tipo OTRO, y solo en ella (V66)")
+    void queFueSoloEnOtro() {
+        UUID otro = insertar(tensiometro, "OTRO", "Algo", "Alguien", null);
+        UUID calibracion = insertar(tensiometro, "CALIBRACION", "Algo", "Alguien", null);
+
+        jdbcTemplate.update(PONER_QUE_FUE, "Inspección", otro);
+        assertThatThrownBy(() -> jdbcTemplate.update(PONER_QUE_FUE, "Inspección", calibracion))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("CHK_intervencion_externa_otro_tipo");
+    }
+
+    @Test
+    @DisplayName("qué fue no puede quedar en blanco (V66)")
+    void queFueNoEnBlanco() {
+        UUID otro = insertar(tensiometro, "OTRO", "Algo", "Alguien", null);
+
+        assertThatThrownBy(() -> jdbcTemplate.update(PONER_QUE_FUE, "  ", otro))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("CHK_intervencion_externa_otro_tipo");
+    }
+
+    @Test
     @DisplayName("el resultado es opcional, y si va es uno de los tres de un reporte")
     void elResultado() {
         insertar(tensiometro, "PREVENTIVO", "Limpieza", "Otra empresa", "OPERATIVO_CON_RESTRICCIONES");

@@ -10,6 +10,7 @@ public record RecordExternalInterventionCommand(
         UUID idEquipoCliente,
         LocalDate realizada,
         ExternalServiceType tipoServicio,
+        String tipoOtro,
         String descripcion,
         String empresa,
         InterventionResult resultado,

@@ -36,6 +36,10 @@ public class ExternalInterventionEntity {
     @Column(name = "t_tipo_servicio", nullable = false)
     private String tipoServicio;
 
+    /** Qué fue, en una de tipo OTRO (V66). */
+    @Column(name = "n_otro_tipo")
+    private String tipoOtro;
+
     @Column(name = "t_descripcion", nullable = false)
     private String descripcion;
 

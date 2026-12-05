@@ -118,6 +118,20 @@ class LifeSheetPrintComposerTest {
     }
 
     @Test
+    @DisplayName("una externa de tipo Otro se nombra por lo que fue, y la verificación metrológica por su nombre (V66)")
+    void tiposNuevosDeLasExternas() {
+        LifeSheetPrint hoja = new UnaHojaDeVida()
+                .conExterna(ExternalServiceType.OTRO, "Prueba de seguridad eléctrica", null, LocalDate.of(2026, 11, 2))
+                .conExterna(ExternalServiceType.VERIFICACION_METROLOGICA, null, LocalDate.of(2026, 11, 1))
+                .conExterna(ExternalServiceType.OTRO, null, LocalDate.of(2026, 10, 1))
+                .impresa();
+
+        // La de antes de V66, sin decir qué fue, sigue siendo «Otro».
+        assertThat(hoja.historial()).extracting(LifeSheetPrint.Linea::servicio)
+                .containsExactly("Prueba de seguridad eléctrica", "Verificación metrológica", "Otro");
+    }
+
+    @Test
     @DisplayName("lo que hizo otra empresa entra en el historial por su fecha: la calibración de ayer, encima (V61)")
     void conLasExternas() {
         LifeSheetPrint hoja = new UnaHojaDeVida()

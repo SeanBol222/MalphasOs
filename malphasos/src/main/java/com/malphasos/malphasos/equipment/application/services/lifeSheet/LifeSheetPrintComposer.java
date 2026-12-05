@@ -148,7 +148,8 @@ public final class LifeSheetPrintComposer {
 
         return new LifeSheetPrint.Linea(
                 fecha(linea.fecha()),
-                servicio(linea.tipoServicio()),
+                // Una externa de tipo Otro que dice qué fue se nombra por lo que fue (V66).
+                linea.tipoOtro() != null ? linea.tipoOtro() : servicio(linea.tipoServicio()),
                 // Los procedimientos del reporte, congelados al cerrarse (V17), o lo que anotó quien metió la
                 // externa; uno viejo sin ellos, la raya.
                 oRaya(linea.descripcion()),
@@ -181,6 +182,7 @@ public final class LifeSheetPrintComposer {
             case "PREVENTIVO" -> "Preventivo";
             case "CORRECTIVO" -> "Correctivo";
             case "CALIBRACION" -> "Calibración";
+            case "VERIFICACION_METROLOGICA" -> "Verificación metrológica";
             case "OTRO" -> "Otro";
             default -> tipo;
         };

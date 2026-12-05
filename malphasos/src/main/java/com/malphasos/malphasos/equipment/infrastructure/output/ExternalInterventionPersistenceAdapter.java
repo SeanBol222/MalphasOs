@@ -45,14 +45,16 @@ public class ExternalInterventionPersistenceAdapter implements ExternalIntervent
         // saveAndFlush: la fecha de registro la pone la base, y solo vuelve tras escribir.
         return toDomain(repository.saveAndFlush(new ExternalInterventionEntity(
                 intervencion.getId(), intervencion.getIdEquipoCliente(), intervencion.getRealizada(),
-                intervencion.getTipoServicio().name(), intervencion.getDescripcion(), intervencion.getEmpresa(),
+                intervencion.getTipoServicio().name(), intervencion.getTipoOtro(), intervencion.getDescripcion(),
+                intervencion.getEmpresa(),
                 intervencion.getResultado() == null ? null : intervencion.getResultado().name(),
                 intervencion.getDocumento(), intervencion.getRegistrada(), intervencion.isEstadoActivo())));
     }
 
     private static ExternalIntervention toDomain(ExternalInterventionEntity entity) {
         return ExternalIntervention.rehydrate(entity.getId(), entity.getIdEquipoCliente(), entity.getRealizada(),
-                ExternalServiceType.valueOf(entity.getTipoServicio()), entity.getDescripcion(), entity.getEmpresa(),
+                ExternalServiceType.valueOf(entity.getTipoServicio()), entity.getTipoOtro(), entity.getDescripcion(),
+                entity.getEmpresa(),
                 entity.getResultado() == null ? null : InterventionResult.valueOf(entity.getResultado()),
                 entity.getDocumento(), entity.getRegistrada(), entity.isEstadoActivo());
     }

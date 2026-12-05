@@ -70,8 +70,14 @@ public class UnaHojaDeVida {
 
     /** Lo que otra empresa le hizo al equipo (V61), con o sin resultado. */
     public UnaHojaDeVida conExterna(ExternalServiceType tipo, InterventionResult resultado, LocalDate fecha) {
-        externas.add(ExternalIntervention.rehydrate(UUID.randomUUID(), ID, fecha, tipo, "Calibración de masa",
-                "Metrología S.A.S.", resultado, "CAL-2026-118", fecha.atTime(18, 0), true));
+        return conExterna(tipo, null, resultado, fecha);
+    }
+
+    /** Una externa de tipo Otro que dice qué fue (V66). */
+    public UnaHojaDeVida conExterna(
+            ExternalServiceType tipo, String tipoOtro, InterventionResult resultado, LocalDate fecha) {
+        externas.add(ExternalIntervention.rehydrate(UUID.randomUUID(), ID, fecha, tipo, tipoOtro,
+                "Calibración de masa", "Metrología S.A.S.", resultado, "CAL-2026-118", fecha.atTime(18, 0), true));
         return this;
     }
 

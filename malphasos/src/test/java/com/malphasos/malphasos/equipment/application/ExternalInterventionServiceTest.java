@@ -58,7 +58,7 @@ class ExternalInterventionServiceTest {
     }
 
     private static RecordExternalInterventionCommand para(UUID equipo, LocalDate dia) {
-        return new RecordExternalInterventionCommand(equipo, dia, ExternalServiceType.CALIBRACION,
+        return new RecordExternalInterventionCommand(equipo, dia, ExternalServiceType.CALIBRACION, null,
                 "Calibración", "Metrología S.A.S.", null, null);
     }
 
@@ -94,7 +94,7 @@ class ExternalInterventionServiceTest {
     @DisplayName("retirar una que es de otro equipo es «no existe», aunque el equipo sea del alcance")
     void deOtroEquipo() {
         ExternalIntervention ajena = ExternalIntervention.create(UUID.randomUUID(), LocalDate.of(2026, 11, 1),
-                ExternalServiceType.OTRO, "Algo", "Otra", null, null, LocalDate.of(2026, 11, 23));
+                ExternalServiceType.OTRO, "Inspección", "Algo", "Otra", null, null, LocalDate.of(2026, 11, 23));
         when(persistencia.findById(ajena.getId())).thenReturn(Optional.of(ajena));
 
         assertThatThrownBy(() -> servicio.deactivate(EQUIPO, ajena.getId(), DE_UN_CLIENTE))

@@ -13,6 +13,7 @@ public record ExternalInterventionResponse(
         UUID idEquipoCliente,
         @Schema(description = "El dia en que se hizo", example = "2026-11-20") LocalDate realizada,
         @Schema(example = "CALIBRACION") String tipoServicio,
+        @Schema(description = "Que fue, en una de tipo OTRO; nulo en las demas") String tipoOtro,
         String descripcion,
         @Schema(description = "La empresa que lo hizo") String empresa,
         @Schema(description = "Como quedo el equipo; nulo si no se anoto") String resultado,
@@ -21,7 +22,8 @@ public record ExternalInterventionResponse(
 
     public static ExternalInterventionResponse from(ExternalIntervention intervencion) {
         return new ExternalInterventionResponse(intervencion.getId(), intervencion.getIdEquipoCliente(),
-                intervencion.getRealizada(), intervencion.getTipoServicio().name(), intervencion.getDescripcion(),
+                intervencion.getRealizada(), intervencion.getTipoServicio().name(), intervencion.getTipoOtro(),
+                intervencion.getDescripcion(),
                 intervencion.getEmpresa(),
                 intervencion.getResultado() == null ? null : intervencion.getResultado().name(),
                 intervencion.getDocumento(), intervencion.getRegistrada());
