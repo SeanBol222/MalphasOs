@@ -10,6 +10,7 @@ const TIPOS = [
   { valor: 'PREVENTIVO', etiqueta: 'Preventivo' },
   { valor: 'CORRECTIVO', etiqueta: 'Correctivo' },
   { valor: 'CALIBRACION', etiqueta: 'Calibración' },
+  { valor: 'VERIFICACION_METROLOGICA', etiqueta: 'Verificación metrológica' },
   { valor: 'OTRO', etiqueta: 'Otro' },
 ] as const;
 
@@ -114,6 +115,21 @@ const ETIQUETA_DE_RESULTADO: Record<string, string> = Object.fromEntries(
             </select>
           </div>
 
+          <!-- Con «Otro», qué fue: una inspección, una actualización de software (V66, 2026-12-05). -->
+          @if (esOtro()) {
+            <div class="flex flex-col gap-0.5">
+              <label class="font-semibold" for="externa-otro">¿Qué tipo de servicio? *</label>
+              <input
+                id="externa-otro"
+                [class]="campo"
+                maxlength="80"
+                aria-required="true"
+                placeholder="Por ejemplo: prueba de seguridad eléctrica"
+                formControlName="tipoOtro"
+              />
+            </div>
+          }
+
           <div class="flex flex-col gap-0.5">
             <label class="font-semibold" for="externa-descripcion">Qué se hizo *</label>
             <textarea
@@ -204,7 +220,8 @@ const ETIQUETA_DE_RESULTADO: Record<string, string> = Object.fromEntries(
               >
                 <div class="min-w-0 flex-1">
                   <p class="text-sm font-bold">
-                    {{ fecha(externa.realizada) }} · {{ tipo(externa.tipoServicio) }} ·
+                    {{ fecha(externa.realizada) }} ·
+                    {{ externa.tipoOtro ?? tipo(externa.tipoServicio) }} ·
                     {{ externa.empresa }}
                   </p>
                   <p class="text-sm">{{ externa.descripcion }}</p>
@@ -293,6 +310,7 @@ export class HistorialExterno {
   protected readonly formulario = this.fb.nonNullable.group({
     realizada: ['', Validators.required],
     tipoServicio: ['', Validators.required],
+    tipoOtro: ['', Validators.maxLength(80)],
     descripcion: ['', [Validators.required, Validators.maxLength(500)]],
     empresa: ['', [Validators.required, Validators.maxLength(120)]],
     resultado: [''],
@@ -301,6 +319,9 @@ export class HistorialExterno {
   private readonly valores = toSignal(this.formulario.valueChanges, {
     initialValue: this.formulario.getRawValue(),
   });
+
+  /** Si se eligió «Otro»: entonces se pide qué fue. */
+  protected readonly esOtro = computed(() => this.valores().tipoServicio === 'OTRO');
 
   /** Lo primero que falta, dicho como se pide. */
   protected readonly falta = computed(() => {
@@ -313,6 +334,9 @@ export class HistorialExterno {
     }
     if (!v.tipoServicio) {
       return 'Elija el tipo de servicio.';
+    }
+    if (v.tipoServicio === 'OTRO' && !v.tipoOtro?.trim()) {
+      return 'Falta qué tipo de servicio fue.';
     }
     if (!v.descripcion?.trim()) {
       return 'Falta qué se hizo.';
@@ -327,6 +351,7 @@ export class HistorialExterno {
     this.formulario.reset({
       realizada: this.hoy(),
       tipoServicio: '',
+      tipoOtro: '',
       descripcion: '',
       empresa: '',
       resultado: '',
@@ -350,6 +375,8 @@ export class HistorialExterno {
     const intervencion: NuevaIntervencionExterna = {
       realizada: v.realizada,
       tipoServicio: v.tipoServicio,
+      // Solo con «Otro»: el servidor rechaza qué fue en los demás tipos.
+      tipoOtro: v.tipoServicio === 'OTRO' ? v.tipoOtro.trim() : undefined,
       descripcion: v.descripcion.trim(),
       empresa: v.empresa.trim(),
       resultado: v.resultado || undefined,

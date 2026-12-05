@@ -13,6 +13,7 @@ const TIPO: Readonly<Record<string, string>> = {
   PREVENTIVO: 'Preventivo',
   CORRECTIVO: 'Correctivo',
   CALIBRACION: 'Calibración',
+  VERIFICACION_METROLOGICA: 'Verificación metrológica',
   OTRO: 'Otro',
 };
 
@@ -158,7 +159,8 @@ export class HojaDeVida {
     (this.hoja.data()?.servicioTecnico ?? []).map((linea) => ({
       clave: linea.idReporteServicio ?? linea.idIntervencionExterna ?? linea.fecha,
       fecha: fechaCorta(linea.fecha),
-      tipo: TIPO[linea.tipoServicio ?? ''] ?? linea.tipoServicio ?? '—',
+      // Una externa de tipo Otro que dice qué fue se nombra por lo que fue (V66).
+      tipo: linea.tipoOtro ?? TIPO[linea.tipoServicio ?? ''] ?? linea.tipoServicio ?? '—',
       externa: linea.origen === 'EXTERNA',
       descripcion: linea.descripcion || '—',
       responsable: linea.responsable ?? null,

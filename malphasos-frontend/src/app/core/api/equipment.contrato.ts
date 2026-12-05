@@ -1194,7 +1194,12 @@ export interface components {
             /** @description Opcional: OPERATIVO, OPERATIVO_CON_RESTRICCIONES o FUERA_DE_SERVICIO */
             resultado?: string;
             /**
-             * @description PREVENTIVO, CORRECTIVO, CALIBRACION u OTRO
+             * @description Que fue, obligatorio si el tipo es OTRO y vacio en los demas
+             * @example Prueba de seguridad electrica
+             */
+            tipoOtro?: string;
+            /**
+             * @description PREVENTIVO, CORRECTIVO, CALIBRACION, VERIFICACION_METROLOGICA u OTRO
              * @example CALIBRACION
              */
             tipoServicio: string;
@@ -1223,6 +1228,8 @@ export interface components {
             registrada?: string;
             /** @description Como quedo el equipo; nulo si no se anoto */
             resultado?: string;
+            /** @description Que fue, en una de tipo OTRO; nulo en las demas */
+            tipoOtro?: string;
             /** @example CALIBRACION */
             tipoServicio?: string;
         };
@@ -1270,6 +1277,8 @@ export interface components {
             responsable?: string;
             /** @description Como quedo el equipo; en una externa puede ser nulo */
             resultado?: string;
+            /** @description Que fue, en una externa de tipo OTRO que lo dice */
+            tipoOtro?: string;
             /** @example CALIBRACION */
             tipoServicio?: string;
         };
