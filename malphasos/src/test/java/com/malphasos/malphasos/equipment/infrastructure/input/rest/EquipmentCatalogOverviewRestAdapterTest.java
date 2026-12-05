@@ -1,0 +1,109 @@
+package com.malphasos.malphasos.equipment.infrastructure.input.rest;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.malphasos.malphasos.TestcontainersConfiguration;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogCounts;
+import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverview;
+import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverviewQuery;
+import com.malphasos.malphasos.equipment.application.ports.input.EquipmentCatalogOverviewServicePort;
+import com.malphasos.malphasos.equipment.domain.equipmentType.EquipmentType;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+/** Contrato HTTP del listado de tipos y de los conteos del catálogo (2026-12-04). */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class EquipmentCatalogOverviewRestAdapterTest {
+
+    private static final String RUTA = "/v1/api/equipment-types/overview";
+
+    @Autowired private MockMvc mockMvc;
+
+    @MockitoBean private EquipmentCatalogOverviewServicePort servicio;
+
+    private static final EquipmentTypeOverview VACIO = new EquipmentTypeOverview(List.of(), 0, 0, 15);
+
+    private EquipmentTypeOverviewQuery consultaPedida() {
+        ArgumentCaptor<EquipmentTypeOverviewQuery> consulta = ArgumentCaptor.forClass(EquipmentTypeOverviewQuery.class);
+        verify(servicio).listTypes(consulta.capture());
+        return consulta.getValue();
+    }
+
+    @Test
+    @DisplayName("responde la pagina con cada tipo entero y lo contado de el")
+    void unaPagina() throws Exception {
+        UUID id = UUID.randomUUID();
+        EquipmentType tipo = EquipmentType.rehydrate(id, "Termohigrómetro", "Mide", "Cuidar", "Digital",
+                "Uso", "Limpieza", List.of(), true);
+        when(servicio.listTypes(any())).thenReturn(new EquipmentTypeOverview(
+                List.of(new EquipmentTypeOverview.Row(tipo, 12, 7, "Inspección visual")), 247, 0, 15));
+
+        mockMvc.perform(get(RUTA).with(jwt().authorities(new SimpleGrantedAuthority("equipment.read"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.filas[0].tipo.id").value(id.toString()))
+                .andExpect(jsonPath("$.filas[0].tipo.tecnologiaPredominante").value("Digital"))
+                .andExpect(jsonPath("$.filas[0].modelos").value(12))
+                .andExpect(jsonPath("$.filas[0].pasos").value(7))
+                .andExpect(jsonPath("$.filas[0].primerPaso").value("Inspección visual"))
+                .andExpect(jsonPath("$.total").value(247));
+    }
+
+    @Test
+    @DisplayName("la busqueda, el sentido y la pagina llegan a la consulta; por defecto de la A a la Z y de 15")
+    void parametros() throws Exception {
+        when(servicio.listTypes(any())).thenReturn(VACIO);
+
+        mockMvc.perform(get(RUTA).param("q", " temperatura ").param("orden", "desc").param("pagina", "2")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("equipment.read"))))
+                .andExpect(status().isOk());
+        assertThat(consultaPedida()).isEqualTo(new EquipmentTypeOverviewQuery("temperatura", true, 2, 15));
+
+        org.mockito.Mockito.clearInvocations(servicio);
+        mockMvc.perform(get(RUTA).with(jwt().authorities(new SimpleGrantedAuthority("equipment.read"))))
+                .andExpect(status().isOk());
+        assertThat(consultaPedida()).isEqualTo(new EquipmentTypeOverviewQuery(null, false, 0, 15));
+    }
+
+    @Test
+    @DisplayName("los conteos de las pestanas, en una respuesta")
+    void conteos() throws Exception {
+        when(servicio.counts()).thenReturn(new CatalogCounts(247, 534, 530, 880, 1442, 452, 15));
+
+        mockMvc.perform(get("/v1/api/catalog/counts")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("equipment.read"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tipos").value(247))
+                .andExpect(jsonPath("$.fabricantes").value(530))
+                .andExpect(jsonPath("$.modelos").value(1442))
+                .andExpect(jsonPath("$.patrones").value(15));
+    }
+
+    @Test
+    @DisplayName("las dos rutas aparecen en el grupo de OpenAPI del modulo")
+    void documentado() throws Exception {
+        String docs = mockMvc.perform(get("/v3/api-docs/equipment"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(docs).contains(RUTA).contains("/v1/api/catalog/counts");
+    }
+}

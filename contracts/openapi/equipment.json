@@ -82,6 +82,40 @@
         },
         "type" : "object"
       },
+      "CatalogCountsResponse" : {
+        "description" : "Cuantas piezas vigentes tiene el catalogo, para sus pestanas",
+        "properties" : {
+          "equipos" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "fabricantes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "marcas" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "modelos" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "patrones" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "protocolos" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "tipos" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "ClientEquipmentRegisterRequest" : {
         "properties" : {
           "fechaCompra" : {
@@ -441,6 +475,55 @@
           }
         },
         "required" : [ "definicionTecnica", "nombre", "recomendacionesCuidado", "tecnologiaPredominante" ],
+        "type" : "object"
+      },
+      "EquipmentTypeOverviewResponse" : {
+        "description" : "Una pagina del listado de tipos de equipo",
+        "properties" : {
+          "filas" : {
+            "items" : {
+              "$ref" : "#/components/schemas/EquipmentTypeOverviewRow"
+            },
+            "type" : "array"
+          },
+          "pagina" : {
+            "description" : "La pagina, empezando en cero",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "tamano" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "total" : {
+            "description" : "Cuantos tipos cumplen la busqueda, no cuantos trae esta pagina",
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "EquipmentTypeOverviewRow" : {
+        "properties" : {
+          "modelos" : {
+            "description" : "Sus modelos vigentes",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "pasos" : {
+            "description" : "Los protocolos que tiene asignados hoy",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "primerPaso" : {
+            "description" : "El nombre del protocolo de mas prioridad; nulo sin protocolo",
+            "type" : "string"
+          },
+          "tipo" : {
+            "$ref" : "#/components/schemas/EquipmentTypeResponse",
+            "description" : "El tipo entero, con sus verificaciones activas"
+          }
+        },
         "type" : "object"
       },
       "EquipmentTypeResponse" : {
@@ -1923,6 +2006,46 @@
         "tags" : [ "Brand" ]
       }
     },
+    "/v1/api/catalog/counts" : {
+      "get" : {
+        "description" : "Tipos, marcas, fabricantes, equipos, modelos, protocolos y patrones, en una consulta.",
+        "operationId" : "counts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CatalogCountsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Contar las piezas vigentes del catalogo",
+        "tags" : [ "EquipmentCatalogOverview" ]
+      }
+    },
     "/v1/api/client-equipments" : {
       "get" : {
         "operationId" : "getAll_10",
@@ -3354,6 +3477,82 @@
         },
         "summary" : "Registrar un tipo de equipo",
         "tags" : [ "EquipmentType" ]
+      }
+    },
+    "/v1/api/equipment-types/overview" : {
+      "get" : {
+        "description" : "Cada palabra buscada tiene que estar en el nombre, la tecnologia o una magnitud que se le verifica, sin distinguir mayusculas ni tildes. Ordenados por nombre.",
+        "operationId" : "listTypes",
+        "parameters" : [ {
+          "description" : "Texto a buscar",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "asc, de la A a la Z, o desc",
+          "in" : "query",
+          "name" : "orden",
+          "required" : false,
+          "schema" : {
+            "default" : "asc",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "default" : 0,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "tamano",
+          "required" : false,
+          "schema" : {
+            "default" : 15,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentTypeOverviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Listar los tipos de equipo, con sus modelos y su protocolo contados",
+        "tags" : [ "EquipmentCatalogOverview" ]
       }
     },
     "/v1/api/equipment-types/{id}" : {
@@ -6486,6 +6685,9 @@
   }, {
     "description" : "Hoja de vida de un equipo instalado",
     "name" : "LifeSheet"
+  }, {
+    "description" : "Listados del catalogo",
+    "name" : "EquipmentCatalogOverview"
   }, {
     "description" : "Gestion de fabricantes de equipos",
     "name" : "Manufacturer"

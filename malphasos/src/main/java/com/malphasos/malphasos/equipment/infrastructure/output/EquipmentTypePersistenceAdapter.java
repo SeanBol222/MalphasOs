@@ -5,6 +5,7 @@ import com.malphasos.malphasos.equipment.domain.equipmentType.EquipmentType;
 import com.malphasos.malphasos.equipment.infrastructure.output.entities.EquipmentTypeEntity;
 import com.malphasos.malphasos.equipment.infrastructure.output.mapper.EquipmentCatalogPersistenceMapper;
 import com.malphasos.malphasos.equipment.infrastructure.output.repository.EquipmentTypeRepository;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -39,6 +40,12 @@ public class EquipmentTypePersistenceAdapter implements EquipmentTypePersistence
     @Transactional(readOnly = true)
     public Optional<EquipmentType> findById(UUID id) {
         return equipmentTypeRepository.findById(id).map(mapper::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<EquipmentType> findAllById(Collection<UUID> ids) {
+        return ids.isEmpty() ? List.of() : mapper.toEquipmentTypeList(equipmentTypeRepository.findAllById(ids));
     }
 
     /**
