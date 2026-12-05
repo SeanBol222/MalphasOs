@@ -3,12 +3,15 @@ package com.malphasos.malphasos.equipment.infrastructure.input.rest;
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogCounts;
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverview;
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverviewQuery;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogModelOverview;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogModelOverviewQuery;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverview;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverviewQuery;
 import com.malphasos.malphasos.equipment.application.ports.input.EquipmentCatalogOverviewServicePort;
 import com.malphasos.malphasos.equipment.infrastructure.input.mapper.EquipmentRestMapper;
 import com.malphasos.malphasos.equipment.infrastructure.input.model.response.CatalogCountsResponse;
 import com.malphasos.malphasos.equipment.infrastructure.input.model.response.CatalogEquipmentOverviewResponse;
+import com.malphasos.malphasos.equipment.infrastructure.input.model.response.CatalogModelOverviewResponse;
 import com.malphasos.malphasos.equipment.infrastructure.input.model.response.EquipmentTypeOverviewResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -21,10 +24,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Las lecturas del catálogo armadas en el servidor: el listado de tipos, el de equipos y los conteos de
- * las pestañas (2026-12-04).
+ * Las lecturas del catálogo armadas en el servidor: los listados de tipos, equipos y modelos, y los
+ * conteos de las pestañas (2026-12-04).
  *
- * <p>Rutas aparte de {@code GET /equipment-types}, {@code GET /equipments} y de las demás listas, que se quedan como están: las
+ * <p>Rutas aparte de {@code GET /equipment-types}, {@code GET /equipments}, {@code GET /models} y de las demás listas, que se quedan como están: las
  * usan las pantallas que eligen un tipo, una marca o un modelo.
  */
 @RestController
@@ -78,6 +81,31 @@ public class EquipmentCatalogOverviewRestAdapter {
                 listado.filas().stream()
                         .map(fila -> new CatalogEquipmentOverviewResponse.Fila(fila.id(), fila.idTipoEquipo(),
                                 fila.tipo(), fila.idMarca(), fila.marca(), fila.estadoActivo()))
+                        .toList(),
+                listado.total(),
+                listado.pagina(),
+                listado.tamano());
+    }
+
+    @Operation(summary = "Listar los modelos del catalogo, con su tipo, su marca y su fabricante",
+            description = "Cada palabra buscada tiene que estar en el nombre, el tipo, la marca, el fabricante o "
+                    + "el registro INVIMA, sin distinguir mayusculas ni tildes. Ordenados por nombre.")
+    @PreAuthorize("hasAuthority('equipment.read')")
+    @GetMapping("/models/overview")
+    public CatalogModelOverviewResponse listModels(
+            @Parameter(description = "Texto a buscar") @RequestParam(required = false) String q,
+            @Parameter(description = "asc, de la A a la Z, o desc") @RequestParam(defaultValue = "asc") String orden,
+            @RequestParam(defaultValue = "0") int pagina,
+            @RequestParam(defaultValue = "" + CatalogModelOverviewQuery.TAMANO_POR_DEFECTO) int tamano) {
+
+        CatalogModelOverview listado = equipmentCatalogOverviewServicePort.listModels(
+                new CatalogModelOverviewQuery(q, "desc".equalsIgnoreCase(orden), pagina, tamano));
+
+        return new CatalogModelOverviewResponse(
+                listado.filas().stream()
+                        .map(fila -> new CatalogModelOverviewResponse.Fila(fila.id(), fila.nombre(), fila.idEquipo(),
+                                fila.tipo(), fila.marca(), fila.idFabricante(), fila.fabricante(), fila.invima(),
+                                fila.estadoActivo()))
                         .toList(),
                 listado.total(),
                 listado.pagina(),

@@ -3,6 +3,8 @@ package com.malphasos.malphasos.equipment.application.services.catalog;
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogCounts;
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverview;
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverviewQuery;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogModelOverview;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogModelOverviewQuery;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverview;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverviewQuery;
 import com.malphasos.malphasos.equipment.application.ports.input.EquipmentCatalogOverviewServicePort;
@@ -63,6 +65,13 @@ public class EquipmentCatalogOverviewService implements EquipmentCatalogOverview
     @Transactional(readOnly = true)
     public CatalogEquipmentOverview listEquipments(CatalogEquipmentOverviewQuery consulta) {
         return equipmentCatalogOverviewPersistencePort.findEquipmentPage(consulta);
+    }
+
+    /** Los modelos también los arma entera la consulta: los nombres salen de tres tablas unidas. */
+    @Override
+    @Transactional(readOnly = true)
+    public CatalogModelOverview listModels(CatalogModelOverviewQuery consulta) {
+        return equipmentCatalogOverviewPersistencePort.findModelPage(consulta);
     }
 
     @Override

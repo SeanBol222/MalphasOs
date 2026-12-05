@@ -6,6 +6,8 @@ import com.malphasos.malphasos.TestcontainersConfiguration;
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogCounts;
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverview;
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverviewQuery;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogModelOverview;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogModelOverviewQuery;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverview;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverviewQuery;
 import com.malphasos.malphasos.equipment.application.ports.input.EquipmentCatalogOverviewServicePort;
@@ -282,5 +284,70 @@ class EquipmentCatalogOverviewIntegrationTest {
                 .containsExactly("Autoclave/Álfa", "Balanza/Alfa");
         assertThat(tipoYMarca(equipos("autoclave alfa " + marca, false, 0, 15))).containsExactly("Autoclave/Álfa");
         assertThat(equipos(marca + "%", false, 0, 15).total()).isZero();
+    }
+
+    /** Un modelo del equipo dado, de un fabricante nuevo con ese nombre. */
+    private UUID unModeloDe(UUID equipo, String nombre, String nombreFabricante, String invima, boolean activo) {
+        UUID fabricante = UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO fabricante (k_id_fabricante, n_nombre_fabricante) VALUES (?, ?)",
+                fabricante, nombreFabricante + " " + UUID.randomUUID().toString().substring(0, 6));
+        fabricantes.add(fabricante);
+        UUID modelo = UUID.randomUUID();
+        jdbcTemplate.update(
+                """
+                INSERT INTO modelo (k_id_modelo, k_id_fabricante, k_id_equipo, n_nombre_modelo, n_invima, b_estado_activo)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                modelo, fabricante, equipo, nombre + " " + marca, invima, activo);
+        return modelo;
+    }
+
+    private CatalogModelOverview modelos(String texto, boolean descendente, int pagina, int tamano) {
+        return servicio.listModels(new CatalogModelOverviewQuery(texto, descendente, pagina, tamano));
+    }
+
+    private static List<String> nombresDeModelo(CatalogModelOverview listado) {
+        return listado.filas().stream().map(fila -> fila.nombre().split(" ")[0]).toList();
+    }
+
+    @Test
+    @DisplayName("modelos con su tipo, marca y fabricante por nombre, por nombre en los dos sentidos y por paginas")
+    void modelosOrdenYPaginas() {
+        UUID tensiometro = unEquipo(unTipo("Tensiómetro", "Digital", true), "Welch", true);
+        UUID connex = unModeloDe(tensiometro, "Connex", "Hillrom", "INV-77", true);
+        unModeloDe(tensiometro, "zeta", "Omron", null, false);
+        unModeloDe(tensiometro, "Ámbar", "Omron", null, true);
+
+        CatalogModelOverview primera = modelos(marca, false, 0, 2);
+
+        assertThat(nombresDeModelo(primera)).containsExactly("Ámbar", "Connex");
+        assertThat(nombresDeModelo(modelos(marca, false, 1, 2))).containsExactly("zeta");
+        assertThat(nombresDeModelo(modelos(marca, true, 0, 3))).containsExactly("zeta", "Connex", "Ámbar");
+        assertThat(primera.total()).isEqualTo(3);
+
+        CatalogModelOverview.Row fila = primera.filas().get(1);
+        assertThat(fila.id()).isEqualTo(connex);
+        assertThat(fila.idEquipo()).isEqualTo(tensiometro);
+        assertThat(fila.tipo()).startsWith("Tensiómetro");
+        assertThat(fila.marca()).startsWith("Welch");
+        assertThat(fila.fabricante()).startsWith("Hillrom");
+        assertThat(fila.invima()).isEqualTo("INV-77");
+        // Los retirados también se listan, y dicen que lo están.
+        assertThat(modelos(marca, true, 0, 1).filas().get(0).estadoActivo()).isFalse();
+    }
+
+    @Test
+    @DisplayName("cada palabra buscada puede caer en el nombre, el tipo, la marca, el fabricante o el INVIMA")
+    void modelosBusqueda() {
+        UUID tensiometro = unEquipo(unTipo("Tensiómetro", "Digital", true), "Welch", true);
+        UUID balanza = unEquipo(unTipo("Balanza", "Digital", true), "Ohaus", true);
+        unModeloDe(tensiometro, "Connex", "Hillrom", "INV-77", true);
+        unModeloDe(balanza, "Scout", "Ohaus", null, true);
+
+        assertThat(nombresDeModelo(modelos(marca + " TENSIOMETRO", false, 0, 15))).containsExactly("Connex");
+        assertThat(nombresDeModelo(modelos(marca + " ohaus", false, 0, 15))).containsExactly("Scout");
+        assertThat(nombresDeModelo(modelos(marca + " hillrom welch", false, 0, 15))).containsExactly("Connex");
+        assertThat(nombresDeModelo(modelos(marca + " inv-77", false, 0, 15))).containsExactly("Connex");
+        assertThat(modelos(marca + "%", false, 0, 15).total()).isZero();
     }
 }

@@ -3,6 +3,8 @@ package com.malphasos.malphasos.equipment.application.ports.output;
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogCounts;
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverview;
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverviewQuery;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogModelOverview;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogModelOverviewQuery;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverview;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverviewQuery;
 import java.util.Collection;
@@ -20,6 +22,9 @@ public interface EquipmentCatalogOverviewPersistencePort {
 
     /** La página pedida de equipos del catálogo, con los nombres de su tipo y su marca. */
     CatalogEquipmentOverview findEquipmentPage(CatalogEquipmentOverviewQuery consulta);
+
+    /** La página pedida de modelos del catálogo, con su tipo, su marca y su fabricante por nombre. */
+    CatalogModelOverview findModelPage(CatalogModelOverviewQuery consulta);
 
     CatalogCounts counts();
 }

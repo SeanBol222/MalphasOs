@@ -3,6 +3,8 @@ package com.malphasos.malphasos.equipment.infrastructure.output;
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogCounts;
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverview;
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverviewQuery;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogModelOverview;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogModelOverviewQuery;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverview;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverviewQuery;
 import com.malphasos.malphasos.equipment.application.ports.output.EquipmentCatalogOverviewPersistencePort;
@@ -138,6 +140,49 @@ public class EquipmentCatalogOverviewPersistenceAdapter implements EquipmentCata
                         fila.getBoolean("b_estado_activo")));
 
         return new CatalogEquipmentOverview(filas, total == null ? 0 : total, consulta.pagina(), consulta.tamano());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CatalogModelOverview findModelPage(CatalogModelOverviewQuery consulta) {
+        MapSqlParameterSource parametros = new MapSqlParameterSource();
+        String desde = """
+                FROM modelo mo
+                JOIN equipo e ON e.k_id_equipo = mo.k_id_equipo
+                JOIN tipo_equipo t ON t.k_id_tipo_equipo = e.k_id_tipo_equipo
+                JOIN marca m ON m.k_id_marca = e.k_id_marca
+                JOIN fabricante f ON f.k_id_fabricante = mo.k_id_fabricante
+                """;
+        String donde = palabras(consulta.texto(), NORMALIZAR.formatted(
+                "concat_ws(' ', mo.n_nombre_modelo, t.n_nombre_tipo_equipo, m.n_nombre_marca, "
+                        + "f.n_nombre_fabricante, mo.n_invima)"),
+                parametros);
+
+        Long total = jdbc.queryForObject("SELECT count(*) " + desde + donde, parametros, Long.class);
+
+        parametros.addValue("limite", consulta.tamano());
+        parametros.addValue("desplazamiento", (long) consulta.pagina() * consulta.tamano());
+        String sentido = consulta.descendente() ? "DESC" : "ASC";
+        List<CatalogModelOverview.Row> filas = jdbc.query(
+                "SELECT mo.k_id_modelo, mo.n_nombre_modelo, e.k_id_equipo, t.n_nombre_tipo_equipo, m.n_nombre_marca, "
+                        + "f.k_id_fabricante, f.n_nombre_fabricante, mo.n_invima, mo.b_estado_activo "
+                        + desde + donde
+                        + "ORDER BY " + NORMALIZAR.formatted("mo.n_nombre_modelo") + " " + sentido
+                        + ", mo.k_id_modelo " + sentido + "\n"
+                        + "LIMIT :limite OFFSET :desplazamiento",
+                parametros,
+                (fila, numero) -> new CatalogModelOverview.Row(
+                        fila.getObject("k_id_modelo", UUID.class),
+                        fila.getString("n_nombre_modelo"),
+                        fila.getObject("k_id_equipo", UUID.class),
+                        fila.getString("n_nombre_tipo_equipo"),
+                        fila.getString("n_nombre_marca"),
+                        fila.getObject("k_id_fabricante", UUID.class),
+                        fila.getString("n_nombre_fabricante"),
+                        fila.getString("n_invima"),
+                        fila.getBoolean("b_estado_activo")));
+
+        return new CatalogModelOverview(filas, total == null ? 0 : total, consulta.pagina(), consulta.tamano());
     }
 
     @Override

@@ -13,6 +13,8 @@ import com.malphasos.malphasos.TestcontainersConfiguration;
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogCounts;
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverview;
 import com.malphasos.malphasos.equipment.application.model.catalog.CatalogEquipmentOverviewQuery;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogModelOverview;
+import com.malphasos.malphasos.equipment.application.model.catalog.CatalogModelOverviewQuery;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverview;
 import com.malphasos.malphasos.equipment.application.model.catalog.EquipmentTypeOverviewQuery;
 import com.malphasos.malphasos.equipment.application.ports.input.EquipmentCatalogOverviewServicePort;
@@ -113,6 +115,32 @@ class EquipmentCatalogOverviewRestAdapterTest {
     }
 
     @Test
+    @DisplayName("los modelos del catalogo, con sus nombres; la busqueda, el sentido y la pagina llegan a la consulta")
+    void modelos() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(servicio.listModels(any())).thenReturn(new CatalogModelOverview(
+                List.of(new CatalogModelOverview.Row(id, "Connex Spot", UUID.randomUUID(), "Tensiómetro",
+                        "Welch Allyn", UUID.randomUUID(), "Hillrom", "INV-1", true)),
+                1442, 1, 15));
+
+        mockMvc.perform(get("/v1/api/models/overview").param("q", " connex ").param("orden", "desc")
+                        .param("pagina", "1")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("equipment.read"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.filas[0].id").value(id.toString()))
+                .andExpect(jsonPath("$.filas[0].nombre").value("Connex Spot"))
+                .andExpect(jsonPath("$.filas[0].tipo").value("Tensiómetro"))
+                .andExpect(jsonPath("$.filas[0].marca").value("Welch Allyn"))
+                .andExpect(jsonPath("$.filas[0].fabricante").value("Hillrom"))
+                .andExpect(jsonPath("$.filas[0].invima").value("INV-1"))
+                .andExpect(jsonPath("$.total").value(1442));
+
+        ArgumentCaptor<CatalogModelOverviewQuery> consulta = ArgumentCaptor.forClass(CatalogModelOverviewQuery.class);
+        verify(servicio).listModels(consulta.capture());
+        assertThat(consulta.getValue()).isEqualTo(new CatalogModelOverviewQuery("connex", true, 1, 15));
+    }
+
+    @Test
     @DisplayName("los conteos de las pestanas, en una respuesta")
     void conteos() throws Exception {
         when(servicio.counts()).thenReturn(new CatalogCounts(247, 534, 530, 880, 1442, 452, 15));
@@ -127,12 +155,13 @@ class EquipmentCatalogOverviewRestAdapterTest {
     }
 
     @Test
-    @DisplayName("las tres rutas aparecen en el grupo de OpenAPI del modulo")
+    @DisplayName("las cuatro rutas aparecen en el grupo de OpenAPI del modulo")
     void documentado() throws Exception {
         String docs = mockMvc.perform(get("/v3/api-docs/equipment"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(docs).contains(RUTA).contains("/v1/api/catalog/counts").contains("/v1/api/equipments/overview");
+        assertThat(docs).contains(RUTA).contains("/v1/api/catalog/counts").contains("/v1/api/equipments/overview")
+                .contains("/v1/api/models/overview");
     }
 }
