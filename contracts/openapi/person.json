@@ -117,6 +117,98 @@
         },
         "type" : "object"
       },
+      "PersonOverviewClient" : {
+        "properties" : {
+          "cargo" : {
+            "description" : "El cargo con que se la nombro en ese cliente; nulo si no tiene",
+            "type" : "string"
+          },
+          "idCliente" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "razonSocial" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "PersonOverviewResponse" : {
+        "description" : "Una pagina del listado de personas",
+        "properties" : {
+          "filas" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PersonOverviewRow"
+            },
+            "type" : "array"
+          },
+          "pagina" : {
+            "description" : "La pagina, empezando en cero",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "porTipo" : {
+            "additionalProperties" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "description" : "Cuantas personas hay de cada tipo, activas o no: no cambia con la busqueda",
+            "type" : "object"
+          },
+          "tamano" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "total" : {
+            "description" : "Cuantas personas cumplen la busqueda y el tipo, no cuantas trae esta pagina",
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PersonOverviewRow" : {
+        "properties" : {
+          "cedula" : {
+            "type" : "string"
+          },
+          "clientes" : {
+            "description" : "Los clientes que supervisa, por razon social; nulo sin client.read",
+            "items" : {
+              "$ref" : "#/components/schemas/PersonOverviewClient"
+            },
+            "type" : "array"
+          },
+          "correo" : {
+            "description" : "Su correo principal, o el primero activo; nulo si no tiene",
+            "type" : "string"
+          },
+          "estadoActivo" : {
+            "type" : "boolean"
+          },
+          "identificador" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "primerApellido" : {
+            "type" : "string"
+          },
+          "primerNombre" : {
+            "type" : "string"
+          },
+          "segundoApellido" : {
+            "type" : "string"
+          },
+          "segundoNombre" : {
+            "type" : "string"
+          },
+          "tipoPersona" : {
+            "enum" : [ "ENGINEER", "SUPERVISOR", "ADMIN", "SUPER_ADMIN" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "PersonRegisterRequest" : {
         "description" : "Alta de una persona con acceso al sistema",
         "properties" : {
@@ -873,6 +965,85 @@
         },
         "summary" : "Guardar mi firma",
         "tags" : [ "PersonSignature" ]
+      }
+    },
+    "/v1/api/persons/overview" : {
+      "get" : {
+        "description" : "Busca en el nombre completo sin distinguir mayusculas ni tildes, y en la cedula. Ordenadas por nombre.",
+        "operationId" : "list",
+        "parameters" : [ {
+          "description" : "Texto a buscar",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Los tipos que se listan; sin ninguno, todos",
+          "in" : "query",
+          "name" : "tipo",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "enum" : [ "ENGINEER", "SUPERVISOR", "ADMIN", "SUPER_ADMIN" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "default" : 0,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "tamano",
+          "required" : false,
+          "schema" : {
+            "default" : 15,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PersonOverviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Listar las personas, con su correo y los clientes que supervisan",
+        "tags" : [ "PersonOverview" ]
       }
     },
     "/v1/api/persons/supervisors" : {
@@ -2316,6 +2487,9 @@
     "url" : "http://localhost"
   } ],
   "tags" : [ {
+    "description" : "Listado de personas",
+    "name" : "PersonOverview"
+  }, {
     "description" : "Telefonos de una persona",
     "name" : "Person phones"
   }, {
