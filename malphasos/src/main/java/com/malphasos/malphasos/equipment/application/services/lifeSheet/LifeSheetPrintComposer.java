@@ -110,6 +110,8 @@ public final class LifeSheetPrintComposer {
                         (ficha.voltaje() == null ? SIN_DATO + " V" : numero(ficha.voltaje()) + " V") + " · "
                                 + (ficha.amperaje() == null ? SIN_DATO + " A" : numero(ficha.amperaje()) + " A"),
                         conUnidad(ficha.potencia(), "W") + " · " + conUnidad(ficha.frecuencia(), "Hz"),
+                        oRaya(ficha.rango()),
+                        oRaya(ficha.resolucion()),
                         oRaya(ficha.caracteristicas())),
                 tecnica.protocoloPreventivo().stream()
                         .map(paso -> new LifeSheetPrint.Paso(paso.nombre(), paso.descripcion(), vacioANulo(paso.indicacion())))

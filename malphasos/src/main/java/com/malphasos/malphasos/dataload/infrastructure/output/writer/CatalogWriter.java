@@ -214,7 +214,7 @@ class CatalogWriter {
         }
         return TechnicalSheet.of(ficha.riesgo() == null ? null : RiskClass.valueOf(ficha.riesgo()),
                 ficha.caracteristicas(), ficha.alimentacion(), ficha.voltaje(), ficha.potencia(), ficha.amperaje(),
-                ficha.frecuencia());
+                ficha.frecuencia(), ficha.rango(), ficha.resolucion());
     }
 
     /** El patrón queda con su certificado más reciente: el vigente hoy, que es el que tiene el catálogo. */

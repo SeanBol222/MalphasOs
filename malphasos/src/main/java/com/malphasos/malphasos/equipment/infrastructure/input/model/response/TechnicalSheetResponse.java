@@ -13,5 +13,8 @@ public record TechnicalSheetResponse(
         @Schema(description = "En V") BigDecimal voltaje,
         @Schema(description = "En W") Integer potencia,
         @Schema(description = "En A") BigDecimal amperaje,
-        @Schema(description = "En Hz") Integer frecuencia) {
+        @Schema(description = "En Hz") Integer frecuencia,
+        @Schema(description = "En que rango mide, con su unidad", example = "0 a 200 kg") String rango,
+        @Schema(description = "La menor diferencia que distingue, con su unidad", example = "0,1 kg")
+        String resolucion) {
 }

@@ -25,6 +25,8 @@ import java.math.RoundingMode;
  * @param potencia        potencia nominal, en W
  * @param amperaje        corriente nominal, en A
  * @param frecuencia      frecuencia de la red, en Hz
+ * @param rango           en qué rango mide, con su unidad: «0 a 200 kg» (V67)
+ * @param resolucion      la menor diferencia que distingue, con su unidad: «0,1 kg» (V67)
  */
 public record TechnicalSheet(
         RiskClass riesgo,
@@ -33,10 +35,16 @@ public record TechnicalSheet(
         BigDecimal voltaje,
         Integer potencia,
         BigDecimal amperaje,
-        Integer frecuencia) {
+        Integer frecuencia,
+        String rango,
+        String resolucion) {
+
+    static final int LARGO_RANGO = 120;
+    static final int LARGO_RESOLUCION = 80;
 
     /** Un modelo del que todavía no se sabe nada más que su nombre. */
-    public static final TechnicalSheet EMPTY = new TechnicalSheet(null, null, null, null, null, null, null);
+    public static final TechnicalSheet EMPTY =
+            new TechnicalSheet(null, null, null, null, null, null, null, null, null);
 
     /**
      * Valida y normaliza: un texto en blanco es lo mismo que no tenerlo, y los números son positivos.
@@ -51,7 +59,9 @@ public record TechnicalSheet(
             BigDecimal voltaje,
             Integer potencia,
             BigDecimal amperaje,
-            Integer frecuencia) {
+            Integer frecuencia,
+            String rango,
+            String resolucion) {
 
         return new TechnicalSheet(
                 riesgo,
@@ -60,11 +70,21 @@ public record TechnicalSheet(
                 positivo(voltaje, "voltaje"),
                 positivo(potencia, "potencia"),
                 positivo(amperaje, "amperaje"),
-                positivo(frecuencia, "frecuencia"));
+                positivo(frecuencia, "frecuencia"),
+                acotado(texto(rango), "El rango", LARGO_RANGO),
+                acotado(texto(resolucion), "La resolucion", LARGO_RESOLUCION));
     }
 
     private static String texto(String valor) {
         return valor == null || valor.isBlank() ? null : valor.trim();
+    }
+
+    private static String acotado(String valor, String campo, int largo) {
+        if (valor != null && valor.length() > largo) {
+            throw new IllegalArgumentException(campo + " admite hasta " + largo + " caracteres");
+        }
+
+        return valor;
     }
 
     private static Integer positivo(Integer valor, String campo) {

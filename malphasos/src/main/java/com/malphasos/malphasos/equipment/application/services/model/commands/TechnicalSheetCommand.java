@@ -17,13 +17,16 @@ public record TechnicalSheetCommand(
         BigDecimal voltaje,
         Integer potencia,
         BigDecimal amperaje,
-        Integer frecuencia) {
+        Integer frecuencia,
+        String rango,
+        String resolucion) {
 
     /** La ficha del dominio. Una ficha que no llega es la ficha vacía. */
     public static TechnicalSheet toDomain(TechnicalSheetCommand ficha) {
         return ficha == null
                 ? TechnicalSheet.EMPTY
                 : TechnicalSheet.of(ficha.riesgo(), ficha.caracteristicas(), ficha.alimentacion(),
-                        ficha.voltaje(), ficha.potencia(), ficha.amperaje(), ficha.frecuencia());
+                        ficha.voltaje(), ficha.potencia(), ficha.amperaje(), ficha.frecuencia(), ficha.rango(),
+                        ficha.resolucion());
     }
 }

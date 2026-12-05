@@ -130,6 +130,9 @@ class CatalogLoadIntegrationTest {
         Model ds44 = modelos.findAll().stream().filter(m -> m.getNombre().equals("DS44")).findFirst().orElseThrow();
         assertThat(ds44.getFichaTecnica().riesgo()).isEqualTo(RiskClass.IIA);
         assertThat(ds44.getFichaTecnica().alimentacion()).isEqualTo("No aplica");
+        // V67: el rango y la resolución de su placa.
+        assertThat(ds44.getFichaTecnica().rango()).isEqualTo("0 a 300 mmHg");
+        assertThat(ds44.getFichaTecnica().resolucion()).isEqualTo("2 mmHg");
 
         ReferenceStandard manometro = patrones.findActiveBySerie("MD-0001").orElseThrow();
         assertThat(manometro.getCertificado()).isEqualTo("CAL-2025-014");

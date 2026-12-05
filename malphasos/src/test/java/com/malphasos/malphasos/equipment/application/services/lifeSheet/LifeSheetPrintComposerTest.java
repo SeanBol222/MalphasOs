@@ -74,6 +74,9 @@ class LifeSheetPrintComposerTest {
         // De dos en dos, como los pidió el usuario el 2026-12-05.
         assertThat(hoja.caracteristicas().voltajeYCorriente()).isEqualTo("110 V · 0,1 A");
         assertThat(hoja.caracteristicas().potenciaYFrecuencia()).isEqualTo("20 W · 60 Hz");
+        // V67: el rango y la resolución del modelo.
+        assertThat(hoja.caracteristicas().rango()).isEqualTo("0 a 200 kg");
+        assertThat(hoja.caracteristicas().resolucion()).isEqualTo("0,1 kg");
     }
 
     @Test

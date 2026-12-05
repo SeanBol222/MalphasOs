@@ -447,6 +447,16 @@
             "caracteristicas": {
               "$ref": "#/$defs/texto",
               "maxLength": 250
+            },
+            "rango": {
+              "$ref": "#/$defs/texto",
+              "maxLength": 120,
+              "description": "En qué rango mide, con su unidad: «0 a 200 kg»."
+            },
+            "resolucion": {
+              "$ref": "#/$defs/texto",
+              "maxLength": 80,
+              "description": "La menor diferencia que distingue, con su unidad: «0,1 kg»."
             }
           }
         }

@@ -85,7 +85,7 @@ class ReportDocumentComposerTest {
                         List.of("Ana Encargada", "Beatriz Supervisora"), List.of("601 1"), List.of("c@n.example"), null),
                 new LifeSheet.Tecnica("Báscula", null, "Electrónica", null, "Pesar pacientes", null, "Kern",
                         "MS-200", null,
-                        new TechnicalSheet(RiskClass.IIA, null, "AC", new BigDecimal("110"), 20, new BigDecimal("0.5"), 60),
+                        new TechnicalSheet(RiskClass.IIA, null, "AC", new BigDecimal("110"), 20, new BigDecimal("0.5"), 60, null, null),
                         List.of()),
                 new LifeSheet.Fabricante("Kern", null),
                 List.of());
