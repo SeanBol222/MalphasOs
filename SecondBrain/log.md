@@ -3480,3 +3480,9 @@ con la lista entera en memoria para buscar, ordenar y avisar de los parecidos; s
 [[decisiones-tecnicas-malphasos]].
 
 **1077** pruebas en el frontend, cero fallos; el backend no cambió.
+
+## [2026-12-05] ingest | Gotenberg con Chromium arrancado y menos reinicios
+
+Pedido por el usuario, primera de cuatro mejoras de los PDF. Gotenberg arranca Chromium al subir y lo reinicia cada
+1000 conversiones en vez de cada 100: la primera conversión baja de 0,28 s a 0,14 s. Solo los dos
+`docker-compose`. Tocada [[decisiones-tecnicas-malphasos]].

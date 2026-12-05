@@ -2,7 +2,7 @@
 name: decisiones-tecnicas-malphasos
 description: Registro cronológico de decisiones técnicas tomadas al construir MalphasOS, con su justificación y en qué se apartan del proyecto original
 tags: [malphasos, decisiones, adr, "describe:malphasos"]
-updated: 2026-12-04
+updated: 2026-12-05
 ---
 
 # Decisiones técnicas de MalphasOS
@@ -1613,3 +1613,17 @@ igual comparando contra los 452, y la pantalla de protocolos de cada tipo la com
 obligado a darle al aviso de parecidos una consulta propia. Una mutación —calcular los parecidos sobre lo pintado—
 sobrevivió a la primera prueba, que miraba el «Ya existe», calculado aparte; la mata una que mira la lista de
 parecidos.
+
+## Gotenberg con Chromium arrancado y menos reinicios (2026-12-05)
+
+Pedido por el usuario como la primera de cuatro mejoras de los PDF. Cada conversión del informe, la hoja de vida
+o la orden pasa por el Chromium de Gotenberg, y la imagen trae dos valores por defecto que la hacían más lenta de
+lo necesario: **Chromium no arrancaba hasta la primera conversión**, que pagaba ese arranque, y **se reiniciaba
+cada 100 conversiones**. Un informe gasta tres o cuatro —`ClosingAtBottom` lo mide y lo reconvierte—, de modo que
+el reinicio caía cada veintitantos informes, con una conversión lenta detrás, y en mitad de un ZIP.
+
+El servicio `gotenberg` de los dos `docker-compose` arranca ahora con
+`--chromium-auto-start=true --chromium-restart-after=1000`. Medido en local: la primera conversión tras subir el
+contenedor tarda **0,14 s**, contra **0,28 s** en un contenedor sin la opción. El reinicio periódico no se quita:
+es lo que libera la memoria que Chromium acumula. **No se le dio más CPU**, porque depende del servidor en línea.
+En el servidor basta recrear ese contenedor; no toca datos.
