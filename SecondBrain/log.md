@@ -3514,3 +3514,13 @@ Pedido por el usuario. La hoja de vida tardaba unos 0,44 s, casi todo en Gotenbe
 cuando las firmas quedaban solas en su página, las primeras filas de relleno caían en el hueco de la anterior.
 Ahora mide ese hueco en el primer PDF y acierta a la segunda: 1,87 de media, y el percentil 90 de 665 ms a 503.
 Tocada [[decisiones-tecnicas-malphasos]].
+
+## [2026-12-05] ingest | La hoja de vida como ficha
+
+Pedido por el usuario sobre una maqueta. La hoja de vida se abre como ficha con el diseño del reporte, y el PDF
+detrás de «Ver documento», en su página. La foto pasa a su componente, que se aclara al arrastrar, y la historia
+adicional a la columna oscura. Rango, resolución, el próximo servicio, «Verificación metrológica» y el texto de
+«Otro» quedan anotados como pendientes de backend. Tocadas [[decisiones-tecnicas-malphasos]] y
+[[hoja-de-ruta-producto]].
+
+**1099** pruebas en el frontend, cero fallos; el backend no cambió.
