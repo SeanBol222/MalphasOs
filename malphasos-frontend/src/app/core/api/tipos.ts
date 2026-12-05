@@ -91,6 +91,12 @@ export type FilaDeResumenDeEquiposDelCatalogo = equipos['schemas']['CatalogEquip
 /** Lo que se le pide: lo mismo que al de tipos, qué buscar, en qué sentido y de cuántos en cuántos. */
 export type ConsultaDeEquiposDelCatalogo = ConsultaDeTipos;
 
+/** Una página del listado de modelos, con su tipo, su marca y su fabricante por nombre (2026-12-04). */
+export type ResumenDeModelos = equipos['schemas']['CatalogModelOverviewResponse'];
+export type FilaDeResumenDeModelos = equipos['schemas']['CatalogModelOverviewRow'];
+/** Lo que se le pide: lo mismo que al de tipos, qué buscar, en qué sentido y de cuántos en cuántos. */
+export type ConsultaDeModelos = ConsultaDeTipos;
+
 /** Cuántas piezas vigentes tiene el catálogo, para sus pestañas (2026-12-04). */
 export type ConteosDelCatalogo = equipos['schemas']['CatalogCountsResponse'];
 

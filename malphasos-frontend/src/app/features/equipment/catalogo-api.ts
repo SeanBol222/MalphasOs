@@ -14,6 +14,7 @@ import {
   AsignacionDeProtocolos,
   CambioDeTipoDeEquipo,
   ConsultaDeEquiposDelCatalogo,
+  ConsultaDeModelos,
   ConsultaDeTipos,
   ConteosDelCatalogo,
   EquipoDeCatalogo,
@@ -36,6 +37,7 @@ import {
   ProtocoloAsignado,
   ProtocolosDeTipo,
   ResumenDeEquiposDelCatalogo,
+  ResumenDeModelos,
   ResumenDeTipos,
   TipoDeEquipo,
   UnidadDeMedida,
@@ -244,8 +246,9 @@ export class CatalogoApi {
 
   // --- Fabricantes ----------------------------------------------------------
 
-  listarFabricantes() {
-    return this.listar<Fabricante>('fabricantes', 'manufacturers');
+  /** Admite una señal que la apaga: el alta de un modelo los pide solo al abrirse. */
+  listarFabricantes(habilitada?: Signal<boolean>) {
+    return this.listar<Fabricante>('fabricantes', 'manufacturers', habilitada);
   }
 
   crearFabricante() {
@@ -262,8 +265,9 @@ export class CatalogoApi {
 
   // --- Equipos del catalogo: tipo x marca -----------------------------------
 
-  listarEquipos() {
-    return this.listar<EquipoDeCatalogo>('equipos', 'equipments');
+  /** Admite una señal que la apaga: el alta de un modelo los pide solo al abrirse. */
+  listarEquipos(habilitada?: Signal<boolean>) {
+    return this.listar<EquipoDeCatalogo>('equipos', 'equipments', habilitada);
   }
 
   /**
@@ -310,6 +314,38 @@ export class CatalogoApi {
 
   listarModelos() {
     return this.listar<Modelo>('modelos', 'models');
+  }
+
+  /**
+   * Los modelos del catálogo, de quince en quince, con su tipo, su marca y su fabricante por nombre,
+   * buscados y ordenados en el servidor (2026-12-04). Cuelga de la clave de los modelos, así que toda
+   * escritura del catálogo lo recarga.
+   */
+  resumenDeModelos(consulta: Signal<ConsultaDeModelos>) {
+    return injectInfiniteQuery(() => {
+      const { q, orden, tamano } = consulta();
+      const filtros: Record<string, string | number> = { tamano, orden };
+      if (q) filtros['q'] = q;
+
+      return {
+        queryKey: [...CatalogoApi.clave('modelos'), 'resumen', filtros],
+        queryFn: ({ pageParam }: { pageParam: number }) =>
+          firstValueFrom(
+            this.http.get<ResumenDeModelos>(`${this.api}/models/overview`, {
+              params: { ...filtros, pagina: pageParam },
+            }),
+          ),
+        initialPageParam: 0,
+        // La siguiente, mientras queden: la última página dice cuántos hay en total.
+        getNextPageParam: (ultima: ResumenDeModelos) => {
+          const pagina = ultima.pagina ?? 0;
+          return (pagina + 1) * (ultima.tamano ?? tamano) < (ultima.total ?? 0)
+            ? pagina + 1
+            : undefined;
+        },
+        placeholderData: keepPreviousData,
+      };
+    });
   }
 
   crearModelo() {

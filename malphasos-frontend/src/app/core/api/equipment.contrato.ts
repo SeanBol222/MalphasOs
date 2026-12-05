@@ -607,6 +607,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/api/models/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los modelos del catalogo, con su tipo, su marca y su fabricante
+         * @description Cada palabra buscada tiene que estar en el nombre, el tipo, la marca, el fabricante o el registro INVIMA, sin distinguir mayusculas ni tildes. Ordenados por nombre.
+         */
+        get: operations["listModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/api/models/{id}": {
         parameters: {
             query?: never;
@@ -893,6 +913,40 @@ export interface components {
             /** @description El nombre de su marca */
             marca?: string;
             /** @description El nombre de su tipo */
+            tipo?: string;
+        };
+        /** @description Una pagina del listado de modelos del catalogo */
+        CatalogModelOverviewResponse: {
+            filas?: components["schemas"]["CatalogModelOverviewRow"][];
+            /**
+             * Format: int32
+             * @description La pagina, empezando en cero
+             */
+            pagina?: number;
+            /** Format: int32 */
+            tamano?: number;
+            /**
+             * Format: int64
+             * @description Cuantos modelos cumplen la busqueda, no cuantos trae esta pagina
+             */
+            total?: number;
+        };
+        CatalogModelOverviewRow: {
+            estadoActivo?: boolean;
+            /** @description El nombre de su fabricante */
+            fabricante?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            idEquipo?: string;
+            /** Format: uuid */
+            idFabricante?: string;
+            /** @description Su registro INVIMA; nulo si no tiene */
+            invima?: string;
+            /** @description El nombre de la marca de su equipo del catalogo */
+            marca?: string;
+            nombre?: string;
+            /** @description El nombre del tipo de su equipo del catalogo */
             tipo?: string;
         };
         ClientEquipmentRegisterRequest: {
@@ -4714,6 +4768,51 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+        };
+    };
+    listModels: {
+        parameters: {
+            query?: {
+                /** @description Texto a buscar */
+                q?: string;
+                /** @description asc, de la A a la Z, o desc */
+                orden?: string;
+                pagina?: number;
+                tamano?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CatalogModelOverviewResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
                 };
             };
         };

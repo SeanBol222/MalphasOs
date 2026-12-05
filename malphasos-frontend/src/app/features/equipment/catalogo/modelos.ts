@@ -6,17 +6,25 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { debounceTime, distinctUntilChanged, map } from 'rxjs';
 import { CatalogoApi } from '../catalogo-api';
 import { Sesion } from '../../../core/auth/sesion';
 import { traducirError } from '../../../core/errores/traducir';
-import { normalizar } from '../../../core/texto';
 import { CabeceraDePieza } from './cabecera-de-pieza';
 import { OrdenMovil } from './orden-movil';
 import { Buscador, Opcion, opcionesDe } from '../../../shared/buscador/buscador';
-import { ColumnaOrdenable, Sentido, compararEn, invertido } from './columna-ordenable';
+import { ColumnaOrdenable, Sentido, invertido } from './columna-ordenable';
+import { ConsultaDeModelos } from '../../../core/api/tipos';
+import { AlLlegar } from '../../../shared/al-llegar/al-llegar';
+
+/** Cuántos modelos trae cada tanda: los primeros al abrir y otros tantos al bajar (2026-12-04). */
+export const TAMANO_DE_TANDA = 15;
+
+/** Lo que espera el buscador antes de preguntar: una petición por palabra, no por tecla. */
+export const ESPERA_DEL_BUSCADOR_MS = 300;
 
 /**
  * Los modelos: un equipo del catalogo mas un fabricante, con su registro INVIMA.
@@ -31,8 +39,12 @@ import { ColumnaOrdenable, Sentido, compararEn, invertido } from './columna-orde
  * guardar, igual que en el alta de un equipo: elegirla de una lista con todas las combinaciones no
  * servia en cuanto hubo cientos.
  *
- * <p>Cada fila se compone cruzando cuatro listas —modelos, equipos, tipos y marcas—, porque la
- * respuesta solo trae identificadores y un modelo legible es «tipo · marca · fabricante».
+ * <p>Cada fila se componía cruzando cinco listas —modelos, equipos, tipos, marcas y fabricantes—,
+ * porque la respuesta solo traía identificadores: más de un mega, con los 1442 modelos enteros y los 247
+ * tipos con su ficha. <b>Desde el 2026-12-04 la fila la arma el servidor</b> —{@code GET
+ * /models/overview}—, que además busca, ordena y pagina, y la lista se recorre bajando, de
+ * {@link TAMANO_DE_TANDA} en {@link TAMANO_DE_TANDA}. Las cuatro listas del alta se piden solo al abrir
+ * «Nuevo modelo», y crear espera a que lleguen.
  */
 @Component({
   selector: 'app-modelos',
@@ -43,6 +55,7 @@ import { ColumnaOrdenable, Sentido, compararEn, invertido } from './columna-orde
     ColumnaOrdenable,
     Buscador,
     OrdenMovil,
+    AlLlegar,
   ],
   templateUrl: './modelos.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,11 +64,24 @@ export class Modelos {
   private readonly api = inject(CatalogoApi);
   private readonly sesion = inject(Sesion);
 
-  private readonly modelos = this.api.listarModelos();
-  private readonly equipos = this.api.listarEquipos();
-  private readonly tipos = this.api.listarTipos();
-  private readonly marcas = this.api.listarMarcas();
-  protected readonly fabricantes = this.api.listarFabricantes();
+  /** El alta abierta: solo entonces se piden las cuatro listas que sus buscadores necesitan. */
+  protected readonly abierto = signal(false);
+  private readonly equipos = this.api.listarEquipos(this.abierto);
+  private readonly tipos = this.api.listarTipos(this.abierto);
+  private readonly marcas = this.api.listarMarcas(this.abierto);
+  protected readonly fabricantes = this.api.listarFabricantes(this.abierto);
+
+  /**
+   * Si llegaron las cuatro listas del alta. Hasta entonces no se crea: sin los equipos no se sabe si la
+   * combinación de tipo y marca ya existe, y crearla otra vez la rechazaría el servidor.
+   */
+  protected readonly listasDelAlta = computed(
+    () =>
+      this.equipos.isSuccess() &&
+      this.tipos.isSuccess() &&
+      this.marcas.isSuccess() &&
+      this.fabricantes.isSuccess(),
+  );
   protected readonly alta = this.api.crearModelo();
   private readonly altaDeEquipo = this.api.crearEquipo();
   protected readonly baja = this.api.retirarModelo();
@@ -67,9 +93,6 @@ export class Modelos {
   protected readonly confirmandoRetiro = signal<string | null>(null);
 
   protected readonly puedeEscribir = computed(() => this.sesion.puede('equipment.write'));
-
-  /** El formulario del alta se abre con «Nuevo modelo» y se cierra al crear o al cancelar. */
-  protected readonly abierto = signal(false);
 
   /** Mientras se encadenan las dos altas: la combinacion, si falta, y el modelo. */
   protected readonly creando = signal(false);
@@ -86,42 +109,18 @@ export class Modelos {
     invima: ['', Validators.maxLength(50)],
   });
 
-  protected readonly cargando = computed(() => this.modelos.isPending());
-
-  /** Un equipo del catalogo en palabras: «tipo · marca». Se usa en la lista y en el desplegable. */
-  private readonly equiposLegibles = computed(() => {
-    const tipos = new Map((this.tipos.data() ?? []).map((t) => [t.id, t.nombre]));
-    const marcas = new Map((this.marcas.data() ?? []).map((m) => [m.id, m.nombre]));
-
-    return new Map(
-      (this.equipos.data() ?? []).map((equipo) => [
-        equipo.id,
-        {
-          etiqueta: `${tipos.get(equipo.idTipoEquipo!) ?? 'Tipo no disponible'} · ${
-            marcas.get(equipo.idMarca!) ?? 'Marca no disponible'
-          }`,
-          estadoActivo: equipo.estadoActivo,
-        },
-      ]),
-    );
-  });
-
-  protected readonly filas = computed(() => {
-    const equipos = this.equiposLegibles();
-    const fabricantes = new Map((this.fabricantes.data() ?? []).map((f) => [f.id, f.nombre]));
-
-    return (this.modelos.data() ?? []).map((modelo) => ({
-      id: modelo.id!,
-      estadoActivo: modelo.estadoActivo,
-      nombre: modelo.nombre,
-      equipo: equipos.get(modelo.idEquipo!)?.etiqueta ?? 'Equipo no disponible',
-      fabricante: fabricantes.get(modelo.idFabricante!) ?? 'Fabricante no disponible',
-      invima: modelo.invima,
-    }));
-  });
-
   /** Lo escrito en la lupa de la cabecera. */
   protected readonly busqueda = signal('');
+
+  /** Lo buscado, cuando se deja de escribir: una petición por palabra, no por tecla. */
+  private readonly buscado = toSignal(
+    toObservable(this.busqueda).pipe(
+      debounceTime(ESPERA_DEL_BUSCADOR_MS),
+      map((valor) => valor.trim()),
+      distinctUntilChanged(),
+    ),
+    { initialValue: '' },
+  );
 
   /** El sentido del orden por nombre: de la A a la Z por defecto, y la cabecera lo invierte. */
   protected readonly sentido = signal<Sentido>('asc');
@@ -131,23 +130,54 @@ export class Modelos {
   }
 
   /**
-   * Los modelos que casan con lo buscado, sin tildes ni mayusculas, en orden alfabetico. Cada palabra
-   * puede caer en el nombre, el tipo, la marca, el fabricante o el INVIMA: «tensiometro omron»
-   * encuentra los tensiometros de Omron aunque ninguno lo diga en el nombre.
+   * Los modelos, de {@link TAMANO_DE_TANDA} en {@link TAMANO_DE_TANDA}, con su tipo, su marca y su
+   * fabricante por nombre, buscados y ordenados en el servidor (2026-12-04). Cada palabra puede caer en
+   * el nombre, el tipo, la marca, el fabricante o el INVIMA.
    */
-  protected readonly visibles = computed(() => {
-    const palabras = normalizar(this.busqueda()).split(' ').filter(Boolean);
+  private readonly consulta = computed<ConsultaDeModelos>(() => ({
+    q: this.buscado() || undefined,
+    orden: this.sentido(),
+    tamano: TAMANO_DE_TANDA,
+  }));
 
-    return this.filas()
-      .filter((fila) => {
-        const texto = normalizar(
-          [fila.nombre, fila.equipo, fila.fabricante, fila.invima].filter(Boolean).join(' '),
-        );
+  protected readonly listado = this.api.resumenDeModelos(this.consulta);
 
-        return palabras.every((palabra) => texto.includes(palabra));
-      })
-      .sort((a, b) => compararEn(this.sentido(), a.nombre, b.nombre));
-  });
+  private readonly ultima = computed(() => this.listado.data()?.pages.at(-1));
+
+  protected readonly cargando = computed(() => this.listado.isPending());
+
+  /** Las tandas traídas, una detrás de otra. */
+  protected readonly filas = computed(() =>
+    (this.listado.data()?.pages ?? [])
+      .flatMap((pagina) => pagina.filas ?? [])
+      .map((modelo) => ({
+        id: modelo.id!,
+        estadoActivo: !!modelo.estadoActivo,
+        nombre: modelo.nombre ?? '',
+        equipo: `${modelo.tipo ?? ''} · ${modelo.marca ?? ''}`,
+        fabricante: modelo.fabricante ?? '',
+        invima: modelo.invima,
+      })),
+  );
+  protected readonly total = computed(() => this.ultima()?.total ?? 0);
+
+  /** «30 de 1442»: cuántos hay a la vista. */
+  protected readonly rango = computed(() => `${this.filas().length} de ${this.total()}`);
+  protected readonly faltan = computed(() => Math.max(this.total() - this.filas().length, 0));
+  protected readonly TAMANO_DE_TANDA = TAMANO_DE_TANDA;
+
+  /** Sin buscar y sin ningún modelo: no es que la búsqueda no encuentre, es que no hay. */
+  protected readonly sinModelos = computed(() => !this.buscado() && this.ultima()?.total === 0);
+
+  /**
+   * La tanda siguiente, si queda alguna. El aviso de llegar al final puede repetirse antes de que la
+   * consulta diga que ya está pidiendo: {@code cancelRefetch: false} hace que las repetidas no hagan nada.
+   */
+  protected verMas(): void {
+    if (this.listado.hasNextPage()) {
+      void this.listado.fetchNextPage({ cancelRefetch: false });
+    }
+  }
 
   private readonly idTipo = toSignal(this.formulario.controls.idTipo.valueChanges, {
     initialValue: '',
@@ -198,10 +228,10 @@ export class Modelos {
   );
 
   protected readonly hayError = computed(
-    () => this.modelos.isError() || !!this.fallo() || this.baja.isError(),
+    () => this.listado.isError() || !!this.fallo() || this.baja.isError(),
   );
   protected readonly mensajeDeError = computed(() =>
-    traducirError(this.modelos.error() ?? this.fallo() ?? this.baja.error()),
+    traducirError(this.listado.error() ?? this.fallo() ?? this.baja.error()),
   );
 
   constructor() {
@@ -234,6 +264,10 @@ export class Modelos {
    * porque el modelo necesita el identificador de la combinacion.
    */
   protected async agregar(): Promise<void> {
+    if (!this.listasDelAlta()) {
+      return;
+    }
+
     if (this.formulario.invalid) {
       this.formulario.markAllAsTouched();
 
