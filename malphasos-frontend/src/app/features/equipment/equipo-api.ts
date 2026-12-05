@@ -100,20 +100,18 @@ export class EquipoApi {
   }
 
   /**
-   * La foto del equipo, que viaja en la hoja de vida (V58): un {@code data:} URI, o nula. Cuelga de la
-   * clave de la hoja de vida, como su PDF, de modo que poner o quitar la foto caduca los dos. Solo se pide
-   * si {@code activa}: quien no puede cambiarla ya la ve en el PDF.
+   * La hoja de vida como datos (2026-12-05): lo que pinta la ficha del equipo. Cuelga de la clave de la
+   * hoja de vida, como su PDF, de modo que cerrar un reporte, corregir el catálogo, poner la foto o anotar
+   * lo que hizo otra empresa la recargan. La foto (V58) viaja dentro, como {@code data:} URI.
    */
-  fotoDe(id: Signal<string>, activa: Signal<boolean>) {
+  hojaDeVida(id: Signal<string>) {
     return injectQuery(() => ({
-      queryKey: [...EquipoApi.CLAVE_HOJA_DE_VIDA, id(), 'foto'],
-      queryFn: async () => {
-        const hoja = await firstValueFrom(
+      queryKey: [...EquipoApi.CLAVE_HOJA_DE_VIDA, id(), 'datos'],
+      queryFn: () =>
+        firstValueFrom(
           this.http.get<HojaDeVida>(`${this.api}/client-equipments/${id()}/life-sheet`),
-        );
-        return hoja.identificacion?.foto ?? null;
-      },
-      enabled: !!id() && activa(),
+        ),
+      enabled: !!id(),
     }));
   }
 
