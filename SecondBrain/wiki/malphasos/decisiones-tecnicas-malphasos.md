@@ -1562,3 +1562,21 @@ dice «Sin especificar» en todas las filas, y la carga de datos no lo trae.
 
 La primera prueba de «buscar vuelve a la primera tanda» buscaba algo con un solo resultado, de modo que no volver a
 la primera tanda daba lo mismo y la mutación sobrevivía. Ahora busca algo que casa con todos.
+
+## Catálogo › Equipos, armado en el servidor (2026-12-04)
+
+Pedido por el usuario tras Fabricantes. Medido antes de cambiar nada: abrir Equipos hacía cuatro peticiones, **unos
+440 KB**. `GET /equipments` traía los 880 equipos del catálogo **sin nombres**, y para nombrar cada fila se pedían
+**los 247 tipos enteros —con su ficha técnica, unos 275 KB— para quedarse con el nombre**, y las 534 marcas. Luego se
+buscaba, se ordenaba y se pintaban los 880 de golpe. A diferencia de Marcas y Fabricantes, aquí sí se cruzaba, y la
+descarga más pesada era la menos aprovechada; por eso el usuario eligió llevarlo al servidor:
+
+- **`GET /equipments/overview`**, en el mismo controlador de los listados del catálogo, devuelve cada equipo con el
+  nombre de su tipo y de su marca, busca palabra por palabra en los dos —sin tildes ni mayúsculas—, ordena por tipo
+  y luego por marca en los dos sentidos, y pagina de 15 en 15. Lo arma entero una consulta SQL: son tres campos y
+  dos nombres, sin agregado que leer. La búsqueda por palabras se sacó a un ayudante que comparte con la de Tipos.
+- **Los tipos y las marcas se piden solo al abrir «Nuevo equipo»**, que los necesita para sus buscadores:
+  `listarTipos` y `listarMarcas` admiten ahora la señal que los apaga. Abrir la pantalla hace **dos peticiones de
+  unos 2 KB**.
+- **Desapareció «Tipo no disponible»**: la fila ya no se compone cruzando dos listas que podían no traer la pieza,
+  porque el servidor la une con un `JOIN`.

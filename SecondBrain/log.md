@@ -3455,3 +3455,11 @@ Pedido por el usuario. Fabricantes pintaba los 534 con sus botones, y nombraba e
 país en la base de desarrollo. Tocada [[decisiones-tecnicas-malphasos]].
 
 **1061** pruebas en el frontend, cero fallos; el backend no cambió.
+
+## [2026-12-04] ingest | Catálogo › Equipos, armado en el servidor
+
+Pedido por el usuario. Equipos bajaba los 880 equipos sin nombres, los 247 tipos enteros y las 534 marcas —unos 440
+KB— para nombrar cada fila. Ahora `GET /equipments/overview` los nombra, busca, ordena y pagina, la pantalla los pide
+de 15 en 15 al bajar, y los tipos y las marcas esperan a que se abra el alta. Tocada [[decisiones-tecnicas-malphasos]].
+
+**1948** pruebas en el backend, **180** clases, cero fallos; **1063** en el frontend, cero fallos.
