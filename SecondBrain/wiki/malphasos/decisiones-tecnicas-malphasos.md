@@ -1809,3 +1809,32 @@ recalcular nada: el historial se compone al pedirlo, con `ServiceHistoryAdapter`
 
 **El artifact llevaba rango y resolución** en las características técnicas, y no se construyeron: el servidor no
 los tiene. Siguen en los pendientes de [[hoja-de-ruta-producto]], y entrarán en la hoja impresa con su backend.
+
+## La historia adicional admite verificación metrológica y dice qué fue un «Otro» (2026-12-05)
+
+Primer pendiente de backend de la hoja de vida como ficha. `ExternalServiceType` gana
+`VERIFICACION_METROLOGICA` —la que hace un laboratorio externo, que no es una calibración ni un
+mantenimiento—, y **una de tipo `OTRO` dice qué fue**, en `tipoOtro`: una inspección, una actualización de
+software. `V66` crece `t_tipo_servicio` a 24 caracteres, rehace su `CHECK` y añade `n_otro_tipo`, que solo se
+admite en las de tipo Otro y no en blanco.
+
+**Que una de tipo Otro lo traiga lo exige el dominio y no el esquema**, a propósito: las anotadas antes de
+`V66` no lo tienen y siguen valiendo, y un `CHECK` que lo exigiera tumbaría la migración con ellas. **Y en los
+demás tipos se rechaza**, no se descarta en silencio: el formulario solo lo manda con «Otro», y si al final se
+elige otro tipo, lo escrito no viaja. La hoja de vida —pantalla y PDF— nombra una externa de tipo Otro **por lo
+que fue**, y la del tipo nuevo como «Verificación metrológica». Tres mutaciones —sin exigirlo, aceptarlo en otro
+tipo y no usarlo de nombre en la hoja— mueren las tres.
+
+## El rango y la resolución, en la ficha técnica del modelo (2026-12-05)
+
+Segundo pendiente de backend de la hoja de vida como ficha. **Ya existían, pero en otro sitio**: el equipo patrón
+los tiene desde `V29` y el informe técnico los imprime en su trazabilidad. El modelo no. Decidido por el usuario:
+**uno por modelo**, en su ficha técnica, junto al voltaje y la potencia, porque lo dice la placa y lo comparten
+todas sus unidades. Un equipo que mide varias cosas los escribe en el mismo texto; la alternativa, uno por
+magnitud en cada verificación del tipo, se descartó por más exacta que práctica.
+
+`V67` añade `t_rango` (120) y `t_resolucion` (80) a `modelo`, **igual que en el patrón**: texto libre con su
+unidad —«0 a 200 kg», «0,1 kg»—, opcional y con un `CHECK` que no los deja en blanco. Entran en
+`TechnicalSheet`, en el API, en Catálogo › Modelos › «Ficha técnica», en el formato de carga —sus dos copias,
+que una prueba exige iguales— y en «Características técnicas» de la hoja de vida, en pantalla y en el PDF. Tres
+mutaciones —sin el límite de largo, sin guardarlo y sin imprimirlo— mueren las tres.

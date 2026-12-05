@@ -563,6 +563,8 @@ erDiagram
         integer i_potencia
         numeric d_amperaje "bajo del tipo en V15"
         integer i_frecuencia
+        varchar t_rango "con su unidad, V67"
+        varchar t_resolucion "con su unidad, V67"
         boolean b_estado_activo
     }
     equipo_cliente {
@@ -998,4 +1000,10 @@ certificado del tercero (`n_documento`). Retirar es `b_estado_activo`; `f_regist
 fecha no sea futura no va como `CHECK` —`now()` no es inmutable—: lo comprueba el dominio. Un índice por
 (equipo, fecha) encabeza la foránea. La hoja de vida y el listado de equipos la leen junto con los reportes
 cerrados; ver [[hoja-de-vida]].
+
+**`V66`, el 2026-12-05**, le añade un tipo y una columna. `t_tipo_servicio` admite `VERIFICACION_METROLOGICA`
+—una verificación de un laboratorio externo, que no es una calibración— y crece de 11 a 24 caracteres para
+caberle. Y `n_otro_tipo` dice **qué fue** un `OTRO`: solo se admite en las de ese tipo y no en blanco
+(`CHK_intervencion_externa_otro_tipo`). Que las nuevas de tipo Otro lo traigan lo exige el dominio y no el
+esquema: las anotadas antes no lo tienen y siguen valiendo.
 
