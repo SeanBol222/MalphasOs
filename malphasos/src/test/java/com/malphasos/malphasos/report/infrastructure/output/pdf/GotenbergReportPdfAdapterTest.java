@@ -10,11 +10,14 @@ import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergPdfConv
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.ReportSheetComposer;
 import com.malphasos.malphasos.report.application.sheet.UnInforme;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
@@ -38,6 +41,9 @@ class GotenbergReportPdfAdapterTest {
 
     private static GotenbergReportPdfAdapter adaptador;
 
+    /** Las veces que se llamó a Gotenberg: cada una es una conversión entera. */
+    private static final AtomicInteger conversiones = new AtomicInteger();
+
     private static SpringTemplateEngine motor() {
         ClassLoaderTemplateResolver plantillas = new ClassLoaderTemplateResolver();
         plantillas.setPrefix("templates/");
@@ -53,7 +59,14 @@ class GotenbergReportPdfAdapterTest {
     @BeforeAll
     static void conectar() {
         adaptador = new GotenbergReportPdfAdapter(new ReportHtmlRenderer(motor(), "http://localhost:5173"),
-                new GotenbergPdfConverter("http://" + GOTENBERG.getHost() + ":" + GOTENBERG.getMappedPort(3000)));
+                new GotenbergPdfConverter("http://" + GOTENBERG.getHost() + ":" + GOTENBERG.getMappedPort(3000)) {
+                    @Override
+                    public byte[] convert(String html) {
+                        conversiones.incrementAndGet();
+
+                        return super.convert(html);
+                    }
+                });
     }
 
     /** Las páginas del PDF: cada una es un objeto {@code /Type /Page}, que no es {@code /Pages}. */
@@ -135,6 +148,29 @@ class GotenbergReportPdfAdapterTest {
         }
 
         return informe;
+    }
+
+    @ParameterizedTest(name = "{0} pasos, con lecturas: {1}")
+    @CsvSource({"0, true", "3, false", "18, true"})
+    @DisplayName("bajar las firmas al pie cuesta dos conversiones: medir y bajar (2026-12-05)")
+    void dosConversiones(int pasos, boolean lecturas) {
+        // Con estos tres, bajar justo lo calculado pasaba las firmas de página por medio píxel, y el informe
+        // se convertía cuatro o seis veces.
+        UnInforme informe = lecturas ? conPasos(pasos) : new UnInforme();
+        if (!lecturas) {
+            for (int i = 0; i < pasos; i++) {
+                informe.conPaso("Paso número " + i + " del protocolo, con un nombre más bien largo",
+                        com.malphasos.malphasos.report.domain.serviceReport.StepState.HECHO,
+                        i % 3 == 0 ? "Una nota del paso" : null);
+            }
+        }
+        conversiones.set(0);
+
+        byte[] pdf = adaptador.render(ReportSheetComposer.compose(informe.vista()));
+
+        assertThat(conversiones).hasValue(2);
+        assertThat(ClosingAtBottom.posicion(pdf, ReportHtmlRenderer.CIERRE).orElseThrow().base())
+                .isCloseTo(ReportHtmlRenderer.CIERRE.baseObjetivo(), within(2.0));
     }
 
     /** La página donde está el texto, sin contar espacios, o -1. */

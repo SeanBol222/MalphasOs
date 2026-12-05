@@ -47,7 +47,19 @@ public final class ClosingAtBottom {
     /** Dónde cayó el cierre: en qué página, contada desde 1, y la línea de base de su última línea. */
     public record Posicion(int pagina, double base) {}
 
-    /** Cuántas conversiones más, como mucho, para llegar al pie. Casi siempre bastan una o dos. */
+    /**
+     * Lo que se deja sin bajar, en píxeles CSS (2026-12-05). La línea objetivo está en el borde mismo de lo
+     * que cabe: bajar justo lo calculado lo pasaba de página por medio píxel de redondeo de Chromium, y
+     * la vuelta se descartaba y seguía a mitades. Medido con 80 informes de la base de desarrollo: 43 caían
+     * ahí, y cada informe se convertía 3,4 veces de media; con este píxel, 2. Queda a 0,75 puntos del pie,
+     * por debajo de {@link #YA_ESTA}.
+     */
+    static final double HOLGURA = 1;
+
+    /**
+     * Cuántas conversiones más, como mucho, para llegar al pie. En un informe, con {@link #HOLGURA}, basta
+     * una; la hoja de vida, que baja por filas enteras, a veces necesita dos o tres.
+     */
     static final int VUELTAS = 5;
 
     /**
@@ -71,8 +83,9 @@ public final class ClosingAtBottom {
         for (int vuelta = 0; vuelta < VUELTAS && donde.isPresent(); vuelta++) {
             if (paso == 0) {
                 double falta = cierre.baseObjetivo() - donde.get().base();
-                // Hacia arriba solo deshace lo que se bajó: lo que dejó el CSS no se sube.
-                paso = Math.max(falta * 4 / 3, -bajada);
+                // Hacia arriba solo deshace lo que se bajó: lo que dejó el CSS no se sube. Hacia abajo, un
+                // píxel menos, que subir nunca lo pasa de página.
+                paso = Math.max(falta * 4 / 3 - (falta > 0 ? HOLGURA : 0), -bajada);
 
                 if (Math.abs(paso) * 3 / 4 < YA_ESTA) {
                     break;
