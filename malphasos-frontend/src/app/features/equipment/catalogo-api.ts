@@ -1,9 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, Signal } from '@angular/core';
 import {
+  injectInfiniteQuery,
   injectMutation,
   injectQuery,
   injectQueryClient,
+  keepPreviousData,
 } from '@tanstack/angular-query-experimental';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -11,6 +13,8 @@ import {
   AsignacionDePatrones,
   AsignacionDeProtocolos,
   CambioDeTipoDeEquipo,
+  ConsultaDeTipos,
+  ConteosDelCatalogo,
   EquipoDeCatalogo,
   Fabricante,
   FichaTecnica,
@@ -30,6 +34,7 @@ import {
   Protocolo,
   ProtocoloAsignado,
   ProtocolosDeTipo,
+  ResumenDeTipos,
   TipoDeEquipo,
   UnidadDeMedida,
 } from '../../core/api/tipos';
@@ -92,6 +97,50 @@ export class CatalogoApi {
 
   listarTipos() {
     return this.listar<TipoDeEquipo>('tipos', 'equipment-types');
+  }
+
+  /**
+   * El listado de tipos, de quince en quince, buscado y ordenado en el servidor, con sus modelos y su
+   * protocolo contados (2026-12-04). Cuelga de la clave de los tipos, así que toda escritura del catálogo
+   * lo recarga.
+   */
+  resumenDeTipos(consulta: Signal<ConsultaDeTipos>) {
+    return injectInfiniteQuery(() => {
+      const { q, orden, tamano } = consulta();
+      const filtros: Record<string, string | number> = { tamano, orden };
+      if (q) filtros['q'] = q;
+
+      return {
+        queryKey: [...CatalogoApi.clave('tipos'), 'resumen', filtros],
+        queryFn: ({ pageParam }: { pageParam: number }) =>
+          firstValueFrom(
+            this.http.get<ResumenDeTipos>(`${this.api}/equipment-types/overview`, {
+              params: { ...filtros, pagina: pageParam },
+            }),
+          ),
+        initialPageParam: 0,
+        // La siguiente, mientras queden: la última página dice cuántos hay en total.
+        getNextPageParam: (ultima: ResumenDeTipos) => {
+          const pagina = ultima.pagina ?? 0;
+          return (pagina + 1) * (ultima.tamano ?? tamano) < (ultima.total ?? 0)
+            ? pagina + 1
+            : undefined;
+        },
+        placeholderData: keepPreviousData,
+      };
+    });
+  }
+
+  /**
+   * Cuántas piezas vigentes hay de cada clase, para las pestañas: una petición con siete números, en vez
+   * de las siete listas enteras (2026-12-04).
+   */
+  conteos() {
+    return injectQuery(() => ({
+      queryKey: CatalogoApi.clave('conteos'),
+      queryFn: () =>
+        firstValueFrom(this.http.get<ConteosDelCatalogo>(`${this.api}/catalog/counts`)),
+    }));
   }
 
   /** Un tipo por su identificador, para la pantalla de edicion. */

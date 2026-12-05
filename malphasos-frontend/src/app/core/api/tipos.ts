@@ -74,6 +74,20 @@ export type NuevoNombre = equipos['schemas']['NamedRequest'];
 
 export type TipoDeEquipo = equipos['schemas']['EquipmentTypeResponse'];
 
+/** Una página del listado de tipos, con lo contado de cada uno (2026-12-04). */
+export type ResumenDeTipos = equipos['schemas']['EquipmentTypeOverviewResponse'];
+export type FilaDeResumenDeTipos = equipos['schemas']['EquipmentTypeOverviewRow'];
+
+/** Lo que se le pide al listado de tipos. La página la pone la consulta, que pide una tras otra. */
+export interface ConsultaDeTipos {
+  readonly q?: string;
+  readonly orden: 'asc' | 'desc';
+  readonly tamano: number;
+}
+
+/** Cuántas piezas vigentes tiene el catálogo, para sus pestañas (2026-12-04). */
+export type ConteosDelCatalogo = equipos['schemas']['CatalogCountsResponse'];
+
 /**
  * Los protocolos de mantenimiento preventivo, del 2026-10-10: una actividad reutilizable que se asigna
  * a los tipos de equipo con una prioridad. La asignacion se manda entera y en orden; la prioridad la
