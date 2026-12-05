@@ -62,9 +62,9 @@
   }
 </div>
 
-@if (personas.isPending()) {
+@if (listado.isPending()) {
   <p class="mt-3 text-neutral-700" role="status">Cargando personas…</p>
-} @else if (hayError()) {
+} @else if (listado.isError()) {
   <div class="mt-3 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
     <p class="font-semibold">{{ mensajeDeError() }}</p>
   </div>
@@ -187,6 +187,33 @@
           }
         </tbody>
       </table>
+    </div>
+    <!--
+      Por tandas (2026-12-04): al acercarse al final, appAlLlegar pide la siguiente al servidor; el botón
+      queda para el teclado y el lector de pantalla, y dice cuántas trae.
+    -->
+    <div
+      class="flex flex-wrap items-center gap-2 border border-t-0 border-neutral-300 bg-white px-2 py-1.5 text-sm"
+    >
+      <span class="tabular-nums text-neutral-800" aria-live="polite" data-pintadas>{{
+        rango()
+      }}</span>
+      @if (listado.hasNextPage()) {
+        <button
+          type="button"
+          class="boton-secundario ml-auto min-h-tactil"
+          data-ver-mas
+          [disabled]="listado.isFetchingNextPage()"
+          (appAlLlegar)="verMas()"
+          (click)="verMas()"
+        >
+          {{
+            listado.isFetchingNextPage()
+              ? 'Cargando…'
+              : 'Ver ' + (faltan() < TAMANO_DE_TANDA ? faltan() : TAMANO_DE_TANDA) + ' más'
+          }}
+        </button>
+      }
     </div>
   }
 }

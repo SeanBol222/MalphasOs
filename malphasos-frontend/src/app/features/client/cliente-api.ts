@@ -9,6 +9,7 @@ import {
 } from '@tanstack/angular-query-experimental';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { PersonaApi } from '../person/persona-api';
 import {
   CambioDeCliente,
   Cliente,
@@ -246,7 +247,14 @@ export class ClienteApi {
     }));
   }
 
+  /**
+   * Recarga los listados de clientes, y el de personas, que dice qué clientes supervisa cada una: nombrar,
+   * relevar o renombrar un cliente lo cambia (2026-12-04).
+   */
   private invalidar() {
-    return this.queryClient.invalidateQueries({ queryKey: ClienteApi.CLAVE_LISTA });
+    return Promise.all([
+      this.queryClient.invalidateQueries({ queryKey: ClienteApi.CLAVE_LISTA }),
+      this.queryClient.invalidateQueries({ queryKey: PersonaApi.CLAVE_RESUMEN }),
+    ]);
   }
 }

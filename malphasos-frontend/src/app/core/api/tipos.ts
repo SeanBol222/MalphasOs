@@ -338,6 +338,18 @@ export type CorreoDePersona = personas['schemas']['EmailPersonResponse'];
 export type TelefonoDePersona = personas['schemas']['PhonePersonResponse'];
 /** Si la persona tiene cuenta y con qué usuario entra (2026-11-02). */
 export type CuentaDePersona = personas['schemas']['PersonAccountResponse'];
+
+/** Una página del listado de personas, armada en el servidor (2026-12-04). */
+export type ResumenDePersonas = personas['schemas']['PersonOverviewResponse'];
+export type FilaDeResumenDePersonas = personas['schemas']['PersonOverviewRow'];
+
+/** Lo que se le pide al listado de personas. La página la pone la consulta, que pide una tras otra. */
+export interface ConsultaDePersonas {
+  readonly q?: string;
+  /** Los tipos que se listan; vacío, todos. */
+  readonly tipos: readonly TipoDePersona[];
+  readonly tamano: number;
+}
 export type AccesoNuevo = personas['schemas']['AccountGrantRequest'];
 
 /** Sale del tipo de la PETICION: en la respuesta es opcional y ese undefined se colaria al cuerpo. */

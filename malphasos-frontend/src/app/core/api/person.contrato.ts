@@ -105,6 +105,26 @@ export interface paths {
         patch: operations["save"];
         trace?: never;
     };
+    "/v1/api/persons/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las personas, con su correo y los clientes que supervisan
+         * @description Busca en el nombre completo sin distinguir mayusculas ni tildes, y en la cedula. Ordenadas por nombre.
+         */
+        get: operations["list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/api/persons/supervisors": {
         parameters: {
             query?: never;
@@ -359,6 +379,49 @@ export interface components {
             message?: string;
             /** Format: date-time */
             timestamp?: string;
+        };
+        PersonOverviewClient: {
+            /** @description El cargo con que se la nombro en ese cliente; nulo si no tiene */
+            cargo?: string;
+            /** Format: uuid */
+            idCliente?: string;
+            razonSocial?: string;
+        };
+        /** @description Una pagina del listado de personas */
+        PersonOverviewResponse: {
+            filas?: components["schemas"]["PersonOverviewRow"][];
+            /**
+             * Format: int32
+             * @description La pagina, empezando en cero
+             */
+            pagina?: number;
+            /** @description Cuantas personas hay de cada tipo, activas o no: no cambia con la busqueda */
+            porTipo?: {
+                [key: string]: number;
+            };
+            /** Format: int32 */
+            tamano?: number;
+            /**
+             * Format: int64
+             * @description Cuantas personas cumplen la busqueda y el tipo, no cuantas trae esta pagina
+             */
+            total?: number;
+        };
+        PersonOverviewRow: {
+            cedula?: string;
+            /** @description Los clientes que supervisa, por razon social; nulo sin client.read */
+            clientes?: components["schemas"]["PersonOverviewClient"][];
+            /** @description Su correo principal, o el primero activo; nulo si no tiene */
+            correo?: string;
+            estadoActivo?: boolean;
+            /** Format: uuid */
+            identificador?: string;
+            primerApellido?: string;
+            primerNombre?: string;
+            segundoApellido?: string;
+            segundoNombre?: string;
+            /** @enum {string} */
+            tipoPersona?: "ENGINEER" | "SUPERVISOR" | "ADMIN" | "SUPER_ADMIN";
         };
         /** @description Alta de una persona con acceso al sistema */
         PersonRegisterRequest: {
@@ -938,6 +1001,51 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PersonErrorResponse"];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: {
+                /** @description Texto a buscar */
+                q?: string;
+                /** @description Los tipos que se listan; sin ninguno, todos */
+                tipo?: ("ENGINEER" | "SUPERVISOR" | "ADMIN" | "SUPER_ADMIN")[];
+                pagina?: number;
+                tamano?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PersonOverviewResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
                 };
             };
         };
