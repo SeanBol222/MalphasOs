@@ -81,6 +81,15 @@ app:
   # Gotenberg convierte el informe en PDF: Chromium sin pantalla, en un contenedor sin puertos publicados.
   gotenberg:
     url: ${GOTENBERG_URL:http://localhost:3000}
+  # Los PDF del servidor (2026-12-05). Los de los informes cerrados se guardan en disco y se vuelven a
+  # convertir solo si cambia lo que dicen: ver StoredReportPdfAdapter. En el contenedor, un volumen.
+  pdf:
+    store-dir: ${APP_PDF_STORE_DIR:${java.io.tmpdir}/malphasos-informes}
+    # Cuantos PDF del ZIP de una orden se convierten a la vez: uno en un servidor de dos vCPU, donde una
+    # conversion ya ocupa los dos nucleos. Ver PdfConversionsConfig.
+    parallel-conversions: ${APP_PDF_PARALLEL_CONVERSIONS:1}
+    # Al cerrar un informe, su PDF se guarda en segundo plano. Ver ReportPdfOnFinishListener.
+    generate-on-finish: true
   # La empresa del archivo de arranque, importado arriba: aqui solo el directorio, contra el que se
   # resuelve su logo.
   empresa:
