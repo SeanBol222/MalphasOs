@@ -1650,3 +1650,37 @@ cruzar de página la tabla repite su cabecera, de modo que lo que baja no es lo 
 2,33 conversiones de media con o sin la holgura; arreglarlo es otro trabajo y gana poco. Tampoco el caso en que bajar
 las firmas empuja el relleno de debajo a una hoja nueva —23 o 24 pasos en los informes sintéticos—, que sigue dando
 seis vueltas y no apareció entre los 80 reales.
+
+## El ZIP de una orden, convertido en paralelo y fuera de la transacción (2026-12-05)
+
+Pedido por el usuario como la tercera de las cuatro mejoras de los PDF. `pdfsOfWorkOrder` convertía el resumen, el
+cronograma y cada informe **uno tras otro**, y con la transacción de lectura abierta todo ese tiempo. Ahora se lee y
+se compone todo en una transacción de solo lectura —un `TransactionTemplate`, porque el método ya no lleva
+`@Transactional`—, que se cierra, y las hojas compuestas se convierten en un ejecutor común,
+`pdfConversions`. El ZIP conserva su orden, y si una conversión falla se cancelan las que no han empezado y sale el
+mismo `ReportPdfUnavailableException` de antes, sin envolver. Sin el ejecutor —las pruebas que construyen el
+servicio a mano— se convierte en el mismo hilo.
+
+**Se pensó de cuatro en cuatro y se dejó en uno**, `app.pdf.parallel-conversions`, porque se midió. Las fases de una
+orden real de 36 archivos: componer, 0,2 s; convertir, 12,2. Y un Gotenberg solo, con 24 conversiones del mismo
+informe en una máquina de 12 núcleos, tardó 4,2 s una a una, 3,0 de dos en dos, 2,9 de cuatro en cuatro y 2,9 de ocho
+en ocho, sin pasar de unos cuatro núcleos. **Su Chromium serializa parte del trabajo**: cada conversión de más solo
+alarga las demás —de 175 ms a 469 con cuatro—, y eso lo paga quien abre un informe suelto mientras otro descarga un
+ZIP. El ZIP de las tres órdenes con más informes de la base de desarrollo, de 32 a 36 archivos:
+
+| Hilos | 36 archivos | 33 | 32 |
+|---|---|---|---|
+| 1 | 13,8 s | 13,1 | 12,1 |
+| 2 | 8,8 | 8,2 | 7,9 |
+| 4 | 9,0 | 8,3 | 8,1 |
+| 8 | 9,0 | 8,3 | 7,9 |
+
+**Y el servidor en línea tiene dos vCPU** —un KVM 2: dos vCPU, 8 GB de RAM, 100 GB NVMe—, compartidas con PostgreSQL,
+Keycloak y el backend, mientras que una conversión sola ya ocupa unos dos núcleos. Con Gotenberg limitado a dos CPU,
+24 conversiones tardaron 4,4 s una a una, 5,0 de dos en dos y 5,5 de cuatro en cuatro: en paralelo se disputan los
+núcleos y cada una tarda más del doble. **Por eso el valor por defecto es uno**, que en ese servidor convierte tan
+rápido como antes, y de este cambio queda lo otro: la conversión fuera de la transacción, sin una conexión ocupada
+durante todo el ZIP. Con más núcleos se sube a dos con la propiedad. Para ir más rápido en ese servidor no sirven los
+hilos: sirve no convertir, guardando el PDF de los informes cerrados. Tres pruebas del servicio fijan la conversión simultánea, que ninguna ocurra con la transacción abierta y
+el error sin envolver; las tres mutaciones —en serie, dentro de la transacción y sin desenvolver— mueren cada una en
+la suya.

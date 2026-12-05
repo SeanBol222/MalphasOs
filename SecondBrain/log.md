@@ -3493,3 +3493,9 @@ Pedido por el usuario, segunda de cuatro mejoras de los PDF. Medido con 80 infor
 de media porque bajar las firmas justo lo calculado las pasaba de página por medio píxel. Bajarlas un píxel menos
 deja 2 conversiones y 410 ms por informe, contra 710. La hoja de vida no cambia. Tocada
 [[decisiones-tecnicas-malphasos]].
+
+## [2026-12-05] ingest | El ZIP de una orden, en paralelo y fuera de la transacción
+
+Pedido por el usuario, tercera de cuatro mejoras de los PDF. El ZIP compone en una transacción de solo lectura y
+convierte después, uno a uno por defecto: el servidor en línea tiene dos vCPU, y medido con Gotenberg limitado a dos
+CPU, convertir en paralelo es más lento. Con doce núcleos y dos hilos, una orden de 33 informes baja de 12,3 s a 8,2. Tocada [[decisiones-tecnicas-malphasos]].
