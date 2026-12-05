@@ -1759,3 +1759,24 @@ dirá `cierreSoloEnDosConversiones`, que cuenta las conversiones de seis hojas c
 mutaciones —sin estimación, sin el salto, sin los 15, recortes que cuentan, sin mirar la cabecera, el umbral con
 `<=` y la del borde de la fila— mueren todas menos la última, que es **equivalente**: contar o no una fila de 44 px
 justos da la misma bajada por los dos caminos, y por eso se quitó.
+
+## La hoja de vida impresa, retocada (2026-12-05)
+
+Pedido por el usuario sobre la plantilla actual, traída a un artifact y retocada allí antes de tocar el servidor.
+En la hoja 1, **la fila de estado termina en el UUID** —el comienzo del identificador, su código interno desde
+`V64`—, en rojo, donde estaba el riesgo. **El cliente va a la izquierda y el equipo a la derecha**, en una tarjeta
+que se llama «Identificación del equipo», con «Placa · UUID», **el riesgo al lado del registro INVIMA** y **el
+área abajo**, a todo el ancho y algo más grande y más negra, porque es lo que se busca para encontrar el equipo.
+«Qué es» pasa a «Definición y uso», y las características técnicas van **de dos en dos**: voltaje con corriente y
+potencia con frecuencia. En la hoja 2, **los cuidados y la limpieza cotidiana van aparte**, cada uno con su título
+—la limpieza era la última línea de la lista, tras «Cada día:»—, y **la empresa del encabezado no se parte**: tenía
+un ancho máximo del 40 % y salía en dos líneas.
+
+**Y el historial separa con un punto medio.** `ServiceReport.descripcionDelServicio()` escribía la frase del
+servicio, un punto y «Además:» delante de lo escrito a mano, y pegaba los repuestos detrás sin separador
+—«Cambio de fusible Repuestos: Fusible 2 A.»—. Ahora todo va unido por «·»: «Mantenimiento preventivo bajo
+protocolo · Cambio de fusible · Repuestos: Fusible 2 A». **Los reportes cerrados antes también cambian**, sin
+recalcular nada: el historial se compone al pedirlo, con `ServiceHistoryAdapter`.
+
+**El artifact llevaba rango y resolución** en las características técnicas, y no se construyeron: el servidor no
+los tiene. Siguen en los pendientes de [[hoja-de-ruta-producto]], y entrarán en la hoja impresa con su backend.

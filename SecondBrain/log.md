@@ -3514,3 +3514,10 @@ Pedido por el usuario. La hoja de vida tardaba unos 0,44 s, casi todo en Gotenbe
 cuando las firmas quedaban solas en su página, las primeras filas de relleno caían en el hueco de la anterior.
 Ahora mide ese hueco en el primer PDF y acierta a la segunda: 1,87 de media, y el percentil 90 de 665 ms a 503.
 Tocada [[decisiones-tecnicas-malphasos]].
+
+## [2026-12-05] ingest | La hoja de vida impresa, retocada
+
+Pedido por el usuario sobre la plantilla actual, en un artifact: el UUID en la fila de estado, el cliente a la
+izquierda y el equipo a la derecha con su riesgo y su área, «Definición y uso», las características de dos en
+dos, los cuidados y la limpieza aparte y la empresa del encabezado en una línea. Y el historial separa con «·» y
+no con «Además:». Tocada [[decisiones-tecnicas-malphasos]].
