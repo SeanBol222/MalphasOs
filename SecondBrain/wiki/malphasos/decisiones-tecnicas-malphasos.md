@@ -1531,3 +1531,19 @@ El usuario eligió las dos piezas:
 
 Una mutación sobrevivió a la prueba de integración: quitar el filtro del tipo que desaparece entre las dos consultas,
 que contra la base no se puede provocar. La cubre una prueba unitaria del servicio.
+
+## Catálogo › Marcas, pintado por tandas (2026-12-04)
+
+Pedido por el usuario tras Tipos. Medido antes de cambiar nada: con las pestañas ya contadas en el servidor, abrir
+Marcas hace **dos peticiones**, los conteos y `GET /brands`, **534 marcas de tres campos, unos 45 KB**, que además
+comparten el alta de un equipo y los filtros. **No cruza nada**: cada fila es lo que llega. Lo que costaba era
+**pintar las 534 filas con sus botones** al abrir.
+
+Por eso, a diferencia de Clientes, Personas y Tipos, **no se llevó al servidor**: el usuario eligió, de las dos
+opciones, pintar por tandas de 15 con `appAlLlegar`, como Órdenes. La lista sigue llegando entera, buscar y ordenar
+siguen siendo inmediatos, y un `linkedSignal` vuelve a la primera tanda al buscar o al invertir el orden. Un
+endpoint paginado tendría sentido si las marcas llegan a varios miles.
+
+Una mutación sobrevive y es **equivalente**: cambiar la guarda `faltan() > 0` de `verMas()` por `>= 0`. Sin nada por
+pintar, sumar una tanda no cambia lo pintado, porque se pinta un `slice` de la lista; y el botón no existe entonces.
+La misma guarda está en Órdenes.

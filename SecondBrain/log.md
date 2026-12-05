@@ -3439,3 +3439,11 @@ Tocada [[decisiones-tecnicas-malphasos]].
 
 **1942** pruebas en el backend, **179** clases, cero fallos, medidas antes de añadir la prueba unitaria del servicio
 —tres más, en verde por separado—; **1053** en el frontend, cero fallos.
+
+## [2026-12-04] ingest | Catálogo › Marcas, pintado por tandas
+
+Pedido por el usuario. Marcas bajaba 534 marcas de tres campos —unos 45 KB, sin cruces— y las pintaba todas con sus
+botones. Se pintan de 15 en 15 al bajar, con la lista entera en memoria para buscar y ordenar al instante; sin
+endpoint nuevo. Tocada [[decisiones-tecnicas-malphasos]].
+
+**1057** pruebas en el frontend, cero fallos; el backend no cambió.
