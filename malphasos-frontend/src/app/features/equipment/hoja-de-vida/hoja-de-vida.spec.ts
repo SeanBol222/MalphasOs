@@ -66,6 +66,7 @@ const HOJA: DatosDeHojaDeVida = {
     recomendacionesCuidado: '- No sumergir los accesorios.\n- Guardar los cables sin doblar.',
     limpiezaCotidiana: 'Paño húmedo con el equipo apagado.',
   },
+  proximoServicio: '2027-01-14',
   servicioTecnico: [
     {
       origen: 'REPORTE',
@@ -318,11 +319,12 @@ describe('Hoja de vida', () => {
 
   it('sin servicios lo dice, y el estado también', async () => {
     montar();
-    await abrir({ ...HOJA, servicioTecnico: [] });
+    await abrir({ ...HOJA, servicioTecnico: [], proximoServicio: undefined });
 
     expect(raiz().querySelector('[data-sin-historial]')).not.toBeNull();
     expect(texto(raiz().querySelector('[data-estado]'))).toBe('Sin servicios');
     expect(texto(raiz().querySelector('[data-sello]'))).toBe('Sin servicios');
+    expect(dato('estado-del-equipo', 'Próximo servicio')).toBe('—');
   });
 
   it('la columna dice el estado del último servicio, su fecha, cuántos hubo y el UUID', async () => {
@@ -331,6 +333,8 @@ describe('Hoja de vida', () => {
 
     expect(texto(raiz().querySelector('[data-estado]'))).toBe('Operativo');
     expect(dato('estado-del-equipo', 'Último servicio')).toBe('14 oct 2026');
+    // Lo calcula el servidor: el último preventivo más la periodicidad de su orden (2026-12-05).
+    expect(dato('estado-del-equipo', 'Próximo servicio')).toBe('14 ene 2027');
     expect(dato('estado-del-equipo', 'Intervenciones')).toBe('4');
     expect(dato('estado-del-equipo', 'UUID')).toBe('7A3E91');
     expect(texto(raiz().querySelector('[data-sello]'))).toBe(
@@ -343,6 +347,8 @@ describe('Hoja de vida', () => {
     await abrir({ ...HOJA, identificacion: { ...HOJA.identificacion, estadoActivo: false } });
 
     expect(texto(raiz().querySelector('[data-estado]'))).toBe('Retirado');
+    // A un equipo retirado ya no le toca ningún servicio.
+    expect(dato('estado-del-equipo', 'Próximo servicio')).toBe('—');
     expect(raiz().querySelector('[data-sello]')!.classList).toContain('border-dashed');
   });
 

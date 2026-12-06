@@ -50,8 +50,8 @@ function juntos(...partes: (string | null | undefined)[]): string {
  * entra en el historial por su fecha.
  *
  * <p>La maqueta tenía cinco cosas que el servidor todavía no daba. El tipo «Verificación metrológica» y el
- * texto libre de «Otro» entraron con V66, y el rango y la resolución del modelo con V67; el próximo servicio
- * sigue pendiente, anotado en la hoja de ruta.
+ * texto libre de «Otro» entraron con V66, el rango y la resolución del modelo con V67, y el próximo servicio
+ * el 2026-12-05, sin migración: sale del último preventivo y la periodicidad de su orden.
  */
 @Component({
   selector: 'app-hoja-de-vida',
@@ -189,6 +189,16 @@ export class HojaDeVida {
   });
 
   protected readonly fechaDelUltimo = computed(() => this.ultimo()?.fecha ?? '—');
+
+  /**
+   * El último preventivo más la periodicidad de su orden, calculado por el servidor con la regla del informe
+   * (2026-12-05). Un equipo retirado ya no tiene próximo servicio.
+   */
+  protected readonly proximoServicio = computed(() => {
+    const fecha = this.hoja.data()?.proximoServicio;
+
+    return fecha && !this.retirado() ? fechaCorta(fecha) : '—';
+  });
   protected readonly intervenciones = computed(() => this.historial().length);
   protected readonly uuid = computed(() => this.identificacion().codigoInterno || '—');
 }
