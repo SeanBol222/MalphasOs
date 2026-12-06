@@ -244,7 +244,7 @@ class WorkOrderFrozenDocumentTest {
     }
 
     @Test
-    @DisplayName("ejecutar congela la orden: cabecera, sede, ingeniero y equipos ordenados por bytes")
+    @DisplayName("ejecutar congela la orden: cabecera, sede, ingeniero, y equipos por tipo y serie con su número")
     void ejecutarCongela() {
         Datos d = Datos.nuevos(CodigoIsoLibre.en(jdbcTemplate));
         sembrar(jdbcTemplate, d, "EN_EJECUCION", false);
@@ -254,8 +254,13 @@ class WorkOrderFrozenDocumentTest {
         assertThat(documento.ingeniero()).isEqualTo("Ana Pérez");
         assertThat(documento.sede().direccion()).isEqualTo("Calle 45 # 12A - 30-1");
         assertThat(documento.fechaEjecucion()).isNotNull();
-        // «Área» va después de «Zona» comparando bytes, que es lo que hace COLLATE "C" en el relleno.
-        assertThat(documento.equipos()).extracting(WorkOrderDocument.Equipo::id).first().isEqualTo(d.enZona());
+        // Por tipo y serie desde V68 (2026-12-06): los tres son del mismo tipo, así que van por su serie.
+        assertThat(documento.equipos()).extracting(WorkOrderDocument.Equipo::serie)
+                .containsExactlyElementsOf(java.util.stream.Stream.of(d.serieZona(), d.serieArea(), d.serieRetirado())
+                        .sorted().toList());
+        // Y cada número de hoja de vida termina en el UID de su equipo (V68).
+        assertThat(documento.equipos()).allSatisfy(e -> assertThat(e.numeroHojaVida())
+                .isEqualTo("HV-" + d.sigla() + "-" + e.id().toString().substring(0, 6).toUpperCase()));
         // El retirado no cuenta: el documento lleva el número del vigente.
         assertThat(documento.equipos()).filteredOn(e -> e.id().equals(d.conRetirado()))
                 .singleElement().extracting(WorkOrderDocument.Equipo::numeroReporte)
@@ -279,10 +284,19 @@ class WorkOrderFrozenDocumentTest {
         sembrar(enElEsquema, d, "EJECUTADA", true);
         migrarElEsquemaHasta("49");
 
+        // Desde V68 (2026-12-06) se separan a propósito en dos cosas: el número de hoja de vida termina en el UID,
+        // y no en el consecutivo que escribió V49, y Java ordena los equipos por tipo y serie, y no por área y
+        // número. Todo lo demás —cada dato de cada equipo— sigue siendo igual, y es lo que se compara.
         Boolean iguales = enElEsquema.queryForObject(
                 """
-                SELECT (?::jsonb - 'fechaEjecucion') = (t_documento - 'fechaEjecucion')
-                FROM orden_trabajo WHERE k_id_orden_trabajo = ?
+                WITH documentos AS (SELECT ?::jsonb AS java, t_documento AS relleno
+                                    FROM orden_trabajo WHERE k_id_orden_trabajo = ?)
+                SELECT (java - 'fechaEjecucion' - 'equipos') = (relleno - 'fechaEjecucion' - 'equipos')
+                       AND (SELECT jsonb_agg(e - 'numeroHojaVida' ORDER BY e ->> 'id')
+                            FROM jsonb_array_elements(java -> 'equipos') e)
+                           = (SELECT jsonb_agg(e - 'numeroHojaVida' ORDER BY e ->> 'id')
+                              FROM jsonb_array_elements(relleno -> 'equipos') e)
+                FROM documentos
                 """,
                 Boolean.class, deJava, d.orden());
         String delRelleno = enElEsquema.queryForObject(

@@ -201,7 +201,9 @@ class EquipmentOverviewIntegrationTest {
         assertThat(pagina.total()).isEqualTo(1);
         EquipmentOverview.Row fila = pagina.filas().getFirst();
         assertThat(fila.id()).isEqualTo(unidad);
-        assertThat(fila.numeroHojaVida()).matches("HV-[A-Z][A-Z0-9]{2,5}-0001");
+        // Termina en el UID del equipo desde V68 (2026-12-06).
+        assertThat(fila.numeroHojaVida())
+                .matches("HV-[A-Z][A-Z0-9]{2,5}-" + unidad.toString().substring(0, 6).toUpperCase());
         assertThat(fila.tipoEquipo()).isEqualTo(catalogo.nombreTipo());
         assertThat(fila.idTipoEquipo()).isEqualTo(catalogo.tipo());
         assertThat(fila.marca()).isEqualTo(catalogo.marca());
@@ -338,7 +340,20 @@ class EquipmentOverviewIntegrationTest {
     }
 
     @Test
-    @DisplayName("la pagina trae su parte, el total cuenta todos, y van en el orden de la hoja de vida")
+    @DisplayName("dentro de un cliente, primero el tipo y después la serie (V68)")
+    void porTipoYSerie() {
+        Lugar lugar = unLugar("Clinica de Tipos");
+        Catalogo monitor = unModelo("Monitor", "M-1");
+        Catalogo balanza = unModelo("Balanza", "B-1");
+        unEquipo(lugar, monitor, "A-1");
+        unEquipo(lugar, balanza, "Z-9");
+        unEquipo(lugar, balanza, "B-2");
+
+        assertThat(series(listar(consulta(), lugar))).containsExactly("B-2", "Z-9", "A-1");
+    }
+
+    @Test
+    @DisplayName("la pagina trae su parte, el total cuenta todos, y van por tipo y serie (V68)")
     void paginas() {
         Lugar lugar = unLugar("Hospital Comunal");
         Catalogo catalogo = unModelo("Tensiometro", "HEM-7120");
@@ -349,9 +364,9 @@ class EquipmentOverviewIntegrationTest {
         EquipmentOverview primera = listar(new EquipmentOverviewQuery(null, null, null, null, false, 0, 2), lugar);
         EquipmentOverview segunda = listar(new EquipmentOverviewQuery(null, null, null, null, false, 1, 2), lugar);
 
-        // El numero de hoja de vida sigue el orden de alta, y es el orden del listado.
-        assertThat(series(primera)).containsExactly("C", "A");
-        assertThat(series(segunda)).containsExactly("B");
+        // Desde V68 el número termina en el UID y no sigue el orden de alta: el listado va por tipo y serie.
+        assertThat(series(primera)).containsExactly("A", "B");
+        assertThat(series(segunda)).containsExactly("C");
         assertThat(primera.total()).isEqualTo(3);
         assertThat(segunda.total()).isEqualTo(3);
         assertThat(segunda.pagina()).isEqualTo(1);

@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 
 /**
  * La sigla de un cliente: tres a seis caracteres que encabezan el número de sus hojas de vida
- * —«HV-CDN-0001»—.
+ * —«HV-CDN-7A3E91», desde V68 con el UID del equipo al final—.
  *
  * <p><b>Se genera sola a partir de la razón social</b> y se puede corregir después; no se regenera si
  * la razón social cambia, porque corregir una tilde no debe cambiar cómo se numeran los equipos de un

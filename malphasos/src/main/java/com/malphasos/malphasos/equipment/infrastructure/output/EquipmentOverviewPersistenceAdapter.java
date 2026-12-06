@@ -86,13 +86,17 @@ public class EquipmentOverviewPersistenceAdapter implements EquipmentOverviewPer
 
         parametros.addValue("limite", consulta.tamano());
         parametros.addValue("desplazamiento", (long) consulta.pagina() * consulta.tamano());
+        // Por cliente —la sigla del número de hoja de vida—, tipo y serie (V68, 2026-12-06, decidido por el
+        // usuario). Hasta entonces era el número mismo, que seguía el orden de alta; desde que termina en el UID,
+        // ese orden ya no tiene sentido dentro de un cliente.
         List<EquipmentOverview.Row> filas = jdbc.query(
                 """
                 SELECT u.k_id_equipo_cliente, u.n_numero_hoja_vida, u.k_serie, u.b_estado_activo,
                        u.k_id_area_servicio, t.k_id_tipo_equipo, t.n_nombre_tipo_equipo,
                        b.n_nombre_marca, m.n_nombre_modelo, ult.f_fecha_servicio, ult.t_resultado
                 """ + DESDE + donde + """
-                ORDER BY u.n_numero_hoja_vida NULLS LAST, u.k_serie, u.k_id_equipo_cliente
+                ORDER BY split_part(u.n_numero_hoja_vida, '-', 2), t.n_nombre_tipo_equipo, u.k_serie,
+                         u.k_id_equipo_cliente
                 LIMIT :limite OFFSET :desplazamiento
                 """,
                 parametros,
