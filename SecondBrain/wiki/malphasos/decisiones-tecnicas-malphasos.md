@@ -1838,3 +1838,20 @@ unidad —«0 a 200 kg», «0,1 kg»—, opcional y con un `CHECK` que no los de
 `TechnicalSheet`, en el API, en Catálogo › Modelos › «Ficha técnica», en el formato de carga —sus dos copias,
 que una prueba exige iguales— y en «Características técnicas» de la hoja de vida, en pantalla y en el PDF. Tres
 mutaciones —sin el límite de largo, sin guardarlo y sin imprimirlo— mueren las tres.
+
+## El próximo servicio, en la pestaña de la hoja de vida (2026-12-05)
+
+Último pendiente de backend de la hoja de vida como ficha. Decidido por el usuario: **el último preventivo más
+la periodicidad de su orden**. **Sin migración**: el documento congelado del reporte guarda la periodicidad de
+la orden desde `V51`, y cada línea del historial la lee de ahí, como ya lee el tipo de servicio y el ingeniero.
+
+**La regla es una sola.** El informe imprime el próximo servicio desde el 2026-10-17 —la fecha del servicio
+más los meses de la periodicidad, con el último día del mes cuando no cabe—, y vivía en `ReportSheetComposer`.
+Se mudó a `equipment`, a `ServiceInterval`, y el informe y el cronograma la delegan: `report` depende de
+`equipment` y al revés no se podría. Así la hoja de vida y el informe no pueden dar fechas distintas.
+
+**Solo cuentan los preventivos de MalphasOS**: un preventivo que hizo otra empresa (V61) no tiene orden ni
+periodicidad. Si el último preventivo es de una orden sin periodicidad, no hay próximo. La pestaña lo pone en
+«Estado del equipo», junto al último servicio, y en un equipo retirado muestra la raya.
+
+**El PDF no lo lleva todavía, a propósito**: el usuario pidió solo la pestaña y dejar abierta la decisión.
