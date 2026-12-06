@@ -1875,3 +1875,36 @@ llegado cuando el formulario se crea: leerla ahí tumbaba el componente, y lo de
 **No usa el elemento `dialog` nativo**: el corredor de pruebas no tiene `showModal`. Es una capa fija con
 `role="dialog"` y `aria-modal`; Escape la cierra y el foco vuelve al botón. Guardar caduca también la hoja de
 vida en caché, que es donde se ve lo corregido. El traslado a otra área sigue sin pantalla, a propósito.
+
+## Corregir el modelo y la serie de un equipo que nada cita (2026-12-05)
+
+Si alguien registra un equipo con el modelo equivocado, hasta hoy la única salida era darlo de baja y crearlo de
+nuevo, gastando un número de hoja de vida. Decidido por el usuario: **el modelo y la serie se corrigen mientras
+nada cite al equipo** —ningún reporte, en ningún estado; ninguna foto; ninguna intervención de la historia
+adicional, **ni retirada**—. Pasado eso, cambiar el modelo diría que los papeles entregados hablan de otra
+máquina, y se da de baja. El cliente no se cambia —el número de hoja de vida lleva su sigla— y corrige quien
+tiene `equipment.write`. **Sin migración.**
+
+**Lo que cita a un equipo son tres tablas**: `reporte_servicio`, `intervencion_externa` y `foto_equipo_cliente`.
+Desde `V50` el borrador del reporte nace al meter el equipo en una orden, así que «sin reportes» es «nunca
+estuvo en una orden». Los reportes son de `report`, que depende de `equipment`: el puerto
+`ClientEquipmentReportsPort` lo declara `equipment` y lo contesta `report`, como `WorkOrderAttendancePort`. La
+foto se mira con `existsById`, sin leer la imagen.
+
+**La comprobación se hace al abrir la ventana, y no al cargar la hoja de vida**, decidido por el usuario:
+`GET /client-equipments/{id}/usage` devuelve los conteos, si es corregible y el modelo actual. La corrección,
+`PATCH /client-equipments/{id}/identity`, **vuelve a mirarlo al guardar**, porque entre abrir y guardar pudieron
+meterlo en una orden. Dos códigos nuevos, los dos 409: `ERR_EQUIPMENT_024` (ya lo citan) y `ERR_EQUIPMENT_025`
+(la serie la tiene otro equipo del mismo modelo, que hasta hoy salía como el conflicto genérico del índice).
+**Una serie vacía deja la provisional**, o le pone una a un equipo con serie real: así se corrige una serie
+inventada para un equipo que no la trae.
+
+**En la pantalla**, la ventana de edición pregunta al abrirse: «Comprobando…», y después o los tres desplegables
+del alta con la serie, o el bloque con candado y lo que lo cita. La cascada tipo → marca → modelo salió del alta a
+`cascadaDeModelo`, compartida, y sus cinco consultas del catálogo esperan a que el equipo resulte corregible. La
+consulta del uso tiene clave propia, fuera de la de los equipos: guardar invalida esa clave y, con la ventana
+abierta, la habría vuelto a pedir y la mutación habría esperado esa recarga para terminar.
+
+**Queda una carrera, a sabiendas**: si entre la comprobación y el guardado alguien mete el equipo en una orden en
+otra transacción, las dos pasan. Cerrarla exige que meter un equipo en una orden bloquee la fila del equipo, y
+es una ventana de milisegundos.

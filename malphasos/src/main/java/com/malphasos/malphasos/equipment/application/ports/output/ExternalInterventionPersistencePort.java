@@ -18,4 +18,7 @@ public interface ExternalInterventionPersistencePort {
     List<ExternalIntervention> findActiveByEquipments(Collection<UUID> idsEquiposCliente);
 
     ExternalIntervention save(ExternalIntervention intervencion);
+
+    /** Cuántas tiene un equipo, también las retiradas (2026-12-05): una sola impide corregir su modelo. */
+    long countByEquipment(UUID idEquipoCliente);
 }

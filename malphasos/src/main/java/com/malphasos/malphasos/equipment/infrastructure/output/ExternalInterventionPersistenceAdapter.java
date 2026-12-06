@@ -58,4 +58,9 @@ public class ExternalInterventionPersistenceAdapter implements ExternalIntervent
                 entity.getResultado() == null ? null : InterventionResult.valueOf(entity.getResultado()),
                 entity.getDocumento(), entity.getRegistrada(), entity.isEstadoActivo());
     }
+
+    @Override
+    public long countByEquipment(UUID idEquipoCliente) {
+        return repository.countByIdEquipoCliente(idEquipoCliente);
+    }
 }

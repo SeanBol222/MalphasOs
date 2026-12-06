@@ -83,4 +83,10 @@ public class ClientEquipmentPersistenceAdapter implements ClientEquipmentPersist
     public boolean codeTaken(String codigoInterno) {
         return clientEquipmentRepository.existsByCodigo(codigoInterno);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean serialTaken(UUID idModelo, String serie, UUID salvo) {
+        return clientEquipmentRepository.existsByIdModeloAndSerieAndIdNot(idModelo, serie, salvo);
+    }
 }

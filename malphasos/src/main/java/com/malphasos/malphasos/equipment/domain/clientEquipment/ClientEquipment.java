@@ -18,7 +18,8 @@ import lombok.Getter;
  * <p>Es sobre estas unidades sobre las que se hace el mantenimiento preventivo: son el punto donde
  * el catálogo de equipos se encuentra con la organización del cliente.
  *
- * <p>El modelo no cambia —una unidad no se convierte en otra cosa—, pero el área sí: los equipos se
+ * <p>El modelo no cambia —una unidad no se convierte en otra cosa—, salvo para corregir un error de quien la
+ * registró mientras nada la cite (2026-12-05, {@link #correct}); el área sí cambia: los equipos se
  * mueven entre las áreas de una sede, y ese traslado es un hecho que interesa fuera, porque cambia
  * quién responde por el equipo.
  *
@@ -45,7 +46,7 @@ public class ClientEquipment extends AggregateRoot {
 
     private String serie;
 
-    private final UUID idModelo;
+    private UUID idModelo;
 
     private UUID idAreaServicio;
 
@@ -204,6 +205,33 @@ public class ClientEquipment extends AggregateRoot {
             registerEvent(new ClientEquipmentUpdatedEvent(
                     metadataFor(ClientEquipmentUpdatedEvent.TYPE), payload()));
         }
+    }
+
+    /**
+     * Corrige el modelo y la serie con que se registró la unidad (2026-12-05, decidido por el usuario).
+     *
+     * <p>Solo vale mientras nada la cite —ningún reporte, ninguna foto, ninguna intervención externa, ni
+     * retirada—, y eso no lo sabe el agregado: lo comprueba el servicio, que pregunta a los demás módulos.
+     * Pasado eso, cambiar el modelo sería decir que los reportes ya entregados hablan de otra máquina: se da
+     * de baja y se registra de nuevo.
+     *
+     * <p>Una serie vacía deja la provisional que la unidad tenga, o le pone una si tenía una real: es como se
+     * corrige una serie inventada para un equipo que no la trae. Corregir a lo mismo no emite nada.
+     */
+    public void correct(UUID idModelo, String serie) {
+        UUID modelo = exigir(idModelo, "modelo");
+        String nueva = serie == null || serie.isBlank()
+                ? (isSerieProvisional() ? this.serie : serieProvisional(id))
+                : validarSerie(serie);
+
+        if (modelo.equals(this.idModelo) && nueva.equals(this.serie)) {
+            return;
+        }
+
+        this.idModelo = modelo;
+        this.serie = nueva;
+        registerEvent(new ClientEquipmentUpdatedEvent(
+                metadataFor(ClientEquipmentUpdatedEvent.TYPE), payload()));
     }
 
     /** Da de baja la unidad sin borrarla. Darla de baja dos veces no emite dos eventos. */

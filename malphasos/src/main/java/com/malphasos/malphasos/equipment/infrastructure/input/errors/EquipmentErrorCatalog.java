@@ -60,7 +60,12 @@ public enum EquipmentErrorCatalog {
     VERIFICATION_NOT_FOUND("ERR_EQUIPMENT_022", "The equipment type has no such verification"),
 
     // V61: lo que se le hizo a un equipo fuera de MalphasOS. Una que no es de ese equipo es "no existe".
-    EXTERNAL_INTERVENTION_NOT_FOUND("ERR_EQUIPMENT_023", "External intervention not found");
+    EXTERNAL_INTERVENTION_NOT_FOUND("ERR_EQUIPMENT_023", "External intervention not found"),
+
+    // 2026-12-05: corregir el modelo y la serie de una unidad. Como RELOCATION_DURING_WORK_ORDER, los datos son
+    // validos y lo que choca es el estado de la unidad, o la serie que ya tiene otra.
+    CLIENT_EQUIPMENT_IN_USE("ERR_EQUIPMENT_024", "The unit already has reports, a photo or external interventions"),
+    CLIENT_EQUIPMENT_SERIAL_TAKEN("ERR_EQUIPMENT_025", "Another unit of that model already has that serial");
 
     private final String code;
     private final String message;

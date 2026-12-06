@@ -1,5 +1,7 @@
 package com.malphasos.malphasos.equipment.application.ports.input;
 
+import com.malphasos.malphasos.equipment.application.model.clientEquipment.ClientEquipmentUsage;
+import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.CorrectClientEquipmentCommand;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.DecommissionClientEquipmentCommand;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.RegisterClientEquipmentCommand;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.RelocateClientEquipmentCommand;
@@ -59,6 +61,21 @@ public interface ClientEquipmentServicePort {
     ClientEquipment relocate(RelocateClientEquipmentCommand command);
 
     ClientEquipment update(UpdateClientEquipmentCommand command);
+
+    /**
+     * Qué cita a la unidad: reportes, foto e intervenciones externas, también retirados (2026-12-05). Lo pide
+     * la ventana de edición al abrirse, para saber si el modelo y la serie se pueden corregir.
+     */
+    ClientEquipmentUsage usageOf(UUID id, ReadScope alcance);
+
+    /**
+     * Corrige el modelo y la serie de una unidad que nada cita (2026-12-05).
+     *
+     * @throws com.malphasos.malphasos.equipment.domain.exception.ClientEquipmentInUseException si algo la cita
+     * @throws com.malphasos.malphasos.equipment.domain.exception.ClientEquipmentSerialTakenException si otra
+     *         unidad de ese modelo ya tiene esa serie
+     */
+    ClientEquipment correct(CorrectClientEquipmentCommand command);
 
     /** Da de baja la unidad sin borrarla. */
     void decommission(DecommissionClientEquipmentCommand command);
