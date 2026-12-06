@@ -3578,3 +3578,7 @@ Resumen, filtro por estado y lista por año, en una ventana que se abre desde la
 ## [2026-12-05] ingest | La hoja de vida en PDF, en una ventana sobre la ficha
 
 «Ver documento» abre el PDF en una ventana, con el visor de siempre. Tocada [[decisiones-tecnicas-malphasos]].
+
+## [2026-12-06] ingest | El número de la hoja de vida termina en el UID
+
+`V68`. Tocadas [[decisiones-tecnicas-malphasos]] y [[esquema-bd-malphasos]].

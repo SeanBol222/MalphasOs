@@ -1961,3 +1961,12 @@ lo hace llenar la ventana sin el margen ni el borde de cuando va suelto en una p
 
 **La página `equipos/:id/hoja-de-vida/documento` se queda** para un enlace directo; desde la ficha ya no se
 entra a ella.
+
+## El número de la hoja de vida termina en el UID (2026-12-06, V68)
+
+Decidido por el usuario: `HV-<sigla>-<UID>` en vez del consecutivo por cliente de `V20` —`HV-ISI-0001` pasa a
+`HV-ISI-DFBAEC`—, **a todos los equipos** y **también dentro de los documentos congelados** de reportes cerrados
+y órdenes ejecutadas. La sigla se conserva tal como quedó en cada número. El trigger lo compone sin contar y el
+contador `cliente.i_consecutivo_hoja_vida` se quitó. Como el número ya no da un orden con sentido, el documento
+de la orden ordena sus equipos por tipo y serie, y el listado de Equipos por cliente, tipo y serie. La prueba
+gemela de `V49` compara ya todo menos el número y el orden. Ensayado sobre los datos de desarrollo antes de aplicarlo.

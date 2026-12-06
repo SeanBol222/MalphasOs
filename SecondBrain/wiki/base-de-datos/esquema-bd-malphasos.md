@@ -478,7 +478,6 @@ erDiagram
         varchar n_tipo_identificacion "que clase de documento es"
         varchar n_razon_social
         varchar n_sigla UK "CDN - V19, generada y corregible"
-        integer i_consecutivo_hoja_vida "lo avanza el trigger de V20"
         uuid k_id_pais FK
         boolean b_estado_activo
     }
@@ -573,7 +572,7 @@ erDiagram
         uuid k_id_area_servicio FK "del modulo client"
         varchar k_serie
         date f_fecha_compra
-        varchar n_numero_hoja_vida UK "HV-CDN-0001 - V20, lo pone un trigger"
+        varchar n_numero_hoja_vida UK "HV-CDN-7A3E91 - V68, lo pone un trigger"
         varchar n_no_inventario "la placa; desde V64 trae tambien el codigo del cliente"
         varchar n_proveedor "V16"
         boolean b_estado_activo
