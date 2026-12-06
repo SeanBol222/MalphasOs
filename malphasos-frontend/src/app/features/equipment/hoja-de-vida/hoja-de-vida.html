@@ -412,6 +412,11 @@
         Ver documento
       </a>
 
+      <!-- Un equipo retirado no se corrige: su hoja de vida queda como estaba. -->
+      @if (editaEquipo() && !retirado()) {
+        <app-editar-datos-del-equipo [id]="id()" [hoja]="hoja.data()!" />
+      }
+
       <app-foto-del-equipo [id]="id()" [foto]="foto()" />
 
       @if (anotaHistorial()) {
@@ -419,8 +424,8 @@
       }
 
       <p class="border-t border-neutral-800 pt-2.5 text-sm text-neutral-400">
-        Los datos se corrigen donde viven: el equipo en su ficha, el modelo en el catálogo y los
-        servicios en sus reportes.
+        Los datos se corrigen donde viven: el equipo aquí, el modelo en el catálogo y los servicios
+        en sus reportes.
       </p>
     </aside>
   </div>

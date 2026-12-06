@@ -1,0 +1,408 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
+import {
+  AbstractControl,
+  FormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
+import { CambioDeEquipoDeCliente, HojaDeVida } from '../../../core/api/tipos';
+import { traducirError } from '../../../core/errores/traducir';
+import { HOY, fechaIso } from '../../../core/fechas';
+import { EquipoApi } from '../equipo-api';
+
+/** Como el servidor: la serie que se pone al registrar sin ella empieza así, y nadie más la escribe. */
+const PREFIJO_PROVISIONAL = 'p:';
+
+function esProvisional(serie: string | undefined): boolean {
+  return !!serie && serie.toLowerCase().startsWith(PREFIJO_PROVISIONAL);
+}
+
+/**
+ * Corrige los datos de un equipo del cliente desde su hoja de vida (2026-12-05, diseño aprobado por el
+ * usuario): la placa de inventario, el proveedor y la fecha y el valor de compra, y la serie real de uno que
+ * se registró con la provisional.
+ *
+ * <p>Lo que dice qué máquina es —marca, modelo, serie real y UUID— se muestra sin poder escribirse: cambiarlo
+ * sería decir que la fila describe otro equipo, y el servidor lo rechaza.
+ *
+ * <p><b>El servidor no borra todo lo que se deja vacío</b>: la placa y el proveedor sí se vacían, pero la fecha
+ * y el valor de compra, una vez anotados, se corrigen y no se borran. La ventana lo dice en cada campo y no
+ * deja guardar uno de esos dos vacío, para no dar a entender que se borró.
+ *
+ * <p>Es una ventana sobre la ficha, sin el elemento {@code dialog} nativo: el corredor de pruebas no tiene
+ * {@code showModal}. Escape la cierra y el foco vuelve al botón que la abrió.
+ */
+@Component({
+  selector: 'app-editar-datos-del-equipo',
+  imports: [ReactiveFormsModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <button
+      #abridor
+      class="flex min-h-tactil w-full items-center justify-center gap-1 border-2 border-accent-400 font-bold text-paper hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      type="button"
+      data-editar-equipo
+      (click)="abrir()"
+    >
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
+        <path d="M4 20h4L19 9l-4-4L4 16z" />
+        <path d="M13.5 6.5l4 4" />
+      </svg>
+      Editar datos del equipo
+    </button>
+
+    @if (abierto()) {
+      <div
+        class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/75 px-2 py-6 text-ink"
+        data-ventana-fondo
+      >
+        <div
+          class="w-full max-w-[40rem] border-t-4 border-accent-700 bg-white"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="editar-equipo-titulo"
+          (keydown.escape)="cerrar()"
+          data-ventana
+        >
+          <div class="flex items-start justify-between gap-2 border-b border-neutral-300 p-3 pb-2">
+            <div>
+              <p class="text-xs font-bold tracking-[0.14em] text-accent-700 uppercase">
+                {{ subtitulo() }}
+              </p>
+              <h2
+                id="editar-equipo-titulo"
+                class="mt-0.5 text-[1.75rem] leading-tight font-extrabold"
+              >
+                Editar datos del equipo
+              </h2>
+            </div>
+            <button
+              class="flex h-tactil w-tactil shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-accent"
+              type="button"
+              aria-label="Cerrar"
+              data-cerrar
+              (click)="cerrar()"
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </div>
+
+          <form [formGroup]="formulario" (ngSubmit)="guardar()" novalidate>
+            <div class="flex flex-col gap-2.5 p-3">
+              <div class="border border-neutral-200 bg-neutral-100 p-2">
+                <p class="mb-1 text-xs font-bold tracking-[0.08em] text-neutral-700 uppercase">
+                  Identificación del equipo · no se edita
+                </p>
+                <dl class="grid gap-1.5 sm:grid-cols-3">
+                  <div>
+                    <dt class="text-xs text-neutral-700">Marca y modelo</dt>
+                    <dd class="font-bold">{{ marcaYModelo() }}</dd>
+                  </div>
+                  @if (!provisional()) {
+                    <div>
+                      <dt class="text-xs text-neutral-700">Serie</dt>
+                      <dd class="font-bold" data-serie>{{ serie() }}</dd>
+                    </div>
+                  }
+                  <div>
+                    <dt class="text-xs text-neutral-700">UUID</dt>
+                    <dd class="font-bold tabular-nums">{{ uuid() }}</dd>
+                  </div>
+                </dl>
+              </div>
+
+              @if (provisional()) {
+                <div class="flex flex-col gap-0.5 border-2 border-dashed border-accent-700 p-2">
+                  <p class="text-xs font-bold tracking-[0.08em] text-accent-700 uppercase">
+                    Serie provisional · {{ serie() }}
+                  </p>
+                  <label class="font-semibold" for="editar-serie">Serie de la placa</label>
+                  <input
+                    #primero
+                    id="editar-serie"
+                    class="campo min-h-tactil w-full"
+                    formControlName="serie"
+                    maxlength="50"
+                    placeholder="Como la dice la placa del equipo"
+                    [attr.aria-invalid]="malo('serie') || null"
+                    aria-describedby="editar-serie-ayuda"
+                  />
+                  <span id="editar-serie-ayuda" class="text-sm text-neutral-700">
+                    Se registró sin serie. Escríbela una sola vez: una serie real ya no se cambia.
+                    Si todavía no la tienes, déjala vacía.
+                  </span>
+                  @if (malo('serie')) {
+                    <p class="text-sm font-semibold text-accent-700">
+                      Una serie no puede empezar por «P:»: así empiezan las provisionales.
+                    </p>
+                  }
+                </div>
+              }
+
+              <div class="grid gap-2 sm:grid-cols-2">
+                <div class="flex flex-col gap-0.5">
+                  <label class="font-semibold" for="editar-placa">Placa de inventario</label>
+                  <input
+                    #placa
+                    id="editar-placa"
+                    class="campo min-h-tactil w-full"
+                    formControlName="numeroInventario"
+                    maxlength="50"
+                    aria-describedby="editar-placa-ayuda"
+                  />
+                  <span id="editar-placa-ayuda" class="text-sm text-neutral-700">
+                    La etiqueta que el cliente le puso. Vacía, queda sin placa.
+                  </span>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <label class="font-semibold" for="editar-proveedor">Proveedor</label>
+                  <input
+                    id="editar-proveedor"
+                    class="campo min-h-tactil w-full"
+                    formControlName="proveedor"
+                    maxlength="100"
+                    aria-describedby="editar-proveedor-ayuda"
+                  />
+                  <span id="editar-proveedor-ayuda" class="text-sm text-neutral-700">
+                    Quién le vendió esta máquina. Vacío, queda sin proveedor.
+                  </span>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <label class="font-semibold" for="editar-fecha">Fecha de compra</label>
+                  <input
+                    id="editar-fecha"
+                    class="campo min-h-tactil w-full"
+                    type="date"
+                    formControlName="fechaCompra"
+                    [max]="hoy()"
+                    [attr.aria-invalid]="malo('fechaCompra') || null"
+                    aria-describedby="editar-fecha-ayuda"
+                  />
+                  <span id="editar-fecha-ayuda" class="text-sm text-neutral-700">
+                    No puede ser posterior a hoy. Una vez anotada se corrige, pero no se borra.
+                  </span>
+                  @if (malo('fechaCompra')) {
+                    <p class="text-sm font-semibold text-accent-700" data-error-fecha>
+                      {{ errorDeFecha() }}
+                    </p>
+                  }
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <label class="font-semibold" for="editar-valor">Valor de compra (COP)</label>
+                  <input
+                    id="editar-valor"
+                    class="campo min-h-tactil w-full"
+                    type="number"
+                    min="0"
+                    step="1"
+                    inputmode="numeric"
+                    formControlName="valorCompra"
+                    [attr.aria-invalid]="malo('valorCompra') || null"
+                    aria-describedby="editar-valor-ayuda"
+                  />
+                  <span id="editar-valor-ayuda" class="text-sm text-neutral-700">
+                    En pesos, sin decimales. Una vez anotado se corrige, pero no se borra.
+                  </span>
+                  @if (malo('valorCompra')) {
+                    <p class="text-sm font-semibold text-accent-700" data-error-valor>
+                      {{ errorDeValor() }}
+                    </p>
+                  }
+                </div>
+              </div>
+
+              @if (guardado.isError()) {
+                <div class="border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
+                  <p class="font-semibold">{{ mensajeDeError() }}</p>
+                </div>
+              }
+            </div>
+
+            <div class="flex flex-wrap justify-end gap-1.5 border-t border-neutral-300 p-3 pt-2">
+              <button
+                class="boton-secundario min-h-tactil"
+                type="button"
+                data-cancelar
+                (click)="cerrar()"
+              >
+                Cancelar
+              </button>
+              <button
+                class="boton-primario min-h-tactil"
+                type="submit"
+                [disabled]="guardado.isPending()"
+                data-guardar
+              >
+                {{ guardado.isPending() ? 'Guardando…' : 'Guardar cambios' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    }
+  `,
+})
+export class EditarDatosDelEquipo {
+  readonly id = input.required<string>();
+  readonly hoja = input.required<HojaDeVida>();
+
+  private readonly ahora = inject(HOY);
+  private readonly injector = inject(Injector);
+  private readonly abridor = viewChild.required<ElementRef<HTMLButtonElement>>('abridor');
+  private readonly primero = viewChild<ElementRef<HTMLInputElement>>('primero');
+  private readonly placa = viewChild<ElementRef<HTMLInputElement>>('placa');
+
+  protected readonly guardado = inject(EquipoApi).editar();
+  protected readonly abierto = signal(false);
+  /**
+   * Si la fecha y el valor de compra ya estaban anotados al abrir: entonces no se pueden dejar vacíos. Se toma
+   * al abrir y no de la entrada, porque los validadores corren al crear el formulario, antes de que llegue.
+   */
+  private anotado = { fecha: false, valor: false };
+  protected readonly hoy = computed(() => fechaIso(this.ahora()));
+
+  private readonly identificacion = computed(() => this.hoja().identificacion ?? {});
+  protected readonly serie = computed(() => this.identificacion().serie ?? '—');
+  protected readonly provisional = computed(() => esProvisional(this.identificacion().serie));
+  protected readonly uuid = computed(() => this.identificacion().codigoInterno || '—');
+  protected readonly marcaYModelo = computed(() => {
+    const tecnica = this.hoja().tecnica ?? {};
+
+    return [tecnica.marca, tecnica.modelo].filter(Boolean).join(' · ') || '—';
+  });
+  protected readonly subtitulo = computed(() =>
+    [this.hoja().tecnica?.tipoEquipo, this.identificacion().numeroHojaVida]
+      .filter(Boolean)
+      .join(' · '),
+  );
+  protected readonly mensajeDeError = computed(() => traducirError(this.guardado.error()));
+
+  protected readonly formulario = inject(FormBuilder).nonNullable.group({
+    serie: ['', [Validators.maxLength(50), (c: AbstractControl) => this.serieValida(c)]],
+    numeroInventario: ['', Validators.maxLength(50)],
+    proveedor: ['', Validators.maxLength(100)],
+    fechaCompra: ['', (c: AbstractControl) => this.fechaValida(c)],
+    valorCompra: [null as number | null, (c: AbstractControl) => this.valorValido(c)],
+  });
+
+  protected abrir(): void {
+    const datos = this.identificacion();
+    this.anotado = { fecha: !!datos.fechaCompra, valor: datos.valorCompra != null };
+    this.guardado.reset();
+    this.formulario.reset({
+      serie: '',
+      numeroInventario: datos.numeroInventario ?? '',
+      proveedor: datos.proveedor ?? '',
+      fechaCompra: datos.fechaCompra ?? '',
+      valorCompra: datos.valorCompra ?? null,
+    });
+    this.abierto.set(true);
+    afterNextRender(() => (this.primero() ?? this.placa())?.nativeElement.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  protected cerrar(): void {
+    this.abierto.set(false);
+    this.abridor().nativeElement.focus();
+  }
+
+  protected malo(campo: string): boolean {
+    const control = this.formulario.get(campo);
+
+    return !!control && control.invalid && control.touched;
+  }
+
+  protected errorDeFecha(): string {
+    return this.formulario.controls.fechaCompra.hasError('futura')
+      ? 'Un equipo no se compró en el futuro.'
+      : 'La fecha de compra ya anotada se corrige, pero no se borra.';
+  }
+
+  protected errorDeValor(): string {
+    return this.formulario.controls.valorCompra.hasError('borrado')
+      ? 'El valor de compra ya anotado se corrige, pero no se borra.'
+      : 'El valor es en pesos enteros y no puede ser negativo.';
+  }
+
+  protected guardar(): void {
+    if (this.formulario.invalid) {
+      this.formulario.markAllAsTouched();
+
+      return;
+    }
+
+    const datos = this.formulario.getRawValue();
+    // La placa y el proveedor viajan siempre: vacíos, el servidor los vacía. La fecha y el valor solo si
+    // hay: vacíos significarían «déjalo como está», y eso ya lo impiden los validadores.
+    const cambio: CambioDeEquipoDeCliente = {
+      numeroInventario: datos.numeroInventario.trim(),
+      proveedor: datos.proveedor.trim(),
+    };
+    if (datos.fechaCompra) {
+      cambio.fechaCompra = datos.fechaCompra;
+    }
+    if (datos.valorCompra !== null) {
+      cambio.valorCompra = datos.valorCompra;
+    }
+    if (this.provisional() && datos.serie.trim()) {
+      cambio.serie = datos.serie.trim();
+    }
+
+    this.guardado.mutate({ id: this.id(), cambio }, { onSuccess: () => this.cerrar() });
+  }
+
+  private serieValida(control: AbstractControl): ValidationErrors | null {
+    const valor = String(control.value ?? '').trim();
+
+    return esProvisional(valor) ? { provisional: true } : null;
+  }
+
+  private fechaValida(control: AbstractControl): ValidationErrors | null {
+    const valor = String(control.value ?? '');
+    if (!valor) {
+      return this.anotado.fecha ? { borrada: true } : null;
+    }
+
+    return valor > this.hoy() ? { futura: true } : null;
+  }
+
+  private valorValido(control: AbstractControl): ValidationErrors | null {
+    const valor = control.value as number | null;
+    if (valor === null) {
+      return this.anotado.valor ? { borrado: true } : null;
+    }
+
+    return Number.isInteger(valor) && valor >= 0 ? null : { invalido: true };
+  }
+}

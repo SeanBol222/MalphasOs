@@ -395,4 +395,42 @@ describe('Hoja de vida', () => {
     expect(raiz().querySelector('[data-historial-externo]')).toBeNull();
     http.expectNone(URL_EXTERNAS);
   });
+
+  it('«Editar datos del equipo» está en la columna solo con equipment.write (2026-12-05)', async () => {
+    montar(['equipment.read', 'equipment.write']);
+    await abrir();
+
+    expect(raiz().querySelector('aside [data-editar-equipo]')).not.toBeNull();
+  });
+
+  it('sin equipment.write, o con el equipo retirado, no se edita', async () => {
+    montar(['equipment.read']);
+    await abrir();
+    expect(raiz().querySelector('[data-editar-equipo]')).toBeNull();
+
+    fixture.destroy();
+    TestBed.resetTestingModule();
+    montar(['equipment.read', 'equipment.write']);
+    await abrir({ ...HOJA, identificacion: { ...HOJA.identificacion, estadoActivo: false } });
+    expect(raiz().querySelector('[data-editar-equipo]')).toBeNull();
+  });
+
+  it('guardar lo editado recarga la hoja de vida, que lo muestra', async () => {
+    montar(['equipment.read', 'equipment.write']);
+    await abrir();
+
+    raiz().querySelector<HTMLButtonElement>('[data-editar-equipo]')!.click();
+    await asentar(fixture);
+    const placa = raiz().querySelector<HTMLInputElement>('#editar-placa')!;
+    placa.value = 'INV-99999';
+    placa.dispatchEvent(new Event('input'));
+    raiz().querySelector<HTMLButtonElement>('[data-guardar]')!.click();
+    await asentar(fixture);
+    http.expectOne({ method: 'PATCH', url: `${API}/${ID}` }).flush({ id: ID });
+    await asentar(fixture);
+
+    http.expectOne(URL_HOJA).flush(HOJA);
+    await asentar(fixture);
+    expect(raiz().querySelector('[data-ventana]')).toBeNull();
+  });
 });
