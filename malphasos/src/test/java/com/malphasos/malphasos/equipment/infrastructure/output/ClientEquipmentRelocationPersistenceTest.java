@@ -193,7 +193,7 @@ class ClientEquipmentRelocationPersistenceTest {
     }
 
     @Test
-    @DisplayName("cada equipo recibe HV-<sigla>-0001 al registrarse, y el consecutivo es por cliente")
+    @DisplayName("cada equipo recibe HV-<sigla>-<UID> al registrarse, con la sigla de su cliente (V68)")
     void numeraPorCliente() {
         UUID uno = unCliente();
         UUID otro = unCliente();
@@ -207,9 +207,10 @@ class ClientEquipmentRelocationPersistenceTest {
 
         // Lo devuelve el propio alta, y no hace falta volver a leer: el adaptador hace flush para que el
         // trigger ya haya puesto el numero.
-        assertThat(primero.getNumeroHojaVida()).isEqualTo("HV-" + siglaDe(uno) + "-0001");
-        assertThat(segundo.getNumeroHojaVida()).isEqualTo("HV-" + siglaDe(uno) + "-0002");
-        assertThat(delOtro.getNumeroHojaVida()).isEqualTo("HV-" + siglaDe(otro) + "-0001");
+        // Desde V68 (2026-12-06) no hay consecutivo: el número termina en el UID del equipo, su código interno.
+        assertThat(primero.getNumeroHojaVida()).isEqualTo("HV-" + siglaDe(uno) + "-" + primero.getCodigoInterno());
+        assertThat(segundo.getNumeroHojaVida()).isEqualTo("HV-" + siglaDe(uno) + "-" + segundo.getCodigoInterno());
+        assertThat(delOtro.getNumeroHojaVida()).isEqualTo("HV-" + siglaDe(otro) + "-" + delOtro.getCodigoInterno());
     }
 
     @Test
@@ -225,13 +226,13 @@ class ClientEquipmentRelocationPersistenceTest {
 
         clientEquipmentServicePort.relocate(new RelocateClientEquipmentCommand(unidad.getId(), areaSur));
         // Decidido el 2026-10-05: cambiar la sigla no renumera. El siguiente equipo sale con la sigla
-        // nueva y sigue el mismo consecutivo; el ya numerado conserva el suyo, que es el impreso.
+        // nueva; el ya numerado conserva el suyo, que es el impreso.
         jdbcTemplate.update("UPDATE cliente SET n_sigla = 'ZZZ' WHERE k_id_cliente = ?", cliente);
         ClientEquipment siguiente = registrarEn(areaSur, modelo);
 
         assertThat(clientEquipmentServicePort.findById(unidad.getId(), ReadScope.unrestricted()).getNumeroHojaVida())
                 .isEqualTo(numero);
-        assertThat(siguiente.getNumeroHojaVida()).isEqualTo("HV-ZZZ-0002");
+        assertThat(siguiente.getNumeroHojaVida()).isEqualTo("HV-ZZZ-" + siguiente.getCodigoInterno());
     }
 
     @Test

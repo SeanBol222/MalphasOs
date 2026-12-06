@@ -665,7 +665,7 @@ interface EquipoDelAlcance {
   readonly deBaja: boolean;
 }
 
-/** «Balanza Kern PCB 3500-2» y «HV-CDN-0001 · Serie WB1240337». */
+/** «Balanza Kern PCB 3500-2» y «HV-CDN-7A3E91 · Serie WB1240337». */
 function describir(fila: FilaDeResumenDeEquipos | undefined) {
   if (!fila) {
     return { nombre: 'Equipo no disponible', detalle: '', deBaja: false };

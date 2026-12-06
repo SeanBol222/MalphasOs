@@ -1020,7 +1020,7 @@ export interface components {
             idAreaServicio?: string;
             /** Format: uuid */
             idModelo?: string;
-            /** @description HV-<sigla>-0001, asignado al registrar el equipo y fijo */
+            /** @description HV-<sigla>-<UID>, asignado al registrar el equipo y fijo */
             numeroHojaVida?: string;
             numeroInventario?: string;
             proveedor?: string;
@@ -1435,8 +1435,8 @@ export interface components {
             /** Format: uuid */
             idEquipoCliente?: string;
             /**
-             * @description HV-<sigla>-0001, asignado al registrar el equipo
-             * @example HV-CDN-0001
+             * @description HV-<sigla>-<UID>, asignado al registrar el equipo
+             * @example HV-CDN-7A3E91
              */
             numeroHojaVida?: string;
             numeroInventario?: string;

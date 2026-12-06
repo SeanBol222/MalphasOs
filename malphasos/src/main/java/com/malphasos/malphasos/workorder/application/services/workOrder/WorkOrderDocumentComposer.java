@@ -35,9 +35,14 @@ import org.springframework.stereotype.Component;
  * cada dato de donde vive hoy.
  *
  * <p><b>Tiene un gemelo en SQL</b>: el relleno de {@code V49}, que congeló las órdenes ejecutadas antes.
- * Los dos escriben la misma dirección, el mismo nombre del ingeniero y los equipos en el mismo orden, y
- * una prueba los compara sobre la misma orden. Por eso el orden de los equipos compara cadenas tal cual,
- * sin reglas del idioma: es lo que hace {@code COLLATE "C"}.
+ * Los dos escriben la misma dirección, el mismo nombre del ingeniero y los mismos datos de cada equipo, y
+ * una prueba los compara sobre la misma orden. Por eso las cadenas se comparan tal cual, sin reglas del
+ * idioma: es lo que hace {@code COLLATE "C"}.
+ *
+ * <p><b>Desde {@code V68} (2026-12-06) se separan en dos cosas, a propósito</b>: el número de hoja de vida
+ * termina en el UID y no en un consecutivo, y los equipos se ordenan por tipo y serie, decidido por el
+ * usuario, porque un número que termina en el UID ya no da un orden con sentido. El relleno de {@code V49}
+ * ya está aplicado y no se toca; la prueba gemela compara todo lo demás.
  *
  * <p>Los equipos son los que tienen un reporte activo en la orden (V50), y el área de cada uno es la que
  * tiene hoy: mientras una orden no se ha ejecutado, sus equipos no se trasladan. El relleno de V49 leía la
@@ -49,10 +54,12 @@ import org.springframework.stereotype.Component;
 @Component
 public class WorkOrderDocumentComposer {
 
-    /** El orden en que el documento lista los equipos. Lo comparte el relleno de V49. */
+    /**
+     * El orden en que el documento lista los equipos: por tipo y, dentro de cada tipo, por serie (V68,
+     * decidido por el usuario). Hasta entonces era por área y número de hoja de vida, como el relleno de V49.
+     */
     static final Comparator<WorkOrderDocument.Equipo> ORDEN_DE_LOS_EQUIPOS = Comparator
-            .comparing(WorkOrderDocument.Equipo::area, Comparator.nullsLast(Comparator.naturalOrder()))
-            .thenComparing(WorkOrderDocument.Equipo::numeroHojaVida, Comparator.nullsLast(Comparator.naturalOrder()))
+            .comparing(WorkOrderDocument.Equipo::tipo, Comparator.nullsLast(Comparator.naturalOrder()))
             .thenComparing(WorkOrderDocument.Equipo::serie, Comparator.nullsLast(Comparator.naturalOrder()))
             .thenComparing(equipo -> equipo.id().toString());
 

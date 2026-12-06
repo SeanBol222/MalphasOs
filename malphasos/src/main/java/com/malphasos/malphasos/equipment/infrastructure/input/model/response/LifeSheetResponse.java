@@ -28,7 +28,7 @@ public record LifeSheetResponse(
     @Schema(name = "LifeSheetIdentificacion")
     public record Identificacion(
             UUID idEquipoCliente,
-            @Schema(description = "HV-<sigla>-0001, asignado al registrar el equipo", example = "HV-CDN-0001")
+            @Schema(description = "HV-<sigla>-<UID>, asignado al registrar el equipo", example = "HV-CDN-7A3E91")
             String numeroHojaVida,
             String serie,
             String numeroInventario,

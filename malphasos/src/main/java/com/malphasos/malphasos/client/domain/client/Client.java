@@ -44,7 +44,7 @@ public class Client extends AggregateRoot {
     private String razonSocial;
 
     /**
-     * Encabeza el número de las hojas de vida: «HV-CDN-0001». Desde {@code V19}. Se genera de la razón
+     * Encabeza el número de las hojas de vida: «HV-CDN-7A3E91» desde {@code V68}. Desde {@code V19}. Se genera de la razón
      * social al crear el cliente y no la sigue después; ver {@link ClientAcronym}.
      */
     private String sigla;

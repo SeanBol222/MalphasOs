@@ -61,9 +61,9 @@ public class ClientEquipment extends AggregateRoot {
     private String proveedor;
 
     /**
-     * «HV-CDN-0001»: el número de su hoja de vida. Lo asigna la base al registrarlo —es un contador por
-     * cliente, ver {@code V20}— y no cambia nunca; por eso es nulo en una unidad que todavía no se ha
-     * guardado, y final.
+     * «HV-CDN-7A3E91»: el número de su hoja de vida, la sigla del cliente y el UID de la unidad (V68; hasta
+     * entonces un consecutivo por cliente, ver {@code V20}). Lo asigna la base al registrarlo y no cambia nunca;
+     * por eso es nulo en una unidad que todavía no se ha guardado, y final.
      */
     private final String numeroHojaVida;
 
