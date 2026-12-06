@@ -121,4 +121,22 @@ describe('Historial de servicio de un equipo', () => {
     expect(celdas(0)[1]).toBe('—');
     expect(celdas(0)[0]).toContain('2026-09-20');
   });
+
+  it('vuelve a la hoja de vida o a los equipos: botones en el escritorio, enlaces en un teléfono', async () => {
+    await abrir([]);
+
+    const destinos = (selector: string) =>
+      [...raiz().querySelectorAll(`${selector} a`)].map((a) => [
+        (a.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        a.getAttribute('href'),
+      ]);
+    expect(destinos('[data-botones]')).toEqual([
+      ['Volver a la hoja de vida', `/equipos/${ID_EQUIPO}/hoja-de-vida`],
+      ['Volver a los equipos', '/equipos'],
+    ]);
+    expect(destinos('[data-enlaces]')).toEqual([
+      ['Equipos', '/equipos'],
+      ['Hoja de vida', `/equipos/${ID_EQUIPO}/hoja-de-vida`],
+    ]);
+  });
 });

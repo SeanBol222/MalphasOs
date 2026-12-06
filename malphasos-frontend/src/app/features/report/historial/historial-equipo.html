@@ -1,7 +1,63 @@
-<h1 class="titulo-pagina">Historial de {{ serie() }}</h1>
-<p class="text-neutral-700">
-  Los reportes de servicio de este equipo, del más reciente al más antiguo.
-</p>
+<!--
+  Volver a la hoja de vida del equipo o al listado (2026-12-05, pedido por el usuario). En un teléfono,
+  dos enlaces de texto sobre el título, como en la hoja de vida; en el escritorio, dos botones.
+-->
+<nav
+  class="-mt-2.5 -ml-0.5 flex items-center justify-between gap-x-2 md:hidden"
+  aria-label="Navegación del historial"
+  data-enlaces
+>
+  <a class="inline-flex min-h-tactil items-center gap-0.5 font-semibold" routerLink="/equipos">
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      aria-hidden="true"
+    >
+      <path d="M15 6l-6 6 6 6" />
+    </svg>
+    Equipos
+  </a>
+  <a
+    class="inline-flex min-h-tactil items-center gap-0.5 font-semibold"
+    [routerLink]="['/equipos', id(), 'hoja-de-vida']"
+  >
+    <span class="underline">Hoja de vida</span>
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      aria-hidden="true"
+    >
+      <path d="M9 6l6 6-6 6" />
+    </svg>
+  </a>
+</nav>
+
+<div class="flex flex-wrap items-start justify-between gap-2">
+  <div>
+    <h1 class="titulo-pagina">Historial de {{ serie() }}</h1>
+    <p class="text-neutral-700">
+      Los reportes de servicio de este equipo, del más reciente al más antiguo.
+    </p>
+  </div>
+  <div class="flex flex-wrap items-center gap-2 max-md:hidden" data-botones>
+    <a
+      class="boton-secundario inline-flex min-h-tactil items-center"
+      [routerLink]="['/equipos', id(), 'hoja-de-vida']"
+      >Volver a la hoja de vida</a
+    >
+    <a class="boton-secundario inline-flex min-h-tactil items-center" routerLink="/equipos"
+      >Volver a los equipos</a
+    >
+  </div>
+</div>
 
 @if (reportes.isPending()) {
   <p class="mt-3 text-neutral-700" role="status">Cargando el historial…</p>
@@ -54,7 +110,3 @@
     </tbody>
   </table>
 }
-
-<p class="mt-3">
-  <a class="font-semibold underline" routerLink="/equipos">Volver a los equipos</a>
-</p>
