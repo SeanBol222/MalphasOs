@@ -43,24 +43,30 @@ const ETIQUETA_DE_RESULTADO: Record<string, string> = Object.fromEntries(
  */
 @Component({
   selector: 'app-historial-externo',
+  // En un teléfono, sin caja propia: lo que despliega pasa a la columna, sin el hueco del título oculto.
+  host: { class: 'max-md:contents' },
   imports: [ReactiveFormsModule],
   template: `
     <section
-      class="border-t border-neutral-800 pt-2.5"
+      class="border-t border-neutral-800 pt-2.5 max-md:contents"
       aria-labelledby="hv-externas"
       data-historial-externo
     >
-      <h3 id="hv-externas" class="text-xs font-bold tracking-[0.14em] text-accent-400 uppercase">
+      <!-- En un teléfono se abre desde la fila de la ficha (2026-12-05): aquí solo lo que despliega. -->
+      <h3
+        id="hv-externas"
+        class="text-xs font-bold tracking-[0.14em] text-accent-400 uppercase max-md:sr-only"
+      >
         Historia adicional
       </h3>
-      <p class="mt-1 text-sm text-neutral-300">
+      <p class="mt-1 text-sm text-neutral-300 max-md:hidden">
         Mantenimientos, calibraciones y demás que no hizo esta empresa. Entran en el historial de la
         hoja de vida por su fecha.
       </p>
 
       @if (!abierto()) {
         <button
-          class="mt-1.5 flex min-h-tactil w-full items-center justify-center gap-1 border border-paper font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          class="mt-1.5 flex min-h-tactil w-full items-center justify-center gap-1 border border-paper font-semibold max-md:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           type="button"
           data-anadir
           (click)="abrir()"
@@ -82,7 +88,7 @@ const ETIQUETA_DE_RESULTADO: Record<string, string> = Object.fromEntries(
 
       @if (abierto()) {
         <form
-          class="mt-2 flex flex-col gap-2 border border-neutral-600 bg-brand-black p-2"
+          class="mt-2 flex flex-col gap-2 border border-neutral-600 bg-brand-black p-2 max-md:mt-0"
           [formGroup]="formulario"
           (ngSubmit)="guardar()"
         >
@@ -212,7 +218,7 @@ const ETIQUETA_DE_RESULTADO: Record<string, string> = Object.fromEntries(
 
       @if (externas.data(); as lista) {
         @if (lista.length) {
-          <ul class="mt-2 border-t border-neutral-800">
+          <ul class="mt-2 border-t border-neutral-800 max-md:mt-0">
             @for (externa of lista; track externa.id) {
               <li
                 class="flex items-start gap-1.5 border-b border-neutral-800 py-1.5"
@@ -264,13 +270,13 @@ const ETIQUETA_DE_RESULTADO: Record<string, string> = Object.fromEntries(
             }
           </ul>
         } @else if (!abierto()) {
-          <p class="mt-1.5 text-sm text-neutral-400" data-sin-externas>
+          <p class="mt-1.5 text-sm text-neutral-400 max-md:mt-0" data-sin-externas>
             No hay nada anotado de otras empresas.
           </p>
         }
       }
       @if (retirar.error(); as fallo) {
-        <p class="mt-1.5 border-l-2 border-accent bg-brand-black p-1.5" role="alert">
+        <p class="mt-1.5 border-l-2 border-accent bg-brand-black p-1.5 max-md:mt-0" role="alert">
           {{ mensaje(fallo) }}
         </p>
       }
@@ -302,7 +308,8 @@ export class HistorialExterno {
   protected readonly anotar = this.api.anotarIntervencionExterna();
   protected readonly retirar = this.api.retirarIntervencionExterna();
 
-  protected readonly abierto = signal(false);
+  /** Pública: la fila de la ficha la lee para decir si el formulario está desplegado. */
+  readonly abierto = signal(false);
   protected readonly intentado = signal(false);
   protected readonly porRetirar = signal<string | null>(null);
   protected readonly hoy = computed(() => fechaIso(this.ahora()));
@@ -347,7 +354,8 @@ export class HistorialExterno {
     return '';
   });
 
-  protected abrir(): void {
+  /** Pública: en un teléfono la abre el botón «Historia» de la fila de la ficha (2026-12-05). */
+  abrir(): void {
     this.formulario.reset({
       realizada: this.hoy(),
       tipoServicio: '',
@@ -360,6 +368,15 @@ export class HistorialExterno {
     this.intentado.set(false);
     this.anotar.reset();
     this.abierto.set(true);
+  }
+
+  /** El botón «Historia» de la fila de la ficha abre el formulario, y si ya está abierto lo cierra. */
+  alternar(): void {
+    if (this.abierto()) {
+      this.cerrar();
+    } else {
+      this.abrir();
+    }
   }
 
   protected cerrar(): void {

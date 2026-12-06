@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Sesion } from '../../../core/auth/sesion';
 import { traducirError } from '../../../core/errores/traducir';
@@ -7,6 +15,8 @@ import { EquipoApi } from '../equipo-api';
 import { EditarDatosDelEquipo } from './editar-datos-del-equipo';
 import { FotoDelEquipo } from './foto-del-equipo';
 import { HistorialExterno } from './historial-externo';
+import { HistorialDeReportes } from '../../report/historial/historial-de-reportes';
+import { VentanaDelDocumento } from './ventana-del-documento';
 
 const RIESGO: Readonly<Record<string, string>> = { I: 'I', IIA: 'IIa', IIB: 'IIb', III: 'III' };
 
@@ -56,7 +66,14 @@ function juntos(...partes: (string | null | undefined)[]): string {
  */
 @Component({
   selector: 'app-hoja-de-vida',
-  imports: [RouterLink, FotoDelEquipo, HistorialExterno, EditarDatosDelEquipo],
+  imports: [
+    RouterLink,
+    FotoDelEquipo,
+    HistorialExterno,
+    EditarDatosDelEquipo,
+    HistorialDeReportes,
+    VentanaDelDocumento,
+  ],
   templateUrl: './hoja-de-vida.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -207,4 +224,82 @@ export class HojaDeVida {
   });
   protected readonly intervenciones = computed(() => this.historial().length);
   protected readonly uuid = computed(() => this.identificacion().codigoInterno || '—');
+
+  // --- En un teléfono (2026-12-05) ---
+
+  protected readonly marcaYModelo = computed(
+    () => [this.tecnica().marca, this.tecnica().modelo].filter(Boolean).join(' · ') || '—',
+  );
+
+  /** Las piezas que la fila de tres botones abre desde fuera. */
+  protected readonly editar = viewChild(EditarDatosDelEquipo);
+  protected readonly historia = viewChild(HistorialExterno);
+
+  /** Qué botones lleva la fila: los mismos permisos que las piezas que abren. */
+  protected readonly accionesEnFila = computed(() =>
+    [
+      this.editaEquipo() && !this.retirado() && 'editar',
+      this.editaEquipo() && 'foto',
+      this.anotaHistorial() && 'historia',
+    ].filter(Boolean),
+  );
+
+  /**
+   * Las secciones que están plegadas en un teléfono. Empiezan cerradas las dos que menos se consultan;
+   * en el escritorio no se pliega nada.
+   */
+  private readonly plegadas = signal(new Set(['hv-tecnicas', 'hv-protocolo']));
+
+  protected plegada(id: string): boolean {
+    return this.plegadas().has(id);
+  }
+
+  protected alternar(id: string): void {
+    this.plegadas.update((actuales) => {
+      const nuevas = new Set(actuales);
+      if (!nuevas.delete(id)) {
+        nuevas.add(id);
+      }
+      return nuevas;
+    });
+  }
+
+  /** La ventana del PDF de la hoja de vida (2026-12-05). */
+  protected readonly documentoAbierto = signal(false);
+
+  protected abrirDocumento(): void {
+    this.recordarFoco();
+    this.documentoAbierto.set(true);
+  }
+
+  protected cerrarDocumento(): void {
+    this.documentoAbierto.set(false);
+    this.devolverFocoA?.focus();
+  }
+
+  private recordarFoco(): void {
+    const activo = document.activeElement;
+    this.devolverFocoA = activo instanceof HTMLElement && activo !== document.body ? activo : null;
+  }
+
+  /** La ventana de los reportes del equipo, y lo que tenía el foco al abrirla para devolvérselo. */
+  protected readonly historialAbierto = signal(false);
+  private devolverFocoA: HTMLElement | null = null;
+
+  protected abrirHistorial(): void {
+    this.recordarFoco();
+    this.historialAbierto.set(true);
+  }
+
+  protected cerrarHistorial(): void {
+    this.historialAbierto.set(false);
+    this.devolverFocoA?.focus();
+  }
+
+  /** En un teléfono el historial enseña las tres más recientes, y el resto al pedirlo. */
+  protected readonly TARJETAS_A_LA_VISTA = 3;
+  protected readonly todoElHistorial = signal(false);
+  protected readonly historialVisible = computed(() =>
+    this.todoElHistorial() ? this.historial() : this.historial().slice(0, this.TARJETAS_A_LA_VISTA),
+  );
 }

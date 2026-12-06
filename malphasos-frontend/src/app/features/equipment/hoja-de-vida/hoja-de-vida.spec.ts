@@ -176,9 +176,29 @@ describe('Hoja de vida', () => {
     await abrir();
 
     http.expectNone(URL_PDF);
-    const documento = raiz().querySelector('a[data-ver-documento]')!;
+    const documento = raiz().querySelector<HTMLButtonElement>('button[data-ver-documento]')!;
     expect(texto(documento)).toBe('Ver documento');
-    expect(documento.getAttribute('href')).toBe(`/equipos/${ID}/hoja-de-vida/documento`);
+
+    // Desde el 2026-12-05 el PDF se abre en una ventana sobre la ficha, y solo entonces se pide.
+    const { createObjectURL, revokeObjectURL } = URL;
+    URL.createObjectURL = () => 'blob:prueba/1';
+    URL.revokeObjectURL = () => undefined;
+    try {
+      documento.focus();
+      documento.click();
+      await asentar(fixture);
+      http.expectOne(URL_PDF).flush(new Blob(['%PDF-1.7'], { type: 'application/pdf' }));
+      await asentar(fixture);
+      expect(raiz().querySelector('[data-documento] [data-visor]')).not.toBeNull();
+
+      raiz().querySelector<HTMLButtonElement>('[data-documento] [data-cerrar]')!.click();
+      await asentar(fixture);
+      expect(raiz().querySelector('[data-documento]')).toBeNull();
+      expect(document.activeElement).toBe(documento);
+    } finally {
+      URL.createObjectURL = createObjectURL;
+      URL.revokeObjectURL = revokeObjectURL;
+    }
   });
 
   it('mientras llega, lo dice', async () => {
@@ -212,7 +232,8 @@ describe('Hoja de vida', () => {
     expect(texto(raiz().querySelector('[data-numero]'))).toBe('N.º HV-CLI-0042');
     expect(texto(raiz().querySelector('h1'))).toBe('Hoja de vida de Monitor de signos vitales');
     expect(raiz().querySelector('a[href="/equipos"]')).not.toBeNull();
-    expect(texto(raiz().querySelector(`a[href="/equipos/${ID}/historial"]`))).toBe(
+    // Los reportes se abren en una ventana (2026-12-05): en el escritorio, «Ver los reportes».
+    expect(texto(raiz().querySelector('button.boton-secundario[data-abrir-historial]'))).toBe(
       'Ver los reportes',
     );
   });
@@ -221,7 +242,7 @@ describe('Hoja de vida', () => {
     montar(['equipment.read']);
     await abrir();
 
-    expect(raiz().querySelector(`a[href="/equipos/${ID}/historial"]`)).toBeNull();
+    expect(raiz().querySelector('[data-abrir-historial]')).toBeNull();
     expect(raiz().querySelector('a[href^="/reportes/"]')).toBeNull();
     expect(texto(seccion('hv-historial'))).toContain('Carla Ruiz · Informe 1DC6F5');
   });
@@ -435,5 +456,133 @@ describe('Hoja de vida', () => {
     http.expectOne(URL_HOJA).flush(HOJA);
     await asentar(fixture);
     expect(raiz().querySelector('[data-ventana]')).toBeNull();
+  });
+
+  describe('en un teléfono (2026-12-05)', () => {
+    it('la fila lleva Editar, Foto e Historia según los permisos, y cada uno abre lo suyo', async () => {
+      montar(['equipment.read', 'equipment.write', 'equipment-history.write']);
+      await abrir();
+      http.expectOne(URL_EXTERNAS).flush([]);
+      await asentar(fixture);
+
+      const fila = raiz().querySelector('[data-acciones]')!;
+      expect([...fila.children].map((b) => texto(b))).toEqual(['Editar', 'Foto', 'Historia']);
+      // La foto se elige con el mismo selector de archivo de su recuadro.
+      expect(fila.querySelector('[data-accion-foto]')!.getAttribute('for')).toBe('hv-foto-archivo');
+
+      const historia = raiz().querySelector<HTMLButtonElement>('[data-accion-historia]')!;
+      expect(historia.getAttribute('aria-expanded')).toBe('false');
+      historia.click();
+      await asentar(fixture);
+      expect(raiz().querySelector('#externa-fecha')).not.toBeNull();
+      expect(historia.getAttribute('aria-expanded')).toBe('true');
+      // Pulsarlo otra vez cierra el formulario.
+      historia.click();
+      await asentar(fixture);
+      expect(raiz().querySelector('#externa-fecha')).toBeNull();
+      expect(historia.getAttribute('aria-expanded')).toBe('false');
+
+      raiz().querySelector<HTMLButtonElement>('[data-accion-editar]')!.click();
+      await asentar(fixture);
+      http.expectOne(`${API}/${ID}/usage`).flush({ reportes: 1, corregible: false });
+      await asentar(fixture);
+      expect(raiz().querySelector('[data-ventana]')).not.toBeNull();
+    });
+
+    it('sin permisos de escritura no hay fila', async () => {
+      montar(['equipment.read']);
+      await abrir();
+
+      expect(raiz().querySelector('[data-acciones]')).toBeNull();
+    });
+
+    it('un equipo retirado no ofrece Editar, pero sí la foto', async () => {
+      montar(['equipment.read', 'equipment.write']);
+      await abrir({ ...HOJA, identificacion: { ...HOJA.identificacion, estadoActivo: false } });
+
+      expect(raiz().querySelector('[data-accion-editar]')).toBeNull();
+      expect(raiz().querySelector('[data-accion-foto]')).not.toBeNull();
+    });
+
+    it('características y protocolo empiezan plegados, y se abren con su botón', async () => {
+      montar();
+      await abrir();
+
+      const contenido = (id: string) => raiz().querySelector(`#${id}-contenido`)!;
+      expect(contenido('hv-identificacion').classList).not.toContain('hidden');
+      expect(contenido('hv-tecnicas').classList).toContain('hidden');
+      expect(contenido('hv-protocolo').classList).toContain('hidden');
+      expect(contenido('hv-historial').classList).not.toContain('hidden');
+
+      const boton = raiz().querySelector<HTMLButtonElement>(
+        '[aria-controls="hv-tecnicas-contenido"]',
+      )!;
+      expect(boton.getAttribute('aria-expanded')).toBe('false');
+      boton.click();
+      await asentar(fixture);
+      expect(contenido('hv-tecnicas').classList).not.toContain('hidden');
+      expect(boton.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('el historial son tarjetas: las tres más recientes, y el resto con «Ver los N»', async () => {
+      montar();
+      await abrir();
+
+      const tarjetas = () => raiz().querySelectorAll('[data-tarjeta]').length;
+      expect(tarjetas()).toBe(3);
+      const todo = raiz().querySelector<HTMLButtonElement>('[data-ver-todo]')!;
+      expect(texto(todo)).toBe('Ver los 4');
+      todo.click();
+      await asentar(fixture);
+      expect(tarjetas()).toBe(4);
+      expect(texto(todo)).toBe('Ver menos');
+    });
+
+    it('la foto va en pequeño junto al estado, y el subtítulo dice marca, modelo y UID', async () => {
+      montar();
+      await abrir();
+
+      expect(raiz().querySelector('[data-miniatura]')!.getAttribute('src')).toBe(FOTO);
+      expect(texto(raiz().querySelector('[data-subtitulo]'))).toBe(
+        'Marca de ejemplo · MX-300 · 7A3E91',
+      );
+    });
+
+    it('sobre el título, «‹ Equipos» y «Reportes ›», que abre los reportes en una ventana', async () => {
+      montar();
+      await abrir();
+
+      const enlaces = raiz().querySelector('[data-enlaces]')!;
+      expect(texto(enlaces.querySelector('a'))).toBe('Equipos');
+      expect(enlaces.querySelector('a')!.getAttribute('href')).toBe('/equipos');
+      expect(texto(enlaces.querySelector('button[data-abrir-historial]'))).toBe('Reportes');
+    });
+  });
+
+  describe('los reportes, en una ventana (2026-12-05)', () => {
+    const URL_REPORTES = 'http://localhost:8081/v1/api/reports';
+    const URL_ORDENES = 'http://localhost:8081/v1/api/work-orders';
+
+    it('la ficha no los pide hasta abrir la ventana, y cerrarla devuelve el foco', async () => {
+      montar();
+      await abrir();
+      http.expectNone((peticion) => peticion.url.startsWith(URL_REPORTES));
+
+      const boton = raiz().querySelector<HTMLButtonElement>(
+        'button.boton-secundario[data-abrir-historial]',
+      )!;
+      boton.focus();
+      boton.click();
+      await asentar(fixture);
+      http.expectOne((peticion) => peticion.url.startsWith(URL_REPORTES)).flush([]);
+      http.expectOne(URL_ORDENES).flush([]);
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-historial]')).not.toBeNull();
+      raiz().querySelector<HTMLButtonElement>('[data-historial] [data-cerrar]')!.click();
+      await asentar(fixture);
+      expect(raiz().querySelector('[data-historial]')).toBeNull();
+      expect(document.activeElement).toBe(boton);
+    });
   });
 });

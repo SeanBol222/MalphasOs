@@ -53,12 +53,14 @@ function esProvisional(serie: string | undefined): boolean {
  */
 @Component({
   selector: 'app-editar-datos-del-equipo',
+  // En un teléfono su botón se oculta y la abre la fila de la ficha: sin caja, no deja hueco.
+  host: { class: 'max-md:contents' },
   imports: [ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <button
       #abridor
-      class="flex min-h-tactil w-full items-center justify-center gap-1 border-2 border-accent-400 font-bold text-paper hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      class="flex min-h-tactil w-full items-center justify-center gap-1 border-2 border-accent-400 font-bold text-paper hover:bg-neutral-900 max-md:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       type="button"
       data-editar-equipo
       (click)="abrir()"
@@ -453,6 +455,8 @@ export class EditarDatosDelEquipo {
   protected readonly faltaModelo = signal(false);
   /** Para precargar tipo, marca y modelo una sola vez por apertura, cuando llegan el uso y el catálogo. */
   private precargado = false;
+  /** Lo que tenía el foco al abrir, para devolvérselo al cerrar. */
+  private devolverA: HTMLElement | null = null;
   /**
    * Si la fecha y el valor de compra ya estaban anotados al abrir: entonces no se pueden dejar vacíos. Se toma
    * al abrir y no de la entrada, porque los validadores corren al crear el formulario, antes de que llegue.
@@ -562,7 +566,11 @@ export class EditarDatosDelEquipo {
     this.formulario.patchValue({ idModelo: '' });
   }
 
-  protected abrir(): void {
+  /** Pública: en un teléfono la abre el botón «Editar» de la fila de la ficha (2026-12-05). */
+  abrir(): void {
+    // Lo que tenía el foco, si era algo: el botón de la fila en un teléfono. Si no, el de la columna.
+    const activo = document.activeElement;
+    this.devolverA = activo instanceof HTMLElement && activo !== document.body ? activo : null;
     const datos = this.identificacion();
     this.anotado = { fecha: !!datos.fechaCompra, valor: datos.valorCompra != null };
     this.precargado = false;
@@ -588,7 +596,8 @@ export class EditarDatosDelEquipo {
 
   protected cerrar(): void {
     this.abierto.set(false);
-    this.abridor().nativeElement.focus();
+    // El foco vuelve a quien la abrió: el botón de la columna, o el de la fila en un teléfono.
+    (this.devolverA ?? this.abridor().nativeElement).focus();
   }
 
   protected malo(campo: string): boolean {

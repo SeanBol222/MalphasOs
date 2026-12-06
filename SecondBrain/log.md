@@ -3564,3 +3564,17 @@ fecha y el valor de compra y la serie real de uno con la provisional. Sin cambio
 Sin migración: un puerto que contesta `report`, la consulta del uso al abrir la ventana de edición y la corrección
 con dos códigos nuevos. La cascada del alta pasó a `cascadaDeModelo`, compartida. Tocada
 [[decisiones-tecnicas-malphasos]].
+
+## [2026-12-05] ingest | La hoja de vida en un teléfono
+
+El estado primero, la fila Editar · Foto · Historia, las secciones plegables, el historial en tarjetas, y la
+ventana de editar que sigue flotando sobre la ficha; solo por debajo de `md`. Tocada [[decisiones-tecnicas-malphasos]].
+
+## [2026-12-05] ingest | Los reportes de un equipo, en una ventana sobre su hoja de vida
+
+Resumen, filtro por estado y lista por año, en una ventana que se abre desde la ficha. Tocada
+[[decisiones-tecnicas-malphasos]].
+
+## [2026-12-05] ingest | La hoja de vida en PDF, en una ventana sobre la ficha
+
+«Ver documento» abre el PDF en una ventana, con el visor de siempre. Tocada [[decisiones-tecnicas-malphasos]].

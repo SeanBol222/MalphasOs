@@ -11,7 +11,52 @@
   </div>
 } @else {
   <div class="flex flex-wrap items-start justify-between gap-2">
-    <div>
+    <div class="max-md:w-full">
+      <!-- En un teléfono, volver y ver los reportes son dos enlaces de texto sobre el título (2026-12-05). -->
+      <nav
+        class="-mt-2.5 -ml-0.5 flex flex-wrap items-center justify-between gap-x-2 md:hidden"
+        aria-label="Navegación del equipo"
+        data-enlaces
+      >
+        <a
+          class="inline-flex min-h-tactil items-center gap-0.5 font-semibold"
+          routerLink="/equipos"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <path d="M15 6l-6 6 6 6" />
+          </svg>
+          Equipos
+        </a>
+        @if (leeReportes()) {
+          <button
+            class="inline-flex min-h-tactil items-center gap-0.5 font-semibold"
+            type="button"
+            data-abrir-historial
+            (click)="abrirHistorial()"
+          >
+            <span class="underline">Reportes</span>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </button>
+        }
+      </nav>
       <p class="text-xs font-bold tracking-[0.14em] text-accent-700 uppercase">
         Hoja de vida
         @if (numero()) {
@@ -19,23 +64,33 @@
         }
       </p>
       <h1 class="titulo-pagina mt-0.5">Hoja de vida de {{ tipo() }}</h1>
+      <p class="mt-0.5 text-neutral-700 md:hidden" data-subtitulo>
+        {{ marcaYModelo() }} ·
+        <span class="font-bold text-accent-700 tabular-nums">{{ uuid() }}</span>
+      </p>
     </div>
 
-    <div class="flex flex-wrap items-center gap-2">
+    <!-- En un teléfono, estos botones son los enlaces de arriba, y el documento y el estado van en el bloque de tinta. -->
+    <div class="flex flex-wrap items-center gap-2 max-md:hidden">
       <a class="boton-secundario inline-flex min-h-tactil items-center" routerLink="/equipos"
         >Volver a los equipos</a
       >
       @if (leeReportes()) {
-        <a
+        <button
           class="boton-secundario inline-flex min-h-tactil items-center"
-          [routerLink]="['/equipos', id(), 'historial']"
-          >Ver los reportes</a
+          type="button"
+          data-abrir-historial
+          (click)="abrirHistorial()"
         >
+          Ver los reportes
+        </button>
       }
-      <a
-        class="boton-primario inline-flex min-h-tactil items-center gap-1"
-        [routerLink]="['/equipos', id(), 'hoja-de-vida', 'documento']"
+      <!-- En un teléfono el documento y el estado están en el bloque de tinta, que va primero. -->
+      <button
+        class="boton-primario inline-flex min-h-tactil items-center gap-1 max-md:hidden"
+        type="button"
         data-ver-documento
+        (click)="abrirDocumento()"
       >
         <svg
           width="16"
@@ -50,10 +105,10 @@
           <path d="M14 3v4h4M9 13h6M9 17h6" />
         </svg>
         Ver documento
-      </a>
+      </button>
       <!-- El estado como sello: por peso y borde, no por un color nuevo. -->
       <p
-        class="inline-flex min-h-tactil items-center gap-1 border-2 border-ink px-1.5 text-sm font-semibold"
+        class="inline-flex min-h-tactil items-center gap-1 border-2 border-ink px-1.5 text-sm font-semibold max-md:hidden"
         [class.border-dashed]="retirado()"
         data-sello
       >
@@ -66,367 +121,633 @@
     </div>
   </div>
 
-  <!-- Lo que dice de quién es y dónde está: de solo lectura, como «De la orden» en el reporte. -->
-  <section
-    class="mt-3 flex flex-wrap border border-neutral-300 bg-neutral-100"
-    aria-labelledby="donde-se-encuentra"
-  >
-    <h2
-      id="donde-se-encuentra"
-      class="flex items-center gap-1 border-neutral-300 px-2 py-1.5 text-xs font-semibold tracking-[0.08em] text-neutral-700 uppercase max-md:w-full max-md:border-b md:border-r"
+  <!--
+    En un teléfono el contenedor de las dos columnas se disuelve (contents) y sus hijas pasan a ser
+    hermanas de «Dónde se encuentra»: así el estado, que va primero, queda justo bajo el título, y
+    lo demás sigue en su orden (2026-12-05). En el escritorio no cambia nada.
+  -->
+  <div class="flex flex-col max-md:mt-3 max-md:gap-3">
+    <!-- Lo que dice de quién es y dónde está: de solo lectura, como «De la orden» en el reporte. -->
+    <section
+      class="mt-3 flex flex-wrap border border-neutral-300 bg-neutral-100 max-md:mt-0"
+      aria-labelledby="donde-se-encuentra"
     >
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        aria-hidden="true"
-      >
-        <path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" />
-        <circle cx="12" cy="10" r="2.5" />
-      </svg>
-      Dónde se encuentra
-    </h2>
-    <dl class="contents">
-      @for (dato of dondeSeEncuentra(); track dato.etiqueta) {
-        <div class="px-2 py-1.5">
-          <dt class="text-xs tracking-[0.08em] text-neutral-700 uppercase">{{ dato.etiqueta }}</dt>
-          <dd class="font-semibold">{{ dato.valor }}</dd>
-        </div>
-      }
-    </dl>
-  </section>
-
-  <div class="mt-3 flex flex-wrap items-start gap-3">
-    <div class="flex min-w-0 flex-[2_1_36rem] flex-col gap-3">
-      <section class="superficie p-0" aria-labelledby="hv-identificacion">
-        <h2
-          id="hv-identificacion"
-          class="titulo-seccion flex items-center gap-1.5 border-b border-neutral-300 px-3 py-2"
-        >
-          <span
-            class="flex h-[1.75rem] w-[1.75rem] items-center justify-center bg-ink text-sm text-white"
-            aria-hidden="true"
-            >1</span
-          >
-          Identificación del equipo
-        </h2>
-        <dl class="grid gap-x-3 gap-y-2 p-3 sm:grid-cols-2 lg:grid-cols-3">
-          @for (dato of identificacionDelEquipo(); track dato.etiqueta) {
-            <div>
-              <dt class="text-xs tracking-[0.08em] text-neutral-700 uppercase">
-                {{ dato.etiqueta }}
-              </dt>
-              <dd class="font-semibold tabular-nums">{{ dato.valor }}</dd>
-            </div>
-          }
-        </dl>
-        @if (definicion()) {
-          <p class="px-3 pb-3 text-neutral-800" data-definicion>
-            <strong class="text-ink">Definición y uso.</strong> {{ definicion() }}
-          </p>
-        }
-      </section>
-
-      <section class="superficie p-0" aria-labelledby="hv-tecnicas">
-        <h2
-          id="hv-tecnicas"
-          class="titulo-seccion flex items-center gap-1.5 border-b border-neutral-300 px-3 py-2"
-        >
-          <span
-            class="flex h-[1.75rem] w-[1.75rem] items-center justify-center bg-ink text-sm text-white"
-            aria-hidden="true"
-            >2</span
-          >
-          Características técnicas
-        </h2>
-        <dl class="grid gap-x-3 gap-y-2 p-3 sm:grid-cols-2 lg:grid-cols-3">
-          @for (dato of caracteristicas(); track dato.etiqueta) {
-            <div>
-              <dt class="text-xs tracking-[0.08em] text-neutral-700 uppercase">
-                {{ dato.etiqueta }}
-              </dt>
-              <dd class="font-semibold tabular-nums">{{ dato.valor }}</dd>
-            </div>
-          }
-        </dl>
-        @if (especificas()) {
-          <p class="px-3 pb-3 text-neutral-800">
-            <strong class="text-ink">Específicas.</strong> {{ especificas() }}
-          </p>
-        }
-      </section>
-
-      <section class="superficie p-0" aria-labelledby="hv-protocolo">
-        <h2
-          id="hv-protocolo"
-          class="titulo-seccion flex items-center gap-1.5 border-b border-neutral-300 px-3 py-2"
-        >
-          <span
-            class="flex h-[1.75rem] w-[1.75rem] items-center justify-center bg-ink text-sm text-white"
-            aria-hidden="true"
-            >3</span
-          >
-          Protocolo preventivo y cuidado
-        </h2>
-        <div class="grid gap-3 p-3 md:grid-cols-2">
-          <div>
-            <h3 class="mb-1 text-sm font-bold tracking-[0.08em] text-neutral-700 uppercase">
-              Protocolo preventivo
-            </h3>
-            @if (protocolo().length) {
-              <ol class="flex list-decimal flex-col gap-0.5 pl-2.5" data-protocolo>
-                @for (paso of protocolo(); track $index) {
-                  <li>
-                    <strong>{{ paso.nombre }}</strong>
-                    @if (paso.descripcion) {
-                      — {{ paso.descripcion }}
-                    }
-                    @if (paso.indicacion) {
-                      <span class="block text-sm text-neutral-700">{{ paso.indicacion }}</span>
-                    }
-                  </li>
-                }
-              </ol>
-            } @else {
-              <p class="text-neutral-700">Este tipo de equipo no tiene protocolo preventivo.</p>
-            }
-          </div>
-          <div class="flex flex-col gap-2.5">
-            <div>
-              <h3 class="mb-1 text-sm font-bold tracking-[0.08em] text-neutral-700 uppercase">
-                Cuidados del equipo
-              </h3>
-              @if (cuidados().length) {
-                <ul class="flex list-disc flex-col gap-0.5 pl-2.5" data-cuidados>
-                  @for (cuidado of cuidados(); track $index) {
-                    <li>{{ cuidado }}</li>
-                  }
-                </ul>
-              } @else {
-                <p class="text-neutral-700">—</p>
-              }
-            </div>
-            <div>
-              <h3 class="mb-1 text-sm font-bold tracking-[0.08em] text-neutral-700 uppercase">
-                Limpieza cotidiana
-              </h3>
-              <p [class.text-neutral-700]="!limpieza()" data-limpieza>{{ limpieza() ?? '—' }}</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="superficie p-0" aria-labelledby="hv-historial">
-        <div
-          class="flex flex-wrap items-center justify-between gap-1.5 border-b border-neutral-300 px-3 py-2"
-        >
-          <h2 id="hv-historial" class="titulo-seccion flex items-center gap-1.5">
-            <span
-              class="flex h-[1.75rem] w-[1.75rem] items-center justify-center bg-ink text-sm text-white"
-              aria-hidden="true"
-              >4</span
-            >
-            Historial de servicio técnico
-          </h2>
-          <!-- Las marcas se distinguen por la forma, no solo por el color: se leen en blanco y negro. -->
-          <ul class="flex flex-wrap gap-2 text-sm text-neutral-800" aria-label="Leyenda">
-            <li class="flex items-center gap-0.5">
-              <span
-                class="inline-block h-[0.625rem] w-[0.625rem] flex-none bg-ink"
-                aria-hidden="true"
-              ></span
-              >Operativo
-            </li>
-            <li class="flex items-center gap-0.5">
-              <span
-                class="inline-block h-[0.625rem] w-[0.625rem] flex-none border-2 border-ink bg-[linear-gradient(135deg,var(--color-ink)_50%,white_50%)]"
-                aria-hidden="true"
-              ></span
-              >Con restricciones
-            </li>
-            <li class="flex items-center gap-0.5">
-              <span
-                class="inline-block h-[0.625rem] w-[0.625rem] flex-none border-2 border-accent-700"
-                aria-hidden="true"
-              ></span
-              >Fuera de servicio
-            </li>
-          </ul>
-        </div>
-        @if (historial().length) {
-          <div
-            class="overflow-x-auto"
-            role="region"
-            aria-label="Historial, se desplaza de lado"
-            tabindex="0"
-          >
-            <table class="w-full min-w-[40rem] border-collapse text-left">
-              <caption class="sr-only">
-                Historial de servicio técnico del equipo
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col" class="border-b-2 border-ink px-3 py-1 text-xs">Fecha</th>
-                  <th scope="col" class="border-b-2 border-ink px-1.5 py-1 text-xs">Tipo</th>
-                  <th scope="col" class="border-b-2 border-ink px-1.5 py-1 text-xs">
-                    Descripción y responsable
-                  </th>
-                  <th scope="col" class="border-b-2 border-ink py-1 pr-3 pl-1.5 text-xs">
-                    Resultado
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (linea of historial(); track linea.clave) {
-                  <tr class="odd:bg-neutral-200/55" data-linea>
-                    <td class="px-3 py-1.5 align-top font-bold whitespace-nowrap">
-                      {{ linea.fecha }}
-                    </td>
-                    <td class="px-1.5 py-1.5 align-top">
-                      {{ linea.tipo }}
-                      @if (linea.externa) {
-                        <span class="block text-sm text-neutral-700">Otra empresa</span>
-                      }
-                    </td>
-                    <td class="px-1.5 py-1.5 align-top">
-                      {{ linea.descripcion }}
-                      <span class="block text-sm text-neutral-700">
-                        @if (linea.externa) {
-                          {{ linea.empresa }}
-                          @if (linea.documento) {
-                            · {{ linea.documento }}
-                          }
-                        } @else {
-                          {{ linea.responsable ?? 'Sin responsable' }}
-                          @if (linea.idReporte && leeReportes()) {
-                            ·
-                            <a class="underline" [routerLink]="['/reportes', linea.idReporte]"
-                              >Informe {{ linea.numeroReporte }}</a
-                            >
-                          } @else if (linea.numeroReporte) {
-                            · Informe {{ linea.numeroReporte }}
-                          }
-                        }
-                      </span>
-                    </td>
-                    <td class="py-1.5 pr-3 pl-1.5 align-top">
-                      <span
-                        class="inline-flex items-center gap-0.5 font-semibold"
-                        [class.text-accent-700]="linea.resultado === 'FUERA_DE_SERVICIO'"
-                        [class.font-bold]="linea.resultado === 'FUERA_DE_SERVICIO'"
-                      >
-                        @switch (linea.resultado) {
-                          @case ('OPERATIVO') {
-                            <span
-                              class="inline-block h-[0.625rem] w-[0.625rem] flex-none bg-ink"
-                              aria-hidden="true"
-                            ></span>
-                          }
-                          @case ('OPERATIVO_CON_RESTRICCIONES') {
-                            <span
-                              class="inline-block h-[0.625rem] w-[0.625rem] flex-none border-2 border-ink bg-[linear-gradient(135deg,var(--color-ink)_50%,white_50%)]"
-                              aria-hidden="true"
-                            ></span>
-                          }
-                          @case ('FUERA_DE_SERVICIO') {
-                            <span
-                              class="inline-block h-[0.625rem] w-[0.625rem] flex-none border-2 border-accent-700"
-                              aria-hidden="true"
-                            ></span>
-                          }
-                        }
-                        {{ linea.etiquetaDeResultado }}
-                      </span>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        } @else {
-          <p class="p-3 text-neutral-700" data-sin-historial>
-            Sin intervenciones todavía. Se anotan solas al cerrar un reporte de servicio.
-          </p>
-        }
-        <p class="border-t border-neutral-300 px-3 py-1.5 text-sm text-neutral-700">
-          Los servicios de MalphasOS se anotan solos al cerrar un reporte. Lo que hicieron otras
-          empresas se añade desde la columna de la derecha.
-        </p>
-      </section>
-    </div>
-
-    <!-- El estado y lo que se hace aquí, en tinta, como «Para cerrar el reporte». -->
-    <aside
-      class="flex min-w-0 flex-[1_1_18rem] flex-col gap-2.5 bg-ink p-3 text-paper md:sticky md:top-3"
-      aria-labelledby="estado-del-equipo"
-    >
-      <div>
-        <h2
-          id="estado-del-equipo"
-          class="text-xs font-bold tracking-[0.14em] text-accent-400 uppercase"
-        >
-          Estado del equipo
-        </h2>
-        <p class="mt-1 text-5xl leading-none font-extrabold tracking-tight" data-estado>
-          {{ estado() }}
-        </p>
-        <dl class="mt-2 grid grid-cols-2 gap-1.5">
-          <div>
-            <dt class="text-xs tracking-[0.08em] text-neutral-400 uppercase">Último servicio</dt>
-            <dd class="font-bold">{{ fechaDelUltimo() }}</dd>
-          </div>
-          <div>
-            <dt class="text-xs tracking-[0.08em] text-neutral-400 uppercase">Próximo servicio</dt>
-            <dd class="font-bold">{{ proximoServicio() }}</dd>
-          </div>
-          <div>
-            <dt class="text-xs tracking-[0.08em] text-neutral-400 uppercase">Intervenciones</dt>
-            <dd class="font-bold tabular-nums">{{ intervenciones() }}</dd>
-          </div>
-          <div>
-            <dt class="text-xs tracking-[0.08em] text-neutral-400 uppercase">UUID</dt>
-            <dd class="font-bold tabular-nums">{{ uuid() }}</dd>
-          </div>
-        </dl>
-      </div>
-
-      <a
-        class="flex min-h-tactil items-center justify-center gap-1 bg-accent-700 font-bold text-white hover:bg-accent-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        [routerLink]="['/equipos', id(), 'hoja-de-vida', 'documento']"
+      <h2
+        id="donde-se-encuentra"
+        class="flex items-center gap-1 border-neutral-300 px-2 py-1.5 text-xs font-semibold tracking-[0.08em] text-neutral-700 uppercase max-md:w-full max-md:border-b md:border-r"
       >
         <svg
-          width="18"
-          height="18"
+          width="14"
+          height="14"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
           stroke-width="2"
           aria-hidden="true"
         >
-          <path d="M14 3H6v18h12V7z" />
-          <path d="M14 3v4h4M9 13h6M9 17h6" />
+          <path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" />
+          <circle cx="12" cy="10" r="2.5" />
         </svg>
-        Ver documento
-      </a>
+        Dónde se encuentra
+      </h2>
+      <dl class="contents">
+        @for (dato of dondeSeEncuentra(); track dato.etiqueta) {
+          <div class="px-2 py-1.5">
+            <dt class="text-xs tracking-[0.08em] text-neutral-700 uppercase">
+              {{ dato.etiqueta }}
+            </dt>
+            <dd class="font-semibold">{{ dato.valor }}</dd>
+          </div>
+        }
+      </dl>
+    </section>
 
-      <!-- Un equipo retirado no se corrige: su hoja de vida queda como estaba. -->
-      @if (editaEquipo() && !retirado()) {
-        <app-editar-datos-del-equipo [id]="id()" [hoja]="hoja.data()!" />
-      }
+    <div class="mt-3 flex flex-wrap items-start gap-3 max-md:contents">
+      <div class="flex min-w-0 flex-[2_1_36rem] flex-col gap-3">
+        <section class="superficie p-0" aria-labelledby="hv-identificacion">
+          <h2
+            id="hv-identificacion"
+            class="titulo-seccion flex items-center gap-1.5 border-b border-neutral-300 px-3 py-2"
+          >
+            <span
+              class="flex h-[1.75rem] w-[1.75rem] items-center justify-center bg-ink text-sm text-white"
+              aria-hidden="true"
+              >1</span
+            >
+            Identificación del equipo
+            <button
+              class="ml-auto flex h-tactil w-tactil flex-none items-center justify-center md:hidden"
+              type="button"
+              [attr.aria-expanded]="!plegada('hv-identificacion')"
+              aria-controls="hv-identificacion-contenido"
+              [attr.aria-label]="
+                (plegada('hv-identificacion') ? 'Abrir ' : 'Plegar ') + 'identificación del equipo'
+              "
+              (click)="alternar('hv-identificacion')"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <path [attr.d]="plegada('hv-identificacion') ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'" />
+              </svg>
+            </button>
+          </h2>
+          <!-- Plegada solo en un teléfono: en el escritorio md:block la muestra siempre. -->
+          <div
+            id="hv-identificacion-contenido"
+            class="md:block"
+            [class.hidden]="plegada('hv-identificacion')"
+          >
+            <dl class="grid grid-cols-2 gap-x-3 gap-y-2 p-3 lg:grid-cols-3">
+              @for (dato of identificacionDelEquipo(); track dato.etiqueta) {
+                <div>
+                  <dt class="text-xs tracking-[0.08em] text-neutral-700 uppercase">
+                    {{ dato.etiqueta }}
+                  </dt>
+                  <dd class="font-semibold tabular-nums">{{ dato.valor }}</dd>
+                </div>
+              }
+            </dl>
+            @if (definicion()) {
+              <p class="px-3 pb-3 text-neutral-800" data-definicion>
+                <strong class="text-ink">Definición y uso.</strong> {{ definicion() }}
+              </p>
+            }
+          </div>
+        </section>
 
-      <app-foto-del-equipo [id]="id()" [foto]="foto()" />
+        <section class="superficie p-0" aria-labelledby="hv-tecnicas">
+          <h2
+            id="hv-tecnicas"
+            class="titulo-seccion flex items-center gap-1.5 border-b border-neutral-300 px-3 py-2"
+          >
+            <span
+              class="flex h-[1.75rem] w-[1.75rem] items-center justify-center bg-ink text-sm text-white"
+              aria-hidden="true"
+              >2</span
+            >
+            Características técnicas
+            <button
+              class="ml-auto flex h-tactil w-tactil flex-none items-center justify-center md:hidden"
+              type="button"
+              [attr.aria-expanded]="!plegada('hv-tecnicas')"
+              aria-controls="hv-tecnicas-contenido"
+              [attr.aria-label]="
+                (plegada('hv-tecnicas') ? 'Abrir ' : 'Plegar ') + 'características técnicas'
+              "
+              (click)="alternar('hv-tecnicas')"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <path [attr.d]="plegada('hv-tecnicas') ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'" />
+              </svg>
+            </button>
+          </h2>
+          <!-- Plegada solo en un teléfono: en el escritorio md:block la muestra siempre. -->
+          <div id="hv-tecnicas-contenido" class="md:block" [class.hidden]="plegada('hv-tecnicas')">
+            <dl class="grid grid-cols-2 gap-x-3 gap-y-2 p-3 lg:grid-cols-3">
+              @for (dato of caracteristicas(); track dato.etiqueta) {
+                <div>
+                  <dt class="text-xs tracking-[0.08em] text-neutral-700 uppercase">
+                    {{ dato.etiqueta }}
+                  </dt>
+                  <dd class="font-semibold tabular-nums">{{ dato.valor }}</dd>
+                </div>
+              }
+            </dl>
+            @if (especificas()) {
+              <p class="px-3 pb-3 text-neutral-800">
+                <strong class="text-ink">Específicas.</strong> {{ especificas() }}
+              </p>
+            }
+          </div>
+        </section>
 
-      @if (anotaHistorial()) {
-        <app-historial-externo [id]="id()" />
-      }
+        <section class="superficie p-0" aria-labelledby="hv-protocolo">
+          <h2
+            id="hv-protocolo"
+            class="titulo-seccion flex items-center gap-1.5 border-b border-neutral-300 px-3 py-2"
+          >
+            <span
+              class="flex h-[1.75rem] w-[1.75rem] items-center justify-center bg-ink text-sm text-white"
+              aria-hidden="true"
+              >3</span
+            >
+            Protocolo preventivo y cuidado
+            <button
+              class="ml-auto flex h-tactil w-tactil flex-none items-center justify-center md:hidden"
+              type="button"
+              [attr.aria-expanded]="!plegada('hv-protocolo')"
+              aria-controls="hv-protocolo-contenido"
+              [attr.aria-label]="
+                (plegada('hv-protocolo') ? 'Abrir ' : 'Plegar ') + 'protocolo preventivo y cuidado'
+              "
+              (click)="alternar('hv-protocolo')"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <path [attr.d]="plegada('hv-protocolo') ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'" />
+              </svg>
+            </button>
+          </h2>
+          <!-- Plegada solo en un teléfono: en el escritorio md:block la muestra siempre. -->
+          <div
+            id="hv-protocolo-contenido"
+            class="md:block"
+            [class.hidden]="plegada('hv-protocolo')"
+          >
+            <div class="grid gap-3 p-3 md:grid-cols-2">
+              <div>
+                <h3 class="mb-1 text-sm font-bold tracking-[0.08em] text-neutral-700 uppercase">
+                  Protocolo preventivo
+                </h3>
+                @if (protocolo().length) {
+                  <ol class="flex list-decimal flex-col gap-0.5 pl-2.5" data-protocolo>
+                    @for (paso of protocolo(); track $index) {
+                      <li>
+                        <strong>{{ paso.nombre }}</strong>
+                        @if (paso.descripcion) {
+                          — {{ paso.descripcion }}
+                        }
+                        @if (paso.indicacion) {
+                          <span class="block text-sm text-neutral-700">{{ paso.indicacion }}</span>
+                        }
+                      </li>
+                    }
+                  </ol>
+                } @else {
+                  <p class="text-neutral-700">Este tipo de equipo no tiene protocolo preventivo.</p>
+                }
+              </div>
+              <div class="flex flex-col gap-2.5">
+                <div>
+                  <h3 class="mb-1 text-sm font-bold tracking-[0.08em] text-neutral-700 uppercase">
+                    Cuidados del equipo
+                  </h3>
+                  @if (cuidados().length) {
+                    <ul class="flex list-disc flex-col gap-0.5 pl-2.5" data-cuidados>
+                      @for (cuidado of cuidados(); track $index) {
+                        <li>{{ cuidado }}</li>
+                      }
+                    </ul>
+                  } @else {
+                    <p class="text-neutral-700">—</p>
+                  }
+                </div>
+                <div>
+                  <h3 class="mb-1 text-sm font-bold tracking-[0.08em] text-neutral-700 uppercase">
+                    Limpieza cotidiana
+                  </h3>
+                  <p [class.text-neutral-700]="!limpieza()" data-limpieza>
+                    {{ limpieza() ?? '—' }}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
 
-      <p class="border-t border-neutral-800 pt-2.5 text-sm text-neutral-400">
-        Los datos se corrigen donde viven: el equipo aquí, el modelo en el catálogo y los servicios
-        en sus reportes.
-      </p>
-    </aside>
+        <section class="superficie p-0" aria-labelledby="hv-historial">
+          <div
+            class="flex flex-wrap items-center justify-between gap-1.5 border-b border-neutral-300 px-3 py-2 max-md:flex-nowrap"
+          >
+            <h2 id="hv-historial" class="titulo-seccion flex items-center gap-1.5">
+              <span
+                class="flex h-[1.75rem] w-[1.75rem] items-center justify-center bg-ink text-sm text-white"
+                aria-hidden="true"
+                >4</span
+              >
+              Historial de servicio técnico
+            </h2>
+            <button
+              class="ml-auto flex h-tactil w-tactil flex-none items-center justify-center md:hidden"
+              type="button"
+              [attr.aria-expanded]="!plegada('hv-historial')"
+              aria-controls="hv-historial-contenido"
+              [attr.aria-label]="(plegada('hv-historial') ? 'Abrir ' : 'Plegar ') + 'el historial'"
+              (click)="alternar('hv-historial')"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <path [attr.d]="plegada('hv-historial') ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'" />
+              </svg>
+            </button>
+            <!-- Las marcas se distinguen por la forma, no solo por el color: se leen en blanco y negro. -->
+            <ul
+              class="flex flex-wrap gap-2 text-sm text-neutral-800 max-md:hidden"
+              aria-label="Leyenda"
+            >
+              <li class="flex items-center gap-0.5">
+                <span
+                  class="inline-block h-[0.625rem] w-[0.625rem] flex-none bg-ink"
+                  aria-hidden="true"
+                ></span
+                >Operativo
+              </li>
+              <li class="flex items-center gap-0.5">
+                <span
+                  class="inline-block h-[0.625rem] w-[0.625rem] flex-none border-2 border-ink bg-[linear-gradient(135deg,var(--color-ink)_50%,white_50%)]"
+                  aria-hidden="true"
+                ></span
+                >Con restricciones
+              </li>
+              <li class="flex items-center gap-0.5">
+                <span
+                  class="inline-block h-[0.625rem] w-[0.625rem] flex-none border-2 border-accent-700"
+                  aria-hidden="true"
+                ></span
+                >Fuera de servicio
+              </li>
+            </ul>
+          </div>
+          <div
+            id="hv-historial-contenido"
+            class="md:block"
+            [class.hidden]="plegada('hv-historial')"
+          >
+            @if (historial().length) {
+              <!-- En un teléfono, tarjetas: una tabla de cuatro columnas no cabe (2026-12-05). -->
+              <ol class="md:hidden" data-tarjetas>
+                @for (linea of historialVisible(); track linea.clave) {
+                  <li
+                    class="flex flex-col gap-0.5 border-b border-neutral-200 px-2 py-1.5"
+                    data-tarjeta
+                  >
+                    <div class="flex justify-between gap-1">
+                      <span class="font-bold">{{ linea.fecha }} · {{ linea.tipo }}</span>
+                      <span
+                        class="text-sm font-semibold"
+                        [class.text-accent-700]="linea.resultado === 'FUERA_DE_SERVICIO'"
+                        >{{ linea.etiquetaDeResultado }}</span
+                      >
+                    </div>
+                    <span class="text-sm text-neutral-800">{{ linea.descripcion }}</span>
+                    <span class="text-sm text-neutral-700">
+                      @if (linea.externa) {
+                        Otra empresa · {{ linea.empresa }}
+                      } @else {
+                        {{ linea.responsable ?? 'Sin responsable' }}
+                        @if (linea.idReporte && leeReportes()) {
+                          ·
+                          <a class="underline" [routerLink]="['/reportes', linea.idReporte]"
+                            >Informe {{ linea.numeroReporte }}</a
+                          >
+                        }
+                      }
+                    </span>
+                  </li>
+                }
+              </ol>
+              @if (historial().length > TARJETAS_A_LA_VISTA) {
+                <button
+                  class="flex min-h-tactil w-full items-center justify-center font-semibold md:hidden"
+                  type="button"
+                  data-ver-todo
+                  (click)="todoElHistorial.set(!todoElHistorial())"
+                >
+                  {{ todoElHistorial() ? 'Ver menos' : 'Ver los ' + historial().length }}
+                </button>
+              }
+              <div
+                class="overflow-x-auto max-md:hidden"
+                role="region"
+                aria-label="Historial, se desplaza de lado"
+                tabindex="0"
+              >
+                <table class="w-full min-w-[40rem] border-collapse text-left">
+                  <caption class="sr-only">
+                    Historial de servicio técnico del equipo
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" class="border-b-2 border-ink px-3 py-1 text-xs">Fecha</th>
+                      <th scope="col" class="border-b-2 border-ink px-1.5 py-1 text-xs">Tipo</th>
+                      <th scope="col" class="border-b-2 border-ink px-1.5 py-1 text-xs">
+                        Descripción y responsable
+                      </th>
+                      <th scope="col" class="border-b-2 border-ink py-1 pr-3 pl-1.5 text-xs">
+                        Resultado
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (linea of historial(); track linea.clave) {
+                      <tr class="odd:bg-neutral-200/55" data-linea>
+                        <td class="px-3 py-1.5 align-top font-bold whitespace-nowrap">
+                          {{ linea.fecha }}
+                        </td>
+                        <td class="px-1.5 py-1.5 align-top">
+                          {{ linea.tipo }}
+                          @if (linea.externa) {
+                            <span class="block text-sm text-neutral-700">Otra empresa</span>
+                          }
+                        </td>
+                        <td class="px-1.5 py-1.5 align-top">
+                          {{ linea.descripcion }}
+                          <span class="block text-sm text-neutral-700">
+                            @if (linea.externa) {
+                              {{ linea.empresa }}
+                              @if (linea.documento) {
+                                · {{ linea.documento }}
+                              }
+                            } @else {
+                              {{ linea.responsable ?? 'Sin responsable' }}
+                              @if (linea.idReporte && leeReportes()) {
+                                ·
+                                <a class="underline" [routerLink]="['/reportes', linea.idReporte]"
+                                  >Informe {{ linea.numeroReporte }}</a
+                                >
+                              } @else if (linea.numeroReporte) {
+                                · Informe {{ linea.numeroReporte }}
+                              }
+                            }
+                          </span>
+                        </td>
+                        <td class="py-1.5 pr-3 pl-1.5 align-top">
+                          <span
+                            class="inline-flex items-center gap-0.5 font-semibold"
+                            [class.text-accent-700]="linea.resultado === 'FUERA_DE_SERVICIO'"
+                            [class.font-bold]="linea.resultado === 'FUERA_DE_SERVICIO'"
+                          >
+                            @switch (linea.resultado) {
+                              @case ('OPERATIVO') {
+                                <span
+                                  class="inline-block h-[0.625rem] w-[0.625rem] flex-none bg-ink"
+                                  aria-hidden="true"
+                                ></span>
+                              }
+                              @case ('OPERATIVO_CON_RESTRICCIONES') {
+                                <span
+                                  class="inline-block h-[0.625rem] w-[0.625rem] flex-none border-2 border-ink bg-[linear-gradient(135deg,var(--color-ink)_50%,white_50%)]"
+                                  aria-hidden="true"
+                                ></span>
+                              }
+                              @case ('FUERA_DE_SERVICIO') {
+                                <span
+                                  class="inline-block h-[0.625rem] w-[0.625rem] flex-none border-2 border-accent-700"
+                                  aria-hidden="true"
+                                ></span>
+                              }
+                            }
+                            {{ linea.etiquetaDeResultado }}
+                          </span>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="p-3 text-neutral-700" data-sin-historial>
+                Sin intervenciones todavía. Se anotan solas al cerrar un reporte de servicio.
+              </p>
+            }
+            <p class="border-t border-neutral-300 px-3 py-1.5 text-sm text-neutral-700">
+              Los servicios de MalphasOS se anotan solos al cerrar un reporte. Lo que hicieron otras
+              empresas se añade desde
+              <span class="max-md:hidden">la columna de la derecha.</span>
+              <span class="md:hidden">el botón «Historia».</span>
+            </p>
+          </div>
+        </section>
+      </div>
+
+      <!-- El estado y lo que se hace aquí, en tinta, como «Para cerrar el reporte». -->
+      <aside
+        class="flex min-w-0 flex-[1_1_18rem] flex-col gap-2.5 bg-ink p-3 text-paper max-md:order-first md:sticky md:top-3"
+        aria-labelledby="estado-del-equipo"
+      >
+        <div>
+          <div class="flex items-end justify-between gap-1.5">
+            <div>
+              <h2
+                id="estado-del-equipo"
+                class="text-xs font-bold tracking-[0.14em] text-accent-400 uppercase"
+              >
+                Estado del equipo
+              </h2>
+              <p class="mt-1 text-5xl leading-none font-extrabold tracking-tight" data-estado>
+                {{ estado() }}
+              </p>
+            </div>
+            <!-- En un teléfono la foto va aquí, pequeña; en el escritorio tiene su recuadro abajo. -->
+            @if (foto(); as imagen) {
+              <img
+                class="h-9 w-9 flex-none border border-neutral-700 object-cover md:hidden"
+                [src]="imagen"
+                alt="Foto del equipo"
+                data-miniatura
+              />
+            }
+          </div>
+          <dl class="mt-2 grid grid-cols-2 gap-1.5">
+            <div>
+              <dt class="text-xs tracking-[0.08em] text-neutral-400 uppercase">Último servicio</dt>
+              <dd class="font-bold">{{ fechaDelUltimo() }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs tracking-[0.08em] text-neutral-400 uppercase">Próximo servicio</dt>
+              <dd class="font-bold">{{ proximoServicio() }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs tracking-[0.08em] text-neutral-400 uppercase">Intervenciones</dt>
+              <dd class="font-bold tabular-nums">{{ intervenciones() }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs tracking-[0.08em] text-neutral-400 uppercase">UUID</dt>
+              <dd class="font-bold tabular-nums">{{ uuid() }}</dd>
+            </div>
+          </dl>
+        </div>
+
+        <button
+          class="flex min-h-tactil items-center justify-center gap-1 bg-accent-700 font-bold text-white hover:bg-accent-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          type="button"
+          data-ver-documento-columna
+          (click)="abrirDocumento()"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <path d="M14 3H6v18h12V7z" />
+            <path d="M14 3v4h4M9 13h6M9 17h6" />
+          </svg>
+          Ver documento
+        </button>
+
+        <!--
+        En un teléfono, lo que se hace aquí es una fila de tres botones del alto de «Ver documento»
+        (2026-12-05): cada uno abre la pieza de abajo, que despliega lo suyo a todo el ancho.
+      -->
+        @if (accionesEnFila().length) {
+          <div class="grid grid-cols-3 gap-1 md:hidden" data-acciones>
+            @if (editaEquipo() && !retirado()) {
+              <button
+                class="flex min-h-tactil items-center justify-center gap-0.5 border-2 border-accent-400 text-sm font-bold"
+                type="button"
+                data-accion-editar
+                (click)="editar()?.abrir()"
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
+                >
+                  <path d="M4 20h4L19 9l-4-4L4 16z" />
+                  <path d="M13.5 6.5l4 4" />
+                </svg>
+                Editar
+              </button>
+            }
+            @if (editaEquipo()) {
+              <label
+                class="flex min-h-tactil cursor-pointer items-center justify-center gap-0.5 border border-paper text-sm font-semibold"
+                for="hv-foto-archivo"
+                data-accion-foto
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
+                >
+                  <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+                  <circle cx="12" cy="13" r="3.5" />
+                </svg>
+                Foto
+              </label>
+            }
+            @if (anotaHistorial()) {
+              <button
+                class="flex min-h-tactil items-center justify-center gap-0.5 border border-paper text-sm font-semibold"
+                type="button"
+                data-accion-historia
+                [attr.aria-expanded]="historia()?.abierto() ?? false"
+                (click)="historia()?.alternar()"
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
+                >
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                Historia
+              </button>
+            }
+          </div>
+        }
+
+        <!-- Un equipo retirado no se corrige: su hoja de vida queda como estaba. -->
+        @if (editaEquipo() && !retirado()) {
+          <app-editar-datos-del-equipo [id]="id()" [hoja]="hoja.data()!" />
+        }
+
+        <app-foto-del-equipo [id]="id()" [foto]="foto()" />
+
+        @if (anotaHistorial()) {
+          <app-historial-externo [id]="id()" />
+        }
+
+        <p class="border-t border-neutral-800 pt-2.5 text-sm text-neutral-400">
+          Los datos se corrigen donde viven: el equipo aquí, el modelo en el catálogo y los
+          servicios en sus reportes.
+        </p>
+      </aside>
+    </div>
   </div>
+
+  <!-- Los reportes del equipo, en una ventana sobre la ficha (2026-12-05): sus consultas nacen al abrirla. -->
+  <!-- La hoja de vida en PDF, en una ventana sobre la ficha (2026-12-05): el PDF se pide al abrirla. -->
+  @if (documentoAbierto()) {
+    <app-ventana-del-documento [id]="id()" [hoja]="hoja.data()!" (cerrar)="cerrarDocumento()" />
+  }
+
+  @if (historialAbierto()) {
+    <app-historial-de-reportes [id]="id()" [hoja]="hoja.data()!" (cerrar)="cerrarHistorial()" />
+  }
 }

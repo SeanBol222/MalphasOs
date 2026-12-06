@@ -22,14 +22,18 @@ import { EquipoApi } from '../equipo-api';
   imports: [EncuadreDeFoto],
   template: `
     <section
-      class="border-t border-neutral-800 pt-2.5"
+      class="border-t border-neutral-800 pt-2.5 max-md:contents"
       aria-labelledby="hv-foto"
       data-foto
       (dragover)="arrastrarEncima($event)"
       (dragleave)="salir($event)"
       (drop)="soltar($event)"
     >
-      <h3 id="hv-foto" class="text-xs font-bold tracking-[0.14em] text-accent-400 uppercase">
+      <!-- En un teléfono la foto va junto al estado y se elige desde la fila de la ficha (2026-12-05). -->
+      <h3
+        id="hv-foto"
+        class="text-xs font-bold tracking-[0.14em] text-accent-400 uppercase max-md:sr-only"
+      >
         Foto del equipo
       </h3>
 
@@ -54,7 +58,7 @@ import { EquipoApi } from '../equipo-api';
           <span class="text-sm">Se encuadra antes de guardarla</span>
         </div>
       } @else {
-        <div class="mt-1.5 flex items-center gap-2">
+        <div class="mt-1.5 flex items-center gap-2 max-md:hidden">
           @if (foto(); as imagen) {
             <img
               class="h-[112px] w-[112px] flex-none border border-neutral-700 object-cover"
@@ -80,9 +84,23 @@ import { EquipoApi } from '../equipo-api';
       }
 
       @if (puedeCambiarFoto()) {
-        <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+        <!--
+          El selector va fuera de la fila: en un teléfono la fila se oculta si no hay «Quitar», y el
+          botón «Foto» de la ficha lo abre por su etiqueta. Uno oculto no lo abriría en todos los
+          navegadores; uno sr-only sí.
+        -->
+        <input
+          id="hv-foto-archivo"
+          class="sr-only"
+          type="file"
+          accept="image/*"
+          capture="environment"
+          [disabled]="ocupado()"
+          (change)="elegirFoto($event)"
+        />
+        <div class="mt-1.5 flex flex-wrap items-center gap-1.5 max-md:not-has-[button]:hidden">
           <label
-            class="flex min-h-tactil flex-1 cursor-pointer items-center justify-center gap-1 border border-paper px-1.5 font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+            class="flex min-h-tactil flex-1 cursor-pointer items-center justify-center gap-1 border border-paper px-1.5 font-semibold max-md:hidden has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
             for="hv-foto-archivo"
           >
             <svg
@@ -99,15 +117,6 @@ import { EquipoApi } from '../equipo-api';
             </svg>
             {{ foto() ? 'Cambiar foto' : 'Agregar foto' }}
           </label>
-          <input
-            id="hv-foto-archivo"
-            class="sr-only"
-            type="file"
-            accept="image/*"
-            capture="environment"
-            [disabled]="ocupado()"
-            (change)="elegirFoto($event)"
-          />
           @if (foto()) {
             <button
               class="min-h-tactil px-1 underline"
@@ -143,7 +152,7 @@ import { EquipoApi } from '../equipo-api';
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
   // Pegar vale en toda la pantalla: no hay otro sitio donde pegar en ella.
-  host: { '(window:paste)': 'pegar($event)' },
+  host: { '(window:paste)': 'pegar($event)', class: 'max-md:contents' },
 })
 export class FotoDelEquipo {
   readonly id = input.required<string>();

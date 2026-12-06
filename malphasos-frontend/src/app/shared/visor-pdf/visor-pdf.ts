@@ -89,7 +89,8 @@ async function dibujarConPdfJs(direccion: string, contenedor: HTMLElement): Prom
   template: `
     @if (enNavegador()) {
       <iframe
-        class="mt-3 block h-[80vh] w-full border border-neutral-300 bg-white"
+        class="block w-full bg-white"
+        [class]="enVentana() ? 'h-full' : 'mt-3 h-[80vh] border border-neutral-300'"
         [title]="titulo()"
         data-visor
         [src]="segura()"
@@ -106,7 +107,8 @@ async function dibujarConPdfJs(direccion: string, contenedor: HTMLElement): Prom
       }
       <div
         #hojas
-        class="mt-3 flex flex-col gap-2 border border-neutral-300 bg-neutral-200 p-1"
+        class="flex flex-col gap-2 p-1"
+        [class]="enVentana() ? 'bg-neutral-700' : 'mt-3 border border-neutral-300 bg-neutral-200'"
         role="document"
         [attr.aria-label]="titulo()"
         data-visor-hojas
@@ -118,6 +120,11 @@ async function dibujarConPdfJs(direccion: string, contenedor: HTMLElement): Prom
 export class VisorPdf {
   readonly direccion = input.required<string>();
   readonly titulo = input.required<string>();
+  /**
+   * Dentro de una ventana (2026-12-05): el visor la llena, sin el margen ni el borde de cuando va suelto en
+   * una página, y las hojas sobre gris oscuro, como en un visor de documentos.
+   */
+  readonly enVentana = input(false);
 
   protected readonly enNavegador = signal(inject(VER_PDF_EN_EL_NAVEGADOR)).asReadonly();
   private readonly dibujar = inject(DIBUJAR_PDF);
