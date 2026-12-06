@@ -3558,3 +3558,9 @@ y la hoja de vida calcula el próximo desde su último preventivo. La regla del 
 «Editar datos del equipo» en la columna oscura de la ficha, con una ventana para la placa, el proveedor, la
 fecha y el valor de compra y la serie real de uno con la provisional. Sin cambios en el backend. Tocada
 [[decisiones-tecnicas-malphasos]].
+
+## [2026-12-05] ingest | Corregir el modelo y la serie de un equipo que nada cita
+
+Sin migración: un puerto que contesta `report`, la consulta del uso al abrir la ventana de edición y la corrección
+con dos códigos nuevos. La cascada del alta pasó a `cascadaDeModelo`, compartida. Tocada
+[[decisiones-tecnicas-malphasos]].
