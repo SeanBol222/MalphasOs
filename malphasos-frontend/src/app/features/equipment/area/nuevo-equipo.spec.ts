@@ -325,6 +325,44 @@ describe('Registro de un equipo en un area', () => {
     expect(TestBed.inject(Router).url).toBe(`/areas/${ID_AREA}`);
   });
 
+  describe('Dentro de la ventana del listado (2026-12-06)', () => {
+    beforeEach(() => fixture.componentRef.setInput('enVentana', true));
+
+    it('no pone título propio: lo pone la ventana', async () => {
+      await abrir();
+
+      expect(raiz().querySelector('h1')).toBeNull();
+    });
+
+    it('al registrar avisa con el área, y no navega', async () => {
+      const avisos: string[] = [];
+      fixture.componentInstance.registrado.subscribe((area) => avisos.push(area));
+      await abrir();
+      elegirModelo();
+      await enviar();
+      http.expectOne({ method: 'POST', url: URL_EQUIPOS_DEL_AREA }).flush({ id: 'ec1' });
+      await asentar(fixture);
+      http.match(() => true).forEach((p) => p.flush([]));
+      await asentar(fixture);
+
+      expect(avisos).toEqual([ID_AREA]);
+      expect(TestBed.inject(Router).url).toBe('/');
+    });
+
+    it('«Cancelar» avisa en vez de enlazar', async () => {
+      let cancelado = false;
+      fixture.componentInstance.cancelado.subscribe(() => (cancelado = true));
+      await abrir();
+      const cancelar = [...raiz().querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === 'Cancelar',
+      )!;
+      cancelar.click();
+
+      expect(cancelado).toBe(true);
+      expect(raiz().querySelector('a[href="/equipos"]')).toBeNull();
+    });
+  });
+
   it('un fallo del API se ensena traducido, con el codigo real del modulo', async () => {
     await abrir();
     elegirModelo();

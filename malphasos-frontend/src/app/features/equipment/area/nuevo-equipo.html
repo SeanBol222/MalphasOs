@@ -1,274 +1,319 @@
-<h1 class="titulo-pagina">Registrar equipo</h1>
-@if (areaFijada() && area.data(); as datos) {
-  <p class="text-neutral-700">en el área {{ datos.nombre }}</p>
+@if (!enVentana()) {
+  <h1 class="titulo-pagina">Registrar equipo</h1>
+  @if (areaFijada() && area.data(); as datos) {
+    <p class="text-neutral-700">en el área {{ datos.nombre }}</p>
+  }
 }
 
-<form class="superficie mt-3 max-w-[720px]" [formGroup]="formulario" (ngSubmit)="enviar()" novalidate>
-
-  <p class="mb-3 text-neutral-700">
-    Los campos marcados con <span class="text-accent-700" aria-hidden="true">*</span> son obligatorios.
-  </p>
-  @if (mensajeDeError()) {
-    <div class="mb-3 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
-      <p class="font-semibold">{{ mensajeDeError() }}</p>
-      @if (detalles().length) {
-        <ul class="mt-1 list-disc pl-3">
-          @for (detalle of detalles(); track detalle) {
-            <li>{{ detalle }}</li>
-          }
-        </ul>
-      }
-    </div>
-  }
-
-  @if (sinModelos()) {
-    <!--
-      No es un fallo de esta pantalla: es la cadena del catalogo. Un desplegable vacio sin explicacion
-      dejaria a quien lo abre sin saber que hacer.
-    -->
-    <div class="mb-3 border-l-2 border-ink bg-neutral-200 p-2">
-      <p class="font-semibold">No hay modelos en el catálogo.</p>
-      <p>
-        Un equipo se registra sobre un modelo, y un modelo necesita un tipo, una marca y un fabricante.
-        Créelo aquí mismo con el botón de abajo, o gestione el
-        <a class="font-semibold underline" routerLink="/catalogo">catálogo completo</a>.
-      </p>
-    </div>
-  }
-
-  @if (!areaFijada()) {
-    <h2 class="titulo-seccion mb-1">Dónde se instala</h2>
-    <p class="mb-2 text-neutral-700">
-      Un equipo vive en un área de servicio de una sede. Solo se ofrecen las abiertas.
+<!--
+  En cuatro bloques numerados desde el 2026-12-06, con el diseño de la ventana del listado: dónde está, qué
+  equipo es, su identificación y la compra. La página y la ventana usan el mismo formulario.
+-->
+<form
+  [class]="enVentana() ? 'flex min-h-full flex-col' : 'superficie mt-3 max-w-[56rem]'"
+  [formGroup]="formulario"
+  (ngSubmit)="enviar()"
+  novalidate
+>
+  <div class="flex flex-col gap-3" [class.p-3]="enVentana()">
+    <p class="text-neutral-700">
+      Los campos marcados con <span class="text-accent-700" aria-hidden="true">*</span> son obligatorios.
     </p>
-
-    <div class="mb-3">
-      <label class="block font-semibold" for="idCliente">Cliente</label>
-      <select
-        id="idCliente"
-        class="campo mt-1 min-h-tactil w-full"
-        formControlName="idCliente"
-        (change)="clienteCambio()"
-      >
-        <option value="">Elija un cliente</option>
-        @for (cliente of clientes.data(); track cliente.id) {
-          <option [value]="cliente.id">{{ cliente.razonSocial }}</option>
+    @if (mensajeDeError()) {
+      <div class="border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
+        <p class="font-semibold">{{ mensajeDeError() }}</p>
+        @if (detalles().length) {
+          <ul class="mt-1 list-disc pl-3">
+            @for (detalle of detalles(); track detalle) {
+              <li>{{ detalle }}</li>
+            }
+          </ul>
         }
-      </select>
-    </div>
+      </div>
+    }
 
-    <div class="mb-3">
-      <label class="block font-semibold" for="idSede">Sede</label>
-      <select
-        id="idSede"
-        class="campo mt-1 min-h-tactil w-full"
-        formControlName="idSede"
-        (change)="sedeCambio()"
-      >
-        <option value="">Elija una sede</option>
-        @for (sede of sedesAbiertas(); track sede.id) {
-          <option [value]="sede.id">{{ sede.nombre }}</option>
-        }
-      </select>
-    </div>
-
-    <div class="mb-3">
-      <label class="block font-semibold" for="idAreaElegida">Área de servicio <span class="text-accent-700" aria-hidden="true">*</span></label>
-      <select
-        id="idAreaElegida"
-        class="campo mt-1 min-h-tactil w-full"
-        formControlName="idAreaElegida"
-        [attr.aria-invalid]="sinDestino() && formulario.touched ? 'true' : null"
-      aria-required="true"
-      >
-        <option value="">Elija un área</option>
-        @for (area of areasAbiertas(); track area.id) {
-          <option [value]="area.id">{{ area.nombre }}</option>
-        }
-      </select>
-      @if (sinDestino() && formulario.touched) {
-        <p class="mt-1 font-semibold text-accent-700">Elija el área en la que se instala.</p>
-      }
-    </div>
-  }
-
-  <h2 class="titulo-seccion mb-1">Qué equipo es</h2>
-  <p class="mb-2 text-neutral-700">
-    De lo general a lo concreto: el tipo de aparato, la marca que lleva en la carcasa y, con eso, el
-    modelo.
-  </p>
-
-  <div class="mb-3">
-    <label class="block font-semibold" for="idTipoElegido">Tipo de equipo</label>
-    <select
-      id="idTipoElegido"
-      class="campo mt-1 min-h-tactil w-full"
-      formControlName="idTipoElegido"
-      (change)="tipoCambio()"
-    >
-      <option value="">Elija un tipo</option>
-      @for (tipo of tiposOfrecidos(); track tipo.id) {
-        <option [value]="tipo.id">{{ tipo.nombre }}</option>
-      }
-    </select>
-  </div>
-
-  <div class="mb-3">
-    <label class="block font-semibold" for="idMarcaElegida">Marca</label>
-    <select
-      id="idMarcaElegida"
-      class="campo mt-1 min-h-tactil w-full"
-      formControlName="idMarcaElegida"
-      (change)="marcaCambio()"
-    >
-      <option value="">{{ valores().idTipoElegido ? 'Elija una marca' : 'Elija primero el tipo' }}</option>
-      @for (marca of marcasOfrecidas(); track marca.id) {
-        <option [value]="marca.id">{{ marca.nombre }}</option>
-      }
-    </select>
-    @if (tipoSinModelos()) {
+    @if (sinModelos()) {
       <!--
-        Una lista de marcas vacia sin explicacion es un callejon sin salida. No faltan marcas en el
-        sistema: falta un modelo de este tipo en el catalogo, y se puede crear aqui mismo.
+        No es un fallo de esta pantalla: es la cadena del catalogo. Un desplegable vacio sin explicacion
+        dejaria a quien lo abre sin saber que hacer.
       -->
-      <p class="mt-1 text-neutral-700">
-        Todavía no hay modelos de este tipo en el catálogo. Créelo con el botón de abajo.
-      </p>
+      <div class="border-l-2 border-ink bg-neutral-200 p-2">
+        <p class="font-semibold">No hay modelos en el catálogo.</p>
+        <p>
+          Un equipo se registra sobre un modelo, y un modelo necesita un tipo, una marca y un fabricante.
+          Créelo aquí mismo con el botón de abajo, o gestione el
+          <a class="font-semibold underline" routerLink="/catalogo">catálogo completo</a>.
+        </p>
+      </div>
     }
-  </div>
 
-  <div class="mb-3">
-    <label class="block font-semibold" for="idModelo">
-      Modelo <span class="text-accent-700" aria-hidden="true">*</span>
-    </label>
-    <select
-      id="idModelo"
-      class="campo mt-1 min-h-tactil w-full"
-      formControlName="idModelo"
-      aria-required="true"
-      [attr.aria-invalid]="malo('idModelo') || null"
-      [attr.aria-describedby]="malo('idModelo') ? 'idModelo-error' : null"
-    >
-      <option value="">{{ valores().idMarcaElegida ? 'Elija un modelo' : 'Elija primero la marca' }}</option>
-      @for (modelo of modelosOfrecidos(); track modelo.id) {
-        <option [value]="modelo.id">{{ modelo.etiqueta }}</option>
+    @if (!areaFijada()) {
+      <section class="flex flex-col gap-2 border-b border-neutral-200 pb-3" aria-labelledby="bloque-donde">
+        <div class="flex items-center gap-1.5">
+          <span class="flex size-[26px] shrink-0 items-center justify-center bg-ink text-sm font-bold text-white" aria-hidden="true">{{ numeroDe(1) }}</span>
+          <div>
+            <h2 class="font-extrabold" id="bloque-donde">Dónde está</h2>
+            <p class="text-sm text-neutral-700">Un área de servicio de una sede. Solo se ofrecen las abiertas.</p>
+          </div>
+        </div>
+
+        <div class="grid gap-2 sm:grid-cols-3">
+          <div>
+            <label class="block font-semibold" for="idCliente">Cliente</label>
+            <select
+              id="idCliente"
+              class="campo mt-1 min-h-tactil w-full"
+              formControlName="idCliente"
+              (change)="clienteCambio()"
+            >
+              <option value="">Elija un cliente</option>
+              @for (cliente of clientes.data(); track cliente.id) {
+                <option [value]="cliente.id">{{ cliente.razonSocial }}</option>
+              }
+            </select>
+          </div>
+
+          <div>
+            <label class="block font-semibold" for="idSede">Sede</label>
+            <select
+              id="idSede"
+              class="campo mt-1 min-h-tactil w-full"
+              formControlName="idSede"
+              (change)="sedeCambio()"
+            >
+              <option value="">Elija una sede</option>
+              @for (sede of sedesAbiertas(); track sede.id) {
+                <option [value]="sede.id">{{ sede.nombre }}</option>
+              }
+            </select>
+          </div>
+
+          <div>
+            <label class="block font-semibold" for="idAreaElegida">Área de servicio <span class="text-accent-700" aria-hidden="true">*</span></label>
+            <select
+              id="idAreaElegida"
+              class="campo mt-1 min-h-tactil w-full"
+              formControlName="idAreaElegida"
+              [attr.aria-invalid]="sinDestino() && formulario.touched ? 'true' : null"
+              aria-required="true"
+            >
+              <option value="">Elija un área</option>
+              @for (area of areasAbiertas(); track area.id) {
+                <option [value]="area.id">{{ area.nombre }}</option>
+              }
+            </select>
+          </div>
+        </div>
+        @if (sinDestino() && formulario.touched) {
+          <p class="font-semibold text-accent-700">Elija el área en la que se instala.</p>
+        }
+      </section>
+    }
+
+    <section class="flex flex-col gap-2 border-b border-neutral-200 pb-3" aria-labelledby="bloque-que">
+      <div class="flex items-center gap-1.5">
+        <span class="flex size-[26px] shrink-0 items-center justify-center bg-ink text-sm font-bold text-white" aria-hidden="true">{{ numeroDe(2) }}</span>
+        <div>
+          <h2 class="font-extrabold" id="bloque-que">Qué equipo es</h2>
+          <p class="text-sm text-neutral-700">Como lo tiene delante: primero qué es, luego la marca y el modelo.</p>
+        </div>
+      </div>
+
+      <div class="grid gap-2 sm:grid-cols-3">
+        <div>
+          <label class="block font-semibold" for="idTipoElegido">Tipo de equipo</label>
+          <select
+            id="idTipoElegido"
+            class="campo mt-1 min-h-tactil w-full"
+            formControlName="idTipoElegido"
+            (change)="tipoCambio()"
+          >
+            <option value="">Elija un tipo</option>
+            @for (tipo of tiposOfrecidos(); track tipo.id) {
+              <option [value]="tipo.id">{{ tipo.nombre }}</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <label class="block font-semibold" for="idMarcaElegida">Marca</label>
+          <select
+            id="idMarcaElegida"
+            class="campo mt-1 min-h-tactil w-full"
+            formControlName="idMarcaElegida"
+            (change)="marcaCambio()"
+          >
+            <option value="">{{ valores().idTipoElegido ? 'Elija una marca' : 'Elija primero el tipo' }}</option>
+            @for (marca of marcasOfrecidas(); track marca.id) {
+              <option [value]="marca.id">{{ marca.nombre }}</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <label class="block font-semibold" for="idModelo">
+            Modelo <span class="text-accent-700" aria-hidden="true">*</span>
+          </label>
+          <select
+            id="idModelo"
+            class="campo mt-1 min-h-tactil w-full"
+            formControlName="idModelo"
+            aria-required="true"
+            [attr.aria-invalid]="malo('idModelo') || null"
+            [attr.aria-describedby]="malo('idModelo') ? 'idModelo-error' : null"
+          >
+            <option value="">{{ valores().idMarcaElegida ? 'Elija un modelo' : 'Elija primero la marca' }}</option>
+            @for (modelo of modelosOfrecidos(); track modelo.id) {
+              <option [value]="modelo.id">{{ modelo.etiqueta }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      @if (tipoSinModelos()) {
+        <!--
+          Una lista de marcas vacia sin explicacion es un callejon sin salida. No faltan marcas en el
+          sistema: falta un modelo de este tipo en el catalogo, y se puede crear aqui mismo.
+        -->
+        <p class="text-neutral-700">
+          Todavía no hay modelos de este tipo en el catálogo. Créelo con el botón de abajo.
+        </p>
       }
-    </select>
-    @if (malo('idModelo')) {
-      <p class="mt-1 font-semibold text-accent-700" id="idModelo-error">
-        Elija el tipo, la marca y el modelo del equipo.
-      </p>
-    }
+      @if (malo('idModelo')) {
+        <p class="font-semibold text-accent-700" id="idModelo-error">
+          Elija el tipo, la marca y el modelo del equipo.
+        </p>
+      }
 
-    @if (!creandoModelo()) {
-      <button
-        class="mt-1 min-h-tactil px-1 font-semibold underline"
-        type="button"
-        (click)="creandoModelo.set(true)"
-      >
-        El modelo no está en la lista: crearlo aquí
+      @if (creandoModelo()) {
+        <app-panel-de-modelo
+          [tipoInicial]="valores().idTipoElegido"
+          [marcaInicial]="valores().idMarcaElegida"
+          (creado)="usarModelo($event)"
+          (cancelado)="creandoModelo.set(false)"
+        />
+      } @else {
+        <button
+          class="flex min-h-tactil items-center gap-1 self-start font-semibold underline"
+          type="button"
+          (click)="creandoModelo.set(true)"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          El modelo no está en la lista: crearlo aquí
+        </button>
+      }
+    </section>
+
+    <section class="flex flex-col gap-2 border-b border-neutral-200 pb-3" aria-labelledby="bloque-identificacion">
+      <div class="flex items-center gap-1.5">
+        <span class="flex size-[26px] shrink-0 items-center justify-center bg-ink text-sm font-bold text-white" aria-hidden="true">{{ numeroDe(3) }}</span>
+        <h2 class="font-extrabold" id="bloque-identificacion">Identificación</h2>
+      </div>
+
+      <div class="grid gap-2 sm:grid-cols-2">
+        <div>
+          <label class="block font-semibold" for="serie">Serie</label>
+          <input
+            id="serie"
+            class="campo mt-1 min-h-tactil w-full"
+            formControlName="serie"
+            maxlength="50"
+            [attr.aria-invalid]="malo('serie') || null"
+            [attr.aria-describedby]="malo('serie') ? 'serie-error serie-ayuda' : 'serie-ayuda'"
+          />
+          <p class="mt-1 text-sm text-neutral-700" id="serie-ayuda">
+            La de la placa. Si no se puede leer, déjala vacía: el equipo recibe una serie provisional, que
+            empieza por «P:», y se cambia por la real desde su área.
+          </p>
+          @if (malo('serie')) {
+            <p class="mt-1 font-semibold text-accent-700" id="serie-error">
+              La serie no pasa de 50 caracteres.
+            </p>
+          }
+        </div>
+        <div>
+          <label class="block font-semibold" for="numeroInventario">N.º de inventario</label>
+          <input
+            id="numeroInventario"
+            class="campo mt-1 min-h-tactil w-full"
+            formControlName="numeroInventario"
+            maxlength="50"
+          />
+        </div>
+      </div>
+    </section>
+
+    <!--
+      El proveedor entró el 2026-10-05 para la hoja de vida impresa: es de esta maquina, no del modelo. El
+      codigo interno salio de aqui el 2026-12-03 (V64): es el comienzo del identificador del equipo, y lo
+      pone MalphasOS.
+    -->
+    <section class="flex flex-col gap-2" aria-labelledby="bloque-compra">
+      <div class="flex items-center gap-1.5">
+        <span class="flex size-[26px] shrink-0 items-center justify-center bg-ink text-sm font-bold text-white" aria-hidden="true">{{ numeroDe(4) }}</span>
+        <div>
+          <h2 class="font-extrabold" id="bloque-compra">Compra</h2>
+          <p class="text-sm text-neutral-700">Opcional: se puede completar después desde la hoja de vida.</p>
+        </div>
+      </div>
+
+      <div class="grid gap-2 sm:grid-cols-3">
+        <div>
+          <label class="block font-semibold" for="fechaCompra">Fecha de compra</label>
+          <input
+            id="fechaCompra"
+            class="campo mt-1 min-h-tactil w-full"
+            type="date"
+            formControlName="fechaCompra"
+          />
+        </div>
+        <div>
+          <label class="block font-semibold" for="valorCompra">Valor de compra</label>
+          <input
+            id="valorCompra"
+            class="campo mt-1 min-h-tactil w-full"
+            type="number"
+            inputmode="numeric"
+            formControlName="valorCompra"
+          />
+        </div>
+        <div>
+          <label class="block font-semibold" for="proveedor">Proveedor</label>
+          <input
+            id="proveedor"
+            class="campo mt-1 min-h-tactil w-full"
+            formControlName="proveedor"
+            maxlength="100"
+          />
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- En la ventana, los botones quedan abajo a la vista aunque el formulario se desplace. -->
+  <div
+    class="flex gap-2"
+    [class]="
+      enVentana()
+        ? 'sticky bottom-0 mt-auto justify-end border-t border-neutral-300 bg-white p-3 max-md:grid max-md:grid-cols-2'
+        : 'mt-3'
+    "
+  >
+    @if (enVentana()) {
+      <button class="boton-secundario min-h-tactil" type="button" (click)="cancelado.emit()">
+        Cancelar
       </button>
+    } @else {
+      <a
+        class="boton-secundario flex min-h-tactil items-center"
+        [routerLink]="areaFijada() ? ['/areas', id()] : ['/equipos']"
+      >
+        Cancelar
+      </a>
     }
-  </div>
 
-  @if (creandoModelo()) {
-    <div class="mb-3">
-      <app-panel-de-modelo
-        [tipoInicial]="valores().idTipoElegido"
-        [marcaInicial]="valores().idMarcaElegida"
-        (creado)="usarModelo($event)"
-        (cancelado)="creandoModelo.set(false)"
-      />
-    </div>
-  }
-
-  <div class="mb-3">
-    <label class="block font-semibold" for="serie">Serie</label>
-    <input
-      id="serie"
-      class="campo mt-1 min-h-tactil w-full"
-      formControlName="serie"
-      maxlength="50"
-      [attr.aria-invalid]="malo('serie') || null"
-      [attr.aria-describedby]="malo('serie') ? 'serie-error serie-ayuda' : 'serie-ayuda'"
-    />
-    <p class="mt-1 text-neutral-700" id="serie-ayuda">
-      La de la placa. Si no se puede leer, déjala vacía: el equipo recibe una serie provisional, que
-      empieza por «P:», y se cambia por la real desde su área.
-    </p>
-    @if (malo('serie')) {
-      <p class="mt-1 font-semibold text-accent-700" id="serie-error">
-        La serie no pasa de 50 caracteres.
-      </p>
-    }
-  </div>
-
-  <h2 class="titulo-seccion mb-1">Datos opcionales</h2>
-  <p class="mb-2 text-neutral-700">
-    Un equipo se registra cuando llega; estos datos suelen aparecer después.
-  </p>
-
-  <div class="mb-3 grid gap-3 sm:grid-cols-3">
-    <div>
-      <label class="block font-semibold" for="numeroInventario">N.º de inventario</label>
-      <input
-        id="numeroInventario"
-        class="campo mt-1 min-h-tactil w-full"
-        formControlName="numeroInventario"
-        maxlength="50"
-      />
-    </div>
-    <div>
-      <label class="block font-semibold" for="fechaCompra">Fecha de compra</label>
-      <input
-        id="fechaCompra"
-        class="campo mt-1 min-h-tactil w-full"
-        type="date"
-        formControlName="fechaCompra"
-      />
-    </div>
-    <div>
-      <label class="block font-semibold" for="valorCompra">Valor de compra</label>
-      <input
-        id="valorCompra"
-        class="campo mt-1 min-h-tactil w-full"
-        type="number"
-        inputmode="numeric"
-        formControlName="valorCompra"
-      />
-    </div>
-  </div>
-
-  <!--
-    Entró el 2026-10-05 para la hoja de vida impresa: es de esta maquina, no del modelo. El codigo interno
-    salio de aqui el 2026-12-03 (V64): es el comienzo del identificador del equipo, y lo pone MalphasOS.
-  -->
-  <div class="mb-3 grid gap-3 sm:grid-cols-2">
-    <div>
-      <label class="block font-semibold" for="proveedor">Proveedor</label>
-      <input
-        id="proveedor"
-        class="campo mt-1 min-h-tactil w-full"
-        formControlName="proveedor"
-        maxlength="100"
-      />
-    </div>
-  </div>
-
-  <div class="flex gap-2">
-    <button
-      class="boton-primario min-h-tactil"
-      type="submit"
-      [disabled]="enviando()"
-    >
+    <button class="boton-primario min-h-tactil" type="submit" [disabled]="enviando()">
       {{ enviando() ? 'Guardando…' : 'Registrar equipo' }}
     </button>
-
-    <a
-      class="boton-secundario flex min-h-tactil items-center"
-      [routerLink]="areaFijada() ? ['/areas', id()] : ['/equipos']"
-    >
-      Cancelar
-    </a>
   </div>
 </form>
