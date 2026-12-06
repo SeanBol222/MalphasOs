@@ -1908,3 +1908,56 @@ abierta, la habría vuelto a pedir y la mutación habría esperado esa recarga p
 **Queda una carrera, a sabiendas**: si entre la comprobación y el guardado alguien mete el equipo en una orden en
 otra transacción, las dos pasan. Cerrarla exige que meter un equipo en una orden bloquee la fila del equipo, y
 es una ventana de milisegundos.
+
+## La hoja de vida en un teléfono (2026-12-05)
+
+Sobre una maqueta aprobada por el usuario, y **solo por debajo de `md`**: en el escritorio no cambia nada.
+
+- **El estado va primero**, justo bajo el título: el contenedor de las dos columnas se disuelve
+  (`display: contents`) y sus hijas pasan a ser hermanas de «Dónde se encuentra», con la columna de tinta
+  `order-first`. La foto va en pequeño junto al estado, y debajo de «Ver documento» una **fila de tres botones
+  del mismo alto**: Editar, Foto e Historia.
+- **La fila no duplica la lógica de nadie**: «Editar» y «Historia» llaman al método público `abrir()` de su
+  pieza, y «Foto» es una etiqueta del mismo selector de archivo de la foto. Las tres piezas no tienen caja propia
+  en el teléfono (`max-md:contents` en el anfitrión), de modo que lo que despliegan —el formulario, la lista, el
+  encuadre— aparece a todo el ancho sin dejar el hueco de sus títulos ocultos. El selector de archivo salió de la
+  fila de la foto: uno oculto con `display: none` no se abre por su etiqueta en todos los navegadores, y uno
+  `sr-only` sí.
+- **Las secciones se pliegan**, empezando cerradas características y protocolo; en el escritorio `md:block` las
+  muestra siempre. **El historial son tarjetas**, las tres más recientes y «Ver los N», porque una tabla de cuatro
+  columnas no cabe; la leyenda de símbolos sobra, y la nota del pie dice «el botón Historia» en vez de «la
+  columna de la derecha».
+- **La ventana de editar sigue siendo una ventana sobre la ficha**, con la ficha oscurecida detrás, también en un
+  teléfono: decidido por el usuario, que descartó la versión a pantalla completa de la maqueta. El foco vuelve al
+  botón que la abrió, sea el de la columna o el de la fila.
+
+## Los reportes de un equipo, en una ventana sobre su hoja de vida (2026-12-05)
+
+Sobre una maqueta aprobada por el usuario: «Ver los reportes» —y «Reportes ›» en un teléfono— ya no llevan a
+otra página, abren una ventana sobre la ficha, como la de editar. Dentro, un **resumen** —cuántos reportes,
+cerrados, en curso y retirados, y el último servicio cerrado vigente—, un **filtro por estado** y la **lista por
+año**, cada reporte con su día en grande, su orden, su informe, su ingeniero, el resultado con el símbolo de la
+hoja de vida y sus lecturas. Los tres estados se distinguen sin colores nuevos: borde lleno el cerrado,
+punteado el que está en curso, gris y con la fecha tachada el retirado.
+
+**Sus consultas nacen con la ventana**, porque la ficha crea el componente solo al abrirla: la hoja de vida no
+las paga cerrada. Y ya no pide la lista de todos los equipos, como la página, que la usaba solo para la serie:
+el encabezado sale de la hoja de vida. Las lecturas se cuentan, no se juzgan: «4 lecturas», no «4 de 4
+conformes», porque juzgarlas pide las tolerancias que solo tiene el documento del reporte.
+
+**La página `equipos/:id/historial` se queda**, con sus dos botones de volver, para quien llegue por un enlace
+directo; desde la ficha ya no se entra a ella.
+
+## La hoja de vida en PDF, en una ventana sobre la ficha (2026-12-05)
+
+Como los reportes y la edición: «Ver documento» —en la cabecera y en la columna de tinta— abre el PDF en una
+ventana sobre la ficha, sin cambiar de página. El PDF se pide al abrirla, y la dirección `blob:` se libera al
+cerrarla. «Exportar PDF» va en la cabecera en el escritorio y abajo, a todo el ancho, en un teléfono.
+
+**Sin barra propia de zoom ni de páginas**, aunque la maqueta la traía: en un ordenador el documento lo pinta
+el visor del navegador, que ya tiene página, zoom e imprimir, y una segunda barra encima sería ruido; en un
+teléfono pdf.js dibuja las hojas a todo el ancho y se acercan con los dedos. `VisorPdf` ganó `enVentana`, que
+lo hace llenar la ventana sin el margen ni el borde de cuando va suelto en una página.
+
+**La página `equipos/:id/hoja-de-vida/documento` se queda** para un enlace directo; desde la ficha ya no se
+entra a ella.
