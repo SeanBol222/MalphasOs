@@ -312,8 +312,8 @@ export class CatalogoApi {
 
   // --- Modelos: equipo x fabricante -----------------------------------------
 
-  listarModelos() {
-    return this.listar<Modelo>('modelos', 'models');
+  listarModelos(habilitada?: Signal<boolean>) {
+    return this.listar<Modelo>('modelos', 'models', habilitada);
   }
 
   /**

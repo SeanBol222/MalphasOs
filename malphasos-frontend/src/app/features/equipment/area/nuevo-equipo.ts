@@ -6,7 +6,7 @@ import { map } from 'rxjs';
 import { AreaApi } from '../../client/area-api';
 import { ClienteApi } from '../../client/cliente-api';
 import { SedeApi } from '../../client/sede-api';
-import { CatalogoApi } from '../catalogo-api';
+import { cascadaDeModelo } from '../cascada-de-modelo';
 import { EquipoApi } from '../equipo-api';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { ModeloCreado, PanelDeModelo } from './panel-de-modelo';
@@ -59,7 +59,6 @@ export class NuevoEquipo {
 
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
-  private readonly catalogo = inject(CatalogoApi);
 
   protected readonly formulario = this.formBuilder.nonNullable.group({
     idCliente: [''],
@@ -100,104 +99,24 @@ export class NuevoEquipo {
   protected readonly sedes = inject(SedeApi).listarDe(computed(() => this.valores().idCliente));
   protected readonly areas = inject(AreaApi).listarDe(computed(() => this.valores().idSede));
 
-  private readonly modelos = this.catalogo.listarModelos();
-  private readonly equipos = this.catalogo.listarEquipos();
-  private readonly tipos = this.catalogo.listarTipos();
-  private readonly marcas = this.catalogo.listarMarcas();
-  private readonly fabricantes = this.catalogo.listarFabricantes();
-
   /** Si el panel de creacion de modelo esta abierto. */
   protected readonly creandoModelo = signal(false);
 
-  /** Los tipos activos, por nombre: es lo primero que se sabe de un aparato. */
-  protected readonly tiposOfrecidos = computed(() =>
-    (this.tipos.data() ?? [])
-      .filter((tipo) => tipo.estadoActivo)
-      .map((tipo) => ({ id: tipo.id!, nombre: tipo.nombre ?? '' }))
-      .sort((uno, otro) => uno.nombre.localeCompare(otro.nombre, 'es')),
-  );
-
-  /** Los modelos activos, agrupados por la combinacion de tipo y marca de la que cuelgan. */
-  private readonly modelosPorEquipo = computed(() => {
-    const grupos = new Map<string, NonNullable<ReturnType<typeof this.modelos.data>>>();
-
-    for (const modelo of this.modelos.data() ?? []) {
-      if (!modelo.estadoActivo || !modelo.idEquipo) {
-        continue;
-      }
-      grupos.set(modelo.idEquipo, [...(grupos.get(modelo.idEquipo) ?? []), modelo]);
-    }
-
-    return grupos;
-  });
-
   /**
-   * Las marcas que tienen al menos un modelo de ese tipo.
-   *
-   * <p>No se ofrecen todas: una marca sin modelos de ese tipo llevaria a una lista de modelos vacia,
-   * que es un callejon sin salida. Si la marca que se busca no esta, es que falta en el catalogo, y
-   * para eso esta el boton de crear.
+   * Tipo, marca y modelo, encadenados. La logica vive en {@link cascadaDeModelo} desde el 2026-12-05,
+   * compartida con la correccion del modelo desde la hoja de vida.
    */
-  protected readonly marcasOfrecidas = computed(() => {
-    const idTipo = this.valores().idTipoElegido;
-
-    if (!idTipo) {
-      return [];
-    }
-
-    const nombres = new Map(
-      (this.marcas.data() ?? []).filter((m) => m.estadoActivo).map((m) => [m.id!, m.nombre ?? '']),
-    );
-    const conModelos = (this.equipos.data() ?? []).filter(
-      (equipo) =>
-        equipo.estadoActivo &&
-        equipo.idTipoEquipo === idTipo &&
-        nombres.has(equipo.idMarca!) &&
-        (this.modelosPorEquipo().get(equipo.id!)?.length ?? 0) > 0,
-    );
-
-    return conModelos
-      .map((equipo) => ({ id: equipo.idMarca!, nombre: nombres.get(equipo.idMarca!) ?? '' }))
-      .sort((una, otra) => una.nombre.localeCompare(otra.nombre, 'es'));
-  });
-
-  /**
-   * Los modelos de ese tipo y esa marca, por su nombre.
-   *
-   * <p>El fabricante va al lado porque no siempre es la marca —una marca puede venderse con equipos
-   * que fabrica otro— y es lo que distingue dos modelos que se llamaran igual.
-   */
-  protected readonly modelosOfrecidos = computed(() => {
-    const { idTipoElegido: idTipo, idMarcaElegida: idMarca } = this.valores();
-    const equipo = (this.equipos.data() ?? []).find(
-      (e) => e.estadoActivo && e.idTipoEquipo === idTipo && e.idMarca === idMarca,
-    );
-
-    if (!equipo) {
-      return [];
-    }
-
-    const fabricantes = new Map((this.fabricantes.data() ?? []).map((f) => [f.id, f.nombre]));
-
-    return (this.modelosPorEquipo().get(equipo.id!) ?? [])
-      .map((modelo) => ({
-        id: modelo.id!,
-        etiqueta: `${modelo.nombre ?? 'Sin nombre'} · ${
-          fabricantes.get(modelo.idFabricante!) ?? 'Fabricante no disponible'
-        }`,
-      }))
-      .sort((uno, otro) => uno.etiqueta.localeCompare(otro.etiqueta, 'es'));
-  });
-
-  /** Se eligio un tipo del que el catalogo no tiene ningun modelo todavia. */
-  protected readonly tipoSinModelos = computed(
-    () => !!this.valores().idTipoElegido && this.modelos.isSuccess() && this.marcasOfrecidas().length === 0,
+  private readonly cascada = cascadaDeModelo(
+    computed(() => ({
+      idTipo: this.valores().idTipoElegido,
+      idMarca: this.valores().idMarcaElegida,
+    })),
   );
-
-  /** Que no haya modelos es distinto de que no hayan llegado todavia. */
-  protected readonly sinModelos = computed(
-    () => this.modelos.isSuccess() && this.modelosPorEquipo().size === 0,
-  );
+  protected readonly tiposOfrecidos = this.cascada.tiposOfrecidos;
+  protected readonly marcasOfrecidas = this.cascada.marcasOfrecidas;
+  protected readonly modelosOfrecidos = this.cascada.modelosOfrecidos;
+  protected readonly tipoSinModelos = this.cascada.tipoSinModelos;
+  protected readonly sinModelos = this.cascada.sinModelos;
 
   /** Solo se ofrecen sedes y areas abiertas: el backend rechaza una referencia cerrada. */
   protected readonly sedesAbiertas = computed(() =>
