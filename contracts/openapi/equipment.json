@@ -235,6 +235,22 @@
         },
         "type" : "object"
       },
+      "ClientEquipmentIdentityRequest" : {
+        "properties" : {
+          "idModelo" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "serie" : {
+            "description" : "Vacia, la unidad queda con la serie provisional",
+            "maxLength" : 50,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "idModelo" ],
+        "type" : "object"
+      },
       "ClientEquipmentRegisterRequest" : {
         "properties" : {
           "fechaCompra" : {
@@ -343,6 +359,34 @@
             "type" : "string"
           },
           "valorCompra" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "ClientEquipmentUsageResponse" : {
+        "properties" : {
+          "corregible" : {
+            "description" : "Si nada la cita: el modelo y la serie se pueden corregir",
+            "type" : "boolean"
+          },
+          "foto" : {
+            "description" : "Si tiene foto",
+            "type" : "boolean"
+          },
+          "idModelo" : {
+            "description" : "El modelo que tiene ahora, para dejarlo elegido en la ventana de correccion",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "intervencionesExternas" : {
+            "description" : "Intervenciones de la historia adicional, tambien las retiradas",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "reportes" : {
+            "description" : "Reportes de servicio, en cualquier estado",
             "format" : "int64",
             "type" : "integer"
           }
@@ -2994,6 +3038,95 @@
         "tags" : [ "ExternalIntervention" ]
       }
     },
+    "/v1/api/client-equipments/{id}/identity" : {
+      "patch" : {
+        "description" : "Solo si no tiene reportes, foto ni intervenciones externas, ni retiradas; si no, 409. Una serie vacia deja la provisional. Una serie repetida en ese modelo, 409.",
+        "operationId" : "correct",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ClientEquipmentIdentityRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClientEquipmentResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Corregir el modelo y la serie de una unidad que nada cita",
+        "tags" : [ "ClientEquipment" ]
+      }
+    },
     "/v1/api/client-equipments/{id}/interventions" : {
       "get" : {
         "description" : "De la mas reciente a la mas antigua. Se alimenta solo al cerrar un reporte.",
@@ -3489,6 +3622,85 @@
           }
         },
         "summary" : "Trasladar una unidad a otra area de servicio",
+        "tags" : [ "ClientEquipment" ]
+      }
+    },
+    "/v1/api/client-equipments/{id}/usage" : {
+      "get" : {
+        "description" : "Reportes, foto e intervenciones externas, tambien retirados. Si nada la cita, su modelo y su serie se pueden corregir.",
+        "operationId" : "usage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClientEquipmentUsageResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Que cita a una unidad",
         "tags" : [ "ClientEquipment" ]
       }
     },

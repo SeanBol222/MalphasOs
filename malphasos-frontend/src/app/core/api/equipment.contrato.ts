@@ -190,6 +190,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/api/client-equipments/{id}/identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Corregir el modelo y la serie de una unidad que nada cita
+         * @description Solo si no tiene reportes, foto ni intervenciones externas, ni retiradas; si no, 409. Una serie vacia deja la provisional. Una serie repetida en ese modelo, 409.
+         */
+        patch: operations["correct"];
+        trace?: never;
+    };
     "/v1/api/client-equipments/{id}/interventions": {
         parameters: {
             query?: never;
@@ -292,6 +312,26 @@ export interface paths {
          * @description El area de destino debe estar activa y pertenecer al mismo cliente que la unidad. Entre sedes de ese cliente si se puede; cruzar de cliente responde 409.
          */
         patch: operations["relocate"];
+        trace?: never;
+    };
+    "/v1/api/client-equipments/{id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Que cita a una unidad
+         * @description Reportes, foto e intervenciones externas, tambien retirados. Si nada la cita, su modelo y su serie se pueden corregir.
+         */
+        get: operations["usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/api/equipment-types": {
@@ -949,6 +989,12 @@ export interface components {
             /** @description El nombre del tipo de su equipo del catalogo */
             tipo?: string;
         };
+        ClientEquipmentIdentityRequest: {
+            /** Format: uuid */
+            idModelo: string;
+            /** @description Vacia, la unidad queda con la serie provisional */
+            serie?: string;
+        };
         ClientEquipmentRegisterRequest: {
             /** Format: date */
             fechaCompra?: string;
@@ -994,6 +1040,27 @@ export interface components {
             serie?: string;
             /** Format: int64 */
             valorCompra?: number;
+        };
+        ClientEquipmentUsageResponse: {
+            /** @description Si nada la cita: el modelo y la serie se pueden corregir */
+            corregible?: boolean;
+            /** @description Si tiene foto */
+            foto?: boolean;
+            /**
+             * Format: uuid
+             * @description El modelo que tiene ahora, para dejarlo elegido en la ventana de correccion
+             */
+            idModelo?: string;
+            /**
+             * Format: int64
+             * @description Intervenciones de la historia adicional, tambien las retiradas
+             */
+            intervencionesExternas?: number;
+            /**
+             * Format: int64
+             * @description Reportes de servicio, en cualquier estado
+             */
+            reportes?: number;
         };
         DeclareVerificationsRequest: {
             /** @description Una lista vacia o ausente significa que el tipo deja de verificarse */
@@ -2743,6 +2810,77 @@ export interface operations {
             };
         };
     };
+    correct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientEquipmentIdentityRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClientEquipmentResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+        };
+    };
     getByEquipment_1: {
         parameters: {
             query?: never;
@@ -3107,6 +3245,73 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ClientEquipmentResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+        };
+    };
+    usage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClientEquipmentUsageResponse"];
                 };
             };
             /** @description Bad Request */

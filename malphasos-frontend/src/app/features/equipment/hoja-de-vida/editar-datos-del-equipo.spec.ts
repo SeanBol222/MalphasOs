@@ -7,7 +7,46 @@ import { HOY } from '../../../core/fechas';
 import { EditarDatosDelEquipo } from './editar-datos-del-equipo';
 
 const ID = 'e1';
-const URL = `http://localhost:8081/v1/api/client-equipments/${ID}`;
+const API = 'http://localhost:8081/v1/api';
+const URL = `${API}/client-equipments/${ID}`;
+const URL_USO = `${URL}/usage`;
+const URL_IDENTIDAD = `${URL}/identity`;
+
+const MODELO = 'mo1';
+/** Lo que el servidor contesta al abrir: con reportes, el modelo y la serie no se corrigen. */
+const BLOQUEADO = {
+  reportes: 3,
+  intervencionesExternas: 1,
+  foto: true,
+  corregible: false,
+  idModelo: MODELO,
+};
+const LIMPIO = {
+  reportes: 0,
+  intervencionesExternas: 0,
+  foto: false,
+  corregible: true,
+  idModelo: MODELO,
+};
+
+/** Un tipo, dos marcas que lo tienen y dos modelos de la primera: lo justo para la cascada. */
+const CATALOGO: Record<string, object[]> = {
+  'equipment-types': [{ id: 't1', nombre: 'Monitor de signos vitales', estadoActivo: true }],
+  brands: [
+    { id: 'b1', nombre: 'Marca de ejemplo', estadoActivo: true },
+    { id: 'b2', nombre: 'Otra marca', estadoActivo: true },
+  ],
+  manufacturers: [{ id: 'f1', nombre: 'Fabricante de ejemplo', estadoActivo: true }],
+  equipments: [
+    { id: 'q1', idTipoEquipo: 't1', idMarca: 'b1', estadoActivo: true },
+    { id: 'q2', idTipoEquipo: 't1', idMarca: 'b2', estadoActivo: true },
+  ],
+  models: [
+    { id: MODELO, nombre: 'MX-300', idEquipo: 'q1', idFabricante: 'f1', estadoActivo: true },
+    { id: 'mo2', nombre: 'MX-500', idEquipo: 'q1', idFabricante: 'f1', estadoActivo: true },
+    { id: 'mo3', nombre: 'Z-1', idEquipo: 'q2', idFabricante: 'f1', estadoActivo: true },
+  ],
+};
 
 const HOJA: HojaDeVida = {
   identificacion: {
@@ -52,9 +91,26 @@ describe('Editar datos del equipo', () => {
   const texto = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
   const campo = (id: string) => raiz().querySelector<HTMLInputElement>(`#${id}`)!;
 
-  async function abrir(): Promise<void> {
+  /** Abre la ventana y contesta qué cita al equipo; por defecto, que tiene reportes y no se corrige. */
+  async function abrir(uso: object = BLOQUEADO): Promise<void> {
     raiz().querySelector<HTMLButtonElement>('[data-editar-equipo]')!.click();
     await asentar(fixture);
+    http.expectOne(URL_USO).flush(uso);
+    await asentar(fixture);
+  }
+
+  /** Contesta las cinco listas del catálogo, que se piden solo si el equipo es corregible. */
+  async function responderCatalogo(): Promise<void> {
+    for (const [recurso, filas] of Object.entries(CATALOGO)) {
+      http.expectOne(`${API}/${recurso}`).flush(filas);
+    }
+    await asentar(fixture);
+  }
+
+  function elegir(id: string, valor: string): void {
+    const lista = raiz().querySelector<HTMLSelectElement>(`#${id}`)!;
+    lista.value = valor;
+    lista.dispatchEvent(new Event('change'));
   }
 
   async function escribir(id: string, valor: string): Promise<void> {
@@ -178,7 +234,6 @@ describe('Editar datos del equipo', () => {
     await abrir();
 
     expect(texto(ventana())).toContain('Serie provisional · P:7A3E91');
-    expect(document.activeElement).toBe(campo('editar-serie'));
     await escribir('editar-serie', '  SN-9001  ');
     await guardar();
 
@@ -251,5 +306,135 @@ describe('Editar datos del equipo', () => {
     await abrir();
 
     expect(campo('editar-placa').value).toBe('INV-00318');
+  });
+
+  describe('corregir el modelo y la serie (2026-12-05)', () => {
+    it('mientras llega la respuesta dice que está comprobando, y no deja guardar', async () => {
+      montar();
+      raiz().querySelector<HTMLButtonElement>('[data-editar-equipo]')!.click();
+      await asentar(fixture);
+
+      expect(texto(raiz().querySelector('[data-comprobando]'))).toContain('Comprobando');
+      expect(raiz().querySelector<HTMLButtonElement>('[data-guardar]')!.disabled).toBe(true);
+      http.expectOne(URL_USO).flush(BLOQUEADO);
+      await asentar(fixture);
+    });
+
+    it('con reportes, foto o historia adicional lo bloquea, dice qué lo cita y no pide el catálogo', async () => {
+      montar();
+      await abrir();
+
+      expect(raiz().querySelector('#editar-modelo')).toBeNull();
+      expect([...raiz().querySelectorAll('[data-bloqueos] li')].map((li) => texto(li))).toEqual([
+        '3 reportes de servicio',
+        'la foto del equipo',
+        '1 intervención de la historia adicional',
+      ]);
+      expect(texto(raiz().querySelector('[data-bloqueado]'))).toContain('da de baja este equipo');
+      http.expectNone(`${API}/models`);
+    });
+
+    it('si no se pudo comprobar, no se corrige y lo dice', async () => {
+      montar();
+      raiz().querySelector<HTMLButtonElement>('[data-editar-equipo]')!.click();
+      await asentar(fixture);
+      http.expectOne(URL_USO).flush(null, { status: 500, statusText: 'Error' });
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-sin-comprobar]')).not.toBeNull();
+      expect(raiz().querySelector('#editar-modelo')).toBeNull();
+    });
+
+    it('limpio, abre con el tipo, la marca y el modelo que tiene, y su serie', async () => {
+      montar();
+      await abrir(LIMPIO);
+      await responderCatalogo();
+
+      expect(campo('editar-tipo').value).toBe('t1');
+      expect(campo('editar-marca').value).toBe('b1');
+      expect(campo('editar-modelo').value).toBe(MODELO);
+      expect(campo('editar-serie').value).toBe('SN-2041-7788');
+      expect(texto(raiz().querySelector('[data-provisional]'))).toBe('P:e1');
+    });
+
+    it('corrige primero la identidad y después los datos, y cierra', async () => {
+      montar();
+      await abrir(LIMPIO);
+      await responderCatalogo();
+      elegir('editar-modelo', 'mo2');
+      await escribir('editar-serie', '  SN-BIEN ');
+      await guardar();
+
+      const identidad = http.expectOne({ method: 'PATCH', url: URL_IDENTIDAD });
+      expect(identidad.request.body).toEqual({ idModelo: 'mo2', serie: 'SN-BIEN' });
+      http.expectNone({ method: 'PATCH', url: URL });
+      identidad.flush({ id: ID });
+      await asentar(fixture);
+      http.expectOne({ method: 'PATCH', url: URL }).flush({ id: ID });
+      await asentar(fixture);
+
+      expect(ventana()).toBeNull();
+    });
+
+    it('una serie vacía viaja sin serie: el servidor le pone la provisional', async () => {
+      montar();
+      await abrir(LIMPIO);
+      await responderCatalogo();
+      await escribir('editar-serie', '');
+      await guardar();
+
+      const identidad = http.expectOne({ method: 'PATCH', url: URL_IDENTIDAD });
+      expect(identidad.request.body).toEqual({ idModelo: MODELO });
+      identidad.flush({ id: ID });
+      await asentar(fixture);
+      http.expectOne({ method: 'PATCH', url: URL }).flush({ id: ID });
+      await asentar(fixture);
+    });
+
+    it('sin cambiar el modelo ni la serie, solo se guardan los datos', async () => {
+      montar();
+      await abrir(LIMPIO);
+      await responderCatalogo();
+      await escribir('editar-placa', 'INV-1');
+      await guardar();
+
+      http.expectNone({ method: 'PATCH', url: URL_IDENTIDAD });
+      http.expectOne({ method: 'PATCH', url: URL }).flush({ id: ID });
+      await asentar(fixture);
+    });
+
+    it('cambiar de marca deja el modelo por elegir, y sin modelo no se guarda', async () => {
+      montar();
+      await abrir(LIMPIO);
+      await responderCatalogo();
+      elegir('editar-marca', 'b2');
+      await asentar(fixture);
+
+      expect(campo('editar-modelo').value).toBe('');
+      await guardar();
+      expect(raiz().querySelector('[data-falta-modelo]')).not.toBeNull();
+      http.expectNone({ method: 'PATCH', url: URL_IDENTIDAD });
+      http.expectNone({ method: 'PATCH', url: URL });
+    });
+
+    it('si el servidor rechaza la identidad, no guarda los datos y la ventana sigue abierta', async () => {
+      montar();
+      await abrir(LIMPIO);
+      await responderCatalogo();
+      await escribir('editar-serie', 'SN-DE-OTRO');
+      await guardar();
+
+      http
+        .expectOne({ method: 'PATCH', url: URL_IDENTIDAD })
+        .flush(
+          { code: 'ERR_EQUIPMENT_025', message: 'Serie repetida' },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await asentar(fixture);
+
+      http.expectNone({ method: 'PATCH', url: URL });
+      expect(ventana()).not.toBeNull();
+      expect(raiz().querySelector('[role="alert"]')).not.toBeNull();
+    });
   });
 });

@@ -12,6 +12,8 @@ import { environment } from '../../../environments/environment';
 import { DocumentoEnPdf, pedirPdf } from '../../core/api/pdf';
 import {
   CambioDeEquipoDeCliente,
+  IdentidadDeEquipo,
+  UsoDeEquipo,
   ConsultaDeEquipos,
   EquipoDeCliente,
   EquiposDeArea,
@@ -112,6 +114,40 @@ export class EquipoApi {
           this.http.get<HojaDeVida>(`${this.api}/client-equipments/${id()}/life-sheet`),
         ),
       enabled: !!id(),
+    }));
+  }
+
+  /**
+   * Qué cita al equipo (2026-12-05): de eso depende si su modelo y su serie se corrigen. Lo pide la ventana
+   * de edición al abrirse, y no la hoja de vida: con {@code abierta} en falso no hay petición. Sin caché
+   * entre aperturas —{@code gcTime: 0}—: lo que importa es lo que hay al abrir, no lo de la vez anterior.
+   */
+  usoDe(id: Signal<string>, abierta: Signal<boolean>) {
+    return injectQuery(() => ({
+      // Clave propia, fuera de CLAVE: guardar invalida CLAVE y, con la ventana abierta, volvería a pedirla
+      // y la mutación esperaría esa recarga para terminar. Se pide de nuevo en cada apertura.
+      queryKey: ['uso-de-equipo', id()],
+      queryFn: () =>
+        firstValueFrom(this.http.get<UsoDeEquipo>(`${this.api}/client-equipments/${id()}/usage`)),
+      enabled: !!id() && abierta(),
+      gcTime: 0,
+    }));
+  }
+
+  /**
+   * Corrige el modelo y la serie de un equipo que nada cita (2026-12-05). Caduca el listado y la hoja de
+   * vida, que muestran los dos.
+   */
+  corregirIdentidad() {
+    return injectMutation(() => ({
+      mutationFn: ({ id, identidad }: { id: string; identidad: IdentidadDeEquipo }) =>
+        firstValueFrom(
+          this.http.patch<EquipoDeCliente>(
+            `${this.api}/client-equipments/${id}/identity`,
+            identidad,
+          ),
+        ),
+      onSuccess: () => Promise.all([this.invalidar(), this.invalidarHojaDeVida()]),
     }));
   }
 

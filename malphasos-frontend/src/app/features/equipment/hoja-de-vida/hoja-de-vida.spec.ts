@@ -421,6 +421,9 @@ describe('Hoja de vida', () => {
 
     raiz().querySelector<HTMLButtonElement>('[data-editar-equipo]')!.click();
     await asentar(fixture);
+    // La ventana pregunta al abrirse si el modelo se puede corregir, y la hoja de vida no lo pide antes.
+    http.expectOne(`${API}/${ID}/usage`).flush({ reportes: 1, corregible: false });
+    await asentar(fixture);
     const placa = raiz().querySelector<HTMLInputElement>('#editar-placa')!;
     placa.value = 'INV-99999';
     placa.dispatchEvent(new Event('input'));

@@ -214,6 +214,9 @@ export const ETIQUETA_DE_RIESGO: Readonly<Record<ClaseDeRiesgo, string>> = {
 export type EquipoDeCliente = equipos['schemas']['ClientEquipmentResponse'];
 export type NuevoEquipoDeCliente = equipos['schemas']['ClientEquipmentRegisterRequest'];
 export type CambioDeEquipoDeCliente = equipos['schemas']['ClientEquipmentUpdateRequest'];
+/** Qué cita a un equipo, y si su modelo y su serie se pueden corregir (2026-12-05). */
+export type UsoDeEquipo = equipos['schemas']['ClientEquipmentUsageResponse'];
+export type IdentidadDeEquipo = equipos['schemas']['ClientEquipmentIdentityRequest'];
 
 /**
  * La hoja de vida de un equipo instalado: las cuatro secciones que enumera RF-22 —identificacion,

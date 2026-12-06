@@ -5,6 +5,7 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   signal,
@@ -17,9 +18,12 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 import { CambioDeEquipoDeCliente, HojaDeVida } from '../../../core/api/tipos';
 import { traducirError } from '../../../core/errores/traducir';
 import { HOY, fechaIso } from '../../../core/fechas';
+import { cascadaDeModelo } from '../cascada-de-modelo';
 import { EquipoApi } from '../equipo-api';
 
 /** Como el servidor: la serie que se pone al registrar sin ella empieza así, y nadie más la escribe. */
@@ -34,8 +38,11 @@ function esProvisional(serie: string | undefined): boolean {
  * usuario): la placa de inventario, el proveedor y la fecha y el valor de compra, y la serie real de uno que
  * se registró con la provisional.
  *
- * <p>Lo que dice qué máquina es —marca, modelo, serie real y UUID— se muestra sin poder escribirse: cambiarlo
- * sería decir que la fila describe otro equipo, y el servidor lo rechaza.
+ * <p>Lo que dice qué máquina es —marca, modelo, serie real y UUID— <b>se corrige solo mientras nada cite al
+ * equipo</b> (2026-12-05, decidido por el usuario): ningún reporte, ninguna foto, ninguna intervención de la
+ * historia adicional, ni retirada. La ventana lo pregunta al servidor al abrirse, y no antes: la hoja de vida
+ * no paga esa consulta. Si se puede, tipo, marca y modelo se eligen como en el alta y la serie se escribe;
+ * vacía, queda la provisional. Si no, se muestra con un candado y lo que la bloquea.
  *
  * <p><b>El servidor no borra todo lo que se deja vacío</b>: la placa y el proveedor sí se vacían, pero la fecha
  * y el valor de compra, una vez anotados, se corrigen y no se borran. La ventana lo dice en cada campo y no
@@ -119,54 +126,209 @@ function esProvisional(serie: string | undefined): boolean {
 
           <form [formGroup]="formulario" (ngSubmit)="guardar()" novalidate>
             <div class="flex flex-col gap-2.5 p-3">
-              <div class="border border-neutral-200 bg-neutral-100 p-2">
-                <p class="mb-1 text-xs font-bold tracking-[0.08em] text-neutral-700 uppercase">
-                  Identificación del equipo · no se edita
-                </p>
-                <dl class="grid gap-1.5 sm:grid-cols-3">
-                  <div>
-                    <dt class="text-xs text-neutral-700">Marca y modelo</dt>
-                    <dd class="font-bold">{{ marcaYModelo() }}</dd>
-                  </div>
-                  @if (!provisional()) {
-                    <div>
-                      <dt class="text-xs text-neutral-700">Serie</dt>
-                      <dd class="font-bold" data-serie>{{ serie() }}</dd>
-                    </div>
-                  }
-                  <div>
-                    <dt class="text-xs text-neutral-700">UUID</dt>
-                    <dd class="font-bold tabular-nums">{{ uuid() }}</dd>
-                  </div>
-                </dl>
-              </div>
-
-              @if (provisional()) {
-                <div class="flex flex-col gap-0.5 border-2 border-dashed border-accent-700 p-2">
-                  <p class="text-xs font-bold tracking-[0.08em] text-accent-700 uppercase">
-                    Serie provisional · {{ serie() }}
+              @if (uso.isPending()) {
+                <div
+                  class="border border-neutral-200 bg-neutral-100 p-2"
+                  role="status"
+                  data-comprobando
+                >
+                  <p class="text-xs font-bold tracking-[0.08em] uppercase text-neutral-700">
+                    Identificación del equipo
                   </p>
-                  <label class="font-semibold" for="editar-serie">Serie de la placa</label>
-                  <input
-                    #primero
-                    id="editar-serie"
-                    class="campo min-h-tactil w-full"
-                    formControlName="serie"
-                    maxlength="50"
-                    placeholder="Como la dice la placa del equipo"
-                    [attr.aria-invalid]="malo('serie') || null"
-                    aria-describedby="editar-serie-ayuda"
-                  />
-                  <span id="editar-serie-ayuda" class="text-sm text-neutral-700">
-                    Se registró sin serie. Escríbela una sola vez: una serie real ya no se cambia.
-                    Si todavía no la tienes, déjala vacía.
-                  </span>
-                  @if (malo('serie')) {
-                    <p class="text-sm font-semibold text-accent-700">
-                      Una serie no puede empezar por «P:»: así empiezan las provisionales.
+                  <p class="mt-0.5 text-sm text-neutral-700">Comprobando si se puede corregir…</p>
+                </div>
+              } @else if (corregible()) {
+                <div class="flex flex-col gap-2 border-2 border-ink p-2" data-corregible>
+                  <div>
+                    <p class="text-xs font-bold tracking-[0.08em] uppercase">
+                      Identificación del equipo · corregir
+                    </p>
+                    <p class="mt-0.5 text-sm text-neutral-700">
+                      Este equipo todavía no tiene reportes, foto ni historia adicional: nada lo
+                      cita, así que el modelo y la serie se pueden corregir.
+                    </p>
+                  </div>
+                  @if (!cascada.listo()) {
+                    <p class="text-sm text-neutral-700" role="status">Cargando el catálogo…</p>
+                  } @else {
+                    <div class="grid gap-1.5 sm:grid-cols-3">
+                      <div class="flex flex-col gap-0.5">
+                        <label class="font-semibold" for="editar-tipo">Tipo de equipo *</label>
+                        <select
+                          id="editar-tipo"
+                          class="campo min-h-tactil w-full"
+                          formControlName="idTipo"
+                          aria-required="true"
+                          (change)="tipoCambio()"
+                        >
+                          <option value="">Elige el tipo</option>
+                          @for (tipo of cascada.tiposOfrecidos(); track tipo.id) {
+                            <option [value]="tipo.id">{{ tipo.nombre }}</option>
+                          }
+                        </select>
+                      </div>
+                      <div class="flex flex-col gap-0.5">
+                        <label class="font-semibold" for="editar-marca">Marca *</label>
+                        <select
+                          id="editar-marca"
+                          class="campo min-h-tactil w-full"
+                          formControlName="idMarca"
+                          aria-required="true"
+                          (change)="marcaCambio()"
+                        >
+                          <option value="">Elige la marca</option>
+                          @for (marca of cascada.marcasOfrecidas(); track marca.id) {
+                            <option [value]="marca.id">{{ marca.nombre }}</option>
+                          }
+                        </select>
+                      </div>
+                      <div class="flex flex-col gap-0.5">
+                        <label class="font-semibold" for="editar-modelo">Modelo *</label>
+                        <select
+                          id="editar-modelo"
+                          class="campo min-h-tactil w-full"
+                          formControlName="idModelo"
+                          aria-required="true"
+                          [attr.aria-invalid]="faltaModelo() || null"
+                        >
+                          <option value="">Elige el modelo</option>
+                          @for (modelo of cascada.modelosOfrecidos(); track modelo.id) {
+                            <option [value]="modelo.id">{{ modelo.etiqueta }}</option>
+                          }
+                        </select>
+                      </div>
+                    </div>
+                    @if (faltaModelo()) {
+                      <p class="text-sm font-semibold text-accent-700" data-falta-modelo>
+                        Elige el modelo: un equipo siempre tiene uno.
+                      </p>
+                    }
+                    <p class="text-sm text-neutral-700">
+                      Antes: <span class="font-bold text-ink">{{ marcaYModelo() }}</span
+                      >. Se elige como al registrarlo: tipo, marca y modelo.
                     </p>
                   }
+                  <div class="grid gap-1.5 sm:grid-cols-2">
+                    <div class="flex flex-col gap-0.5">
+                      <label class="font-semibold" for="editar-serie">Serie</label>
+                      <input
+                        id="editar-serie"
+                        class="campo min-h-tactil w-full"
+                        formControlName="serie"
+                        maxlength="50"
+                        [attr.aria-invalid]="malo('serie') || null"
+                        aria-describedby="editar-serie-ayuda"
+                      />
+                      <span id="editar-serie-ayuda" class="text-sm text-neutral-700">
+                        Vacía, queda la provisional
+                        <span class="font-bold text-ink" data-provisional>{{
+                          provisionalSiVacia()
+                        }}</span
+                        >.
+                      </span>
+                      @if (malo('serie')) {
+                        <p class="text-sm font-semibold text-accent-700">
+                          Una serie no puede empezar por «P:»: así empiezan las provisionales.
+                        </p>
+                      }
+                    </div>
+                    <div class="flex flex-col gap-0.5">
+                      <p class="font-semibold">UUID</p>
+                      <p
+                        class="flex min-h-tactil items-center font-bold text-accent-700 tabular-nums"
+                      >
+                        {{ uuid() }}
+                      </p>
+                    </div>
+                  </div>
                 </div>
+              } @else {
+                <div
+                  class="flex flex-col gap-1.5 border border-neutral-200 bg-neutral-100 p-2"
+                  data-bloqueado
+                >
+                  <div class="flex items-center gap-1">
+                    <svg
+                      class="block shrink-0"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      aria-hidden="true"
+                    >
+                      <rect x="5" y="11" width="14" height="10" />
+                      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                    </svg>
+                    <p
+                      class="text-xs font-bold tracking-[0.08em] uppercase leading-4 text-neutral-700"
+                    >
+                      Identificación del equipo
+                    </p>
+                  </div>
+                  <dl class="grid gap-1.5 sm:grid-cols-3">
+                    <div>
+                      <dt class="text-xs text-neutral-700">Marca y modelo</dt>
+                      <dd class="font-bold">{{ marcaYModelo() }}</dd>
+                    </div>
+                    @if (!provisional()) {
+                      <div>
+                        <dt class="text-xs text-neutral-700">Serie</dt>
+                        <dd class="font-bold" data-serie>{{ serie() }}</dd>
+                      </div>
+                    }
+                    <div>
+                      <dt class="text-xs text-neutral-700">UUID</dt>
+                      <dd class="font-bold text-accent-700 tabular-nums">{{ uuid() }}</dd>
+                    </div>
+                  </dl>
+                  <div class="border-t border-neutral-300 pt-1.5">
+                    @if (uso.isError()) {
+                      <p class="text-sm text-neutral-700" data-sin-comprobar>
+                        No se pudo comprobar si el modelo y la serie se pueden corregir.
+                      </p>
+                    } @else {
+                      <p class="font-semibold">Ya lo citan otros registros:</p>
+                      <ul class="mt-0.5 list-disc pl-2.5 text-neutral-800" data-bloqueos>
+                        @for (bloqueo of bloqueos(); track bloqueo) {
+                          <li>{{ bloqueo }}</li>
+                        }
+                      </ul>
+                      <p class="mt-1 text-sm text-neutral-700">
+                        Si el modelo o la serie están mal, da de baja este equipo y regístralo de
+                        nuevo.
+                      </p>
+                    }
+                  </div>
+                </div>
+
+                @if (provisional()) {
+                  <div class="flex flex-col gap-0.5 border-2 border-dashed border-accent-700 p-2">
+                    <p class="text-xs font-bold tracking-[0.08em] text-accent-700 uppercase">
+                      Serie provisional · {{ serie() }}
+                    </p>
+                    <label class="font-semibold" for="editar-serie">Serie de la placa</label>
+                    <input
+                      id="editar-serie"
+                      class="campo min-h-tactil w-full"
+                      formControlName="serie"
+                      maxlength="50"
+                      placeholder="Como la dice la placa del equipo"
+                      [attr.aria-invalid]="malo('serie') || null"
+                      aria-describedby="editar-serie-ayuda"
+                    />
+                    <span id="editar-serie-ayuda" class="text-sm text-neutral-700">
+                      Se registró sin serie. Escríbela una sola vez: una serie real ya no se cambia.
+                      Si todavía no la tienes, déjala vacía.
+                    </span>
+                    @if (malo('serie')) {
+                      <p class="text-sm font-semibold text-accent-700">
+                        Una serie no puede empezar por «P:»: así empiezan las provisionales.
+                      </p>
+                    }
+                  </div>
+                }
               }
 
               <div class="grid gap-2 sm:grid-cols-2">
@@ -241,7 +403,7 @@ function esProvisional(serie: string | undefined): boolean {
                 </div>
               </div>
 
-              @if (guardado.isError()) {
+              @if (guardado.isError() || correccion.isError()) {
                 <div class="border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
                   <p class="font-semibold">{{ mensajeDeError() }}</p>
                 </div>
@@ -260,10 +422,10 @@ function esProvisional(serie: string | undefined): boolean {
               <button
                 class="boton-primario min-h-tactil"
                 type="submit"
-                [disabled]="guardado.isPending()"
+                [disabled]="enviando() || uso.isPending()"
                 data-guardar
               >
-                {{ guardado.isPending() ? 'Guardando…' : 'Guardar cambios' }}
+                {{ enviando() ? 'Guardando…' : 'Guardar cambios' }}
               </button>
             </div>
           </form>
@@ -279,11 +441,18 @@ export class EditarDatosDelEquipo {
   private readonly ahora = inject(HOY);
   private readonly injector = inject(Injector);
   private readonly abridor = viewChild.required<ElementRef<HTMLButtonElement>>('abridor');
-  private readonly primero = viewChild<ElementRef<HTMLInputElement>>('primero');
   private readonly placa = viewChild<ElementRef<HTMLInputElement>>('placa');
 
-  protected readonly guardado = inject(EquipoApi).editar();
+  private readonly api = inject(EquipoApi);
+  protected readonly guardado = this.api.editar();
+  protected readonly correccion = this.api.corregirIdentidad();
   protected readonly abierto = signal(false);
+  /** Qué cita al equipo: se pregunta al abrir la ventana, y solo entonces (2026-12-05). */
+  protected readonly uso = this.api.usoDe(this.id, this.abierto);
+  protected readonly corregible = computed(() => this.uso.data()?.corregible === true);
+  protected readonly faltaModelo = signal(false);
+  /** Para precargar tipo, marca y modelo una sola vez por apertura, cuando llegan el uso y el catálogo. */
+  private precargado = false;
   /**
    * Si la fecha y el valor de compra ya estaban anotados al abrir: entonces no se pueden dejar vacíos. Se toma
    * al abrir y no de la entrada, porque los validadores corren al crear el formulario, antes de que llegue.
@@ -305,7 +474,43 @@ export class EditarDatosDelEquipo {
       .filter(Boolean)
       .join(' · '),
   );
-  protected readonly mensajeDeError = computed(() => traducirError(this.guardado.error()));
+  protected readonly mensajeDeError = computed(() =>
+    traducirError(this.correccion.error() ?? this.guardado.error()),
+  );
+  protected readonly enviando = computed(
+    () => this.guardado.isPending() || this.correccion.isPending(),
+  );
+
+  /** Lo que impide corregir el modelo y la serie, con su cuenta. */
+  protected readonly bloqueos = computed(() => {
+    const uso = this.uso.data();
+    if (!uso) {
+      return [];
+    }
+    const lista: string[] = [];
+    const reportes = uso.reportes ?? 0;
+    const externas = uso.intervencionesExternas ?? 0;
+    if (reportes) {
+      lista.push(reportes === 1 ? '1 reporte de servicio' : `${reportes} reportes de servicio`);
+    }
+    if (uso.foto) {
+      lista.push('la foto del equipo');
+    }
+    if (externas) {
+      lista.push(
+        externas === 1
+          ? '1 intervención de la historia adicional'
+          : `${externas} intervenciones de la historia adicional`,
+      );
+    }
+
+    return lista;
+  });
+
+  /** La serie que queda si se deja vacía: la provisional que tiene, o la que le pondrá el servidor. */
+  protected readonly provisionalSiVacia = computed(() =>
+    this.provisional() ? this.serie() : `P:${this.id().slice(0, 6)}`,
+  );
 
   protected readonly formulario = inject(FormBuilder).nonNullable.group({
     serie: ['', [Validators.maxLength(50), (c: AbstractControl) => this.serieValida(c)]],
@@ -313,21 +518,70 @@ export class EditarDatosDelEquipo {
     proveedor: ['', Validators.maxLength(100)],
     fechaCompra: ['', (c: AbstractControl) => this.fechaValida(c)],
     valorCompra: [null as number | null, (c: AbstractControl) => this.valorValido(c)],
+    // Solo cuentan si el equipo es corregible; tipo y marca acotan el modelo y no viajan.
+    idTipo: [''],
+    idMarca: [''],
+    idModelo: [''],
   });
+
+  /** Los formularios reactivos no son señales: sin esto, la cascada no se recalcularía. */
+  private readonly valores = toSignal(
+    this.formulario.valueChanges.pipe(map(() => this.formulario.getRawValue())),
+    { initialValue: this.formulario.getRawValue() },
+  );
+
+  /** Tipo, marca y modelo como en el alta. Sus consultas esperan a que el equipo resulte corregible. */
+  protected readonly cascada = cascadaDeModelo(
+    computed(() => ({ idTipo: this.valores().idTipo, idMarca: this.valores().idMarca })),
+    this.corregible,
+  );
+
+  constructor() {
+    effect(() => {
+      if (!this.corregible() || !this.cascada.listo() || this.precargado) {
+        return;
+      }
+      const idModelo = this.uso.data()?.idModelo ?? '';
+      const tipoYMarca = this.cascada.tipoYMarcaDe(idModelo);
+      this.precargado = true;
+      this.formulario.patchValue({
+        idTipo: tipoYMarca?.idTipo ?? '',
+        idMarca: tipoYMarca?.idMarca ?? '',
+        idModelo: tipoYMarca ? idModelo : '',
+        serie: this.provisional() ? '' : (this.identificacion().serie ?? ''),
+      });
+    });
+  }
+
+  /** Al cambiar de tipo, la marca y el modelo dejan de valer; al cambiar de marca, el modelo. */
+  protected tipoCambio(): void {
+    this.formulario.patchValue({ idMarca: '', idModelo: '' });
+  }
+
+  protected marcaCambio(): void {
+    this.formulario.patchValue({ idModelo: '' });
+  }
 
   protected abrir(): void {
     const datos = this.identificacion();
     this.anotado = { fecha: !!datos.fechaCompra, valor: datos.valorCompra != null };
+    this.precargado = false;
+    this.faltaModelo.set(false);
     this.guardado.reset();
+    this.correccion.reset();
     this.formulario.reset({
       serie: '',
       numeroInventario: datos.numeroInventario ?? '',
       proveedor: datos.proveedor ?? '',
       fechaCompra: datos.fechaCompra ?? '',
       valorCompra: datos.valorCompra ?? null,
+      idTipo: '',
+      idMarca: '',
+      idModelo: '',
     });
     this.abierto.set(true);
-    afterNextRender(() => (this.primero() ?? this.placa())?.nativeElement.focus(), {
+    // El foco va a la placa: es lo primero que siempre está, sepa o no todavía si se corrige el modelo.
+    afterNextRender(() => this.placa()?.nativeElement.focus(), {
       injector: this.injector,
     });
   }
@@ -355,7 +609,7 @@ export class EditarDatosDelEquipo {
       : 'El valor es en pesos enteros y no puede ser negativo.';
   }
 
-  protected guardar(): void {
+  protected async guardar(): Promise<void> {
     if (this.formulario.invalid) {
       this.formulario.markAllAsTouched();
 
@@ -363,6 +617,11 @@ export class EditarDatosDelEquipo {
     }
 
     const datos = this.formulario.getRawValue();
+    const corregible = this.corregible();
+    this.faltaModelo.set(corregible && !datos.idModelo);
+    if (this.faltaModelo()) {
+      return;
+    }
     // La placa y el proveedor viajan siempre: vacíos, el servidor los vacía. La fecha y el valor solo si
     // hay: vacíos significarían «déjalo como está», y eso ya lo impiden los validadores.
     const cambio: CambioDeEquipoDeCliente = {
@@ -375,11 +634,32 @@ export class EditarDatosDelEquipo {
     if (datos.valorCompra !== null) {
       cambio.valorCompra = datos.valorCompra;
     }
-    if (this.provisional() && datos.serie.trim()) {
+    // Sin corrección, la serie solo viaja para reemplazar la provisional; con ella, va en la identidad.
+    if (!corregible && this.provisional() && datos.serie.trim()) {
       cambio.serie = datos.serie.trim();
     }
 
-    this.guardado.mutate({ id: this.id(), cambio }, { onSuccess: () => this.cerrar() });
+    const id = this.id();
+    try {
+      // Primero la identidad: si el servidor la rechaza —la serie ya la tiene otro—, no se guarda nada más.
+      if (corregible && this.cambiaLaIdentidad(datos.idModelo, datos.serie.trim())) {
+        await this.correccion.mutateAsync({
+          id,
+          identidad: { idModelo: datos.idModelo, serie: datos.serie.trim() || undefined },
+        });
+      }
+      await this.guardado.mutateAsync({ id, cambio });
+      this.cerrar();
+    } catch {
+      // El aviso de la ventana lo dice: las dos mutaciones guardan su error.
+    }
+  }
+
+  /** Si el modelo o la serie elegidos no son los que el equipo ya tiene. */
+  private cambiaLaIdentidad(idModelo: string, serie: string): boolean {
+    const serieActual = this.provisional() ? '' : (this.identificacion().serie ?? '');
+
+    return idModelo !== this.uso.data()?.idModelo || serie !== serieActual;
   }
 
   private serieValida(control: AbstractControl): ValidationErrors | null {
