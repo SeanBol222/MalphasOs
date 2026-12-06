@@ -1855,3 +1855,23 @@ periodicidad. Si el último preventivo es de una orden sin periodicidad, no hay 
 «Estado del equipo», junto al último servicio, y en un equipo retirado muestra la raya.
 
 **El PDF no lo lleva todavía, a propósito**: el usuario pidió solo la pestaña y dejar abierta la decisión.
+
+## Editar los datos de un equipo, desde su hoja de vida (2026-12-05)
+
+El API corregía un equipo del cliente desde la primera tanda (`PATCH /client-equipments/{id}`) y ninguna
+pantalla lo ofrecía, salvo poner la serie real desde el detalle del área. Con el diseño aprobado por el
+usuario, la ficha de la hoja de vida tiene «Editar datos del equipo» en su columna oscura, para quien tiene
+`equipment.write` y no en un equipo retirado, y abre una ventana sobre la ficha.
+
+**Lo que dice qué máquina es se muestra y no se escribe**: marca y modelo, serie real y UUID. La serie se
+escribe solo en un equipo con la provisional, y una vez.
+
+**El servidor no borra todo lo que se deja vacío, y la ventana lo dice**: la placa y el proveedor se vacían
+mandándolos vacíos, pero la fecha y el valor de compra, una vez anotados, se corrigen y no se borran —un nulo
+es «déjalo como está»—. Por eso la ventana no deja guardar esos dos vacíos si ya tenían valor: dejaría creer
+que se borraron. Los validadores leen lo anotado al abrir y no la entrada del componente, que todavía no ha
+llegado cuando el formulario se crea: leerla ahí tumbaba el componente, y lo destapó la primera prueba.
+
+**No usa el elemento `dialog` nativo**: el corredor de pruebas no tiene `showModal`. Es una capa fija con
+`role="dialog"` y `aria-modal`; Escape la cierra y el foco vuelve al botón. Guardar caduca también la hoja de
+vida en caché, que es donde se ve lo corregido. El traslado a otra área sigue sin pantalla, a propósito.

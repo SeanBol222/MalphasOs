@@ -3552,3 +3552,9 @@ Sin migración: cada línea del historial lee la periodicidad de la orden del do
 y la hoja de vida calcula el próximo desde su último preventivo. La regla del informe se mudó a `equipment`
 (`ServiceInterval`) para que los dos digan lo mismo. Solo la pestaña; el PDF, pendiente de decidir. Tocadas
 [[decisiones-tecnicas-malphasos]] y [[hoja-de-ruta-producto]].
+
+## [2026-12-05] ingest | Editar los datos de un equipo desde su hoja de vida
+
+«Editar datos del equipo» en la columna oscura de la ficha, con una ventana para la placa, el proveedor, la
+fecha y el valor de compra y la serie real de uno con la provisional. Sin cambios en el backend. Tocada
+[[decisiones-tecnicas-malphasos]].

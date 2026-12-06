@@ -4,6 +4,7 @@ import { Sesion } from '../../../core/auth/sesion';
 import { traducirError } from '../../../core/errores/traducir';
 import { fechaCorta } from '../../../core/fechas';
 import { EquipoApi } from '../equipo-api';
+import { EditarDatosDelEquipo } from './editar-datos-del-equipo';
 import { FotoDelEquipo } from './foto-del-equipo';
 import { HistorialExterno } from './historial-externo';
 
@@ -55,7 +56,7 @@ function juntos(...partes: (string | null | undefined)[]): string {
  */
 @Component({
   selector: 'app-hoja-de-vida',
-  imports: [RouterLink, FotoDelEquipo, HistorialExterno],
+  imports: [RouterLink, FotoDelEquipo, HistorialExterno, EditarDatosDelEquipo],
   templateUrl: './hoja-de-vida.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -68,6 +69,11 @@ export class HojaDeVida {
    * cliente, que no edita nada más del equipo.
    */
   protected readonly anotaHistorial = computed(() => this.sesion.puede('equipment-history.write'));
+  /**
+   * Quien corrige los datos del equipo (2026-12-05): placa, proveedor, compra y la serie real de uno con la
+   * provisional. Lo exige el servidor con equipment.write.
+   */
+  protected readonly editaEquipo = computed(() => this.sesion.puede('equipment.write'));
   /** Los reportes del equipo se abren con report.read, que el historial de la ficha enlaza. */
   protected readonly leeReportes = computed(() => this.sesion.puede('report.read'));
 

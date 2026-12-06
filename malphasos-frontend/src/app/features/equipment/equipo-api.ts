@@ -206,11 +206,14 @@ export class EquipoApi {
   }
 
   /**
-   * Corrige los datos administrativos de un equipo: inventario, fecha y valor de compra.
+   * Corrige los datos administrativos de un equipo: inventario, proveedor, fecha y valor de compra, y la
+   * serie real de uno que tenía la provisional.
    *
-   * <p>La serie y el modelo no se editan, y no es un olvido del contrato: la serie identifica a la
+   * <p>Una serie real y el modelo no se editan, y no es un olvido del contrato: la serie identifica a la
    * maquina y el modelo dice que maquina es. Cambiar cualquiera de los dos seria decir que esta fila
    * describe otro equipo, no corregir este.
+   *
+   * <p>Caduca tambien la hoja de vida, que imprime esos datos y desde el 2026-12-05 es donde se corrigen.
    */
   editar() {
     return injectMutation(() => ({
@@ -218,7 +221,7 @@ export class EquipoApi {
         firstValueFrom(
           this.http.patch<EquipoDeCliente>(`${this.api}/client-equipments/${id}`, cambio),
         ),
-      onSuccess: () => this.invalidar(),
+      onSuccess: () => Promise.all([this.invalidar(), this.invalidarHojaDeVida()]),
     }));
   }
 
