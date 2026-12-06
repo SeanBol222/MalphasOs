@@ -378,7 +378,7 @@ export interface components {
             idAreaServicio?: string;
             /** Format: uuid */
             idModelo?: string;
-            /** @description HV-<sigla>-0001, asignado al registrar el equipo y fijo */
+            /** @description HV-<sigla>-<UID>, asignado al registrar el equipo y fijo */
             numeroHojaVida?: string;
             numeroInventario?: string;
             proveedor?: string;
