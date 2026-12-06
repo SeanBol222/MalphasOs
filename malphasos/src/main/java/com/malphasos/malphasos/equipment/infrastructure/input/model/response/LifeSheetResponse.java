@@ -19,6 +19,9 @@ public record LifeSheetResponse(
         @Schema(description = "Quien lo fabrico") Fabricante fabricante,
         @Schema(description = "Historial de intervenciones, de la mas reciente a la mas antigua")
         List<HistoryLineResponse> servicioTecnico,
+        @Schema(description = "El ultimo preventivo mas la periodicidad de su orden; nulo si nunca tuvo uno o su"
+                + " orden no tenia periodicidad")
+        LocalDate proximoServicio,
         @Schema(description = "La empresa que presta el servicio: el membrete del documento. Nula si no se ha configurado")
                 Empresa empresa) {
 

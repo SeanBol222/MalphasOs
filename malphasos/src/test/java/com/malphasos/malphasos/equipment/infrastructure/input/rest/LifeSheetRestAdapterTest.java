@@ -19,9 +19,12 @@ import com.malphasos.malphasos.equipment.application.model.lifeSheet.LifeSheetPd
 import com.malphasos.malphasos.equipment.application.ports.input.LifeSheetPdfServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.LifeSheetServicePort;
 import com.malphasos.malphasos.equipment.application.ports.output.LifeSheetPdfUnavailableException;
+import com.malphasos.malphasos.equipment.application.services.lifeSheet.UnaHojaDeVida;
 import com.malphasos.malphasos.equipment.domain.exception.ClientEquipmentNotFoundException;
+import com.malphasos.malphasos.equipment.domain.intervention.InterventionType;
 import com.malphasos.malphasos.equipment.domain.model.TechnicalSheet;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -114,6 +117,19 @@ class LifeSheetRestAdapterTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.identificacion.serie").value("SN-1"))
                 .andExpect(jsonPath("$.empresa").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("la hoja dice el próximo servicio: el último preventivo más la periodicidad de su orden")
+    void proximoServicio() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(servicio.findByEquipment(eq(id), any())).thenReturn(new UnaHojaDeVida()
+                .con(InterventionType.PREVENTIVO, "SEMESTRAL", LocalDate.of(2026, 8, 31)).hoja());
+        when(empresa.find()).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/v1/api/client-equipments/{id}/life-sheet", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.proximoServicio").value("2027-02-28"));
     }
 
     @Test

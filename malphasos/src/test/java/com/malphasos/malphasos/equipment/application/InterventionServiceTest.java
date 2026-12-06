@@ -61,7 +61,7 @@ class InterventionServiceTest {
         ReadScope soloMio = ReadScope.ofClients(Set.of(UUID.randomUUID()));
         when(serviceHistoryPort.historyOf(EQUIPO)).thenReturn(List.of(new Intervention(
                 EQUIPO, REPORTE, LocalDateTime.now(), InterventionType.CALIBRACION, InterventionResult.OPERATIVO,
-                null, null)));
+                null, null, null)));
 
         assertThat(service.findByEquipment(EQUIPO, soloMio)).hasSize(1);
 
@@ -75,22 +75,22 @@ class InterventionServiceTest {
         LocalDateTime ahora = LocalDateTime.now();
 
         assertThatThrownBy(() -> new Intervention(null, REPORTE, ahora, InterventionType.PREVENTIVO,
-                        InterventionResult.OPERATIVO, null, null))
+                        InterventionResult.OPERATIVO, null, null, null))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new Intervention(EQUIPO, null, ahora, InterventionType.PREVENTIVO,
-                        InterventionResult.OPERATIVO, null, null))
+                        InterventionResult.OPERATIVO, null, null, null))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new Intervention(EQUIPO, REPORTE, null, InterventionType.PREVENTIVO,
-                        InterventionResult.OPERATIVO, null, null))
+                        InterventionResult.OPERATIVO, null, null, null))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new Intervention(EQUIPO, REPORTE, ahora, null, InterventionResult.OPERATIVO,
-                        null, null))
+                        null, null, null))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new Intervention(EQUIPO, REPORTE, ahora, InterventionType.PREVENTIVO, null,
-                        null, null))
+                        null, null, null))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(new Intervention(EQUIPO, REPORTE, ahora, InterventionType.PREVENTIVO,
-                        InterventionResult.OPERATIVO, null, null).id())
+                        InterventionResult.OPERATIVO, null, null, null).id())
                 .isEqualTo(REPORTE);
     }
 

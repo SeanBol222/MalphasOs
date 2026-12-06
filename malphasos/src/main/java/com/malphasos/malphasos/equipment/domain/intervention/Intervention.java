@@ -1,5 +1,6 @@
 package com.malphasos.malphasos.equipment.domain.intervention;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -24,6 +25,8 @@ import java.util.UUID;
  * @param idReporteServicio el reporte del que sale, que es también lo que la identifica
  * @param descripcion lo que se hizo: los pasos hechos y el trabajo adicional, como lo escribe el reporte
  * @param responsable el ingeniero de la orden, como lo congeló el documento del reporte al cerrarse
+ * @param periodicidad la de la orden, congelada en el mismo documento: MENSUAL, TRIMESTRAL, SEMESTRAL o ANUAL;
+ *                     nula si la orden no la tenía. Da el próximo servicio (2026-12-05)
  */
 public record Intervention(
         UUID idEquipoCliente,
@@ -32,7 +35,8 @@ public record Intervention(
         InterventionType tipoServicio,
         InterventionResult resultado,
         String descripcion,
-        String responsable) {
+        String responsable,
+        String periodicidad) {
 
     public Intervention {
         exigir(idEquipoCliente, "el equipo al que se le hizo");
@@ -40,6 +44,11 @@ public record Intervention(
         exigir(fechaServicio, "la fecha en que se hizo");
         exigir(tipoServicio, "el tipo de servicio");
         exigir(resultado, "el resultado");
+    }
+
+    /** Cuándo toca el siguiente, por la periodicidad de su orden; nulo si no la tenía. */
+    public LocalDate proximoServicio() {
+        return ServiceInterval.next(fechaServicio.toLocalDate(), periodicidad);
     }
 
     /** Con lo que la identifica, que desde {@code V52} es su reporte. */

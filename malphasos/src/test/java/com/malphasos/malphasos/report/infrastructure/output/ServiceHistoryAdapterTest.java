@@ -116,6 +116,8 @@ class ServiceHistoryAdapterTest {
         assertThat(linea.responsable()).isEqualTo("Ana Pérez");
         // El tipo de servicio sale del documento: aquí, una calibración (2026-12-03).
         assertThat(linea.descripcion()).isEqualTo("Calibración bajo protocolo · Cambio de pila");
+        // La periodicidad de la orden, congelada en el documento: da el próximo servicio (2026-12-05).
+        assertThat(linea.periodicidad()).isEqualTo("TRIMESTRAL");
     }
 
     @Test
