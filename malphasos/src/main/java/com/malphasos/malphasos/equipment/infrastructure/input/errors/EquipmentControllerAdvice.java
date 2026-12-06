@@ -1,5 +1,7 @@
 package com.malphasos.malphasos.equipment.infrastructure.input.errors;
 
+import com.malphasos.malphasos.equipment.domain.exception.ClientEquipmentInUseException;
+import com.malphasos.malphasos.equipment.domain.exception.ClientEquipmentSerialTakenException;
 import com.malphasos.malphasos.equipment.application.ports.output.LifeSheetPdfUnavailableException;
 import com.malphasos.malphasos.client.domain.exception.ServiceAreaNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.ExternalInterventionNotFoundException;
@@ -177,6 +179,21 @@ public class EquipmentControllerAdvice {
     public EquipmentErrorResponse handleRelocationDuringWorkOrder(RelocationDuringWorkOrderException ex) {
         return EquipmentErrorResponse.of(
                 EquipmentErrorCatalog.RELOCATION_DURING_WORK_ORDER, List.of(ex.getMessage()));
+    }
+
+    /** 409: la unidad ya la citan reportes, su foto o la historia adicional (2026-12-05). */
+    @ResponseStatus(HttpStatus.CONFLICT)
+    @ExceptionHandler(ClientEquipmentInUseException.class)
+    public EquipmentErrorResponse handleClientEquipmentInUse(ClientEquipmentInUseException ex) {
+        return EquipmentErrorResponse.of(EquipmentErrorCatalog.CLIENT_EQUIPMENT_IN_USE, List.of(ex.getMessage()));
+    }
+
+    /** 409: otra unidad de ese modelo ya tiene esa serie (2026-12-05). */
+    @ResponseStatus(HttpStatus.CONFLICT)
+    @ExceptionHandler(ClientEquipmentSerialTakenException.class)
+    public EquipmentErrorResponse handleClientEquipmentSerialTaken(ClientEquipmentSerialTakenException ex) {
+        return EquipmentErrorResponse.of(
+                EquipmentErrorCatalog.CLIENT_EQUIPMENT_SERIAL_TAKEN, List.of(ex.getMessage()));
     }
 
     @ResponseStatus(HttpStatus.CONFLICT)

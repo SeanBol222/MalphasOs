@@ -56,9 +56,13 @@ class EquipmentOwnershipFilteringTest {
     @Mock private ClientOwnershipPort ownershipPort;
     @Mock private EventDispatcherPort dispatcher;
     @Mock private com.malphasos.malphasos.equipment.application.ports.output.WorkOrderAttendancePort workOrderAttendance;
+    @Mock private com.malphasos.malphasos.equipment.application.ports.output.ClientEquipmentReportsPort reportsPort;
+    @Mock private com.malphasos.malphasos.equipment.application.ports.output.ExternalInterventionPersistencePort externasPort;
+    @Mock private com.malphasos.malphasos.equipment.application.ports.output.EquipmentPhotoPersistencePort fotoPort;
 
     private ClientEquipmentService service() {
-        return new ClientEquipmentService(unitPort, modelService, areaService, ownershipPort, dispatcher, workOrderAttendance);
+        return new ClientEquipmentService(unitPort, modelService, areaService, ownershipPort, dispatcher, workOrderAttendance,
+                    reportsPort, externasPort, fotoPort);
     }
 
     private ClientEquipment unaUnidad(UUID id, UUID idArea) {

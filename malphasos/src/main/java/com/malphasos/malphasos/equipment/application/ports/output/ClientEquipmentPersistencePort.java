@@ -29,5 +29,8 @@ public interface ClientEquipmentPersistencePort {
     /** Si alguna unidad, retirada o no, tiene ya ese código interno: el prefijo de su identificador (V64). */
     boolean codeTaken(String codigoInterno);
 
+    /** Si otra unidad, retirada o no, tiene ya esa serie en ese modelo: lo prohíbe UQ_equipo_cliente_serie_por_modelo. */
+    boolean serialTaken(UUID idModelo, String serie, UUID salvo);
+
     ClientEquipment save(ClientEquipment clientEquipment);
 }

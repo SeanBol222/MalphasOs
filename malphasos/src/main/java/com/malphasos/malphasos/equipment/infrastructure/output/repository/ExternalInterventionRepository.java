@@ -8,6 +8,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ExternalInterventionRepository extends JpaRepository<ExternalInterventionEntity, UUID> {
 
+    long countByIdEquipoCliente(UUID idEquipoCliente);
+
     List<ExternalInterventionEntity> findByIdEquipoClienteAndEstadoActivoTrueOrderByRealizadaDescRegistradaDesc(
             UUID idEquipoCliente);
 

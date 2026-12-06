@@ -96,6 +96,12 @@ public class ServiceReportPersistenceAdapter implements ServiceReportPersistence
 
     @Override
     @Transactional(readOnly = true)
+    public long countByEquipment(UUID idEquipoCliente) {
+        return serviceReportRepository.countByIdEquipoCliente(idEquipoCliente);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Optional<ServiceReport> findActiveByWorkOrderAndEquipment(
             UUID idOrdenTrabajo, UUID idEquipoCliente) {
 

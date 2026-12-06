@@ -31,6 +31,12 @@ public class EquipmentPhotoPersistenceAdapter implements EquipmentPhotoPersisten
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public boolean exists(UUID idEquipoCliente) {
+        return equipmentPhotoRepository.existsById(idEquipoCliente);
+    }
+
+    @Override
     @Transactional
     public EquipmentPhoto save(UUID idEquipoCliente, EquipmentPhoto foto) {
         DocumentImage imagen = new DocumentImage(foto.imagen(), "image/png");

@@ -10,6 +10,10 @@ import com.malphasos.malphasos.equipment.infrastructure.input.mapper.EquipmentRe
 import com.malphasos.malphasos.equipment.infrastructure.input.model.request.ClientEquipmentRegisterRequest;
 import com.malphasos.malphasos.equipment.infrastructure.input.model.request.ClientEquipmentUpdateRequest;
 import com.malphasos.malphasos.equipment.infrastructure.input.model.response.ClientEquipmentResponse;
+import com.malphasos.malphasos.equipment.infrastructure.input.model.response.ClientEquipmentUsageResponse;
+import com.malphasos.malphasos.equipment.infrastructure.input.model.request.ClientEquipmentIdentityRequest;
+import com.malphasos.malphasos.equipment.application.model.clientEquipment.ClientEquipmentUsage;
+import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.CorrectClientEquipmentCommand;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -107,6 +111,31 @@ public class ClientEquipmentRestAdapter {
         return mapper.toResponse(clientEquipmentServicePort.update(new UpdateClientEquipmentCommand(
                 id, request.numeroInventario(), request.fechaCompra(), request.valorCompra(),
                 request.proveedor(), request.serie())));
+    }
+
+    @Operation(summary = "Que cita a una unidad",
+            description = "Reportes, foto e intervenciones externas, tambien retirados. Si nada la cita, su modelo"
+                    + " y su serie se pueden corregir.")
+    @PreAuthorize("hasAuthority('equipment.read')")
+    @GetMapping("/client-equipments/{id}/usage")
+    public ClientEquipmentUsageResponse usage(@PathVariable UUID id, Authentication autenticacion) {
+        var alcance = readScopeResolver.scopeFor(autenticacion);
+        ClientEquipmentUsage uso = clientEquipmentServicePort.usageOf(id, alcance);
+
+        return new ClientEquipmentUsageResponse(uso.reportes(), uso.intervencionesExternas(), uso.foto(),
+                uso.corregible(), clientEquipmentServicePort.findById(id, alcance).getIdModelo());
+    }
+
+    @Operation(summary = "Corregir el modelo y la serie de una unidad que nada cita",
+            description = "Solo si no tiene reportes, foto ni intervenciones externas, ni retiradas; si no, 409."
+                    + " Una serie vacia deja la provisional. Una serie repetida en ese modelo, 409.")
+    @PreAuthorize("hasAuthority('equipment.write')")
+    @PatchMapping("/client-equipments/{id}/identity")
+    public ClientEquipmentResponse correct(
+            @PathVariable UUID id, @Valid @RequestBody ClientEquipmentIdentityRequest request) {
+
+        return mapper.toResponse(clientEquipmentServicePort.correct(
+                new CorrectClientEquipmentCommand(id, request.idModelo(), request.serie())));
     }
 
     @Operation(summary = "Trasladar una unidad a otra area de servicio",

@@ -8,6 +8,13 @@ import com.malphasos.malphasos.equipment.application.ports.input.ClientEquipment
 import com.malphasos.malphasos.equipment.application.ports.input.ModelServicePort;
 import com.malphasos.malphasos.equipment.application.ports.output.ClientEquipmentPersistencePort;
 import com.malphasos.malphasos.equipment.application.ports.output.WorkOrderAttendancePort;
+import com.malphasos.malphasos.equipment.application.ports.output.ClientEquipmentReportsPort;
+import com.malphasos.malphasos.equipment.application.ports.output.EquipmentPhotoPersistencePort;
+import com.malphasos.malphasos.equipment.application.ports.output.ExternalInterventionPersistencePort;
+import com.malphasos.malphasos.equipment.application.model.clientEquipment.ClientEquipmentUsage;
+import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.CorrectClientEquipmentCommand;
+import com.malphasos.malphasos.equipment.domain.exception.ClientEquipmentInUseException;
+import com.malphasos.malphasos.equipment.domain.exception.ClientEquipmentSerialTakenException;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.DecommissionClientEquipmentCommand;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.RegisterClientEquipmentCommand;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.RelocateClientEquipmentCommand;
@@ -61,6 +68,9 @@ public class ClientEquipmentService implements ClientEquipmentServicePort {
     private final ClientOwnershipPort clientOwnershipPort;
     private final EventDispatcherPort eventDispatcherPort;
     private final WorkOrderAttendancePort workOrderAttendancePort;
+    private final ClientEquipmentReportsPort clientEquipmentReportsPort;
+    private final ExternalInterventionPersistencePort externalInterventionPersistencePort;
+    private final EquipmentPhotoPersistencePort equipmentPhotoPersistencePort;
 
     @Override
     @Transactional(readOnly = true)
@@ -192,6 +202,49 @@ public class ClientEquipmentService implements ClientEquipmentServicePort {
                 command.proveedor(), command.serie());
 
         return persistAndPublish(unidad);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ClientEquipmentUsage usageOf(UUID id, ReadScope alcance) {
+        return usageOf(findById(id, alcance));
+    }
+
+    /**
+     * Corrige el modelo y la serie mientras nada cite la unidad (2026-12-05, decidido por el usuario).
+     *
+     * <p>El uso se mira otra vez al guardar, aunque la ventana ya lo preguntó al abrirse: entre una cosa y otra
+     * pudieron meterla en una orden o ponerle foto. El modelo nuevo se comprueba como en el alta —que exista y
+     * no esté retirado—, y la serie repetida en ese modelo se dice con su código antes de que la rechace el
+     * índice.
+     */
+    @Override
+    @Transactional
+    public ClientEquipment correct(CorrectClientEquipmentCommand command) {
+        ClientEquipment unidad = findById(command.id(), ReadScope.unrestricted());
+        if (!usageOf(unidad).corregible()) {
+            throw new ClientEquipmentInUseException(unidad.getId());
+        }
+
+        Model modelo = modelServicePort.findById(command.idModelo());
+        if (!modelo.isEstadoActivo() && !modelo.getId().equals(unidad.getIdModelo())) {
+            throw new IllegalArgumentException(
+                    "No se puede poner un modelo retirado a una unidad: " + modelo.getId());
+        }
+
+        unidad.correct(command.idModelo(), command.serie());
+        if (clientEquipmentPersistencePort.serialTaken(unidad.getIdModelo(), unidad.getSerie(), unidad.getId())) {
+            throw new ClientEquipmentSerialTakenException(unidad.getSerie());
+        }
+
+        return persistAndPublish(unidad);
+    }
+
+    private ClientEquipmentUsage usageOf(ClientEquipment unidad) {
+        return new ClientEquipmentUsage(
+                clientEquipmentReportsPort.reportsOf(unidad.getId()),
+                externalInterventionPersistencePort.countByEquipment(unidad.getId()),
+                equipmentPhotoPersistencePort.exists(unidad.getId()));
     }
 
     @Override

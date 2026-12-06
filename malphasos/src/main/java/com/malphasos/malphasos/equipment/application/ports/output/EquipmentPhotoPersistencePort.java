@@ -9,6 +9,9 @@ public interface EquipmentPhotoPersistencePort {
 
     Optional<EquipmentPhoto> find(UUID idEquipoCliente);
 
+    /** Si el equipo tiene foto, sin leer la imagen (2026-12-05). */
+    boolean exists(UUID idEquipoCliente);
+
     EquipmentPhoto save(UUID idEquipoCliente, EquipmentPhoto foto);
 
     /** Quita la foto del equipo; la imagen se queda en el almacén. No pasa nada si no tenía. */

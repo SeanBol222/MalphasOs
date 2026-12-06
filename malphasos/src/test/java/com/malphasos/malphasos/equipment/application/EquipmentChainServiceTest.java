@@ -1,5 +1,11 @@
 package com.malphasos.malphasos.equipment.application;
 
+import static org.mockito.Mockito.lenient;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.ParameterizedTest;
+import com.malphasos.malphasos.equipment.domain.exception.ClientEquipmentSerialTakenException;
+import com.malphasos.malphasos.equipment.domain.exception.ClientEquipmentInUseException;
+import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.CorrectClientEquipmentCommand;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -77,6 +83,9 @@ class EquipmentChainServiceTest {
     @Mock private ClientOwnershipPort ownershipPort;
     @Mock private EventDispatcherPort dispatcher;
     @Mock private com.malphasos.malphasos.equipment.application.ports.output.WorkOrderAttendancePort workOrderAttendance;
+    @Mock private com.malphasos.malphasos.equipment.application.ports.output.ClientEquipmentReportsPort reportsPort;
+    @Mock private com.malphasos.malphasos.equipment.application.ports.output.ExternalInterventionPersistencePort externasPort;
+    @Mock private com.malphasos.malphasos.equipment.application.ports.output.EquipmentPhotoPersistencePort fotoPort;
 
     @SuppressWarnings("unchecked")
     private List<DomainEvent<? extends Payload>> despachados() {
@@ -166,7 +175,8 @@ class EquipmentChainServiceTest {
     class Unidad {
 
         private ClientEquipmentService service() {
-            return new ClientEquipmentService(unitPort, modelService, areaService, ownershipPort, dispatcher, workOrderAttendance);
+            return new ClientEquipmentService(unitPort, modelService, areaService, ownershipPort, dispatcher, workOrderAttendance,
+                    reportsPort, externasPort, fotoPort);
         }
 
         private void elAreaEsta(boolean activa) {
@@ -232,6 +242,74 @@ class EquipmentChainServiceTest {
 
             assertThat(editada.getSerie()).isEqualTo("SN-REAL");
             verify(unitPort).save(editada);
+        }
+
+        /** Una unidad con serie real, y lo que la cita (2026-12-05). */
+        private UUID unidadCitadaPor(long reportes, long externas, boolean foto) {
+            UUID id = UUID.randomUUID();
+            when(unitPort.findById(id)).thenReturn(Optional.of(ClientEquipment.rehydrate(
+                    id, "MAL-1", MODELO, AREA, null, null, null, null, "HV-CDN-0001", true)));
+            when(reportsPort.reportsOf(id)).thenReturn(reportes);
+            when(externasPort.countByEquipment(id)).thenReturn(externas);
+            when(fotoPort.exists(id)).thenReturn(foto);
+            return id;
+        }
+
+        @Test
+        @DisplayName("corregir una unidad que nada cita le pone el modelo y la serie, y lo publica")
+        void corregir() {
+            UUID id = unidadCitadaPor(0, 0, false);
+            elModeloEsta(true);
+            when(unitPort.save(any(ClientEquipment.class))).thenAnswer(i -> i.getArgument(0));
+
+            ClientEquipment corregida = service().correct(new CorrectClientEquipmentCommand(id, MODELO, "SN-BIEN"));
+
+            assertThat(corregida.getSerie()).isEqualTo("SN-BIEN");
+            verify(unitPort).serialTaken(MODELO, "SN-BIEN", id);
+            assertThat(despachados()).hasSize(1);
+        }
+
+        @ParameterizedTest(name = "reportes={0}, externas={1}, foto={2}")
+        @CsvSource({"1, 0, false", "0, 1, false", "0, 0, true"})
+        @DisplayName("un reporte, una intervención externa o la foto la bloquean, y no se guarda nada")
+        void citadaNoSeCorrige(long reportes, long externas, boolean foto) {
+            UUID id = unidadCitadaPor(reportes, externas, foto);
+            // Lo que rechazaría si la guarda no estuviera, estubado: el modelo vale y la serie está libre.
+            lenient().when(modelService.findById(MODELO)).thenReturn(
+                    Model.rehydrate(MODELO, "IdeaPad 3", "INV-1", FABRICANTE, EQUIPO, TechnicalSheet.EMPTY, true));
+
+            assertThatThrownBy(() -> service().correct(new CorrectClientEquipmentCommand(id, MODELO, "SN-BIEN")))
+                    .isInstanceOf(ClientEquipmentInUseException.class);
+            verify(unitPort, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("la serie que ya tiene otra unidad del modelo se dice con su código, sin guardar")
+        void serieTomada() {
+            UUID id = unidadCitadaPor(0, 0, false);
+            elModeloEsta(true);
+            when(unitPort.serialTaken(MODELO, "SN-OTRA", id)).thenReturn(true);
+
+            assertThatThrownBy(() -> service().correct(new CorrectClientEquipmentCommand(id, MODELO, "SN-OTRA")))
+                    .isInstanceOf(ClientEquipmentSerialTakenException.class);
+            verify(unitPort, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("no se le pone un modelo retirado, pero sí se le corrige la serie a uno que ya lo tiene")
+        void modeloRetiradoAlCorregir() {
+            UUID otro = UUID.randomUUID();
+            UUID id = unidadCitadaPor(0, 0, false);
+            when(modelService.findById(otro)).thenReturn(
+                    Model.rehydrate(otro, "Viejo", null, FABRICANTE, EQUIPO, TechnicalSheet.EMPTY, false));
+
+            assertThatThrownBy(() -> service().correct(new CorrectClientEquipmentCommand(id, otro, "SN-1")))
+                    .isInstanceOf(IllegalArgumentException.class);
+
+            elModeloEsta(false);
+            when(unitPort.save(any(ClientEquipment.class))).thenAnswer(i -> i.getArgument(0));
+            assertThat(service().correct(new CorrectClientEquipmentCommand(id, MODELO, "SN-1")).getSerie())
+                    .isEqualTo("SN-1");
         }
 
         @Test

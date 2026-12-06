@@ -18,4 +18,6 @@ public interface ClientEquipmentRepository extends JpaRepository<ClientEquipment
     @Query(value = "SELECT EXISTS (SELECT 1 FROM equipo_cliente"
             + " WHERE left(k_id_equipo_cliente::text, 6) = lower(:codigo))", nativeQuery = true)
     boolean existsByCodigo(@Param("codigo") String codigo);
+
+    boolean existsByIdModeloAndSerieAndIdNot(UUID idModelo, String serie, UUID id);
 }

@@ -33,6 +33,9 @@ public interface ServiceReportPersistencePort {
      */
     boolean inUnexecutedWorkOrder(UUID idEquipoCliente);
 
+    /** Cuántos reportes tiene el equipo, en cualquier estado y también los retirados (2026-12-05). */
+    long countByEquipment(UUID idEquipoCliente);
+
     /** Si algún reporte, retirado o no, tiene ya ese número: los seis primeros caracteres del id (V28). */
     boolean numberTaken(String numero);
 

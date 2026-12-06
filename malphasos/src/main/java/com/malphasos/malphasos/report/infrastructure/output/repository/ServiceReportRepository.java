@@ -14,6 +14,8 @@ public interface ServiceReportRepository extends JpaRepository<ServiceReportEnti
 
     List<ServiceReportEntity> findByIdEquipoCliente(UUID idEquipoCliente);
 
+    long countByIdEquipoCliente(UUID idEquipoCliente);
+
     /** Los reportes activos de varias órdenes, solo con lo que los identifica (V50). */
     @Query("""
             SELECT r.id AS id, r.idOrdenTrabajo AS idOrdenTrabajo, r.idEquipoCliente AS idEquipoCliente,
