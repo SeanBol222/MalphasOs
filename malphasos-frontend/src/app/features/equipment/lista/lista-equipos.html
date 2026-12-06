@@ -1,7 +1,10 @@
 <div class="flex flex-wrap items-end gap-2">
   <div>
+    <p class="text-xs font-bold tracking-[0.14em] text-accent-700 uppercase">
+      Inventario<span class="max-md:hidden"> de los clientes</span>
+    </p>
     <h1 class="titulo-pagina">Equipos</h1>
-    <p class="mt-1 text-neutral-800" aria-live="polite">
+    <p class="sr-only" aria-live="polite">
       @if (resumen.data()) {
         {{ recuento() }}
       }
@@ -9,92 +12,280 @@
   </div>
 
   @if (puedeRegistrar()) {
-    <a class="boton-primario ml-auto flex min-h-tactil items-center" routerLink="/equipos/nuevo">
-      Registrar equipo
-    </a>
+    <button
+      type="button"
+      class="boton-primario ml-auto flex min-h-tactil items-center gap-1"
+      data-registrar-equipo
+      (click)="abrirRegistro()"
+    >
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+      Registrar<span class="max-md:sr-only"> equipo</span>
+    </button>
   }
 </div>
 
 <!--
-  Los filtros, como en la maqueta: buscador, cliente, tipo y dos conmutadores. Todo filtra en el
-  servidor; cambiar cualquiera vuelve a la primera pagina.
+  Un recuadro por estado, que dice cuántos hay y filtra al pulsarlo (2026-12-06). En el escritorio, una franja
+  de cuatro; en un teléfono, una fila que se desliza de lado hasta los bordes de la pantalla.
 -->
-<div
-  class="superficie mt-3 flex flex-wrap items-center gap-1 p-1.5"
-  role="search"
-  aria-label="Filtrar equipos"
->
-  <label class="campo flex min-h-tactil min-w-0 flex-[1_1_18rem] items-center gap-1">
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      aria-hidden="true"
-      class="text-neutral-700"
-    >
-      <circle cx="11" cy="11" r="7" />
-      <path d="M20 20l-4-4" />
-    </svg>
-    <span class="sr-only">Buscar equipos</span>
-    <input
-      id="buscarEquipos"
-      class="min-w-0 flex-1 bg-transparent outline-none"
-      type="search"
-      placeholder="Serie, hoja de vida o modelo"
-      [formControl]="buscador"
-    />
-  </label>
-
-  @if (puedeFiltrarPorCliente()) {
-    <label class="flex min-w-0 flex-[1_1_12rem]">
-      <span class="sr-only">Cliente</span>
-      <select id="filtroCliente" class="campo min-h-tactil w-full" [formControl]="cliente">
-        <option value="">Cliente: todos</option>
-        @for (opcion of clientesOrdenados(); track opcion.id) {
-          <option [value]="opcion.id">{{ opcion.razonSocial }}</option>
-        }
-      </select>
-    </label>
-  }
-
-  <label class="flex min-w-0 flex-[1_1_12rem]">
-    <span class="sr-only">Tipo de equipo</span>
-    <select id="filtroTipo" class="campo min-h-tactil w-full" [formControl]="tipo">
-      <option value="">Tipo: todos</option>
-      @for (opcion of tiposOrdenados(); track opcion.id) {
-        <option [value]="opcion.id">{{ opcion.nombre }}</option>
-      }
-    </select>
-  </label>
-
-  <button
-    type="button"
-    class="min-h-tactil border px-1.5 text-sm"
-    [class]="
-      soloFueraDeServicio()
-        ? 'border-ink bg-ink font-bold text-white'
-        : 'border-neutral-500 bg-white'
-    "
-    [attr.aria-pressed]="soloFueraDeServicio()"
-    (click)="alternarFueraDeServicio()"
+<div class="mt-3 overflow-x-auto max-md:-mx-2 max-md:snap-x max-md:snap-mandatory max-md:px-2">
+  <div
+    class="border border-neutral-300 bg-white max-md:inline-flex md:grid md:grid-cols-4"
+    role="group"
+    aria-label="Filtrar por estado"
   >
-    Fuera de servicio
-  </button>
-  <button
-    type="button"
-    class="min-h-tactil border px-1.5 text-sm"
-    [class]="
-      dadosDeBaja() ? 'border-ink bg-ink font-bold text-white' : 'border-neutral-500 bg-white'
-    "
-    [attr.aria-pressed]="dadosDeBaja()"
-    (click)="alternarDadosDeBaja()"
-  >
-    Dados de baja
-  </button>
+    @for (recuadro of recuadros(); track recuadro.etiqueta; let primero = $first) {
+      <button
+        type="button"
+        class="px-2 py-1.5 text-left max-md:w-[8.25rem] max-md:shrink-0 max-md:snap-start"
+        [class.border-l]="!primero"
+        [class.border-neutral-200]="!primero"
+        [class]="estado() === recuadro.estado ? 'bg-ink text-paper' : 'bg-white'"
+        [attr.aria-pressed]="estado() === recuadro.estado"
+        [attr.data-estado]="recuadro.estado ?? 'TODOS'"
+        (click)="elegirEstado(recuadro.estado)"
+      >
+        <span
+          class="block text-xs tracking-[0.08em] whitespace-nowrap uppercase"
+          [class]="
+            estado() === recuadro.estado
+              ? 'text-accent-400'
+              : recuadro.estado === 'FUERA_DE_SERVICIO'
+                ? 'font-bold text-accent-700'
+                : 'text-neutral-700'
+          "
+          >{{ recuadro.etiqueta }}</span
+        >
+        <span
+          class="mt-0.5 block text-[1.75rem] leading-none font-extrabold tabular-nums max-md:text-2xl"
+        >
+          {{ recuadro.numero ?? '…' }}
+        </span>
+      </button>
+    }
+  </div>
 </div>
+
+<!--
+  El buscador grande y, a su lado, el botón que despliega los filtros (2026-12-06): el mismo botón los abre y
+  los cierra. Lo puesto sale en fichas que se quitan una a una: bajo el buscador con el panel cerrado, y en
+  su pie con el panel abierto.
+-->
+<div class="mt-2 flex flex-col gap-1.5" role="search" aria-label="Filtrar equipos">
+  <div class="flex gap-1">
+    <label
+      class="flex min-h-6 min-w-0 flex-1 items-center gap-1.5 border border-b-[3px] border-neutral-300 border-b-accent-700 bg-white px-2"
+    >
+      <svg
+        class="shrink-0 text-neutral-700"
+        width="22"
+        height="22"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
+        <circle cx="11" cy="11" r="7" />
+        <path d="M20 20l-4-4" />
+      </svg>
+      <span class="sr-only">Buscar equipos</span>
+      <input
+        id="buscarEquipos"
+        class="min-w-0 flex-1 bg-transparent text-base outline-none md:text-[1.0625rem]"
+        type="search"
+        placeholder="Busca por serie, UUID, hoja de vida o modelo"
+        [formControl]="buscador"
+      />
+    </label>
+
+    <button
+      type="button"
+      class="flex min-h-6 shrink-0 items-center gap-1 border-2 border-ink bg-ink px-1.5 font-bold text-white md:px-2.5"
+      aria-controls="panel-filtros"
+      [attr.aria-expanded]="filtrosAbiertos()"
+      [attr.aria-label]="fichas().length ? 'Filtros: ' + fichas().length + ' puestos' : 'Filtros'"
+      data-filtros
+      (click)="alternarFiltros()"
+    >
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
+        <path d="M4 6h16M7 12h10M10 18h4" />
+      </svg>
+      <span class="max-md:hidden">Filtros</span>
+      @if (fichas().length) {
+        <span
+          class="inline-flex h-[22px] min-w-[22px] items-center justify-center bg-accent-700 text-sm"
+          aria-hidden="true"
+          >{{ fichas().length }}</span
+        >
+      }
+    </button>
+  </div>
+
+  <!-- Oculto y no quitado: los desplegables guardan lo elegido mientras el panel está cerrado. -->
+  <div id="panel-filtros" [class.hidden]="!filtrosAbiertos()">
+    <div
+      class="flex flex-col gap-2 border border-t-[3px] border-neutral-300 border-t-ink bg-white p-2"
+    >
+      <div class="flex flex-wrap gap-1.5 max-md:flex-col">
+        @if (puedeFiltrarPorCliente()) {
+          <div class="flex min-w-0 flex-[1_1_12rem] flex-col gap-0.5">
+            <label
+              class="text-xs font-bold tracking-[0.08em] text-neutral-700 uppercase"
+              for="filtroCliente"
+              >Cliente</label
+            >
+            <select
+              id="filtroCliente"
+              class="campo min-h-tactil w-full font-semibold"
+              [formControl]="cliente"
+            >
+              <option value="">Todos los clientes</option>
+              @for (opcion of clientesOrdenados(); track opcion.id) {
+                <option [value]="opcion.id">{{ opcion.razonSocial }}</option>
+              }
+            </select>
+          </div>
+        }
+
+        <div class="flex min-w-0 flex-[1_1_12rem] flex-col gap-0.5">
+          <label
+            class="text-xs font-bold tracking-[0.08em] text-neutral-700 uppercase"
+            for="filtroTipo"
+            >Tipo de equipo</label
+          >
+          <select
+            id="filtroTipo"
+            class="campo min-h-tactil w-full font-semibold"
+            [formControl]="tipo"
+          >
+            <option value="">Todos los tipos</option>
+            @for (opcion of tiposOrdenados(); track opcion.id) {
+              <option [value]="opcion.id">{{ opcion.nombre }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="flex min-w-0 flex-[1_1_14rem] flex-col gap-0.5">
+          <span class="text-xs font-bold tracking-[0.08em] text-neutral-700 uppercase"
+            >Equipos</span
+          >
+          <div class="grid grid-cols-2 border border-ink" role="group" aria-label="Qué equipos ver">
+            <button
+              type="button"
+              class="min-h-tactil"
+              [class]="!dadosDeBaja() ? 'bg-ink font-bold text-white' : 'bg-white font-semibold'"
+              [attr.aria-pressed]="!dadosDeBaja()"
+              data-activos
+              (click)="verDadosDeBaja(false)"
+            >
+              Activos
+            </button>
+            <button
+              type="button"
+              class="min-h-tactil border-l border-ink"
+              [class]="dadosDeBaja() ? 'bg-ink font-bold text-white' : 'bg-white font-semibold'"
+              [attr.aria-pressed]="dadosDeBaja()"
+              data-de-baja
+              (click)="verDadosDeBaja(true)"
+            >
+              De baja
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div
+        class="flex items-center gap-2 border-t border-neutral-200 pt-2 max-md:flex-col max-md:items-stretch"
+      >
+        <!-- Las fichas van aquí solo con el panel abierto: cerrado, salen bajo el buscador. -->
+        <div class="min-w-0 flex-1">
+          @if (filtrosAbiertos()) {
+            <ng-container *ngTemplateOutlet="listaDeFichas" />
+          }
+        </div>
+        <div class="flex shrink-0 gap-1 max-md:grid max-md:grid-cols-2">
+          <button
+            type="button"
+            class="min-h-tactil px-1.5 font-semibold underline"
+            (click)="quitarFiltros()"
+          >
+            Quitar filtros
+          </button>
+          <button
+            type="button"
+            class="boton-secundario min-h-tactil"
+            data-cerrar-filtros
+            (click)="alternarFiltros()"
+          >
+            Cerrar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  @if (!filtrosAbiertos() && fichas().length) {
+    <div class="flex flex-wrap items-center gap-1">
+      <ng-container *ngTemplateOutlet="listaDeFichas" />
+      <button
+        type="button"
+        class="ml-0.5 min-h-tactil text-sm font-semibold underline"
+        (click)="quitarFiltros()"
+      >
+        Quitar filtros
+      </button>
+    </div>
+  }
+</div>
+
+<ng-template #listaDeFichas>
+  <div class="flex flex-wrap items-center gap-1" data-fichas>
+    <span class="mr-0.5 text-xs font-bold tracking-[0.08em] text-neutral-700 uppercase">
+      {{ fichas().length ? 'Filtrando por' : 'Sin filtros' }}
+    </span>
+    @for (ficha of fichas(); track ficha.clave) {
+      <button
+        type="button"
+        class="inline-flex min-h-9 items-center gap-1 border border-ink bg-neutral-100 px-1.5 text-sm font-semibold"
+        [attr.aria-label]="'Quitar el filtro ' + ficha.etiqueta"
+        [attr.data-ficha]="ficha.clave"
+        (click)="quitar(ficha.clave)"
+      >
+        {{ ficha.etiqueta }}
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3"
+          aria-hidden="true"
+        >
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
+    }
+  </div>
+</ng-template>
 
 @if (resumen.isPending()) {
   <p class="mt-3 text-neutral-700" role="status">Cargando equipos…</p>
@@ -119,11 +310,53 @@
 } @else {
   <div class="mt-3" [class.opacity-60]="resumen.isPlaceholderData()">
     <!--
+      En un teléfono, una tarjeta por equipo que lleva a su hoja de vida (2026-12-06): el borde izquierdo
+      dice cómo quedó, negro si funciona, rojo si está fuera de servicio y gris si no tiene servicios.
+    -->
+    <ul class="flex flex-col gap-1 md:hidden">
+      @for (fila of filas(); track fila.id) {
+        <li>
+          <a
+            class="flex flex-col gap-0.5 border border-l-4 border-neutral-300 bg-white px-2 py-1.5 no-underline"
+            [class]="fila.borde"
+            [routerLink]="['/equipos', fila.id, 'hoja-de-vida']"
+            [attr.data-tarjeta]="fila.id"
+          >
+            <span class="flex items-baseline justify-between gap-1">
+              <span class="text-[1.0625rem] font-extrabold">{{ fila.tipo }}</span>
+              <span class="text-sm font-extrabold tracking-[0.04em] text-accent-700">{{
+                fila.uid
+              }}</span>
+            </span>
+            <span class="text-sm text-neutral-700">{{ fila.modelo }} · Serie {{ fila.serie }}</span>
+            <span class="text-sm"
+              >{{ fila.cliente }} · <span class="text-neutral-700">{{ fila.lugar }}</span></span
+            >
+            <span class="mt-0.5 flex items-center justify-between gap-1">
+              <span class="inline-flex items-center gap-1 text-sm" [class]="fila.peso">
+                <span
+                  class="size-1 shrink-0 border border-ink"
+                  [class]="fila.cuadro"
+                  aria-hidden="true"
+                ></span>
+                {{ fila.resultado }}
+                @if (fila.deBaja) {
+                  <span class="font-normal text-neutral-700">· Dado de baja</span>
+                }
+              </span>
+              <span class="text-sm text-neutral-700 tabular-nums">{{ fila.ultimoServicio }}</span>
+            </span>
+          </a>
+        </li>
+      }
+    </ul>
+
+    <!--
       En una ventana estrecha con la barra lateral, la tabla no cabe y se sale de la pantalla: la
       pantalla todavía es de escritorio y la regla del teléfono no se aplica. Se desplaza de lado
       dentro de su caja, como en el teléfono (2026-11-21, pedido por el usuario).
     -->
-    <div>
+    <div class="max-md:hidden">
       <div
         class="overflow-x-auto"
         role="region"
@@ -136,20 +369,29 @@
           </caption>
           <thead>
             <tr>
-              <th scope="col">Hoja de vida</th>
+              <th scope="col">Hoja de vida · UUID</th>
               <th scope="col">Equipo</th>
               <th scope="col">Serie</th>
-              <th scope="col">Ubicación</th>
+              <th scope="col">Cliente · Dónde</th>
               <th scope="col">Último servicio</th>
-              <th scope="col">Resultado</th>
+              <th scope="col">Estado</th>
             </tr>
           </thead>
           <tbody>
             @for (fila of filas(); track fila.id) {
               <tr [attr.data-equipo]="fila.id">
-                <td class="whitespace-nowrap font-bold tabular-nums">
-                  <a class="underline" [routerLink]="['/equipos', fila.id, 'hoja-de-vida']">
-                    {{ fila.numeroHojaVida }}
+                <td class="whitespace-nowrap tabular-nums">
+                  <!-- La hoja de vida se entra desde aquí: el comienzo en gris y el UUID destacado. -->
+                  <a
+                    class="block no-underline"
+                    [routerLink]="['/equipos', fila.id, 'hoja-de-vida']"
+                    [attr.aria-label]="'Hoja de vida ' + fila.numeroHojaVida"
+                  >
+                    <span class="block text-xs text-neutral-700">{{ fila.prefijo }}</span>
+                    <span
+                      class="block font-extrabold tracking-[0.04em] text-accent-700 underline underline-offset-[3px]"
+                      >{{ fila.uid }}</span
+                    >
                   </a>
                 </td>
                 <td>
@@ -159,7 +401,7 @@
                 </td>
                 <td class="tabular-nums">{{ fila.serie }}</td>
                 <td>
-                  <span class="block">{{ fila.cliente }}</span>
+                  <span class="block font-semibold">{{ fila.cliente }}</span>
                   <!-- El area enlaza a su ficha: ahi se da de baja un equipo o se registra otro. -->
                   <a
                     class="block text-sm text-neutral-700 underline"
@@ -170,9 +412,9 @@
                 </td>
                 <td class="whitespace-nowrap tabular-nums">
                   <!--
-                El historial de reportes —borradores y retirados incluidos— se entra desde la fecha:
-                es lo que hay detras del ultimo servicio.
-              -->
+                    El historial de reportes —borradores y retirados incluidos— se entra desde la fecha:
+                    es lo que hay detras del ultimo servicio.
+                  -->
                   <a class="underline" [routerLink]="['/equipos', fila.id, 'historial']">
                     {{ fila.ultimoServicio }}
                   </a>
@@ -202,7 +444,7 @@
       queda para el teclado y el lector de pantalla, y dice cuántas trae.
     -->
     <div
-      class="flex flex-wrap items-center gap-2 border border-t-0 border-neutral-300 bg-white px-2 py-1.5 text-sm"
+      class="flex flex-wrap items-center gap-2 border-neutral-300 px-2 py-1.5 text-sm md:border md:border-t-0 md:bg-white"
     >
       <span class="tabular-nums text-neutral-800" aria-live="polite" data-pintadas>{{
         rango()
@@ -225,4 +467,8 @@
       }
     </div>
   </div>
+}
+
+@if (registrando()) {
+  <app-ventana-registrar-equipo (cerrar)="cerrarRegistro()" (registrado)="cerrarRegistro()" />
 }

@@ -97,7 +97,11 @@ describe('Listado de equipos', () => {
     http = TestBed.inject(HttpTestingController);
   }
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    // Los recuentos de los recuadros que nadie respondió: no son lo que se prueba aquí.
+    http.match(delRecuento).forEach((peticion) => peticion.flush(pagina([], 0)));
+    http.verify();
+  });
 
   const raiz = () => fixture.nativeElement as HTMLElement;
   const texto = () => raiz().textContent?.replace(/\s+/g, ' ') ?? '';
@@ -109,7 +113,11 @@ describe('Listado de equipos', () => {
       (b) => b.textContent?.trim() === etiqueta,
     ) as HTMLButtonElement;
 
-  const delResumen = (peticion: { url: string }) => peticion.url === URL_RESUMEN;
+  /** El listado, y no los recuentos de los recuadros, que piden lo mismo con tamaño 1. */
+  const delResumen = (peticion: { url: string; params: { get(clave: string): string | null } }) =>
+    peticion.url === URL_RESUMEN && peticion.params.get('tamano') !== '1';
+  const delRecuento = (peticion: { url: string; params: { get(clave: string): string | null } }) =>
+    peticion.url === URL_RESUMEN && peticion.params.get('tamano') === '1';
 
   /** Responde la consulta del listado que este pendiente y devuelve sus parametros. */
   async function responderResumen(cuerpo: object = pagina()): Promise<Record<string, string>> {
@@ -153,6 +161,14 @@ describe('Listado de equipos', () => {
     boton(etiqueta).click();
     await asentar(fixture);
   }
+
+  /** Pulsa lo que casa con el selector: los recuadros llevan su número dentro, y el texto no basta. */
+  async function tocar(selector: string): Promise<void> {
+    raiz().querySelector<HTMLElement>(selector)!.click();
+    await asentar(fixture);
+  }
+
+  const FUERA = '[data-estado="FUERA_DE_SERVICIO"]';
 
   describe('Lo que pinta', () => {
     beforeEach(() => montar());
@@ -265,15 +281,15 @@ describe('Listado de equipos', () => {
 
     it('«Fuera de servicio» filtra por el resultado del último servicio y se marca pulsado', async () => {
       await abrir();
-      await pulsar('Fuera de servicio');
+      await tocar(FUERA);
 
       expect((await responderResumen())['resultado']).toBe('FUERA_DE_SERVICIO');
-      expect(boton('Fuera de servicio').getAttribute('aria-pressed')).toBe('true');
+      expect(raiz().querySelector(FUERA)!.getAttribute('aria-pressed')).toBe('true');
     });
 
     it('«Dados de baja» pide los dados de baja, y el recuento lo dice', async () => {
       await abrir();
-      await pulsar('Dados de baja');
+      await tocar('[data-de-baja]');
 
       expect((await responderResumen(pagina([FILAS[0]], 1)))['dadosDeBaja']).toBe('true');
       expect(texto()).toContain('1 equipo dado de baja con estos filtros');
@@ -281,7 +297,7 @@ describe('Listado de equipos', () => {
 
     it('sin resultados con filtros, ofrece quitarlos y quitarlos vuelve a pedir sin ellos', async () => {
       await abrir();
-      await pulsar('Fuera de servicio');
+      await tocar(FUERA);
       await responderResumen(pagina([]));
 
       expect(texto()).toContain('Ningún equipo cumple estos filtros');
@@ -305,7 +321,7 @@ describe('Listado de equipos', () => {
         (o) => o.textContent?.trim(),
       );
       expect(opciones).toEqual([
-        'Cliente: todos',
+        'Todos los clientes',
         'Árbol de la Vida IPS',
         'clínica Modelia',
         'Hospital Central',
@@ -328,7 +344,7 @@ describe('Listado de equipos', () => {
         (o) => o.textContent?.trim(),
       );
       expect(opciones).toEqual([
-        'Tipo: todos',
+        'Todos los tipos',
         'autoclave',
         'Báscula',
         'Electrocardiógrafo',
@@ -406,12 +422,107 @@ describe('Listado de equipos', () => {
       await responderResumen(pagina(tanda(15), 40, 1));
       expect(filas()).toHaveLength(30);
 
-      await pulsar('Fuera de servicio');
+      await tocar(FUERA);
       const parametros = await responderResumen(pagina(tanda(100), 20));
 
       expect(parametros['pagina']).toBe('0');
       expect(filas()).toHaveLength(15);
       expect(pintadas()).toBe('15 de 20');
+    });
+  });
+
+  describe('Los recuadros y el panel de filtros (2026-12-06)', () => {
+    beforeEach(() => montar());
+
+    const numero = (estado: string) =>
+      raiz().querySelector(`[data-estado="${estado}"]`)?.textContent?.replace(/\s+/g, ' ').trim();
+
+    it('cada estado dice cuántos hay, pedido con tamaño 1 y los mismos filtros; «Todos» es el total del listado', async () => {
+      await abrir(pagina(FILAS, 312));
+      const recuentos = http.match(delRecuento);
+      expect(recuentos.map((p) => p.request.params.get('resultado')).sort()).toEqual([
+        'FUERA_DE_SERVICIO',
+        'OPERATIVO',
+        'OPERATIVO_CON_RESTRICCIONES',
+      ]);
+      const totales: Record<string, number> = {
+        OPERATIVO: 280,
+        OPERATIVO_CON_RESTRICCIONES: 9,
+        FUERA_DE_SERVICIO: 4,
+      };
+      recuentos.forEach((p) => p.flush(pagina([], totales[p.request.params.get('resultado')!])));
+      await asentar(fixture);
+
+      expect(numero('TODOS')).toBe('Todos 312');
+      expect(numero('OPERATIVO')).toBe('Operativos 280');
+      expect(numero('OPERATIVO_CON_RESTRICCIONES')).toBe('Con restricciones 9');
+      expect(numero('FUERA_DE_SERVICIO')).toBe('Fuera de servicio 4');
+      expect(raiz().querySelector('[data-estado="TODOS"]')!.getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('solo al filtrar por estado pide «Todos» aparte, sin el resultado', async () => {
+      await abrir();
+      expect(http.match(delRecuento)).toHaveLength(3);
+
+      await tocar(FUERA);
+      await responderResumen();
+      const todos = http.match(delRecuento).filter((p) => !p.request.params.has('resultado'));
+      expect(todos).toHaveLength(1);
+      todos[0].flush(pagina([], 50));
+      await asentar(fixture);
+
+      expect(numero('TODOS')).toBe('Todos 50');
+    });
+
+    it('el botón «Filtros» abre el panel y, pulsado otra vez, lo cierra', async () => {
+      await abrir();
+      const filtros = raiz().querySelector<HTMLButtonElement>('[data-filtros]')!;
+      const panel = () => raiz().querySelector('#panel-filtros')!;
+      expect(filtros.getAttribute('aria-expanded')).toBe('false');
+      expect(panel().classList).toContain('hidden');
+
+      await tocar('[data-filtros]');
+      expect(filtros.getAttribute('aria-expanded')).toBe('true');
+      expect(panel().classList).not.toContain('hidden');
+
+      await tocar('[data-filtros]');
+      expect(filtros.getAttribute('aria-expanded')).toBe('false');
+      expect(panel().classList).toContain('hidden');
+    });
+
+    it('lo puesto sale en fichas, cuenta en el botón y la equis de una ficha quita solo ese filtro', async () => {
+      await abrir();
+      await elegir('filtroCliente', 'c2');
+      await responderResumen();
+      await tocar('[data-de-baja]');
+      await responderResumen();
+
+      const fichas = [...raiz().querySelectorAll('[data-ficha]')].map((f) => f.textContent?.trim());
+      expect(fichas).toEqual(['Cliente: Hospital San Rafael', 'Equipos: de baja']);
+      expect(raiz().querySelector('[data-filtros]')!.getAttribute('aria-label')).toBe(
+        'Filtros: 2 puestos',
+      );
+
+      await tocar('[data-ficha="cliente"]');
+      const parametros = await responderResumen();
+      expect(parametros['idCliente']).toBeUndefined();
+      expect(parametros['dadosDeBaja']).toBe('true');
+    });
+
+    it('sin nada puesto, no hay fichas a la vista ni número en el botón', async () => {
+      await abrir();
+
+      expect(raiz().querySelector('[data-ficha]')).toBeNull();
+      expect(raiz().querySelector('[data-filtros]')!.getAttribute('aria-label')).toBe('Filtros');
+    });
+
+    it('en un teléfono, una tarjeta por equipo que lleva a su hoja de vida, con el UUID destacado', async () => {
+      await abrir();
+      const tarjeta = raiz().querySelector('[data-tarjeta="ec1"]')!;
+
+      expect(tarjeta.getAttribute('href')).toBe('/equipos/ec1/hoja-de-vida');
+      expect(tarjeta.textContent).toContain('0001');
+      expect(tarjeta.textContent).toContain('Serie WB1240337');
     });
   });
 
@@ -423,11 +534,26 @@ describe('Listado de equipos', () => {
       expect(texto()).not.toContain('Registrar equipo');
     });
 
-    it('con equipment.assign enlaza al alta', async () => {
+    it('con equipment.assign abre el alta en una ventana, y cerrarla devuelve el foco (2026-12-06)', async () => {
       montar();
       await abrir();
+      const registrar = raiz().querySelector<HTMLButtonElement>('[data-registrar-equipo]')!;
+      registrar.focus();
+      registrar.click();
+      await asentar(fixture);
 
-      expect(raiz().querySelector('a[href="/equipos/nuevo"]')).not.toBeNull();
+      const ventana = raiz().querySelector('[role="dialog"]')!;
+      expect(ventana.getAttribute('aria-modal')).toBe('true');
+      expect(ventana.textContent).toContain('Registrar equipo');
+      // El formulario es el de la página: el área se elige en él.
+      expect(ventana.querySelector('#idAreaElegida')).not.toBeNull();
+
+      ventana.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await asentar(fixture);
+      expect(raiz().querySelector('[role="dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(registrar);
+      // Lo que el formulario pidió al abrirse —clientes y catálogo— no es lo que se prueba aquí.
+      http.match(() => true).forEach((peticion) => peticion.flush([]));
     });
   });
 });
