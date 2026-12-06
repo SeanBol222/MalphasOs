@@ -64,7 +64,14 @@ public class UnaHojaDeVida {
     /** Con el reporte dado, para saber qué número imprime. */
     public UnaHojaDeVida con(UUID reporte, InterventionResult resultado, LocalDate fecha) {
         historial.add(new Intervention(ID, reporte, fecha.atTime(9, 0),
-                InterventionType.PREVENTIVO, resultado, "Limpieza y verificación eléctrica", "Ada Lovelace"));
+                InterventionType.PREVENTIVO, resultado, "Limpieza y verificación eléctrica", "Ada Lovelace", null));
+        return this;
+    }
+
+    /** Con el tipo de servicio y la periodicidad de su orden, para el próximo servicio. */
+    public UnaHojaDeVida con(InterventionType tipo, String periodicidad, LocalDate fecha) {
+        historial.add(new Intervention(ID, UUID.randomUUID(), fecha.atTime(9, 0), tipo, InterventionResult.OPERATIVO,
+                "Limpieza y verificación eléctrica", "Ada Lovelace", periodicidad));
         return this;
     }
 

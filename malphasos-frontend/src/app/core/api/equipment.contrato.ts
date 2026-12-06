@@ -1400,6 +1400,11 @@ export interface components {
             fabricante?: components["schemas"]["LifeSheetFabricante"];
             /** @description Que unidad es y de quien */
             identificacion?: components["schemas"]["LifeSheetIdentificacion"];
+            /**
+             * Format: date
+             * @description El ultimo preventivo mas la periodicidad de su orden; nulo si nunca tuvo uno o su orden no tenia periodicidad
+             */
+            proximoServicio?: string;
             /** @description Historial de intervenciones, de la mas reciente a la mas antigua */
             servicioTecnico?: components["schemas"]["HistoryLineResponse"][];
             /** @description Que es el equipo: tipo, marca y modelo */

@@ -731,7 +731,7 @@ dejaron fuera de la pantalla hasta tenerlas, con la anotación de que hay que ha
 | Pendiente | Qué hace falta |
 |---|---|
 | ~~**Rango** y **resolución** en «Características técnicas»~~ | **Hecho el 2026-12-05** con `V67`: uno por modelo, en su ficha técnica, decidido por el usuario |
-| **Próximo servicio** en «Estado del equipo» | **Decidido el 2026-12-05: el último preventivo más la periodicidad de su orden**, como el informe y el cronograma; sin preventivos con periodicidad, la raya |
+| **Próximo servicio** en «Estado del equipo» | **En la pestaña desde el 2026-12-05**, sin migración: el último preventivo más la periodicidad de su orden, con la regla del informe. **En el PDF todavía no**: el usuario decide si va también allí |
 | ~~**«Verificación metrológica»** como tipo de la historia adicional~~ | **Hecho el 2026-12-05** con `V66`, en `feat/life-sheet-backend-pending` |
 | ~~**El texto de «Otro»** en la historia adicional~~ | **Hecho el 2026-12-05** con `V66`: `n_otro_tipo`, obligatorio en las nuevas de tipo Otro |
 

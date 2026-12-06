@@ -3545,3 +3545,10 @@ Segundo pendiente de backend de la hoja de vida, con `V67`: `t_rango` y `t_resol
 equipo patrón de `V29`, de la ficha técnica a la hoja de vida y la carga. Queda el próximo servicio. Tocadas
 [[decisiones-tecnicas-malphasos]], [[hoja-de-ruta-producto]] y [[esquema-bd-malphasos]], y la lista de migraciones
 de `CONVENCIONES.md`.
+
+## [2026-12-05] ingest | El próximo servicio, en la pestaña de la hoja de vida
+
+Sin migración: cada línea del historial lee la periodicidad de la orden del documento congelado del reporte,
+y la hoja de vida calcula el próximo desde su último preventivo. La regla del informe se mudó a `equipment`
+(`ServiceInterval`) para que los dos digan lo mismo. Solo la pestaña; el PDF, pendiente de decidir. Tocadas
+[[decisiones-tecnicas-malphasos]] y [[hoja-de-ruta-producto]].

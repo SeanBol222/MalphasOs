@@ -25,7 +25,8 @@ import { VisorPdf } from '../../../shared/visor-pdf/visor-pdf';
   imports: [RouterLink, VisorPdf],
   template: `
     <div class="flex flex-wrap items-center gap-2">
-      <h2 class="titulo-seccion">Hoja de vida</h2>
+      <!-- Más grande que un título de sección: 2 rem (2026-12-05, pedido por el usuario). -->
+      <h2 class="titulo-seccion text-[2rem]">Hoja de vida</h2>
       @if (pdf.data(); as hoja) {
         <a
           class="boton-primario ml-auto flex min-h-tactil items-center"

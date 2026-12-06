@@ -138,6 +138,7 @@ public class LifeSheetRestAdapter {
                         hoja.fabricante().nombre(), hoja.fabricante().pais()),
                 // Lo de los reportes y lo de otras empresas, junto y por fecha (V61).
                 hoja.historial().stream().map(HistoryLineResponse::from).toList(),
+                hoja.proximoServicio(),
                 serviceCompanyServicePort.find()
                         .map(empresa -> toResponse(empresa, serviceCompanyServicePort.cityName(empresa)))
                         .orElse(null));

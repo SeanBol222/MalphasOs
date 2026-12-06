@@ -69,6 +69,7 @@ public class ServiceHistoryAdapter implements ServiceHistoryPort {
                 InterventionType.valueOf(reporte.getDocumento().orden().tipoServicio()),
                 InterventionResult.valueOf(reporte.getResultado().name()),
                 reporte.descripcionDelServicio(),
-                reporte.getDocumento().ingeniero());
+                reporte.getDocumento().ingeniero(),
+                reporte.getDocumento().orden().periodicidad());
     }
 }

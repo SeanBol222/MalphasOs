@@ -1,5 +1,6 @@
 package com.malphasos.malphasos.report.application.services.serviceReport.sheet;
 
+import com.malphasos.malphasos.equipment.domain.intervention.ServiceInterval;
 import static com.malphasos.malphasos.report.application.services.serviceReport.sheet.SheetFormat.SIN_DATO;
 import static com.malphasos.malphasos.report.application.services.serviceReport.sheet.SheetFormat.conSigno;
 import static com.malphasos.malphasos.report.application.services.serviceReport.sheet.SheetFormat.fechaCorta;
@@ -63,8 +64,8 @@ public final class ReportSheetComposer {
             ServiceResult.OPERATIVO_CON_RESTRICCIONES, "Apto para el servicio",
             ServiceResult.FUERA_DE_SERVICIO, "No apto para el servicio");
 
-    static final Map<String, Integer> MESES = Map.of(
-            "MENSUAL", 1, "TRIMESTRAL", 3, "SEMESTRAL", 6, "ANUAL", 12);
+    /** Desde el 2026-12-05 la regla es de equipment, para que la hoja de vida diga lo mismo. */
+    static final Map<String, Integer> MESES = ServiceInterval.MESES;
 
     private static final Map<String, String> RIESGO = Map.of(
             "I", "Clase I", "IIA", "Clase IIa", "IIB", "Clase IIb", "III", "Clase III");
@@ -150,9 +151,7 @@ public final class ReportSheetComposer {
      * {@link LocalDate#plusMonths}.
      */
     static LocalDate proximoServicio(LocalDate fecha, String periodicidad) {
-        Integer meses = periodicidad == null ? null : MESES.get(periodicidad);
-
-        return fecha == null || meses == null ? null : fecha.plusMonths(meses);
+        return ServiceInterval.next(fecha, periodicidad);
     }
 
     /**

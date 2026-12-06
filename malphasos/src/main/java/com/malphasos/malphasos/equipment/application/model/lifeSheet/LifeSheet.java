@@ -2,8 +2,10 @@ package com.malphasos.malphasos.equipment.application.model.lifeSheet;
 
 import com.malphasos.malphasos.equipment.domain.externalIntervention.ExternalIntervention;
 import com.malphasos.malphasos.equipment.domain.intervention.Intervention;
+import com.malphasos.malphasos.equipment.domain.intervention.InterventionType;
 import com.malphasos.malphasos.equipment.domain.model.TechnicalSheet;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -40,6 +42,20 @@ public record LifeSheet(
     public LifeSheet(
             Identificacion identificacion, Tecnica tecnica, Fabricante fabricante, List<Intervention> servicioTecnico) {
         this(identificacion, tecnica, fabricante, servicioTecnico, List.of());
+    }
+
+    /**
+     * Cuándo toca el próximo mantenimiento (2026-12-05, decidido por el usuario): el último preventivo más la
+     * periodicidad de su orden, con la misma regla que el informe. Solo cuentan los de MalphasOS: lo que hizo
+     * otra empresa no tiene orden ni periodicidad. Nulo si nunca tuvo un preventivo, o si la orden del último
+     * no tenía periodicidad.
+     */
+    public LocalDate proximoServicio() {
+        return servicioTecnico.stream()
+                .filter(intervencion -> intervencion.tipoServicio() == InterventionType.PREVENTIVO)
+                .max(Comparator.comparing(Intervention::fechaServicio))
+                .map(Intervention::proximoServicio)
+                .orElse(null);
     }
 
     /**
