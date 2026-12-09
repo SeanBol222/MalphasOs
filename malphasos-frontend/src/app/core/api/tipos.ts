@@ -82,6 +82,12 @@ export type FilaDeResumenDeTipos = equipos['schemas']['EquipmentTypeOverviewRow'
 export interface ConsultaDeTipos {
   readonly q?: string;
   readonly orden: 'asc' | 'desc';
+  /** Los cuatro de abajo, desde el 2026-12-06: el panel de filtros del catálogo. */
+  readonly tecnologia?: string;
+  readonly conVerificacion?: boolean;
+  readonly conProtocolo?: boolean;
+  /** true, solo los retirados; false, solo los activos; sin él, los dos. */
+  readonly retirados?: boolean;
   readonly tamano: number;
 }
 
@@ -89,13 +95,32 @@ export interface ConsultaDeTipos {
 export type ResumenDeEquiposDelCatalogo = equipos['schemas']['CatalogEquipmentOverviewResponse'];
 export type FilaDeResumenDeEquiposDelCatalogo = equipos['schemas']['CatalogEquipmentOverviewRow'];
 /** Lo que se le pide: lo mismo que al de tipos, qué buscar, en qué sentido y de cuántos en cuántos. */
-export type ConsultaDeEquiposDelCatalogo = ConsultaDeTipos;
+export interface ConsultaDeEquiposDelCatalogo {
+  readonly q?: string;
+  readonly orden: 'asc' | 'desc';
+  /** Los de abajo, desde el 2026-12-06: el panel de filtros del catálogo. */
+  readonly idTipo?: string;
+  readonly idMarca?: string;
+  /** true, solo los retirados; false, solo los activos; sin él, los dos. */
+  readonly retirados?: boolean;
+  readonly tamano: number;
+}
 
 /** Una página del listado de modelos, con su tipo, su marca y su fabricante por nombre (2026-12-04). */
 export type ResumenDeModelos = equipos['schemas']['CatalogModelOverviewResponse'];
 export type FilaDeResumenDeModelos = equipos['schemas']['CatalogModelOverviewRow'];
-/** Lo que se le pide: lo mismo que al de tipos, qué buscar, en qué sentido y de cuántos en cuántos. */
-export type ConsultaDeModelos = ConsultaDeTipos;
+/** Lo que se le pide: qué buscar, en qué sentido, de cuántos en cuántos y, desde el 2026-12-06, sus filtros. */
+export interface ConsultaDeModelos {
+  readonly q?: string;
+  readonly orden: 'asc' | 'desc';
+  readonly idTipo?: string;
+  readonly idMarca?: string;
+  readonly idFabricante?: string;
+  readonly conInvima?: boolean;
+  /** true, solo los retirados; false, solo los activos; sin él, los dos. */
+  readonly retirados?: boolean;
+  readonly tamano: number;
+}
 
 /** Cuántas piezas vigentes tiene el catálogo, para sus pestañas (2026-12-04). */
 export type ConteosDelCatalogo = equipos['schemas']['CatalogCountsResponse'];

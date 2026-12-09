@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ACTIVOS_O_RETIRADOS, Segmentos } from './segmentos';
+import { VentanaDeAlta } from './ventana-de-alta';
 import { debounceTime, distinctUntilChanged, map } from 'rxjs';
 import { CatalogoApi } from '../catalogo-api';
 import { CabeceraDePieza } from './cabecera-de-pieza';
@@ -29,7 +31,7 @@ export const ESPERA_DEL_BUSCADOR_MS = 300;
  * tipos y marcas: los 247 tipos enteros, con su ficha técnica, para quedarse con el nombre. <b>Desde el
  * 2026-12-04 los nombres los pone el servidor</b> —{@code GET /equipments/overview}—, que además busca,
  * ordena y pagina, y la lista se recorre bajando, de {@link TAMANO_DE_TANDA} en {@link TAMANO_DE_TANDA}.
- * Los tipos y las marcas se piden solo al abrir «Nuevo equipo», que los necesita para sus buscadores.
+ * Los tipos y las marcas se piden solo al abrir «Nueva combinación», que los necesita para sus buscadores.
  */
 /** Una copia de las opciones en orden alfabetico, en castellano. */
 function alfabetico(opciones: readonly Opcion[]): readonly Opcion[] {
@@ -38,7 +40,16 @@ function alfabetico(opciones: readonly Opcion[]): readonly Opcion[] {
 
 @Component({
   selector: 'app-equipos-de-catalogo',
-  imports: [ReactiveFormsModule, CabeceraDePieza, ColumnaOrdenable, OrdenMovil, Buscador, AlLlegar],
+  imports: [
+    ReactiveFormsModule,
+    CabeceraDePieza,
+    ColumnaOrdenable,
+    OrdenMovil,
+    Buscador,
+    AlLlegar,
+    Segmentos,
+    VentanaDeAlta,
+  ],
   templateUrl: './equipos.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -48,8 +59,55 @@ export class EquiposDeCatalogo {
 
   /** El alta abierta: solo entonces se piden los tipos y las marcas para sus buscadores. */
   protected readonly abierto = signal(false);
-  protected readonly tipos = this.api.listarTipos(this.abierto);
-  protected readonly marcas = this.api.listarMarcas(this.abierto);
+  /** Se abrió el panel de filtros alguna vez: sus buscadores necesitan las mismas listas (2026-12-06). */
+  protected readonly panelUsado = signal(false);
+  private readonly conListas = computed(() => this.abierto() || this.panelUsado());
+  protected readonly tipos = this.api.listarTipos(this.conListas);
+  protected readonly marcas = this.api.listarMarcas(this.conListas);
+
+  /** Los filtros del panel (2026-12-06): tipo y marca con buscadores, y activos o retirados. */
+  protected readonly filtroTipo = new FormControl('', { nonNullable: true });
+  protected readonly filtroMarca = new FormControl('', { nonNullable: true });
+  private readonly idTipoFiltrado = toSignal(this.filtroTipo.valueChanges, { initialValue: '' });
+  private readonly idMarcaFiltrada = toSignal(this.filtroMarca.valueChanges, { initialValue: '' });
+  protected readonly retirados = signal(false);
+  protected readonly ACTIVOS_O_RETIRADOS = ACTIVOS_O_RETIRADOS;
+
+  /** Lo que el panel tiene puesto, una ficha por filtro. */
+  protected readonly fichas = computed(() => {
+    const fichas: { clave: string; etiqueta: string }[] = [];
+    const nombre = (opciones: readonly Opcion[], id: string) =>
+      opciones.find((o) => o.id === id)?.etiqueta ?? '…';
+    if (this.idTipoFiltrado()) {
+      fichas.push({
+        clave: 'tipo',
+        etiqueta: `Tipo: ${nombre(this.opcionesDeTipo(), this.idTipoFiltrado())}`,
+      });
+    }
+    if (this.idMarcaFiltrada()) {
+      fichas.push({
+        clave: 'marca',
+        etiqueta: `Marca: ${nombre(this.opcionesDeMarca(), this.idMarcaFiltrada())}`,
+      });
+    }
+    if (this.retirados()) {
+      fichas.push({ clave: 'retirados', etiqueta: 'Combinaciones: retiradas' });
+    }
+
+    return fichas;
+  });
+
+  protected quitar(clave: string): void {
+    if (clave === 'tipo') this.filtroTipo.setValue('');
+    if (clave === 'marca') this.filtroMarca.setValue('');
+    if (clave === 'retirados') this.retirados.set(false);
+  }
+
+  protected quitarTodos(): void {
+    for (const clave of ['tipo', 'marca', 'retirados']) {
+      this.quitar(clave);
+    }
+  }
   protected readonly alta = this.api.crearEquipo();
   protected readonly baja = this.api.retirarEquipo();
 
@@ -93,6 +151,9 @@ export class EquiposDeCatalogo {
   private readonly consulta = computed<ConsultaDeEquiposDelCatalogo>(() => ({
     q: this.buscado() || undefined,
     orden: this.sentido(),
+    idTipo: this.idTipoFiltrado() || undefined,
+    idMarca: this.idMarcaFiltrada() || undefined,
+    retirados: this.retirados(),
     tamano: TAMANO_DE_TANDA,
   }));
 
@@ -121,7 +182,9 @@ export class EquiposDeCatalogo {
   protected readonly TAMANO_DE_TANDA = TAMANO_DE_TANDA;
 
   /** Sin buscar y sin ningún equipo: no es que la búsqueda no encuentre, es que no hay. */
-  protected readonly sinEquipos = computed(() => !this.buscado() && this.ultima()?.total === 0);
+  protected readonly sinEquipos = computed(
+    () => !this.buscado() && !this.fichas().length && this.ultima()?.total === 0,
+  );
 
   /**
    * La tanda siguiente, si queda alguna. El aviso de llegar al final puede repetirse antes de que la

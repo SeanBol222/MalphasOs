@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  signal,
+  viewChild,
+  input,
+  output,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -31,6 +40,13 @@ import { normalizar } from '../../../core/texto';
 })
 export class NuevoTipo {
   private readonly router = inject(Router);
+
+  /**
+   * En la ventana de la lista de tipos (2026-12-06, pedido por el usuario): sin título propio, y al
+   * terminar —creado o cancelado— avisa en vez de navegar.
+   */
+  readonly enVentana = input(false);
+  readonly terminado = output<void>();
 
   private readonly api = inject(CatalogoApi);
 
@@ -194,7 +210,11 @@ export class NuevoTipo {
         return;
       }
 
-      void this.router.navigate(['/catalogo']);
+      if (this.enVentana()) {
+        this.terminado.emit();
+      } else {
+        void this.router.navigate(['/catalogo']);
+      }
     } catch {
       // El alta del tipo fallo: lo dice su propio estado de error, y no hay nada mas que deshacer.
     } finally {

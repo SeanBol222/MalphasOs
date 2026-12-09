@@ -1,13 +1,12 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { Buscador } from '../../../shared/buscador/buscador';
+import { ACTIVOS_O_RETIRADOS, Segmentos, todosConSin } from './segmentos';
+import { tecnologiasAutorizadas } from './tecnologias';
+import { VentanaDeAlta } from './ventana-de-alta';
+import { NuevoTipo } from './nuevo-tipo';
+import { EditarTipo } from './editar-tipo';
 import { debounceTime, distinctUntilChanged, map } from 'rxjs';
 import { CatalogoApi } from '../catalogo-api';
 import { CabeceraDePieza } from './cabecera-de-pieza';
@@ -20,8 +19,8 @@ import {
   ModalidadDeVerificacion,
   TipoDeEquipo,
 } from '../../../core/api/tipos';
-import { ConfiguracionDeVerificacion, Verificacion } from './verificacion';
-import { VerificacionEnCurso } from './panel-de-verificacion';
+
+type VerificacionDeTipo = NonNullable<TipoDeEquipo['verificaciones']>[number];
 import { traducirError } from '../../../core/errores/traducir';
 import { AlLlegar } from '../../../shared/al-llegar/al-llegar';
 
@@ -55,7 +54,18 @@ export const ESPERA_DEL_BUSCADOR_MS = 300;
  */
 @Component({
   selector: 'app-tipos-de-equipo',
-  imports: [RouterLink, Verificacion, CabeceraDePieza, ColumnaOrdenable, OrdenMovil, AlLlegar],
+  imports: [
+    ReactiveFormsModule,
+    CabeceraDePieza,
+    ColumnaOrdenable,
+    OrdenMovil,
+    AlLlegar,
+    Buscador,
+    Segmentos,
+    VentanaDeAlta,
+    NuevoTipo,
+    EditarTipo,
+  ],
   templateUrl: './tipos.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -72,6 +82,67 @@ export class TiposDeEquipo {
 
   /** Lo escrito en la lupa de la cabecera. */
   protected readonly busqueda = signal('');
+
+  /** Las ventanas de alta y de edición (2026-12-06): el tipo que se edita, o nulo. */
+  protected readonly creando = signal(false);
+  protected readonly editando = signal<string | null>(null);
+
+  /**
+   * Los filtros del panel (2026-12-06, diseño aprobado por el usuario): la tecnología, si se verifica, si
+   * tiene protocolo y los activos o los retirados. Los aplica el servidor. Las tecnologías salen de los
+   * tipos registrados, que se piden al abrir el panel.
+   */
+  protected readonly panelUsado = signal(false);
+  private readonly todosLosTipos = this.api.listarTipos(this.panelUsado);
+  protected readonly opcionesDeTecnologia = computed(() =>
+    tecnologiasAutorizadas(this.todosLosTipos.data()),
+  );
+  protected readonly filtroTecnologia = new FormControl('', { nonNullable: true });
+  private readonly tecnologia = toSignal(this.filtroTecnologia.valueChanges, { initialValue: '' });
+  protected readonly conVerificacion = signal<boolean | null>(null);
+  protected readonly conProtocolo = signal<boolean | null>(null);
+  protected readonly retirados = signal(false);
+  protected readonly OPCIONES_DE_VERIFICACION = todosConSin('Con', 'Sin');
+  protected readonly OPCIONES_DE_PROTOCOLO = todosConSin('Con', 'Sin');
+  protected readonly ACTIVOS_O_RETIRADOS = ACTIVOS_O_RETIRADOS;
+
+  /** Lo que el panel tiene puesto, una ficha por filtro. */
+  protected readonly fichas = computed(() => {
+    const fichas: { clave: string; etiqueta: string }[] = [];
+    if (this.tecnologia()) {
+      fichas.push({ clave: 'tecnologia', etiqueta: `Tecnología: ${this.tecnologia()}` });
+    }
+    if (this.conVerificacion() !== null) {
+      fichas.push({
+        clave: 'verificacion',
+        etiqueta: this.conVerificacion() ? 'Con verificación' : 'Sin verificación',
+      });
+    }
+    if (this.conProtocolo() !== null) {
+      fichas.push({
+        clave: 'protocolo',
+        etiqueta: this.conProtocolo() ? 'Con protocolo' : 'Sin protocolo',
+      });
+    }
+    if (this.retirados()) {
+      fichas.push({ clave: 'retirados', etiqueta: 'Tipos: retirados' });
+    }
+
+    return fichas;
+  });
+
+  protected quitar(clave: string): void {
+    if (clave === 'tecnologia') this.filtroTecnologia.setValue('');
+    if (clave === 'verificacion') this.conVerificacion.set(null);
+    if (clave === 'protocolo') this.conProtocolo.set(null);
+    if (clave === 'retirados') this.retirados.set(false);
+  }
+
+  protected quitarTodos(): void {
+    for (const clave of ['tecnologia', 'verificacion', 'protocolo', 'retirados']) {
+      this.quitar(clave);
+    }
+  }
 
   /** Lo buscado, cuando se deja de escribir: una petición por palabra, no por tecla. */
   private readonly buscado = toSignal(
@@ -91,6 +162,10 @@ export class TiposDeEquipo {
   private readonly consulta = computed<ConsultaDeTipos>(() => ({
     q: this.buscado() || undefined,
     orden: this.sentido(),
+    tecnologia: this.tecnologia() || undefined,
+    conVerificacion: this.conVerificacion() ?? undefined,
+    conProtocolo: this.conProtocolo() ?? undefined,
+    retirados: this.retirados(),
     tamano: TAMANO_DE_TANDA,
   }));
 
@@ -100,9 +175,9 @@ export class TiposDeEquipo {
 
   /**
    * Las tandas traídas, una detrás de otra: cada tipo con lo que la tabla del rediseño (2026-10-11)
-   * dice de él además de su nombre —cuántos modelos vigentes tiene y su protocolo preventivo, cuántos
-   * pasos y cuál va primero—, contado en el servidor. Sin protocolo, el reporte preventivo se llena a
-   * mano.
+   * dice de él además de su nombre —cuántos modelos vigentes tiene y cuántos protocolos tiene su
+   * preventivo; el primero dejó de decirse el 2026-12-06—, contado en el servidor. Sin protocolo, el
+   * reporte preventivo se llena a mano.
    */
   protected readonly filas = computed(() =>
     (this.listado.data()?.pages ?? [])
@@ -112,7 +187,6 @@ export class TiposDeEquipo {
         tipo: fila.tipo!,
         modelos: fila.modelos ?? 0,
         pasos: fila.pasos ?? 0,
-        primero: fila.primerPaso ? `1. ${fila.primerPaso}` : '',
       })),
   );
   protected readonly total = computed(() => this.ultima()?.total ?? 0);
@@ -123,7 +197,9 @@ export class TiposDeEquipo {
   protected readonly TAMANO_DE_TANDA = TAMANO_DE_TANDA;
 
   /** Sin buscar y sin ningún tipo: no es que la búsqueda no encuentre, es que no hay tipos. */
-  protected readonly sinTipos = computed(() => !this.buscado() && this.ultima()?.total === 0);
+  protected readonly sinTipos = computed(
+    () => !this.buscado() && !this.fichas().length && this.ultima()?.total === 0,
+  );
 
   /**
    * La tanda siguiente, si queda alguna. El aviso de llegar al final puede repetirse antes de que la
@@ -135,98 +211,24 @@ export class TiposDeEquipo {
     }
   }
 
-  protected readonly baja = this.api.retirarTipo();
-
-  /**
-   * El tipo cuyo retiro se esta confirmando (2026-11-20, pedido por el usuario tras retirar uno por
-   * accidente): «Retirar» pregunta antes, y solo «Sí, retirar» lo hace. Ninguna pantalla lo devuelve.
-   */
-  protected readonly confirmandoRetiro = signal<string | null>(null);
-  protected readonly cambioDeVerificaciones = this.api.declararVerificaciones();
-
   protected readonly puedeEscribir = computed(() => this.sesion.puede('equipment.write'));
 
   protected readonly etiquetas = ETIQUETA_DE_MODALIDAD;
 
-  /** El tipo cuya verificacion se esta configurando, si hay alguno. */
-  protected readonly cambiando = signal<string | null>(null);
-
-  /** Lo que el bloque de verificacion tiene puesto ahora mismo. */
-  protected readonly configuracion = signal<ConfiguracionDeVerificacion>({
-    verificaciones: [],
-    valida: true,
-  });
-
-  /** Lo que ya estaba guardado, para que los paneles abran con ello puesto. */
-  protected readonly configuracionGuardada = signal<readonly VerificacionEnCurso[] | null>(null);
-
-  private readonly bloqueDeVerificacion = viewChild(Verificacion);
-
-  protected readonly hayError = computed(
-    () => this.listado.isError() || this.baja.isError() || this.cambioDeVerificaciones.isError(),
-  );
-  protected readonly mensajeDeError = computed(() =>
-    traducirError(this.listado.error() ?? this.baja.error() ?? this.cambioDeVerificaciones.error()),
-  );
+  protected readonly hayError = computed(() => this.listado.isError());
+  protected readonly mensajeDeError = computed(() => traducirError(this.listado.error()));
 
   protected etiquetaDeModalidad(modalidad: ModalidadDeVerificacion | undefined): string {
     return modalidad ? ETIQUETA_DE_MODALIDAD[modalidad] : 'Sin definir';
   }
 
   /**
-   * Lo que se verifica, resumido en una linea: «Temperatura (°C, ±0,5) · Humedad relativa (%HR)». La
-   * tolerancia solo aparece si se declaro.
+   * Una verificación en una línea: «Temperatura (°C, ±0,5)». La tolerancia solo aparece si se declaró.
+   * Desde el 2026-12-06 va una por verificación, con su modalidad debajo; antes se unían con « · ».
    */
-  protected resumenDeVerificaciones(tipo: TipoDeEquipo): string {
-    return (tipo.verificaciones ?? [])
-      .map((verificacion) =>
-        verificacion.tolerancia === undefined || verificacion.tolerancia === null
-          ? `${verificacion.magnitud} (${verificacion.unidad})`
-          : `${verificacion.magnitud} (${verificacion.unidad}, ±${verificacion.tolerancia.toLocaleString('es-CO')})`,
-      )
-      .join(' · ');
-  }
-
-  protected empezarACambiar(tipo: TipoDeEquipo): void {
-    // Los paneles abren con lo que el tipo ya tiene: reconfigurar no deberia empezar de cero.
-    //
-    // El contrato declara opcional cada campo de la respuesta -springdoc no marca nada como
-    // requerido-, asi que una verificacion incompleta se descarta en vez de afirmar que trae lo que
-    // no trae.
-    this.configuracionGuardada.set(
-      (tipo.verificaciones ?? [])
-        .filter((verificacion) => !!verificacion.magnitudId && !!verificacion.unidadId)
-        .map((verificacion) => ({
-          magnitudId: verificacion.magnitudId!,
-          unidadId: verificacion.unidadId!,
-          modalidad: verificacion.modalidad ?? null,
-          cantidadDatos: verificacion.cantidadDatos ?? null,
-          puntos: (verificacion.puntos ?? [])
-            .filter((punto) => punto.valor !== undefined)
-            .map((punto) => punto.valor!),
-          tolerancia: verificacion.tolerancia ?? null,
-          valida: true,
-        })),
-    );
-    this.cambiando.set(tipo.id!);
-  }
-
-  protected declararVerificaciones(id: string): void {
-    const configuracion = this.configuracion();
-
-    if (!configuracion.valida) {
-      this.bloqueDeVerificacion()?.marcarIntento();
-
-      return;
-    }
-
-    this.cambioDeVerificaciones.mutate(
-      { id, verificaciones: [...configuracion.verificaciones] },
-      { onSuccess: () => this.cambiando.set(null) },
-    );
-  }
-
-  protected retirar(id: string): void {
-    this.baja.mutate(id, { onSettled: () => this.confirmandoRetiro.set(null) });
+  protected resumenDe(verificacion: VerificacionDeTipo): string {
+    return verificacion.tolerancia === undefined || verificacion.tolerancia === null
+      ? `${verificacion.magnitud} (${verificacion.unidad})`
+      : `${verificacion.magnitud} (${verificacion.unidad}, ±${verificacion.tolerancia.toLocaleString('es-CO')})`;
   }
 }

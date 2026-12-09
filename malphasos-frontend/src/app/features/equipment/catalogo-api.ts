@@ -112,9 +112,8 @@ export class CatalogoApi {
    */
   resumenDeTipos(consulta: Signal<ConsultaDeTipos>) {
     return injectInfiniteQuery(() => {
-      const { q, orden, tamano } = consulta();
-      const filtros: Record<string, string | number> = { tamano, orden };
-      if (q) filtros['q'] = q;
+      const { orden, tamano, ...resto } = consulta();
+      const filtros: Record<string, string | number> = { tamano, orden, ...definidos(resto) };
 
       return {
         queryKey: [...CatalogoApi.clave('tipos'), 'resumen', filtros],
@@ -277,9 +276,8 @@ export class CatalogoApi {
    */
   resumenDeEquipos(consulta: Signal<ConsultaDeEquiposDelCatalogo>) {
     return injectInfiniteQuery(() => {
-      const { q, orden, tamano } = consulta();
-      const filtros: Record<string, string | number> = { tamano, orden };
-      if (q) filtros['q'] = q;
+      const { orden, tamano, ...resto } = consulta();
+      const filtros: Record<string, string | number> = { tamano, orden, ...definidos(resto) };
 
       return {
         queryKey: [...CatalogoApi.clave('equipos'), 'resumen', filtros],
@@ -323,9 +321,8 @@ export class CatalogoApi {
    */
   resumenDeModelos(consulta: Signal<ConsultaDeModelos>) {
     return injectInfiniteQuery(() => {
-      const { q, orden, tamano } = consulta();
-      const filtros: Record<string, string | number> = { tamano, orden };
-      if (q) filtros['q'] = q;
+      const { orden, tamano, ...resto } = consulta();
+      const filtros: Record<string, string | number> = { tamano, orden, ...definidos(resto) };
 
       return {
         queryKey: [...CatalogoApi.clave('modelos'), 'resumen', filtros],
@@ -539,4 +536,16 @@ export class CatalogoApi {
     // vieja. Solo se recargan las que esten abiertas, que casi nunca es ninguna.
     void this.queryClient.invalidateQueries({ queryKey: ['hoja-de-vida'] });
   }
+}
+
+/**
+ * Los filtros que llevan valor, como parámetros (2026-12-06): un texto vacío o un filtro sin poner no
+ * viajan, y un sí o un no van como «true» o «false», que es como los lee el servidor.
+ */
+function definidos(filtros: Record<string, string | boolean | undefined>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(filtros)
+      .filter(([, valor]) => valor !== undefined && valor !== '')
+      .map(([clave, valor]) => [clave, String(valor)]),
+  );
 }

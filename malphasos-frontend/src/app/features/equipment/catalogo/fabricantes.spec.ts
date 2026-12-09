@@ -299,4 +299,24 @@ describe('Fabricantes del catalogo', () => {
       desinstalarAlmacenamiento();
     }
   });
+
+  it('el país del panel deja solo los fabricantes de ese país (2026-12-06)', async () => {
+    await abrir([...FABRICANTES, { id: 'f2', nombre: 'Sin país', estadoActivo: true }]);
+    raiz().querySelector<HTMLButtonElement>('[data-filtros]')!.click();
+    await asentar(fixture);
+
+    const campo = raiz().querySelector<HTMLInputElement>('#filtroPaisDeFabricantes')!;
+    campo.value = 'Colombia';
+    campo.dispatchEvent(new Event('input'));
+    await asentar(fixture);
+    raiz()
+      .querySelector('#filtroPaisDeFabricantes-lista [role="option"]')!
+      .dispatchEvent(new MouseEvent('mousedown'));
+    await asentar(fixture);
+
+    expect(raiz().textContent).not.toContain('Sin país');
+    expect([...raiz().querySelectorAll('[data-ficha]')].map((f) => f.textContent?.trim())).toEqual([
+      'País: Colombia',
+    ]);
+  });
 });

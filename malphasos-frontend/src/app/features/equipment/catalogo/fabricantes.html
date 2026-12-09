@@ -4,10 +4,35 @@
     descripcion="Quién lo produce y en qué país."
     campo="filtroFabricantes"
     pista="Nombre o país"
-    [boton]="puedeEscribir() && !abierto() ? 'Nuevo fabricante' : null"
+    [boton]="puedeEscribir() ? 'Nuevo fabricante' : null"
     (busqueda)="busqueda.set($event)"
     (nuevo)="abrir()"
-  />
+    [conFiltros]="true"
+    [fichas]="fichas()"
+    (quitar)="quitar($event)"
+    (quitarTodos)="quitarTodos()"
+  >
+    <!-- Los filtros del panel (2026-12-06): se aplican aquí, sobre la lista entera.  -->
+    <div filtros class="min-w-0 flex-[1_1_12rem]">
+      <app-buscador
+        [formControl]="filtroPais"
+        campo="filtroPaisDeFabricantes"
+        etiqueta="País"
+        historial="pais"
+        marcador="Todos los países"
+        [opcional]="true"
+        [rotulo]="true"
+        [opciones]="opcionesDePais()"
+      />
+    </div>
+    <app-segmentos
+      filtros
+      etiqueta="Fabricantes"
+      [opciones]="ACTIVOS_O_RETIRADOS"
+      [valor]="retirados()"
+      (cambia)="retirados.set($event)"
+    />
+  </app-cabecera-de-pieza>
 
   @if (hayError()) {
     <div class="mt-1 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
@@ -16,48 +41,51 @@
   }
 
   @if (puedeEscribir() && abierto()) {
-    <div class="mt-2 border-l-2 border-ink bg-neutral-100 p-2">
-      <h3 class="font-bold">Nuevo fabricante</h3>
-      <form
-        class="mt-1 flex flex-wrap items-end gap-2"
-        [formGroup]="formulario"
-        (ngSubmit)="agregar()"
-      >
-        <div class="grow">
-          <label class="block font-semibold" for="fabricanteNuevo">
-            Nombre del fabricante <span class="text-accent-700" aria-hidden="true">*</span>
-          </label>
-          <input
-            id="fabricanteNuevo"
-            class="campo mt-1 min-h-tactil w-full"
-            formControlName="nombre"
-            maxlength="50"
-            aria-required="true"
-          />
-        </div>
-        <div class="grow">
-          <app-buscador
-            formControlName="idPais"
-            campo="paisFabricante"
-            etiqueta="País"
-            historial="pais"
-            [opciones]="opcionesDePais()"
-            [opcional]="true"
-          />
-        </div>
-        <button class="boton-primario min-h-tactil" type="submit" [disabled]="alta.isPending()">
-          Añadir
-        </button>
-        <button class="boton-secundario min-h-tactil" type="button" (click)="cancelar()">
-          Cancelar
-        </button>
-      </form>
-      @if (formulario.get('nombre')!.invalid && formulario.get('nombre')!.touched) {
-        <p class="mt-1 font-semibold text-accent-700">
-          El nombre es obligatorio y no pasa de 50 caracteres.
-        </p>
-      }
-    </div>
+    <!-- En una ventana desde el 2026-12-06, como las altas de las demás pantallas. -->
+    <app-ventana-de-alta [titulo]="'Nuevo fabricante'" [ancha]="false" (cerrar)="cancelar()">
+      <div class="mt-2 border-l-2 border-ink bg-neutral-100 p-2">
+        <h3 class="font-bold">Nuevo fabricante</h3>
+        <form
+          class="mt-1 flex flex-wrap items-end gap-2"
+          [formGroup]="formulario"
+          (ngSubmit)="agregar()"
+        >
+          <div class="grow">
+            <label class="block font-semibold" for="fabricanteNuevo">
+              Nombre del fabricante <span class="text-accent-700" aria-hidden="true">*</span>
+            </label>
+            <input
+              id="fabricanteNuevo"
+              class="campo mt-1 min-h-tactil w-full"
+              formControlName="nombre"
+              maxlength="50"
+              aria-required="true"
+            />
+          </div>
+          <div class="grow">
+            <app-buscador
+              formControlName="idPais"
+              campo="paisFabricante"
+              etiqueta="País"
+              historial="pais"
+              [opciones]="opcionesDePais()"
+              [opcional]="true"
+            />
+          </div>
+          <button class="boton-primario min-h-tactil" type="submit" [disabled]="alta.isPending()">
+            Añadir
+          </button>
+          <button class="boton-secundario min-h-tactil" type="button" (click)="cancelar()">
+            Cancelar
+          </button>
+        </form>
+        @if (formulario.get('nombre')!.invalid && formulario.get('nombre')!.touched) {
+          <p class="mt-1 font-semibold text-accent-700">
+            El nombre es obligatorio y no pasa de 50 caracteres.
+          </p>
+        }
+      </div>
+    </app-ventana-de-alta>
   }
 
   @if (fabricantes.isPending()) {
@@ -65,7 +93,10 @@
   } @else if (!fabricantes.data()?.length) {
     <p class="mt-2 text-neutral-700">Todavía no hay fabricantes registrados.</p>
   } @else if (!visibles().length) {
-    <p class="mt-2 text-neutral-700">Ningún fabricante coincide con «{{ busqueda() }}».</p>
+    <p class="mt-2 text-neutral-700">
+      Ningún fabricante coincide{{ busqueda() ? ' con «' + busqueda() + '»' : ''
+      }}{{ fichas().length ? (busqueda() ? ' y' : '') + ' con estos filtros' : '' }}.
+    </p>
   } @else {
     <!-- En un telefono la tabla se lee como tarjetas, y el orden y el contador van encima. -->
     <app-orden-movil

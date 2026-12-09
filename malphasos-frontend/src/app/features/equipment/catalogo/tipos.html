@@ -4,10 +4,50 @@
     descripcion="Qué es cada equipo y cómo se mantiene."
     campo="filtroTipos"
     pista="Nombre, tecnología o magnitud"
-    enlace="/catalogo/tipos/nuevo"
     [boton]="puedeEscribir() ? 'Nuevo tipo' : null"
+    [conFiltros]="true"
+    [fichas]="fichas()"
     (busqueda)="busqueda.set($event)"
-  />
+    (nuevo)="creando.set(true)"
+    (quitar)="quitar($event)"
+    (quitarTodos)="quitarTodos()"
+    (panel)="panelUsado.set(true)"
+  >
+    <!-- Los filtros del panel (2026-12-06): los aplica el servidor. -->
+    <div filtros class="min-w-0 flex-[1_1_14rem]">
+      <app-buscador
+        [formControl]="filtroTecnologia"
+        campo="filtroTecnologiaDeTipos"
+        etiqueta="Tecnología predominante"
+        historial="tecnologia"
+        marcador="Todas las tecnologías"
+        [opcional]="true"
+        [rotulo]="true"
+        [opciones]="opcionesDeTecnologia()"
+      />
+    </div>
+    <app-segmentos
+      filtros
+      etiqueta="Verificación"
+      [opciones]="OPCIONES_DE_VERIFICACION"
+      [valor]="conVerificacion()"
+      (cambia)="conVerificacion.set($event)"
+    />
+    <app-segmentos
+      filtros
+      etiqueta="Protocolo"
+      [opciones]="OPCIONES_DE_PROTOCOLO"
+      [valor]="conProtocolo()"
+      (cambia)="conProtocolo.set($event)"
+    />
+    <app-segmentos
+      filtros
+      etiqueta="Tipos"
+      [opciones]="ACTIVOS_O_RETIRADOS"
+      [valor]="retirados()"
+      (cambia)="retirados.set($event)"
+    />
+  </app-cabecera-de-pieza>
 
   @if (hayError()) {
     <div class="mt-1 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
@@ -20,7 +60,10 @@
   } @else if (sinTipos()) {
     <p class="mt-1 text-neutral-700">Todavía no hay tipos de equipo registrados.</p>
   } @else if (!filas().length) {
-    <p class="mt-2 text-neutral-700">Ningún tipo coincide con «{{ busqueda() }}».</p>
+    <p class="mt-2 text-neutral-700">
+      Ningún tipo coincide{{ busqueda() ? ' con «' + busqueda() + '»' : ''
+      }}{{ fichas().length ? (busqueda() ? ' y' : '') + ' con estos filtros' : '' }}.
+    </p>
   } @else {
     <!-- En un telefono la tabla se lee como tarjetas, y el orden y el contador van encima. -->
     <app-orden-movil
@@ -54,10 +97,7 @@
             ></th>
             <th scope="col">Verificación</th>
             <th scope="col">Protocolo preventivo</th>
-            <th scope="col" class="text-right">Modelos</th>
-            @if (puedeEscribir()) {
-              <th scope="col"><span class="sr-only">Acciones</span></th>
-            }
+            <th scope="col" class="text-center">Modelos</th>
           </tr>
         </thead>
         <tbody>
@@ -65,139 +105,64 @@
             @let tipo = fila.tipo;
             <tr [attr.data-tipo]="tipo.id">
               <td>
-                <span class="block" [class.font-bold]="tipo.estadoActivo">{{ tipo.nombre }}</span
-                >&ngsp;<span class="block text-sm text-neutral-700">
+                <!-- El nombre en rojo y, para quien escribe, abre su edición en una ventana (2026-12-06). -->
+                @if (puedeEscribir()) {
+                  <button
+                    type="button"
+                    class="block text-left font-extrabold text-accent-700 underline underline-offset-[3px]"
+                    data-nombre
+                    (click)="editando.set(tipo.id!)"
+                  >
+                    {{ tipo.nombre }}
+                  </button>
+                } @else {
+                  <span class="block" [class.font-bold]="tipo.estadoActivo">{{ tipo.nombre }}</span>
+                }
+                &ngsp;<span class="block text-sm text-neutral-700">
                   {{ tipo.tecnologiaPredominante }}{{ tipo.estadoActivo ? '' : ' · Retirado' }}
                 </span>
               </td>
               <!--
-                Se resume que se le mide y en que unidad, no «la» modalidad: un termohigrometro tiene dos,
-                y una sola etiqueta tendria que mentir sobre una de las dos.
+                Cada verificación con su modalidad debajo (2026-12-06, pedido por el usuario): un
+                termohigrometro tiene dos, y cada una dice la suya. Lo que se verifica, en rojo y en
+                negrita; «Sin verificación», en negro y sin negrita.
               -->
               <td data-etiqueta="Verificación">
-                {{
-                  tipo.verificaciones?.length ? resumenDeVerificaciones(tipo) : 'Sin verificación'
-                }}
+                <div class="flex flex-col gap-1">
+                  @for (verificacion of tipo.verificaciones ?? []; track $index) {
+                    <div data-verificacion>
+                      <span class="block font-extrabold text-accent-700">{{
+                        resumenDe(verificacion)
+                      }}</span
+                      >&ngsp;<span class="block text-sm text-neutral-700" data-modalidad>{{
+                        etiquetaDeModalidad(verificacion.modalidad)
+                      }}</span>
+                    </div>
+                  } @empty {
+                    <span>Sin verificación</span>
+                  }
+                </div>
               </td>
               <td data-etiqueta="Protocolo">
+                <!--
+                  Solo cuántos protocolos (2026-12-06, pedido por el usuario): el primero ya no se dice, y
+                  se llaman protocolos, como en el catálogo, y no pasos.
+                -->
                 @if (fila.pasos) {
                   <span class="block font-bold"
-                    >{{ fila.pasos }} {{ fila.pasos === 1 ? 'paso' : 'pasos' }}</span
-                  >&ngsp;<span class="block text-sm text-neutral-700">{{ fila.primero }}</span>
+                    >{{ fila.pasos }} {{ fila.pasos === 1 ? 'protocolo' : 'protocolos' }}</span
+                  >
                 } @else {
-                  <span class="block">Sin protocolo</span>&ngsp;<span
+                  <span class="block font-extrabold text-accent-700">Sin protocolo</span>&ngsp;<span
                     class="block text-sm text-neutral-700"
                     >Los preventivos se llenan con texto libre</span
                   >
                 }
               </td>
-              <td data-etiqueta="Modelos" class="text-right font-bold tabular-nums">
+              <td data-etiqueta="Modelos" class="text-center font-bold tabular-nums">
                 {{ fila.modelos }}
               </td>
-              @if (puedeEscribir()) {
-                <td data-acciones class="whitespace-nowrap text-right">
-                  <!--
-                    Mientras se confirma el retiro, la fila solo enseña la pregunta: con Editar,
-                    Verificación y Patrones al lado se comprimía (2026-11-20, pedido por el usuario).
-                  -->
-                  @if (confirmandoRetiro() !== tipo.id) {
-                    <a
-                      class="inline-flex min-h-tactil items-center px-1 font-bold underline"
-                      [routerLink]="['/catalogo/tipos', tipo.id, 'editar']"
-                      [attr.aria-label]="'Editar ' + tipo.nombre"
-                    >
-                      Editar
-                    </a>
-                    <button
-                      class="min-h-tactil px-1 font-bold underline"
-                      type="button"
-                      [attr.aria-label]="'Verificación de ' + tipo.nombre"
-                      (click)="empezarACambiar(tipo)"
-                    >
-                      Verificación
-                    </button>
-                    @if (tipo.estadoActivo && tipo.verificaciones?.length) {
-                      <a
-                        class="inline-flex min-h-tactil items-center px-1 font-bold underline"
-                        [routerLink]="['/catalogo/tipos', tipo.id, 'patrones']"
-                        [attr.aria-label]="'Patrones de ' + tipo.nombre"
-                      >
-                        Patrones
-                      </a>
-                    }
-                  }
-                  <!-- Retirar pregunta antes: ninguna pantalla devuelve un tipo retirado. -->
-                  @if (tipo.estadoActivo) {
-                    @if (confirmandoRetiro() === tipo.id) {
-                      <span class="font-semibold md:mr-2" role="alert"
-                        >¿Seguro que quiere retirar?</span
-                      >
-                      <button
-                        data-confirmar-retiro
-                        class="boton-primario min-h-tactil"
-                        type="button"
-                        [disabled]="baja.isPending()"
-                        (click)="retirar(tipo.id!)"
-                      >
-                        Retirar
-                      </button>
-                      <button
-                        class="min-h-tactil px-1 underline"
-                        type="button"
-                        (click)="confirmandoRetiro.set(null)"
-                      >
-                        Cancelar
-                      </button>
-                    } @else {
-                      <button
-                        class="min-h-tactil px-1 underline"
-                        type="button"
-                        [attr.aria-label]="'Retirar ' + tipo.nombre"
-                        (click)="confirmandoRetiro.set(tipo.id!)"
-                      >
-                        Retirar
-                      </button>
-                    }
-                  }
-                </td>
-              }
             </tr>
-
-            @if (cambiando() === tipo.id) {
-              <!--
-                El mismo bloque que el alta: cuantas verificaciones, y cada una con su magnitud, su unidad,
-                su modalidad, sus lecturas por punto y sus valores. Tenerlo en un solo componente es lo que
-                evita que las dos pantallas se desvien.
-              -->
-              <tr>
-                <td colspan="5" class="bg-neutral-100">
-                  <div class="border-l-2 border-ink p-2">
-                    <app-verificacion
-                      [inicial]="configuracionGuardada()"
-                      (cambio)="configuracion.set($event)"
-                    />
-
-                    <div class="flex flex-wrap gap-2">
-                      <button
-                        class="boton-primario min-h-tactil"
-                        type="button"
-                        [disabled]="cambioDeVerificaciones.isPending()"
-                        (click)="declararVerificaciones(tipo.id!)"
-                      >
-                        {{ cambioDeVerificaciones.isPending() ? 'Guardando…' : 'Guardar' }}
-                      </button>
-                      <button
-                        class="boton-secundario min-h-tactil"
-                        type="button"
-                        (click)="cambiando.set(null)"
-                      >
-                        Cancelar
-                      </button>
-                    </div>
-                  </div>
-                </td>
-              </tr>
-            }
           }
         </tbody>
       </table>
@@ -229,5 +194,61 @@
         </button>
       }
     </div>
+  }
+
+  <!--
+    El alta y la edición en una ventana sobre la lista (2026-12-06, pedido por el usuario), con el diseño de
+    «Nuevo modelo». Las páginas siguen existiendo en /catalogo/tipos/nuevo y /catalogo/tipos/:id/editar.
+  -->
+  @if (creando()) {
+    <app-ventana-de-alta titulo="Nuevo tipo de equipo" [ancha]="true" (cerrar)="creando.set(false)">
+      <app-nuevo-tipo
+        class="block min-h-full"
+        [enVentana]="true"
+        (terminado)="creando.set(false)"
+      />
+    </app-ventana-de-alta>
+  }
+  @if (editando(); as id) {
+    <app-ventana-de-alta
+      titulo="Editar tipo de equipo"
+      [ancha]="true"
+      (cerrar)="editando.set(null)"
+    >
+      <!-- «Retirar» junto a la equis (2026-12-06, diseño elegido): la pregunta la hace la edición, en su pie. -->
+      <div acciones class="flex items-center gap-1">
+        <button
+          type="button"
+          class="flex min-h-[2.5rem] items-center gap-0.5 border border-accent-700 px-1.5 text-sm font-bold"
+          [class]="
+            edicion.confirmandoRetiro() ? 'bg-accent-700 text-white' : 'bg-white text-accent-700'
+          "
+          [attr.aria-pressed]="edicion.confirmandoRetiro()"
+          data-retirar
+          (click)="edicion.pedirRetiro()"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+          </svg>
+          Retirar
+        </button>
+        <span class="h-[1.75rem] w-px bg-neutral-300" aria-hidden="true"></span>
+      </div>
+      <app-editar-tipo
+        #edicion
+        class="block min-h-full"
+        [id]="id"
+        [enVentana]="true"
+        (terminado)="editando.set(null)"
+      />
+    </app-ventana-de-alta>
   }
 </section>

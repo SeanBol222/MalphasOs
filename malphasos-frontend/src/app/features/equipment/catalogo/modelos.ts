@@ -7,13 +7,15 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, map } from 'rxjs';
 import { CatalogoApi } from '../catalogo-api';
 import { Sesion } from '../../../core/auth/sesion';
 import { traducirError } from '../../../core/errores/traducir';
 import { CabeceraDePieza } from './cabecera-de-pieza';
+import { ACTIVOS_O_RETIRADOS, Segmentos, todosConSin } from './segmentos';
+import { VentanaDeAlta } from './ventana-de-alta';
 import { OrdenMovil } from './orden-movil';
 import { Buscador, Opcion, opcionesDe } from '../../../shared/buscador/buscador';
 import { ColumnaOrdenable, Sentido, invertido } from './columna-ordenable';
@@ -56,6 +58,8 @@ export const ESPERA_DEL_BUSCADOR_MS = 300;
     Buscador,
     OrdenMovil,
     AlLlegar,
+    Segmentos,
+    VentanaDeAlta,
   ],
   templateUrl: './modelos.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -66,10 +70,89 @@ export class Modelos {
 
   /** El alta abierta: solo entonces se piden las cuatro listas que sus buscadores necesitan. */
   protected readonly abierto = signal(false);
+  /** Se abrió el panel de filtros alguna vez: sus buscadores necesitan las mismas listas (2026-12-06). */
+  protected readonly panelUsado = signal(false);
+  private readonly conListas = computed(() => this.abierto() || this.panelUsado());
   private readonly equipos = this.api.listarEquipos(this.abierto);
-  private readonly tipos = this.api.listarTipos(this.abierto);
-  private readonly marcas = this.api.listarMarcas(this.abierto);
-  protected readonly fabricantes = this.api.listarFabricantes(this.abierto);
+  private readonly tipos = this.api.listarTipos(this.conListas);
+  private readonly marcas = this.api.listarMarcas(this.conListas);
+  protected readonly fabricantes = this.api.listarFabricantes(this.conListas);
+
+  /**
+   * Los filtros del panel (2026-12-06, diseño aprobado por el usuario): tipo, marca y fabricante con
+   * buscadores, si tiene registro INVIMA y los activos o los retirados. Los aplica el servidor.
+   */
+  protected readonly filtroTipo = new FormControl('', { nonNullable: true });
+  protected readonly filtroMarca = new FormControl('', { nonNullable: true });
+  protected readonly filtroFabricante = new FormControl('', { nonNullable: true });
+  private readonly idTipoFiltrado = toSignal(this.filtroTipo.valueChanges, { initialValue: '' });
+  private readonly idMarcaFiltrada = toSignal(this.filtroMarca.valueChanges, { initialValue: '' });
+  private readonly idFabricanteFiltrado = toSignal(this.filtroFabricante.valueChanges, {
+    initialValue: '',
+  });
+  protected readonly conInvima = signal<boolean | null>(null);
+  protected readonly retirados = signal(false);
+  protected readonly OPCIONES_DE_INVIMA = todosConSin('Con registro', 'Sin registro');
+  protected readonly ACTIVOS_O_RETIRADOS = ACTIVOS_O_RETIRADOS;
+
+  /** Todas las marcas activas, para el filtro: el del alta las ordena según el tipo elegido. */
+  protected readonly opcionesDeTodasLasMarcas = computed(() =>
+    opcionesDe(
+      (this.marcas.data() ?? [])
+        .filter((m) => m.estadoActivo)
+        .sort((a, b) => (a.nombre ?? '').localeCompare(b.nombre ?? '', 'es')),
+    ),
+  );
+
+  /** Lo que el panel tiene puesto, una ficha por filtro. */
+  protected readonly fichas = computed(() => {
+    const fichas: { clave: string; etiqueta: string }[] = [];
+    const nombre = (opciones: readonly Opcion[], id: string) =>
+      opciones.find((o) => o.id === id)?.etiqueta ?? '…';
+    if (this.idTipoFiltrado()) {
+      fichas.push({
+        clave: 'tipo',
+        etiqueta: `Tipo: ${nombre(this.opcionesDeTipo(), this.idTipoFiltrado())}`,
+      });
+    }
+    if (this.idMarcaFiltrada()) {
+      fichas.push({
+        clave: 'marca',
+        etiqueta: `Marca: ${nombre(this.opcionesDeTodasLasMarcas(), this.idMarcaFiltrada())}`,
+      });
+    }
+    if (this.idFabricanteFiltrado()) {
+      fichas.push({
+        clave: 'fabricante',
+        etiqueta: `Fabricante: ${nombre(this.opcionesDeFabricante(), this.idFabricanteFiltrado())}`,
+      });
+    }
+    if (this.conInvima() !== null) {
+      fichas.push({
+        clave: 'invima',
+        etiqueta: this.conInvima() ? 'INVIMA: con registro' : 'INVIMA: sin registro',
+      });
+    }
+    if (this.retirados()) {
+      fichas.push({ clave: 'retirados', etiqueta: 'Modelos: retirados' });
+    }
+
+    return fichas;
+  });
+
+  protected quitar(clave: string): void {
+    if (clave === 'tipo') this.filtroTipo.setValue('');
+    if (clave === 'marca') this.filtroMarca.setValue('');
+    if (clave === 'fabricante') this.filtroFabricante.setValue('');
+    if (clave === 'invima') this.conInvima.set(null);
+    if (clave === 'retirados') this.retirados.set(false);
+  }
+
+  protected quitarTodos(): void {
+    for (const clave of ['tipo', 'marca', 'fabricante', 'invima', 'retirados']) {
+      this.quitar(clave);
+    }
+  }
 
   /**
    * Si llegaron las cuatro listas del alta. Hasta entonces no se crea: sin los equipos no se sabe si la
@@ -137,6 +220,11 @@ export class Modelos {
   private readonly consulta = computed<ConsultaDeModelos>(() => ({
     q: this.buscado() || undefined,
     orden: this.sentido(),
+    idTipo: this.idTipoFiltrado() || undefined,
+    idMarca: this.idMarcaFiltrada() || undefined,
+    idFabricante: this.idFabricanteFiltrado() || undefined,
+    conInvima: this.conInvima() ?? undefined,
+    retirados: this.retirados(),
     tamano: TAMANO_DE_TANDA,
   }));
 
@@ -167,7 +255,9 @@ export class Modelos {
   protected readonly TAMANO_DE_TANDA = TAMANO_DE_TANDA;
 
   /** Sin buscar y sin ningún modelo: no es que la búsqueda no encuentre, es que no hay. */
-  protected readonly sinModelos = computed(() => !this.buscado() && this.ultima()?.total === 0);
+  protected readonly sinModelos = computed(
+    () => !this.buscado() && !this.fichas().length && this.ultima()?.total === 0,
+  );
 
   /**
    * La tanda siguiente, si queda alguna. El aviso de llegar al final puede repetirse antes de que la

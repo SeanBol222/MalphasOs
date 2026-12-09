@@ -8,10 +8,23 @@
     descripcion="Los pasos de un preventivo."
     campo="filtroProtocolos"
     pista="Nombre o descripción"
-    [boton]="puedeEscribir() && !abierto() ? 'Nuevo protocolo' : null"
+    [boton]="puedeEscribir() ? 'Nuevo protocolo' : null"
     (busqueda)="busqueda.set($event)"
     (nuevo)="abrir()"
-  />
+    [conFiltros]="true"
+    [fichas]="fichas()"
+    (quitar)="quitar($event)"
+    (quitarTodos)="quitarTodos()"
+  >
+    <!-- Los filtros del panel (2026-12-06): se aplican aquí, sobre la lista entera.  -->
+    <app-segmentos
+      filtros
+      etiqueta="Protocolos"
+      [opciones]="ACTIVOS_O_RETIRADOS"
+      [valor]="retirados()"
+      (cambia)="retirados.set($event)"
+    />
+  </app-cabecera-de-pieza>
 
   @if (hayError()) {
     <div class="mt-1 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
@@ -20,69 +33,73 @@
   }
 
   @if (puedeEscribir() && abierto()) {
-    <section class="superficie mt-2 max-w-[720px]" aria-labelledby="protocolo-nuevo">
-      <h3 id="protocolo-nuevo" class="titulo-seccion">Protocolo nuevo</h3>
+    <!-- En una ventana desde el 2026-12-06, como las altas de las demás pantallas. -->
+    <app-ventana-de-alta [titulo]="'Nuevo protocolo'" [ancha]="false" (cerrar)="cancelar()">
+      <section class="superficie mt-2 max-w-[720px]" aria-labelledby="protocolo-nuevo">
+        <h3 id="protocolo-nuevo" class="titulo-seccion">Protocolo nuevo</h3>
 
-      <label class="mt-1.5 block font-semibold" for="protocoloNombre">
-        Nombre <span class="text-accent-700" aria-hidden="true">*</span>
-      </label>
-      <input
-        id="protocoloNombre"
-        class="campo mt-1 min-h-tactil w-full"
-        maxlength="120"
-        aria-required="true"
-        [formControl]="nuevo.controls.nombre"
-      />
+        <label class="mt-1.5 block font-semibold" for="protocoloNombre">
+          Nombre <span class="text-accent-700" aria-hidden="true">*</span>
+        </label>
+        <input
+          id="protocoloNombre"
+          class="campo mt-1 min-h-tactil w-full"
+          maxlength="120"
+          aria-required="true"
+          [formControl]="nuevo.controls.nombre"
+        />
 
-      @if (parecidos().length) {
-        <div class="mt-1.5 border-l-2 border-ink bg-neutral-100 p-1.5" role="status">
-          <p class="font-semibold">
-            @if (mismoNombre()) {
-              Ya existe «{{ mismoNombre()!.nombre }}». No hace falta crearlo otra vez.
-            } @else {
-              Ya existen protocolos parecidos:
-            }
+        @if (parecidos().length) {
+          <div class="mt-1.5 border-l-2 border-ink bg-neutral-100 p-1.5" role="status">
+            <p class="font-semibold">
+              @if (mismoNombre()) {
+                Ya existe «{{ mismoNombre()!.nombre }}». No hace falta crearlo otra vez.
+              } @else {
+                Ya existen protocolos parecidos:
+              }
+            </p>
+            <ul class="mt-0.5 list-disc pl-3">
+              @for (protocolo of parecidos(); track protocolo.id) {
+                <li>
+                  <span class="font-bold">{{ protocolo.nombre }}</span> —
+                  {{ protocolo.descripcion }}
+                </li>
+              }
+            </ul>
+          </div>
+        }
+
+        <label class="mt-1.5 block font-semibold" for="protocoloDescripcion">
+          Qué hay que hacer <span class="text-accent-700" aria-hidden="true">*</span>
+        </label>
+        <textarea
+          id="protocoloDescripcion"
+          class="campo mt-1 min-h-tactil w-full p-1"
+          rows="3"
+          maxlength="500"
+          aria-required="true"
+          [formControl]="nuevo.controls.descripcion"
+        ></textarea>
+
+        @if (nuevo.invalid && nuevo.touched) {
+          <p class="mt-1 font-semibold text-accent-700">
+            El nombre y lo que hay que hacer son obligatorios.
           </p>
-          <ul class="mt-0.5 list-disc pl-3">
-            @for (protocolo of parecidos(); track protocolo.id) {
-              <li>
-                <span class="font-bold">{{ protocolo.nombre }}</span> — {{ protocolo.descripcion }}
-              </li>
-            }
-          </ul>
-        </div>
-      }
+        }
 
-      <label class="mt-1.5 block font-semibold" for="protocoloDescripcion">
-        Qué hay que hacer <span class="text-accent-700" aria-hidden="true">*</span>
-      </label>
-      <textarea
-        id="protocoloDescripcion"
-        class="campo mt-1 min-h-tactil w-full p-1"
-        rows="3"
-        maxlength="500"
-        aria-required="true"
-        [formControl]="nuevo.controls.descripcion"
-      ></textarea>
-
-      @if (nuevo.invalid && nuevo.touched) {
-        <p class="mt-1 font-semibold text-accent-700">
-          El nombre y lo que hay que hacer son obligatorios.
-        </p>
-      }
-
-      <button
-        class="boton-primario mt-2 min-h-tactil"
-        type="button"
-        [disabled]="alta.isPending() || !!mismoNombre()"
-        (click)="crear()"
-      >
-        {{ alta.isPending() ? 'Creando…' : 'Crear protocolo' }}
-      </button>
-      <button class="boton-secundario mt-2 min-h-tactil" type="button" (click)="cancelar()">
-        Cancelar
-      </button>
-    </section>
+        <button
+          class="boton-primario mt-2 min-h-tactil"
+          type="button"
+          [disabled]="alta.isPending() || !!mismoNombre()"
+          (click)="crear()"
+        >
+          {{ alta.isPending() ? 'Creando…' : 'Crear protocolo' }}
+        </button>
+        <button class="boton-secundario mt-2 min-h-tactil" type="button" (click)="cancelar()">
+          Cancelar
+        </button>
+      </section>
+    </app-ventana-de-alta>
   }
 
   @if (protocolos.isPending()) {
@@ -93,7 +110,10 @@
       de equipo.
     </p>
   } @else if (!visibles().length) {
-    <p class="mt-2 text-neutral-700">Ningún protocolo coincide con «{{ busqueda() }}».</p>
+    <p class="mt-2 text-neutral-700">
+      Ningún protocolo coincide{{ busqueda() ? ' con «' + busqueda() + '»' : ''
+      }}{{ fichas().length ? (busqueda() ? ' y' : '') + ' con estos filtros' : '' }}.
+    </p>
   } @else {
     <!-- En un telefono la tabla se lee como tarjetas, y el orden y el contador van encima. -->
     <app-orden-movil

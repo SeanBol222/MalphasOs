@@ -71,6 +71,14 @@ describe('Equipos patrón', () => {
     await responderA(fixture, http, URL, PATRONES);
   }
 
+  /** La ventana de un patrón, que desde el 2026-12-06 se abre pulsando su nombre en la lista. */
+  async function abrirFicha(nombre: string): Promise<void> {
+    [...raiz().querySelectorAll<HTMLButtonElement>('[data-nombre]')]
+      .find((b) => b.textContent?.trim() === nombre)!
+      .click();
+    await asentar(fixture);
+  }
+
   /** El formulario de alta, que desde el 2026-11-20 se abre con «Nuevo patrón». */
   function abrirAlta(): void {
     boton('Nuevo patrón').click();
@@ -84,12 +92,13 @@ describe('Equipos patrón', () => {
     montar();
     await abrir();
 
-    expect(ids()).toEqual(['p4', 'p2', 'p3', 'p1']);
+    // Los activos; el retirado, p4, solo al pedirlo en el panel (2026-12-06).
+    expect(ids()).toEqual(['p2', 'p3', 'p1']);
 
     raiz().querySelector<HTMLButtonElement>('[data-ordenar]')!.click();
     await asentar(fixture);
 
-    expect(ids()).toEqual(['p1', 'p3', 'p2', 'p4']);
+    expect(ids()).toEqual(['p1', 'p3', 'p2']);
   });
 
   it('busca por nombre, marca, serie o certificado, sin tildes ni mayusculas', async () => {
@@ -109,32 +118,35 @@ describe('Equipos patrón', () => {
     expect(raiz().textContent).toContain('Ningún patrón coincide con «desfibrilador»');
   });
 
-  it('el formulario va en dos recuadros: el aparato a la izquierda, su calibración y los botones a la derecha', async () => {
+  it('el formulario va en bloques numerados: el dispositivo, su calibración y, plegado, lo que mide (2026-12-06)', async () => {
     montar();
     await abrir();
     abrirAlta();
     const aparato = raiz().querySelector('[data-columna="aparato"]')!;
     const calibracion = raiz().querySelector('[data-columna="calibracion"]')!;
 
-    for (const id of ['patronNombre', 'patronMarca', 'patronModelo', 'patronSerie', 'patronCodigo', 'patronRango', 'patronResolucion']) {
+    for (const id of ['patronNombre', 'patronSerie', 'patronMarca', 'patronModelo', 'patronCodigo']) {
       expect(aparato.querySelector(`#${id}`)).not.toBeNull();
     }
     for (const id of ['patronCertificado', 'patronEmpresa', 'patronCalibrado', 'patronVence']) {
       expect(calibracion.querySelector(`#${id}`)).not.toBeNull();
     }
-    const botones = [...calibracion.querySelectorAll('button')].map((b) => b.textContent?.trim());
-    expect(botones).toEqual(['Registrar patrón', 'Cancelar']);
-    // Dos recuadros separados, cada uno con su titulo del mismo tamano, y el del formulario dentro del
-    // de la izquierda, mas grande.
-    expect(aparato.classList).toContain('superficie');
-    expect(calibracion.classList).toContain('superficie');
-    expect(aparato.contains(calibracion)).toBe(false);
-    expect(aparato.querySelector('h4.titulo-seccion')?.textContent?.trim()).toBe('El dispositivo');
-    expect(calibracion.querySelector('h4.titulo-seccion')?.textContent?.trim()).toBe('Su calibración');
-    const titulo = raiz().querySelector('#patron-formulario')!;
-    expect(titulo.textContent?.trim()).toBe('Patrón nuevo');
-    expect(titulo.className).toContain('text-2xl');
-    expect(aparato.contains(titulo)).toBe(true);
+    // Rango y resolución, plegados: se ocultan sin quitarlos.
+    const mide = raiz().querySelector<HTMLButtonElement>('[data-seccion="mide"]')!;
+    expect(mide.getAttribute('aria-expanded')).toBe('false');
+    expect(raiz().querySelector<HTMLElement>('#seccionMide')!.hidden).toBe(true);
+    expect(raiz().querySelector('#seccionMide #patronRango')).not.toBeNull();
+    // Los botones, al pie, con la leyenda a su izquierda.
+    const pie = raiz().querySelector('[data-botones]')!;
+    expect([...pie.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual([
+      'Cancelar',
+      'Registrar patrón',
+    ]);
+    expect(pie.textContent).toContain('son obligatorios');
+    expect(raiz().querySelector('[role="dialog"] h2')?.textContent?.trim()).toBe('Nuevo patrón');
+    // En el alta no hay nada que retirar ni que renovar.
+    expect(raiz().querySelector('[data-retirar]')).toBeNull();
+    expect(raiz().querySelector('[data-renovar]')).toBeNull();
   });
 
   it('el formulario no esta a la vista: se abre con «Nuevo patrón» o al editar, y se cierra al cancelar', async () => {
@@ -148,8 +160,7 @@ describe('Equipos patrón', () => {
     fixture.detectChanges();
     expect(raiz().querySelector('#patronNombre')).toBeNull();
 
-    boton('Editar Manómetro').click();
-    fixture.detectChanges();
+    await abrirFicha('Manómetro');
     expect(raiz().querySelector<HTMLInputElement>('#patronNombre')!.value).toBe('Manómetro');
   });
 
@@ -179,6 +190,9 @@ describe('Equipos patrón', () => {
     await abrir();
 
     expect(celdas('p2')[0]).toBe('Juego de pesas F1 Sin marca');
+    // Lo retirado se ve desde el panel desde el 2026-12-06: se piden los retirados.
+    raiz().querySelector<HTMLButtonElement>('[data-segmento="Patrones:Retirados"]')!.click();
+    await asentar(fixture);
     expect(celdas('p4')[0]).toBe('Barómetro viejo Sin marca · Retirado');
   });
 
@@ -271,7 +285,7 @@ describe('Equipos patrón', () => {
 
     http.expectNone({ method: 'POST', url: URL });
     expect(raiz().textContent).toContain('no puede ser posterior al vencimiento');
-    expect(raiz().textContent).not.toContain('son obligatorios');
+    expect(raiz().textContent).not.toContain('su vencimiento son obligatorios');
   });
 
   it('calibrar el mismo día que vence vale, y sin fecha de calibración no hay nada que comparar', () => {
@@ -330,8 +344,7 @@ describe('Equipos patrón', () => {
   it('editar carga el patrón en el formulario y guarda por su ruta: así se renueva un certificado', async () => {
     montar();
     await abrir();
-    boton('Editar Juego de pesas F1').click();
-    await asentar(fixture);
+    await abrirFicha('Juego de pesas F1');
 
     expect(raiz().querySelector<HTMLInputElement>('#patronSerie')!.value).toBe('P-1');
     // Sin ficha, sus campos quedan en blanco, no con lo del patrón anterior.
@@ -349,31 +362,110 @@ describe('Equipos patrón', () => {
     http.match(URL).forEach((p) => p.flush(PATRONES));
   });
 
-  it('editar sube hasta el formulario, que se abre encima de la tabla', async () => {
-    // Pedido el 2026-11-20: con la tabla larga, «Editar» en una fila de abajo dejaba el formulario
-    // fuera de la vista.
-    const original = Element.prototype.scrollIntoView;
-    const subir = vi.fn();
-    Element.prototype.scrollIntoView = subir;
-    try {
-      montar();
-      await abrir();
-      boton('Editar Manómetro').click();
-      await asentar(fixture);
+  it('la ventana de un patrón lleva su nombre por título, y la fila ya no tiene botones (2026-12-06)', async () => {
+    montar();
+    await abrir();
 
-      expect(subir).toHaveBeenCalledTimes(1);
-      const formulario = raiz().querySelector('[data-columna="aparato"]')!.parentElement;
-      expect(subir.mock.contexts[0]).toBe(formulario);
-    } finally {
-      Element.prototype.scrollIntoView = original;
+    expect(raiz().querySelector('td[data-acciones]')).toBeNull();
+    await abrirFicha('Manómetro');
+
+    expect(raiz().querySelector('[role="dialog"] h2')?.textContent?.trim()).toBe('Manómetro');
+    expect(boton('Guardar cambios')).toBeDefined();
+  });
+
+  it('dice si el certificado escrito está vigente, por vencer o vencido, con la fecha de hoy', async () => {
+    montar();
+    await abrir();
+    const estado = () =>
+      raiz().querySelector('[data-estado-certificado]')?.textContent?.replace(/\s+/g, ' ').trim();
+
+    await abrirFicha('Juego de pesas F1');
+    expect(estado()).toBe(
+      'Vencido hace 4 días. No se ofrece en reportes nuevos hasta renovarlo.',
+    );
+
+    escribir('patronVence', '2026-10-15');
+    await asentar(fixture);
+    expect(estado()).toContain('Vence en 1 día.');
+
+    escribir('patronVence', '2027-10-14');
+    await asentar(fixture);
+    expect(estado()).toBe('Vigente por 11 meses. Vence el 14 oct 2027.');
+
+    escribir('patronVence', '');
+    await asentar(fixture);
+    expect(estado()).toBeUndefined();
+  });
+
+  it('«Renovar el certificado» vacía el certificado y sus fechas, y deja la empresa', async () => {
+    montar();
+    await abrir();
+    await abrirFicha('Termómetro patrón');
+    raiz().querySelector<HTMLButtonElement>('[data-renovar]')!.click();
+    await asentar(fixture);
+
+    const valor = (id: string) => raiz().querySelector<HTMLInputElement>(`#${id}`)!.value;
+    expect(['patronCertificado', 'patronCalibrado', 'patronVence'].map(valor)).toEqual(['', '', '']);
+    expect(valor('patronEmpresa')).toBe('Metrología Andina');
+    expect(valor('patronSerie')).toBe('T-1');
+
+    // Sin el certificado nuevo no se guarda.
+    boton('Guardar cambios').click();
+    await asentar(fixture);
+    http.expectNone({ method: 'PATCH', url: `${URL}/p1` });
+    expect(raiz().textContent).toContain('su vencimiento son obligatorios');
+  });
+
+  describe('la empresa calibradora sugiere las ya usadas (2026-12-06)', () => {
+    const conEmpresas = [
+      PATRONES[0],
+      { ...PATRONES[1], empresaCalibradora: 'Metrolab Colombia' },
+      // La misma que la primera escrita de otra forma: no se repite.
+      { ...PATRONES[2], empresaCalibradora: 'metrologia andina' },
+    ];
+    const sugeridas = () =>
+      [...raiz().querySelectorAll('[data-empresa]')].map((e) => e.textContent?.trim());
+    const empresa = () => raiz().querySelector<HTMLInputElement>('#patronEmpresa')!;
+
+    async function abrirConEmpresas(): Promise<void> {
+      montar();
+      fixture.detectChanges();
+      await responderA(fixture, http, URL, conEmpresas);
+      abrirAlta();
+      empresa().dispatchEvent(new Event('focus'));
+      await asentar(fixture);
     }
+
+    it('al entrar en el campo, las usadas sin repetir; al escribir, las que casan sin tildes', async () => {
+      await abrirConEmpresas();
+      expect(sugeridas()).toEqual(['Metrolab Colombia', 'Metrología Andina']);
+
+      escribir('patronEmpresa', 'andina');
+      await asentar(fixture);
+      expect(sugeridas()).toEqual(['Metrología Andina']);
+    });
+
+    it('elegir una la pone, y se puede escribir otra que nadie usó', async () => {
+      await abrirConEmpresas();
+      raiz()
+        .querySelectorAll<HTMLElement>('[data-empresa]')[0]
+        .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      await asentar(fixture);
+      expect(empresa().value).toBe('Metrolab Colombia');
+      expect(sugeridas()).toEqual([]);
+
+      empresa().dispatchEvent(new Event('focus'));
+      escribir('patronEmpresa', 'Calibraciones del Llano');
+      await asentar(fixture);
+      expect(sugeridas()).toEqual([]);
+      expect(empresa().value).toBe('Calibraciones del Llano');
+    });
   });
 
   it('editar uno con ficha la carga entera', async () => {
     montar();
     await abrir();
-    boton('Editar Termómetro patrón').click();
-    await asentar(fixture);
+    await abrirFicha('Termómetro patrón');
 
     const valor = (id: string) => raiz().querySelector<HTMLInputElement>(`#${id}`)!.value;
     expect(
@@ -381,28 +473,35 @@ describe('Equipos patrón', () => {
     ).toEqual(['1524', 'BB-PAT-003', '-50 a 150 °C', '0,01 °C', 'Metrología Andina', '2026-01-31']);
   });
 
-  it('retirar pregunta antes, oculta «Editar» mientras tanto, y solo el «Retirar» de la pregunta retira', async () => {
+  it('retirar va junto a la equis, pregunta en el pie, y solo «Sí, retirar» retira (2026-12-06)', async () => {
     montar();
     await abrir();
-    const botones = () =>
-      [...raiz().querySelectorAll('[data-patron="p3"] td[data-acciones] button')].map((b) =>
-        b.textContent?.trim(),
-      );
+    await abrirFicha('Manómetro');
+    const retirar = raiz().querySelector<HTMLButtonElement>('[data-retirar]')!;
 
-    boton('Retirar Manómetro').click();
+    retirar.click();
     await asentar(fixture);
     http.expectNone({ method: 'DELETE', url: `${URL}/p3` });
-    expect(raiz().textContent).toContain('¿Seguro que quiere retirar?');
-    expect(botones()).toEqual(['Retirar', 'Cancelar']);
+    expect(retirar.getAttribute('aria-pressed')).toBe('true');
+    expect(raiz().querySelector('[data-confirmar-retiro]')!.textContent).toContain(
+      '¿Retirar el patrón «Manómetro»?',
+    );
+    expect(raiz().querySelector('[data-botones]')).toBeNull();
 
-    raiz().querySelector<HTMLButtonElement>('[data-confirmar-retiro]')!.click();
+    boton('No, volver').click();
+    await asentar(fixture);
+    expect(raiz().querySelector('[data-confirmar-retiro]')).toBeNull();
+
+    retirar.click();
+    await asentar(fixture);
+    boton('Sí, retirar').click();
     await asentar(fixture);
     http.expectOne({ method: 'DELETE', url: `${URL}/p3` }).flush(null);
     await asentar(fixture);
-    // La recarga trae los patrones otra vez: si la pregunta se va es porque se cerró.
     http.match(URL).forEach((p) => p.flush(PATRONES));
     await asentar(fixture);
-    expect(raiz().textContent).not.toContain('¿Seguro que quiere retirar');
+    // Retirado, la ventana se cierra.
+    expect(raiz().querySelector('[role="dialog"]')).toBeNull();
   });
 
   it('sin equipment.write se ve y no se toca', async () => {
@@ -410,6 +509,22 @@ describe('Equipos patrón', () => {
     await abrir();
 
     expect(raiz().querySelector('#patronNombre')).toBeNull();
-    expect(boton('Editar Juego de pesas F1')).toBeUndefined();
+    expect(raiz().querySelector('[data-nombre]')).toBeNull();
+  });
+
+  it('el certificado del panel deja solo los vencidos, y vencido y por vencer van en rojo (2026-12-06)', async () => {
+    montar();
+    await abrir();
+
+    raiz().querySelector<HTMLButtonElement>('[data-segmento="Certificado:Vencidos"]')!.click();
+    await asentar(fixture);
+
+    expect(ids()).toEqual(['p2']);
+    expect([...raiz().querySelectorAll('[data-ficha]')].map((f) => f.textContent?.trim())).toEqual([
+      'Certificado: vencido',
+    ]);
+    expect(
+      raiz().querySelector('[data-patron="p2"] td:nth-child(4) span:last-child')?.className ?? '',
+    ).toContain('text-accent-700');
   });
 });

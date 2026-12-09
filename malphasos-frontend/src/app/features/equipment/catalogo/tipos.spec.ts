@@ -3,19 +3,8 @@ import { HttpTestingController, TestRequest } from '@angular/common/http/testing
 import { provideRouter } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
-import { asentar, responderA } from '../../../../testing/pantalla';
-import {
-  ID_MMHG,
-  ID_PRESION,
-  ID_TIPO,
-  MAGNITUDES,
-  TIPOS,
-  UNIDADES,
-  URL_MAGNITUDES,
-  URL_TIPOS,
-  URL_UNIDADES_DE,
-  buscarConLaLupa,
-} from '../../../../testing/catalogo';
+import { asentar } from '../../../../testing/pantalla';
+import { ID_TIPO, TIPOS, URL_TIPOS, buscarConLaLupa } from '../../../../testing/catalogo';
 import { ESPERA_DEL_BUSCADOR_MS, TAMANO_DE_TANDA, TiposDeEquipo } from './tipos';
 
 describe('Tipos de equipo', () => {
@@ -108,45 +97,6 @@ describe('Tipos de equipo', () => {
     fixture.detectChanges();
   }
 
-  describe('retirar pregunta antes (2026-11-20)', () => {
-    // Se pidio tras retirar uno por accidente: ninguna pantalla devuelve un tipo retirado.
-    it('«Retirar» no retira: pregunta, y «Cancelar» lo deja como estaba', async () => {
-      await abrir();
-      pulsar('Retirar');
-      await asentar(fixture);
-
-      http.expectNone({ method: 'DELETE', url: `${URL_TIPOS}/${ID_TIPO}` });
-      // Sin el nombre del tipo: ya esta en la misma fila (2026-11-20, pedido por el usuario).
-      expect(texto()).toContain('¿Seguro que quiere retirar?');
-      // Mientras pregunta, la fila solo enseña la pregunta: sin Editar, Verificación ni Patrones.
-      const acciones = () =>
-        [
-          ...raiz().querySelectorAll(`[data-tipo="${ID_TIPO}"] td[data-acciones] :is(a, button)`),
-        ].map((b) => b.textContent?.trim());
-      expect(acciones()).toEqual(['Retirar', 'Cancelar']);
-
-      pulsar('Cancelar');
-      expect(texto()).not.toContain('¿Seguro que quiere retirar');
-      expect(acciones()).toEqual(['Editar', 'Verificación', 'Patrones', 'Retirar']);
-    });
-
-    it('el «Retirar» de la pregunta lo retira, y la pregunta se cierra', async () => {
-      await abrir();
-      pulsar('Retirar');
-      raiz().querySelector<HTMLButtonElement>('[data-confirmar-retiro]')!.click();
-      fixture.detectChanges();
-      await asentar(fixture);
-
-      http.expectOne({ method: 'DELETE', url: `${URL_TIPOS}/${ID_TIPO}` }).flush(null);
-      await asentar(fixture);
-      // La recarga trae el tipo otra vez: si la pregunta se va es porque se cerró.
-      await atenderRecargas();
-
-      expect(raiz().querySelector(`[data-tipo="${ID_TIPO}"]`)).not.toBeNull();
-      expect(texto()).not.toContain('¿Seguro que quiere retirar');
-    });
-  });
-
   it('ensena que se le mide y en que unidad, no «la» modalidad', async () => {
     // Un termohigrometro tiene dos modalidades: una sola etiqueta tendria que mentir sobre una.
     await abrir();
@@ -155,107 +105,55 @@ describe('Tipos de equipo', () => {
     expect(texto()).not.toContain('PATRON_CONSTANTE');
   });
 
-  it('declarar las verificaciones usa su ruta propia, y manda la lista entera', async () => {
-    // El backend le dio ruta aparte porque decide como se verifica el equipo. Si esto se fuera al
-    // PATCH general, el cambio se perderia en silencio: ese cuerpo no admite el campo.
-    await abrir();
-    pulsar('Verificación');
-    // El bloque se crea en este ciclo y su efecto -el que lo abre con lo ya guardado- corre en el
-    // siguiente: sin dejar pasar un tic, se leeria el desplegable antes de que nadie lo rellene.
-    await asentar(fixture);
-    await responderA(fixture, http, URL_MAGNITUDES, MAGNITUDES);
-
-    for (const magnitud of Object.keys(UNIDADES)) {
-      for (const peticion of http.match(URL_UNIDADES_DE(magnitud))) {
-        peticion.flush(UNIDADES[magnitud]);
-      }
-    }
-
-    await asentar(fixture);
-
-    // Llega con lo que el tipo ya tiene puesto: reconfigurar no empieza de cero.
-    expect(raiz().querySelector<HTMLSelectElement>('#magnitud-1')!.value).toBe(ID_PRESION);
-    expect(raiz().querySelector<HTMLSelectElement>('#unidad-1')!.value).toBe(ID_MMHG);
-    expect(raiz().querySelector<HTMLSelectElement>('#modalidad-1')!.value).toBe('PATRON_CONSTANTE');
-    expect(raiz().querySelector<HTMLInputElement>('#cantidad-1')!.value).toBe('3');
-    expect(raiz().querySelector<HTMLInputElement>('#valor-1-0')!.value).toBe('100');
-
-    const cantidad = raiz().querySelector<HTMLInputElement>('#cantidad-1')!;
-    cantidad.value = '5';
-    cantidad.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    pulsar('Guardar');
-    await asentar(fixture);
-
-    const cambio = http.expectOne({
-      method: 'PATCH',
-      url: `${URL_TIPOS}/${ID_TIPO}/verifications`,
-    });
-
-    expect(cambio.request.body).toEqual({
-      verificaciones: [
-        {
-          magnitudId: ID_PRESION,
-          unidadId: ID_MMHG,
-          modalidad: 'PATRON_CONSTANTE',
-          cantidadDatos: 5,
-          puntos: [{ valor: 100 }],
-        },
-      ],
-    });
-    cambio.flush({ id: ID_TIPO });
-    await asentar(fixture);
-    await atenderRecargas();
-  });
-
-  it('la tolerancia se ve en el resumen y sobrevive a reconfigurar otra cosa', async () => {
-    // 2026-10-14. Si el panel no la recogiera de lo guardado, cambiar las lecturas por punto la
-    // borraria sin que nadie lo pidiera.
-    const conTolerancia = [
-      { ...TIPOS[0], verificaciones: [{ ...TIPOS[0].verificaciones[0], tolerancia: 0.5 }] },
-    ];
-    await abrir(pagina([fila(conTolerancia[0])]));
+  it('la tolerancia se ve en el resumen', async () => {
+    // 2026-10-14. Que sobreviva a reconfigurar otra cosa lo prueba la edición, donde se cambia.
+    await abrir(
+      pagina([
+        fila({ ...TIPOS[0], verificaciones: [{ ...TIPOS[0].verificaciones[0], tolerancia: 0.5 }] }),
+      ]),
+    );
 
     expect(texto()).toContain('Presión (mmHg, ±0,5)');
+  });
 
-    pulsar('Verificación');
+  it('la fila no tiene acciones: la verificación, los patrones y retirar van en la ventana del tipo (2026-12-06)', async () => {
+    // Pedido por el usuario: todo se hace desde la ventana que abre el nombre. «Retirar» va en su
+    // cabecera, junto a la equis, y la pregunta sustituye al pie de la edición.
+    await abrir();
+
+    expect(raiz().querySelector('td[data-acciones]')).toBeNull();
+    expect(raiz().querySelector('[data-retirar]')).toBeNull();
+
+    raiz().querySelector<HTMLButtonElement>('[data-nombre]')!.click();
     await asentar(fixture);
-    await responderA(fixture, http, URL_MAGNITUDES, MAGNITUDES);
-    for (const magnitud of Object.keys(UNIDADES)) {
-      for (const peticion of http.match(URL_UNIDADES_DE(magnitud))) {
-        peticion.flush(UNIDADES[magnitud]);
-      }
-    }
+    http.match(() => true).forEach((peticion) => peticion.flush([]));
     await asentar(fixture);
 
-    const cantidad = raiz().querySelector<HTMLInputElement>('#cantidad-1')!;
-    cantidad.value = '5';
-    cantidad.dispatchEvent(new Event('input'));
+    const ventana = raiz().querySelector<HTMLElement>('[role="dialog"]')!;
+    const retirar = ventana.querySelector<HTMLButtonElement>('[data-retirar]')!;
+    expect(retirar.getAttribute('aria-pressed')).toBe('false');
+    expect(ventana.querySelector('[data-confirmar-retiro]')).toBeNull();
+
+    retirar.click();
     fixture.detectChanges();
-    pulsar('Guardar');
     await asentar(fixture);
 
-    const cambio = http.expectOne({
-      method: 'PATCH',
-      url: `${URL_TIPOS}/${ID_TIPO}/verifications`,
-    });
-
-    expect(cambio.request.body.verificaciones[0].tolerancia).toBe(0.5);
-    cambio.flush({ id: ID_TIPO });
-    await asentar(fixture);
-    await atenderRecargas();
+    expect(retirar.getAttribute('aria-pressed')).toBe('true');
+    expect(ventana.querySelector('[data-confirmar-retiro]')).not.toBeNull();
+    // Preguntar no retira.
+    http.expectNone({ method: 'DELETE', url: `${URL_TIPOS}/${ID_TIPO}` });
   });
 
   it('pide una sola cosa, el listado armado por el servidor, de quince en quince (2026-12-04)', async () => {
     // Ni los tipos enteros, ni los modelos, ni los equipos del catálogo, ni los protocolos con su
     // texto: http.verify() delataría cualquier otra petición.
-    expect(await abrir()).toEqual({ tamano: '15', orden: 'asc', pagina: '0' });
+    expect(await abrir()).toEqual({ tamano: '15', orden: 'asc', pagina: '0', retirados: 'false' });
   });
 
-  it('dice cuántos pasos tiene su protocolo y cuál va primero, y cuántos modelos vigentes tiene', async () => {
+  it('dice cuántos protocolos tiene, sin el primero, y cuántos modelos vigentes tiene (2026-12-06)', async () => {
     await abrir(pagina([fila(TIPOS[0], { modelos: 2 })]));
 
-    expect(celdas().slice(2, 4)).toEqual(['2 pasos 1. Limpieza y desinfección', '2']);
+    expect(celdas().slice(2, 4)).toEqual(['2 protocolos', '2']);
   });
 
   it('un tipo sin protocolo lo dice, y dice qué pasa entonces', async () => {
@@ -271,13 +169,32 @@ describe('Tipos de equipo', () => {
     expect(texto()).toContain('Sin verificación');
   });
 
-  it('el alta y la edicion tienen pagina propia: la ficha tecnica no cabe en una linea', async () => {
+  it('el alta y la edición se abren en una ventana sobre la lista, y Escape la cierra (2026-12-06)', async () => {
     await abrir();
+    const ventana = () => raiz().querySelector<HTMLElement>('[role="dialog"]');
+    // Lo que pida el formulario de la ventana no es lo que se prueba aquí.
+    const responderLoDemas = async () => {
+      http.match(() => true).forEach((peticion) => peticion.flush([]));
+      await asentar(fixture);
+    };
 
-    const enlaces = [...raiz().querySelectorAll('a')].map((a) => a.getAttribute('href'));
+    [...raiz().querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === 'Nuevo tipo')!
+      .click();
+    await asentar(fixture);
+    await responderLoDemas();
+    expect(ventana()?.querySelector('h2')?.textContent?.trim()).toBe('Nuevo tipo de equipo');
+    ventana()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await asentar(fixture);
+    expect(ventana()).toBeNull();
 
-    expect(enlaces).toContain('/catalogo/tipos/nuevo');
-    expect(enlaces).toContain(`/catalogo/tipos/${ID_TIPO}/editar`);
+    raiz().querySelector<HTMLButtonElement>('[data-nombre]')!.click();
+    await asentar(fixture);
+    await responderLoDemas();
+    expect(ventana()?.querySelector('h2')?.textContent?.trim()).toBe('Editar tipo de equipo');
+    ventana()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await asentar(fixture);
+    expect(ventana()).toBeNull();
   });
 
   it('sin ningún tipo registrado lo dice, en vez de una tabla vacía', async () => {
@@ -288,9 +205,8 @@ describe('Tipos de equipo', () => {
 
   describe('el buscador', () => {
     const nombres = () =>
-      [...raiz().querySelectorAll('tr[data-tipo] td:first-child span:first-child')].map((s) =>
-        s.textContent!.trim(),
-      );
+      // El nombre es un enlace para quien escribe desde el 2026-12-06.
+      [...raiz().querySelectorAll('tr[data-tipo] [data-nombre]')].map((s) => s.textContent!.trim());
 
     /** Escribe en la lupa y deja pasar la espera del buscador. */
     async function buscar(valor: string): Promise<void> {
@@ -363,7 +279,13 @@ describe('Tipos de equipo', () => {
       await buscar('electronica');
       const parametros = await responder();
 
-      expect(parametros).toEqual({ q: 'electronica', orden: 'desc', tamano: '15', pagina: '0' });
+      expect(parametros).toEqual({
+        q: 'electronica',
+        orden: 'desc',
+        tamano: '15',
+        pagina: '0',
+        retirados: 'false',
+      });
     });
   });
 
@@ -420,4 +342,64 @@ describe('Tipos de equipo', () => {
   });
 
   afterEach(() => http.verify());
+
+  describe('El panel de filtros y lo que falta (2026-12-06)', () => {
+    const segmento = (clave: string) =>
+      raiz().querySelector<HTMLButtonElement>(`[data-segmento="${clave}"]`)!;
+
+    it('verificación, protocolo y retirados viajan al servidor y salen en fichas', async () => {
+      await abrir();
+
+      segmento('Verificación:Sin').click();
+      expect((await responder())['conVerificacion']).toBe('false');
+      segmento('Protocolo:Con').click();
+      expect((await responder())['conProtocolo']).toBe('true');
+      segmento('Tipos:Retirados').click();
+      expect((await responder())['retirados']).toBe('true');
+
+      expect(
+        [...raiz().querySelectorAll('[data-ficha]')].map((f) => f.textContent?.trim()),
+      ).toEqual(['Sin verificación', 'Con protocolo', 'Tipos: retirados']);
+    });
+
+    it('sin protocolo lo dice en rojo; sin verificación, en negro y sin negrita', async () => {
+      await abrir(pagina([fila({ ...TIPOS[0], verificaciones: [] }, { pasos: 0 })]));
+
+      const celdas = [...raiz().querySelectorAll('tr[data-tipo] td')];
+      expect(celdas[1].innerHTML).not.toContain('text-accent-700');
+      expect(celdas[1].innerHTML).not.toContain('font-extrabold');
+      expect(celdas[2].querySelector('span')!.className).toContain('text-accent-700');
+    });
+
+    it('lo que se verifica va en rojo y en negrita, con su modalidad debajo (2026-12-06)', async () => {
+      await abrir();
+
+      const verificacion = raiz().querySelector('tr[data-tipo] [data-verificacion]')!;
+      expect(verificacion.querySelector('span')!.className).toContain('text-accent-700');
+      expect(verificacion.querySelector('span')!.className).toContain('font-extrabold');
+      expect(verificacion.querySelector('[data-modalidad]')!.textContent?.trim()).toBe(
+        'Patrón constante',
+      );
+    });
+
+    it('un tipo con dos verificaciones dice la modalidad de cada una', async () => {
+      // Un termohigrometro: la temperatura contra un patrón fijo y la humedad, variable.
+      const humedad = {
+        ...TIPOS[0].verificaciones[0],
+        id: 'ver2',
+        magnitud: 'Humedad relativa',
+        unidad: '%HR',
+        modalidad: 'PATRON_EQUIPO_VARIABLE',
+      };
+      await abrir(
+        pagina([fila({ ...TIPOS[0], verificaciones: [TIPOS[0].verificaciones[0], humedad] })]),
+      );
+
+      const modalidades = [...raiz().querySelectorAll('tr[data-tipo] [data-modalidad]')].map((m) =>
+        m.textContent?.trim(),
+      );
+      expect(modalidades).toEqual(['Patrón constante', 'Patrón y equipo variables']);
+      expect(texto()).toContain('Humedad relativa (%HR)');
+    });
+  });
 });

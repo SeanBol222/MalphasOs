@@ -4,10 +4,23 @@
     descripcion="El nombre comercial del equipo."
     campo="filtroMarcas"
     pista="Nombre de la marca"
-    [boton]="puedeEscribir() && !abierto() ? 'Nueva marca' : null"
+    [boton]="puedeEscribir() ? 'Nueva marca' : null"
     (busqueda)="busqueda.set($event)"
     (nuevo)="abrir()"
-  />
+    [conFiltros]="true"
+    [fichas]="fichas()"
+    (quitar)="quitar($event)"
+    (quitarTodos)="quitarTodos()"
+  >
+    <!-- Los filtros del panel (2026-12-06): se aplican aquí, sobre la lista entera.  -->
+    <app-segmentos
+      filtros
+      etiqueta="Marcas"
+      [opciones]="ACTIVOS_O_RETIRADOS"
+      [valor]="retirados()"
+      (cambia)="retirados.set($event)"
+    />
+  </app-cabecera-de-pieza>
 
   @if (hayError()) {
     <div class="mt-1 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
@@ -16,43 +29,46 @@
   }
 
   @if (puedeEscribir() && abierto()) {
-    <div class="mt-2 border-l-2 border-ink bg-neutral-100 p-2">
-      <h3 class="font-bold">Nueva marca</h3>
-      <div class="mt-1 flex flex-wrap items-end gap-2">
-        <div class="grow">
-          <label class="block font-semibold" for="marcaNueva">
-            Nombre <span class="text-accent-700" aria-hidden="true">*</span>
-          </label>
-          <input
-            id="marcaNueva"
-            class="campo mt-1 min-h-tactil w-full"
-            [formControl]="nombreNuevo"
-            maxlength="50"
-            [attr.aria-invalid]="nombreNuevo.invalid && nombreNuevo.touched ? 'true' : null"
-            [attr.aria-describedby]="
-              nombreNuevo.invalid && nombreNuevo.touched ? 'marcaNueva-error' : null
-            "
-            aria-required="true"
-          />
+    <!-- En una ventana desde el 2026-12-06, como las altas de las demás pantallas. -->
+    <app-ventana-de-alta [titulo]="'Nueva marca'" [ancha]="false" (cerrar)="cancelar()">
+      <div class="mt-2 border-l-2 border-ink bg-neutral-100 p-2">
+        <h3 class="font-bold">Nueva marca</h3>
+        <div class="mt-1 flex flex-wrap items-end gap-2">
+          <div class="grow">
+            <label class="block font-semibold" for="marcaNueva">
+              Nombre <span class="text-accent-700" aria-hidden="true">*</span>
+            </label>
+            <input
+              id="marcaNueva"
+              class="campo mt-1 min-h-tactil w-full"
+              [formControl]="nombreNuevo"
+              maxlength="50"
+              [attr.aria-invalid]="nombreNuevo.invalid && nombreNuevo.touched ? 'true' : null"
+              [attr.aria-describedby]="
+                nombreNuevo.invalid && nombreNuevo.touched ? 'marcaNueva-error' : null
+              "
+              aria-required="true"
+            />
+          </div>
+          <button
+            class="boton-primario min-h-tactil"
+            type="button"
+            [disabled]="alta.isPending()"
+            (click)="agregar()"
+          >
+            Añadir
+          </button>
+          <button class="boton-secundario min-h-tactil" type="button" (click)="cancelar()">
+            Cancelar
+          </button>
         </div>
-        <button
-          class="boton-primario min-h-tactil"
-          type="button"
-          [disabled]="alta.isPending()"
-          (click)="agregar()"
-        >
-          Añadir
-        </button>
-        <button class="boton-secundario min-h-tactil" type="button" (click)="cancelar()">
-          Cancelar
-        </button>
+        @if (nombreNuevo.invalid && nombreNuevo.touched) {
+          <p class="mt-1 font-semibold text-accent-700" id="marcaNueva-error">
+            El nombre es obligatorio y no pasa de 50 caracteres.
+          </p>
+        }
       </div>
-      @if (nombreNuevo.invalid && nombreNuevo.touched) {
-        <p class="mt-1 font-semibold text-accent-700" id="marcaNueva-error">
-          El nombre es obligatorio y no pasa de 50 caracteres.
-        </p>
-      }
-    </div>
+    </app-ventana-de-alta>
   }
 
   @if (marcas.isPending()) {
@@ -60,7 +76,10 @@
   } @else if (!marcas.data()?.length) {
     <p class="mt-2 text-neutral-700">Todavía no hay marcas registradas.</p>
   } @else if (!visibles().length) {
-    <p class="mt-2 text-neutral-700">Ninguna marca coincide con «{{ busqueda() }}».</p>
+    <p class="mt-2 text-neutral-700">
+      Ninguna marca coincide{{ busqueda() ? ' con «' + busqueda() + '»' : ''
+      }}{{ fichas().length ? (busqueda() ? ' y' : '') + ' con estos filtros' : '' }}.
+    </p>
   } @else {
     <!-- En un telefono la tabla se lee como tarjetas, y el orden y el contador van encima. -->
     <app-orden-movil

@@ -101,7 +101,7 @@ describe('Equipos del catalogo', () => {
 
   /** Abre el alta y responde lo que pide para sus buscadores: los tipos y las marcas. */
   async function abrirElAlta(marcas: object = MARCAS): Promise<void> {
-    pulsar('Nuevo equipo');
+    pulsar('Nueva combinación');
     await asentar(fixture);
     http.match(URL_TIPOS).forEach((p) => p.flush(TIPOS));
     http.match(URL_MARCAS).forEach((p) => p.flush(marcas));
@@ -126,7 +126,7 @@ describe('Equipos del catalogo', () => {
   it('pide una sola cosa, el listado con los nombres puestos, de quince en quince (2026-12-04)', async () => {
     // Ni los equipos sin nombres, ni los tipos enteros, ni las marcas: http.verify() delataría
     // cualquier otra petición. Los tipos y las marcas esperan a que se abra el alta.
-    expect(await abrir()).toEqual({ tamano: '15', orden: 'asc', pagina: '0' });
+    expect(await abrir()).toEqual({ tamano: '15', orden: 'asc', pagina: '0', retirados: 'false' });
 
     expect(texto()).toContain('Tensiómetro');
     expect(texto()).toContain('Welch Allyn');
@@ -149,14 +149,16 @@ describe('Equipos del catalogo', () => {
     expect(texto()).toContain('Todavía no hay combinaciones');
   });
 
-  it('el formulario no esta a la vista: se abre con «Nuevo equipo» y se cierra con «Cancelar»', async () => {
+  it('el formulario no esta a la vista: se abre con «Nueva combinación» y se cierra con «Cancelar»', async () => {
     await abrir();
     expect(raiz().querySelector('form')).toBeNull();
 
     await abrirElAlta();
     expect(raiz().querySelector('form')).not.toBeNull();
-    // Abierto, el boton sobra: ya se esta creando uno.
-    expect(texto()).not.toContain('Nuevo equipo');
+    // En una ventana desde el 2026-12-06, que dice qué se está creando.
+    expect(raiz().querySelector('[role="dialog"] h2')?.textContent?.trim()).toBe(
+      'Nueva combinación de tipo y marca',
+    );
 
     pulsar('Cancelar');
     expect(raiz().querySelector('form')).toBeNull();
@@ -205,7 +207,7 @@ describe('Equipos del catalogo', () => {
     montar(['equipment.read']);
     await abrir();
 
-    expect(texto()).not.toContain('Nuevo equipo');
+    expect(texto()).not.toContain('Nueva combinación');
   });
 
   it('sin elegir las dos piezas no llega al servidor', async () => {
@@ -288,7 +290,13 @@ describe('Equipos del catalogo', () => {
       expect((await responder())['orden']).toBe('desc');
 
       await buscar('omron');
-      expect(await responder()).toEqual({ q: 'omron', orden: 'desc', tamano: '15', pagina: '0' });
+      expect(await responder()).toEqual({
+        q: 'omron',
+        orden: 'desc',
+        tamano: '15',
+        pagina: '0',
+        retirados: 'false',
+      });
     });
 
     it('en un telefono, encima de las tarjetas, dice cuantos hay en total', async () => {
@@ -357,5 +365,15 @@ describe('Equipos del catalogo', () => {
     } finally {
       desinstalarAlmacenamiento();
     }
+  });
+
+  it('el panel de filtros manda los retirados al servidor y lo dice en una ficha (2026-12-06)', async () => {
+    await abrir();
+
+    raiz().querySelector<HTMLButtonElement>('[data-segmento="Combinaciones:Retirados"]')!.click();
+    expect((await responder())['retirados']).toBe('true');
+    expect([...raiz().querySelectorAll('[data-ficha]')].map((f) => f.textContent?.trim())).toEqual([
+      'Combinaciones: retiradas',
+    ]);
   });
 });

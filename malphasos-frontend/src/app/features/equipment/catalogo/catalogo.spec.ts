@@ -48,20 +48,18 @@ describe('Catálogo de equipos', () => {
     expect(texto(raiz)).toContain('Tipos de equipo');
   });
 
-  it('se describe en una línea, el título no se parte en un teléfono y las pestañas nunca (2026-11-22)', async () => {
+  it('se titula como las demás pantallas, y las piezas son recuadros que en un teléfono se deslizan (2026-12-06)', async () => {
     const raiz = await abrir('/catalogo/tipos');
 
-    expect(texto(raiz)).toContain('Configuración común a todos los clientes.');
+    expect(raiz.querySelector('h1')!.textContent?.trim()).toBe('Catálogo');
+    expect(texto(raiz)).toContain('Configuración común a todos los clientes');
     // El tamaño y la fila que se desliza los decide el CSS con el ancho de la pantalla, que el entorno
     // de pruebas no tiene: lo que se fija es que las clases estén puestas.
-    expect(raiz.querySelector('h1')!.className).toContain('max-md:whitespace-nowrap');
     const fila = raiz.querySelector('nav[aria-label="Piezas del catálogo"]')!;
-    // Una sola fila con su barra también en escritorio: en una ventana estrecha se partía en tres.
     expect(fila.classList).toContain('overflow-x-auto');
-    expect(fila.querySelector('ul')!.className).not.toContain('flex-wrap');
     expect(fila.querySelector('ul')!.classList).toContain('flex-nowrap');
-    // Y en escritorio, si caben, se reparten todo el ancho del recuadro.
-    expect(fila.querySelector('li')!.className).toContain('md:flex-1');
+    // En escritorio, una franja de siete.
+    expect(fila.querySelector('ul')!.classList).toContain('md:grid-cols-7');
   });
 
   it('cada pieza tiene su propia dirección', async () => {
@@ -84,12 +82,12 @@ describe('Catálogo de equipos', () => {
     const raiz = await abrir('/catalogo/modelos');
     const enlaces = [...raiz.querySelectorAll('nav[aria-label="Piezas del catálogo"] a')];
 
-    // La etiqueta es el segundo renglón: el primero, desde el rediseño, es cuántos hay.
-    expect(enlaces.map((a) => a.querySelector('span:last-child')?.textContent?.trim())).toEqual([
+    // La etiqueta es el primer renglón desde el 2026-12-06, como en los recuadros de las demás pantallas.
+    expect(enlaces.map((a) => a.querySelector('span')?.textContent?.trim())).toEqual([
       'Tipos de equipo',
       'Marcas',
       'Fabricantes',
-      'Equipos del catálogo',
+      'Tipo y marca',
       'Modelos',
       // Los protocolos, del 2026-10-10: la sexta pieza.
       'Protocolos',
@@ -97,9 +95,9 @@ describe('Catálogo de equipos', () => {
       'Patrones',
     ]);
     // El subrayado en acento no le dice nada a quien no ve la pantalla.
-    expect(
-      raiz.querySelector('nav a[aria-current="page"] span:last-child')?.textContent?.trim(),
-    ).toBe('Modelos');
+    expect(raiz.querySelector('nav a[aria-current="page"] span')?.textContent?.trim()).toBe(
+      'Modelos',
+    );
   });
 
   it('cada pestaña dice cuántas vigentes hay de su pieza, con una sola petición de siete números (2026-12-04)', async () => {
@@ -138,7 +136,7 @@ describe('Catálogo de equipos', () => {
     await asentar(harness.fixture);
     const raiz = harness.fixture.nativeElement as HTMLElement;
     const cifras = [...raiz.querySelectorAll('nav[aria-label="Piezas del catálogo"] a')].map((a) =>
-      a.querySelector('span')?.textContent?.trim(),
+      a.querySelector('span:nth-child(2)')?.textContent?.trim(),
     );
 
     expect(cifras).toEqual(['247', '534', '530', '880', '1442', '452', '15']);
@@ -149,6 +147,50 @@ describe('Catálogo de equipos', () => {
     const enlaces = [...raiz.querySelectorAll('nav[aria-label="Piezas del catálogo"] a')];
 
     expect(enlaces.map((a) => a.getAttribute('href'))).toContain('/catalogo/fabricantes');
+  });
+
+  it('el botón de alta de la pieza abierta va arriba a la derecha del catálogo (2026-12-06)', async () => {
+    const raiz = await abrir('/catalogo/marcas');
+
+    const alta = raiz.querySelector<HTMLElement>('[data-alta]')!;
+    expect(alta.textContent?.trim()).toBe('Nueva marca');
+    // Y no se repite en la cabecera de la pieza.
+    expect(
+      [...raiz.querySelectorAll('section button')].map((b) => b.textContent?.trim()),
+    ).not.toContain('Nueva marca');
+  });
+
+  it('el recuadro de los patrones dice cuántos están vencidos, en rojo (2026-12-06)', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        ...proveerApiSimulado(),
+        ...proveerSesionFalsa({ autoridades: ['equipment.read', 'equipment.write'] }),
+        provideRouter(rutasDeNavegacion),
+      ],
+    });
+    harness = await RouterTestingHarness.create();
+    http = TestBed.inject(HttpTestingController);
+    await harness.navigateByUrl('/catalogo/marcas');
+    harness.detectChanges();
+    await asentar(harness.fixture);
+    http
+      .match((r) => r.url.endsWith('/reference-standards'))
+      .forEach((p) =>
+        p.flush([
+          { id: 'p1', nombre: 'Viejo', estadoActivo: true, vencimientoCertificado: '2020-01-01' },
+          { id: 'p2', nombre: 'Otro', estadoActivo: true, vencimientoCertificado: '2021-05-01' },
+          { id: 'p3', nombre: 'Nuevo', estadoActivo: true, vencimientoCertificado: '2999-01-01' },
+          // Retirado: no cuenta aunque esté vencido.
+          { id: 'p4', nombre: 'Fuera', estadoActivo: false, vencimientoCertificado: '2020-01-01' },
+        ]),
+      );
+    http.match(() => true).forEach((peticion) => peticion.flush([]));
+    await asentar(harness.fixture);
+    const raiz = harness.fixture.nativeElement as HTMLElement;
+
+    const vencidos = raiz.querySelector('[data-vencidos]')!;
+    expect(vencidos.textContent?.trim()).toBe('2 vencidos');
+    expect(vencidos.className).toContain('text-accent-700');
   });
 
   afterEach(() => http.verify());

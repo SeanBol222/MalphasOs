@@ -56,11 +56,16 @@ describe('Protocolos del catálogo', () => {
     montar();
     await abrir([PROTOCOLOS[2], PROTOCOLOS[0], PROTOCOLOS[1]]);
 
-    expect(filas()[1]?.textContent).toContain('Protocolo viejo');
-    expect(filas()[1]?.textContent).toContain('Retirado');
+    // Los vigentes; el retirado solo al pedirlo en el panel (2026-12-06).
+    expect(filas().map((f) => f.textContent)).not.toContain('Protocolo viejo');
+    expect(filas()[0]!.querySelectorAll('td')[2]!.className).toContain('font-semibold');
+
+    raiz().querySelector<HTMLButtonElement>('[data-segmento="Protocolos:Retirados"]')!.click();
+    await asentar(fixture);
+    expect(filas()[0]?.textContent).toContain('Protocolo viejo');
+    expect(filas()[0]?.textContent).toContain('Retirado');
     const estados = filas().map((fila) => fila.querySelectorAll('td')[2]!);
-    expect(estados[0]!.className).toContain('font-semibold');
-    expect(estados[1]!.className).not.toContain('font-semibold');
+    expect(estados[0]!.className).not.toContain('font-semibold');
     expect(estados.every((celda) => !celda.className.includes('accent'))).toBe(true);
   });
 
