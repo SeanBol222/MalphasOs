@@ -76,10 +76,13 @@ export class ClienteApi {
    */
   resumen(consulta: Signal<ConsultaDeClientes>) {
     return injectInfiniteQuery(() => {
-      const { q, retirados, tamano } = consulta();
+      const { q, retirados, idCiudad, idSupervisor, situacion, tamano } = consulta();
       const filtros: Record<string, string | number | boolean> = { tamano };
       if (q) filtros['q'] = q;
       if (retirados) filtros['retirados'] = true;
+      if (idCiudad) filtros['idCiudad'] = idCiudad;
+      if (idSupervisor) filtros['idSupervisor'] = idSupervisor;
+      if (situacion) filtros['situacion'] = situacion;
 
       return {
         queryKey: [...ClienteApi.CLAVE_LISTA, 'resumen', filtros],

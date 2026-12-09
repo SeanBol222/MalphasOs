@@ -1,71 +1,290 @@
 <div class="flex flex-wrap items-end gap-2">
   <div>
+    <p class="text-xs font-bold tracking-[0.14em] text-accent-700 uppercase">
+      <span class="max-md:hidden">A quién se le presta el </span>servicio
+    </p>
     <h1 class="titulo-pagina">Clientes</h1>
-    @if (listado.data()) {
-      <p class="mt-1 text-neutral-800">{{ resumen() }}</p>
-    }
+    <p class="sr-only" aria-live="polite">
+      @if (listado.data()) {
+        {{ resumen() }}
+      }
+    </p>
   </div>
 
   @if (creaClientes()) {
-    <a class="boton-primario ml-auto flex min-h-tactil items-center" routerLink="/clientes/nuevo">
-      Nuevo cliente
-    </a>
+    <button
+      type="button"
+      class="boton-primario ml-auto flex min-h-tactil items-center gap-1"
+      data-nuevo-cliente
+      (click)="abrirAlta()"
+    >
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+      Nuevo<span class="max-md:sr-only"> cliente</span>
+    </button>
   }
 </div>
 
-<div
-  class="superficie mt-3 flex flex-wrap items-center gap-1 p-1.5"
-  role="search"
-  aria-label="Filtrar clientes"
->
-  <label class="campo flex min-h-tactil min-w-0 flex-[1_1_20rem] items-center gap-1">
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      aria-hidden="true"
-      class="text-neutral-700"
+<!--
+  Un recuadro por situación, que dice cuántos clientes hay y filtra al pulsarlo (2026-12-06), como los
+  estados de Equipos. Solo para quien puede leer equipos, porque la situación sale de ellos.
+-->
+@if (veEquipos()) {
+  <div class="mt-3 overflow-x-auto max-md:-mx-2 max-md:snap-x max-md:snap-mandatory max-md:pl-2">
+    <div
+      class="border border-neutral-300 bg-white max-md:inline-flex md:grid md:grid-cols-4"
+      role="group"
+      aria-label="Filtrar por situación"
     >
-      <circle cx="11" cy="11" r="7" />
-      <path d="M20 20l-4-4" />
-    </svg>
-    <span class="sr-only">Buscar clientes</span>
-    <input
-      id="buscarClientes"
-      class="min-w-0 flex-1 bg-transparent outline-none"
-      type="search"
-      placeholder="Razón social, sigla o NIT"
-      [formControl]="buscador"
-    />
-  </label>
-  <div class="flex" role="group" aria-label="Ver">
+      @for (recuadro of recuadros(); track recuadro.etiqueta; let primero = $first) {
+        <button
+          type="button"
+          class="px-2 py-1.5 text-left max-md:w-[11rem] max-md:shrink-0 max-md:snap-start"
+          [class.border-l]="!primero"
+          [class.border-neutral-200]="!primero"
+          [class]="situacion() === recuadro.situacion ? 'bg-ink text-paper' : 'bg-white'"
+          [attr.aria-pressed]="situacion() === recuadro.situacion"
+          [attr.aria-label]="recuadro.etiqueta + ': ' + (recuadro.numero ?? '…')"
+          [attr.data-situacion]="recuadro.situacion ?? 'TODOS'"
+          (click)="elegirSituacion(recuadro.situacion)"
+        >
+          <span
+            class="block text-xs tracking-[0.08em] whitespace-nowrap uppercase"
+            [class]="
+              situacion() === recuadro.situacion
+                ? 'text-accent-400'
+                : recuadro.situacion === 'FUERA_DE_SERVICIO'
+                  ? 'font-bold text-accent-700'
+                  : 'text-neutral-700'
+            "
+            ><span class="max-md:hidden">{{ recuadro.etiqueta }}</span
+            ><span class="md:hidden">{{ recuadro.corta }}</span></span
+          >
+          <span
+            class="mt-0.5 block text-[1.75rem] leading-none font-extrabold tabular-nums max-md:text-2xl"
+          >
+            {{ recuadro.numero ?? '…' }}
+          </span>
+        </button>
+      }
+    </div>
+  </div>
+}
+
+<!--
+  El buscador grande y, a su lado, el botón que despliega los filtros (2026-12-06), como en Equipos: el mismo
+  botón los abre y los cierra, y lo puesto sale en fichas que se quitan una a una.
+-->
+<div class="mt-2 flex flex-col gap-1.5" role="search" aria-label="Filtrar clientes">
+  <div class="flex gap-1">
+    <label
+      class="flex min-h-6 min-w-0 flex-1 items-center gap-1.5 border border-b-[3px] border-neutral-300 border-b-accent-700 bg-white px-2"
+    >
+      <svg
+        class="shrink-0 text-neutral-700"
+        width="22"
+        height="22"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
+        <circle cx="11" cy="11" r="7" />
+        <path d="M20 20l-4-4" />
+      </svg>
+      <span class="sr-only">Buscar clientes</span>
+      <input
+        id="buscarClientes"
+        class="min-w-0 flex-1 bg-transparent text-base outline-none md:text-[1.0625rem]"
+        type="search"
+        placeholder="Busca por razón social, sigla o NIT"
+        [formControl]="buscador"
+      />
+    </label>
+
     <button
       type="button"
-      class="min-h-tactil border px-1.5 text-sm"
-      [class]="
-        !retirados() ? 'border-ink bg-ink font-bold text-white' : 'border-neutral-500 bg-white'
-      "
-      [attr.aria-pressed]="!retirados()"
-      (click)="verRetirados(false)"
+      class="flex min-h-6 shrink-0 items-center gap-1 border-2 border-ink bg-ink px-1.5 font-bold text-white md:px-2.5"
+      aria-controls="panel-filtros"
+      [attr.aria-expanded]="filtrosAbiertos()"
+      [attr.aria-label]="fichas().length ? 'Filtros: ' + fichas().length + ' puestos' : 'Filtros'"
+      data-filtros
+      (click)="alternarFiltros()"
     >
-      Activos
-    </button>
-    <button
-      type="button"
-      class="min-h-tactil border border-l-0 px-1.5 text-sm"
-      [class]="
-        retirados() ? 'border-ink bg-ink font-bold text-white' : 'border-neutral-500 bg-white'
-      "
-      [attr.aria-pressed]="retirados()"
-      (click)="verRetirados(true)"
-    >
-      Retirados
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
+        <path d="M4 6h16M7 12h10M10 18h4" />
+      </svg>
+      <span class="max-md:hidden">Filtros</span>
+      @if (fichas().length) {
+        <span
+          class="inline-flex h-[22px] min-w-[22px] items-center justify-center bg-accent-700 text-sm"
+          aria-hidden="true"
+          >{{ fichas().length }}</span
+        >
+      }
     </button>
   </div>
+
+  <!-- Oculto y no quitado: los buscadores guardan lo elegido mientras el panel está cerrado. -->
+  <div id="panel-filtros" [class.hidden]="!filtrosAbiertos()">
+    <div
+      class="flex flex-col gap-2 border border-t-[3px] border-neutral-300 border-t-ink bg-white p-2"
+    >
+      <!--
+        En un teléfono, una columna de rejilla y no de flex (2026-12-06, pedido por el usuario): en una columna
+        flex la base de cada campo —12rem, pensada para el ancho— se volvía su alto, y dejaba huecos enormes.
+      -->
+      <div class="flex flex-wrap gap-1.5 max-md:grid max-md:grid-cols-1">
+        @if (filtraPorCiudad()) {
+          <div class="min-w-0 flex-[1_1_12rem]">
+            <app-buscador
+              [formControl]="ciudad"
+              campo="filtroCiudad"
+              etiqueta="Ciudad"
+              historial="ciudad"
+              marcador="Todas las ciudades"
+              [opcional]="true"
+              [rotulo]="true"
+              [opciones]="opcionesDeCiudad()"
+            />
+          </div>
+        }
+
+        @if (filtraPorSupervisor()) {
+          <div class="min-w-0 flex-[1_1_12rem]">
+            <app-buscador
+              [formControl]="supervisor"
+              campo="filtroSupervisor"
+              etiqueta="Supervisor"
+              historial="supervisor"
+              marcador="Todos los supervisores"
+              [opcional]="true"
+              [rotulo]="true"
+              [opciones]="opcionesDeSupervisor()"
+            />
+          </div>
+        }
+
+        <div class="flex min-w-0 flex-[1_1_14rem] flex-col gap-0.5">
+          <span class="text-xs font-bold tracking-[0.08em] text-neutral-700 uppercase"
+            >Clientes</span
+          >
+          <div class="grid grid-cols-2" role="group" aria-label="Qué clientes ver">
+            <button
+              type="button"
+              class="min-h-tactil border border-ink"
+              [class]="!retirados() ? 'bg-ink font-bold text-white' : 'bg-white font-semibold'"
+              [attr.aria-pressed]="!retirados()"
+              data-activos
+              (click)="verRetirados(false)"
+            >
+              Activos
+            </button>
+            <button
+              type="button"
+              class="min-h-tactil border border-l-0 border-ink"
+              [class]="retirados() ? 'bg-ink font-bold text-white' : 'bg-white font-semibold'"
+              [attr.aria-pressed]="retirados()"
+              data-retirados
+              (click)="verRetirados(true)"
+            >
+              Retirados
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div
+        class="flex items-center gap-2 border-t border-neutral-200 pt-2 max-md:flex-col max-md:items-stretch"
+      >
+        <!-- Las fichas van aquí solo con el panel abierto: cerrado, salen bajo el buscador. -->
+        <div class="min-w-0 flex-1">
+          @if (filtrosAbiertos()) {
+            <ng-container *ngTemplateOutlet="listaDeFichas" />
+          }
+        </div>
+        <div class="flex shrink-0 gap-1 max-md:grid max-md:grid-cols-2">
+          <button
+            type="button"
+            class="min-h-tactil px-1.5 font-semibold underline"
+            (click)="quitarFiltros()"
+          >
+            Quitar filtros
+          </button>
+          <button
+            type="button"
+            class="boton-secundario min-h-tactil"
+            data-cerrar-filtros
+            (click)="alternarFiltros()"
+          >
+            Cerrar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  @if (!filtrosAbiertos() && fichas().length) {
+    <div class="flex flex-wrap items-center gap-1">
+      <ng-container *ngTemplateOutlet="listaDeFichas" />
+      <button
+        type="button"
+        class="ml-0.5 min-h-tactil text-sm font-semibold underline"
+        (click)="quitarFiltros()"
+      >
+        Quitar filtros
+      </button>
+    </div>
+  }
 </div>
+
+<ng-template #listaDeFichas>
+  <div class="flex flex-wrap items-center gap-1" data-fichas>
+    <span class="mr-0.5 text-xs font-bold tracking-[0.08em] text-neutral-700 uppercase">
+      {{ fichas().length ? 'Filtrando por' : 'Sin filtros' }}
+    </span>
+    @for (ficha of fichas(); track ficha.clave) {
+      <button
+        type="button"
+        class="inline-flex min-h-9 items-center gap-1 border border-ink bg-neutral-100 px-1.5 text-sm font-semibold"
+        [attr.aria-label]="'Quitar el filtro ' + ficha.etiqueta"
+        [attr.data-ficha]="ficha.clave"
+        (click)="quitar(ficha.clave)"
+      >
+        {{ ficha.etiqueta }}
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3"
+          aria-hidden="true"
+        >
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
+    }
+  </div>
+</ng-template>
 
 @if (listado.isPending()) {
   <p class="mt-3 text-neutral-700" role="status">Cargando clientes…</p>
@@ -88,74 +307,140 @@
     }
   </p>
 } @else if (!filas().length) {
-  <p class="superficie mt-3 text-neutral-800">
-    {{ retirados() ? 'Ningún cliente retirado' : 'Ningún cliente activo' }} coincide con la
-    búsqueda.
-  </p>
+  <div class="superficie mt-3">
+    <p>
+      {{ retirados() ? 'Ningún cliente retirado' : 'Ningún cliente activo' }} cumple estos filtros.
+    </p>
+    <button type="button" class="boton-secundario mt-1.5 min-h-tactil" (click)="limpiar()">
+      Quitar los filtros
+    </button>
+  </div>
 } @else {
-  <!--
-    En una ventana estrecha la tabla no cabe y se salia de la pantalla: se desplaza de lado dentro de
-    su caja, con su barra (2026-11-22, pedido por el usuario).
-  -->
-  <div
-    class="mt-3 overflow-x-auto"
-    role="region"
-    aria-label="Clientes registrados, se desplaza de lado"
-    tabindex="0"
-  >
-    <table class="tabla min-w-[56rem]">
-      <caption class="sr-only">
-        Clientes registrados
-      </caption>
-      <thead>
-        <tr>
-          <th scope="col">Cliente</th>
-          <th scope="col">Documento</th>
-          <th scope="col">Ciudades</th>
-          <th scope="col" class="text-right">Sedes</th>
-          @if (veEquipos()) {
-            <th scope="col" class="text-right">Equipos</th>
-            <th scope="col">Último servicio</th>
-          }
-        </tr>
-      </thead>
-      <tbody>
-        @for (cliente of filas(); track cliente.id) {
-          <tr [attr.data-cliente]="cliente.id">
-            <td>
-              <span class="flex items-center gap-1.5">
-                <!-- La sigla en su caja: es la que encabeza los números de hoja de vida del cliente. -->
-                <span
-                  class="inline-flex h-[28px] min-w-[44px] shrink-0 items-center justify-center border border-ink px-0.5 text-xs font-extrabold tracking-[0.06em]"
-                  aria-hidden="true"
-                  >{{ cliente.sigla }}</span
-                >&ngsp;<a class="font-bold underline" [routerLink]="['/clientes', cliente.id]">
-                  {{ cliente.razonSocial }}
-                </a>
-              </span>
-            </td>
-            <td class="tabular-nums">
-              <!-- &ngsp;: Angular quita el blanco entre dos elementos y se leeria «900123456NIT». -->
-              <span class="block">{{ cliente.documento }}</span
-              >&ngsp;<span class="block text-sm text-neutral-700">{{ cliente.tipoDocumento }}</span>
-            </td>
-            <td>{{ cliente.ciudades }}</td>
-            <td class="text-right tabular-nums">{{ cliente.sedes }}</td>
+  <div class="mt-3" [class.opacity-60]="listado.isPlaceholderData()">
+    <!--
+      En un teléfono, una tarjeta por cliente que lleva a su ficha (2026-12-06): el borde izquierdo es rojo
+      si tiene equipos fuera de servicio, negro si los tiene en servicio y gris si no tiene ninguno.
+    -->
+    <ul class="flex flex-col gap-1 md:hidden">
+      @for (cliente of filas(); track cliente.id) {
+        <li>
+          <a
+            class="flex flex-col gap-0.5 border border-l-4 border-neutral-300 bg-white px-2 py-1.5 no-underline"
+            [class]="veEquipos() ? cliente.borde : 'border-l-ink'"
+            [routerLink]="['/clientes', cliente.id]"
+            [attr.data-tarjeta]="cliente.id"
+          >
+            <span class="flex items-center justify-between gap-1">
+              <span class="text-[1.0625rem] font-extrabold">{{ cliente.razonSocial }}</span>
+              <span
+                class="inline-flex h-[26px] min-w-[44px] shrink-0 items-center justify-center border border-ink px-0.5 text-xs font-extrabold tracking-[0.06em]"
+                aria-hidden="true"
+                >{{ cliente.sigla }}</span
+              >
+            </span>
+            <span class="text-sm text-neutral-700"
+              >{{ cliente.tipoDocumento }} {{ cliente.documento }} · {{ cliente.ciudades }}</span
+            >
+            <span class="text-sm">
+              @if (veEquipos()) {
+                <b>{{ cliente.equipos }}</b> {{ cliente.equipos === 1 ? 'equipo' : 'equipos' }} ·
+              }
+              {{ cliente.sedes }} {{ cliente.sedes === 1 ? 'sede' : 'sedes' }}
+              @if (veEquipos() && cliente.fuera) {
+                · <b class="text-accent-700">{{ cliente.estadoDeEquipos }}</b>
+              }
+            </span>
             @if (veEquipos()) {
-              <td class="text-right font-bold tabular-nums">{{ cliente.equipos }}</td>
-              <td class="tabular-nums text-neutral-800">{{ cliente.ultimoServicio }}</td>
+              <span class="text-sm text-neutral-700 tabular-nums">
+                Último servicio {{ cliente.ultimoServicio }}
+              </span>
+            }
+          </a>
+        </li>
+      }
+    </ul>
+
+    <!--
+      En una ventana estrecha la tabla no cabe y se salia de la pantalla: se desplaza de lado dentro de
+      su caja, con su barra (2026-11-22, pedido por el usuario).
+    -->
+    <div
+      class="overflow-x-auto max-md:hidden"
+      role="region"
+      aria-label="Clientes registrados, se desplaza de lado"
+      tabindex="0"
+    >
+      <table class="tabla min-w-[56rem]">
+        <caption class="sr-only">
+          Clientes registrados
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Cliente</th>
+            <!--
+              Las columnas cortas con ancho propio y la del cliente con el resto (2026-12-09, pedido por el
+              usuario): con el ancho automático todo el aire caía entre ciudades y sedes, y el número de
+              sedes, alineado a la derecha, quedaba pegado al de equipos.
+            -->
+            <th scope="col" class="w-[9rem]">Documento</th>
+            <th scope="col" class="w-[13rem]">Ciudades</th>
+            <th scope="col" class="w-[5rem] text-center">Sedes</th>
+            @if (veEquipos()) {
+              <th scope="col" class="w-[9rem] text-right">Equipos</th>
+              <th scope="col" class="w-[8rem]">Último servicio</th>
             }
           </tr>
-        }
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          @for (cliente of filas(); track cliente.id) {
+            <tr [attr.data-cliente]="cliente.id">
+              <td>
+                <span class="flex items-center gap-1.5">
+                  <!-- La sigla en su caja: es la que encabeza los números de hoja de vida del cliente. -->
+                  <span
+                    class="inline-flex h-[28px] min-w-[44px] shrink-0 items-center justify-center border border-ink px-0.5 text-xs font-extrabold tracking-[0.06em]"
+                    aria-hidden="true"
+                    >{{ cliente.sigla }}</span
+                  >&ngsp;<a
+                    class="font-bold text-accent-700 underline underline-offset-[3px]"
+                    [routerLink]="['/clientes', cliente.id]"
+                  >
+                    {{ cliente.razonSocial }}
+                  </a>
+                </span>
+              </td>
+              <td class="tabular-nums">
+                <!-- &ngsp;: Angular quita el blanco entre dos elementos y se leeria «900123456NIT». -->
+                <span class="block">{{ cliente.documento }}</span
+                >&ngsp;<span class="block text-sm text-neutral-700">{{
+                  cliente.tipoDocumento
+                }}</span>
+              </td>
+              <td>{{ cliente.ciudades }}</td>
+              <td class="text-center tabular-nums">{{ cliente.sedes }}</td>
+              @if (veEquipos()) {
+                <td class="text-right tabular-nums">
+                  <span class="block font-extrabold">{{ cliente.equipos }}</span
+                  >&ngsp;<span
+                    class="block text-sm whitespace-nowrap"
+                    [class]="cliente.fuera ? 'font-bold text-accent-700' : 'text-neutral-700'"
+                    >{{ cliente.estadoDeEquipos }}</span
+                  >
+                </td>
+                <td class="tabular-nums text-neutral-800">{{ cliente.ultimoServicio }}</td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
   </div>
   <!--
     Por tandas (2026-12-04): al acercarse al final, appAlLlegar pide la siguiente al servidor; el botón
     queda para el teclado y el lector de pantalla, y dice cuántos trae.
   -->
   <div
-    class="flex flex-wrap items-center gap-2 border border-t-0 border-neutral-300 bg-white px-2 py-1.5 text-sm"
+    class="flex flex-wrap items-center gap-2 border border-neutral-300 bg-white px-2 py-1.5 text-sm md:border-t-0"
   >
     <span class="tabular-nums text-neutral-800" aria-live="polite" data-pintadas>{{
       rango()
@@ -177,4 +462,8 @@
       </button>
     }
   </div>
+}
+
+@if (creando()) {
+  <app-ventana-nuevo-cliente (cerrar)="cerrarAlta()" />
 }

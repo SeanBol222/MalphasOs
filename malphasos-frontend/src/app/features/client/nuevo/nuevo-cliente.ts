@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ClienteApi } from '../cliente-api';
@@ -10,6 +11,7 @@ import {
 } from '../../../core/api/tipos';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { Buscador, opcionesDe } from '../../../shared/buscador/buscador';
+import { siglaBase } from '../sigla';
 
 /**
  * Alta de un cliente. Cierra la mitad de escritura de RF-08.
@@ -22,6 +24,10 @@ import { Buscador, opcionesDe } from '../../../shared/buscador/buscador';
  * modo que un campo de texto libre obligaria a teclear un UUID; un desplegable con los 249 paises
  * tampoco sirve, porque hay que recorrerlo con la vista. Se escribe «col» y aparece Colombia. Es
  * opcional en el contrato y aqui tambien, porque hay clientes de los que solo se conoce el documento.
+ *
+ * <p><b>Desde el 2026-12-06 también vive en una ventana</b>, la que abre «Nuevo cliente» sobre el listado
+ * —{@code enVentana}—: pone ella el título y cancelar la cierra. Guardar lleva a la ficha en los dos casos,
+ * que es donde sigue el trabajo. Y dice la sigla que tendrá el cliente mientras se escribe su razón social.
  */
 @Component({
   selector: 'app-nuevo-cliente',
@@ -30,6 +36,11 @@ import { Buscador, opcionesDe } from '../../../shared/buscador/buscador';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NuevoClienteComponent {
+  /** Dentro de la ventana del listado: sin título propio, y cancelar avisa en vez de navegar. */
+  readonly enVentana = input(false);
+  /** Se canceló sin guardar. Solo en la ventana. */
+  readonly cancelado = output<void>();
+
   private readonly router = inject(Router);
 
   protected readonly tipos = TIPOS_DE_IDENTIFICACION;
@@ -48,6 +59,15 @@ export class NuevoClienteComponent {
     documento: ['', [Validators.required, Validators.maxLength(11)]],
     idPais: [''],
   });
+
+  private readonly razonSocial = toSignal(this.formulario.controls.razonSocial.valueChanges, {
+    initialValue: '',
+  });
+
+  /** La sigla que el servidor le pondrá, salvo desempate; vacía mientras no se escriba nada. */
+  protected readonly sigla = computed(() =>
+    this.razonSocial().trim() ? siglaBase(this.razonSocial()) : '',
+  );
 
   protected readonly enviando = computed(() => this.alta.isPending());
   protected readonly mensajeDeError = computed(() =>

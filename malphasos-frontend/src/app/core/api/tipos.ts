@@ -1,4 +1,4 @@
-import { components } from './client.contrato';
+import { components, paths as rutasDeClientes } from './client.contrato';
 import { components as ubicacion } from './location.contrato';
 import { components as personas } from './person.contrato';
 import { components as equipos } from './equipment.contrato';
@@ -37,8 +37,20 @@ export type FilaDeResumenDeClientes = components['schemas']['ClientOverviewRow']
 export interface ConsultaDeClientes {
   readonly q?: string;
   readonly retirados?: boolean;
+  /** Los tres de abajo, desde el 2026-12-06: los filtros y los recuadros del listado. */
+  readonly idCiudad?: string;
+  readonly idSupervisor?: string;
+  readonly situacion?: SituacionDeCliente;
   readonly tamano: number;
 }
+
+/** Cómo está un cliente por sus equipos: lo que filtra cada recuadro del listado (2026-12-06). */
+export type SituacionDeCliente = NonNullable<
+  NonNullable<
+    rutasDeClientes['/v1/api/clients/overview']['get']['parameters']['query']
+  >['situacion']
+>;
+export type SituacionesDeClientes = components['schemas']['ClientOverviewSituations'];
 export type NuevaSede = components['schemas']['HeadquarterCreateRequest'];
 export type CambioDeSede = components['schemas']['HeadquarterUpdateRequest'];
 

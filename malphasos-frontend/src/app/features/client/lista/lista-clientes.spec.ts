@@ -3,11 +3,15 @@ import { HttpTestingController, TestRequest } from '@angular/common/http/testing
 import { provideRouter } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
-import { asentar } from '../../../../testing/pantalla';
+import { asentar, responderA } from '../../../../testing/pantalla';
+import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
 import { ESPERA_DEL_BUSCADOR_MS, ListaClientes, TAMANO_DE_TANDA } from './lista-clientes';
 
 const API = 'http://localhost:8081/v1/api';
 const URL_RESUMEN = `${API}/clients/overview`;
+const URL_CIUDADES = `${API}/cities`;
+const URL_PERSONAS = `${API}/persons`;
+const URL_PAISES = `${API}/countries`;
 
 const FILAS = [
   {
@@ -20,6 +24,7 @@ const FILAS = [
     ciudades: ['Bogotá', 'Chía'],
     sedes: 2,
     equipos: 9,
+    fueraDeServicio: 0,
     // De noche en Bogota: pasar por Date en UTC lo corre al dia siguiente.
     ultimoServicio: '2026-10-06T21:30:00',
   },
@@ -33,6 +38,38 @@ const FILAS = [
     ciudades: [],
     sedes: 1,
     equipos: 0,
+    fueraDeServicio: 0,
+  },
+];
+
+const SITUACIONES = { todos: 2, fueraDeServicio: 0, sinServicioUnAnio: 1, sinEquipos: 1 };
+
+const CIUDADES = [
+  { id: 'ci1', nombre: 'Bogotá' },
+  { id: 'ci2', nombre: 'Chía' },
+];
+
+const PERSONAS = [
+  {
+    identificador: 'p1',
+    primerNombre: 'Ana',
+    primerApellido: 'Ruiz',
+    tipoPersona: 'SUPERVISOR',
+    estadoActivo: true,
+  },
+  {
+    identificador: 'p2',
+    primerNombre: 'Luis',
+    primerApellido: 'Mora',
+    tipoPersona: 'ENGINEER',
+    estadoActivo: true,
+  },
+  {
+    identificador: 'p3',
+    primerNombre: 'Eva',
+    primerApellido: 'Sanz',
+    tipoPersona: 'SUPERVISOR',
+    estadoActivo: false,
   },
 ];
 
@@ -43,7 +80,7 @@ const pagina = (
   total = filas.length,
   numero = 0,
   totales: object = TOTALES,
-) => ({ filas, total, pagina: numero, tamano: TAMANO_DE_TANDA, totales });
+) => ({ filas, total, pagina: numero, tamano: TAMANO_DE_TANDA, totales, situaciones: SITUACIONES });
 
 /** Una tanda llena de clientes con identificadores propios, desde el número dado. */
 const tanda = (desde: number, cuantos = TAMANO_DE_TANDA) =>
@@ -56,6 +93,10 @@ const tanda = (desde: number, cuantos = TAMANO_DE_TANDA) =>
 describe('Listado de clientes', () => {
   let fixture: ComponentFixture<ListaClientes>;
   let http: HttpTestingController;
+  let desinstalarAlmacenamiento: () => void;
+
+  // El historial de los buscadores del panel vive en localStorage, que el corredor no tiene.
+  beforeEach(() => (desinstalarAlmacenamiento = instalarAlmacenamiento()));
 
   function montar(autoridades: readonly string[] = ['client.read', 'equipment.read']): void {
     TestBed.configureTestingModule({
@@ -69,7 +110,13 @@ describe('Listado de clientes', () => {
     http = TestBed.inject(HttpTestingController);
   }
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    try {
+      http.verify();
+    } finally {
+      desinstalarAlmacenamiento();
+    }
+  });
 
   const raiz = () => fixture.nativeElement as HTMLElement;
   const texto = () => raiz().textContent?.replace(/\s+/g, ' ') ?? '';
@@ -145,11 +192,11 @@ describe('Listado de clientes', () => {
       '900123456 NIT jurídico',
       'Bogotá · Chía',
       '2',
-      '9',
+      '9 Todos en servicio',
       '06 oct 2026',
     ]);
     // Sin ciudades, equipos ni servicios, raya y ceros, no huecos.
-    expect(celdas(filas()[1]).slice(2)).toEqual(['—', '1', '0', '—']);
+    expect(celdas(filas()[1]).slice(2)).toEqual(['—', '1', '0 Sin equipos', '—']);
   });
 
   it('la cabecera resume los totales del servidor, que no cambian con la búsqueda', async () => {
@@ -178,7 +225,7 @@ describe('Listado de clientes', () => {
 
     await escribir('zzz');
     await responder(pagina([]));
-    expect(texto()).toContain('Ningún cliente activo coincide');
+    expect(texto()).toContain('Ningún cliente activo cumple estos filtros');
   });
 
   it('«Retirados» pide los retirados, y se marca pulsado', async () => {
@@ -222,7 +269,7 @@ describe('Listado de clientes', () => {
       montar(['client.read', 'equipment.read']);
       await responder(pagina([], 0, 0, { clientes: 0, sedes: 0, equipos: 0 }));
 
-      expect(raiz().querySelector('a[href="/clientes/nuevo"]')).toBeNull();
+      expect(raiz().querySelector('[data-nuevo-cliente]')).toBeNull();
     });
 
     it('sin clientes le dice que espere a que le asignen uno, no que dé de alta el primero', async () => {
@@ -284,6 +331,131 @@ describe('Listado de clientes', () => {
 
       expect(parametros['pagina']).toBe('0');
       expect(filas()).toHaveLength(15);
+    });
+  });
+
+  describe('Recuadros, filtros y la ventana, como en Equipos (2026-12-06)', () => {
+    const recuadro = (situacion: string) =>
+      raiz().querySelector<HTMLButtonElement>(`[data-situacion="${situacion}"]`)!;
+
+    async function escribirEn(id: string, escrito: string): Promise<void> {
+      const campo = raiz().querySelector<HTMLInputElement>(`#${id}`)!;
+      campo.value = escrito;
+      campo.dispatchEvent(new Event('input'));
+      await asentar(fixture);
+    }
+
+    async function elegir(id: string, escrito: string): Promise<void> {
+      await escribirEn(id, escrito);
+      raiz()
+        .querySelector(`#${id}-lista [role="option"]`)!
+        .dispatchEvent(new MouseEvent('mousedown'));
+      await asentar(fixture);
+    }
+
+    it('los recuadros dicen cuántos hay de cada situación, y pulsar uno la pide y se marca', async () => {
+      montar();
+      await responder(pagina(FILAS, 2, 0, TOTALES));
+
+      expect(recuadro('TODOS').getAttribute('aria-label')).toBe('Todos: 2');
+      expect(recuadro('SIN_SERVICIO_UN_ANIO').getAttribute('aria-label')).toBe(
+        'Sin servicio en un año: 1',
+      );
+
+      recuadro('SIN_EQUIPOS').click();
+      expect((await responder(pagina([FILAS[1]])))['situacion']).toBe('SIN_EQUIPOS');
+      expect(recuadro('SIN_EQUIPOS').getAttribute('aria-pressed')).toBe('true');
+      expect(recuadro('TODOS').getAttribute('aria-pressed')).toBe('false');
+
+      recuadro('TODOS').click();
+      expect((await responder())['situacion']).toBeUndefined();
+    });
+
+    it('un cliente con equipos fuera de servicio lo dice en rojo bajo su número', async () => {
+      montar();
+      await responder(pagina([{ ...FILAS[0], fueraDeServicio: 3 }], 1));
+
+      const aviso = filas()[0].querySelectorAll('td')[4].querySelectorAll('span')[1];
+      expect(aviso.textContent?.trim()).toBe('3 fuera de servicio');
+      expect(aviso.classList).toContain('text-accent-700');
+    });
+
+    it('sin equipment.read no hay recuadros', async () => {
+      montar(['client.read']);
+      await responder(pagina(FILAS, 2, 0, { clientes: 2, sedes: 3 }));
+
+      expect(raiz().querySelector('[data-situacion]')).toBeNull();
+    });
+
+    it('ciudad y supervisor se piden al abrir el panel, y solo a quien puede leerlos', async () => {
+      montar(['client.read', 'equipment.read']);
+      await responder();
+      raiz().querySelector<HTMLButtonElement>('[data-filtros]')!.click();
+      await asentar(fixture);
+
+      http.expectNone(URL_CIUDADES);
+      http.expectNone(URL_PERSONAS);
+      expect(raiz().querySelector('#filtroCiudad')).toBeNull();
+      expect(raiz().querySelector('#filtroSupervisor')).toBeNull();
+    });
+
+    it('elegir ciudad y supervisor los manda por identificador y los pone en fichas que se quitan', async () => {
+      montar(['client.read', 'equipment.read', 'location.read', 'person.read']);
+      await responder();
+
+      // Hasta abrir el panel no se piden las listas.
+      http.expectNone(URL_CIUDADES);
+      raiz().querySelector<HTMLButtonElement>('[data-filtros]')!.click();
+      await responderA(fixture, http, URL_CIUDADES, CIUDADES);
+      await responderA(fixture, http, URL_PERSONAS, PERSONAS);
+
+      await elegir('filtroCiudad', 'bogo');
+      expect((await responder())['idCiudad']).toBe('ci1');
+
+      // Solo los supervisores activos: ni el ingeniero ni la retirada.
+      await escribirEn('filtroSupervisor', 'a');
+      const ofrecidos = [...raiz().querySelectorAll('#filtroSupervisor-lista [role="option"]')].map(
+        (o) => o.textContent?.trim(),
+      );
+      expect(ofrecidos).toEqual(['Ana Ruiz']);
+      raiz()
+        .querySelector('#filtroSupervisor-lista [role="option"]')!
+        .dispatchEvent(new MouseEvent('mousedown'));
+      await asentar(fixture);
+      const parametros = await responder();
+      expect(parametros['idSupervisor']).toBe('p1');
+      expect(parametros['idCiudad']).toBe('ci1');
+
+      const fichas = [...raiz().querySelectorAll('[data-ficha]')].map((f) => f.textContent?.trim());
+      expect(fichas).toEqual(['Ciudad: Bogotá', 'Supervisor: Ana Ruiz']);
+
+      raiz().querySelector<HTMLButtonElement>('[data-ficha="ciudad"]')!.click();
+      const sinCiudad = await responder();
+      expect(sinCiudad['idCiudad']).toBeUndefined();
+      expect(sinCiudad['idSupervisor']).toBe('p1');
+    });
+
+    it('«Nuevo cliente» abre la ventana con el formulario, que dice la sigla, y Escape la cierra', async () => {
+      montar(['client.read', 'client.write', 'equipment.read']);
+      await responder();
+
+      const abrir = raiz().querySelector<HTMLButtonElement>('[data-nuevo-cliente]')!;
+      abrir.focus();
+      abrir.click();
+      await responderA(fixture, http, URL_PAISES, []);
+
+      const ventana = raiz().querySelector<HTMLElement>('[role="dialog"]')!;
+      expect(ventana.textContent).toContain('Nuevo cliente');
+      const razon = ventana.querySelector<HTMLInputElement>('#razonSocial')!;
+      razon.value = 'Clínica Dermatológica del Norte S.A.S.';
+      razon.dispatchEvent(new Event('input'));
+      await asentar(fixture);
+      expect(ventana.querySelector('[data-sigla]')?.textContent).toContain('Su sigla será CDN');
+
+      ventana.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await asentar(fixture);
+      expect(raiz().querySelector('[role="dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(abrir);
     });
   });
 
