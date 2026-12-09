@@ -15,6 +15,8 @@ import { EquipoApi } from '../../equipment/equipo-api';
 import { OrdenApi } from '../../workOrder/orden-api';
 import { ReporteApi } from '../reporte-api';
 import { TablaDeVerificacion } from '../verificacion/tabla-de-verificacion';
+import { VentanaDelInforme } from '../documento/ventana-del-informe';
+import { tipoDelEquipo } from '../tipo-del-equipo';
 import { RecepcionDelEquipo } from '../recepcion/recepcion-del-equipo';
 import { EntregaDelEquipo, SupervisorQueRecibe } from '../entrega/entrega-del-equipo';
 import { Sesion } from '../../../core/auth/sesion';
@@ -29,6 +31,7 @@ import {
   verificacionesSinPatron,
   RESULTADOS_DE_SERVICIO,
   sePuedeCerrar,
+  lecturasDeLaVerificacion,
 } from '../../../core/api/tipos';
 import { fechaIso, HOY } from '../../../core/fechas';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
@@ -69,6 +72,7 @@ import { detallesDe, traducirError } from '../../../core/errores/traducir';
     RecepcionDelEquipo,
     RouterLink,
     TablaDeVerificacion,
+    VentanaDelInforme,
   ],
   templateUrl: './detalle-reporte.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -82,6 +86,28 @@ export class DetalleReporte {
   private readonly fb = inject(FormBuilder);
 
   protected readonly reporte = this.api.detalle(this.id);
+
+  /**
+   * La ventana del informe en PDF (2026-12-06, pedido por el usuario), como la de la hoja de vida. Se abre
+   * desde el encabezado o desde el bloque de tinta, y al cerrarse el foco vuelve al botón que la abrió.
+   */
+  protected readonly documentoAbierto = signal(false);
+  private devolverFocoA: HTMLElement | null = null;
+
+  protected abrirDocumento(): void {
+    this.devolverFocoA = document.activeElement as HTMLElement | null;
+    this.documentoAbierto.set(true);
+  }
+  protected readonly subtituloDelDocumento = computed(() => {
+    const numero = this.reporte.data()?.numero;
+
+    return [this.equipo(), numero ? `N.º ${numero}` : ''].filter(Boolean).join(' · ');
+  });
+
+  protected cerrarDocumento(): void {
+    this.documentoAbierto.set(false);
+    this.devolverFocoA?.focus();
+  }
 
   protected readonly guardado = this.api.llenar();
   protected readonly cierre = this.api.cerrar();
@@ -221,7 +247,35 @@ export class DetalleReporte {
 
   private readonly hoy = fechaIso(inject(HOY)());
 
-  protected readonly cerrable = computed(() => sePuedeCerrar(this.reporte.data(), this.hoy));
+  /**
+   * Las lecturas que el tipo del equipo exige y las que hay guardadas, o nulo si no se exigen
+   * (2026-12-06). Hasta ese día el panel dejaba la verificación fuera, y decía 100 % sin una lectura.
+   */
+  private readonly tipoDelReporte = tipoDelEquipo(() => this.reporte.data()?.idEquipoCliente);
+  protected readonly lecturasExigidas = computed(() =>
+    lecturasDeLaVerificacion(this.reporte.data(), this.tipoDelReporte.tipo()),
+  );
+  private readonly requisitoDeLaVerificacion = computed(() => {
+    const lecturas = this.lecturasExigidas();
+    if (!lecturas) {
+      return [];
+    }
+    const palabra = lecturas.esperadas === 1 ? 'lectura' : 'lecturas';
+
+    return [
+      {
+        texto: `Verificación metrológica: ${lecturas.tomadas} de ${lecturas.esperadas} ${palabra}`,
+        hecho: lecturas.tomadas === lecturas.esperadas,
+      },
+    ];
+  });
+
+  /** Lo que el servidor exige para cerrar, verificación incluida desde el 2026-12-06. */
+  protected readonly cerrable = computed(
+    () =>
+      sePuedeCerrar(this.reporte.data(), this.hoy) &&
+      this.requisitoDeLaVerificacion().every((requisito) => requisito.hecho),
+  );
 
   /** Las lecturas guardadas que se salen de su tolerancia. Las que no tienen tolerancia no cuentan. */
   protected readonly noConformes = computed(
@@ -264,8 +318,9 @@ export class DetalleReporte {
    * derecha. Se mira lo guardado y no lo escrito, igual que {@link cerrable}, porque cerrar opera
    * sobre lo que el servidor tiene; lo escrito sin guardar lo avisa el formulario aparte.
    *
-   * <p>La verificacion no esta en la lista: si el tipo del equipo la tiene, la exige el servidor, y lo
-   * que falta lo dice la propia tabla. Contarla aqui obligaria a duplicar su regla.
+   * <p>La verificacion metrologica esta en la lista desde el 2026-12-06, pedido por el usuario: fuera de
+   * ella, el panel decia 100 % de algo que el servidor no deja cerrar. Su regla se repite en
+   * {@link lecturasDeLaVerificacion}, gemela de la del servidor.
    */
   protected readonly requisitos = computed(() => {
     const datos = this.reporte.data();
@@ -284,6 +339,7 @@ export class DetalleReporte {
           hecho: marcados === pasos.length,
         },
         { texto: 'Resultado', hecho: !!datos?.resultado },
+        ...this.requisitoDeLaVerificacion(),
         ...this.requisitoDelPatron(),
       ];
     }
@@ -293,6 +349,7 @@ export class DetalleReporte {
         this.requisitoDelIngreso(),
         { texto: 'Trabajo realizado', hecho: !!datos?.procedimientos?.trim() },
         { texto: 'Resultado', hecho: !!datos?.resultado },
+        ...this.requisitoDeLaVerificacion(),
         ...this.requisitoDelPatron(),
       ];
     }
@@ -301,6 +358,7 @@ export class DetalleReporte {
       this.requisitoDelIngreso(),
       { texto: 'Procedimientos', hecho: !!datos?.procedimientos?.trim() },
       { texto: 'Resultado', hecho: !!datos?.resultado },
+      ...this.requisitoDeLaVerificacion(),
       ...this.requisitoDelPatron(),
     ];
   });
@@ -321,6 +379,10 @@ export class DetalleReporte {
         this.requisitoDelIngreso().hecho ? 1 : 0,
         marcados / pasos.length,
         resultado,
+        // La verificación, por las lecturas que ya tiene: como el protocolo, cuenta lo hecho.
+        ...(this.lecturasExigidas()
+          ? [this.lecturasExigidas()!.tomadas / this.lecturasExigidas()!.esperadas]
+          : []),
         ...this.requisitoDelPatron().map((requisito) => (requisito.hecho ? 1 : 0)),
       ];
 
@@ -350,6 +412,21 @@ export class DetalleReporte {
     }
 
     return datos.estado ? ETIQUETA_DE_ESTADO_DE_REPORTE[datos.estado] : '';
+  });
+
+  /**
+   * El título dice el tipo de equipo, como la hoja de vida (2026-12-06, pedido por el usuario): hasta ese
+   * día decía la serie, que ahora va debajo. Mientras la cadena del catálogo llega, la serie.
+   */
+  protected readonly tipoDeEquipo = computed(
+    () => this.tipoDelReporte.tipo()?.nombre ?? this.equipo(),
+  );
+
+  /** El código interno —el comienzo del identificador, desde V64—, en rojo junto a la serie. */
+  protected readonly codigoInterno = computed(() => {
+    const id = this.reporte.data()?.idEquipoCliente;
+
+    return (this.equipos.data() ?? []).find((equipo) => equipo.id === id)?.codigoInterno ?? '';
   });
 
   /** La serie del equipo del que habla el reporte. El API devuelve el identificador y nada más. */

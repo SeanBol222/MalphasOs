@@ -583,6 +583,47 @@ export const ETIQUETA_DE_RESULTADO: Readonly<Record<ResultadoDeServicio, string>
 };
 
 /**
+ * Cuántas lecturas de la verificación metrológica tiene un reporte, contra las que exige el tipo de su
+ * equipo (2026-12-06, pedido por el usuario: el panel del reporte decía 100 % sin ninguna lectura). Es la
+ * regla del servidor, {@code requireCompleteVerification}: con una modalidad constante, todas las lecturas
+ * de cada punto; con patrón y equipo variables, al menos una por verificación, porque cuántas tomar lo
+ * decide el ingeniero. Las que sobran en un punto no compensan las que faltan en otro.
+ *
+ * <p>Nulo si no se exige: el tipo no se verifica, o el equipo quedó fuera de servicio —a uno que no
+ * enciende no se le toma una lectura—.
+ */
+export function lecturasDeLaVerificacion(
+  reporte: ReporteDeServicio | undefined,
+  tipo: TipoDeEquipo | undefined,
+): { tomadas: number; esperadas: number } | null {
+  const verificaciones = tipo?.verificaciones ?? [];
+  if (!reporte || !verificaciones.length || reporte.resultado === 'FUERA_DE_SERVICIO') {
+    return null;
+  }
+  const lecturas = reporte.lecturas ?? [];
+  let tomadas = 0;
+  let esperadas = 0;
+
+  for (const verificacion of verificaciones) {
+    const suyas = lecturas.filter((lectura) => lectura.idVerificacion === verificacion.id);
+
+    if (verificacion.modalidad === 'PATRON_EQUIPO_VARIABLE') {
+      esperadas += 1;
+      tomadas += suyas.length ? 1 : 0;
+      continue;
+    }
+    const porPunto = verificacion.cantidadDatos ?? 1;
+    for (const punto of verificacion.puntos ?? []) {
+      const enEsePunto = suyas.filter((lectura) => lectura.idPuntoVerificacion === punto.id).length;
+      esperadas += porPunto;
+      tomadas += Math.min(enEsePunto, porPunto);
+    }
+  }
+
+  return esperadas ? { tomadas, esperadas } : null;
+}
+
+/**
  * Si un reporte se puede cerrar con lo que tiene escrito.
  *
  * <p>Es la misma pareja que exige el backend —procedimientos y resultado—, y esta aqui para poder
