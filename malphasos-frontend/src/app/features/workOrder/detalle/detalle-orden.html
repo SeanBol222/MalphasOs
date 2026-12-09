@@ -44,12 +44,14 @@
             </button>
           }
           @if (puedeEscribir() && datos.estadoActivo) {
-            <a
-              class="boton-secundario flex min-h-tactil items-center"
-              [routerLink]="['/ordenes', id(), 'equipos']"
+            <button
+              class="boton-secundario min-h-tactil"
+              type="button"
+              data-anadir-equipos
+              (click)="abrirAgregarEquipos()"
             >
               Añadir equipos
-            </a>
+            </button>
           }
           @if (puedeEscribir()) {
             <!--
@@ -664,4 +666,12 @@
       </aside>
     </div>
   }
+}
+
+@if (agregandoEquipos()) {
+  <app-ventana-agregar-equipos
+    [id]="id()"
+    [deLaOrden]="deLaOrden()"
+    (cerrar)="cerrarAgregarEquipos()"
+  />
 }

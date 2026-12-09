@@ -1,201 +1,277 @@
-<h1 class="titulo-pagina">Añadir equipos a la orden</h1>
-
 <!--
-  El limite no es de esta pantalla: el backend exige que el area del equipo sea de la sede de la orden.
-  Decirlo evita que alguien busque aqui un equipo de otra sede del mismo cliente.
+  En una ventana sobre la ficha de la orden desde el 2026-12-09 (diseño aprobado por el usuario): sin el
+  título de la página, que lo pone la ventana; el aviso y el buscador quedan fijos arriba, las áreas se
+  desplazan y el pie, fijo abajo, dice cuántos van marcados.
 -->
-<p class="mt-1 max-w-[70ch] text-neutral-700">
-  Solo los equipos de las áreas de la sede de esta orden. Los que ya están en ella no se ofrecen.
-</p>
-
-@if (mensajeDeError()) {
-  <div class="mt-3 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
-    <p class="font-semibold">{{ mensajeDeError() }}</p>
-    @if (resultado(); as resumen) {
-      <!--
-        Son varias llamadas sin transaccion: si una falla, las anteriores quedan dentro. Decir cuantas
-        entraron es lo unico honesto; callarlo dejaria la pantalla afirmando algo que no paso.
-      -->
-      <p>
-        Entraron {{ resumen.entraron }} y quedaron fuera {{ resumen.fallaron }}. Los que entraron están
-        ya en la orden.
-      </p>
+<div [class]="enVentana() ? 'flex min-h-full flex-col' : ''">
+  <div
+    [class]="
+      enVentana()
+        ? 'sticky top-0 z-10 border-b border-neutral-200 bg-white px-3 pt-1.5 pb-1.5'
+        : ''
+    "
+  >
+    @if (!enVentana()) {
+      <h1 class="titulo-pagina">Añadir equipos a la orden</h1>
     }
-  </div>
-}
 
-@if (orden.isPending() || areas.isPending()) {
-  <p class="mt-3 text-neutral-700" role="status">Cargando las áreas de la sede…</p>
-} @else if (sinNada()) {
-  <p class="mt-3 text-neutral-700">
-    No hay equipos disponibles en las áreas de esta sede. O ya están todos en la orden, o hay que
-    registrarlos primero en su área.
-  </p>
-} @else {
-  <!--
-    Cada area es un desplegable, cerrado al entrar y en orden alfabetico: la lista de areas cabe en una
-    pantalla y la del final no obliga a recorrer las de arriba (2026-11-20, pedido por el usuario).
-  -->
-  <div class="superficie mt-3 p-1.5" role="search" aria-label="Filtrar áreas">
-    <label class="campo flex min-h-tactil min-w-0 items-center gap-1">
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        aria-hidden="true"
-        class="text-neutral-700"
+    <!--
+      El limite no es de esta pantalla: el backend exige que el area del equipo sea de la sede de la orden.
+      Decirlo evita que alguien busque aqui un equipo de otra sede del mismo cliente.
+    -->
+    <p class="max-w-[70ch] text-neutral-700" [class.mt-1]="!enVentana()">
+      Solo los equipos de las áreas de la sede de esta orden. Los que ya están en ella no se ofrecen.
+    </p>
+
+    @if (mensajeDeError()) {
+      <div class="mt-1.5 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
+        <p class="font-semibold">{{ mensajeDeError() }}</p>
+        @if (resultado(); as resumen) {
+          <!--
+            Son varias llamadas sin transaccion: si una falla, las anteriores quedan dentro. Decir cuantas
+            entraron es lo unico honesto; callarlo dejaria la pantalla afirmando algo que no paso.
+          -->
+          <p>
+            Entraron {{ resumen.entraron }} y quedaron fuera {{ resumen.fallaron }}. Los que entraron están
+            ya en la orden.
+          </p>
+        }
+      </div>
+    }
+
+    @if (!orden.isPending() && !areas.isPending() && !sinNada()) {
+      <div
+        [class]="enVentana() ? 'mt-1.5' : 'superficie mt-3 p-1.5'"
+        role="search"
+        aria-label="Filtrar áreas"
       >
-        <circle cx="11" cy="11" r="7" />
-        <path d="M20 20l-4-4" />
-      </svg>
-      <span class="sr-only">Buscar áreas de servicio</span>
-      <input
-        id="buscarAreas"
-        class="min-w-0 flex-1 bg-transparent outline-none"
-        type="search"
-        placeholder="Buscar área de servicio"
-        [value]="busqueda()"
-        (input)="busqueda.set($any($event.target).value)"
-      />
-    </label>
-  </div>
-
-  @if (!gruposVisibles().length) {
-    <p class="mt-3 text-neutral-700" role="status">Ninguna área coincide con «{{ busqueda() }}».</p>
-  }
-
-  @for (grupo of gruposVisibles(); track grupo.id) {
-    <section class="superficie mt-1.5 p-0" [attr.data-area]="grupo.id">
-      <h2>
-        <button
-          class="flex min-h-[4rem] w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left"
-          type="button"
-          [attr.aria-expanded]="abierta(grupo.id)"
-          [attr.aria-controls]="'area-' + grupo.id"
-          (click)="desplegar(grupo.id)"
-        >
+        <label class="campo flex min-h-tactil min-w-0 items-center gap-1">
           <svg
-            class="flex-none transition-transform"
-            [class.rotate-90]="abierta(grupo.id)"
-            width="18"
-            height="18"
+            width="16"
+            height="16"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            stroke-width="3"
-            stroke-linecap="square"
+            stroke-width="2"
             aria-hidden="true"
+            class="text-neutral-700"
           >
-            <path d="M9 5l7 7-7 7" />
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-4-4" />
           </svg>
-          <span class="titulo-seccion min-w-0 flex-1">{{ grupo.nombre }}</span>
-          <span class="text-neutral-700" data-resumen>{{ resumen(grupo) }}</span>
-        </button>
-      </h2>
-
-      @if (abierta(grupo.id)) {
-        <div class="border-t border-neutral-200 px-3 pb-2" [id]="'area-' + grupo.id">
-          @if (!grupo.equipos.length) {
-            <p class="pt-1.5 text-neutral-700">Sin equipos disponibles en esta área.</p>
-          } @else {
-            <div class="flex flex-wrap justify-end gap-2">
-              <button
-                class="min-h-tactil px-1 font-semibold underline"
-                type="button"
-                (click)="marcarArea(grupo.id, true)"
-              >
-                Marcar toda el área
-              </button>
-              <button
-                class="min-h-tactil px-1 font-semibold underline"
-                type="button"
-                (click)="marcarArea(grupo.id, false)"
-              >
-                Desmarcar
-              </button>
-            </div>
-
-            <ul>
-              @for (equipo of grupo.equipos; track equipo.id) {
-                <li class="border-b border-neutral-200">
-                  <!--
-                    Marcado se ve en la fila entera, oscura y con letra blanca, no en una casilla. La
-                    casilla sigue ahi, fuera de la vista, para el teclado y el lector de pantalla; el
-                    foco se pinta en la fila, porque la casilla no se ve.
-                  -->
-                  <label
-                    class="-mx-2 flex min-h-[3.5rem] cursor-pointer items-center px-2 py-1 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:-outline-offset-2 has-[input:focus-visible]:outline-accent"
-                    [class.bg-ink]="marcado(equipo.id)"
-                    [class.text-white]="marcado(equipo.id)"
-                    [attr.data-marcado]="marcado(equipo.id) ? '' : null"
-                  >
-                    <input
-                      type="checkbox"
-                      class="sr-only"
-                      [checked]="marcado(equipo.id)"
-                      (change)="alternar(equipo.id)"
-                    />
-                    <!-- Que es, y despues cual: el tipo y la marca, y la serie que lo distingue. -->
-                    <span class="min-w-0">
-                      @if (equipo.descripcion) {
-                        <span class="block font-semibold" data-descripcion>{{
-                          equipo.descripcion
-                        }}</span>
-                      }
-                      <span class="block">
-                        <span [class.font-semibold]="!equipo.descripcion"
-                          >Serie {{ equipo.serie }}</span
-                        >
-                        <span
-                          [class.text-neutral-700]="!marcado(equipo.id)"
-                          [class.text-neutral-300]="marcado(equipo.id)"
-                        >
-                          · {{ equipo.inventario || 'sin inventario' }}</span
-                        >
-                      </span>
-                    </span>
-                  </label>
-                </li>
-              }
-            </ul>
-          }
-        </div>
-      }
-    </section>
-  }
-
-  <!--
-    Fija al pie de la ventana: con muchas areas abiertas, añadir o volver no obliga a bajar hasta el
-    final (2026-12-03, pedido por el usuario). Lleva el fondo de la pagina y una linea arriba para que lo
-    que pasa por debajo no se lea a traves, y se estira hasta los bordes del contenido.
-  -->
-  <div
-    class="sticky bottom-0 z-10 -mx-2 mt-3 flex flex-wrap items-center gap-2 border-t border-neutral-300 bg-paper px-2 py-2 md:-mx-6 md:px-6"
-    data-barra-de-acciones
-  >
-    <button
-      class="boton-primario min-h-tactil"
-      type="button"
-      [disabled]="enviando() || cuantos() === 0"
-      (click)="agregar()"
-    >
-      @if (enviando()) {
-        Añadiendo…
-      } @else if (cuantos() === 0) {
-        Marque los equipos
-      } @else {
-        Añadir {{ cuantos() }} equipo(s)
-      }
-    </button>
-
-    <a
-      class="boton-secundario flex min-h-tactil items-center"
-      [routerLink]="['/ordenes', id()]"
-    >
-      Volver a la orden
-    </a>
+          <span class="sr-only">Buscar áreas de servicio</span>
+          <input
+            id="buscarAreas"
+            class="min-w-0 flex-1 bg-transparent outline-none"
+            type="search"
+            placeholder="Buscar área de servicio"
+            [value]="busqueda()"
+            (input)="busqueda.set($any($event.target).value)"
+          />
+        </label>
+      </div>
+    }
   </div>
-}
+
+  <div [class]="enVentana() ? 'flex-1 px-3 pb-1.5' : ''">
+    @if (orden.isPending() || areas.isPending()) {
+      <p class="mt-3 text-neutral-700" role="status">Cargando las áreas de la sede…</p>
+    } @else if (sinNada()) {
+      <p class="mt-3 text-neutral-700">
+        No hay equipos disponibles en las áreas de esta sede. O ya están todos en la orden, o hay que
+        registrarlos primero en su área.
+      </p>
+    } @else {
+      @if (!gruposVisibles().length) {
+        <p class="mt-3 text-neutral-700" role="status">Ninguna área coincide con «{{ busqueda() }}».</p>
+      }
+
+      <!--
+        Cada area es un desplegable, cerrado al entrar y en orden alfabetico: la lista de areas cabe en una
+        pantalla y la del final no obliga a recorrer las de arriba (2026-11-20, pedido por el usuario).
+      -->
+      @for (grupo of gruposVisibles(); track grupo.id) {
+        <section class="superficie mt-1.5 p-0" [attr.data-area]="grupo.id">
+          <h2>
+            <!-- Lo de dentro no recibe el raton, como en las filas de los equipos (2026-12-09). -->
+            <button
+              class="flex min-h-[4rem] w-full cursor-pointer touch-manipulation items-center gap-2 px-3 py-1.5 text-left select-none [&>*]:pointer-events-none"
+              type="button"
+              [attr.aria-expanded]="abierta(grupo.id)"
+              [attr.aria-controls]="'area-' + grupo.id"
+              (click)="desplegar(grupo.id)"
+            >
+              <svg
+                class="flex-none transition-transform"
+                [class.rotate-90]="abierta(grupo.id)"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="3"
+                stroke-linecap="square"
+                aria-hidden="true"
+              >
+                <path d="M9 5l7 7-7 7" />
+              </svg>
+              <span class="titulo-seccion min-w-0 flex-1">{{ grupo.nombre }}</span>
+              <span
+                [class]="marcadosEn(grupo) ? 'font-bold text-ink' : 'text-neutral-700'"
+                data-resumen
+                >{{ resumen(grupo) }}</span
+              >
+            </button>
+          </h2>
+
+          @if (abierta(grupo.id)) {
+            <div class="border-t border-neutral-200 px-3 pb-2" [id]="'area-' + grupo.id">
+              @if (!grupo.equipos.length) {
+                <p class="pt-1.5 text-neutral-700">Sin equipos disponibles en esta área.</p>
+              } @else {
+                <div class="flex flex-wrap justify-end gap-2">
+                  <button
+                    class="min-h-tactil px-1 font-semibold underline"
+                    type="button"
+                    (click)="marcarArea(grupo.id, true)"
+                  >
+                    Marcar toda el área
+                  </button>
+                  <button
+                    class="min-h-tactil px-1 font-semibold underline"
+                    type="button"
+                    (click)="marcarArea(grupo.id, false)"
+                  >
+                    Desmarcar
+                  </button>
+                </div>
+
+                <ul>
+                  @for (equipo of grupo.equipos; track equipo.id) {
+                    <li class="-mx-2 border-b border-neutral-200">
+                      <!--
+                        Marcado se ve en la fila entera, oscura y con letra blanca, y con la marca a la
+                        derecha (2026-12-09), no en una casilla.
+
+                        La fila es un boton con papel de casilla, y no una etiqueta con la casilla escondida
+                        (2026-12-09, el usuario notaba clics que no marcaban): Firefox no activa una
+                        etiqueta si el raton se movio unos pixeles entre apretar y soltar —lo toma por un
+                        arrastre—, y un boton recibe el clic igual. Lo de dentro no recibe el raton, para
+                        que apretar y soltar caigan siempre en el mismo sitio, y la fila no deja
+                        seleccionar texto. El teclado y el lector de pantalla la tratan como una casilla.
+                      -->
+                      <button
+                        type="button"
+                        role="checkbox"
+                        class="flex min-h-[3.5rem] w-full cursor-pointer touch-manipulation items-center justify-between gap-2 px-2 py-1 text-left select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                        [class.bg-ink]="marcado(equipo.id)"
+                        [class.text-white]="marcado(equipo.id)"
+                        [attr.aria-checked]="marcado(equipo.id)"
+                        [attr.data-marcado]="marcado(equipo.id) ? '' : null"
+                        data-equipo
+                        (click)="alternar(equipo.id)"
+                      >
+                        <!-- Que es, y despues cual: el tipo y la marca, y la serie que lo distingue. -->
+                        <span class="pointer-events-none min-w-0" data-contenido-fila>
+                          @if (equipo.descripcion) {
+                            <span class="block font-semibold" data-descripcion>{{
+                              equipo.descripcion
+                            }}</span>
+                          }
+                          <span class="block">
+                            <span [class.font-semibold]="!equipo.descripcion"
+                              >Serie {{ equipo.serie }}</span
+                            >
+                            <span
+                              [class.text-neutral-700]="!marcado(equipo.id)"
+                              [class.text-neutral-300]="marcado(equipo.id)"
+                            >
+                              · {{ equipo.inventario || 'sin inventario' }}</span
+                            >
+                          </span>
+                        </span>
+                        @if (marcado(equipo.id)) {
+                          <svg
+                            class="pointer-events-none flex-none"
+                            width="20"
+                            height="20"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="3"
+                            aria-hidden="true"
+                            data-marca
+                          >
+                            <path d="M5 12l5 5L20 7" />
+                          </svg>
+                        }
+                      </button>
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          }
+        </section>
+      }
+    }
+  </div>
+
+  @if (!orden.isPending() && !areas.isPending() && (!sinNada() || enVentana())) {
+    <!--
+      Fija al pie de la ventana: con muchas areas abiertas, añadir o volver no obliga a bajar hasta el
+      final (2026-12-03, pedido por el usuario). Lleva el fondo de la pagina y una linea arriba para que lo
+      que pasa por debajo no se lea a traves, y se estira hasta los bordes del contenido. Dice cuántos van
+      marcados y en cuántas áreas (2026-12-09).
+    -->
+    <div
+      [class]="
+        enVentana()
+          ? 'sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t border-neutral-300 bg-white px-3 py-2'
+          : 'sticky bottom-0 z-10 -mx-2 mt-3 flex flex-wrap items-center gap-2 border-t border-neutral-300 bg-paper px-2 py-2 md:-mx-6 md:px-6'
+      "
+      data-barra-de-acciones
+    >
+      <p class="text-neutral-700 max-md:w-full" data-cuenta>
+        @if (cuantos()) {
+          <strong class="text-ink"
+            >{{ cuantos() }} {{ cuantos() === 1 ? 'equipo marcado' : 'equipos marcados' }}</strong
+          >
+          en {{ areasConMarcados() }} {{ areasConMarcados() === 1 ? 'área' : 'áreas' }}
+        } @else {
+          Ningún equipo marcado
+        }
+      </p>
+
+      <div class="flex flex-wrap gap-2 md:ml-auto max-md:w-full max-md:[&>*]:flex-1">
+        @if (enVentana()) {
+          <button class="boton-secundario min-h-tactil" type="button" (click)="cancelado.emit()">
+            Cancelar
+          </button>
+        } @else {
+          <a
+            class="boton-secundario flex min-h-tactil items-center justify-center"
+            [routerLink]="['/ordenes', id()]"
+          >
+            Volver a la orden
+          </a>
+        }
+
+        <button
+          class="boton-primario min-h-tactil"
+          type="button"
+          [disabled]="enviando() || cuantos() === 0 || sinNada()"
+          (click)="agregar()"
+        >
+          @if (enviando()) {
+            Añadiendo…
+          } @else if (cuantos() === 0) {
+            Marque los equipos
+          } @else {
+            Añadir {{ cuantos() }} {{ cuantos() === 1 ? 'equipo' : 'equipos' }}
+          }
+        </button>
+      </div>
+    </div>
+  }
+</div>

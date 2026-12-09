@@ -168,6 +168,60 @@ describe('Ficha de una orden de trabajo', () => {
     expect(texto()).toContain('Correctivo en garantía · Trimestral');
   });
 
+  describe('«Añadir equipos» se abre en una ventana sobre la ficha (2026-12-09)', () => {
+    const ventana = () => raiz().querySelector('[data-agregar-equipos]');
+
+    /** Lo que pide lo de dentro de la ventana —la orden y las áreas de su sede—, respondido. */
+    async function responderALaVentana(): Promise<void> {
+      for (let vuelta = 0; vuelta < 3; vuelta++) {
+        http.match(URL).forEach((p) => p.flush(orden()));
+        http.match(() => true).forEach((p) => p.flush([]));
+        await asentar(fixture);
+      }
+    }
+
+    it('el botón abre la ventana, que dice de qué orden, cliente y sede son los equipos', async () => {
+      await abrir();
+
+      expect(ventana()).toBeNull();
+      pulsar('Añadir equipos');
+      await responderALaVentana();
+
+      expect(ventana()).not.toBeNull();
+      expect(ventana()!.getAttribute('role')).toBe('dialog');
+      expect(ventana()!.querySelector('[data-de-la-orden]')?.textContent?.trim()).toMatch(
+        /^Orden N\.º 4F2A9C · .+ · .+$/,
+      );
+      expect(TestBed.inject(Router).url).not.toContain('/equipos');
+    });
+
+    it('la equis la cierra y el foco vuelve al botón que la abrió', async () => {
+      await abrir();
+      const boton = raiz().querySelector<HTMLButtonElement>('[data-anadir-equipos]')!;
+      boton.focus();
+      boton.click();
+      fixture.detectChanges();
+      await responderALaVentana();
+
+      ventana()!.querySelector<HTMLButtonElement>('[data-cerrar]')!.click();
+      fixture.detectChanges();
+
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(boton);
+    });
+
+    it('Escape también la cierra', async () => {
+      await abrir();
+      pulsar('Añadir equipos');
+      await responderALaVentana();
+
+      ventana()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(ventana()).toBeNull();
+    });
+  });
+
   describe('El estado se avanza, no se edita', () => {
     it('una orden creada solo ofrece iniciarla', async () => {
       // Un desplegable de estados invitaria a saltarse el orden, y el backend responderia «el estado
@@ -1000,9 +1054,9 @@ describe('Ficha de una orden de trabajo', () => {
       expect(
         [...raiz().querySelectorAll('button')].map((b) => b.textContent?.trim()),
       ).not.toContain('Quitar');
-      expect([...raiz().querySelectorAll('a')].map((a) => a.textContent?.trim())).not.toContain(
-        'Añadir equipos',
-      );
+      expect(
+        [...raiz().querySelectorAll('a, button')].map((e) => e.textContent?.trim()),
+      ).not.toContain('Añadir equipos');
     });
   });
 
