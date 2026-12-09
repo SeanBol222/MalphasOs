@@ -416,6 +416,8 @@ de vida lo lleva en las dos bandas: `HV-CLI-0001` en la base de desarrollo.
   la fecha de alta**, y es la primera vez que eso importa. Anotado en [[deuda-tecnica-y-riesgos]].
 - **La sigla tiene ruta propia**, `PATCH /clients/{id}/acronym`, con `ERR_CLIENT_008` y 409 si la tiene
   otro cliente. La edición del cliente la manda solo si cambió y después de los demás datos.
+  **Corregido el 2026-12-09: ya no.** La ruta y el código salieron; las siglas se recalculan solas al
+  cambiar la razón social. Ver [[decisiones-tecnicas-malphasos]].
 
 ## Decisiones, todas tomadas el 2026-10-05
 

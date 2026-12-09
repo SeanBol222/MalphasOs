@@ -2,7 +2,7 @@
 name: decisiones-tecnicas-malphasos
 description: Registro cronológico de decisiones técnicas tomadas al construir MalphasOS, con su justificación y en qué se apartan del proyecto original
 tags: [malphasos, decisiones, adr, "describe:malphasos"]
-updated: 2026-12-05
+updated: 2026-12-09
 ---
 
 # Decisiones técnicas de MalphasOS
@@ -1970,3 +1970,90 @@ y órdenes ejecutadas. La sigla se conserva tal como quedó en cada número. El 
 contador `cliente.i_consecutivo_hoja_vida` se quitó. Como el número ya no da un orden con sentido, el documento
 de la orden ordena sus equipos por tipo y serie, y el listado de Equipos por cliente, tipo y serie. La prueba
 gemela de `V49` compara ya todo menos el número y el orden. Ensayado sobre los datos de desarrollo antes de aplicarlo.
+
+## Cómo se reparte el informe en hojas (2026-12-09)
+
+Decidido por el usuario después de probarlo sobre **40 informes reales** en una maqueta —dos tandas de veinte,
+elegidas para que hubiera de todo: los tres tipos de servicio, de cero a tres verificaciones, de 39 a 1.267
+caracteres—. El informe tiene **dos partes**, el informe técnico (cliente, tipo de servicio, verificaciones al
+ingreso, protocolo, resumen y firmas) y la verificación metrológica, y cada una empieza en hoja nueva:
+
+- **Si una parte cabe entera en una hoja, no se parte**, aunque la llene casi del todo.
+- **Si no cabe, se reparte sin pasar del 75 %** del alto útil, y el bloque que no entra pasa **entero** a la
+  siguiente. Así la última hoja no se queda con el cierre solo y casi vacía: con un protocolo largo, el protocolo
+  pasa con el cierre.
+- **Las firmas van al pie de la hoja donde cae el cierre**, como hasta ahora: lo sigue haciendo `ClosingAtBottom`.
+
+Lo hace un guion en `informe.html`, en el Chromium de Gotenberg, que mide los bloques al cargar y pone
+`break-before: page` donde toca; el CSS solo no puede decidir «si cabe entero, no partas». **El alto útil, 1020 px,
+salió de comparar con los PDF**: el cierre más alto que cupo llegó a 1017 px y el más bajo que no cupo, a 1022; con
+él la maqueta daba las mismas hojas que el PDF en los 40. En esos 40 la regla nueva cambia dos (el protocolo pasa
+a la hoja 2 con el cierre) y no añade ninguna hoja. El protocolo deja de partirse entre hojas: con 45 pasos, que
+ningún protocolo real tiene —el más largo tiene ocho—, sale una página más que antes.
+
+De paso, el título «Lo que se encontró y se hizo» pasó a **«Resumen del servicio»**, «Trabajo adicional» a
+**«Trabajo complementario»**, y la línea del equipo de la portada dejó el número de la hoja de vida, que ya sale
+en la fila de estado del cierre.
+
+## «Añadir equipos», en una ventana sobre la ficha de la orden (2026-12-09)
+
+Diseño aprobado por el usuario en el lienzo del frontend, como «Programar orden», «Nuevo cliente» y «Registrar
+equipo»: el fondo oscurecido, Escape o la equis la cierran y el foco vuelve al botón. Era una página aparte. Arriba
+dice de qué orden, cliente y sede son los equipos, porque la ficha queda tapada; el aviso de la sede y el buscador
+de áreas quedan fijos, las áreas se desplazan, y el pie fijo dice cuántos van marcados y en cuántas áreas, con
+«Cancelar» y «Añadir N equipos». Al entrar todos, la ventana se cierra sobre la ficha ya recargada; si alguno falla
+se queda abierta diciendo cuántos entraron. Lo de dentro es la misma pantalla, `AgregarEquipos` con `enVentana`, y
+la ruta `/ordenes/:id/equipos` se queda para un enlace guardado. De paso: el área cerrada dice «2 de 4 marcados» y
+el equipo marcado lleva una marca a la derecha de su fila oscura.
+
+## Las siglas se recalculan solas; «Editar cliente» y «Nueva sede», en ventanas (2026-12-09)
+
+Decidido por el usuario: **nadie escribe las siglas de un cliente**. Se calculan de la razón social al
+crearlo, como desde `V19`, y desde este día **se recalculan cuando la razón social cambia**, en
+`ClientService.update`, con el mismo candado y el mismo desempate que el alta. Dos matices, los dos
+probados con una mutación que los tumba:
+
+- **Si la razón social nueva da la misma base, las siglas se quedan con su número** —`ClientAcronym.vieneDe`—:
+  corregir una tilde no pasa a un cliente de CDN2 a CDN.
+- **Si la razón social no cambia, no se tocan**, aunque no salgan de ella: las corregidas a mano antes de
+  esta regla siguen hasta el próximo cambio de nombre.
+
+Las hojas de vida ya numeradas conservan su número, como decía `V68`. Salió la ruta
+`PATCH /clients/{id}/acronym` con su comando, su petición, `ClientAcronymTakenException` y el código
+`ERR_CLIENT_008`, que **no se reusa**. El frontend tiene una copia de `vieneDe` en `sigla.ts`, con los
+mismos casos que la prueba de Java, para avisar antes de guardar de que las siglas cambiarán; cuáles
+quedan no lo dice, porque el desempate solo lo sabe el servidor.
+
+En la pantalla las siglas son **un cuadro de solo lectura**, sin borde de campo, con «Automáticas». Y la
+edición del cliente y el alta de una sede pasan a **ventanas sobre la ficha del cliente**
+—`VentanaEditarCliente` y `VentanaNuevaSede`, el mismo patrón que «Nuevo cliente»—, en dos bloques
+numerados. Guardar la edición cierra la ventana y la ficha se refresca sola; guardar la sede lleva a su
+ficha. El alta de sede dice a qué país se recortan las ciudades y cómo queda la dirección mientras se
+escribe, en el formato de las fichas. Las rutas `/clientes/:id/editar` y `/clientes/:id/sedes/nueva`
+se quedan.
+
+## Los listados con recuadros, panel de filtros y altas en ventana (2026-12-06 a 2026-12-09)
+
+Lo que entró en la rama `feat/frontend-changes` además de lo anotado arriba, todo pedido o aprobado por el
+usuario sobre las maquetas del lienzo de diseño:
+
+- **Clientes**: cuatro recuadros por situación —todos, con equipos fuera de servicio, sin servicio en un
+  año, sin equipos—, un panel por ciudad y supervisor y «Nuevo cliente» en una ventana. **Lo filtra y lo
+  cuenta el servidor** (`GET /clients/overview` con `idCiudad`, `idSupervisor` y `situacion`, y las
+  `situaciones` contadas con los demás filtros); sin `equipment.read` la situación no se aplica ni se
+  cuenta. Las columnas cortas de la tabla llevan ancho propio: con el automático, el aire caía entre
+  ciudades y sedes.
+- **Catálogo**: un panel de filtros por pieza que viaja al servidor —tecnología, verificación, protocolo,
+  tipo, marca, fabricante, INVIMA, retirados— y las altas en una ventana. «Equipos del catálogo» pasa a
+  llamarse «Tipo y marca»; la ruta se queda.
+- **Órdenes**: recuadros «Todas», «Por hacer», «Sin ingeniero», «Por aprobar» y «Ejecutadas»; las anuladas,
+  desde el panel. «Programar orden» en una ventana que anuncia el mantenimiento siguiente.
+- **Reporte**: el encabezado de la hoja de vida y el informe en PDF en una ventana. El panel de lo que
+  falta cuenta las lecturas con la regla del servidor: decía 100 % sin ninguna.
+- **Equipos**: cliente y tipo se filtran con el buscador común en vez de desplegables.
+- **Hoja de vida impresa**: la compra con cada dato etiquetado y sin el valor, y el cierre en una línea
+  sin firmas.
+
+El patrón de ventana es siempre el mismo: un envoltorio `Ventana*` con el fondo oscurecido, y dentro el
+componente de la página con `enVentana`, que quita su título y cambia cancelar por un aviso. La ruta de
+la página se conserva en todos los casos.
