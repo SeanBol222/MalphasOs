@@ -3582,3 +3582,25 @@ Resumen, filtro por estado y lista por año, en una ventana que se abre desde la
 ## [2026-12-06] ingest | El número de la hoja de vida termina en el UID
 
 `V68`. Tocadas [[decisiones-tecnicas-malphasos]] y [[esquema-bd-malphasos]].
+
+## [2026-12-09] ingest | Cómo se reparte el informe en hojas
+
+Dos partes, cada una en hoja nueva; la que cabe entera no se parte y la que no, se reparte sin pasar del 75 %. Un
+guion en `informe.html`, probado antes en una maqueta con 40 informes reales. Y el resumen del servicio, el trabajo
+complementario y la portada sin el número de la hoja de vida. Tocada [[decisiones-tecnicas-malphasos]].
+
+## [2026-12-09] ingest | «Añadir equipos», en una ventana sobre la ficha de la orden
+
+`VentanaAgregarEquipos` envuelve `AgregarEquipos` con `enVentana`; la ruta se queda. Tocada
+[[decisiones-tecnicas-malphasos]].
+
+## [2026-12-09] ingest | Las siglas se recalculan solas; editar cliente y nueva sede en ventanas
+
+`ClientService.update` recalcula las siglas al cambiar la razón social; sale la ruta de corregirlas y
+`ERR_CLIENT_008`. Tocada [[decisiones-tecnicas-malphasos]].
+
+## [2026-12-09] ingest | Los listados con recuadros, panel de filtros y altas en ventana
+
+Clientes, catálogo y órdenes con recuadros y panel de filtros resueltos en el servidor, las altas en
+ventanas, el reporte con su informe en ventana y la hoja de vida impresa retocada. Tocada
+[[decisiones-tecnicas-malphasos]].

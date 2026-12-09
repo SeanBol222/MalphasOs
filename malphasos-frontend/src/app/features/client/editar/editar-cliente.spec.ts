@@ -98,14 +98,23 @@ describe('Edicion de un cliente', () => {
     // El campo de busqueda ensena el NOMBRE y guarda el identificador: si ensenara el UUID, quien
     // edita no sabria que pais tiene puesto.
     expect(raiz().querySelector<HTMLInputElement>('#idPais')!.value).toBe('Colombia');
-    expect(raiz().querySelector<HTMLInputElement>('#sigla')!.value).toBe('HCE');
+  });
+
+  it('enseña las siglas en un cuadro, sin campo para escribirlas', async () => {
+    // Se recalculan solas al cambiar la razón social (2026-12-09): un campo diría que se pueden editar.
+    await abrir();
+
+    expect(raiz().querySelector('[data-siglas]')?.textContent).toContain('HCE');
+    expect(raiz().querySelector('[data-siglas] input')).toBeNull();
+    expect(raiz().querySelector('#sigla')).toBeNull();
   });
 
   it('no ofrece el documento, porque el backend no admite cambiarlo', async () => {
     await abrir();
 
     expect(raiz().querySelector('#documento')).toBeNull();
-    // Y lo dice, en vez de dejar al usuario buscandolo.
+    // Y lo dice, con el documento a la vista, en vez de dejar al usuario buscandolo.
+    expect(raiz().querySelector('[data-documento]')?.textContent).toContain('900123456');
     expect(texto()).toContain('no se editan');
   });
 
@@ -126,45 +135,64 @@ describe('Edicion de un cliente', () => {
     await asentar();
   });
 
-  it('una sigla corregida viaja en mayusculas por su propia ruta, despues de los datos', async () => {
-    // Tiene ruta propia en el backend y solo se manda si cambio: la sin cambiar no llama a nada.
+  it('avisa de que las siglas se recalcularán si la razón social nueva da otras', async () => {
     await abrir();
-    escribir('sigla', 'hcn');
-    await enviar();
+    const aviso = () => raiz().querySelector('[data-siglas-cambiaran]');
 
-    http.expectOne({ method: 'PATCH', url: URL }).flush(CLIENTE);
-    await asentar();
-    // La mutacion espera a la recarga que su invalidacion dispara: la sigla sale despues de ella.
-    http.match(URL).forEach((p) => p.flush(CLIENTE));
-    await asentar();
-    const sigla = http.expectOne({ method: 'PATCH', url: `${URL}/acronym` });
-    expect(sigla.request.body).toEqual({ sigla: 'HCN' });
-    sigla.flush({ ...CLIENTE, sigla: 'HCN' });
-    await asentar();
-    http.match(URL).forEach((p) => p.flush(CLIENTE));
-    await asentar();
+    expect(aviso()).toBeNull();
+    escribir('razonSocial', 'Clínica Dermatológica del Norte');
+    expect(aviso()?.textContent).toContain('Las siglas se recalcularán al guardar');
   });
 
-  it('una sigla que ya tiene otro cliente lo dice, sin salir del formulario', async () => {
+  it('no avisa si la razón social nueva da las mismas siglas, con o sin número', async () => {
+    // Corregir una tilde no cambia las siglas: el servidor conserva las que salen de la misma base.
+    await abrir({ ...CLIENTE, razonSocial: 'Clinica Dermatologica del Norte', sigla: 'CDN2' });
+
+    escribir('razonSocial', 'Clínica Dermatológica del Norte');
+
+    expect(raiz().querySelector('[data-siglas-cambiaran]')).toBeNull();
+  });
+
+  it('guardar no llama a ninguna ruta de siglas: las recalcula el servidor', async () => {
     await abrir();
-    escribir('sigla', 'CDN');
+    escribir('razonSocial', 'Clínica Dermatológica del Norte');
     await enviar();
 
+    http.expectOne({ method: 'PATCH', url: URL }).flush({ ...CLIENTE, sigla: 'CDN' });
+    await asentar();
+    http.match(URL).forEach((p) => p.flush(CLIENTE));
+    await asentar();
+    http.expectNone(`${URL}/acronym`);
+  });
+
+  it('en la ventana no pone su título, y guardar avisa en vez de navegar', async () => {
+    fixture.componentRef.setInput('enVentana', true);
+    let guardado = false;
+    fixture.componentInstance.guardado.subscribe(() => (guardado = true));
+    await abrir();
+
+    expect(raiz().querySelector('h1')).toBeNull();
+    escribir('razonSocial', 'Hospital del Norte');
+    await enviar();
     http.expectOne({ method: 'PATCH', url: URL }).flush(CLIENTE);
     await asentar();
-    // La mutacion espera a la recarga que su invalidacion dispara: la sigla sale despues de ella.
     http.match(URL).forEach((p) => p.flush(CLIENTE));
-    await asentar();
-    http.expectOne({ method: 'PATCH', url: `${URL}/acronym` }).flush(
-      { code: 'ERR_CLIENT_008', message: 'Client acronym already in use', details: [] },
-      { status: 409, statusText: 'Conflict' },
-    );
     await asentar();
 
-    expect(texto()).toContain('Esa sigla ya la tiene otro cliente.');
-    expect(raiz().querySelector<HTMLInputElement>('#sigla')!.value).toBe('CDN');
-    http.match(URL).forEach((p) => p.flush(CLIENTE));
-    await asentar();
+    expect(guardado).toBe(true);
+    expect(TestBed.inject(Router).url).not.toBe(`/clientes/${ID}`);
+  });
+
+  it('en la ventana, cancelar avisa y no hay enlace que navegue', async () => {
+    fixture.componentRef.setInput('enVentana', true);
+    let cancelado = false;
+    fixture.componentInstance.cancelado.subscribe(() => (cancelado = true));
+    await abrir();
+
+    expect(raiz().querySelector('form a')).toBeNull();
+    [...raiz().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Cancelar')!.click();
+
+    expect(cancelado).toBe(true);
   });
 
   it('sin pais, la clave no viaja', async () => {

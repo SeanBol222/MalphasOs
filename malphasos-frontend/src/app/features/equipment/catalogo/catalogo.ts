@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { NAVEGACION } from '../../../core/navegacion';
 import { CatalogoApi } from '../catalogo-api';
+import { fechaIso, HOY } from '../../../core/fechas';
+import { AccionDelCatalogo } from './accion-del-catalogo';
 
 /**
  * El sitio donde viven las cinco piezas del catalogo, con una a la vista cada vez.
@@ -28,6 +30,8 @@ import { CatalogoApi } from '../catalogo-api';
 @Component({
   selector: 'app-catalogo',
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  // El botón «Nuevo…» de la pieza abierta: lo pone su cabecera y lo pinta este (2026-12-06).
+  providers: [AccionDelCatalogo],
   templateUrl: './catalogo.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -36,7 +40,24 @@ export class Catalogo {
   protected readonly piezas =
     NAVEGACION.find((entrada) => entrada.ruta === 'catalogo')?.hijos ?? [];
 
-  private readonly conteos = inject(CatalogoApi).conteos();
+  private readonly api = inject(CatalogoApi);
+  private readonly conteos = this.api.conteos();
+  protected readonly accion = inject(AccionDelCatalogo).accion;
+
+  /**
+   * Los patrones vencidos, que su recuadro dice en rojo (2026-12-06, pedido por el usuario): un servicio con
+   * un patrón vencido no se cierra, y verlo sin entrar es la razón de decirlo. Son una docena, y la pieza
+   * los pide igual: es la misma consulta.
+   */
+  private readonly patrones = this.api.listarPatrones();
+  private readonly hoy = inject(HOY);
+  protected readonly vencidos = computed(() => {
+    const hoy = fechaIso(this.hoy());
+
+    return (this.patrones.data() ?? []).filter(
+      (p) => p.estadoActivo && !!p.vencimientoCertificado && p.vencimientoCertificado < hoy,
+    ).length;
+  });
 
   /** Cuántas vigentes hay de cada pieza, por su ruta. Vacío mientras los conteos no han llegado. */
   protected readonly cuantos = computed(() => {

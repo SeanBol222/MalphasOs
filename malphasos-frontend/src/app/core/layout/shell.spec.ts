@@ -275,7 +275,7 @@ describe('Armazón', () => {
         'Tipos de equipo',
         'Marcas',
         'Fabricantes',
-        'Equipos del catálogo',
+        'Tipo y marca',
         'Modelos',
         'Protocolos',
         // Los equipos patrón, del 2026-10-14.

@@ -1,14 +1,5 @@
-import {
-  afterNextRender,
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  ElementRef,
-  inject,
-  Injector,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   FormBuilder,
@@ -23,6 +14,8 @@ import { fechaCorta, fechaIso, HOY } from '../../../core/fechas';
 import { Patron } from '../../../core/api/tipos';
 import { normalizar } from '../../../core/texto';
 import { CabeceraDePieza } from './cabecera-de-pieza';
+import { ACTIVOS_O_RETIRADOS, Segmento, Segmentos } from './segmentos';
+import { VentanaDeAlta } from './ventana-de-alta';
 import { OrdenMovil } from './orden-movil';
 import { ColumnaOrdenable, Sentido, compararEn, invertido } from './columna-ordenable';
 
@@ -41,6 +34,20 @@ export function calibracionAntesDelVencimiento(grupo: AbstractControl): Validati
     ? { calibracionPosterior: true }
     : null;
 }
+
+/** Días entre dos fechas ISO, contados en calendario: sin horas, para que la zona no corra un día. */
+function diasEntre(desde: string, hasta: string): number {
+  const dia = (iso: string) => {
+    const [anio, mes, d] = iso.split('-').map(Number);
+
+    return Date.UTC(anio, mes - 1, d);
+  };
+
+  return Math.round((dia(hasta) - dia(desde)) / 86_400_000);
+}
+
+/** Cuántas empresas calibradoras se sugieren a la vez. */
+export const SUGERENCIAS_DE_EMPRESA = 5;
 
 /** Lo que se escribe en un campo opcional: recortado, y en blanco es que falta. */
 const opcional = (valor: string) => valor.trim() || undefined;
@@ -62,7 +69,14 @@ const opcional = (valor: string) => valor.trim() || undefined;
  */
 @Component({
   selector: 'app-patrones',
-  imports: [ReactiveFormsModule, CabeceraDePieza, ColumnaOrdenable, OrdenMovil],
+  imports: [
+    ReactiveFormsModule,
+    CabeceraDePieza,
+    ColumnaOrdenable,
+    OrdenMovil,
+    Segmentos,
+    VentanaDeAlta,
+  ],
   templateUrl: './patrones.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -81,6 +95,48 @@ export class Patrones {
 
   /** Lo escrito en la lupa de la cabecera. */
   protected readonly busqueda = signal('');
+
+  /**
+   * Los filtros del panel (2026-12-06, diseño aprobado por el usuario): se aplican aquí, sobre la lista
+   * entera, que ya llega completa. El estado del certificado se calcula con la fecha de hoy; nulo es
+   * «Todos».
+   */
+  protected readonly retirados = signal(false);
+  protected readonly ACTIVOS_O_RETIRADOS = ACTIVOS_O_RETIRADOS;
+  protected readonly certificado = signal<string | null>(null);
+  protected readonly OPCIONES_DE_CERTIFICADO: readonly Segmento<string | null>[] = [
+    { valor: null, etiqueta: 'Todos' },
+    { valor: 'Vigente', etiqueta: 'Vigentes' },
+    { valor: 'Por vencer', etiqueta: 'Por vencer' },
+    { valor: 'Vencido', etiqueta: 'Vencidos' },
+  ];
+
+  /** Lo que el panel tiene puesto, una ficha por filtro. */
+  protected readonly fichas = computed(() => {
+    const fichas: { clave: string; etiqueta: string }[] = [];
+    if (this.certificado()) {
+      fichas.push({
+        clave: 'certificado',
+        etiqueta: `Certificado: ${this.certificado()!.toLowerCase()}`,
+      });
+    }
+    if (this.retirados()) {
+      fichas.push({ clave: 'retirados', etiqueta: 'Patrones: retirados' });
+    }
+
+    return fichas;
+  });
+
+  protected quitar(clave: string): void {
+    if (clave === 'certificado') this.certificado.set(null);
+    if (clave === 'retirados') this.retirados.set(false);
+  }
+
+  protected quitarTodos(): void {
+    for (const clave of ['certificado', 'retirados']) {
+      this.quitar(clave);
+    }
+  }
 
   /** El sentido del orden por nombre: de la A a la Z por defecto, y la cabecera lo invierte. */
   protected readonly sentido = signal<Sentido>('asc');
@@ -102,6 +158,10 @@ export class Patrones {
 
     return [...(this.patrones.data() ?? [])]
       .filter((patron) => {
+        // Los activos o los retirados, según el panel (2026-12-06).
+        if (!!patron.estadoActivo === this.retirados()) {
+          return false;
+        }
         const texto = normalizar(
           [
             patron.nombre,
@@ -128,10 +188,16 @@ export class Patrones {
           marcaYModelo: [patron.marca, patron.modelo].filter(Boolean).join(' ') || 'Sin marca',
           vence: fechaCorta(vence),
           estadoDelCertificado: vencido ? 'Vencido' : porVencer ? 'Por vencer' : 'Vigente',
-          // El manual: lo que urge pesa más, sin colores nuevos.
-          peso: vencido ? 'font-extrabold' : porVencer ? 'font-bold' : 'font-normal',
+          // Lo que urge pesa más y, desde el 2026-12-06, va en rojo, como lo que falta en las demás piezas.
+          peso: vencido
+            ? 'font-extrabold text-accent-700'
+            : porVencer
+              ? 'font-bold text-accent-700'
+              : 'font-normal',
         };
-      });
+      })
+      // El certificado del panel (2026-12-06): se decide con la fecha de hoy, así que se filtra aquí.
+      .filter((fila) => !this.certificado() || fila.estadoDelCertificado === this.certificado());
   });
 
   protected readonly formulario = this.formBuilder.nonNullable.group(
@@ -151,11 +217,107 @@ export class Patrones {
     { validators: calibracionAntesDelVencimiento },
   );
 
-  private readonly injector = inject(Injector);
-  private readonly formularioEnPantalla = viewChild<ElementRef<HTMLElement>>('formularioDePatron');
+  /** Lo escrito, como señal: el estado del vencimiento y las sugerencias dependen de ello. */
+  private readonly valores = toSignal(this.formulario.valueChanges, {
+    initialValue: this.formulario.getRawValue(),
+  });
 
   /** El patrón que se está corrigiendo, o nulo si el formulario es de alta. */
-  protected readonly editando = signal<string | null>(null);
+  protected readonly editado = signal<Patron | null>(null);
+  protected readonly editando = computed(() => this.editado()?.id ?? null);
+
+  /** «Lo que mide», plegado como lo opcional de las demás altas (2026-12-06). */
+  protected readonly mideAbierto = signal(false);
+  protected readonly resumenDeLoQueMide = computed(() => {
+    const { rango, resolucion } = this.valores();
+
+    return [rango?.trim(), resolucion?.trim()].filter(Boolean).join(' · ') || 'Rango y resolución';
+  });
+
+  /**
+   * Lo que dice el vencimiento escrito, con la fecha de hoy (2026-12-06, diseño aprobado por el
+   * usuario). Urge si está vencido o vence en {@link DIAS_DE_AVISO} días o menos, los mismos umbrales
+   * que la columna «Vence» de la lista.
+   */
+  protected readonly estadoDelVencimiento = computed(() => {
+    const vence = this.valores().vencimientoCertificado;
+    if (!vence) {
+      return null;
+    }
+    const dias = diasEntre(fechaIso(this.hoy()), vence);
+    const plural = (n: number, una: string, varias: string) => `${n} ${n === 1 ? una : varias}`;
+
+    if (dias < 0) {
+      return {
+        urge: true,
+        titulo: `Vencido hace ${plural(-dias, 'día', 'días')}.`,
+        detalle: 'No se ofrece en reportes nuevos hasta renovarlo.',
+      };
+    }
+    if (dias <= DIAS_DE_AVISO) {
+      return {
+        urge: true,
+        titulo: dias === 0 ? 'Vence hoy.' : `Vence en ${plural(dias, 'día', 'días')}.`,
+        detalle: 'Renuévelo pronto: vencido, no se ofrece en los reportes.',
+      };
+    }
+    const meses = Math.floor(dias / 30.44);
+
+    return {
+      urge: false,
+      titulo: `Vigente por ${meses >= 2 ? plural(meses, 'mes', 'meses') : plural(dias, 'día', 'días')}.`,
+      detalle: `Vence el ${fechaCorta(vence)}.`,
+    };
+  });
+
+  /**
+   * Las empresas que ya calibraron otros patrones, sin repetir, que casan con lo escrito (2026-12-06,
+   * pedido por el usuario). Se escribe cualquier otra: es una sugerencia, no una lista cerrada. Lo ya
+   * escrito entero no se vuelve a ofrecer.
+   */
+  protected readonly empresaEnfocada = signal(false);
+  private readonly empresasUsadas = computed(() => {
+    const vistas = new Map<string, string>();
+    for (const patron of this.patrones.data() ?? []) {
+      const empresa = patron.empresaCalibradora?.trim();
+      if (empresa && !vistas.has(normalizar(empresa))) {
+        vistas.set(normalizar(empresa), empresa);
+      }
+    }
+
+    return [...vistas.values()].sort((a, b) => a.localeCompare(b, 'es'));
+  });
+  protected readonly sugerenciasDeEmpresa = computed(() => {
+    if (!this.empresaEnfocada()) {
+      return [];
+    }
+    const escrito = normalizar(this.valores().empresaCalibradora ?? '');
+    const palabras = escrito.split(' ').filter(Boolean);
+
+    return this.empresasUsadas()
+      .filter((empresa) => normalizar(empresa) !== escrito)
+      .filter((empresa) => palabras.every((palabra) => normalizar(empresa).includes(palabra)))
+      .slice(0, SUGERENCIAS_DE_EMPRESA);
+  });
+
+  protected elegirEmpresa(empresa: string): void {
+    this.formulario.controls.empresaCalibradora.setValue(empresa);
+    this.formulario.controls.empresaCalibradora.markAsDirty();
+    this.empresaEnfocada.set(false);
+  }
+
+  /**
+   * Renovar el certificado (2026-12-06, pedido por el usuario): vacía el certificado y sus dos fechas
+   * para escribir los del nuevo. La empresa se queda: suele ser la misma. Los reportes ya cerrados
+   * copiaron el anterior y no cambian.
+   */
+  protected renovarCertificado(): void {
+    const { certificado, fechaCalibracion, vencimientoCertificado } = this.formulario.controls;
+    certificado.setValue('');
+    fechaCalibracion.setValue('');
+    vencimientoCertificado.setValue('');
+    document.getElementById('patronCertificado')?.focus();
+  }
 
   /**
    * El formulario se abre con «Nuevo patrón» o al corregir uno, encima de la tabla, y se cierra al
@@ -166,10 +328,16 @@ export class Patrones {
 
   protected abrir(): void {
     this.formulario.reset();
-    this.editando.set(null);
+    this.editado.set(null);
+    this.mideAbierto.set(false);
     this.altaAbierta.set(true);
   }
-  protected readonly confirmandoRetiro = signal<string | null>(null);
+
+  /**
+   * Retirar, desde la ventana del patrón desde el 2026-12-06 (pedido por el usuario): el botón va junto
+   * a la equis y su pregunta sustituye al pie. Ninguna pantalla devuelve un patrón retirado.
+   */
+  protected readonly confirmandoRetiro = signal(false);
 
   protected readonly hayError = computed(
     () => this.patrones.isError() || this.alta.isError() || this.cambio.isError() || this.baja.isError(),
@@ -202,22 +370,15 @@ export class Patrones {
       fechaCalibracion: patron.fechaCalibracion ?? '',
       vencimientoCertificado: patron.vencimientoCertificado ?? '',
     });
-    this.editando.set(patron.id!);
-    // El formulario se abre encima de la tabla: si se pulso «Editar» en una fila de abajo, quedaria
-    // fuera de la vista. Se sube hasta el en cuanto existe (2026-11-20, pedido por el usuario).
-    afterNextRender(
-      () =>
-        this.formularioEnPantalla()?.nativeElement.scrollIntoView?.({
-          behavior: 'smooth',
-          block: 'start',
-        }),
-      { injector: this.injector },
-    );
+    this.editado.set(patron);
+    this.confirmandoRetiro.set(false);
+    this.mideAbierto.set(false);
   }
 
   protected cancelar(): void {
     this.formulario.reset();
-    this.editando.set(null);
+    this.editado.set(null);
+    this.confirmandoRetiro.set(false);
     this.altaAbierta.set(false);
   }
 
@@ -253,6 +414,6 @@ export class Patrones {
   }
 
   protected retirar(id: string): void {
-    this.baja.mutate(id, { onSuccess: () => this.confirmandoRetiro.set(null) });
+    this.baja.mutate(id, { onSuccess: () => this.cancelar() });
   }
 }

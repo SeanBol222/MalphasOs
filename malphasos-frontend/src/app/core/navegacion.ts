@@ -110,7 +110,9 @@ export const NAVEGACION: readonly EntradaDeNavegacion[] = [
       { ruta: 'tipos', etiqueta: 'Tipos de equipo' },
       { ruta: 'marcas', etiqueta: 'Marcas' },
       { ruta: 'fabricantes', etiqueta: 'Fabricantes' },
-      { ruta: 'equipos', etiqueta: 'Equipos del catálogo' },
+      // «Tipo y marca» desde el 2026-12-06, pedido por el usuario: «Equipos del catálogo» no cabía en su
+      // recuadro y se confundía con los equipos de los clientes. La ruta se queda, por los enlaces guardados.
+      { ruta: 'equipos', etiqueta: 'Tipo y marca' },
       { ruta: 'modelos', etiqueta: 'Modelos' },
       // Los protocolos de mantenimiento, del 2026-10-10: el catalogo. Su asignacion a cada tipo, con su
       // prioridad, se hace en la edicion del tipo.

@@ -210,6 +210,12 @@
     &[readonly] {
       background-color: var(--color-neutral-200);
     }
+
+    /* El foco pegado al borde del cuadro y no a 2px de él (2026-12-06, pedido por el usuario): el hueco
+     * entre el borde y la línea roja hacía el campo más ancho de lo que es. */
+    &:focus-visible {
+      outline-offset: 0;
+    }
   }
 
   /*

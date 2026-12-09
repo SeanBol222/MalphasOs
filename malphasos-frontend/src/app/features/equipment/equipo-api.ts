@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { inject, Injectable, Signal } from '@angular/core';
+import { inject, Injectable, Signal, signal } from '@angular/core';
 import {
   injectInfiniteQuery,
   injectMutation,
@@ -295,6 +295,38 @@ export class EquipoApi {
             ? pagina + 1
             : undefined;
         },
+        placeholderData: keepPreviousData,
+      };
+    });
+  }
+
+  /**
+   * Cuántos equipos cumplen estos filtros, sin traer ninguno: el mismo listado con tamaño 1, del que solo se
+   * lee el total (2026-12-06). Lo usan los recuadros de estado de Equipos, uno por resultado, sin añadir nada
+   * al servidor. Cuelga de {@link CLAVE_RESUMEN}, así que dar de alta o de baja un equipo lo pone al día.
+   */
+  recuento(
+    consulta: Signal<Omit<ConsultaDeEquipos, 'tamano'>>,
+    activa: Signal<boolean> = signal(true),
+  ) {
+    return injectQuery(() => {
+      const { q, idCliente, idTipoEquipo, resultado, dadosDeBaja } = consulta();
+      const filtros: Record<string, string | number | boolean> = { tamano: 1 };
+      if (q) filtros['q'] = q;
+      if (idCliente) filtros['idCliente'] = idCliente;
+      if (idTipoEquipo) filtros['idTipoEquipo'] = idTipoEquipo;
+      if (resultado) filtros['resultado'] = resultado;
+      if (dadosDeBaja) filtros['dadosDeBaja'] = true;
+
+      return {
+        queryKey: [...EquipoApi.CLAVE_RESUMEN, 'recuento', filtros],
+        queryFn: () =>
+          firstValueFrom(
+            this.http.get<ResumenDeEquipos>(`${this.api}/client-equipments/overview`, {
+              params: filtros,
+            }),
+          ).then((pagina) => pagina.total ?? 0),
+        enabled: activa(),
         placeholderData: keepPreviousData,
       };
     });

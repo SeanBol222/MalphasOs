@@ -1,9 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { VentanaRegistrarEquipo } from './ventana-registrar-equipo';
+import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, map } from 'rxjs';
 import { ClienteApi } from '../../client/cliente-api';
+import { Buscador, Opcion, opcionesDe } from '../../../shared/buscador/buscador';
 import { CatalogoApi } from '../catalogo-api';
 import { EquipoApi } from '../equipo-api';
 import { Sesion } from '../../../core/auth/sesion';
@@ -41,10 +44,24 @@ export const ESPERA_DEL_BUSCADOR_MS = 300;
  * <p><b>Se recorre bajando</b> (2026-12-04), como la lista de órdenes: llega una tanda de
  * {@link TAMANO_DE_PAGINA} y, al acercarse al final, se pide la siguiente al servidor. Aquí sí se pide por
  * tandas, y no solo se pinta, porque el servidor ya filtra, busca y cuenta: no hay nada que llevarle.
+ *
+ * <p><b>Rehecha el 2026-12-06 sobre la maqueta aprobada por el usuario</b>, sin tocar el servidor: arriba, un
+ * recuadro por estado —Todos, Operativos, Con restricciones y Fuera de servicio— que dice cuántos hay y filtra
+ * al pulsarlo; debajo, el buscador y un botón «Filtros» que despliega cliente, tipo y Activos · De baja, con
+ * las fichas de lo puesto. Los números salen del mismo listado con tamaño 1, uno por estado
+ * ({@link EquipoApi.recuento}); «Sin servicios» no tiene recuadro porque el servidor no sabe filtrarlo, y
+ * activos y de baja no se listan juntos por lo mismo. «Registrar equipo» abre una ventana encima.
  */
 @Component({
   selector: 'app-lista-equipos',
-  imports: [RouterLink, ReactiveFormsModule, AlLlegar],
+  imports: [
+    RouterLink,
+    ReactiveFormsModule,
+    AlLlegar,
+    NgTemplateOutlet,
+    VentanaRegistrarEquipo,
+    Buscador,
+  ],
   templateUrl: './lista-equipos.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -66,19 +83,63 @@ export class ListaEquipos {
   private readonly idCliente = toSignal(this.cliente.valueChanges, { initialValue: '' });
   private readonly idTipo = toSignal(this.tipo.valueChanges, { initialValue: '' });
 
-  protected readonly soloFueraDeServicio = signal(false);
+  /** El recuadro de estado elegido; ninguno es «Todos». */
+  protected readonly estado = signal<ResultadoDeServicio | null>(null);
   protected readonly dadosDeBaja = signal(false);
 
-  private readonly consulta = computed<ConsultaDeEquipos>(() => ({
+  /** Los filtros sin el estado: de ellos salen los números de los recuadros. */
+  private readonly filtros = computed(() => ({
     q: this.texto() || undefined,
     idCliente: this.idCliente() || undefined,
     idTipoEquipo: this.idTipo() || undefined,
-    resultado: this.soloFueraDeServicio() ? 'FUERA_DE_SERVICIO' : undefined,
     dadosDeBaja: this.dadosDeBaja() || undefined,
+  }));
+
+  private readonly consulta = computed<ConsultaDeEquipos>(() => ({
+    ...this.filtros(),
+    resultado: this.estado() ?? undefined,
     tamano: TAMANO_DE_PAGINA,
   }));
 
-  protected readonly resumen = inject(EquipoApi).resumen(this.consulta);
+  private readonly equipoApi = inject(EquipoApi);
+  protected readonly resumen = this.equipoApi.resumen(this.consulta);
+
+  /**
+   * Cuántos hay de cada estado con los demás filtros puestos: tres peticiones de tamaño 1. «Todos» sale del
+   * propio listado mientras no se filtra por estado, y solo entonces hace falta pedirlo aparte.
+   */
+  private readonly recuentoDe = (resultado: ResultadoDeServicio) =>
+    this.equipoApi.recuento(computed(() => ({ ...this.filtros(), resultado })));
+  private readonly operativos = this.recuentoDe('OPERATIVO');
+  private readonly conRestricciones = this.recuentoDe('OPERATIVO_CON_RESTRICCIONES');
+  private readonly fueraDeServicio = this.recuentoDe('FUERA_DE_SERVICIO');
+  private readonly todos = this.equipoApi.recuento(
+    this.filtros,
+    computed(() => this.estado() !== null),
+  );
+
+  protected readonly recuadros = computed(() => {
+    const todos =
+      this.estado() === null ? this.resumen.data()?.pages.at(-1)?.total : this.todos.data();
+
+    return [
+      { estado: null, etiqueta: 'Todos', numero: todos },
+      { estado: 'OPERATIVO', etiqueta: 'Operativos', numero: this.operativos.data() },
+      {
+        estado: 'OPERATIVO_CON_RESTRICCIONES',
+        etiqueta: 'Con restricciones',
+        numero: this.conRestricciones.data(),
+      },
+      {
+        estado: 'FUERA_DE_SERVICIO',
+        etiqueta: 'Fuera de servicio',
+        numero: this.fueraDeServicio.data(),
+      },
+    ] as const;
+  });
+
+  /** Si el panel de filtros está desplegado: el mismo botón lo abre y lo cierra. */
+  protected readonly filtrosAbiertos = signal(false);
 
   /**
    * El filtro por cliente solo se ofrece a quien puede leer clientes: un supervisor ve los suyos y
@@ -90,18 +151,18 @@ export class ListaEquipos {
 
   /**
    * Los clientes y los tipos de los filtros en orden alfabético, sin distinguir tildes ni mayúsculas
-   * (2026-12-03, pedido por el usuario): el API los da en el orden en que se crearon.
+   * (2026-12-03, pedido por el usuario): el API los da en el orden en que se crearon. Desde el
+   * 2026-12-06 son las opciones de un buscador y no de un desplegable, y el orden es el de sus
+   * sugerencias al escribir.
    */
-  protected readonly clientesOrdenados = computed(() =>
-    [...(this.clientes.data() ?? [])].sort((a, b) =>
-      (a.razonSocial ?? '').localeCompare(b.razonSocial ?? '', 'es', { sensitivity: 'base' }),
+  protected readonly opcionesDeCliente = computed(() =>
+    ordenadas(
+      (this.clientes.data() ?? [])
+        .filter((c) => !!c.id && !!c.razonSocial)
+        .map((c) => ({ id: c.id!, etiqueta: c.razonSocial! })),
     ),
   );
-  protected readonly tiposOrdenados = computed(() =>
-    [...(this.tipos.data() ?? [])].sort((a, b) =>
-      (a.nombre ?? '').localeCompare(b.nombre ?? '', 'es', { sensitivity: 'base' }),
-    ),
-  );
+  protected readonly opcionesDeTipo = computed(() => ordenadas(opcionesDe(this.tipos.data())));
 
   protected readonly puedeRegistrar = computed(() => this.sesion.puede('equipment.assign'));
 
@@ -136,9 +197,27 @@ export class ListaEquipos {
   protected readonly filtrando = computed(
     () =>
       !!(this.texto() || this.idCliente() || this.idTipo()) ||
-      this.soloFueraDeServicio() ||
+      this.estado() !== null ||
       this.dadosDeBaja(),
   );
+
+  /** Las fichas de lo que el panel tiene puesto, cada una con lo que la quita. */
+  protected readonly fichas = computed(() => {
+    const fichas: { clave: string; etiqueta: string }[] = [];
+    const cliente = this.clientes.data()?.find((c) => c.id === this.idCliente());
+    const tipo = this.tipos.data()?.find((t) => t.id === this.idTipo());
+    if (this.idCliente()) {
+      fichas.push({ clave: 'cliente', etiqueta: `Cliente: ${cliente?.razonSocial ?? '…'}` });
+    }
+    if (this.idTipo()) {
+      fichas.push({ clave: 'tipo', etiqueta: `Tipo: ${tipo?.nombre ?? '…'}` });
+    }
+    if (this.dadosDeBaja()) {
+      fichas.push({ clave: 'baja', etiqueta: 'Equipos: de baja' });
+    }
+
+    return fichas;
+  });
 
   protected readonly hayError = computed(() => this.resumen.isError());
   protected readonly mensajeDeError = computed(() => traducirError(this.resumen.error()));
@@ -146,12 +225,44 @@ export class ListaEquipos {
   // Cambiar un filtro empieza otra lista desde su primera tanda sin que nada lo pida: cada búsqueda es
   // una consulta aparte, con sus propias tandas.
 
-  protected alternarFueraDeServicio(): void {
-    this.soloFueraDeServicio.update((valor) => !valor);
+  protected elegirEstado(estado: ResultadoDeServicio | null): void {
+    this.estado.set(estado);
   }
 
-  protected alternarDadosDeBaja(): void {
-    this.dadosDeBaja.update((valor) => !valor);
+  protected verDadosDeBaja(deBaja: boolean): void {
+    this.dadosDeBaja.set(deBaja);
+  }
+
+  protected alternarFiltros(): void {
+    this.filtrosAbiertos.update((abiertos) => !abiertos);
+  }
+
+  protected quitar(clave: string): void {
+    if (clave === 'cliente') this.cliente.setValue('');
+    if (clave === 'tipo') this.tipo.setValue('');
+    if (clave === 'baja') this.dadosDeBaja.set(false);
+  }
+
+  /** Quita lo del panel: cliente, tipo y los de baja. El buscador y el estado se quedan. */
+  protected quitarFiltros(): void {
+    this.cliente.setValue('');
+    this.tipo.setValue('');
+    this.dadosDeBaja.set(false);
+  }
+
+  /** La ventana de registrar, y lo que tenía el foco al abrirla para devolvérselo. */
+  protected readonly registrando = signal(false);
+  private devolverFocoA: HTMLElement | null = null;
+
+  protected abrirRegistro(): void {
+    const activo = document.activeElement;
+    this.devolverFocoA = activo instanceof HTMLElement && activo !== document.body ? activo : null;
+    this.registrando.set(true);
+  }
+
+  protected cerrarRegistro(): void {
+    this.registrando.set(false);
+    this.devolverFocoA?.focus();
   }
 
   /**
@@ -169,9 +280,16 @@ export class ListaEquipos {
     this.buscador.setValue('');
     this.cliente.setValue('');
     this.tipo.setValue('');
-    this.soloFueraDeServicio.set(false);
+    this.estado.set(null);
     this.dadosDeBaja.set(false);
   }
+}
+
+/** Por nombre, sin distinguir tildes ni mayúsculas. */
+function ordenadas(opciones: readonly Opcion[]): readonly Opcion[] {
+  return [...opciones].sort((a, b) =>
+    a.etiqueta.localeCompare(b.etiqueta, 'es', { sensitivity: 'base' }),
+  );
 }
 
 /** Como se pinta el resultado: peso tipografico y un cuadro, del mas leve al mas grave. */
@@ -190,6 +308,9 @@ function aFila(fila: FilaDeResumenDeEquipos) {
   return {
     id: fila.id!,
     numeroHojaVida: fila.numeroHojaVida || '—',
+    // «HV-ISI-DFBAEC»: el comienzo en gris y el UUID del equipo destacado (V68).
+    prefijo: (fila.numeroHojaVida ?? '').replace(/[^-]*$/, ''),
+    uid: fila.numeroHojaVida ? fila.numeroHojaVida.replace(/^.*-/, '') : '—',
     tipo: fila.tipoEquipo ?? '',
     modelo: [fila.marca, fila.modelo].filter(Boolean).join(' · '),
     serie: fila.serie ?? '',
@@ -200,5 +321,12 @@ function aFila(fila: FilaDeResumenDeEquipos) {
     resultado: fila.resultado ? ETIQUETA_DE_RESULTADO[fila.resultado] : 'Sin servicios',
     ...ASPECTO_DEL_RESULTADO[resultado],
     deBaja: !fila.estadoActivo,
+    // El borde de la tarjeta del teléfono: rojo si está fuera de servicio, gris sin servicios.
+    borde:
+      resultado === 'FUERA_DE_SERVICIO'
+        ? 'border-l-accent-700'
+        : resultado === 'NINGUNO'
+          ? 'border-l-neutral-300'
+          : 'border-l-ink',
   };
 }

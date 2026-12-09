@@ -100,22 +100,25 @@ describe('Alta de un tipo de equipo', () => {
     await asentar(fixture);
   }
 
-  describe('Dos columnas: los datos generales y lo opcional (2026-11-20)', () => {
+  describe('Bloques numerados: qué es, el protocolo y lo opcional plegado (2026-12-06)', () => {
     const columna = (id: string) =>
       raiz().querySelector<HTMLElement>(`section[aria-labelledby="${id}"]`)!;
     const seccion = (nombre: string) =>
       raiz().querySelector<HTMLButtonElement>(`[data-seccion="${nombre}"]`)!;
 
-    it('a la izquierda los obligatorios, el protocolo y los botones; a la derecha lo opcional', () => {
+    it('qué es lleva los obligatorios, el protocolo su bloque, y el pie la leyenda y los botones', () => {
       const generales = columna('datosGenerales');
       const opcionales = columna('datosOpcionales');
 
       for (const id of ['nombre', 'definicionTecnica', 'recomendacionesCuidado']) {
         expect(generales.querySelector(`#${id}`)).not.toBeNull();
       }
-      expect(generales.querySelector('app-protocolos-del-tipo')).not.toBeNull();
-      expect(generales.querySelector('button[type="submit"]')).not.toBeNull();
-      expect(generales.textContent).toContain('Los campos con * son obligatorios');
+      expect(columna('bloqueProtocolo').querySelector('app-protocolos-del-tipo')).not.toBeNull();
+      const pie = raiz().querySelector('[data-botones]')!;
+      expect(pie.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Crear tipo');
+      expect(pie.textContent?.replace(/\s+/g, ' ')).toContain(
+        'Los campos marcados con * son obligatorios',
+      );
 
       expect(opcionales.querySelector('app-verificacion')).not.toBeNull();
       expect(opcionales.querySelector('#uso')).not.toBeNull();
@@ -431,7 +434,7 @@ describe('Alta de un tipo de equipo', () => {
 
   it('dice cuales campos son opcionales, en vez de dejarlo para el momento de guardar', () => {
     expect(texto()).toContain('Datos opcionales');
-    expect(texto()).toContain('ninguno impide guardar');
+    expect(texto()).toContain('· opcional');
   });
 
   it('con solo los obligatorios, manda cuatro campos y ni uno mas', async () => {

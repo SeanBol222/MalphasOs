@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { CatalogoApi } from '../catalogo-api';
@@ -6,6 +16,8 @@ import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { Buscador } from '../../../shared/buscador/buscador';
 import { tecnologiasAutorizadas } from './tecnologias';
 import { ProtocolosDelTipo } from './protocolos-del-tipo';
+import { ConfiguracionDeVerificacion, Verificacion } from './verificacion';
+import { VerificacionEnCurso } from './panel-de-verificacion';
 import { AsignacionDeProtocolos } from '../../../core/api/tipos';
 
 /**
@@ -17,17 +29,116 @@ import { AsignacionDeProtocolos } from '../../../core/api/tipos';
  */
 @Component({
   selector: 'app-editar-tipo',
-  imports: [ReactiveFormsModule, RouterLink, Buscador, ProtocolosDelTipo],
+  imports: [ReactiveFormsModule, RouterLink, Buscador, ProtocolosDelTipo, Verificacion],
   templateUrl: './editar-tipo.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EditarTipo {
   readonly id = input.required<string>();
 
+  /**
+   * En la ventana de la lista de tipos (2026-12-06, pedido por el usuario): sin título propio, y al
+   * terminar —guardado o cancelado— avisa en vez de navegar.
+   */
+  readonly enVentana = input(false);
+  readonly terminado = output<void>();
+
+  /** El protocolo, contraíble (2026-12-06, pedido por el usuario) y abierto al llegar. */
+  protected readonly protocoloAbierto = signal(true);
+
+  /** El uso y la limpieza, plegados como en el alta: se pueden completar después. */
+  protected readonly fichaAbierta = signal(false);
+
+  /**
+   * La verificación, dentro de la ventana desde el 2026-12-06 (pedido por el usuario): hasta ese día se
+   * cambiaba con un botón de la lista, en un panel bajo la fila. Plegada al abrir, y se guarda con
+   * «Guardar cambios», detrás de los datos del tipo. Solo se manda si se abrió: el bloque arranca vacío
+   * hasta que le llega lo guardado, y mandarlo sin haberlo mirado podría borrarlo.
+   */
+  protected readonly verificacionAbierta = signal(false);
+  protected readonly verificacionTocada = signal(false);
+  protected readonly verificacion = signal<ConfiguracionDeVerificacion>({
+    verificaciones: [],
+    valida: true,
+  });
+  private readonly bloqueDeVerificacion = viewChild(Verificacion);
+  // inject() y no this.api: este campo va antes que el de la API, y aún no existiría.
+  protected readonly cambioDeVerificaciones = inject(CatalogoApi).declararVerificaciones();
+
+  /**
+   * Retirar el tipo, también desde la ventana (2026-12-06): el botón va junto a la equis y la pregunta
+   * sustituye al pie. Ninguna pantalla devuelve un tipo retirado, por eso se pregunta.
+   */
+  readonly confirmandoRetiro = signal(false);
+  protected readonly baja = inject(CatalogoApi).retirarTipo();
+
   private readonly api = inject(CatalogoApi);
   private readonly router = inject(Router);
 
   protected readonly tipo = this.api.detalleTipo(this.id);
+
+  /** Lo que el tipo verifica hoy, para que el bloque abra con ello puesto. */
+  protected readonly verificacionGuardada = computed<readonly VerificacionEnCurso[] | null>(() => {
+    const datos = this.tipo.data();
+    if (!datos) {
+      return null;
+    }
+
+    // El contrato declara opcional cada campo: una verificación incompleta se descarta en vez de
+    // afirmar que trae lo que no trae.
+    return (datos.verificaciones ?? [])
+      .filter((v) => !!v.magnitudId && !!v.unidadId)
+      .map((v) => ({
+        magnitudId: v.magnitudId!,
+        unidadId: v.unidadId!,
+        modalidad: v.modalidad ?? null,
+        cantidadDatos: v.cantidadDatos ?? null,
+        puntos: (v.puntos ?? []).filter((p) => p.valor !== undefined).map((p) => p.valor!),
+        tolerancia: v.tolerancia ?? null,
+        valida: true,
+      }));
+  });
+
+  /** Lo que se verifica, dicho en la cabecera del bloque para que se vea aun plegado. */
+  protected readonly resumenDeVerificacion = computed(() => {
+    const cuantas = this.verificacionTocada()
+      ? this.verificacion().verificaciones.length
+      : (this.tipo.data()?.verificaciones?.length ?? 0);
+
+    return cuantas ? `${cuantas} ${cuantas === 1 ? 'magnitud' : 'magnitudes'}` : 'Sin verificación';
+  });
+
+  /** Los patrones de cada verificación se eligen en su página, si el tipo se verifica y está activo. */
+  protected readonly conPatrones = computed(
+    () => !!this.tipo.data()?.estadoActivo && !!this.tipo.data()?.verificaciones?.length,
+  );
+
+  /** Cuántos protocolos tiene, dicho en la cabecera del bloque para que se vea aun contraído. */
+  protected readonly resumenDeProtocolo = computed(() => {
+    const cuantos =
+      this.protocolos()?.protocolos?.length ?? this.protocolosActuales.data()?.length ?? 0;
+
+    return cuantos
+      ? `${cuantos} ${cuantos === 1 ? 'protocolo' : 'protocolos'}`
+      : 'Sin protocolo';
+  });
+
+  protected alternarVerificacion(): void {
+    this.verificacionAbierta.update((abierta) => !abierta);
+    this.verificacionTocada.set(true);
+  }
+
+  /** «Retirar» de la cabecera: la pregunta va en el pie, y pulsarlo otra vez la quita. */
+  pedirRetiro(): void {
+    this.confirmandoRetiro.update((pidiendo) => !pidiendo);
+  }
+
+  protected retirar(): void {
+    this.baja.mutate(this.id(), {
+      onSuccess: () => this.salir(),
+      onSettled: () => this.confirmandoRetiro.set(false),
+    });
+  }
 
   /** Las mismas autorizadas que en el alta, y por el mismo motivo. */
   protected readonly tecnologias = computed(() => tecnologiasAutorizadas(this.tipos.data()));
@@ -68,8 +179,20 @@ export class EditarTipo {
     });
   }
 
-  protected readonly enviando = computed(() => this.cambio.isPending() || this.asignacion.isPending());
+  protected readonly enviando = computed(
+    () =>
+      this.cambio.isPending() ||
+      this.asignacion.isPending() ||
+      this.cambioDeVerificaciones.isPending() ||
+      this.baja.isPending(),
+  );
   protected readonly mensajeDeError = computed(() => {
+    if (this.baja.isError()) {
+      return traducirError(this.baja.error());
+    }
+    if (this.cambioDeVerificaciones.isError()) {
+      return `Los datos del tipo se guardaron, pero su verificación no: ${traducirError(this.cambioDeVerificaciones.error())}`;
+    }
     if (this.asignacion.isError()) {
       return `Los datos del tipo se guardaron, pero sus protocolos no: ${traducirError(this.asignacion.error())}`;
     }
@@ -93,6 +216,14 @@ export class EditarTipo {
       return;
     }
 
+    // Una verificación a medias no se guarda: se abre su bloque y se dice qué falta.
+    if (this.verificacionTocada() && !this.verificacion().valida) {
+      this.verificacionAbierta.set(true);
+      this.bloqueDeVerificacion()?.marcarIntento();
+
+      return;
+    }
+
     const datos = this.formulario.getRawValue();
 
     this.cambio.mutate(
@@ -109,6 +240,20 @@ export class EditarTipo {
           limpiezaCotidiana: datos.limpiezaCotidiana,
         },
       },
+      { onSuccess: () => this.guardarVerificacion() },
+    );
+  }
+
+  /** Detrás de los datos del tipo, la verificación, si se abrió. */
+  private guardarVerificacion(): void {
+    if (!this.verificacionTocada()) {
+      this.guardarProtocolos();
+
+      return;
+    }
+
+    this.cambioDeVerificaciones.mutate(
+      { id: this.id(), verificaciones: [...this.verificacion().verificaciones] },
       { onSuccess: () => this.guardarProtocolos() },
     );
   }
@@ -121,14 +266,23 @@ export class EditarTipo {
     const asignacion = this.protocolos();
 
     if (!asignacion || !this.protocolosActuales.isSuccess()) {
-      void this.router.navigate(['/catalogo']);
+      this.salir();
 
       return;
     }
 
     this.asignacion.mutate(
       { id: this.id(), asignacion },
-      { onSuccess: () => void this.router.navigate(['/catalogo']) },
+      { onSuccess: () => this.salir() },
     );
+  }
+
+  /** Vuelve a la lista: en la ventana, avisando; en la página, navegando. */
+  protected salir(): void {
+    if (this.enVentana()) {
+      this.terminado.emit();
+    } else {
+      void this.router.navigate(['/catalogo']);
+    }
   }
 }

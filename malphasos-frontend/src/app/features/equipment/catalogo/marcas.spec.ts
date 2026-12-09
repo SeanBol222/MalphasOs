@@ -41,17 +41,22 @@ describe('Marcas del catalogo', () => {
     fixture.detectChanges();
   }
 
-  it('lista las marcas y distingue la retirada por peso, no por color', async () => {
+  it('lista las activas, y la retirada solo al pedirla en el panel, por peso y no por color (2026-12-06)', async () => {
     await abrir();
+    const nombres = () => [...raiz().querySelectorAll('tbody td:first-child')];
 
-    const nombres = [...raiz().querySelectorAll('tbody td:first-child')];
+    expect(nombres().map((n) => n.textContent?.trim())).toEqual(['Welch Allyn']);
+    expect(nombres()[0].className).toContain('font-bold');
 
-    expect(texto()).toContain('Welch Allyn');
-    // En orden alfabetico, «Marca retirada» va antes que «Welch Allyn».
-    expect(nombres.map((n) => n.textContent?.trim())).toEqual(['Marca retirada', 'Welch Allyn']);
-    expect(nombres[1].className).toContain('font-bold');
-    expect(nombres[0].className).not.toContain('font-bold');
-    expect(nombres.every((n) => !n.className.includes('text-accent'))).toBe(true);
+    // Lo retirado se ve desde el panel desde el 2026-12-06: se piden los retirados.
+    raiz().querySelector<HTMLButtonElement>('[data-segmento="Marcas:Retirados"]')!.click();
+    await asentar(fixture);
+    expect(nombres().map((n) => n.textContent?.trim())).toEqual(['Marca retirada']);
+    expect(nombres()[0].className).not.toContain('font-bold');
+    expect(nombres().every((n) => !n.className.includes('text-accent'))).toBe(true);
+    expect([...raiz().querySelectorAll('[data-ficha]')].map((f) => f.textContent?.trim())).toEqual([
+      'Marcas: retirados',
+    ]);
   });
 
   it('el alta no esta a la vista: se abre con «Nueva marca» y se cierra con «Cancelar»', async () => {
@@ -65,14 +70,10 @@ describe('Marcas del catalogo', () => {
     expect(raiz().querySelector('#marcaNueva')).toBeNull();
   });
 
-  it('busca sin tildes ni mayusculas, y la cabecera invierte el orden', async () => {
+  it('busca sin tildes ni mayusculas', async () => {
     await abrir();
     const nombres = () =>
       [...raiz().querySelectorAll('tbody td:first-child')].map((n) => n.textContent?.trim());
-
-    raiz().querySelector<HTMLButtonElement>('[data-ordenar]')!.click();
-    await asentar(fixture);
-    expect(nombres()).toEqual(['Welch Allyn', 'Marca retirada']);
 
     await buscarConLaLupa(fixture, 'filtroMarcas', 'WELCH');
     expect(nombres()).toEqual(['Welch Allyn']);
@@ -113,8 +114,8 @@ describe('Marcas del catalogo', () => {
 
   it('renombrar llega con el nombre actual puesto y manda un PATCH', async () => {
     await abrir();
-    // La segunda fila: en orden alfabetico «Marca retirada» va primero.
-    pulsar('Renombrar', 1);
+    // La única activa: la retirada solo se ve al pedirla.
+    pulsar('Renombrar');
 
     const campo = raiz().querySelector<HTMLInputElement>('#marca-m1')!;
 
@@ -186,11 +187,14 @@ describe('Marcas del catalogo', () => {
     expect(texto()).not.toContain('Nueva marca');
     // Solo queda la lupa y lo que ordena —la cabecera y, en un telefono, el boton de encima—: buscar y
     // ordenar no tocan nada.
-    expect([
-      ...raiz().querySelectorAll(
-        'button:not([data-lupa]):not([data-ordenar]):not([data-ordenar-movil])',
-      ),
-    ]).toHaveLength(0);
+    // Y los filtros del panel desde el 2026-12-06: tampoco tocan nada.
+    expect(
+      [
+        ...raiz().querySelectorAll(
+          'button:not([data-lupa]):not([data-ordenar]):not([data-ordenar-movil]):not([data-filtros]):not([data-segmento]):not([data-cerrar-filtros])',
+        ),
+      ].filter((b) => b.textContent?.trim() !== 'Quitar filtros'),
+    ).toHaveLength(0);
   });
 
   it('un fallo del API se ensena traducido, con el codigo real del modulo', async () => {

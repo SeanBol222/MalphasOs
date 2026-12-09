@@ -2,12 +2,14 @@ package com.malphasos.malphasos.client.infrastructure.input.rest;
 
 import com.malphasos.malphasos.client.application.model.ClientOverview;
 import com.malphasos.malphasos.client.application.model.ClientOverviewQuery;
+import com.malphasos.malphasos.client.application.model.ClientSituation;
 import com.malphasos.malphasos.client.application.ports.input.ClientOverviewServicePort;
 import com.malphasos.malphasos.client.infrastructure.input.model.response.ClientOverviewResponse;
 import com.malphasos.malphasos.client.infrastructure.input.security.ReadScopeResolver;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -48,25 +50,35 @@ public class ClientOverviewRestAdapter {
             @Parameter(description = "Texto a buscar") @RequestParam(required = false) String q,
             @Parameter(description = "true para listar los retirados") @RequestParam(defaultValue = "false")
             boolean retirados,
+            @Parameter(description = "Solo los que tienen una sede abierta en esta ciudad")
+            @RequestParam(required = false) UUID idCiudad,
+            @Parameter(description = "Solo los que supervisa esta persona")
+            @RequestParam(required = false) UUID idSupervisor,
+            @Parameter(description = "Solo los que estan asi por sus equipos; sin equipment.read no se aplica")
+            @RequestParam(required = false) ClientSituation situacion,
             @RequestParam(defaultValue = "0") int pagina,
             @RequestParam(defaultValue = "" + ClientOverviewQuery.TAMANO_POR_DEFECTO) int tamano,
             Authentication autenticacion) {
 
         ClientOverview listado = clientOverviewServicePort.list(
-                new ClientOverviewQuery(q, retirados, leeEquipos(autenticacion), pagina, tamano),
+                new ClientOverviewQuery(q, retirados, leeEquipos(autenticacion), idCiudad, idSupervisor,
+                        situacion, pagina, tamano),
                 readScopeResolver.scopeFor(autenticacion));
 
         return new ClientOverviewResponse(
                 listado.filas().stream()
                         .map(fila -> new ClientOverviewResponse.Fila(fila.id(), fila.sigla(), fila.razonSocial(),
                                 fila.documento(), fila.tipoIdentificacion(), fila.estadoActivo(), fila.ciudades(),
-                                fila.sedes(), fila.equipos(), fila.ultimoServicio()))
+                                fila.sedes(), fila.equipos(), fila.fueraDeServicio(), fila.ultimoServicio()))
                         .toList(),
                 listado.total(),
                 listado.pagina(),
                 listado.tamano(),
                 new ClientOverviewResponse.Totales(
-                        listado.totales().clientes(), listado.totales().sedes(), listado.totales().equipos()));
+                        listado.totales().clientes(), listado.totales().sedes(), listado.totales().equipos()),
+                listado.situaciones() == null ? null : new ClientOverviewResponse.Situaciones(
+                        listado.situaciones().todos(), listado.situaciones().fueraDeServicio(),
+                        listado.situaciones().sinServicioUnAnio(), listado.situaciones().sinEquipos()));
     }
 
     private static boolean leeEquipos(Authentication autenticacion) {

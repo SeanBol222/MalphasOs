@@ -11,6 +11,8 @@ import { fechaCorta } from '../../../core/fechas';
 import { conteoDe, contar } from '../conteos';
 import { ETIQUETA_DE_IDENTIFICACION, TipoIdentificacion } from '../../../core/api/tipos';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
+import { VentanaEditarCliente } from './ventana-editar-cliente';
+import { VentanaNuevaSede } from './ventana-nueva-sede';
 
 /**
  * Un cliente con todo lo suyo: sus datos, sus correos y sus telefonos.
@@ -31,7 +33,7 @@ import { detallesDe, traducirError } from '../../../core/errores/traducir';
  */
 @Component({
   selector: 'app-detalle-cliente',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, VentanaEditarCliente, VentanaNuevaSede],
   templateUrl: './detalle-cliente.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -43,6 +45,31 @@ export class DetalleCliente {
   private readonly router = inject(Router);
 
   protected readonly cliente = this.api.detalle(this.id);
+
+  /**
+   * La ventana abierta sobre la ficha, si hay una (2026-12-09, diseño aprobado por el usuario): «Editar»
+   * y «Nueva sede» ya no navegan, se abren encima, como «Nuevo cliente» sobre el listado.
+   */
+  protected readonly ventana = signal<'editar' | 'sede' | null>(null);
+  private devolverFocoA: HTMLElement | null = null;
+
+  /** Lo que la ventana dice arriba, porque tapa la ficha: de qué cliente se trata, con sus siglas. */
+  protected readonly delCliente = computed(() => {
+    const datos = this.cliente.data();
+
+    return [datos?.razonSocial, datos?.sigla].filter(Boolean).join(' · ');
+  });
+
+  protected abrirVentana(cual: 'editar' | 'sede'): void {
+    const activo = document.activeElement;
+    this.devolverFocoA = activo instanceof HTMLElement && activo !== document.body ? activo : null;
+    this.ventana.set(cual);
+  }
+
+  protected cerrarVentana(): void {
+    this.ventana.set(null);
+    this.devolverFocoA?.focus();
+  }
   protected readonly sedes = inject(SedeApi).listarDe(this.id);
   private readonly sesion = inject(Sesion);
   /** Sin {@code location.read} —el supervisor del cliente— no se piden: responderían 403 (2026-11-02). */

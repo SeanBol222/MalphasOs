@@ -205,7 +205,7 @@ describe('Modelos del catalogo', () => {
   it('pide una sola cosa, el listado con los nombres puestos, de quince en quince (2026-12-04)', async () => {
     // Ni los modelos enteros, ni los equipos, ni los tipos, ni las marcas, ni los fabricantes:
     // http.verify() delataría cualquier otra petición. Las listas del alta esperan a que se abra.
-    expect(await abrir()).toEqual({ tamano: '15', orden: 'asc', pagina: '0' });
+    expect(await abrir()).toEqual({ tamano: '15', orden: 'asc', pagina: '0', retirados: 'false' });
   });
 
   it('una fila trae del servidor su tipo, su marca, su fabricante y su INVIMA', async () => {
@@ -229,35 +229,33 @@ describe('Modelos del catalogo', () => {
 
     await abrirElAlta();
     expect(raiz().querySelector('form')).not.toBeNull();
-    // Abierto, el boton sobra: ya se esta creando uno.
-    expect([...raiz().querySelectorAll('button')].map((b) => b.textContent?.trim())).not.toContain(
-      'Nuevo modelo',
-    );
+    // En una ventana desde el 2026-12-06, que dice qué se está creando.
+    expect(raiz().querySelector('[role="dialog"] h2')?.textContent?.trim()).toBe('Nuevo modelo');
 
     pulsar('Cancelar');
     expect(raiz().querySelector('form')).toBeNull();
   });
 
-  it('el alta va en dos recuadros, como la de un patrón: de qué es el modelo, y el modelo con los botones', async () => {
+  it('el alta va en dos bloques numerados, qué es y el modelo, con los botones al pie (2026-12-06)', async () => {
     await abrir();
     await abrirElAlta();
     const clasificacion = raiz().querySelector('[data-columna="clasificacion"]')!;
     const modelo = raiz().querySelector('[data-columna="modelo"]')!;
 
-    expect(clasificacion.classList).toContain('superficie');
-    expect(modelo.classList).toContain('superficie');
     expect(clasificacion.contains(modelo)).toBe(false);
-    expect(clasificacion.querySelector('h3')?.textContent?.trim()).toBe('Nuevo modelo');
+    expect(clasificacion.querySelector('h3')?.textContent?.trim()).toBe('Qué es');
+    expect(modelo.querySelector('h3')?.textContent?.trim()).toBe('El modelo');
     for (const id of ['tipoDelModelo', 'marcaDelModelo', 'fabricanteDelModelo']) {
       expect(clasificacion.querySelector(`#${id}`)).not.toBeNull();
     }
     for (const id of ['nombreDelModelo', 'invimaDelModelo']) {
       expect(modelo.querySelector(`#${id}`)).not.toBeNull();
     }
-    expect([...modelo.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual([
-      'Crear modelo',
-      'Cancelar',
-    ]);
+    // Lo que falta se registra en su pieza: aquí no se crea, y se dice.
+    expect(clasificacion.textContent).toContain('se registra primero en su pieza del catálogo');
+    expect(
+      [...raiz().querySelectorAll('[data-botones] button')].map((b) => b.textContent?.trim()),
+    ).toEqual(['Cancelar', 'Crear modelo']);
   });
 
   it('la marca espera al tipo, y despues ofrece primero las que ya fabrican ese tipo', async () => {
@@ -460,14 +458,17 @@ describe('Modelos del catalogo', () => {
     await asentar(fixture);
   });
 
-  it('un modelo retirado lo dice, y sin INVIMA pone una raya', async () => {
+  it('un modelo retirado lo dice, y sin INVIMA lo dice en rojo (2026-12-06)', async () => {
     await abrir(pagina([fila({ estadoActivo: false, invima: undefined })]));
 
     const celdas = [...raiz().querySelectorAll('tbody tr:first-child td')].map((td) =>
       td.textContent!.trim(),
     );
     expect(celdas[0]).toBe('Connex Spot · Retirado');
-    expect(celdas[3]).toBe('—');
+    expect(celdas[3]).toBe('Sin INVIMA');
+    expect(raiz().querySelector('tbody tr:first-child td:nth-child(4)')!.className).toContain(
+      'text-accent-700',
+    );
   });
 
   it('sin ningún modelo registrado lo dice, en vez de una tabla vacía', async () => {
@@ -524,7 +525,14 @@ describe('Modelos del catalogo', () => {
       expect((await responder())['orden']).toBe('desc');
 
       await buscar('inv-77');
-      expect(await responder()).toEqual({ q: 'inv-77', orden: 'desc', tamano: '15', pagina: '0' });
+      expect(await responder()).toEqual({
+        q: 'inv-77',
+        orden: 'desc',
+        tamano: '15',
+        pagina: '0',
+        // Los activos, salvo que el panel pida los retirados (2026-12-06).
+        retirados: 'false',
+      });
     });
 
     it('en un telefono, encima de las tarjetas, dice cuantos hay en total', async () => {
@@ -593,5 +601,48 @@ describe('Modelos del catalogo', () => {
     } finally {
       desinstalarAlmacenamiento();
     }
+  });
+
+  describe('El panel de filtros (2026-12-06)', () => {
+    const segmento = (clave: string) =>
+      raiz().querySelector<HTMLButtonElement>(`[data-segmento="${clave}"]`)!;
+
+    it('las listas de sus buscadores se piden al abrirlo, no antes', async () => {
+      await abrir();
+      http.expectNone(URL_TIPOS);
+
+      raiz().querySelector<HTMLButtonElement>('[data-filtros]')!.click();
+      await responderAlCatalogo(fixture, http);
+      expect(raiz().querySelector('#filtroTipoDeModelos')).not.toBeNull();
+    });
+
+    it('tipo, INVIMA y retirados viajan al servidor, salen en fichas y la ficha los quita', async () => {
+      await abrir();
+      raiz().querySelector<HTMLButtonElement>('[data-filtros]')!.click();
+      await responderAlCatalogo(fixture, http);
+
+      const campo = raiz().querySelector<HTMLInputElement>('#filtroTipoDeModelos')!;
+      campo.value = 'Tensiómetro';
+      campo.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      raiz()
+        .querySelector('#filtroTipoDeModelos-lista [role="option"]')!
+        .dispatchEvent(new MouseEvent('mousedown'));
+      expect((await responder())['idTipo']).toBe(ID_TIPO);
+
+      segmento('INVIMA:Sin registro').click();
+      expect((await responder())['conInvima']).toBe('false');
+
+      segmento('Modelos:Retirados').click();
+      const parametros = await responder();
+      expect(parametros['retirados']).toBe('true');
+      expect(parametros['idTipo']).toBe(ID_TIPO);
+
+      const fichas = [...raiz().querySelectorAll('[data-ficha]')].map((f) => f.textContent?.trim());
+      expect(fichas).toEqual(['Tipo: Tensiómetro', 'INVIMA: sin registro', 'Modelos: retirados']);
+
+      raiz().querySelector<HTMLButtonElement>('[data-ficha="invima"]')!.click();
+      expect((await responder())['conInvima']).toBeUndefined();
+    });
   });
 });

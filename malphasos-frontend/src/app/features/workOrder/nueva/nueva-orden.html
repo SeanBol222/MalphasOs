@@ -1,6 +1,18 @@
-<h1 class="titulo-pagina">Programar orden de trabajo</h1>
+@if (!enVentana()) {
+  <h1 class="titulo-pagina">Programar orden de trabajo</h1>
+}
 
-<form class="superficie mt-3 max-w-[720px]" [formGroup]="formulario" (ngSubmit)="enviar()" novalidate>
+<!--
+  En dos bloques numerados desde el 2026-12-06, con el diseño de la ventana del listado: para quién y qué y
+  cuándo. La página y la ventana usan el mismo formulario.
+-->
+<form
+  [class]="enVentana() ? 'flex min-h-full flex-col' : 'superficie mt-3 max-w-[720px]'"
+  [formGroup]="formulario"
+  (ngSubmit)="enviar()"
+  novalidate
+>
+  <div [class.p-3]="enVentana()">
   <p class="mb-3 text-neutral-700">
     Los campos marcados con <span class="text-accent-700" aria-hidden="true">*</span> son obligatorios.
   </p>
@@ -22,10 +34,14 @@
     Los equipos no se eligen aqui: una orden se programa primero y se le suman despues, que es lo que el
     API ofrece y lo que ocurre de verdad. Decirlo evita que alguien los busque en este formulario.
   -->
-  <p class="mb-3 border-l-2 border-ink bg-neutral-200 p-2">
-    Primero se programa la visita. Los equipos sobre los que se trabaja se añaden después, en la ficha
-    de la orden.
-  </p>
+  <section class="mb-3 border-b border-neutral-200 pb-1" aria-labelledby="bloque-para-quien">
+  <div class="mb-2 flex items-center gap-1.5">
+    <span class="flex size-[26px] shrink-0 items-center justify-center bg-ink text-sm font-bold text-white" aria-hidden="true">1</span>
+    <div>
+      <h2 class="font-extrabold" id="bloque-para-quien">Para quién</h2>
+      <p class="text-sm text-neutral-700">El supervisor del cliente es quien revisa y aprueba la orden.</p>
+    </div>
+  </div>
 
   <div class="mb-3">
     <app-buscador
@@ -102,13 +118,21 @@
     </p>
   }
 
+  </section>
+
+  <section aria-labelledby="bloque-que-cuando">
+  <div class="mb-2 flex items-center gap-1.5">
+    <span class="flex size-[26px] shrink-0 items-center justify-center bg-ink text-sm font-bold text-white" aria-hidden="true">2</span>
+    <h2 class="font-extrabold" id="bloque-que-cuando">Qué y cuándo</h2>
+  </div>
+
   <div class="mb-3">
     <label class="block font-semibold" for="fechaMantenimiento">
       Fecha del mantenimiento <span class="text-accent-700" aria-hidden="true">*</span>
     </label>
     <input
       id="fechaMantenimiento"
-      class="campo mt-1 min-h-tactil w-full max-w-[16rem]"
+      class="campo mt-1 min-h-tactil w-full"
       type="date"
       formControlName="fechaMantenimiento"
       aria-required="true"
@@ -149,32 +173,64 @@
           <option [value]="opcion">{{ etiquetasDePeriodicidad[opcion] }}</option>
         }
       </select>
+      @if (proximo()) {
+        <p class="mt-1 text-sm text-neutral-700" data-proximo>Próximo: {{ proximo() }}.</p>
+      }
     </div>
   </div>
 
   @if (esCorrectivo()) {
-    <label class="mb-3 flex min-h-tactil items-center gap-2">
-      <input
-        id="garantia"
-        class="h-[1.25rem] w-[1.25rem] accent-ink"
-        type="checkbox"
-        formControlName="garantia"
-      />
+    <!--
+      Un recuadro entero que se pone en tinta al marcarlo, sin la casilla pequeña (2026-12-09, pedido por el
+      usuario), como «También firma el recibido». Sigue siendo una casilla: se marca con el espacio y el foco
+      se dibuja.
+    -->
+    <label
+      class="mb-3 flex min-h-tactil w-fit cursor-pointer items-center border border-neutral-700 px-1.5 py-1 font-semibold has-[:checked]:border-2 has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+      data-garantia
+    >
+      <input id="garantia" class="sr-only" type="checkbox" formControlName="garantia" />
       En garantía
     </label>
   }
+  </section>
 
-  <div class="flex gap-2">
+  <!--
+    Los equipos no se eligen aqui: una orden se programa primero y se le suman despues, que es lo que el
+    API ofrece y lo que ocurre de verdad. Decirlo evita que alguien los busque en este formulario.
+  -->
+  <p class="text-sm text-neutral-700">
+    Al programarla se abre su ficha, donde se le añaden los equipos sobre los que se trabaja y el
+    ingeniero.
+  </p>
+  </div>
+
+  <!-- En la ventana, los botones quedan abajo a la vista aunque el formulario se desplace. -->
+  <div
+    class="flex gap-2"
+    [class]="
+      enVentana()
+        ? 'sticky bottom-0 mt-auto justify-end border-t border-neutral-300 bg-white p-3 max-md:grid max-md:grid-cols-2'
+        : 'mt-3'
+    "
+  >
+    @if (enVentana()) {
+      <button class="boton-secundario min-h-tactil" type="button" (click)="cancelado.emit()">
+        Cancelar
+      </button>
+    }
     <button
       class="boton-primario min-h-tactil"
       type="submit"
       [disabled]="enviando()"
     >
-      {{ enviando() ? 'Programando…' : 'Programar orden' }}
+      {{ enviando() ? 'Programando…' : 'Programar' }}
     </button>
 
-    <a class="boton-secundario flex min-h-tactil items-center" routerLink="/ordenes">
-      Cancelar
-    </a>
+    @if (!enVentana()) {
+      <a class="boton-secundario flex min-h-tactil items-center" routerLink="/ordenes">
+        Cancelar
+      </a>
+    }
   </div>
 </form>

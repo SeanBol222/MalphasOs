@@ -114,8 +114,8 @@ public final class ReportSheetComposer {
                         oRaya(equipo.marca()) + " · " + oRaya(equipo.modelo()),
                         // El código interno es el identificador corto del equipo (V64), también en los
                         // informes cerrados antes: el congelado era el texto del cliente, que pasó a la placa.
-                        oRaya(equipo.numeroInventario()) + " · "
-                                + ServiceReport.numeroDe(reporte.getIdEquipoCliente()),
+                        oRaya(equipo.numeroInventario()),
+                        ServiceReport.numeroDe(reporte.getIdEquipoCliente()),
                         cliente.area(),
                         oRaya(equipo.tecnologia()) + " · " + oRaya(equipo.uso()),
                         equipo.riesgo() == null ? SIN_DATO : RIESGO.getOrDefault(equipo.riesgo(), equipo.riesgo()),
@@ -179,13 +179,16 @@ public final class ReportSheetComposer {
     }
 
     /**
-     * «<b>Termohigrómetro</b> · Genérico · Digital · Serie T-9 · HV-CDN-0014»: el tipo aparte, para la negrita,
-     * y un punto también entre marca y modelo (2026-12-03, pedido por el usuario; iban con un espacio).
+     * «<b>Termohigrómetro</b> · Genérico · Digital · Serie T-9»: el tipo aparte, para la negrita, y un punto
+     * también entre marca y modelo (2026-12-03, pedido por el usuario; iban con un espacio). Sin el número de
+     * la hoja de vida desde el 2026-12-09, también pedido por el usuario: ya sale en la fila de estado del
+     * cierre.
      */
     private static ReportSheet.LineaDelEquipo lineaDelEquipo(ReportDocument.Equipo equipo) {
         return new ReportSheet.LineaDelEquipo(vacioANulo(equipo.tipo()),
                 vacioANulo(unir(" · ", equipo.marca(), equipo.modelo(),
-                        equipo.serie() == null ? null : "Serie " + equipo.serie(), equipo.numeroHojaVida())));
+                        equipo.serie() == null ? null : "Serie " + equipo.serie())),
+                vacioANulo(equipo.serie()));
     }
 
     /** «AC · 110 V · 60 Hz»: lo que la ficha técnica del modelo diga, en ese orden. */
@@ -273,7 +276,7 @@ public final class ReportSheetComposer {
                         new ReportSheet.Parte("Falla reportada", reporte.getFallaReportada()),
                         new ReportSheet.Parte("Diagnóstico", reporte.getDiagnostico()),
                         new ReportSheet.Parte("Causa", reporte.getCausa()),
-                        new ReportSheet.Parte(reporte.getPasos().isEmpty() ? "Procedimientos" : "Trabajo adicional",
+                        new ReportSheet.Parte(reporte.getPasos().isEmpty() ? "Procedimientos" : "Trabajo complementario",
                                 reporte.getProcedimientos()),
                         new ReportSheet.Parte("Repuestos", reporte.getRepuestos()))
                 .filter(parte -> parte.texto() != null && !parte.texto().isBlank())

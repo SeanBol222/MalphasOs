@@ -3,7 +3,6 @@ package com.malphasos.malphasos.client.application.ports.input;
 import com.malphasos.malphasos.client.application.services.client.commands.AddClientEmailCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.AddClientPhoneCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.AppointSupervisorCommand;
-import com.malphasos.malphasos.client.application.services.client.commands.ChangeClientAcronymCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.CreateClientCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.DeactivateClientCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.RemoveClientEmailCommand;
@@ -38,9 +37,7 @@ public interface ClientServicePort {
 
     Client create(CreateClientCommand command);
 
-    /** Corrige la sigla. Si la tiene otro cliente, lanza {@code ClientAcronymTakenException}. */
-    Client changeAcronym(ChangeClientAcronymCommand command);
-
+    /** Si la razón social cambia, recalcula las siglas: nadie las escribe desde el 2026-12-09. */
     Client update(UpdateClientCommand command);
 
     /** Retira el cliente sin borrarlo, conservando el historial. */

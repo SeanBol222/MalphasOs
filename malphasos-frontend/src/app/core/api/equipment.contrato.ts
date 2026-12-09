@@ -3504,6 +3504,14 @@ export interface operations {
                 orden?: string;
                 pagina?: number;
                 tamano?: number;
+                /** @description Solo los de esta tecnologia predominante */
+                tecnologia?: string;
+                /** @description true, solo los que tienen alguna verificacion; false, los que no */
+                conVerificacion?: boolean;
+                /** @description true, solo los que tienen protocolo; false, los que no */
+                conProtocolo?: boolean;
+                /** @description true, solo los retirados; false, solo los activos; sin el, los dos */
+                retirados?: boolean;
             };
             header?: never;
             path?: never;
@@ -4237,6 +4245,12 @@ export interface operations {
                 orden?: string;
                 pagina?: number;
                 tamano?: number;
+                /** @description Solo los de este tipo */
+                idTipo?: string;
+                /** @description Solo los de esta marca */
+                idMarca?: string;
+                /** @description true, solo los retirados; false, solo los activos; sin el, los dos */
+                retirados?: boolean;
             };
             header?: never;
             path?: never;
@@ -5020,6 +5034,16 @@ export interface operations {
                 orden?: string;
                 pagina?: number;
                 tamano?: number;
+                /** @description Solo los de este tipo */
+                idTipo?: string;
+                /** @description Solo los de esta marca */
+                idMarca?: string;
+                /** @description Solo los de este fabricante */
+                idFabricante?: string;
+                /** @description true, solo los que tienen registro INVIMA; false, los que no */
+                conInvima?: boolean;
+                /** @description true, solo los retirados; false, solo los activos; sin el, los dos */
+                retirados?: boolean;
             };
             header?: never;
             path?: never;

@@ -1,47 +1,110 @@
-<header class="superficie pb-0">
-  <!-- En un telefono el titulo cabe en una linea: a su tamano de escritorio se partia en dos. -->
-  <h1 class="titulo-pagina max-md:text-[1.625rem] max-md:leading-tight max-md:whitespace-nowrap">
-    Catálogo de equipos
-  </h1>
-  <p class="mt-1 text-neutral-800">Configuración común a todos los clientes.</p>
+<div class="flex flex-wrap items-end gap-2">
+  <div>
+    <p class="text-xs font-bold tracking-[0.14em] text-accent-700 uppercase">
+      <span class="max-md:hidden">Configuración común a todos los clientes</span
+      ><span class="md:hidden">Configuración</span>
+    </p>
+    <h1 class="titulo-pagina">Catálogo</h1>
+  </div>
 
-  <!--
-    Subnavegacion propia de la seccion, ademas del desplegable del menu: una vez dentro, saltar de marcas
-    a fabricantes no deberia exigir volver a la cabecera. aria-current lo pone routerLinkActive, no un
-    calculo propio. Desde el rediseño cada pestaña dice cuántos hay.
+  <!-- El botón de alta de la pieza abierta (2026-12-06): lo pone su cabecera. -->
+  @if (accion(); as alta) {
+    @if (alta.enlace) {
+      <a
+        class="boton-primario ml-auto flex min-h-tactil items-center gap-1"
+        data-alta
+        [routerLink]="alta.enlace"
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        {{ alta.etiqueta }}
+      </a>
+    } @else {
+      <button
+        type="button"
+        class="boton-primario ml-auto flex min-h-tactil items-center gap-1"
+        data-alta
+        (click)="alta.pulsar()"
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        {{ alta.etiqueta }}
+      </button>
+    }
+  }
+</div>
 
-    En un telefono (2026-11-20) las siete van en una sola fila que se desliza de lado, con el numero al
-    lado del nombre: envueltas ocupaban cuatro filas antes del contenido. La fila sale hasta los bordes
-    del recuadro, y la ultima pestaña cortada en el borde dice que hay mas. Y en escritorio igual
-    (2026-11-22, pedido por el usuario): en una ventana estrecha se partian en tres filas, y ahora la
-    fila es una sola que se desplaza de lado con su barra.
-  -->
-  <nav aria-label="Piezas del catálogo" class="mt-2 overflow-x-auto max-md:-mx-3 max-md:px-1.5">
-    <ul class="flex list-none flex-nowrap">
-      @for (pieza of piezas; track pieza.ruta) {
-        <!--
-          En escritorio (2026-11-20) las pestañas se reparten todo el ancho del recuadro: cada una crece
-          por igual, y sin bajar de su ancho minimo: si no caben, la fila se desplaza.
-        -->
-        <li class="md:flex-1">
-          <a
-            class="flex min-h-tactil flex-none items-center gap-0.5 border-b-4 border-transparent px-1.5 whitespace-nowrap text-neutral-800 hover:text-ink md:h-full md:min-w-[7.5rem] md:flex-col md:items-start md:justify-center md:gap-0 md:px-2 md:py-1"
-            routerLinkActive="border-accent! bg-neutral-100 font-bold text-ink"
-            ariaCurrentWhenActive="page"
-            [routerLink]="['/catalogo', pieza.ruta]"
+<!--
+  Las siete piezas como los recuadros de Equipos, Clientes y Órdenes (2026-12-06, diseño aprobado por el
+  usuario): cada una dice cuántas vigentes hay y lleva a su ruta. En el escritorio, una franja de siete; en
+  un teléfono, una fila que se desliza de lado hasta el borde de la pantalla. aria-current lo pone
+  routerLinkActive. Los patrones dicen además cuántos están vencidos, en rojo.
+-->
+<nav
+  aria-label="Piezas del catálogo"
+  class="mt-3 overflow-x-auto max-md:-mx-2 max-md:snap-x max-md:snap-mandatory max-md:pl-2"
+>
+  <ul
+    class="flex list-none flex-nowrap border border-neutral-300 bg-white max-md:w-max md:grid md:grid-cols-7"
+  >
+    @for (pieza of piezas; track pieza.ruta; let primero = $first) {
+      <li class="max-md:w-[10rem] max-md:shrink-0 max-md:snap-start">
+        <a
+          class="group flex h-full flex-col bg-white px-2 py-1.5 text-ink no-underline"
+          [class.border-l]="!primero"
+          [class.border-neutral-200]="!primero"
+          routerLinkActive="bg-ink! text-paper!"
+          #activa="routerLinkActive"
+          ariaCurrentWhenActive="page"
+          [routerLink]="['/catalogo', pieza.ruta]"
+        >
+          <span
+            class="block text-xs tracking-[0.08em] whitespace-nowrap uppercase"
+            [class]="
+              activa.isActive
+                ? 'text-accent-400'
+                : pieza.ruta === 'patrones' && vencidos()
+                  ? 'font-bold text-accent-700'
+                  : 'text-neutral-700'
+            "
+            >{{ pieza.etiqueta }}</span
           >
+          <span
+            class="mt-0.5 block text-[1.625rem] leading-none font-extrabold tabular-nums max-md:text-2xl"
+            >{{ cuantos()[pieza.ruta] || '·' }}</span
+          >
+          @if (pieza.ruta === 'patrones' && vencidos()) {
             <span
-              class="order-last text-sm font-bold tabular-nums md:order-none md:text-2xl md:leading-none md:font-extrabold"
-              >{{ cuantos()[pieza.ruta] || '·' }}</span
+              class="mt-0.5 block text-xs font-bold"
+              [class]="activa.isActive ? 'text-accent-400' : 'text-accent-700'"
+              data-vencidos
+              >{{ vencidos() }} {{ vencidos() === 1 ? 'vencido' : 'vencidos' }}</span
             >
-            <span class="text-sm">{{ pieza.etiqueta }}</span>
-          </a>
-        </li>
-      }
-    </ul>
-  </nav>
-</header>
+          }
+        </a>
+      </li>
+    }
+  </ul>
+</nav>
 
-<div class="mt-3">
+<div class="mt-2">
   <router-outlet />
 </div>

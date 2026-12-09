@@ -1,3 +1,4 @@
+import { toSignal } from '@angular/core/rxjs-interop';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,13 +7,15 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CatalogoApi } from '../catalogo-api';
 import { UbicacionApi } from '../../location/ubicacion-api';
 import { Sesion } from '../../../core/auth/sesion';
 import { traducirError } from '../../../core/errores/traducir';
 import { normalizar } from '../../../core/texto';
 import { CabeceraDePieza } from './cabecera-de-pieza';
+import { ACTIVOS_O_RETIRADOS, Segmentos } from './segmentos';
+import { VentanaDeAlta } from './ventana-de-alta';
 import { OrdenMovil } from './orden-movil';
 import { ColumnaOrdenable, Sentido, compararEn, invertido } from './columna-ordenable';
 import { Buscador, opcionesDe } from '../../../shared/buscador/buscador';
@@ -39,7 +42,16 @@ export const TANDA = 15;
  */
 @Component({
   selector: 'app-fabricantes',
-  imports: [ReactiveFormsModule, Buscador, CabeceraDePieza, ColumnaOrdenable, OrdenMovil, AlLlegar],
+  imports: [
+    ReactiveFormsModule,
+    Buscador,
+    CabeceraDePieza,
+    ColumnaOrdenable,
+    OrdenMovil,
+    AlLlegar,
+    Segmentos,
+    VentanaDeAlta,
+  ],
   templateUrl: './fabricantes.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -81,6 +93,39 @@ export class Fabricantes {
   /** Lo escrito en la lupa de la cabecera. */
   protected readonly busqueda = signal('');
 
+  /**
+   * Los filtros del panel (2026-12-06, diseño aprobado por el usuario): se aplican aquí, sobre la lista
+   * entera, que ya llega completa.
+   */
+  protected readonly retirados = signal(false);
+  protected readonly ACTIVOS_O_RETIRADOS = ACTIVOS_O_RETIRADOS;
+  protected readonly filtroPais = new FormControl('', { nonNullable: true });
+  private readonly idPais = toSignal(this.filtroPais.valueChanges, { initialValue: '' });
+
+  /** Lo que el panel tiene puesto, una ficha por filtro. */
+  protected readonly fichas = computed(() => {
+    const fichas: { clave: string; etiqueta: string }[] = [];
+    if (this.idPais()) {
+      fichas.push({ clave: 'pais', etiqueta: `País: ${this.pais(this.idPais())}` });
+    }
+    if (this.retirados()) {
+      fichas.push({ clave: 'retirados', etiqueta: 'Fabricantes: retirados' });
+    }
+
+    return fichas;
+  });
+
+  protected quitar(clave: string): void {
+    if (clave === 'pais') this.filtroPais.setValue('');
+    if (clave === 'retirados') this.retirados.set(false);
+  }
+
+  protected quitarTodos(): void {
+    for (const clave of ['pais', 'retirados']) {
+      this.quitar(clave);
+    }
+  }
+
   /** El sentido del orden por nombre: de la A a la Z por defecto, y la cabecera lo invierte. */
   protected readonly sentido = signal<Sentido>('asc');
 
@@ -90,6 +135,13 @@ export class Fabricantes {
 
     return (this.fabricantes.data() ?? [])
       .filter((fabricante) => {
+        // Los activos o los retirados, según el panel (2026-12-06).
+        if (!!fabricante.estadoActivo === this.retirados()) {
+          return false;
+        }
+        if (this.idPais() && fabricante.idPais !== this.idPais()) {
+          return false;
+        }
         const texto = normalizar(`${fabricante.nombre ?? ''} ${this.pais(fabricante.idPais)}`);
 
         return palabras.every((palabra) => texto.includes(palabra));
@@ -99,7 +151,7 @@ export class Fabricantes {
 
   /** Cuántos se pintan: vuelve a una tanda cuando cambia lo buscado o el orden. */
   protected readonly cuantosSePintan = linkedSignal({
-    source: () => ({ busqueda: this.busqueda(), sentido: this.sentido() }),
+    source: () => ({ busqueda: this.busqueda(), sentido: this.sentido(), fichas: this.fichas() }),
     computation: () => TANDA,
   });
 

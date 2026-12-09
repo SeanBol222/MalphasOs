@@ -37,12 +37,15 @@
 
         <div class="flex flex-wrap gap-1">
           @if (editaCliente()) {
-            <a
-              class="boton-secundario flex min-h-tactil items-center"
-              [routerLink]="['/clientes', id(), 'editar']"
+            <!-- En una ventana sobre la ficha desde el 2026-12-09; la ruta /editar sigue existiendo. -->
+            <button
+              class="boton-secundario min-h-tactil"
+              type="button"
+              data-editar-cliente-abrir
+              (click)="abrirVentana('editar')"
             >
               Editar
-            </a>
+            </button>
           }
 
           @if (datos.estadoActivo && retiraCliente()) {
@@ -111,12 +114,15 @@
         <div class="flex flex-wrap items-center gap-2">
           <h2 id="sedes" class="titulo-seccion">Sedes</h2>
           @if (editaCliente()) {
-            <a
-              class="boton-primario ml-auto flex min-h-tactil items-center"
-              [routerLink]="['/clientes', id(), 'sedes', 'nueva']"
+            <!-- En una ventana sobre la ficha desde el 2026-12-09; la ruta /sedes/nueva sigue existiendo. -->
+            <button
+              class="boton-primario ml-auto min-h-tactil"
+              type="button"
+              data-nueva-sede-abrir
+              (click)="abrirVentana('sede')"
             >
               Nueva sede
-            </a>
+            </button>
           }
         </div>
 
@@ -416,4 +422,11 @@
       </aside>
     </div>
   }
+}
+
+@if (ventana() === 'editar') {
+  <app-ventana-editar-cliente [id]="id()" [delCliente]="delCliente()" (cerrar)="cerrarVentana()" />
+}
+@if (ventana() === 'sede') {
+  <app-ventana-nueva-sede [id]="id()" [delCliente]="delCliente()" (cerrar)="cerrarVentana()" />
 }

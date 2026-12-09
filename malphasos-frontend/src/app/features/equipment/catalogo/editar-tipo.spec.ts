@@ -6,11 +6,17 @@ import { proveerApiSimulado } from '../../../../testing/entorno';
 import { asentar, responderA } from '../../../../testing/pantalla';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
 import {
+  ID_MMHG,
+  ID_PRESION,
   ID_TIPO,
+  MAGNITUDES,
   TIPOS,
+  UNIDADES,
+  URL_MAGNITUDES,
   URL_PROTOCOLOS,
   URL_PROTOCOLOS_DE_TIPO,
   URL_TIPOS,
+  URL_UNIDADES_DE,
 } from '../../../../testing/catalogo';
 import { EditarTipo } from './editar-tipo';
 
@@ -40,9 +46,9 @@ describe('Edicion de un tipo de equipo', () => {
 
   const raiz = () => fixture.nativeElement as HTMLElement;
 
-  async function abrir(): Promise<void> {
+  async function abrir(tipo: object = TIPOS[0]): Promise<void> {
     fixture.detectChanges();
-    await responderA(fixture, http, URL, TIPOS[0]);
+    await responderA(fixture, http, URL, tipo);
     // Y la lista de tipos, de la que salen las sugerencias de tecnología.
     await responderA(fixture, http, URL_TIPOS, TIPOS);
     // Desde el 2026-10-10: los protocolos que el tipo tiene, y el catalogo para agregar otros.
@@ -59,13 +65,167 @@ describe('Edicion de un tipo de equipo', () => {
     );
   });
 
-  it('no ofrece las verificaciones, porque el contrato no las admite aqui', async () => {
-    // El backend las dejo fuera de EquipmentTypeUpdateRequest y les dio ruta propia. Un campo aqui
-    // pareceria funcionar y el cambio se perderia en silencio.
+  it('la verificación va plegada, con su resumen, y no pide el catálogo de magnitudes hasta abrirla (2026-12-06)', async () => {
     await abrir();
 
-    expect(raiz().querySelector('#cuantasVerificaciones')).toBeNull();
+    const seccion = raiz().querySelector<HTMLButtonElement>('[data-seccion="verificacion"]')!;
+    expect(seccion.getAttribute('aria-expanded')).toBe('false');
+    expect(seccion.textContent).toContain('1 magnitud');
     expect(raiz().querySelector('#magnitud-1')).toBeNull();
+    http.expectNone(URL_MAGNITUDES);
+  });
+
+  function pulsar(etiqueta: string): void {
+    [...raiz().querySelectorAll('button')].find((b) => b.textContent?.trim() === etiqueta)!.click();
+    fixture.detectChanges();
+  }
+
+  /** Abre el bloque de verificación y responde al catálogo de magnitudes y unidades que pide. */
+  async function abrirVerificacion(): Promise<void> {
+    raiz().querySelector<HTMLButtonElement>('[data-seccion="verificacion"]')!.click();
+    fixture.detectChanges();
+    // El bloque se crea en este ciclo y su efecto -el que lo abre con lo ya guardado- corre en el
+    // siguiente: sin dejar pasar un tic, se leeria el desplegable antes de que nadie lo rellene.
+    await asentar(fixture);
+    await responderA(fixture, http, URL_MAGNITUDES, MAGNITUDES);
+    for (const magnitud of Object.keys(UNIDADES)) {
+      for (const peticion of http.match(URL_UNIDADES_DE(magnitud))) {
+        peticion.flush(UNIDADES[magnitud]);
+      }
+    }
+    await asentar(fixture);
+  }
+
+  /** Guarda y responde a lo que sale detrás del PATCH del tipo; devuelve el cuerpo de las verificaciones. */
+  async function guardar(): Promise<{ verificaciones: { tolerancia?: number }[] }> {
+    raiz().querySelector('form')!.dispatchEvent(new Event('submit'));
+    await asentar(fixture);
+    http.expectOne({ method: 'PATCH', url: URL }).flush(TIPOS[0]);
+    await asentar(fixture);
+
+    // La verificación usa su ruta propia: el PATCH general no admite el campo, y el cambio se perderia
+    // en silencio.
+    const cambio = http.expectOne({ method: 'PATCH', url: `${URL}/verifications` });
+    const cuerpo = cambio.request.body;
+    cambio.flush({ id: ID_TIPO });
+    await asentar(fixture);
+    http.expectOne({ method: 'PATCH', url: URL_PROTOCOLOS_DE_TIPO(ID_TIPO) }).flush([]);
+    for (let ronda = 0; ronda < 2; ronda += 1) {
+      await asentar(fixture);
+      http.match(() => true).forEach((p) => p.flush([]));
+    }
+    await asentar(fixture);
+
+    return cuerpo;
+  }
+
+  function cambiarLecturas(cuantas: string): void {
+    const cantidad = raiz().querySelector<HTMLInputElement>('#cantidad-1')!;
+    cantidad.value = cuantas;
+    cantidad.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  it('la verificación abre con lo guardado y se manda con «Guardar cambios», por su ruta propia', async () => {
+    await abrir();
+    await abrirVerificacion();
+
+    // Llega con lo que el tipo ya tiene puesto: reconfigurar no empieza de cero.
+    expect(raiz().querySelector<HTMLSelectElement>('#magnitud-1')!.value).toBe(ID_PRESION);
+    expect(raiz().querySelector<HTMLSelectElement>('#unidad-1')!.value).toBe(ID_MMHG);
+    expect(raiz().querySelector<HTMLSelectElement>('#modalidad-1')!.value).toBe('PATRON_CONSTANTE');
+    expect(raiz().querySelector<HTMLInputElement>('#cantidad-1')!.value).toBe('3');
+    expect(raiz().querySelector<HTMLInputElement>('#valor-1-0')!.value).toBe('100');
+
+    cambiarLecturas('5');
+
+    expect(await guardar()).toEqual({
+      verificaciones: [
+        {
+          magnitudId: ID_PRESION,
+          unidadId: ID_MMHG,
+          modalidad: 'PATRON_CONSTANTE',
+          cantidadDatos: 5,
+          puntos: [{ valor: 100 }],
+        },
+      ],
+    });
+    expect(TestBed.inject(Router).url).toBe('/catalogo');
+  });
+
+  it('la tolerancia sobrevive a reconfigurar otra cosa', async () => {
+    // 2026-10-14. Si el bloque no la recogiera de lo guardado, cambiar las lecturas por punto la
+    // borraria sin que nadie lo pidiera.
+    await abrir({
+      ...TIPOS[0],
+      verificaciones: [{ ...TIPOS[0].verificaciones[0], tolerancia: 0.5 }],
+    });
+    await abrirVerificacion();
+    cambiarLecturas('5');
+
+    expect((await guardar()).verificaciones[0].tolerancia).toBe(0.5);
+  });
+
+  it('ofrece los patrones del tipo desde su verificación', async () => {
+    await abrir();
+    await abrirVerificacion();
+
+    expect(raiz().querySelector('[data-patrones]')!.getAttribute('href')).toBe(
+      `/catalogo/tipos/${ID_TIPO}/patrones`,
+    );
+  });
+
+  describe('retirar pregunta antes, en el pie (2026-12-06)', () => {
+    // Se pidio tras retirar uno por accidente (2026-11-20): ninguna pantalla devuelve un tipo retirado.
+    it('«Retirar» no retira: la pregunta sustituye al pie, y «No, volver» lo deja como estaba', async () => {
+      await abrir();
+      pulsar('Retirar');
+      await asentar(fixture);
+
+      http.expectNone({ method: 'DELETE', url: URL });
+      expect(raiz().querySelector('[data-confirmar-retiro]')!.textContent).toContain(
+        '¿Retirar el tipo «Tensiómetro»?',
+      );
+      expect(raiz().querySelector('[data-botones]')).toBeNull();
+
+      pulsar('No, volver');
+      expect(raiz().querySelector('[data-confirmar-retiro]')).toBeNull();
+      expect(raiz().querySelector('[data-botones]')).not.toBeNull();
+    });
+
+    it('«Sí, retirar» lo retira y vuelve a la lista', async () => {
+      await abrir();
+      pulsar('Retirar');
+      pulsar('Sí, retirar');
+      await asentar(fixture);
+
+      http.expectOne({ method: 'DELETE', url: URL }).flush(null);
+      for (let ronda = 0; ronda < 2; ronda += 1) {
+        await asentar(fixture);
+        http.match(() => true).forEach((p) => p.flush([]));
+      }
+      await asentar(fixture);
+
+      expect(TestBed.inject(Router).url).toBe('/catalogo');
+    });
+  });
+
+  it('el protocolo llega abierto, se contrae, y contraído dice cuántos protocolos tiene (2026-12-06)', async () => {
+    await abrir();
+    const seccion = raiz().querySelector<HTMLButtonElement>('[data-seccion="protocolo"]')!;
+    const contenido = raiz().querySelector<HTMLElement>('#seccionProtocolo')!;
+
+    expect(seccion.getAttribute('aria-expanded')).toBe('true');
+    expect(contenido.hidden).toBe(false);
+
+    seccion.click();
+    fixture.detectChanges();
+
+    expect(seccion.getAttribute('aria-expanded')).toBe('false');
+    expect(contenido.hidden).toBe(true);
+    // Oculto y no quitado: la lista sigue montada, y con ella lo que se guardará.
+    expect(contenido.querySelector('app-protocolos-del-tipo')).not.toBeNull();
+    expect(seccion.textContent).toContain('Sin protocolo');
   });
 
   it('manda un PATCH con los campos que el contrato admite', async () => {

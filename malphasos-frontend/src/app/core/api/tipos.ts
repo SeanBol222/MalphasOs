@@ -1,4 +1,4 @@
-import { components } from './client.contrato';
+import { components, paths as rutasDeClientes } from './client.contrato';
 import { components as ubicacion } from './location.contrato';
 import { components as personas } from './person.contrato';
 import { components as equipos } from './equipment.contrato';
@@ -37,8 +37,20 @@ export type FilaDeResumenDeClientes = components['schemas']['ClientOverviewRow']
 export interface ConsultaDeClientes {
   readonly q?: string;
   readonly retirados?: boolean;
+  /** Los tres de abajo, desde el 2026-12-06: los filtros y los recuadros del listado. */
+  readonly idCiudad?: string;
+  readonly idSupervisor?: string;
+  readonly situacion?: SituacionDeCliente;
   readonly tamano: number;
 }
+
+/** Cómo está un cliente por sus equipos: lo que filtra cada recuadro del listado (2026-12-06). */
+export type SituacionDeCliente = NonNullable<
+  NonNullable<
+    rutasDeClientes['/v1/api/clients/overview']['get']['parameters']['query']
+  >['situacion']
+>;
+export type SituacionesDeClientes = components['schemas']['ClientOverviewSituations'];
 export type NuevaSede = components['schemas']['HeadquarterCreateRequest'];
 export type CambioDeSede = components['schemas']['HeadquarterUpdateRequest'];
 
@@ -82,6 +94,12 @@ export type FilaDeResumenDeTipos = equipos['schemas']['EquipmentTypeOverviewRow'
 export interface ConsultaDeTipos {
   readonly q?: string;
   readonly orden: 'asc' | 'desc';
+  /** Los cuatro de abajo, desde el 2026-12-06: el panel de filtros del catálogo. */
+  readonly tecnologia?: string;
+  readonly conVerificacion?: boolean;
+  readonly conProtocolo?: boolean;
+  /** true, solo los retirados; false, solo los activos; sin él, los dos. */
+  readonly retirados?: boolean;
   readonly tamano: number;
 }
 
@@ -89,13 +107,32 @@ export interface ConsultaDeTipos {
 export type ResumenDeEquiposDelCatalogo = equipos['schemas']['CatalogEquipmentOverviewResponse'];
 export type FilaDeResumenDeEquiposDelCatalogo = equipos['schemas']['CatalogEquipmentOverviewRow'];
 /** Lo que se le pide: lo mismo que al de tipos, qué buscar, en qué sentido y de cuántos en cuántos. */
-export type ConsultaDeEquiposDelCatalogo = ConsultaDeTipos;
+export interface ConsultaDeEquiposDelCatalogo {
+  readonly q?: string;
+  readonly orden: 'asc' | 'desc';
+  /** Los de abajo, desde el 2026-12-06: el panel de filtros del catálogo. */
+  readonly idTipo?: string;
+  readonly idMarca?: string;
+  /** true, solo los retirados; false, solo los activos; sin él, los dos. */
+  readonly retirados?: boolean;
+  readonly tamano: number;
+}
 
 /** Una página del listado de modelos, con su tipo, su marca y su fabricante por nombre (2026-12-04). */
 export type ResumenDeModelos = equipos['schemas']['CatalogModelOverviewResponse'];
 export type FilaDeResumenDeModelos = equipos['schemas']['CatalogModelOverviewRow'];
-/** Lo que se le pide: lo mismo que al de tipos, qué buscar, en qué sentido y de cuántos en cuántos. */
-export type ConsultaDeModelos = ConsultaDeTipos;
+/** Lo que se le pide: qué buscar, en qué sentido, de cuántos en cuántos y, desde el 2026-12-06, sus filtros. */
+export interface ConsultaDeModelos {
+  readonly q?: string;
+  readonly orden: 'asc' | 'desc';
+  readonly idTipo?: string;
+  readonly idMarca?: string;
+  readonly idFabricante?: string;
+  readonly conInvima?: boolean;
+  /** true, solo los retirados; false, solo los activos; sin él, los dos. */
+  readonly retirados?: boolean;
+  readonly tamano: number;
+}
 
 /** Cuántas piezas vigentes tiene el catálogo, para sus pestañas (2026-12-04). */
 export type ConteosDelCatalogo = equipos['schemas']['CatalogCountsResponse'];
@@ -544,6 +581,47 @@ export const ETIQUETA_DE_RESULTADO: Readonly<Record<ResultadoDeServicio, string>
   OPERATIVO_CON_RESTRICCIONES: 'Operativo con restricciones',
   FUERA_DE_SERVICIO: 'Fuera de servicio',
 };
+
+/**
+ * Cuántas lecturas de la verificación metrológica tiene un reporte, contra las que exige el tipo de su
+ * equipo (2026-12-06, pedido por el usuario: el panel del reporte decía 100 % sin ninguna lectura). Es la
+ * regla del servidor, {@code requireCompleteVerification}: con una modalidad constante, todas las lecturas
+ * de cada punto; con patrón y equipo variables, al menos una por verificación, porque cuántas tomar lo
+ * decide el ingeniero. Las que sobran en un punto no compensan las que faltan en otro.
+ *
+ * <p>Nulo si no se exige: el tipo no se verifica, o el equipo quedó fuera de servicio —a uno que no
+ * enciende no se le toma una lectura—.
+ */
+export function lecturasDeLaVerificacion(
+  reporte: ReporteDeServicio | undefined,
+  tipo: TipoDeEquipo | undefined,
+): { tomadas: number; esperadas: number } | null {
+  const verificaciones = tipo?.verificaciones ?? [];
+  if (!reporte || !verificaciones.length || reporte.resultado === 'FUERA_DE_SERVICIO') {
+    return null;
+  }
+  const lecturas = reporte.lecturas ?? [];
+  let tomadas = 0;
+  let esperadas = 0;
+
+  for (const verificacion of verificaciones) {
+    const suyas = lecturas.filter((lectura) => lectura.idVerificacion === verificacion.id);
+
+    if (verificacion.modalidad === 'PATRON_EQUIPO_VARIABLE') {
+      esperadas += 1;
+      tomadas += suyas.length ? 1 : 0;
+      continue;
+    }
+    const porPunto = verificacion.cantidadDatos ?? 1;
+    for (const punto of verificacion.puntos ?? []) {
+      const enEsePunto = suyas.filter((lectura) => lectura.idPuntoVerificacion === punto.id).length;
+      esperadas += porPunto;
+      tomadas += Math.min(enEsePunto, porPunto);
+    }
+  }
+
+  return esperadas ? { tomadas, esperadas } : null;
+}
 
 /**
  * Si un reporte se puede cerrar con lo que tiene escrito.

@@ -21,8 +21,33 @@
   }
 
   @if (reporte.data(); as datos) {
-    <div class="flex flex-wrap items-start justify-between gap-2">
+    <!--
+      El encabezado de la hoja de vida (2026-12-06, pedido por el usuario): el título arriba, con el tipo de
+      equipo, y debajo una fila con volver a la orden, ver el documento —en rojo— y el sello del estado. En
+      un teléfono la fila se cambia por «‹ Orden» sobre el título, y el documento está en el bloque de tinta,
+      que va primero.
+    -->
+    <div class="flex flex-col gap-2">
       <div>
+        <nav class="-mt-2.5 -ml-0.5 md:hidden" aria-label="Navegación del reporte" data-enlaces>
+          <a
+            class="inline-flex min-h-tactil items-center gap-0.5 font-semibold"
+            [routerLink]="['/ordenes', datos.idOrdenTrabajo]"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <path d="M15 6l-6 6 6 6" />
+            </svg>
+            Orden
+          </a>
+        </nav>
         <p class="text-xs font-bold tracking-[0.14em] text-accent-700 uppercase">
           Reporte de servicio
           @if (datos.numero) {
@@ -30,10 +55,16 @@
           }
           · {{ servicio() }}
         </p>
-        <h1 class="titulo-pagina mt-0.5">Reporte de {{ equipo() }}</h1>
+        <h1 class="titulo-pagina mt-0.5">Reporte de {{ tipoDeEquipo() }}</h1>
+        <p class="mt-0.5 text-neutral-700" data-subtitulo>
+          Serie {{ equipo() }}
+          @if (codigoInterno()) {
+            · <span class="font-bold text-accent-700 tabular-nums">{{ codigoInterno() }}</span>
+          }
+        </p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2 max-md:hidden">
         <!--
           La orden a la que pertenece, arriba (2026-10-31): el enlace del pie queda tras todo el
           formulario, y quien llena un reporte vuelve a la orden a por el equipo siguiente.
@@ -45,22 +76,45 @@
         >
           Volver a la orden
         </a>
-        <!-- El documento: lo que se imprime, se guarda en PDF y se entrega (2026-10-16). -->
-        <a
-          class="boton-secundario inline-flex min-h-tactil items-center"
-          [routerLink]="['/reportes', id(), 'documento']"
+        <!--
+          El documento: lo que se imprime, se guarda en PDF y se entrega (2026-10-16). Se abre en una
+          ventana sobre el reporte, como el de la hoja de vida; la página /reportes/:id/documento sigue
+          existiendo para enlazarla.
+        -->
+        <button
+          class="boton-primario inline-flex min-h-tactil items-center gap-1"
+          type="button"
+          data-ver-documento
+          (click)="abrirDocumento()"
         >
-          Ver el documento
-        </a>
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <path d="M14 3H6v18h12V7z" />
+            <path d="M14 3v4h4M9 13h6M9 17h6" />
+          </svg>
+          Ver documento
+        </button>
         <!-- El estado como sello: por peso y borde, no por un color nuevo. -->
         <p
           class="inline-flex min-h-tactil items-center gap-1 border-2 border-ink px-1.5 text-sm"
           [class.font-extrabold]="datos.estado === 'BORRADOR' && datos.estadoActivo"
           [class.font-semibold]="datos.estado === 'FINALIZADO'"
           [class.border-dashed]="!datos.estadoActivo"
+          data-sello
         >
           <span class="inline-block h-1 w-1 bg-ink" aria-hidden="true"></span>
           {{ estado() }}
+          <!-- Un borrador dice cuánto lleva de lo que se exige para cerrarlo (2026-12-06, pedido por el usuario). -->
+          @if (datos.estado === 'BORRADOR' && datos.estadoActivo) {
+            · {{ avance() }} % de lo exigido
+          }
           @if (datos.finalizado) {
             · cerrado el {{ datos.finalizado.slice(0, 10) }}
           }
@@ -560,7 +614,7 @@
 
       <!-- El panel de cierre: lo que falta, y las dos operaciones que cambian el estado del reporte. -->
       <aside
-        class="min-w-0 flex-[1_1_18rem] bg-ink p-3 text-paper md:sticky md:top-3"
+        class="min-w-0 flex-[1_1_18rem] bg-ink p-3 text-paper max-md:order-first md:sticky md:top-3"
         aria-labelledby="para-cerrar"
       >
         <h2 id="para-cerrar" class="text-xs font-bold tracking-[0.14em] text-accent-400 uppercase">
@@ -627,6 +681,28 @@
             abre otro borrador para el mismo equipo, en un solo paso.
           </p>
         }
+
+        <!-- Y otra vez aquí, a todo el ancho, como en la hoja de vida (2026-12-06). -->
+        <button
+          class="mt-3 flex min-h-tactil w-full items-center justify-center gap-1 bg-accent-700 font-bold text-white hover:bg-accent-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          type="button"
+          data-ver-documento-columna
+          (click)="abrirDocumento()"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <path d="M14 3H6v18h12V7z" />
+            <path d="M14 3v4h4M9 13h6M9 17h6" />
+          </svg>
+          Ver documento
+        </button>
 
         @if (puedeEscribir() && datos.estadoActivo) {
           <div class="mt-3 flex flex-col gap-1.5">
@@ -742,5 +818,13 @@
         </p>
       </aside>
     </div>
+  }
+
+  @if (documentoAbierto()) {
+    <app-ventana-del-informe
+      [id]="id()"
+      [subtitulo]="subtituloDelDocumento()"
+      (cerrar)="cerrarDocumento()"
+    />
   }
 }

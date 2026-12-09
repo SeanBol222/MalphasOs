@@ -67,12 +67,44 @@ describe('Listado de órdenes de trabajo', () => {
     fixture.detectChanges();
   }
 
-  function elegir(id: string, valor: string): void {
-    const selector = raiz().querySelector<HTMLSelectElement>(`#${id}`)!;
-    selector.value = valor;
-    selector.dispatchEvent(new Event('change'));
+  /**
+   * Cliente e ingeniero son buscadores desde el 2026-12-06: se escribe y se elige la sugerencia con ese
+   * nombre, como con el ratón.
+   */
+  function elegir(id: string, nombre: string): void {
+    const campo = raiz().querySelector<HTMLInputElement>(`#${id}`)!;
+    campo.value = nombre;
+    campo.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    sugerencias(id)
+      .find((o) => o.textContent?.trim() === nombre)!
+      .dispatchEvent(new MouseEvent('mousedown'));
     fixture.detectChanges();
   }
+
+  /** Lo que ofrece el buscador al escribir: los que casan con lo escrito. */
+  function ofrecidos(id: string, escrito: string): string[] {
+    const campo = raiz().querySelector<HTMLInputElement>(`#${id}`)!;
+    campo.value = escrito;
+    campo.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const textos = sugerencias(id).map((o) => o.textContent?.trim() ?? '');
+    campo.value = '';
+    campo.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    return textos;
+  }
+
+  const sugerencias = (id: string) => [
+    ...raiz().querySelectorAll<HTMLElement>(`#${id}-lista [role="option"]`),
+  ];
+
+  /** Lo que dice un recuadro: «Por hacer: 2». */
+  const cuenta = (etiqueta: string) =>
+    [...raiz().querySelectorAll('[data-filtro]')]
+      .map((b) => b.getAttribute('aria-label') ?? '')
+      .find((l) => l.startsWith(etiqueta + ':'));
 
   it('pinta cada orden con la fecha, el día, el cliente y la sede en palabras', async () => {
     await abrir([orden()]);
@@ -95,10 +127,10 @@ describe('Listado de órdenes de trabajo', () => {
     ]);
 
     expect(filas().map((f) => f.getAttribute('data-orden'))).toEqual(['o1', 'o3']);
-    expect(texto()).toContain('Por hacer · 2');
-    expect(texto()).toContain('Ejecutadas · 1');
-    expect(texto()).toContain('Anuladas · 1');
-    expect(texto()).toContain('Todas · 4');
+    expect(cuenta('Por hacer')).toBe('Por hacer: 2');
+    expect(cuenta('Ejecutadas')).toBe('Ejecutadas: 1');
+    // Las anuladas se ven desde el panel desde el 2026-12-06: «Todas» son las vigentes.
+    expect(cuenta('Todas')).toBe('Todas: 3');
   });
 
   it('las hechas van de la más reciente hacia atrás', async () => {
@@ -112,7 +144,7 @@ describe('Listado de órdenes de trabajo', () => {
     expect(filas().map((f) => f.getAttribute('data-orden'))).toEqual(['o2', 'o1']);
   });
 
-  it('una anulada solo sale en «Anuladas» y en «Todas», y dice que está anulada', async () => {
+  it('una anulada solo sale con «Anuladas» del panel, y dice que está anulada', async () => {
     await abrir([orden({ id: 'o1', estadoActivo: false, estadoEjecucion: 'EN_EJECUCION' })]);
 
     expect(filas()).toHaveLength(0);
@@ -120,13 +152,19 @@ describe('Listado de órdenes de trabajo', () => {
 
     pulsar('Anuladas');
     expect(celda(filas()[0], 'data-estado')).toBe('Anulada');
+    expect(cuenta('Todas')).toBe('Todas: 1');
+    expect([...raiz().querySelectorAll('[data-ficha]')].map((f) => f.textContent?.trim())).toEqual([
+      'Órdenes: anuladas',
+    ]);
   });
 
   it('una anulada que ya se había ejecutado cuenta como anulada, no como ejecutada', async () => {
     await abrir([orden({ id: 'o1', estadoActivo: false, estadoEjecucion: 'EJECUTADA' })]);
 
-    expect(texto()).toContain('Ejecutadas · 0');
-    expect(texto()).toContain('Anuladas · 1');
+    expect(cuenta('Ejecutadas')).toBe('Ejecutadas: 0');
+    pulsar('Anuladas');
+    expect(cuenta('Ejecutadas')).toBe('Ejecutadas: 1');
+    expect(celda(filas()[0], 'data-estado')).toBe('Anulada');
   });
 
   it('nunca dice más cerrados que equipos: un equipo quitado de la orden no cuenta', async () => {
@@ -167,7 +205,7 @@ describe('Listado de órdenes de trabajo', () => {
     expect(filas()[1].querySelector('[data-reportes] span')!.className).toContain('font-bold');
   });
 
-  it('el estado se distingue por peso tipográfico y no por color', async () => {
+  it('el estado se distingue por peso tipográfico y no por color (el rojo es del número y de lo que falta)', async () => {
     await abrir([
       orden({ id: 'o1', fechaMantenimiento: '2026-10-01', estadoEjecucion: 'EN_EJECUCION' }),
       orden({ id: 'o2', fechaMantenimiento: '2026-10-02' }),
@@ -178,7 +216,9 @@ describe('Listado de órdenes de trabajo', () => {
     expect(enEjecucion.className).toContain('font-extrabold');
     expect(creada.textContent).toContain('Creada');
     expect(creada.className).toContain('font-bold');
-    expect(filas().every((f) => !f.innerHTML.includes('text-accent'))).toBe(true);
+    expect(
+      filas().every((f) => !f.querySelector('[data-estado]')!.innerHTML.includes('text-accent')),
+    ).toBe(true);
   });
 
   it('dice quién la hace, y «Sin asignar» pesa', async () => {
@@ -190,7 +230,9 @@ describe('Listado de órdenes de trabajo', () => {
     expect(celda(filas()[0], 'data-ingeniero')).toBe('Ana Ruiz');
     expect(filas()[0].querySelector('[data-ingeniero]')!.className).not.toContain('font-bold');
     expect(celda(filas()[1], 'data-ingeniero')).toBe('Sin asignar');
-    expect(filas()[1].querySelector('[data-ingeniero]')!.className).toContain('font-bold');
+    // Pesa y, desde el 2026-12-06, en rojo: nadie la va a hacer.
+    expect(filas()[1].querySelector('[data-ingeniero]')!.className).toContain('font-extrabold');
+    expect(filas()[1].querySelector('[data-ingeniero]')!.className).toContain('text-accent-700');
   });
 
   it('filtra por ingeniero, y «Sin asignar» es un valor del filtro', async () => {
@@ -199,12 +241,12 @@ describe('Listado de órdenes de trabajo', () => {
       orden({ id: 'o2', fechaMantenimiento: '2026-10-02' }),
     ]);
 
-    elegir('filtroIngeniero', ID_INGENIERO);
+    elegir('filtroIngeniero', 'Ana Ruiz');
     expect(filas().map((f) => f.getAttribute('data-orden'))).toEqual(['o1']);
     // Los recuentos siguen al filtro: dicen lo que se veria al pulsar cada boton.
-    expect(texto()).toContain('Por hacer · 1');
+    expect(cuenta('Por hacer')).toBe('Por hacer: 1');
 
-    elegir('filtroIngeniero', 'sin-asignar');
+    elegir('filtroIngeniero', 'Sin asignar');
     expect(filas().map((f) => f.getAttribute('data-orden'))).toEqual(['o2']);
   });
 
@@ -223,10 +265,11 @@ describe('Listado de órdenes de trabajo', () => {
     http.match(URL_AVANCE).forEach((p) => p.flush([]));
     await asentar(fixture);
 
-    const opciones = [...raiz().querySelectorAll('#filtroIngeniero option')].map((o) =>
-      (o.textContent ?? '').trim(),
-    );
-    expect(opciones).toEqual(['Todos', 'Sin asignar', 'Ana Ruiz · 123', 'Ana Ruiz · 999']);
+    expect(ofrecidos('filtroIngeniero', 'a')).toEqual([
+      'Sin asignar',
+      'Ana Ruiz · 123',
+      'Ana Ruiz · 999',
+    ]);
   });
 
   it('filtra por cliente, y solo ofrece los que tienen órdenes', async () => {
@@ -239,13 +282,10 @@ describe('Listado de órdenes de trabajo', () => {
       },
     ]);
 
-    const opciones = [...raiz().querySelectorAll('#filtroCliente option')].map((o) =>
-      (o.textContent ?? '').trim(),
-    );
     // Por nombre, con el que trae cada orden.
-    expect(opciones).toEqual(['Todos', 'Clínica del Sur', 'Hospital Central']);
+    expect(ofrecidos('filtroCliente', 'l')).toEqual(['Clínica del Sur', 'Hospital Central']);
 
-    elegir('filtroCliente', ID_CLIENTE);
+    elegir('filtroCliente', 'Hospital Central');
     expect(filas().map((f) => f.getAttribute('data-orden'))).toEqual(['o1']);
   });
 
@@ -313,7 +353,7 @@ describe('Listado de órdenes de trabajo', () => {
     expect(filas()).toHaveLength(15);
     expect(pintadas()).toBe('15 de 40 órdenes');
     // Los recuentos y filtros siguen sobre todas: lo que se reparte es el dibujo.
-    expect(texto()).toContain('Por hacer · 40');
+    expect(cuenta('Por hacer')).toBe('Por hacer: 40');
 
     verMas()!.click();
     fixture.detectChanges();
@@ -349,12 +389,81 @@ describe('Listado de órdenes de trabajo', () => {
     expect(filas()).toHaveLength(15);
 
     masUna();
-    elegir('filtroCliente', ID_CLIENTE);
+    elegir('filtroCliente', 'Hospital Central');
     expect(filas()).toHaveLength(15);
 
     masUna();
     ordenarPor('fecha');
     expect(filas()).toHaveLength(15);
+  });
+
+  describe('Recuadros, número, panel y ventana, como Equipos y Clientes (2026-12-06)', () => {
+    it('«Sin ingeniero» cuenta las que están por hacer sin nadie, y filtra al pulsarlo', async () => {
+      await abrir([
+        orden({ id: 'o1', fechaMantenimiento: '2026-10-01', idIngeniero: ID_INGENIERO }),
+        orden({ id: 'o2', fechaMantenimiento: '2026-10-02' }),
+        orden({ id: 'o3', fechaMantenimiento: '2026-10-03', estadoEjecucion: 'EJECUTADA' }),
+      ]);
+
+      expect(cuenta('Sin ingeniero')).toBe('Sin ingeniero: 1');
+      pulsar('Sin ingeniero');
+      expect(filas().map((f) => f.getAttribute('data-orden'))).toEqual(['o2']);
+      expect(
+        raiz().querySelector('[data-filtro="SIN_INGENIERO"]')!.getAttribute('aria-pressed'),
+      ).toBe('true');
+    });
+
+    it('cada fila empieza por su número, que enlaza a la orden; y el buscador lo encuentra', async () => {
+      await abrir([
+        { ...orden({ id: 'o1', fechaMantenimiento: '2026-10-01' }), numero: '4F2A9C' },
+        { ...orden({ id: 'o2', fechaMantenimiento: '2026-10-02' }), numero: 'B71E03' },
+      ]);
+
+      const enlace = filas()[0].querySelector('td a')!;
+      expect(enlace.textContent?.trim()).toBe('4F2A9C');
+      expect(enlace.getAttribute('href')).toBe('/ordenes/o1');
+
+      const buscador = raiz().querySelector<HTMLInputElement>('#buscarOrdenes')!;
+      buscador.value = 'b71e';
+      buscador.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(filas().map((f) => f.getAttribute('data-orden'))).toEqual(['o2']);
+    });
+
+    it('el servicio del panel filtra, sale en una ficha y la ficha lo quita', async () => {
+      await abrir([
+        orden({ id: 'o1', fechaMantenimiento: '2026-10-01' }),
+        { ...orden({ id: 'o2', fechaMantenimiento: '2026-10-02' }), tipoServicio: 'CALIBRACION' },
+      ]);
+
+      raiz().querySelector<HTMLButtonElement>('[data-servicio="CALIBRACION"]')!.click();
+      fixture.detectChanges();
+      expect(filas().map((f) => f.getAttribute('data-orden'))).toEqual(['o2']);
+      expect(cuenta('Todas')).toBe('Todas: 1');
+
+      raiz().querySelector<HTMLButtonElement>('[data-ficha="servicio"]')!.click();
+      fixture.detectChanges();
+      expect(filas()).toHaveLength(2);
+    });
+
+    it('«Programar orden» abre la ventana con el formulario, y Escape la cierra', async () => {
+      await abrir([orden()]);
+
+      const abrirla = raiz().querySelector<HTMLButtonElement>('[data-programar-orden]')!;
+      abrirla.focus();
+      abrirla.click();
+      fixture.detectChanges();
+      // El formulario pide los clientes para su buscador.
+      http.match(URL_CLIENTES).forEach((p) => p.flush([]));
+      await asentar(fixture);
+
+      const ventana = raiz().querySelector<HTMLElement>('[role="dialog"]')!;
+      expect(ventana.textContent).toContain('Para quién');
+      ventana.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(raiz().querySelector('[role="dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(abrirla);
+    });
   });
 
   it('sin órdenes explica cómo se programa una', async () => {
@@ -369,9 +478,7 @@ describe('Listado de órdenes de trabajo', () => {
     montar(['work-order.read']);
     await abrir([orden()]);
 
-    expect([...raiz().querySelectorAll('a')].map((a) => a.textContent?.trim())).not.toContain(
-      'Programar orden',
-    );
+    expect(raiz().querySelector('[data-programar-orden]')).toBeNull();
   });
 
   describe('Lo que falta por aprobar (V54)', () => {
@@ -396,7 +503,7 @@ describe('Listado de órdenes de trabajo', () => {
     it('«Por aprobar» filtra las ejecutadas que el servidor da por pendientes', async () => {
       await abrirConAprobacion([EJECUTADAS[1]]);
 
-      expect(texto()).toContain('Por aprobar · 1');
+      expect(cuenta('Por aprobar')).toBe('Por aprobar: 1');
       pulsar('Por aprobar');
       expect(filas().map((f) => f.getAttribute('data-orden'))).toEqual(['o2']);
     });
@@ -408,9 +515,9 @@ describe('Listado de órdenes de trabajo', () => {
       const [o2, o1] = filas();
       expect(o2.getAttribute('data-orden')).toBe('o2');
       expect(celda(o2, 'data-aprobacion')).toBe('Por aprobar');
-      expect(o2.querySelector('[data-aprobacion]')!.className).toContain('font-bold');
+      expect(o2.querySelector('[data-aprobacion]')!.className).toContain('font-extrabold');
       expect(celda(o1, 'data-aprobacion')).toBe('Aprobada');
-      expect(o1.querySelector('[data-aprobacion]')!.className).not.toContain('font-bold');
+      expect(o1.querySelector('[data-aprobacion]')!.className).not.toContain('font-extrabold');
     });
 
     it('una del historial, ejecutada antes del corte del servidor, no se dice aprobada', async () => {
@@ -427,7 +534,7 @@ describe('Listado de órdenes de trabajo', () => {
       await responderA(fixture, http, URL_INICIO, { desde: '2026-11-02' });
       await abrir([...EJECUTADAS, vieja]);
 
-      expect(texto()).toContain('Por aprobar · 1');
+      expect(cuenta('Por aprobar')).toBe('Por aprobar: 1');
       pulsar('Ejecutadas');
       const historica = filas().find((f) => f.getAttribute('data-orden') === 'vieja')!;
       expect(historica.querySelector('[data-aprobacion]')).toBeNull();
@@ -512,9 +619,8 @@ describe('Listado de órdenes de trabajo', () => {
       expect(cabecera('estado').textContent).toContain('↕');
     });
 
-    it('el estado va de lo que pide trabajo a lo anulado, y al revés', async () => {
+    it('el estado va de lo que pide trabajo a lo hecho, y al revés', async () => {
       await abrir([
-        orden({ id: 'anulada', fechaMantenimiento: '2026-10-01', estadoActivo: false }),
         orden({ id: 'hecha', fechaMantenimiento: '2026-10-02', estadoEjecucion: 'EJECUTADA' }),
         orden({ id: 'creada', fechaMantenimiento: '2026-10-03' }),
         orden({
@@ -526,10 +632,10 @@ describe('Listado de órdenes de trabajo', () => {
       pulsar('Todas');
 
       ordenarPor('estado');
-      expect(ids()).toEqual(['creada', 'en-curso', 'hecha', 'anulada']);
+      expect(ids()).toEqual(['creada', 'en-curso', 'hecha']);
 
       ordenarPor('estado');
-      expect(ids()).toEqual(['anulada', 'hecha', 'en-curso', 'creada']);
+      expect(ids()).toEqual(['hecha', 'en-curso', 'creada']);
     });
 
     it('el ingeniero, de la A a la Z, con «Sin asignar» al final', async () => {

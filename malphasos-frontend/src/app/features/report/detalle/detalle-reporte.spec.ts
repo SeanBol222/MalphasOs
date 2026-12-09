@@ -69,6 +69,14 @@ describe('Ficha de un reporte de servicio', () => {
   let fixture: ComponentFixture<DetalleReporte>;
   let http: HttpTestingController;
 
+  /**
+   * Los tipos que responde el catálogo. Por defecto el del equipo no se verifica: desde el 2026-12-06 el
+   * panel cuenta la verificación metrológica, y las pruebas de las demás reglas no hablan de lecturas.
+   * Las de la verificación ponen el tipo que sí se verifica.
+   */
+  const TIPOS_SIN_VERIFICACION = TIPOS.map((tipo) => ({ ...tipo, verificaciones: [] }));
+  let tiposServidos: object = TIPOS_SIN_VERIFICACION;
+
   function montar(autoridades: readonly string[] = TODAS): void {
     TestBed.configureTestingModule({
       providers: [
@@ -93,7 +101,10 @@ describe('Ficha de un reporte de servicio', () => {
    * prueba monta bien y la segunda encuentra el módulo ya instanciado. Para cambiar de autoridades hay
    * que reiniciarlo a mano, que es lo que hace la prueba de abajo.
    */
-  beforeEach(() => montar());
+  beforeEach(() => {
+    tiposServidos = TIPOS_SIN_VERIFICACION;
+    montar();
+  });
 
   const raiz = () => fixture.nativeElement as HTMLElement;
   const texto = () => raiz().textContent ?? '';
@@ -123,7 +134,7 @@ describe('Ficha de un reporte de servicio', () => {
     http.match(URL_EQUIPOS_DE_CLIENTE).forEach((peticion) => peticion.flush(EQUIPOS));
     http.match(URL_MODELOS).forEach((peticion) => peticion.flush(MODELOS));
     http.match(URL_EQUIPOS_DE_CATALOGO).forEach((peticion) => peticion.flush(EQUIPOS_DE_CATALOGO));
-    http.match(URL_TIPOS).forEach((peticion) => peticion.flush(TIPOS));
+    http.match(URL_TIPOS).forEach((peticion) => peticion.flush(tiposServidos));
     http.match(URL_PATRONES).forEach((peticion) => peticion.flush(PATRONES));
     // Y lo que RF-11 autocompleta: la orden, su cliente con sus supervisores, su sede y las personas.
     http.match(`${URL_ORDENES}/${ID_ORDEN}`).forEach((peticion) => peticion.flush(laOrden));
@@ -149,7 +160,7 @@ describe('Ficha de un reporte de servicio', () => {
       [URL_EQUIPOS_DE_CLIENTE, EQUIPOS],
       [URL_MODELOS, MODELOS],
       [URL_EQUIPOS_DE_CATALOGO, EQUIPOS_DE_CATALOGO],
-      [URL_TIPOS, TIPOS],
+      [URL_TIPOS, tiposServidos],
       [URL_PATRONES, PATRONES],
       [`${URL_ORDENES}/${ID_ORDEN}`, EMPEZADA],
       [URL_CLIENTES, CLIENTES],
@@ -225,6 +236,8 @@ describe('Ficha de un reporte de servicio', () => {
   });
 
   it('lo autocompletado no tiene ningún campo que editar (RNF-07)', async () => {
+    // Con el tipo que se verifica: la tabla aporta su control para elegir el patrón.
+    tiposServidos = TIPOS;
     await abrir();
 
     // Cuatro areas de texto y tres radios: son los cinco campos de RF-15 —el quinto, el resultado, son
@@ -261,19 +274,87 @@ describe('Ficha de un reporte de servicio', () => {
     ]);
   });
 
+  it('el título dice el tipo de equipo, y debajo la serie y el código interno (2026-12-06)', async () => {
+    tiposServidos = TIPOS;
+    await abrir();
+
+    expect(raiz().querySelector('h1')!.textContent?.trim()).toBe(`Reporte de ${TIPOS[0].nombre}`);
+    expect(raiz().querySelector('[data-subtitulo]')!.textContent).toContain('Serie');
+  });
+
+  it('el sello de un borrador dice cuánto lleva de lo exigido, lo mismo que el panel (2026-12-06)', async () => {
+    // Con el ingreso y sin procedimientos ni resultado: uno de tres.
+    await abrir(reporte({ ...INGRESO }));
+
+    const sello = raiz().querySelector('[data-sello]')!.textContent!.replace(/\s+/g, ' ').trim();
+    expect(sello).toBe('Borrador · 33 % de lo exigido');
+    expect(raiz().querySelector('aside')!.textContent).toContain('33 %');
+  });
+
+  it('el bloque de tinta también abre el documento, como en la hoja de vida (2026-12-06)', async () => {
+    await abrir();
+    const boton = raiz().querySelector<HTMLButtonElement>('aside [data-ver-documento-columna]')!;
+    expect(boton.textContent?.trim()).toBe('Ver documento');
+
+    boton.focus();
+    boton.click();
+    fixture.detectChanges();
+    await asentar(fixture);
+    http
+      .match((p) => p.url.endsWith('/pdf'))
+      .forEach((peticion) => peticion.flush(new Blob(), { status: 500, statusText: 'Error' }));
+    http
+      .match((p) => p.url.endsWith('/document'))
+      .forEach((peticion) => peticion.flush({ tardio: false }));
+    http
+      .match((p) => p.url === urlReporte(ID_REPORTE))
+      .forEach((peticion) => peticion.flush(reporte()));
+    await asentar(fixture);
+    expect(raiz().querySelector('[data-documento]')).not.toBeNull();
+
+    raiz().querySelector<HTMLButtonElement>('[data-documento] [data-cerrar]')!.click();
+    fixture.detectChanges();
+    await asentar(fixture);
+    expect(document.activeElement).toBe(boton);
+  });
+
   it('enseña el número del reporte: los seis primeros caracteres de su id (2026-10-16)', async () => {
     await abrir(reporte({ numero: '1DC6F5' }));
 
     expect(raiz().querySelector('[data-numero]')!.textContent).toContain('N.º 1DC6F5');
   });
 
-  it('enlaza con su documento, para leerlo, imprimirlo o guardarlo en PDF (2026-10-16)', async () => {
+  it('abre su documento en una ventana sobre el reporte, y al cerrarla el foco vuelve al botón (2026-12-06)', async () => {
     await abrir();
+    const boton = raiz().querySelector<HTMLButtonElement>('[data-ver-documento]')!;
+    expect(boton.textContent?.trim()).toBe('Ver documento');
+    expect(boton.className).toContain('boton-primario');
+    expect(raiz().querySelector('[data-documento]')).toBeNull();
 
-    const enlace = [...raiz().querySelectorAll('a')].find(
-      (a) => a.textContent?.trim() === 'Ver el documento',
-    );
-    expect(enlace?.getAttribute('href')).toBe(`/reportes/${ID_REPORTE}/documento`);
+    boton.focus();
+    boton.click();
+    fixture.detectChanges();
+    await asentar(fixture);
+    // Lo que pide la ventana —el PDF y el informe— no es lo que se prueba aquí: el PDF falla, para no
+    // tener que fingir una dirección blob:.
+    http
+      .match((p) => p.url.endsWith('/pdf'))
+      .forEach((peticion) => peticion.flush(new Blob(), { status: 500, statusText: 'Error' }));
+    http
+      .match((p) => p.url.endsWith('/document'))
+      .forEach((peticion) => peticion.flush({ tardio: false }));
+    // Y vuelve a pedir el reporte, para sus avisos: el mismo.
+    http
+      .match((p) => p.url === urlReporte(ID_REPORTE))
+      .forEach((peticion) => peticion.flush(reporte()));
+    await asentar(fixture);
+    expect(raiz().querySelector('[data-documento]')).not.toBeNull();
+
+    raiz().querySelector<HTMLButtonElement>('[data-documento] [data-cerrar]')!.click();
+    fixture.detectChanges();
+    await asentar(fixture);
+    expect(raiz().querySelector('[data-documento]')).toBeNull();
+    expect(document.activeElement).toBe(boton);
   });
 
   it('vuelve a su orden desde la cabecera, sin bajar al pie (2026-10-31)', async () => {
@@ -679,6 +760,87 @@ describe('Ficha de un reporte de servicio', () => {
     });
   });
 
+  describe('La verificación metrológica cuenta en el panel (2026-12-06)', () => {
+    // Pedido por el usuario: el panel decía 100 % sin una sola lectura, y el servidor no dejaba cerrar.
+    // El tensiómetro de prueba se verifica en un punto, 100 mmHg, con tres lecturas.
+    const panel = () => (raiz().querySelector('aside')!.textContent ?? '').replace(/\s+/g, ' ');
+    const botonDeCierre = () =>
+      [...raiz().querySelectorAll('button')].find((b) =>
+        (b.textContent ?? '').includes('Cerrar reporte'),
+      )!;
+    const lectura = (secuencia: number) => ({
+      id: `l${secuencia}`,
+      idVerificacion: 'ver1',
+      idPuntoVerificacion: 'pv1',
+      secuencia,
+      valorPatron: 100,
+      valorEquipo: 100,
+      unidad: 'mmHg',
+    });
+    const patron = {
+      idVerificacion: 'ver1',
+      id: ID_PATRON,
+      nombre: 'Juego de pesas clase F1',
+      serie: 'KF1-2024-118',
+      certificado: 'CAL-2026-0412',
+      vencimiento: '2099-04-30',
+    };
+
+    beforeEach(() => (tiposServidos = TIPOS));
+
+    it('sin lecturas no llega al 100 %, dice cuántas faltan y no deja cerrar', async () => {
+      await abrir(reporteCerrable());
+
+      expect(panel()).toContain('Verificación metrológica: 0 de 3 lecturas');
+      expect(panel()).not.toContain('100 %');
+      expect(botonDeCierre().disabled).toBe(true);
+    });
+
+    it('cuenta las que tiene, y las que sobran en un punto no compensan', async () => {
+      await abrir(reporteCerrable({ lecturas: [lectura(1), lectura(2)], patrones: [patron] }));
+
+      expect(panel()).toContain('Verificación metrológica: 2 de 3 lecturas');
+      expect(botonDeCierre().disabled).toBe(true);
+    });
+
+    it('con todas las lecturas y su patrón llega al 100 % y deja cerrar', async () => {
+      await abrir(
+        reporteCerrable({ lecturas: [lectura(1), lectura(2), lectura(3)], patrones: [patron] }),
+      );
+
+      expect(panel()).toContain('Verificación metrológica: 3 de 3 lecturas');
+      expect(panel()).toContain('100 %');
+      expect(botonDeCierre().disabled).toBe(false);
+    });
+
+    it('un equipo fuera de servicio no la exige: no se le toman lecturas a uno que no enciende', async () => {
+      await abrir(reporteCerrable({ resultado: 'FUERA_DE_SERVICIO' }));
+
+      expect(panel()).not.toContain('Verificación metrológica');
+      expect(panel()).toContain('100 %');
+    });
+
+    it('con patrón y equipo variables basta una lectura', async () => {
+      tiposServidos = TIPOS.map((tipo) => ({
+        ...tipo,
+        verificaciones: tipo.verificaciones.map((v) => ({
+          ...v,
+          modalidad: 'PATRON_EQUIPO_VARIABLE',
+          puntos: [],
+        })),
+      }));
+      await abrir(
+        reporteCerrable({
+          lecturas: [{ ...lectura(1), idPuntoVerificacion: undefined }],
+          patrones: [patron],
+        }),
+      );
+
+      expect(panel()).toContain('Verificación metrológica: 1 de 1 lectura');
+      expect(botonDeCierre().disabled).toBe(false);
+    });
+  });
+
   describe('El patrón y la conformidad (2026-10-14)', () => {
     const panel = () => raiz().querySelector('aside')!.textContent ?? '';
     const botonDeCierre = () =>
@@ -969,9 +1131,11 @@ describe('Ficha de un reporte de servicio', () => {
     await abrir(reporteCerrable());
 
     expect(campo('procedimientos').disabled).toBe(true);
+    // «Ver documento» es un botón desde el 2026-12-06 —en el encabezado y en el bloque de tinta—, y leer
+    // el informe no es escribir.
     expect(
       [...raiz().querySelectorAll('button')].map((b) => (b.textContent ?? '').trim()),
-    ).toEqual([]);
+    ).toEqual(['Ver documento', 'Ver documento']);
   });
 
   it('nombra al ingeniero y a los supervisores con lo que trae el API, sin la lista de personas (2026-11-02)', async () => {

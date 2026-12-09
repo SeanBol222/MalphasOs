@@ -82,12 +82,23 @@ describe('Programar una orden de trabajo', () => {
     expect(raiz().querySelector<HTMLInputElement>('#idCliente')?.value).toBe('Hospital Central');
   });
 
+  it('anuncia el próximo mantenimiento, y un 31 cae en el último día del mes (2026-12-06)', async () => {
+    await abrir();
+
+    escribir('fechaMantenimiento', '2026-08-31');
+    escribir('periodicidad', 'TRIMESTRAL');
+    expect(raiz().querySelector('[data-proximo]')?.textContent).toContain('30 nov 2026');
+
+    escribir('periodicidad', 'ANUAL');
+    expect(raiz().querySelector('[data-proximo]')?.textContent).toContain('31 ago 2027');
+  });
+
   it('dice que los equipos se añaden después, en la ficha', async () => {
     // Es lo que el API ofrece y lo que ocurre de verdad: se acuerda la visita y luego se decide sobre
     // qué se trabaja. Sin decirlo, alguien los busca en este formulario.
     await abrir();
 
-    expect(texto()).toContain('Los equipos sobre los que se trabaja se añaden después');
+    expect(texto()).toContain('se le añaden los equipos sobre los que se trabaja');
   });
 
   it('la sede no se consulta hasta elegir cliente, y solo ofrece las abiertas', async () => {

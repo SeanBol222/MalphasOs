@@ -21,8 +21,8 @@ export const CATALOGO_CLIENT: Readonly<Record<string, string>> = {
   ERR_CLIENT_005: 'Revise los datos del formulario.',
   ERR_CLIENT_006: 'Esa ciudad no existe.',
   ERR_CLIENT_007: 'Esa persona no existe o fue retirada.',
-  ERR_CLIENT_008: 'Esa sigla ya la tiene otro cliente.',
-  // 004, 009 y 010 eran de los encargados, que salieron con V53 (2026-11-01).
+  // 004, 009 y 010 eran de los encargados, que salieron con V53 (2026-11-01); 008, la sigla que ya
+  // tenía otro cliente al corregirla a mano, salió el 2026-12-09: las siglas se recalculan solas.
   ERR_CLIENT_011: 'Solo una persona registrada como supervisor puede supervisar a un cliente.',
 };
 

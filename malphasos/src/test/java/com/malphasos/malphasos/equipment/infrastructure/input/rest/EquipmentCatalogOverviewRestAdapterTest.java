@@ -164,4 +164,42 @@ class EquipmentCatalogOverviewRestAdapterTest {
         assertThat(docs).contains(RUTA).contains("/v1/api/catalog/counts").contains("/v1/api/equipments/overview")
                 .contains("/v1/api/models/overview");
     }
+
+    @Test
+    @DisplayName("los filtros de tipos, equipos y modelos llegan a su consulta (2026-12-06)")
+    void filtros() throws Exception {
+        UUID tipo = UUID.randomUUID();
+        UUID marcaId = UUID.randomUUID();
+        UUID fabricante = UUID.randomUUID();
+        when(servicio.listTypes(any())).thenReturn(VACIO);
+        when(servicio.listEquipments(any())).thenReturn(new CatalogEquipmentOverview(List.of(), 0, 0, 15));
+        when(servicio.listModels(any())).thenReturn(new CatalogModelOverview(List.of(), 0, 0, 15));
+
+        mockMvc.perform(get(RUTA).param("tecnologia", "Digital").param("conVerificacion", "false")
+                        .param("conProtocolo", "true").param("retirados", "false")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("equipment.read"))))
+                .andExpect(status().isOk());
+        assertThat(consultaPedida())
+                .isEqualTo(new EquipmentTypeOverviewQuery(null, false, "Digital", false, true, false, 0, 15));
+
+        mockMvc.perform(get("/v1/api/equipments/overview").param("idTipo", tipo.toString())
+                        .param("idMarca", marcaId.toString()).param("retirados", "true")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("equipment.read"))))
+                .andExpect(status().isOk());
+        ArgumentCaptor<CatalogEquipmentOverviewQuery> equipos =
+                ArgumentCaptor.forClass(CatalogEquipmentOverviewQuery.class);
+        verify(servicio).listEquipments(equipos.capture());
+        assertThat(equipos.getValue())
+                .isEqualTo(new CatalogEquipmentOverviewQuery(null, false, tipo, marcaId, true, 0, 15));
+
+        mockMvc.perform(get("/v1/api/models/overview").param("idTipo", tipo.toString())
+                        .param("idMarca", marcaId.toString()).param("idFabricante", fabricante.toString())
+                        .param("conInvima", "false").param("retirados", "false")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("equipment.read"))))
+                .andExpect(status().isOk());
+        ArgumentCaptor<CatalogModelOverviewQuery> modelos = ArgumentCaptor.forClass(CatalogModelOverviewQuery.class);
+        verify(servicio).listModels(modelos.capture());
+        assertThat(modelos.getValue()).isEqualTo(
+                new CatalogModelOverviewQuery(null, false, tipo, marcaId, fabricante, false, false, 0, 15));
+    }
 }

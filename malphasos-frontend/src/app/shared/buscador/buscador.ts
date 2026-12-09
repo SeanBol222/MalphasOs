@@ -104,6 +104,18 @@ export class Buscador implements ControlValueAccessor, Validator {
    */
   readonly todasAlAbrir = input<boolean>(false);
 
+  /**
+   * El texto de fondo del campo vacío. En un filtro dice qué significa no elegir nada —«Todos los
+   * clientes»—, que es lo que decía la primera opción del desplegable al que sustituye (2026-12-06).
+   */
+  readonly marcador = input<string>('');
+
+  /**
+   * La etiqueta como rótulo pequeño en mayúsculas, la de los filtros del listado de equipos, en vez de
+   * la de un formulario (2026-12-06): el campo es el mismo, el panel donde va no.
+   */
+  readonly rotulo = input<boolean>(false);
+
   /** Cuantas sugerencias se ensenan al escribir. Mas no caben sin convertir la lista en otra lista. */
   private static readonly MAXIMO_SUGERENCIAS = 10;
 

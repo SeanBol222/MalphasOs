@@ -62,15 +62,14 @@ class LifeSheetPrintComposerTest {
     }
 
     @Test
-    @DisplayName("lo que falta es la raya, y el valor de compra va en pesos sin decimales")
+    @DisplayName("lo que falta es la raya, y la compra va dato a dato")
     void rayasYPesos() {
         LifeSheetPrint hoja = new UnaHojaDeVida().impresa();
 
-        assertThat(hoja.identificacion().placaYUuid()).isEqualTo("— · INT-7");
-        assertThat(hoja.notaDeCompra())
-                .startsWith("Fabricante Kern & Sohn · Alemania · Proveedor Proveedor Ejemplo · Compra 05 mar 2024")
-                .contains("1.250.000")
-                .doesNotContain(",00");
+        assertThat(hoja.identificacion().placa()).isEqualTo("—");
+        // Cada dato con su etiqueta, y sin el valor de compra (2026-12-06, pedido por el usuario).
+        assertThat(hoja.compra()).isEqualTo(new LifeSheetPrint.Compra(
+                "Kern & Sohn", "Alemania", "Proveedor Ejemplo", "05 mar 2024"));
         // De dos en dos, como los pidió el usuario el 2026-12-05.
         assertThat(hoja.caracteristicas().voltajeYCorriente()).isEqualTo("110 V · 0,1 A");
         assertThat(hoja.caracteristicas().potenciaYFrecuencia()).isEqualTo("20 W · 60 Hz");

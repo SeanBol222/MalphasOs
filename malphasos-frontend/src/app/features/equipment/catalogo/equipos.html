@@ -1,13 +1,51 @@
 <section>
   <app-cabecera-de-pieza
-    titulo="Equipos del catálogo"
+    titulo="Tipo y marca"
     descripcion="Qué marcas hacen cada tipo."
     campo="filtroEquipos"
     pista="Tipo o marca"
-    [boton]="puedeEscribir() && !abierto() ? 'Nuevo equipo' : null"
+    [boton]="puedeEscribir() ? 'Nueva combinación' : null"
+    [conFiltros]="true"
+    [fichas]="fichas()"
     (busqueda)="busqueda.set($event)"
     (nuevo)="abrir()"
-  />
+    (quitar)="quitar($event)"
+    (quitarTodos)="quitarTodos()"
+    (panel)="panelUsado.set(true)"
+  >
+    <!-- Los filtros del panel (2026-12-06): los aplica el servidor. -->
+    <div filtros class="min-w-0 flex-[1_1_12rem]">
+      <app-buscador
+        [formControl]="filtroTipo"
+        campo="filtroTipoDeEquipos"
+        etiqueta="Tipo de equipo"
+        historial="tipoDeEquipo"
+        marcador="Todos los tipos"
+        [opcional]="true"
+        [rotulo]="true"
+        [opciones]="opcionesDeTipo()"
+      />
+    </div>
+    <div filtros class="min-w-0 flex-[1_1_12rem]">
+      <app-buscador
+        [formControl]="filtroMarca"
+        campo="filtroMarcaDeEquipos"
+        etiqueta="Marca"
+        historial="marca"
+        marcador="Todas las marcas"
+        [opcional]="true"
+        [rotulo]="true"
+        [opciones]="opcionesDeMarca()"
+      />
+    </div>
+    <app-segmentos
+      filtros
+      etiqueta="Combinaciones"
+      [opciones]="ACTIVOS_O_RETIRADOS"
+      [valor]="retirados()"
+      (cambia)="retirados.set($event)"
+    />
+  </app-cabecera-de-pieza>
 
   @if (hayError()) {
     <div class="mt-1 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
@@ -16,52 +54,57 @@
   }
 
   <!--
-    La combinacion nueva se abre con «Nuevo equipo», encima de la lista: con cientos de combinaciones
+    La combinacion nueva se abre con «Nueva combinación», encima de la lista: con cientos de combinaciones
     el formulario quedaba al final de la pagina y no se veia. «Equipo» aqui es una categoria —un tipo de
     una marca—, no una maquina: la maquina se registra en un area de servicio, con su serie.
   -->
   @if (puedeEscribir() && abierto()) {
-    <div class="mt-2 border-l-2 border-ink bg-neutral-100 p-2">
-      <h3 class="font-bold">Nueva combinación</h3>
-      <form
-        class="mt-1 flex flex-wrap items-end gap-2"
-        [formGroup]="formulario"
-        (ngSubmit)="agregar()"
-      >
-        <!--
+    <!-- En una ventana desde el 2026-12-06, como las altas de las demás pantallas. -->
+    <app-ventana-de-alta titulo="Nueva combinación de tipo y marca" (cerrar)="cancelar()">
+      <div>
+        <p class="text-neutral-700">
+          Un tipo de una marca: la combinación sobre la que se crean los modelos.
+        </p>
+        <form
+          class="mt-2 flex flex-wrap items-end gap-2"
+          [formGroup]="formulario"
+          (ngSubmit)="agregar()"
+        >
+          <!--
           Se escriben y se eligen de lo que casa, o se recorren enteros al hacer clic, como en el alta
           de un modelo. En un telefono cada campo ocupa todo el ancho; desde 640 px van lado a lado,
           con 240 px como minimo (la escala es de 8 px: min-w-60 serian 480).
         -->
-        <app-buscador
-          class="w-full sm:w-auto sm:min-w-[15rem] sm:flex-1"
-          formControlName="idTipoEquipo"
-          campo="tipoDelEquipo"
-          etiqueta="Tipo"
-          historial="tipoDeEquipo"
-          [todasAlAbrir]="true"
-          [opciones]="opcionesDeTipo()"
-        />
-        <app-buscador
-          class="w-full sm:w-auto sm:min-w-[15rem] sm:flex-1"
-          formControlName="idMarca"
-          campo="marcaDelEquipo"
-          etiqueta="Marca"
-          historial="marca"
-          [todasAlAbrir]="true"
-          [opciones]="opcionesDeMarca()"
-        />
-        <button class="boton-primario min-h-tactil" type="submit" [disabled]="alta.isPending()">
-          Combinar
-        </button>
-        <button class="boton-secundario min-h-tactil" type="button" (click)="cancelar()">
-          Cancelar
-        </button>
-      </form>
-      @if (formulario.invalid && formulario.touched) {
-        <p class="mt-1 font-semibold text-accent-700">Elija un tipo y una marca.</p>
-      }
-    </div>
+          <app-buscador
+            class="w-full sm:w-auto sm:min-w-[15rem] sm:flex-1"
+            formControlName="idTipoEquipo"
+            campo="tipoDelEquipo"
+            etiqueta="Tipo"
+            historial="tipoDeEquipo"
+            [todasAlAbrir]="true"
+            [opciones]="opcionesDeTipo()"
+          />
+          <app-buscador
+            class="w-full sm:w-auto sm:min-w-[15rem] sm:flex-1"
+            formControlName="idMarca"
+            campo="marcaDelEquipo"
+            etiqueta="Marca"
+            historial="marca"
+            [todasAlAbrir]="true"
+            [opciones]="opcionesDeMarca()"
+          />
+          <button class="boton-primario min-h-tactil" type="submit" [disabled]="alta.isPending()">
+            Combinar
+          </button>
+          <button class="boton-secundario min-h-tactil" type="button" (click)="cancelar()">
+            Cancelar
+          </button>
+        </form>
+        @if (formulario.invalid && formulario.touched) {
+          <p class="mt-1 font-semibold text-accent-700">Elija un tipo y una marca.</p>
+        }
+      </div>
+    </app-ventana-de-alta>
   }
 
   @if (cargando()) {
@@ -71,7 +114,10 @@
       Todavía no hay combinaciones. Registre un tipo y una marca, y combínelos aquí.
     </p>
   } @else if (!filas().length) {
-    <p class="mt-2 text-neutral-700">Ningún equipo coincide con «{{ busqueda() }}».</p>
+    <p class="mt-2 text-neutral-700">
+      Ningún equipo coincide{{ busqueda() ? ' con «' + busqueda() + '»' : ''
+      }}{{ fichas().length ? (busqueda() ? ' y' : '') + ' con estos filtros' : '' }}.
+    </p>
   } @else {
     <!-- En un telefono la tabla se lee como tarjetas, y el orden y el contador van encima. -->
     <app-orden-movil
@@ -87,12 +133,12 @@
     <div
       class="mt-2 overflow-x-auto"
       role="region"
-      aria-label="Equipos del catálogo, se desplaza de lado"
+      aria-label="Tipo y marca, se desplaza de lado"
       tabindex="0"
     >
       <table class="tabla tabla-tarjetas">
         <caption class="sr-only">
-          Equipos del catálogo
+          Combinaciones de tipo y marca
         </caption>
         <thead>
           <tr>

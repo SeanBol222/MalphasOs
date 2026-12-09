@@ -1,66 +1,169 @@
+<h2 class="sr-only">{{ titulo() }}</h2>
+<p class="sr-only">{{ descripcion() }}</p>
+
 <!--
-  En escritorio, una fila: el titulo, el cuadro de busqueda si esta abierto, la lupa y el boton. En un
-  telefono (2026-11-20) la lupa y el boton se quedan a la derecha del titulo, y el cuadro baja a una linea
-  propia a todo el ancho: a su lado no cabia y empujaba la pagina de lado.
+  El buscador grande con su línea roja y, a su lado, el botón que despliega los filtros de la pieza
+  (2026-12-06), como en Equipos, Clientes y Órdenes: el mismo botón los abre y los cierra, y lo puesto sale
+  en fichas que se quitan una a una. Montada sin Catálogo, el botón de alta va aquí también.
 -->
-<div class="flex flex-wrap items-start gap-x-2 gap-y-1.5 md:items-center md:justify-between">
-  <!-- El titulo cede espacio antes que los botones: la descripcion se parte y el cuadro no baja. -->
-  <div class="min-w-0 flex-[1_1_0%] md:flex-[1_1_15rem]">
-    <h2 class="titulo-seccion">{{ titulo() }}</h2>
-    <p class="text-neutral-700">{{ descripcion() }}</p>
-  </div>
-
-  @if (abierto()) {
-    <div class="order-last w-full md:order-none md:w-[18rem] md:flex-none">
-      <label class="sr-only" [for]="campo()">Buscar</label>
-      <input
-        #cuadro
-        class="campo min-h-tactil w-full"
-        type="search"
-        [id]="campo()"
-        [placeholder]="pista()"
-        (input)="escribir($event)"
-      />
-    </div>
-  }
-
-  <div class="flex flex-none items-center gap-1">
-    <button
-      class="flex size-tactil flex-none items-center justify-center border border-ink"
-      [class.bg-ink]="abierto()"
-      [class.text-paper]="abierto()"
-      [class.bg-white]="!abierto()"
-      type="button"
-      data-lupa
-      [attr.aria-label]="abierto() ? 'Cerrar la búsqueda' : 'Buscar'"
-      [attr.aria-expanded]="abierto()"
-      [attr.aria-controls]="abierto() ? campo() : null"
-      (click)="alternar()"
+<div class="flex flex-col gap-1.5" role="search" [attr.aria-label]="'Filtrar ' + titulo()">
+  <div class="flex gap-1">
+    <label
+      class="flex min-h-6 min-w-0 flex-1 items-center gap-1.5 border border-b-[3px] border-neutral-300 border-b-accent-700 bg-white px-2"
     >
       <svg
+        class="shrink-0 text-neutral-700"
         width="22"
         height="22"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
-        stroke-width="3.25"
-        stroke-linecap="square"
+        stroke-width="2"
         aria-hidden="true"
       >
-        <circle cx="10.5" cy="10.5" r="6.5" />
-        <path d="M15.5 15.5L21 21" />
+        <circle cx="11" cy="11" r="7" />
+        <path d="M20 20l-4-4" />
       </svg>
-    </button>
-    @if (boton()) {
+      <span class="sr-only">Buscar</span>
+      <input
+        class="min-w-0 flex-1 bg-transparent text-base outline-none md:text-[1.0625rem]"
+        type="search"
+        [id]="campo()"
+        [placeholder]="pista()"
+        (input)="escribir($event)"
+      />
+    </label>
+
+    @if (conFiltros()) {
+      <button
+        type="button"
+        class="flex min-h-6 shrink-0 items-center gap-1 border-2 border-ink bg-ink px-1.5 font-bold text-white md:px-2.5"
+        [attr.aria-controls]="campo() + '-filtros'"
+        [attr.aria-expanded]="filtrosAbiertos()"
+        [attr.aria-label]="fichas().length ? 'Filtros: ' + fichas().length + ' puestos' : 'Filtros'"
+        data-filtros
+        (click)="alternarFiltros()"
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <path d="M4 6h16M7 12h10M10 18h4" />
+        </svg>
+        <span class="max-md:hidden">Filtros</span>
+        @if (fichas().length) {
+          <span
+            class="inline-flex h-[22px] min-w-[22px] items-center justify-center bg-accent-700 text-sm"
+            aria-hidden="true"
+            >{{ fichas().length }}</span
+          >
+        }
+      </button>
+    }
+
+    @if (boton() && !botonFuera) {
       @if (enlace()) {
-        <a class="boton-primario flex min-h-tactil items-center" [routerLink]="enlace()">
+        <a class="boton-primario flex min-h-6 shrink-0 items-center" [routerLink]="enlace()">
           {{ boton() }}
         </a>
       } @else {
-        <button class="boton-primario min-h-tactil" type="button" (click)="nuevo.emit()">
+        <button class="boton-primario min-h-6 shrink-0" type="button" (click)="nuevo.emit()">
           {{ boton() }}
         </button>
       }
     }
   </div>
+
+  @if (conFiltros()) {
+    <!-- Oculto y no quitado: los buscadores guardan lo elegido mientras el panel está cerrado. -->
+    <div [id]="campo() + '-filtros'" [class.hidden]="!filtrosAbiertos()">
+      <div
+        class="flex flex-col gap-2 border border-t-[3px] border-neutral-300 border-t-ink bg-white p-2"
+      >
+        <!--
+          En un teléfono, una columna de rejilla y no de flex: en una columna flex la base de cada campo se
+          volvía su alto.
+        -->
+        <div class="flex flex-wrap items-end gap-1.5 max-md:grid max-md:grid-cols-1">
+          <ng-content select="[filtros]" />
+        </div>
+
+        <div
+          class="flex items-center gap-2 border-t border-neutral-200 pt-2 max-md:flex-col max-md:items-stretch"
+        >
+          <!-- Las fichas van aquí solo con el panel abierto: cerrado, salen bajo el buscador. -->
+          <div class="min-w-0 flex-1">
+            @if (filtrosAbiertos()) {
+              <ng-container *ngTemplateOutlet="listaDeFichas" />
+            }
+          </div>
+          <div class="flex shrink-0 gap-1 max-md:grid max-md:grid-cols-2">
+            <button
+              type="button"
+              class="min-h-tactil px-1.5 font-semibold underline"
+              (click)="quitarTodos.emit()"
+            >
+              Quitar filtros
+            </button>
+            <button
+              type="button"
+              class="boton-secundario min-h-tactil"
+              data-cerrar-filtros
+              (click)="alternarFiltros()"
+            >
+              Cerrar
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    @if (!filtrosAbiertos() && fichas().length) {
+      <div class="flex flex-wrap items-center gap-1">
+        <ng-container *ngTemplateOutlet="listaDeFichas" />
+        <button
+          type="button"
+          class="ml-0.5 min-h-tactil text-sm font-semibold underline"
+          (click)="quitarTodos.emit()"
+        >
+          Quitar filtros
+        </button>
+      </div>
+    }
+  }
 </div>
+
+<ng-template #listaDeFichas>
+  <div class="flex flex-wrap items-center gap-1" data-fichas>
+    <span class="mr-0.5 text-xs font-bold tracking-[0.08em] text-neutral-700 uppercase">
+      {{ fichas().length ? 'Filtrando por' : 'Sin filtros' }}
+    </span>
+    @for (ficha of fichas(); track ficha.clave) {
+      <button
+        type="button"
+        class="inline-flex min-h-9 items-center gap-1 border border-ink bg-neutral-100 px-1.5 text-sm font-semibold"
+        [attr.aria-label]="'Quitar el filtro ' + ficha.etiqueta"
+        [attr.data-ficha]="ficha.clave"
+        (click)="quitar.emit(ficha.clave)"
+      >
+        {{ ficha.etiqueta }}
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3"
+          aria-hidden="true"
+        >
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
+    }
+  </div>
+</ng-template>

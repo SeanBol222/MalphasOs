@@ -5,6 +5,7 @@ import {
   inject,
   Injectable,
   input,
+  output,
   Signal,
   signal,
 } from '@angular/core';
@@ -61,6 +62,16 @@ import { normalizar } from '../../../core/texto';
 })
 export class AgregarEquipos {
   readonly id = input.required<string>();
+
+  /**
+   * En una ventana sobre la ficha de la orden (2026-12-09, diseño aprobado por el usuario): sin título
+   * propio, con «Cancelar» en vez de «Volver a la orden», y al terminar avisa en lugar de navegar, porque
+   * la ficha ya está detrás. La página sigue en {@code /ordenes/:id/equipos} para un enlace guardado.
+   */
+  readonly enVentana = input(false);
+  readonly cancelado = output<void>();
+  /** Entraron todos los marcados: la ventana se cierra sobre la ficha, que ya se recargó con ellos. */
+  readonly agregados = output<void>();
 
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
@@ -162,6 +173,11 @@ export class AgregarEquipos {
 
   protected readonly cuantos = computed(() => this.seleccionados().size);
 
+  /** En cuántas áreas hay algo marcado: el pie lo dice junto a la cuenta (2026-12-09). */
+  protected readonly areasConMarcados = computed(
+    () => this.grupos().filter((grupo) => this.marcadosEn(grupo) > 0).length,
+  );
+
   protected readonly mensajeDeError = computed(() =>
     this.fallo() === null ? '' : traducirError(this.fallo()),
   );
@@ -182,7 +198,10 @@ export class AgregarEquipos {
     });
   }
 
-  /** Lo que el área dice cerrada: cuántos equipos ofrece y cuántos lleva marcados. */
+  /**
+   * Lo que el área dice cerrada: cuántos equipos ofrece, o cuántos lleva marcados de ellos, «2 de 4
+   * marcados» (2026-12-09; decía «4 equipos · 2 marcados»).
+   */
   protected resumen(grupo: { equipos: readonly { id: string }[] }): string {
     const total = grupo.equipos.length;
 
@@ -190,12 +209,15 @@ export class AgregarEquipos {
       return 'Sin equipos disponibles';
     }
 
-    const marcados = grupo.equipos.filter((equipo) => this.marcado(equipo.id)).length;
-    const equipos = `${total} ${total === 1 ? 'equipo' : 'equipos'}`;
+    const marcados = this.marcadosEn(grupo);
 
     return marcados
-      ? `${equipos} · ${marcados} ${marcados === 1 ? 'marcado' : 'marcados'}`
-      : equipos;
+      ? `${marcados} de ${total} marcados`
+      : `${total} ${total === 1 ? 'equipo' : 'equipos'}`;
+  }
+
+  protected marcadosEn(grupo: { equipos: readonly { id: string }[] }): number {
+    return grupo.equipos.filter((equipo) => this.marcado(equipo.id)).length;
   }
 
   protected marcado(id: string): boolean {
@@ -266,7 +288,11 @@ export class AgregarEquipos {
     this.resultado.set({ entraron, fallaron: elegidos.length - entraron });
 
     if (entraron === elegidos.length) {
-      void this.router.navigate(['/ordenes', this.id()]);
+      if (this.enVentana()) {
+        this.agregados.emit();
+      } else {
+        void this.router.navigate(['/ordenes', this.id()]);
+      }
     }
   }
 }

@@ -30,15 +30,23 @@ public class LifeSheetHtmlRenderer {
     static final String ALTO_DE_HOJA = String.format(Locale.ROOT, "%.2fin", 11 - MARGEN_DEL_PIE);
 
     /**
-     * El cierre de la hoja 2 —la empresa y las dos líneas de firma— al pie de su última página
-     * (2026-11-21). La marca es la última firma; por debajo del alto de hoja solo está el pie numerado.
-     * La línea de base objetivo se midió en el PDF de una hoja que cabe, donde la deja el CSS.
+     * El cierre de la hoja 2 al pie de su última página (2026-11-21). Desde el 2026-12-06, sin las firmas: la
+     * empresa del servicio técnico en una línea, y la marca es su rótulo, que el PDF escribe en mayúsculas.
+     * La cabecera del historial también lo contiene, pero la marca se busca desde la última página y el cierre
+     * siempre está en ella. La línea de base objetivo es la de antes, 21 puntos de relleno sobre el alto de
+     * hoja: la última línea del cierre sigue siendo texto de 12 px, y medida contra Gotenberg queda igual.
+     * Por debajo del alto de hoja solo está el pie numerado.
      */
     public static final ClosingAtBottom.Spec CIERRE =
-            new ClosingAtBottom.Spec("Recibió · Profesional responsable", 732.75, (11 - MARGEN_DEL_PIE) * 72);
+            new ClosingAtBottom.Spec("SERVICIO TÉCNICO", 732.75, (11 - MARGEN_DEL_PIE) * 72);
 
-    /** Las líneas en blanco del historial cuando no hay que bajar nada: para anotar a mano. */
-    static final int FILAS_EN_BLANCO = 6;
+    /**
+     * Las líneas en blanco del historial cuando no hay que bajar nada: para anotar a mano. Eran seis hasta el
+     * 2026-12-06, cuando el usuario vio el cierre mandado a una página de líneas aunque cabía tras el último
+     * servicio: las seis no cabían, el cierre se iba a la página siguiente y esa se llenaba de líneas. Una basta
+     * para que el cierre no quede pegado al historial; lo que sobra hasta el pie lo siguen llenando líneas.
+     */
+    static final int FILAS_EN_BLANCO = 1;
 
     /** Lo que ocupa una línea en blanco, en píxeles CSS: medido en el PDF, con su borde. */
     static final double ALTO_DE_FILA = 44;
@@ -103,7 +111,7 @@ public class LifeSheetHtmlRenderer {
 
     /**
      * Con el cierre bajado tantos píxeles: ver {@link ClosingAtBottom}. Lo que baja lo llenan líneas en
-     * blanco del historial, hasta las firmas (2026-11-21, pedido por el usuario); lo que no llega a una
+     * blanco del historial, hasta el cierre (2026-11-21, pedido por el usuario); lo que no llega a una
      * línea entera queda de margen.
      */
     public String render(LifeSheetPrint hoja, double bajadaDelCierre) {

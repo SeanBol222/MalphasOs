@@ -105,7 +105,7 @@ class GotenbergLifeSheetPdfAdapterTest {
 
     @ParameterizedTest(name = "con {0} servicios")
     @ValueSource(ints = {0, 2, 8, 12, 20, 25, 30, 35, 40})
-    @DisplayName("la empresa y las firmas van al pie de la última página, quepan con el historial o vayan solas (2026-11-21)")
+    @DisplayName("el servicio técnico va al pie de la última página, quepa con el historial o vaya solo (2026-11-21)")
     void cierreAlPie(int servicios) {
         // Con 40 el cierre no cabe tras el historial y va solo a la quinta: antes quedaba arriba de ella.
         // La línea objetivo es la del pie de una hoja que cabe en una página. Con varias puede quedar algo
@@ -119,11 +119,19 @@ class GotenbergLifeSheetPdfAdapterTest {
     }
 
     @ParameterizedTest(name = "con {0} pasos y {1} servicios")
-    @CsvSource({"9, 4", "9, 5", "9, 20", "3, 7", "9, 10", "3, 25"})
+    @CsvSource({"3, 22", "9, 5", "9, 20", "3, 7", "9, 10", "3, 24"})
     @DisplayName("con el cierre al final del historial o solo en su última página, llega al pie en dos conversiones (2026-12-05)")
     void cierreSoloEnDosConversiones(int pasos, int servicios) {
-        // En los cuatro primeros el cierre no cupo tras el historial y la página de antes acaba con un hueco:
-        // de 97, 41, 25 y 47 píxeles. Las primeras filas caían en él sin mover el cierre, y costaba tres
+        // Desde el 2026-12-06 el historial lleva un renglón en blanco y no seis, y el cierre ya no se va solo a
+        // otra página cuando cabe tras el último servicio: barridos ese día los mismos 62 tamaños, el cierre
+        // queda siempre en la página del historial, 58 en dos conversiones y 4 en una —les queda menos de un
+        // renglón y el cierre se queda donde está, algo más bajo y sobre el pie numerado—. El último caso pasó
+        // de 25 servicios a 24 por eso. Lo de abajo es de antes de ese día:
+        // en los cuatro primeros el cierre no cupo tras el historial y la página de antes acaba con un hueco:
+        // de 97, 41, 25 y 47 píxeles con las firmas. Sin ellas (2026-12-06) el cierre es más bajo y con 9 pasos y
+        // 4 servicios ya cabe al pie a la primera: el primer caso pasó a 3 pasos y 22 servicios, con un hueco de
+        // 25. Barridos ese día 62 tamaños, de 0 a 30 servicios con 3 y con 9 pasos: 61 en una o dos conversiones
+        // y uno, 9 pasos y 6 servicios con un hueco de 29, en cuatro, también al pie. Las primeras filas caían en él sin mover el cierre, y costaba tres
         // conversiones. En los dos últimos el historial llega a la página del cierre: bajarlo es lineal, y
         // contar el hueco de la página de antes lo estropearía.
         java.util.concurrent.atomic.AtomicInteger conversiones = new java.util.concurrent.atomic.AtomicInteger();

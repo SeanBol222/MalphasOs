@@ -350,4 +350,96 @@ class EquipmentCatalogOverviewIntegrationTest {
         assertThat(nombresDeModelo(modelos(marca + " inv-77", false, 0, 15))).containsExactly("Connex");
         assertThat(modelos(marca + "%", false, 0, 15).total()).isZero();
     }
+
+    @Test
+    @DisplayName("los tipos se filtran por tecnologia, por tener o no verificacion y protocolo, y por activos o retirados (2026-12-06)")
+    void tiposFiltros() {
+        UUID completo = unTipo("Autoclave", "Vapor", true);
+        seVerificaEn(completo, "Temperatura", true);
+        unProtocolo(completo, "Limpieza", 1, true);
+        UUID sinProtocolo = unTipo("Balanza", "Digital", true);
+        seVerificaEn(sinProtocolo, "Masa", true);
+        // Un protocolo retirado no cuenta como protocolo.
+        unProtocolo(sinProtocolo, "Viejo", 1, false);
+        UUID sinNada = unTipo("Camilla", "Mecánica", true);
+        UUID retirado = unTipo("Doppler", "Digital", false);
+
+        java.util.function.Function<EquipmentTypeOverviewQuery, List<String>> tipos =
+                consulta -> nombres(servicio.listTypes(consulta));
+
+        assertThat(tipos.apply(new EquipmentTypeOverviewQuery(marca, false, "Digital", null, null, null, 0, 15)))
+                .containsExactly("Balanza", "Doppler");
+        assertThat(tipos.apply(new EquipmentTypeOverviewQuery(marca, false, null, true, null, false, 0, 15)))
+                .containsExactly("Autoclave", "Balanza");
+        assertThat(tipos.apply(new EquipmentTypeOverviewQuery(marca, false, null, false, null, false, 0, 15)))
+                .containsExactly("Camilla");
+        assertThat(tipos.apply(new EquipmentTypeOverviewQuery(marca, false, null, null, false, false, 0, 15)))
+                .containsExactly("Balanza", "Camilla");
+        assertThat(tipos.apply(new EquipmentTypeOverviewQuery(marca, false, null, null, true, null, 0, 15)))
+                .containsExactly("Autoclave");
+        assertThat(tipos.apply(new EquipmentTypeOverviewQuery(marca, false, null, null, null, true, 0, 15)))
+                .containsExactly("Doppler");
+        assertThat(servicio.listTypes(new EquipmentTypeOverviewQuery(marca, false, null, null, null, false, 0, 15))
+                .total()).isEqualTo(3);
+        assertThat(List.of(completo, sinProtocolo, sinNada, retirado)).hasSize(4);
+    }
+
+    @Test
+    @DisplayName("los equipos del catalogo se filtran por tipo, por marca y por activos o retirados (2026-12-06)")
+    void equiposFiltros() {
+        UUID autoclave = unTipo("Autoclave", "Vapor", true);
+        UUID balanza = unTipo("Balanza", "Digital", true);
+        UUID alfa = unEquipo(autoclave, "Alfa", true);
+        unEquipo(autoclave, "Zeta", false);
+        unEquipo(balanza, "Beta", true);
+        UUID marcaAlfa = jdbcTemplate.queryForObject("SELECT k_id_marca FROM equipo WHERE k_id_equipo = ?",
+                UUID.class, alfa);
+
+        assertThat(tipoYMarca(servicio.listEquipments(
+                new CatalogEquipmentOverviewQuery(marca, false, autoclave, null, null, 0, 15))))
+                .containsExactly("Autoclave/Alfa", "Autoclave/Zeta");
+        assertThat(tipoYMarca(servicio.listEquipments(
+                new CatalogEquipmentOverviewQuery(marca, false, autoclave, null, false, 0, 15))))
+                .containsExactly("Autoclave/Alfa");
+        assertThat(tipoYMarca(servicio.listEquipments(
+                new CatalogEquipmentOverviewQuery(marca, false, null, null, true, 0, 15))))
+                .containsExactly("Autoclave/Zeta");
+        assertThat(tipoYMarca(servicio.listEquipments(
+                new CatalogEquipmentOverviewQuery(marca, false, null, marcaAlfa, null, 0, 15))))
+                .containsExactly("Autoclave/Alfa");
+    }
+
+    @Test
+    @DisplayName("los modelos se filtran por tipo, marca, fabricante, INVIMA y activos o retirados (2026-12-06)")
+    void modelosFiltros() {
+        UUID tensiometro = unTipo("Tensiómetro", "Digital", true);
+        UUID welch = unEquipo(tensiometro, "Welch", true);
+        UUID balanza = unTipo("Balanza", "Digital", true);
+        UUID ohaus = unEquipo(balanza, "Ohaus", true);
+        UUID connex = unModeloDe(welch, "Connex", "Hillrom", "INV-77", true);
+        unModeloDe(welch, "Vacío", "Hillrom", "  ", true);
+        unModeloDe(ohaus, "Scout", "Ohaus", null, true);
+        unModeloDe(ohaus, "Viejo", "Ohaus", "INV-1", false);
+        UUID hillrom = jdbcTemplate.queryForObject("SELECT k_id_fabricante FROM modelo WHERE k_id_modelo = ?",
+                UUID.class, connex);
+        UUID marcaWelch = jdbcTemplate.queryForObject("SELECT k_id_marca FROM equipo WHERE k_id_equipo = ?",
+                UUID.class, welch);
+
+        java.util.function.Function<CatalogModelOverviewQuery, List<String>> modelos =
+                consulta -> nombresDeModelo(servicio.listModels(consulta));
+
+        assertThat(modelos.apply(new CatalogModelOverviewQuery(marca, false, balanza, null, null, null, null, 0, 15)))
+                .containsExactly("Scout", "Viejo");
+        assertThat(modelos.apply(new CatalogModelOverviewQuery(marca, false, null, marcaWelch, null, null, null, 0, 15)))
+                .containsExactly("Connex", "Vacío");
+        assertThat(modelos.apply(new CatalogModelOverviewQuery(marca, false, null, null, hillrom, null, null, 0, 15)))
+                .containsExactly("Connex");
+        // Un registro en blanco no es un registro.
+        assertThat(modelos.apply(new CatalogModelOverviewQuery(marca, false, null, null, null, false, false, 0, 15)))
+                .containsExactly("Scout", "Vacío");
+        assertThat(modelos.apply(new CatalogModelOverviewQuery(marca, false, null, null, null, true, null, 0, 15)))
+                .containsExactly("Connex", "Viejo");
+        assertThat(modelos.apply(new CatalogModelOverviewQuery(marca, false, null, null, null, null, true, 0, 15)))
+                .containsExactly("Viejo");
+    }
 }

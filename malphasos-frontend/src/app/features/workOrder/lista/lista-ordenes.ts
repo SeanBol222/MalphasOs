@@ -9,6 +9,9 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
+import { Buscador, Opcion } from '../../../shared/buscador/buscador';
+import { VentanaProgramarOrden } from './ventana-programar-orden';
 import { PersonaApi } from '../../person/persona-api';
 import { ReporteApi } from '../../report/reporte-api';
 import { OrdenApi } from '../orden-api';
@@ -18,6 +21,8 @@ import {
   ETIQUETA_DE_PERIODICIDAD,
   ETIQUETA_DE_TIPO_DE_SERVICIO,
   OrdenDeTrabajo,
+  TIPOS_DE_SERVICIO,
+  TipoDeServicio,
 } from '../../../core/api/tipos';
 import { desdeIso, fechaCorta } from '../../../core/fechas';
 import { normalizar } from '../../../core/texto';
@@ -28,21 +33,27 @@ import { AlLlegar } from '../../../shared/al-llegar/al-llegar';
 /** Cuántas filas se pintan de una vez: las primeras al abrir y otras tantas al bajar (2026-12-04). */
 export const TANDA = 15;
 
-/** Lo que dice cada botón del filtro de estado. */
-type Filtro = 'POR_HACER' | 'TODAS' | 'EJECUTADAS' | 'POR_APROBAR' | 'ANULADAS';
+/** Lo que filtra cada recuadro. */
+type Filtro = 'TODAS' | 'POR_HACER' | 'SIN_INGENIERO' | 'POR_APROBAR' | 'EJECUTADAS';
 
+/**
+ * Los recuadros, desde el 2026-12-06 (diseño aprobado por el usuario): eran botones con su cuenta, y
+ * «Anuladas» era uno más. Ahora las anuladas se ven desde el panel de filtros, y entra «Sin ingeniero»,
+ * en rojo: una orden por hacer que nadie va a hacer. Lo que cuentan es lo que pasa los demás filtros.
+ */
 const FILTROS: readonly { clave: Filtro; etiqueta: string }[] = [
   { clave: 'TODAS', etiqueta: 'Todas' },
   { clave: 'POR_HACER', etiqueta: 'Por hacer' },
-  { clave: 'EJECUTADAS', etiqueta: 'Ejecutadas' },
+  { clave: 'SIN_INGENIERO', etiqueta: 'Sin ingeniero' },
   // V54 (2026-11-02): las ejecutadas que el supervisor del cliente aún no aprueba. Solo para quien aprueba.
   { clave: 'POR_APROBAR', etiqueta: 'Por aprobar' },
-  { clave: 'ANULADAS', etiqueta: 'Anuladas' },
+  { clave: 'EJECUTADAS', etiqueta: 'Ejecutadas' },
 ];
 
 /**
- * «Por hacer» junta las creadas y las que están en ejecución: lo que todavía pide trabajo. «Por aprobar»
- * lo dice el servidor, que sabe cuáles tienen aprobación: aquí solo se cruza la lista.
+ * «Por hacer» junta las creadas y las que están en ejecución: lo que todavía pide trabajo. «Sin
+ * ingeniero», las de esas que no tienen a nadie. «Por aprobar» lo dice el servidor, que sabe cuáles
+ * tienen aprobación: aquí solo se cruza la lista. Que estén anuladas o no lo decide el panel, antes.
  */
 function cumple(orden: OrdenDeTrabajo, filtro: Filtro, porAprobar: ReadonlySet<string>): boolean {
   switch (filtro) {
@@ -50,19 +61,20 @@ function cumple(orden: OrdenDeTrabajo, filtro: Filtro, porAprobar: ReadonlySet<s
       return porAprobar.has(orden.id!);
     case 'TODAS':
       return true;
-    case 'ANULADAS':
-      return !orden.estadoActivo;
     case 'EJECUTADAS':
-      return !!orden.estadoActivo && orden.estadoEjecucion === 'EJECUTADA';
+      return orden.estadoEjecucion === 'EJECUTADA';
     case 'POR_HACER':
-      return !!orden.estadoActivo && orden.estadoEjecucion !== 'EJECUTADA';
+      return orden.estadoEjecucion !== 'EJECUTADA';
+    case 'SIN_INGENIERO':
+      return orden.estadoEjecucion !== 'EJECUTADA' && !orden.idIngeniero;
   }
 }
 
 const DIA_DE_LA_SEMANA = new Intl.DateTimeFormat('es-CO', { weekday: 'long' });
 
 /** Las columnas por las que se puede ordenar la tabla (2026-10-27). */
-export type Columna = 'fecha' | 'cliente' | 'servicio' | 'ingeniero' | 'reportes' | 'estado';
+export type Columna =
+  'numero' | 'fecha' | 'cliente' | 'servicio' | 'ingeniero' | 'reportes' | 'estado';
 
 /** Ascendente o descendente. */
 export type Sentido = 'asc' | 'desc';
@@ -105,7 +117,14 @@ const RANGO_DE_ESTADO: Readonly<Record<string, number>> = {
  */
 @Component({
   selector: 'app-lista-ordenes',
-  imports: [RouterLink, ReactiveFormsModule, AlLlegar],
+  imports: [
+    RouterLink,
+    ReactiveFormsModule,
+    AlLlegar,
+    NgTemplateOutlet,
+    Buscador,
+    VentanaProgramarOrden,
+  ],
   templateUrl: './lista-ordenes.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -152,7 +171,9 @@ export class ListaOrdenes {
     () =>
       this.ordenElegido() ?? {
         columna: 'fecha' as Columna,
-        sentido: (this.filtro() === 'POR_HACER' ? 'asc' : 'desc') as Sentido,
+        sentido: (this.filtro() === 'POR_HACER' || this.filtro() === 'SIN_INGENIERO'
+          ? 'asc'
+          : 'desc') as Sentido,
       },
   );
 
@@ -171,6 +192,7 @@ export class ListaOrdenes {
   protected readonly cabeceras = computed(() =>
     (
       [
+        { columna: 'numero', etiqueta: 'Orden' },
         { columna: 'fecha', etiqueta: 'Fecha' },
         { columna: 'cliente', etiqueta: 'Cliente y sede' },
         { columna: 'servicio', etiqueta: 'Servicio' },
@@ -198,6 +220,17 @@ export class ListaOrdenes {
   private readonly idCliente = toSignal(this.cliente.valueChanges, { initialValue: '' });
   private readonly idIngeniero = toSignal(this.ingeniero.valueChanges, { initialValue: '' });
 
+  /** El tipo de servicio del panel; nulo es «Todos». */
+  protected readonly servicio = signal<TipoDeServicio | null>(null);
+  protected readonly tiposDeServicio = TIPOS_DE_SERVICIO;
+  protected readonly etiquetasDeServicio = ETIQUETA_DE_TIPO_DE_SERVICIO;
+
+  /** Las anuladas o las vigentes: un par de botones del panel desde el 2026-12-06, y no un recuadro. */
+  protected readonly anuladas = signal(false);
+
+  /** Si el panel de filtros está desplegado: el mismo botón lo abre y lo cierra. */
+  protected readonly filtrosAbiertos = signal(false);
+
   /** Valor del filtro de ingeniero que pide las órdenes sin nadie asignado. */
   protected readonly SIN_ASIGNAR = 'sin-asignar';
 
@@ -216,11 +249,11 @@ export class ListaOrdenes {
   );
 
   /** Los clientes que tienen alguna orden, por nombre: ofrecer los demás sería ofrecer una lista vacía. */
-  protected readonly opcionesDeCliente = computed(() =>
+  protected readonly opcionesDeCliente = computed<readonly Opcion[]>(() =>
     this.opciones(
       (this.ordenes.data() ?? []).map((o) => o.idCliente),
       this.nombresDeClientes(),
-    ),
+    ).map((o) => ({ id: o.id, etiqueta: o.nombre })),
   );
 
   /**
@@ -240,27 +273,40 @@ export class ListaOrdenes {
       opciones.map((o) => o.nombre).filter((nombre, i, todos) => todos.indexOf(nombre) !== i),
     );
 
-    return opciones.map((o) =>
-      repetidos.has(o.nombre) ? { ...o, nombre: `${o.nombre} · ${cedulas.get(o.id)}` } : o,
-    );
+    // «Sin asignar» es un valor más del buscador, el primero (2026-12-06).
+    return [
+      { id: this.SIN_ASIGNAR, etiqueta: 'Sin asignar' },
+      ...opciones.map((o) => ({
+        id: o.id,
+        etiqueta: repetidos.has(o.nombre) ? `${o.nombre} · ${cedulas.get(o.id)}` : o.nombre,
+      })),
+    ] satisfies readonly Opcion[];
   });
 
-  /** Las órdenes que pasan el buscador, el cliente y el ingeniero; el estado se aplica después. */
+  /**
+   * Las órdenes que pasan el buscador y el panel —cliente, ingeniero, servicio y anuladas o vigentes—; el
+   * recuadro se aplica después. El buscador mira también el número de la orden desde el 2026-12-06.
+   */
   private readonly candidatas = computed(() => {
     const buscado = normalizar(this.texto());
     const idCliente = this.idCliente();
     const idIngeniero = this.idIngeniero();
+    const servicio = this.servicio();
+    const anuladas = this.anuladas();
     const clientes = this.nombresDeClientes();
     const sedes = this.nombresDeSedes();
 
     return (this.ordenes.data() ?? []).filter(
       (orden) =>
+        !orden.estadoActivo === anuladas &&
+        (!servicio || orden.tipoServicio === servicio) &&
         (!idCliente || orden.idCliente === idCliente) &&
         (!idIngeniero ||
           (idIngeniero === this.SIN_ASIGNAR
             ? !orden.idIngeniero
             : orden.idIngeniero === idIngeniero)) &&
         (!buscado ||
+          normalizar(orden.numero ?? '').includes(buscado) ||
           normalizar(clientes.get(orden.idCliente!) ?? '').includes(buscado) ||
           normalizar(sedes.get(orden.idSede!) ?? '').includes(buscado)),
     );
@@ -298,6 +344,7 @@ export class ListaOrdenes {
 
         return {
           id: orden.id!,
+          numero: orden.numero ?? '',
           fecha: fechaCorta(orden.fechaMantenimiento),
           dia: orden.fechaMantenimiento
             ? DIA_DE_LA_SEMANA.format(desdeIso(orden.fechaMantenimiento))
@@ -340,6 +387,7 @@ export class ListaOrdenes {
                 : 'font-normal',
           // Las claves con que se ordena: lo que se ve, no el identificador.
           clave: {
+            numero: orden.numero ?? '',
             fecha: orden.fechaMantenimiento ?? '',
             cliente: `${clientes.get(orden.idCliente!) ?? ''} ${sedes.get(orden.idSede!) ?? ''}`,
             servicio: `${orden.tipoServicio ? ETIQUETA_DE_TIPO_DE_SERVICIO[orden.tipoServicio] : ''} ${orden.periodicidad ? ETIQUETA_DE_PERIODICIDAD[orden.periodicidad] : ''}`,
@@ -385,6 +433,8 @@ export class ListaOrdenes {
       texto: this.texto(),
       cliente: this.idCliente(),
       ingeniero: this.idIngeniero(),
+      servicio: this.servicio(),
+      anuladas: this.anuladas(),
     }),
     computation: () => TANDA,
   });
@@ -400,6 +450,77 @@ export class ListaOrdenes {
     if (this.faltan() > 0) {
       this.cuantasSePintan.update((cuantas) => cuantas + TANDA);
     }
+  }
+
+  /** Las fichas de lo que el panel tiene puesto, cada una con lo que la quita. */
+  protected readonly fichas = computed(() => {
+    const fichas: { clave: string; etiqueta: string }[] = [];
+    if (this.idCliente()) {
+      fichas.push({
+        clave: 'cliente',
+        etiqueta: `Cliente: ${this.nombresDeClientes().get(this.idCliente()) ?? '…'}`,
+      });
+    }
+    if (this.idIngeniero()) {
+      const ingeniero = this.opcionesDeIngeniero().find((o) => o.id === this.idIngeniero());
+      fichas.push({ clave: 'ingeniero', etiqueta: `Ingeniero: ${ingeniero?.etiqueta ?? '…'}` });
+    }
+    const servicio = this.servicio();
+    if (servicio) {
+      fichas.push({
+        clave: 'servicio',
+        etiqueta: `Servicio: ${ETIQUETA_DE_TIPO_DE_SERVICIO[servicio]}`,
+      });
+    }
+    if (this.anuladas()) {
+      fichas.push({ clave: 'anuladas', etiqueta: 'Órdenes: anuladas' });
+    }
+
+    return fichas;
+  });
+
+  protected alternarFiltros(): void {
+    this.filtrosAbiertos.update((abiertas) => !abiertas);
+  }
+
+  protected elegirServicio(servicio: TipoDeServicio | null): void {
+    this.servicio.set(servicio);
+  }
+
+  /** Pasar a las anuladas empieza por todas: «Por hacer» de las anuladas no es una pregunta que se haga. */
+  protected verAnuladas(si: boolean): void {
+    this.anuladas.set(si);
+    this.filtro.set(si ? 'TODAS' : 'POR_HACER');
+  }
+
+  protected quitar(clave: string): void {
+    if (clave === 'cliente') this.cliente.setValue('');
+    if (clave === 'ingeniero') this.ingeniero.setValue('');
+    if (clave === 'servicio') this.servicio.set(null);
+    if (clave === 'anuladas') this.verAnuladas(false);
+  }
+
+  /** Quita lo del panel. El buscador y el recuadro se quedan. */
+  protected quitarFiltros(): void {
+    this.cliente.setValue('');
+    this.ingeniero.setValue('');
+    this.servicio.set(null);
+    if (this.anuladas()) this.verAnuladas(false);
+  }
+
+  /** La ventana de «Programar orden», y lo que tenía el foco al abrirla para devolvérselo. */
+  protected readonly programando = signal(false);
+  private devolverFocoA: HTMLElement | null = null;
+
+  protected abrirProgramar(): void {
+    const activo = document.activeElement;
+    this.devolverFocoA = activo instanceof HTMLElement && activo !== document.body ? activo : null;
+    this.programando.set(true);
+  }
+
+  protected cerrarProgramar(): void {
+    this.programando.set(false);
+    this.devolverFocoA?.focus();
   }
 
   protected readonly hayError = computed(() => this.ordenes.isError());

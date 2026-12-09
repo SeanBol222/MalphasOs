@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -28,7 +36,9 @@ import { ModeloCreado, PanelDeModelo } from './panel-de-modelo';
  *       en tres desplegables encadenados, porque quien llega ahi no viene navegando desde un cliente.
  * </ul>
  *
- * <p>Duplicar el formulario habria sido la via directa a que uno de los dos se quedara sin un arreglo.
+ * <p>Duplicar el formulario habria sido la via directa a que uno de los dos se quedara sin un arreglo. <b>Y
+ * desde el 2026-12-06 hay un tercero</b>: la ventana que abre «Registrar equipo» sobre el listado
+ * —{@code enVentana}—, que pone ella el título y recibe el aviso de registrado o cancelado en vez de navegar.
  *
  * <p><b>El modelo se elige de lo general a lo concreto: tipo, marca y modelo</b>, decidido el
  * 2026-10-04. Antes era una sola lista de modelos etiquetada «tipo · marca · fabricante», y eso tenia
@@ -56,6 +66,13 @@ export class NuevoEquipo {
    * porque es el parametro de la ruta y {@code withComponentInputBinding} los empareja por nombre.
    */
   readonly id = input<string>('');
+
+  /** Dentro de la ventana del listado: sin título propio, y al terminar avisa en vez de navegar. */
+  readonly enVentana = input(false);
+  /** El equipo quedó registrado, con el área en la que se instaló. Solo en la ventana. */
+  readonly registrado = output<string>();
+  /** Se canceló sin registrar. Solo en la ventana. */
+  readonly cancelado = output<void>();
 
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
@@ -132,6 +149,9 @@ export class NuevoEquipo {
   );
   protected readonly detalles = computed(() => detallesDe(this.alta.error()));
 
+  /** Los bloques van numerados; el primero, dónde se instala, solo existe si el área no viene dada. */
+  protected readonly numeroDe = (bloque: number) => (this.areaFijada() ? bloque - 1 : bloque);
+
   protected malo(campo: string): boolean {
     const control = this.formulario.get(campo);
 
@@ -195,7 +215,15 @@ export class NuevoEquipo {
           ...(datos.proveedor.trim() ? { proveedor: datos.proveedor.trim() } : {}),
         },
       },
-      { onSuccess: () => void this.router.navigate(['/areas', this.idArea()]) },
+      {
+        onSuccess: () => {
+          if (this.enVentana()) {
+            this.registrado.emit(this.idArea());
+          } else {
+            void this.router.navigate(['/areas', this.idArea()]);
+          }
+        },
+      },
     );
   }
 }

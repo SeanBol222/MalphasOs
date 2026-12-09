@@ -13,10 +13,9 @@ import com.malphasos.malphasos.client.application.ports.output.ClientPersistence
 import com.malphasos.malphasos.client.application.services.client.commands.AddClientEmailCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.AppointSupervisorCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.CreateClientCommand;
-import com.malphasos.malphasos.client.application.services.client.commands.ChangeClientAcronymCommand;
+import com.malphasos.malphasos.client.application.services.client.commands.UpdateClientCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.DeactivateClientCommand;
 import com.malphasos.malphasos.client.domain.client.Client;
-import com.malphasos.malphasos.client.domain.exception.ClientAcronymTakenException;
 import com.malphasos.malphasos.client.domain.client.IdentificationType;
 import com.malphasos.malphasos.client.domain.exception.ClientNotFoundException;
 import com.malphasos.malphasos.client.domain.exception.SupervisorPersonTypeException;
@@ -51,8 +50,12 @@ class ClientServiceTest {
     }
 
     private Client unCliente(UUID id) {
+        return unCliente(id, "Hospital Central", "CLI");
+    }
+
+    private Client unCliente(UUID id, String razonSocial, String sigla) {
         return Client.rehydrate(id, "900123456", IdentificationType.NIT_JURIDICO,
-                "Hospital Central", "CLI", null, true, List.of(), List.of(), List.of());
+                razonSocial, sigla, null, true, List.of(), List.of(), List.of());
     }
 
     @SuppressWarnings("unchecked")
@@ -99,28 +102,64 @@ class ClientServiceTest {
     }
 
     @Test
-    @DisplayName("corregir la sigla a una que tiene otro cliente se rechaza, y no se guarda nada")
-    void siglaOcupada() {
+    @DisplayName("cambiar la razon social recalcula las siglas, desempatadas, con el candado antes de mirar")
+    void razonSocialNuevaRecalculaLasSiglas() {
         UUID id = UUID.randomUUID();
         when(persistencePort.findById(id)).thenReturn(Optional.of(unCliente(id)));
-        when(persistencePort.existsBySigla("HCE")).thenReturn(true);
+        when(persistencePort.existsBySigla("CDN")).thenReturn(true);
+        when(persistencePort.existsBySigla("CDN2")).thenReturn(false);
+        when(persistencePort.save(any(Client.class))).thenAnswer(i -> i.getArgument(0));
 
-        assertThatThrownBy(() -> service().changeAcronym(new ChangeClientAcronymCommand(id, "hce")))
-                .isInstanceOf(ClientAcronymTakenException.class);
-        verify(persistencePort, never()).save(any());
+        Client editado = service().update(
+                new UpdateClientCommand(id, "Clinica Dermatologica del Norte", null));
+
+        assertThat(editado.getSigla()).isEqualTo("CDN2");
+        InOrder orden = Mockito.inOrder(persistencePort);
+        orden.verify(persistencePort).lockAcronymAllocation();
+        orden.verify(persistencePort).existsBySigla("CDN");
     }
 
     @Test
-    @DisplayName("corregir la sigla a la que ya tiene no la da por ocupada por si misma")
-    void siglaPropia() {
+    @DisplayName("si la razon social nueva da la misma base, las siglas se quedan con su numero")
+    void mismaBaseConservaLasSiglas() {
         UUID id = UUID.randomUUID();
-        when(persistencePort.findById(id)).thenReturn(Optional.of(unCliente(id)));
-        // Estubado aunque no deba consultarse: si la comparacion con la propia desapareciera, la
-        // sigla «CLI» constaria como ocupada —por este mismo cliente— y la prueba fallaria por eso.
-        lenient().when(persistencePort.existsBySigla("CLI")).thenReturn(true);
+        when(persistencePort.findById(id))
+                .thenReturn(Optional.of(unCliente(id, "Clinica Dermatologica del Norte", "CDN2")));
+        // Estubado aunque no deba consultarse: si se recalculara, «CDN» libre la dejaria en CDN.
+        lenient().when(persistencePort.existsBySigla("CDN")).thenReturn(false);
         when(persistencePort.save(any(Client.class))).thenAnswer(i -> i.getArgument(0));
 
-        assertThat(service().changeAcronym(new ChangeClientAcronymCommand(id, "cli")).getSigla()).isEqualTo("CLI");
+        Client editado = service().update(
+                new UpdateClientCommand(id, "Clínica Dermatológica del Norte", null));
+
+        assertThat(editado.getRazonSocial()).isEqualTo("Clínica Dermatológica del Norte");
+        assertThat(editado.getSigla()).isEqualTo("CDN2");
+    }
+
+    @Test
+    @DisplayName("la misma razon social con otro pais no toca las siglas, aunque no salgan de ella")
+    void mismaRazonSocialNoRecalcula() {
+        UUID id = UUID.randomUUID();
+        // «CLI» no sale de «Hospital Central» (daria HCE): es una corregida a mano antes de la regla.
+        when(persistencePort.findById(id)).thenReturn(Optional.of(unCliente(id)));
+        lenient().when(persistencePort.existsBySigla("HCE")).thenReturn(false);
+        when(persistencePort.save(any(Client.class))).thenAnswer(i -> i.getArgument(0));
+
+        Client editado = service().update(new UpdateClientCommand(id, "Hospital Central", UUID.randomUUID()));
+
+        assertThat(editado.getSigla()).isEqualTo("CLI");
+    }
+
+    @Test
+    @DisplayName("sin razon social en la peticion no se toma el candado de las siglas")
+    void soloElPaisNoTomaElCandado() {
+        UUID id = UUID.randomUUID();
+        when(persistencePort.findById(id)).thenReturn(Optional.of(unCliente(id)));
+        when(persistencePort.save(any(Client.class))).thenAnswer(i -> i.getArgument(0));
+
+        assertThat(service().update(new UpdateClientCommand(id, null, UUID.randomUUID())).getSigla())
+                .isEqualTo("CLI");
+        verify(persistencePort, never()).lockAcronymAllocation();
     }
 
     @Test

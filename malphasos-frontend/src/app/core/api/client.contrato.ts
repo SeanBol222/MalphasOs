@@ -80,29 +80,9 @@ export interface paths {
         head?: never;
         /**
          * Cambiar los datos de un cliente
-         * @description Los campos ausentes conservan su valor. El documento no se puede cambiar.
+         * @description Los campos ausentes conservan su valor. El documento no se puede cambiar. Si la razon social cambia, las siglas se recalculan: nadie las escribe.
          */
         patch: operations["updateClient"];
-        trace?: never;
-    };
-    "/v1/api/clients/{id}/acronym": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Corregir la sigla de un cliente
-         * @description La sigla se genera sola al crear el cliente; esta ruta es para corregirla. Las hojas de vida ya numeradas conservan su numero. 409 si la tiene otro cliente.
-         */
-        patch: operations["changeAcronym"];
         trace?: never;
     };
     "/v1/api/clients/{id}/emails": {
@@ -323,13 +303,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        ClientAcronymRequest: {
-            /**
-             * @description Encabeza el numero de las hojas de vida
-             * @example CDN
-             */
-            sigla: string;
-        };
         ClientCreateRequest: {
             /**
              * @description NIT o documento
@@ -403,6 +376,8 @@ export interface components {
              * @description La pagina, empezando en cero
              */
             pagina?: number;
+            /** @description Cuantos clientes de cada situacion con la busqueda y los filtros, menos la situacion; nulo sin equipment.read */
+            situaciones?: components["schemas"]["ClientOverviewSituations"];
             /** Format: int32 */
             tamano?: number;
             /**
@@ -423,6 +398,11 @@ export interface components {
              */
             equipos?: number;
             estadoActivo?: boolean;
+            /**
+             * Format: int64
+             * @description Cuantos de ellos quedaron fuera de servicio en su ultimo servicio; nulo sin equipment.read
+             */
+            fueraDeServicio?: number;
             /** Format: uuid */
             id?: string;
             razonSocial?: string;
@@ -439,6 +419,25 @@ export interface components {
              * @description El ultimo servicio de alguno de sus equipos; nulo si no hay, o sin equipment.read
              */
             ultimoServicio?: string;
+        };
+        ClientOverviewSituations: {
+            /**
+             * Format: int64
+             * @description Con algun equipo fuera de servicio
+             */
+            fueraDeServicio?: number;
+            /**
+             * Format: int64
+             * @description Sin equipos en servicio
+             */
+            sinEquipos?: number;
+            /**
+             * Format: int64
+             * @description Con equipos y ningun servicio en el ultimo ano
+             */
+            sinServicioUnAnio?: number;
+            /** Format: int64 */
+            todos?: number;
         };
         ClientOverviewTotals: {
             /**
@@ -723,6 +722,12 @@ export interface operations {
                 q?: string;
                 /** @description true para listar los retirados */
                 retirados?: boolean;
+                /** @description Solo los que tienen una sede abierta en esta ciudad */
+                idCiudad?: string;
+                /** @description Solo los que supervisa esta persona */
+                idSupervisor?: string;
+                /** @description Solo los que estan asi por sus equipos; sin equipment.read no se aplica */
+                situacion?: "FUERA_DE_SERVICIO" | "SIN_SERVICIO_UN_ANIO" | "SIN_EQUIPOS";
                 pagina?: number;
                 tamano?: number;
             };
@@ -1009,68 +1014,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ClientUpdateRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ClientResponse"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ClientErrorResponse"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ClientErrorResponse"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["GlobalErrorResponse"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["GlobalErrorResponse"];
-                };
-            };
-        };
-    };
-    changeAcronym: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClientAcronymRequest"];
             };
         };
         responses: {

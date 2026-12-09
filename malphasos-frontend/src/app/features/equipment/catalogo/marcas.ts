@@ -12,6 +12,8 @@ import { Sesion } from '../../../core/auth/sesion';
 import { traducirError } from '../../../core/errores/traducir';
 import { normalizar } from '../../../core/texto';
 import { CabeceraDePieza } from './cabecera-de-pieza';
+import { ACTIVOS_O_RETIRADOS, Segmentos } from './segmentos';
+import { VentanaDeAlta } from './ventana-de-alta';
 import { OrdenMovil } from './orden-movil';
 import { ColumnaOrdenable, Sentido, compararEn, invertido } from './columna-ordenable';
 import { AlLlegar } from '../../../shared/al-llegar/al-llegar';
@@ -35,7 +37,15 @@ export const TANDA = 15;
  */
 @Component({
   selector: 'app-marcas',
-  imports: [ReactiveFormsModule, CabeceraDePieza, ColumnaOrdenable, OrdenMovil, AlLlegar],
+  imports: [
+    ReactiveFormsModule,
+    CabeceraDePieza,
+    ColumnaOrdenable,
+    OrdenMovil,
+    AlLlegar,
+    Segmentos,
+    VentanaDeAlta,
+  ],
   templateUrl: './marcas.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -76,6 +86,33 @@ export class Marcas {
   /** Lo escrito en la lupa de la cabecera. */
   protected readonly busqueda = signal('');
 
+  /**
+   * Los filtros del panel (2026-12-06, diseño aprobado por el usuario): se aplican aquí, sobre la lista
+   * entera, que ya llega completa.
+   */
+  protected readonly retirados = signal(false);
+  protected readonly ACTIVOS_O_RETIRADOS = ACTIVOS_O_RETIRADOS;
+
+  /** Lo que el panel tiene puesto, una ficha por filtro. */
+  protected readonly fichas = computed(() => {
+    const fichas: { clave: string; etiqueta: string }[] = [];
+    if (this.retirados()) {
+      fichas.push({ clave: 'retirados', etiqueta: 'Marcas: retirados' });
+    }
+
+    return fichas;
+  });
+
+  protected quitar(clave: string): void {
+    if (clave === 'retirados') this.retirados.set(false);
+  }
+
+  protected quitarTodos(): void {
+    for (const clave of ['retirados']) {
+      this.quitar(clave);
+    }
+  }
+
   /** El sentido del orden por nombre: de la A a la Z por defecto, y la cabecera lo invierte. */
   protected readonly sentido = signal<Sentido>('asc');
 
@@ -85,6 +122,10 @@ export class Marcas {
 
     return (this.marcas.data() ?? [])
       .filter((marca) => {
+        // Los activos o los retirados, según el panel (2026-12-06).
+        if (!!marca.estadoActivo === this.retirados()) {
+          return false;
+        }
         const texto = normalizar(marca.nombre ?? '');
 
         return palabras.every((palabra) => texto.includes(palabra));
@@ -94,7 +135,7 @@ export class Marcas {
 
   /** Cuántas se pintan: vuelve a una tanda cuando cambia lo buscado o el orden. */
   protected readonly cuantasSePintan = linkedSignal({
-    source: () => ({ busqueda: this.busqueda(), sentido: this.sentido() }),
+    source: () => ({ busqueda: this.busqueda(), sentido: this.sentido(), fichas: this.fichas() }),
     computation: () => TANDA,
   });
 

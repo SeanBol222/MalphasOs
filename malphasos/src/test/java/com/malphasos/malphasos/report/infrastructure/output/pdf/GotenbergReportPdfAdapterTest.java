@@ -109,7 +109,7 @@ class GotenbergReportPdfAdapterTest {
     }
 
     @Test
-    @DisplayName("si el protocolo no cabe, las firmas van al pie de la página siguiente y no a media hoja (2026-11-21)")
+    @DisplayName("si el protocolo no cabe, va entero a la página siguiente y las firmas al pie de la suya, no a media hoja (2026-11-21, 2026-12-09)")
     void firmasAlPieConProtocoloLargo() {
         UnInforme informe = new UnInforme().conLecturas();
         for (int i = 0; i < 45; i++) {
@@ -120,21 +120,30 @@ class GotenbergReportPdfAdapterTest {
 
         byte[] pdf = adaptador.render(ReportSheetComposer.compose(informe.vista()));
 
-        // La hoja 1 ocupa dos páginas y la verificación la tercera: bajar las firmas no añade ninguna.
+        // El informe técnico no cabe en una hoja, así que se reparte sin pasar del 75 % y cada bloque va
+        // entero (2026-12-09): el protocolo llena él solo la segunda página, el cierre baja a la tercera con
+        // las firmas al pie, y la verificación va en la cuarta. Hasta ese día el protocolo se partía entre la
+        // primera y la segunda y salían tres. Con los ocho pasos que tiene como mucho un protocolo real, esto
+        // no pasa: es el caso extremo.
         ClosingAtBottom.Posicion cierre = ClosingAtBottom.posicion(pdf, ReportHtmlRenderer.CIERRE).orElseThrow();
-        assertThat(paginas(pdf)).isEqualTo(3);
-        assertThat(cierre.pagina()).isEqualTo(2);
+        assertThat(paginas(pdf)).isEqualTo(4);
+        assertThat(cierre.pagina()).isEqualTo(3);
+        assertThat(paginaCon(pdf, "PROTOCOLO DE MANTENIMIENTO PREVENTIVO")).isEqualTo(2);
         assertThat(cierre.base()).isCloseTo(ReportHtmlRenderer.CIERRE.baseObjetivo(), within(2.0));
 
-        // La continuación repite la banda grande de la primera, con su título; la verificación lleva la
-        // suya. Y todas se numeran de verdad: antes la continuación salía sin cabecera y su pie decía
-        // «Página 1 de 1» (2026-12-03).
-        assertThat(textoDe(pdf, 1)).contains("Informe técnico N.º 1DC6F5", "Página 1 de 3");
-        assertThat(textoDe(pdf, 2)).contains("Informe técnico N.º 1DC6F5", "Versión digital", "Página 2 de 3");
-        assertThat(textoDe(pdf, 3)).doesNotContain("Informe técnico N.º 1DC6F5").contains("Página 3 de 3");
-        // Y la marca de borrador, que va fija, sale en las tres, la continuación incluida. Va girada, y el
+        // La primera lleva la banda grande, con su título y el QR; desde la segunda, la estrecha de la hoja
+        // de vida, con el número y el equipo, también en la verificación (2026-12-06). Y todas se numeran de
+        // verdad: antes la continuación salía sin cabecera y su pie decía «Página 1 de 1» (2026-12-03).
+        assertThat(textoDe(pdf, 1)).contains("Informe técnico N.º 1DC6F5", "Versión digital", "Página 1 de 4");
+        for (int pagina = 2; pagina <= 4; pagina++) {
+            assertThat(textoDe(pdf, pagina))
+                    .as("la página %d", pagina)
+                    .doesNotContain("Informe técnico N.º 1DC6F5", "Versión digital")
+                    .contains("N.º 1DC6F5", "Tensiómetro · Serie SN-0001", "Página " + pagina + " de 4");
+        }
+        // Y la marca de borrador, que va fija, sale en las cuatro, la continuación incluida. Va girada, y el
         // texto del PDF la da letra por letra.
-        for (int pagina = 1; pagina <= 3; pagina++) {
+        for (int pagina = 1; pagina <= 4; pagina++) {
             assertThat(textoDe(pdf, pagina).replaceAll("\\s+", "")).as("la página %d", pagina).contains("BORRADOR");
         }
     }
@@ -185,15 +194,32 @@ class GotenbergReportPdfAdapterTest {
     }
 
     @Test
-    @DisplayName("si las firmas no caben, pasan a la página siguiente con lo que se encontró y se hizo (2026-12-03)")
+    @DisplayName("si las firmas no caben, pasan a la página siguiente con el resumen del servicio (2026-12-03)")
     void firmasConElRelato() {
-        // Con 18 pasos, lo que se encontró y se hizo cabía en la primera página y las firmas no: pasaban
-        // solas a la segunda. Ahora pasan juntos.
+        // Con 18 pasos, el resumen del servicio —«Lo que se encontró y se hizo» hasta el 2026-12-09— cabía en
+        // la primera página y las firmas no: pasaban solas a la segunda. Ahora pasan juntos.
         byte[] pdf = adaptador.render(ReportSheetComposer.compose(conPasos(18).vista()));
 
-        assertThat(paginaCon(pdf, "LO QUE SE ENCONTRÓ Y SE HIZO")).isEqualTo(2);
+        assertThat(paginaCon(pdf, "RESUMEN DEL SERVICIO")).isEqualTo(2);
         assertThat(paginaCon(pdf, "Profesional de servicio")).isEqualTo(2);
         assertThat(paginas(pdf)).isEqualTo(3);
+        // Y desde el 2026-12-09 el protocolo pasa con ellos: el informe técnico no cabe en una hoja, la
+        // primera se llena sin pasar del 75 %, y la segunda no se queda con el cierre solo.
+        assertThat(paginaCon(pdf, "PROTOCOLO DE MANTENIMIENTO PREVENTIVO")).isEqualTo(2);
+        assertThat(ClosingAtBottom.posicion(pdf, ReportHtmlRenderer.CIERRE).orElseThrow().base())
+                .isCloseTo(ReportHtmlRenderer.CIERRE.baseObjetivo(), within(2.0));
+    }
+
+    @Test
+    @DisplayName("si el informe técnico cabe entero en una hoja, no se parte aunque pase del 75 % (2026-12-09)")
+    void cabeEnteroNoSeParte() {
+        // Con ocho pasos, el máximo de un protocolo real, el informe técnico llena la hoja 1 más allá del 75 %
+        // pero cabe: va entero en ella, con las firmas al pie, y la verificación en la segunda.
+        byte[] pdf = adaptador.render(ReportSheetComposer.compose(conPasos(8).vista()));
+
+        assertThat(paginas(pdf)).isEqualTo(2);
+        assertThat(paginaCon(pdf, "PROTOCOLO DE MANTENIMIENTO PREVENTIVO")).isEqualTo(1);
+        assertThat(paginaCon(pdf, "Profesional de servicio")).isEqualTo(1);
         assertThat(ClosingAtBottom.posicion(pdf, ReportHtmlRenderer.CIERRE).orElseThrow().base())
                 .isCloseTo(ReportHtmlRenderer.CIERRE.baseObjetivo(), within(2.0));
     }

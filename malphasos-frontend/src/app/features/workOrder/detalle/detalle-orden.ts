@@ -35,6 +35,7 @@ import { normalizar } from '../../../core/texto';
 import { guardarArchivo } from '../../../core/api/pdf';
 import { LienzoDeFirma } from '../../../shared/lienzo-de-firma/lienzo-de-firma';
 import { PatronesDeLaVisita } from '../patrones/patrones-de-la-visita';
+import { VentanaAgregarEquipos } from '../equipos/ventana-agregar-equipos';
 
 /**
  * Una orden de trabajo: sus datos, su alcance y su ciclo de vida.
@@ -59,7 +60,14 @@ import { PatronesDeLaVisita } from '../patrones/patrones-de-la-visita';
  */
 @Component({
   selector: 'app-detalle-orden',
-  imports: [ReactiveFormsModule, RouterLink, Buscador, LienzoDeFirma, PatronesDeLaVisita],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    Buscador,
+    LienzoDeFirma,
+    PatronesDeLaVisita,
+    VentanaAgregarEquipos,
+  ],
   templateUrl: './detalle-orden.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -143,6 +151,29 @@ export class DetalleOrden {
 
   protected readonly confirmandoAnulacion = signal(false);
   protected readonly asignando = signal(false);
+
+  /**
+   * La ventana de «Añadir equipos» (2026-12-09, diseño aprobado por el usuario), y lo que tenía el foco
+   * al abrirla para devolvérselo. Era una página aparte.
+   */
+  protected readonly agregandoEquipos = signal(false);
+  private devolverFocoA: HTMLElement | null = null;
+
+  protected abrirAgregarEquipos(): void {
+    const activo = document.activeElement;
+    this.devolverFocoA = activo instanceof HTMLElement && activo !== document.body ? activo : null;
+    this.agregandoEquipos.set(true);
+  }
+
+  protected cerrarAgregarEquipos(): void {
+    this.agregandoEquipos.set(false);
+    this.devolverFocoA?.focus();
+  }
+
+  /** Lo que la ventana dice arriba, porque tapa la ficha: de qué orden, cliente y sede son los equipos. */
+  protected readonly deLaOrden = computed(
+    () => `Orden N.º ${this.orden.data()?.numero ?? ''} · ${this.cliente()} · ${this.sede()}`,
+  );
 
   /**
    * El ingeniero elegido en el buscador.

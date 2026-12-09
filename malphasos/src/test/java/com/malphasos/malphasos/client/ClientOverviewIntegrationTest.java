@@ -11,6 +11,7 @@ import com.malphasos.malphasos.TestcontainersConfiguration;
 import com.malphasos.malphasos.client.application.model.AreaEquipment;
 import com.malphasos.malphasos.client.application.model.ClientOverview;
 import com.malphasos.malphasos.client.application.model.ClientOverviewQuery;
+import com.malphasos.malphasos.client.application.model.ClientSituation;
 import com.malphasos.malphasos.client.application.ports.input.ClientOverviewServicePort;
 import com.malphasos.malphasos.client.application.ports.output.ClientEquipmentStatsPort;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
@@ -36,7 +37,9 @@ import org.springframework.test.context.jdbc.Sql;
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @Sql(
-        statements = {"DELETE FROM area_servicio", "DELETE FROM sede", "DELETE FROM cliente"},
+        statements = {
+            "DELETE FROM area_servicio", "DELETE FROM sede", "DELETE FROM supervisor_cliente",
+            "DELETE FROM persona WHERE n_primer_nombre = 'SupervisorDePrueba'", "DELETE FROM cliente"},
         executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class ClientOverviewIntegrationTest {
 
@@ -210,11 +213,11 @@ class ClientOverviewIntegrationTest {
         when(equipos.equipmentByArea(any())).thenAnswer(llamada -> {
             Collection<UUID> pedidas = llamada.getArgument(0);
             return List.of(
-                            new AreaEquipment(urgencias, 2, antes),
-                            new AreaEquipment(laboratorio, 3, despues),
-                            new AreaEquipment(bodega, 1, null),
-                            new AreaEquipment(consulta, 4, null),
-                            new AreaEquipment(deRetirado, 7, antes))
+                            new AreaEquipment(urgencias, 2, 0, antes),
+                            new AreaEquipment(laboratorio, 3, 1, despues),
+                            new AreaEquipment(bodega, 1, 0, null),
+                            new AreaEquipment(consulta, 4, 0, null),
+                            new AreaEquipment(deRetirado, 7, 0, antes))
                     .stream().filter(area -> pedidas.contains(area.idArea())).toList();
         });
 
@@ -227,6 +230,7 @@ class ClientOverviewIntegrationTest {
         assertThat(primero.ultimoServicio()).isNull();
         ClientOverview.Row segundo = listado.filas().get(1);
         assertThat(segundo.equipos()).isEqualTo(6);
+        assertThat(segundo.fueraDeServicio()).isEqualTo(1);
         assertThat(segundo.ultimoServicio()).isEqualTo(despues);
         // El total es de los activos: los siete del retirado no cuentan.
         assertThat(listado.totales().equipos()).isEqualTo(10);
@@ -240,7 +244,136 @@ class ClientOverviewIntegrationTest {
         ClientOverview listado = servicio.list(consulta(null), ReadScope.unrestricted());
 
         assertThat(listado.filas().getFirst().equipos()).isNull();
+        assertThat(listado.filas().getFirst().fueraDeServicio()).isNull();
         assertThat(listado.totales().equipos()).isNull();
+        assertThat(listado.situaciones()).isNull();
         verify(equipos, never()).equipmentByArea(any());
+    }
+
+    private UUID unSupervisor(UUID... clientes) {
+        UUID persona = UUID.randomUUID();
+        jdbcTemplate.update(
+                """
+                INSERT INTO persona (k_identificador, k_cedula, n_primer_nombre, n_primer_apellido, t_tipo_persona)
+                VALUES (?, ?, 'SupervisorDePrueba', 'Prueba', 'SUPERVISOR')
+                """,
+                persona, unico());
+        for (UUID cliente : clientes) {
+            jdbcTemplate.update(
+                    "INSERT INTO supervisor_cliente (k_identificador, k_id_cliente, b_estado_activo) VALUES (?, ?, true)",
+                    persona, cliente);
+        }
+        return persona;
+    }
+
+    private static ClientOverviewQuery conFiltros(UUID ciudad, UUID supervisor, ClientSituation situacion) {
+        return new ClientOverviewQuery(null, false, true, ciudad, supervisor, situacion, 0, 15);
+    }
+
+    @Test
+    @DisplayName("por ciudad: los que tienen una sede abierta en ella; la de una sede cerrada no cuenta (2026-12-06)")
+    void porCiudad() {
+        UUID bogota = unaCiudad("Bogotá");
+        UUID cali = unaCiudad("Cali");
+        UUID enBogota = unCliente("Hospital Central", "HCEN", true);
+        unaSede(enBogota, bogota, true);
+        UUID cerradaEnBogota = unCliente("Clínica Modelia", "CLIM", true);
+        unaSede(cerradaEnBogota, bogota, false);
+        unaSede(cerradaEnBogota, cali, true);
+
+        ClientOverview listado = servicio.list(conFiltros(bogota, null, null), ReadScope.unrestricted());
+
+        assertThat(listado.filas()).extracting(ClientOverview.Row::id).containsExactly(enBogota);
+        assertThat(listado.total()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("por supervisor: los que supervisa esa persona y no los demas (2026-12-06)")
+    void porSupervisor() {
+        UUID uno = unCliente("Hospital Central", "HCEN", true);
+        UUID otro = unCliente("Clínica Modelia", "CLIM", true);
+        unCliente("Zeta Laboratorio", "ZETA", true);
+        UUID supervisor = unSupervisor(uno, otro);
+
+        ClientOverview listado = servicio.list(conFiltros(null, supervisor, null), ReadScope.unrestricted());
+
+        assertThat(listado.filas()).extracting(ClientOverview.Row::id).containsExactly(otro, uno);
+    }
+
+    @Test
+    @DisplayName("los recuadros cuentan cada situacion sobre lo filtrado, y elegir una acota la pagina y su total (2026-12-06)")
+    void situaciones() {
+        UUID bogota = unaCiudad("Bogotá");
+        UUID cali = unaCiudad("Cali");
+        // Con uno fuera de servicio y servicio reciente.
+        UUID conFuera = unCliente("Hospital Central", "HCEN", true);
+        UUID areaConFuera = unArea(unaSede(conFuera, bogota, true));
+        // Con equipos y el último servicio de hace dos años.
+        UUID olvidado = unCliente("Clínica Modelia", "CLIM", true);
+        UUID areaOlvidada = unArea(unaSede(olvidado, bogota, true));
+        // Con equipos que nunca tuvieron servicio: también lleva un año sin él.
+        UUID nunca = unCliente("Laboratorio Andino", "LAND", true);
+        UUID areaNunca = unArea(unaSede(nunca, bogota, true));
+        // Sin equipos.
+        UUID vacio = unCliente("Óptica Vacía", "OVAC", true);
+        unArea(unaSede(vacio, bogota, true));
+        // En otra ciudad: no cuenta cuando se filtra por Bogotá.
+        UUID enCali = unCliente("Zeta Cali", "ZCAL", true);
+        UUID areaCali = unArea(unaSede(enCali, cali, true));
+
+        LocalDateTime reciente = LocalDateTime.now().minusMonths(2);
+        when(equipos.equipmentByArea(any())).thenAnswer(llamada -> {
+            Collection<UUID> pedidas = llamada.getArgument(0);
+            return List.of(
+                            new AreaEquipment(areaConFuera, 5, 2, reciente),
+                            new AreaEquipment(areaOlvidada, 3, 0, LocalDateTime.now().minusYears(2)),
+                            new AreaEquipment(areaNunca, 1, 0, null),
+                            new AreaEquipment(areaCali, 4, 4, reciente))
+                    .stream().filter(area -> pedidas.contains(area.idArea())).toList();
+        });
+
+        ClientOverview todos = servicio.list(conFiltros(bogota, null, null), ReadScope.unrestricted());
+        assertThat(todos.situaciones()).isEqualTo(new ClientOverview.Situations(4, 1, 2, 1));
+        assertThat(todos.total()).isEqualTo(4);
+
+        ClientOverview fuera = servicio.list(
+                conFiltros(bogota, null, ClientSituation.FUERA_DE_SERVICIO), ReadScope.unrestricted());
+        assertThat(fuera.filas()).extracting(ClientOverview.Row::id).containsExactly(conFuera);
+        assertThat(fuera.total()).isEqualTo(1);
+        assertThat(fuera.filas().getFirst().fueraDeServicio()).isEqualTo(2);
+        // Los recuadros no cambian al elegir uno: dicen cuántos hay de cada uno.
+        assertThat(fuera.situaciones()).isEqualTo(todos.situaciones());
+
+        assertThat(servicio.list(conFiltros(bogota, null, ClientSituation.SIN_SERVICIO_UN_ANIO),
+                        ReadScope.unrestricted()).filas())
+                .extracting(ClientOverview.Row::id).containsExactly(olvidado, nunca);
+        assertThat(servicio.list(conFiltros(bogota, null, ClientSituation.SIN_EQUIPOS),
+                        ReadScope.unrestricted()).filas())
+                .extracting(ClientOverview.Row::id).containsExactly(vacio);
+    }
+
+    @Test
+    @DisplayName("una situacion que nadie cumple da una pagina vacia con los recuadros contados (2026-12-06)")
+    void situacionVacia() {
+        unArea(unaSede(unCliente("Hospital Central", "HCEN", true), unaCiudad("Bogotá"), true));
+
+        ClientOverview listado = servicio.list(
+                conFiltros(null, null, ClientSituation.FUERA_DE_SERVICIO), ReadScope.unrestricted());
+
+        assertThat(listado.filas()).isEmpty();
+        assertThat(listado.total()).isZero();
+        assertThat(listado.situaciones()).isEqualTo(new ClientOverview.Situations(1, 0, 0, 1));
+    }
+
+    @Test
+    @DisplayName("sin poder leer equipos la situacion no se aplica (2026-12-06)")
+    void situacionSinEquipos() {
+        unCliente("Hospital Central", "HCEN", true);
+
+        ClientOverview listado = servicio.list(
+                new ClientOverviewQuery(null, false, false, null, null, ClientSituation.SIN_EQUIPOS, 0, 15),
+                ReadScope.unrestricted());
+
+        assertThat(listado.total()).isEqualTo(1);
     }
 }
