@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
 } from '@angular/core';
@@ -23,6 +24,7 @@ import {
   TIPOS_DE_SERVICIO,
 } from '../../../core/api/tipos';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
+import { fechaCorta } from '../../../core/fechas';
 
 /**
  * Programa una orden de trabajo: para quien, donde, cuando y de que clase.
@@ -35,6 +37,14 @@ import { detallesDe, traducirError } from '../../../core/errores/traducir';
  * cliente. Y <b>solo se ofrecen sedes abiertas</b>: el backend rechaza una cerrada, y ofrecerla seria
  * invitar a un error que solo se ve al guardar.
  */
+/** Cuántos meses hay entre un mantenimiento y el siguiente. */
+const MESES_DE: Readonly<Record<string, number>> = {
+  MENSUAL: 1,
+  TRIMESTRAL: 3,
+  SEMESTRAL: 6,
+  ANUAL: 12,
+};
+
 @Component({
   selector: 'app-nueva-orden',
   imports: [ReactiveFormsModule, RouterLink, Buscador],
@@ -51,6 +61,14 @@ export class NuevaOrden {
    */
   readonly cliente = input<string>();
   readonly sede = input<string>();
+
+  /**
+   * Dentro de la ventana del listado (2026-12-06): sin título propio, y cancelar avisa en vez de navegar.
+   * Programar lleva a la ficha de la orden en los dos casos, que es donde se le añaden los equipos.
+   */
+  readonly enVentana = input(false);
+  /** Se canceló sin programar. Solo en la ventana. */
+  readonly cancelado = output<void>();
 
   protected readonly periodicidades = PERIODICIDADES;
   protected readonly etiquetasDePeriodicidad = ETIQUETA_DE_PERIODICIDAD;
@@ -74,6 +92,27 @@ export class NuevaOrden {
     this.formulario.valueChanges.pipe(map(() => this.formulario.getRawValue())),
     { initialValue: this.formulario.getRawValue() },
   );
+
+  /**
+   * El mantenimiento siguiente, si se repite: la fecha más la periodicidad (2026-12-06). Solo lo anuncia; el
+   * cronograma de verdad lo compone el servidor.
+   */
+  protected readonly proximo = computed(() => {
+    const { fechaMantenimiento, periodicidad } = this.valores();
+    const meses = MESES_DE[periodicidad];
+    if (!fechaMantenimiento || !meses) {
+      return '';
+    }
+    const [anio, mes, dia] = fechaMantenimiento.split('-').map(Number);
+    const siguiente = new Date(anio, mes - 1 + meses, 1);
+    // El día 31 en un mes de treinta queda en el último del mes, no en el primero del siguiente.
+    const ultimo = new Date(siguiente.getFullYear(), siguiente.getMonth() + 1, 0).getDate();
+    siguiente.setDate(Math.min(dia, ultimo));
+
+    return fechaCorta(
+      `${siguiente.getFullYear()}-${String(siguiente.getMonth() + 1).padStart(2, '0')}-${String(siguiente.getDate()).padStart(2, '0')}`,
+    );
+  });
 
   /** La garantía es una marca del correctivo (2026-10-16): solo se ofrece para él. */
   protected readonly esCorrectivo = computed(() => this.valores().tipoServicio === 'CORRECTIVO');

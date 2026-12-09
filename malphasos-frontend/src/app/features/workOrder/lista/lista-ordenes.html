@@ -1,18 +1,33 @@
 <div class="flex flex-wrap items-end gap-2">
   <div>
-    <h1 class="titulo-pagina">Órdenes de trabajo</h1>
-    <p class="mt-1 text-neutral-800">
-      Lo que hay que hacer, lo que se está haciendo y lo que falta para darlo por hecho
+    <p class="text-xs font-bold tracking-[0.14em] text-accent-700 uppercase">
+      <span class="max-md:hidden">Lo que hay que hacer y lo que falta por cerrar</span
+      ><span class="md:hidden">Trabajo</span>
     </p>
+    <h1 class="titulo-pagina">Órdenes<span class="max-md:hidden"> de trabajo</span></h1>
   </div>
-
   @if (puedeProgramar()) {
-    <a class="boton-primario ml-auto flex min-h-tactil items-center" routerLink="/ordenes/nueva">
-      Programar orden
-    </a>
+    <button
+      type="button"
+      class="boton-primario ml-auto flex min-h-tactil items-center gap-1"
+      data-programar-orden
+      (click)="abrirProgramar()"
+    >
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+      Programar<span class="max-md:sr-only"> orden</span>
+    </button>
   }
 </div>
-
 @if (ordenes.isPending()) {
   <p class="mt-3 text-neutral-700" role="status">Cargando órdenes…</p>
 } @else if (hayError()) {
@@ -25,85 +40,294 @@
     después se le añaden los equipos sobre los que se trabaja.
   </p>
 } @else {
-  <div
-    class="superficie mt-3 flex flex-wrap items-center gap-1 p-1.5"
-    role="search"
-    aria-label="Filtrar órdenes"
-  >
-    <label class="campo flex min-h-tactil min-w-0 flex-[1_1_15rem] items-center gap-1">
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        aria-hidden="true"
-        class="text-neutral-700"
-      >
-        <circle cx="11" cy="11" r="7" />
-        <path d="M20 20l-4-4" />
-      </svg>
-      <span class="sr-only">Buscar órdenes</span>
-      <input
-        id="buscarOrdenes"
-        class="min-w-0 flex-1 bg-transparent outline-none"
-        type="search"
-        placeholder="Cliente o sede"
-        [formControl]="buscador"
-      />
-    </label>
-    <!--
-      Los estados en una sola fila: en una ventana estrecha se desplaza de lado en vez de partirse en
-      dos renglones desiguales (2026-11-21, pedido por el usuario).
-    -->
-    <div class="max-w-full">
-      <div class="flex overflow-x-auto border border-ink" role="group" aria-label="Estado">
-        @for (opcion of filtros(); track opcion.clave; let primero = $first) {
-          <button
-            type="button"
-            class="min-h-tactil flex-none px-1.5 text-sm whitespace-nowrap"
-            [class.border-l]="!primero"
-            [class.border-ink]="!primero"
-            [class]="filtro() === opcion.clave ? 'bg-ink font-bold text-white' : 'bg-white'"
-            [attr.aria-pressed]="filtro() === opcion.clave"
-            (click)="filtro.set(opcion.clave)"
+  <!--
+    Un recuadro por estado, que dice cuántas hay con los demás filtros y filtra al pulsarlo (2026-12-06),
+    como Equipos y Clientes. «Sin ingeniero» en rojo: una orden por hacer que nadie va a hacer.
+  -->
+  <div class="mt-3 overflow-x-auto max-md:-mx-2 max-md:snap-x max-md:snap-mandatory max-md:pl-2">
+    <div
+      class="border border-neutral-300 bg-white max-md:inline-flex md:grid md:auto-cols-fr md:grid-flow-col"
+      role="group"
+      aria-label="Filtrar por estado"
+    >
+      @for (opcion of filtros(); track opcion.clave; let primero = $first) {
+        <button
+          type="button"
+          class="px-2 py-1.5 text-left max-md:w-[8.25rem] max-md:shrink-0 max-md:snap-start"
+          [class.border-l]="!primero"
+          [class.border-neutral-200]="!primero"
+          [class]="filtro() === opcion.clave ? 'bg-ink text-paper' : 'bg-white'"
+          [attr.aria-pressed]="filtro() === opcion.clave"
+          [attr.aria-label]="opcion.etiqueta + ': ' + cuantas()[opcion.clave]"
+          [attr.data-filtro]="opcion.clave"
+          (click)="filtro.set(opcion.clave)"
+        >
+          <span
+            class="block text-xs tracking-[0.08em] whitespace-nowrap uppercase"
+            [class]="
+              filtro() === opcion.clave
+                ? 'text-accent-400'
+                : opcion.clave === 'SIN_INGENIERO'
+                  ? 'font-bold text-accent-700'
+                  : 'text-neutral-700'
+            "
+            >{{ opcion.etiqueta }}</span
           >
-            {{ opcion.etiqueta }} · {{ cuantas()[opcion.clave] }}
-          </button>
+          <span
+            class="mt-0.5 block text-[1.75rem] leading-none font-extrabold tabular-nums max-md:text-2xl"
+          >
+            {{ cuantas()[opcion.clave] }}
+          </span>
+        </button>
+      }
+    </div>
+  </div>
+
+  <!--
+    El buscador grande y, a su lado, el botón que despliega los filtros (2026-12-06), como en Equipos y
+    Clientes: el mismo botón los abre y los cierra, y lo puesto sale en fichas que se quitan una a una.
+  -->
+  <div class="mt-2 flex flex-col gap-1.5" role="search" aria-label="Filtrar órdenes">
+    <div class="flex gap-1">
+      <label
+        class="flex min-h-6 min-w-0 flex-1 items-center gap-1.5 border border-b-[3px] border-neutral-300 border-b-accent-700 bg-white px-2"
+      >
+        <svg
+          class="shrink-0 text-neutral-700"
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-4-4" />
+        </svg>
+        <span class="sr-only">Buscar órdenes</span>
+        <input
+          id="buscarOrdenes"
+          class="min-w-0 flex-1 bg-transparent text-base outline-none md:text-[1.0625rem]"
+          type="search"
+          placeholder="Busca por número, cliente o sede"
+          [formControl]="buscador"
+        />
+      </label>
+
+      <button
+        type="button"
+        class="flex min-h-6 shrink-0 items-center gap-1 border-2 border-ink bg-ink px-1.5 font-bold text-white md:px-2.5"
+        aria-controls="panel-filtros"
+        [attr.aria-expanded]="filtrosAbiertos()"
+        [attr.aria-label]="fichas().length ? 'Filtros: ' + fichas().length + ' puestos' : 'Filtros'"
+        data-filtros
+        (click)="alternarFiltros()"
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <path d="M4 6h16M7 12h10M10 18h4" />
+        </svg>
+        <span class="max-md:hidden">Filtros</span>
+        @if (fichas().length) {
+          <span
+            class="inline-flex h-[22px] min-w-[22px] items-center justify-center bg-accent-700 text-sm"
+            aria-hidden="true"
+            >{{ fichas().length }}</span
+          >
         }
+      </button>
+    </div>
+
+    <!-- Oculto y no quitado: los buscadores guardan lo elegido mientras el panel está cerrado. -->
+    <div id="panel-filtros" [class.hidden]="!filtrosAbiertos()">
+      <div
+        class="flex flex-col gap-2 border border-t-[3px] border-neutral-300 border-t-ink bg-white p-2"
+      >
+        <!--
+          En un teléfono, una columna de rejilla y no de flex (2026-12-06, pedido por el usuario): en una columna
+          flex la base de cada campo —12rem, pensada para el ancho— se volvía su alto, y dejaba huecos enormes.
+        -->
+        <div class="flex flex-wrap gap-1.5 max-md:grid max-md:grid-cols-1">
+          <div class="min-w-0 flex-[1_1_12rem]">
+            <app-buscador
+              [formControl]="cliente"
+              campo="filtroCliente"
+              etiqueta="Cliente"
+              historial="cliente"
+              marcador="Todos los clientes"
+              [opcional]="true"
+              [rotulo]="true"
+              [opciones]="opcionesDeCliente()"
+            />
+          </div>
+
+          @if (veIngenieros()) {
+            <div class="min-w-0 flex-[1_1_12rem]">
+              <app-buscador
+                [formControl]="ingeniero"
+                campo="filtroIngeniero"
+                etiqueta="Ingeniero"
+                historial="ingeniero"
+                marcador="Todos los ingenieros"
+                [opcional]="true"
+                [rotulo]="true"
+                [opciones]="opcionesDeIngeniero()"
+              />
+            </div>
+          }
+
+          <div class="flex min-w-0 flex-[2_1_20rem] flex-col gap-0.5">
+            <span class="text-xs font-bold tracking-[0.08em] text-neutral-700 uppercase"
+              >Servicio</span
+            >
+            <!--
+              Cuatro no caben en un teléfono: allí, dos filas de dos. Cada botón lleva su borde entero y se
+              solapa un píxel con el de al lado y el de arriba, para que no se dupliquen las rayas.
+            -->
+            <div
+              class="grid grid-cols-4 pt-px pl-px max-md:grid-cols-2"
+              role="group"
+              aria-label="Tipo de servicio"
+            >
+              <button
+                type="button"
+                class="-mt-px -ml-px min-h-tactil border border-ink px-0.5"
+                [class]="
+                  servicio() === null ? 'bg-ink font-bold text-white' : 'bg-white font-semibold'
+                "
+                [attr.aria-pressed]="servicio() === null"
+                data-servicio="TODOS"
+                (click)="elegirServicio(null)"
+              >
+                Todos
+              </button>
+              @for (tipo of tiposDeServicio; track tipo) {
+                <button
+                  type="button"
+                  class="-mt-px -ml-px min-h-tactil border border-ink px-0.5"
+                  [class]="
+                    servicio() === tipo ? 'bg-ink font-bold text-white' : 'bg-white font-semibold'
+                  "
+                  [attr.aria-pressed]="servicio() === tipo"
+                  [attr.data-servicio]="tipo"
+                  (click)="elegirServicio(tipo)"
+                >
+                  {{ etiquetasDeServicio[tipo] }}
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="flex min-w-0 flex-[1_1_12rem] flex-col gap-0.5">
+            <span class="text-xs font-bold tracking-[0.08em] text-neutral-700 uppercase"
+              >Órdenes</span
+            >
+            <div class="grid grid-cols-2" role="group" aria-label="Qué órdenes ver">
+              <button
+                type="button"
+                class="min-h-tactil border border-ink"
+                [class]="!anuladas() ? 'bg-ink font-bold text-white' : 'bg-white font-semibold'"
+                [attr.aria-pressed]="!anuladas()"
+                data-vigentes
+                (click)="verAnuladas(false)"
+              >
+                Vigentes
+              </button>
+              <button
+                type="button"
+                class="min-h-tactil border border-l-0 border-ink"
+                [class]="anuladas() ? 'bg-ink font-bold text-white' : 'bg-white font-semibold'"
+                [attr.aria-pressed]="anuladas()"
+                data-anuladas
+                (click)="verAnuladas(true)"
+              >
+                Anuladas
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div
+          class="flex items-center gap-2 border-t border-neutral-200 pt-2 max-md:flex-col max-md:items-stretch"
+        >
+          <!-- Las fichas van aquí solo con el panel abierto: cerrado, salen bajo el buscador. -->
+          <div class="min-w-0 flex-1">
+            @if (filtrosAbiertos()) {
+              <ng-container *ngTemplateOutlet="listaDeFichas" />
+            }
+          </div>
+          <div class="flex shrink-0 gap-1 max-md:grid max-md:grid-cols-2">
+            <button
+              type="button"
+              class="min-h-tactil px-1.5 font-semibold underline"
+              (click)="quitarFiltros()"
+            >
+              Quitar filtros
+            </button>
+            <button
+              type="button"
+              class="boton-secundario min-h-tactil"
+              data-cerrar-filtros
+              (click)="alternarFiltros()"
+            >
+              Cerrar
+            </button>
+          </div>
+        </div>
       </div>
     </div>
-    <!--
-      El desplegable mide lo que su opción más larga si nadie lo frena, y un cliente de cuarenta letras
-      lo sacaba de la caja: ocupa lo que haya y no más.
-    -->
-    <label class="flex max-w-[22rem] min-w-0 flex-[1_1_14rem] items-center gap-1 text-sm">
-      <span class="text-neutral-700">Cliente</span>
-      <select id="filtroCliente" class="campo min-h-tactil w-full min-w-0" [formControl]="cliente">
-        <option value="">Todos</option>
-        @for (opcion of opcionesDeCliente(); track opcion.id) {
-          <option [value]="opcion.id">{{ opcion.nombre }}</option>
-        }
-      </select>
-    </label>
-    @if (veIngenieros()) {
-      <label class="flex max-w-[22rem] min-w-0 flex-[1_1_14rem] items-center gap-1 text-sm">
-        <span class="text-neutral-700">Ingeniero</span>
-        <select
-          id="filtroIngeniero"
-          class="campo min-h-tactil w-full min-w-0"
-          [formControl]="ingeniero"
+
+    @if (!filtrosAbiertos() && fichas().length) {
+      <div class="flex flex-wrap items-center gap-1">
+        <ng-container *ngTemplateOutlet="listaDeFichas" />
+        <button
+          type="button"
+          class="ml-0.5 min-h-tactil text-sm font-semibold underline"
+          (click)="quitarFiltros()"
         >
-          <option value="">Todos</option>
-          <option [value]="SIN_ASIGNAR">Sin asignar</option>
-          @for (opcion of opcionesDeIngeniero(); track opcion.id) {
-            <option [value]="opcion.id">{{ opcion.nombre }}</option>
-          }
-        </select>
-      </label>
+          Quitar filtros
+        </button>
+      </div>
     }
   </div>
+
+  <ng-template #listaDeFichas>
+    <div class="flex flex-wrap items-center gap-1" data-fichas>
+      <span class="mr-0.5 text-xs font-bold tracking-[0.08em] text-neutral-700 uppercase">
+        {{ fichas().length ? 'Filtrando por' : 'Sin filtros' }}
+      </span>
+      @for (ficha of fichas(); track ficha.clave) {
+        <button
+          type="button"
+          class="inline-flex min-h-9 items-center gap-1 border border-ink bg-neutral-100 px-1.5 text-sm font-semibold"
+          [attr.aria-label]="'Quitar el filtro ' + ficha.etiqueta"
+          [attr.data-ficha]="ficha.clave"
+          (click)="quitar(ficha.clave)"
+        >
+          {{ ficha.etiqueta }}
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+            aria-hidden="true"
+          >
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      }
+    </div>
+  </ng-template>
 
   @if (!filas().length) {
     <!-- Todo el ancho, como la tabla a la que sustituye: sin max-w-none, el tope de 70ch de los párrafos lo cortaba. -->
@@ -116,8 +340,64 @@
       teclado se llega enfocándola, por eso es una región con nombre.
     -->
     <div class="mt-3">
+      <!--
+        En un teléfono, una tarjeta por orden que lleva a su ficha (2026-12-06): el borde izquierdo es rojo
+        si nadie la va a hacer, y la barra dice cuánto lleva.
+      -->
+      <ul class="flex flex-col gap-1 md:hidden">
+        @for (fila of filasPintadas(); track fila.id) {
+          <li>
+            <a
+              class="flex flex-col gap-0.5 border border-l-4 border-neutral-300 bg-white px-2 py-1.5 no-underline"
+              [class]="
+                veIngenieros() && fila.sinIngeniero && fila.peso !== 'font-normal'
+                  ? 'border-l-accent-700'
+                  : 'border-l-ink'
+              "
+              [routerLink]="['/ordenes', fila.id]"
+              [attr.data-tarjeta]="fila.id"
+            >
+              <span class="flex items-baseline justify-between gap-1">
+                <span class="text-[1.0625rem] font-extrabold">{{ fila.cliente }}</span>
+                <span class="text-sm font-extrabold tracking-[0.04em] text-accent-700">{{
+                  fila.numero
+                }}</span>
+              </span>
+              <span class="text-sm font-bold tabular-nums">{{ fila.fecha }}</span>
+              <span class="text-sm text-neutral-700"
+                >{{ fila.sede }} · {{ fila.servicio }}{{ fila.cada ? ', ' + fila.cada : '' }}</span
+              >
+              @if (veIngenieros()) {
+                <span
+                  class="text-sm"
+                  [class]="fila.sinIngeniero ? 'font-extrabold text-accent-700' : ''"
+                  >{{ fila.ingeniero }}</span
+                >
+              }
+              <span class="flex items-center justify-between gap-1 text-sm">
+                <span [class]="fila.peso"
+                  >{{ fila.estado }}
+                  @if (fila.aprobacion) {
+                    ·
+                    <b [class.text-accent-700]="fila.aprobacion === 'Por aprobar'">{{
+                      fila.aprobacion
+                    }}</b>
+                  }
+                </span>
+                <span class="text-neutral-700 tabular-nums">{{ fila.reportes }}</span>
+              </span>
+              @if (fila.conBarra) {
+                <span class="block h-[0.375rem] bg-neutral-200" aria-hidden="true"
+                  ><span class="block h-full bg-ink" [style.width.%]="fila.avance"></span
+                ></span>
+              }
+            </a>
+          </li>
+        }
+      </ul>
+
       <div
-        class="overflow-x-auto"
+        class="overflow-x-auto max-md:hidden"
         role="region"
         aria-label="Órdenes de trabajo, se desplaza de lado"
         tabindex="0"
@@ -161,11 +441,20 @@
           <tbody>
             @for (fila of filasPintadas(); track fila.id) {
               <tr [attr.data-orden]="fila.id">
-                <td class="whitespace-nowrap">
+                <!--
+                  El número es el enlace a la orden, en rojo como el de la hoja de vida, y centrado en la fila
+                  (2026-12-06, pedido por el usuario): las demás celdas van arriba porque tienen dos renglones.
+                -->
+                <td class="align-middle whitespace-nowrap">
                   <a
-                    class="block font-bold tabular-nums underline"
+                    class="font-extrabold tracking-[0.04em] text-accent-700 underline underline-offset-[3px]"
                     [routerLink]="['/ordenes', fila.id]"
-                    >{{ fila.fecha }}</a
+                    [attr.aria-label]="'Orden ' + fila.numero"
+                    >{{ fila.numero }}</a
+                  >
+                </td>
+                <td class="whitespace-nowrap">
+                  <span class="block font-bold tabular-nums">{{ fila.fecha }}</span
                   >&ngsp;<span class="block text-sm text-neutral-700">{{ fila.dia }}</span>
                 </td>
                 <td>
@@ -178,7 +467,12 @@
                 </td>
                 @if (veIngenieros()) {
                   <!-- Sin ingeniero la orden no tiene quien la haga: es un aviso, y pesa. -->
-                  <td [class.font-bold]="fila.sinIngeniero" data-ingeniero>{{ fila.ingeniero }}</td>
+                  <td
+                    [class]="fila.sinIngeniero ? 'font-extrabold text-accent-700' : ''"
+                    data-ingeniero
+                  >
+                    {{ fila.ingeniero }}
+                  </td>
                 }
                 <td class="min-w-[11rem]" data-reportes>
                   <span class="block tabular-nums" [class.font-bold]="fila.sinEquipos">{{
@@ -199,7 +493,9 @@
                     <!-- V54: lo que falta por aprobar pesa más, como lo que falta por hacer. -->
                     <span
                       class="block text-sm"
-                      [class.font-bold]="fila.aprobacion === 'Por aprobar'"
+                      [class]="
+                        fila.aprobacion === 'Por aprobar' ? 'font-extrabold text-accent-700' : ''
+                      "
                       data-aprobacion
                       >{{ fila.aprobacion }}</span
                     >
@@ -231,4 +527,8 @@
       }
     </div>
   }
+}
+
+@if (programando()) {
+  <app-ventana-programar-orden (cerrar)="cerrarProgramar()" />
 }
