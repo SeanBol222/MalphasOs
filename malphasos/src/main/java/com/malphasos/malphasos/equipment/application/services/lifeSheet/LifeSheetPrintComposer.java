@@ -13,7 +13,6 @@ import com.malphasos.malphasos.equipment.domain.model.TechnicalSheet;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
-import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -86,7 +85,7 @@ public final class LifeSheetPrintComposer {
                         oRaya(tecnica.tipoEquipo()),
                         oRaya(tecnica.marca()) + " · " + oRaya(tecnica.modelo()),
                         oRaya(id.serie()),
-                        oRaya(id.numeroInventario()) + " · " + oRaya(id.codigoInterno()),
+                        oRaya(id.numeroInventario()),
                         oRaya(tecnica.registroInvima()),
                         ficha.riesgo() == null ? SIN_DATO : riesgo(ficha.riesgo()),
                         oRaya(id.areaServicio())),
@@ -99,10 +98,11 @@ public final class LifeSheetPrintComposer {
                         lista(id.correosCliente())),
                 oRaya(tecnica.definicionTecnica()),
                 id.foto(),
-                "Fabricante " + oRaya(hoja.fabricante().nombre()) + " · " + oRaya(hoja.fabricante().pais())
-                        + " · Proveedor " + oRaya(id.proveedor())
-                        + " · Compra " + fecha(id.fechaCompra())
-                        + " · Valor " + pesos(id.valorCompra()),
+                new LifeSheetPrint.Compra(
+                        oRaya(hoja.fabricante().nombre()),
+                        oRaya(hoja.fabricante().pais()),
+                        oRaya(id.proveedor()),
+                        fecha(id.fechaCompra())),
                 new LifeSheetPrint.Caracteristicas(
                         oRaya(tecnica.tecnologiaPredominante()),
                         oRaya(tecnica.uso()),
@@ -204,17 +204,6 @@ public final class LifeSheetPrintComposer {
         return fecha == null ? SIN_DATO : FECHA_CORTA.format(fecha);
     }
 
-    /** El valor de compra en pesos y sin decimales, que es como se escribe en una hoja de vida. */
-    static String pesos(Long valor) {
-        if (valor == null) {
-            return SIN_DATO;
-        }
-        NumberFormat formato = NumberFormat.getCurrencyInstance(COLOMBIA);
-        // El valor es un entero: basta con no exigir los dos decimales que el peso trae por defecto.
-        formato.setMinimumFractionDigits(0);
-
-        return formato.format(valor);
-    }
 
     /** «0,1»: como se escriben los decimales en Colombia, sin ceros de sobra. */
     static String numero(BigDecimal valor) {

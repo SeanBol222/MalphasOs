@@ -24,7 +24,7 @@ public record LifeSheetPrint(
         String definicion,
         /** La foto del equipo como {@code data:} URI (V58), o nula: el recuadro sale vacío. */
         String foto,
-        String notaDeCompra,
+        Compra compra,
         Caracteristicas caracteristicas,
         List<Paso> protocolo,
         List<String> cuidado,
@@ -48,7 +48,7 @@ public record LifeSheetPrint(
 
     /** Del equipo: el riesgo va al lado del registro INVIMA, y el área abajo, a todo el ancho (2026-12-05). */
     public record Identificacion(
-            String tipo, String marcaYModelo, String serie, String placaYUuid, String invima, String riesgo,
+            String tipo, String marcaYModelo, String serie, String placa, String invima, String riesgo,
             String area) {
     }
 
@@ -61,6 +61,13 @@ public record LifeSheetPrint(
      * Voltaje con corriente y potencia con frecuencia, de dos en dos, y el rango y la resolución del modelo (V67)
      * (2026-12-05, pedido por el usuario).
      */
+    /**
+     * Origen y compra del equipo, bajo la definición y uso (2026-12-06, pedido por el usuario): cada dato con su
+     * etiqueta, en lugar de una línea corrida. El valor de compra no sale en la hoja impresa.
+     */
+    public record Compra(String fabricante, String paisDeOrigen, String proveedor, String fechaDeCompra) {
+    }
+
     public record Caracteristicas(
             String tecnologia, String uso, String alimentacion, String voltajeYCorriente,
             String potenciaYFrecuencia, String rango, String resolucion, String especificas) {

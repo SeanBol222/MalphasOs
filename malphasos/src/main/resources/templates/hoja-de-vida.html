@@ -368,8 +368,8 @@
         line-height: 1.5;
       }
 
-      .hv-que-es .hv-nota {
-        margin-top: 8px;
+      .hv-compra {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
       }
 
       /* El recuadro de la foto: vacío hasta el 2026-11-08 (V58), y vacío todavía en un equipo sin ella. La
@@ -558,39 +558,43 @@
         border-bottom: 1px solid #d7d3d3;
       }
 
+      /* La raya de arriba del primero, justo bajo el último servicio (2026-12-06, pedido por el usuario): sin
+         ella, el primer renglón en blanco se leía como un hueco de 44 px antes de la primera línea. */
+      .hv-fila + .hv-en-blanco td {
+        border-top: 1px solid #d7d3d3;
+      }
+
+      /*
+        El cierre en una sola línea, como un pie (2026-12-06, pedido por el usuario): sin las firmas de «Elaboró» y
+        «Recibió», la empresa del servicio técnico tras una raya. Justo tras el historial: el servidor mide el PDF
+        y llena con líneas en blanco lo que falta hasta el pie, con una página o con varias (2026-11-21). Y nunca
+        partido entre dos páginas.
+      */
       .hv-cierre {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 16px;
-        /* Justo tras el historial: el servidor mide el PDF y llena con líneas en blanco lo que falta
-           hasta el pie, con una página o con varias (2026-11-21). Y nunca partido entre dos páginas. */
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 4px 14px;
         margin-top: 8px;
+        padding-top: 10px;
+        border-top: 2px solid #201e1d;
+        font-size: 12px;
+        font-style: normal;
+        color: #403d3c;
         break-inside: avoid;
       }
 
-      .hv-empresa {
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
+      .hv-cierre strong {
         font-size: 13px;
-        font-style: normal;
-        line-height: 1.4;
+        color: #201e1d;
       }
 
-      .hv-firmas {
-        display: flex;
-        flex-direction: column;
-        justify-content: flex-end;
-        gap: 18px;
-        font-size: 12px;
-        color: #605d5d;
-      }
-
-      .hv-linea {
-        display: block;
-        height: 36px;
-        margin-bottom: 4px;
-        border-bottom: 1px solid #201e1d;
+      .hv-cierre__rotulo {
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 1.5px;
+        text-transform: uppercase;
+        color: #ae1800;
       }
     </style>
   </head>
@@ -666,7 +670,8 @@
           <!--
             El cliente a la izquierda y el equipo a la derecha (2026-12-05, pedido por el usuario): el riesgo al
             lado del registro INVIMA y el área abajo, a todo el ancho y un poco más grande, que es lo que se busca
-            para encontrar el equipo.
+            para encontrar el equipo. Sin el UUID junto a la placa y con «Tipo de riesgo» (2026-12-06, pedido por
+            el usuario): el UUID ya está en el estado y al final del número de la hoja de vida.
           -->
           <section class="hv-tarjeta">
             <h2>Identificación del equipo</h2>
@@ -674,9 +679,9 @@
               <div><dt>Tipo</dt><dd th:text="${hoja.identificacion.tipo}">—</dd></div>
               <div><dt>Marca · Modelo</dt><dd th:text="${hoja.identificacion.marcaYModelo}">—</dd></div>
               <div><dt>Serie</dt><dd th:text="${hoja.identificacion.serie}">—</dd></div>
-              <div><dt>Placa · UUID</dt><dd th:text="${hoja.identificacion.placaYUuid}">—</dd></div>
+              <div><dt>Placa</dt><dd th:text="${hoja.identificacion.placa}">—</dd></div>
               <div><dt>Registro INVIMA</dt><dd th:text="${hoja.identificacion.invima}">—</dd></div>
-              <div><dt>Riesgo</dt><dd class="hv-rojo" th:text="${hoja.identificacion.riesgo}">—</dd></div>
+              <div><dt>Tipo de riesgo</dt><dd class="hv-rojo" th:text="${hoja.identificacion.riesgo}">—</dd></div>
               <div class="hv-ancho hv-area"><dt>Área</dt><dd th:text="${hoja.identificacion.area}">—</dd></div>
             </dl>
           </section>
@@ -688,7 +693,14 @@
           <div>
             <h2>Definición y uso</h2>
             <p th:text="${hoja.definicion}">—</p>
-            <p class="hv-nota" th:text="${hoja.notaDeCompra}">Fabricante</p>
+            <!-- Origen y compra, cada dato con su etiqueta (2026-12-06, pedido por el usuario). -->
+            <h2 class="hv-subtitulo">Origen y compra del equipo</h2>
+            <dl class="hv-datos hv-compra">
+              <div><dt>Fabricante</dt><dd th:text="${hoja.compra.fabricante}">—</dd></div>
+              <div><dt>País de origen</dt><dd th:text="${hoja.compra.paisDeOrigen}">—</dd></div>
+              <div><dt>Proveedor</dt><dd th:text="${hoja.compra.proveedor}">—</dd></div>
+              <div><dt>Fecha de compra</dt><dd th:text="${hoja.compra.fechaDeCompra}">—</dd></div>
+            </dl>
           </div>
         </section>
 
@@ -815,21 +827,13 @@
                 </table>
               </section>
 
-              <div class="hv-cierre" th:style="${estiloDelCierre}">
-                <section class="hv-tarjeta">
-                  <h2>Servicio técnico</h2>
-                  <address class="hv-empresa">
-                    <strong th:text="${hoja.empresa.nombre}">Empresa</strong>
-                    <span th:if="${!hoja.empresa.direccion.isEmpty()}" th:text="${hoja.empresa.direccion}">Dirección</span>
-                    <span th:if="${!hoja.empresa.telefonos.isEmpty()}" th:text="${hoja.empresa.telefonos}">Teléfonos</span>
-                    <span th:if="${!hoja.empresa.correo.isEmpty()}" th:text="${hoja.empresa.correo}">Correo</span>
-                  </address>
-                </section>
-                <section class="hv-firmas">
-                  <div><span class="hv-linea"></span><th:block th:text="'Elaboró · ' + ${hoja.empresa.nombre}">Elaboró</th:block></div>
-                  <div><span class="hv-linea"></span>Recibió · Profesional responsable</div>
-                </section>
-              </div>
+              <address class="hv-cierre" th:style="${estiloDelCierre}">
+                <span class="hv-cierre__rotulo">Servicio técnico</span>
+                <strong th:text="${hoja.empresa.nombre}">Empresa</strong>
+                <span th:if="${!hoja.empresa.direccion.isEmpty()}" th:text="${hoja.empresa.direccion}">Dirección</span>
+                <span th:if="${!hoja.empresa.telefonos.isEmpty()}" th:text="${hoja.empresa.telefonos}">Teléfonos</span>
+                <span th:if="${!hoja.empresa.correo.isEmpty()}" th:text="${hoja.empresa.correo}">Correo</span>
+              </address>
             </div>
             </td>
           </tr>

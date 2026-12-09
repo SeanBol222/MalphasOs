@@ -105,14 +105,20 @@ class LifeSheetHtmlRendererTest {
         assertThat(tarjetas).extracting(tarjeta -> tarjeta.selectFirst("h2").text())
                 .containsExactly("Cliente", "Identificación del equipo");
         assertThat(pares(tarjetas.get(1).selectFirst("dl"))).containsExactly(
-                "Tipo: Báscula", "Marca · Modelo: Kern · MS-200", "Serie: SN-1", "Placa · UUID: — · INT-7",
-                "Registro INVIMA: INVIMA 2020DM-0001", "Riesgo: Clase IIa", "Área: Urgencias");
+                "Tipo: Báscula", "Marca · Modelo: Kern · MS-200", "Serie: SN-1", "Placa: —",
+                "Registro INVIMA: INVIMA 2020DM-0001", "Tipo de riesgo: Clase IIa", "Área: Urgencias");
         Element area = tarjetas.get(1).select("dl > div").last();
         assertThat(area.classNames()).contains("hv-ancho", "hv-area");
         assertThat(pares(primera.selectFirst(".hv-rejilla"))).containsExactly(
                 "Tecnología: Electrónica", "Uso: Clínico", "Alimentación: Red eléctrica",
                 "Voltaje · Corriente: 110 V · 0,1 A", "Potencia · Frecuencia: 20 W · 60 Hz", "Rango: 0 a 200 kg",
                 "Resolución: 0,1 kg", "Específicas: —");
+        // Bajo la definición y uso, cada dato con su etiqueta y sin el valor (2026-12-06).
+        assertThat(primera.select(".hv-que-es h2").eachText())
+                .containsExactly("Definición y uso", "Origen y compra del equipo");
+        assertThat(pares(primera.selectFirst(".hv-que-es .hv-compra"))).containsExactly(
+                "Fabricante: Kern & Sohn", "País de origen: Alemania", "Proveedor: Proveedor Ejemplo",
+                "Fecha de compra: 05 mar 2024");
     }
 
     @Test
@@ -178,24 +184,36 @@ class LifeSheetHtmlRendererTest {
         assertThat(fila.select("td").get(0).text()).isEqualTo("04 oct 2026");
         assertThat(fila.selectFirst(".hv-resultado").hasClass("hv-rojo")).isTrue();
         assertThat(fila.selectFirst(".hv-marca").hasClass("hv-marca--OPERATIVO_CON_RESTRICCIONES")).isTrue();
-        assertThat(documento.select("tr.hv-en-blanco")).hasSize(6);
+        assertThat(documento.select("tr.hv-en-blanco")).hasSize(LifeSheetHtmlRenderer.FILAS_EN_BLANCO);
     }
 
     @Test
-    @DisplayName("lo que el cierre baja lo llenan renglones en blanco hasta las firmas, y el resto es margen (2026-11-21)")
+    @DisplayName("lo que el cierre baja lo llenan renglones en blanco hasta él, y el resto es margen (2026-11-21)")
     void renglonesHastaLasFirmas() {
         Document documento = Jsoup.parse(RENDERER.render(new UnaHojaDeVida().impresa(), 3 * 44 + 10));
 
-        assertThat(documento.select("tr.hv-en-blanco")).hasSize(6 + 3);
+        assertThat(documento.select("tr.hv-en-blanco")).hasSize(LifeSheetHtmlRenderer.FILAS_EN_BLANCO + 3);
         assertThat(documento.selectFirst(".hv-cierre").attr("style")).isEqualTo("margin-top: 18.00px");
     }
 
     @Test
-    @DisplayName("sin nada que bajar, seis renglones y el margen de la plantilla")
+    @DisplayName("el cierre es el servicio técnico en una línea, sin firmas (2026-12-06)")
+    void cierreSinFirmas() {
+        Document documento = Jsoup.parse(RENDERER.render(new UnaHojaDeVida().impresa(), 0));
+
+        Element cierre = documento.selectFirst(".hv-cierre");
+        assertThat(cierre.selectFirst(".hv-cierre__rotulo").text()).isEqualTo("Servicio técnico");
+        assertThat(cierre.children().eachText()).hasSizeGreaterThan(1)
+                .allSatisfy(dato -> assertThat(dato).isNotBlank());
+        assertThat(documento.text()).doesNotContain("Elaboró", "Recibió", "Profesional responsable");
+    }
+
+    @Test
+    @DisplayName("sin nada que bajar, un renglón —eran seis hasta el 2026-12-06— y el margen de la plantilla")
     void sinBajar() {
         Document documento = Jsoup.parse(RENDERER.render(new UnaHojaDeVida().impresa(), 0));
 
-        assertThat(documento.select("tr.hv-en-blanco")).hasSize(6);
+        assertThat(documento.select("tr.hv-en-blanco")).hasSize(1);
         assertThat(documento.selectFirst(".hv-cierre").hasAttr("style")).isFalse();
     }
 
