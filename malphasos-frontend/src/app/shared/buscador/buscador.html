@@ -1,4 +1,11 @@
-<label class="block font-semibold" [attr.for]="campo()">
+<label
+  [class]="
+    rotulo()
+      ? 'mb-0.5 block text-xs font-bold tracking-[0.08em] text-neutral-700 uppercase'
+      : 'block font-semibold'
+  "
+  [attr.for]="campo()"
+>
   {{ etiqueta() }}
   @if (!opcional()) {
     <!-- El asterisco es una convencion visual: quien no ve la pantalla se entera por aria-required. -->
@@ -14,7 +21,8 @@
 <div class="relative">
   <input
     [id]="campo()"
-    class="campo mt-1 min-h-tactil w-full"
+    class="campo min-h-tactil w-full"
+    [class.mt-1]="!rotulo()"
     type="text"
     role="combobox"
     autocomplete="off"
@@ -27,6 +35,7 @@
     [attr.aria-required]="opcional() ? null : 'true'"
     [attr.aria-invalid]="sinCoincidencias() ? 'true' : null"
     [attr.aria-describedby]="sinCoincidencias() ? campo() + '-aviso' : null"
+    [attr.placeholder]="marcador() || null"
     [value]="texto()"
     [disabled]="desactivado()"
     (input)="escribir($event)"
@@ -64,8 +73,11 @@
   <p class="mt-1 font-semibold text-accent-700" [id]="campo() + '-aviso'">
     No hay ninguna opción con ese nombre. Revise cómo se escribe.
   </p>
-} @else if (abierto() && sinHistorial()) {
-  <!-- La primera vez no hay nada que sugerir, y un desplegable vacio sin explicacion parece roto. -->
+} @else if (abierto() && sinHistorial() && !rotulo()) {
+  <!--
+    La primera vez no hay nada que sugerir, y un desplegable vacio sin explicacion parece roto. En un
+    filtro del listado no se dice (2026-12-06, pedido por el usuario): el texto de fondo ya lo explica.
+  -->
   <p class="mt-1 text-neutral-700">Escriba para buscar; después se ofrecerá lo ya usado.</p>
 } @else if (!opciones().length && avisoSinCatalogo()) {
   <p class="mt-1 text-neutral-700">{{ avisoSinCatalogo() }}</p>

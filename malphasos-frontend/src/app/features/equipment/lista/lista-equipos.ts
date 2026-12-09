@@ -6,6 +6,7 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, map } from 'rxjs';
 import { ClienteApi } from '../../client/cliente-api';
+import { Buscador, Opcion, opcionesDe } from '../../../shared/buscador/buscador';
 import { CatalogoApi } from '../catalogo-api';
 import { EquipoApi } from '../equipo-api';
 import { Sesion } from '../../../core/auth/sesion';
@@ -53,7 +54,14 @@ export const ESPERA_DEL_BUSCADOR_MS = 300;
  */
 @Component({
   selector: 'app-lista-equipos',
-  imports: [RouterLink, ReactiveFormsModule, AlLlegar, NgTemplateOutlet, VentanaRegistrarEquipo],
+  imports: [
+    RouterLink,
+    ReactiveFormsModule,
+    AlLlegar,
+    NgTemplateOutlet,
+    VentanaRegistrarEquipo,
+    Buscador,
+  ],
   templateUrl: './lista-equipos.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -143,18 +151,18 @@ export class ListaEquipos {
 
   /**
    * Los clientes y los tipos de los filtros en orden alfabético, sin distinguir tildes ni mayúsculas
-   * (2026-12-03, pedido por el usuario): el API los da en el orden en que se crearon.
+   * (2026-12-03, pedido por el usuario): el API los da en el orden en que se crearon. Desde el
+   * 2026-12-06 son las opciones de un buscador y no de un desplegable, y el orden es el de sus
+   * sugerencias al escribir.
    */
-  protected readonly clientesOrdenados = computed(() =>
-    [...(this.clientes.data() ?? [])].sort((a, b) =>
-      (a.razonSocial ?? '').localeCompare(b.razonSocial ?? '', 'es', { sensitivity: 'base' }),
+  protected readonly opcionesDeCliente = computed(() =>
+    ordenadas(
+      (this.clientes.data() ?? [])
+        .filter((c) => !!c.id && !!c.razonSocial)
+        .map((c) => ({ id: c.id!, etiqueta: c.razonSocial! })),
     ),
   );
-  protected readonly tiposOrdenados = computed(() =>
-    [...(this.tipos.data() ?? [])].sort((a, b) =>
-      (a.nombre ?? '').localeCompare(b.nombre ?? '', 'es', { sensitivity: 'base' }),
-    ),
-  );
+  protected readonly opcionesDeTipo = computed(() => ordenadas(opcionesDe(this.tipos.data())));
 
   protected readonly puedeRegistrar = computed(() => this.sesion.puede('equipment.assign'));
 
@@ -275,6 +283,13 @@ export class ListaEquipos {
     this.estado.set(null);
     this.dadosDeBaja.set(false);
   }
+}
+
+/** Por nombre, sin distinguir tildes ni mayúsculas. */
+function ordenadas(opciones: readonly Opcion[]): readonly Opcion[] {
+  return [...opciones].sort((a, b) =>
+    a.etiqueta.localeCompare(b.etiqueta, 'es', { sensitivity: 'base' }),
+  );
 }
 
 /** Como se pinta el resultado: peso tipografico y un cuadro, del mas leve al mas grave. */

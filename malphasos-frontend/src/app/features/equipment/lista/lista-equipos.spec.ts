@@ -5,6 +5,7 @@ import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, responderA } from '../../../../testing/pantalla';
 import { ID_TIPO, TIPOS, URL_TIPOS } from '../../../../testing/catalogo';
+import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
 import { ESPERA_DEL_BUSCADOR_MS, ListaEquipos, TAMANO_DE_PAGINA } from './lista-equipos';
 
 const API = 'http://localhost:8081/v1/api';
@@ -82,6 +83,10 @@ const pagina = (filas: object[] = FILAS, total = filas.length, numero = 0) => ({
 describe('Listado de equipos', () => {
   let fixture: ComponentFixture<ListaEquipos>;
   let http: HttpTestingController;
+  let desinstalarAlmacenamiento: () => void;
+
+  // El historial de cliente y tipo vive en localStorage, que el corredor no tiene.
+  beforeEach(() => (desinstalarAlmacenamiento = instalarAlmacenamiento()));
 
   function montar(
     autoridades: readonly string[] = ['equipment.read', 'equipment.assign', 'client.read'],
@@ -98,9 +103,13 @@ describe('Listado de equipos', () => {
   }
 
   afterEach(() => {
-    // Los recuentos de los recuadros que nadie respondió: no son lo que se prueba aquí.
-    http.match(delRecuento).forEach((peticion) => peticion.flush(pagina([], 0)));
-    http.verify();
+    try {
+      // Los recuentos de los recuadros que nadie respondió: no son lo que se prueba aquí.
+      http.match(delRecuento).forEach((peticion) => peticion.flush(pagina([], 0)));
+      http.verify();
+    } finally {
+      desinstalarAlmacenamiento();
+    }
   });
 
   const raiz = () => fixture.nativeElement as HTMLElement;
@@ -150,12 +159,24 @@ describe('Listado de equipos', () => {
     return parametros;
   }
 
-  async function elegir(id: string, valor: string): Promise<void> {
-    const select = raiz().querySelector<HTMLSelectElement>(`#${id}`)!;
-    select.value = valor;
-    select.dispatchEvent(new Event('change'));
+  /** Escribe en el buscador del filtro y elige la primera sugerencia, como con el ratón. */
+  async function elegir(id: string, escrito: string): Promise<void> {
+    await escribirEn(id, escrito);
+    sugerencias(id)[0].dispatchEvent(new MouseEvent('mousedown'));
     await asentar(fixture);
   }
+
+  async function escribirEn(id: string, escrito: string): Promise<void> {
+    const campo = raiz().querySelector<HTMLInputElement>(`#${id}`)!;
+    campo.value = escrito;
+    campo.dispatchEvent(new Event('input'));
+    await asentar(fixture);
+  }
+
+  const sugerencias = (id: string) => [
+    ...raiz().querySelectorAll<HTMLLIElement>(`#${id}-lista [role="option"]`),
+  ];
+  const textosDe = (id: string) => sugerencias(id).map((o) => o.textContent?.trim());
 
   async function pulsar(etiqueta: string): Promise<void> {
     boton(etiqueta).click();
@@ -270,10 +291,10 @@ describe('Listado de equipos', () => {
     it('el cliente y el tipo se mandan por su identificador', async () => {
       await abrir();
 
-      await elegir('filtroCliente', 'c2');
+      await elegir('filtroCliente', 'san rafael');
       expect((await responderResumen())['idCliente']).toBe('c2');
 
-      await elegir('filtroTipo', ID_TIPO);
+      await elegir('filtroTipo', 'tensio');
       const parametros = await responderResumen();
       expect(parametros['idCliente']).toBe('c2');
       expect(parametros['idTipoEquipo']).toBe(ID_TIPO);
@@ -317,11 +338,9 @@ describe('Listado de equipos', () => {
       ]);
       await responderA(fixture, http, URL_TIPOS, TIPOS);
 
-      const opciones = [...raiz().querySelectorAll<HTMLOptionElement>('#filtroCliente option')].map(
-        (o) => o.textContent?.trim(),
-      );
-      expect(opciones).toEqual([
-        'Todos los clientes',
+      // Todos llevan una «e»: escribirla los ofrece a los cuatro, en orden.
+      await escribirEn('filtroCliente', 'e');
+      expect(textosDe('filtroCliente')).toEqual([
         'Árbol de la Vida IPS',
         'clínica Modelia',
         'Hospital Central',
@@ -337,19 +356,45 @@ describe('Listado de equipos', () => {
         { ...TIPOS[0], id: 't1', nombre: 'Termómetro' },
         { ...TIPOS[0], id: 't2', nombre: 'autoclave' },
         { ...TIPOS[0], id: 't3', nombre: 'Electrocardiógrafo' },
-        { ...TIPOS[0], id: 't4', nombre: 'Báscula' },
+        { ...TIPOS[0], id: 't4', nombre: 'Báscula de piso' },
       ]);
 
-      const opciones = [...raiz().querySelectorAll<HTMLOptionElement>('#filtroTipo option')].map(
-        (o) => o.textContent?.trim(),
-      );
-      expect(opciones).toEqual([
-        'Todos los tipos',
+      await escribirEn('filtroTipo', 'e');
+      expect(textosDe('filtroTipo')).toEqual([
         'autoclave',
-        'Báscula',
+        'Báscula de piso',
         'Electrocardiógrafo',
         'Termómetro',
       ]);
+    });
+
+    it('cliente y tipo son buscadores: solo valen opciones existentes y recuerdan lo elegido (2026-12-06)', async () => {
+      await abrir();
+
+      // Sin historial no se explica nada: el texto de fondo ya dice qué es vacío.
+      raiz().querySelector<HTMLInputElement>('#filtroTipo')!.dispatchEvent(new Event('focus'));
+      await asentar(fixture);
+      expect(texto()).not.toContain('Escriba para buscar');
+
+      // Un texto que no es ningún cliente no filtra: no se pide nada con él.
+      await escribirEn('filtroCliente', 'Wakanda');
+      expect(texto()).toContain('No hay ninguna opción con ese nombre');
+      http.expectNone(delResumen);
+
+      await elegir('filtroCliente', 'norte');
+      expect((await responderResumen())['idCliente']).toBe('c1');
+
+      // Vaciar el campo es «todos los clientes».
+      await escribirEn('filtroCliente', '');
+      expect((await responderResumen())['idCliente']).toBeUndefined();
+
+      // Sin escribir nada, ofrece el último elegido.
+      raiz().querySelector<HTMLInputElement>('#filtroCliente')!.dispatchEvent(new Event('focus'));
+      await asentar(fixture);
+      expect(textosDe('filtroCliente')).toEqual(['Clínica del Norte']);
+      expect(raiz().querySelector('#filtroCliente')!.getAttribute('placeholder')).toBe(
+        'Todos los clientes',
+      );
     });
 
     it('sin client.read no ofrece el filtro de cliente ni pide la lista de clientes', async () => {
@@ -457,7 +502,9 @@ describe('Listado de equipos', () => {
       expect(numero('OPERATIVO')).toBe('Operativos 280');
       expect(numero('OPERATIVO_CON_RESTRICCIONES')).toBe('Con restricciones 9');
       expect(numero('FUERA_DE_SERVICIO')).toBe('Fuera de servicio 4');
-      expect(raiz().querySelector('[data-estado="TODOS"]')!.getAttribute('aria-pressed')).toBe('true');
+      expect(raiz().querySelector('[data-estado="TODOS"]')!.getAttribute('aria-pressed')).toBe(
+        'true',
+      );
     });
 
     it('solo al filtrar por estado pide «Todos» aparte, sin el resultado', async () => {
@@ -492,7 +539,7 @@ describe('Listado de equipos', () => {
 
     it('lo puesto sale en fichas, cuenta en el botón y la equis de una ficha quita solo ese filtro', async () => {
       await abrir();
-      await elegir('filtroCliente', 'c2');
+      await elegir('filtroCliente', 'san rafael');
       await responderResumen();
       await tocar('[data-de-baja]');
       await responderResumen();

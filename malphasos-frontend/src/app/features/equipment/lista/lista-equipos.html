@@ -38,7 +38,7 @@
   Un recuadro por estado, que dice cuántos hay y filtra al pulsarlo (2026-12-06). En el escritorio, una franja
   de cuatro; en un teléfono, una fila que se desliza de lado hasta los bordes de la pantalla.
 -->
-<div class="mt-3 overflow-x-auto max-md:-mx-2 max-md:snap-x max-md:snap-mandatory max-md:px-2">
+<div class="mt-3 overflow-x-auto max-md:-mx-2 max-md:snap-x max-md:snap-mandatory max-md:pl-2">
   <div
     class="border border-neutral-300 bg-white max-md:inline-flex md:grid md:grid-cols-4"
     role="group"
@@ -47,7 +47,7 @@
     @for (recuadro of recuadros(); track recuadro.etiqueta; let primero = $first) {
       <button
         type="button"
-        class="px-2 py-1.5 text-left max-md:w-[8.25rem] max-md:shrink-0 max-md:snap-start"
+        class="px-2 py-1.5 text-left max-md:w-[11rem] max-md:shrink-0 max-md:snap-start"
         [class.border-l]="!primero"
         [class.border-neutral-200]="!primero"
         [class]="estado() === recuadro.estado ? 'bg-ink text-paper' : 'bg-white'"
@@ -145,53 +145,56 @@
     <div
       class="flex flex-col gap-2 border border-t-[3px] border-neutral-300 border-t-ink bg-white p-2"
     >
-      <div class="flex flex-wrap gap-1.5 max-md:flex-col">
+      <!--
+        En un teléfono, una columna de rejilla y no de flex (2026-12-06, pedido por el usuario): en una columna
+        flex la base de cada campo —12rem, pensada para el ancho— se volvía su alto, y dejaba huecos enormes.
+      -->
+      <div class="flex flex-wrap gap-1.5 max-md:grid max-md:grid-cols-1">
         @if (puedeFiltrarPorCliente()) {
-          <div class="flex min-w-0 flex-[1_1_12rem] flex-col gap-0.5">
-            <label
-              class="text-xs font-bold tracking-[0.08em] text-neutral-700 uppercase"
-              for="filtroCliente"
-              >Cliente</label
-            >
-            <select
-              id="filtroCliente"
-              class="campo min-h-tactil w-full font-semibold"
+          <!--
+            Cliente y tipo predicen al escribir y solo dejan elegir uno que exista; sin escribir nada,
+            ofrecen los últimos elegidos, con el mismo historial que la orden y el catálogo
+            (2026-12-06, pedido por el usuario). Vacío es «todos».
+          -->
+          <div class="min-w-0 flex-[1_1_12rem]">
+            <app-buscador
               [formControl]="cliente"
-            >
-              <option value="">Todos los clientes</option>
-              @for (opcion of clientesOrdenados(); track opcion.id) {
-                <option [value]="opcion.id">{{ opcion.razonSocial }}</option>
-              }
-            </select>
+              campo="filtroCliente"
+              etiqueta="Cliente"
+              historial="cliente"
+              marcador="Todos los clientes"
+              [opcional]="true"
+              [rotulo]="true"
+              [opciones]="opcionesDeCliente()"
+            />
           </div>
         }
 
-        <div class="flex min-w-0 flex-[1_1_12rem] flex-col gap-0.5">
-          <label
-            class="text-xs font-bold tracking-[0.08em] text-neutral-700 uppercase"
-            for="filtroTipo"
-            >Tipo de equipo</label
-          >
-          <select
-            id="filtroTipo"
-            class="campo min-h-tactil w-full font-semibold"
+        <div class="min-w-0 flex-[1_1_12rem]">
+          <app-buscador
             [formControl]="tipo"
-          >
-            <option value="">Todos los tipos</option>
-            @for (opcion of tiposOrdenados(); track opcion.id) {
-              <option [value]="opcion.id">{{ opcion.nombre }}</option>
-            }
-          </select>
+            campo="filtroTipo"
+            etiqueta="Tipo de equipo"
+            historial="tipoDeEquipo"
+            marcador="Todos los tipos"
+            [opcional]="true"
+            [rotulo]="true"
+            [opciones]="opcionesDeTipo()"
+          />
         </div>
 
         <div class="flex min-w-0 flex-[1_1_14rem] flex-col gap-0.5">
           <span class="text-xs font-bold tracking-[0.08em] text-neutral-700 uppercase"
             >Equipos</span
           >
-          <div class="grid grid-cols-2 border border-ink" role="group" aria-label="Qué equipos ver">
+          <!--
+            El borde va en cada botón y no en el grupo (2026-12-06, pedido por el usuario): en el grupo
+            sumaba 2 px a los 44 del botón, y el par quedaba más alto y descentrado de los dos cuadros.
+          -->
+          <div class="grid grid-cols-2" role="group" aria-label="Qué equipos ver">
             <button
               type="button"
-              class="min-h-tactil"
+              class="min-h-tactil border border-ink"
               [class]="!dadosDeBaja() ? 'bg-ink font-bold text-white' : 'bg-white font-semibold'"
               [attr.aria-pressed]="!dadosDeBaja()"
               data-activos
@@ -201,7 +204,7 @@
             </button>
             <button
               type="button"
-              class="min-h-tactil border-l border-ink"
+              class="min-h-tactil border border-l-0 border-ink"
               [class]="dadosDeBaja() ? 'bg-ink font-bold text-white' : 'bg-white font-semibold'"
               [attr.aria-pressed]="dadosDeBaja()"
               data-de-baja
