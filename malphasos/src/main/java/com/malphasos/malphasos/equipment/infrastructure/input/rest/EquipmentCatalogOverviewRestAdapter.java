@@ -16,6 +16,7 @@ import com.malphasos.malphasos.equipment.infrastructure.input.model.response.Equ
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -48,10 +49,19 @@ public class EquipmentCatalogOverviewRestAdapter {
             @Parameter(description = "Texto a buscar") @RequestParam(required = false) String q,
             @Parameter(description = "asc, de la A a la Z, o desc") @RequestParam(defaultValue = "asc") String orden,
             @RequestParam(defaultValue = "0") int pagina,
-            @RequestParam(defaultValue = "" + EquipmentTypeOverviewQuery.TAMANO_POR_DEFECTO) int tamano) {
+            @RequestParam(defaultValue = "" + EquipmentTypeOverviewQuery.TAMANO_POR_DEFECTO) int tamano,
+            @Parameter(description = "Solo los de esta tecnologia predominante")
+            @RequestParam(required = false) String tecnologia,
+            @Parameter(description = "true, solo los que tienen alguna verificacion; false, los que no")
+            @RequestParam(required = false) Boolean conVerificacion,
+            @Parameter(description = "true, solo los que tienen protocolo; false, los que no")
+            @RequestParam(required = false) Boolean conProtocolo,
+            @Parameter(description = "true, solo los retirados; false, solo los activos; sin el, los dos")
+            @RequestParam(required = false) Boolean retirados) {
 
         EquipmentTypeOverview listado = equipmentCatalogOverviewServicePort.listTypes(
-                new EquipmentTypeOverviewQuery(q, "desc".equalsIgnoreCase(orden), pagina, tamano));
+                new EquipmentTypeOverviewQuery(q, "desc".equalsIgnoreCase(orden), tecnologia, conVerificacion,
+                        conProtocolo, retirados, pagina, tamano));
 
         return new EquipmentTypeOverviewResponse(
                 listado.filas().stream()
@@ -72,10 +82,15 @@ public class EquipmentCatalogOverviewRestAdapter {
             @Parameter(description = "Texto a buscar") @RequestParam(required = false) String q,
             @Parameter(description = "asc, de la A a la Z, o desc") @RequestParam(defaultValue = "asc") String orden,
             @RequestParam(defaultValue = "0") int pagina,
-            @RequestParam(defaultValue = "" + CatalogEquipmentOverviewQuery.TAMANO_POR_DEFECTO) int tamano) {
+            @RequestParam(defaultValue = "" + CatalogEquipmentOverviewQuery.TAMANO_POR_DEFECTO) int tamano,
+            @Parameter(description = "Solo los de este tipo") @RequestParam(required = false) UUID idTipo,
+            @Parameter(description = "Solo los de esta marca") @RequestParam(required = false) UUID idMarca,
+            @Parameter(description = "true, solo los retirados; false, solo los activos; sin el, los dos")
+            @RequestParam(required = false) Boolean retirados) {
 
         CatalogEquipmentOverview listado = equipmentCatalogOverviewServicePort.listEquipments(
-                new CatalogEquipmentOverviewQuery(q, "desc".equalsIgnoreCase(orden), pagina, tamano));
+                new CatalogEquipmentOverviewQuery(q, "desc".equalsIgnoreCase(orden), idTipo, idMarca, retirados,
+                        pagina, tamano));
 
         return new CatalogEquipmentOverviewResponse(
                 listado.filas().stream()
@@ -96,10 +111,18 @@ public class EquipmentCatalogOverviewRestAdapter {
             @Parameter(description = "Texto a buscar") @RequestParam(required = false) String q,
             @Parameter(description = "asc, de la A a la Z, o desc") @RequestParam(defaultValue = "asc") String orden,
             @RequestParam(defaultValue = "0") int pagina,
-            @RequestParam(defaultValue = "" + CatalogModelOverviewQuery.TAMANO_POR_DEFECTO) int tamano) {
+            @RequestParam(defaultValue = "" + CatalogModelOverviewQuery.TAMANO_POR_DEFECTO) int tamano,
+            @Parameter(description = "Solo los de este tipo") @RequestParam(required = false) UUID idTipo,
+            @Parameter(description = "Solo los de esta marca") @RequestParam(required = false) UUID idMarca,
+            @Parameter(description = "Solo los de este fabricante") @RequestParam(required = false) UUID idFabricante,
+            @Parameter(description = "true, solo los que tienen registro INVIMA; false, los que no")
+            @RequestParam(required = false) Boolean conInvima,
+            @Parameter(description = "true, solo los retirados; false, solo los activos; sin el, los dos")
+            @RequestParam(required = false) Boolean retirados) {
 
         CatalogModelOverview listado = equipmentCatalogOverviewServicePort.listModels(
-                new CatalogModelOverviewQuery(q, "desc".equalsIgnoreCase(orden), pagina, tamano));
+                new CatalogModelOverviewQuery(q, "desc".equalsIgnoreCase(orden), idTipo, idMarca, idFabricante,
+                        conInvima, retirados, pagina, tamano));
 
         return new CatalogModelOverviewResponse(
                 listado.filas().stream()

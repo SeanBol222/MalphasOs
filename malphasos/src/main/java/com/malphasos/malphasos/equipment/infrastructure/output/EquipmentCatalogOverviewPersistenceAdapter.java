@@ -115,8 +115,12 @@ public class EquipmentCatalogOverviewPersistenceAdapter implements EquipmentCata
                 JOIN tipo_equipo t ON t.k_id_tipo_equipo = e.k_id_tipo_equipo
                 JOIN marca m ON m.k_id_marca = e.k_id_marca
                 """;
-        String donde = palabras(consulta.texto(),
+        List<String> condiciones = palabras(consulta.texto(),
                 NORMALIZAR.formatted("concat_ws(' ', t.n_nombre_tipo_equipo, m.n_nombre_marca)"), parametros);
+        igual(condiciones, "e.k_id_tipo_equipo", "tipo", consulta.idTipo(), parametros);
+        igual(condiciones, "e.k_id_marca", "marca", consulta.idMarca(), parametros);
+        retirados(condiciones, "e", consulta.retirados());
+        String donde = donde(condiciones);
 
         Long total = jdbc.queryForObject("SELECT count(*) " + desde + donde, parametros, Long.class);
 
@@ -153,10 +157,16 @@ public class EquipmentCatalogOverviewPersistenceAdapter implements EquipmentCata
                 JOIN marca m ON m.k_id_marca = e.k_id_marca
                 JOIN fabricante f ON f.k_id_fabricante = mo.k_id_fabricante
                 """;
-        String donde = palabras(consulta.texto(), NORMALIZAR.formatted(
+        List<String> condiciones = palabras(consulta.texto(), NORMALIZAR.formatted(
                 "concat_ws(' ', mo.n_nombre_modelo, t.n_nombre_tipo_equipo, m.n_nombre_marca, "
                         + "f.n_nombre_fabricante, mo.n_invima)"),
                 parametros);
+        igual(condiciones, "e.k_id_tipo_equipo", "tipo", consulta.idTipo(), parametros);
+        igual(condiciones, "e.k_id_marca", "marca", consulta.idMarca(), parametros);
+        igual(condiciones, "mo.k_id_fabricante", "fabricante", consulta.idFabricante(), parametros);
+        si(condiciones, consulta.conInvima(), "(mo.n_invima IS NOT NULL AND btrim(mo.n_invima) <> '')");
+        retirados(condiciones, "mo", consulta.retirados());
+        String donde = donde(condiciones);
 
         Long total = jdbc.queryForObject("SELECT count(*) " + desde + donde, parametros, Long.class);
 
@@ -206,16 +216,57 @@ public class EquipmentCatalogOverviewPersistenceAdapter implements EquipmentCata
     }
 
     private static String donde(EquipmentTypeOverviewQuery consulta, MapSqlParameterSource parametros) {
-        return palabras(consulta.texto(), TEXTO, parametros);
+        List<String> condiciones = palabras(consulta.texto(), TEXTO, parametros);
+        if (consulta.tecnologia() != null) {
+            condiciones.add("t.t_tecnologia_predominante = :tecnologia");
+            parametros.addValue("tecnologia", consulta.tecnologia());
+        }
+        si(condiciones, consulta.conVerificacion(), """
+                EXISTS (SELECT 1 FROM verificacion_tipo_equipo v
+                        WHERE v.k_id_tipo_equipo = t.k_id_tipo_equipo AND v.b_estado_activo)""");
+        si(condiciones, consulta.conProtocolo(), """
+                EXISTS (SELECT 1 FROM protocolo_tipo_equipo a
+                        WHERE a.k_id_tipo_equipo = t.k_id_tipo_equipo AND a.b_estado_activo)""");
+        retirados(condiciones, "t", consulta.retirados());
+
+        return donde(condiciones);
+    }
+
+    /** Las condiciones unidas con AND, o nada si no hay ninguna. */
+    private static String donde(List<String> condiciones) {
+        return condiciones.isEmpty() ? "" : "WHERE " + String.join(" AND ", condiciones) + "\n";
+    }
+
+    /** La columna igual al valor, si hay valor (2026-12-06). */
+    private static void igual(
+            List<String> condiciones, String columna, String nombre, Object valor, MapSqlParameterSource parametros) {
+        if (valor != null) {
+            condiciones.add(columna + " = :" + nombre);
+            parametros.addValue(nombre, valor);
+        }
+    }
+
+    /** Que se cumpla —true— o que no —false— la condición dada; nulo no filtra (2026-12-06). */
+    private static void si(List<String> condiciones, Boolean cumple, String condicion) {
+        if (cumple != null) {
+            condiciones.add(cumple ? condicion : "NOT " + condicion);
+        }
+    }
+
+    /** Solo los retirados —true— o solo los activos —false— de la tabla con ese alias; nulo, los dos. */
+    private static void retirados(List<String> condiciones, String alias, Boolean retirados) {
+        if (retirados != null) {
+            condiciones.add((retirados ? "NOT " : "") + alias + ".b_estado_activo");
+        }
     }
 
     /** Cada palabra de lo buscado, sin tildes ni mayúsculas, tiene que estar en el texto dado. */
-    private static String palabras(String buscado, String texto, MapSqlParameterSource parametros) {
+    private static List<String> palabras(String buscado, String texto, MapSqlParameterSource parametros) {
+        List<String> condiciones = new ArrayList<>();
         if (buscado == null) {
-            return "";
+            return condiciones;
         }
 
-        List<String> condiciones = new ArrayList<>();
         List<String> palabras = Arrays.stream(sinTildes(buscado).split(" "))
                 .filter(palabra -> !palabra.isBlank())
                 .toList();
@@ -224,7 +275,7 @@ public class EquipmentCatalogOverviewPersistenceAdapter implements EquipmentCata
             parametros.addValue("palabra" + i, "%" + escaparLike(palabras.get(i)) + "%");
         }
 
-        return condiciones.isEmpty() ? "" : "WHERE " + String.join(" AND ", condiciones) + "\n";
+        return condiciones;
     }
 
     /** Sin tildes, en minúsculas y con los espacios de más colapsados, como el buscador de la pantalla. */

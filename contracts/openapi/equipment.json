@@ -3893,6 +3893,38 @@
             "format" : "int32",
             "type" : "integer"
           }
+        }, {
+          "description" : "Solo los de esta tecnologia predominante",
+          "in" : "query",
+          "name" : "tecnologia",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "true, solo los que tienen alguna verificacion; false, los que no",
+          "in" : "query",
+          "name" : "conVerificacion",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "description" : "true, solo los que tienen protocolo; false, los que no",
+          "in" : "query",
+          "name" : "conProtocolo",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "description" : "true, solo los retirados; false, solo los activos; sin el, los dos",
+          "in" : "query",
+          "name" : "retirados",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -4802,6 +4834,32 @@
             "default" : 15,
             "format" : "int32",
             "type" : "integer"
+          }
+        }, {
+          "description" : "Solo los de este tipo",
+          "in" : "query",
+          "name" : "idTipo",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Solo los de esta marca",
+          "in" : "query",
+          "name" : "idMarca",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "true, solo los retirados; false, solo los activos; sin el, los dos",
+          "in" : "query",
+          "name" : "retirados",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
           }
         } ],
         "responses" : {
@@ -5725,6 +5783,49 @@
             "default" : 15,
             "format" : "int32",
             "type" : "integer"
+          }
+        }, {
+          "description" : "Solo los de este tipo",
+          "in" : "query",
+          "name" : "idTipo",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Solo los de esta marca",
+          "in" : "query",
+          "name" : "idMarca",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Solo los de este fabricante",
+          "in" : "query",
+          "name" : "idFabricante",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "true, solo los que tienen registro INVIMA; false, los que no",
+          "in" : "query",
+          "name" : "conInvima",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "description" : "true, solo los retirados; false, solo los activos; sin el, los dos",
+          "in" : "query",
+          "name" : "retirados",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
           }
         } ],
         "responses" : {
