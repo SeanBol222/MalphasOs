@@ -27,9 +27,9 @@ public enum ClientErrorCatalog {
     // lo dice.
     CITY_NOT_FOUND("ERR_CLIENT_006", "City not found"),
     PERSON_NOT_FOUND("ERR_CLIENT_007", "Person not found"),
-    // Un conflicto y no datos invalidos: la sigla esta bien escrita, pero la tiene otro cliente.
-    ACRONYM_TAKEN("ERR_CLIENT_008", "Client acronym already in use"),
-    // V53: solo una persona SUPERVISOR supervisa a un cliente. Un conflicto, como el anterior. Era el
+    // ERR_CLIENT_008 era la sigla que ya tenia otro cliente, al corregirla a mano. Salio el 2026-12-09,
+    // cuando las siglas pasaron a recalcularse solas, y no se reusa.
+    // V53: solo una persona SUPERVISOR supervisa a un cliente. Un conflicto. Era el
     // codigo de la regla gemela de los encargados (V46), que salio con ellos.
     SUPERVISOR_PERSON_TYPE("ERR_CLIENT_011", "That person cannot supervise a client");
 

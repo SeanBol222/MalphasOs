@@ -21,7 +21,6 @@ import com.malphasos.malphasos.client.application.services.client.commands.Appoi
 import com.malphasos.malphasos.client.application.services.client.commands.RemoveSupervisorCommand;
 import com.malphasos.malphasos.client.domain.exception.SupervisorPersonTypeException;
 import com.malphasos.malphasos.client.domain.client.Client;
-import com.malphasos.malphasos.client.domain.exception.ClientAcronymTakenException;
 import com.malphasos.malphasos.client.domain.client.IdentificationType;
 import com.malphasos.malphasos.client.domain.exception.ClientNotFoundException;
 import com.malphasos.malphasos.client.domain.headquarter.Address;
@@ -82,27 +81,12 @@ class ClientRestAdapterTest {
     }
 
     @Test
-    @DisplayName("la sigla tiene su ruta, y una que ya tiene otro cliente responde 409 con su codigo")
-    void siglaOcupada() throws Exception {
-        UUID id = UUID.randomUUID();
-        when(clientServicePort.changeAcronym(any())).thenThrow(new ClientAcronymTakenException("CDN"));
-
-        mockMvc.perform(patch("/v1/api/clients/" + id + "/acronym")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"sigla\":\"cdn\"}"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("ERR_CLIENT_008"));
-    }
-
-    @Test
-    @DisplayName("una sigla con otro formato no llega al servicio")
-    void siglaMalFormada() throws Exception {
+    @DisplayName("las siglas ya no tienen ruta para escribirlas: se recalculan solas")
+    void siglasSinRuta() throws Exception {
         mockMvc.perform(patch("/v1/api/clients/" + UUID.randomUUID() + "/acronym")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"sigla\":\"2C\"}"))
-                .andExpect(status().isBadRequest());
-
-        verify(clientServicePort, never()).changeAcronym(any());
+                        .content("{\"sigla\":\"CDN\"}"))
+                .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(404, 405));
     }
 
     @Test

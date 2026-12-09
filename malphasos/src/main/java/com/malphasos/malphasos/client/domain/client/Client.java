@@ -45,7 +45,8 @@ public class Client extends AggregateRoot {
 
     /**
      * Encabeza el número de las hojas de vida: «HV-CDN-7A3E91» desde {@code V68}. Desde {@code V19}. Se genera de la razón
-     * social al crear el cliente y no la sigue después; ver {@link ClientAcronym}.
+     * social al crear el cliente y, desde el 2026-12-09, se recalcula cuando la razón social cambia;
+     * ver {@link ClientAcronym}.
      */
     private String sigla;
 
@@ -168,9 +169,10 @@ public class Client extends AggregateRoot {
     }
 
     /**
-     * Corrige la sigla. No hace nada si es la que ya tenía.
+     * Pone las siglas recalculadas. No hace nada si son las que ya tenía.
      *
-     * <p>Que no la tenga otro cliente lo comprueba el servicio. Las hojas de vida ya numeradas
+     * <p>Desde el 2026-12-09 nadie las escribe: el servicio las recalcula al cambiar la razón social y
+     * comprueba que no las tenga otro cliente. Las hojas de vida ya numeradas
      * conservan su número con la sigla vieja: decidido por el usuario el 2026-10-05, para que ningún
      * papel impreso deje de coincidir con el sistema.
      */

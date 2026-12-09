@@ -90,7 +90,31 @@ public final class ClientAcronym {
         return (base.length() > espacio ? base.substring(0, espacio) : base) + sufijo;
     }
 
-    /** Valida y normaliza una sigla escrita a mano. */
+    /**
+     * Si una sigla es la de esa base, con o sin desempate: «CDN» y «CDN2» vienen de «CDN»; «CDNX», no.
+     * Lo usa la edicion para no recalcular las siglas de un cliente cuya razon social nueva da la misma.
+     */
+    public static boolean vieneDe(String sigla, String base) {
+        if (sigla == null) {
+            return false;
+        }
+        if (sigla.equals(base)) {
+            return true;
+        }
+
+        // El numero del desempate son los digitos del final; se prueba cada corte, porque la base
+        // tambien puede acabar en digito.
+        for (int corte = sigla.length() - 1; corte > 0 && Character.isDigit(sigla.charAt(corte)); corte--) {
+            int numero = Integer.parseInt(sigla.substring(corte));
+            if (numero >= 2 && conDesempate(base, numero).equals(sigla)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Valida y normaliza una sigla. */
     public static String validar(String sigla) {
         String normalizada = sigla == null ? "" : sigla.trim().toUpperCase(Locale.ROOT);
 

@@ -80,29 +80,9 @@ export interface paths {
         head?: never;
         /**
          * Cambiar los datos de un cliente
-         * @description Los campos ausentes conservan su valor. El documento no se puede cambiar.
+         * @description Los campos ausentes conservan su valor. El documento no se puede cambiar. Si la razon social cambia, las siglas se recalculan: nadie las escribe.
          */
         patch: operations["updateClient"];
-        trace?: never;
-    };
-    "/v1/api/clients/{id}/acronym": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Corregir la sigla de un cliente
-         * @description La sigla se genera sola al crear el cliente; esta ruta es para corregirla. Las hojas de vida ya numeradas conservan su numero. 409 si la tiene otro cliente.
-         */
-        patch: operations["changeAcronym"];
         trace?: never;
     };
     "/v1/api/clients/{id}/emails": {
@@ -323,13 +303,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        ClientAcronymRequest: {
-            /**
-             * @description Encabeza el numero de las hojas de vida
-             * @example CDN
-             */
-            sigla: string;
-        };
         ClientCreateRequest: {
             /**
              * @description NIT o documento
@@ -1041,68 +1014,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ClientUpdateRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ClientResponse"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ClientErrorResponse"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ClientErrorResponse"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["GlobalErrorResponse"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["GlobalErrorResponse"];
-                };
-            };
-        };
-    };
-    changeAcronym: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClientAcronymRequest"];
             };
         };
         responses: {

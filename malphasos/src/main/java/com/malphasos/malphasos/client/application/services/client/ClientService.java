@@ -5,7 +5,6 @@ import com.malphasos.malphasos.client.application.ports.output.ClientPersistence
 import com.malphasos.malphasos.client.application.services.client.commands.AddClientEmailCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.AddClientPhoneCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.AppointSupervisorCommand;
-import com.malphasos.malphasos.client.application.services.client.commands.ChangeClientAcronymCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.CreateClientCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.DeactivateClientCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.RemoveClientEmailCommand;
@@ -14,7 +13,6 @@ import com.malphasos.malphasos.client.application.services.client.commands.Remov
 import com.malphasos.malphasos.client.application.services.client.commands.UpdateClientCommand;
 import com.malphasos.malphasos.client.domain.client.Client;
 import com.malphasos.malphasos.client.domain.client.ClientAcronym;
-import com.malphasos.malphasos.client.domain.exception.ClientAcronymTakenException;
 import com.malphasos.malphasos.client.domain.exception.ClientNotFoundException;
 import com.malphasos.malphasos.client.domain.exception.SupervisorPersonTypeException;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
@@ -88,20 +86,6 @@ public class ClientService implements ClientServicePort {
                 siglaLibre(base)));
     }
 
-    @Override
-    @Transactional
-    public Client changeAcronym(ChangeClientAcronymCommand command) {
-        String sigla = ClientAcronym.validar(command.sigla());
-        clientPersistencePort.lockAcronymAllocation();
-
-        return applyTo(command.id(), cliente -> {
-            if (!sigla.equals(cliente.getSigla()) && clientPersistencePort.existsBySigla(sigla)) {
-                throw new ClientAcronymTakenException(sigla);
-            }
-            cliente.changeAcronym(sigla);
-        });
-    }
-
     /** «CDN», y si esta ocupada «CDN2», «CDN3»... hasta encontrar una libre. */
     private String siglaLibre(String base) {
         int numero = 1;
@@ -115,7 +99,31 @@ public class ClientService implements ClientServicePort {
     @Override
     @Transactional
     public Client update(UpdateClientCommand command) {
-        return applyTo(command.id(), cliente -> cliente.update(command.razonSocial(), command.idPais()));
+        if (command.razonSocial() == null) {
+            return applyTo(command.id(), cliente -> cliente.update(null, command.idPais()));
+        }
+
+        // Las siglas se recalculan al cambiar la razon social, y nadie las escribe (2026-12-09, decidido
+        // por el usuario). El candado va antes de mirar cuales estan libres, como en el alta.
+        clientPersistencePort.lockAcronymAllocation();
+
+        return applyTo(command.id(), cliente -> {
+            String antes = cliente.getRazonSocial();
+            cliente.update(command.razonSocial(), command.idPais());
+
+            if (cliente.getRazonSocial().equals(antes)) {
+                // Solo cambio el pais, o nada: las siglas se quedan aunque no salgan de la razon
+                // social, como las corregidas a mano antes de esta regla.
+                return;
+            }
+
+            String base = ClientAcronym.base(cliente.getRazonSocial());
+            // Si la razon social nueva da la misma base, se quedan las que tiene, con su numero:
+            // corregir una tilde no pasa a un cliente de CDN2 a CDN.
+            if (!ClientAcronym.vieneDe(cliente.getSigla(), base)) {
+                cliente.changeAcronym(siglaLibre(base));
+            }
+        });
     }
 
     @Override

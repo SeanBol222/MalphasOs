@@ -42,6 +42,21 @@ class ClientAcronymTest {
     }
 
     @Test
+    @DisplayName("una sigla viene de su base con o sin desempate, y de ninguna otra")
+    void vieneDe() {
+        assertThat(ClientAcronym.vieneDe("CDN", "CDN")).isTrue();
+        assertThat(ClientAcronym.vieneDe("CDN2", "CDN")).isTrue();
+        assertThat(ClientAcronym.vieneDe("CDN12", "CDN")).isTrue();
+        assertThat(ClientAcronym.vieneDe("FHIS12", "FHISBN")).isTrue();
+        assertThat(ClientAcronym.vieneDe("C3D2", "C3D")).isTrue();
+        assertThat(ClientAcronym.vieneDe("CDNX", "CDN")).isFalse();
+        assertThat(ClientAcronym.vieneDe("CD2", "CDN")).isFalse();
+        assertThat(ClientAcronym.vieneDe("CDN1", "CDN")).isFalse();
+        assertThat(ClientAcronym.vieneDe("HCE", "CDN")).isFalse();
+        assertThat(ClientAcronym.vieneDe(null, "CDN")).isFalse();
+    }
+
+    @Test
     @DisplayName("una sigla escrita a mano se normaliza a mayusculas y se rechaza si no tiene el formato")
     void validar() {
         assertThat(ClientAcronym.validar(" cdn2 ")).isEqualTo("CDN2");
