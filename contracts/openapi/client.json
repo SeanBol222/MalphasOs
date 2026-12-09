@@ -164,6 +164,10 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "situaciones" : {
+            "$ref" : "#/components/schemas/ClientOverviewSituations",
+            "description" : "Cuantos clientes de cada situacion con la busqueda y los filtros, menos la situacion; nulo sin equipment.read"
+          },
           "tamano" : {
             "format" : "int32",
             "type" : "integer"
@@ -200,6 +204,11 @@
           "estadoActivo" : {
             "type" : "boolean"
           },
+          "fueraDeServicio" : {
+            "description" : "Cuantos de ellos quedaron fuera de servicio en su ultimo servicio; nulo sin equipment.read",
+            "format" : "int64",
+            "type" : "integer"
+          },
           "id" : {
             "format" : "uuid",
             "type" : "string"
@@ -223,6 +232,30 @@
             "description" : "El ultimo servicio de alguno de sus equipos; nulo si no hay, o sin equipment.read",
             "format" : "date-time",
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ClientOverviewSituations" : {
+        "properties" : {
+          "fueraDeServicio" : {
+            "description" : "Con algun equipo fuera de servicio",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "sinEquipos" : {
+            "description" : "Sin equipos en servicio",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "sinServicioUnAnio" : {
+            "description" : "Con equipos y ningun servicio en el ultimo ano",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "todos" : {
+            "format" : "int64",
+            "type" : "integer"
           }
         },
         "type" : "object"
@@ -755,6 +788,33 @@
           "schema" : {
             "default" : false,
             "type" : "boolean"
+          }
+        }, {
+          "description" : "Solo los que tienen una sede abierta en esta ciudad",
+          "in" : "query",
+          "name" : "idCiudad",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Solo los que supervisa esta persona",
+          "in" : "query",
+          "name" : "idSupervisor",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Solo los que estan asi por sus equipos; sin equipment.read no se aplica",
+          "in" : "query",
+          "name" : "situacion",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "FUERA_DE_SERVICIO", "SIN_SERVICIO_UN_ANIO", "SIN_EQUIPOS" ],
+            "type" : "string"
           }
         }, {
           "in" : "query",

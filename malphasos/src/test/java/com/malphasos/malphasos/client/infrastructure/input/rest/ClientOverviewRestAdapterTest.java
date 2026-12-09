@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.malphasos.malphasos.TestcontainersConfiguration;
 import com.malphasos.malphasos.client.application.model.ClientOverview;
 import com.malphasos.malphasos.client.application.model.ClientOverviewQuery;
+import com.malphasos.malphasos.client.application.model.ClientSituation;
 import com.malphasos.malphasos.client.application.ports.input.ClientOverviewServicePort;
 import com.malphasos.malphasos.client.domain.client.IdentificationType;
 import java.time.LocalDateTime;
@@ -52,9 +53,10 @@ class ClientOverviewRestAdapterTest {
         UUID id = UUID.randomUUID();
         when(clientOverviewServicePort.list(any(), any())).thenReturn(new ClientOverview(
                 List.of(new ClientOverview.Row(id, "HCPN", "Hospital Central", "830067597-4",
-                        IdentificationType.NIT_JURIDICO, true, List.of("Bogotá", "Chía"), 2, 46L,
+                        IdentificationType.NIT_JURIDICO, true, List.of("Bogotá", "Chía"), 2, 46L, 3L,
                         LocalDateTime.of(2024, 12, 16, 12, 0))),
-                108, 0, 15, new ClientOverview.Totals(108, 184, 3006L)));
+                108, 0, 15, new ClientOverview.Totals(108, 184, 3006L),
+                new ClientOverview.Situations(108, 14, 22, 5)));
 
         mockMvc.perform(get(RUTA).with(jwt().authorities(
                         new SimpleGrantedAuthority("client.read"), new SimpleGrantedAuthority("equipment.read"))))
@@ -64,6 +66,10 @@ class ClientOverviewRestAdapterTest {
                 .andExpect(jsonPath("$.filas[0].ciudades[1]").value("Chía"))
                 .andExpect(jsonPath("$.filas[0].sedes").value(2))
                 .andExpect(jsonPath("$.filas[0].equipos").value(46))
+                .andExpect(jsonPath("$.filas[0].fueraDeServicio").value(3))
+                .andExpect(jsonPath("$.situaciones.fueraDeServicio").value(14))
+                .andExpect(jsonPath("$.situaciones.sinServicioUnAnio").value(22))
+                .andExpect(jsonPath("$.situaciones.sinEquipos").value(5))
                 .andExpect(jsonPath("$.filas[0].ultimoServicio").value("2024-12-16T12:00:00"))
                 .andExpect(jsonPath("$.total").value(108))
                 .andExpect(jsonPath("$.totales.sedes").value(184))
@@ -81,6 +87,25 @@ class ClientOverviewRestAdapterTest {
                 .andExpect(status().isOk());
 
         assertThat(consultaPedida()).isEqualTo(new ClientOverviewQuery("policia", true, false, 2, 15));
+    }
+
+    @Test
+    @DisplayName("ciudad, supervisor y situacion llegan a la consulta (2026-12-06)")
+    void filtros() throws Exception {
+        when(clientOverviewServicePort.list(any(), any())).thenReturn(
+                ClientOverview.empty(new ClientOverviewQuery(null, false, true, 0, 15)));
+        UUID ciudad = UUID.randomUUID();
+        UUID supervisor = UUID.randomUUID();
+
+        mockMvc.perform(get(RUTA).param("idCiudad", ciudad.toString()).param("idSupervisor", supervisor.toString())
+                        .param("situacion", "SIN_SERVICIO_UN_ANIO")
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority("client.read"), new SimpleGrantedAuthority("equipment.read"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.situaciones.todos").value(0));
+
+        assertThat(consultaPedida()).isEqualTo(new ClientOverviewQuery(null, false, true, ciudad, supervisor,
+                ClientSituation.SIN_SERVICIO_UN_ANIO, 0, 15));
     }
 
     @Test

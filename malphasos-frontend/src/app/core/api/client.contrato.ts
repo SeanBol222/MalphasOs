@@ -403,6 +403,8 @@ export interface components {
              * @description La pagina, empezando en cero
              */
             pagina?: number;
+            /** @description Cuantos clientes de cada situacion con la busqueda y los filtros, menos la situacion; nulo sin equipment.read */
+            situaciones?: components["schemas"]["ClientOverviewSituations"];
             /** Format: int32 */
             tamano?: number;
             /**
@@ -423,6 +425,11 @@ export interface components {
              */
             equipos?: number;
             estadoActivo?: boolean;
+            /**
+             * Format: int64
+             * @description Cuantos de ellos quedaron fuera de servicio en su ultimo servicio; nulo sin equipment.read
+             */
+            fueraDeServicio?: number;
             /** Format: uuid */
             id?: string;
             razonSocial?: string;
@@ -439,6 +446,25 @@ export interface components {
              * @description El ultimo servicio de alguno de sus equipos; nulo si no hay, o sin equipment.read
              */
             ultimoServicio?: string;
+        };
+        ClientOverviewSituations: {
+            /**
+             * Format: int64
+             * @description Con algun equipo fuera de servicio
+             */
+            fueraDeServicio?: number;
+            /**
+             * Format: int64
+             * @description Sin equipos en servicio
+             */
+            sinEquipos?: number;
+            /**
+             * Format: int64
+             * @description Con equipos y ningun servicio en el ultimo ano
+             */
+            sinServicioUnAnio?: number;
+            /** Format: int64 */
+            todos?: number;
         };
         ClientOverviewTotals: {
             /**
@@ -723,6 +749,12 @@ export interface operations {
                 q?: string;
                 /** @description true para listar los retirados */
                 retirados?: boolean;
+                /** @description Solo los que tienen una sede abierta en esta ciudad */
+                idCiudad?: string;
+                /** @description Solo los que supervisa esta persona */
+                idSupervisor?: string;
+                /** @description Solo los que estan asi por sus equipos; sin equipment.read no se aplica */
+                situacion?: "FUERA_DE_SERVICIO" | "SIN_SERVICIO_UN_ANIO" | "SIN_EQUIPOS";
                 pagina?: number;
                 tamano?: number;
             };

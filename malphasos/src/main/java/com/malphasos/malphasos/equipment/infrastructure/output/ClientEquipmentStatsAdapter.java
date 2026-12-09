@@ -13,7 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Responde a {@code client} cuántos equipos hay en cada área (2026-12-04), con el mismo conteo que el
- * resumen por área: equipos en servicio y la fecha del último servicio de alguno.
+ * resumen por área: equipos en servicio, cuántos quedaron fuera de servicio —desde el 2026-12-06, para los
+ * recuadros del listado de clientes— y la fecha del último servicio de alguno.
  */
 @Component
 @RequiredArgsConstructor
@@ -30,7 +31,8 @@ public class ClientEquipmentStatsAdapter implements ClientEquipmentStatsPort {
         }
 
         return equipmentOverviewPersistencePort.countByArea(new HashSet<>(idsAreas)).stream()
-                .map(area -> new AreaEquipment(area.idArea(), area.equipos(), area.ultimoServicio()))
+                .map(area -> new AreaEquipment(
+                        area.idArea(), area.equipos(), area.fueraDeServicio(), area.ultimoServicio()))
                 .toList();
     }
 }

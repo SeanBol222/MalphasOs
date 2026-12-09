@@ -41,9 +41,9 @@ public class ClientOverviewPersistenceAdapter implements ClientOverviewPersisten
 
     @Override
     @Transactional(readOnly = true)
-    public ClientOverview find(ClientOverviewQuery consulta, Set<UUID> visibles) {
+    public ClientOverview find(ClientOverviewQuery consulta, Set<UUID> visibles, Set<UUID> soloEstos) {
         MapSqlParameterSource parametros = new MapSqlParameterSource();
-        String donde = donde(consulta, visibles, parametros);
+        String donde = donde(consulta, visibles, soloEstos, parametros);
 
         Long total = jdbc.queryForObject("SELECT count(*) FROM cliente c " + donde, parametros, Long.class);
 
@@ -68,6 +68,16 @@ public class ClientOverviewPersistenceAdapter implements ClientOverviewPersisten
 
         return new ClientOverview(filas, total == null ? 0 : total, consulta.pagina(), consulta.tamano(),
                 new ClientOverview.Totals(0, 0, null));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<UUID> ids(ClientOverviewQuery consulta, Set<UUID> visibles) {
+        MapSqlParameterSource parametros = new MapSqlParameterSource();
+
+        return jdbc.query("SELECT c.k_id_cliente FROM cliente c " + donde(consulta, visibles, null, parametros),
+                parametros,
+                (fila, numero) -> fila.getObject("k_id_cliente", UUID.class));
     }
 
     @Override
@@ -128,7 +138,8 @@ public class ClientOverviewPersistenceAdapter implements ClientOverviewPersisten
         return clienteDeCadaArea;
     }
 
-    private static String donde(ClientOverviewQuery consulta, Set<UUID> visibles, MapSqlParameterSource parametros) {
+    private static String donde(
+            ClientOverviewQuery consulta, Set<UUID> visibles, Set<UUID> soloEstos, MapSqlParameterSource parametros) {
         List<String> condiciones = new ArrayList<>();
         condiciones.add("c.b_estado_activo = :activos");
         parametros.addValue("activos", !consulta.retirados());
@@ -136,6 +147,28 @@ public class ClientOverviewPersistenceAdapter implements ClientOverviewPersisten
         if (visibles != null) {
             condiciones.add("c.k_id_cliente IN (:visibles)");
             parametros.addValue("visibles", visibles);
+        }
+
+        if (soloEstos != null) {
+            condiciones.add("c.k_id_cliente IN (:soloEstos)");
+            parametros.addValue("soloEstos", soloEstos);
+        }
+
+        // Una sede abierta en esa ciudad: la de una cerrada ya no es donde se le presta el servicio.
+        if (consulta.idCiudad() != null) {
+            condiciones.add("""
+                    EXISTS (SELECT 1 FROM sede s
+                            WHERE s.k_id_cliente = c.k_id_cliente AND s.b_estado_activo
+                              AND s.k_id_ciudad = :ciudad)""");
+            parametros.addValue("ciudad", consulta.idCiudad());
+        }
+
+        if (consulta.idSupervisor() != null) {
+            condiciones.add("""
+                    EXISTS (SELECT 1 FROM supervisor_cliente sc
+                            WHERE sc.k_id_cliente = c.k_id_cliente AND sc.b_estado_activo
+                              AND sc.k_identificador = :supervisor)""");
+            parametros.addValue("supervisor", consulta.idSupervisor());
         }
 
         if (consulta.texto() != null) {
@@ -162,6 +195,7 @@ public class ClientOverviewPersistenceAdapter implements ClientOverviewPersisten
                 fila.getBoolean("b_estado_activo"),
                 ciudades == null ? List.of() : Arrays.asList((String[]) ciudades.getArray()),
                 fila.getLong("sedes"),
+                null,
                 null,
                 null);
     }
