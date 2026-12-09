@@ -88,8 +88,49 @@
         padding-bottom: 16px;
       }
 
-      .rs-marco > tbody > tr > td > .rs-estado:first-child {
-        margin-top: -16px;
+      /*
+        Desde la segunda página, la banda estrecha de la hoja de vida (2026-12-06, pedido por el usuario): la
+        empresa a la izquierda y, a la derecha, «Informe técnico», el número y el equipo. Va en el encabezado
+        que se repite; en la primera página la tapa la banda grande, que sube su alto más el aire de debajo.
+        Por eso el alto es fijo: con él cambia cuánto sube la grande. La primera página queda como antes,
+        porque la grande ocupa lo mismo que ocupaba en el encabezado.
+      */
+      .rs-banda--continua {
+        height: 72px;
+        padding: 0 48px;
+      }
+
+      .rs-banda--continua .rs-logo {
+        margin: 0;
+        flex-shrink: 0;
+        white-space: nowrap;
+      }
+
+      .rs-portada {
+        z-index: 1;
+        margin-top: -88px;
+      }
+
+      .rs-banda__numero-rotulo {
+        font-size: 15px;
+        font-weight: 600;
+        color: #f3f2f2;
+      }
+
+      /*
+        El título de la hoja de la verificación, que dejó su banda propia por la estrecha (2026-12-06). Sin el
+        aire de arriba del cuerpo, que ya pone el encabezado: así la hoja ocupa lo mismo que con su banda, y no
+        empuja la garantía a una página más.
+      */
+      .rs-cuerpo--verificacion {
+        padding-top: 0;
+      }
+
+      .rs-titulo-hoja {
+        font-size: 24px;
+        font-weight: 900;
+        letter-spacing: -0.5px;
+        text-transform: none;
       }
 
       * {
@@ -451,27 +492,13 @@
 
       /* La página 2 */
 
-      .rs-logo--segunda {
-        gap: 8px;
-        margin-bottom: 2px;
-        font-size: 10px;
-      }
-
-      .rs-banda--segunda {
-        padding: 18px 48px;
-      }
-
-      .rs-banda__titulo--segunda {
-        font-size: 24px;
-        text-transform: none;
-        letter-spacing: -0.5px;
-      }
-
       .rs-banda__numero {
         display: flex;
         flex-direction: column;
         align-items: flex-end;
         gap: 2px;
+        flex-shrink: 0;
+        text-align: right;
         font-size: 12px;
         color: #d7d3d3;
       }
@@ -501,6 +528,11 @@
       }
 
       .rs-fuera td:last-child {
+        color: #ae1800;
+      }
+
+      .rs-rojo {
+        font-weight: 800;
         color: #ae1800;
       }
 
@@ -575,6 +607,17 @@
         line-height: 1.4;
         color: #444141;
       }
+      /*
+        Mientras el guion de abajo mide los bloques: el cierre a su alto natural y las firmas sin bajar, que
+        es lo que ocupan de verdad; sin esto el cierre mediría lo que le sobra a la hoja.
+      */
+      .rs-midiendo .rs-cierre {
+        flex: none !important;
+      }
+
+      .rs-midiendo .rs-firmas {
+        margin-top: 0 !important;
+      }
     </style>
   </head>
   <body>
@@ -584,12 +627,32 @@
 
       <div class="rs-hoja" data-pagina="1">
 
-        <!-- La banda, en el encabezado de la tabla: se repite en cada página de la hoja 1. -->
+        <!--
+          En el encabezado de la tabla, que se repite en cada página de la hoja 1, la banda estrecha; la grande
+          abre el cuerpo y la tapa en la primera página (2026-12-06).
+        -->
         <table class="rs-marco">
           <thead>
             <tr>
               <td>
-                <header class="rs-banda">
+                <header class="rs-banda rs-banda--continua" th:fragment="bandaContinua" data-banda-continua>
+                  <p class="rs-logo">
+                    <img th:if="${hoja.logo}" th:src="${hoja.logo}" alt="" width="36" height="36" />
+                    <span th:text="${hoja.empresa}">Empresa</span>
+                  </p>
+                  <div class="rs-banda__numero">
+                    <span class="rs-banda__numero-rotulo">Informe técnico</span>
+                    <strong th:text="'N.º ' + ${hoja.numero}">N.º</strong>
+                    <span th:text="${hoja.lineaDelEquipo.encabezado()}">Equipo</span>
+                  </div>
+                </header>
+              </td>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <header class="rs-banda rs-portada">
                   <div class="rs-banda__texto">
                     <p class="rs-logo">
                       <img th:if="${hoja.logo}" th:src="${hoja.logo}" alt="" width="48" height="48" />
@@ -606,7 +669,7 @@
                       Informe técnico N.º
                     </h1>
                     <p class="rs-banda__equipo" data-equipo>
-                      <!-- El tipo en negrita y el resto tras un punto: marca · modelo · serie · hoja de vida. -->
+                      <!-- El tipo en negrita y el resto tras un punto: marca · modelo · serie. La hoja de vida, en el cierre. -->
                       <strong data-tipo th:if="${hoja.lineaDelEquipo.tipo}" th:text="${hoja.lineaDelEquipo.tipo}"
                         >Tipo</strong
                       ><th:block th:if="${hoja.lineaDelEquipo.tipo != null and hoja.lineaDelEquipo.resto != null}">
@@ -631,12 +694,6 @@
                     <figcaption>Versión digital</figcaption>
                   </figure>
                 </header>
-              </td>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>
 
                 <div class="rs-estado">
                   <div>
@@ -702,8 +759,13 @@
                           <dd data-marca-modelo th:text="${hoja.equipo.marcaModelo}">Marca</dd>
                         </div>
                         <div>
-                          <dt>Placa · Código interno</dt>
-                          <dd th:text="${hoja.equipo.placaCodigo}">Placa</dd>
+                          <!-- UUID y no «Código interno», como la hoja de vida (2026-12-06, pedido por el usuario). -->
+                          <dt>Placa · UUID</dt>
+                          <!-- El UUID en rojo y en negrita (2026-12-06, pedido por el usuario). -->
+                          <dd>
+                            <span th:text="${hoja.equipo.placa}">Placa</span> ·
+                            <strong class="rs-rojo" data-uuid th:text="${hoja.equipo.uuid}">UUID</strong>
+                          </dd>
                         </div>
                         <div>
                           <dt>Área</dt>
@@ -763,13 +825,14 @@
                   </section>
 
                   <!--
-                    Lo que se encontró y se hizo, la aclaración, las observaciones y las firmas van juntos: si las
+                    El resumen del servicio —«Lo que se encontró y se hizo» hasta el 2026-12-09—, la aclaración,
+                    las observaciones y las firmas van juntos: si las
                     firmas no caben al final de la página, pasan a la siguiente con todo esto, y no solas
                     (2026-12-03, pedido por el usuario).
                   -->
                   <div class="rs-cierre" data-cierre>
                     <section th:unless="${#lists.isEmpty(hoja.relato)}" class="rs-relato" data-relato>
-                      <h2>Lo que se encontró y se hizo</h2>
+                      <h2>Resumen del servicio</h2>
                       <p th:each="parte : ${hoja.relato}">
                         <strong th:text="${parte.titulo} + '.'">Título.</strong>
                         <th:block th:text="${parte.texto}">Texto</th:block>
@@ -845,31 +908,20 @@
 
       <div th:if="${hoja.paginas == 2}" class="rs-hoja" data-pagina="2">
 
-        <header class="rs-banda rs-banda--segunda">
-          <div class="rs-banda__texto">
-            <!-- Con el logo, como la primera hoja, pero más pequeño (2026-12-03, pedido por el usuario). -->
-            <p class="rs-logo rs-logo--segunda">
-              <img th:if="${hoja.logo}" th:src="${hoja.logo}" alt="" width="30" height="30" />
-              <span th:text="${hoja.empresa}">Empresa</span>
-            </p>
-            <h2 class="rs-banda__titulo rs-banda__titulo--segunda">Verificación metrológica</h2>
-            <p class="rs-banda__equipo">
-              <!-- El tipo en negrita y el resto tras un punto: marca · modelo · serie · hoja de vida. -->
-              <strong data-tipo th:if="${hoja.lineaDelEquipo.tipo}" th:text="${hoja.lineaDelEquipo.tipo}"
-                >Tipo</strong
-              ><th:block th:if="${hoja.lineaDelEquipo.tipo != null and hoja.lineaDelEquipo.resto != null}">
-                · </th:block
-              ><span th:if="${hoja.lineaDelEquipo.resto}" th:text="${hoja.lineaDelEquipo.resto}">Equipo</span>
-            </p>
-          </div>
-          <div class="rs-banda__numero">
-            <span>Informe</span>
-            <strong th:text="'N.º ' + ${hoja.numero}">N.º</strong>
-            <span th:text="${hoja.estado.fechaDelServicio}">Fecha</span>
-          </div>
-        </header>
-
-        <div class="rs-cuerpo">
+        <!-- La banda estrecha, que se repite si la verificación sigue en otra página (2026-12-06). -->
+        <table class="rs-marco">
+          <thead>
+            <tr>
+              <td>
+                <header th:replace="~{this :: bandaContinua}"></header>
+              </td>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+        <div class="rs-cuerpo rs-cuerpo--verificacion">
+          <h2 class="rs-titulo-hoja" data-titulo-verificacion>Verificación metrológica</h2>
           <section>
             <h2>Trazabilidad · patrones usados</h2>
             <table th:unless="${#lists.isEmpty(hoja.trazabilidad)}" class="rs-tabla rs-tabla--rejilla">
@@ -1007,7 +1059,85 @@
           </p>
 
         </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </article>
+
+    <!--
+      Cómo se reparte el informe en hojas (2026-12-09, pedido por el usuario, probado sobre 40 informes reales
+      en una maqueta antes de traerlo aquí). Dos partes: el informe técnico y la verificación metrológica, y
+      cada una empieza en hoja nueva. Si una parte cabe entera en una hoja, no se parte. Si no cabe, se
+      reparte llenando cada hoja hasta el LLENADO del alto útil, y el bloque que no entra pasa entero a la
+      siguiente: así la última hoja no se queda con el cierre solo y casi vacía. Las firmas siguen al pie de
+      la hoja donde cae el cierre; eso lo hace ClosingAtBottom en el servidor, después.
+
+      Las medidas son las de Chromium, el mismo que imprime, y el modelo es el de la maqueta: el alto útil
+      salió de comparar con los PDF —el cierre más alto que cupo llegó a 1017 px y el más bajo que no cupo,
+      a 1022—, y con él la maqueta daba las mismas hojas que el PDF en los 40.
+    -->
+    <script>
+      (function () {
+        var UTIL = 1020;
+        var LLENADO = 0.75;
+        var GAP = 12;
+        var AIRE_PORTADA = 16 + 14;
+        var AIRE_BANDA = 16;
+
+        function alto(elemento) {
+          return elemento ? elemento.getBoundingClientRect().height : 0;
+        }
+
+        function repartir(bloques, inicio, continua) {
+          var total = inicio + GAP * (bloques.length - 1);
+          bloques.forEach(function (bloque) {
+            total += bloque.alto;
+          });
+          if (total <= UTIL) {
+            return;
+          }
+          var usado = inicio;
+          bloques.forEach(function (bloque, i) {
+            if (i > 0 && usado + GAP + bloque.alto > UTIL * LLENADO) {
+              bloque.elemento.style.breakBefore = 'page';
+              usado = continua + bloque.alto;
+            } else {
+              usado += (i > 0 ? GAP : 0) + bloque.alto;
+            }
+          });
+        }
+
+        /* El título de la verificación va siempre con la trazabilidad: un solo bloque. */
+        function bloquesDe(cuerpo) {
+          var bloques = [];
+          var hijos = cuerpo ? cuerpo.children : [];
+          for (var i = 0; i < hijos.length; i++) {
+            var elemento = hijos[i];
+            var medida = alto(elemento);
+            if (elemento.classList.contains('rs-titulo-hoja') && hijos[i + 1]) {
+              medida += GAP + alto(hijos[i + 1]);
+              i++;
+            }
+            bloques.push({ elemento: elemento, alto: medida });
+          }
+          return bloques;
+        }
+
+        window.addEventListener('load', function () {
+          var raiz = document.documentElement;
+          raiz.classList.add('rs-midiendo');
+          var hojas = document.querySelectorAll('.rs-hoja');
+          var continua = alto(document.querySelector('.rs-banda--continua')) + AIRE_BANDA;
+          var portada = alto(document.querySelector('.rs-portada')) + alto(hojas[0].querySelector('.rs-estado'));
+          var tecnico = bloquesDe(hojas[0].querySelector('.rs-cuerpo'));
+          var verificacion = bloquesDe(hojas[1] ? hojas[1].querySelector('.rs-cuerpo') : null);
+          repartir(tecnico, portada + AIRE_PORTADA, continua);
+          repartir(verificacion, continua, continua);
+          raiz.classList.remove('rs-midiendo');
+        });
+      })();
+    </script>
   </body>
 </html>

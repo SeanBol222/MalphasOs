@@ -51,8 +51,19 @@ public record ReportSheet(
     /**
      * Bajo el título: el tipo, que la plantilla pone en negrita, y el resto —marca · modelo · serie · hoja de
      * vida—, separado aparte para eso (2026-12-03, pedido por el usuario). Cualquiera de los dos puede ser nulo.
+     * Y la serie sola, para la banda de las páginas siguientes (2026-12-06), que dice «tipo · Serie …».
      */
-    public record LineaDelEquipo(String tipo, String resto) {
+    public record LineaDelEquipo(String tipo, String resto, String serie) {
+
+        /** «Desfibrilador · Serie 150149», sin lo que falte. */
+        public String encabezado() {
+            String conSerie = serie == null ? null : "Serie " + serie;
+            if (tipo == null) {
+                return conSerie == null ? "" : conSerie;
+            }
+
+            return conSerie == null ? tipo : tipo + " · " + conSerie;
+        }
     }
 
     /** La fila de estado: lo que se mira primero. */
@@ -64,8 +75,12 @@ public record ReportSheet(
             String correo) {
     }
 
+    /**
+     * El equipo, con la placa y el UUID por separado desde el 2026-12-06: el UUID se pinta en rojo y en
+     * negrita, como en la hoja de vida.
+     */
     public record Equipo(
-            String marcaModelo, String placaCodigo, String area, String tecnologiaUso, String riesgo,
+            String marcaModelo, String placa, String uuid, String area, String tecnologiaUso, String riesgo,
             String alimentacion) {
     }
 

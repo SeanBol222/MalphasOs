@@ -23,6 +23,7 @@ import java.util.stream.Collectors;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
+import org.jsoup.select.Elements;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -98,25 +99,33 @@ class ReportHtmlRendererTest {
         assertThat(texto(hoja, "[data-numero-orden]")).isEqualTo("Orden N.º 4F2A9C");
         assertThat(texto(hoja, "title")).isEqualTo("Informe técnico N.º 1DC6F5");
         assertThat(texto(hoja, "[data-equipo]"))
-                .isEqualTo("Tensiómetro · Welch Allyn · ProBP 2400 · Serie SN-0001 · HV-HCE-0007");
+                .isEqualTo("Tensiómetro · Welch Allyn · ProBP 2400 · Serie SN-0001");
         assertThat(texto(hoja, "[data-equipo] strong[data-tipo]")).isEqualTo("Tensiómetro");
         // La tarjeta del equipo lleva su tipo (2026-12-03).
         assertThat(texto(hoja, "[data-titulo-equipo]")).isEqualTo("Equipo · Tensiómetro");
     }
 
     @Test
-    @DisplayName("la banda de la primera página va en el encabezado de la tabla de la hoja 1, que se repite (2026-12-03)")
+    @DisplayName("desde la segunda página, la banda estrecha de la hoja de vida, en el encabezado que se repite (2026-12-06)")
     void laBandaSeRepite() {
         Document hoja = pintar(new UnInforme().conLecturas());
 
-        // Chromium repite el encabezado de una tabla en cada página por la que pasa: la continuación de la
-        // hoja 1 abre con la misma banda. La hoja de la verificación tiene la suya, fuera de la tabla.
-        assertThat(hoja.select("[data-pagina=1] > table.rs-marco > thead header.rs-banda h1"))
+        // Chromium repite el encabezado de una tabla en cada página por la que pasa. Ahí va la banda
+        // estrecha, en las dos hojas; la grande, con el título, abre el cuerpo de la hoja 1 y la tapa en la
+        // primera página.
+        for (String pagina : List.of("1", "2")) {
+            Elements estrecha = hoja.select(
+                    "[data-pagina=" + pagina + "] > table.rs-marco > thead header[data-banda-continua]");
+            assertThat(estrecha).as("la hoja %s", pagina).hasSize(1);
+            assertThat(estrecha.select(".rs-banda__numero").text())
+                    .isEqualTo("Informe técnico N.º 1DC6F5 Tensiómetro · Serie SN-0001");
+        }
+        assertThat(hoja.select("[data-pagina=1] > table.rs-marco > tbody header.rs-portada h1"))
                 .singleElement()
                 .extracting(Element::text)
                 .isEqualTo("Informe técnico N.º 1DC6F5");
         assertThat(hoja.select("[data-pagina=1] > table.rs-marco > tbody [data-cierre]")).hasSize(1);
-        assertThat(hoja.select("[data-pagina=2] table.rs-marco")).isEmpty();
+        assertThat(texto(hoja, "[data-titulo-verificacion]")).isEqualTo("Verificación metrológica");
     }
 
     @Test
@@ -166,11 +175,22 @@ class ReportHtmlRendererTest {
                 .containsEntry("Marca · Modelo", "Welch Allyn · ProBP 2400")
                 // El código interno es el identificador corto del equipo (V64), aunque el documento congelado
                 // traiga el que escribía el cliente, como los informes cerrados antes.
-                .containsEntry("Placa · Código interno", "INV-77 · 7A3E91")
+                .containsEntry("Placa · UUID", "INV-77 · 7A3E91")
                 .containsEntry("Área", "Urgencias")
                 .containsEntry("Tecnología · Uso", "Electrónica · Medir la presión arterial")
                 .containsEntry("Riesgo", "Clase IIa")
                 .containsEntry("Alimentación", "AC · 110 V · 60 Hz");
+    }
+
+    @Test
+    @DisplayName("el UUID del equipo va en rojo y en negrita, aparte de la placa (2026-12-06)")
+    void elUuidEnRojo() {
+        Element uuid = pintar(new UnInforme()).selectFirst("[data-uuid]");
+
+        assertThat(uuid).isNotNull();
+        assertThat(uuid.tagName()).isEqualTo("strong");
+        assertThat(uuid.hasClass("rs-rojo")).isTrue();
+        assertThat(uuid.text()).isEqualTo("7A3E91");
     }
 
     @Test
@@ -289,8 +309,9 @@ class ReportHtmlRendererTest {
 
         assertThat(hoja.select("[data-protocolo] li").stream().map(Element::text).toList())
                 .containsExactly("✓ Limpieza", "N/A Batería — No tiene", "Cables");
-        // Con pasos, el texto libre es trabajo adicional.
-        assertThat(texto(hoja, "[data-relato]")).contains("Trabajo adicional. Limpieza general");
+        // Con pasos, el texto libre es trabajo complementario (2026-12-09; era «adicional»).
+        assertThat(texto(hoja, "[data-relato]")).contains("Resumen del servicio")
+                .contains("Trabajo complementario. Limpieza general");
     }
 
     @Test
@@ -418,12 +439,12 @@ class ReportHtmlRendererTest {
             informe.logo = PNG;
             Document hoja = pintar(informe);
 
+            // La hoja 1 lleva dos bandas, la grande y la estrecha de las páginas siguientes; la 2, la estrecha.
             for (String pagina : List.of("1", "2")) {
                 assertThat(hoja.select("[data-pagina=" + pagina + "] .rs-banda .rs-logo img"))
                         .as("la hoja %s", pagina)
-                        .singleElement()
-                        .extracting(img -> img.attr("src"))
-                        .isEqualTo(PNG.dataUri());
+                        .hasSize(pagina.equals("1") ? 2 : 1)
+                        .allSatisfy(img -> assertThat(img.attr("src")).isEqualTo(PNG.dataUri()));
             }
         }
 
@@ -452,7 +473,8 @@ class ReportHtmlRendererTest {
             Element pagina = hoja.selectFirst("[data-pagina=2]");
 
             assertThat(pagina).isNotNull();
-            assertThat(celdas(pagina.selectFirst("table"))).containsExactly(
+            // La primera tabla de la hoja es la de los patrones; el marco de la banda no cuenta (2026-12-06).
+            assertThat(celdas(pagina.selectFirst("table.rs-tabla"))).containsExactly(
                     "Manómetro patrón Fluke 700G · Presión", "M-1 BB-PAT-003", "0 a 300 mmHg 0,1 mmHg", "CAL-1",
                     "30 abr 2026 vence 30 abr 2099", "Metrología Andina");
             // Llegan al revés y salen por su número; con tres datos por punto, el número va en el registro.
