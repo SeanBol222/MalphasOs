@@ -20,6 +20,7 @@ const PERU = '33333333-3333-3333-3333-333333333333';
 const URL_CLIENTE = `http://localhost:8081/v1/api/clients/${ID_CLIENTE}`;
 const URL_SEDES = `${URL_CLIENTE}/headquarters`;
 const URL_CIUDADES = 'http://localhost:8081/v1/api/cities';
+const URL_PAISES = 'http://localhost:8081/v1/api/countries';
 
 const CLIENTE = { id: ID_CLIENTE, razonSocial: 'Hospital Central', idPais: COLOMBIA };
 
@@ -27,6 +28,11 @@ const CIUDADES = [
   { id: 'c1', nombre: 'Bogotá', idPais: COLOMBIA, estadoActivo: true },
   { id: 'c2', nombre: 'Medellín', idPais: COLOMBIA, estadoActivo: true },
   { id: 'c3', nombre: 'Lima', idPais: PERU, estadoActivo: true },
+];
+
+const PAISES = [
+  { id: COLOMBIA, nombre: 'Colombia', codigoIso: 'CO', estadoActivo: true },
+  { id: PERU, nombre: 'Perú', codigoIso: 'PE', estadoActivo: true },
 ];
 
 @Component({ selector: 'app-ficha-sede-falsa', template: '' })
@@ -58,6 +64,7 @@ describe('Alta de una sede', () => {
     fixture.detectChanges();
     await responderA(fixture, http, URL_CLIENTE, cliente);
     await responderA(fixture, http, URL_CIUDADES, ciudades);
+    await responderA(fixture, http, URL_PAISES, PAISES);
   }
 
   function escribir(id: string, valor: string): void {
@@ -174,6 +181,63 @@ describe('Alta de una sede', () => {
     await asentar(fixture);
 
     expect(TestBed.inject(Router).url).toBe('/sedes/s1');
+  });
+
+  describe('Como la ventana sobre la ficha del cliente (2026-12-09)', () => {
+    it('dice a qué país se recortan las ciudades', async () => {
+      await abrir();
+
+      expect(raiz().querySelector('[data-recorte]')?.textContent).toContain(
+        'Solo ciudades de Colombia, el país del cliente.',
+      );
+    });
+
+    it('sin país del cliente no dice recorte, porque no lo hay', async () => {
+      await abrir({ ...CLIENTE, idPais: undefined });
+
+      expect(raiz().querySelector('[data-recorte]')).toBeNull();
+    });
+
+    it('enseña cómo queda la dirección cuando tiene las tres partes, y no antes', async () => {
+      await abrir();
+      const direccion = () => raiz().querySelector('[data-direccion]')?.textContent ?? '';
+
+      escribir('calle', '77 C');
+      escribir('carrera', '100 B');
+      expect(direccion()).not.toContain('Quedará como');
+
+      escribir('numero', ' 46 ');
+      expect(direccion()).toContain('Quedará como Calle 77 C · Carrera 100 B · N.º 46.');
+    });
+
+    it('en la ventana no pone su título, y cancelar avisa en vez de navegar', async () => {
+      fixture.componentRef.setInput('enVentana', true);
+      let cancelado = false;
+      fixture.componentInstance.cancelado.subscribe(() => (cancelado = true));
+      await abrir();
+
+      expect(raiz().querySelector('h1')).toBeNull();
+      expect(raiz().querySelector('form a')).toBeNull();
+      const cancelar = [...raiz().querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === 'Cancelar',
+      )!;
+      cancelar.click();
+
+      expect(cancelado).toBe(true);
+    });
+
+    it('en la ventana, guardar también lleva a la ficha de la sede', async () => {
+      fixture.componentRef.setInput('enVentana', true);
+      await abrir();
+      await rellenarValido();
+      await enviar();
+      http.expectOne({ method: 'POST', url: URL_SEDES }).flush({ id: 's1' });
+      await asentar(fixture);
+      http.match(() => true).forEach((p) => p.flush([]));
+      await asentar(fixture);
+
+      expect(TestBed.inject(Router).url).toBe('/sedes/s1');
+    });
   });
 
   describe('Lo que WCAG exige y no se ve', () => {

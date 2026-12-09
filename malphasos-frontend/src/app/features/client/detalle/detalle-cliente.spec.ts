@@ -401,8 +401,64 @@ describe('Ficha de un cliente', () => {
       montar(['client.read', 'client.write']);
       await abrir();
 
-      expect(raiz().querySelector(`a[href="/clientes/${ID}/editar"]`)).not.toBeNull();
+      expect(raiz().querySelector('[data-editar-cliente-abrir]')).not.toBeNull();
       expect(botones()).not.toContain('Retirar');
+    });
+  });
+
+  describe('Editar y Nueva sede, en ventanas sobre la ficha (2026-12-09)', () => {
+    /** Lo que la ventana pide: la ficha de nuevo, si acaso, y los catálogos, que aquí bastan vacíos. */
+    async function responderALaVentana(): Promise<void> {
+      for (let i = 0; i < 5; i += 1) {
+        http.match(URL).forEach((p) => p.flush({ ...CLIENTE, sigla: 'HCE' }));
+        http.match(URL_PAISES).forEach((p) => p.flush(PAISES));
+        http.match(() => true).forEach((p) => p.flush([]));
+        await asentar();
+      }
+    }
+
+    const ventana = (cual: string) => raiz().querySelector<HTMLElement>(`[role="dialog"][${cual}]`);
+
+    it('Editar abre la ventana con el cliente y sus siglas arriba, sin navegar', async () => {
+      await abrir({ ...CLIENTE, sigla: 'HCE' });
+      raiz().querySelector<HTMLButtonElement>('[data-editar-cliente-abrir]')!.click();
+      await responderALaVentana();
+
+      expect(ventana('data-editar-cliente')).not.toBeNull();
+      expect(
+        ventana('data-editar-cliente')!.querySelector('[data-del-cliente]')?.textContent?.trim(),
+      ).toBe('Hospital Central · HCE');
+      expect(ventana('data-editar-cliente')!.querySelector('h2')?.textContent).toContain(
+        'Editar cliente',
+      );
+    });
+
+    it('la equis la cierra y el foco vuelve al botón que la abrió', async () => {
+      await abrir();
+      const abrirla = raiz().querySelector<HTMLButtonElement>('[data-editar-cliente-abrir]')!;
+      abrirla.focus();
+      abrirla.click();
+      await responderALaVentana();
+
+      ventana('data-editar-cliente')!.querySelector<HTMLButtonElement>('[data-cerrar]')!.click();
+      await asentar();
+
+      expect(ventana('data-editar-cliente')).toBeNull();
+      expect(document.activeElement).toBe(abrirla);
+    });
+
+    it('Nueva sede abre su ventana, y Escape la cierra', async () => {
+      await abrir();
+      raiz().querySelector<HTMLButtonElement>('[data-nueva-sede-abrir]')!.click();
+      await responderALaVentana();
+
+      expect(ventana('data-nueva-sede')?.querySelector('h2')?.textContent).toContain('Nueva sede');
+      expect(ventana('data-nueva-sede')!.querySelector('#nombre')).not.toBeNull();
+
+      ventana('data-nueva-sede')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await asentar();
+
+      expect(ventana('data-nueva-sede')).toBeNull();
     });
   });
 

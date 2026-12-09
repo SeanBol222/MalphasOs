@@ -1,115 +1,185 @@
-<h1 class="titulo-pagina">Nueva sede</h1>
-@if (cliente.data(); as datos) {
-  <p class="text-neutral-700">de {{ datos.razonSocial }}</p>
+@if (!enVentana()) {
+  <h1 class="titulo-pagina">Nueva sede</h1>
+  @if (cliente.data(); as datos) {
+    <p class="text-neutral-700">de {{ datos.razonSocial }}</p>
+  }
 }
 
-<form class="superficie mt-3 max-w-[720px]" [formGroup]="formulario" (ngSubmit)="enviar()" novalidate>
-
-  <p class="mb-3 text-neutral-700">
-    Los campos marcados con <span class="text-accent-700" aria-hidden="true">*</span> son obligatorios.
-  </p>
-  @if (mensajeDeError()) {
-    <div class="mb-3 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
-      <p class="font-semibold">{{ mensajeDeError() }}</p>
-      @if (detalles().length) {
-        <ul class="mt-1 list-disc pl-3">
-          @for (detalle of detalles(); track detalle) {
-            <li>{{ detalle }}</li>
-          }
-        </ul>
-      }
-    </div>
-  }
-
-  <div class="mb-3">
-    <label class="block font-semibold" for="nombre">Nombre de la sede <span class="text-accent-700" aria-hidden="true">*</span></label>
-    <input
-      id="nombre"
-      class="campo mt-1 min-h-tactil w-full"
-      formControlName="nombre"
-      maxlength="50"
-      [attr.aria-invalid]="malo('nombre') || null"
-      [attr.aria-describedby]="malo('nombre') ? 'nombre-error' : null"
-      aria-required="true"
-    />
-    @if (malo('nombre')) {
-      <p class="mt-1 font-semibold text-accent-700" id="nombre-error">
-        El nombre es obligatorio y no pasa de 50 caracteres.
-      </p>
-    }
-  </div>
-
-  <div class="mb-3">
-    <app-buscador
-      formControlName="idCiudad"
-      campo="idCiudad"
-      etiqueta="Ciudad"
-      historial="ciudad"
-      [opciones]="opcionesDeCiudad()"
-    />
-    @if (malo('idCiudad')) {
-      <p class="mt-1 font-semibold text-accent-700">Elija la ciudad de la sede.</p>
-    }
-    @if (sinCiudadesDelPais()) {
-      <!-- Un campo que no puede ofrecer nada no explica nada. Aqui se dice por que. -->
-      <p class="mt-1 text-neutral-700">
-        No hay ciudades registradas para el país de este cliente. Regístrelas antes de abrir la sede.
-      </p>
-    }
-  </div>
-
-  <div class="mb-3 grid gap-3 sm:grid-cols-3">
-    <div>
-      <label class="block font-semibold" for="calle">Calle <span class="text-accent-700" aria-hidden="true">*</span></label>
-      <input
-        id="calle"
-        class="campo mt-1 min-h-tactil w-full"
-        formControlName="calle"
-        [attr.aria-invalid]="malo('calle') || null"
-      aria-required="true"
-      />
-    </div>
-    <div>
-      <label class="block font-semibold" for="carrera">Carrera <span class="text-accent-700" aria-hidden="true">*</span></label>
-      <input
-        id="carrera"
-        class="campo mt-1 min-h-tactil w-full"
-        formControlName="carrera"
-        [attr.aria-invalid]="malo('carrera') || null"
-      aria-required="true"
-      />
-    </div>
-    <div>
-      <label class="block font-semibold" for="numero">Número <span class="text-accent-700" aria-hidden="true">*</span></label>
-      <input
-        id="numero"
-        class="campo mt-1 min-h-tactil w-full"
-        formControlName="numero"
-        [attr.aria-invalid]="malo('numero') || null"
-      aria-required="true"
-      />
-    </div>
-  </div>
-  @if (malo('calle') || malo('carrera') || malo('numero')) {
-    <p class="mb-3 font-semibold text-accent-700">
-      La dirección necesita calle, carrera y número.
+<!--
+  En dos bloques numerados desde el 2026-12-09, con el diseño de la ventana sobre la ficha del cliente:
+  cómo se llama y dónde está. La página y la ventana usan el mismo formulario.
+-->
+<form
+  [class]="enVentana() ? 'flex min-h-full flex-col' : 'superficie mt-3 max-w-[720px]'"
+  [formGroup]="formulario"
+  (ngSubmit)="enviar()"
+  novalidate
+>
+  <div class="flex flex-col gap-3" [class.p-3]="enVentana()">
+    <p class="text-neutral-700">
+      Los campos marcados con <span class="text-accent-700" aria-hidden="true">*</span> son
+      obligatorios.
     </p>
-  }
+    @if (mensajeDeError()) {
+      <div class="border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
+        <p class="font-semibold">{{ mensajeDeError() }}</p>
+        @if (detalles().length) {
+          <ul class="mt-1 list-disc pl-3">
+            @for (detalle of detalles(); track detalle) {
+              <li>{{ detalle }}</li>
+            }
+          </ul>
+        }
+      </div>
+    }
 
-  <div class="flex gap-2">
-    <button
-      class="boton-primario min-h-tactil"
-      type="submit"
-      [disabled]="enviando()"
+    <section
+      class="flex flex-col gap-2 border-b border-neutral-200 pb-3"
+      aria-labelledby="bloque-nombre"
     >
+      <div class="flex items-center gap-1.5">
+        <span
+          class="flex size-[26px] shrink-0 items-center justify-center bg-ink text-sm font-bold text-white"
+          aria-hidden="true"
+          >1</span
+        >
+        <h2 class="font-extrabold" id="bloque-nombre">Cómo se llama</h2>
+      </div>
+
+      <div>
+        <label class="block font-semibold" for="nombre"
+          >Nombre de la sede <span class="text-accent-700" aria-hidden="true">*</span></label
+        >
+        <input
+          id="nombre"
+          class="campo mt-1 min-h-tactil w-full"
+          formControlName="nombre"
+          maxlength="50"
+          [attr.aria-invalid]="malo('nombre') || null"
+          [attr.aria-describedby]="malo('nombre') ? 'nombre-error' : null"
+          aria-required="true"
+        />
+        @if (malo('nombre')) {
+          <p class="mt-1 font-semibold text-accent-700" id="nombre-error">
+            El nombre es obligatorio y no pasa de 50 caracteres.
+          </p>
+        }
+      </div>
+    </section>
+
+    <section class="flex flex-col gap-2" aria-labelledby="bloque-donde">
+      <div class="flex items-center gap-1.5">
+        <span
+          class="flex size-[26px] shrink-0 items-center justify-center bg-ink text-sm font-bold text-white"
+          aria-hidden="true"
+          >2</span
+        >
+        <h2 class="font-extrabold" id="bloque-donde">Dónde está</h2>
+      </div>
+      @if (paisDelCliente()) {
+        <p class="-mt-1 text-sm text-neutral-700" data-recorte>
+          Solo ciudades de {{ paisDelCliente() }}, el país del cliente.
+        </p>
+      }
+
+      <div>
+        <app-buscador
+          formControlName="idCiudad"
+          campo="idCiudad"
+          etiqueta="Ciudad"
+          historial="ciudad"
+          [opciones]="opcionesDeCiudad()"
+        />
+        @if (malo('idCiudad')) {
+          <p class="mt-1 font-semibold text-accent-700">Elija la ciudad de la sede.</p>
+        }
+        @if (sinCiudadesDelPais()) {
+          <!-- Un campo que no puede ofrecer nada no explica nada. Aqui se dice por que. -->
+          <p class="mt-1 text-neutral-700">
+            No hay ciudades registradas para el país de este cliente. Regístrelas antes de abrir la
+            sede.
+          </p>
+        }
+      </div>
+
+      <div class="grid gap-2 sm:grid-cols-3">
+        <div>
+          <label class="block font-semibold" for="calle"
+            >Calle <span class="text-accent-700" aria-hidden="true">*</span></label
+          >
+          <input
+            id="calle"
+            class="campo mt-1 min-h-tactil w-full"
+            formControlName="calle"
+            [attr.aria-invalid]="malo('calle') || null"
+            aria-required="true"
+          />
+        </div>
+        <div>
+          <label class="block font-semibold" for="carrera"
+            >Carrera <span class="text-accent-700" aria-hidden="true">*</span></label
+          >
+          <input
+            id="carrera"
+            class="campo mt-1 min-h-tactil w-full"
+            formControlName="carrera"
+            [attr.aria-invalid]="malo('carrera') || null"
+            aria-required="true"
+          />
+        </div>
+        <div>
+          <label class="block font-semibold" for="numero"
+            >Número <span class="text-accent-700" aria-hidden="true">*</span></label
+          >
+          <input
+            id="numero"
+            class="campo mt-1 min-h-tactil w-full"
+            formControlName="numero"
+            [attr.aria-invalid]="malo('numero') || null"
+            aria-required="true"
+          />
+        </div>
+      </div>
+      @if (malo('calle') || malo('carrera') || malo('numero')) {
+        <p class="font-semibold text-accent-700">La dirección necesita calle, carrera y número.</p>
+      }
+
+      <!-- Cómo queda la dirección, como la enseñan las fichas, mientras se escribe (2026-12-09). -->
+      <p class="text-sm text-neutral-700" data-direccion>
+        @if (direccion()) {
+          Quedará como <b class="text-ink">{{ direccion() }}</b
+          >.
+        } @else {
+          Con calle, carrera y número se ve aquí cómo queda la dirección.
+        }
+      </p>
+    </section>
+
+    <p class="text-sm text-neutral-700">
+      Al guardarla se abre su ficha, donde se le añaden las áreas de servicio.
+    </p>
+  </div>
+
+  <!-- En la ventana, los botones quedan abajo a la vista aunque el formulario se desplace. -->
+  <div
+    [class]="
+      enVentana()
+        ? 'sticky bottom-0 mt-auto flex justify-end gap-2 border-t border-neutral-300 bg-white p-3 max-md:grid max-md:grid-cols-2'
+        : 'mt-3 flex gap-2'
+    "
+  >
+    @if (enVentana()) {
+      <button class="boton-secundario min-h-tactil" type="button" (click)="cancelado.emit()">
+        Cancelar
+      </button>
+    } @else {
+      <a class="boton-secundario flex min-h-tactil items-center" [routerLink]="['/clientes', id()]">
+        Cancelar
+      </a>
+    }
+
+    <button class="boton-primario min-h-tactil" type="submit" [disabled]="enviando()">
       {{ enviando() ? 'Guardando…' : 'Guardar sede' }}
     </button>
-
-    <a
-      class="boton-secundario flex min-h-tactil items-center"
-      [routerLink]="['/clientes', id()]"
-    >
-      Cancelar
-    </a>
   </div>
 </form>

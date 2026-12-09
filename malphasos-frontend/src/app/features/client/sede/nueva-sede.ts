@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ClienteApi } from '../cliente-api';
@@ -17,6 +18,10 @@ import { Buscador, opcionesDe } from '../../../shared/buscador/buscador';
  *
  * <p>Si el cliente no tiene pais —el contrato lo permite— se ofrecen todas, porque no hay con que
  * recortar. Es la unica lectura posible de «no se sabe».
+ *
+ * <p><b>Desde el 2026-12-09 tambien vive en una ventana</b> sobre la ficha del cliente —{@code enVentana}—:
+ * pone ella el titulo y cancelar la cierra. Guardar lleva a la ficha de la sede en los dos casos, donde se
+ * le añaden las areas, y con la ruta se va la ventana. Y dice como queda la direccion mientras se escribe.
  */
 @Component({
   selector: 'app-nueva-sede',
@@ -27,6 +32,10 @@ import { Buscador, opcionesDe } from '../../../shared/buscador/buscador';
 export class NuevaSede {
   /** El cliente al que se le abre la sede. Viene de la ruta. */
   readonly id = input.required<string>();
+  /** Dentro de la ventana de la ficha: sin titulo propio, y cancelar avisa en vez de navegar. */
+  readonly enVentana = input(false);
+  /** Se cancelo sin guardar. Solo en la ventana. */
+  readonly cancelado = output<void>();
 
   private readonly router = inject(Router);
   private readonly ubicacion = inject(UbicacionApi);
@@ -34,6 +43,14 @@ export class NuevaSede {
   protected readonly cliente = inject(ClienteApi).detalle(this.id);
   protected readonly alta = inject(SedeApi).crear();
   private readonly ciudades = this.ubicacion.listarCiudades();
+  private readonly paises = this.ubicacion.listarPaises();
+
+  /** El nombre del pais del cliente, para decir a que se recortan las ciudades; vacio si no tiene. */
+  protected readonly paisDelCliente = computed(() => {
+    const id = this.cliente.data()?.idPais;
+
+    return id ? (this.paises.data()?.find((pais) => pais.id === id)?.nombre ?? '') : '';
+  });
 
   protected readonly formulario = inject(FormBuilder).nonNullable.group({
     nombre: ['', [Validators.required, Validators.maxLength(50)]],
@@ -41,6 +58,23 @@ export class NuevaSede {
     calle: ['', Validators.required],
     carrera: ['', Validators.required],
     numero: ['', Validators.required],
+  });
+
+  private readonly direccionEscrita = toSignal(this.formulario.valueChanges, {
+    initialValue: this.formulario.getRawValue(),
+  });
+
+  /**
+   * La direccion como la ensenan la ficha del cliente y la de la sede, mientras se escribe; vacia hasta
+   * tener las tres partes.
+   */
+  protected readonly direccion = computed(() => {
+    const { calle, carrera, numero } = this.direccionEscrita();
+    const partes = [calle, carrera, numero].map((parte) => (parte ?? '').trim());
+
+    return partes.every(Boolean)
+      ? `Calle ${partes[0]} · Carrera ${partes[1]} · N.º ${partes[2]}`
+      : '';
   });
 
   /** Las ciudades que se ofrecen: las del pais del cliente, o todas si no tiene pais. */

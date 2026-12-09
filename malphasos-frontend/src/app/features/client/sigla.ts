@@ -49,3 +49,28 @@ function palabrasSignificativas(razonSocial: string): string[] {
   // Solo formas jurídicas o palabras vacías: se usan tal cual, para no inventar una sigla de la nada.
   return palabras.length || !texto ? palabras : todas;
 }
+
+/**
+ * Si unas siglas son las de esa base, con o sin desempate: «CDN» y «CDN2» vienen de «CDN»; «CDNX», no.
+ * Copia de {@code ClientAcronym.vieneDe}: la edición la usa para avisar de que las siglas cambiarán al
+ * guardar, lo mismo que el servidor decide (2026-12-09).
+ */
+export function vieneDe(sigla: string | undefined, base: string): boolean {
+  if (!sigla) return false;
+  if (sigla === base) return true;
+
+  for (let corte = sigla.length - 1; corte > 0 && /\d/.test(sigla[corte]); corte--) {
+    const numero = Number(sigla.slice(corte));
+    if (numero >= 2 && conDesempate(base, numero) === sigla) return true;
+  }
+
+  return false;
+}
+
+function conDesempate(base: string, numero: number): string {
+  if (numero <= 1) return base;
+  const sufijo = String(numero);
+  const espacio = 6 - sufijo.length;
+
+  return (base.length > espacio ? base.slice(0, espacio) : base) + sufijo;
+}
