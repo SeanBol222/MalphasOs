@@ -180,13 +180,16 @@
   </div>
 
   @if (esCorrectivo()) {
-    <label class="mb-3 flex min-h-tactil items-center gap-2">
-      <input
-        id="garantia"
-        class="h-[1.25rem] w-[1.25rem] accent-ink"
-        type="checkbox"
-        formControlName="garantia"
-      />
+    <!--
+      Un recuadro entero que se pone en tinta al marcarlo, sin la casilla pequeña (2026-12-09, pedido por el
+      usuario), como «También firma el recibido». Sigue siendo una casilla: se marca con el espacio y el foco
+      se dibuja.
+    -->
+    <label
+      class="mb-3 flex min-h-tactil w-fit cursor-pointer items-center border border-neutral-700 px-1.5 py-1 font-semibold has-[:checked]:border-2 has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+      data-garantia
+    >
+      <input id="garantia" class="sr-only" type="checkbox" formControlName="garantia" />
       En garantía
     </label>
   }
