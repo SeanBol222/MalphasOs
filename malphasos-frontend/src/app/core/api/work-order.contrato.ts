@@ -482,6 +482,8 @@ export interface components {
             tipoServicio: "PREVENTIVO" | "CORRECTIVO" | "CALIBRACION";
         };
         WorkOrderStandardsResponse: {
+            /** @description Los patrones entre los que se elige para este tipo: los que el catalogo admite en sus verificaciones y, en una orden de calibracion, en los parametros de su plantilla. Ordenados por identificador */
+            admitidos?: string[];
             /**
              * Format: uuid
              * @description Un tipo de equipo con equipos en la orden

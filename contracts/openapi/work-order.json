@@ -368,6 +368,14 @@
       },
       "WorkOrderStandardsResponse" : {
         "properties" : {
+          "admitidos" : {
+            "description" : "Los patrones entre los que se elige para este tipo: los que el catalogo admite en sus verificaciones y, en una orden de calibracion, en los parametros de su plantilla. Ordenados por identificador",
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "idTipoEquipo" : {
             "description" : "Un tipo de equipo con equipos en la orden",
             "format" : "uuid",

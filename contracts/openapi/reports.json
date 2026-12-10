@@ -1,6 +1,396 @@
 {
   "components" : {
     "schemas" : {
+      "CalibrationConditions" : {
+        "properties" : {
+          "humedadFinal" : {
+            "description" : "%HR",
+            "type" : "number"
+          },
+          "humedadInicial" : {
+            "description" : "%HR",
+            "type" : "number"
+          },
+          "presion" : {
+            "description" : "hPa; opcional",
+            "type" : "number"
+          },
+          "temperaturaFinal" : {
+            "description" : "°C",
+            "type" : "number"
+          },
+          "temperaturaInicial" : {
+            "description" : "°C",
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "CalibrationParameter" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "idUnidad" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nombre" : {
+            "type" : "string"
+          },
+          "obsoleto" : {
+            "description" : "Si lo registrado es de una version de la plantilla que ya no existe: no se calcula nada hasta volver a enviarlo",
+            "type" : "boolean"
+          },
+          "patrones" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CalibrationStandard"
+            },
+            "type" : "array"
+          },
+          "pruebas" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CalibrationTest"
+            },
+            "type" : "array"
+          },
+          "resolucion" : {
+            "description" : "La que se registro en este reporte; nula mientras no se diga",
+            "type" : "number"
+          },
+          "resolucionAnterior" : {
+            "description" : "La del ultimo reporte cerrado de este equipo: solo una sugerencia, no se guarda hasta que se registre. Nula si no hay, y siempre nula en un reporte cerrado",
+            "type" : "number"
+          },
+          "resolucionEnCero" : {
+            "description" : "Si la resolucion entra dos veces en el presupuesto, como en una bascula",
+            "type" : "boolean"
+          },
+          "unidad" : {
+            "description" : "El simbolo de la unidad",
+            "example" : "°C",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CalibrationPoint" : {
+        "properties" : {
+          "completo" : {
+            "description" : "Si tiene todas las lecturas que su prueba declara",
+            "type" : "boolean"
+          },
+          "emp" : {
+            "description" : "El error maximo permitido, absoluto y en la unidad del parametro",
+            "type" : "number"
+          },
+          "empInterpolado" : {
+            "description" : "Si el EMP se calculo por interpolacion: se imprime con †",
+            "type" : "boolean"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "idPatron" : {
+            "description" : "El patron que se dijo para este punto; nulo si no se dijo",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "idPatronUsado" : {
+            "description" : "El patron de cuya incertidumbre se calculo: el dicho, o el de mayor U/k",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "lecturas" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CalibrationReading"
+            },
+            "type" : "array"
+          },
+          "orden" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "posicion" : {
+            "description" : "El nombre de la posicion; nulo en un punto con valor",
+            "type" : "string"
+          },
+          "resultado" : {
+            "$ref" : "#/components/schemas/CalibrationResult",
+            "description" : "Nulo mientras el punto no este completo o falte la resolucion o un patron"
+          },
+          "valor" : {
+            "description" : "El valor nominal; nulo en una posicion",
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "CalibrationPrinted" : {
+        "properties" : {
+          "desviacion" : {
+            "type" : "number"
+          },
+          "error" : {
+            "type" : "number"
+          },
+          "media" : {
+            "type" : "number"
+          },
+          "uExpandida" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "CalibrationProgress" : {
+        "properties" : {
+          "puntosCompletos" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "puntosTotales" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "CalibrationReading" : {
+        "properties" : {
+          "secuencia" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "valor" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "CalibrationResponse" : {
+        "properties" : {
+          "avance" : {
+            "$ref" : "#/components/schemas/CalibrationProgress",
+            "description" : "Cuantos puntos de la plantilla tienen todas sus lecturas, de cuantos"
+          },
+          "calculo" : {
+            "description" : "Con que version del calculo de la incertidumbre",
+            "example" : "GUM-1",
+            "type" : "string"
+          },
+          "completo" : {
+            "description" : "Si no falta nada para cerrar",
+            "type" : "boolean"
+          },
+          "condiciones" : {
+            "$ref" : "#/components/schemas/CalibrationConditions"
+          },
+          "congelado" : {
+            "description" : "Si sale de lo que el cierre congelo y no de la plantilla de hoy",
+            "type" : "boolean"
+          },
+          "estado" : {
+            "enum" : [ "BORRADOR", "FINALIZADO" ],
+            "type" : "string"
+          },
+          "faltantes" : {
+            "description" : "Lo que falta para cerrar, dicho para una persona; vacia si esta completo",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "hayNoConforme" : {
+            "description" : "Si algun punto calculado esta fuera del error maximo permitido: con eso el equipo no puede quedar operativo",
+            "type" : "boolean"
+          },
+          "huerfanos" : {
+            "description" : "Cuantos parametros guarda el reporte que la plantilla ya no tiene; no impiden cerrar",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "idReporte" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "metodo" : {
+            "description" : "El metodo de calibracion que imprime la portada",
+            "type" : "string"
+          },
+          "obsoletos" : {
+            "description" : "Cuantos parametros tienen lecturas hechas contra una version de la plantilla que ya no existe: hay que volver a enviarlos para poder cerrar",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "parametros" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CalibrationParameter"
+            },
+            "type" : "array"
+          },
+          "reglaDecision" : {
+            "description" : "Con que regla se decide la conformidad",
+            "example" : "ACEPTACION_SIMPLE",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CalibrationResult" : {
+        "properties" : {
+          "conforme" : {
+            "description" : "|E| ≤ EMP, decidido con lo sin redondear",
+            "type" : "boolean"
+          },
+          "desviacion" : {
+            "description" : "s de la muestra; nula con una sola lectura",
+            "type" : "number"
+          },
+          "error" : {
+            "description" : "E = x̄ − p, sin redondear",
+            "type" : "number"
+          },
+          "impreso" : {
+            "$ref" : "#/components/schemas/CalibrationPrinted",
+            "description" : "Lo que se imprime: U a dos cifras significativas hacia arriba, x̄ y E al ultimo decimal de U, y s a dos cifras"
+          },
+          "lecturas" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "marcado" : {
+            "description" : "|E| + U > EMP: el punto que se imprime con *",
+            "type" : "boolean"
+          },
+          "media" : {
+            "description" : "x̄, sin redondear",
+            "type" : "number"
+          },
+          "uCombinada" : {
+            "description" : "u_c",
+            "type" : "number"
+          },
+          "uExpandida" : {
+            "description" : "U = 2·u_c, sin redondear",
+            "type" : "number"
+          },
+          "uPatron" : {
+            "description" : "U/k del patron",
+            "type" : "number"
+          },
+          "uRepetibilidad" : {
+            "description" : "s/√n; cero con una sola lectura",
+            "type" : "number"
+          },
+          "uResolucion" : {
+            "description" : "d/(2√3)",
+            "type" : "number"
+          },
+          "uResolucionEnCero" : {
+            "description" : "Lo mismo otra vez si el parametro cuenta la resolucion del cero; si no, cero",
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "CalibrationStandard" : {
+        "properties" : {
+          "certificado" : {
+            "type" : "string"
+          },
+          "codigoInterno" : {
+            "type" : "string"
+          },
+          "copiado" : {
+            "description" : "El dia en que se tomo la copia",
+            "format" : "date",
+            "type" : "string"
+          },
+          "desdeOrden" : {
+            "type" : "boolean"
+          },
+          "empresaCalibradora" : {
+            "type" : "string"
+          },
+          "factorCobertura" : {
+            "description" : "Su factor de cobertura k",
+            "type" : "number"
+          },
+          "fechaCalibracion" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "incertidumbre" : {
+            "description" : "La U expandida de su certificado, en la unidad del parametro",
+            "type" : "number"
+          },
+          "marca" : {
+            "type" : "string"
+          },
+          "modelo" : {
+            "type" : "string"
+          },
+          "nombre" : {
+            "type" : "string"
+          },
+          "rango" : {
+            "type" : "string"
+          },
+          "resolucion" : {
+            "type" : "string"
+          },
+          "serie" : {
+            "type" : "string"
+          },
+          "uTipica" : {
+            "description" : "U/k: lo que entra al presupuesto",
+            "type" : "number"
+          },
+          "vencimiento" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "vigente" : {
+            "description" : "Si su certificado vale hoy",
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "CalibrationTest" : {
+        "properties" : {
+          "carga" : {
+            "description" : "La carga de la prueba de posiciones; nula en las demas",
+            "type" : "number"
+          },
+          "forma" : {
+            "description" : "EXACTITUD, POSICIONES o REPETIBILIDAD",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "puntos" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CalibrationPoint"
+            },
+            "type" : "array"
+          },
+          "repeticiones" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "GlobalErrorResponse" : {
         "properties" : {
           "code" : {
@@ -85,6 +475,89 @@
           }
         },
         "required" : [ "estado" ],
+        "type" : "object"
+      },
+      "RecordCalibrationConditionsRequest" : {
+        "properties" : {
+          "humedadFinal" : {
+            "description" : "En %HR, entre 0 y 100, al terminar. Se exige para cerrar",
+            "type" : "number"
+          },
+          "humedadInicial" : {
+            "description" : "En %HR, entre 0 y 100, al comenzar. Se exige para cerrar",
+            "type" : "number"
+          },
+          "presion" : {
+            "description" : "En hPa. Opcional, tambien para cerrar",
+            "type" : "number"
+          },
+          "temperaturaFinal" : {
+            "description" : "En grados Celsius, al terminar. Se exige para cerrar",
+            "type" : "number"
+          },
+          "temperaturaInicial" : {
+            "description" : "En grados Celsius, al comenzar. Se exige para cerrar",
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "RecordCalibrationParameterPoint" : {
+        "properties" : {
+          "idPatron" : {
+            "description" : "Con cual de los patrones del parametro se tomaron. Nulo: cuenta el de mayor incertidumbre tipica",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "idPunto" : {
+            "description" : "Un punto de este parametro en la plantilla del tipo",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "lecturas" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RecordCalibrationParameterReading"
+            },
+            "maxItems" : 100,
+            "minItems" : 0,
+            "type" : "array"
+          }
+        },
+        "required" : [ "idPunto", "lecturas" ],
+        "type" : "object"
+      },
+      "RecordCalibrationParameterReading" : {
+        "properties" : {
+          "secuencia" : {
+            "description" : "Cual de las N lecturas del punto es; no mas de las que su prueba declara",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "valor" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "valor" ],
+        "type" : "object"
+      },
+      "RecordCalibrationParameterRequest" : {
+        "properties" : {
+          "puntos" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RecordCalibrationParameterPoint"
+            },
+            "maxItems" : 200,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "resolucion" : {
+            "description" : "La resolucion del equipo, en la unidad del parametro; mayor que cero",
+            "type" : "number"
+          }
+        },
+        "required" : [ "puntos", "resolucion" ],
         "type" : "object"
       },
       "RecordHandoverRequest" : {
@@ -517,6 +990,10 @@
             },
             "type" : "array"
           },
+          "calibracion" : {
+            "description" : "Si es un reporte de calibracion: tiene su seccion de calibracion, que se lee en /calibration, y no lleva lecturas ni patrones de verificacion",
+            "type" : "boolean"
+          },
           "causa" : {
             "description" : "Por que fallo el equipo. De un correctivo; desde V24",
             "type" : "string"
@@ -653,6 +1130,17 @@
           }
         },
         "required" : [ "imagen" ],
+        "type" : "object"
+      },
+      "UseCalibrationStandardRequest" : {
+        "properties" : {
+          "idEquipoPatron" : {
+            "description" : "Un patron activo que el catalogo admite para este parametro y que declara su incertidumbre en la unidad del parametro",
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "idEquipoPatron" ],
         "type" : "object"
       },
       "UseReferenceStandardRequest" : {
@@ -1333,6 +1821,456 @@
         },
         "summary" : "Registrar la informacion tecnica (RF-15)",
         "tags" : [ "ServiceReport" ]
+      }
+    },
+    "/v1/api/reports/{id}/calibration" : {
+      "get" : {
+        "description" : "La plantilla del tipo con lo que el reporte registro contra ella y lo que se calcula: error, desviacion, incertidumbre GUM y conformidad de cada punto, mas lo que falta para cerrar. En vivo de la plantilla de hoy si es un borrador; de la que se congelo al cerrar si no. 409 si el reporte no es de una calibracion. Con el mismo alcance que el reporte.",
+        "operationId" : "get",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CalibrationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceReportErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceReportErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceReportErrorResponse"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "La calibracion de un reporte",
+        "tags" : [ "ServiceReportCalibration" ]
+      }
+    },
+    "/v1/api/reports/{id}/calibration/conditions" : {
+      "patch" : {
+        "description" : "Temperatura y humedad al comenzar y al terminar, y la presion si se midio; todas juntas, y lo que no llega es lo que no se ha tomado. Con ellas el reporte entra en modo calibracion. Las cuatro primeras se exigen para cerrar. 409 si el reporte no admite una calibracion.",
+        "operationId" : "recordConditions",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecordCalibrationConditionsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CalibrationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceReportErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceReportErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceReportErrorResponse"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Registrar las condiciones ambientales",
+        "tags" : [ "ServiceReportCalibration" ]
+      }
+    },
+    "/v1/api/reports/{id}/calibration/parameters/{idParametro}" : {
+      "patch" : {
+        "description" : "La tabla completa del parametro: sustituye a la anterior. Cada punto tiene que ser de la plantilla, y ninguna lectura puede pasar de las que su prueba declara. Tambien es como se pone al dia un parametro obsoleto tras un cambio de la plantilla.",
+        "operationId" : "recordParameter",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "idParametro",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecordCalibrationParameterRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CalibrationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceReportErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceReportErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceReportErrorResponse"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Registrar la resolucion y las lecturas de un parametro",
+        "tags" : [ "ServiceReportCalibration" ]
+      }
+    },
+    "/v1/api/reports/{id}/calibration/parameters/{idParametro}/reference-standards" : {
+      "post" : {
+        "description" : "Copia su ficha y la incertidumbre y el factor k que su certificado declara para la unidad del parametro. Ponerlo otra vez refresca la copia. Tiene que estar activo, ser de los que el catalogo admite para el parametro y declarar su incertidumbre en esa unidad.",
+        "operationId" : "useStandard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "idParametro",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UseCalibrationStandardRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CalibrationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceReportErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceReportErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceReportErrorResponse"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Poner un patron en un parametro",
+        "tags" : [ "ServiceReportCalibration" ]
+      }
+    },
+    "/v1/api/reports/{id}/calibration/parameters/{idParametro}/reference-standards/{idEquipoPatron}" : {
+      "delete" : {
+        "description" : "Los puntos que lo citaban se quedan sin patron. Quitar uno que no esta no hace nada.",
+        "operationId" : "removeStandard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "idParametro",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "idEquipoPatron",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceReportErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceReportErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceReportErrorResponse"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Quitar un patron de un parametro",
+        "tags" : [ "ServiceReportCalibration" ]
       }
     },
     "/v1/api/reports/{id}/document" : {
@@ -2306,5 +3244,8 @@
   "tags" : [ {
     "description" : "Lo que se hizo sobre cada equipo de una orden",
     "name" : "ServiceReport"
+  }, {
+    "description" : "Lo que se midio al calibrar un equipo, y lo que se calcula",
+    "name" : "ServiceReportCalibration"
   } ]
 }
