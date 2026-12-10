@@ -263,6 +263,18 @@ class CalibrationTemplateServiceTest {
     }
 
     @Test
+    @DisplayName("más parámetros que el tope se rechazan antes de consultar una sola unidad")
+    void topeDeParametros() {
+        List<ParameterDraft> cincuentaYUno = java.util.stream.Stream.generate(() -> parametro(null, idUnidad))
+                .limit(51).toList();
+
+        assertThatThrownBy(() -> service.declare(new DeclareCalibrationTemplateCommand(idTipo, METODO, cincuentaYUno)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("50 parámetros");
+        verify(metrologyPort, never()).findUnitById(any());
+        verify(templatePort, never()).save(any());
+    }
+
+    @Test
     @DisplayName("retirar una plantilla que no existe no guarda ni publica nada")
     void retirarLaVacia() {
         service.declare(new DeclareCalibrationTemplateCommand(idTipo, null, List.of()));

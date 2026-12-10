@@ -344,17 +344,18 @@ class CalibrationTemplatePersistenceTest {
         unPatronAdmitidoEn(masa.id());
         unPatronAdmitidoEn(volumen.id());
         UUID viejoPunto = masa.pruebas().getFirst().puntos().getFirst().id();
+        UUID unidadNueva = otraUnidad();
 
         CalibrationTemplate plantilla = adapter.findByType(tipo);
         plantilla.declare(METODO, List.of(
-                new ParameterDraft(masa.id(), "Masa", otraUnidad(), false, comoEstaba(masa).pruebas()),
+                new ParameterDraft(masa.id(), "Masa", unidadNueva, false, comoEstaba(masa).pruebas()),
                 comoEstaba(volumen)));
         adapter.save(plantilla);
 
         assertThat(patronesAdmitidos(volumen.id())).isEqualTo(1);
         CalibrationParameter despues = adapter.findByType(tipo).getParametros().get(0);
         assertThat(despues.id()).isEqualTo(masa.id());
-        assertThat(despues.idUnidad()).isEqualTo(otraUnidad());
+        assertThat(despues.idUnidad()).isEqualTo(unidadNueva);
         assertThat(despues.pruebas().getFirst().puntos().getFirst().id()).isNotEqualTo(viejoPunto);
         assertThat(jdbcTemplate.queryForObject(
                         "SELECT b_estado_activo FROM punto_calibracion WHERE k_id_punto_calibracion = ?",

@@ -109,6 +109,12 @@ public class CalibrationTemplateService implements CalibrationTemplateServicePor
         if (pedidos == null) {
             return;
         }
+        // Antes de consultar nada: una lista más larga que el tope la rechaza el agregado, y no vale la pena
+        // hacer una consulta por parámetro para llegar a ese rechazo.
+        if (pedidos.size() > CalibrationTemplate.MAXIMO_DE_PARAMETROS) {
+            throw new IllegalArgumentException("Una plantilla de calibración tiene como mucho "
+                    + CalibrationTemplate.MAXIMO_DE_PARAMETROS + " parámetros");
+        }
 
         for (ParameterDraft pedido : pedidos) {
             if (pedido == null || pedido.idUnidad() == null) {

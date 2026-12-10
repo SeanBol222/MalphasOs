@@ -39,7 +39,7 @@ public class CalibrationParameterStandards extends AggregateRoot {
     }
 
     /** Tope de tamaño: el catálogo de una empresa no se acerca, y sin él una petición puede pedir miles. */
-    static final int MAXIMO_DE_PATRONES = 100;
+    public static final int MAXIMO_DE_PATRONES = 100;
 
     /** Los de un parámetro que todavía no tiene ninguno. */
     public static CalibrationParameterStandards empty(UUID idParametro) {

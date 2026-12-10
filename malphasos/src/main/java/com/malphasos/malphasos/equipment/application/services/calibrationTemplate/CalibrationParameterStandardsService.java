@@ -84,6 +84,11 @@ public class CalibrationParameterStandardsService implements CalibrationParamete
         if (pedidos == null) {
             return;
         }
+        // Antes de consultar nada: una lista más larga que el tope la rechaza el agregado.
+        if (pedidos.size() > CalibrationParameterStandards.MAXIMO_DE_PATRONES) {
+            throw new IllegalArgumentException("Un parámetro de calibración admite como mucho "
+                    + CalibrationParameterStandards.MAXIMO_DE_PATRONES + " patrones");
+        }
 
         for (UUID id : pedidos) {
             if (id == null) {

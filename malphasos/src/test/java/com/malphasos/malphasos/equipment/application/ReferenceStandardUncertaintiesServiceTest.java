@@ -104,6 +104,20 @@ class ReferenceStandardUncertaintiesServiceTest {
     }
 
     @Test
+    @DisplayName("más incertidumbres que el tope se rechazan antes de consultar una sola unidad")
+    void topeDeIncertidumbres() {
+        List<StandardUncertainty> cincuentaYUna = java.util.stream.Stream.generate(
+                        () -> new StandardUncertainty(UUID.randomUUID(), new BigDecimal("0.1"), new BigDecimal("2")))
+                .limit(51).toList();
+
+        assertThatThrownBy(() -> servicio.declareUncertainties(
+                        new DeclareStandardUncertaintiesCommand(patron.getId(), cincuentaYUna)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("50 incertidumbres");
+        verify(metrologia, never()).findUnitById(any());
+        verify(persistencia, never()).save(any());
+    }
+
+    @Test
     @DisplayName("una unidad que no existe es 404 de la unidad")
     void unidadInexistente() {
         UUID fantasma = UUID.randomUUID();

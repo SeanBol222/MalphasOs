@@ -110,6 +110,11 @@ public class ReferenceStandardService implements ReferenceStandardServicePort {
         if (pedidas == null) {
             return;
         }
+        // Antes de consultar nada: una lista más larga que el tope la rechaza el agregado.
+        if (pedidas.size() > ReferenceStandard.MAXIMO_DE_INCERTIDUMBRES) {
+            throw new IllegalArgumentException("Un certificado declara como mucho "
+                    + ReferenceStandard.MAXIMO_DE_INCERTIDUMBRES + " incertidumbres");
+        }
 
         for (StandardUncertainty pedida : pedidas) {
             if (pedida == null || pedida.idUnidad() == null) {

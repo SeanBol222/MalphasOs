@@ -170,6 +170,18 @@ class CalibrationParameterStandardsServiceTest {
     }
 
     @Test
+    @DisplayName("más patrones que el tope se rechazan antes de consultar uno solo")
+    void topeDePatrones() {
+        List<UUID> cientoUno = java.util.stream.Stream.generate(UUID::randomUUID).limit(101).toList();
+
+        assertThatThrownBy(() -> service.assign(
+                        new AssignCalibrationParameterStandardsCommand(idTipo, idParametro, cientoUno)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("100 patrones");
+        verify(referencePort, never()).findById(any());
+        verify(standardsPort, never()).save(any());
+    }
+
+    @Test
     @DisplayName("la lectura pide una entrada por parámetro vigente de la plantilla")
     void lectura() {
         when(standardsPort.findByParameters(List.of(idParametro)))

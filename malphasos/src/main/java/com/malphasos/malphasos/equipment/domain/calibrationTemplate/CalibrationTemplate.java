@@ -49,8 +49,8 @@ public class CalibrationTemplate extends AggregateRoot {
     static final int MINIMO_DE_POSICIONES = 2;
 
     /** Topes de tamaño: una plantilla real no se acerca, y sin ellos una petición puede pedir millones de filas. */
-    static final int MAXIMO_DE_PARAMETROS = 50;
-    static final int MAXIMO_DE_PUNTOS = 200;
+    public static final int MAXIMO_DE_PARAMETROS = 50;
+    public static final int MAXIMO_DE_PUNTOS = 200;
 
     /** numeric(14, 6) de V70: seis decimales y ocho enteros. */
     private static final int DECIMALES = 6;
@@ -276,7 +276,7 @@ public class CalibrationTemplate extends AggregateRoot {
 
             // Las lecturas por punto y la carga de la prueba de posiciones son parte de lo que se mide: con otras,
             // las lecturas de antes no valen, y la prueba y sus puntos nacen de nuevo.
-            if (anterior != null && (anterior.repeticiones() != repeticiones || !mismaCarga(anterior.carga(), carga))) {
+            if (anterior != null && (anterior.repeticiones() != repeticiones || !Objects.equals(anterior.carga(), carga))) {
                 anterior = null;
             }
 
@@ -286,11 +286,6 @@ public class CalibrationTemplate extends AggregateRoot {
         }
 
         return List.copyOf(nuevas.values());
-    }
-
-    /** Sin importar la escala: 50 y 50.000000 son la misma carga. */
-    private static boolean mismaCarga(BigDecimal antes, BigDecimal ahora) {
-        return antes == null || ahora == null ? antes == ahora : antes.compareTo(ahora) == 0;
     }
 
     /** Las lecturas por punto que su forma admite: exactitud y posiciones, una; repetibilidad, de 2 a 30. */

@@ -16,6 +16,8 @@ import java.util.UUID;
  * La plantilla de calibración de un tipo (V70), entera: lo que se envía es lo que queda. Una lista de
  * parámetros vacía la retira. Las reglas de cada nivel las dice el agregado, con su mensaje.
  */
+// Los @Size de texto miden el texto tal cual llega y el dominio lo mide recortado: la petición es más estricta a
+// propósito, y el frontend recorta antes de enviar.
 @Schema(name = "DeclareCalibrationTemplateRequest")
 public record DeclareCalibrationTemplateRequest(
         @Schema(description = "Lo que imprime la portada. Obligatorio si hay parámetros; con la lista vacía se ignora")

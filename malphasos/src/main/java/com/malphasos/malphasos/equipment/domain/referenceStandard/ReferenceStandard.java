@@ -40,7 +40,7 @@ public class ReferenceStandard extends AggregateRoot {
     static final int LARGO_CERTIFICADO = 80;
 
     /** Tope de tamaño: un certificado declara una incertidumbre por unidad, y son pocas. */
-    static final int MAXIMO_DE_INCERTIDUMBRES = 50;
+    public static final int MAXIMO_DE_INCERTIDUMBRES = 50;
 
     @EqualsAndHashCode.Include
     private final UUID id;
