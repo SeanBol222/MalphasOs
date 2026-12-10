@@ -46,7 +46,7 @@ CREATE TABLE plantilla_calibracion
 );
 
 COMMENT ON TABLE plantilla_calibracion IS
-    'La plantilla de calibración de un tipo de equipo, con el método que imprime el informe. Que exista es que el tipo se calibra.';
+    'Una fila por tipo que alguna vez declaró su plantilla; el tipo se calibra si tiene parámetros vigentes.';
 
 CREATE TABLE parametro_calibracion
 (
