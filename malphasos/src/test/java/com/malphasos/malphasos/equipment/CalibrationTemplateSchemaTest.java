@@ -431,6 +431,22 @@ class CalibrationTemplateSchemaTest {
     }
 
     @Test
+    @DisplayName("el factor de cobertura de 1 cabe, y también el mayor que admite la columna")
+    void factorDeCoberturaEnLosBordes() {
+        UUID patron = patron();
+
+        incertidumbre(patron, "0.5", "1");
+
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT d_factor_cobertura FROM incertidumbre_patron WHERE k_id_equipo_patron = ?",
+                        BigDecimal.class, patron))
+                .isEqualByComparingTo("1");
+        incertidumbre(patron(), "99999999.999999", "99.99");
+        assertThatThrownBy(() -> incertidumbre(patron(), "99999999.999999", "100"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
     @DisplayName("un patrón declara una sola incertidumbre por unidad")
     void unaIncertidumbrePorUnidad() {
         UUID patron = patron();
