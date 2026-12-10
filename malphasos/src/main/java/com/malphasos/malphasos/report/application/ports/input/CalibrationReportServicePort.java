@@ -1,10 +1,13 @@
 package com.malphasos.malphasos.report.application.ports.input;
 
+import com.malphasos.malphasos.report.application.model.CalibrationView;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordCalibrationConditionsCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordCalibrationParameterCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RemoveCalibrationStandardCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.UseCalibrationStandardCommand;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
+import com.malphasos.malphasos.shared.application.model.ReadScope;
+import java.util.UUID;
 
 /**
  * La calibración de un reporte de servicio (lote 2, 2026-12-10): condiciones ambientales, resolución y
@@ -37,4 +40,13 @@ public interface CalibrationReportServicePort {
 
     /** Quita un equipo patrón de un parámetro; los puntos que lo citaban se quedan sin patrón. */
     ServiceReport removeStandard(RemoveCalibrationStandardCommand command);
+
+    /**
+     * La calibración de un reporte, compuesta: en vivo de la plantilla de hoy si es un borrador, de la que se
+     * congeló al cerrar si no. Con el alcance del propio reporte.
+     *
+     * @throws com.malphasos.malphasos.report.domain.exception.CalibrationNotApplicableException si el reporte no
+     *     es de una calibración
+     */
+    CalibrationView view(UUID id, ReadScope alcance);
 }

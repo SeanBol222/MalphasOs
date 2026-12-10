@@ -3,6 +3,7 @@ package com.malphasos.malphasos.equipment.application.services.metrology;
 import com.malphasos.malphasos.equipment.application.ports.input.MetrologyCatalogServicePort;
 import com.malphasos.malphasos.equipment.application.ports.output.MetrologyCatalogPersistencePort;
 import com.malphasos.malphasos.equipment.domain.exception.MagnitudeNotFoundException;
+import com.malphasos.malphasos.equipment.domain.exception.MeasurementUnitNotFoundException;
 import com.malphasos.malphasos.equipment.domain.magnitude.Magnitude;
 import com.malphasos.malphasos.equipment.domain.magnitude.MeasurementUnit;
 import java.util.List;
@@ -38,5 +39,12 @@ public class MetrologyCatalogService implements MetrologyCatalogServicePort {
                 .orElseThrow(() -> new MagnitudeNotFoundException(magnitudId));
 
         return metrologyCatalogPersistencePort.findUnitsByMagnitude(magnitudId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public MeasurementUnit findUnitById(UUID unidadId) {
+        return metrologyCatalogPersistencePort.findUnitById(unidadId)
+                .orElseThrow(() -> new MeasurementUnitNotFoundException(unidadId));
     }
 }

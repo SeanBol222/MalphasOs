@@ -12,7 +12,9 @@ import com.malphasos.malphasos.equipment.domain.clientEquipment.ClientEquipment;
 import com.malphasos.malphasos.equipment.domain.exception.CalibrationParameterNotFoundException;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.StandardUncertainty;
+import com.malphasos.malphasos.report.application.model.CalibrationView;
 import com.malphasos.malphasos.report.application.ports.input.CalibrationReportServicePort;
+import com.malphasos.malphasos.report.application.ports.input.ServiceReportServicePort;
 import com.malphasos.malphasos.report.application.ports.output.ServiceReportPersistencePort;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordCalibrationConditionsCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordCalibrationParameterCommand;
@@ -20,7 +22,12 @@ import com.malphasos.malphasos.report.application.services.serviceReport.command
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.UseCalibrationStandardCommand;
 import com.malphasos.malphasos.report.domain.exception.CalibrationNotApplicableException;
 import com.malphasos.malphasos.report.domain.exception.ServiceReportNotFoundException;
+import com.malphasos.malphasos.report.domain.serviceReport.ReportState;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluator;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.ParameterRecord;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.AmbientConditions;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord;
@@ -31,6 +38,8 @@ import com.malphasos.malphasos.workorder.domain.workOrder.ExecutionState;
 import com.malphasos.malphasos.workorder.domain.workOrder.ServiceType;
 import com.malphasos.malphasos.workorder.domain.workOrder.WorkOrder;
 import java.time.LocalDate;
+import java.math.BigDecimal;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +74,8 @@ public class CalibrationReportService implements CalibrationReportServicePort {
     private final CalibrationParameterStandardsServicePort calibrationParameterStandardsServicePort;
     private final ReferenceStandardServicePort referenceStandardServicePort;
     private final EventDispatcherPort eventDispatcherPort;
+    private final ServiceReportServicePort serviceReportServicePort;
+    private final CalibrationSnapshots calibrationSnapshots;
 
     @Override
     @Transactional
@@ -164,6 +175,55 @@ public class CalibrationReportService implements CalibrationReportServicePort {
         reporte.removeCalibrationStandard(command.idParametro(), command.idEquipoPatron());
 
         return persistAndPublish(reporte);
+    }
+
+    /**
+     * Compone la calibración. Un borrador que todavía no tiene sección pero que la admitiría se enseña vacío:
+     * la pantalla pinta la plantilla antes de que el ingeniero escriba nada.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public CalibrationView view(UUID id, ReadScope alcance) {
+        ServiceReport reporte = serviceReportServicePort.findById(id, alcance);
+        CalibrationSnapshot plantilla = calibrationSnapshots.of(plantillaParaCalibrar(reporte));
+        CalibrationRecord registro = reporte.getCalibracion() == null ? CalibrationRecord.empty() : reporte.getCalibracion();
+
+        return new CalibrationView(reporte.getId(), reporte.getEstado(), false, plantilla.metodo(),
+                plantilla.reglaDecision(), plantilla.calculo(),
+                CalibrationEvaluator.evaluate(plantilla, registro, resolucionesAnteriores(reporte, plantilla),
+                        LocalDate.now()));
+    }
+
+    /**
+     * La resolución con que se calibró cada parámetro la última vez que se cerró un reporte de este equipo (D8,
+     * 2026-12-10). Es solo una sugerencia: la resolución es un dato del equipo que se lee de su placa y casi
+     * nunca cambia, pero no se asume, y no se guarda hasta que el ingeniero la registre. Solo cuenta si el
+     * parámetro conserva la unidad, y solo en un borrador: en uno cerrado ya no hay nada que sugerir.
+     */
+    private Map<UUID, BigDecimal> resolucionesAnteriores(ServiceReport reporte, CalibrationSnapshot plantilla) {
+        if (reporte.getEstado() != ReportState.BORRADOR) {
+            return Map.of();
+        }
+
+        List<ServiceReport> cerrados = serviceReportPersistencePort.findByEquipment(reporte.getIdEquipoCliente()).stream()
+                .filter(ServiceReport::isEstadoActivo)
+                .filter(otro -> otro.getEstado() == ReportState.FINALIZADO && otro.getFinalizado() != null)
+                .filter(otro -> otro.getCalibracion() != null && !otro.getId().equals(reporte.getId()))
+                .sorted(Comparator.comparing(ServiceReport::getFinalizado).reversed())
+                .toList();
+
+        Map<UUID, BigDecimal> anteriores = new HashMap<>();
+        for (CalibrationSnapshot.Parameter parametro : plantilla.parametros()) {
+            for (ServiceReport cerrado : cerrados) {
+                ParameterRecord guardado = cerrado.getCalibracion().parametro(parametro.id()).orElse(null);
+                if (guardado != null && guardado.resolucion() != null && guardado.idUnidad().equals(parametro.idUnidad())) {
+                    anteriores.put(parametro.id(), guardado.resolucion());
+                    break;
+                }
+            }
+        }
+
+        return anteriores;
     }
 
     private static CalibrationParameter parametroDe(CalibrationTemplate plantilla, UUID idParametro) {

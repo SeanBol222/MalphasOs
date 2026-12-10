@@ -32,6 +32,16 @@ import com.malphasos.malphasos.equipment.domain.referenceStandard.StandardUncert
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RemoveCalibrationStandardCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.UseCalibrationStandardCommand;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy;
+import com.malphasos.malphasos.report.application.model.CalibrationView;
+import com.malphasos.malphasos.report.application.ports.input.ServiceReportServicePort;
+import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSnapshots;
+import com.malphasos.malphasos.report.domain.serviceReport.ReportState;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.AmbientConditions;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.ParameterRecord;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord;
+import java.time.LocalDateTime;
 import com.malphasos.malphasos.report.application.ports.output.ServiceReportPersistencePort;
 import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationReportService;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordCalibrationConditionsCommand;
@@ -86,6 +96,8 @@ class CalibrationReportServiceTest {
     @Mock ReferenceStandardServicePort referenceStandardServicePort;
     @Mock MetrologyCatalogServicePort metrologyCatalogServicePort;
     @Mock EventDispatcherPort eventDispatcherPort;
+    @Mock ServiceReportServicePort serviceReportServicePort;
+    @Mock CalibrationSnapshots calibrationSnapshots;
 
     @InjectMocks CalibrationReportService service;
 
@@ -559,6 +571,126 @@ class CalibrationReportServiceTest {
 
             service.removeStandard(new RemoveCalibrationStandardCommand(reporte.getId(), parametro, patron.getId()));
             assertThat(reporte.getCalibracion().parametros()).isEmpty();
+        }
+    }
+
+    @Nested
+    @DisplayName("La vista de la calibracion")
+    class Vista {
+
+        private final CalibrationSnapshots fotografiador = UnaFotografia.fotografiador();
+        private CalibrationTemplate plantilla;
+        private UUID parametro;
+
+        @BeforeEach
+        void laPlantilla() {
+            plantilla = UnaPlantilla.completa();
+            conPlantilla(plantilla);
+            parametro = plantilla.getParametros().getFirst().id();
+            lenient().when(calibrationSnapshots.of(any(CalibrationTemplate.class)))
+                    .thenAnswer(invocacion -> fotografiador.of(invocacion.getArgument(0)));
+        }
+
+        private ServiceReport borrador() {
+            ServiceReport reporte = unBorrador();
+            when(serviceReportServicePort.findById(reporte.getId(), ReadScope.unrestricted())).thenReturn(reporte);
+
+            return reporte;
+        }
+
+        /** Un reporte cerrado del mismo equipo, con una resolucion registrada para el parametro. */
+        private ServiceReport cerrado(LocalDateTime finalizado, UUID unidad, String resolucion, boolean activo) {
+            return ServiceReport.rehydrate(UUID.randomUUID(), ORDEN, EQUIPO, ReportState.FINALIZADO, null, null,
+                    "Hecho", null, null, null, List.of(), null, null, List.of(), null, null, finalizado, List.of(),
+                    List.of(), activo, null, false, null, null,
+                    new CalibrationRecord(AmbientConditions.empty(), List.of(new ParameterRecord(parametro, unidad,
+                            new BigDecimal(resolucion), List.of(), List.of()))));
+        }
+
+        @Test
+        @DisplayName("un borrador sin nada registrado enseña la plantilla entera y usa el alcance pedido")
+        void borradorVacio() {
+            ServiceReport reporte = borrador();
+
+            CalibrationView vista = service.view(reporte.getId(), ReadScope.unrestricted());
+
+            assertThat(vista.estado()).isEqualTo(ReportState.BORRADOR);
+            assertThat(vista.congelado()).isFalse();
+            assertThat(vista.metodo()).isEqualTo("Comparacion directa contra el patron");
+            assertThat(vista.reglaDecision()).isEqualTo("ACEPTACION_SIMPLE");
+            assertThat(vista.calculo()).isEqualTo("GUM-1");
+            assertThat(vista.evaluacion().parametros().getFirst().unidad()).isEqualTo("°C");
+            assertThat(vista.evaluacion().puntosTotales()).isEqualTo(5);
+            assertThat(vista.evaluacion().completo()).isFalse();
+            verify(serviceReportServicePort).findById(reporte.getId(), ReadScope.unrestricted());
+        }
+
+        @Test
+        @DisplayName("un reporte de un tipo sin plantilla no es una calibracion: 409")
+        void noAplicable() {
+            conPlantilla(UnaPlantilla.vacia());
+            ServiceReport reporte = borrador();
+
+            assertThatThrownBy(() -> service.view(reporte.getId(), ReadScope.unrestricted()))
+                    .isInstanceOf(CalibrationNotApplicableException.class);
+        }
+
+        @Test
+        @DisplayName("sugiere la resolucion del ultimo reporte cerrado del equipo, sin guardarla")
+        void resolucionAnterior() {
+            ServiceReport reporte = borrador();
+            when(serviceReportPersistencePort.findByEquipment(EQUIPO)).thenReturn(List.of(
+                    cerrado(LocalDateTime.of(2026, 1, 1, 8, 0), UnaPlantilla.UNIDAD, "0.5", true),
+                    cerrado(LocalDateTime.of(2026, 6, 1, 8, 0), UnaPlantilla.UNIDAD, "0.1", true)));
+
+            CalibrationView vista = service.view(reporte.getId(), ReadScope.unrestricted());
+
+            assertThat(vista.evaluacion().parametros().getFirst().resolucionAnterior()).isEqualByComparingTo("0.1");
+            assertThat(vista.evaluacion().parametros().getFirst().resolucion()).isNull();
+            assertThat(reporte.esDeCalibracion()).isFalse();
+        }
+
+        @Test
+        @DisplayName("la sugerencia no sale de un reporte retirado, de otra unidad ni de uno que no es de calibracion")
+        void resolucionAnteriorDescartes() {
+            ServiceReport reporte = borrador();
+            ServiceReport sinCalibracion = ServiceReport.rehydrate(UUID.randomUUID(), ORDEN, EQUIPO,
+                    ReportState.FINALIZADO, null, null, "Hecho", null, null, null, List.of(), null, null, List.of(),
+                    null, null, LocalDateTime.of(2026, 9, 1, 8, 0), List.of(), List.of(), true, null, false, null, null,
+                    null);
+            when(serviceReportPersistencePort.findByEquipment(EQUIPO)).thenReturn(List.of(
+                    cerrado(LocalDateTime.of(2026, 8, 1, 8, 0), UnaPlantilla.UNIDAD, "0.3", false),
+                    cerrado(LocalDateTime.of(2026, 7, 1, 8, 0), UUID.randomUUID(), "0.4", true),
+                    sinCalibracion));
+
+            CalibrationView vista = service.view(reporte.getId(), ReadScope.unrestricted());
+
+            assertThat(vista.evaluacion().parametros().getFirst().resolucionAnterior()).isNull();
+        }
+
+        @Test
+        @DisplayName("el borrador mismo no se sugiere a si mismo")
+        void noSeSugiereASiMismo() {
+            ServiceReport reporte = borrador();
+            UUID punto = UnaPlantilla.punto(plantilla, 0, CalibrationShape.EXACTITUD, 0).id();
+            reporte.recordCalibration(parametro, UnaPlantilla.UNIDAD, new BigDecimal("0.7"), List.of(
+                    new PointRecord(punto, null, List.of(new PointReading(1, new BigDecimal("20"))))));
+            when(serviceReportPersistencePort.findByEquipment(EQUIPO)).thenReturn(List.of(reporte));
+
+            CalibrationView vista = service.view(reporte.getId(), ReadScope.unrestricted());
+
+            assertThat(vista.evaluacion().parametros().getFirst().resolucionAnterior()).isNull();
+            assertThat(vista.evaluacion().parametros().getFirst().resolucion()).isEqualByComparingTo("0.7");
+        }
+
+        @Test
+        @DisplayName("un reporte que no existe o queda fuera del alcance lo dice el servicio de reportes")
+        void fueraDelAlcance() {
+            UUID id = UUID.randomUUID();
+            ReadScope alcance = ReadScope.unrestricted();
+            when(serviceReportServicePort.findById(id, alcance)).thenThrow(new ServiceReportNotFoundException(id));
+
+            assertThatThrownBy(() -> service.view(id, alcance)).isInstanceOf(ServiceReportNotFoundException.class);
         }
     }
 }

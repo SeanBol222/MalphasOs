@@ -1,0 +1,107 @@
+package com.malphasos.malphasos.report.domain.serviceReport.calibration;
+
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.GumCalculator.PointResult;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.GumCalculator.PrintedPoint;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Lo que una calibración dice una vez leída contra su plantilla: cada parámetro con sus pruebas y puntos, lo
+ * medido, los resultados que ya se pueden calcular y lo que falta para cerrar. Es la lectura —no se guarda—,
+ * y la produce {@link CalibrationEvaluator}.
+ *
+ * @param puntosTotales cuántos puntos tiene la plantilla, de todos sus parámetros
+ * @param puntosCompletos cuántos de ellos tienen todas sus lecturas, en un parámetro al día
+ * @param obsoletos cuántos parámetros de la plantilla tienen lecturas hechas contra una versión que ya no existe
+ * @param huerfanos cuántos parámetros guarda el reporte que la plantilla ya no tiene; no impiden cerrar
+ * @param faltantes lo que falta para poder cerrar, dicho para una persona; vacía si está completo
+ * @param hayNoConforme si algún punto calculado no es conforme: con eso el equipo no puede quedar operativo
+ */
+public record CalibrationEvaluation(
+        AmbientConditions condiciones,
+        List<ParameterEvaluation> parametros,
+        int puntosTotales,
+        int puntosCompletos,
+        int obsoletos,
+        int huerfanos,
+        List<String> faltantes,
+        boolean hayNoConforme) {
+
+    public CalibrationEvaluation {
+        parametros = List.copyOf(parametros);
+        faltantes = List.copyOf(faltantes);
+    }
+
+    /** Si no falta nada para cerrar. */
+    public boolean completo() {
+        return faltantes.isEmpty();
+    }
+
+    /**
+     * Un parámetro leído.
+     *
+     * @param resolucion la que se registró en este reporte; nula si no se ha dicho
+     * @param resolucionAnterior la del último reporte cerrado de este equipo, solo una sugerencia: no se guarda
+     *     hasta que el ingeniero la registre; nula si no hay
+     * @param obsoleto si lo registrado en el reporte es de una versión de la plantilla que ya no existe: su unidad
+     *     cambió, o cita un punto que ya no está o una lectura que la prueba ya no declara
+     */
+    public record ParameterEvaluation(
+            UUID id,
+            String nombre,
+            UUID idUnidad,
+            String unidad,
+            boolean resolucionEnCero,
+            BigDecimal resolucion,
+            BigDecimal resolucionAnterior,
+            boolean obsoleto,
+            List<StandardEvaluation> patrones,
+            List<TestEvaluation> pruebas) {
+
+        public ParameterEvaluation {
+            patrones = List.copyOf(patrones);
+            pruebas = List.copyOf(pruebas);
+        }
+    }
+
+    /** Un patrón de un parámetro, con su incertidumbre típica y si su certificado vale el día de la lectura. */
+    public record StandardEvaluation(CalibrationStandardCopy copia, BigDecimal uTipica, boolean vigente) {
+    }
+
+    public record TestEvaluation(
+            UUID id, String forma, int repeticiones, BigDecimal carga, List<PointEvaluation> puntos) {
+
+        public TestEvaluation {
+            puntos = List.copyOf(puntos);
+        }
+    }
+
+    /**
+     * Un punto con lo que se leyó en él.
+     *
+     * @param idPatron el patrón que el ingeniero dijo para este punto; nulo si no dijo
+     * @param idPatronUsado el patrón de cuya incertidumbre se calculó: el dicho, o el de mayor {@code U/k}; nulo
+     *     si no se calculó
+     * @param resultado nulo mientras el punto no esté completo o falte la resolución o un patrón
+     * @param impreso lo mismo, redondeado como se imprime
+     */
+    public record PointEvaluation(
+            UUID id,
+            int orden,
+            BigDecimal valor,
+            String posicion,
+            BigDecimal emp,
+            boolean empInterpolado,
+            UUID idPatron,
+            UUID idPatronUsado,
+            List<PointReading> lecturas,
+            boolean completo,
+            PointResult resultado,
+            PrintedPoint impreso) {
+
+        public PointEvaluation {
+            lecturas = List.copyOf(lecturas);
+        }
+    }
+}

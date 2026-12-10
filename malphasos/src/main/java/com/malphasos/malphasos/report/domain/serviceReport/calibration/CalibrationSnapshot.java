@@ -1,0 +1,89 @@
+package com.malphasos.malphasos.report.domain.serviceReport.calibration;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * La plantilla de calibración del tipo del equipo <b>tal como estaba un día</b>: el método, y por parámetro sus
+ * pruebas y sus puntos con el EMP de cada uno. Es lo que un borrador lee en vivo de la plantilla y lo que
+ * el cierre congela en el documento del reporte (versión 3), como se congela la tolerancia de una verificación.
+ *
+ * <p>No lleva lo que mide el reporte —resolución, lecturas, patrones—, que está en su sección de calibración y
+ * es suyo. Lleva sí la regla con la que se decidió y el cálculo, para que un informe sepa con qué regla se
+ * leyó: si un día cambian, los cerrados antes siguen diciendo la suya.
+ *
+ * @param reglaDecision cómo se decide la conformidad; hoy {@value #ACEPTACION_SIMPLE}
+ * @param calculo la versión de la forma de calcular la incertidumbre; hoy {@value #GUM_1}
+ */
+public record CalibrationSnapshot(
+        String metodo, List<Parameter> parametros, String reglaDecision, String calculo) {
+
+    /** Conforme si {@code |E| ≤ EMP}; la incertidumbre se imprime al lado y marca con {@code *}. */
+    public static final String ACEPTACION_SIMPLE = "ACEPTACION_SIMPLE";
+
+    /** La GUM (JCGM 100:2008): s/√n, U/k del patrón y d/(2√3) en cuadratura, con k = 2. */
+    public static final String GUM_1 = "GUM-1";
+
+    public CalibrationSnapshot {
+        parametros = parametros == null ? List.of() : List.copyOf(parametros);
+        reglaDecision = reglaDecision == null ? ACEPTACION_SIMPLE : reglaDecision;
+        calculo = calculo == null ? GUM_1 : calculo;
+    }
+
+    public CalibrationSnapshot(String metodo, List<Parameter> parametros) {
+        this(metodo, parametros, ACEPTACION_SIMPLE, GUM_1);
+    }
+
+    public Optional<Parameter> parametro(UUID idParametro) {
+        return parametros.stream().filter(p -> p.id().equals(idParametro)).findFirst();
+    }
+
+    /**
+     * Un parámetro de la plantilla.
+     *
+     * @param unidad el símbolo de su unidad, para imprimirlo sin consultar nada
+     */
+    public record Parameter(
+            UUID id, String nombre, UUID idUnidad, String unidad, boolean resolucionEnCero, List<Test> pruebas) {
+
+        public Parameter {
+            Objects.requireNonNull(id, "Un parametro de la plantilla tiene su identificador");
+            pruebas = pruebas == null ? List.of() : List.copyOf(pruebas);
+        }
+
+        /** El punto con ese identificador, de cualquiera de sus pruebas. */
+        public Optional<Point> punto(UUID idPunto) {
+            return pruebas.stream().flatMap(prueba -> prueba.puntos().stream())
+                    .filter(punto -> punto.id().equals(idPunto)).findFirst();
+        }
+
+        /** La prueba a la que pertenece ese punto. */
+        public Optional<Test> pruebaDe(UUID idPunto) {
+            return pruebas.stream()
+                    .filter(prueba -> prueba.puntos().stream().anyMatch(punto -> punto.id().equals(idPunto)))
+                    .findFirst();
+        }
+    }
+
+    /**
+     * Una prueba: su forma —{@code EXACTITUD}, {@code POSICIONES} o {@code REPETIBILIDAD}—, cuántas lecturas se
+     * toman por punto y, en las posiciones, la carga.
+     */
+    public record Test(UUID id, String forma, int repeticiones, BigDecimal carga, List<Point> puntos) {
+
+        public static final String EXACTITUD = "EXACTITUD";
+        public static final String POSICIONES = "POSICIONES";
+        public static final String REPETIBILIDAD = "REPETIBILIDAD";
+
+        public Test {
+            puntos = puntos == null ? List.of() : List.copyOf(puntos);
+        }
+    }
+
+    /** Un punto: su valor nominal o el nombre de su posición, y su error máximo permitido. */
+    public record Point(UUID id, int orden, BigDecimal valor, String posicion, BigDecimal emp, boolean empInterpolado) {
+    }
+}
