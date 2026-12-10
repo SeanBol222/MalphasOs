@@ -193,12 +193,23 @@
       se dibuja.
     -->
     <label
-      class="mb-3 flex min-h-tactil w-fit cursor-pointer items-center border border-neutral-700 px-1.5 py-1 font-semibold has-[:checked]:border-2 has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+      class="flex min-h-tactil w-fit cursor-pointer items-center border border-neutral-700 px-1.5 py-1 font-semibold has-[:checked]:border-2 has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
       data-garantia
     >
-      <input id="garantia" class="sr-only" type="checkbox" formControlName="garantia" />
+      <input
+        id="garantia"
+        class="sr-only"
+        type="checkbox"
+        formControlName="garantia"
+        aria-describedby="garantia-ayuda"
+      />
       En garantía
     </label>
+    <!-- Qué significa marcarlo (2026-12-09, pedido por el usuario): la casilla sola no lo decía. -->
+    <p id="garantia-ayuda" class="mb-3 mt-1 max-w-prose text-sm text-neutral-700" data-garantia-ayuda>
+      Márcalo si el daño lo cubre la garantía de un servicio anterior: el informe lo imprime en su casilla
+      «En garantía». Solo se decide al programar; la orden no se edita después.
+    </p>
   }
   </section>
 

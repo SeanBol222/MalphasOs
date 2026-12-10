@@ -205,6 +205,19 @@ describe('Programar una orden de trabajo', () => {
     await asentar(fixture);
   });
 
+  it('la garantía explica qué significa, y la casilla la anuncia', async () => {
+    // Pedido el 2026-12-09: la casilla sola no decía qué es estar en garantía.
+    await abrir();
+    expect(raiz().querySelector('[data-garantia-ayuda]')).toBeNull();
+    await elegirClienteYSede();
+    escribir('tipoServicio', 'CORRECTIVO');
+
+    const ayuda = raiz().querySelector('[data-garantia-ayuda]')!;
+    expect(ayuda.textContent).toContain('cubre la garantía de un servicio anterior');
+    expect(ayuda.textContent).toContain('no se edita después');
+    expect(raiz().querySelector('#garantia')!.getAttribute('aria-describedby')).toBe(ayuda.id);
+  });
+
   it('marcada y cambiado el tipo, la garantía no viaja: un preventivo no la admite', async () => {
     await abrir();
     await elegirClienteYSede();
