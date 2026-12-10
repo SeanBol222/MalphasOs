@@ -597,6 +597,46 @@ class CalibrationTemplateTest {
     }
 
     @Nested
+    @DisplayName("topes de tamaño")
+    class Topes {
+
+        @Test
+        @DisplayName("50 parámetros caben y 51 no")
+        void parametros() {
+            List<ParameterDraft> cincuenta = java.util.stream.IntStream.rangeClosed(1, 50)
+                    .mapToObj(i -> parametro("P" + i, exactitud(valor("1", "1")))).toList();
+            CalibrationTemplate plantilla = CalibrationTemplate.empty(tipo);
+
+            plantilla.declare(METODO, cincuenta);
+
+            assertThat(plantilla.getParametros()).hasSize(50);
+            List<ParameterDraft> cincuentaYUno = new java.util.ArrayList<>(cincuenta);
+            cincuentaYUno.add(parametro("P51", exactitud(valor("1", "1"))));
+            assertThatThrownBy(() -> CalibrationTemplate.empty(tipo).declare(METODO, cincuentaYUno))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("50 parámetros");
+        }
+
+        private ParameterDraft conPuntos(int cuantos) {
+            PointDraft[] puntos = java.util.stream.IntStream.rangeClosed(1, cuantos)
+                    .mapToObj(i -> valor(String.valueOf(i), "1")).toArray(PointDraft[]::new);
+
+            return parametro("Masa", exactitud(puntos));
+        }
+
+        @Test
+        @DisplayName("200 puntos por prueba caben y 201 no")
+        void puntos() {
+            CalibrationTemplate plantilla = CalibrationTemplate.empty(tipo);
+
+            plantilla.declare(METODO, List.of(conPuntos(200)));
+
+            assertThat(plantilla.getParametros().getFirst().pruebas().getFirst().puntos()).hasSize(200);
+            assertThatThrownBy(() -> CalibrationTemplate.empty(tipo).declare(METODO, List.of(conPuntos(201))))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("200 puntos");
+        }
+    }
+
+    @Nested
     @DisplayName("qué se conserva cuando cambia la unidad o la carga")
     class UnidadYCarga {
 

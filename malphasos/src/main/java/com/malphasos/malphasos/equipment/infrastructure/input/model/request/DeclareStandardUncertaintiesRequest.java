@@ -4,6 +4,7 @@ import com.malphasos.malphasos.equipment.domain.referenceStandard.StandardUncert
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
@@ -15,6 +16,7 @@ import java.util.UUID;
 @Schema(name = "DeclareStandardUncertaintiesRequest")
 public record DeclareStandardUncertaintiesRequest(
         @NotNull(message = "La lista de incertidumbres es obligatoria, aunque esté vacía")
+        @Size(max = 50, message = "Un certificado declara como mucho 50 incertidumbres")
         List<@NotNull(message = "Cada incertidumbre necesita sus datos") @Valid UncertaintyRequest> incertidumbres) {
 
     private static final BigDecimal FACTOR_USUAL = new BigDecimal("2");

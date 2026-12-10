@@ -71,6 +71,21 @@ class CalibrationParameterStandardsTest {
     }
 
     @Test
+    @DisplayName("100 patrones caben y 101 no")
+    void tope() {
+        CalibrationParameterStandards patrones = CalibrationParameterStandards.empty(parametro);
+        List<UUID> cien = java.util.stream.Stream.generate(UUID::randomUUID).limit(100).toList();
+
+        patrones.assign(cien);
+
+        assertThat(patrones.getPatrones()).hasSize(100);
+        List<UUID> cientoUno = new java.util.ArrayList<>(cien);
+        cientoUno.add(UUID.randomUUID());
+        assertThatThrownBy(() -> CalibrationParameterStandards.empty(parametro).assign(cientoUno))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("100 patrones");
+    }
+
+    @Test
     @DisplayName("es de un parámetro, rehidratar no emite y lo que entrega no se puede alterar")
     void identidad() {
         assertThatThrownBy(() -> CalibrationParameterStandards.empty(null))

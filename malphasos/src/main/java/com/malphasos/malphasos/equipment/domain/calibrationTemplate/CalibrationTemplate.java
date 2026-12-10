@@ -48,6 +48,10 @@ public class CalibrationTemplate extends AggregateRoot {
     static final int REPETICIONES_MAXIMAS = 30;
     static final int MINIMO_DE_POSICIONES = 2;
 
+    /** Topes de tamaño: una plantilla real no se acerca, y sin ellos una petición puede pedir millones de filas. */
+    static final int MAXIMO_DE_PARAMETROS = 50;
+    static final int MAXIMO_DE_PUNTOS = 200;
+
     /** numeric(14, 6) de V70: seis decimales y ocho enteros. */
     private static final int DECIMALES = 6;
     private static final int ENTEROS = 8;
@@ -139,6 +143,10 @@ public class CalibrationTemplate extends AggregateRoot {
     public void declare(String nuevoMetodo, List<ParameterDraft> pedidos) {
         if (pedidos == null) {
             throw new IllegalArgumentException("La lista de parámetros puede estar vacía, pero no faltar");
+        }
+        if (pedidos.size() > MAXIMO_DE_PARAMETROS) {
+            throw new IllegalArgumentException(
+                    "Una plantilla de calibración tiene como mucho " + MAXIMO_DE_PARAMETROS + " parámetros");
         }
 
         String metodoNuevo = pedidos.isEmpty() ? null : metodo(nuevoMetodo);
@@ -329,6 +337,10 @@ public class CalibrationTemplate extends AggregateRoot {
         if (prueba.puntos() == null || prueba.puntos().isEmpty()) {
             throw new IllegalArgumentException("La prueba de " + prueba.forma().name().toLowerCase(Locale.ROOT)
                     + " de «" + parametro + "» necesita al menos un punto");
+        }
+        if (prueba.puntos().size() > MAXIMO_DE_PUNTOS) {
+            throw new IllegalArgumentException("Una prueba de «" + parametro + "» tiene como mucho "
+                    + MAXIMO_DE_PUNTOS + " puntos");
         }
 
         boolean deposiciones = prueba.forma() == CalibrationShape.POSICIONES;

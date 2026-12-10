@@ -39,6 +39,9 @@ public class ReferenceStandard extends AggregateRoot {
     static final int LARGO_SERIE = 60;
     static final int LARGO_CERTIFICADO = 80;
 
+    /** Tope de tamaño: un certificado declara una incertidumbre por unidad, y son pocas. */
+    static final int MAXIMO_DE_INCERTIDUMBRES = 50;
+
     @EqualsAndHashCode.Include
     private final UUID id;
 
@@ -167,6 +170,10 @@ public class ReferenceStandard extends AggregateRoot {
         }
         if (pedidas == null) {
             throw new IllegalArgumentException("La lista de incertidumbres puede estar vacía, pero no faltar");
+        }
+        if (pedidas.size() > MAXIMO_DE_INCERTIDUMBRES) {
+            throw new IllegalArgumentException(
+                    "Un certificado declara como mucho " + MAXIMO_DE_INCERTIDUMBRES + " incertidumbres");
         }
 
         Set<UUID> unidades = new HashSet<>();

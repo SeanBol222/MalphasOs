@@ -38,6 +38,9 @@ public class CalibrationParameterStandards extends AggregateRoot {
         patrones.forEach(this.patrones::add);
     }
 
+    /** Tope de tamaño: el catálogo de una empresa no se acerca, y sin él una petición puede pedir miles. */
+    static final int MAXIMO_DE_PATRONES = 100;
+
     /** Los de un parámetro que todavía no tiene ninguno. */
     public static CalibrationParameterStandards empty(UUID idParametro) {
         return new CalibrationParameterStandards(idParametro, List.of());
@@ -65,6 +68,10 @@ public class CalibrationParameterStandards extends AggregateRoot {
     public void assign(List<UUID> pedidos) {
         if (pedidos == null) {
             throw new IllegalArgumentException("La lista de patrones puede estar vacía, pero no faltar");
+        }
+        if (pedidos.size() > MAXIMO_DE_PATRONES) {
+            throw new IllegalArgumentException(
+                    "Un parámetro de calibración admite como mucho " + MAXIMO_DE_PATRONES + " patrones");
         }
 
         Set<UUID> nuevos = new HashSet<>();

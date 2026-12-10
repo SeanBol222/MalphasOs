@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
@@ -19,19 +20,22 @@ import java.util.UUID;
 @Schema(name = "DeclareCalibrationTemplateRequest")
 public record DeclareCalibrationTemplateRequest(
         @Schema(description = "Lo que imprime la portada. Obligatorio si hay parámetros; con la lista vacía se ignora")
-        String metodo,
+        @Size(max = 2000, message = "El método tiene como mucho 2000 caracteres") String metodo,
         @NotNull(message = "La lista de parámetros es obligatoria, aunque esté vacía")
+        @Size(max = 50, message = "Una plantilla tiene como mucho 50 parámetros")
         List<@NotNull(message = "Cada parámetro necesita sus datos") @Valid ParameterRequest> parametros) {
 
     @Schema(name = "CalibrationParameterRequest")
     public record ParameterRequest(
             @Schema(description = "El de un parámetro que la plantilla ya tiene, para conservarlo; sin él, nace uno nuevo")
             UUID id,
-            String nombre,
+            @Size(max = 80, message = "El nombre de un parámetro tiene como mucho 80 caracteres") String nombre,
             UUID idUnidad,
             @Schema(description = "Si la resolución entra dos veces en el presupuesto, como en una báscula. Falso si no va")
             Boolean resolucionEnCero,
-            @NotEmpty(message = "Cada parámetro necesita al menos una prueba") List<TestRequest> pruebas) {
+            @NotEmpty(message = "Cada parámetro necesita al menos una prueba")
+            @Size(max = 3, message = "Un parámetro tiene como mucho una prueba de cada forma")
+            List<@NotNull(message = "Cada prueba necesita sus datos") @Valid TestRequest> pruebas) {
     }
 
     @Schema(name = "CalibrationTestRequest")
@@ -41,13 +45,15 @@ public record DeclareCalibrationTemplateRequest(
             Integer repeticiones,
             @Schema(description = "Solo en posiciones: la única carga, mayor que cero")
             BigDecimal carga,
-            List<PointRequest> puntos) {
+            @Size(max = 200, message = "Una prueba tiene como mucho 200 puntos")
+            List<@NotNull(message = "Cada punto necesita sus datos") @Valid PointRequest> puntos) {
     }
 
     @Schema(name = "CalibrationPointRequest")
     public record PointRequest(
             @Schema(description = "El valor nominal; en la prueba de posiciones no va") BigDecimal valor,
-            @Schema(description = "El nombre de la posición; solo en la prueba de posiciones") String posicion,
+            @Schema(description = "El nombre de la posición; solo en la prueba de posiciones")
+            @Size(max = 60, message = "El nombre de una posición tiene como mucho 60 caracteres") String posicion,
             @Schema(description = "Error máximo permitido, absoluto y en la unidad del parámetro") BigDecimal emp,
             @Schema(description = "Si el EMP lo calculó el editor por interpolación. Falso si no va") Boolean empInterpolado) {
     }

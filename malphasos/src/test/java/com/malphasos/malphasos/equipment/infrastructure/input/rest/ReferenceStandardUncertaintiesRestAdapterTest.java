@@ -115,6 +115,25 @@ class ReferenceStandardUncertaintiesRestAdapterTest {
         verify(referenceStandardServicePort, never()).declareUncertainties(any());
     }
 
+    private static String conIncertidumbres(int cuantas) {
+        return "{\"incertidumbres\": [" + java.util.stream.Stream.generate(
+                        () -> "{\"idUnidad\": \"" + UUID.randomUUID() + "\", \"incertidumbre\": 1}")
+                .limit(cuantas).collect(java.util.stream.Collectors.joining(",")) + "]}";
+    }
+
+    @Test
+    @DisplayName("50 incertidumbres llegan al servicio y 51 responden 400 sin llegar")
+    void tope() throws Exception {
+        when(referenceStandardServicePort.declareUncertainties(any())).thenReturn(conIncertidumbres());
+
+        mockMvc.perform(patch(ruta()).contentType(MediaType.APPLICATION_JSON).content(conIncertidumbres(50)))
+                .andExpect(status().isOk());
+        mockMvc.perform(patch(ruta()).contentType(MediaType.APPLICATION_JSON).content(conIncertidumbres(51)))
+                .andExpect(status().isBadRequest());
+
+        verify(referenceStandardServicePort, org.mockito.Mockito.times(1)).declareUncertainties(any());
+    }
+
     @Test
     @DisplayName("un patrón que no existe responde 404 con el código del patrón")
     void patronInexistente() throws Exception {

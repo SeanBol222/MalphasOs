@@ -186,6 +186,48 @@ class EquipmentTypeCalibrationRestAdapterTest {
         verify(calibrationTemplateServicePort, never()).declare(any());
     }
 
+    private String unParametro(String nombre, int puntos) {
+        String lista = java.util.stream.IntStream.rangeClosed(1, puntos)
+                .mapToObj(i -> "{\"valor\": " + i + ", \"emp\": 1}")
+                .collect(java.util.stream.Collectors.joining(","));
+
+        return "{\"nombre\": \"" + nombre + "\", \"idUnidad\": \"" + unidad + "\", \"pruebas\":"
+                + " [{\"forma\": \"EXACTITUD\", \"puntos\": [" + lista + "]}]}";
+    }
+
+    @Test
+    @DisplayName("los topes de tamaño: 201 puntos, 51 parámetros, un nombre o un método largos responden 400")
+    void topes() throws Exception {
+        String cincuentaYUno = java.util.stream.IntStream.rangeClosed(1, 51)
+                .mapToObj(i -> unParametro("P" + i, 1)).collect(java.util.stream.Collectors.joining(","));
+
+        for (String cuerpo : List.of(
+                "{\"metodo\": \"M\", \"parametros\": [" + unParametro("Masa", 201) + "]}",
+                "{\"metodo\": \"M\", \"parametros\": [" + cincuentaYUno + "]}",
+                "{\"metodo\": \"" + "m".repeat(2001) + "\", \"parametros\": [" + unParametro("Masa", 1) + "]}",
+                "{\"metodo\": \"M\", \"parametros\": [" + unParametro("n".repeat(81), 1) + "]}")) {
+            mockMvc.perform(patch(ruta()).contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                    .andExpect(status().isBadRequest());
+        }
+
+        verify(calibrationTemplateServicePort, never()).declare(any());
+    }
+
+    @Test
+    @DisplayName("en el tope exacto —200 puntos, 50 parámetros— la petición llega al servicio")
+    void enElTope() throws Exception {
+        when(calibrationTemplateServicePort.declare(any())).thenReturn(plantilla());
+        String cincuenta = java.util.stream.IntStream.rangeClosed(1, 50)
+                .mapToObj(i -> unParametro("P" + i, i == 1 ? 200 : 1))
+                .collect(java.util.stream.Collectors.joining(","));
+
+        mockMvc.perform(patch(ruta()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"metodo\": \"M\", \"parametros\": [" + cincuenta + "]}"))
+                .andExpect(status().isOk());
+
+        verify(calibrationTemplateServicePort).declare(any());
+    }
+
     @Test
     @DisplayName("una forma que no es de las tres responde 400 sin llegar al servicio")
     void formaDesconocida() throws Exception {

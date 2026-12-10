@@ -150,6 +150,22 @@ class ReferenceStandardUncertaintiesTest {
     }
 
     @Test
+    @DisplayName("50 incertidumbres caben y 51 no")
+    void tope() {
+        List<StandardUncertainty> cincuenta = java.util.stream.Stream.generate(UUID::randomUUID).limit(50)
+                .map(unidad -> u(unidad, "0.1", "2")).toList();
+        ReferenceStandard patron = patron();
+
+        patron.declareUncertainties(cincuenta);
+
+        assertThat(patron.getIncertidumbres()).hasSize(50);
+        List<StandardUncertainty> cincuentaYUna = new java.util.ArrayList<>(cincuenta);
+        cincuentaYUna.add(u(UUID.randomUUID(), "0.1", "2"));
+        assertThatThrownBy(() -> patron().declareUncertainties(cincuentaYUna))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("50 incertidumbres");
+    }
+
+    @Test
     @DisplayName("una sola incertidumbre por unidad: sin rangos")
     void unaPorUnidad() {
         assertThatThrownBy(() -> patron().declareUncertainties(List.of(u(gramo, "0.1", "2"), u(gramo, "0.2", "2"))))

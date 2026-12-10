@@ -86,6 +86,24 @@ class EquipmentTypeCalibrationStandardsRestAdapterTest {
     }
 
     @Test
+    @DisplayName("100 patrones llegan al servicio y 101 responden 400 sin llegar")
+    void tope() throws Exception {
+        when(servicePort.assign(any())).thenReturn(CalibrationParameterStandards.empty(parametro));
+
+        mockMvc.perform(patch(ruta()).contentType(MediaType.APPLICATION_JSON).content(conPatrones(100)))
+                .andExpect(status().isOk());
+        mockMvc.perform(patch(ruta()).contentType(MediaType.APPLICATION_JSON).content(conPatrones(101)))
+                .andExpect(status().isBadRequest());
+
+        verify(servicePort, org.mockito.Mockito.times(1)).assign(any());
+    }
+
+    private static String conPatrones(int cuantos) {
+        return "{\"patrones\": [" + java.util.stream.Stream.generate(() -> "\"" + UUID.randomUUID() + "\"")
+                .limit(cuantos).collect(java.util.stream.Collectors.joining(",")) + "]}";
+    }
+
+    @Test
     @DisplayName("un parámetro que no es de la plantilla responde 404 con ERR_EQUIPMENT_026")
     void parametroAjeno() throws Exception {
         when(servicePort.assign(any())).thenThrow(new CalibrationParameterNotFoundException(tipo, parametro));
