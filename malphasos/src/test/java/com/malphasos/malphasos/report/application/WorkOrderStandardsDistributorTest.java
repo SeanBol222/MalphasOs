@@ -198,6 +198,21 @@ class WorkOrderStandardsDistributorTest {
     }
 
     @Test
+    @DisplayName("uno que declara incertidumbre solo en otra unidad no llega: sin U en la del parametro no hay calculo")
+    void incertidumbreEnOtraUnidadNoLlega() {
+        ReferenceStandard enOtraUnidad = ReferenceStandard.rehydrate(UUID.randomUUID(), "Patron", "Fluke", "S-9",
+                "CAL-9", HOY.plusYears(1), ReferenceStandardSheet.VACIA, true,
+                List.of(new StandardUncertainty(UUID.randomUUID(), new BigDecimal("0.3"), new BigDecimal("2"))));
+        lenient().when(referenceStandardServicePort.findById(enOtraUnidad.getId())).thenReturn(enOtraUnidad);
+        unaPlantilla(enOtraUnidad.getId());
+        ServiceReport reporte = unBorrador();
+
+        alasCalibraciones(reporte, enOtraUnidad);
+
+        assertThat(reporte.esDeCalibracion()).isFalse();
+    }
+
+    @Test
     @DisplayName("un patron que el catalogo no admite en ese parametro no llega")
     void noAdmitidoNoLlega() {
         ReferenceStandard patron = unPatron(HOY.plusYears(1), true, true);
