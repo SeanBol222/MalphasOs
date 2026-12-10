@@ -26,6 +26,13 @@ import com.malphasos.malphasos.report.application.services.serviceReport.ReportD
 import com.malphasos.malphasos.report.application.services.serviceReport.ServiceReportService;
 import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSnapshots;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.FinishServiceReportCommand;
+import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordVerificationCommand;
+import com.malphasos.malphasos.report.application.services.serviceReport.commands.VerificationReadingCommand;
+import com.malphasos.malphasos.equipment.domain.equipmentType.TypeVerification;
+import com.malphasos.malphasos.equipment.domain.equipmentType.VerificationMode;
+import com.malphasos.malphasos.equipment.domain.equipmentType.VerificationPoint;
+import com.malphasos.malphasos.equipment.domain.magnitude.Magnitude;
+import com.malphasos.malphasos.equipment.domain.magnitude.MeasurementUnit;
 import com.malphasos.malphasos.report.domain.serviceReport.IntakeCheck;
 import com.malphasos.malphasos.report.domain.serviceReport.IntakeState;
 import com.malphasos.malphasos.report.domain.serviceReport.ReportDocument;
@@ -461,6 +468,33 @@ class ServiceReportCalibrationCloseTest {
             assertThat(reporte.getEstado()).isEqualTo(ReportState.FINALIZADO);
             assertThat(reporte.getDocumento().calibracion()).isNull();
             verify(calibrationTemplateServicePort, never()).templateOf(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("Un reporte de calibracion no registra lecturas de verificacion")
+    class SinVerificacion {
+
+        @Test
+        @DisplayName("registrar una verificacion en uno con su seccion se rechaza con un conflicto, no se guarda")
+        void verificacionEnUnaCalibracion() {
+            ServiceReport reporte = listo("20.1", ServiceResult.OPERATIVO, LocalDate.now().plusYears(1));
+            Magnitude presion = new Magnitude(UUID.randomUUID(), "presion", "Presion", true);
+            MeasurementUnit mmhg = new MeasurementUnit(UUID.randomUUID(), presion.id(), "mmHg", "milimetro", true);
+            VerificationPoint punto = VerificationPoint.of(new BigDecimal("50"));
+            TypeVerification verificacion =
+                    TypeVerification.of(presion, mmhg, VerificationMode.PATRON_CONSTANTE, 1, List.of(punto));
+            // El tipo se verifica y la lectura es valida contra el: lo unico que la rechaza es la calibracion.
+            when(equipmentTypeServicePort.findById(UnaPlantilla.TIPO)).thenReturn(EquipmentType.rehydrate(
+                    UnaPlantilla.TIPO, "Tensiometro", "Definicion", "Cuidados", "Electronica", null, null,
+                    List.of(verificacion), true));
+
+            assertThatIllegalStateException().isThrownBy(() -> service.recordVerification(new RecordVerificationCommand(
+                            reporte.getId(), List.of(new VerificationReadingCommand(
+                                    verificacion.id(), punto.id(), 1, new BigDecimal("50"), new BigDecimal("50.1"))))))
+                    .withMessageContaining("reporte de calibracion");
+            assertThat(reporte.lecturasActivas()).isEmpty();
+            verify(serviceReportPersistencePort, never()).save(any());
         }
     }
 }
