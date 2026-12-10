@@ -318,6 +318,7 @@
             "type" : "string"
           },
           "periodicidad" : {
+            "description" : "Nula en un correctivo (V69)",
             "enum" : [ "MENSUAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL" ],
             "type" : "string"
           },
@@ -353,6 +354,7 @@
             "type" : "string"
           },
           "periodicidad" : {
+            "description" : "Obligatoria en un preventivo y en una calibracion; un correctivo no la lleva (V69)",
             "enum" : [ "MENSUAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL" ],
             "type" : "string"
           },
@@ -361,7 +363,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "fechaMantenimiento", "idCliente", "idSede", "periodicidad", "tipoServicio" ],
+        "required" : [ "fechaMantenimiento", "idCliente", "idSede", "tipoServicio" ],
         "type" : "object"
       },
       "WorkOrderStandardsResponse" : {

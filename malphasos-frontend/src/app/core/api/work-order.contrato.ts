@@ -448,7 +448,10 @@ export interface components {
              * @example 4F2A9C
              */
             numero?: string;
-            /** @enum {string} */
+            /**
+             * @description Nula en un correctivo (V69)
+             * @enum {string}
+             */
             periodicidad?: "MENSUAL" | "TRIMESTRAL" | "SEMESTRAL" | "ANUAL";
             /** @enum {string} */
             tipoServicio?: "PREVENTIVO" | "CORRECTIVO" | "CALIBRACION";
@@ -470,8 +473,11 @@ export interface components {
              * @description El supervisor del cliente que responde por la orden (V63). Opcional si el cliente tiene uno, que se pone solo, o ninguno; obligatorio si tiene varios
              */
             idSupervisor?: string;
-            /** @enum {string} */
-            periodicidad: "MENSUAL" | "TRIMESTRAL" | "SEMESTRAL" | "ANUAL";
+            /**
+             * @description Obligatoria en un preventivo y en una calibracion; un correctivo no la lleva (V69)
+             * @enum {string}
+             */
+            periodicidad?: "MENSUAL" | "TRIMESTRAL" | "SEMESTRAL" | "ANUAL";
             /** @enum {string} */
             tipoServicio: "PREVENTIVO" | "CORRECTIVO" | "CALIBRACION";
         };
