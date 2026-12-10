@@ -274,9 +274,9 @@ public class CalibrationTemplate extends AggregateRoot {
             int repeticiones = repeticiones(parametro, pedida);
             BigDecimal carga = carga(parametro, pedida);
 
-            // La carga de la prueba de posiciones es parte de lo que se mide: con otra carga, las lecturas de
-            // antes no valen, y la prueba y sus puntos nacen de nuevo.
-            if (anterior != null && !mismaCarga(anterior.carga(), carga)) {
+            // Las lecturas por punto y la carga de la prueba de posiciones son parte de lo que se mide: con otras,
+            // las lecturas de antes no valen, y la prueba y sus puntos nacen de nuevo.
+            if (anterior != null && (anterior.repeticiones() != repeticiones || !mismaCarga(anterior.carga(), carga))) {
                 anterior = null;
             }
 

@@ -494,18 +494,38 @@ class CalibrationTemplateTest {
         }
 
         @Test
-        @DisplayName("una prueba de la misma forma conserva su identificador aunque cambien sus lecturas")
+        @DisplayName("una prueba de la misma forma, con las mismas lecturas, conserva su identificador aunque cambien sus puntos")
         void pruebaConservada() {
             CalibrationTemplate plantilla = declarada(parametro("Volumen", repetibilidad(5, valor("1", "1"))));
             UUID prueba = plantilla.getParametros().getFirst().pruebas().getFirst().id();
 
             plantilla.declare(METODO, List.of(conId(plantilla.getParametros().getFirst().id(), "Volumen",
-                    repetibilidad(10, valor("1", "1")))));
+                    repetibilidad(5, valor("1", "1"), valor("2", "1")))));
 
             CalibrationTest despues = plantilla.getParametros().getFirst().pruebas().getFirst();
             assertThat(despues.id()).isEqualTo(prueba);
-            assertThat(despues.repeticiones()).isEqualTo(10);
+            assertThat(despues.puntos()).hasSize(2);
             assertThat(plantilla.pullEvents()).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("con otras lecturas por punto la prueba y sus puntos nacen de nuevo, y las demás pruebas se conservan")
+        void otrasRepeticiones() {
+            CalibrationTemplate plantilla = declarada(parametro("Volumen",
+                    exactitud(valor("1", "1")), repetibilidad(5, valor("1", "1"), valor("2", "1"))));
+            CalibrationParameter antes = plantilla.getParametros().getFirst();
+            CalibrationTest exactitudAntes = antes.pruebas().get(0);
+            CalibrationTest repetibilidadAntes = antes.pruebas().get(1);
+
+            plantilla.declare(METODO, List.of(conId(antes.id(), "Volumen",
+                    exactitud(valor("1", "1")), repetibilidad(10, valor("1", "1"), valor("2", "1")))));
+
+            List<CalibrationTest> despues = plantilla.getParametros().getFirst().pruebas();
+            assertThat(despues.get(0)).isEqualTo(exactitudAntes);
+            assertThat(despues.get(1).repeticiones()).isEqualTo(10);
+            assertThat(despues.get(1).id()).isNotEqualTo(repetibilidadAntes.id());
+            assertThat(despues.get(1).puntos()).extracting(CalibrationPoint::id)
+                    .doesNotContainAnyElementsOf(repetibilidadAntes.puntos().stream().map(CalibrationPoint::id).toList());
         }
 
         @Test
