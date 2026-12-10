@@ -160,9 +160,10 @@ class InterventionRecordingIntegrationTest {
                 INSERT INTO orden_trabajo (k_id_orden_trabajo, k_id_sede,
                                            f_fecha_mantenimiento, n_periodicidad, t_tipo_servicio,
                                            t_estado_ejecucion)
-                VALUES (?, ?, ?, 'MENSUAL', ?, 'EN_EJECUCION')
+                VALUES (?, ?, ?, ?, ?, 'EN_EJECUCION')
                 """,
-                orden, sede, LocalDate.now(), tipoServicio);
+                // Un correctivo no tiene periodicidad (V69).
+                orden, sede, LocalDate.now(), "CORRECTIVO".equals(tipoServicio) ? null : "MENSUAL", tipoServicio);
 
 
         UUID reporte = UUID.randomUUID();

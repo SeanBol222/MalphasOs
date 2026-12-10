@@ -124,7 +124,7 @@ class WorkOrderTest {
         @DisplayName("un correctivo puede estar en garantia, y lo anuncia en el alta")
         void correctivoEnGarantia() {
             WorkOrder orden = WorkOrder.schedule(
-                    CLIENTE, SEDE, MANANA, Periodicity.ANUAL, ServiceType.CORRECTIVO, true);
+                    CLIENTE, SEDE, MANANA, null, ServiceType.CORRECTIVO, true);
 
             assertThat(orden.isGarantia()).isTrue();
             assertThat(((com.malphasos.malphasos.workorder.domain.workOrder.events.WorkOrderPayload)
@@ -143,10 +143,31 @@ class WorkOrderTest {
         }
 
         @Test
+        @DisplayName("un correctivo no tiene periodicidad: sin ella se programa, con ella se rechaza (V69)")
+        void correctivoSinPeriodicidad() {
+            assertThat(WorkOrder.schedule(CLIENTE, SEDE, MANANA, null, ServiceType.CORRECTIVO).getPeriodicidad())
+                    .isNull();
+            assertThatIllegalArgumentException().isThrownBy(() -> WorkOrder.schedule(
+                    CLIENTE, SEDE, MANANA, Periodicity.ANUAL, ServiceType.CORRECTIVO))
+                    .withMessageContaining("periodicidad");
+        }
+
+        @Test
+        @DisplayName("un preventivo y una calibracion siguen necesitando su periodicidad")
+        void periodicidadObligatoriaSiSeRepite() {
+            assertThatIllegalArgumentException().isThrownBy(() -> WorkOrder.schedule(
+                    CLIENTE, SEDE, MANANA, null, ServiceType.PREVENTIVO))
+                    .withMessageContaining("periodicidad");
+            assertThatIllegalArgumentException().isThrownBy(() -> WorkOrder.schedule(
+                    CLIENTE, SEDE, MANANA, null, ServiceType.CALIBRACION))
+                    .withMessageContaining("periodicidad");
+        }
+
+        @Test
         @DisplayName("sin decir nada, ninguna orden esta en garantia")
         void porDefectoSinGarantia() {
             assertThat(unaOrden().isGarantia()).isFalse();
-            assertThat(WorkOrder.schedule(CLIENTE, SEDE, MANANA, Periodicity.ANUAL, ServiceType.CORRECTIVO)
+            assertThat(WorkOrder.schedule(CLIENTE, SEDE, MANANA, null, ServiceType.CORRECTIVO)
                     .isGarantia()).isFalse();
         }
 
@@ -154,7 +175,7 @@ class WorkOrderTest {
         @DisplayName("el numero son los seis primeros caracteres del identificador, en mayusculas")
         void elNumero() {
             WorkOrder orden = WorkOrder.rehydrate(UUID.fromString("4f2a9c00-0000-4000-8000-000000000000"),
-                    CLIENTE, SEDE, MANANA, Periodicity.MENSUAL, ServiceType.CORRECTIVO, true,
+                    CLIENTE, SEDE, MANANA, null, ServiceType.CORRECTIVO, true,
                     ExecutionState.CREADA, null, true);
 
             assertThat(orden.numero()).isEqualTo("4F2A9C");

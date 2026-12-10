@@ -220,8 +220,11 @@ class HistoryWriter {
      */
     private static WorkOrder orden(LoadDocument.Order orden, UUID id, UUID idCliente, LoadRefs refs,
             WorkOrderDocument documento) {
-        return WorkOrder.rehydrate(id, idCliente, refs.id(orden.sede()), orden.fecha(),
-                Periodicity.valueOf(orden.periodicidad()), ServiceType.valueOf(orden.tipoServicio()),
+        ServiceType tipo = ServiceType.valueOf(orden.tipoServicio());
+        // Un correctivo no tiene periodicidad (V69): el formato la sigue pidiendo, y aqui se descarta.
+        Periodicity periodicidad = tipo == ServiceType.CORRECTIVO ? null : Periodicity.valueOf(orden.periodicidad());
+
+        return WorkOrder.rehydrate(id, idCliente, refs.id(orden.sede()), orden.fecha(), periodicidad, tipo,
                 Boolean.TRUE.equals(orden.garantia()),
                 documento == null ? ExecutionState.EN_EJECUCION : ExecutionState.EJECUTADA, refs.id(orden.ingeniero()),
                 orden.supervisor() == null ? null : refs.id(orden.supervisor()),

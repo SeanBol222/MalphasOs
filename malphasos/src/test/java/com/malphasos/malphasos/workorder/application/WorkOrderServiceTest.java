@@ -244,7 +244,7 @@ class WorkOrderServiceTest {
             elAlmacenGuardaYDevuelve();
 
             WorkOrder creada = service.schedule(new ScheduleWorkOrderCommand(
-                    CLIENTE, SEDE, MANANA, Periodicity.ANUAL, ServiceType.CORRECTIVO, true));
+                    CLIENTE, SEDE, MANANA, null, ServiceType.CORRECTIVO, true));
 
             assertThat(creada.isGarantia()).isTrue();
         }

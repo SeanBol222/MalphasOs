@@ -177,6 +177,8 @@ aparatos, a uno se le quita la serie en el archivo y recibe la provisional.
   los `supervisores` de su cliente —si no, la carga se rechaza en ese campo—. Es el que imprimen sus
   informes, y no todos los del cliente. Sin él, la orden queda sin supervisor y sus informes no imprimen
   ninguno.
+  **Un correctivo entra sin periodicidad** (2026-12-09, `V69`): en MalphasOS un correctivo no la tiene.
+  El formato la sigue pidiendo en toda orden, para no cambiar de versión, y en un correctivo se descarta.
 - **Reportes**: entran **cerrados**, y MalphasOS los cierra como cualquier otro: compone y congela su
   documento con **el formato actual** y la firma guardada del ingeniero. El documento **no dice que es
   importado**: sale como cualquier reporte, con los recuadros de las firmas que falten vacíos.

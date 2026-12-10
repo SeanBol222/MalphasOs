@@ -27,7 +27,7 @@ public record WorkOrderResponse(
         @Schema(description = "El dia en que se ejecuto, en la zona de la empresa: lo dice el documento congelado. "
                 + "Nula mientras no se ha ejecutado y en las congeladas tarde")
         LocalDate fechaEjecucion,
-        Periodicity periodicidad,
+        @Schema(description = "Nula en un correctivo (V69)") Periodicity periodicidad,
         ServiceType tipoServicio,
         @Schema(description = "Un correctivo en garantia") boolean garantia,
         ExecutionState estadoEjecucion,

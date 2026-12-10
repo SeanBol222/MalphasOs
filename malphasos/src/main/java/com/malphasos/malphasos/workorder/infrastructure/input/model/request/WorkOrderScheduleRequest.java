@@ -20,7 +20,8 @@ public record WorkOrderScheduleRequest(
         @Schema(description = "Dia para el que se programa el servicio, no la fecha de registro")
         @NotNull(message = "La fecha de mantenimiento es obligatoria") LocalDate fechaMantenimiento,
 
-        @NotNull(message = "La periodicidad es obligatoria") Periodicity periodicidad,
+        @Schema(description = "Obligatoria en un preventivo y en una calibracion; un correctivo no la lleva (V69)")
+        Periodicity periodicidad,
 
         @NotNull(message = "El tipo de servicio es obligatorio") ServiceType tipoServicio,
 

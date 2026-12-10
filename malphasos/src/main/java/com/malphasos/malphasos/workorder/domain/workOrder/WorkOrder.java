@@ -158,13 +158,20 @@ public class WorkOrder extends AggregateRoot {
             throw new IllegalArgumentException("Solo un correctivo puede estar en garantia, y esta orden es "
                     + tipoServicio);
         }
+        // Un correctivo es lo que se dano y se arregla en el momento: no se repite, y no tiene periodicidad
+        // (V69, 2026-12-09, decidido por el usuario). El preventivo y la calibracion la siguen exigiendo.
+        boolean correctivo = tipoServicio == ServiceType.CORRECTIVO;
+        if (correctivo && periodicidad != null) {
+            throw new IllegalArgumentException("Un correctivo no tiene periodicidad, y esta orden trae "
+                    + periodicidad);
+        }
 
         WorkOrder orden = new WorkOrder(
                 UUID.randomUUID(),
                 exigir(idCliente, "cliente"),
                 exigir(idSede, "sede"),
                 exigirFecha(fechaMantenimiento),
-                exigir(periodicidad, "periodicidad"),
+                correctivo ? null : exigir(periodicidad, "periodicidad"),
                 tipoServicio,
                 garantia,
                 ExecutionState.CREADA,

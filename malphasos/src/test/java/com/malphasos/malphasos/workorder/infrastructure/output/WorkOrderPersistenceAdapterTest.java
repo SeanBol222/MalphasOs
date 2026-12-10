@@ -159,7 +159,7 @@ class WorkOrderPersistenceAdapterTest {
             UUID cliente = unCliente();
             UUID sede = unaSedeDe(cliente);
             WorkOrder orden = WorkOrder.schedule(cliente, sede, LocalDate.of(2026, 10, 1),
-                    Periodicity.MENSUAL, ServiceType.CORRECTIVO, true);
+                    null, ServiceType.CORRECTIVO, true);
             adapter.save(orden);
 
             WorkOrder recuperada = adapter.findById(orden.getId()).orElseThrow();

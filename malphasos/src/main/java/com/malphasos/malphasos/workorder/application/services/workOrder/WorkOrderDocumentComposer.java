@@ -119,7 +119,7 @@ public class WorkOrderDocumentComposer {
                 orden.numero(),
                 orden.getTipoServicio().name(),
                 orden.isGarantia(),
-                orden.getPeriodicidad().name(),
+                orden.getPeriodicidad() == null ? null : orden.getPeriodicidad().name(),
                 orden.getFechaMantenimiento(),
                 LocalDate.now(reloj),
                 new WorkOrderDocument.Cliente(cliente.getRazonSocial(), cliente.getDocumento()),
