@@ -753,6 +753,80 @@ class SecurityIntegrationTest {
     }
 
     /**
+     * Las cinco rutas nuevas de la plantilla de calibración (V70), con los roles tal como el realm los
+     * asigna a cada grupo y no con la autoridad suelta: lo que se prueba aquí es quién entra de verdad.
+     * Leer es de lectura —también la cuenta de un cliente— y declarar es de escritura.
+     */
+    @Nested
+    @DisplayName("las rutas de calibracion segun el grupo del realm")
+    class CalibracionPorGrupo {
+
+        private static final String TIPO = "/v1/api/equipment-types/" + ID;
+        private static final String PLANTILLA = TIPO + "/calibration-template";
+        private static final String PATRONES = PLANTILLA + "/reference-standards";
+        private static final String PARAMETRO = TIPO + "/calibration-parameters/" + ID + "/reference-standards";
+        private static final String INCERTIDUMBRES = "/v1/api/reference-standards/" + ID + "/uncertainties";
+
+        private List<RequestBuilder> lecturas(RequestPostProcessor quien) {
+            return List.of(get(PLANTILLA).with(quien), get(PATRONES).with(quien));
+        }
+
+        private List<RequestBuilder> escrituras(RequestPostProcessor quien) {
+            return List.of(
+                    patch(PLANTILLA).with(quien).contentType(MediaType.APPLICATION_JSON).content("{\"parametros\": []}"),
+                    patch(PARAMETRO).with(quien).contentType(MediaType.APPLICATION_JSON).content("{\"patrones\": []}"),
+                    patch(INCERTIDUMBRES).with(quien).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"incertidumbres\": []}"));
+        }
+
+        @ParameterizedTest(name = "{0} lee y escribe las cinco")
+        @ValueSource(strings = {"admins", "engineers"})
+        @DisplayName("administradores e ingenieros leen y declaran")
+        void quienAdministraElCatalogo(String grupo) throws Exception {
+            for (RequestBuilder peticion : lecturas(comoElGrupo(grupo))) {
+                autorizado(peticion);
+            }
+            for (RequestBuilder peticion : escrituras(comoElGrupo(grupo))) {
+                autorizado(peticion);
+            }
+        }
+
+        @Test
+        @DisplayName("la cuenta de un cliente lee las dos lecturas y no declara ninguna")
+        void clienteSoloLee() throws Exception {
+            for (RequestBuilder peticion : lecturas(comoElGrupo("clients"))) {
+                autorizado(peticion);
+            }
+            for (RequestBuilder peticion : escrituras(comoElGrupo("clients"))) {
+                prohibido(peticion);
+            }
+        }
+
+        @Test
+        @DisplayName("el super usuario entra en las cinco")
+        void superUsuario() throws Exception {
+            for (RequestBuilder peticion : lecturas(conRoles(ApiAuthority.SUPER_ADMIN_FULL))) {
+                autorizado(peticion);
+            }
+            for (RequestBuilder peticion : escrituras(conRoles(ApiAuthority.SUPER_ADMIN_FULL))) {
+                autorizado(peticion);
+            }
+        }
+
+        @Test
+        @DisplayName("sin token ninguna de las cinco entra")
+        void sinToken() throws Exception {
+            for (RequestBuilder peticion : List.of(
+                    get(PLANTILLA), get(PATRONES),
+                    patch(PLANTILLA).contentType(MediaType.APPLICATION_JSON).content("{\"parametros\": []}"),
+                    patch(PARAMETRO).contentType(MediaType.APPLICATION_JSON).content("{\"patrones\": []}"),
+                    patch(INCERTIDUMBRES).contentType(MediaType.APPLICATION_JSON).content("{\"incertidumbres\": []}"))) {
+                mockMvc.perform(peticion).andExpect(status().isUnauthorized());
+            }
+        }
+    }
+
+    /**
      * Cruces entre módulos: cada autoridad abre lo suyo y nada de lo ajeno.
      */
     @Nested
