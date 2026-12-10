@@ -10,6 +10,7 @@ import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderStanda
 import com.malphasos.malphasos.workorder.application.ports.output.WorkOrderReportsPort;
 import com.malphasos.malphasos.workorder.application.ports.output.WorkOrderStandardsPersistencePort;
 import com.malphasos.malphasos.workorder.application.services.workOrderStandards.commands.AssignWorkOrderStandardsCommand;
+import com.malphasos.malphasos.workorder.domain.workOrder.ServiceType;
 import com.malphasos.malphasos.workorder.domain.workOrder.WorkOrder;
 import com.malphasos.malphasos.workorder.domain.workOrderStandards.WorkOrderStandards;
 import java.util.Comparator;
@@ -66,6 +67,14 @@ public class WorkOrderStandardsService implements WorkOrderStandardsServicePort 
 
     @Override
     @Transactional(readOnly = true)
+    public Set<UUID> admittedFor(UUID idOrdenTrabajo, UUID idTipoEquipo, ReadScope alcance) {
+        WorkOrder orden = workOrderServicePort.findById(idOrdenTrabajo, alcance);
+
+        return workOrderStandardsCatalog.admitted(idTipoEquipo, orden.getTipoServicio());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Set<UUID> standardsForEquipment(UUID idOrdenTrabajo, UUID idEquipoCliente) {
         UUID tipo = clientEquipmentServicePort.equipmentTypesOf(List.of(idEquipoCliente)).get(idEquipoCliente);
 
@@ -84,7 +93,7 @@ public class WorkOrderStandardsService implements WorkOrderStandardsServicePort 
         }
 
         WorkOrderStandards actuales = workOrderStandardsPersistencePort.find(orden.getId(), command.idTipoEquipo());
-        exigirAdmitidos(actuales, command);
+        exigirAdmitidos(actuales, command, orden.getTipoServicio());
 
         Set<UUID> antes = actuales.getPatrones();
         actuales.assign(command.patrones());
@@ -107,12 +116,13 @@ public class WorkOrderStandardsService implements WorkOrderStandardsServicePort 
      * Cada patrón pedido existe, está activo —o ya lo llevaba la orden— y el catálogo lo admite en alguna
      * verificación vigente del tipo. Los nulos y repetidos los rechaza el agregado.
      */
-    private void exigirAdmitidos(WorkOrderStandards actuales, AssignWorkOrderStandardsCommand command) {
+    private void exigirAdmitidos(
+            WorkOrderStandards actuales, AssignWorkOrderStandardsCommand command, ServiceType tipoServicio) {
         if (command.patrones() == null) {
             return;
         }
 
-        Set<UUID> admitidos = workOrderStandardsCatalog.admitted(command.idTipoEquipo());
+        Set<UUID> admitidos = workOrderStandardsCatalog.admitted(command.idTipoEquipo(), tipoServicio);
 
         for (UUID idPatron : command.patrones().stream().filter(Objects::nonNull).distinct().toList()) {
             ReferenceStandard patron = referenceStandardServicePort.findById(idPatron);
@@ -123,7 +133,8 @@ public class WorkOrderStandardsService implements WorkOrderStandardsServicePort 
             }
             if (!admitidos.contains(idPatron)) {
                 throw new IllegalArgumentException("El patron " + patron.getNombre() + " (" + patron.getSerie()
-                        + ") no es de los que el catalogo admite para ninguna verificacion de este tipo");
+                        + ") no es de los que el catalogo admite para ninguna verificacion de este tipo"
+                        + (tipoServicio == ServiceType.CALIBRACION ? " ni para ningun parametro de su plantilla de calibracion" : ""));
             }
         }
     }

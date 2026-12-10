@@ -87,7 +87,7 @@ class WorkOrderStandardsServiceTest {
         for (ReferenceStandard patron : patrones) {
             lenient().when(referenceStandardServicePort.findById(patron.getId())).thenReturn(patron);
         }
-        when(workOrderStandardsCatalog.admitted(TIPO)).thenReturn(
+        when(workOrderStandardsCatalog.admitted(TIPO, ServiceType.PREVENTIVO)).thenReturn(
                 java.util.Arrays.stream(patrones).map(ReferenceStandard::getId)
                         .collect(java.util.stream.Collectors.toSet()));
     }
@@ -170,7 +170,7 @@ class WorkOrderStandardsServiceTest {
     void noExiste() {
         unaOrdenConElTipo(ExecutionState.CREADA);
         UUID inventado = UUID.randomUUID();
-        when(workOrderStandardsCatalog.admitted(TIPO)).thenReturn(Set.of());
+        when(workOrderStandardsCatalog.admitted(TIPO, ServiceType.PREVENTIVO)).thenReturn(Set.of());
         when(referenceStandardServicePort.findById(inventado)).thenThrow(new ReferenceStandardNotFoundException(inventado));
 
         assertThatThrownBy(() -> service.assign(new AssignWorkOrderStandardsCommand(ORDEN, TIPO, List.of(inventado))))
@@ -208,5 +208,68 @@ class WorkOrderStandardsServiceTest {
                 .containsExactlyInAnyOrder(
                         org.assertj.core.groups.Tuple.tuple(TIPO, Set.of(patron)),
                         org.assertj.core.groups.Tuple.tuple(otroTipo, Set.of()));
+    }
+
+    private static WorkOrder unaOrdenDe(ServiceType servicio) {
+        return WorkOrder.rehydrate(ORDEN, UUID.randomUUID(), UUID.randomUUID(), LocalDate.now(), Periodicity.ANUAL,
+                servicio, ExecutionState.EN_EJECUCION, UUID.randomUUID(), true);
+    }
+
+    @Test
+    @DisplayName("en una orden de calibracion se piden al catalogo los admitidos de calibracion: el tipo de servicio llega")
+    void asignarEnUnaOrdenDeCalibracion() {
+        ReferenceStandard deLaPlantilla = unPatron(true);
+        when(workOrderServicePort.findById(ORDEN, ReadScope.unrestricted()))
+                .thenReturn(unaOrdenDe(ServiceType.CALIBRACION));
+        when(workOrderReportsPort.activeReports(ORDEN)).thenReturn(
+                List.of(new WorkOrderReportsPort.ActiveReport(UUID.randomUUID(), EQUIPO, "ABC123", false)));
+        when(clientEquipmentServicePort.equipmentTypesOf(List.of(EQUIPO))).thenReturn(Map.of(EQUIPO, TIPO));
+        when(workOrderStandardsPersistencePort.find(ORDEN, TIPO)).thenReturn(WorkOrderStandards.empty(ORDEN, TIPO));
+        when(workOrderStandardsPersistencePort.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(referenceStandardServicePort.findById(deLaPlantilla.getId())).thenReturn(deLaPlantilla);
+        // Solo en una orden de calibracion el catalogo admite este patron: si el servicio pidiera los de otro
+        // tipo de servicio, rechazaria.
+        when(workOrderStandardsCatalog.admitted(TIPO, ServiceType.CALIBRACION)).thenReturn(Set.of(deLaPlantilla.getId()));
+
+        WorkOrderStandards fijados =
+                service.assign(new AssignWorkOrderStandardsCommand(ORDEN, TIPO, List.of(deLaPlantilla.getId())));
+
+        assertThat(fijados.getPatrones()).containsExactly(deLaPlantilla.getId());
+    }
+
+    @Test
+    @DisplayName("el mismo patron en una orden preventiva se rechaza: el catalogo no lo admite para ese servicio")
+    void asignarEnUnaOrdenPreventiva() {
+        ReferenceStandard deLaPlantilla = unPatron(true);
+        unaOrdenConElTipo(ExecutionState.CREADA);
+        when(referenceStandardServicePort.findById(deLaPlantilla.getId())).thenReturn(deLaPlantilla);
+        when(workOrderStandardsCatalog.admitted(TIPO, ServiceType.PREVENTIVO)).thenReturn(Set.of());
+
+        org.assertj.core.api.Assertions.assertThatIllegalArgumentException().isThrownBy(() -> service.assign(
+                new AssignWorkOrderStandardsCommand(ORDEN, TIPO, List.of(deLaPlantilla.getId()))));
+        verify(workOrderStandardsPersistencePort, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("admittedFor pregunta al catalogo con el tipo de servicio de la orden y con el alcance pedido")
+    void admitidosDeLaOrden() {
+        UUID patron = UUID.randomUUID();
+        ReadScope alcance = ReadScope.unrestricted();
+        when(workOrderServicePort.findById(ORDEN, alcance)).thenReturn(unaOrdenDe(ServiceType.CALIBRACION));
+        when(workOrderStandardsCatalog.admitted(TIPO, ServiceType.CALIBRACION)).thenReturn(Set.of(patron));
+
+        assertThat(service.admittedFor(ORDEN, TIPO, alcance)).containsExactly(patron);
+    }
+
+    @Test
+    @DisplayName("admittedFor de una orden fuera del alcance falla como la orden: no cuenta que existe")
+    void admitidosFueraDelAlcance() {
+        ReadScope alcance = ReadScope.ofClients(Set.of(UUID.randomUUID()));
+        when(workOrderServicePort.findById(ORDEN, alcance))
+                .thenThrow(new com.malphasos.malphasos.workorder.domain.exception.WorkOrderNotFoundException(ORDEN));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.admittedFor(ORDEN, TIPO, alcance))
+                .isInstanceOf(com.malphasos.malphasos.workorder.domain.exception.WorkOrderNotFoundException.class);
+        verify(workOrderStandardsCatalog, never()).admitted(any(), any());
     }
 }

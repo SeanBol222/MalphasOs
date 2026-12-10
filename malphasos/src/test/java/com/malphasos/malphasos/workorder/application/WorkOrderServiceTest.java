@@ -841,7 +841,7 @@ class WorkOrderServiceTest {
             unEquipoQueCabe();
             enLaOrden(java.util.Map.of(EQUIPO, TIPO));
             laOrdenLleva();
-            when(workOrderStandardsCatalog.onlyCurrent(TIPO)).thenReturn(Optional.of(PATRON));
+            when(workOrderStandardsCatalog.onlyCurrent(org.mockito.ArgumentMatchers.eq(TIPO), any())).thenReturn(Optional.of(PATRON));
 
             service.addEquipment(new AddEquipmentToWorkOrderCommand(orden.getId(), EQUIPO));
 
@@ -857,7 +857,7 @@ class WorkOrderServiceTest {
             unEquipoQueCabe();
             enLaOrden(java.util.Map.of(EQUIPO, TIPO));
             laOrdenLleva();
-            when(workOrderStandardsCatalog.onlyCurrent(TIPO)).thenReturn(Optional.empty());
+            when(workOrderStandardsCatalog.onlyCurrent(org.mockito.ArgumentMatchers.eq(TIPO), any())).thenReturn(Optional.empty());
 
             service.addEquipment(new AddEquipmentToWorkOrderCommand(orden.getId(), EQUIPO));
 
@@ -872,7 +872,7 @@ class WorkOrderServiceTest {
             enLaOrden(java.util.Map.of(EQUIPO, TIPO, OTRO_EQUIPO, TIPO), OTRO_EQUIPO);
             laOrdenLleva();
             // Si la guarda faltara, la orden volveria a poner el unico que alguien quito a proposito.
-            lenient().when(workOrderStandardsCatalog.onlyCurrent(TIPO)).thenReturn(Optional.of(PATRON));
+            lenient().when(workOrderStandardsCatalog.onlyCurrent(org.mockito.ArgumentMatchers.eq(TIPO), any())).thenReturn(Optional.of(PATRON));
 
             service.addEquipment(new AddEquipmentToWorkOrderCommand(orden.getId(), EQUIPO));
 

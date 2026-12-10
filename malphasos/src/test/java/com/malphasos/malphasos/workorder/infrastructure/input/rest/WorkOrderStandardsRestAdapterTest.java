@@ -2,6 +2,7 @@ package com.malphasos.malphasos.workorder.infrastructure.input.rest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -18,6 +19,7 @@ import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderStanda
 import com.malphasos.malphasos.workorder.application.services.workOrderStandards.commands.AssignWorkOrderStandardsCommand;
 import com.malphasos.malphasos.workorder.domain.workOrderStandards.WorkOrderStandards;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -44,6 +46,7 @@ class WorkOrderStandardsRestAdapterTest {
     private final UUID orden = UUID.randomUUID();
     private final UUID tipo = UUID.randomUUID();
     private final UUID simulador = UUID.randomUUID();
+    private final UUID deCalibracion = UUID.randomUUID();
 
     private String ruta() {
         return "/v1/api/work-orders/" + orden + "/equipment-types/" + tipo + "/reference-standards";
@@ -55,11 +58,34 @@ class WorkOrderStandardsRestAdapterTest {
         when(readScopeResolver.scopeFor(any())).thenReturn(ReadScope.unrestricted());
         when(workOrderStandardsServicePort.standardsOf(orden, ReadScope.unrestricted()))
                 .thenReturn(List.of(WorkOrderStandards.rehydrate(orden, tipo, List.of(simulador))));
+        when(workOrderStandardsServicePort.admittedFor(orden, tipo, ReadScope.unrestricted()))
+                .thenReturn(Set.of(simulador, deCalibracion));
 
         mockMvc.perform(get("/v1/api/work-orders/" + orden + "/reference-standards"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].idTipoEquipo").value(tipo.toString()))
-                .andExpect(jsonPath("$[0].patrones[0]").value(simulador.toString()));
+                .andExpect(jsonPath("$[0].patrones[0]").value(simulador.toString()))
+                .andExpect(jsonPath("$[0].admitidos.length()").value(2))
+                .andExpect(jsonPath("$[0].admitidos").value(org.hamcrest.Matchers.containsInAnyOrder(
+                        simulador.toString(), deCalibracion.toString())));
+    }
+
+    @Test
+    @DisplayName("GET ordena lo admitido por identificador, y pide los admitidos de cada tipo con el alcance de quien pide")
+    void admitidosOrdenadosYAcotados() throws Exception {
+        ReadScope alcance = ReadScope.ofClients(Set.of(UUID.randomUUID()));
+        UUID menor = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        UUID mayor = UUID.fromString("ffffffff-0000-0000-0000-000000000001");
+        when(readScopeResolver.scopeFor(any())).thenReturn(alcance);
+        when(workOrderStandardsServicePort.standardsOf(orden, alcance))
+                .thenReturn(List.of(WorkOrderStandards.empty(orden, tipo)));
+        when(workOrderStandardsServicePort.admittedFor(orden, tipo, alcance)).thenReturn(Set.of(mayor, menor));
+
+        mockMvc.perform(get("/v1/api/work-orders/" + orden + "/reference-standards"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].admitidos[0]").value(menor.toString()))
+                .andExpect(jsonPath("$[0].admitidos[1]").value(mayor.toString()));
+        verify(workOrderStandardsServicePort).admittedFor(orden, tipo, alcance);
     }
 
     @Test
@@ -67,12 +93,15 @@ class WorkOrderStandardsRestAdapterTest {
     void asignar() throws Exception {
         when(workOrderStandardsServicePort.assign(any()))
                 .thenReturn(WorkOrderStandards.rehydrate(orden, tipo, List.of(simulador)));
+        when(workOrderStandardsServicePort.admittedFor(eq(orden), eq(tipo), any()))
+                .thenReturn(Set.of(simulador, deCalibracion));
 
         mockMvc.perform(patch(ruta()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"patrones\": [\"" + simulador + "\"]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.idTipoEquipo").value(tipo.toString()))
-                .andExpect(jsonPath("$.patrones[0]").value(simulador.toString()));
+                .andExpect(jsonPath("$.patrones[0]").value(simulador.toString()))
+                .andExpect(jsonPath("$.admitidos.length()").value(2));
 
         ArgumentCaptor<AssignWorkOrderStandardsCommand> comando =
                 ArgumentCaptor.forClass(AssignWorkOrderStandardsCommand.class);
