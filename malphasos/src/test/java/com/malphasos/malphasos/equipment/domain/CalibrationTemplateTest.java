@@ -634,4 +634,53 @@ class CalibrationTemplateTest {
                     .isInstanceOf(UnsupportedOperationException.class);
         }
     }
+
+    @Nested
+    @DisplayName("los límites de longitud y de escala, por el lado que se acepta")
+    class Limites {
+
+        @Test
+        @DisplayName("un nombre de 80 caracteres, y una posición de 60, caben; el método cuenta sin los espacios de los bordes")
+        void justoEnElLimite() {
+            CalibrationTemplate plantilla = CalibrationTemplate.empty(tipo);
+
+            plantilla.declare(" " + "m".repeat(2000) + " ", List.of(parametro("n".repeat(80),
+                    posiciones("1", posicion("p".repeat(60), "1"), posicion("Borde", "1")))));
+
+            assertThat(plantilla.getMetodo()).hasSize(2000);
+            assertThat(plantilla.getParametros().getFirst().nombre()).hasSize(80);
+            assertThat(plantilla.getParametros().getFirst().pruebas().getFirst().puntos().getFirst().posicion())
+                    .hasSize(60);
+        }
+
+        @Test
+        @DisplayName("la carga de las posiciones también cabe en numeric(14, 6): seis decimales y ocho enteros")
+        void escalaDeLaCarga() {
+            CalibrationTemplate plantilla = CalibrationTemplate.empty(tipo);
+
+            plantilla.declare(METODO, List.of(parametro("Masa",
+                    posiciones("99999999.999999", posicion("Centro", "1"), posicion("Borde", "1")))));
+
+            assertThat(plantilla.getParametros().getFirst().pruebas().getFirst().carga())
+                    .isEqualByComparingTo("99999999.999999");
+            assertThatThrownBy(() -> CalibrationTemplate.empty(tipo).declare(METODO, List.of(parametro("Masa",
+                            posiciones("0.0000001", posicion("Centro", "1"), posicion("Borde", "1"))))))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("6 decimales");
+            assertThatThrownBy(() -> CalibrationTemplate.empty(tipo).declare(METODO, List.of(parametro("Masa",
+                            posiciones("100000000", posicion("Centro", "1"), posicion("Borde", "1"))))))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("8 cifras enteras");
+        }
+
+        @Test
+        @DisplayName("el valor negativo más grande y el error más pequeño que cabe en la columna se aceptan")
+        void extremosNegativos() {
+            CalibrationTemplate plantilla = CalibrationTemplate.empty(tipo);
+
+            plantilla.declare(METODO, List.of(parametro("Temperatura",
+                    exactitud(valor("-99999999.999999", "0.000001")))));
+
+            assertThat(plantilla.getParametros().getFirst().pruebas().getFirst().puntos().getFirst().valor())
+                    .isEqualByComparingTo("-99999999.999999");
+        }
+    }
 }

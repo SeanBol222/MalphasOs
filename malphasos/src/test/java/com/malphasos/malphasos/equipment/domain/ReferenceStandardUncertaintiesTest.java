@@ -226,4 +226,28 @@ class ReferenceStandardUncertaintiesTest {
         assertThatThrownBy(() -> patron.getIncertidumbres().clear())
                 .isInstanceOf(UnsupportedOperationException.class);
     }
+
+    @Test
+    @DisplayName("el mismo certificado con espacios alrededor no es otro número: conserva las incertidumbres")
+    void elMismoNumeroConEspacios() {
+        ReferenceStandard patron = patron();
+        patron.declareUncertainties(List.of(u(gramo, "0.1", "2")));
+        patron.pullEvents();
+
+        patron.update("Juego de pesas", "Kern", "SN-1", "  CAL-1  ", VENCE.plusYears(1), ReferenceStandardSheet.VACIA);
+
+        assertThat(patron.getIncertidumbres()).containsExactly(u(gramo, "0.1", "2"));
+        assertThat(patron.pullEvents()).singleElement().isInstanceOf(ReferenceStandardUpdatedEvent.class);
+    }
+
+    @Test
+    @DisplayName("otra capitalización del número del certificado sí es otro número y borra las incertidumbres")
+    void otraCapitalizacionEsOtroNumero() {
+        ReferenceStandard patron = ReferenceStandard.rehydrate(UUID.randomUUID(), "Pesas", null, "S", "cal-1", VENCE,
+                ReferenceStandardSheet.VACIA, true, List.of(u(gramo, "0.1", "2")));
+
+        patron.update("Pesas", null, "S", "CAL-1", VENCE, ReferenceStandardSheet.VACIA);
+
+        assertThat(patron.getIncertidumbres()).isEmpty();
+    }
 }
