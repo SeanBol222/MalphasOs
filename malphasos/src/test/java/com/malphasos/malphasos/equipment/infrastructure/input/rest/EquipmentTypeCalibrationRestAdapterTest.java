@@ -196,6 +196,20 @@ class EquipmentTypeCalibrationRestAdapterTest {
     }
 
     @Test
+    @DisplayName("una prueba sin puntos, con la lista vacía o sin ella, responde 400 sin llegar al servicio")
+    void pruebaSinPuntos() throws Exception {
+        for (String puntos : List.of("\"puntos\": []", "\"x\": 1")) {
+            String cuerpo = "{\"metodo\": \"M\", \"parametros\": [{\"nombre\": \"Masa\", \"idUnidad\": \"" + unidad
+                    + "\", \"pruebas\": [{\"forma\": \"EXACTITUD\", " + puntos + "}]}]}";
+
+            mockMvc.perform(patch(ruta()).contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                    .andExpect(status().isBadRequest());
+        }
+
+        verify(calibrationTemplateServicePort, never()).declare(any());
+    }
+
+    @Test
     @DisplayName("los topes de tamaño: 201 puntos, 51 parámetros, un nombre o un método largos responden 400")
     void topes() throws Exception {
         String cincuentaYUno = java.util.stream.IntStream.rangeClosed(1, 51)

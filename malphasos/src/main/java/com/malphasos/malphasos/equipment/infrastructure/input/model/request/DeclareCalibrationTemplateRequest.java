@@ -6,7 +6,6 @@ import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationT
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.TestDraft;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -33,8 +32,8 @@ public record DeclareCalibrationTemplateRequest(
             UUID idUnidad,
             @Schema(description = "Si la resolución entra dos veces en el presupuesto, como en una báscula. Falso si no va")
             Boolean resolucionEnCero,
-            @NotEmpty(message = "Cada parámetro necesita al menos una prueba")
-            @Size(max = 3, message = "Un parámetro tiene como mucho una prueba de cada forma")
+            @NotNull(message = "Cada parámetro necesita sus pruebas")
+            @Size(min = 1, max = 3, message = "Cada parámetro necesita entre 1 y 3 pruebas, una de cada forma como mucho")
             List<@NotNull(message = "Cada prueba necesita sus datos") @Valid TestRequest> pruebas) {
     }
 
@@ -45,7 +44,8 @@ public record DeclareCalibrationTemplateRequest(
             Integer repeticiones,
             @Schema(description = "Solo en posiciones: la única carga, mayor que cero")
             BigDecimal carga,
-            @Size(max = 200, message = "Una prueba tiene como mucho 200 puntos")
+            @NotNull(message = "Cada prueba necesita sus puntos")
+            @Size(min = 1, max = 200, message = "Cada prueba necesita entre 1 y 200 puntos")
             List<@NotNull(message = "Cada punto necesita sus datos") @Valid PointRequest> puntos) {
     }
 
