@@ -3604,3 +3604,9 @@ complementario y la portada sin el número de la hoja de vida. Tocada [[decision
 Clientes, catálogo y órdenes con recuadros y panel de filtros resueltos en el servidor, las altas en
 ventanas, el reporte con su informe en ventana y la hoja de vida impresa retocada. Tocada
 [[decisiones-tecnicas-malphasos]].
+
+## [2026-12-09] ingest | Un correctivo no tiene periodicidad (V69)
+
+La base la prohíbe en el correctivo y la exige en el preventivo y la calibración; la migración se la quita a los
+604 correctivos de desarrollo y no toca los documentos congelados. La carga la descarta. Tocadas
+[[decisiones-tecnicas-malphasos]] y [[esquema-bd-malphasos]].

@@ -189,10 +189,13 @@
           <dt class="text-xs tracking-[0.08em] text-neutral-700 uppercase">Servicio</dt>
           <dd class="font-semibold">{{ orden.servicio }}</dd>
         </div>
-        <div>
-          <dt class="text-xs tracking-[0.08em] text-neutral-700 uppercase">Periodicidad</dt>
-          <dd class="font-semibold">{{ orden.periodicidad }}</dd>
-        </div>
+        <!-- Un correctivo no tiene periodicidad (V69): no se pinta una casilla vacía. -->
+        @if (orden.periodicidad) {
+          <div>
+            <dt class="text-xs tracking-[0.08em] text-neutral-700 uppercase">Periodicidad</dt>
+            <dd class="font-semibold">{{ orden.periodicidad }}</dd>
+          </div>
+        }
         <div>
           <dt class="text-xs tracking-[0.08em] text-neutral-700 uppercase">Estado</dt>
           <dd class="font-extrabold">{{ orden.etiquetaEstado }}</dd>

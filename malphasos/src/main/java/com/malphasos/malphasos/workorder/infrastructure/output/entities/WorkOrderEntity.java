@@ -49,7 +49,7 @@ public class WorkOrderEntity {
     @Column(name = "f_fecha_mantenimiento", nullable = false)
     private LocalDate fechaMantenimiento;
 
-    @Column(name = "n_periodicidad", nullable = false)
+    @Column(name = "n_periodicidad")
     private String periodicidad;
 
     @Column(name = "t_tipo_servicio", nullable = false)

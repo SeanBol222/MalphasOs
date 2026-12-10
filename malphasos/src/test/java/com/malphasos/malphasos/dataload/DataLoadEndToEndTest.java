@@ -118,6 +118,20 @@ class DataLoadEndToEndTest {
     }
 
     @Test
+    @DisplayName("la periodicidad que el formato trae en un correctivo se descarta: un correctivo no la tiene (V69)")
+    void elCorrectivoSinPeriodicidad() throws Exception {
+        cargarComoDiceLaGuia();
+
+        List<String> deLosCorrectivos = jdbcTemplate.queryForList(
+                "SELECT n_periodicidad FROM orden_trabajo WHERE t_tipo_servicio = 'CORRECTIVO'", String.class);
+        List<String> deLosPreventivos = jdbcTemplate.queryForList(
+                "SELECT n_periodicidad FROM orden_trabajo WHERE t_tipo_servicio = 'PREVENTIVO'", String.class);
+
+        assertThat(deLosCorrectivos).isNotEmpty().containsOnlyNulls();
+        assertThat(deLosPreventivos).isNotEmpty().doesNotContainNull();
+    }
+
+    @Test
     @DisplayName("el informe del reporte se renderiza con su patron, su certificado y la firma del ingeniero")
     void elInforme() throws Exception {
         cargarComoDiceLaGuia();

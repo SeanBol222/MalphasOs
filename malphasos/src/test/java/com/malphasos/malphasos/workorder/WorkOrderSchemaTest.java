@@ -260,19 +260,27 @@ class WorkOrderSchemaTest {
     }
 
     @Test
-    @DisplayName("solo el ingeniero asignado es opcional; el resto de columnas de la orden es obligatorio")
+    @DisplayName("el ingeniero asignado y la periodicidad son opcionales; el resto de columnas de la orden es obligatorio")
     void columnasObligatoriasDeLaOrden() {
         Integer obligatorias = jdbcTemplate.queryForObject(
                 """
                 SELECT count(*) FROM information_schema.columns
                 WHERE table_name = 'orden_trabajo'
                   AND column_name IN ('k_id_orden_trabajo', 'k_id_sede',
-                                      'f_fecha_mantenimiento', 'n_periodicidad', 't_tipo_servicio',
+                                      'f_fecha_mantenimiento', 't_tipo_servicio',
                                       't_estado_ejecucion', 'b_estado_activo')
                   AND is_nullable = 'NO'
                 """,
                 Integer.class);
-        assertThat(obligatorias).isEqualTo(7);
+        assertThat(obligatorias).isEqualTo(6);
+        // La periodicidad admite NULL desde V69, para el correctivo; que el preventivo y la calibracion la
+        // lleven lo exige el CHECK, probado abajo.
+        assertThat(jdbcTemplate.queryForObject(
+                """
+                SELECT is_nullable FROM information_schema.columns
+                WHERE table_name = 'orden_trabajo' AND column_name = 'n_periodicidad'
+                """,
+                String.class)).isEqualTo("YES");
 
         String nulabilidadIngeniero = jdbcTemplate.queryForObject(
                 """
@@ -341,9 +349,9 @@ class WorkOrderSchemaTest {
                 """
                 INSERT INTO orden_trabajo (k_id_orden_trabajo, k_id_sede,
                                            f_fecha_mantenimiento, n_periodicidad, t_tipo_servicio, b_garantia)
-                VALUES (?, ?, ?, 'MENSUAL', ?, true)
+                VALUES (?, ?, ?, ?, ?, true)
                 """,
-                id, sede, LocalDate.now(), tipoServicio);
+                id, sede, LocalDate.now(), "CORRECTIVO".equals(tipoServicio) ? null : "MENSUAL", tipoServicio);
     }
 
     @Test
@@ -427,8 +435,32 @@ class WorkOrderSchemaTest {
         UUID cliente = insertClient();
         UUID sede = insertHeadquarter(cliente);
 
-        assertThatCode(() -> insertWorkOrder(cliente, sede, "MENSUAL", tipoServicio))
+        // Un correctivo, sin periodicidad (V69).
+        String periodicidad = "CORRECTIVO".equals(tipoServicio) ? null : "MENSUAL";
+
+        assertThatCode(() -> insertWorkOrder(cliente, sede, periodicidad, tipoServicio))
                 .doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("un correctivo con periodicidad falla por el CHECK (V69)")
+    void correctivoConPeriodicidadFalla() {
+        UUID cliente = insertClient();
+        UUID sede = insertHeadquarter(cliente);
+
+        assertThatThrownBy(() -> insertWorkOrder(cliente, sede, "ANUAL", "CORRECTIVO"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PREVENTIVO", "CALIBRACION"})
+    @DisplayName("un preventivo o una calibracion sin periodicidad fallan: el CHECK no se satisface con NULL (V69)")
+    void sinPeriodicidadFallaSiNoEsCorrectivo(String tipoServicio) {
+        UUID cliente = insertClient();
+        UUID sede = insertHeadquarter(cliente);
+
+        assertThatThrownBy(() -> insertWorkOrder(cliente, sede, null, tipoServicio))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test

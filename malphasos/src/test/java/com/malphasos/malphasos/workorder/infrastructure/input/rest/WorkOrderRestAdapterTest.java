@@ -88,7 +88,7 @@ class WorkOrderRestAdapterTest {
     @DisplayName("la respuesta lleva el numero de la orden y si esta en garantia")
     void numeroYGarantia() throws Exception {
         WorkOrder orden = WorkOrder.schedule(CLIENTE, SEDE, LocalDate.now().plusDays(1),
-                Periodicity.MENSUAL, ServiceType.CORRECTIVO, true);
+                null, ServiceType.CORRECTIVO, true);
         when(workOrderServicePort.schedule(any())).thenReturn(orden);
 
         mockMvc.perform(post("/v1/api/work-orders")
@@ -109,7 +109,7 @@ class WorkOrderRestAdapterTest {
         mockMvc.perform(post("/v1/api/work-orders")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(jsonMapper.writeValueAsString(new WorkOrderScheduleRequest(CLIENTE, SEDE,
-                                LocalDate.now().plusDays(1), Periodicity.MENSUAL, ServiceType.CORRECTIVO, true, null))))
+                                LocalDate.now().plusDays(1), null, ServiceType.CORRECTIVO, true, null))))
                 .andExpect(status().isCreated());
         mockMvc.perform(post("/v1/api/work-orders")
                         .contentType(MediaType.APPLICATION_JSON)

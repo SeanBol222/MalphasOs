@@ -205,6 +205,19 @@ describe('Programar una orden de trabajo', () => {
     await asentar(fixture);
   });
 
+  it('la garantía explica qué significa, y la casilla la anuncia', async () => {
+    // Pedido el 2026-12-09: la casilla sola no decía qué es estar en garantía.
+    await abrir();
+    expect(raiz().querySelector('[data-garantia-ayuda]')).toBeNull();
+    await elegirClienteYSede();
+    escribir('tipoServicio', 'CORRECTIVO');
+
+    const ayuda = raiz().querySelector('[data-garantia-ayuda]')!;
+    expect(ayuda.textContent).toContain('cubre la garantía de un servicio anterior');
+    expect(ayuda.textContent).toContain('no se edita después');
+    expect(raiz().querySelector('#garantia')!.getAttribute('aria-describedby')).toBe(ayuda.id);
+  });
+
   it('marcada y cambiado el tipo, la garantía no viaja: un preventivo no la admite', async () => {
     await abrir();
     await elegirClienteYSede();
@@ -221,6 +234,57 @@ describe('Programar una orden de trabajo', () => {
     await asentar(fixture);
     http.match(() => true).forEach((p) => p.flush([]));
     await asentar(fixture);
+  });
+
+  describe('Un correctivo no lleva periodicidad (V69, 2026-12-09)', () => {
+    it('al elegir correctivo, la periodicidad y el próximo desaparecen, y se dice por qué', async () => {
+      await abrir();
+      await elegirClienteYSede();
+      escribir('fechaMantenimiento', '2026-11-20');
+      expect(raiz().querySelector('#periodicidad')).not.toBeNull();
+      expect(raiz().querySelector('[data-proximo]')).not.toBeNull();
+
+      escribir('tipoServicio', 'CORRECTIVO');
+
+      expect(raiz().querySelector('#periodicidad')).toBeNull();
+      expect(raiz().querySelector('[data-proximo]')).toBeNull();
+      expect(raiz().querySelector('[data-sin-periodicidad]')?.textContent).toContain(
+        'Un correctivo no se repite',
+      );
+    });
+
+    it('un correctivo viaja sin periodicidad', async () => {
+      await abrir();
+      await elegirClienteYSede();
+      escribir('fechaMantenimiento', '2026-11-20');
+      escribir('tipoServicio', 'CORRECTIVO');
+      await enviar();
+
+      const alta = http.expectOne({ method: 'POST', url: URL_ORDENES });
+      expect(alta.request.body).not.toHaveProperty('periodicidad');
+      expect(alta.request.body.tipoServicio).toBe('CORRECTIVO');
+      alta.flush({ id: ID_ORDEN });
+      await asentar(fixture);
+      http.match(() => true).forEach((p) => p.flush([]));
+      await asentar(fixture);
+    });
+
+    it('cambiado a otro tipo, la periodicidad reaparece y viaja', async () => {
+      await abrir();
+      await elegirClienteYSede();
+      escribir('fechaMantenimiento', '2026-11-20');
+      escribir('tipoServicio', 'CORRECTIVO');
+      escribir('tipoServicio', 'CALIBRACION');
+      escribir('periodicidad', 'ANUAL');
+      await enviar();
+
+      const alta = http.expectOne({ method: 'POST', url: URL_ORDENES });
+      expect(alta.request.body.periodicidad).toBe('ANUAL');
+      alta.flush({ id: ID_ORDEN });
+      await asentar(fixture);
+      http.match(() => true).forEach((p) => p.flush([]));
+      await asentar(fixture);
+    });
   });
 
   it('cambiar de cliente borra la sede: sería la sede de otro', async () => {

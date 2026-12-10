@@ -98,9 +98,10 @@ export class NuevaOrden {
    * cronograma de verdad lo compone el servidor.
    */
   protected readonly proximo = computed(() => {
-    const { fechaMantenimiento, periodicidad } = this.valores();
+    const { fechaMantenimiento, periodicidad, tipoServicio } = this.valores();
     const meses = MESES_DE[periodicidad];
-    if (!fechaMantenimiento || !meses) {
+    // Un correctivo no se repite (V69): no hay mantenimiento siguiente que anunciar.
+    if (!fechaMantenimiento || !meses || tipoServicio === 'CORRECTIVO') {
       return '';
     }
     const [anio, mes, dia] = fechaMantenimiento.split('-').map(Number);
@@ -114,7 +115,11 @@ export class NuevaOrden {
     );
   });
 
-  /** La garantía es una marca del correctivo (2026-10-16): solo se ofrece para él. */
+  /**
+   * La garantía es una marca del correctivo (2026-10-16): solo se ofrece para él. Y la periodicidad, al revés,
+   * no se le pide (V69, 2026-12-09, decidido por el usuario): un correctivo es lo que se dañó y se arregla
+   * en el momento, no se repite.
+   */
   protected readonly esCorrectivo = computed(() => this.valores().tipoServicio === 'CORRECTIVO');
 
   private readonly clientes = inject(ClienteApi).listar();
@@ -235,14 +240,21 @@ export class NuevaOrden {
       return;
     }
 
-    const { idSupervisor, ...valores } = this.formulario.getRawValue();
+    const { idSupervisor, periodicidad, ...valores } = this.formulario.getRawValue();
+    const correctivo = valores.tipoServicio === 'CORRECTIVO';
     // Marcada y luego cambiado el tipo, la casilla se esconde pero conserva su valor: el servidor
-    // rechazaría la garantía de un preventivo, así que solo viaja con un correctivo.
-    const garantia = valores.tipoServicio === 'CORRECTIVO' && valores.garantia;
+    // rechazaría la garantía de un preventivo, así que solo viaja con un correctivo. Con la periodicidad
+    // pasa lo contrario: el campo se esconde en un correctivo y el servidor la rechazaría en él (V69).
+    const garantia = correctivo && valores.garantia;
 
     this.alta.mutate(
       // Sin escoger viaja vacío: con un solo supervisor, el servidor pone ese.
-      { ...valores, garantia, idSupervisor: idSupervisor || undefined },
+      {
+        ...valores,
+        ...(correctivo ? {} : { periodicidad }),
+        garantia,
+        idSupervisor: idSupervisor || undefined,
+      },
       {
         // A la ficha y no al listado: lo siguiente es anadirle los equipos, y estan ahi.
         onSuccess: (orden) => void this.router.navigate(['/ordenes', orden.id]),

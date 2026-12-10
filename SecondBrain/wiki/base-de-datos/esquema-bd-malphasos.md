@@ -4,7 +4,7 @@ description: El esquema de MalphasOS hoy — 35 tablas, 48 foráneas, con diagra
 tags: [base-de-datos, diagrama, "describe:malphasos"]
 source: malphasos/src/main/resources/db/migration/
 estado: estable
-updated: 2026-12-03
+updated: 2026-12-09
 ---
 
 # El esquema de MalphasOS, hoy
@@ -755,7 +755,7 @@ erDiagram
         uuid k_id_ingeniero FK "anulable; se llamaba k_identificador hasta V42"
         uuid k_id_supervisor FK "a persona; anulable; el que la aprueba, V63"
         date f_fecha_mantenimiento
-        varchar n_periodicidad
+        varchar n_periodicidad "nula en un correctivo y solo en el, V69"
         varchar t_tipo_servicio
         varchar t_estado_ejecucion
         boolean b_estado_activo
@@ -785,6 +785,13 @@ lo fuera **al aprobar** lo comprueba el servicio. Ver [[dominio-orden-trabajo]].
 > razón que sí vale es otra: apuntar al par obligaría a copiar en la aprobación el cliente, que ya sale de la
 > orden por su sede, y esa copia podría contradecirla. Lo vio el usuario preguntando por qué la tabla lleva dos
 > foráneas a `persona`, y se dejó como está.
+
+**Desde `V69` (2026-12-09) un correctivo no tiene periodicidad**, decidido por el usuario: es lo que se
+dañó y se arregla en el momento, no se repite. `n_periodicidad` admite nulo, y `CHK_orden_trabajo_periodicidad`
+la prohíbe en el correctivo y la exige en el preventivo y la calibración, con `CASE` y no con `OR` —un `CHECK`
+se satisface con `NULL`—. La migración se la quitó a los correctivos que ya había —604 en desarrollo, de la
+carga del sistema anterior—; los documentos congelados conservan la que imprimieron. Ver
+[[decisiones-tecnicas-malphasos]].
 
 **Desde `V63` (2026-12-03) la orden tiene un solo supervisor del cliente**, en `k_id_supervisor`: el único
 que la aprueba y el que imprime su informe —hasta entonces salían todos los del cliente—. Va a `persona`, en
