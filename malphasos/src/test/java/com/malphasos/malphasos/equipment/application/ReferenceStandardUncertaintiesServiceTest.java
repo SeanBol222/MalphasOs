@@ -89,6 +89,21 @@ class ReferenceStandardUncertaintiesServiceTest {
     }
 
     @Test
+    @DisplayName("un patrón retirado se rechaza antes de mirar las unidades, y no se guarda nada")
+    void patronRetirado() {
+        ReferenceStandard retirado = ReferenceStandard.rehydrate(UUID.randomUUID(), "Pesas", null, "SN-2", "CAL-2",
+                LocalDate.of(2027, 3, 31), ReferenceStandardSheet.VACIA, false, List.of());
+        when(persistencia.findById(retirado.getId())).thenReturn(Optional.of(retirado));
+
+        assertThatThrownBy(() -> servicio.declareUncertainties(new DeclareStandardUncertaintiesCommand(
+                        retirado.getId(), List.of(new StandardUncertainty(
+                                UUID.randomUUID(), new BigDecimal("0.1"), new BigDecimal("2"))))))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("retirado");
+        verify(persistencia, never()).save(any());
+        verify(metrologia, never()).findUnitById(any());
+    }
+
+    @Test
     @DisplayName("una unidad que no existe es 404 de la unidad")
     void unidadInexistente() {
         UUID fantasma = UUID.randomUUID();

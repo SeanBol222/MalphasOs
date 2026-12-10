@@ -157,9 +157,14 @@ public class ReferenceStandard extends AggregateRoot {
      * lista vacía las quita todas. Una por unidad, y sin rangos: una sola U vale para todo el campo de la
      * unidad, como la declara el certificado.
      *
-     * <p>Si lo pedido es lo que ya había, sin importar el orden, no emite nada.
+     * <p>Un patrón retirado no las declara, decidido por el usuario: como a un tipo retirado, no se le
+     * cambia nada. Si lo pedido es lo que ya había, sin importar el orden, no emite nada.
      */
     public void declareUncertainties(List<StandardUncertainty> pedidas) {
+        if (!estadoActivo) {
+            throw new IllegalArgumentException(
+                    "El equipo patrón «" + nombre + "» está retirado: no se le declaran incertidumbres");
+        }
         if (pedidas == null) {
             throw new IllegalArgumentException("La lista de incertidumbres puede estar vacía, pero no faltar");
         }

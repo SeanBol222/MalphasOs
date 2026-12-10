@@ -90,6 +90,12 @@ public class ReferenceStandardService implements ReferenceStandardServicePort {
     @Transactional
     public ReferenceStandard declareUncertainties(DeclareStandardUncertaintiesCommand command) {
         ReferenceStandard patron = findById(command.id());
+
+        if (!patron.isEstadoActivo()) {
+            throw new IllegalArgumentException(
+                    "El equipo patrón «" + patron.getNombre() + "» está retirado: no se le declaran incertidumbres");
+        }
+
         exigirUnidades(command.incertidumbres(), patron);
         patron.declareUncertainties(command.incertidumbres());
 

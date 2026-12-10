@@ -124,6 +124,22 @@ class ReferenceStandardUncertaintiesTest {
     }
 
     @Test
+    @DisplayName("un patrón retirado no declara incertidumbres, ni siquiera vaciarlas, y no cambia nada")
+    void retirado() {
+        ReferenceStandard patron = patron();
+        patron.declareUncertainties(List.of(u(gramo, "0.1", "2")));
+        patron.deactivate();
+        patron.pullEvents();
+
+        assertThatThrownBy(() -> patron.declareUncertainties(List.of(u(kilo, "0.2", "2"))))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("retirado");
+        assertThatThrownBy(() -> patron.declareUncertainties(List.of()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("retirado");
+        assertThat(patron.getIncertidumbres()).containsExactly(u(gramo, "0.1", "2"));
+        assertThat(patron.pullEvents()).isEmpty();
+    }
+
+    @Test
     @DisplayName("la lista no puede faltar, ni traer elementos vacíos ni sin unidad")
     void listaYElementos() {
         assertThatThrownBy(() -> patron().declareUncertainties(null))
