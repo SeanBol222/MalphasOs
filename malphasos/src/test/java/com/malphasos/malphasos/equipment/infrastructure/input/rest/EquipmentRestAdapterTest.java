@@ -594,7 +594,10 @@ class EquipmentRestAdapterTest {
                 .contains("/v1/api/client-equipments/overview")
                 .contains("/v1/api/client-equipments/summary")
                 .contains("/v1/api/protocols/by-type")
-                .contains("/v1/api/reference-standards");
+                .contains("/v1/api/reference-standards")
+                // La plantilla de calibración de un tipo, de V70: cuelga de /equipment-types/**, que ya estaba,
+                // y por eso mismo hay que nombrarla.
+                .contains("/v1/api/equipment-types/{id}/calibration-template");
     }
 
     @Test

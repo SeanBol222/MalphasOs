@@ -6,6 +6,7 @@ import com.malphasos.malphasos.equipment.application.ports.output.LifeSheetPdfUn
 import com.malphasos.malphasos.client.domain.exception.ServiceAreaNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.ExternalInterventionNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.BrandNotFoundException;
+import com.malphasos.malphasos.equipment.domain.exception.CalibrationParameterNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.ProtocolInUseException;
 import com.malphasos.malphasos.equipment.domain.exception.ProtocolNameTakenException;
 import com.malphasos.malphasos.equipment.domain.exception.ProtocolNotFoundException;
@@ -29,6 +30,7 @@ import com.malphasos.malphasos.equipment.infrastructure.input.rest.EquipmentOver
 import com.malphasos.malphasos.equipment.infrastructure.input.rest.EquipmentPhotoRestAdapter;
 import com.malphasos.malphasos.equipment.infrastructure.input.rest.ExternalInterventionRestAdapter;
 import com.malphasos.malphasos.equipment.infrastructure.input.rest.EquipmentRestAdapter;
+import com.malphasos.malphasos.equipment.infrastructure.input.rest.EquipmentTypeCalibrationRestAdapter;
 import com.malphasos.malphasos.equipment.infrastructure.input.rest.EquipmentTypeProtocolRestAdapter;
 import com.malphasos.malphasos.equipment.infrastructure.input.rest.EquipmentTypeRestAdapter;
 import com.malphasos.malphasos.equipment.infrastructure.input.rest.EquipmentTypeStandardsRestAdapter;
@@ -66,6 +68,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
             ProtocolRestAdapter.class,
             EquipmentTypeProtocolRestAdapter.class,
             EquipmentTypeStandardsRestAdapter.class,
+            EquipmentTypeCalibrationRestAdapter.class,
             ReferenceStandardRestAdapter.class,
             // Las tres que faltaban: hasta el 2026-10-18, un equipo que no existe respondía 500 en su hoja
             // de vida y en su historial, porque sus errores no llegaban a este manejador.
@@ -239,6 +242,14 @@ public class EquipmentControllerAdvice {
     public EquipmentErrorResponse handleVerification(VerificationNotFoundException ex) {
         return EquipmentErrorResponse.of(
                 EquipmentErrorCatalog.VERIFICATION_NOT_FOUND, List.of(ex.getMessage()));
+    }
+
+    /** El parámetro no existe en la plantilla de calibración de ese tipo, aunque el tipo sí. */
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    @ExceptionHandler(CalibrationParameterNotFoundException.class)
+    public EquipmentErrorResponse handleCalibrationParameter(CalibrationParameterNotFoundException ex) {
+        return EquipmentErrorResponse.of(
+                EquipmentErrorCatalog.CALIBRATION_PARAMETER_NOT_FOUND, List.of(ex.getMessage()));
     }
 
     /** La intervención externa no existe, o no es de ese equipo. */

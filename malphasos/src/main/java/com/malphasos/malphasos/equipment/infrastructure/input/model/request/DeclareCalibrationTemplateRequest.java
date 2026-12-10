@@ -1,0 +1,70 @@
+package com.malphasos.malphasos.equipment.infrastructure.input.model.request;
+
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.ParameterDraft;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.PointDraft;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.TestDraft;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotNull;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * La plantilla de calibración de un tipo (V70), entera: lo que se envía es lo que queda. Una lista de
+ * parámetros vacía la retira. Las reglas de cada nivel las dice el agregado, con su mensaje.
+ */
+@Schema(name = "DeclareCalibrationTemplateRequest")
+public record DeclareCalibrationTemplateRequest(
+        @Schema(description = "Lo que imprime la portada. Obligatorio si hay parámetros; con la lista vacía se ignora")
+        String metodo,
+        @NotNull(message = "La lista de parámetros es obligatoria, aunque esté vacía")
+        List<@NotNull(message = "Cada parámetro necesita sus datos") ParameterRequest> parametros) {
+
+    @Schema(name = "CalibrationParameterRequest")
+    public record ParameterRequest(
+            @Schema(description = "El de un parámetro que la plantilla ya tiene, para conservarlo; sin él, nace uno nuevo")
+            UUID id,
+            String nombre,
+            UUID idUnidad,
+            @Schema(description = "Si la resolución entra dos veces en el presupuesto, como en una báscula. Falso si no va")
+            Boolean resolucionEnCero,
+            List<TestRequest> pruebas) {
+    }
+
+    @Schema(name = "CalibrationTestRequest")
+    public record TestRequest(
+            CalibrationShape forma,
+            @Schema(description = "Lecturas por punto: 1 en exactitud y posiciones, de 2 a 30 en repetibilidad")
+            Integer repeticiones,
+            @Schema(description = "Solo en posiciones: la única carga, mayor que cero")
+            BigDecimal carga,
+            List<PointRequest> puntos) {
+    }
+
+    @Schema(name = "CalibrationPointRequest")
+    public record PointRequest(
+            @Schema(description = "El valor nominal; en la prueba de posiciones no va") BigDecimal valor,
+            @Schema(description = "El nombre de la posición; solo en la prueba de posiciones") String posicion,
+            @Schema(description = "Error máximo permitido, absoluto y en la unidad del parámetro") BigDecimal emp,
+            @Schema(description = "Si el EMP lo calculó el editor por interpolación. Falso si no va") Boolean empInterpolado) {
+    }
+
+    public List<ParameterDraft> toDrafts() {
+        return parametros.stream()
+                .map(parametro -> new ParameterDraft(
+                        parametro.id(), parametro.nombre(), parametro.idUnidad(), Boolean.TRUE.equals(parametro.resolucionEnCero()),
+                        parametro.pruebas() == null ? null : parametro.pruebas().stream()
+                                .map(prueba -> new TestDraft(
+                                        prueba == null ? null : prueba.forma(),
+                                        prueba == null ? null : prueba.repeticiones(),
+                                        prueba == null ? null : prueba.carga(),
+                                        prueba == null || prueba.puntos() == null ? null : prueba.puntos().stream()
+                                                .map(punto -> punto == null ? null : new PointDraft(
+                                                        punto.valor(), punto.posicion(), punto.emp(),
+                                                        Boolean.TRUE.equals(punto.empInterpolado())))
+                                                .toList()))
+                                .toList()))
+                .toList();
+    }
+}

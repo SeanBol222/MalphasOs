@@ -1,0 +1,99 @@
+package com.malphasos.malphasos.equipment.application.services.calibrationTemplate;
+
+import com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemplateServicePort;
+import com.malphasos.malphasos.equipment.application.ports.output.CalibrationTemplatePersistencePort;
+import com.malphasos.malphasos.equipment.application.ports.output.EquipmentTypePersistencePort;
+import com.malphasos.malphasos.equipment.application.ports.output.MetrologyCatalogPersistencePort;
+import com.malphasos.malphasos.equipment.application.services.calibrationTemplate.commands.DeclareCalibrationTemplateCommand;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.ParameterDraft;
+import com.malphasos.malphasos.equipment.domain.equipmentType.EquipmentType;
+import com.malphasos.malphasos.equipment.domain.exception.EquipmentTypeNotFoundException;
+import com.malphasos.malphasos.equipment.domain.exception.MeasurementUnitNotFoundException;
+import com.malphasos.malphasos.equipment.domain.magnitude.MeasurementUnit;
+import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPort;
+import java.util.List;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * La plantilla de calibración de cada tipo. Las reglas que exigen mirar fuera del agregado viven aquí: que
+ * el tipo exista y esté vigente, y que cada unidad exista y, si es nueva en el parámetro, esté vigente.
+ *
+ * <p>Una unidad retirada que el parámetro ya tenía puede seguir: exigir cambiarla antes de guardar
+ * cualquier otro cambio haría que la pantalla no pudiera guardar nada.
+ */
+@Service
+@RequiredArgsConstructor
+public class CalibrationTemplateService implements CalibrationTemplateServicePort {
+
+    private final CalibrationTemplatePersistencePort calibrationTemplatePersistencePort;
+    private final EquipmentTypePersistencePort equipmentTypePersistencePort;
+    private final MetrologyCatalogPersistencePort metrologyCatalogPersistencePort;
+    private final EventDispatcherPort eventDispatcherPort;
+
+    @Override
+    @Transactional(readOnly = true)
+    public CalibrationTemplate templateOf(UUID idTipoEquipo) {
+        exigirTipo(idTipoEquipo);
+
+        return calibrationTemplatePersistencePort.findByType(idTipoEquipo);
+    }
+
+    @Override
+    @Transactional
+    public CalibrationTemplate declare(DeclareCalibrationTemplateCommand command) {
+        EquipmentType tipo = exigirTipo(command.idTipoEquipo());
+
+        if (!tipo.isEstadoActivo()) {
+            throw new IllegalArgumentException(
+                    "El tipo de equipo «" + tipo.getNombre() + "» está retirado: no se le declara una plantilla de"
+                            + " calibración");
+        }
+
+        CalibrationTemplate plantilla = calibrationTemplatePersistencePort.findByType(tipo.getId());
+        exigirUnidades(command.parametros(), plantilla);
+        plantilla.declare(command.metodo(), command.parametros());
+
+        if (!plantilla.hasPendingEvents()) {
+            return plantilla;
+        }
+
+        CalibrationTemplate guardada = calibrationTemplatePersistencePort.save(plantilla);
+        eventDispatcherPort.dispatchAll(plantilla.pullEvents());
+
+        return guardada;
+    }
+
+    private EquipmentType exigirTipo(UUID idTipoEquipo) {
+        return equipmentTypePersistencePort.findById(idTipoEquipo)
+                .orElseThrow(() -> new EquipmentTypeNotFoundException(idTipoEquipo));
+    }
+
+    /** Cada unidad pedida existe —si no, 404 con su identificador— y, si no la tenía ya ese parámetro, está vigente. */
+    private void exigirUnidades(List<ParameterDraft> pedidos, CalibrationTemplate actual) {
+        if (pedidos == null) {
+            return;
+        }
+
+        for (ParameterDraft pedido : pedidos) {
+            if (pedido == null || pedido.idUnidad() == null) {
+                continue;
+            }
+
+            MeasurementUnit unidad = metrologyCatalogPersistencePort.findUnitById(pedido.idUnidad())
+                    .orElseThrow(() -> new MeasurementUnitNotFoundException(pedido.idUnidad()));
+
+            boolean yaLaTenia = actual.parametroPorId(pedido.id())
+                    .map(parametro -> parametro.idUnidad().equals(pedido.idUnidad()))
+                    .orElse(false);
+
+            if (!unidad.estadoActivo() && !yaLaTenia) {
+                throw new IllegalArgumentException(
+                        "La unidad «" + unidad.simbolo() + "» está retirada: no se elige para un parámetro");
+            }
+        }
+    }
+}

@@ -554,7 +554,8 @@ class SecurityIntegrationTest {
             // El PATCH de la asignacion no esta, y no por olvido: lleva cuerpo, y sin el Spring responde
             // 400 al validarlo ANTES de evaluar @PreAuthorize, asi que aqui no se veria el 403. Es la
             // razon de que ninguna escritura con cuerpo este en esta lista.
-            "GET, /v1/api/equipment-types/" + ID + "/protocols"
+            "GET, /v1/api/equipment-types/" + ID + "/protocols",
+            "GET, /v1/api/equipment-types/" + ID + "/calibration-template"
         })
         @DisplayName("responde 403 a un rol que no otorga nada")
         void laRutaExisteYPide(String verbo, String ruta) throws Exception {
@@ -671,6 +672,43 @@ class SecurityIntegrationTest {
         @DisplayName("un DELETE con solo la autoridad de lectura de su propio recurso responde 403")
         void elDeleteConSoloLecturaResponde403(String ruta, String autoridadDeLectura) throws Exception {
             prohibido(delete(ruta).with(conRoles(autoridadDeLectura)));
+        }
+    }
+
+    /**
+     * La plantilla de calibración de un tipo (V70): leerla es de lectura y declararla, de escritura. El PATCH
+     * lleva cuerpo, y por eso no cabe en la lista de rutas de arriba: aquí se manda uno válido, porque la
+     * validación del cuerpo se resuelve antes que {@code @PreAuthorize} y uno vacío taparía el 403.
+     */
+    @Nested
+    @DisplayName("la plantilla de calibracion de un tipo")
+    class PlantillaDeCalibracion {
+
+        private static final String RUTA = "/v1/api/equipment-types/" + ID + "/calibration-template";
+        private static final String RETIRAR = "{\"parametros\": []}";
+
+        @Test
+        @DisplayName("equipment.read la lee pero no la declara")
+        void lecturaNoEscribe() throws Exception {
+            autorizado(get(RUTA).with(conRoles("equipment.read")));
+            prohibido(patch(RUTA).with(conRoles("equipment.read")).contentType(MediaType.APPLICATION_JSON)
+                    .content(RETIRAR));
+        }
+
+        @Test
+        @DisplayName("equipment.write la declara pero no la lee")
+        void escrituraNoLee() throws Exception {
+            autorizado(patch(RUTA).with(conRoles("equipment.write")).contentType(MediaType.APPLICATION_JSON)
+                    .content(RETIRAR));
+            prohibido(get(RUTA).with(conRoles("equipment.write")));
+        }
+
+        @Test
+        @DisplayName("la autoridad de otro modulo no abre ni una ni otra")
+        void otroModulo() throws Exception {
+            prohibido(get(RUTA).with(conRoles("client.read")));
+            prohibido(patch(RUTA).with(conRoles("client.write")).contentType(MediaType.APPLICATION_JSON)
+                    .content(RETIRAR));
         }
     }
 
