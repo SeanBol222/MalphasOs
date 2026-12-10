@@ -3,10 +3,21 @@ package com.malphasos.malphasos.equipment.domain.referenceStandard;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.events.ReferenceStandardCreatedEvent;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.events.ReferenceStandardDeactivatedEvent;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.events.ReferenceStandardPayload;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.events.ReferenceStandardUncertaintiesClearedEvent;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.events.ReferenceStandardUncertaintiesClearedPayload;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.events.ReferenceStandardUncertaintiesDeclaredEvent;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.events.ReferenceStandardUncertaintiesDeclaredPayload;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.events.ReferenceStandardUpdatedEvent;
 import com.malphasos.malphasos.shared.domain.events.AggregateRoot;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -47,6 +58,12 @@ public class ReferenceStandard extends AggregateRoot {
 
     private boolean estadoActivo;
 
+    /**
+     * Las incertidumbres que declara su certificado vigente, una por unidad (V70). Son dato del certificado
+     * y cambian con él, por eso viven dentro del agregado y no aparte. Se reemplazan enteras.
+     */
+    private final List<StandardUncertainty> incertidumbres = new ArrayList<>();
+
     private ReferenceStandard(
             UUID id, String nombre, String marca, String serie, String certificado,
             LocalDate vencimientoCertificado, ReferenceStandardSheet ficha, boolean estadoActivo) {
@@ -77,13 +94,33 @@ public class ReferenceStandard extends AggregateRoot {
     public static ReferenceStandard rehydrate(
             UUID id, String nombre, String marca, String serie, String certificado,
             LocalDate vencimientoCertificado, ReferenceStandardSheet ficha, boolean estadoActivo) {
-        return new ReferenceStandard(
+        return rehydrate(
+                id, nombre, marca, serie, certificado, vencimientoCertificado, ficha, estadoActivo, List.of());
+    }
+
+    public static ReferenceStandard rehydrate(
+            UUID id, String nombre, String marca, String serie, String certificado,
+            LocalDate vencimientoCertificado, ReferenceStandardSheet ficha, boolean estadoActivo,
+            List<StandardUncertainty> incertidumbres) {
+        ReferenceStandard patron = new ReferenceStandard(
                 id, nombre, marca, serie, certificado, vencimientoCertificado, ficha, estadoActivo);
+        patron.incertidumbres.addAll(incertidumbres);
+
+        return patron;
+    }
+
+    /** Copia inmutable, sin orden propio. */
+    public List<StandardUncertainty> getIncertidumbres() {
+        return List.copyOf(incertidumbres);
     }
 
     /**
      * Corrige sus datos o renueva su certificado: van siempre todos, ficha incluida. No hace nada si son los
      * que ya tenía. Los reportes que ya copiaron este patrón no cambian.
+     *
+     * <p><b>Si cambia el número del certificado, se borran las incertidumbres que declaraba</b> (V70): eran
+     * las de aquel certificado, y dejarlas haría pasar por vigentes valores que nadie revisó contra el
+     * nuevo. Renovar solo el vencimiento, o corregir un dato que no es el número, no las toca.
      */
     public void update(
             String nuevoNombre, String nuevaMarca, String nuevaSerie, String nuevoCertificado,
@@ -100,6 +137,7 @@ public class ReferenceStandard extends AggregateRoot {
             return;
         }
 
+        String certificadoAnterior = this.certificado;
         this.nombre = n;
         this.marca = m;
         this.serie = s;
@@ -107,6 +145,68 @@ public class ReferenceStandard extends AggregateRoot {
         this.vencimientoCertificado = v;
         this.ficha = f;
         registerEvent(new ReferenceStandardUpdatedEvent(metadataFor(ReferenceStandardUpdatedEvent.TYPE), payload()));
+
+        if (!c.equals(certificadoAnterior) && !incertidumbres.isEmpty()) {
+            int borradas = incertidumbres.size();
+            incertidumbres.clear();
+            registerEvent(new ReferenceStandardUncertaintiesClearedEvent(
+                    metadataFor(ReferenceStandardUncertaintiesClearedEvent.TYPE),
+                    new ReferenceStandardUncertaintiesClearedPayload(id, certificadoAnterior, c, borradas)));
+        }
+    }
+
+    /**
+     * Declara las incertidumbres del certificado vigente, enteras: lo que se envía es lo que queda, y una
+     * lista vacía las quita todas. Una por unidad, y sin rangos: una sola U vale para todo el campo de la
+     * unidad, como la declara el certificado.
+     *
+     * <p>Si lo pedido es lo que ya había, sin importar el orden, no emite nada.
+     */
+    public void declareUncertainties(List<StandardUncertainty> pedidas) {
+        if (pedidas == null) {
+            throw new IllegalArgumentException("La lista de incertidumbres puede estar vacía, pero no faltar");
+        }
+
+        Set<UUID> unidades = new HashSet<>();
+        List<StandardUncertainty> nuevas = new ArrayList<>();
+
+        for (StandardUncertainty pedida : pedidas) {
+            if (pedida == null || pedida.idUnidad() == null) {
+                throw new IllegalArgumentException("Cada incertidumbre necesita su unidad");
+            }
+            if (!unidades.add(pedida.idUnidad())) {
+                throw new IllegalArgumentException("La unidad " + pedida.idUnidad()
+                        + " tiene dos incertidumbres: el certificado declara una por unidad");
+            }
+
+            StandardUncertainty nueva = new StandardUncertainty(
+                    pedida.idUnidad(),
+                    decimal(pedida.incertidumbre(), "incertidumbre", 6, 8),
+                    decimal(pedida.factorCobertura(), "factor de cobertura", 2, 2));
+
+            if (nueva.incertidumbre().signum() <= 0) {
+                throw new IllegalArgumentException("La incertidumbre de un certificado es mayor que cero");
+            }
+            if (nueva.factorCobertura().compareTo(BigDecimal.ONE) < 0) {
+                throw new IllegalArgumentException("El factor de cobertura de un certificado no baja de 1");
+            }
+
+            nuevas.add(nueva);
+        }
+
+        nuevas.sort(Comparator.comparing(u -> u.idUnidad().toString()));
+        List<StandardUncertainty> actuales = new ArrayList<>(incertidumbres);
+        actuales.sort(Comparator.comparing(u -> u.idUnidad().toString()));
+
+        if (nuevas.equals(actuales)) {
+            return;
+        }
+
+        incertidumbres.clear();
+        incertidumbres.addAll(nuevas);
+        registerEvent(new ReferenceStandardUncertaintiesDeclaredEvent(
+                metadataFor(ReferenceStandardUncertaintiesDeclaredEvent.TYPE),
+                new ReferenceStandardUncertaintiesDeclaredPayload(id, nuevas.size())));
     }
 
     /** Retira el patrón sin borrarlo. Retirar dos veces no emite dos eventos. */
@@ -161,6 +261,26 @@ public class ReferenceStandard extends AggregateRoot {
         }
 
         return valor;
+    }
+
+    /**
+     * Cabe en la columna: como mucho {@code decimales} decimales y {@code enteros} cifras enteras. Con la
+     * escala fija en la de la columna, para que dos números iguales se comparen iguales.
+     */
+    private static BigDecimal decimal(BigDecimal valor, String campo, int decimales, int enteros) {
+        if (valor == null) {
+            throw new IllegalArgumentException("Cada incertidumbre necesita su " + campo);
+        }
+
+        BigDecimal sinCeros = valor.stripTrailingZeros();
+        if (sinCeros.scale() > decimales) {
+            throw new IllegalArgumentException("El " + campo + " tiene como mucho " + decimales + " decimales");
+        }
+        if (sinCeros.precision() - sinCeros.scale() > enteros) {
+            throw new IllegalArgumentException("El " + campo + " tiene como mucho " + enteros + " cifras enteras");
+        }
+
+        return valor.setScale(decimales, RoundingMode.UNNECESSARY);
     }
 
     private static LocalDate exigirFecha(LocalDate vencimiento) {

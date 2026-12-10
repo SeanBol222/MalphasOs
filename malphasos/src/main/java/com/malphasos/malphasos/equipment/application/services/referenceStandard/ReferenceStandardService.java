@@ -1,10 +1,15 @@
 package com.malphasos.malphasos.equipment.application.services.referenceStandard;
 
 import com.malphasos.malphasos.equipment.application.ports.input.ReferenceStandardServicePort;
+import com.malphasos.malphasos.equipment.application.ports.output.MetrologyCatalogPersistencePort;
 import com.malphasos.malphasos.equipment.application.ports.output.ReferenceStandardPersistencePort;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.DeactivateReferenceStandardCommand;
+import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.DeclareStandardUncertaintiesCommand;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.SaveReferenceStandardCommand;
+import com.malphasos.malphasos.equipment.domain.exception.MeasurementUnitNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardNotFoundException;
+import com.malphasos.malphasos.equipment.domain.magnitude.MeasurementUnit;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.StandardUncertainty;
 import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardInternalCodeTakenException;
 import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardSerialTakenException;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
@@ -29,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ReferenceStandardService implements ReferenceStandardServicePort {
 
     private final ReferenceStandardPersistencePort referenceStandardPersistencePort;
+    private final MetrologyCatalogPersistencePort metrologyCatalogPersistencePort;
     private final EventDispatcherPort eventDispatcherPort;
 
     @Override
@@ -73,6 +79,48 @@ public class ReferenceStandardService implements ReferenceStandardServicePort {
         ReferenceStandard patron = findById(command.id());
         patron.deactivate();
         persistAndPublish(patron);
+    }
+
+    /**
+     * Las incertidumbres del certificado (V70). Cada unidad existe —si no, 404 con su identificador— y, si el
+     * patrón no la declaraba ya, está vigente: una unidad retirada que ya estaba puede seguir, porque exigir
+     * quitarla antes de guardar cualquier otro cambio haría que la pantalla no pudiera guardar nada.
+     */
+    @Override
+    @Transactional
+    public ReferenceStandard declareUncertainties(DeclareStandardUncertaintiesCommand command) {
+        ReferenceStandard patron = findById(command.id());
+        exigirUnidades(command.incertidumbres(), patron);
+        patron.declareUncertainties(command.incertidumbres());
+
+        if (!patron.hasPendingEvents()) {
+            return patron;
+        }
+
+        return persistAndPublish(patron);
+    }
+
+    private void exigirUnidades(List<StandardUncertainty> pedidas, ReferenceStandard patron) {
+        if (pedidas == null) {
+            return;
+        }
+
+        for (StandardUncertainty pedida : pedidas) {
+            if (pedida == null || pedida.idUnidad() == null) {
+                continue;
+            }
+
+            MeasurementUnit unidad = metrologyCatalogPersistencePort.findUnitById(pedida.idUnidad())
+                    .orElseThrow(() -> new MeasurementUnitNotFoundException(pedida.idUnidad()));
+
+            boolean yaLaDeclaraba = patron.getIncertidumbres().stream()
+                    .anyMatch(actual -> actual.idUnidad().equals(pedida.idUnidad()));
+
+            if (!unidad.estadoActivo() && !yaLaDeclaraba) {
+                throw new IllegalArgumentException(
+                        "La unidad «" + unidad.simbolo() + "» está retirada: no se declara una incertidumbre en ella");
+            }
+        }
     }
 
     /** Otro vigente con la misma serie, que no sea este mismo. */

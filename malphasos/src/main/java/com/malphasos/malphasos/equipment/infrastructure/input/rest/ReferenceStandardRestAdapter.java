@@ -2,8 +2,10 @@ package com.malphasos.malphasos.equipment.infrastructure.input.rest;
 
 import com.malphasos.malphasos.equipment.application.ports.input.ReferenceStandardServicePort;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.DeactivateReferenceStandardCommand;
+import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.DeclareStandardUncertaintiesCommand;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.SaveReferenceStandardCommand;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandardSheet;
+import com.malphasos.malphasos.equipment.infrastructure.input.model.request.DeclareStandardUncertaintiesRequest;
 import com.malphasos.malphasos.equipment.infrastructure.input.model.request.ReferenceStandardRequest;
 import com.malphasos.malphasos.equipment.infrastructure.input.model.response.ReferenceStandardResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -66,6 +68,17 @@ public class ReferenceStandardRestAdapter {
     @PatchMapping("/{id}")
     public ReferenceStandardResponse update(@PathVariable UUID id, @Valid @RequestBody ReferenceStandardRequest request) {
         return ReferenceStandardResponse.from(referenceStandardServicePort.update(comando(id, request)));
+    }
+
+    @Operation(summary = "Declarar las incertidumbres de su certificado",
+            description = "La lista entera, una por unidad: lo que se envia es lo que queda, y vacia las quita"
+                    + " todas. Cambiar el numero del certificado, con PATCH del patron, las borra.")
+    @PreAuthorize("hasAuthority('equipment.write')")
+    @PatchMapping("/{id}/uncertainties")
+    public ReferenceStandardResponse declareUncertainties(
+            @PathVariable UUID id, @Valid @RequestBody DeclareStandardUncertaintiesRequest request) {
+        return ReferenceStandardResponse.from(referenceStandardServicePort.declareUncertainties(
+                new DeclareStandardUncertaintiesCommand(id, request.toUncertainties())));
     }
 
     @Operation(summary = "Retirar un equipo patron", description = "No lo borra: deja de poder elegirse.")

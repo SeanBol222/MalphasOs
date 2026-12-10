@@ -712,6 +712,31 @@ class SecurityIntegrationTest {
         }
     }
 
+    /** Las incertidumbres del certificado de un patrón (V70): declararlas es escribir en el catálogo de equipos. */
+    @Nested
+    @DisplayName("las incertidumbres de un equipo patron")
+    class IncertidumbresDelPatron {
+
+        private static final String RUTA = "/v1/api/reference-standards/" + ID + "/uncertainties";
+        private static final String VACIAS = "{\"incertidumbres\": []}";
+
+        @Test
+        @DisplayName("equipment.write las declara")
+        void escribe() throws Exception {
+            autorizado(patch(RUTA).with(conRoles("equipment.write")).contentType(MediaType.APPLICATION_JSON)
+                    .content(VACIAS));
+        }
+
+        @Test
+        @DisplayName("equipment.read no las declara, ni la autoridad de otro modulo")
+        void lecturaNoEscribe() throws Exception {
+            prohibido(patch(RUTA).with(conRoles("equipment.read")).contentType(MediaType.APPLICATION_JSON)
+                    .content(VACIAS));
+            prohibido(patch(RUTA).with(conRoles("client.write")).contentType(MediaType.APPLICATION_JSON)
+                    .content(VACIAS));
+        }
+    }
+
     /**
      * Cruces entre módulos: cada autoridad abre lo suyo y nada de lo ajeno.
      */
