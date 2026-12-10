@@ -8,11 +8,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.malphasos.malphasos.equipment.application.ports.output.CalibrationParameterStandardsPersistencePort;
 import com.malphasos.malphasos.equipment.application.ports.output.CalibrationTemplatePersistencePort;
 import com.malphasos.malphasos.equipment.application.ports.output.EquipmentTypePersistencePort;
 import com.malphasos.malphasos.equipment.application.ports.output.MetrologyCatalogPersistencePort;
 import com.malphasos.malphasos.equipment.application.services.calibrationTemplate.CalibrationTemplateService;
 import com.malphasos.malphasos.equipment.application.services.calibrationTemplate.commands.DeclareCalibrationTemplateCommand;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameterStandards;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.ParameterDraft;
@@ -49,6 +51,7 @@ class CalibrationTemplateServiceTest {
     @Mock private CalibrationTemplatePersistencePort templatePort;
     @Mock private EquipmentTypePersistencePort typePort;
     @Mock private MetrologyCatalogPersistencePort metrologyPort;
+    @Mock private CalibrationParameterStandardsPersistencePort standardsPort;
     @Mock private EventDispatcherPort dispatcher;
 
     @InjectMocks private CalibrationTemplateService service;
@@ -196,6 +199,67 @@ class CalibrationTemplateServiceTest {
 
         verify(templatePort, never()).save(any());
         verify(dispatcher, never()).dispatchAll(any());
+    }
+
+    private CalibrationTemplate conUnParametro(UUID idUnidadDeAntes) {
+        CalibrationTemplate existente = CalibrationTemplate.empty(idTipo);
+        existente.declare(METODO, List.of(parametro(null, idUnidadDeAntes)));
+        existente.pullEvents();
+        when(templatePort.findByType(idTipo)).thenReturn(existente);
+
+        return existente;
+    }
+
+    private ParameterDraft elMismoConOtraUnidad(CalibrationTemplate existente, UUID nuevaUnidad) {
+        return new ParameterDraft(existente.getParametros().getFirst().id(), "Temperatura", nuevaUnidad, false,
+                List.of(new TestDraft(CalibrationShape.EXACTITUD, 1, null,
+                        List.of(new PointDraft(new BigDecimal("20"), null, new BigDecimal("0.5"), false)))));
+    }
+
+    @Test
+    @DisplayName("con otra unidad se vacían, por su agregado y con sus eventos, los patrones admitidos del parámetro")
+    void otraUnidadVaciaLosPatrones() {
+        UUID deAntes = UUID.randomUUID();
+        CalibrationTemplate existente = conUnParametro(deAntes);
+        UUID parametro = existente.getParametros().getFirst().id();
+        UUID patron = UUID.randomUUID();
+        when(standardsPort.findByParameter(parametro))
+                .thenReturn(CalibrationParameterStandards.rehydrate(parametro, List.of(patron)));
+        when(standardsPort.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        service.declare(declarar(elMismoConOtraUnidad(existente, idUnidad)));
+
+        org.mockito.ArgumentCaptor<CalibrationParameterStandards> guardados =
+                org.mockito.ArgumentCaptor.forClass(CalibrationParameterStandards.class);
+        verify(standardsPort).save(guardados.capture());
+        assertThat(guardados.getValue().getIdParametro()).isEqualTo(parametro);
+        assertThat(guardados.getValue().getPatrones()).isEmpty();
+        verify(dispatcher, org.mockito.Mockito.times(2)).dispatchAll(any());
+    }
+
+    @Test
+    @DisplayName("un parámetro que cambia de unidad y no tenía patrones no guarda ni publica nada por ellos")
+    void otraUnidadSinPatrones() {
+        UUID deAntes = UUID.randomUUID();
+        CalibrationTemplate existente = conUnParametro(deAntes);
+        UUID parametro = existente.getParametros().getFirst().id();
+        when(standardsPort.findByParameter(parametro)).thenReturn(CalibrationParameterStandards.empty(parametro));
+
+        service.declare(declarar(elMismoConOtraUnidad(existente, idUnidad)));
+
+        verify(standardsPort, never()).save(any());
+        verify(dispatcher, org.mockito.Mockito.times(1)).dispatchAll(any());
+    }
+
+    @Test
+    @DisplayName("sin cambio de unidad no se toca a los patrones")
+    void mismaUnidadNoTocaLosPatrones() {
+        CalibrationTemplate existente = conUnParametro(idUnidad);
+
+        service.declare(declarar(elMismoConOtraUnidad(existente, idUnidad)));
+
+        verify(standardsPort, never()).findByParameter(any());
+        verify(standardsPort, never()).save(any());
     }
 
     @Test

@@ -335,7 +335,7 @@ class CalibrationTemplatePersistenceTest {
     }
 
     @Test
-    @DisplayName("con otra unidad el parámetro pierde los patrones admitidos, retira sus pruebas y puntos y estrena otros")
+    @DisplayName("con otra unidad el parámetro retira sus pruebas y puntos y estrena otros; los patrones los vacía el servicio")
     void otraUnidadEnLaBase() {
         CalibrationTemplate guardada = declarar(tipo, METODO,
                 parametro(null, "Masa", exactitud(valor("1", "1"))), parametro(null, "Volumen", exactitud(valor("1", "1"))));
@@ -351,7 +351,6 @@ class CalibrationTemplatePersistenceTest {
                 comoEstaba(volumen)));
         adapter.save(plantilla);
 
-        assertThat(patronesAdmitidos(masa.id())).isZero();
         assertThat(patronesAdmitidos(volumen.id())).isEqualTo(1);
         CalibrationParameter despues = adapter.findByType(tipo).getParametros().get(0);
         assertThat(despues.id()).isEqualTo(masa.id());

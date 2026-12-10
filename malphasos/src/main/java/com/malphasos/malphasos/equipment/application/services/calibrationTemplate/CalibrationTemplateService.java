@@ -1,17 +1,22 @@
 package com.malphasos.malphasos.equipment.application.services.calibrationTemplate;
 
 import com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemplateServicePort;
+import com.malphasos.malphasos.equipment.application.ports.output.CalibrationParameterStandardsPersistencePort;
 import com.malphasos.malphasos.equipment.application.ports.output.CalibrationTemplatePersistencePort;
 import com.malphasos.malphasos.equipment.application.ports.output.EquipmentTypePersistencePort;
 import com.malphasos.malphasos.equipment.application.ports.output.MetrologyCatalogPersistencePort;
 import com.malphasos.malphasos.equipment.application.services.calibrationTemplate.commands.DeclareCalibrationTemplateCommand;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameterStandards;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.ParameterDraft;
 import com.malphasos.malphasos.equipment.domain.equipmentType.EquipmentType;
 import com.malphasos.malphasos.equipment.domain.exception.EquipmentTypeNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.MeasurementUnitNotFoundException;
 import com.malphasos.malphasos.equipment.domain.magnitude.MeasurementUnit;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.events.CalibrationTemplateDeclaredEvent;
 import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPort;
+import com.malphasos.malphasos.shared.domain.events.DomainEvent;
+import com.malphasos.malphasos.shared.domain.events.Payload;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +37,7 @@ public class CalibrationTemplateService implements CalibrationTemplateServicePor
     private final CalibrationTemplatePersistencePort calibrationTemplatePersistencePort;
     private final EquipmentTypePersistencePort equipmentTypePersistencePort;
     private final MetrologyCatalogPersistencePort metrologyCatalogPersistencePort;
+    private final CalibrationParameterStandardsPersistencePort calibrationParameterStandardsPersistencePort;
     private final EventDispatcherPort eventDispatcherPort;
 
     @Override
@@ -61,10 +67,36 @@ public class CalibrationTemplateService implements CalibrationTemplateServicePor
             return plantilla;
         }
 
+        List<DomainEvent<? extends Payload>> eventos = plantilla.pullEvents();
         CalibrationTemplate guardada = calibrationTemplatePersistencePort.save(plantilla);
-        eventDispatcherPort.dispatchAll(plantilla.pullEvents());
+        eventDispatcherPort.dispatchAll(eventos);
+        quitarPatronesDeLaUnidadCambiada(eventos);
 
         return guardada;
+    }
+
+    /**
+     * Un parámetro que cambia de unidad pierde los patrones admitidos (decidido por el usuario): se admitieron
+     * para la unidad de antes. Es otro agregado, así que se vacía por el suyo y con sus eventos, en la misma
+     * transacción que la plantilla.
+     */
+    private void quitarPatronesDeLaUnidadCambiada(List<DomainEvent<? extends Payload>> eventos) {
+        for (DomainEvent<? extends Payload> evento : eventos) {
+            if (!(evento instanceof CalibrationTemplateDeclaredEvent declarada)) {
+                continue;
+            }
+
+            for (UUID idParametro : declarada.payload().parametrosConUnidadCambiada()) {
+                CalibrationParameterStandards patrones = calibrationParameterStandardsPersistencePort
+                        .findByParameter(idParametro);
+                patrones.assign(List.of());
+
+                if (patrones.hasPendingEvents()) {
+                    calibrationParameterStandardsPersistencePort.save(patrones);
+                    eventDispatcherPort.dispatchAll(patrones.pullEvents());
+                }
+            }
+        }
     }
 
     private EquipmentType exigirTipo(UUID idTipoEquipo) {
