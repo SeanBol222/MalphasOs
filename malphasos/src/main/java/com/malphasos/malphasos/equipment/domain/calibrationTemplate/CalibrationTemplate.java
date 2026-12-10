@@ -222,10 +222,13 @@ public class CalibrationTemplate extends AggregateRoot {
         return nombre.trim();
     }
 
-    /** Las pruebas de un parámetro: una de cada forma como mucho, en el orden en que se imprimen. */
+    /**
+     * Las pruebas de un parámetro: al menos una —un parámetro sin pruebas no calibra nada—, una de cada forma
+     * como mucho, y en el orden en que se imprimen.
+     */
     private static List<CalibrationTest> pruebas(String parametro, List<TestDraft> pedidas, CalibrationParameter actual) {
-        if (pedidas == null) {
-            throw new IllegalArgumentException("El parámetro «" + parametro + "» necesita su lista de pruebas");
+        if (pedidas == null || pedidas.isEmpty()) {
+            throw new IllegalArgumentException("El parámetro «" + parametro + "» necesita al menos una prueba");
         }
 
         Map<CalibrationShape, CalibrationTest> antes = new EnumMap<>(CalibrationShape.class);

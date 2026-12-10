@@ -173,6 +173,20 @@ class EquipmentTypeCalibrationRestAdapterTest {
     }
 
     @Test
+    @DisplayName("un parámetro sin pruebas, o con la lista vacía, responde 400 sin llegar al servicio")
+    void parametroSinPruebas() throws Exception {
+        for (String pruebas : List.of("\"pruebas\": []", "\"x\": 1")) {
+            String cuerpo = "{\"metodo\": \"M\", \"parametros\": [{\"nombre\": \"Masa\", \"idUnidad\": \"" + unidad
+                    + "\", " + pruebas + "}]}";
+
+            mockMvc.perform(patch(ruta()).contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                    .andExpect(status().isBadRequest());
+        }
+
+        verify(calibrationTemplateServicePort, never()).declare(any());
+    }
+
+    @Test
     @DisplayName("una forma que no es de las tres responde 400 sin llegar al servicio")
     void formaDesconocida() throws Exception {
         String cuerpo = CUERPO.formatted(parametro, unidad).replace("EXACTITUD", "LINEALIDAD");

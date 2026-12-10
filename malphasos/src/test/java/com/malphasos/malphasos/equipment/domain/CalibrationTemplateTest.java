@@ -52,12 +52,17 @@ class CalibrationTemplateTest {
         return new TestDraft(CalibrationShape.POSICIONES, null, n(carga), List.of(puntos));
     }
 
+    /** Sin pruebas dichas lleva una de exactitud: un parámetro sin ninguna no es válido. */
     private ParameterDraft parametro(String nombre, TestDraft... pruebas) {
-        return new ParameterDraft(null, nombre, unidad, false, List.of(pruebas));
+        return new ParameterDraft(null, nombre, unidad, false, pruebasONinguna(pruebas));
     }
 
     private ParameterDraft conId(UUID id, String nombre, TestDraft... pruebas) {
-        return new ParameterDraft(id, nombre, unidad, false, List.of(pruebas));
+        return new ParameterDraft(id, nombre, unidad, false, pruebasONinguna(pruebas));
+    }
+
+    private static List<TestDraft> pruebasONinguna(TestDraft[] pruebas) {
+        return pruebas.length == 0 ? List.of(exactitud(valor("1", "1"))) : List.of(pruebas);
     }
 
     private CalibrationTemplate declarada(ParameterDraft... parametros) {
@@ -211,11 +216,18 @@ class CalibrationTemplateTest {
         }
 
         @Test
-        @DisplayName("un parámetro sin pruebas es válido: la plantilla se arma por partes")
+        @DisplayName("un parámetro sin pruebas no es válido, ni con la lista vacía ni sin ella")
         void parametroSinPruebas() {
-            CalibrationTemplate plantilla = declarada(parametro("Masa"));
+            CalibrationTemplate plantilla = CalibrationTemplate.empty(tipo);
 
-            assertThat(plantilla.getParametros().getFirst().pruebas()).isEmpty();
+            assertThatThrownBy(() -> plantilla.declare(METODO,
+                            List.of(new ParameterDraft(null, "Masa", unidad, false, List.of()))))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("al menos una prueba");
+            assertThatThrownBy(() -> plantilla.declare(METODO,
+                            List.of(new ParameterDraft(null, "Masa", unidad, false, null))))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("al menos una prueba");
+            assertThat(plantilla.declarada()).isFalse();
+            assertThat(plantilla.pullEvents()).isEmpty();
         }
     }
 
@@ -250,7 +262,7 @@ class CalibrationTemplateTest {
         void resolucionEnCero() {
             CalibrationTemplate plantilla = CalibrationTemplate.empty(tipo);
 
-            plantilla.declare(METODO, List.of(new ParameterDraft(null, "Masa", unidad, true, List.of())));
+            plantilla.declare(METODO, List.of(new ParameterDraft(null, "Masa", unidad, true, List.of(exactitud(valor("1", "1"))))));
 
             assertThat(plantilla.getParametros().getFirst().resolucionEnCero()).isTrue();
         }

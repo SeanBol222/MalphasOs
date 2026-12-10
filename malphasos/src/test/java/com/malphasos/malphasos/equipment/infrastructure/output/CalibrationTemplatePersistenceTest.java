@@ -74,8 +74,10 @@ class CalibrationTemplatePersistenceTest {
         return new PointDraft(null, nombre, n("0.1"), false);
     }
 
+    /** Sin pruebas dichas lleva una de exactitud: un parámetro sin ninguna no es válido. */
     private ParameterDraft parametro(UUID id, String nombre, TestDraft... pruebas) {
-        return new ParameterDraft(id, nombre, unidad, false, List.of(pruebas));
+        return new ParameterDraft(id, nombre, unidad, false,
+                pruebas.length == 0 ? List.of(exactitud(valor("1", "1"))) : List.of(pruebas));
     }
 
     private static TestDraft exactitud(PointDraft... puntos) {

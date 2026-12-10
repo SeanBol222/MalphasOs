@@ -5,6 +5,8 @@ import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationT
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.PointDraft;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.TestDraft;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.util.List;
@@ -19,7 +21,7 @@ public record DeclareCalibrationTemplateRequest(
         @Schema(description = "Lo que imprime la portada. Obligatorio si hay parámetros; con la lista vacía se ignora")
         String metodo,
         @NotNull(message = "La lista de parámetros es obligatoria, aunque esté vacía")
-        List<@NotNull(message = "Cada parámetro necesita sus datos") ParameterRequest> parametros) {
+        List<@NotNull(message = "Cada parámetro necesita sus datos") @Valid ParameterRequest> parametros) {
 
     @Schema(name = "CalibrationParameterRequest")
     public record ParameterRequest(
@@ -29,7 +31,7 @@ public record DeclareCalibrationTemplateRequest(
             UUID idUnidad,
             @Schema(description = "Si la resolución entra dos veces en el presupuesto, como en una báscula. Falso si no va")
             Boolean resolucionEnCero,
-            List<TestRequest> pruebas) {
+            @NotEmpty(message = "Cada parámetro necesita al menos una prueba") List<TestRequest> pruebas) {
     }
 
     @Schema(name = "CalibrationTestRequest")
