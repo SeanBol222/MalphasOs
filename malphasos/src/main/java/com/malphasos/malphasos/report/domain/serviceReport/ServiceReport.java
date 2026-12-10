@@ -1,11 +1,18 @@
 package com.malphasos.malphasos.report.domain.serviceReport;
 
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.AmbientConditions;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.ParameterRecord;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord;
+import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportConditionsRecordedEvent;
 import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportDeactivatedEvent;
 import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportFilledEvent;
 import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportFinishedEvent;
 import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportHandedOverEvent;
 import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportIntakeRecordedEvent;
 import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportOpenedEvent;
+import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportParameterCalibratedEvent;
 import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportPayload;
 import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportReceiptSignedEvent;
 import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportStandardChosenEvent;
@@ -17,6 +24,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -137,6 +145,13 @@ public class ServiceReport extends AggregateRoot {
      * aprueba a la vez. Con ella {@link #recibe} va nulo: su nombre no se copia, se lee de su ficha.
      */
     private UUID idRecibe;
+
+    /**
+     * La sección de calibración (lote 2, 2026-12-10): condiciones ambientales, y por parámetro de la
+     * plantilla del tipo su resolución, sus patrones y sus lecturas. Nula en un reporte que no es de
+     * calibración. Con ella el reporte no tiene lecturas ni patrones de verificación, y al revés.
+     */
+    private CalibrationRecord calibracion;
 
     /** Lo que cabe en la descripción de una intervención de la hoja de vida: {@code varchar(500)}. */
     static final int LARGO_DESCRIPCION_DEL_SERVICIO = 500;
@@ -435,6 +450,39 @@ public class ServiceReport extends AggregateRoot {
             boolean documentoTardio,
             ReceiptSignature firmaRecibe,
             UUID idRecibe) {
+        return rehydrate(id, idOrdenTrabajo, idEquipoCliente, estado, fallaReportada, diagnostico, procedimientos,
+                observaciones, causa, repuestos, patrones, ingresoFisico, ingresoOperativo, accesorios, recibe,
+                resultado, finalizado, lecturas, pasos, estadoActivo, documento, documentoTardio, firmaRecibe,
+                idRecibe, null);
+    }
+
+    /** La rehidratación completa del lote 2 de calibración: con la sección de calibración, nula si no la tiene. */
+    public static ServiceReport rehydrate(
+            UUID id,
+            UUID idOrdenTrabajo,
+            UUID idEquipoCliente,
+            ReportState estado,
+            String fallaReportada,
+            String diagnostico,
+            String procedimientos,
+            String observaciones,
+            String causa,
+            String repuestos,
+            Collection<VerificationStandard> patrones,
+            IntakeCheck ingresoFisico,
+            IntakeCheck ingresoOperativo,
+            Collection<ReportAccessory> accesorios,
+            Handover recibe,
+            ServiceResult resultado,
+            LocalDateTime finalizado,
+            Collection<VerificationReading> lecturas,
+            Collection<ReportStep> pasos,
+            boolean estadoActivo,
+            ReportDocument documento,
+            boolean documentoTardio,
+            ReceiptSignature firmaRecibe,
+            UUID idRecibe,
+            CalibrationRecord calibracion) {
 
         // Sin validar: leer de la base no es un hecho del dominio, y una fila vieja que ya no cumple una
         // regla nueva tiene que poder cargarse para poder corregirla.
@@ -456,6 +504,7 @@ public class ServiceReport extends AggregateRoot {
         reporte.documentoTardio = documentoTardio;
         reporte.firmaRecibe = firmaRecibe;
         reporte.idRecibe = idRecibe;
+        reporte.calibracion = calibracion;
 
         return reporte;
     }
@@ -633,6 +682,7 @@ public class ServiceReport extends AggregateRoot {
      */
     public void recordVerification(Collection<VerificationReading> lecturas) {
         exigirModificable("registrar la verificacion");
+        exigirSinCalibracion("registrar lecturas de verificacion");
 
         List<VerificationReading> nuevas = validarLecturas(lecturas);
 
@@ -691,6 +741,7 @@ public class ServiceReport extends AggregateRoot {
 
     private void ponerPatron(UUID idVerificacion, UUID idEquipoPatron, boolean porLaOrden, String accion) {
         exigirModificable(accion);
+        exigirSinCalibracion(accion);
 
         if (idVerificacion == null) {
             throw new IllegalArgumentException("Hay que decir en que verificacion se uso el patron");
@@ -757,6 +808,186 @@ public class ServiceReport extends AggregateRoot {
      */
     public List<VerificationReading> lecturasActivas() {
         return lecturas.stream().filter(VerificationReading::estadoActivo).toList();
+    }
+
+
+    // ---------------------------------------------------------------------------
+    // La calibración: condiciones, patrones y lecturas por parámetro (lote 2, 2026-12-10)
+    // ---------------------------------------------------------------------------
+
+    /**
+     * Registra las condiciones ambientales de la calibración, o las corrige. <b>Entra en modo calibración</b>:
+     * un reporte que ya tiene lecturas o patrones de verificación no puede tenerla, porque el informe
+     * imprimiría las dos cosas y ninguna sería la verdad. Decirlo igual otra vez no emite evento.
+     *
+     * <p>Cada valor es opcional aquí —se toman en momentos distintos—; al cerrar se exigen cuatro.
+     */
+    public void recordConditions(AmbientConditions condiciones) {
+        exigirModificable("registrar las condiciones ambientales");
+        Objects.requireNonNull(condiciones, "Hacen falta las condiciones ambientales");
+        CalibrationRecord actual = seccionDeCalibracion();
+
+        if (condiciones.equals(actual.condiciones())) {
+            // Entrar en modo calibración sin decir nada tampoco es un cambio.
+            return;
+        }
+
+        this.calibracion = actual.con(condiciones);
+        registerEvent(new ServiceReportConditionsRecordedEvent(
+                metadataFor(ServiceReportConditionsRecordedEvent.TYPE), payload()));
+    }
+
+    /**
+     * Registra la resolución del equipo y las lecturas de un parámetro, sustituyendo las que hubiera
+     * (decidido el 2026-12-10: la tabla se manda entera, como la de una verificación). Los patrones del
+     * parámetro no se tocan. Dejar lo mismo no emite evento; sin lecturas no se registra nada.
+     *
+     * <p>Que el parámetro, sus puntos y el número de lecturas sean los de la plantilla lo comprueba el
+     * servicio, que es quien la tiene delante. Aquí se defiende lo que se decide con lo que el reporte tiene:
+     * un punto no cita un patrón que el parámetro no tiene.
+     */
+    public void recordCalibration(UUID idParametro, UUID idUnidad, BigDecimal resolucion, Collection<PointRecord> puntos) {
+        exigirModificable("registrar las lecturas de calibracion");
+        if (puntos == null || puntos.isEmpty()) {
+            throw new IllegalArgumentException("Registrar un parametro de calibracion sin lecturas no es registrar nada");
+        }
+        CalibrationRecord actual = seccionDeCalibracion();
+        ParameterRecord anterior = actual.parametro(idParametro)
+                .orElse(new ParameterRecord(idParametro, idUnidad, null, List.of(), List.of()));
+
+        List<PointRecord> nuevos = List.copyOf(puntos);
+        for (PointRecord punto : nuevos) {
+            if (punto.idPatron() != null && anterior.patron(punto.idPatron()).isEmpty()) {
+                throw new IllegalArgumentException("El punto " + punto.idPunto() + " cita el patron " + punto.idPatron()
+                        + ", que no es de este parametro");
+            }
+        }
+
+        ParameterRecord nuevo = new ParameterRecord(idParametro, idUnidad, resolucion, anterior.patrones(), nuevos);
+        if (nuevo.diceLoMismoQue(anterior)) {
+            return;
+        }
+
+        this.calibracion = actual.con(nuevo);
+        registerEvent(new ServiceReportParameterCalibratedEvent(
+                metadataFor(ServiceReportParameterCalibratedEvent.TYPE), payload()));
+    }
+
+    /**
+     * Pone un patrón en un parámetro de calibración, con su ficha y su incertidumbre copiadas (D1). Si ya
+     * estaba, <b>refresca la copia</b>: elegirlo otra vez es la forma de tomar la del certificado renovado.
+     * Dejarlo exactamente igual no emite evento. Quien lo pone a mano lo reclama: si venía de la orden, deja
+     * de ser de la orden.
+     *
+     * <p>Que el patrón esté activo y sea de los que el parámetro admite lo comprueba el servicio, que lo
+     * consulta al catálogo. Y la vigencia se comprueba al cerrar, contra el día del servicio, como con una
+     * verificación.
+     */
+    public void useCalibrationStandard(UUID idParametro, UUID idUnidad, CalibrationStandardCopy copia) {
+        exigirModificable("elegir un patron de calibracion");
+        ponerPatronDeCalibracion(idParametro, idUnidad, Objects.requireNonNull(copia, "Hace falta la copia del patron"),
+                false);
+    }
+
+    /**
+     * Recibe un patrón de la orden en un parámetro de calibración: llega marcado {@code desdeOrden}. Si el
+     * parámetro ya lo tiene, puesto a mano o por la orden, no hace nada: lo que el ingeniero puso no cambia
+     * de dueño ni se refresca solo.
+     */
+    public void receiveCalibrationStandardFromWorkOrder(UUID idParametro, UUID idUnidad, CalibrationStandardCopy copia) {
+        exigirModificable("recibir un patron de calibracion de la orden");
+        Objects.requireNonNull(copia, "Hace falta la copia del patron");
+
+        if (calibracion != null && calibracion.parametro(idParametro).flatMap(p -> p.patron(copia.id())).isPresent()) {
+            return;
+        }
+
+        ponerPatronDeCalibracion(idParametro, idUnidad, copia, true);
+    }
+
+    /**
+     * Quita un patrón de un parámetro de calibración. Los puntos que lo citaban se quedan sin patrón. Quitar
+     * uno que no está no hace nada.
+     */
+    public void removeCalibrationStandard(UUID idParametro, UUID idEquipoPatron) {
+        exigirModificable("quitar un patron de calibracion");
+        quitarPatronDeCalibracion(idParametro, idEquipoPatron, false);
+    }
+
+    /** Devuelve a la orden un patrón que vino de ella: lo quita solo si llegó por la orden. */
+    public void withdrawCalibrationStandardFromWorkOrder(UUID idParametro, UUID idEquipoPatron) {
+        exigirModificable("quitar un patron de calibracion de la orden");
+        quitarPatronDeCalibracion(idParametro, idEquipoPatron, true);
+    }
+
+    private void ponerPatronDeCalibracion(
+            UUID idParametro, UUID idUnidad, CalibrationStandardCopy copia, boolean porLaOrden) {
+        CalibrationRecord actual = seccionDeCalibracion();
+        ParameterRecord anterior = actual.parametro(idParametro)
+                .orElse(new ParameterRecord(idParametro, idUnidad, null, List.of(), List.of()));
+        CalibrationStandardCopy nueva = porLaOrden ? copia.desdeLaOrden() : copia.puestaAMano();
+
+        List<CalibrationStandardCopy> patrones = new ArrayList<>(anterior.patrones());
+        patrones.removeIf(existente -> existente.id().equals(nueva.id()));
+        patrones.add(nueva);
+
+        ParameterRecord nuevo = anterior.conPatrones(patrones);
+        if (nuevo.diceLoMismoQue(anterior)) {
+            return;
+        }
+
+        this.calibracion = actual.con(nuevo);
+        registerEvent(new ServiceReportStandardChosenEvent(
+                metadataFor(ServiceReportStandardChosenEvent.TYPE), payload()));
+    }
+
+    private void quitarPatronDeCalibracion(UUID idParametro, UUID idEquipoPatron, boolean soloDeLaOrden) {
+        if (calibracion == null) {
+            return;
+        }
+        ParameterRecord anterior = calibracion.parametro(idParametro).orElse(null);
+        if (anterior == null) {
+            return;
+        }
+        CalibrationStandardCopy patron = anterior.patron(idEquipoPatron).orElse(null);
+        if (patron == null || (soloDeLaOrden && !patron.desdeOrden())) {
+            return;
+        }
+
+        List<CalibrationStandardCopy> restantes = new ArrayList<>(anterior.patrones());
+        restantes.remove(patron);
+
+        this.calibracion = calibracion.con(anterior.conPatrones(restantes));
+        registerEvent(new ServiceReportStandardRemovedEvent(
+                metadataFor(ServiceReportStandardRemovedEvent.TYPE), payload()));
+    }
+
+    /**
+     * La sección de calibración, creándola si el reporte todavía no la tenía. Solo se puede entrar en modo
+     * calibración sin lecturas ni patrones de verificación vigentes.
+     */
+    private CalibrationRecord seccionDeCalibracion() {
+        if (calibracion != null) {
+            return calibracion;
+        }
+        if (!lecturasActivas().isEmpty() || !patronesActivos().isEmpty()) {
+            throw new IllegalStateException("Este reporte ya tiene lecturas o patrones de verificacion: no se"
+                    + " mezcla con una calibracion. Para calibrar hay que quitarlos antes");
+        }
+
+        return CalibrationRecord.empty();
+    }
+
+    private void exigirSinCalibracion(String accion) {
+        if (calibracion != null) {
+            throw new IllegalStateException("No se puede " + accion + " en un reporte de calibracion: sus lecturas"
+                    + " son las de los parametros de la plantilla");
+        }
+    }
+
+    /** Si el reporte ya tiene su sección de calibración. */
+    public boolean esDeCalibracion() {
+        return calibracion != null;
     }
 
     // ---------------------------------------------------------------------------
