@@ -597,6 +597,99 @@ class CalibrationTemplateTest {
     }
 
     @Nested
+    @DisplayName("qué se conserva cuando cambia la unidad o la carga")
+    class UnidadYCarga {
+
+        private final UUID otraUnidad = UUID.randomUUID();
+
+        private List<UUID> ids(CalibrationParameter parametro) {
+            return parametro.pruebas().stream()
+                    .flatMap(prueba -> java.util.stream.Stream.concat(
+                            java.util.stream.Stream.of(prueba.id()), prueba.puntos().stream().map(CalibrationPoint::id)))
+                    .toList();
+        }
+
+        @Test
+        @DisplayName("con otra unidad el parámetro conserva el suyo pero ninguna de sus pruebas ni puntos")
+        void otraUnidad() {
+            CalibrationTemplate plantilla = declarada(parametro("Masa",
+                    exactitud(valor("1", "1"), valor("2", "1")), repetibilidad(5, valor("1", "1"))));
+            CalibrationParameter antes = plantilla.getParametros().getFirst();
+
+            plantilla.declare(METODO, List.of(new ParameterDraft(antes.id(), "Masa", otraUnidad, false,
+                    comoEstaba(antes).pruebas())));
+
+            CalibrationParameter despues = plantilla.getParametros().getFirst();
+            assertThat(despues.id()).isEqualTo(antes.id());
+            assertThat(despues.idUnidad()).isEqualTo(otraUnidad);
+            assertThat(ids(despues)).hasSameSizeAs(ids(antes)).doesNotContainAnyElementsOf(ids(antes));
+            assertThat(plantilla.pullEvents()).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("el cambio de unidad de un parámetro no toca las pruebas de los otros")
+        void soloElParametroQueCambia() {
+            CalibrationTemplate plantilla = declarada(
+                    parametro("Masa", exactitud(valor("1", "1"))), parametro("Volumen", exactitud(valor("1", "1"))));
+            CalibrationParameter masa = plantilla.getParametros().get(0);
+            CalibrationParameter volumen = plantilla.getParametros().get(1);
+
+            plantilla.declare(METODO, List.of(
+                    new ParameterDraft(masa.id(), "Masa", otraUnidad, false, comoEstaba(masa).pruebas()),
+                    comoEstaba(volumen)));
+
+            assertThat(plantilla.getParametros().get(1)).isEqualTo(volumen);
+        }
+
+        @Test
+        @DisplayName("con la misma unidad todo se conserva, aunque cambien el nombre y el orden")
+        void mismaUnidad() {
+            CalibrationTemplate plantilla = declarada(parametro("Masa", exactitud(valor("1", "1"))));
+            CalibrationParameter antes = plantilla.getParametros().getFirst();
+
+            plantilla.declare(METODO, List.of(new ParameterDraft(antes.id(), "Masa en balanza", unidad, true,
+                    comoEstaba(antes).pruebas())));
+
+            assertThat(ids(plantilla.getParametros().getFirst())).isEqualTo(ids(antes));
+        }
+
+        @Test
+        @DisplayName("con otra carga la prueba de posiciones y sus puntos nacen de nuevo, y las demás pruebas se conservan")
+        void otraCarga() {
+            CalibrationTemplate plantilla = declarada(parametro("Masa",
+                    exactitud(valor("1", "1")),
+                    posiciones("50", posicion("Centro", "1"), posicion("Borde", "1"))));
+            CalibrationParameter antes = plantilla.getParametros().getFirst();
+            CalibrationTest exactitudAntes = antes.pruebas().get(0);
+            CalibrationTest posicionesAntes = antes.pruebas().get(1);
+
+            plantilla.declare(METODO, List.of(conId(antes.id(), "Masa",
+                    exactitud(valor("1", "1")), posiciones("60", posicion("Centro", "1"), posicion("Borde", "1")))));
+
+            List<CalibrationTest> despues = plantilla.getParametros().getFirst().pruebas();
+            assertThat(despues.get(0)).isEqualTo(exactitudAntes);
+            assertThat(despues.get(1).id()).isNotEqualTo(posicionesAntes.id());
+            assertThat(despues.get(1).puntos()).extracting(CalibrationPoint::id)
+                    .doesNotContainAnyElementsOf(posicionesAntes.puntos().stream().map(CalibrationPoint::id).toList());
+            assertThat(despues.get(1).carga()).isEqualByComparingTo("60");
+        }
+
+        @Test
+        @DisplayName("con la misma carga, escrita con otra escala, la prueba de posiciones se conserva")
+        void mismaCarga() {
+            CalibrationTemplate plantilla = declarada(parametro("Masa",
+                    posiciones("50", posicion("Centro", "1"), posicion("Borde", "1"))));
+            CalibrationParameter antes = plantilla.getParametros().getFirst();
+
+            plantilla.declare(METODO, List.of(conId(antes.id(), "Masa",
+                    posiciones("50.000000", posicion("Centro", "1"), posicion("Borde", "1")))));
+
+            assertThat(plantilla.getParametros().getFirst()).isEqualTo(antes);
+            assertThat(plantilla.pullEvents()).isEmpty();
+        }
+    }
+
+    @Nested
     @DisplayName("rehidratar")
     class Rehidratar {
 

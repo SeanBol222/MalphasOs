@@ -202,9 +202,14 @@ public class CalibrationTemplate extends AggregateRoot {
                 throw new IllegalArgumentException("El parámetro «" + nombre + "» necesita su unidad");
             }
 
+            // Con otra unidad, nada de lo que el parámetro tenía se conserva: un borrador abierto que citara una
+            // lectura o un punto de antes la leería en la unidad nueva.
+            CalibrationParameter paraConservar =
+                    actual != null && actual.idUnidad().equals(pedido.idUnidad()) ? actual : null;
+
             nuevos.add(new CalibrationParameter(
                     actual != null ? actual.id() : UUID.randomUUID(), nombre, pedido.idUnidad(), nuevos.size() + 1,
-                    pedido.resolucionEnCero(), pruebas(nombre, pedido.pruebas(), actual)));
+                    pedido.resolucionEnCero(), pruebas(nombre, pedido.pruebas(), paraConservar)));
         }
 
         return nuevos;
@@ -251,12 +256,23 @@ public class CalibrationTemplate extends AggregateRoot {
             int repeticiones = repeticiones(parametro, pedida);
             BigDecimal carga = carga(parametro, pedida);
 
+            // La carga de la prueba de posiciones es parte de lo que se mide: con otra carga, las lecturas de
+            // antes no valen, y la prueba y sus puntos nacen de nuevo.
+            if (anterior != null && !mismaCarga(anterior.carga(), carga)) {
+                anterior = null;
+            }
+
             nuevas.put(pedida.forma(), new CalibrationTest(
                     anterior != null ? anterior.id() : UUID.randomUUID(), pedida.forma(), repeticiones, carga,
                     puntos(parametro, pedida, anterior)));
         }
 
         return List.copyOf(nuevas.values());
+    }
+
+    /** Sin importar la escala: 50 y 50.000000 son la misma carga. */
+    private static boolean mismaCarga(BigDecimal antes, BigDecimal ahora) {
+        return antes == null || ahora == null ? antes == ahora : antes.compareTo(ahora) == 0;
     }
 
     /** Las lecturas por punto que su forma admite: exactitud y posiciones, una; repetibilidad, de 2 a 30. */
