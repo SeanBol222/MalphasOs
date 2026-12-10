@@ -1098,7 +1098,7 @@ class ServiceReportServiceTest {
             ReferenceStandardSheet ficha = new ReferenceStandardSheet("MS-F1", "BB-PAT-003", "1 mg a 2 kg",
                     "0,1 mg", LocalDate.of(2026, 4, 30), "Metrologia Andina");
             ReferenceStandard patron = ReferenceStandard.rehydrate(UUID.randomUUID(), "Juego de pesas",
-                    "Kern", "KF1-2024-118", "CAL-2026-0412", LocalDate.of(2027, 4, 30), ficha, true);
+                    "Kern", "KF1-2024-118", "CAL-2026-0412", LocalDate.of(2027, 4, 30), ficha, true, List.of());
             estubarReporte(reporte);
             estubarCadenaDelCatalogo(tipo);
             estubarGuardado();
@@ -1121,7 +1121,7 @@ class ServiceReportServiceTest {
             EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, null, List.of());
             ServiceReport reporte = unReporte();
             ReferenceStandard patron = ReferenceStandard.rehydrate(UUID.randomUUID(), "Termometro", null,
-                    "T-9", "CAL-9", LocalDate.now().plusYears(1), ReferenceStandardSheet.VACIA, true);
+                    "T-9", "CAL-9", LocalDate.now().plusYears(1), ReferenceStandardSheet.VACIA, true, List.of());
             estubarReporte(reporte);
             estubarCadenaDelCatalogo(tipo);
             // Si la guarda no estuviera, el patron se pondria: se deja disponible para que no sea eso.
@@ -1141,7 +1141,7 @@ class ServiceReportServiceTest {
             EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, null, List.of());
             ServiceReport reporte = unReporte();
             ReferenceStandard patron = ReferenceStandard.rehydrate(UUID.randomUUID(), "Termometro", null,
-                    "T-9", "CAL-9", LocalDate.now().plusYears(1), ReferenceStandardSheet.VACIA, false);
+                    "T-9", "CAL-9", LocalDate.now().plusYears(1), ReferenceStandardSheet.VACIA, false, List.of());
             estubarReporte(reporte);
             estubarCadenaDelCatalogo(tipo);
             when(referenceStandardServicePort.findById(patron.getId())).thenReturn(patron);
@@ -1161,7 +1161,7 @@ class ServiceReportServiceTest {
             UUID verificacion = laVerificacionDe(tipo).id();
             ServiceReport reporte = unReporte();
             ReferenceStandard patron = ReferenceStandard.rehydrate(UUID.randomUUID(), "Simulador de SpO2", null,
-                    "S-9", "CAL-9", LocalDate.now().plusYears(1), ReferenceStandardSheet.VACIA, true);
+                    "S-9", "CAL-9", LocalDate.now().plusYears(1), ReferenceStandardSheet.VACIA, true, List.of());
             estubarReporte(reporte);
             estubarCadenaDelCatalogo(tipo);
             lenient().when(referenceStandardServicePort.findById(patron.getId())).thenReturn(patron);
@@ -1187,7 +1187,7 @@ class ServiceReportServiceTest {
             UUID segunda = tipo.verificacionesActivas().get(1).id();
             ServiceReport reporte = unReporte();
             ReferenceStandard patron = ReferenceStandard.rehydrate(UUID.randomUUID(), "Simulador de SpO2", null,
-                    "S-9", "CAL-9", LocalDate.now().plusYears(1), ReferenceStandardSheet.VACIA, true);
+                    "S-9", "CAL-9", LocalDate.now().plusYears(1), ReferenceStandardSheet.VACIA, true, List.of());
             estubarReporte(reporte);
             estubarCadenaDelCatalogo(tipo);
             when(referenceStandardServicePort.findById(patron.getId())).thenReturn(patron);
@@ -1207,7 +1207,7 @@ class ServiceReportServiceTest {
             EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, null, List.of());
             ServiceReport reporte = unReporte();
             ReferenceStandard patron = ReferenceStandard.rehydrate(UUID.randomUUID(), "Termometro", null,
-                    "T-9", "CAL-9", LocalDate.now().minusDays(1), ReferenceStandardSheet.VACIA, true);
+                    "T-9", "CAL-9", LocalDate.now().minusDays(1), ReferenceStandardSheet.VACIA, true, List.of());
             estubarReporte(reporte);
             estubarCadenaDelCatalogo(tipo);
             estubarGuardado();

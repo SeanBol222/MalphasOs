@@ -72,7 +72,7 @@ class ReferenceStandardUncertaintiesRestAdapterTest {
     @DisplayName("un patrón sin incertidumbres trae la lista vacía, no nula")
     void leerVacia() throws Exception {
         when(referenceStandardServicePort.findById(patron)).thenReturn(ReferenceStandard.rehydrate(
-                patron, "Pesas", null, "SN-1", "CAL-1", LocalDate.of(2027, 3, 31), ReferenceStandardSheet.VACIA, true));
+                patron, "Pesas", null, "SN-1", "CAL-1", LocalDate.of(2027, 3, 31), ReferenceStandardSheet.VACIA, true, List.of()));
 
         mockMvc.perform(get("/v1/api/reference-standards/" + patron))
                 .andExpect(status().isOk())

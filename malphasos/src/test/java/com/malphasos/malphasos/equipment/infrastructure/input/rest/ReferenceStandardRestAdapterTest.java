@@ -21,6 +21,7 @@ import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardSeria
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandardSheet;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -155,7 +156,7 @@ class ReferenceStandardRestAdapterTest {
         UUID id = UUID.randomUUID();
         when(servicio.update(any())).thenReturn(
                 ReferenceStandard.rehydrate(id, "Juego de pesas F1", "Kern", "SN-1", "CAL-1", LocalDate.of(2027, 3, 31),
-                        ReferenceStandardSheet.VACIA, true));
+                        ReferenceStandardSheet.VACIA, true, List.of()));
 
         mockMvc.perform(patch(RUTA + "/" + id).contentType(MediaType.APPLICATION_JSON).content(CUERPO))
                 .andExpect(status().isOk());

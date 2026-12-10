@@ -51,7 +51,7 @@ class ReferenceStandardUncertaintiesServiceTest {
     @BeforeEach
     void unPatron() {
         patron = ReferenceStandard.rehydrate(UUID.randomUUID(), "Pesas", null, "SN-1", "CAL-1",
-                LocalDate.of(2027, 3, 31), ReferenceStandardSheet.VACIA, true);
+                LocalDate.of(2027, 3, 31), ReferenceStandardSheet.VACIA, true, List.of());
         lenient().when(persistencia.findById(patron.getId())).thenReturn(Optional.of(patron));
         lenient().when(persistencia.save(any())).thenAnswer(i -> i.getArgument(0));
         lenient().when(metrologia.findUnitById(unidad)).thenReturn(Optional.of(unidad(unidad, true)));

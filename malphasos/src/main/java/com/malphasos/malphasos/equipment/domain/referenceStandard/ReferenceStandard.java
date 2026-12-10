@@ -91,13 +91,10 @@ public class ReferenceStandard extends AggregateRoot {
         return patron;
     }
 
-    public static ReferenceStandard rehydrate(
-            UUID id, String nombre, String marca, String serie, String certificado,
-            LocalDate vencimientoCertificado, ReferenceStandardSheet ficha, boolean estadoActivo) {
-        return rehydrate(
-                id, nombre, marca, serie, certificado, vencimientoCertificado, ficha, estadoActivo, List.of());
-    }
-
+    /**
+     * Leer de la base no es un hecho del dominio: no emite. Las incertidumbres van siempre, sin una
+     * sobrecarga que las omita: un patrón rehidratado sin ellas y guardado después las borraría de la base.
+     */
     public static ReferenceStandard rehydrate(
             UUID id, String nombre, String marca, String serie, String certificado,
             LocalDate vencimientoCertificado, ReferenceStandardSheet ficha, boolean estadoActivo,

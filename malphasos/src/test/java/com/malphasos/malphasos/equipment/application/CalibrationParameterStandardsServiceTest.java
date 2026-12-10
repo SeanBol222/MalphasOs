@@ -78,7 +78,7 @@ class CalibrationParameterStandardsServiceTest {
 
     private ReferenceStandard patron(boolean activo) {
         return ReferenceStandard.rehydrate(UUID.randomUUID(), "Pesas", null, "S-" + System.nanoTime(), "C-1",
-                LocalDate.of(2027, 1, 1), ReferenceStandardSheet.VACIA, activo);
+                LocalDate.of(2027, 1, 1), ReferenceStandardSheet.VACIA, activo, List.of());
     }
 
     private AssignCalibrationParameterStandardsCommand asignar(UUID parametro, UUID... patrones) {
