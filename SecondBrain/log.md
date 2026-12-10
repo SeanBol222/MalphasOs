@@ -3610,3 +3610,11 @@ ventanas, el reporte con su informe en ventana y la hoja de vida impresa retocad
 La base la prohíbe en el correctivo y la exige en el preventivo y la calibración; la migración se la quita a los
 604 correctivos de desarrollo y no toca los documentos congelados. La carga la descarta. Tocadas
 [[decisiones-tecnicas-malphasos]] y [[esquema-bd-malphasos]].
+
+## [2026-12-10] ingest | La plantilla de calibración de cada tipo (V70)
+
+Seis tablas: plantilla, parámetros, pruebas, puntos con su EMP, patrones de cada parámetro e incertidumbre del
+patrón. Una solución para todos los tipos; conformidad por aceptación simple y GUM en cuadratura. Primer lote de
+cinco, hecho con los subagentes del proyecto. Recontadas las cifras del esquema sobre `V70`: 41 tablas, 57
+foráneas, 13 únicos parciales; `verificar-esquema.py` en 0. Tocadas [[esquema-bd-malphasos]],
+[[decisiones-tecnicas-malphasos]], [[hoja-de-ruta-producto]] y [[dominio-equipo-mantenimiento]].

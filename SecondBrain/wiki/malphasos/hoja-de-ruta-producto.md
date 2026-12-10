@@ -4,7 +4,7 @@ description: Que falta por construir en MalphasOS -backend y frontend- ordenado 
 tags: [malphasos, planificacion, hoja-de-ruta, "describe:malphasos"]
 source: Documentation/IEEE830/IEEE830.tex apartado 3.2 y Documentation/wiki/ (28 notas), contrastados contra malphasos/
 estado: estable
-updated: 2026-12-05
+updated: 2026-12-10
 ---
 
 # Hoja de ruta del producto
@@ -736,6 +736,19 @@ dejaron fuera de la pantalla hasta tenerlas, con la anotación de que hay que ha
 | ~~**El texto de «Otro»** en la historia adicional~~ | **Hecho el 2026-12-05** con `V66`: `n_otro_tipo`, obligatorio en las nuevas de tipo Otro |
 
 Cuando entren, cada una vuelve a la ficha donde la ponía la maqueta.
+
+## La calibración, en cinco lotes (decidida el 2026-12-10)
+
+Una plantilla por tipo de equipo, sin código por tipo; el documento es el «Informe de calibración». El
+porqué de cada regla, en [[decisiones-tecnicas-malphasos]].
+
+| Lote | Qué | Estado |
+|---|---|---|
+| 1 | **La plantilla y la incertidumbre de los patrones** (`V70`): agregados `CalibrationTemplate` y `CalibrationParameterStandards`, la U dentro de `ReferenceStandard`, persistencia y API | **Hecho el 2026-12-10**, mergeado (27 commits) |
+| 2 | Las lecturas en el JSON del contenido del reporte y el cálculo de la incertidumbre con la GUM | Pendiente |
+| 3 | Las pantallas: el editor de la plantilla en el catálogo y la captura de lecturas | Pendiente; hay maquetas |
+| 4 | El PDF del informe de calibración | Pendiente |
+| 5 | Sembrar la plantilla de cada tipo | Pendiente |
 
 ## El orden propuesto
 
