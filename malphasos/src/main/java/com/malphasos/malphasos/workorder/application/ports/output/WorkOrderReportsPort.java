@@ -43,8 +43,13 @@ public interface WorkOrderReportsPort {
      * Lleva un cambio de los patrones de la orden a los borradores de ese tipo (V60): pone los añadidos,
      * marcados {@code desdeOrden}, en las verificaciones que el catálogo les permite, y quita los quitados
      * de donde llegaron por la orden. Lo puesto a mano no se toca, y los reportes cerrados tampoco.
+     *
+     * <p>El tipo de servicio de la orden dice a dónde van: a las verificaciones, o en una calibración a los
+     * parámetros de la plantilla (lote 2, 2026-12-10). Lo pasa quien llama porque este puerto no puede
+     * preguntárselo a la orden: el servicio de órdenes depende de él.
      */
-    void applyStandards(UUID idOrdenTrabajo, UUID idTipoEquipo, Set<UUID> puestos, Set<UUID> quitados);
+    void applyStandards(
+            UUID idOrdenTrabajo, ServiceType tipoServicio, UUID idTipoEquipo, Set<UUID> puestos, Set<UUID> quitados);
 
     /**
      * Saca el equipo de la orden retirando su borrador. Si no tiene reporte activo no hace nada; si el

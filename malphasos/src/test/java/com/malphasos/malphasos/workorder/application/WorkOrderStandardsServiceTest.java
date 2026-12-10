@@ -107,7 +107,7 @@ class WorkOrderStandardsServiceTest {
         assertThat(fijados.getPatrones()).containsExactlyInAnyOrder(sigue.getId(), nuevo.getId());
         verify(workOrderStandardsPersistencePort).save(any());
         verify(eventDispatcherPort).dispatch(any());
-        verify(workOrderReportsPort).applyStandards(ORDEN, TIPO, Set.of(nuevo.getId()), Set.of(viejo.getId()));
+        verify(workOrderReportsPort).applyStandards(ORDEN, ServiceType.PREVENTIVO, TIPO, Set.of(nuevo.getId()), Set.of(viejo.getId()));
     }
 
     @Test
@@ -120,7 +120,7 @@ class WorkOrderStandardsServiceTest {
         service.assign(new AssignWorkOrderStandardsCommand(ORDEN, TIPO, List.of(patron.getId())));
 
         verify(workOrderStandardsPersistencePort, never()).save(any());
-        verify(workOrderReportsPort, never()).applyStandards(any(), any(), any(), any());
+        verify(workOrderReportsPort, never()).applyStandards(any(), any(), any(), any(), any());
     }
 
     @Test

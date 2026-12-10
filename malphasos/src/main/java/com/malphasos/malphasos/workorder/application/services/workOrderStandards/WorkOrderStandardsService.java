@@ -106,7 +106,7 @@ public class WorkOrderStandardsService implements WorkOrderStandardsServicePort 
         WorkOrderStandards guardados = workOrderStandardsPersistencePort.save(actuales);
         actuales.pullEvents().forEach(eventDispatcherPort::dispatch);
 
-        workOrderReportsPort.applyStandards(orden.getId(), command.idTipoEquipo(),
+        workOrderReportsPort.applyStandards(orden.getId(), orden.getTipoServicio(), command.idTipoEquipo(),
                 diferencia(despues, antes), diferencia(antes, despues));
 
         return guardados;
