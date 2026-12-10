@@ -1060,7 +1060,7 @@ export interface components {
             carga?: number;
             /** @enum {string} */
             forma?: "EXACTITUD" | "POSICIONES" | "REPETIBILIDAD";
-            puntos?: components["schemas"]["CalibrationPointRequest"][];
+            puntos: components["schemas"]["CalibrationPointRequest"][];
             /**
              * Format: int32
              * @description Lecturas por punto: 1 en exactitud y posiciones, de 2 a 30 en repetibilidad
