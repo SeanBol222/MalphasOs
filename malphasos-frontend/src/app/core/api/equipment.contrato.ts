@@ -1005,7 +1005,7 @@ export interface components {
             /** Format: uuid */
             idUnidad?: string;
             nombre?: string;
-            pruebas?: components["schemas"]["CalibrationTestRequest"][];
+            pruebas: components["schemas"]["CalibrationTestRequest"][];
             /** @description Si la resolución entra dos veces en el presupuesto, como en una báscula. Falso si no va */
             resolucionEnCero?: boolean;
         };
