@@ -951,4 +951,165 @@ class ServiceReportPersistenceAdapterTest {
                     .containsExactly(StepState.NO_APLICA, "No tiene batería");
         }
     }
+
+    // ---------------------------------------------------------------------------
+    @Nested
+    @DisplayName("La seccion de calibracion del contenido (version 2)")
+    class LaCalibracion {
+
+        private final UUID parametro = UUID.randomUUID();
+        private final UUID unidad = UUID.randomUUID();
+        private final UUID punto = UUID.randomUUID();
+        private final UUID patron = UUID.randomUUID();
+
+        private com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy unaCopia(
+                UUID id, boolean desdeOrden) {
+            return new com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy(
+                    id, desdeOrden, LocalDate.of(2026, 12, 8), "Termometro patron", "Fluke", "S-1", "CAL-9",
+                    LocalDate.of(2027, 6, 1), "9100", "TP-01", "-20 a 120 C", "0.01", LocalDate.of(2026, 5, 2),
+                    "Metrolab", new java.math.BigDecimal("0.3"), new java.math.BigDecimal("2"));
+        }
+
+        private ServiceReport unaCalibracion(Alcance alcance) {
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            reporte.recordConditions(new com.malphasos.malphasos.report.domain.serviceReport.calibration
+                    .AmbientConditions(new java.math.BigDecimal("20.1"), new java.math.BigDecimal("20.3"),
+                            new java.math.BigDecimal("55"), new java.math.BigDecimal("56"), new java.math.BigDecimal("1013")));
+            reporte.useCalibrationStandard(parametro, unidad, unaCopia(patron, false));
+            reporte.recordCalibration(parametro, unidad, new java.math.BigDecimal("0.1"), List.of(
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(punto, patron, List.of(
+                            new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading(
+                                    2, new java.math.BigDecimal("20.2")),
+                            new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading(
+                                    1, new java.math.BigDecimal("20.1"))))));
+
+            return reporte;
+        }
+
+        @Test
+        @DisplayName("condiciones, resolucion, patron copiado y lecturas vuelven iguales, en un documento version 2")
+        void idaYVuelta() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = unaCalibracion(alcance);
+            adapter.save(reporte);
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            assertThat(recuperado.getCalibracion()).isEqualTo(reporte.getCalibracion());
+            assertThat(recuperado.esDeCalibracion()).isTrue();
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT t_contenido ->> 'version' FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                            String.class, reporte.getId()))
+                    .isEqualTo("2");
+            // Lo calculado no se guarda: ni error, ni desviacion, ni incertidumbre, ni conformidad.
+            String json = jdbcTemplate.queryForObject(
+                    "SELECT t_contenido::text FROM reporte_servicio WHERE k_id_reporte_servicio = ?", String.class,
+                    reporte.getId());
+            assertThat(json).doesNotContain("conforme").doesNotContain("desviacion").doesNotContain("error");
+        }
+
+        @Test
+        @DisplayName("el patron copiado conserva su ficha, su incertidumbre, su k y de donde vino")
+        void laCopiaDelPatron() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            reporte.receiveCalibrationStandardFromWorkOrder(parametro, unidad, unaCopia(patron, true));
+            adapter.save(reporte);
+
+            var copia = adapter.findById(reporte.getId()).orElseThrow().getCalibracion().parametro(parametro)
+                    .orElseThrow().patron(patron).orElseThrow();
+
+            assertThat(copia).isEqualTo(unaCopia(patron, true));
+            assertThat(copia.desdeOrden()).isTrue();
+        }
+
+        @Test
+        @DisplayName("un reporte sin calibracion no escribe la seccion y vuelve sin ella")
+        void sinSeccion() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            adapter.save(reporte);
+
+            assertThat(adapter.findById(reporte.getId()).orElseThrow().getCalibracion()).isNull();
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT t_contenido ->> 'calibracion' FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                            String.class, reporte.getId()))
+                    .isNull();
+        }
+
+        @Test
+        @DisplayName("guardar dos veces lo mismo da el mismo documento: los arreglos van en orden fijo")
+        void ordenFijo() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = unaCalibracion(alcance);
+            reporte.useCalibrationStandard(parametro, unidad, unaCopia(UUID.randomUUID(), false));
+            adapter.save(reporte);
+            String primero = jdbcTemplate.queryForObject(
+                    "SELECT t_contenido::text FROM reporte_servicio WHERE k_id_reporte_servicio = ?", String.class,
+                    reporte.getId());
+
+            adapter.save(adapter.findById(reporte.getId()).orElseThrow());
+
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT t_contenido::text FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                            String.class, reporte.getId()))
+                    .isEqualTo(primero);
+        }
+
+        @Test
+        @DisplayName("un contenido version 1 sigue leyendose, sin calibracion, y no se reescribe al leer")
+        void leeLaVersionUno() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            reporte.fill(null, null, "Hecho", null, null);
+            adapter.save(reporte);
+            jdbcTemplate.update("UPDATE reporte_servicio SET t_contenido = jsonb_set(t_contenido - 'calibracion',"
+                    + " '{version}', '1') WHERE k_id_reporte_servicio = ?", reporte.getId());
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            assertThat(recuperado.getProcedimientos()).isEqualTo("Hecho");
+            assertThat(recuperado.getCalibracion()).isNull();
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT t_contenido ->> 'version' FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                            String.class, reporte.getId()))
+                    .isEqualTo("1");
+
+            adapter.save(recuperado);
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT t_contenido ->> 'version' FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                            String.class, reporte.getId()))
+                    .describedAs("se escribe como 2 la proxima vez que se guarda")
+                    .isEqualTo("2");
+        }
+
+        @Test
+        @DisplayName("una version que este codigo no conoce no se interpreta a ciegas")
+        void rechazaLaVersionTres() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            adapter.save(reporte);
+            jdbcTemplate.update("UPDATE reporte_servicio SET t_contenido = jsonb_set(t_contenido, '{version}', '3')"
+                    + " WHERE k_id_reporte_servicio = ?", reporte.getId());
+
+            assertThatThrownBy(() -> adapter.findById(reporte.getId()))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("version 3");
+        }
+
+        @Test
+        @DisplayName("la seccion vacia, solo con el modo calibracion, tambien se conserva")
+        void seccionVacia() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            reporte.useCalibrationStandard(parametro, unidad, unaCopia(patron, false));
+            reporte.removeCalibrationStandard(parametro, patron);
+            adapter.save(reporte);
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            assertThat(recuperado.esDeCalibracion()).isTrue();
+            assertThat(recuperado.getCalibracion().parametros()).isEmpty();
+        }
+    }
 }

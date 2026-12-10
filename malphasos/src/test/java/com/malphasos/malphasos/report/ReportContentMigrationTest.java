@@ -301,7 +301,11 @@ class ReportContentMigrationTest {
 
         // jsonb compara por valor y conserva el orden de los arreglos: igual significa lo mismo, en el mismo
         // orden. Las claves de un objeto no tienen orden en jsonb, y no hace falta que lo tengan.
-        assertThat(enElEsquema.queryForObject("SELECT ?::jsonb = ?::jsonb", Boolean.class, deLaMigracion, deJava))
+        // La migracion escribe la version 1; desde el lote 2 de calibracion el mapper escribe la 2, que añade la
+        // seccion de calibracion, nula en un reporte que no es de calibracion. Es lo unico que las separa.
+        assertThat(enElEsquema.queryForObject(
+                        "SELECT (?::jsonb || '{\"version\": 2, \"calibracion\": null}'::jsonb) = ?::jsonb",
+                        Boolean.class, deLaMigracion, deJava))
                 .as("migracion: %s%njava: %s", deLaMigracion, deJava)
                 .isTrue();
     }

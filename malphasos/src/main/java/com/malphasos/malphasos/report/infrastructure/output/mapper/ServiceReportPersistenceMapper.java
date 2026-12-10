@@ -13,6 +13,12 @@ import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 import com.malphasos.malphasos.report.domain.serviceReport.StepState;
 import com.malphasos.malphasos.report.domain.serviceReport.VerificationReading;
 import com.malphasos.malphasos.report.domain.serviceReport.VerificationStandard;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.AmbientConditions;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.ParameterRecord;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord;
 import com.malphasos.malphasos.report.infrastructure.output.entities.ReportContentJson;
 import com.malphasos.malphasos.report.infrastructure.output.entities.ServiceReportEntity;
 import java.nio.charset.StandardCharsets;
@@ -122,7 +128,8 @@ public class ServiceReportPersistenceMapper {
                 entity.getHuellaFirmaRecibe() == null
                         ? null
                         : new ReceiptSignature(entity.getHuellaFirmaRecibe(), entity.getFirmaRecibe()),
-                entity.getIdRecibe());
+                entity.getIdRecibe(),
+                contenido.calibracion() == null ? null : aCalibracion(contenido.calibracion()));
     }
 
     public List<ServiceReport> toDomainList(List<ServiceReportEntity> entities) {
@@ -176,7 +183,74 @@ public class ServiceReportPersistenceMapper {
                 reporte.accesoriosActivos().stream()
                         .map(a -> new ReportContentJson.Accesorio(a.nombre(), a.conforme(), a.observacion()))
                         .toList(),
-                verificaciones(reporte));
+                verificaciones(reporte),
+                calibracion(reporte.getCalibracion()));
+    }
+
+    /**
+     * La sección de calibración, en el orden fijo de V59: parámetros, patrones y puntos por su identificador
+     * como texto, y lecturas por número. Nula si el reporte no es de calibración.
+     */
+    private static ReportContentJson.Calibracion calibracion(CalibrationRecord calibracion) {
+        if (calibracion == null) {
+            return null;
+        }
+        AmbientConditions c = calibracion.condiciones();
+
+        return new ReportContentJson.Calibracion(
+                new ReportContentJson.Condiciones(c.temperaturaInicial(), c.temperaturaFinal(), c.humedadInicial(),
+                        c.humedadFinal(), c.presion()),
+                calibracion.parametros().stream()
+                        .sorted(Comparator.comparing(ParameterRecord::idParametro, COMO_TEXTO))
+                        .map(p -> new ReportContentJson.ParametroCalibracion(p.idParametro(), p.idUnidad(),
+                                p.resolucion(),
+                                p.patrones().stream()
+                                        .sorted(Comparator.comparing(CalibrationStandardCopy::id, COMO_TEXTO))
+                                        .map(ServiceReportPersistenceMapper::aJson)
+                                        .toList(),
+                                p.puntos().stream()
+                                        .sorted(Comparator.comparing(PointRecord::idPunto, COMO_TEXTO))
+                                        .map(punto -> new ReportContentJson.PuntoCalibracion(punto.idPunto(),
+                                                punto.idPatron(),
+                                                punto.lecturas().stream()
+                                                        .sorted(Comparator.comparingInt(PointReading::secuencia))
+                                                        .map(l -> new ReportContentJson.LecturaCalibracion(
+                                                                l.secuencia(), l.valor()))
+                                                        .toList()))
+                                        .toList()))
+                        .toList());
+    }
+
+    private static ReportContentJson.PatronCalibracion aJson(CalibrationStandardCopy p) {
+        return new ReportContentJson.PatronCalibracion(p.id(), p.desdeOrden(), p.copiado(), p.nombre(), p.marca(),
+                p.serie(), p.certificado(), p.vencimiento(), p.modelo(), p.codigoInterno(), p.rango(),
+                p.resolucion(), p.fechaCalibracion(), p.empresaCalibradora(), p.incertidumbre(),
+                p.factorCobertura());
+    }
+
+    private static CalibrationRecord aCalibracion(ReportContentJson.Calibracion json) {
+        ReportContentJson.Condiciones c = json.condiciones();
+
+        return new CalibrationRecord(
+                c == null ? null : new AmbientConditions(c.temperaturaInicial(), c.temperaturaFinal(),
+                        c.humedadInicial(), c.humedadFinal(), c.presion()),
+                json.parametros().stream()
+                        .map(p -> new ParameterRecord(p.id(), p.unidad(), p.resolucion(),
+                                p.patrones().stream()
+                                        .map(patron -> new CalibrationStandardCopy(patron.id(), patron.desdeOrden(),
+                                                patron.copiado(), patron.nombre(), patron.marca(), patron.serie(),
+                                                patron.certificado(), patron.vencimiento(), patron.modelo(),
+                                                patron.codigoInterno(), patron.rango(), patron.resolucion(),
+                                                patron.fechaCalibracion(), patron.empresaCalibradora(),
+                                                patron.incertidumbre(), patron.factorCobertura()))
+                                        .toList(),
+                                p.puntos().stream()
+                                        .map(punto -> new PointRecord(punto.id(), punto.patron(),
+                                                punto.lecturas().stream()
+                                                        .map(l -> new PointReading(l.secuencia(), l.valor()))
+                                                        .toList()))
+                                        .toList()))
+                        .toList());
     }
 
     /** Las verificaciones con algo registrado: un patrón o una lectura vigentes. */
@@ -212,10 +286,12 @@ public class ServiceReportPersistenceMapper {
     private static ReportContentJson leer(ServiceReportEntity entity) {
         ReportContentJson contenido = JSON.readValue(entity.getContenido(), ReportContentJson.class);
 
-        // Una versión que este código no conoce no se interpreta a ciegas: se dice.
-        if (contenido.version() != ReportContentJson.VERSION) {
+        // Una versión que este código no conoce no se interpreta a ciegas: se dice. La 1 se lee —no tiene
+        // calibración—, y no se rellena: se escribe como 2 la próxima vez que se guarde el reporte.
+        if (contenido.version() < ReportContentJson.VERSION_MINIMA || contenido.version() > ReportContentJson.VERSION) {
             throw new IllegalStateException("El contenido del reporte " + entity.getId() + " es de la version "
-                    + contenido.version() + " y este codigo lee la " + ReportContentJson.VERSION);
+                    + contenido.version() + " y este codigo lee de la " + ReportContentJson.VERSION_MINIMA + " a la "
+                    + ReportContentJson.VERSION);
         }
 
         return contenido;
