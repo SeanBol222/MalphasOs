@@ -555,7 +555,8 @@ class SecurityIntegrationTest {
             // 400 al validarlo ANTES de evaluar @PreAuthorize, asi que aqui no se veria el 403. Es la
             // razon de que ninguna escritura con cuerpo este en esta lista.
             "GET, /v1/api/equipment-types/" + ID + "/protocols",
-            "GET, /v1/api/equipment-types/" + ID + "/calibration-template"
+            "GET, /v1/api/equipment-types/" + ID + "/calibration-template",
+            "GET, /v1/api/equipment-types/" + ID + "/calibration-template/reference-standards"
         })
         @DisplayName("responde 403 a un rol que no otorga nada")
         void laRutaExisteYPide(String verbo, String ruta) throws Exception {
@@ -701,6 +702,20 @@ class SecurityIntegrationTest {
             autorizado(patch(RUTA).with(conRoles("equipment.write")).contentType(MediaType.APPLICATION_JSON)
                     .content(RETIRAR));
             prohibido(get(RUTA).with(conRoles("equipment.write")));
+        }
+
+        @Test
+        @DisplayName("los patrones de un parametro: equipment.write los asigna y equipment.read no")
+        void patronesPorParametro() throws Exception {
+            String ruta = "/v1/api/equipment-types/" + ID + "/calibration-parameters/" + ID + "/reference-standards";
+            String vacia = "{\"patrones\": []}";
+
+            autorizado(patch(ruta).with(conRoles("equipment.write")).contentType(MediaType.APPLICATION_JSON)
+                    .content(vacia));
+            prohibido(patch(ruta).with(conRoles("equipment.read")).contentType(MediaType.APPLICATION_JSON)
+                    .content(vacia));
+            autorizado(get(RUTA + "/reference-standards").with(conRoles("equipment.read")));
+            prohibido(get(RUTA + "/reference-standards").with(conRoles("equipment.write")));
         }
 
         @Test

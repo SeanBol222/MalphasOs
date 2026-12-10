@@ -31,6 +31,7 @@ import com.malphasos.malphasos.equipment.infrastructure.input.rest.EquipmentPhot
 import com.malphasos.malphasos.equipment.infrastructure.input.rest.ExternalInterventionRestAdapter;
 import com.malphasos.malphasos.equipment.infrastructure.input.rest.EquipmentRestAdapter;
 import com.malphasos.malphasos.equipment.infrastructure.input.rest.EquipmentTypeCalibrationRestAdapter;
+import com.malphasos.malphasos.equipment.infrastructure.input.rest.EquipmentTypeCalibrationStandardsRestAdapter;
 import com.malphasos.malphasos.equipment.infrastructure.input.rest.EquipmentTypeProtocolRestAdapter;
 import com.malphasos.malphasos.equipment.infrastructure.input.rest.EquipmentTypeRestAdapter;
 import com.malphasos.malphasos.equipment.infrastructure.input.rest.EquipmentTypeStandardsRestAdapter;
@@ -69,6 +70,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
             EquipmentTypeProtocolRestAdapter.class,
             EquipmentTypeStandardsRestAdapter.class,
             EquipmentTypeCalibrationRestAdapter.class,
+            EquipmentTypeCalibrationStandardsRestAdapter.class,
             ReferenceStandardRestAdapter.class,
             // Las tres que faltaban: hasta el 2026-10-18, un equipo que no existe respondía 500 en su hoja
             // de vida y en su historial, porque sus errores no llegaban a este manejador.

@@ -599,7 +599,10 @@ class EquipmentRestAdapterTest {
                 // y por eso mismo hay que nombrarla.
                 .contains("/v1/api/equipment-types/{id}/calibration-template")
                 // La incertidumbre del certificado de un patrón, de V70.
-                .contains("/v1/api/reference-standards/{id}/uncertainties");
+                .contains("/v1/api/reference-standards/{id}/uncertainties")
+                // Los patrones de cada parámetro de calibración, de V70.
+                .contains("/v1/api/equipment-types/{id}/calibration-template/reference-standards")
+                .contains("/v1/api/equipment-types/{id}/calibration-parameters/{idParametro}/reference-standards");
     }
 
     @Test
