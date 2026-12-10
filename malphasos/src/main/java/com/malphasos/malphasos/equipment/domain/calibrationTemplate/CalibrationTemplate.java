@@ -127,6 +127,10 @@ public class CalibrationTemplate extends AggregateRoot {
     /**
      * Declara la plantilla entera. Una lista vacía la retira.
      *
+     * <p><b>Un parámetro que cambia de unidad pierde los patrones admitidos</b>, decidido por el usuario: los
+     * patrones se admiten para una unidad, y con otra nadie los ha revisado. El agregado de los patrones es
+     * otro, así que aquí solo se dice cuáles son —el evento los lleva— y quien guarda los borra.
+     *
      * <p>Si lo pedido deja la plantilla como estaba —mismo método, mismos parámetros con sus mismas
      * pruebas y puntos— no emite nada.
      *
@@ -144,12 +148,18 @@ public class CalibrationTemplate extends AggregateRoot {
             return;
         }
 
+        List<UUID> conOtraUnidad = nuevos.stream()
+                .filter(nuevo -> parametros.stream().anyMatch(
+                        antes -> antes.id().equals(nuevo.id()) && !antes.idUnidad().equals(nuevo.idUnidad())))
+                .map(CalibrationParameter::id)
+                .toList();
+
         this.metodo = metodoNuevo;
         this.parametros.clear();
         this.parametros.addAll(nuevos);
         registerEvent(new CalibrationTemplateDeclaredEvent(
                 metadataFor(CalibrationTemplateDeclaredEvent.TYPE),
-                new CalibrationTemplateDeclaredPayload(idTipoEquipo, nuevos.size())));
+                new CalibrationTemplateDeclaredPayload(idTipoEquipo, nuevos.size(), conOtraUnidad)));
     }
 
     @Override

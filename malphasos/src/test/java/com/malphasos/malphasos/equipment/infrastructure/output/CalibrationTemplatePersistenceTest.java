@@ -14,6 +14,7 @@ import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationT
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTest;
 import com.malphasos.malphasos.equipment.domain.exception.CalibrationParameterNotFoundException;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -306,6 +307,72 @@ class CalibrationTemplatePersistenceTest {
         assertThat(jdbcTemplate.queryForObject(
                         "SELECT count(*) FROM plantilla_calibracion WHERE k_id_tipo_equipo = ?", Integer.class, tipo))
                 .isEqualTo(1);
+    }
+
+    private UUID otraUnidad() {
+        return jdbcTemplate.queryForObject(
+                "SELECT k_id_unidad_medida FROM unidad_medida WHERE k_id_unidad_medida <> ? LIMIT 1",
+                UUID.class, unidad);
+    }
+
+    private UUID unPatronAdmitidoEn(UUID parametro) {
+        UUID patron = UUID.randomUUID();
+        jdbcTemplate.update(
+                "INSERT INTO equipo_patron (k_id_equipo_patron, n_nombre, k_serie, n_certificado,"
+                        + " f_vencimiento_certificado) VALUES (?, 'Patrón', ?, 'C-1', ?)",
+                patron, "S-" + System.nanoTime(), LocalDate.of(2030, 1, 1));
+        jdbcTemplate.update(
+                "INSERT INTO patron_parametro_calibracion (k_id_parametro_calibracion, k_id_equipo_patron)"
+                        + " VALUES (?, ?)", parametro, patron);
+
+        return patron;
+    }
+
+    private int patronesAdmitidos(UUID parametro) {
+        return jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM patron_parametro_calibracion WHERE k_id_parametro_calibracion = ?",
+                Integer.class, parametro);
+    }
+
+    @Test
+    @DisplayName("con otra unidad el parámetro pierde los patrones admitidos, retira sus pruebas y puntos y estrena otros")
+    void otraUnidadEnLaBase() {
+        CalibrationTemplate guardada = declarar(tipo, METODO,
+                parametro(null, "Masa", exactitud(valor("1", "1"))), parametro(null, "Volumen", exactitud(valor("1", "1"))));
+        CalibrationParameter masa = guardada.getParametros().get(0);
+        CalibrationParameter volumen = guardada.getParametros().get(1);
+        unPatronAdmitidoEn(masa.id());
+        unPatronAdmitidoEn(volumen.id());
+        UUID viejoPunto = masa.pruebas().getFirst().puntos().getFirst().id();
+
+        CalibrationTemplate plantilla = adapter.findByType(tipo);
+        plantilla.declare(METODO, List.of(
+                new ParameterDraft(masa.id(), "Masa", otraUnidad(), false, comoEstaba(masa).pruebas()),
+                comoEstaba(volumen)));
+        adapter.save(plantilla);
+
+        assertThat(patronesAdmitidos(masa.id())).isZero();
+        assertThat(patronesAdmitidos(volumen.id())).isEqualTo(1);
+        CalibrationParameter despues = adapter.findByType(tipo).getParametros().get(0);
+        assertThat(despues.id()).isEqualTo(masa.id());
+        assertThat(despues.idUnidad()).isEqualTo(otraUnidad());
+        assertThat(despues.pruebas().getFirst().puntos().getFirst().id()).isNotEqualTo(viejoPunto);
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT b_estado_activo FROM punto_calibracion WHERE k_id_punto_calibracion = ?",
+                        Boolean.class, viejoPunto))
+                .isFalse();
+    }
+
+    @Test
+    @DisplayName("guardar con la misma unidad conserva los patrones admitidos")
+    void mismaUnidadEnLaBase() {
+        CalibrationTemplate guardada = declarar(tipo, METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
+        UUID masa = guardada.getParametros().getFirst().id();
+        unPatronAdmitidoEn(masa);
+
+        declarar(tipo, "Otro método", comoEstaba(guardada.getParametros().getFirst()));
+
+        assertThat(patronesAdmitidos(masa)).isEqualTo(1);
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationS
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTest;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -139,6 +140,16 @@ public class CalibrationTemplatePersistenceAdapter implements CalibrationTemplat
         Set<UUID> parametrosVigentes = idsVigentes(
                 "SELECT k_id_parametro_calibracion FROM parametro_calibracion"
                         + " WHERE k_id_tipo_equipo = ? AND b_estado_activo", tipo);
+        Map<UUID, UUID> unidadesDeAntes = new HashMap<>();
+        jdbcTemplate.query(
+                "SELECT k_id_parametro_calibracion, k_id_unidad_medida FROM parametro_calibracion"
+                        + " WHERE k_id_tipo_equipo = ? AND b_estado_activo",
+                fila -> {
+                    unidadesDeAntes.put(
+                            fila.getObject("k_id_parametro_calibracion", UUID.class),
+                            fila.getObject("k_id_unidad_medida", UUID.class));
+                },
+                tipo);
         Set<UUID> pruebasVigentes = idsVigentes(
                 """
                 SELECT pr.k_id_prueba_calibracion
@@ -184,6 +195,19 @@ public class CalibrationTemplatePersistenceAdapter implements CalibrationTemplat
                 jdbcTemplate.update(
                         "UPDATE punto_calibracion SET i_orden = i_orden + ? WHERE k_id_punto_calibracion = ?",
                         DESPLAZAMIENTO, id);
+            }
+        }
+
+        // Un parámetro que conserva su identificador con otra unidad pierde los patrones admitidos: se admitieron
+        // para la unidad de antes. Se compara con lo que hay en la base y no con lo que dice el agregado, para que
+        // esto no dependa de quien lo llame.
+        for (CalibrationParameter parametro : parametros) {
+            UUID unidadDeAntes = unidadesDeAntes.get(parametro.id());
+
+            if (unidadDeAntes != null && !unidadDeAntes.equals(parametro.idUnidad())) {
+                jdbcTemplate.update(
+                        "DELETE FROM patron_parametro_calibracion WHERE k_id_parametro_calibracion = ?",
+                        parametro.id());
             }
         }
 

@@ -627,6 +627,39 @@ class CalibrationTemplateTest {
         }
 
         @Test
+        @DisplayName("el evento dice qué parámetros cambiaron de unidad, y solo esos")
+        void elEventoLoDice() {
+            CalibrationTemplate plantilla = declarada(
+                    parametro("Masa", exactitud(valor("1", "1"))), parametro("Volumen", exactitud(valor("1", "1"))));
+            CalibrationParameter masa = plantilla.getParametros().get(0);
+            CalibrationParameter volumen = plantilla.getParametros().get(1);
+
+            plantilla.declare(METODO, List.of(
+                    new ParameterDraft(masa.id(), "Masa", otraUnidad, false, comoEstaba(masa).pruebas()),
+                    comoEstaba(volumen)));
+
+            assertThat(plantilla.pullEvents()).singleElement()
+                    .isInstanceOfSatisfying(CalibrationTemplateDeclaredEvent.class,
+                            evento -> assertThat(evento.payload().parametrosConUnidadCambiada())
+                                    .containsExactly(masa.id()));
+        }
+
+        @Test
+        @DisplayName("un parámetro nuevo, o uno que solo cambia de nombre, no figura como de otra unidad")
+        void sinCambioDeUnidad() {
+            CalibrationTemplate plantilla = declarada(parametro("Masa", exactitud(valor("1", "1"))));
+            CalibrationParameter masa = plantilla.getParametros().getFirst();
+
+            plantilla.declare(METODO, List.of(
+                    new ParameterDraft(masa.id(), "Masa en balanza", unidad, false, comoEstaba(masa).pruebas()),
+                    parametro("Volumen", exactitud(valor("1", "1")))));
+
+            assertThat(plantilla.pullEvents()).singleElement()
+                    .isInstanceOfSatisfying(CalibrationTemplateDeclaredEvent.class,
+                            evento -> assertThat(evento.payload().parametrosConUnidadCambiada()).isEmpty());
+        }
+
+        @Test
         @DisplayName("el cambio de unidad de un parámetro no toca las pruebas de los otros")
         void soloElParametroQueCambia() {
             CalibrationTemplate plantilla = declarada(
