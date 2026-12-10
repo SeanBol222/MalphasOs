@@ -2,6 +2,8 @@ package com.malphasos.malphasos.report.application.ports.input;
 
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordCalibrationConditionsCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordCalibrationParameterCommand;
+import com.malphasos.malphasos.report.application.services.serviceReport.commands.RemoveCalibrationStandardCommand;
+import com.malphasos.malphasos.report.application.services.serviceReport.commands.UseCalibrationStandardCommand;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
 
 /**
@@ -26,4 +28,13 @@ public interface CalibrationReportServicePort {
      * enviado tiene que ser de la plantilla: el parámetro, sus puntos y el número de lecturas por punto.
      */
     ServiceReport recordParameter(RecordCalibrationParameterCommand command);
+
+    /**
+     * Pone un equipo patrón en un parámetro, copiando su ficha y la incertidumbre y el factor k que su
+     * certificado declara para la unidad del parámetro (D1). Elegirlo otra vez refresca la copia.
+     */
+    ServiceReport useStandard(UseCalibrationStandardCommand command);
+
+    /** Quita un equipo patrón de un parámetro; los puntos que lo citaban se quedan sin patrón. */
+    ServiceReport removeStandard(RemoveCalibrationStandardCommand command);
 }

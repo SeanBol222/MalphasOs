@@ -24,6 +24,14 @@ import com.malphasos.malphasos.equipment.domain.equipment.Equipment;
 import com.malphasos.malphasos.equipment.domain.exception.CalibrationParameterNotFoundException;
 import com.malphasos.malphasos.equipment.domain.model.Model;
 import com.malphasos.malphasos.equipment.domain.model.TechnicalSheet;
+import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardNotFoundException;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameterStandards;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandardSheet;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.StandardUncertainty;
+import com.malphasos.malphasos.report.application.services.serviceReport.commands.RemoveCalibrationStandardCommand;
+import com.malphasos.malphasos.report.application.services.serviceReport.commands.UseCalibrationStandardCommand;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy;
 import com.malphasos.malphasos.report.application.ports.output.ServiceReportPersistencePort;
 import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationReportService;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordCalibrationConditionsCommand;
@@ -349,6 +357,208 @@ class CalibrationReportServiceTest {
             assertThatThrownBy(() -> service.recordParameter(new RecordCalibrationParameterCommand(reporte.getId(),
                             parametro(), new BigDecimal("0.1"), List.of(punto(puntoExactitud(0), "20")))))
                     .isInstanceOf(CalibrationNotApplicableException.class);
+        }
+    }
+
+    @Nested
+    @DisplayName("Los patrones de un parametro")
+    class Patrones {
+
+        private CalibrationTemplate plantilla;
+        private ServiceReport reporte;
+        private UUID parametro;
+
+        @BeforeEach
+        void laPlantilla() {
+            plantilla = UnaPlantilla.completa();
+            conPlantilla(plantilla);
+            reporte = unBorrador();
+            parametro = plantilla.getParametros().getFirst().id();
+        }
+
+        /** Un patron del catalogo con la incertidumbre dicha para la unidad del parametro. */
+        private ReferenceStandard unPatron(String incertidumbre, String k) {
+            ReferenceStandard patron = ReferenceStandard.create("Termometro patron", "Fluke", "S-1", "CAL-9",
+                    LocalDate.of(2027, 6, 1),
+                    new ReferenceStandardSheet("9100", "TP-01", "-20 a 120 C", "0.01", LocalDate.of(2026, 5, 2), "Metrolab"));
+            patron.declareUncertainties(List.of(new StandardUncertainty(
+                    UnaPlantilla.UNIDAD, new BigDecimal(incertidumbre), new BigDecimal(k))));
+
+            return patron;
+        }
+
+        private void admitir(ReferenceStandard patron) {
+            lenient().when(referenceStandardServicePort.findById(patron.getId())).thenReturn(patron);
+            lenient().when(calibrationParameterStandardsServicePort.standardsOf(UnaPlantilla.TIPO)).thenReturn(List.of(
+                    CalibrationParameterStandards.rehydrate(parametro, List.of(patron.getId()))));
+        }
+
+        @Test
+        @DisplayName("elegirlo copia su ficha, su incertidumbre y su k, y la fecha de hoy")
+        void copia() {
+            ReferenceStandard patron = unPatron("0.3", "2");
+            admitir(patron);
+
+            ServiceReport guardado = service.useStandard(new UseCalibrationStandardCommand(
+                    reporte.getId(), parametro, patron.getId()));
+
+            CalibrationStandardCopy copia =
+                    guardado.getCalibracion().parametro(parametro).orElseThrow().patron(patron.getId()).orElseThrow();
+            assertThat(copia.nombre()).isEqualTo("Termometro patron");
+            assertThat(copia.serie()).isEqualTo("S-1");
+            assertThat(copia.certificado()).isEqualTo("CAL-9");
+            assertThat(copia.vencimiento()).isEqualTo(LocalDate.of(2027, 6, 1));
+            assertThat(copia.modelo()).isEqualTo("9100");
+            assertThat(copia.codigoInterno()).isEqualTo("TP-01");
+            assertThat(copia.rango()).isEqualTo("-20 a 120 C");
+            assertThat(copia.resolucion()).isEqualTo("0.01");
+            assertThat(copia.empresaCalibradora()).isEqualTo("Metrolab");
+            assertThat(copia.incertidumbre()).isEqualByComparingTo("0.3");
+            assertThat(copia.factorCobertura()).isEqualByComparingTo("2");
+            assertThat(copia.copiado()).isEqualTo(LocalDate.now());
+            assertThat(copia.desdeOrden()).isFalse();
+        }
+
+        @Test
+        @DisplayName("elegirlo otra vez con el certificado renovado refresca la copia")
+        void refresca() {
+            ReferenceStandard viejo = unPatron("0.3", "2");
+            admitir(viejo);
+            service.useStandard(new UseCalibrationStandardCommand(reporte.getId(), parametro, viejo.getId()));
+            ReferenceStandard renovado = ReferenceStandard.rehydrate(viejo.getId(), viejo.getNombre(), viejo.getMarca(),
+                    viejo.getSerie(), "CAL-10", LocalDate.of(2028, 6, 1), viejo.getFicha(), true,
+                    List.of(new StandardUncertainty(UnaPlantilla.UNIDAD, new BigDecimal("0.5"), new BigDecimal("2"))));
+            admitir(renovado);
+
+            ServiceReport guardado = service.useStandard(new UseCalibrationStandardCommand(
+                    reporte.getId(), parametro, viejo.getId()));
+
+            CalibrationStandardCopy copia =
+                    guardado.getCalibracion().parametro(parametro).orElseThrow().patron(viejo.getId()).orElseThrow();
+            assertThat(copia.certificado()).isEqualTo("CAL-10");
+            assertThat(copia.incertidumbre()).isEqualByComparingTo("0.5");
+            assertThat(guardado.getCalibracion().parametro(parametro).orElseThrow().patrones()).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("un patron retirado no se elige")
+        void retirado() {
+            ReferenceStandard patron = unPatron("0.3", "2");
+            ReferenceStandard retirado = ReferenceStandard.rehydrate(patron.getId(), patron.getNombre(), null,
+                    patron.getSerie(), "CAL-9", LocalDate.of(2027, 6, 1), patron.getFicha(), false,
+                    patron.getIncertidumbres());
+            admitir(retirado);
+
+            assertThatIllegalArgumentException().isThrownBy(() -> service.useStandard(
+                            new UseCalibrationStandardCommand(reporte.getId(), parametro, patron.getId())))
+                    .withMessageContaining("retirado");
+            verify(serviceReportPersistencePort, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("un patron que el catalogo no admite para ese parametro no se elige, aunque tenga incertidumbre")
+        void noAdmitido() {
+            ReferenceStandard patron = unPatron("0.3", "2");
+            when(referenceStandardServicePort.findById(patron.getId())).thenReturn(patron);
+            // El catalogo admite otro patron, no este.
+            when(calibrationParameterStandardsServicePort.standardsOf(UnaPlantilla.TIPO)).thenReturn(List.of(
+                    CalibrationParameterStandards.rehydrate(parametro, List.of(UUID.randomUUID()))));
+
+            assertThatIllegalArgumentException().isThrownBy(() -> service.useStandard(
+                            new UseCalibrationStandardCommand(reporte.getId(), parametro, patron.getId())))
+                    .withMessageContaining("no es de los que el catalogo admite");
+        }
+
+        @Test
+        @DisplayName("un patron admitido solo para otro parametro no se elige en este")
+        void admitidoEnOtroParametro() {
+            CalibrationTemplate dos = UnaPlantilla.dosParametros();
+            conPlantilla(dos);
+            UUID primero = dos.getParametros().get(0).id();
+            UUID segundo = dos.getParametros().get(1).id();
+            ReferenceStandard patron = unPatron("0.3", "2");
+            when(referenceStandardServicePort.findById(patron.getId())).thenReturn(patron);
+            when(calibrationParameterStandardsServicePort.standardsOf(UnaPlantilla.TIPO)).thenReturn(List.of(
+                    CalibrationParameterStandards.rehydrate(primero, List.of()),
+                    CalibrationParameterStandards.rehydrate(segundo, List.of(patron.getId()))));
+
+            assertThatIllegalArgumentException().isThrownBy(() -> service.useStandard(
+                    new UseCalibrationStandardCommand(reporte.getId(), primero, patron.getId())));
+        }
+
+        @Test
+        @DisplayName("un patron sin incertidumbre en la unidad del parametro no se elige")
+        void sinIncertidumbre() {
+            ReferenceStandard patron = ReferenceStandard.rehydrate(UUID.randomUUID(), "Patron", null, "S-2", "CAL-1",
+                    LocalDate.of(2027, 6, 1), ReferenceStandardSheet.VACIA, true,
+                    // Declara una incertidumbre, pero en otra unidad.
+                    List.of(new StandardUncertainty(UUID.randomUUID(), new BigDecimal("0.3"), new BigDecimal("2"))));
+            admitir(patron);
+
+            assertThatIllegalArgumentException().isThrownBy(() -> service.useStandard(
+                            new UseCalibrationStandardCommand(reporte.getId(), parametro, patron.getId())))
+                    .withMessageContaining("no declara incertidumbre en la unidad");
+        }
+
+        @Test
+        @DisplayName("un parametro que no es de la plantilla no admite patrones")
+        void parametroAjeno() {
+            ReferenceStandard patron = unPatron("0.3", "2");
+            admitir(patron);
+
+            assertThatThrownBy(() -> service.useStandard(
+                            new UseCalibrationStandardCommand(reporte.getId(), UUID.randomUUID(), patron.getId())))
+                    .isInstanceOf(CalibrationParameterNotFoundException.class);
+        }
+
+        @Test
+        @DisplayName("un patron que no existe en el catalogo se rechaza con el error del catalogo")
+        void inexistente() {
+            UUID id = UUID.randomUUID();
+            when(referenceStandardServicePort.findById(id)).thenThrow(new ReferenceStandardNotFoundException(id));
+
+            assertThatThrownBy(() -> service.useStandard(new UseCalibrationStandardCommand(reporte.getId(), parametro, id)))
+                    .isInstanceOf(ReferenceStandardNotFoundException.class);
+        }
+
+        @Test
+        @DisplayName("uno vencido se puede elegir: la vigencia se comprueba al cerrar, sobre la copia")
+        void vencidoSePuedeElegir() {
+            ReferenceStandard patron = ReferenceStandard.rehydrate(UUID.randomUUID(), "Patron", null, "S-3", "CAL-1",
+                    LocalDate.now().minusDays(1), ReferenceStandardSheet.VACIA, true,
+                    List.of(new StandardUncertainty(UnaPlantilla.UNIDAD, new BigDecimal("0.3"), new BigDecimal("2"))));
+            admitir(patron);
+
+            ServiceReport guardado = service.useStandard(new UseCalibrationStandardCommand(
+                    reporte.getId(), parametro, patron.getId()));
+
+            assertThat(guardado.getCalibracion().parametro(parametro).orElseThrow().patron(patron.getId())).isPresent();
+        }
+
+        @Test
+        @DisplayName("tambien se aplica la regla de cuando admite una calibracion")
+        void noAplicable() {
+            ReferenceStandard patron = unPatron("0.3", "2");
+            admitir(patron);
+            conPlantilla(UnaPlantilla.vacia());
+
+            assertThatThrownBy(() -> service.useStandard(
+                            new UseCalibrationStandardCommand(reporte.getId(), parametro, patron.getId())))
+                    .isInstanceOf(CalibrationNotApplicableException.class);
+        }
+
+        @Test
+        @DisplayName("quitarlo lo saca del parametro, y quitar uno que no esta no cambia nada")
+        void quitar() {
+            ReferenceStandard patron = unPatron("0.3", "2");
+            admitir(patron);
+            service.useStandard(new UseCalibrationStandardCommand(reporte.getId(), parametro, patron.getId()));
+
+            service.removeStandard(new RemoveCalibrationStandardCommand(reporte.getId(), parametro, UUID.randomUUID()));
+            assertThat(reporte.getCalibracion().parametro(parametro).orElseThrow().patrones()).hasSize(1);
+
+            service.removeStandard(new RemoveCalibrationStandardCommand(reporte.getId(), parametro, patron.getId()));
+            assertThat(reporte.getCalibracion().parametros()).isEmpty();
         }
     }
 }

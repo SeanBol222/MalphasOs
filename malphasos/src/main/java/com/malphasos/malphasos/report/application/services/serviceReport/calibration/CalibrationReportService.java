@@ -1,17 +1,23 @@
 package com.malphasos.malphasos.report.application.services.serviceReport.calibration;
 
+import com.malphasos.malphasos.equipment.application.ports.input.CalibrationParameterStandardsServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemplateServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.ClientEquipmentServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.EquipmentServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.ModelServicePort;
+import com.malphasos.malphasos.equipment.application.ports.input.ReferenceStandardServicePort;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameter;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
 import com.malphasos.malphasos.equipment.domain.clientEquipment.ClientEquipment;
 import com.malphasos.malphasos.equipment.domain.exception.CalibrationParameterNotFoundException;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.StandardUncertainty;
 import com.malphasos.malphasos.report.application.ports.input.CalibrationReportServicePort;
 import com.malphasos.malphasos.report.application.ports.output.ServiceReportPersistencePort;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordCalibrationConditionsCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordCalibrationParameterCommand;
+import com.malphasos.malphasos.report.application.services.serviceReport.commands.RemoveCalibrationStandardCommand;
+import com.malphasos.malphasos.report.application.services.serviceReport.commands.UseCalibrationStandardCommand;
 import com.malphasos.malphasos.report.domain.exception.CalibrationNotApplicableException;
 import com.malphasos.malphasos.report.domain.exception.ServiceReportNotFoundException;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
@@ -24,6 +30,7 @@ import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderServic
 import com.malphasos.malphasos.workorder.domain.workOrder.ExecutionState;
 import com.malphasos.malphasos.workorder.domain.workOrder.ServiceType;
 import com.malphasos.malphasos.workorder.domain.workOrder.WorkOrder;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +62,8 @@ public class CalibrationReportService implements CalibrationReportServicePort {
     private final ModelServicePort modelServicePort;
     private final EquipmentServicePort equipmentServicePort;
     private final CalibrationTemplateServicePort calibrationTemplateServicePort;
+    private final CalibrationParameterStandardsServicePort calibrationParameterStandardsServicePort;
+    private final ReferenceStandardServicePort referenceStandardServicePort;
     private final EventDispatcherPort eventDispatcherPort;
 
     @Override
@@ -79,9 +88,7 @@ public class CalibrationReportService implements CalibrationReportServicePort {
     public ServiceReport recordParameter(RecordCalibrationParameterCommand command) {
         ServiceReport reporte = paraEscribir(command.id());
         CalibrationTemplate plantilla = plantillaParaCalibrar(reporte);
-        CalibrationParameter parametro = plantilla.parametroPorId(command.idParametro())
-                .orElseThrow(() -> new CalibrationParameterNotFoundException(
-                        plantilla.getIdTipoEquipo(), command.idParametro()));
+        CalibrationParameter parametro = parametroDe(plantilla, command.idParametro());
 
         if (command.puntos() == null || command.puntos().isEmpty()) {
             throw new IllegalArgumentException("Registrar un parametro de calibracion sin lecturas no es registrar nada");
@@ -98,6 +105,70 @@ public class CalibrationReportService implements CalibrationReportServicePort {
         reporte.recordCalibration(parametro.id(), parametro.idUnidad(), command.resolucion(), puntos);
 
         return persistAndPublish(reporte);
+    }
+
+    /**
+     * Pone un equipo patrón en un parámetro, copiando lo que el catálogo dice hoy de él (D1, 2026-12-10).
+     *
+     * <p>Tres cosas se comprueban aquí porque el agregado no las ve: que el patrón esté activo, que sea de los
+     * que el catálogo admite para <b>ese parámetro</b> —como con las verificaciones, V60: con qué se calibra cada
+     * parámetro lo dice el catálogo y el ingeniero no escoge entre todos—, y que su certificado declare una
+     * incertidumbre <b>en la unidad del parámetro</b>, porque sin ella no hay incertidumbre que calcular.
+     *
+     * <p>Uno vencido sí se puede elegir, como con las verificaciones: la vigencia se comprueba al cerrar,
+     * contra el día del servicio, sobre la copia.
+     */
+    @Override
+    @Transactional
+    public ServiceReport useStandard(UseCalibrationStandardCommand command) {
+        ServiceReport reporte = paraEscribir(command.id());
+        CalibrationTemplate plantilla = plantillaParaCalibrar(reporte);
+        CalibrationParameter parametro = parametroDe(plantilla, command.idParametro());
+        ReferenceStandard patron = referenceStandardServicePort.findById(command.idEquipoPatron());
+
+        if (!patron.isEstadoActivo()) {
+            throw new IllegalArgumentException("El patron " + patron.getNombre() + " (" + patron.getSerie()
+                    + ") esta retirado: no se calibra con el");
+        }
+
+        boolean admitido = calibrationParameterStandardsServicePort.standardsOf(plantilla.getIdTipoEquipo()).stream()
+                .anyMatch(declarados -> declarados.getIdParametro().equals(parametro.id())
+                        && declarados.admite(patron.getId()));
+        if (!admitido) {
+            throw new IllegalArgumentException("El patron " + patron.getNombre() + " (" + patron.getSerie()
+                    + ") no es de los que el catalogo admite para el parametro «" + parametro.nombre()
+                    + "»: hay que declararlo antes en los patrones del parametro, en el catalogo");
+        }
+
+        StandardUncertainty incertidumbre = CalibrationStandardCopies.uncertaintyFor(patron, parametro.idUnidad())
+                .orElseThrow(() -> new IllegalArgumentException("El patron " + patron.getNombre() + " ("
+                        + patron.getSerie() + ") no declara incertidumbre en la unidad del parametro «"
+                        + parametro.nombre() + "»: sin ella no se puede calcular la incertidumbre. Se declara en el"
+                        + " catalogo de patrones"));
+
+        reporte.useCalibrationStandard(parametro.id(), parametro.idUnidad(),
+                CalibrationStandardCopies.copyOf(patron, incertidumbre, LocalDate.now(), false));
+
+        return persistAndPublish(reporte);
+    }
+
+    /**
+     * Quita un patrón de un parámetro. No consulta el catálogo: quitar lo que no está no hace nada, y lo que
+     * está ya pasó por las comprobaciones al ponerlo.
+     */
+    @Override
+    @Transactional
+    public ServiceReport removeStandard(RemoveCalibrationStandardCommand command) {
+        ServiceReport reporte = paraEscribir(command.id());
+
+        reporte.removeCalibrationStandard(command.idParametro(), command.idEquipoPatron());
+
+        return persistAndPublish(reporte);
+    }
+
+    private static CalibrationParameter parametroDe(CalibrationTemplate plantilla, UUID idParametro) {
+        return plantilla.parametroPorId(idParametro).orElseThrow(
+                () -> new CalibrationParameterNotFoundException(plantilla.getIdTipoEquipo(), idParametro));
     }
 
     private static PointRecord traducir(
