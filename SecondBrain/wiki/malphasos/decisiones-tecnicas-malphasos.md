@@ -2057,3 +2057,20 @@ usuario sobre las maquetas del lienzo de diseño:
 El patrón de ventana es siempre el mismo: un envoltorio `Ventana*` con el fondo oscurecido, y dentro el
 componente de la página con `enVentana`, que quita su título y cambia cancelar por un aviso. La ruta de
 la página se conserva en todos los casos.
+
+## Un correctivo no tiene periodicidad (2026-12-09, V69)
+
+Decidido por el usuario: un correctivo es lo que se dañó y se arregla en el momento; no se repite, y darle
+periodicidad no significa nada. Desde `V69` la base se la **prohíbe** y se la sigue **exigiendo** al
+preventivo y a la calibración, que sí se repiten. El agregado hace lo mismo al programar (`WorkOrder.schedule`),
+y la pantalla, al elegir correctivo, quita el campo y el «Próximo: …» y dice por qué.
+
+- **A los que ya existían también**, decidido por el usuario: la migración dejó sin periodicidad los 604
+  correctivos de desarrollo, casi todos de la carga del sistema anterior, que la ponía a todo. Los documentos
+  congelados —el de la orden ejecutada y el informe de cada reporte cerrado— **no se tocan**: dicen lo que se
+  imprimió y se entregó.
+- **La carga de datos no cambia de versión**: `malphasos-carga/1` sigue pidiendo la periodicidad en toda orden y
+  el escritor la descarta en un correctivo. El `carga.zip` de la migración real sigue valiendo tal cual.
+- El resto ya lo toleraba: el resumen y el cronograma de la orden, el próximo servicio del informe y de la hoja
+  de vida, el listado y la ficha de la orden trataban la periodicidad como opcional desde antes, porque el
+  documento congelado la guarda como texto. La agenda deja de pintar la casilla vacía.
