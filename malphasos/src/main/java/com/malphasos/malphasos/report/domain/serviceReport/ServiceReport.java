@@ -1139,6 +1139,7 @@ public class ServiceReport extends AggregateRoot {
 
         LocalDateTime ahora = LocalDateTime.now();
         exigirPatrones(ahora.toLocalDate(), documento);
+        exigirPatronesDeCalibracion(ahora.toLocalDate());
 
         this.estado = ReportState.FINALIZADO;
         this.finalizado = ahora;
@@ -1282,6 +1283,27 @@ public class ServiceReport extends AggregateRoot {
             if (!patron.vigenteEl(dia)) {
                 throw new IllegalStateException("No se puede cerrar el reporte: el certificado del patron "
                         + patron.nombre() + " (" + patron.certificado() + ") vencio el " + patron.vencimiento());
+            }
+        }
+    }
+
+    /**
+     * Ningún patrón de una calibración puede tener el certificado vencido el día del servicio, tenga lecturas su
+     * parámetro o no: el informe los imprime todos, y uno vencido no certifica nada. Se comprueba sobre la copia
+     * que el reporte guardó al elegirlo —con la ficha de ese día—, porque es la que el informe va a imprimir: un
+     * patrón renovado en el catálogo después se elige otra vez para refrescarla.
+     */
+    private void exigirPatronesDeCalibracion(LocalDate dia) {
+        if (calibracion == null) {
+            return;
+        }
+
+        for (ParameterRecord parametro : calibracion.parametros()) {
+            for (CalibrationStandardCopy patron : parametro.patrones()) {
+                if (!patron.vigenteEl(dia)) {
+                    throw new IllegalStateException("No se puede cerrar el reporte: el certificado del patron "
+                            + patron.nombre() + " (" + patron.certificado() + ") vencio el " + patron.vencimiento());
+                }
             }
         }
     }

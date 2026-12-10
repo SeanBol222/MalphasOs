@@ -61,6 +61,8 @@ class ReportDocumentComposerTest {
     @Mock private ServiceCompanyServicePort serviceCompanyServicePort;
     @Mock private PersonCommunicationPort personCommunicationPort;
     @Mock private PersonSignatureServicePort personSignatureServicePort;
+    @Mock private com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemplateServicePort calibrationTemplateServicePort;
+    @Mock private com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSnapshots calibrationSnapshots;
 
     @InjectMocks private ReportDocumentComposer composer;
 
@@ -195,5 +197,38 @@ class ReportDocumentComposerTest {
         assertThat(compuesto.logo()).isNull();
         verify(personCommunicationPort, never()).findById(org.mockito.ArgumentMatchers.any());
         verify(personSignatureServicePort, never()).find(org.mockito.ArgumentMatchers.any());
+    }
+
+    @org.junit.jupiter.api.Nested
+    @DisplayName("La plantilla de calibracion (version 3)")
+    class LaPlantillaDeCalibracion {
+
+        @Test
+        @DisplayName("un reporte con su seccion de calibracion lleva la plantilla del tipo fotografiada, en el catalogo y en el documento")
+        void conSeccion() {
+            when(workOrderServicePort.findById(ORDEN, ReadScope.unrestricted())).thenReturn(orden(null));
+            when(serviceCompanyServicePort.find()).thenReturn(Optional.empty());
+            ServiceReport calibracion = ServiceReport.open(ORDEN, EQUIPO);
+            calibracion.recordConditions(new com.malphasos.malphasos.report.domain.serviceReport.calibration
+                    .AmbientConditions(BigDecimal.ONE, null, null, null, null));
+            EquipmentType tipo = tipo();
+            var plantilla = com.malphasos.malphasos.report.application.calibration.UnaPlantilla.completa();
+            var foto = com.malphasos.malphasos.report.application.calibration.UnaFotografia.de(plantilla);
+            when(calibrationTemplateServicePort.templateOf(tipo.getId())).thenReturn(plantilla);
+            when(calibrationSnapshots.of(plantilla)).thenReturn(foto);
+
+            assertThat(composer.catalog(calibracion, tipo).calibracion()).isSameAs(foto);
+            assertThat(composer.compose(calibracion, tipo).documento().calibracion()).isSameAs(foto);
+        }
+
+        @Test
+        @DisplayName("uno sin la seccion no la lleva y no consulta ninguna plantilla")
+        void sinSeccion() {
+            when(workOrderServicePort.findById(ORDEN, ReadScope.unrestricted())).thenReturn(orden(null));
+            when(serviceCompanyServicePort.find()).thenReturn(Optional.empty());
+
+            assertThat(composer.compose(reporte, tipo()).documento().calibracion()).isNull();
+            verify(calibrationTemplateServicePort, never()).templateOf(org.mockito.ArgumentMatchers.any());
+        }
     }
 }

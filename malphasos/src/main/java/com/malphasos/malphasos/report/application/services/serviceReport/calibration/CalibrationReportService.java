@@ -185,10 +185,14 @@ public class CalibrationReportService implements CalibrationReportServicePort {
     @Transactional(readOnly = true)
     public CalibrationView view(UUID id, ReadScope alcance) {
         ServiceReport reporte = serviceReportServicePort.findById(id, alcance);
-        CalibrationSnapshot plantilla = calibrationSnapshots.of(plantillaParaCalibrar(reporte));
+        // Un reporte cerrado se lee de lo que el cierre congeló: la plantilla de hoy pudo cambiar desde entonces.
+        boolean congelado = reporte.getDocumento() != null && reporte.getDocumento().calibracion() != null;
+        CalibrationSnapshot plantilla = congelado
+                ? reporte.getDocumento().calibracion()
+                : calibrationSnapshots.of(plantillaParaCalibrar(reporte));
         CalibrationRecord registro = reporte.getCalibracion() == null ? CalibrationRecord.empty() : reporte.getCalibracion();
 
-        return new CalibrationView(reporte.getId(), reporte.getEstado(), false, plantilla.metodo(),
+        return new CalibrationView(reporte.getId(), reporte.getEstado(), congelado, plantilla.metodo(),
                 plantilla.reglaDecision(), plantilla.calculo(),
                 CalibrationEvaluator.evaluate(plantilla, registro, resolucionesAnteriores(reporte, plantilla),
                         LocalDate.now()));

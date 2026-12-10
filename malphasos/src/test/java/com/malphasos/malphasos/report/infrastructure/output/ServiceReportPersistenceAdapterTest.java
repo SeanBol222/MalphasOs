@@ -1111,5 +1111,53 @@ class ServiceReportPersistenceAdapterTest {
             assertThat(recuperado.esDeCalibracion()).isTrue();
             assertThat(recuperado.getCalibracion().parametros()).isEmpty();
         }
+
+        private ServiceReport cerrable(Alcance alcance) {
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null),
+                    new IntakeCheck(IntakeState.CONFORME, null), List.of());
+            reporte.fill(null, null, "Calibrado", null, ServiceResult.OPERATIVO);
+
+            return reporte;
+        }
+
+        @Test
+        @DisplayName("el documento version 3 lleva la plantilla congelada y vuelve igual")
+        void laPlantillaCongelada() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = cerrable(alcance);
+            var foto = com.malphasos.malphasos.report.application.calibration.UnaFotografia.de(
+                    com.malphasos.malphasos.report.application.calibration.UnaPlantilla.completa());
+            ReportDocument base = UnDocumento.CUALQUIERA;
+            reporte.finish(new ReportDocument(ReportDocument.VERSION, base.orden(), base.cliente(), base.equipo(),
+                    base.verificaciones(), base.empresa(), base.ingeniero(), base.huellaFirmaIngeniero(), base.pasos(),
+                    base.patrones(), foto));
+            adapter.save(reporte);
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            assertThat(recuperado.getDocumento().calibracion()).isEqualTo(foto);
+            assertThat(recuperado.getDocumento().calibracion().parametros().getFirst().pruebas()).hasSize(3);
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT t_documento -> 'calibracion' ->> 'reglaDecision' FROM reporte_servicio"
+                                    + " WHERE k_id_reporte_servicio = ?", String.class, reporte.getId()))
+                    .isEqualTo("ACEPTACION_SIMPLE");
+        }
+
+        @Test
+        @DisplayName("un documento sin la clave de calibracion, el de las versiones 1 y 2, vuelve sin ella")
+        void unDocumentoViejo() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = cerrable(alcance);
+            reporte.finish(UnDocumento.CUALQUIERA);
+            adapter.save(reporte);
+            jdbcTemplate.update("UPDATE reporte_servicio SET t_documento = t_documento - 'calibracion'"
+                    + " WHERE k_id_reporte_servicio = ?", reporte.getId());
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            assertThat(recuperado.getDocumento().calibracion()).isNull();
+            assertThat(recuperado.getDocumento().orden()).isEqualTo(UnDocumento.CUALQUIERA.orden());
+        }
     }
 }

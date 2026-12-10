@@ -19,6 +19,7 @@ import com.malphasos.malphasos.person.application.ports.input.PersonSignatureSer
 import com.malphasos.malphasos.report.application.model.ReportCatalog;
 import com.malphasos.malphasos.report.domain.serviceReport.ReportDocument;
 import com.malphasos.malphasos.report.domain.serviceReport.ReportStep;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import com.malphasos.malphasos.report.domain.serviceReport.UsedReferenceStandard;
 import com.malphasos.malphasos.report.domain.serviceReport.VerificationStandard;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
@@ -61,6 +62,8 @@ public class ReportDocumentComposer {
     private final PersonSignatureServicePort personSignatureServicePort;
     private final ProtocolServicePort protocolServicePort;
     private final ReferenceStandardServicePort referenceStandardServicePort;
+    private final com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemplateServicePort calibrationTemplateServicePort;
+    private final com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSnapshots calibrationSnapshots;
 
     /** Los pasos van por la prioridad de su protocolo; los que el tipo ya no tiene, al final y por nombre. */
     static final Comparator<ReportDocument.Paso> ORDEN_DE_LOS_PASOS = Comparator
@@ -114,7 +117,8 @@ public class ReportDocumentComposer {
                         : personCommunicationPort.findById(orden.getIdIngeniero()).nombreCompleto(),
                 firma == null ? null : firma.huella(),
                 catalogo.pasos(),
-                catalogo.patrones()),
+                catalogo.patrones(),
+                catalogo.calibracion()),
                 logo, firma);
     }
 
@@ -143,7 +147,18 @@ public class ReportDocumentComposer {
                         .sorted(ORDEN_DE_LOS_PATRONES)
                         .map(usado -> new ReportDocument.Patron(usado.idVerificacion(),
                                 ficha(referenceStandardServicePort.findById(usado.idEquipoPatron()))))
-                        .toList());
+                        .toList(),
+                calibracionDe(reporte, tipo));
+    }
+
+    /**
+     * La plantilla de calibración de hoy, si el reporte tiene su sección de calibración (lote 2, 2026-12-10). Un
+     * reporte que todavía no la tiene no la lleva: es el de siempre, y no se consulta nada por él.
+     */
+    private CalibrationSnapshot calibracionDe(ServiceReport reporte, EquipmentType tipo) {
+        return reporte.esDeCalibracion()
+                ? calibrationSnapshots.of(calibrationTemplateServicePort.templateOf(tipo.getId()))
+                : null;
     }
 
     private ReportDocument.Paso paso(ReportStep paso, AssignedProtocolDetail asignado) {

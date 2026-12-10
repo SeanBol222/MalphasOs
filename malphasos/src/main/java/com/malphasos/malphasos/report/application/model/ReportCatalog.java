@@ -2,6 +2,7 @@ package com.malphasos.malphasos.report.application.model;
 
 import com.malphasos.malphasos.report.domain.serviceReport.ReportDocument;
 import com.malphasos.malphasos.report.domain.serviceReport.UsedReferenceStandard;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,12 +16,23 @@ import java.util.UUID;
  * borrador se compone en vivo del catálogo, y de uno cerrado sale de su documento. Quien lo lee —el API y
  * el informe— no tiene que saber de cuál de los dos salió.
  *
+ * @param calibracion la plantilla de calibración, si el reporte es de calibración: la de hoy en un borrador y la
+ *     congelada en un cerrado; nula si no
  * @param pasos en su orden: la prioridad del protocolo en el tipo, y los que el tipo ya no tiene, al final
  */
 public record ReportCatalog(
         List<ReportDocument.Paso> pasos,
         List<ReportDocument.Verificacion> verificaciones,
-        List<ReportDocument.Patron> patrones) {
+        List<ReportDocument.Patron> patrones,
+        CalibrationSnapshot calibracion) {
+
+    /** Sin calibración, que es la de casi todos. */
+    public ReportCatalog(
+            List<ReportDocument.Paso> pasos,
+            List<ReportDocument.Verificacion> verificaciones,
+            List<ReportDocument.Patron> patrones) {
+        this(pasos, verificaciones, patrones, null);
+    }
 
     public ReportCatalog {
         pasos = List.copyOf(pasos);
@@ -30,7 +42,8 @@ public record ReportCatalog(
 
     /** El de un reporte cerrado: el que se congeló con él. */
     public static ReportCatalog of(ReportDocument documento) {
-        return new ReportCatalog(documento.pasos(), documento.verificaciones(), documento.patrones());
+        return new ReportCatalog(documento.pasos(), documento.verificaciones(), documento.patrones(),
+                documento.calibracion());
     }
 
     public Optional<ReportDocument.Paso> paso(UUID idProtocolo) {

@@ -63,6 +63,15 @@ import com.malphasos.malphasos.report.domain.serviceReport.ReportState;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 import com.malphasos.malphasos.report.domain.serviceReport.VerificationReading;
+import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSnapshots;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluation;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluator;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
+import com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemplateServicePort;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
+import com.malphasos.malphasos.workorder.domain.workOrder.ServiceType;
+import java.time.LocalDate;
 import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPort;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderApprovalServicePort;
@@ -134,6 +143,8 @@ public class ServiceReportService implements ServiceReportServicePort {
     private final EquipmentTypeServicePort equipmentTypeServicePort;
     private final ProtocolServicePort protocolServicePort;
     private final ReferenceStandardServicePort referenceStandardServicePort;
+    private final CalibrationTemplateServicePort calibrationTemplateServicePort;
+    private final CalibrationSnapshots calibrationSnapshots;
     private final VerificationStandardsServicePort verificationStandardsServicePort;
     private final EventDispatcherPort eventDispatcherPort;
     private final ReportDocumentComposer reportDocumentComposer;
@@ -595,8 +606,14 @@ public class ServiceReportService implements ServiceReportServicePort {
     public ServiceReport finish(FinishServiceReportCommand command) {
         ServiceReport reporte = paraEscribir(command.id());
 
-        requireCompleteVerification(reporte);
-        requireStandardsForReadings(reporte);
+        // Una calibracion se cierra por sus propias reglas: sus lecturas son las de la plantilla, no las de las
+        // verificaciones del tipo, que aunque el tipo se verifique el reporte no lleva.
+        if (esDeCalibracion(reporte)) {
+            requireCompleteCalibration(reporte);
+        } else {
+            requireCompleteVerification(reporte);
+            requireStandardsForReadings(reporte);
+        }
 
         // Un correctivo exigia ademas la falla y el diagnostico desde el 2026-10-14; desde el 2026-10-27
         // no, pedido por el usuario, y el cierre es el mismo para los dos tipos de servicio.
@@ -1025,6 +1042,61 @@ public class ServiceReportService implements ServiceReportServicePort {
                             + tipo.getNombre() + " declara");
                 }
             }
+        }
+    }
+
+    /**
+     * Si el reporte se cierra como una calibración (lote 2, 2026-12-10): ya tiene su sección, o su orden es de
+     * calibración, el tipo de su equipo tiene plantilla y no tiene lecturas de verificación. Es la misma regla con
+     * que {@code CalibrationReportService} decide si admite una calibración, y por eso la segunda mitad cuenta:
+     * un reporte de una orden de calibración sin nada registrado <b>no se cierra como si no hubiera nada que
+     * calibrar</b>.
+     */
+    private boolean esDeCalibracion(ServiceReport reporte) {
+        if (reporte.esDeCalibracion()) {
+            return true;
+        }
+
+        WorkOrder orden = workOrderServicePort.findById(reporte.getIdOrdenTrabajo(), ReadScope.unrestricted());
+
+        return orden.getTipoServicio() == ServiceType.CALIBRACION
+                && reporte.lecturasActivas().isEmpty()
+                && reporte.patronesActivos().isEmpty()
+                && calibrationTemplateServicePort.templateOf(tipoDelEquipo(reporte.getIdEquipoCliente()).getId())
+                        .declarada();
+    }
+
+    /**
+     * Una calibración se cierra completa o fuera de servicio.
+     *
+     * <p>Completa es: las cuatro condiciones ambientales, y por cada parámetro de la plantilla de hoy su
+     * resolución, al menos un patrón y todas las lecturas de todos sus puntos, al día con la plantilla. Y {@code
+     * FUERA_DE_SERVICIO} exime de las lecturas, como en una verificación: a un equipo que no enciende no se le
+     * puede tomar una lectura. Lo que se calcula con lo que sí hay no cambia.
+     *
+     * <p><b>Un solo punto fuera del EMP impide el resultado {@code OPERATIVO}</b> (D7): con restricciones o fuera de
+     * servicio sí, pero no operativo sin más. Se comprueba aquí y no al llenar el reporte, porque las lecturas
+     * llegan después del resultado y una corrección puede devolver el punto a su EMP.
+     */
+    private void requireCompleteCalibration(ServiceReport reporte) {
+        CalibrationTemplate plantilla =
+                calibrationTemplateServicePort.templateOf(tipoDelEquipo(reporte.getIdEquipoCliente()).getId());
+        if (!plantilla.declarada()) {
+            throw new IllegalStateException("No se puede cerrar la calibracion: el tipo de equipo ya no tiene plantilla"
+                    + " de calibracion");
+        }
+
+        CalibrationEvaluation lectura = CalibrationEvaluator.evaluate(calibrationSnapshots.of(plantilla),
+                reporte.getCalibracion() == null ? CalibrationRecord.empty() : reporte.getCalibracion(), java.util.Map.of(),
+                LocalDate.now());
+
+        if (reporte.getResultado() != ServiceResult.FUERA_DE_SERVICIO && !lectura.completo()) {
+            throw new IllegalStateException("No se puede cerrar la calibracion: falta " + String.join("; ",
+                    lectura.faltantes()));
+        }
+        if (reporte.getResultado() == ServiceResult.OPERATIVO && lectura.hayNoConforme()) {
+            throw new IllegalStateException("No se puede cerrar como operativo un equipo con un punto fuera del error"
+                    + " maximo permitido: el resultado es con restricciones o fuera de servicio");
         }
     }
 

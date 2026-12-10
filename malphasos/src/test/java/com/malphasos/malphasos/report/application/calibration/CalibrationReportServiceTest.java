@@ -684,6 +684,33 @@ class CalibrationReportServiceTest {
         }
 
         @Test
+        @DisplayName("uno cerrado se lee de la plantilla que congelo su documento, no de la de hoy")
+        void cerradoDelDocumento() {
+            var congelada = fotografiador.of(plantilla);
+            // La plantilla de hoy es otra: si la vista la consultara, diria otra cosa.
+            conPlantilla(UnaPlantilla.soloExactitud());
+            com.malphasos.malphasos.report.domain.serviceReport.ReportDocument base =
+                    com.malphasos.malphasos.report.UnDocumento.CUALQUIERA;
+            com.malphasos.malphasos.report.domain.serviceReport.ReportDocument documento =
+                    new com.malphasos.malphasos.report.domain.serviceReport.ReportDocument(base.version(), base.orden(),
+                            base.cliente(), base.equipo(), base.verificaciones(), base.empresa(), base.ingeniero(),
+                            base.huellaFirmaIngeniero(), base.pasos(), base.patrones(), congelada);
+            ServiceReport cerrado = ServiceReport.rehydrate(UUID.randomUUID(), ORDEN, EQUIPO, ReportState.FINALIZADO,
+                    null, null, "Hecho", null, null, null, List.of(), null, null, List.of(), null, null,
+                    LocalDateTime.of(2026, 12, 1, 8, 0), List.of(), List.of(), true, documento, false, null, null,
+                    new CalibrationRecord(AmbientConditions.empty(), List.of()));
+            when(serviceReportServicePort.findById(cerrado.getId(), ReadScope.unrestricted())).thenReturn(cerrado);
+
+            CalibrationView vista = service.view(cerrado.getId(), ReadScope.unrestricted());
+
+            assertThat(vista.congelado()).isTrue();
+            assertThat(vista.estado()).isEqualTo(ReportState.FINALIZADO);
+            assertThat(vista.evaluacion().puntosTotales()).isEqualTo(5);
+            verify(calibrationTemplateServicePort, never()).templateOf(any());
+            verify(serviceReportPersistencePort, never()).findByEquipment(any());
+        }
+
+        @Test
         @DisplayName("un reporte que no existe o queda fuera del alcance lo dice el servicio de reportes")
         void fueraDelAlcance() {
             UUID id = UUID.randomUUID();
