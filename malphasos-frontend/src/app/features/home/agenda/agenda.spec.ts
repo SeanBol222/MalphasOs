@@ -166,6 +166,21 @@ describe('Agenda del inicio', () => {
       expect(panel.querySelector('a')!.getAttribute('href')).toBe('/ordenes/o1');
     });
 
+    it('un correctivo no enseña periodicidad: no la tiene (V69)', async () => {
+      fixture.detectChanges();
+      await responder(SEMANA, [
+        { ...orden({ fechaMantenimiento: '2026-10-08', tipoServicio: 'CORRECTIVO' }), periodicidad: undefined },
+      ]);
+
+      celda('2026-10-08').querySelector('button')!.click();
+      await asentar(fixture);
+
+      const panel = raiz().querySelector('aside')!;
+
+      expect(panel.textContent).toContain('Correctivo');
+      expect(panel.textContent).not.toContain('Periodicidad');
+    });
+
     it('sin órdenes en el periodo lo dice, en vez de un panel vacío', async () => {
       fixture.detectChanges();
       await responder(SEMANA, []);

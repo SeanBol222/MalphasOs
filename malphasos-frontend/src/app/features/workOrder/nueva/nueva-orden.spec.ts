@@ -223,6 +223,57 @@ describe('Programar una orden de trabajo', () => {
     await asentar(fixture);
   });
 
+  describe('Un correctivo no lleva periodicidad (V69, 2026-12-09)', () => {
+    it('al elegir correctivo, la periodicidad y el próximo desaparecen, y se dice por qué', async () => {
+      await abrir();
+      await elegirClienteYSede();
+      escribir('fechaMantenimiento', '2026-11-20');
+      expect(raiz().querySelector('#periodicidad')).not.toBeNull();
+      expect(raiz().querySelector('[data-proximo]')).not.toBeNull();
+
+      escribir('tipoServicio', 'CORRECTIVO');
+
+      expect(raiz().querySelector('#periodicidad')).toBeNull();
+      expect(raiz().querySelector('[data-proximo]')).toBeNull();
+      expect(raiz().querySelector('[data-sin-periodicidad]')?.textContent).toContain(
+        'Un correctivo no se repite',
+      );
+    });
+
+    it('un correctivo viaja sin periodicidad', async () => {
+      await abrir();
+      await elegirClienteYSede();
+      escribir('fechaMantenimiento', '2026-11-20');
+      escribir('tipoServicio', 'CORRECTIVO');
+      await enviar();
+
+      const alta = http.expectOne({ method: 'POST', url: URL_ORDENES });
+      expect(alta.request.body).not.toHaveProperty('periodicidad');
+      expect(alta.request.body.tipoServicio).toBe('CORRECTIVO');
+      alta.flush({ id: ID_ORDEN });
+      await asentar(fixture);
+      http.match(() => true).forEach((p) => p.flush([]));
+      await asentar(fixture);
+    });
+
+    it('cambiado a otro tipo, la periodicidad reaparece y viaja', async () => {
+      await abrir();
+      await elegirClienteYSede();
+      escribir('fechaMantenimiento', '2026-11-20');
+      escribir('tipoServicio', 'CORRECTIVO');
+      escribir('tipoServicio', 'CALIBRACION');
+      escribir('periodicidad', 'ANUAL');
+      await enviar();
+
+      const alta = http.expectOne({ method: 'POST', url: URL_ORDENES });
+      expect(alta.request.body.periodicidad).toBe('ANUAL');
+      alta.flush({ id: ID_ORDEN });
+      await asentar(fixture);
+      http.match(() => true).forEach((p) => p.flush([]));
+      await asentar(fixture);
+    });
+  });
+
   it('cambiar de cliente borra la sede: sería la sede de otro', async () => {
     // Se intentó primero con (change) en el campo del cliente, que es un buscador y no lo emite: el
     // manejador no se llamaba nunca y quedaba puesta la sede del cliente anterior.

@@ -159,24 +159,31 @@
         }
       </select>
     </div>
-    <div>
-      <label class="block font-semibold" for="periodicidad">
-        Periodicidad <span class="text-accent-700" aria-hidden="true">*</span>
-      </label>
-      <select
-        id="periodicidad"
-        class="campo mt-1 min-h-tactil w-full"
-        formControlName="periodicidad"
-        aria-required="true"
-      >
-        @for (opcion of periodicidades; track opcion) {
-          <option [value]="opcion">{{ etiquetasDePeriodicidad[opcion] }}</option>
+    <!-- Un correctivo no se repite, y no lleva periodicidad (V69, 2026-12-09, decidido por el usuario). -->
+    @if (esCorrectivo()) {
+      <p class="self-end pb-1 text-sm text-neutral-700" data-sin-periodicidad>
+        Un correctivo no se repite: no lleva periodicidad.
+      </p>
+    } @else {
+      <div>
+        <label class="block font-semibold" for="periodicidad">
+          Periodicidad <span class="text-accent-700" aria-hidden="true">*</span>
+        </label>
+        <select
+          id="periodicidad"
+          class="campo mt-1 min-h-tactil w-full"
+          formControlName="periodicidad"
+          aria-required="true"
+        >
+          @for (opcion of periodicidades; track opcion) {
+            <option [value]="opcion">{{ etiquetasDePeriodicidad[opcion] }}</option>
+          }
+        </select>
+        @if (proximo()) {
+          <p class="mt-1 text-sm text-neutral-700" data-proximo>Próximo: {{ proximo() }}.</p>
         }
-      </select>
-      @if (proximo()) {
-        <p class="mt-1 text-sm text-neutral-700" data-proximo>Próximo: {{ proximo() }}.</p>
-      }
-    </div>
+      </div>
+    }
   </div>
 
   @if (esCorrectivo()) {
