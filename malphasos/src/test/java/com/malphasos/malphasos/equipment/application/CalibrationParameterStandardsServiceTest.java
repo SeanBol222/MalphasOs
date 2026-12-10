@@ -156,6 +156,20 @@ class CalibrationParameterStandardsServiceTest {
     }
 
     @Test
+    @DisplayName("asignar lo que ya había no guarda ni publica nada")
+    void sinCambios() {
+        ReferenceStandard pesas = patron(true);
+        when(referencePort.findById(pesas.getId())).thenReturn(Optional.of(pesas));
+        when(standardsPort.findByParameter(idParametro))
+                .thenReturn(CalibrationParameterStandards.rehydrate(idParametro, List.of(pesas.getId())));
+
+        service.assign(asignar(idParametro, pesas.getId()));
+
+        verify(standardsPort, never()).save(any());
+        verify(dispatcher, never()).dispatchAll(any());
+    }
+
+    @Test
     @DisplayName("la lectura pide una entrada por parámetro vigente de la plantilla")
     void lectura() {
         when(standardsPort.findByParameters(List.of(idParametro)))

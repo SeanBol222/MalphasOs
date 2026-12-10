@@ -65,6 +65,10 @@ public class CalibrationParameterStandardsService implements CalibrationParamete
         exigirPatronesVigentes(command.patrones(), patrones);
         patrones.assign(command.patrones());
 
+        if (!patrones.hasPendingEvents()) {
+            return patrones;
+        }
+
         CalibrationParameterStandards guardados = standardsPersistencePort.save(patrones);
         eventDispatcherPort.dispatchAll(patrones.pullEvents());
 
