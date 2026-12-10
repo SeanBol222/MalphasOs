@@ -81,7 +81,7 @@ class VerificationStandardsServiceTest {
 
     private ReferenceStandard patron(boolean activo) {
         return ReferenceStandard.rehydrate(UUID.randomUUID(), "Simulador", null, "S-" + System.nanoTime(), "C-1",
-                LocalDate.of(2027, 1, 1), ReferenceStandardSheet.VACIA, activo);
+                LocalDate.of(2027, 1, 1), ReferenceStandardSheet.VACIA, activo, List.of());
     }
 
     private AssignVerificationStandardsCommand asignar(UUID verificacion, UUID... patrones) {

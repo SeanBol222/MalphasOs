@@ -69,7 +69,7 @@ class WorkOrderStandardsServiceTest {
 
     private static ReferenceStandard unPatron(boolean activo) {
         return ReferenceStandard.rehydrate(UUID.randomUUID(), "Simulador", null, "S-1", "CAL-1",
-                LocalDate.now().plusYears(1), ReferenceStandardSheet.VACIA, activo);
+                LocalDate.now().plusYears(1), ReferenceStandardSheet.VACIA, activo, List.of());
     }
 
     /** Una orden con un equipo del tipo, que hoy lleva estos patrones para él. */

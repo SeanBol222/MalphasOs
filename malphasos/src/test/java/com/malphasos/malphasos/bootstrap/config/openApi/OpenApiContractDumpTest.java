@@ -94,7 +94,7 @@ class OpenApiContractDumpTest {
         Path directorio = Path.of("").toAbsolutePath();
 
         while (directorio != null) {
-            if (Files.isDirectory(directorio.resolve(".git"))) {
+            if (Files.exists(directorio.resolve(".git"))) {
                 return directorio;
             }
             directorio = directorio.getParent();

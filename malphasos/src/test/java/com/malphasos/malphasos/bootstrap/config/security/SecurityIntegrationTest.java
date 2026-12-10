@@ -554,7 +554,9 @@ class SecurityIntegrationTest {
             // El PATCH de la asignacion no esta, y no por olvido: lleva cuerpo, y sin el Spring responde
             // 400 al validarlo ANTES de evaluar @PreAuthorize, asi que aqui no se veria el 403. Es la
             // razon de que ninguna escritura con cuerpo este en esta lista.
-            "GET, /v1/api/equipment-types/" + ID + "/protocols"
+            "GET, /v1/api/equipment-types/" + ID + "/protocols",
+            "GET, /v1/api/equipment-types/" + ID + "/calibration-template",
+            "GET, /v1/api/equipment-types/" + ID + "/calibration-template/reference-standards"
         })
         @DisplayName("responde 403 a un rol que no otorga nada")
         void laRutaExisteYPide(String verbo, String ruta) throws Exception {
@@ -671,6 +673,156 @@ class SecurityIntegrationTest {
         @DisplayName("un DELETE con solo la autoridad de lectura de su propio recurso responde 403")
         void elDeleteConSoloLecturaResponde403(String ruta, String autoridadDeLectura) throws Exception {
             prohibido(delete(ruta).with(conRoles(autoridadDeLectura)));
+        }
+    }
+
+    /**
+     * La plantilla de calibración de un tipo (V70): leerla es de lectura y declararla, de escritura. El PATCH
+     * lleva cuerpo, y por eso no cabe en la lista de rutas de arriba: aquí se manda uno válido, porque la
+     * validación del cuerpo se resuelve antes que {@code @PreAuthorize} y uno vacío taparía el 403.
+     */
+    @Nested
+    @DisplayName("la plantilla de calibracion de un tipo")
+    class PlantillaDeCalibracion {
+
+        private static final String RUTA = "/v1/api/equipment-types/" + ID + "/calibration-template";
+        private static final String RETIRAR = "{\"parametros\": []}";
+
+        @Test
+        @DisplayName("equipment.read la lee pero no la declara")
+        void lecturaNoEscribe() throws Exception {
+            autorizado(get(RUTA).with(conRoles("equipment.read")));
+            prohibido(patch(RUTA).with(conRoles("equipment.read")).contentType(MediaType.APPLICATION_JSON)
+                    .content(RETIRAR));
+        }
+
+        @Test
+        @DisplayName("equipment.write la declara pero no la lee")
+        void escrituraNoLee() throws Exception {
+            autorizado(patch(RUTA).with(conRoles("equipment.write")).contentType(MediaType.APPLICATION_JSON)
+                    .content(RETIRAR));
+            prohibido(get(RUTA).with(conRoles("equipment.write")));
+        }
+
+        @Test
+        @DisplayName("los patrones de un parametro: equipment.write los asigna y equipment.read no")
+        void patronesPorParametro() throws Exception {
+            String ruta = "/v1/api/equipment-types/" + ID + "/calibration-parameters/" + ID + "/reference-standards";
+            String vacia = "{\"patrones\": []}";
+
+            autorizado(patch(ruta).with(conRoles("equipment.write")).contentType(MediaType.APPLICATION_JSON)
+                    .content(vacia));
+            prohibido(patch(ruta).with(conRoles("equipment.read")).contentType(MediaType.APPLICATION_JSON)
+                    .content(vacia));
+            autorizado(get(RUTA + "/reference-standards").with(conRoles("equipment.read")));
+            prohibido(get(RUTA + "/reference-standards").with(conRoles("equipment.write")));
+        }
+
+        @Test
+        @DisplayName("la autoridad de otro modulo no abre ni una ni otra")
+        void otroModulo() throws Exception {
+            prohibido(get(RUTA).with(conRoles("client.read")));
+            prohibido(patch(RUTA).with(conRoles("client.write")).contentType(MediaType.APPLICATION_JSON)
+                    .content(RETIRAR));
+        }
+    }
+
+    /** Las incertidumbres del certificado de un patrón (V70): declararlas es escribir en el catálogo de equipos. */
+    @Nested
+    @DisplayName("las incertidumbres de un equipo patron")
+    class IncertidumbresDelPatron {
+
+        private static final String RUTA = "/v1/api/reference-standards/" + ID + "/uncertainties";
+        private static final String VACIAS = "{\"incertidumbres\": []}";
+
+        @Test
+        @DisplayName("equipment.write las declara")
+        void escribe() throws Exception {
+            autorizado(patch(RUTA).with(conRoles("equipment.write")).contentType(MediaType.APPLICATION_JSON)
+                    .content(VACIAS));
+        }
+
+        @Test
+        @DisplayName("equipment.read no las declara, ni la autoridad de otro modulo")
+        void lecturaNoEscribe() throws Exception {
+            prohibido(patch(RUTA).with(conRoles("equipment.read")).contentType(MediaType.APPLICATION_JSON)
+                    .content(VACIAS));
+            prohibido(patch(RUTA).with(conRoles("client.write")).contentType(MediaType.APPLICATION_JSON)
+                    .content(VACIAS));
+        }
+    }
+
+    /**
+     * Las cinco rutas nuevas de la plantilla de calibración (V70), con los roles tal como el realm los
+     * asigna a cada grupo y no con la autoridad suelta: lo que se prueba aquí es quién entra de verdad.
+     * Leer es de lectura —también la cuenta de un cliente— y declarar es de escritura.
+     */
+    @Nested
+    @DisplayName("las rutas de calibracion segun el grupo del realm")
+    class CalibracionPorGrupo {
+
+        private static final String TIPO = "/v1/api/equipment-types/" + ID;
+        private static final String PLANTILLA = TIPO + "/calibration-template";
+        private static final String PATRONES = PLANTILLA + "/reference-standards";
+        private static final String PARAMETRO = TIPO + "/calibration-parameters/" + ID + "/reference-standards";
+        private static final String INCERTIDUMBRES = "/v1/api/reference-standards/" + ID + "/uncertainties";
+
+        private List<RequestBuilder> lecturas(RequestPostProcessor quien) {
+            return List.of(get(PLANTILLA).with(quien), get(PATRONES).with(quien));
+        }
+
+        private List<RequestBuilder> escrituras(RequestPostProcessor quien) {
+            return List.of(
+                    patch(PLANTILLA).with(quien).contentType(MediaType.APPLICATION_JSON).content("{\"parametros\": []}"),
+                    patch(PARAMETRO).with(quien).contentType(MediaType.APPLICATION_JSON).content("{\"patrones\": []}"),
+                    patch(INCERTIDUMBRES).with(quien).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"incertidumbres\": []}"));
+        }
+
+        @ParameterizedTest(name = "{0} lee y escribe las cinco")
+        @ValueSource(strings = {"admins", "engineers"})
+        @DisplayName("administradores e ingenieros leen y declaran")
+        void quienAdministraElCatalogo(String grupo) throws Exception {
+            for (RequestBuilder peticion : lecturas(comoElGrupo(grupo))) {
+                autorizado(peticion);
+            }
+            for (RequestBuilder peticion : escrituras(comoElGrupo(grupo))) {
+                autorizado(peticion);
+            }
+        }
+
+        @Test
+        @DisplayName("la cuenta de un cliente lee las dos lecturas y no declara ninguna")
+        void clienteSoloLee() throws Exception {
+            for (RequestBuilder peticion : lecturas(comoElGrupo("clients"))) {
+                autorizado(peticion);
+            }
+            for (RequestBuilder peticion : escrituras(comoElGrupo("clients"))) {
+                prohibido(peticion);
+            }
+        }
+
+        @Test
+        @DisplayName("el super usuario entra en las cinco")
+        void superUsuario() throws Exception {
+            for (RequestBuilder peticion : lecturas(conRoles(ApiAuthority.SUPER_ADMIN_FULL))) {
+                autorizado(peticion);
+            }
+            for (RequestBuilder peticion : escrituras(conRoles(ApiAuthority.SUPER_ADMIN_FULL))) {
+                autorizado(peticion);
+            }
+        }
+
+        @Test
+        @DisplayName("sin token ninguna de las cinco entra")
+        void sinToken() throws Exception {
+            for (RequestBuilder peticion : List.of(
+                    get(PLANTILLA), get(PATRONES),
+                    patch(PLANTILLA).contentType(MediaType.APPLICATION_JSON).content("{\"parametros\": []}"),
+                    patch(PARAMETRO).contentType(MediaType.APPLICATION_JSON).content("{\"patrones\": []}"),
+                    patch(INCERTIDUMBRES).contentType(MediaType.APPLICATION_JSON).content("{\"incertidumbres\": []}"))) {
+                mockMvc.perform(peticion).andExpect(status().isUnauthorized());
+            }
         }
     }
 

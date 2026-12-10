@@ -72,7 +72,7 @@ export interface paths {
             cookie?: never;
         };
         /** Listar todas las unidades */
-        get: operations["getAll_10"];
+        get: operations["getAll_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -398,6 +398,70 @@ export interface paths {
          * @description Los campos ausentes conservan su valor. Las verificaciones tienen ruta propia.
          */
         patch: operations["update_3"];
+        trace?: never;
+    };
+    "/v1/api/equipment-types/{id}/calibration-parameters/{idParametro}/reference-standards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Fijar los patrones de un parametro de calibracion
+         * @description La lista entera. Vacia, los quita todos. Un patron retirado no se anade, pero el que ya estaba puede quedarse.
+         */
+        patch: operations["assign_2"];
+        trace?: never;
+    };
+    "/v1/api/equipment-types/{id}/calibration-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener la plantilla de calibracion de un tipo de equipo
+         * @description Responde 200 con una plantilla vacia, sin metodo ni parametros, si el tipo no se calibra.
+         */
+        get: operations["get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Declarar la plantilla de calibracion de un tipo de equipo
+         * @description La plantilla entera: lo que se envia es lo que queda. Un parametro enviado con su identificador se conserva; una prueba, mientras sea de la misma forma; un punto, solo si es identico a uno de antes. Una lista de parametros vacia la retira.
+         */
+        patch: operations["declare"];
+        trace?: never;
+    };
+    "/v1/api/equipment-types/{id}/calibration-template/reference-standards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los patrones de cada parametro de calibracion de un tipo de equipo
+         * @description Una entrada por parametro vigente, en su orden, aunque no tenga ningun patron.
+         */
+        get: operations["getAll_10"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/api/equipment-types/{id}/protocols": {
@@ -850,6 +914,26 @@ export interface paths {
         patch: operations["update"];
         trace?: never;
     };
+    "/v1/api/reference-standards/{id}/uncertainties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Declarar las incertidumbres de su certificado
+         * @description La lista entera, una por unidad: lo que se envia es lo que queda, y vacia las quita todas. Cambiar el numero del certificado, con PATCH del patron, las borra.
+         */
+        patch: operations["declareUncertainties"];
+        trace?: never;
+    };
     "/v1/api/service-areas/{idAreaServicio}/equipments": {
         parameters: {
             query?: never;
@@ -875,6 +959,9 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AssignCalibrationParameterStandardsRequest: {
+            patrones: string[];
+        };
         AssignProtocolsItem: {
             /** Format: uuid */
             idProtocolo: string;
@@ -908,6 +995,87 @@ export interface components {
             /** Format: uuid */
             id?: string;
             nombre?: string;
+        };
+        CalibrationParameterRequest: {
+            /**
+             * Format: uuid
+             * @description El de un parámetro que la plantilla ya tiene, para conservarlo; sin él, nace uno nuevo
+             */
+            id?: string;
+            /** Format: uuid */
+            idUnidad?: string;
+            nombre?: string;
+            pruebas: components["schemas"]["CalibrationTestRequest"][];
+            /** @description Si la resolución entra dos veces en el presupuesto, como en una báscula. Falso si no va */
+            resolucionEnCero?: boolean;
+        };
+        CalibrationParameterResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            idUnidad?: string;
+            nombre?: string;
+            /** Format: int32 */
+            orden?: number;
+            /** @description Exactitud, posiciones, repetibilidad: el orden en que se imprimen */
+            pruebas?: components["schemas"]["CalibrationTestResponse"][];
+            resolucionEnCero?: boolean;
+        };
+        CalibrationParameterStandardsResponse: {
+            /** Format: uuid */
+            idParametro?: string;
+            /** @description Vigentes y retirados; vacía si no tiene ninguno */
+            patrones?: string[];
+        };
+        CalibrationPointRequest: {
+            /** @description Error máximo permitido, absoluto y en la unidad del parámetro */
+            emp?: number;
+            /** @description Si el EMP lo calculó el editor por interpolación. Falso si no va */
+            empInterpolado?: boolean;
+            /** @description El nombre de la posición; solo en la prueba de posiciones */
+            posicion?: string;
+            /** @description El valor nominal; en la prueba de posiciones no va */
+            valor?: number;
+        };
+        CalibrationPointResponse: {
+            emp?: number;
+            empInterpolado?: boolean;
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            orden?: number;
+            posicion?: string;
+            valor?: number;
+        };
+        CalibrationTemplateResponse: {
+            /** Format: uuid */
+            idTipoEquipo?: string;
+            /** @description Nulo mientras la plantilla no tiene parámetros */
+            metodo?: string;
+            /** @description En el orden en que se imprimen; vacía si el tipo no se calibra */
+            parametros?: components["schemas"]["CalibrationParameterResponse"][];
+        };
+        CalibrationTestRequest: {
+            /** @description Solo en posiciones: la única carga, mayor que cero */
+            carga?: number;
+            /** @enum {string} */
+            forma?: "EXACTITUD" | "POSICIONES" | "REPETIBILIDAD";
+            puntos: components["schemas"]["CalibrationPointRequest"][];
+            /**
+             * Format: int32
+             * @description Lecturas por punto: 1 en exactitud y posiciones, de 2 a 30 en repetibilidad
+             */
+            repeticiones?: number;
+        };
+        CalibrationTestResponse: {
+            carga?: number;
+            /** @enum {string} */
+            forma?: "EXACTITUD" | "POSICIONES" | "REPETIBILIDAD";
+            /** Format: uuid */
+            id?: string;
+            puntos?: components["schemas"]["CalibrationPointResponse"][];
+            /** Format: int32 */
+            repeticiones?: number;
         };
         /** @description Cuantas piezas vigentes tiene el catalogo, para sus pestanas */
         CatalogCountsResponse: {
@@ -1061,6 +1229,14 @@ export interface components {
              * @description Reportes de servicio, en cualquier estado
              */
             reportes?: number;
+        };
+        DeclareCalibrationTemplateRequest: {
+            /** @description Lo que imprime la portada. Obligatorio si hay parámetros; con la lista vacía se ignora */
+            metodo?: string;
+            parametros: components["schemas"]["CalibrationParameterRequest"][];
+        };
+        DeclareStandardUncertaintiesRequest: {
+            incertidumbres: components["schemas"]["StandardUncertaintyRequest"][];
         };
         DeclareVerificationsRequest: {
             /** @description Una lista vacia o ausente significa que el tipo deja de verificarse */
@@ -1646,6 +1822,8 @@ export interface components {
             fechaCalibracion?: string;
             /** Format: uuid */
             id?: string;
+            /** @description Lo que declara el certificado vigente, una por unidad (V70); vacía si no declara ninguna */
+            incertidumbres?: components["schemas"]["StandardUncertaintyResponse"][];
             marca?: string;
             modelo?: string;
             nombre?: string;
@@ -1654,6 +1832,20 @@ export interface components {
             serie?: string;
             /** Format: date */
             vencimientoCertificado?: string;
+        };
+        StandardUncertaintyRequest: {
+            /** @description El factor de cobertura k del certificado, desde 1. Si no va, 2, que es lo usual */
+            factorCobertura?: number;
+            /** Format: uuid */
+            idUnidad: string;
+            /** @description La U expandida del certificado, mayor que cero, en la unidad que se declara */
+            incertidumbre: number;
+        };
+        StandardUncertaintyResponse: {
+            factorCobertura?: number;
+            /** Format: uuid */
+            idUnidad?: string;
+            incertidumbre?: number;
         };
         TechnicalSheetRequest: {
             /**
@@ -2189,7 +2381,7 @@ export interface operations {
             };
         };
     };
-    getAll_10: {
+    getAll_11: {
         parameters: {
             query?: never;
             header?: never;
@@ -3702,6 +3894,283 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["EquipmentTypeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+        };
+    };
+    assign_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                idParametro: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignCalibrationParameterStandardsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CalibrationParameterStandardsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+        };
+    };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CalibrationTemplateResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+        };
+    };
+    declare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclareCalibrationTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CalibrationTemplateResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+        };
+    };
+    getAll_10: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CalibrationParameterStandardsResponse"][];
                 };
             };
             /** @description Bad Request */
@@ -6105,6 +6574,77 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ReferenceStandardRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReferenceStandardResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+        };
+    };
+    declareUncertainties: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclareStandardUncertaintiesRequest"];
             };
         };
         responses: {

@@ -18,6 +18,7 @@ import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStand
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandardSheet;
 import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPort;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -44,7 +45,7 @@ class ReferenceStandardServiceTest {
 
     private static ReferenceStandard vigente(String serie) {
         return ReferenceStandard.rehydrate(
-                UUID.randomUUID(), "Termómetro patrón", null, serie, "C", VENCE, SIN_FICHA, true);
+                UUID.randomUUID(), "Termómetro patrón", null, serie, "C", VENCE, SIN_FICHA, true, List.of());
     }
 
     @Test
@@ -112,7 +113,7 @@ class ReferenceStandardServiceTest {
     @DisplayName("con el código interno de otro vigente no se registra, y dice de cuál")
     void codigoOcupado() {
         ReferenceStandard otro = ReferenceStandard.rehydrate(
-                UUID.randomUUID(), "Termómetro patrón", null, "SN-9", "C", VENCE, conCodigo("PT-01"), true);
+                UUID.randomUUID(), "Termómetro patrón", null, "SN-9", "C", VENCE, conCodigo("PT-01"), true, List.of());
         when(persistencia.findActiveBySerie("SN-1")).thenReturn(Optional.empty());
         when(persistencia.findActiveByCodigoInterno("PT-01")).thenReturn(Optional.of(otro));
 
@@ -128,7 +129,7 @@ class ReferenceStandardServiceTest {
     @DisplayName("corregir uno sin cambiarle el código interno no choca consigo mismo")
     void corregirSinCambiarCodigo() {
         ReferenceStandard existente = ReferenceStandard.rehydrate(
-                UUID.randomUUID(), "Termómetro patrón", null, "SN-1", "C", VENCE, conCodigo("PT-01"), true);
+                UUID.randomUUID(), "Termómetro patrón", null, "SN-1", "C", VENCE, conCodigo("PT-01"), true, List.of());
         when(persistencia.findById(existente.getId())).thenReturn(Optional.of(existente));
         when(persistencia.findActiveBySerie("SN-1")).thenReturn(Optional.of(existente));
         when(persistencia.findActiveByCodigoInterno("PT-01")).thenReturn(Optional.of(existente));
@@ -145,7 +146,7 @@ class ReferenceStandardServiceTest {
     void corregirAlCodigoDeOtro() {
         ReferenceStandard existente = vigente("SN-1");
         ReferenceStandard otro = ReferenceStandard.rehydrate(
-                UUID.randomUUID(), "Barómetro patrón", null, "SN-9", "C", VENCE, conCodigo("PT-01"), true);
+                UUID.randomUUID(), "Barómetro patrón", null, "SN-9", "C", VENCE, conCodigo("PT-01"), true, List.of());
         when(persistencia.findById(existente.getId())).thenReturn(Optional.of(existente));
         when(persistencia.findActiveBySerie("SN-1")).thenReturn(Optional.of(existente));
         when(persistencia.findActiveByCodigoInterno("PT-01")).thenReturn(Optional.of(otro));

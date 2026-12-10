@@ -35,7 +35,7 @@ class WorkOrderStandardsCatalogTest {
 
     private ReferenceStandard unPatron(LocalDate vence, boolean activo) {
         ReferenceStandard patron = ReferenceStandard.rehydrate(UUID.randomUUID(), "Pesas", null, "P-1", "CAL-1",
-                vence, ReferenceStandardSheet.VACIA, activo);
+                vence, ReferenceStandardSheet.VACIA, activo, List.of());
         when(patrones.findById(patron.getId())).thenReturn(patron);
         return patron;
     }
