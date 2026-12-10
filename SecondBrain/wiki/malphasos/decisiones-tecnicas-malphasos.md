@@ -2,7 +2,7 @@
 name: decisiones-tecnicas-malphasos
 description: Registro cronológico de decisiones técnicas tomadas al construir MalphasOS, con su justificación y en qué se apartan del proyecto original
 tags: [malphasos, decisiones, adr, "describe:malphasos"]
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 # Decisiones técnicas de MalphasOS
@@ -2074,3 +2074,61 @@ y la pantalla, al elegir correctivo, quita el campo y el «Próximo: …» y dic
 - El resto ya lo toleraba: el resumen y el cronograma de la orden, el próximo servicio del informe y de la hoja
   de vida, el listado y la ficha de la orden trataban la periodicidad como opcional desde antes, porque el
   documento congelado la guarda como texto. La agenda deja de pintar la casilla vacía.
+
+## La calibración de cualquier tipo de equipo, en una sola plantilla (2026-12-10, V70)
+
+Decidido por el usuario el 2026-12-10, tras analizar siete hojas de cálculo de calibración de `raw/Calibraciones`.
+Primer lote (de cinco) construido con los subagentes del proyecto; mergeado como `153904ac`, 27 commits.
+
+- **Una solución genérica para todos los tipos, sin un módulo por tipo.** Un tipo nuevo es un dato —su
+  plantilla— y no código. El documento se llama **«Informe de calibración»**, no «certificado»: el usuario
+  lo decidió así.
+- **Conformidad por aceptación simple**: conforme si |E| ≤ EMP; la U se imprime al lado, y los puntos donde
+  |E| + U > EMP se marcan con `*`. El EMP vive en la plantilla del tipo, **por punto**.
+- **La incertidumbre se calcula como pide la GUM**: desviación estándar de la muestra s, s/√n, la U del
+  certificado del patrón entre su k, la resolución d/(2√3), todo sumado **en cuadratura**, y k = 2. **Las
+  hojas de cálculo de antes multiplicaban las incertidumbres**: es la falla que la regla corrige. Las pipetas
+  van por volumen directo, por ahora. (Skill `metrology-gum-uncertainty`.)
+- **La plantilla es un agregado propio, `CalibrationTemplate`**, con la identidad del tipo y la tabla
+  cabecera `plantilla_calibracion` con el método; no una colección de `EquipmentType`. El porqué es el de los
+  protocolos y los patrones por verificación (`V60`): cambia por motivos distintos y no necesita al tipo para
+  validarse. Una fila por tipo que alguna vez declaró una; **se calibra si tiene parámetros vigentes**.
+- **Nivel de parámetro único por nombre, no por unidad**: el monitor tiene dos bloques en lpm (la frecuencia
+  cardiaca por ECG y la del pulso por SpO2). Pruebas `EXACTITUD`, `POSICIONES` y `REPETIBILIDAD`, una de cada
+  por parámetro, y la carga va en la de posiciones. Un punto es valor **o** posición (XOR), con EMP > 0 y la
+  marca de EMP interpolado. `b_resolucion_en_cero` es un dato de la plantilla —la báscula cuenta la
+  resolución dos veces— y no una regla escrita para la masa.
+- **Con qué patrones**: `CalibrationParameterStandards`, que **espeja `V60`**: los únicos que un reporte
+  puede usar en cada parámetro.
+- **La incertidumbre del patrón vive dentro de `ReferenceStandard`** (`incertidumbre_patron`): una U por
+  (patrón, unidad), con k ≥ 1, **que se borra al cambiar el número del certificado**, porque la U es la de
+  ese certificado. MalphasOS no convierte unidades: se declara en la del parámetro donde el patrón se usa.
+- **Persistencia con JDBC y no con JPA**, en un orden fijo —retirar, apartar, insertar o actualizar—, por los
+  índices únicos parciales: un `INSERT` antes del `UPDATE` que retira chocaría (la trampa de Hibernate que ya
+  recoge [[esquema-bd-malphasos]]).
+
+**Reglas que entraron tras la revisión**: al menos una prueba por parámetro; cambiar la unidad, la carga o las
+lecturas por punto **recrea la prueba y sus puntos**; cambiar la unidad de un parámetro **borra sus patrones
+admitidos** (lo hace el servicio, por el agregado de patrones); un patrón retirado no declara incertidumbres; y
+topes de tamaño —50 parámetros, 200 puntos, 3 pruebas, 100 patrones, 50 incertidumbres—, porque sin ellos una
+petición puede pedir millones de filas.
+
+**API**: `GET` y `PATCH /equipment-types/{id}/calibration-template`;
+`GET /equipment-types/{id}/calibration-template/reference-standards`;
+`PATCH /equipment-types/{id}/calibration-parameters/{idParametro}/reference-standards`;
+`PATCH /reference-standards/{id}/uncertainties`; y `GET /reference-standards/{id}` gana `incertidumbres`. Nuevo
+código `ERR_EQUIPMENT_026`, parámetro no encontrado. Las lecturas llevan `equipment.read` y las escrituras
+`equipment.write`: es el catálogo.
+
+**Cómo se construyó**: el primer lote hecho con los siete subagentes del proyecto (arquitecto, constructor,
+y tres revisores en paralelo, con dos rondas de revisión). La revisión destapó un defecto previo:
+`OpenApiContractDumpTest` escribía los contratos en el árbol principal cuando corría desde un worktree; se
+arregló con `Files.exists`.
+
+**Medido el 2026-12-10**: la batería completa del backend, **2263** `testcase`, cero fallos, sobre la punta de
+la rama; `V70` aplicada en la base de desarrollo, Flyway en 70.
+
+**Pendiente, en cuatro lotes más**: el 2, las lecturas dentro del JSON del contenido del reporte y el cálculo
+GUM; el 3, las pantallas —el editor de la plantilla en el catálogo y la captura de lecturas, con maquetas en
+el artefacto de las maquetas, páginas «Catálogo» y «Captura»—; el 4, el PDF; el 5, sembrar los tipos. Ver
+[[hoja-de-ruta-producto]].

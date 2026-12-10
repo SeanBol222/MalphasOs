@@ -1,10 +1,10 @@
 ---
 name: esquema-bd-malphasos
-description: El esquema de MalphasOS hoy — 35 tablas, 48 foráneas, con diagrama por módulo y un guion que comprueba que las columnas existen
+description: El esquema de MalphasOS hoy — 41 tablas, 57 foráneas, con diagrama por módulo y un guion que comprueba que las columnas existen
 tags: [base-de-datos, diagrama, "describe:malphasos"]
 source: malphasos/src/main/resources/db/migration/
 estado: estable
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 # El esquema de MalphasOS, hoy
@@ -78,19 +78,19 @@ Devuelve 0 si todo cuadra y 1 nombrando lo que sobra. **Se vio fallar** cambiand
 `encargado` no la habría cazado. Caza la clase de error que de hecho se cometió —nombres de columna— y
 lo demás sigue dependiendo de leer el diagrama contra `\d tabla`.
 
-## Las cifras, medidas el 2026-10-27 y recontadas el 2026-11-19 sobre `V60`
+## Las cifras, medidas el 2026-10-27 y recontadas el 2026-12-10 sobre `V70`
 
 | | |
 |---|---|
-| Migraciones aplicadas | **65** (`V1`…`V65`): `V65` quita el valor unitario de mantenimiento del tipo de equipo, el 2026-12-03 —decía **64** unas horas—; `V64` hace del código interno de un equipo el comienzo de su identificador, el 2026-12-03 —decía **63** unas horas—; `V63` pone en la orden su supervisor del cliente, el 2026-12-03 —decía **62** hasta entonces—; `V62` quita la unicidad del registro INVIMA del modelo, el 2026-11-28 —decía **61** hasta entonces—; `V61` lo que otras empresas le hicieron a un equipo, el 2026-11-23 —decía **60** hasta entonces—; `V60` los patrones de cada verificación y de cada orden, el 2026-11-19; `V59` muda lo que el reporte dice a un documento JSON, el 2026-11-19 —decía **58** hasta entonces—; `V58` la foto de cada equipo del cliente, el 2026-11-08 —decía **57** hasta entonces—; la refactorización a 3FN acabó en `V52`, `V53` puso al supervisor del cliente, `V54` la aprobación de la orden, `V55` a quien recibe como persona registrada, `V56` en cascada las foráneas hacia `persona` y `V57` el voltaje decimal del modelo, que rehace su `CHECK` sin cambiar la cuenta. Decía **56** hasta el 2026-11-07 |
-| Tablas de dominio | **35** — `V61` añade `intervencion_externa`, el 2026-11-23; **34** con `V60`, que añade `patron_verificacion` y `patron_orden_trabajo`; **32** con `V59`; eran **36** hasta `V58`: `V59` quitó las cuatro hijas del reporte; **35** hasta `V57`, **34** hasta `V54`, **36** hasta `V53`, **37** hasta `V52` y **38** hasta `V50` |
-| Llaves foráneas | **48** —`V63` añade la del supervisor de la orden, el 2026-12-03—; **47** con `V61`, que añade la de `intervencion_externa` al equipo; **46** con `V60`, que añade cinco, todas simples; **41** con `V59`; **50** hasta `V58`, que añadió las dos de la foto; `V59` se llevó nueve con las tablas hijas del reporte—, **ninguna compuesta** desde `V59` —la última, la de la lectura con su punto, salió con `dato_verificacion`—, y **9 con `ON UPDATE CASCADE`** —las que apuntan a `persona`, desde `V56`; ninguna antes; **8** hasta `V63`— — eran **47** hasta `V55`, **43** hasta `V54`, **47** hasta `V53`, **50** hasta `V52`, y **52** y **2** compuestas hasta `V50` |
-| Restricciones `CHECK` propias | **61** — `V61` añade cuatro: tipo, resultado y los dos textos no vacíos; **57** con `V60`, y eran **70** hasta `V58`: `V59` quitó las de las tablas hijas y las de los textos del reporte, rehízo dos que mezclaban columna y documento y añadió la de la forma del documento; **69** hasta `V53`, **73** hasta `V52`, **77** hasta `V51` y **76** hasta `V49` |
+| Migraciones aplicadas | **70** (`V1`…`V70`): `V70` la plantilla de calibración de cada tipo y la incertidumbre de cada patrón, el 2026-12-10 —medido en `flyway_schema_history` de la base de desarrollo—; esta fila decía **65** y se quedó ahí: `V66` a `V69` no la tocaron—; antes **65** (`V1`…`V65`): `V65` quita el valor unitario de mantenimiento del tipo de equipo, el 2026-12-03 —decía **64** unas horas—; `V64` hace del código interno de un equipo el comienzo de su identificador, el 2026-12-03 —decía **63** unas horas—; `V63` pone en la orden su supervisor del cliente, el 2026-12-03 —decía **62** hasta entonces—; `V62` quita la unicidad del registro INVIMA del modelo, el 2026-11-28 —decía **61** hasta entonces—; `V61` lo que otras empresas le hicieron a un equipo, el 2026-11-23 —decía **60** hasta entonces—; `V60` los patrones de cada verificación y de cada orden, el 2026-11-19; `V59` muda lo que el reporte dice a un documento JSON, el 2026-11-19 —decía **58** hasta entonces—; `V58` la foto de cada equipo del cliente, el 2026-11-08 —decía **57** hasta entonces—; la refactorización a 3FN acabó en `V52`, `V53` puso al supervisor del cliente, `V54` la aprobación de la orden, `V55` a quien recibe como persona registrada, `V56` en cascada las foráneas hacia `persona` y `V57` el voltaje decimal del modelo, que rehace su `CHECK` sin cambiar la cuenta. Decía **56** hasta el 2026-11-07 |
+| Tablas de dominio | **41** — `V70` añade seis, el 2026-12-10, contadas con `information_schema` sobre la base de desarrollo: `plantilla_calibracion`, `parametro_calibracion`, `prueba_calibracion`, `punto_calibracion`, `patron_parametro_calibracion` e `incertidumbre_patron`; **35** hasta `V69` — `V61` añade `intervencion_externa`, el 2026-11-23; **34** con `V60`, que añade `patron_verificacion` y `patron_orden_trabajo`; **32** con `V59`; eran **36** hasta `V58`: `V59` quitó las cuatro hijas del reporte; **35** hasta `V57`, **34** hasta `V54`, **36** hasta `V53`, **37** hasta `V52` y **38** hasta `V50` |
+| Llaves foráneas | **57** —`V70` añade nueve, todas simples, medidas con `pg_constraint` el 2026-12-10—; antes **48** —`V63` añade la del supervisor de la orden, el 2026-12-03—; **47** con `V61`, que añade la de `intervencion_externa` al equipo; **46** con `V60`, que añade cinco, todas simples; **41** con `V59`; **50** hasta `V58`, que añadió las dos de la foto; `V59` se llevó nueve con las tablas hijas del reporte—, **ninguna compuesta** desde `V59` —la última, la de la lectura con su punto, salió con `dato_verificacion`—, y **9 con `ON UPDATE CASCADE`** —las que apuntan a `persona`, desde `V56`; ninguna antes; **8** hasta `V63`— — eran **47** hasta `V55`, **43** hasta `V54`, **47** hasta `V53`, **50** hasta `V52`, y **52** y **2** compuestas hasta `V50` |
+| Restricciones `CHECK` propias | **70** medidas con `pg_constraint` (`contype = 'c'`) el 2026-12-10 sobre `V70`, que añade ocho —tres en `punto_calibracion`, dos en `parametro_calibracion` y una en cada una de `plantilla_calibracion`, `prueba_calibracion` e `incertidumbre_patron`—; **la cifra de abajo no se movió entre `V61` y `V69`** aunque esas migraciones tocaron `CHECK`, así que no se desglosa: lo medido es el total de hoy. Antes: **61** — `V61` añade cuatro: tipo, resultado y los dos textos no vacíos; **57** con `V60`, y eran **70** hasta `V58`: `V59` quitó las de las tablas hijas y las de los textos del reporte, rehízo dos que mezclaban columna y documento y añadió la de la forma del documento; **69** hasta `V53`, **73** hasta `V52`, **77** hasta `V51` y **76** hasta `V49` |
 | Restricciones de exclusión | **1** — el correo de la cuenta, de `V40` |
 | Triggers propios | **2** — los primeros del esquema, desde `V19` y `V20` |
-| Índices únicos **parciales** | **8** — eran **11** hasta `V58`: `V59` se llevó los de lecturas, patrones y pasos del reporte; **10** hasta `V54`, **9** hasta `V51` y **10** hasta `V48` |
+| Índices únicos **parciales** | **13** medidos el 2026-12-10 con `pg_indexes` —`V70` añade cinco: nombre y orden del parámetro, forma de la prueba, orden y posición del punto—; **8** hasta `V69` — eran **11** hasta `V58`: `V59` se llevó los de lecturas, patrones y pasos del reporte; **10** hasta `V54`, **9** hasta `V51` y **10** hasta `V48` |
 | Foráneas sin ningún índice que las encabece | **0** desde `V52`, que quitó la última con su tabla, `intervencion` — eran **13** antes de `V42`, **3** después, y `V47` y `V48` quitaron una cada una |
-| Tablas con borrado lógico | **27 de 34** — las dos de `V60` no lo llevan, como `foto_equipo_cliente`; las cuatro que `V59` quitó lo llevaban; ya no es universal: `empresa`, `telefono_empresa`, `firma_persona`, `imagen_documento` y, desde `V58`, `foto_equipo_cliente` no lo llevan |
+| Tablas con borrado lógico | **31 de 41** el 2026-12-10 —de las seis de `V70`, `plantilla_calibracion`, `patron_parametro_calibracion` e `incertidumbre_patron` no lo llevan—; **27 de 34** con `V60` — las dos de `V60` no lo llevan, como `foto_equipo_cliente`; las cuatro que `V59` quitó lo llevaban; ya no es universal: `empresa`, `telefono_empresa`, `firma_persona`, `imagen_documento` y, desde `V58`, `foto_equipo_cliente` no lo llevan |
 
 > **Recontado el 2026-10-27 sobre la base con `V41`**, con las consultas de arriba más `pg_constraint` y
 > `pg_index`. **La tabla anterior llevaba caducada desde `V36`, el 2026-10-17**: la versión 1.0.0 añadió
@@ -516,7 +516,9 @@ cargo va aquí y no en `persona` porque depende de los dos lados. Ver [[decision
 > migra hasta una versión: `ManagerAssignmentsMigrationTest`, que sigue en la batería porque prueba
 > `V41` sobre un esquema aparte.
 
-## `equipment` — 13 tablas
+## `equipment` — 19 tablas
+
+> **Decía 13 hasta `V69`**, y no contaba las de `V21`, `V25` y `V60`, que tienen su propia subsección. Con las seis de `V70` (2026-12-10), su subsección va tras los equipos patrón.
 
 **Desde `V21` son cuatro cosas, y desde `V25` cinco**: lo de abajo, los **protocolos de mantenimiento**
 de su propia sección y el **catálogo de equipos patrón**, al final. Son tres cosas en un módulo: la **cadena del catálogo** (seis tablas), el **catálogo metrológico con lo
@@ -696,6 +698,90 @@ la suya, ni a la **magnitud**, porque dos tipos que miden masa no usan las misma
 historial ya usó**, leídos del documento de cada reporte; el error que trae —el simulador de SpO2 en la
 presión del monitor— se quita en el catálogo, porque una migración no distingue un error de un uso raro.
 Sin borrado lógico: quitar un patrón de una verificación no es historia de nada.
+
+### La plantilla de calibración — 6 tablas, desde `V70` (2026-12-10)
+
+```mermaid
+erDiagram
+    tipo_equipo ||--o| plantilla_calibracion : "su plantilla"
+    plantilla_calibracion ||--o{ parametro_calibracion : "tiene"
+    unidad_medida ||--o{ parametro_calibracion : "se mide en"
+    parametro_calibracion ||--o{ prueba_calibracion : "se prueba con"
+    prueba_calibracion ||--o{ punto_calibracion : "tiene"
+    parametro_calibracion ||--o{ patron_parametro_calibracion : "se calibra con"
+    equipo_patron ||--o{ patron_parametro_calibracion : "sirve para"
+    equipo_patron ||--o{ incertidumbre_patron : "declara"
+    unidad_medida ||--o{ incertidumbre_patron : "en la unidad"
+    plantilla_calibracion {
+        uuid k_id_tipo_equipo PK "FK"
+        varchar t_metodo_calibracion
+    }
+    parametro_calibracion {
+        uuid k_id_parametro_calibracion PK
+        uuid k_id_tipo_equipo "FK, con indice"
+        varchar n_nombre "UK entre los vigentes del tipo"
+        uuid k_id_unidad_medida "FK"
+        integer i_orden "UK entre los vigentes del tipo"
+        boolean b_resolucion_en_cero
+        boolean b_estado_activo
+    }
+    prueba_calibracion {
+        uuid k_id_prueba_calibracion PK
+        uuid k_id_parametro_calibracion "FK"
+        varchar n_forma "EXACTITUD, REPETIBILIDAD o POSICIONES; UK por parametro"
+        integer i_repeticiones
+        numeric d_carga "solo POSICIONES"
+        boolean b_estado_activo
+    }
+    punto_calibracion {
+        uuid k_id_punto_calibracion PK
+        uuid k_id_prueba_calibracion "FK"
+        integer i_orden
+        numeric d_valor "valor O posicion"
+        varchar n_posicion "valor O posicion"
+        numeric d_emp "mayor que cero"
+        boolean b_emp_interpolado
+        boolean b_estado_activo
+    }
+    patron_parametro_calibracion {
+        uuid k_id_parametro_calibracion PK "FK"
+        uuid k_id_equipo_patron PK "FK"
+    }
+    incertidumbre_patron {
+        uuid k_id_equipo_patron PK "FK"
+        uuid k_id_unidad_medida PK "FK"
+        numeric d_incertidumbre "mayor que cero"
+        numeric d_factor_cobertura "no menor que 1"
+    }
+```
+
+Cómo se calibra cada tipo de equipo: **una sola solución para todos** y sin un módulo por tipo, de modo que
+un tipo nuevo es un dato. Decidido por el usuario el 2026-12-10 tras analizar siete hojas de cálculo de
+calibración. El porqué, en [[decisiones-tecnicas-malphasos]].
+
+- **`plantilla_calibracion`**: una fila por tipo que alguna vez declaró su plantilla, con el método que
+  imprime la portada. El tipo **se calibra si tiene parámetros vigentes**; sin ellos el método no se guarda.
+  Su llave es la del tipo, sin identificador propio.
+- **`parametro_calibracion`**: cada bloque del informe —«Presión arterial no invasiva», «Masa»—. **El nombre
+  es único entre los vigentes del tipo, y no la unidad**: un monitor tiene dos bloques en lpm.
+  `b_resolucion_en_cero` dice si la resolución entra dos veces en el presupuesto (la lectura y el cero), como
+  en una báscula.
+- **`prueba_calibracion`**: una de cada forma por parámetro, con las lecturas por punto que la forma pide;
+  **el `CHECK` es un `CASE` con `ELSE false`**, porque un `CHECK` pasa con `NULL`. La carga es de la prueba de
+  posiciones, de modo que es una sola.
+- **`punto_calibracion`**: un valor nominal **o** el nombre de una posición —nunca los dos ni ninguno— y su
+  error máximo permitido, absoluto y en la unidad del parámetro, con la marca de si se interpoló. Sin único
+  por valor: una prueba de subida y bajada repite valores.
+- **`patron_parametro_calibracion`**: con qué patrones se calibra cada parámetro, **el espejo de
+  `patron_verificacion` (`V60`)**; sin borrado lógico.
+- **`incertidumbre_patron`**: la incertidumbre expandida que declara el certificado vigente, **una por
+  (patrón, unidad)**, con su factor de cobertura. Se reescribe entera, sin borrado lógico, y **se borra al
+  cambiar el número del certificado** —regla de `ReferenceStandard`—. MalphasOS no convierte unidades: la U
+  se declara en la unidad del parámetro donde el patrón se usa.
+
+Lo retirado se queda con `b_estado_activo` en falso, porque un borrador abierto puede citarlo; los cinco
+únicos son parciales. Nada existente cambia: las seis nacen vacías, sin relleno. **No entra** la resolución
+del equipo que se calibra ni las condiciones ambientales, que se toman en cada reporte.
 
 ### Los protocolos de mantenimiento — 2 tablas, desde `V21`
 
@@ -934,7 +1020,9 @@ cliente. Y **tres** hasta `V48`: la de la verificación con su magnitud impedía
 salió porque la magnitud es la de la unidad. Las cuatro salieron por lo mismo: dejó de haber dos datos que
 pudieran contradecirse.)
 
-## Los 8 índices únicos parciales, y por qué son parciales
+## Los 13 índices únicos parciales, y por qué son parciales
+
+> **Decía 8 hasta `V69`**: `V70` añadió cinco —`UQ_parametro_calibracion_nombre`, `UQ_parametro_calibracion_orden`, `UQ_prueba_calibracion_forma`, `UQ_punto_calibracion_orden` y `UQ_punto_calibracion_posicion`—. Medido el 2026-12-10 con `pg_indexes` (únicos con `WHERE`): **13**. La lista y la razón que siguen son las de los ocho anteriores, y valen igual para los cinco.
 
 `UQ_reporte_servicio_activo`, `UQ_punto_verificacion_activo`, desde `V11`
 `UQ_modelo_nombre_activo_por_equipo`, desde `V21` `UQ_protocolo_clave_activo` y

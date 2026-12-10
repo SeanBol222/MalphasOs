@@ -3,7 +3,7 @@ name: dominio-equipo-mantenimiento
 description: equipment_hexagon — Equipment, EquipmentType, Brand, Manufacturer, Model, TechnicalVerification, MetrologicalData. El corazón del negocio de mantenimiento preventivo y la referencia arquitectónica principal
 tags: [dominio, backend, mantenimiento-preventivo, nucleo-malphasos, "reusable:alta", "describe:ambos"]
 source: Backend/sigma-bb/src/main/java/.../equipment_hexagon/
-updated: 2026-11-03
+updated: 2026-12-10
 ---
 
 # Dominio Equipo y Mantenimiento Preventivo (`equipment_hexagon`)
@@ -425,6 +425,15 @@ sirve, y **`declareVerifications` lo ajusta solo** cuando el cambio lo deja inse
 primera verificación de un tipo `MP0` lo pasa a `MP2`, y retirar la última lo devuelve a `MP0`. Tiene ruta
 propia, `PATCH /equipment-types/{id}/report-format`, como la modalidad de verificación: no está en el
 cuerpo de edición del tipo.
+
+## La plantilla de calibración y la incertidumbre de los patrones (2026-12-10, V70)
+
+El módulo gana un agregado más: `CalibrationTemplate`, la plantilla de calibración de un tipo —parámetros,
+pruebas y puntos con su error máximo permitido—, y `CalibrationParameterStandards`, con qué patrones se
+calibra cada parámetro; ahora son **doce** los agregados y piezas (decía **diez** en la primera tanda y no se
+recontó con cada añadido). `ReferenceStandard` declara además la incertidumbre de su certificado, por unidad.
+Es el lote 1 de cinco de la calibración; el cálculo de lecturas aún no existe. Tablas en
+[[esquema-bd-malphasos]], decisiones en [[decisiones-tecnicas-malphasos]].
 
 ## Reutilizable en MalphasOS
 
