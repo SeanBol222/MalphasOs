@@ -214,6 +214,25 @@ class EquipmentTypeCalibrationRestAdapterTest {
     }
 
     @Test
+    @DisplayName("el nombre de una posición de 61 caracteres y cuatro pruebas en un parámetro responden 400 sin llegar al servicio")
+    void topesDeLaPosicionYDeLasPruebas() throws Exception {
+        String posiciones = "{\"forma\": \"POSICIONES\", \"carga\": 10, \"puntos\": ["
+                + "{\"posicion\": \"" + "p".repeat(61) + "\", \"emp\": 1}, {\"posicion\": \"Centro\", \"emp\": 1}]}";
+        String exactitud = "{\"forma\": \"EXACTITUD\", \"puntos\": [{\"valor\": 1, \"emp\": 1}]}";
+        String cuatro = String.join(",", exactitud, exactitud, exactitud, exactitud);
+
+        for (String pruebas : List.of(posiciones, cuatro)) {
+            String cuerpo = "{\"metodo\": \"M\", \"parametros\": [{\"nombre\": \"Masa\", \"idUnidad\": \""
+                    + unidad + "\", \"pruebas\": [" + pruebas + "]}]}";
+
+            mockMvc.perform(patch(ruta()).contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                    .andExpect(status().isBadRequest());
+        }
+
+        verify(calibrationTemplateServicePort, never()).declare(any());
+    }
+
+    @Test
     @DisplayName("en el tope exacto —200 puntos, 50 parámetros— la petición llega al servicio")
     void enElTope() throws Exception {
         when(calibrationTemplateServicePort.declare(any())).thenReturn(plantilla());
