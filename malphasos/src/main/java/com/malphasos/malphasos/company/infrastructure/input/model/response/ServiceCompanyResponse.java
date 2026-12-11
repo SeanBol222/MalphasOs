@@ -19,7 +19,9 @@ public record ServiceCompanyResponse(
         String movil,
         String correo,
         String garantia,
-        String aclaracion,
+        @Schema(description = "La aclaracion del proceso del informe tecnico; nula si no tiene") String aclaracion,
+        @Schema(description = "La aclaracion propia del informe de calibracion (V73); nula si no tiene")
+        String aclaracionCalibracion,
         String codigoHojaDeVida,
         String codigoInforme,
         @Schema(description = "El logo como data: URI; nulo si no hay") String logo) {
@@ -29,7 +31,7 @@ public record ServiceCompanyResponse(
 
         return new ServiceCompanyResponse(empresa.getId(), datos.nombre(), datos.nit(), datos.direccion(),
                 datos.idCiudad(), datos.telefonos(), datos.movil(), datos.correo(), datos.garantia(),
-                datos.aclaracion(), datos.codigoHojaDeVida(), datos.codigoInforme(),
+                datos.aclaracion(), datos.aclaracionCalibracion(), datos.codigoHojaDeVida(), datos.codigoInforme(),
                 empresa.logo().map(CompanyLogo::dataUri).orElse(null));
     }
 }

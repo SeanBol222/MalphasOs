@@ -13,6 +13,10 @@ import java.util.UUID;
  * @param idCiudad la ciudad, del catálogo (V44); nula si no se ha dicho. Que exista lo comprueba el
  *     servicio, que es quien conoce el catálogo
  * @param telefonos fijos; nunca nula. Sin los que estén en blanco, en el orden en que llegan
+ * @param aclaracion la aclaración del proceso que imprime el informe técnico
+ * @param aclaracionCalibracion la que imprime el informe de calibración en lugar de la anterior (V73,
+ *     2026-12-11): un texto propio, porque el del informe técnico habla de un mantenimiento. Nula: ese informe
+ *     no lleva aclaración
  */
 public record CompanyDetails(
         String nombre,
@@ -24,6 +28,7 @@ public record CompanyDetails(
         String correo,
         String garantia,
         String aclaracion,
+        String aclaracionCalibracion,
         String codigoHojaDeVida,
         String codigoInforme) {
 
@@ -57,6 +62,7 @@ public record CompanyDetails(
         correo = opcional(correo, "correo", LARGO_CORREO);
         garantia = opcional(garantia, "garantía", LARGO_TEXTO);
         aclaracion = opcional(aclaracion, "aclaración", LARGO_TEXTO);
+        aclaracionCalibracion = opcional(aclaracionCalibracion, "aclaración del informe de calibración", LARGO_TEXTO);
         codigoHojaDeVida = opcional(codigoHojaDeVida, "código de la hoja de vida", LARGO_CODIGO);
         codigoInforme = opcional(codigoInforme, "código del informe", LARGO_CODIGO);
     }

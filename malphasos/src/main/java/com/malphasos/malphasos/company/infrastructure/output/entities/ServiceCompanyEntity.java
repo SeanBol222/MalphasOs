@@ -67,6 +67,10 @@ public class ServiceCompanyEntity {
     @Column(name = "t_aclaracion")
     private String aclaracion;
 
+    /** La del informe de calibración (V73); nula si ese informe no lleva. */
+    @Column(name = "t_aclaracion_calibracion")
+    private String aclaracionCalibracion;
+
     @Column(name = "k_codigo_hoja_de_vida")
     private String codigoHojaDeVida;
 

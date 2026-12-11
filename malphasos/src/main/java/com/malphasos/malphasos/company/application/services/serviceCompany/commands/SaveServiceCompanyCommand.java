@@ -14,6 +14,7 @@ public record SaveServiceCompanyCommand(
         String correo,
         String garantia,
         String aclaracion,
+        String aclaracionCalibracion,
         String codigoHojaDeVida,
         String codigoInforme) {
 }

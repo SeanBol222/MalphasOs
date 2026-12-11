@@ -104,7 +104,7 @@ public class ServiceCompanyService implements ServiceCompanyServicePort {
     private static CompanyDetails datos(SaveServiceCompanyCommand command) {
         return new CompanyDetails(command.nombre(), command.nit(), command.direccion(), command.idCiudad(),
                 command.telefonos(), command.movil(), command.correo(), command.garantia(), command.aclaracion(),
-                command.codigoHojaDeVida(), command.codigoInforme());
+                command.aclaracionCalibracion(), command.codigoHojaDeVida(), command.codigoInforme());
     }
 
     private ServiceCompany persistAndPublish(ServiceCompany empresa) {

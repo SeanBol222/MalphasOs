@@ -142,7 +142,7 @@ public class UnaHojaDeVida {
         return ServiceCompany.rehydrate(UUID.randomUUID(),
                 new CompanyDetails("Servicios Biomédicos de Ejemplo S.A.S.", "900.000.000-0", "Carrera 1 N.º 2-3",
                         UUID.randomUUID(), List.of("601 111 1111"), "300 000 0000", "contacto@empresa.example",
-                        null, null, "FT-HV-01", null),
+                        null, null, null, "FT-HV-01", null),
                 logo);
     }
 }

@@ -44,12 +44,12 @@ class ServiceCompanyServiceTest {
 
     private static SaveServiceCompanyCommand comando(String nombre, String garantia) {
         return new SaveServiceCompanyCommand(nombre, null, null, null, List.of(), null, null, garantia, null, null,
-                null);
+                null, null);
     }
 
     private static ServiceCompany existente() {
         return ServiceCompany.rehydrate(UUID.randomUUID(),
-                new CompanyDetails("Ejemplo", null, null, null, List.of(), null, null, "Vieja", null, null, null),
+                new CompanyDetails("Ejemplo", null, null, null, List.of(), null, null, "Vieja", null, null, null, null),
                 null);
     }
 
@@ -79,13 +79,30 @@ class ServiceCompanyServiceTest {
     }
 
     @Test
+    @DisplayName("guardar lleva al dominio las dos aclaraciones, cada una a su campo y recortadas (V73)")
+    void lasDosAclaraciones() {
+        ServiceCompany empresa = existente();
+        when(persistencia.find()).thenReturn(Optional.of(empresa));
+        when(persistencia.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        ServiceCompany guardada = servicio.save(new SaveServiceCompanyCommand("Ejemplo", null, null, null, List.of(),
+                null, null, "Vieja", " La del informe técnico ", " La de la calibración ", null, null));
+
+        assertThat(guardada.getDatos().aclaracion()).isEqualTo("La del informe técnico");
+        assertThat(guardada.getDatos().aclaracionCalibracion()).isEqualTo("La de la calibración");
+        ArgumentCaptor<ServiceCompany> persistida = ArgumentCaptor.forClass(ServiceCompany.class);
+        verify(persistencia).save(persistida.capture());
+        assertThat(persistida.getValue().getDatos().aclaracionCalibracion()).isEqualTo("La de la calibración");
+    }
+
+    @Test
     @DisplayName("guardar con una ciudad que no está en el catálogo falla antes de guardar nada (V44)")
     void ciudadQueNoExiste() {
         UUID ciudad = UUID.randomUUID();
         when(ciudades.findById(ciudad)).thenThrow(new CityNotFoundException(ciudad));
 
         assertThatThrownBy(() -> servicio.save(new SaveServiceCompanyCommand("Ejemplo", null, null, ciudad,
-                        List.of(), null, null, null, null, null, null)))
+                        List.of(), null, null, null, null, null, null, null)))
                 .isInstanceOf(CityNotFoundException.class);
         verify(persistencia, never()).save(any());
     }
@@ -98,7 +115,7 @@ class ServiceCompanyServiceTest {
 
         assertThat(servicio.cityName(ServiceCompany.rehydrate(UUID.randomUUID(),
                 new CompanyDetails("Ejemplo", null, null, bogota.getId(), List.of(), null, null, null, null, null,
-                        null),
+                        null, null),
                 null))).isEqualTo("Bogotá");
         assertThat(servicio.cityName(existente())).isNull();
     }

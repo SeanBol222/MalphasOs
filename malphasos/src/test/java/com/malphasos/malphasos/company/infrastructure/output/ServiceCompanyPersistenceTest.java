@@ -59,7 +59,7 @@ class ServiceCompanyPersistenceTest {
 
     private CompanyDetails datos(String nombre) {
         return new CompanyDetails(nombre, "900.000.000-0", "Carrera 1", ciudad(), List.of("601 1", "601 2"),
-                "300", "a@b.example", "Garantía", "Aclaración", "FT-1", "FT-2");
+                "300", "a@b.example", "Garantía", "Aclaración", "Aclaración de la calibración", "FT-1", "FT-2");
     }
 
     @Test
@@ -109,11 +109,56 @@ class ServiceCompanyPersistenceTest {
         CompanyDetails antes = leida.getDatos();
         leida.update(new CompanyDetails(antes.nombre(), antes.nit(), antes.direccion(), antes.idCiudad(),
                 List.of("601 2"), antes.movil(), antes.correo(), antes.garantia(), antes.aclaracion(),
-                antes.codigoHojaDeVida(), antes.codigoInforme()));
+                antes.aclaracionCalibracion(), antes.codigoHojaDeVida(), antes.codigoInforme()));
         almacen.save(leida);
 
         assertThat(almacen.find().orElseThrow().getDatos().telefonos()).containsExactly("601 2");
         assertThat(jdbc.queryForList("SELECT i_orden FROM telefono_empresa", Integer.class)).containsExactly(0);
+    }
+
+    @Test
+    @DisplayName("la aclaración del informe de calibración va y vuelve aparte de la del técnico, y se puede vaciar"
+            + " (V73)")
+    void aclaracionCalibracion() {
+        almacen.save(ServiceCompany.configure(datos("Ejemplo")));
+        assertThat(jdbc.queryForObject("SELECT t_aclaracion || ' | ' || t_aclaracion_calibracion FROM empresa",
+                        String.class))
+                .isEqualTo("Aclaración | Aclaración de la calibración");
+
+        ServiceCompany leida = almacen.find().orElseThrow();
+        CompanyDetails antes = leida.getDatos();
+        leida.update(new CompanyDetails(antes.nombre(), antes.nit(), antes.direccion(), antes.idCiudad(),
+                antes.telefonos(), antes.movil(), antes.correo(), antes.garantia(), antes.aclaracion(), null,
+                antes.codigoHojaDeVida(), antes.codigoInforme()));
+        almacen.save(leida);
+
+        assertThat(almacen.find().orElseThrow().getDatos().aclaracionCalibracion()).isNull();
+        assertThat(almacen.find().orElseThrow().getDatos().aclaracion()).isEqualTo("Aclaración");
+        assertThat(jdbc.queryForObject("SELECT t_aclaracion_calibracion IS NULL FROM empresa", Boolean.class))
+                .isTrue();
+    }
+
+    @Test
+    @DisplayName("la base impide una aclaración del informe de calibración en blanco, y admite la nula (V73)")
+    void aclaracionCalibracionEnBlanco() {
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO empresa (k_id_empresa, n_nombre, t_aclaracion_calibracion) VALUES (?, 'E', NULL)",
+                id);
+
+        // Por debajo del servicio, que ya recorta: es el esquema el que lo impide.
+        assertThatThrownBy(() -> jdbc.update(
+                        "UPDATE empresa SET t_aclaracion_calibracion = '   ' WHERE k_id_empresa = ?", id))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("CHK_empresa_aclaracion_calibracion");
+        assertThatThrownBy(() -> jdbc.update(
+                        "UPDATE empresa SET t_aclaracion_calibracion = '' WHERE k_id_empresa = ?", id))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("CHK_empresa_aclaracion_calibracion");
+        jdbc.update("UPDATE empresa SET t_aclaracion_calibracion = 'Texto' WHERE k_id_empresa = ?", id);
+        jdbc.update("UPDATE empresa SET t_aclaracion_calibracion = NULL WHERE k_id_empresa = ?", id);
+        assertThat(jdbc.queryForObject("SELECT t_aclaracion_calibracion IS NULL FROM empresa WHERE k_id_empresa = ?",
+                        Boolean.class, id))
+                .isTrue();
     }
 
     @Test

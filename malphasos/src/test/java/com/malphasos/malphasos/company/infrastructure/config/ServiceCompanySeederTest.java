@@ -45,6 +45,8 @@ class ServiceCompanySeederTest {
         archivo.setNombre(nombre);
         archivo.setCiudad(ciudad);
         archivo.setGarantia("Garantía del archivo");
+        archivo.setAclaracion("Aclaración del informe técnico");
+        archivo.setAclaracionCalibracion("Aclaración del informe de calibración");
         archivo.setLogo(logo);
 
         return new ServiceCompanySeeder(archivo, servicio, ciudades);
@@ -65,7 +67,8 @@ class ServiceCompanySeederTest {
     @DisplayName("con la empresa ya en la base no mira el archivo, ni siquiera un logo que ya no existe")
     void conEmpresa() {
         when(servicio.find()).thenReturn(Optional.of(ServiceCompany.rehydrate(UUID.randomUUID(),
-                new CompanyDetails("Ya", null, null, null, List.of(), null, null, null, null, null, null), null)));
+                new CompanyDetails("Ya", null, null, null, List.of(), null, null, null, null, null, null, null),
+                null)));
 
         sembrador("Del archivo", "no-existe.png").run(null);
 
@@ -95,6 +98,9 @@ class ServiceCompanySeederTest {
         verify(servicio).seed(comando.capture());
         assertThat(comando.getValue().datos().nombre()).isEqualTo("Del archivo");
         assertThat(comando.getValue().datos().garantia()).isEqualTo("Garantía del archivo");
+        assertThat(comando.getValue().datos().aclaracion()).isEqualTo("Aclaración del informe técnico");
+        assertThat(comando.getValue().datos().aclaracionCalibracion())
+                .isEqualTo("Aclaración del informe de calibración");
         assertThat(comando.getValue().logo()).isEqualTo(png);
     }
 

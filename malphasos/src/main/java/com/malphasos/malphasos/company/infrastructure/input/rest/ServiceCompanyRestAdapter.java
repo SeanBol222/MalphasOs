@@ -56,7 +56,7 @@ public class ServiceCompanyRestAdapter {
         return ServiceCompanyResponse.from(serviceCompanyServicePort.save(new SaveServiceCompanyCommand(
                 request.nombre(), request.nit(), request.direccion(), request.idCiudad(), request.telefonos(),
                 request.movil(), request.correo(), request.garantia(), request.aclaracion(),
-                request.codigoHojaDeVida(), request.codigoInforme())));
+                request.aclaracionCalibracion(), request.codigoHojaDeVida(), request.codigoInforme())));
     }
 
     @Operation(summary = "Poner o cambiar el logo",

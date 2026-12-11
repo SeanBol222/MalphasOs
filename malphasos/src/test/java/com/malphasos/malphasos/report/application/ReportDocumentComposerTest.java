@@ -135,7 +135,7 @@ class ReportDocumentComposerTest {
         CompanyLogo logo = CompanyLogo.of(PNG);
         ServiceCompany empresa = ServiceCompany.rehydrate(UUID.randomUUID(),
                 new CompanyDetails("Ejemplo S.A.S.", "900", "Carrera 1", UUID.randomUUID(), List.of(), "300", null,
-                        "La garantía", "La aclaración", "FT-1", "FT-2"),
+                        "La garantía", "La aclaración", "La de calibración", "FT-1", "FT-2"),
                 logo);
         when(serviceCompanyServicePort.find()).thenReturn(Optional.of(empresa));
         // La empresa guarda su ciudad por identificador desde V44, y el documento lleva el nombre.
