@@ -22,6 +22,7 @@ import com.malphasos.malphasos.workorder.domain.exception.NotWorkOrderSupervisor
 import com.malphasos.malphasos.workorder.domain.exception.WorkOrderWithoutSupervisorException;
 import com.malphasos.malphasos.workorder.domain.workOrder.ExecutionState;
 import com.malphasos.malphasos.workorder.domain.workOrder.WorkOrder;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -61,6 +62,9 @@ public class WorkOrderApprovalService implements WorkOrderApprovalServicePort {
     private final DocumentImageStorePort documentImageStorePort;
     private final EventDispatcherPort eventDispatcherPort;
     private final ApprovalStart approvalStart;
+
+    /** El reloj de la aplicación: la hora de la aprobación es la de la empresa, no la del servidor. */
+    private final Clock reloj;
 
     @Override
     @Transactional(readOnly = true)
@@ -128,7 +132,7 @@ public class WorkOrderApprovalService implements WorkOrderApprovalServicePort {
         documentImageStorePort.store(firma);
 
         return persistAndPublish(WorkOrderApproval.approve(
-                idOrden, idSupervisor, idOperador, firma.huella(), LocalDateTime.now()));
+                idOrden, idSupervisor, idOperador, firma.huella(), LocalDateTime.now(reloj)));
     }
 
     /**
