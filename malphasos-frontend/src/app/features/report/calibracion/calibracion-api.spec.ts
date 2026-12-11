@@ -11,7 +11,7 @@ import {
   urlParametro,
   urlPatronesDelParametro,
 } from '../../../../testing/calibracion';
-import { ID_REPORTE } from '../../../../testing/reportes';
+import { ID_REPORTE, urlCerrarReporte } from '../../../../testing/reportes';
 import { ReporteApi } from '../reporte-api';
 import { CalibracionApi } from './calibracion-api';
 
@@ -165,6 +165,70 @@ describe('Puerta al API de la calibración de un reporte', () => {
     await asentar();
     http.expectOne(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL)).flush(calibracion());
     await asentar();
+  });
+
+  it('cerrar el reporte caduca también su calibración: su clave cuelga de la del reporte', async () => {
+    sembrar();
+    const cierre = TestBed.runInInjectionContext(() => TestBed.inject(ReporteApi).cerrar());
+
+    cierre.mutate(ID_REPORTE);
+    await asentar();
+    http
+      .expectOne({ method: 'PATCH', url: urlCerrarReporte(ID_REPORTE) })
+      .flush({ id: ID_REPORTE, estado: 'FINALIZADO' });
+    await asentar();
+
+    // La calibración de un reporte cerrado sale de lo congelado: la de la caché ya no vale.
+    expect(caducado(CalibracionApi.clave(ID_REPORTE))).toBe(true);
+  });
+
+  it('una escritura que falla no detiene la fila: la siguiente sale igual', async () => {
+    sembrar();
+    const { condiciones, parametro } = TestBed.runInInjectionContext(() => ({
+      condiciones: api.registrarCondiciones(),
+      parametro: api.registrarParametro(),
+    }));
+
+    condiciones.mutate({ id: ID_REPORTE, condiciones: { humedadInicial: 55 } });
+    parametro.mutate({
+      id: ID_REPORTE,
+      idParametro: ID_TEMPERATURA_CAL,
+      lecturas: {
+        resolucion: 0.1,
+        puntos: [{ idPunto: 'pt-x1', lecturas: [{ secuencia: 1, valor: 1 }] }],
+      },
+    });
+    await asentar();
+
+    http
+      .expectOne(urlCondiciones(ID_REPORTE))
+      .flush({ codigo: 'ERR_SERVICE_REPORT_003' }, { status: 409, statusText: 'Conflict' });
+    await asentar();
+    http.expectOne(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL)).flush(calibracion());
+    await asentar();
+
+    expect(condiciones.isError()).toBe(true);
+    expect(parametro.isSuccess()).toBe(true);
+  });
+
+  it('una escritura que falla no toca la calibración de la caché ni caduca el reporte', async () => {
+    sembrar();
+    const registro = TestBed.runInInjectionContext(() => api.registrarParametro());
+    const antes = cache.getQueryData(CalibracionApi.clave(ID_REPORTE));
+
+    registro.mutate({
+      id: ID_REPORTE,
+      idParametro: ID_TEMPERATURA_CAL,
+      lecturas: { resolucion: 0.1, puntos: [] },
+    });
+    await asentar();
+    http
+      .expectOne(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL))
+      .flush({ codigo: 'ERR_VALIDATION' }, { status: 400, statusText: 'Bad Request' });
+    await asentar();
+
+    expect(cache.getQueryData(CalibracionApi.clave(ID_REPORTE))).toBe(antes);
+    expect(caducado(ReporteApi.claveDetalle(ID_REPORTE))).toBe(false);
   });
 
   afterEach(() => http.verify());
