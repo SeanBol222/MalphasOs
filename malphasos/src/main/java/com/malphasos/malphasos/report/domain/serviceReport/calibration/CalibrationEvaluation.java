@@ -48,6 +48,8 @@ public record CalibrationEvaluation(
      * @param obsoleto si lo registrado en el reporte es de una versión de la plantilla que ya no existe: su unidad
      *     cambió, o cita un punto que ya no está, una lectura que la prueba ya no declara o una lectura del patrón en
      *     un punto que no la admite
+     * @param idPatron el patrón que decide la incertidumbre de todos sus puntos, el de mayor {@code U/k} (D3); nulo si
+     *     el parámetro no tiene ninguno copiado en su unidad. Es el que el informe imprime como patrón del cálculo
      */
     public record ParameterEvaluation(
             UUID id,
@@ -59,7 +61,8 @@ public record CalibrationEvaluation(
             BigDecimal resolucionAnterior,
             boolean obsoleto,
             List<StandardEvaluation> patrones,
-            List<TestEvaluation> pruebas) {
+            List<TestEvaluation> pruebas,
+            UUID idPatron) {
 
         public ParameterEvaluation {
             patrones = List.copyOf(patrones);
