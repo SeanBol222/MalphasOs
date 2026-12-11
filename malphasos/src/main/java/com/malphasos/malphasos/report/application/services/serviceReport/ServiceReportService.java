@@ -837,8 +837,7 @@ public class ServiceReportService implements ServiceReportServicePort {
         List<ServiceReport> pendientes = serviceReportPersistencePort.findFinishedWithoutDocument();
         for (ServiceReport reporte : pendientes) {
             // El dia del cierre, no el de hoy: es contra el que se juzgaron sus patrones.
-            reporte.freezeLate(congelar(reporte, reporte.getFinalizado() == null ? LocalDate.now(reloj)
-                    : reporte.getFinalizado().toLocalDate()));
+            reporte.freezeLate(congelar(reporte, reporte.diaDelCierre(LocalDate.now(reloj))));
             serviceReportPersistencePort.save(reporte);
         }
 

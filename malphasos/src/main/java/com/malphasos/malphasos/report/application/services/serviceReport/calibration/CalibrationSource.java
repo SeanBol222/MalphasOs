@@ -11,7 +11,6 @@ import com.malphasos.malphasos.report.domain.serviceReport.calibration.Calibrati
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
@@ -95,11 +94,8 @@ public final class CalibrationSource {
 
         // Versión 3: se cerró antes de que se congelaran los resultados. Los certificados se juzgan contra el día en
         // que se cerró: un certificado que venció después no estaba vencido el día del servicio.
-        LocalDateTime finalizado = reporte.getFinalizado();
-        LocalDate diaDelCierre = finalizado == null ? hoy : finalizado.toLocalDate();
-
         return new Outcome(true, congelada, CalibrationEvaluator.evaluate(congelada, registro(reporte), Map.of(),
-                diaDelCierre, reporte.getResultado()));
+                reporte.diaDelCierre(hoy), reporte.getResultado()));
     }
 
     private static CalibrationRecord registro(ServiceReport reporte) {

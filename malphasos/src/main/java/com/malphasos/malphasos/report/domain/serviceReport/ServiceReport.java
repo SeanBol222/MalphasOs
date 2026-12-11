@@ -1004,6 +1004,18 @@ public class ServiceReport extends AggregateRoot {
         return calibracion != null;
     }
 
+    /**
+     * El día en que se cerró, en la zona de la empresa: contra él se juzgan los certificados de sus patrones, porque
+     * un certificado que venció después no estaba vencido el día del servicio. Una sola regla para quien congela un
+     * informe tarde y para quien recalcula una calibración de la versión 3 del documento (2026-12-11).
+     *
+     * @param siFalta el día que se toma si no tiene fecha de cierre —un borrador, o un cerrado de antes de que se
+     *     guardara—: el de hoy, para quien llama
+     */
+    public LocalDate diaDelCierre(LocalDate siFalta) {
+        return finalizado == null ? siFalta : finalizado.toLocalDate();
+    }
+
     // ---------------------------------------------------------------------------
     // Los pasos del protocolo: RF-13
     // ---------------------------------------------------------------------------
