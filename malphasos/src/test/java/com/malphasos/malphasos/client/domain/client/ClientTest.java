@@ -157,6 +157,18 @@ class ClientTest {
     }
 
     @Test
+    @DisplayName("el siguiente es la mayor posicion mas uno, no cuantos hay mas uno: con un hueco no choca")
+    void siguienteEsLaMayorMasUno() {
+        // Un hueco no lo deja el agregado, pero la base lo admite (una fila escrita a mano): contar las filas
+        // daria 3, que ya es del segundo, y la escritura chocaria con UQ_correo_cliente_orden.
+        Client cliente = conCorreos(
+                EmailClient.rehydrate(UUID.randomUUID(), "a@hospital.com", 1, true),
+                EmailClient.rehydrate(UUID.randomUUID(), "b@hospital.com", 3, true));
+
+        assertThat(cliente.addEmail("c@hospital.com").getOrden()).isEqualTo(4);
+    }
+
+    @Test
     @DisplayName("un correo retirado que se vuelve a registrar queda de ultimo, no en su sitio de antes")
     void reRegistradoQuedaDeUltimo() {
         Client cliente = unCliente();
