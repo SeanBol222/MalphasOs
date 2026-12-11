@@ -18,6 +18,7 @@ import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStand
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandardSheet;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
 import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPort;
+import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderServicePort;
 import com.malphasos.malphasos.workorder.application.ports.output.WorkOrderReportsPort;
 import com.malphasos.malphasos.workorder.application.ports.output.WorkOrderStandardsPersistencePort;
@@ -294,25 +295,61 @@ class WorkOrderStandardsServiceTest {
     }
 
     @Test
-    @DisplayName("admittedFor pregunta al catalogo con el tipo de servicio de la orden y con el alcance pedido")
-    void admitidosDeLaOrden() {
+    @DisplayName("offerFor pregunta al catalogo lo admitido y los parametros con el tipo de servicio de la orden y con el"
+            + " alcance pedido, y lleva lo que la orden tiene guardado para el tipo")
+    void ofertaDeLaOrden() {
         UUID patron = UUID.randomUUID();
         ReadScope alcance = ReadScope.unrestricted();
+        WorkOrderStandardsOffer.ParameterOffer presion = new WorkOrderStandardsOffer.ParameterOffer(
+                UUID.randomUUID(), "Presion", UUID.randomUUID(), "mmHg", Set.of(patron));
         when(workOrderServicePort.findById(ORDEN, alcance)).thenReturn(unaOrdenDe(ServiceType.CALIBRACION));
+        when(workOrderStandardsPersistencePort.find(ORDEN, TIPO))
+                .thenReturn(WorkOrderStandards.rehydrate(ORDEN, TIPO, List.of(patron)));
         when(workOrderStandardsCatalog.admitted(TIPO, ServiceType.CALIBRACION)).thenReturn(Set.of(patron));
+        when(workOrderStandardsCatalog.parameters(TIPO, ServiceType.CALIBRACION)).thenReturn(List.of(presion));
 
-        assertThat(service.admittedFor(ORDEN, TIPO, alcance)).containsExactly(patron);
+        WorkOrderStandardsOffer oferta = service.offerFor(ORDEN, TIPO, alcance);
+
+        assertThat(oferta.patrones().getPatrones()).containsExactly(patron);
+        assertThat(oferta.admitidos()).containsExactly(patron);
+        assertThat(oferta.parametros()).containsExactly(presion);
     }
 
     @Test
-    @DisplayName("admittedFor de una orden fuera del alcance falla como la orden: no cuenta que existe")
-    void admitidosFueraDelAlcance() {
+    @DisplayName("offerFor de una orden fuera del alcance falla como la orden: no cuenta que existe")
+    void ofertaFueraDelAlcance() {
         ReadScope alcance = ReadScope.ofClients(Set.of(UUID.randomUUID()));
         when(workOrderServicePort.findById(ORDEN, alcance))
                 .thenThrow(new com.malphasos.malphasos.workorder.domain.exception.WorkOrderNotFoundException(ORDEN));
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.admittedFor(ORDEN, TIPO, alcance))
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.offerFor(ORDEN, TIPO, alcance))
                 .isInstanceOf(com.malphasos.malphasos.workorder.domain.exception.WorkOrderNotFoundException.class);
         verify(workOrderStandardsCatalog, never()).admitted(any(), any());
+        verify(workOrderStandardsCatalog, never()).parameters(any(), any());
+    }
+
+    @Test
+    @DisplayName("la lista con lo admitido lleva los parametros que el catalogo da para cada tipo con el servicio de la orden")
+    void listaConLosParametros() {
+        UUID otroEquipo = UUID.randomUUID();
+        UUID otroTipo = UUID.randomUUID();
+        WorkOrderStandardsOffer.ParameterOffer presion = new WorkOrderStandardsOffer.ParameterOffer(
+                UUID.randomUUID(), "Presion", UUID.randomUUID(), "mmHg", Set.of());
+        ReadScope alcance = ReadScope.unrestricted();
+        when(workOrderServicePort.findById(ORDEN, alcance)).thenReturn(unaOrdenDe(ServiceType.CALIBRACION));
+        when(workOrderReportsPort.activeReports(ORDEN)).thenReturn(List.of(
+                new WorkOrderReportsPort.ActiveReport(UUID.randomUUID(), EQUIPO, "ABC123", false),
+                new WorkOrderReportsPort.ActiveReport(UUID.randomUUID(), otroEquipo, "DEF456", false)));
+        when(clientEquipmentServicePort.equipmentTypesOf(List.of(EQUIPO, otroEquipo)))
+                .thenReturn(Map.of(EQUIPO, TIPO, otroEquipo, otroTipo));
+        when(workOrderStandardsPersistencePort.findByWorkOrder(ORDEN)).thenReturn(List.of());
+        when(workOrderStandardsCatalog.parameters(TIPO, ServiceType.CALIBRACION)).thenReturn(List.of(presion));
+        when(workOrderStandardsCatalog.parameters(otroTipo, ServiceType.CALIBRACION)).thenReturn(List.of());
+
+        assertThat(service.standardsWithAdmittedOf(ORDEN, alcance))
+                .extracting(oferta -> oferta.patrones().getIdTipoEquipo(), WorkOrderStandardsOffer::parametros)
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple(TIPO, List.of(presion)),
+                        org.assertj.core.groups.Tuple.tuple(otroTipo, List.of()));
     }
 }

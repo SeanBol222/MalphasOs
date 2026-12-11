@@ -63,10 +63,14 @@ public class WorkOrderStandardsService implements WorkOrderStandardsServicePort 
     public List<WorkOrderStandardsOffer> standardsWithAdmittedOf(UUID idOrdenTrabajo, ReadScope alcance) {
         WorkOrder orden = workOrderServicePort.findById(idOrdenTrabajo, alcance);
 
-        return porTipo(orden).stream()
-                .map(patrones -> new WorkOrderStandardsOffer(patrones,
-                        workOrderStandardsCatalog.admitted(patrones.getIdTipoEquipo(), orden.getTipoServicio())))
-                .toList();
+        return porTipo(orden).stream().map(patrones -> ofrecer(patrones, orden.getTipoServicio())).toList();
+    }
+
+    /** Lo que la orden lleva para un tipo, con lo que el catálogo ofrece para él en una orden de ese servicio. */
+    private WorkOrderStandardsOffer ofrecer(WorkOrderStandards patrones, ServiceType tipoServicio) {
+        return new WorkOrderStandardsOffer(patrones,
+                workOrderStandardsCatalog.admitted(patrones.getIdTipoEquipo(), tipoServicio),
+                workOrderStandardsCatalog.parameters(patrones.getIdTipoEquipo(), tipoServicio));
     }
 
     /** Los de cada tipo con equipos en la orden, por identificador de tipo; vacíos si no lleva ninguno. */
@@ -83,10 +87,10 @@ public class WorkOrderStandardsService implements WorkOrderStandardsServicePort 
 
     @Override
     @Transactional(readOnly = true)
-    public Set<UUID> admittedFor(UUID idOrdenTrabajo, UUID idTipoEquipo, ReadScope alcance) {
+    public WorkOrderStandardsOffer offerFor(UUID idOrdenTrabajo, UUID idTipoEquipo, ReadScope alcance) {
         WorkOrder orden = workOrderServicePort.findById(idOrdenTrabajo, alcance);
 
-        return workOrderStandardsCatalog.admitted(idTipoEquipo, orden.getTipoServicio());
+        return ofrecer(workOrderStandardsPersistencePort.find(orden.getId(), idTipoEquipo), orden.getTipoServicio());
     }
 
     @Override

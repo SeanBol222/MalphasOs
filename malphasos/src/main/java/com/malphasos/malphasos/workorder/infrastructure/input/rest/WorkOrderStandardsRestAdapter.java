@@ -2,6 +2,7 @@ package com.malphasos.malphasos.workorder.infrastructure.input.rest;
 
 import com.malphasos.malphasos.client.infrastructure.input.security.ReadScopeResolver;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
+import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderStandardsServicePort;
 import com.malphasos.malphasos.workorder.application.services.workOrderStandards.commands.AssignWorkOrderStandardsCommand;
 import com.malphasos.malphasos.workorder.domain.workOrderStandards.WorkOrderStandards;
@@ -39,13 +40,15 @@ public class WorkOrderStandardsRestAdapter {
     private final ReadScopeResolver readScopeResolver;
 
     @Operation(summary = "Los patrones de la orden por tipo de equipo",
-            description = "Uno por cada tipo con equipos en la orden, con la lista vacia si no lleva ninguno.")
+            description = "Uno por cada tipo con equipos en la orden, con la lista vacia si no lleva ninguno. En una orden"
+                    + " de calibracion, cada tipo con plantilla declarada trae ademas sus parametros con los patrones"
+                    + " que admite cada uno.")
     @PreAuthorize("hasAuthority('work-order.read')")
     @GetMapping("/{id}/reference-standards")
     public List<WorkOrderStandardsResponse> standardsOf(@PathVariable UUID id, Authentication autenticacion) {
         return workOrderStandardsServicePort.standardsWithAdmittedOf(id, readScopeResolver.scopeFor(autenticacion))
                 .stream()
-                .map(oferta -> responder(oferta.patrones(), oferta.admitidos()))
+                .map(oferta -> responder(oferta.patrones(), oferta))
                 .toList();
     }
 
@@ -62,15 +65,23 @@ public class WorkOrderStandardsRestAdapter {
         WorkOrderStandards asignados = workOrderStandardsServicePort.assign(
                 new AssignWorkOrderStandardsCommand(id, idTipoEquipo, request.patrones()));
 
-        // Quien escribe ve lo que sigue: sin restriccion, que asignar exige work-order.write.
+        // Quien escribe ve lo que sigue: sin restriccion, que asignar exige work-order.write. Los patrones son los
+        // que la asignacion devolvio; lo admitido y los parametros, los de la orden y el tipo.
         return responder(asignados,
-                workOrderStandardsServicePort.admittedFor(id, idTipoEquipo, ReadScope.unrestricted()));
+                workOrderStandardsServicePort.offerFor(id, idTipoEquipo, ReadScope.unrestricted()));
     }
 
-    private static WorkOrderStandardsResponse responder(WorkOrderStandards patrones, Set<UUID> admitidos) {
-        return new WorkOrderStandardsResponse(patrones.getIdTipoEquipo(), patrones.getPatrones().stream()
-                .sorted(Comparator.comparing(UUID::toString))
-                .toList(),
-                admitidos.stream().sorted(Comparator.comparing(UUID::toString)).toList());
+    private static WorkOrderStandardsResponse responder(WorkOrderStandards patrones, WorkOrderStandardsOffer oferta) {
+        return new WorkOrderStandardsResponse(patrones.getIdTipoEquipo(), ordenados(patrones.getPatrones()),
+                ordenados(oferta.admitidos()),
+                oferta.parametros().stream()
+                        .map(parametro -> new WorkOrderStandardsResponse.Parametro(parametro.idParametro(),
+                                parametro.nombre(), parametro.idUnidad(), parametro.unidad(),
+                                ordenados(parametro.admitidos())))
+                        .toList());
+    }
+
+    private static List<UUID> ordenados(Set<UUID> identificadores) {
+        return identificadores.stream().sorted(Comparator.comparing(UUID::toString)).toList();
     }
 }

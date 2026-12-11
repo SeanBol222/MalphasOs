@@ -59,7 +59,8 @@ class WorkOrderStandardsRestAdapterTest {
         when(readScopeResolver.scopeFor(any())).thenReturn(ReadScope.unrestricted());
         when(workOrderStandardsServicePort.standardsWithAdmittedOf(orden, ReadScope.unrestricted()))
                 .thenReturn(List.of(new WorkOrderStandardsOffer(
-                        WorkOrderStandards.rehydrate(orden, tipo, List.of(simulador)), Set.of(simulador, deCalibracion))));
+                        WorkOrderStandards.rehydrate(orden, tipo, List.of(simulador)), Set.of(simulador, deCalibracion),
+                        List.of())));
 
         mockMvc.perform(get("/v1/api/work-orders/" + orden + "/reference-standards"))
                 .andExpect(status().isOk())
@@ -79,7 +80,7 @@ class WorkOrderStandardsRestAdapterTest {
         when(readScopeResolver.scopeFor(any())).thenReturn(alcance);
         when(workOrderStandardsServicePort.standardsWithAdmittedOf(orden, alcance))
                 .thenReturn(List.of(new WorkOrderStandardsOffer(WorkOrderStandards.empty(orden, tipo),
-                        Set.of(mayor, menor))));
+                        Set.of(mayor, menor), List.of())));
 
         mockMvc.perform(get("/v1/api/work-orders/" + orden + "/reference-standards"))
                 .andExpect(status().isOk())
@@ -88,7 +89,7 @@ class WorkOrderStandardsRestAdapterTest {
         // Una llamada para todos los tipos: ni la lista por una parte ni lo admitido de cada tipo por otra.
         verify(workOrderStandardsServicePort).standardsWithAdmittedOf(orden, alcance);
         verify(workOrderStandardsServicePort, never()).standardsOf(any(), any());
-        verify(workOrderStandardsServicePort, never()).admittedFor(any(), any(), any());
+        verify(workOrderStandardsServicePort, never()).offerFor(any(), any(), any());
     }
 
     @Test
@@ -96,20 +97,83 @@ class WorkOrderStandardsRestAdapterTest {
     void asignar() throws Exception {
         when(workOrderStandardsServicePort.assign(any()))
                 .thenReturn(WorkOrderStandards.rehydrate(orden, tipo, List.of(simulador)));
-        when(workOrderStandardsServicePort.admittedFor(eq(orden), eq(tipo), any()))
-                .thenReturn(Set.of(simulador, deCalibracion));
+        when(workOrderStandardsServicePort.offerFor(eq(orden), eq(tipo), any()))
+                .thenReturn(new WorkOrderStandardsOffer(WorkOrderStandards.empty(orden, tipo),
+                        Set.of(simulador, deCalibracion), List.of()));
 
         mockMvc.perform(patch(ruta()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"patrones\": [\"" + simulador + "\"]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.idTipoEquipo").value(tipo.toString()))
                 .andExpect(jsonPath("$.patrones[0]").value(simulador.toString()))
-                .andExpect(jsonPath("$.admitidos.length()").value(2));
+                .andExpect(jsonPath("$.admitidos.length()").value(2))
+                .andExpect(jsonPath("$.parametros.length()").value(0));
 
         ArgumentCaptor<AssignWorkOrderStandardsCommand> comando =
                 ArgumentCaptor.forClass(AssignWorkOrderStandardsCommand.class);
         verify(workOrderStandardsServicePort).assign(comando.capture());
         assertThat(comando.getValue()).isEqualTo(new AssignWorkOrderStandardsCommand(orden, tipo, List.of(simulador)));
+    }
+
+    /** Dos parametros de una plantilla, declarados en este orden; el segundo admite dos patrones. */
+    private List<WorkOrderStandardsOffer.ParameterOffer> dosParametros(UUID presion, UUID flujo, UUID mmHg,
+            UUID menor, UUID mayor) {
+        return List.of(
+                new WorkOrderStandardsOffer.ParameterOffer(presion, "Presion no invasiva", mmHg, "mmHg", Set.of()),
+                new WorkOrderStandardsOffer.ParameterOffer(flujo, "Flujo", UUID.randomUUID(), "L/min",
+                        Set.of(mayor, menor)));
+    }
+
+    @Test
+    @DisplayName("GET da los parametros de cada tipo en el orden recibido, con su unidad y lo admitido ordenado")
+    void listarConParametros() throws Exception {
+        UUID presion = UUID.fromString("ffffffff-0000-0000-0000-000000000002");
+        UUID flujo = UUID.fromString("00000000-0000-0000-0000-000000000002");
+        UUID mmHg = UUID.randomUUID();
+        UUID menor = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        UUID mayor = UUID.fromString("ffffffff-0000-0000-0000-000000000001");
+        when(readScopeResolver.scopeFor(any())).thenReturn(ReadScope.unrestricted());
+        when(workOrderStandardsServicePort.standardsWithAdmittedOf(orden, ReadScope.unrestricted()))
+                .thenReturn(List.of(new WorkOrderStandardsOffer(WorkOrderStandards.empty(orden, tipo),
+                        Set.of(menor, mayor), dosParametros(presion, flujo, mmHg, menor, mayor))));
+
+        // El orden de los parametros es el de la plantilla, no el de sus identificadores.
+        mockMvc.perform(get("/v1/api/work-orders/" + orden + "/reference-standards"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].parametros.length()").value(2))
+                .andExpect(jsonPath("$[0].parametros[0].idParametro").value(presion.toString()))
+                .andExpect(jsonPath("$[0].parametros[0].nombre").value("Presion no invasiva"))
+                .andExpect(jsonPath("$[0].parametros[0].idUnidad").value(mmHg.toString()))
+                .andExpect(jsonPath("$[0].parametros[0].unidad").value("mmHg"))
+                .andExpect(jsonPath("$[0].parametros[0].admitidos.length()").value(0))
+                .andExpect(jsonPath("$[0].parametros[1].idParametro").value(flujo.toString()))
+                .andExpect(jsonPath("$[0].parametros[1].admitidos[0]").value(menor.toString()))
+                .andExpect(jsonPath("$[0].parametros[1].admitidos[1]").value(mayor.toString()));
+    }
+
+    @Test
+    @DisplayName("PATCH responde tambien con los parametros del tipo en esa orden")
+    void asignarConParametros() throws Exception {
+        UUID presion = UUID.randomUUID();
+        UUID flujo = UUID.randomUUID();
+        UUID mmHg = UUID.randomUUID();
+        when(workOrderStandardsServicePort.assign(any()))
+                .thenReturn(WorkOrderStandards.rehydrate(orden, tipo, List.of(simulador)));
+        when(workOrderStandardsServicePort.offerFor(eq(orden), eq(tipo), any()))
+                .thenReturn(new WorkOrderStandardsOffer(WorkOrderStandards.empty(orden, tipo),
+                        Set.of(simulador, deCalibracion),
+                        dosParametros(presion, flujo, mmHg, simulador, deCalibracion)));
+
+        mockMvc.perform(patch(ruta()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"patrones\": [\"" + simulador + "\"]}"))
+                .andExpect(status().isOk())
+                // Los patrones son los que la asignacion devolvio, no los de la oferta.
+                .andExpect(jsonPath("$.patrones[0]").value(simulador.toString()))
+                .andExpect(jsonPath("$.parametros.length()").value(2))
+                .andExpect(jsonPath("$.parametros[0].idParametro").value(presion.toString()))
+                .andExpect(jsonPath("$.parametros[0].unidad").value("mmHg"))
+                .andExpect(jsonPath("$.parametros[1].idParametro").value(flujo.toString()))
+                .andExpect(jsonPath("$.parametros[1].admitidos.length()").value(2));
     }
 
     @Test

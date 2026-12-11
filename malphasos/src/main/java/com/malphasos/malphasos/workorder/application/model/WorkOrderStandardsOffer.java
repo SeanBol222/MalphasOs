@@ -1,6 +1,7 @@
 package com.malphasos.malphasos.workorder.application.model;
 
 import com.malphasos.malphasos.workorder.domain.workOrderStandards.WorkOrderStandards;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -11,10 +12,26 @@ import java.util.UUID;
  * @param patrones los que la orden lleva para el tipo
  * @param admitidos los que el catálogo admite para ese tipo en esta orden —los de sus verificaciones y, en una de
  *     calibración, los de los parámetros de su plantilla—; entre ellos se elige
+ * @param parametros los parámetros de la plantilla del tipo, en su orden, con los patrones que admite cada uno, si el
+ *     tipo se calibra en esta orden —una de calibración y la plantilla declarada—; vacía en otro caso (2026-12-11).
+ *     Es una lectura: los patrones se siguen eligiendo por tipo
  */
-public record WorkOrderStandardsOffer(WorkOrderStandards patrones, Set<UUID> admitidos) {
+public record WorkOrderStandardsOffer(WorkOrderStandards patrones, Set<UUID> admitidos, List<ParameterOffer> parametros) {
 
     public WorkOrderStandardsOffer {
         admitidos = Set.copyOf(admitidos);
+        parametros = List.copyOf(parametros);
+    }
+
+    /**
+     * Un parámetro de la plantilla de calibración del tipo y los patrones que el catálogo admite para él.
+     *
+     * @param unidad el símbolo de su unidad
+     */
+    public record ParameterOffer(UUID idParametro, String nombre, UUID idUnidad, String unidad, Set<UUID> admitidos) {
+
+        public ParameterOffer {
+            admitidos = Set.copyOf(admitidos);
+        }
     }
 }

@@ -1,22 +1,32 @@
 package com.malphasos.malphasos.workorder.application.services.workOrderStandards;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.malphasos.malphasos.equipment.application.ports.input.CalibrationParameterStandardsServicePort;
+import com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemplateServicePort;
+import com.malphasos.malphasos.equipment.application.ports.input.MetrologyCatalogServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.ReferenceStandardServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.VerificationStandardsServicePort;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameter;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameterStandards;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
+import com.malphasos.malphasos.equipment.domain.magnitude.MeasurementUnit;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandardSheet;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.StandardUncertainty;
 import com.malphasos.malphasos.equipment.domain.verificationStandards.VerificationStandards;
+import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer.ParameterOffer;
 import com.malphasos.malphasos.workorder.domain.workOrder.ServiceType;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,15 +45,56 @@ class WorkOrderStandardsCatalogTest {
     private final VerificationStandardsServicePort verificaciones = mock(VerificationStandardsServicePort.class);
     private final CalibrationParameterStandardsServicePort calibracion =
             mock(CalibrationParameterStandardsServicePort.class);
+    private final CalibrationTemplateServicePort plantillas = mock(CalibrationTemplateServicePort.class);
+    private final MetrologyCatalogServicePort metrologia = mock(MetrologyCatalogServicePort.class);
     private final ReferenceStandardServicePort patrones = mock(ReferenceStandardServicePort.class);
     private final WorkOrderStandardsCatalog catalogo =
-            new WorkOrderStandardsCatalog(verificaciones, calibracion, patrones, RELOJ);
+            new WorkOrderStandardsCatalog(verificaciones, calibracion, plantillas, metrologia, patrones, RELOJ);
+
+    /** Las dos unidades de los parametros de la plantilla de estas pruebas. */
+    private static final UUID MMHG = UUID.randomUUID();
+    private static final UUID LPM = UUID.randomUUID();
+    private static final CalibrationParameter PRESION = parametro("Presion no invasiva", MMHG, 1);
+    private static final CalibrationParameter FLUJO = parametro("Flujo", LPM, 2);
+
+    private static CalibrationParameter parametro(String nombre, UUID unidad, int orden) {
+        return new CalibrationParameter(UUID.randomUUID(), nombre, unidad, orden, false, List.of());
+    }
 
     private ReferenceStandard unPatron(LocalDate vence, boolean activo) {
+        return unPatron(vence, activo, new UUID[0]);
+    }
+
+    /** Un patron con incertidumbre declarada en esas unidades. */
+    private ReferenceStandard unPatron(LocalDate vence, boolean activo, UUID... conUEn) {
         ReferenceStandard patron = ReferenceStandard.rehydrate(UUID.randomUUID(), "Pesas", null, "P-1", "CAL-1",
-                vence, ReferenceStandardSheet.VACIA, activo, List.of());
+                vence, ReferenceStandardSheet.VACIA, activo, java.util.Arrays.stream(conUEn)
+                        .map(unidad -> new StandardUncertainty(unidad, new BigDecimal("0.500000"), new BigDecimal("2.00")))
+                        .toList());
         when(patrones.findById(patron.getId())).thenReturn(patron);
         return patron;
+    }
+
+    /**
+     * El tipo tiene la plantilla declarada con estos parametros, en este orden, las unidades tienen simbolo y el
+     * catalogo admite en cada parametro lo que se dice.
+     */
+    private void plantillaDeclarada(java.util.Map<CalibrationParameter, List<ReferenceStandard>> admitidos) {
+        // Rehidratar la ordena por el orden de cada parametro, como la base.
+        when(plantillas.templateOf(TIPO)).thenReturn(CalibrationTemplate.rehydrate(TIPO, "Comparacion directa",
+                List.copyOf(admitidos.keySet())));
+        when(calibracion.standardsOf(TIPO)).thenReturn(admitidos.entrySet().stream()
+                .map(entrada -> CalibrationParameterStandards.rehydrate(entrada.getKey().id(),
+                        entrada.getValue().stream().map(ReferenceStandard::getId).toList()))
+                .toList());
+        lenient().when(metrologia.findUnitById(MMHG)).thenReturn(new MeasurementUnit(MMHG, UUID.randomUUID(), "mmHg",
+                "milimetro de mercurio", true));
+        lenient().when(metrologia.findUnitById(LPM)).thenReturn(new MeasurementUnit(LPM, UUID.randomUUID(), "L/min",
+                "litro por minuto", true));
+    }
+
+    private void plantillaDeclarada(CalibrationParameter parametro, ReferenceStandard... admitidos) {
+        plantillaDeclarada(java.util.Map.of(parametro, List.of(admitidos)));
     }
 
     /** Dos verificaciones del tipo: el primero en las dos, que cuenta una vez. */
@@ -136,5 +187,76 @@ class WorkOrderStandardsCatalogTest {
 
         assertThat(catalogo.onlyCurrent(TIPO, ServiceType.CALIBRACION)).contains(vigente.getId());
         assertThat(catalogo.onlyCurrent(TIPO, ServiceType.PREVENTIVO)).isEmpty();
+    }
+
+    // --- Los parametros de la plantilla, en la respuesta de la orden (2026-12-11) ---
+
+    @Test
+    @DisplayName("una orden de calibracion con la plantilla declarada da sus parametros en el orden de la plantilla")
+    void losParametrosEnSuOrden() {
+        ReferenceStandard simulador = unPatron(HOY, true, MMHG);
+        java.util.Map<CalibrationParameter, List<ReferenceStandard>> admitidos = new java.util.LinkedHashMap<>();
+        // Declarados al reves de su orden: la plantilla manda.
+        admitidos.put(FLUJO, List.of());
+        admitidos.put(PRESION, List.of(simulador));
+        plantillaDeclarada(admitidos);
+
+        assertThat(catalogo.parameters(TIPO, ServiceType.CALIBRACION))
+                .extracting(ParameterOffer::idParametro, ParameterOffer::nombre, ParameterOffer::idUnidad,
+                        ParameterOffer::unidad)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple(PRESION.id(), "Presion no invasiva", MMHG, "mmHg"),
+                        org.assertj.core.groups.Tuple.tuple(FLUJO.id(), "Flujo", LPM, "L/min"));
+    }
+
+    @Test
+    @DisplayName("cada parametro lleva los patrones que el catalogo admite para el, y ninguno si no admite")
+    void losAdmitidosDeCadaParametro() {
+        ReferenceStandard simulador = unPatron(HOY, true, MMHG);
+        ReferenceStandard manometro = unPatron(HOY, true, MMHG);
+        ReferenceStandard analizador = unPatron(HOY, true, LPM);
+        java.util.Map<CalibrationParameter, List<ReferenceStandard>> admitidos = new java.util.LinkedHashMap<>();
+        admitidos.put(PRESION, List.of(simulador, manometro));
+        admitidos.put(FLUJO, List.of(analizador));
+        plantillaDeclarada(admitidos);
+
+        assertThat(catalogo.parameters(TIPO, ServiceType.CALIBRACION))
+                .extracting(ParameterOffer::idParametro, ParameterOffer::admitidos)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple(PRESION.id(), Set.of(simulador.getId(), manometro.getId())),
+                        org.assertj.core.groups.Tuple.tuple(FLUJO.id(), Set.of(analizador.getId())));
+
+        // Un parametro sin patrones declarados sale igual, con la lista vacia.
+        when(calibracion.standardsOf(TIPO)).thenReturn(List.of(
+                CalibrationParameterStandards.rehydrate(PRESION.id(), List.of(simulador.getId()))));
+        assertThat(catalogo.parameters(TIPO, ServiceType.CALIBRACION))
+                .extracting(ParameterOffer::idParametro, ParameterOffer::admitidos)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple(PRESION.id(), Set.of(simulador.getId())),
+                        org.assertj.core.groups.Tuple.tuple(FLUJO.id(), Set.of()));
+    }
+
+    @Test
+    @DisplayName("en una orden preventiva o correctiva no hay parametros, aunque el tipo tenga la plantilla declarada")
+    void sinParametrosFueraDeLaCalibracion() {
+        // Estubado a proposito: sin la regla del tipo de servicio, esto es lo que saldria.
+        lenient().when(plantillas.templateOf(TIPO)).thenReturn(
+                CalibrationTemplate.rehydrate(TIPO, "Comparacion directa", List.of(PRESION)));
+        lenient().when(calibracion.standardsOf(TIPO)).thenReturn(List.of(
+                CalibrationParameterStandards.rehydrate(PRESION.id(), List.of(UUID.randomUUID()))));
+        lenient().when(metrologia.findUnitById(MMHG)).thenReturn(new MeasurementUnit(MMHG, UUID.randomUUID(), "mmHg",
+                "milimetro de mercurio", true));
+
+        assertThat(catalogo.parameters(TIPO, ServiceType.PREVENTIVO)).isEmpty();
+        assertThat(catalogo.parameters(TIPO, ServiceType.CORRECTIVO)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("en una orden de calibracion sin la plantilla declarada no hay parametros")
+    void sinParametrosSinPlantilla() {
+        when(plantillas.templateOf(TIPO)).thenReturn(CalibrationTemplate.empty(TIPO));
+        lenient().when(calibracion.standardsOf(TIPO)).thenReturn(List.of());
+
+        assertThat(catalogo.parameters(TIPO, ServiceType.CALIBRACION)).isEmpty();
     }
 }

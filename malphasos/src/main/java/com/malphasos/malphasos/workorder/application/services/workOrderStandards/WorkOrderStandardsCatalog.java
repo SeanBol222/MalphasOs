@@ -1,20 +1,27 @@
 package com.malphasos.malphasos.workorder.application.services.workOrderStandards;
 
 import com.malphasos.malphasos.equipment.application.ports.input.CalibrationParameterStandardsServicePort;
+import com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemplateServicePort;
+import com.malphasos.malphasos.equipment.application.ports.input.MetrologyCatalogServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.ReferenceStandardServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.VerificationStandardsServicePort;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameterStandards;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
 import com.malphasos.malphasos.equipment.domain.verificationStandards.VerificationStandards;
+import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer.ParameterOffer;
 import com.malphasos.malphasos.workorder.domain.workOrder.ServiceType;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.time.ZoneId;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -30,6 +37,10 @@ import org.springframework.stereotype.Component;
  * 2026-12-10, D11). En una orden de otro servicio no: un patrón admitido solo para calibrar no se ofrece ni se
  * acepta en un preventivo, porque ahí no hay parámetro al que repartirlo.
  *
+ * <p><b>Un tipo que se calibra en la orden</b> —orden de calibración y plantilla declarada, la regla con la que el
+ * reporte decide que es de calibración— <b>se mira por sus parámetros</b> (2026-12-11): la orden dice cuáles tiene y
+ * qué patrones admite cada uno.
+ *
  * <p>Vive aparte del servicio de patrones de la orden porque lo usan los dos servicios del módulo: el de
  * patrones al asignarlos y el de órdenes al añadir el primer equipo de un tipo.
  */
@@ -38,6 +49,8 @@ public class WorkOrderStandardsCatalog {
 
     private final VerificationStandardsServicePort verificationStandardsServicePort;
     private final CalibrationParameterStandardsServicePort calibrationParameterStandardsServicePort;
+    private final CalibrationTemplateServicePort calibrationTemplateServicePort;
+    private final MetrologyCatalogServicePort metrologyCatalogServicePort;
     private final ReferenceStandardServicePort referenceStandardServicePort;
     private final Clock reloj;
 
@@ -49,19 +62,25 @@ public class WorkOrderStandardsCatalog {
     public WorkOrderStandardsCatalog(
             VerificationStandardsServicePort verificationStandardsServicePort,
             CalibrationParameterStandardsServicePort calibrationParameterStandardsServicePort,
+            CalibrationTemplateServicePort calibrationTemplateServicePort,
+            MetrologyCatalogServicePort metrologyCatalogServicePort,
             ReferenceStandardServicePort referenceStandardServicePort,
             @Value("${app.time-zone:America/Bogota}") String zona) {
-        this(verificationStandardsServicePort, calibrationParameterStandardsServicePort, referenceStandardServicePort,
-                Clock.system(ZoneId.of(zona)));
+        this(verificationStandardsServicePort, calibrationParameterStandardsServicePort, calibrationTemplateServicePort,
+                metrologyCatalogServicePort, referenceStandardServicePort, Clock.system(ZoneId.of(zona)));
     }
 
     WorkOrderStandardsCatalog(
             VerificationStandardsServicePort verificationStandardsServicePort,
             CalibrationParameterStandardsServicePort calibrationParameterStandardsServicePort,
+            CalibrationTemplateServicePort calibrationTemplateServicePort,
+            MetrologyCatalogServicePort metrologyCatalogServicePort,
             ReferenceStandardServicePort referenceStandardServicePort,
             Clock reloj) {
         this.verificationStandardsServicePort = verificationStandardsServicePort;
         this.calibrationParameterStandardsServicePort = calibrationParameterStandardsServicePort;
+        this.calibrationTemplateServicePort = calibrationTemplateServicePort;
+        this.metrologyCatalogServicePort = metrologyCatalogServicePort;
         this.referenceStandardServicePort = referenceStandardServicePort;
         this.reloj = reloj;
     }
@@ -85,6 +104,30 @@ public class WorkOrderStandardsCatalog {
     }
 
     /**
+     * Los parámetros de la plantilla del tipo, en su orden, con su unidad y los patrones que el catálogo admite para
+     * cada uno, si el tipo se calibra en esta orden; vacía si no. Es lo que la pantalla de la orden pinta por
+     * parámetro: los patrones se siguen eligiendo por tipo.
+     */
+    public List<ParameterOffer> parameters(UUID idTipoEquipo, ServiceType tipoServicio) {
+        Optional<CalibrationTemplate> plantilla = plantillaQueCalibra(idTipoEquipo, tipoServicio);
+        if (plantilla.isEmpty()) {
+            return List.of();
+        }
+
+        Map<UUID, Set<UUID>> porParametro = calibrationParameterStandardsServicePort.standardsOf(idTipoEquipo).stream()
+                .collect(Collectors.toMap(CalibrationParameterStandards::getIdParametro,
+                        CalibrationParameterStandards::getPatrones));
+        Map<UUID, String> simbolos = new HashMap<>();
+
+        return plantilla.get().getParametros().stream()
+                .map(parametro -> new ParameterOffer(parametro.id(), parametro.nombre(), parametro.idUnidad(),
+                        simbolos.computeIfAbsent(parametro.idUnidad(),
+                                idUnidad -> metrologyCatalogServicePort.findUnitById(idUnidad).simbolo()),
+                        porParametro.getOrDefault(parametro.id(), Set.of())))
+                .toList();
+    }
+
+    /**
      * El único patrón vigente hoy entre los que el catálogo admite para el tipo, si hay exactamente uno.
      * Con varios no se elige: decide quien arma la orden.
      */
@@ -97,5 +140,18 @@ public class WorkOrderStandardsCatalog {
                 .toList();
 
         return vigentes.size() == 1 ? Optional.of(vigentes.getFirst()) : Optional.empty();
+    }
+
+    /**
+     * La plantilla con la que se calibra el tipo en esta orden: la de una orden de calibración, si está declarada
+     * —tiene parámetros—. Es la regla de {@code CalibrationEligibility} para un borrador nuevo; aquí no se puede usar
+     * aquella, que es de {@code report}.
+     */
+    private Optional<CalibrationTemplate> plantillaQueCalibra(UUID idTipoEquipo, ServiceType tipoServicio) {
+        if (tipoServicio != ServiceType.CALIBRACION) {
+            return Optional.empty();
+        }
+
+        return Optional.of(calibrationTemplateServicePort.templateOf(idTipoEquipo)).filter(CalibrationTemplate::declarada);
     }
 }
