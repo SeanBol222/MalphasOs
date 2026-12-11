@@ -52,7 +52,9 @@ import com.malphasos.malphasos.report.domain.serviceReport.calibration.Calibrati
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
+import com.malphasos.malphasos.shared.application.ports.output.DocumentImageStorePort;
 import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPort;
+import com.malphasos.malphasos.shared.domain.image.DocumentImage;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderServicePort;
 import com.malphasos.malphasos.workorder.domain.workOrder.ExecutionState;
 import com.malphasos.malphasos.workorder.domain.workOrder.Periodicity;
@@ -93,6 +95,8 @@ class ServiceReportCalibrationCloseTest {
     private static final UUID MODELO = UUID.randomUUID();
     private static final UUID EQUIPO_CATALOGO = UUID.randomUUID();
     private static final UUID PATRON = UUID.randomUUID();
+    private static final DocumentImage LOGO = new DocumentImage(new byte[] {1, 2, 3}, "image/png");
+    private static final DocumentImage FIRMA = new DocumentImage(new byte[] {4, 5, 6}, "image/png");
 
     @Mock ServiceReportPersistencePort serviceReportPersistencePort;
     @Mock WorkOrderServicePort workOrderServicePort;
@@ -103,6 +107,7 @@ class ServiceReportCalibrationCloseTest {
     @Mock CalibrationTemplateServicePort calibrationTemplateServicePort;
     @Mock ReportDocumentComposer reportDocumentComposer;
     @Mock EventDispatcherPort eventDispatcherPort;
+    @Mock DocumentImageStorePort documentImageStorePort;
 
     /** El reloj de la aplicacion: Bogota, como en produccion. */
     @Spy Clock reloj = Clock.system(ZoneId.of("America/Bogota"));
@@ -151,6 +156,12 @@ class ServiceReportCalibrationCloseTest {
 
     /** El documento que compondria el compositor de verdad, fotografiando esa plantilla si el reporte calibra. */
     private ReportDocumentComposer.Composed compuesto(ServiceReport aCerrar, CalibrationTemplate fotografiada) {
+        return compuesto(aCerrar, fotografiada, null, null);
+    }
+
+    /** El mismo, con el logo de la empresa y la firma del ingeniero que el informe llevaria. */
+    private ReportDocumentComposer.Composed compuesto(ServiceReport aCerrar, CalibrationTemplate fotografiada,
+            DocumentImage logo, DocumentImage firma) {
         ReportDocument base = UnDocumento.CUALQUIERA;
         CalibrationSnapshot foto = CalibrationEligibility.templateFor(aCerrar,
                         () -> workOrderServicePort.findById(ORDEN, ReadScope.unrestricted()).getTipoServicio(),
@@ -160,7 +171,7 @@ class ServiceReportCalibrationCloseTest {
 
         return new ReportDocumentComposer.Composed(new ReportDocument(base.version(), base.orden(), base.cliente(),
                 base.equipo(), base.verificaciones(), base.empresa(), base.ingeniero(), base.huellaFirmaIngeniero(),
-                base.pasos(), base.patrones(), foto), null, null);
+                base.pasos(), base.patrones(), foto), logo, firma);
     }
 
     private PointRecord lecturas(CalibrationShape forma, int posicion, String... valores) {
@@ -487,6 +498,33 @@ class ServiceReportCalibrationCloseTest {
             assertThat(reporte.getEstado()).isEqualTo(ReportState.BORRADOR);
             assertThat(reporte.getDocumento()).isNull();
             verify(serviceReportPersistencePort, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("lo que falta se comprueba antes de guardar el logo y la firma que el informe lleva: un cierre"
+                + " rechazado no deja imagenes en el almacen")
+        void rechazadaNoGuardaImagenes() {
+            ServiceReport reporte = sinCondiciones();
+            doAnswer(llamada -> compuesto(llamada.getArgument(0), plantilla, LOGO, FIRMA))
+                    .when(reportDocumentComposer).compose(any(), any());
+
+            assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte))
+                    .withMessageStartingWith("No se puede cerrar la calibración: falta");
+            verify(documentImageStorePort, never()).store(any());
+        }
+
+        @Test
+        @DisplayName("y una que se cierra guarda los dos: el doble los entrega de verdad")
+        void cerradaGuardaImagenes() {
+            ServiceReport reporte = listo("20.1", ServiceResult.OPERATIVO, LocalDate.now().plusYears(1));
+            doAnswer(llamada -> compuesto(llamada.getArgument(0), plantilla, LOGO, FIRMA))
+                    .when(reportDocumentComposer).compose(any(), any());
+
+            cerrar(reporte);
+
+            assertThat(reporte.getEstado()).isEqualTo(ReportState.FINALIZADO);
+            verify(documentImageStorePort).store(LOGO);
+            verify(documentImageStorePort).store(FIRMA);
         }
 
         @Test
