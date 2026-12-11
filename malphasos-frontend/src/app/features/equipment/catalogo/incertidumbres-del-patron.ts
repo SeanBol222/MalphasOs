@@ -17,7 +17,6 @@ import {
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
-import { PlantillaDeCalibracionApi } from '../plantilla-de-calibracion-api';
 import { CatalogoApi } from '../catalogo-api';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { fechaCorta } from '../../../core/fechas';
@@ -72,10 +71,9 @@ export class IncertidumbresDelPatron {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly router = inject(Router);
   private readonly catalogo = inject(CatalogoApi);
-  private readonly calibracion = inject(PlantillaDeCalibracionApi);
 
   protected readonly patrones = this.catalogo.listarPatrones();
-  protected readonly unidades = this.calibracion.unidades();
+  protected readonly unidades = this.catalogo.unidadesConMagnitud();
   protected readonly guardado = this.catalogo.declararIncertidumbres();
 
   protected readonly filas: FormArray<FilaDeIncertidumbre> = this.fb.array<FilaDeIncertidumbre>([]);

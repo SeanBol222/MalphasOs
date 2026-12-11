@@ -45,6 +45,11 @@ import {
   UnidadDeMedida,
 } from '../../core/api/tipos';
 
+/** Una unidad con el nombre de su magnitud: lo que un desplegable de unidades necesita para decirla. */
+export interface UnidadConMagnitud extends UnidadDeMedida {
+  readonly magnitud: string;
+}
+
 /**
  * La unica puerta al servidor para el catalogo de equipos: sus cinco piezas.
  *
@@ -219,11 +224,7 @@ export class CatalogoApi {
    * peticiones abiertas despues de guardar.
    */
   listarMagnitudes() {
-    return injectQuery(() => ({
-      queryKey: ['metrologia', 'magnitudes'],
-      queryFn: () => firstValueFrom(this.http.get<Magnitud[]>(`${this.api}/magnitudes`)),
-      staleTime: Infinity,
-    }));
+    return injectQuery(() => this.opcionesDeMagnitudes());
   }
 
   /**
@@ -235,14 +236,67 @@ export class CatalogoApi {
    */
   listarUnidades(magnitudId: () => string | undefined) {
     return injectQuery(() => ({
-      queryKey: ['metrologia', 'magnitudes', magnitudId(), 'unidades'],
-      queryFn: () =>
-        firstValueFrom(
-          this.http.get<UnidadDeMedida[]>(`${this.api}/magnitudes/${magnitudId()}/units`),
-        ),
+      ...this.opcionesDeUnidades(magnitudId() ?? ''),
       enabled: !!magnitudId(),
+    }));
+  }
+
+  /**
+   * Todas las unidades del catalogo metrologico, cada una con el nombre de su magnitud: lo que un
+   * desplegable de calibracion necesita —«°C · Temperatura»— para elegir un parametro por su unidad.
+   *
+   * <p><b>Se arma con las cachés que ya existen</b>, la de magnitudes y la de las unidades de cada una, con
+   * `ensureQueryData`: lo que otra pantalla ya pidio no se vuelve a pedir, y lo que esta pide queda para
+   * ellas. Antes eran las mismas peticiones en una clave aparte.
+   *
+   * <p><b>Si una magnitud falla, falla la consulta</b> y lo dice, en vez de ofrecer unos selectores a los que
+   * les faltan las unidades de esa magnitud sin que nadie lo note. Al reintentar, las magnitudes que ya
+   * llegaron salen de la cache y solo se vuelve a pedir la que fallo.
+   */
+  unidadesConMagnitud() {
+    return injectQuery(() => ({
+      queryKey: ['metrologia', 'unidades'],
+      queryFn: async (): Promise<UnidadConMagnitud[]> => {
+        const magnitudes = await this.queryClient.ensureQueryData(this.opcionesDeMagnitudes());
+        const respuestas = await Promise.allSettled(
+          magnitudes.map((magnitud) =>
+            this.queryClient.ensureQueryData(this.opcionesDeUnidades(magnitud.id!)),
+          ),
+        );
+        const fallida = respuestas.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+
+        if (fallida) {
+          throw fallida.reason;
+        }
+
+        return respuestas.flatMap((respuesta, i) =>
+          (respuesta as PromiseFulfilledResult<UnidadDeMedida[]>).value.map((unidad) => ({
+            ...unidad,
+            magnitud: magnitudes[i].nombre ?? '',
+          })),
+        );
+      },
       staleTime: Infinity,
     }));
+  }
+
+  private opcionesDeMagnitudes() {
+    return {
+      queryKey: ['metrologia', 'magnitudes'],
+      queryFn: () => firstValueFrom(this.http.get<Magnitud[]>(`${this.api}/magnitudes`)),
+      staleTime: Infinity,
+    };
+  }
+
+  private opcionesDeUnidades(magnitudId: string) {
+    return {
+      queryKey: ['metrologia', 'magnitudes', magnitudId, 'unidades'],
+      queryFn: () =>
+        firstValueFrom(
+          this.http.get<UnidadDeMedida[]>(`${this.api}/magnitudes/${magnitudId}/units`),
+        ),
+      staleTime: Infinity,
+    };
   }
 
   // --- Fabricantes ----------------------------------------------------------

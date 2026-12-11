@@ -87,7 +87,7 @@ export class CalibracionDelTipo {
   protected readonly plantilla = this.api.plantilla(this.id);
   protected readonly patronesAdmitidos = this.api.patronesDeParametros(this.id);
   protected readonly patrones = this.catalogo.listarPatrones();
-  protected readonly unidades = this.api.unidades();
+  protected readonly unidades = this.catalogo.unidadesConMagnitud();
   protected readonly guardado = this.api.declarar();
 
   protected readonly formulario: GrupoDePlantilla = this.fb.group({

@@ -9,17 +9,10 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   AsignacionDePatronesDeParametro,
-  Magnitud,
   NuevaPlantillaDeCalibracion,
   PatronesDeParametro,
   PlantillaDeCalibracion,
-  UnidadDeMedida,
 } from '../../core/api/tipos';
-
-/** Una unidad con el nombre de su magnitud: lo que un desplegable de unidades necesita para decirla. */
-export interface UnidadConMagnitud extends UnidadDeMedida {
-  readonly magnitud: string;
-}
 
 /**
  * La unica puerta al servidor para la plantilla de calibracion de un tipo de equipo (V70).
@@ -102,37 +95,6 @@ export class PlantillaDeCalibracionApi {
           ),
         ),
       onSuccess: () => this.invalidar(),
-    }));
-  }
-
-  /**
-   * Todas las unidades del catalogo metrologico, cada una con su magnitud.
-   *
-   * <p>El servidor sirve las unidades por magnitud, y un parametro de calibracion se elige por su
-   * unidad —«°C · Temperatura»—: se piden las magnitudes y luego las unidades de cada una, una sola vez.
-   * Son datos sembrados que nadie edita, y la clave vive fuera de `catalogo` para que ninguna
-   * escritura del catalogo la recargue.
-   */
-  unidades() {
-    return injectQuery(() => ({
-      queryKey: ['metrologia', 'unidades'],
-      queryFn: async (): Promise<UnidadConMagnitud[]> => {
-        const magnitudes = await firstValueFrom(
-          this.http.get<Magnitud[]>(`${this.api}/magnitudes`),
-        );
-        const porMagnitud = await Promise.all(
-          magnitudes.map(async (magnitud) =>
-            (
-              await firstValueFrom(
-                this.http.get<UnidadDeMedida[]>(`${this.api}/magnitudes/${magnitud.id}/units`),
-              )
-            ).map((unidad) => ({ ...unidad, magnitud: magnitud.nombre ?? '' })),
-          ),
-        );
-
-        return porMagnitud.flat();
-      },
-      staleTime: Infinity,
     }));
   }
 

@@ -12,11 +12,15 @@ import {
   TIPOS,
   URL_MAGNITUDES,
   URL_TIPOS,
+  URL_UNIDADES_DE,
 } from '../../../../testing/catalogo';
 import {
   abrirLaPlantilla,
   ID_KG,
+  ID_MASA,
+  MAGNITUDES_DE_CALIBRACION,
   ID_PARAMETRO_TEMPERATURA,
+  UNIDADES_DE_CALIBRACION,
   PLANTILLA,
   URL_ASIGNAR_A_PARAMETRO,
   URL_PATRONES_DE_PARAMETROS,
@@ -223,6 +227,39 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
       expect(
         parametro(0).querySelector<HTMLButtonElement>('[data-cambiar-patrones]')!.disabled,
       ).toBe(false);
+    });
+  });
+
+  describe('las unidades de una magnitud que no llegan', () => {
+    it('se dice el error y no se ofrecen unos selectores a los que les falta una magnitud', async () => {
+      fixture.detectChanges();
+      await responderA(fixture, http, `${URL_TIPOS}/${ID_TIPO}`, TIPOS[0]);
+      await responderA(fixture, http, URL_PLANTILLA, PLANTILLA);
+      await responderA(fixture, http, URL_PATRONES_DE_PARAMETROS, []);
+      await responderA(fixture, http, URL_PATRONES, []);
+      await responderA(fixture, http, URL_MAGNITUDES, MAGNITUDES_DE_CALIBRACION);
+      for (const magnitud of MAGNITUDES_DE_CALIBRACION) {
+        if (magnitud.id === ID_MASA) {
+          await responderA(
+            fixture,
+            http,
+            URL_UNIDADES_DE(magnitud.id),
+            { code: 'x' },
+            { status: 500, statusText: 'Server Error' },
+          );
+        } else {
+          await responderA(
+            fixture,
+            http,
+            URL_UNIDADES_DE(magnitud.id),
+            UNIDADES_DE_CALIBRACION[magnitud.id],
+          );
+        }
+      }
+
+      expect(raiz().querySelector('[role="alert"]')).not.toBeNull();
+      // Sin las unidades no se puede guardar: un parametro con la unidad que no se ofrece se perderia.
+      expect(raiz().querySelector<HTMLSelectElement>('#unidadNueva')!.options.length).toBe(1);
     });
   });
 
