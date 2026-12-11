@@ -202,15 +202,27 @@
       @if (verificacionTocada()) {
         <app-verificacion [inicial]="verificacionGuardada()" (cambio)="verificacion.set($event)" />
       }
-      @if (conPatrones()) {
-        <a
-          class="mt-1 inline-flex min-h-tactil items-center gap-0.5 border border-ink px-1.5 font-bold no-underline"
-          [routerLink]="['/catalogo/tipos', id(), 'patrones']"
-          data-patrones
-        >
-          Patrones de este tipo <span aria-hidden="true">→</span>
-        </a>
-      }
+      <div class="mt-1 flex flex-wrap gap-1">
+        @if (conPatrones()) {
+          <a
+            class="inline-flex min-h-tactil items-center gap-0.5 border border-ink px-1.5 font-bold no-underline"
+            [routerLink]="['/catalogo/tipos', id(), 'patrones']"
+            data-patrones
+          >
+            Patrones de este tipo <span aria-hidden="true">→</span>
+          </a>
+        }
+        <!-- La calibración (V70, 2026-12-10) no depende de la verificación: es otra plantilla, con su página. -->
+        @if (tipo.data()?.estadoActivo) {
+          <a
+            class="inline-flex min-h-tactil items-center gap-0.5 border border-ink px-1.5 font-bold no-underline"
+            [routerLink]="['/catalogo/tipos', id(), 'calibracion']"
+            data-calibracion
+          >
+            Calibración de este tipo <span aria-hidden="true">→</span>
+          </a>
+        }
+      </div>
     </div>
   </section>
 

@@ -35,6 +35,7 @@ import {
   urlCalibracion,
 } from '../../../../testing/calibracion';
 import { reporte, urlReporte, ID_REPORTE } from '../../../../testing/reportes';
+import { urlPatronesDeParametros } from '../../../../testing/plantilla-de-calibracion';
 import { DetalleReporte } from './detalle-reporte';
 
 @Component({ selector: 'app-orden-falsa', template: '' })
@@ -51,7 +52,7 @@ const SUPERVISOR = [
   'work-order.read',
 ];
 
-const URL_ADMITIDOS = `${URL_TIPOS}/${TIPOS[0].id}/calibration-template/reference-standards`;
+const URL_ADMITIDOS = urlPatronesDeParametros(TIPOS[0].id);
 
 /**
  * Un reporte de calibración en borrador visto por quien no tiene `report.write` (QA del lote 3,

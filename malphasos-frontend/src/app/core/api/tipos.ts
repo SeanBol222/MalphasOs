@@ -151,8 +151,26 @@ export type AsignacionDeProtocolos = equipos['schemas']['AssignProtocolsRequest'
 /** Los patrones con que se hace cada verificación de un tipo (V60), por identificador. */
 export type PatronesDeVerificacion = equipos['schemas']['VerificationStandardsResponse'];
 export type AsignacionDePatrones = equipos['schemas']['AssignVerificationStandardsRequest'];
+/**
+ * La plantilla de calibración de un tipo (V70, 2026-12-10): parámetros, pruebas y puntos con su error
+ * máximo permitido. Se declara entera —lo que se envía es lo que queda—, y los patrones admitidos de cada
+ * parámetro y las incertidumbres de cada patrón tienen su propia operación.
+ */
+export type PlantillaDeCalibracion = equipos['schemas']['CalibrationTemplateResponse'];
+/**
+ * Un parámetro de la plantilla, como lo declara el catálogo. No es {@link ParametroDeCalibracion}, que es
+ * ese parámetro dentro de un reporte, con lo que se midió y lo que el servidor calculó.
+ */
+export type ParametroDePlantilla = equipos['schemas']['CalibrationParameterResponse'];
+export type NuevaPlantillaDeCalibracion = equipos['schemas']['DeclareCalibrationTemplateRequest'];
+export type NuevoParametroDePlantilla = equipos['schemas']['CalibrationParameterRequest'];
 /** Los patrones que el catálogo admite para calibrar cada parámetro de la plantilla de un tipo (V70). */
 export type PatronesDeParametro = equipos['schemas']['CalibrationParameterStandardsResponse'];
+export type AsignacionDePatronesDeParametro =
+  equipos['schemas']['AssignCalibrationParameterStandardsRequest'];
+export type NuevasIncertidumbres = equipos['schemas']['DeclareStandardUncertaintiesRequest'];
+export type NuevaIncertidumbre = equipos['schemas']['StandardUncertaintyRequest'];
+export type Incertidumbre = equipos['schemas']['StandardUncertaintyResponse'];
 export type NuevoTipoDeEquipo = equipos['schemas']['EquipmentTypeCreateRequest'];
 export type CambioDeTipoDeEquipo = equipos['schemas']['EquipmentTypeUpdateRequest'];
 

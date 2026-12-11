@@ -48,7 +48,9 @@ import {
   urlCerrarReporte,
   urlReporte,
 } from '../../../../testing/reportes';
+import { urlPatronesDeParametros } from '../../../../testing/plantilla-de-calibracion';
 import { Calibracion, ReporteDeServicio } from '../../../core/api/tipos';
+import { PlantillaDeCalibracionApi } from '../../equipment/plantilla-de-calibracion-api';
 import { CalibracionApi } from '../calibracion/calibracion-api';
 import { ReporteApi } from '../reporte-api';
 import { DetalleReporte } from './detalle-reporte';
@@ -73,7 +75,7 @@ const deCalibracion = (cambios: Partial<ReporteDeServicio> = {}) =>
   reporte({ calibracion: true, ...cambios });
 
 /** Lo que el catálogo admite en cada parámetro de la plantilla del tipo del equipo. */
-const URL_ADMITIDOS = `${URL_TIPOS}/${TIPOS[0].id}/calibration-template/reference-standards`;
+const URL_ADMITIDOS = urlPatronesDeParametros(TIPOS[0].id);
 
 /** Una calibración que el servidor da por completa, sin nada fuera del EMP. */
 const COMPLETA = calibracion({ completo: true, faltantes: [], hayNoConforme: false });
@@ -1234,6 +1236,57 @@ describe('Ficha de un reporte de calibración', () => {
     expect(casillas.every((casilla) => casilla.disabled)).toBe(true);
     expect(raiz().querySelector('[data-cambiar-patron]')).toBeNull();
     expect(raiz().querySelector('[data-cerrar-calibracion]')).toBeNull();
+  });
+
+  it('asignar en el catálogo los patrones de un parámetro vuelve a pedir los que la captura ofrece', async () => {
+    await abrir();
+    expect(pedidas.get(URL_ADMITIDOS)).toBe(1);
+
+    // La plantilla del tipo, en el catálogo, con la captura abierta: una sola consulta para la misma ruta.
+    const asignar = TestBed.runInInjectionContext(() =>
+      TestBed.inject(PlantillaDeCalibracionApi).asignarPatrones(),
+    );
+    const hecho = asignar.mutateAsync({
+      id: TIPOS[0].id,
+      idParametro: ID_HUMEDAD_CAL,
+      asignacion: { patrones: ['pat-ta218b', 'pat-sdl200'] },
+    });
+    await asentar(fixture);
+    http
+      .expectOne(
+        `${URL_TIPOS}/${TIPOS[0].id}/calibration-parameters/${ID_HUMEDAD_CAL}/reference-standards`,
+      )
+      .flush({ idParametro: ID_HUMEDAD_CAL, patrones: ['pat-ta218b', 'pat-sdl200'] });
+    await hecho;
+    await atenderTodo();
+
+    expect(pedidas.get(URL_ADMITIDOS)).toBe(2);
+  });
+
+  it('guardar en el catálogo la plantilla del tipo vuelve a pedir la calibración del borrador abierto', async () => {
+    await abrir();
+    expect(pedidas.get(urlCalibracion(ID_REPORTE))).toBe(1);
+    expect(raiz().querySelector('[data-parametro="par-h"]')).not.toBeNull();
+
+    // El catálogo quita la humedad de la plantilla: la calibración que el servidor da ya no la trae.
+    servidos = { ...servidos, calibracion: calibracion({ parametros: [TEMPERATURA] }) };
+    const declarar = TestBed.runInInjectionContext(() =>
+      TestBed.inject(PlantillaDeCalibracionApi).declarar(),
+    );
+    const hecho = declarar.mutateAsync({
+      id: TIPOS[0].id,
+      plantilla: { metodo: 'Comparación directa', parametros: [] },
+    });
+    await asentar(fixture);
+    http
+      .expectOne({ method: 'PATCH', url: `${URL_TIPOS}/${TIPOS[0].id}/calibration-template` })
+      .flush({ idTipoEquipo: TIPOS[0].id, parametros: [] });
+    await hecho;
+    await atenderTodo();
+
+    expect(pedidas.get(urlCalibracion(ID_REPORTE))).toBe(2);
+    expect(raiz().querySelector('[data-parametro="par-h"]')).toBeNull();
+    expect(raiz().querySelector('[data-parametro="par-t"]')).not.toBeNull();
   });
 
   afterEach(() => http.verify());

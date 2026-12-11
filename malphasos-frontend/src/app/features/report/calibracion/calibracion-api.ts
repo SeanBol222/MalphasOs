@@ -90,6 +90,20 @@ export class CalibracionApi {
   }
 
   /**
+   * Si una clave es la calibración de algún reporte, sea cual sea: para caducarlas todas desde fuera sin
+   * deletrear su forma. Lo usa el catálogo al guardar una plantilla, que cambia los parámetros, las unidades y
+   * los puntos que la calibración de un borrador trae dentro.
+   */
+  static esClaveDeCalibracion(clave: readonly unknown[]): boolean {
+    const id = clave[ReporteApi.CLAVE.length];
+
+    return (
+      typeof id === 'string' &&
+      CalibracionApi.clave(id).every((parte, indice) => clave[indice] === parte)
+    );
+  }
+
+  /**
    * La calibración de un reporte, solo si lo es: a uno que no lo es el servidor responde 409, y quien llama
    * lo sabe por la marca {@code calibracion} del reporte.
    */

@@ -1,0 +1,130 @@
+<div
+  class="flex flex-wrap items-baseline gap-x-4 gap-y-1 bg-[#f1f1f1] px-1.5 py-1"
+  data-patrones-admitidos
+>
+  <b>Patrones admitidos</b>
+  @if (!idParametro()) {
+    <span class="text-neutral-700"
+      >Guarde la plantilla para elegir los patrones de este parámetro.</span
+    >
+  } @else if (unidadCambiada()) {
+    <span class="text-neutral-700"
+      >Cambió la unidad: al guardar la plantilla se quitan los patrones, que eran de la unidad
+      anterior.</span
+    >
+  } @else if (errorDeCarga()) {
+    <span class="font-extrabold text-accent-700" data-error-patrones>{{ errorDeCarga() }}</span>
+  } @else if (!listos()) {
+    <span class="text-neutral-700" role="status" data-cargando-patrones
+      >Cargando los patrones…</span
+    >
+  } @else {
+    @for (fila of resumen(); track fila.patron.id) {
+      <span data-admitido>
+        {{ fila.patron.nombre }}
+        @if (fila.retirado) {
+          <span class="font-extrabold">· Retirado</span>
+        }
+        @if (fila.incertidumbre) {
+          · {{ fila.incertidumbre }}
+        } @else {
+          · <span class="font-extrabold">sin incertidumbre en {{ simbolo() }}</span>
+        }
+      </span>
+    } @empty {
+      <span class="font-extrabold text-accent-700" data-sin-patrones>Ningún patrón admitido</span>
+    }
+  }
+  @if (idParametro() && !unidadCambiada() && !cambiando()) {
+    <button
+      type="button"
+      class="min-h-tactil px-1 font-semibold text-accent-700 underline disabled:text-neutral-700 disabled:no-underline"
+      data-cambiar-patrones
+      [disabled]="!listos()"
+      (click)="abrir()"
+    >
+      Cambiar patrones
+    </button>
+  }
+</div>
+
+@if (cambiando()) {
+  <div class="mt-1 border border-neutral-300 bg-white p-2" data-panel-patrones>
+    <label class="block font-semibold" [attr.for]="'filtro-' + idParametro()">Buscar patrón</label>
+    <input
+      class="campo mt-1 min-h-tactil w-full"
+      type="search"
+      [id]="'filtro-' + idParametro()"
+      placeholder="Nombre, marca, serie o código interno"
+      [value]="filtro()"
+      (input)="filtro.set($any($event.target).value)"
+      (keydown.enter)="$event.preventDefault()"
+    />
+    <p class="mt-1 text-sm text-neutral-700">
+      Los elegidos se ven siempre, aunque no casen con la búsqueda.
+    </p>
+
+    @if (fallo()) {
+      <div class="mt-1 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
+        <p class="font-semibold">{{ fallo() }}</p>
+      </div>
+    }
+
+    @if (lleno()) {
+      <p class="mt-1 font-semibold" data-tope-de-patrones>
+        Un parámetro admite como mucho {{ MAXIMO_DE_PATRONES }} patrones: quite uno para elegir
+        otro.
+      </p>
+    }
+
+    <ul class="mt-1">
+      @for (candidato of candidatos(); track candidato.patron.id) {
+        <li [attr.data-patron]="candidato.patron.id">
+          <label class="flex min-h-tactil cursor-pointer items-start gap-2 py-1">
+            <input
+              class="mt-1"
+              type="checkbox"
+              [checked]="candidato.elegido"
+              [disabled]="!candidato.elegido && lleno()"
+              (change)="alternar(candidato.patron.id!)"
+            />
+            <span>
+              <span class="block" [class.font-bold]="candidato.elegido">{{
+                candidato.patron.nombre
+              }}</span>
+              <span class="block text-sm text-neutral-700">
+                Serie {{ candidato.patron.serie }}
+                @if (candidato.retirado) {
+                  · <span class="font-extrabold">Retirado</span>
+                }
+                ·
+                @if (candidato.incertidumbre) {
+                  {{ candidato.incertidumbre }}
+                } @else {
+                  <span class="font-extrabold">sin incertidumbre en {{ simbolo() }}</span>
+                }
+              </span>
+            </span>
+          </label>
+        </li>
+      } @empty {
+        <li class="text-neutral-700">Ningún patrón vigente casa con la búsqueda.</li>
+      }
+    </ul>
+
+    <div class="mt-2 flex gap-2">
+      <button
+        class="boton-primario min-h-tactil"
+        type="button"
+        data-guardar-patrones
+        [disabled]="asignacion.isPending() || !hayCambios()"
+        (click)="guardar()"
+      >
+        {{ asignacion.isPending() ? 'Guardando…' : 'Guardar patrones' }}
+      </button>
+      <button class="boton-secundario min-h-tactil" type="button" (click)="cambiando.set(false)">
+        Cancelar
+      </button>
+    </div>
+  </div>
+}

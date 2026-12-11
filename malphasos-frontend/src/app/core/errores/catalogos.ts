@@ -77,6 +77,9 @@ export const CATALOGO_EQUIPMENT: Readonly<Record<string, string>> = {
   ERR_EQUIPMENT_019: 'Ya hay un equipo patrón vigente con ese código interno.',
   ERR_EQUIPMENT_020:
     'No se pudo generar el PDF de la hoja de vida: el servicio que lo convierte no respondió. Vuelva a intentarlo en un momento.',
+  // La plantilla de calibración (V70, 2026-12-10).
+  ERR_EQUIPMENT_026:
+    'Ese parámetro ya no está en la plantilla de calibración. Recargue la página y vuelva a intentarlo.',
 };
 
 /**

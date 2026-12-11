@@ -28,10 +28,10 @@ import {
   NuevoFabricante,
   NuevoModelo,
   NuevoNombre,
+  NuevasIncertidumbres,
   NuevoPatron,
   NuevoProtocolo,
   Patron,
-  PatronesDeParametro,
   PatronesDeVerificacion,
   NuevoTipoDeEquipo,
   Protocolo,
@@ -43,6 +43,11 @@ import {
   TipoDeEquipo,
   UnidadDeMedida,
 } from '../../core/api/tipos';
+
+/** Una unidad con el nombre de su magnitud: lo que un desplegable de unidades necesita para decirla. */
+export interface UnidadConMagnitud extends UnidadDeMedida {
+  readonly magnitud: string;
+}
 
 /**
  * La unica puerta al servidor para el catalogo de equipos: sus cinco piezas.
@@ -218,11 +223,7 @@ export class CatalogoApi {
    * peticiones abiertas despues de guardar.
    */
   listarMagnitudes() {
-    return injectQuery(() => ({
-      queryKey: ['metrologia', 'magnitudes'],
-      queryFn: () => firstValueFrom(this.http.get<Magnitud[]>(`${this.api}/magnitudes`)),
-      staleTime: Infinity,
-    }));
+    return injectQuery(() => this.opcionesDeMagnitudes());
   }
 
   /**
@@ -234,14 +235,67 @@ export class CatalogoApi {
    */
   listarUnidades(magnitudId: () => string | undefined) {
     return injectQuery(() => ({
-      queryKey: ['metrologia', 'magnitudes', magnitudId(), 'unidades'],
-      queryFn: () =>
-        firstValueFrom(
-          this.http.get<UnidadDeMedida[]>(`${this.api}/magnitudes/${magnitudId()}/units`),
-        ),
+      ...this.opcionesDeUnidades(magnitudId() ?? ''),
       enabled: !!magnitudId(),
+    }));
+  }
+
+  /**
+   * Todas las unidades del catalogo metrologico, cada una con el nombre de su magnitud: lo que un
+   * desplegable de calibracion necesita —«°C · Temperatura»— para elegir un parametro por su unidad.
+   *
+   * <p><b>Se arma con las cachés que ya existen</b>, la de magnitudes y la de las unidades de cada una, con
+   * `ensureQueryData`: lo que otra pantalla ya pidio no se vuelve a pedir, y lo que esta pide queda para
+   * ellas. Antes eran las mismas peticiones en una clave aparte.
+   *
+   * <p><b>Si una magnitud falla, falla la consulta</b> y lo dice, en vez de ofrecer unos selectores a los que
+   * les faltan las unidades de esa magnitud sin que nadie lo note. Al reintentar, las magnitudes que ya
+   * llegaron salen de la cache y solo se vuelve a pedir la que fallo.
+   */
+  unidadesConMagnitud() {
+    return injectQuery(() => ({
+      queryKey: ['metrologia', 'unidades'],
+      queryFn: async (): Promise<UnidadConMagnitud[]> => {
+        const magnitudes = await this.queryClient.ensureQueryData(this.opcionesDeMagnitudes());
+        const respuestas = await Promise.allSettled(
+          magnitudes.map((magnitud) =>
+            this.queryClient.ensureQueryData(this.opcionesDeUnidades(magnitud.id!)),
+          ),
+        );
+        const fallida = respuestas.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+
+        if (fallida) {
+          throw fallida.reason;
+        }
+
+        return respuestas.flatMap((respuesta, i) =>
+          (respuesta as PromiseFulfilledResult<UnidadDeMedida[]>).value.map((unidad) => ({
+            ...unidad,
+            magnitud: magnitudes[i].nombre ?? '',
+          })),
+        );
+      },
       staleTime: Infinity,
     }));
+  }
+
+  private opcionesDeMagnitudes() {
+    return {
+      queryKey: ['metrologia', 'magnitudes'],
+      queryFn: () => firstValueFrom(this.http.get<Magnitud[]>(`${this.api}/magnitudes`)),
+      staleTime: Infinity,
+    };
+  }
+
+  private opcionesDeUnidades(magnitudId: string) {
+    return {
+      queryKey: ['metrologia', 'magnitudes', magnitudId, 'unidades'],
+      queryFn: () =>
+        firstValueFrom(
+          this.http.get<UnidadDeMedida[]>(`${this.api}/magnitudes/${magnitudId}/units`),
+        ),
+      staleTime: Infinity,
+    };
   }
 
   // --- Fabricantes ----------------------------------------------------------
@@ -406,6 +460,20 @@ export class CatalogoApi {
     return this.listar<Patron>('patrones', 'reference-standards', habilitada);
   }
 
+  /**
+   * Un equipo patron por su identificador, con lo que declara su certificado. Se pide uno y no la lista:
+   * la lista de cientos de patrones solo se pide para elegir, y la pagina de las incertidumbres lee el que
+   * va a editar, fresco.
+   */
+  detallePatron(id: Signal<string>) {
+    return injectQuery(() => ({
+      queryKey: [...CatalogoApi.clave('patrones'), id()],
+      queryFn: () =>
+        firstValueFrom(this.http.get<Patron>(`${this.api}/reference-standards/${id()}`)),
+      enabled: !!id(),
+    }));
+  }
+
   crearPatron() {
     return this.crear<Patron, NuevoPatron>('reference-standards');
   }
@@ -417,6 +485,20 @@ export class CatalogoApi {
 
   retirarPatron() {
     return this.retirar('reference-standards');
+  }
+
+  /**
+   * Las incertidumbres que declara el certificado de un patrón (V70): la lista entera, una por unidad.
+   * Vacía, las quita todas. Cambiar el número del certificado, con `editarPatron`, las borra.
+   */
+  declararIncertidumbres() {
+    return injectMutation(() => ({
+      mutationFn: ({ id, cuerpo }: { id: string; cuerpo: NuevasIncertidumbres }) =>
+        firstValueFrom(
+          this.http.patch<Patron>(`${this.api}/reference-standards/${id}/uncertainties`, cuerpo),
+        ),
+      onSuccess: () => this.invalidar(),
+    }));
   }
 
   /** Los protocolos de un tipo, en orden de prioridad. Vacio sin identificador: el alta aun no lo tiene. */
@@ -468,24 +550,6 @@ export class CatalogoApi {
         firstValueFrom(
           this.http.get<PatronesDeVerificacion[]>(
             `${this.api}/equipment-types/${id()}/reference-standards`,
-          ),
-        ),
-      enabled: !!id(),
-    }));
-  }
-
-  /**
-   * Los patrones que el catálogo admite para calibrar cada parámetro de la plantilla de un tipo (V70), una
-   * entrada por parámetro vigente aunque no tenga ninguno. Es lo que la captura de una calibración ofrece al
-   * elegir el patrón de un parámetro: el servidor rechaza los demás.
-   */
-  patronesDeCalibracion(id: Signal<string>) {
-    return injectQuery(() => ({
-      queryKey: [...CatalogoApi.clave('tipos'), id(), 'patrones-de-calibracion'],
-      queryFn: () =>
-        firstValueFrom(
-          this.http.get<PatronesDeParametro[]>(
-            `${this.api}/equipment-types/${id()}/calibration-template/reference-standards`,
           ),
         ),
       enabled: !!id(),

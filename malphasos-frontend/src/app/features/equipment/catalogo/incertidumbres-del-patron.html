@@ -1,0 +1,197 @@
+<nav class="text-sm text-neutral-700" aria-label="Ruta">
+  <a class="font-semibold text-accent-700 underline" routerLink="/catalogo">Catálogo</a> ›
+  <a class="font-semibold text-accent-700 underline" routerLink="/catalogo/patrones">Patrones</a> ›
+  {{ patron()?.nombre ?? 'Equipo patrón' }}
+</nav>
+<h1 class="titulo-pagina mt-1">{{ patron()?.nombre ?? 'Equipo patrón' }}</h1>
+@if (ficha()) {
+  <p class="mt-1 text-neutral-700" data-ficha>{{ ficha() }}</p>
+}
+
+@if (mensajeDeError()) {
+  <div class="mt-2 max-w-[760px] border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
+    <p class="font-semibold">{{ mensajeDeError() }}</p>
+  </div>
+}
+
+@if (cargando()) {
+  <p class="mt-2 text-neutral-700" role="status">Cargando el patrón…</p>
+} @else if (noExiste()) {
+  <p class="mt-2 text-neutral-700" data-no-existe>Ese equipo patrón no existe.</p>
+  <a
+    class="boton-secundario mt-2 inline-flex min-h-tactil items-center"
+    routerLink="/catalogo/patrones"
+    >Volver</a
+  >
+} @else if (patron()) {
+  <form class="mt-2 max-w-[900px]" (submit)="$event.preventDefault(); guardar()" novalidate>
+    <section class="superficie">
+      <h2 class="text-sm font-extrabold uppercase tracking-widest">
+        Incertidumbre del certificado
+      </h2>
+      <p class="mt-1 text-neutral-700">
+        La incertidumbre expandida U y su factor de cobertura k, tal como los declara el
+        certificado, una por cada unidad que mide el patrón. Es lo que el informe de calibración usa
+        en su presupuesto de incertidumbre.
+      </p>
+
+      @if (bloqueado()) {
+        <p
+          class="mt-1 border-l-2 border-accent-700 bg-accent-100 p-1.5"
+          role="status"
+          data-retirado
+        >
+          <b>Este patrón está retirado.</b> Un patrón retirado no declara incertidumbres: se ven,
+          pero no se cambian.
+        </p>
+      }
+
+      @if (filas.length) {
+        <table class="mt-2 w-full border-collapse text-sm">
+          <thead>
+            <tr class="border-b-2 border-ink text-left text-xs text-neutral-700">
+              <th class="py-0.5 pr-1">Unidad</th>
+              <th class="py-0.5 pr-1 text-right">
+                U (incertidumbre expandida) <span aria-hidden="true">*</span>
+              </th>
+              <th class="py-0.5 pr-1 text-right">Factor k <span aria-hidden="true">*</span></th>
+              <th class="py-0.5"><span class="sr-only">Quitar</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (fila of filas.controls; track fila; let i = $index) {
+              <tr class="border-b border-neutral-300" [formGroup]="fila" data-incertidumbre>
+                <td class="py-0.5 pr-1">
+                  <b>{{ simboloDe(fila.controls.idUnidad.value) }}</b> ·
+                  {{ magnitudDe(fila.controls.idUnidad.value) }}
+                </td>
+                <td class="py-0.5 pr-1 text-right">
+                  <input
+                    class="campo min-h-tactil w-[104px] text-right tabular-nums"
+                    formControlName="incertidumbre"
+                    inputmode="decimal"
+                    aria-required="true"
+                    [attr.aria-label]="'U en ' + simboloDe(fila.controls.idUnidad.value)"
+                  />
+                  {{ simboloDe(fila.controls.idUnidad.value) }}
+                </td>
+                <td class="py-0.5 pr-1 text-right">
+                  <input
+                    class="campo min-h-tactil w-[72px] text-right tabular-nums"
+                    formControlName="factorCobertura"
+                    inputmode="decimal"
+                    aria-required="true"
+                    [attr.aria-label]="'k en ' + simboloDe(fila.controls.idUnidad.value)"
+                  />
+                </td>
+                <td class="py-0.5">
+                  @if (!bloqueado()) {
+                    <button
+                      type="button"
+                      class="min-h-tactil min-w-tactil font-semibold text-neutral-700 underline"
+                      [attr.aria-label]="'Quitar ' + simboloDe(fila.controls.idUnidad.value)"
+                      (click)="quitar(i)"
+                    >
+                      Quitar
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <p class="mt-2 font-semibold" data-sin-incertidumbres>
+          Este patrón no declara ninguna incertidumbre.
+        </p>
+      }
+
+      @if (!bloqueado()) {
+        <div class="mt-2 flex flex-wrap items-end gap-2">
+          <div>
+            <label class="sr-only" for="unidadNueva">Unidad nueva</label>
+            <select
+              id="unidadNueva"
+              class="campo min-h-tactil"
+              aria-label="Unidad nueva"
+              [value]="unidadNueva()"
+              (change)="unidadNueva.set($any($event.target).value)"
+            >
+              <option value="">Añadir otra unidad…</option>
+              @for (unidad of unidadesLibres(); track unidad.id) {
+                <option [value]="unidad.id">{{ unidad.simbolo }} · {{ unidad.magnitud }}</option>
+              }
+            </select>
+          </div>
+          <button
+            class="boton-secundario min-h-tactil"
+            type="button"
+            data-anadir
+            [disabled]="!unidadNueva() || lleno()"
+            (click)="anadir()"
+          >
+            Añadir
+          </button>
+          @if (lleno()) {
+            <span class="text-sm text-neutral-700"
+              >Un certificado declara como mucho 50 incertidumbres.</span
+            >
+          }
+        </div>
+      }
+
+      <p class="mt-2 text-sm text-neutral-700">
+        La U se escribe en la unidad en que se usa el patrón: si el certificado de una pesa da 2 g y
+        se usa en kg, se escribe 0,002 kg. Al cambiar el número de certificado, estas incertidumbres
+        se borran y hay que registrar las del certificado nuevo.
+      </p>
+
+      <div
+        class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-1.5"
+        data-aviso-sin-incertidumbre
+      >
+        <p class="font-extrabold">Sin incertidumbre, un patrón no sirve para calibrar esa unidad</p>
+        <p class="text-sm text-neutral-800">
+          Se puede seguir usando en las verificaciones del preventivo, pero el ingeniero no podrá
+          elegirlo para una calibración en esa unidad hasta que se registre su U.
+        </p>
+      </div>
+    </section>
+
+    <p class="sr-only" role="status" aria-live="polite" data-aviso-de-faltas>
+      {{ avisoDeFaltas() }}
+    </p>
+    @if (problemas().length && !bloqueado()) {
+      <div class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-2" data-problemas>
+        <p class="font-semibold">Para guardar falta:</p>
+        <ul class="mt-0.5 list-disc pl-3">
+          @for (problema of problemas(); track $index) {
+            <li>{{ problema }}</li>
+          }
+        </ul>
+      </div>
+    }
+
+    @if (fallo()) {
+      <div class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert" data-fallo>
+        <p class="font-semibold">{{ fallo() }}</p>
+        @for (detalle of detalles(); track detalle) {
+          <p class="text-sm">{{ detalle }}</p>
+        }
+      </div>
+    }
+
+    <div class="mt-3 flex flex-wrap items-center gap-2">
+      <button class="boton-primario min-h-tactil" type="submit" [disabled]="!puedeGuardar()">
+        {{ guardado.isPending() ? 'Guardando…' : 'Guardar' }}
+      </button>
+      <button class="boton-secundario min-h-tactil" type="button" (click)="cancelar()">
+        Cancelar
+      </button>
+      <span class="text-sm text-neutral-700"
+        >Los campos marcados con <span class="text-accent-700" aria-hidden="true">*</span> son
+        obligatorios.</span
+      >
+    </div>
+  </form>
+}
