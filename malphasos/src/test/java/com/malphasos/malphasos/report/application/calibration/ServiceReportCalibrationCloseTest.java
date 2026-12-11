@@ -44,6 +44,9 @@ import com.malphasos.malphasos.report.domain.serviceReport.ReportState;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.AmbientConditions;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationResults;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.ParameterRecord;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading;
@@ -226,8 +229,7 @@ class ServiceReportCalibrationCloseTest {
 
             cerrar(reporte);
 
-            com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationResults resultados =
-                    reporte.getDocumento().resultadosCalibracion();
+            CalibrationResults resultados = reporte.getDocumento().resultadosCalibracion();
             assertThat(reporte.getDocumento().version()).isEqualTo(4);
             assertThat(resultados).isNotNull();
             assertThat(resultados.faltantes()).isEmpty();
@@ -364,11 +366,9 @@ class ServiceReportCalibrationCloseTest {
                     null, null, "Calibrado", null, null, null, List.of(), new IntakeCheck(IntakeState.CONFORME, null),
                     new IntakeCheck(IntakeState.CONFORME, null), List.of(), null, ServiceResult.FUERA_DE_SERVICIO,
                     LocalDate.of(2026, 6, 1).atTime(9, 0), List.of(), List.of(), true, null, false, null, null,
-                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord(
-                            new AmbientConditions(new BigDecimal("20"), new BigDecimal("20.5"), new BigDecimal("55"),
-                                    new BigDecimal("56"), null),
-                            List.of(new com.malphasos.malphasos.report.domain.serviceReport.calibration.ParameterRecord(
-                                    parametro, UnaPlantilla.UNIDAD, null, List.of(copia), List.of()))));
+                    new CalibrationRecord(new AmbientConditions(new BigDecimal("20"), new BigDecimal("20.5"),
+                            new BigDecimal("55"), new BigDecimal("56"), null),
+                            List.of(new ParameterRecord(parametro, UnaPlantilla.UNIDAD, null, List.of(copia), List.of()))));
             when(serviceReportPersistencePort.findFinishedWithoutDocument()).thenReturn(List.of(cerrado));
 
             service.freezeClosedWithoutDocument();
