@@ -5,11 +5,13 @@ import com.malphasos.malphasos.equipment.application.ports.input.ReferenceStanda
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
 import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPort;
+import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderServicePort;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderStandardsServicePort;
 import com.malphasos.malphasos.workorder.application.ports.output.WorkOrderReportsPort;
 import com.malphasos.malphasos.workorder.application.ports.output.WorkOrderStandardsPersistencePort;
 import com.malphasos.malphasos.workorder.application.services.workOrderStandards.commands.AssignWorkOrderStandardsCommand;
+import com.malphasos.malphasos.workorder.domain.workOrder.ServiceType;
 import com.malphasos.malphasos.workorder.domain.workOrder.WorkOrder;
 import com.malphasos.malphasos.workorder.domain.workOrderStandards.WorkOrderStandards;
 import java.util.Comparator;
@@ -53,7 +55,22 @@ public class WorkOrderStandardsService implements WorkOrderStandardsServicePort 
     @Override
     @Transactional(readOnly = true)
     public List<WorkOrderStandards> standardsOf(UUID idOrdenTrabajo, ReadScope alcance) {
+        return porTipo(workOrderServicePort.findById(idOrdenTrabajo, alcance));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<WorkOrderStandardsOffer> standardsWithAdmittedOf(UUID idOrdenTrabajo, ReadScope alcance) {
         WorkOrder orden = workOrderServicePort.findById(idOrdenTrabajo, alcance);
+
+        return porTipo(orden).stream()
+                .map(patrones -> new WorkOrderStandardsOffer(patrones,
+                        workOrderStandardsCatalog.admitted(patrones.getIdTipoEquipo(), orden.getTipoServicio())))
+                .toList();
+    }
+
+    /** Los de cada tipo con equipos en la orden, por identificador de tipo; vacíos si no lleva ninguno. */
+    private List<WorkOrderStandards> porTipo(WorkOrder orden) {
         Map<UUID, WorkOrderStandards> guardados = workOrderStandardsPersistencePort.findByWorkOrder(orden.getId())
                 .stream()
                 .collect(Collectors.toMap(WorkOrderStandards::getIdTipoEquipo, Function.identity()));
@@ -62,6 +79,14 @@ public class WorkOrderStandardsService implements WorkOrderStandardsServicePort 
                 .sorted(Comparator.comparing(UUID::toString))
                 .map(tipo -> guardados.getOrDefault(tipo, WorkOrderStandards.empty(orden.getId(), tipo)))
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<UUID> admittedFor(UUID idOrdenTrabajo, UUID idTipoEquipo, ReadScope alcance) {
+        WorkOrder orden = workOrderServicePort.findById(idOrdenTrabajo, alcance);
+
+        return workOrderStandardsCatalog.admitted(idTipoEquipo, orden.getTipoServicio());
     }
 
     @Override
@@ -84,7 +109,7 @@ public class WorkOrderStandardsService implements WorkOrderStandardsServicePort 
         }
 
         WorkOrderStandards actuales = workOrderStandardsPersistencePort.find(orden.getId(), command.idTipoEquipo());
-        exigirAdmitidos(actuales, command);
+        exigirAdmitidos(actuales, command, orden.getTipoServicio());
 
         Set<UUID> antes = actuales.getPatrones();
         actuales.assign(command.patrones());
@@ -97,7 +122,7 @@ public class WorkOrderStandardsService implements WorkOrderStandardsServicePort 
         WorkOrderStandards guardados = workOrderStandardsPersistencePort.save(actuales);
         actuales.pullEvents().forEach(eventDispatcherPort::dispatch);
 
-        workOrderReportsPort.applyStandards(orden.getId(), command.idTipoEquipo(),
+        workOrderReportsPort.applyStandards(orden.getId(), orden.getTipoServicio(), command.idTipoEquipo(),
                 diferencia(despues, antes), diferencia(antes, despues));
 
         return guardados;
@@ -107,23 +132,25 @@ public class WorkOrderStandardsService implements WorkOrderStandardsServicePort 
      * Cada patrón pedido existe, está activo —o ya lo llevaba la orden— y el catálogo lo admite en alguna
      * verificación vigente del tipo. Los nulos y repetidos los rechaza el agregado.
      */
-    private void exigirAdmitidos(WorkOrderStandards actuales, AssignWorkOrderStandardsCommand command) {
+    private void exigirAdmitidos(
+            WorkOrderStandards actuales, AssignWorkOrderStandardsCommand command, ServiceType tipoServicio) {
         if (command.patrones() == null) {
             return;
         }
 
-        Set<UUID> admitidos = workOrderStandardsCatalog.admitted(command.idTipoEquipo());
+        Set<UUID> admitidos = workOrderStandardsCatalog.admitted(command.idTipoEquipo(), tipoServicio);
 
         for (UUID idPatron : command.patrones().stream().filter(Objects::nonNull).distinct().toList()) {
             ReferenceStandard patron = referenceStandardServicePort.findById(idPatron);
 
             if (!patron.isEstadoActivo() && !actuales.lleva(idPatron)) {
-                throw new IllegalArgumentException("El patron " + patron.getNombre() + " (" + patron.getSerie()
-                        + ") esta retirado: no se anade a una orden");
+                throw new IllegalArgumentException("El patrón " + patron.getNombre() + " (" + patron.getSerie()
+                        + ") está retirado: no se añade a una orden");
             }
             if (!admitidos.contains(idPatron)) {
-                throw new IllegalArgumentException("El patron " + patron.getNombre() + " (" + patron.getSerie()
-                        + ") no es de los que el catalogo admite para ninguna verificacion de este tipo");
+                throw new IllegalArgumentException("El patrón " + patron.getNombre() + " (" + patron.getSerie()
+                        + ") no es de los que el catálogo admite para ninguna verificación de este tipo"
+                        + (tipoServicio == ServiceType.CALIBRACION ? " ni para ningún parámetro de su plantilla de calibración" : ""));
             }
         }
     }

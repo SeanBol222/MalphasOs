@@ -1,5 +1,6 @@
 package com.malphasos.malphasos.report.domain.serviceReport;
 
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -30,6 +31,10 @@ import java.util.UUID;
  * @param patrones los patrones elegidos en cada verificación, con su ficha
  * @param empresa nula si al componerlo no había empresa configurada: el informe sale sin membrete
  * @param ingeniero el nombre completo del ingeniero de la orden; nulo si la orden no tenía
+ * @param calibracion la plantilla de calibración del tipo del equipo tal como estaba el día del cierre, desde la
+ *     versión 3 (lote 2 de calibración, 2026-12-10); nula en un reporte que no es de calibración y en los
+ *     documentos de las versiones 1 y 2. Lo medido —lecturas, resolución, patrones copiados— no va aquí: está
+ *     en el contenido del reporte
  * @param huellaFirmaIngeniero la firma que el ingeniero tenía guardada (V38), por su huella; nula si no
  *     tenía ninguna, y entonces la línea se firma a mano
  */
@@ -43,9 +48,26 @@ public record ReportDocument(
         String ingeniero,
         String huellaFirmaIngeniero,
         List<Paso> pasos,
-        List<Patron> patrones) {
+        List<Patron> patrones,
+        CalibrationSnapshot calibracion) {
 
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
+
+    /** Sin calibración: la forma de las versiones 1 y 2, y la de todo reporte que no es de calibración. */
+    public ReportDocument(
+            int version,
+            Orden orden,
+            Cliente cliente,
+            Equipo equipo,
+            List<Verificacion> verificaciones,
+            Empresa empresa,
+            String ingeniero,
+            String huellaFirmaIngeniero,
+            List<Paso> pasos,
+            List<Patron> patrones) {
+        this(version, orden, cliente, equipo, verificaciones, empresa, ingeniero, huellaFirmaIngeniero, pasos,
+                patrones, null);
+    }
 
     public ReportDocument {
         Objects.requireNonNull(orden, "El documento de un informe lleva su orden");

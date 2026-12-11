@@ -9,5 +9,9 @@ import java.util.UUID;
 public record WorkOrderStandardsResponse(
         @Schema(description = "Un tipo de equipo con equipos en la orden") UUID idTipoEquipo,
         @Schema(description = "Los patrones que lleva para el, ordenados por identificador; vacia si ninguno")
-        List<UUID> patrones) {
+        List<UUID> patrones,
+        @Schema(description = "Los patrones entre los que se elige para este tipo: los que el catalogo admite en sus"
+                + " verificaciones y, en una orden de calibracion, en los parametros de su plantilla. Ordenados por"
+                + " identificador")
+        List<UUID> admitidos) {
 }

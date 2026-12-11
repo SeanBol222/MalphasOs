@@ -5,8 +5,10 @@ import com.malphasos.malphasos.company.domain.serviceCompany.CompanyDetails;
 import com.malphasos.malphasos.company.domain.serviceCompany.ServiceCompany;
 import com.malphasos.malphasos.equipment.application.model.AssignedProtocolDetail;
 import com.malphasos.malphasos.equipment.application.model.lifeSheet.LifeSheet;
+import com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemplateServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.ProtocolServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.ReferenceStandardServicePort;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
 import com.malphasos.malphasos.equipment.domain.protocol.Protocol;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandardSheet;
@@ -17,14 +19,18 @@ import com.malphasos.malphasos.equipment.domain.model.TechnicalSheet;
 import com.malphasos.malphasos.person.application.ports.input.PersonCommunicationPort;
 import com.malphasos.malphasos.person.application.ports.input.PersonSignatureServicePort;
 import com.malphasos.malphasos.report.application.model.ReportCatalog;
+import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationEligibility;
+import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSnapshots;
 import com.malphasos.malphasos.report.domain.serviceReport.ReportDocument;
 import com.malphasos.malphasos.report.domain.serviceReport.ReportStep;
+import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
 import com.malphasos.malphasos.report.domain.serviceReport.UsedReferenceStandard;
 import com.malphasos.malphasos.report.domain.serviceReport.VerificationStandard;
-import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
 import com.malphasos.malphasos.shared.domain.image.DocumentImage;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderServicePort;
+import com.malphasos.malphasos.workorder.domain.workOrder.ServiceType;
 import com.malphasos.malphasos.workorder.domain.workOrder.WorkOrder;
 import java.util.Comparator;
 import java.util.List;
@@ -32,6 +38,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -61,6 +68,8 @@ public class ReportDocumentComposer {
     private final PersonSignatureServicePort personSignatureServicePort;
     private final ProtocolServicePort protocolServicePort;
     private final ReferenceStandardServicePort referenceStandardServicePort;
+    private final CalibrationTemplateServicePort calibrationTemplateServicePort;
+    private final CalibrationSnapshots calibrationSnapshots;
 
     /** Los pasos van por la prioridad de su protocolo; los que el tipo ya no tiene, al final y por nombre. */
     static final Comparator<ReportDocument.Paso> ORDEN_DE_LOS_PASOS = Comparator
@@ -100,7 +109,7 @@ public class ReportDocumentComposer {
                         .map(f -> new DocumentImage(f.imagen(), "image/png"))
                         .orElse(null);
 
-        ReportCatalog catalogo = catalog(reporte, tipo);
+        ReportCatalog catalogo = catalog(reporte, tipo, orden::getTipoServicio);
 
         return new Composed(new ReportDocument(
                 ReportDocument.VERSION,
@@ -114,7 +123,8 @@ public class ReportDocumentComposer {
                         : personCommunicationPort.findById(orden.getIdIngeniero()).nombreCompleto(),
                 firma == null ? null : firma.huella(),
                 catalogo.pasos(),
-                catalogo.patrones()),
+                catalogo.patrones(),
+                catalogo.calibracion()),
                 logo, firma);
     }
 
@@ -128,6 +138,36 @@ public class ReportDocumentComposer {
      * ficha que el catálogo tiene de él.
      */
     public ReportCatalog catalog(ServiceReport reporte, EquipmentType tipo) {
+        return catalog(reporte, tipo, () -> workOrderServicePort
+                .findById(reporte.getIdOrdenTrabajo(), ReadScope.unrestricted()).getTipoServicio());
+    }
+
+    /**
+     * El catálogo de un borrador sin fotografiar su plantilla de calibración: solo dice si lo es. Es lo que pide la
+     * respuesta del API, que de la calibración no muestra más que la marca (2026-12-10).
+     *
+     * <p>Fotografiar la plantilla consulta el símbolo de cada unidad, y en una lista se hacía por reporte; además, una
+     * unidad que ya no existe convertía la lista entera en un 404. El tipo de servicio y la plantilla llegan como
+     * proveedores para que quien recorre una lista los consulte una vez por orden y por tipo, y
+     * {@link CalibrationEligibility} los pide solo si los necesita.
+     *
+     * @param tipoServicio el de la orden del reporte
+     * @param plantilla la plantilla de calibración del tipo del equipo
+     */
+    public ReportCatalog catalogWithoutSnapshot(ServiceReport reporte, EquipmentType tipo,
+            Supplier<ServiceType> tipoServicio, Supplier<CalibrationTemplate> plantilla) {
+        return catalog(reporte, tipo, CalibrationEligibility.templateFor(reporte, tipoServicio, plantilla).isPresent(),
+                null);
+    }
+
+    private ReportCatalog catalog(ServiceReport reporte, EquipmentType tipo, Supplier<ServiceType> tipoServicio) {
+        CalibrationSnapshot calibracion = calibracionDe(reporte, tipo, tipoServicio);
+
+        return catalog(reporte, tipo, calibracion != null, calibracion);
+    }
+
+    private ReportCatalog catalog(
+            ServiceReport reporte, EquipmentType tipo, boolean deCalibracion, CalibrationSnapshot calibracion) {
         Map<UUID, AssignedProtocolDetail> asignados = reporte.getPasos().isEmpty()
                 ? Map.of()
                 : protocolServicePort.protocolsOf(tipo.getId()).stream()
@@ -143,7 +183,22 @@ public class ReportDocumentComposer {
                         .sorted(ORDEN_DE_LOS_PATRONES)
                         .map(usado -> new ReportDocument.Patron(usado.idVerificacion(),
                                 ficha(referenceStandardServicePort.findById(usado.idEquipoPatron()))))
-                        .toList());
+                        .toList(),
+                deCalibracion,
+                calibracion);
+    }
+
+    /**
+     * La plantilla de calibración de hoy, si el reporte es de calibración por la regla única de
+     * {@link CalibrationEligibility}: tenga ya su sección o no, porque un reporte cerrado fuera de servicio puede no
+     * haber registrado una lectura y su informe sigue siendo el de una calibración. Uno que no lo es no la lleva y no
+     * se consulta nada por él.
+     */
+    private CalibrationSnapshot calibracionDe(ServiceReport reporte, EquipmentType tipo, Supplier<ServiceType> tipoServicio) {
+        return CalibrationEligibility.templateFor(reporte, tipoServicio,
+                        () -> calibrationTemplateServicePort.templateOf(tipo.getId()))
+                .map(calibrationSnapshots::of)
+                .orElse(null);
     }
 
     private ReportDocument.Paso paso(ReportStep paso, AssignedProtocolDetail asignado) {

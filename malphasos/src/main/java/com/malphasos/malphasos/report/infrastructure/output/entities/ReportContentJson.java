@@ -1,6 +1,7 @@
 package com.malphasos.malphasos.report.infrastructure.output.entities;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -15,7 +16,9 @@ import java.util.UUID;
  * con V59). Y nada del catálogo: el nombre de un paso, la unidad, la tolerancia, el valor de un punto o la
  * ficha de un patrón se leen del catálogo en un borrador y de {@code t_documento} en un cerrado.
  *
- * @param version la forma del documento; hoy {@value #VERSION}
+ * @param version la forma del documento; hoy {@value #VERSION}. La 2 añadió {@code calibracion}; una fila de la 1
+ *     se lee igual, sin esa sección, y no se rellena: se escribe como 2 la próxima vez que se guarde
+ * @param calibracion la sección de calibración (lote 2, 2026-12-10); nula en un reporte que no es de calibración
  */
 public record ReportContentJson(
         int version,
@@ -29,9 +32,13 @@ public record ReportContentJson(
         Recibe recibe,
         List<Paso> pasos,
         List<Accesorio> accesorios,
-        List<Verificacion> verificaciones) {
+        List<Verificacion> verificaciones,
+        Calibracion calibracion) {
 
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
+
+    /** La primera forma del documento, que todavía se lee. */
+    public static final int VERSION_MINIMA = 1;
 
     public ReportContentJson {
         pasos = pasos == null ? List.of() : List.copyOf(pasos);
@@ -81,5 +88,74 @@ public record ReportContentJson(
      * @param punto nulo en una verificación de modalidad variable, que no declara puntos
      */
     public record Lectura(UUID punto, int secuencia, BigDecimal patron, BigDecimal equipo) {
+    }
+
+    /**
+     * La sección de calibración: las condiciones y, por parámetro de la plantilla, lo que el reporte dice. Los
+     * arreglos van en un orden fijo —los identificadores como texto, las lecturas por número—. Nada calculado:
+     * el error, la desviación, la incertidumbre y la conformidad se recomputan al pedirlos.
+     */
+    public record Calibracion(Condiciones condiciones, List<ParametroCalibracion> parametros) {
+
+        public Calibracion {
+            parametros = parametros == null ? List.of() : List.copyOf(parametros);
+        }
+    }
+
+    public record Condiciones(
+            BigDecimal temperaturaInicial,
+            BigDecimal temperaturaFinal,
+            BigDecimal humedadInicial,
+            BigDecimal humedadFinal,
+            BigDecimal presion) {
+    }
+
+    /** Un parámetro de la plantilla del tipo, con la unidad que tenía cuando se registró. */
+    public record ParametroCalibracion(
+            UUID id,
+            UUID unidad,
+            BigDecimal resolucion,
+            List<PatronCalibracion> patrones,
+            List<PuntoCalibracion> puntos) {
+
+        public ParametroCalibracion {
+            patrones = patrones == null ? List.of() : List.copyOf(patrones);
+            puntos = puntos == null ? List.of() : List.copyOf(puntos);
+        }
+    }
+
+    /**
+     * Un patrón con su copia: el día de la copia, su ficha y su incertidumbre con el factor k de su certificado.
+     * Es la excepción a V51 que decidió el lote 2: la incertidumbre se copia porque el cálculo depende de ella.
+     */
+    public record PatronCalibracion(
+            UUID id,
+            UUID unidad,
+            boolean desdeOrden,
+            LocalDate copiado,
+            String nombre,
+            String marca,
+            String serie,
+            String certificado,
+            LocalDate vencimiento,
+            String modelo,
+            String codigoInterno,
+            String rango,
+            String resolucion,
+            LocalDate fechaCalibracion,
+            String empresaCalibradora,
+            BigDecimal incertidumbre,
+            BigDecimal factorCobertura) {
+    }
+
+    /** Un punto de la plantilla con lo que se leyó. */
+    public record PuntoCalibracion(UUID id, List<LecturaCalibracion> lecturas) {
+
+        public PuntoCalibracion {
+            lecturas = lecturas == null ? List.of() : List.copyOf(lecturas);
+        }
+    }
+
+    public record LecturaCalibracion(int secuencia, BigDecimal valor) {
     }
 }

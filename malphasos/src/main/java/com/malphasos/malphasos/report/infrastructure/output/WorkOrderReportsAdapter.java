@@ -84,7 +84,8 @@ public class WorkOrderReportsAdapter implements WorkOrderReportsPort {
      */
     @Override
     @Transactional
-    public void applyStandards(UUID idOrdenTrabajo, UUID idTipoEquipo, Set<UUID> puestos, Set<UUID> quitados) {
+    public void applyStandards(
+            UUID idOrdenTrabajo, ServiceType tipoServicio, UUID idTipoEquipo, Set<UUID> puestos, Set<UUID> quitados) {
         List<ServiceReport> borradores = serviceReportPersistencePort.findByWorkOrder(idOrdenTrabajo).stream()
                 .filter(reporte -> reporte.isEstadoActivo() && reporte.getEstado() != ReportState.FINALIZADO)
                 .toList();
@@ -96,7 +97,7 @@ public class WorkOrderReportsAdapter implements WorkOrderReportsPort {
                 continue;
             }
 
-            workOrderStandardsDistributor.apply(reporte, idTipoEquipo, puestos, quitados);
+            workOrderStandardsDistributor.apply(reporte, idTipoEquipo, tipoServicio, puestos, quitados);
             List<DomainEvent<? extends Payload>> eventos = reporte.pullEvents();
 
             if (!eventos.isEmpty()) {

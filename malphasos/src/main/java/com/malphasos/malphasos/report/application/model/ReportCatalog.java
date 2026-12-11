@@ -2,6 +2,7 @@ package com.malphasos.malphasos.report.application.model;
 
 import com.malphasos.malphasos.report.domain.serviceReport.ReportDocument;
 import com.malphasos.malphasos.report.domain.serviceReport.UsedReferenceStandard;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,21 +17,49 @@ import java.util.UUID;
  * el informe— no tiene que saber de cuál de los dos salió.
  *
  * @param pasos en su orden: la prioridad del protocolo en el tipo, y los que el tipo ya no tiene, al final
+ * @param deCalibracion si el reporte es de calibración. Va aparte de la plantilla porque la respuesta del API solo
+ *     necesita saberlo, y fotografiar la plantilla de cada reporte de una lista era una consulta por unidad y por
+ *     reporte (2026-12-10)
+ * @param calibracion la plantilla de calibración, si el reporte es de calibración y quien la pidió la necesita: la
+ *     de hoy en un borrador y la congelada en un cerrado; nula si no lo es, y nula también en la respuesta del API
  */
 public record ReportCatalog(
         List<ReportDocument.Paso> pasos,
         List<ReportDocument.Verificacion> verificaciones,
-        List<ReportDocument.Patron> patrones) {
+        List<ReportDocument.Patron> patrones,
+        boolean deCalibracion,
+        CalibrationSnapshot calibracion) {
+
+    /** Sin calibración, que es la de casi todos. */
+    public ReportCatalog(
+            List<ReportDocument.Paso> pasos,
+            List<ReportDocument.Verificacion> verificaciones,
+            List<ReportDocument.Patron> patrones) {
+        this(pasos, verificaciones, patrones, null);
+    }
+
+    /** Con la plantilla fotografiada, o sin ella si no es de calibración: lo dice la propia plantilla. */
+    public ReportCatalog(
+            List<ReportDocument.Paso> pasos,
+            List<ReportDocument.Verificacion> verificaciones,
+            List<ReportDocument.Patron> patrones,
+            CalibrationSnapshot calibracion) {
+        this(pasos, verificaciones, patrones, calibracion != null, calibracion);
+    }
 
     public ReportCatalog {
         pasos = List.copyOf(pasos);
         verificaciones = List.copyOf(verificaciones);
         patrones = List.copyOf(patrones);
+        if (calibracion != null && !deCalibracion) {
+            throw new IllegalArgumentException("Un catálogo con la plantilla de calibración es de calibración");
+        }
     }
 
     /** El de un reporte cerrado: el que se congeló con él. */
     public static ReportCatalog of(ReportDocument documento) {
-        return new ReportCatalog(documento.pasos(), documento.verificaciones(), documento.patrones());
+        return new ReportCatalog(documento.pasos(), documento.verificaciones(), documento.patrones(),
+                documento.calibracion());
     }
 
     public Optional<ReportDocument.Paso> paso(UUID idProtocolo) {

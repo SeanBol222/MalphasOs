@@ -35,7 +35,22 @@ public enum ServiceReportErrorCatalog {
     PDF_UNAVAILABLE("ERR_SERVICE_REPORT_010", "The report PDF could not be generated"),
 
     /** V55: quien recibe como persona registrada es un supervisor del cliente. Un conflicto. */
-    RECEIVER_NOT_SUPERVISOR("ERR_SERVICE_REPORT_011", "A registered receiver must supervise the client of the order");
+    RECEIVER_NOT_SUPERVISOR("ERR_SERVICE_REPORT_011", "A registered receiver must supervise the client of the order"),
+
+    /**
+     * Lote 2 de calibracion (2026-12-10): este reporte no admite una calibracion —su tipo no tiene plantilla, su
+     * orden no es de calibracion o ya lleva lecturas de verificacion—. Un conflicto, no datos invalidos.
+     */
+    CALIBRATION_NOT_APPLICABLE("ERR_SERVICE_REPORT_012", "This report does not admit a calibration"),
+
+    /** El parametro no es de la plantilla de calibracion del tipo del equipo. Lleva codigo propio: es otra referencia. */
+    CALIBRATION_PARAMETER_NOT_FOUND("ERR_SERVICE_REPORT_013", "Calibration parameter not found"),
+
+    /**
+     * La unidad de medida de un parametro de la plantilla ya no existe en el catalogo. Otra referencia hacia otro
+     * modulo, con su codigo: sin el, la vista de una calibracion respondia 500.
+     */
+    MEASUREMENT_UNIT_NOT_FOUND("ERR_SERVICE_REPORT_014", "Measurement unit not found");
 
     private final String code;
     private final String message;

@@ -56,5 +56,9 @@ public record ServiceReportResponse(
         List<VerificationReadingResponse> lecturas,
         @Schema(description = "Los pasos del protocolo preventivo, en su orden. Vacia en un correctivo")
         List<ReportStepResponse> pasos,
+        @Schema(description = "Si es un reporte de calibracion: lo es desde que existe en una orden de calibracion cuyo"
+                + " tipo tiene plantilla, tenga ya su seccion o no. Se lee en /calibration y no lleva lecturas ni"
+                + " patrones de verificacion")
+        boolean calibracion,
         boolean estadoActivo) {
 }

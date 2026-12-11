@@ -827,6 +827,105 @@ class SecurityIntegrationTest {
     }
 
     /**
+     * La calibración de un reporte (lote 2, 2026-12-10): leerla es {@code report.read} y escribirla {@code report.write},
+     * las mismas dos del reporte. Las escrituras llevan cuerpo, así que aquí se manda uno válido: la validación del
+     * cuerpo se resuelve antes que {@code @PreAuthorize} y uno vacío taparía el 403.
+     */
+    @Nested
+    @DisplayName("la calibracion de un reporte")
+    class CalibracionDeUnReporte {
+
+        private static final String RUTA = "/v1/api/reports/" + ID + "/calibration";
+        private static final String PARAMETRO = RUTA + "/parameters/" + ID;
+        private static final String PATRONES = PARAMETRO + "/reference-standards";
+        private static final String LECTURAS = "{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + ID
+                + "\", \"lecturas\": [{\"secuencia\": 1, \"valor\": 1}]}]}";
+
+        private List<RequestBuilder> lecturas(RequestPostProcessor quien) {
+            return List.of(get(RUTA).with(quien));
+        }
+
+        private List<RequestBuilder> escrituras(RequestPostProcessor quien) {
+            return List.of(
+                    patch(RUTA + "/conditions").with(quien).contentType(MediaType.APPLICATION_JSON).content("{}"),
+                    patch(PARAMETRO).with(quien).contentType(MediaType.APPLICATION_JSON).content(LECTURAS),
+                    post(PATRONES).with(quien).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"idEquipoPatron\": \"" + ID + "\"}"),
+                    delete(PATRONES + "/" + ID).with(quien));
+        }
+
+        @Test
+        @DisplayName("report.read la lee y no escribe ninguna de las cuatro escrituras")
+        void lecturaNoEscribe() throws Exception {
+            for (RequestBuilder peticion : lecturas(conRoles("report.read"))) {
+                autorizado(peticion);
+            }
+            for (RequestBuilder peticion : escrituras(conRoles("report.read"))) {
+                prohibido(peticion);
+            }
+        }
+
+        @Test
+        @DisplayName("report.write escribe las cuatro y no la lee: son dos autoridades")
+        void escrituraNoLee() throws Exception {
+            for (RequestBuilder peticion : escrituras(conRoles("report.write"))) {
+                autorizado(peticion);
+            }
+            for (RequestBuilder peticion : lecturas(conRoles("report.write"))) {
+                prohibido(peticion);
+            }
+        }
+
+        @Test
+        @DisplayName("la autoridad de la plantilla del catalogo no abre la calibracion de un reporte")
+        void otroModulo() throws Exception {
+            for (RequestBuilder peticion : lecturas(conRoles("equipment.read", "equipment.write"))) {
+                prohibido(peticion);
+            }
+            for (RequestBuilder peticion : escrituras(conRoles("equipment.read", "equipment.write"))) {
+                prohibido(peticion);
+            }
+        }
+
+        @ParameterizedTest(name = "{0} lee y escribe")
+        @ValueSource(strings = {"admins", "engineers"})
+        @DisplayName("administradores e ingenieros leen y escriben")
+        void quienCalibra(String grupo) throws Exception {
+            for (RequestBuilder peticion : lecturas(comoElGrupo(grupo))) {
+                autorizado(peticion);
+            }
+            for (RequestBuilder peticion : escrituras(comoElGrupo(grupo))) {
+                autorizado(peticion);
+            }
+        }
+
+        @Test
+        @DisplayName("la cuenta de un cliente lee la calibracion de su equipo y no escribe en ella")
+        void clienteSoloLee() throws Exception {
+            for (RequestBuilder peticion : lecturas(comoElGrupo("clients"))) {
+                autorizado(peticion);
+            }
+            for (RequestBuilder peticion : escrituras(comoElGrupo("clients"))) {
+                prohibido(peticion);
+            }
+        }
+
+        @Test
+        @DisplayName("sin token ninguna de las cinco entra")
+        void sinToken() throws Exception {
+            for (RequestBuilder peticion : List.of(
+                    get(RUTA),
+                    patch(RUTA + "/conditions").contentType(MediaType.APPLICATION_JSON).content("{}"),
+                    patch(PARAMETRO).contentType(MediaType.APPLICATION_JSON).content(LECTURAS),
+                    post(PATRONES).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"idEquipoPatron\": \"" + ID + "\"}"),
+                    delete(PATRONES + "/" + ID))) {
+                mockMvc.perform(peticion).andExpect(status().isUnauthorized());
+            }
+        }
+    }
+
+    /**
      * Cruces entre módulos: cada autoridad abre lo suyo y nada de lo ajeno.
      */
     @Nested

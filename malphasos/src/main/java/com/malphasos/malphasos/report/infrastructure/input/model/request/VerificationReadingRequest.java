@@ -1,5 +1,6 @@
 package com.malphasos.malphasos.report.infrastructure.input.model.request;
 
+import com.malphasos.malphasos.shared.infrastructure.input.validation.SaneScale;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -32,7 +33,7 @@ public record VerificationReadingRequest(
         @Max(value = 100, message = "No se admiten mas de 100 lecturas por punto")
         int secuencia,
 
-        @NotNull(message = "El valor del patron es obligatorio") BigDecimal valorPatron,
+        @NotNull(message = "El valor del patron es obligatorio") @SaneScale BigDecimal valorPatron,
 
-        @NotNull(message = "El valor del equipo es obligatorio") BigDecimal valorEquipo) {
+        @NotNull(message = "El valor del equipo es obligatorio") @SaneScale BigDecimal valorEquipo) {
 }

@@ -1,0 +1,200 @@
+package com.malphasos.malphasos.report.infrastructure.input.model.response;
+
+import com.malphasos.malphasos.report.application.model.CalibrationView;
+import com.malphasos.malphasos.report.domain.serviceReport.ReportState;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluation;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.GumCalculator.PointResult;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.GumCalculator.PrintedPoint;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * La calibración de un reporte (lote 2, 2026-12-10): la plantilla del tipo, lo que el reporte registró contra ella
+ * y lo que de eso se calcula. De un borrador sale en vivo de la plantilla de hoy; de uno cerrado, de la que se
+ * congeló al cerrar.
+ *
+ * <p>Nada de lo calculado se guarda: se recalcula con cada lectura, con las mismas lecturas y las mismas copias de
+ * los patrones, y da lo mismo.
+ */
+@Schema(name = "CalibrationResponse")
+public record CalibrationResponse(
+        UUID idReporte,
+        ReportState estado,
+        @Schema(description = "Si sale de lo que el cierre congelo y no de la plantilla de hoy") boolean congelado,
+        @Schema(description = "El metodo de calibracion que imprime la portada") String metodo,
+        @Schema(description = "Con que regla se decide la conformidad", example = "ACEPTACION_SIMPLE")
+        String reglaDecision,
+        @Schema(description = "Con que version del calculo de la incertidumbre", example = "GUM-1") String calculo,
+        Conditions condiciones,
+        @Schema(description = "Si no falta nada para cerrar") boolean completo,
+        @Schema(description = "Lo que falta para cerrar, dicho para una persona; vacia si esta completo")
+        List<String> faltantes,
+        @Schema(description = "Cuantos puntos de la plantilla tienen todas sus lecturas, de cuantos") Progress avance,
+        @Schema(description = "Cuantos parametros tienen lecturas hechas contra una version de la plantilla que"
+                + " ya no existe: hay que volver a enviarlos para poder cerrar")
+        int obsoletos,
+        @Schema(description = "Cuantos parametros guarda el reporte que la plantilla ya no tiene; no impiden cerrar")
+        int huerfanos,
+        @Schema(description = "Si algun punto calculado esta fuera del error maximo permitido: con eso el equipo no"
+                + " puede quedar operativo")
+        boolean hayNoConforme,
+        List<Parameter> parametros) {
+
+    @Schema(name = "CalibrationConditions")
+    public record Conditions(
+            @Schema(description = "°C") BigDecimal temperaturaInicial,
+            @Schema(description = "°C") BigDecimal temperaturaFinal,
+            @Schema(description = "%HR") BigDecimal humedadInicial,
+            @Schema(description = "%HR") BigDecimal humedadFinal,
+            @Schema(description = "hPa; opcional") BigDecimal presion) {
+    }
+
+    @Schema(name = "CalibrationProgress")
+    public record Progress(int puntosCompletos, int puntosTotales) {
+    }
+
+    @Schema(name = "CalibrationParameter")
+    public record Parameter(
+            UUID id,
+            String nombre,
+            UUID idUnidad,
+            @Schema(description = "El simbolo de la unidad", example = "°C") String unidad,
+            @Schema(description = "Si la resolucion entra dos veces en el presupuesto, como en una bascula")
+            boolean resolucionEnCero,
+            @Schema(description = "La que se registro en este reporte; nula mientras no se diga") BigDecimal resolucion,
+            @Schema(description = "La del ultimo reporte cerrado de este equipo: solo una sugerencia, no se guarda"
+                    + " hasta que se registre. Nula si no hay, y siempre nula en un reporte cerrado")
+            BigDecimal resolucionAnterior,
+            @Schema(description = "Si lo registrado es de una version de la plantilla que ya no existe: no se calcula"
+                    + " nada hasta volver a enviarlo")
+            boolean obsoleto,
+            List<Standard> patrones,
+            List<Test> pruebas) {
+    }
+
+    @Schema(name = "CalibrationStandard")
+    public record Standard(
+            UUID id,
+            boolean desdeOrden,
+            @Schema(description = "El dia en que se tomo la copia") LocalDate copiado,
+            String nombre,
+            String marca,
+            String serie,
+            String certificado,
+            LocalDate vencimiento,
+            String modelo,
+            String codigoInterno,
+            String rango,
+            String resolucion,
+            LocalDate fechaCalibracion,
+            String empresaCalibradora,
+            @Schema(description = "La U expandida de su certificado, en la unidad del parametro")
+            BigDecimal incertidumbre,
+            @Schema(description = "Su factor de cobertura k") BigDecimal factorCobertura,
+            @Schema(description = "U/k: lo que entra al presupuesto") BigDecimal uTipica,
+            @Schema(description = "Si su certificado vale el dia de la lectura: hoy, o el del cierre en un reporte cerrado")
+            boolean vigente,
+            @Schema(description = "Si se copio en otra unidad que la del parametro de hoy: no entra al presupuesto y"
+                    + " hay que elegirlo otra vez")
+            boolean otraUnidad) {
+    }
+
+    @Schema(name = "CalibrationTest")
+    public record Test(
+            UUID id,
+            @Schema(description = "EXACTITUD, POSICIONES o REPETIBILIDAD") String forma,
+            int repeticiones,
+            @Schema(description = "La carga de la prueba de posiciones; nula en las demas") BigDecimal carga,
+            List<Point> puntos) {
+    }
+
+    @Schema(name = "CalibrationPoint")
+    public record Point(
+            UUID id,
+            int orden,
+            @Schema(description = "El valor nominal; nulo en una posicion") BigDecimal valor,
+            @Schema(description = "El nombre de la posicion; nulo en un punto con valor") String posicion,
+            @Schema(description = "El error maximo permitido, absoluto y en la unidad del parametro") BigDecimal emp,
+            @Schema(description = "Si el EMP se calculo por interpolacion: se imprime con †") boolean empInterpolado,
+            List<Reading> lecturas,
+            @Schema(description = "Si tiene todas las lecturas que su prueba declara") boolean completo,
+            @Schema(description = "Nulo mientras el punto no este completo o falte la resolucion o un patron")
+            Result resultado) {
+    }
+
+    @Schema(name = "CalibrationReading")
+    public record Reading(int secuencia, BigDecimal valor) {
+    }
+
+    @Schema(name = "CalibrationResult")
+    public record Result(
+            @Schema(description = "x̄, sin redondear") BigDecimal media,
+            @Schema(description = "E = x̄ − p, sin redondear") BigDecimal error,
+            @Schema(description = "s de la muestra; nula con una sola lectura") BigDecimal desviacion,
+            int lecturas,
+            @Schema(description = "s/√n; cero con una sola lectura") BigDecimal uRepetibilidad,
+            @Schema(description = "U/k del patron") BigDecimal uPatron,
+            @Schema(description = "d/(2√3)") BigDecimal uResolucion,
+            @Schema(description = "Lo mismo otra vez si el parametro cuenta la resolucion del cero; si no, cero")
+            BigDecimal uResolucionEnCero,
+            @Schema(description = "u_c") BigDecimal uCombinada,
+            @Schema(description = "U = 2·u_c, sin redondear") BigDecimal uExpandida,
+            @Schema(description = "|E| ≤ EMP, decidido con lo sin redondear") boolean conforme,
+            @Schema(description = "|E| + U > EMP: el punto que se imprime con *") boolean marcado,
+            @Schema(description = "Lo que se imprime: U a dos cifras significativas hacia arriba, x̄ y E al ultimo"
+                    + " decimal de U, y s a dos cifras")
+            Printed impreso) {
+    }
+
+    @Schema(name = "CalibrationPrinted")
+    public record Printed(BigDecimal media, BigDecimal error, BigDecimal desviacion, BigDecimal uExpandida) {
+    }
+
+    public static CalibrationResponse from(CalibrationView vista) {
+        CalibrationEvaluation e = vista.evaluacion();
+
+        return new CalibrationResponse(
+                vista.idReporte(), vista.estado(), vista.congelado(), vista.metodo(), vista.reglaDecision(),
+                vista.calculo(),
+                new Conditions(e.condiciones().temperaturaInicial(), e.condiciones().temperaturaFinal(),
+                        e.condiciones().humedadInicial(), e.condiciones().humedadFinal(), e.condiciones().presion()),
+                e.completo(), e.faltantes(), new Progress(e.puntosCompletos(), e.puntosTotales()), e.obsoletos(),
+                e.huerfanos(), e.hayNoConforme(),
+                e.parametros().stream().map(CalibrationResponse::parametro).toList());
+    }
+
+    private static Parameter parametro(CalibrationEvaluation.ParameterEvaluation p) {
+        return new Parameter(p.id(), p.nombre(), p.idUnidad(), p.unidad(), p.resolucionEnCero(), p.resolucion(),
+                p.resolucionAnterior(), p.obsoleto(),
+                p.patrones().stream().map(CalibrationResponse::patron).toList(),
+                p.pruebas().stream().map(CalibrationResponse::prueba).toList());
+    }
+
+    private static Standard patron(CalibrationEvaluation.StandardEvaluation s) {
+        var c = s.copia();
+
+        return new Standard(c.id(), c.desdeOrden(), c.copiado(), c.nombre(), c.marca(), c.serie(), c.certificado(),
+                c.vencimiento(), c.modelo(), c.codigoInterno(), c.rango(), c.resolucion(), c.fechaCalibracion(),
+                c.empresaCalibradora(), c.incertidumbre(), c.factorCobertura(), s.uTipica(), s.vigente(), s.otraUnidad());
+    }
+
+    private static Test prueba(CalibrationEvaluation.TestEvaluation t) {
+        return new Test(t.id(), t.forma(), t.repeticiones(), t.carga(),
+                t.puntos().stream().map(CalibrationResponse::punto).toList());
+    }
+
+    private static Point punto(CalibrationEvaluation.PointEvaluation p) {
+        return new Point(p.id(), p.orden(), p.valor(), p.posicion(), p.emp(), p.empInterpolado(),
+                p.lecturas().stream().map(l -> new Reading(l.secuencia(), l.valor())).toList(), p.completo(),
+                p.resultado() == null ? null : resultado(p.resultado(), p.impreso()));
+    }
+
+    private static Result resultado(PointResult r, PrintedPoint impreso) {
+        return new Result(r.media(), r.error(), r.desviacion(), r.lecturas(), r.uRepetibilidad(), r.uPatron(),
+                r.uResolucion(), r.uResolucionEnCero(), r.uCombinada(), r.uExpandida(), r.conforme(), r.marcado(),
+                new Printed(impreso.media(), impreso.error(), impreso.desviacion(), impreso.uExpandida()));
+    }
+}

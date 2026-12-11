@@ -58,7 +58,7 @@ public class ServiceReportDrafts {
         ServiceReport reporte = conNumeroLibre(() -> ServiceReport.open(idOrdenTrabajo, idEquipoCliente, pasos));
 
         if (!patrones.isEmpty()) {
-            workOrderStandardsDistributor.apply(reporte, idTipo, patrones, Set.of());
+            workOrderStandardsDistributor.apply(reporte, idTipo, tipoServicio, patrones, Set.of());
         }
 
         ServiceReport guardado = serviceReportPersistencePort.save(reporte);

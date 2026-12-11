@@ -4,11 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.malphasos.malphasos.equipment.application.ports.input.CalibrationParameterStandardsServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.ReferenceStandardServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.VerificationStandardsServicePort;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameterStandards;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandardSheet;
 import com.malphasos.malphasos.equipment.domain.verificationStandards.VerificationStandards;
+import com.malphasos.malphasos.workorder.domain.workOrder.ServiceType;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -30,8 +33,11 @@ class WorkOrderStandardsCatalogTest {
     private static final Clock RELOJ = Clock.fixed(Instant.parse("2026-11-19T15:00:00Z"), ZoneId.of("America/Bogota"));
 
     private final VerificationStandardsServicePort verificaciones = mock(VerificationStandardsServicePort.class);
+    private final CalibrationParameterStandardsServicePort calibracion =
+            mock(CalibrationParameterStandardsServicePort.class);
     private final ReferenceStandardServicePort patrones = mock(ReferenceStandardServicePort.class);
-    private final WorkOrderStandardsCatalog catalogo = new WorkOrderStandardsCatalog(verificaciones, patrones, RELOJ);
+    private final WorkOrderStandardsCatalog catalogo =
+            new WorkOrderStandardsCatalog(verificaciones, calibracion, patrones, RELOJ);
 
     private ReferenceStandard unPatron(LocalDate vence, boolean activo) {
         ReferenceStandard patron = ReferenceStandard.rehydrate(UUID.randomUUID(), "Pesas", null, "P-1", "CAL-1",
@@ -58,8 +64,8 @@ class WorkOrderStandardsCatalogTest {
         elTipoAdmite(vigente, vencido, retirado);
 
         // El dia del vencimiento todavia vale.
-        assertThat(catalogo.onlyCurrent(TIPO)).contains(vigente.getId());
-        assertThat(catalogo.admitted(TIPO))
+        assertThat(catalogo.onlyCurrent(TIPO, ServiceType.PREVENTIVO)).contains(vigente.getId());
+        assertThat(catalogo.admitted(TIPO, ServiceType.PREVENTIVO))
                 .containsExactlyInAnyOrder(vigente.getId(), vencido.getId(), retirado.getId());
     }
 
@@ -70,9 +76,65 @@ class WorkOrderStandardsCatalogTest {
         ReferenceStandard otro = unPatron(HOY.plusMonths(2), true);
         elTipoAdmite(uno, otro);
 
-        assertThat(catalogo.onlyCurrent(TIPO)).isEmpty();
+        assertThat(catalogo.onlyCurrent(TIPO, ServiceType.PREVENTIVO)).isEmpty();
 
         when(verificaciones.standardsOf(TIPO)).thenReturn(List.of());
-        assertThat(catalogo.onlyCurrent(TIPO)).isEmpty();
+        assertThat(catalogo.onlyCurrent(TIPO, ServiceType.PREVENTIVO)).isEmpty();
+    }
+
+    /** El tipo se calibra en un parametro con estos patrones; sus verificaciones admiten otros. */
+    private void laPlantillaAdmite(ReferenceStandard... delParametro) {
+        when(calibracion.standardsOf(TIPO)).thenReturn(List.of(CalibrationParameterStandards.rehydrate(
+                UUID.randomUUID(), java.util.Arrays.stream(delParametro).map(ReferenceStandard::getId).toList())));
+    }
+
+    @Test
+    @DisplayName("en una orden de calibracion se admiten ademas los patrones de los parametros de la plantilla")
+    void laCalibracionAdmiteLosDeLaPlantilla() {
+        ReferenceStandard deVerificacion = unPatron(HOY, true);
+        ReferenceStandard deCalibracion = unPatron(HOY, true);
+        elTipoAdmite(deVerificacion);
+        laPlantillaAdmite(deCalibracion);
+
+        assertThat(catalogo.admitted(TIPO, ServiceType.CALIBRACION))
+                .containsExactlyInAnyOrder(deVerificacion.getId(), deCalibracion.getId());
+    }
+
+    @Test
+    @DisplayName("en una orden preventiva o correctiva no: un patron admitido solo para calibrar no se ofrece")
+    void otroServicioNoAdmiteLosDeLaPlantilla() {
+        ReferenceStandard deVerificacion = unPatron(HOY, true);
+        ReferenceStandard deCalibracion = unPatron(HOY, true);
+        elTipoAdmite(deVerificacion);
+        // Estubado a proposito: sin la regla, esto es lo que entraria.
+        org.mockito.Mockito.lenient().when(calibracion.standardsOf(TIPO)).thenReturn(List.of(
+                CalibrationParameterStandards.rehydrate(UUID.randomUUID(), List.of(deCalibracion.getId()))));
+
+        assertThat(catalogo.admitted(TIPO, ServiceType.PREVENTIVO)).containsExactly(deVerificacion.getId());
+        assertThat(catalogo.admitted(TIPO, ServiceType.CORRECTIVO)).containsExactly(deVerificacion.getId());
+    }
+
+    @Test
+    @DisplayName("un patron admitido en dos parametros, o ademas en una verificacion, cuenta una vez")
+    void sinRepetidos() {
+        ReferenceStandard comun = unPatron(HOY, true);
+        elTipoAdmite(comun);
+        when(calibracion.standardsOf(TIPO)).thenReturn(List.of(
+                CalibrationParameterStandards.rehydrate(UUID.randomUUID(), List.of(comun.getId())),
+                CalibrationParameterStandards.rehydrate(UUID.randomUUID(), List.of(comun.getId()))));
+
+        assertThat(catalogo.admitted(TIPO, ServiceType.CALIBRACION)).containsExactly(comun.getId());
+    }
+
+    @Test
+    @DisplayName("el unico vigente se busca tambien entre los de la plantilla, en una orden de calibracion")
+    void elUnicoVigenteDeLaCalibracion() {
+        ReferenceStandard vencido = unPatron(HOY.minusDays(1), true);
+        ReferenceStandard vigente = unPatron(HOY, true);
+        elTipoAdmite(vencido);
+        laPlantillaAdmite(vigente);
+
+        assertThat(catalogo.onlyCurrent(TIPO, ServiceType.CALIBRACION)).contains(vigente.getId());
+        assertThat(catalogo.onlyCurrent(TIPO, ServiceType.PREVENTIVO)).isEmpty();
     }
 }

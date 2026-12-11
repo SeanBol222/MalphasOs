@@ -344,7 +344,10 @@ class ClosedReportDocumentTest {
                 "SELECT t_documento::text FROM reporte_servicio WHERE k_id_reporte_servicio = ?", String.class,
                 d.reporte());
         Boolean iguales = enElEsquema.queryForObject(
-                "SELECT t_documento = ?::jsonb FROM reporte_servicio WHERE k_id_reporte_servicio = ?", Boolean.class,
+                // V51 escribe la version 2; desde el lote 2 de calibracion el compositor escribe la 3, que añade la
+                // plantilla de calibracion, nula en un reporte que no es de calibracion. Es lo unico que las separa.
+                "SELECT (t_documento || '{\"version\": 3, \"calibracion\": null}'::jsonb) = ?::jsonb"
+                        + " FROM reporte_servicio WHERE k_id_reporte_servicio = ?", Boolean.class,
                 deJava, d.reporte());
 
         assertThat(iguales).describedAs("Java: " + deJava + "\nSQL:  " + delRelleno).isTrue();

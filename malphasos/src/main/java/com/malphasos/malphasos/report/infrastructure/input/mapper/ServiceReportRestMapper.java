@@ -104,6 +104,7 @@ public class ServiceReportRestMapper {
                                     paso.nota());
                         })
                         .toList())
+                .calibracion(catalogo.deCalibracion())
                 .estadoActivo(reporte.isEstadoActivo())
                 .build();
     }

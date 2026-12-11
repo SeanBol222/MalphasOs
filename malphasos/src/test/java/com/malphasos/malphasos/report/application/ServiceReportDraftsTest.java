@@ -185,7 +185,7 @@ class ServiceReportDraftsTest {
 
         ServiceReport reporte = drafts.open(ORDEN, ServiceType.CORRECTIVO, EQUIPO, deLaOrden);
 
-        verify(workOrderStandardsDistributor).apply(reporte, TIPO, deLaOrden, java.util.Set.of());
+        verify(workOrderStandardsDistributor).apply(reporte, TIPO, ServiceType.CORRECTIVO, deLaOrden, java.util.Set.of());
         verify(serviceReportPersistencePort).save(reporte);
     }
 
@@ -197,6 +197,6 @@ class ServiceReportDraftsTest {
         drafts.open(ORDEN, ServiceType.CORRECTIVO, EQUIPO, java.util.Set.of());
 
         verify(clientEquipmentServicePort, never()).findById(any(), any());
-        verify(workOrderStandardsDistributor, never()).apply(any(), any(), any(), any());
+        verify(workOrderStandardsDistributor, never()).apply(any(), any(), any(), any(), any());
     }
 }

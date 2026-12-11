@@ -34,6 +34,23 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Spy;
+import java.time.Clock;
+import java.time.ZoneId;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import com.malphasos.malphasos.equipment.application.ports.input.CalibrationParameterStandardsServicePort;
+import com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemplateServicePort;
+import com.malphasos.malphasos.equipment.application.ports.input.ReferenceStandardServicePort;
+import com.malphasos.malphasos.equipment.domain.clientEquipment.ClientEquipment;
+import com.malphasos.malphasos.equipment.domain.equipment.Equipment;
+import com.malphasos.malphasos.equipment.domain.model.Model;
+import com.malphasos.malphasos.equipment.domain.model.TechnicalSheet;
+import com.malphasos.malphasos.report.application.calibration.UnaFotografia;
+import com.malphasos.malphasos.report.application.calibration.UnaPlantilla;
+import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationReportService;
+import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSnapshots;
+import org.junit.jupiter.api.Nested;
 
 /**
  * Las tres lecturas de reportes acotan por dueño, y la del identificador tiene el único caso donde
@@ -63,6 +80,9 @@ class ReportOwnershipFilteringTest {
     @Mock private EquipmentServicePort equipmentServicePort;
     @Mock private EquipmentTypeServicePort equipmentTypeServicePort;
     @Mock private EventDispatcherPort eventDispatcherPort;
+
+    /** El reloj de la aplicacion: Bogota, como en produccion. */
+    @Spy Clock reloj = Clock.system(ZoneId.of("America/Bogota"));
 
     @InjectMocks private ServiceReportService service;
 
@@ -151,5 +171,63 @@ class ReportOwnershipFilteringTest {
 
         // Sin el atajo, abrir cualquier reporte costaria una consulta mas para todo el mundo.
         verify(workOrderServicePort, never()).findById(any(), any());
+    }
+
+    @Nested
+    @DisplayName("La vista de la calibracion de un reporte ajeno")
+    class LaCalibracion {
+
+        /** La calibracion de verdad, con el servicio de reportes real detras: es el que acota por dueno. */
+        private CalibrationReportService calibracion(
+                CalibrationTemplateServicePort plantillas, CalibrationSnapshots fotografiador) {
+            return new CalibrationReportService(serviceReportPersistencePort, workOrderServicePort,
+                    clientEquipmentServicePort, modelServicePort, equipmentServicePort, plantillas,
+                    mock(CalibrationParameterStandardsServicePort.class), mock(ReferenceStandardServicePort.class),
+                    eventDispatcherPort, service, fotografiador, reloj);
+        }
+
+        @Test
+        @DisplayName("un reporte de otro cliente no existe: ServiceReportNotFoundException, aunque por debajo todo estaria listo para calibrarlo")
+        void reporteAjeno() {
+            ServiceReport ajeno = ServiceReport.open(ORDEN, EQUIPO);
+            when(serviceReportPersistencePort.findById(ajeno.getId())).thenReturn(Optional.of(ajeno));
+            when(workOrderServicePort.findById(ORDEN, ReadScope.unrestricted())).thenReturn(WorkOrder.schedule(
+                    AJENO, SEDE, LocalDate.now().plusDays(1), Periodicity.ANUAL, ServiceType.CALIBRACION));
+            // El camino por el que se calcularia la vista si el alcance no se aplicara: una calibracion valida.
+            CalibrationTemplateServicePort plantillas = mock(CalibrationTemplateServicePort.class);
+            lenient().when(plantillas.templateOf(any())).thenReturn(UnaPlantilla.completa());
+            lenient().when(clientEquipmentServicePort.findById(EQUIPO, ReadScope.unrestricted())).thenReturn(
+                    ClientEquipment.rehydrate(EQUIPO, "SN-1", UUID.randomUUID(), UUID.randomUUID(), null, null, null,
+                            null, null, true));
+            lenient().when(modelServicePort.findById(any())).thenReturn(Model.rehydrate(UUID.randomUUID(), "Modelo",
+                    null, UUID.randomUUID(), UUID.randomUUID(), TechnicalSheet.EMPTY, true));
+            lenient().when(equipmentServicePort.findById(any())).thenReturn(
+                    Equipment.rehydrate(UUID.randomUUID(), UnaPlantilla.TIPO, UUID.randomUUID(), true));
+
+            assertThatThrownBy(() -> calibracion(plantillas, mock(CalibrationSnapshots.class)).view(ajeno.getId(), SOLO_MIO))
+                    .isExactlyInstanceOf(ServiceReportNotFoundException.class);
+
+            verify(plantillas, never()).templateOf(any());
+        }
+
+        @Test
+        @DisplayName("el reporte propio se lee, y el alcance viaja hasta la orden")
+        void reportePropio() {
+            ServiceReport mio = ServiceReport.open(ORDEN, EQUIPO);
+            when(serviceReportPersistencePort.findById(mio.getId())).thenReturn(Optional.of(mio));
+            when(workOrderServicePort.findById(ORDEN, ReadScope.unrestricted())).thenReturn(WorkOrder.schedule(
+                    MIO, SEDE, LocalDate.now().plusDays(1), Periodicity.ANUAL, ServiceType.CALIBRACION));
+            CalibrationTemplateServicePort plantillas = mock(CalibrationTemplateServicePort.class);
+            when(plantillas.templateOf(UnaPlantilla.TIPO)).thenReturn(UnaPlantilla.completa());
+            when(clientEquipmentServicePort.findById(EQUIPO, ReadScope.unrestricted())).thenReturn(
+                    ClientEquipment.rehydrate(EQUIPO, "SN-1", UUID.randomUUID(), UUID.randomUUID(), null, null, null,
+                            null, null, true));
+            when(modelServicePort.findById(any())).thenReturn(Model.rehydrate(UUID.randomUUID(), "Modelo", null,
+                    UUID.randomUUID(), UUID.randomUUID(), TechnicalSheet.EMPTY, true));
+            when(equipmentServicePort.findById(any())).thenReturn(
+                    Equipment.rehydrate(UUID.randomUUID(), UnaPlantilla.TIPO, UUID.randomUUID(), true));
+
+            assertThat(calibracion(plantillas, UnaFotografia.fotografiador()).view(mio.getId(), SOLO_MIO).idReporte()).isEqualTo(mio.getId());
+        }
     }
 }

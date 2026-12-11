@@ -96,7 +96,8 @@ class ApprovalStartTest {
         when(ordenes.findAll(any())).thenReturn(List.of(vieja, nueva));
         when(aprobaciones.findApprovedAmong(any())).thenReturn(Set.of());
         WorkOrderApprovalService servicio = new WorkOrderApprovalService(
-                aprobaciones, ordenes, null, null, null, null, null, new ApprovalStart("2026-11-02"));
+                aprobaciones, ordenes, null, null, null, null, null, new ApprovalStart("2026-11-02"),
+                java.time.Clock.system(java.time.ZoneId.of("America/Bogota")));
 
         assertThat(servicio.pending(ReadScope.unrestricted())).containsExactly(nueva);
     }

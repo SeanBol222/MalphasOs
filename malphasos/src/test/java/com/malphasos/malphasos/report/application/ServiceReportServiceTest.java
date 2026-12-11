@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.lenient;
@@ -106,6 +107,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Spy;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 /**
  * Las reglas cruzadas del reporte: las que exigen preguntar a la orden de trabajo o al catálogo de
@@ -147,6 +152,9 @@ class ServiceReportServiceTest {
     @Mock private ServiceReportDrafts serviceReportDrafts;
     @Mock private com.malphasos.malphasos.person.application.ports.input.PersonCommunicationPort personCommunicationPort;
     @Mock private com.malphasos.malphasos.client.application.ports.input.ClientServicePort clientServicePort;
+
+    /** El reloj de la aplicacion: Bogota, como en produccion. */
+    @Spy Clock reloj = Clock.system(ZoneId.of("America/Bogota"));
 
     @InjectMocks private ServiceReportService service;
 
@@ -349,7 +357,7 @@ class ServiceReportServiceTest {
         private ServiceReport unCerrado() {
             ServiceReport reporte = unReporte();
             reporte.fill(null, null, "Limpieza", null, null, null, ServiceResult.OPERATIVO);
-            reporte.finish(UnDocumento.CUALQUIERA);
+            reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
             reporte.pullEvents();
             estubarReporte(reporte);
             return reporte;
@@ -448,7 +456,7 @@ class ServiceReportServiceTest {
         void cerradoNo() {
             ServiceReport cerrado = unReporte();
             cerrado.fill(null, null, "Limpieza", null, null, null, ServiceResult.OPERATIVO);
-            cerrado.finish(UnDocumento.CUALQUIERA);
+            cerrado.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
             estubarReporte(cerrado);
 
             assertThatIllegalStateException()
@@ -486,7 +494,7 @@ class ServiceReportServiceTest {
             estubarCadenaDelCatalogo(tipo);
             com.malphasos.malphasos.report.application.model.ReportCatalog vivo =
                     new com.malphasos.malphasos.report.application.model.ReportCatalog(List.of(), List.of(), List.of());
-            when(reportDocumentComposer.catalog(reporte, tipo)).thenReturn(vivo);
+            when(reportDocumentComposer.catalogWithoutSnapshot(eq(reporte), eq(tipo), any(), any())).thenReturn(vivo);
 
             assertThat(service.catalogOf(reporte)).isSameAs(vivo);
         }
@@ -507,7 +515,7 @@ class ServiceReportServiceTest {
 
             assertThat(service.catalogOf(cerrado).verificacion(verificacion)).get()
                     .extracting(ReportDocument.Verificacion::tolerancia).isEqualTo(new BigDecimal("0.5"));
-            verify(reportDocumentComposer, never()).catalog(any(), any());
+            verify(reportDocumentComposer, never()).catalogWithoutSnapshot(any(), any(), any(), any());
             verify(clientEquipmentServicePort, never()).findById(any(), any());
         }
 
@@ -827,6 +835,20 @@ class ServiceReportServiceTest {
             service.finish(new FinishServiceReportCommand(reporte.getId()));
 
             assertThat(reporte.getEstado()).isEqualTo(ReportState.FINALIZADO);
+        }
+
+        @Test
+        @DisplayName("el momento del cierre de un reporte de verificacion es el del reloj de la aplicacion, en Bogota")
+        void elCierreSeSellaEnLaZonaDeLaEmpresa() {
+            // 2026-01-02 03:00 UTC es el 1 de enero a las 22:00 en Bogota: el servidor puede estar en UTC.
+            org.springframework.test.util.ReflectionTestUtils.setField(service, "reloj",
+                    Clock.fixed(java.time.Instant.parse("2026-01-02T03:00:00Z"), ZoneId.of("America/Bogota")));
+            ServiceReport reporte = unReporteSinVerificacion();
+            estubarGuardado();
+
+            service.finish(new FinishServiceReportCommand(reporte.getId()));
+
+            assertThat(reporte.getFinalizado()).isEqualTo(LocalDateTime.of(2026, 1, 1, 22, 0));
         }
 
         @Test
@@ -1510,6 +1532,21 @@ class ServiceReportServiceTest {
             // Solo este: no se mira la orden ni el área.
             verify(serviceReportPersistencePort, never()).findByWorkOrder(any());
             verify(clientEquipmentServicePort, never()).findByServiceArea(any(), any());
+        }
+
+        @Test
+        @DisplayName("la hora de la firma es la del reloj de la empresa: a las diez de la noche en Bogotá sigue siendo hoy")
+        void laHoraEsLaDeLaEmpresa() {
+            // 2026-01-02 03:00 UTC es el 1 de enero a las 22:00 en Bogotá.
+            org.springframework.test.util.ReflectionTestUtils.setField(service, "reloj",
+                    Clock.fixed(java.time.Instant.parse("2026-01-02T03:00:00Z"), ZoneId.of("America/Bogota")));
+            ServiceReport reporte = unReporte();
+            estubarReporte(reporte);
+            estubarGuardado();
+
+            service.signReceipt(firmar(reporte, ReceiptScope.REPORTE));
+
+            assertThat(reporte.getFirmaRecibe().firmada()).isEqualTo(LocalDateTime.of(2026, 1, 1, 22, 0));
         }
 
         @Test

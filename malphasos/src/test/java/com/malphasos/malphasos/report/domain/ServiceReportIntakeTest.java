@@ -16,6 +16,7 @@ import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportI
 import com.malphasos.malphasos.shared.domain.events.DomainEvent;
 import java.util.List;
 import java.util.UUID;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -41,7 +42,7 @@ class ServiceReportIntakeTest {
     private static ServiceReport unReporteCerrado() {
         ServiceReport reporte = unReporteCerrable();
         reporte.recordIntake(CONFORME, CONFORME, List.of());
-        reporte.finish(UnDocumento.CUALQUIERA);
+        reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
         return reporte;
     }
 
@@ -219,7 +220,7 @@ class ServiceReportIntakeTest {
             ServiceReport reporte = unReporteCerrable();
 
             assertThatIllegalStateException()
-                    .isThrownBy(() -> reporte.finish(UnDocumento.CUALQUIERA))
+                    .isThrownBy(() -> reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now()))
                     .withMessageContaining("verificaciones al ingreso");
             assertThat(reporte.pullEvents()).isEmpty();
         }
@@ -231,7 +232,7 @@ class ServiceReportIntakeTest {
             reporte.fill("No enciende", "Fusible abierto", "Cambio de fusible", null, ServiceResult.OPERATIVO);
 
             assertThatIllegalStateException()
-                    .isThrownBy(() -> reporte.finish(UnDocumento.CUALQUIERA))
+                    .isThrownBy(() -> reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now()))
                     .withMessageContaining("verificaciones al ingreso");
         }
 
@@ -241,7 +242,7 @@ class ServiceReportIntakeTest {
             ServiceReport reporte = unReporteCerrable();
             reporte.recordIntake(CONFORME, new IntakeCheck(IntakeState.NO_APLICA, null), List.of());
 
-            reporte.finish(UnDocumento.CUALQUIERA);
+            reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
 
             assertThat(reporte.getRecibe()).isNull();
         }

@@ -44,6 +44,7 @@ import com.malphasos.malphasos.workorder.domain.workOrder.WorkOrder;
 import com.malphasos.malphasos.workorder.infrastructure.output.WorkOrderPersistenceAdapter;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -285,7 +286,7 @@ class ServiceReportPersistenceAdapterTest {
             reporte.fill(null, null, "Limpieza", null, ServiceResult.OPERATIVO);
             reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null),
                     new IntakeCheck(IntakeState.CONFORME, null), List.of());
-            reporte.finish(documento);
+            reporte.finish(documento, LocalDateTime.now());
             return reporte;
         }
 
@@ -401,7 +402,7 @@ class ServiceReportPersistenceAdapterTest {
             reporte.fill(null, null, "Limpieza", null, ServiceResult.OPERATIVO);
             reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null),
                     new IntakeCheck(IntakeState.CONFORME, null), List.of());
-            reporte.finish(UnDocumento.CUALQUIERA);
+            reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
             return reporte;
         }
 
@@ -480,7 +481,7 @@ class ServiceReportPersistenceAdapterTest {
                     "Sobretension", "Fuente 12 V", ServiceResult.OPERATIVO_CON_RESTRICCIONES);
             reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null),
                     new IntakeCheck(IntakeState.CONFORME, null), List.of());
-            reporte.finish(UnDocumento.CUALQUIERA);
+            reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
             adapter.save(reporte);
 
             ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
@@ -690,7 +691,7 @@ class ServiceReportPersistenceAdapterTest {
             reporte.fill(null, null, "Limpieza", null, ServiceResult.OPERATIVO);
             reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null),
                     new IntakeCheck(IntakeState.CONFORME, null), List.of());
-            reporte.finish(UnDocumento.CUALQUIERA);
+            reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
 
             return reporte;
         }
@@ -811,7 +812,7 @@ class ServiceReportPersistenceAdapterTest {
             reporte.fill(null, null, "Limpieza", null, ServiceResult.OPERATIVO);
             reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null),
                     new IntakeCheck(IntakeState.CONFORME, null), List.of());
-            reporte.finish(UnDocumento.CUALQUIERA);
+            reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
             adapter.save(reporte);
 
             Integer filas = jdbcTemplate.queryForObject(
@@ -949,6 +950,272 @@ class ServiceReportPersistenceAdapterTest {
             assertThat(adapter.findById(reporte.getId()).orElseThrow().getPasos().getFirst())
                     .extracting(ReportStep::estado, ReportStep::nota)
                     .containsExactly(StepState.NO_APLICA, "No tiene batería");
+        }
+    }
+
+    // ---------------------------------------------------------------------------
+    @Nested
+    @DisplayName("La seccion de calibracion del contenido (version 2)")
+    class LaCalibracion {
+
+        private final UUID parametro = UUID.randomUUID();
+        private final UUID unidad = UUID.randomUUID();
+        private final UUID punto = UUID.randomUUID();
+        private final UUID patron = UUID.randomUUID();
+
+        private com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy unaCopia(
+                UUID id, boolean desdeOrden) {
+            return new com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy(
+                    id, unidad, desdeOrden, LocalDate.of(2026, 12, 8), "Termometro patron", "Fluke", "S-1", "CAL-9",
+                    LocalDate.of(2027, 6, 1), "9100", "TP-01", "-20 a 120 C", "0.01", LocalDate.of(2026, 5, 2),
+                    "Metrolab", new java.math.BigDecimal("0.3"), new java.math.BigDecimal("2"));
+        }
+
+        private ServiceReport unaCalibracion(Alcance alcance) {
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            reporte.recordConditions(new com.malphasos.malphasos.report.domain.serviceReport.calibration
+                    .AmbientConditions(new java.math.BigDecimal("20.1"), new java.math.BigDecimal("20.3"),
+                            new java.math.BigDecimal("55"), new java.math.BigDecimal("56"), new java.math.BigDecimal("1013")));
+            reporte.useCalibrationStandard(parametro, unidad, unaCopia(patron, false));
+            reporte.recordCalibration(parametro, unidad, new java.math.BigDecimal("0.1"), List.of(
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(punto, List.of(
+                            new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading(
+                                    2, new java.math.BigDecimal("20.2")),
+                            new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading(
+                                    1, new java.math.BigDecimal("20.1"))))));
+
+            return reporte;
+        }
+
+        @Test
+        @DisplayName("condiciones, resolucion, patron copiado y lecturas vuelven iguales, en un documento version 2")
+        void idaYVuelta() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = unaCalibracion(alcance);
+            adapter.save(reporte);
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            assertThat(recuperado.getCalibracion()).isEqualTo(reporte.getCalibracion());
+            assertThat(recuperado.esDeCalibracion()).isTrue();
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT t_contenido ->> 'version' FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                            String.class, reporte.getId()))
+                    .isEqualTo("2");
+            // Lo calculado no se guarda: ni error, ni desviacion, ni incertidumbre, ni conformidad.
+            String json = jdbcTemplate.queryForObject(
+                    "SELECT t_contenido::text FROM reporte_servicio WHERE k_id_reporte_servicio = ?", String.class,
+                    reporte.getId());
+            assertThat(json).doesNotContain("conforme").doesNotContain("desviacion").doesNotContain("error");
+        }
+
+        @Test
+        @DisplayName("el patron copiado conserva su ficha, su incertidumbre, su k y de donde vino")
+        void laCopiaDelPatron() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            reporte.receiveCalibrationStandardFromWorkOrder(parametro, unidad, unaCopia(patron, true));
+            adapter.save(reporte);
+
+            var copia = adapter.findById(reporte.getId()).orElseThrow().getCalibracion().parametro(parametro)
+                    .orElseThrow().patron(patron).orElseThrow();
+
+            assertThat(copia).isEqualTo(unaCopia(patron, true));
+            assertThat(copia.desdeOrden()).isTrue();
+        }
+
+        @Test
+        @DisplayName("un reporte sin calibracion no escribe la seccion y vuelve sin ella")
+        void sinSeccion() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            adapter.save(reporte);
+
+            assertThat(adapter.findById(reporte.getId()).orElseThrow().getCalibracion()).isNull();
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT t_contenido ->> 'calibracion' FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                            String.class, reporte.getId()))
+                    .isNull();
+        }
+
+        @Test
+        @DisplayName("guardar dos veces lo mismo da el mismo documento: los arreglos van en orden fijo")
+        void ordenFijo() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = unaCalibracion(alcance);
+            reporte.useCalibrationStandard(parametro, unidad, unaCopia(UUID.randomUUID(), false));
+            adapter.save(reporte);
+            String primero = jdbcTemplate.queryForObject(
+                    "SELECT t_contenido::text FROM reporte_servicio WHERE k_id_reporte_servicio = ?", String.class,
+                    reporte.getId());
+
+            adapter.save(adapter.findById(reporte.getId()).orElseThrow());
+
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT t_contenido::text FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                            String.class, reporte.getId()))
+                    .isEqualTo(primero);
+        }
+
+        @Test
+        @DisplayName("un contenido version 1 sigue leyendose, sin calibracion, y no se reescribe al leer")
+        void leeLaVersionUno() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            reporte.fill(null, null, "Hecho", null, null);
+            adapter.save(reporte);
+            jdbcTemplate.update("UPDATE reporte_servicio SET t_contenido = jsonb_set(t_contenido - 'calibracion',"
+                    + " '{version}', '1') WHERE k_id_reporte_servicio = ?", reporte.getId());
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            assertThat(recuperado.getProcedimientos()).isEqualTo("Hecho");
+            assertThat(recuperado.getCalibracion()).isNull();
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT t_contenido ->> 'version' FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                            String.class, reporte.getId()))
+                    .isEqualTo("1");
+
+            adapter.save(recuperado);
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT t_contenido ->> 'version' FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                            String.class, reporte.getId()))
+                    .describedAs("se escribe como 2 la proxima vez que se guarda")
+                    .isEqualTo("2");
+        }
+
+        @Test
+        @DisplayName("una version que este codigo no conoce no se interpreta a ciegas")
+        void rechazaLaVersionTres() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            adapter.save(reporte);
+            jdbcTemplate.update("UPDATE reporte_servicio SET t_contenido = jsonb_set(t_contenido, '{version}', '3')"
+                    + " WHERE k_id_reporte_servicio = ?", reporte.getId());
+
+            assertThatThrownBy(() -> adapter.findById(reporte.getId()))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("version 3");
+        }
+
+        @Test
+        @DisplayName("la seccion vacia, solo con el modo calibracion, tambien se conserva")
+        void seccionVacia() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            reporte.useCalibrationStandard(parametro, unidad, unaCopia(patron, false));
+            reporte.removeCalibrationStandard(parametro, patron);
+            adapter.save(reporte);
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            assertThat(recuperado.esDeCalibracion()).isTrue();
+            assertThat(recuperado.getCalibracion().parametros()).isEmpty();
+        }
+
+        private ServiceReport cerrable(Alcance alcance) {
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null),
+                    new IntakeCheck(IntakeState.CONFORME, null), List.of());
+            reporte.fill(null, null, "Calibrado", null, ServiceResult.OPERATIVO);
+
+            return reporte;
+        }
+
+        @Test
+        @DisplayName("el documento version 3 lleva la plantilla congelada y vuelve igual")
+        void laPlantillaCongelada() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = cerrable(alcance);
+            var foto = com.malphasos.malphasos.report.application.calibration.UnaFotografia.de(
+                    com.malphasos.malphasos.report.application.calibration.UnaPlantilla.completa());
+            ReportDocument base = UnDocumento.CUALQUIERA;
+            reporte.finish(new ReportDocument(ReportDocument.VERSION, base.orden(), base.cliente(), base.equipo(),
+                    base.verificaciones(), base.empresa(), base.ingeniero(), base.huellaFirmaIngeniero(), base.pasos(),
+                    base.patrones(), foto), LocalDateTime.now());
+            adapter.save(reporte);
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            assertThat(recuperado.getDocumento().calibracion()).isEqualTo(foto);
+            assertThat(recuperado.getDocumento().calibracion().parametros().getFirst().pruebas()).hasSize(3);
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT t_documento -> 'calibracion' ->> 'reglaDecision' FROM reporte_servicio"
+                                    + " WHERE k_id_reporte_servicio = ?", String.class, reporte.getId()))
+                    .isEqualTo("ACEPTACION_SIMPLE");
+        }
+
+        @Test
+        @DisplayName("un reporte cerrado con su seccion y su plantilla congelada vuelve entero de PostgreSQL, en las dos direcciones de Jackson")
+        void cerradoConSeccionYPlantilla() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = unaCalibracion(alcance);
+            reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null),
+                    new IntakeCheck(IntakeState.CONFORME, null), List.of());
+            reporte.fill(null, null, "Calibrado", null, ServiceResult.OPERATIVO_CON_RESTRICCIONES);
+            // Una plantilla con posiciones y un EMP interpolado, que son lo que mas facil se pierde al serializar.
+            var plantilla = com.malphasos.malphasos.report.application.calibration.UnaPlantilla.completa();
+            var foto = com.malphasos.malphasos.report.application.calibration.UnaFotografia.de(plantilla);
+            ReportDocument base = UnDocumento.CUALQUIERA;
+            reporte.finish(new ReportDocument(ReportDocument.VERSION, base.orden(), base.cliente(), base.equipo(),
+                    base.verificaciones(), base.empresa(), base.ingeniero(), base.huellaFirmaIngeniero(), base.pasos(),
+                    base.patrones(), foto), LocalDateTime.now());
+            adapter.save(reporte);
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            assertThat(recuperado.getEstado()).isEqualTo(ReportState.FINALIZADO);
+            assertThat(recuperado.getFinalizado()).isNotNull();
+            assertThat(recuperado.getCalibracion()).isEqualTo(reporte.getCalibracion());
+            assertThat(recuperado.getDocumento().calibracion()).isEqualTo(foto);
+            assertThat(recuperado.getDocumento().calibracion().parametros().getFirst().pruebas().stream()
+                    .flatMap(prueba -> prueba.puntos().stream()).count()).isEqualTo(5);
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT jsonb_array_length(t_documento -> 'calibracion' -> 'parametros') FROM reporte_servicio"
+                                    + " WHERE k_id_reporte_servicio = ?", Integer.class, reporte.getId()))
+                    .isEqualTo(1);
+            // Y guardarlo otra vez, ya leido, deja el mismo documento: la serializacion es estable en los dos sentidos.
+            String primero = jdbcTemplate.queryForObject("SELECT t_documento::text FROM reporte_servicio"
+                    + " WHERE k_id_reporte_servicio = ?", String.class, reporte.getId());
+            adapter.save(recuperado);
+            assertThat(jdbcTemplate.queryForObject("SELECT t_documento::text FROM reporte_servicio"
+                            + " WHERE k_id_reporte_servicio = ?", String.class, reporte.getId())).isEqualTo(primero);
+        }
+
+        @Test
+        @DisplayName("uno cerrado fuera de servicio sin seccion, con la plantilla congelada, tambien vuelve con ella")
+        void cerradoSinSeccionConPlantilla() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = cerrable(alcance);
+            reporte.fill(null, null, "No enciende", null, ServiceResult.FUERA_DE_SERVICIO);
+            var foto = com.malphasos.malphasos.report.application.calibration.UnaFotografia.de(
+                    com.malphasos.malphasos.report.application.calibration.UnaPlantilla.completa());
+            ReportDocument base = UnDocumento.CUALQUIERA;
+            reporte.finish(new ReportDocument(ReportDocument.VERSION, base.orden(), base.cliente(), base.equipo(),
+                    base.verificaciones(), base.empresa(), base.ingeniero(), base.huellaFirmaIngeniero(), base.pasos(),
+                    base.patrones(), foto), LocalDateTime.now());
+            adapter.save(reporte);
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            assertThat(recuperado.esDeCalibracion()).isFalse();
+            assertThat(recuperado.getDocumento().calibracion()).isEqualTo(foto);
+        }
+
+        @Test
+        @DisplayName("un documento sin la clave de calibracion, el de las versiones 1 y 2, vuelve sin ella")
+        void unDocumentoViejo() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = cerrable(alcance);
+            reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
+            adapter.save(reporte);
+            jdbcTemplate.update("UPDATE reporte_servicio SET t_documento = t_documento - 'calibracion'"
+                    + " WHERE k_id_reporte_servicio = ?", reporte.getId());
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            assertThat(recuperado.getDocumento().calibracion()).isNull();
+            assertThat(recuperado.getDocumento().orden()).isEqualTo(UnDocumento.CUALQUIERA.orden());
         }
     }
 }

@@ -1,0 +1,482 @@
+package com.malphasos.malphasos.report.infrastructure.input.rest;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.malphasos.malphasos.TestcontainersConfiguration;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
+import com.malphasos.malphasos.equipment.domain.exception.CalibrationParameterNotFoundException;
+import com.malphasos.malphasos.report.application.calibration.UnaFotografia;
+import com.malphasos.malphasos.report.application.calibration.UnaPlantilla;
+import com.malphasos.malphasos.report.application.model.CalibrationView;
+import com.malphasos.malphasos.report.application.model.ReportCatalog;
+import com.malphasos.malphasos.report.application.ports.input.CalibrationReportServicePort;
+import com.malphasos.malphasos.report.application.ports.input.ServiceReportServicePort;
+import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordCalibrationConditionsCommand;
+import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordCalibrationParameterCommand;
+import com.malphasos.malphasos.report.application.services.serviceReport.commands.RemoveCalibrationStandardCommand;
+import com.malphasos.malphasos.report.application.services.serviceReport.commands.UseCalibrationStandardCommand;
+import com.malphasos.malphasos.report.domain.exception.CalibrationNotApplicableException;
+import com.malphasos.malphasos.report.domain.exception.ServiceReportNotFoundException;
+import com.malphasos.malphasos.report.domain.serviceReport.ReportState;
+import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.AmbientConditions;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluator;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.ParameterRecord;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord;
+import com.malphasos.malphasos.shared.application.model.ReadScope;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import com.malphasos.malphasos.client.infrastructure.input.security.ReadScopeResolver;
+import static org.mockito.Mockito.lenient;
+import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
+import com.malphasos.malphasos.equipment.domain.exception.MeasurementUnitNotFoundException;
+
+/** Contrato HTTP de la calibración de un reporte de servicio (lote 2, 2026-12-10). */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class CalibrationReportRestAdapterTest {
+
+    private static final UUID REPORTE = UUID.randomUUID();
+    private static final UUID PARAMETRO = UUID.randomUUID();
+    private static final UUID PUNTO = UUID.randomUUID();
+    private static final UUID PATRON = UUID.randomUUID();
+
+    @Autowired private MockMvc mockMvc;
+
+    @MockitoBean private CalibrationReportServicePort calibrationReportServicePort;
+    @MockitoBean private ServiceReportServicePort serviceReportServicePort;
+    @MockitoBean private ReadScopeResolver readScopeResolver;
+
+    /** El alcance que el resolutor devuelve: uno que ninguna otra parte del codigo fabricaria. */
+    private static final ReadScope ALCANCE = ReadScope.ofClients(Set.of(UUID.randomUUID()));
+
+    @BeforeEach
+    void elResolutorDelAlcance() {
+        lenient().when(readScopeResolver.scopeFor(any())).thenReturn(ALCANCE);
+    }
+
+    /** Una vista con un parametro completo y un patron, calculada de verdad. */
+    private static CalibrationView unaVista() {
+        CalibrationTemplate plantilla = UnaPlantilla.soloExactitud();
+        CalibrationSnapshot foto = UnaFotografia.de(plantilla);
+        UUID parametro = plantilla.getParametros().getFirst().id();
+        UUID punto = UnaPlantilla.punto(plantilla, 0, CalibrationShape.EXACTITUD, 0).id();
+        CalibrationStandardCopy copia = new CalibrationStandardCopy(PATRON, UnaPlantilla.UNIDAD, true, LocalDate.of(2026, 12, 1),
+                "Manometro patron", "Fluke", "S-1", "CAL-9", LocalDate.of(2099, 1, 1), null, null, null, null, null,
+                null, new BigDecimal("0.3"), new BigDecimal("2"));
+        CalibrationRecord registro = new CalibrationRecord(
+                new AmbientConditions(new BigDecimal("20"), new BigDecimal("21"), new BigDecimal("55"),
+                        new BigDecimal("56"), new BigDecimal("1013")),
+                List.of(new ParameterRecord(parametro, UnaPlantilla.UNIDAD, new BigDecimal("0.1"), List.of(copia),
+                        List.of(new PointRecord(punto, List.of(new PointReading(1, new BigDecimal("100.4"))))))));
+
+        return new CalibrationView(REPORTE, ReportState.BORRADOR, false, foto.metodo(), foto.reglaDecision(),
+                foto.calculo(), CalibrationEvaluator.evaluate(foto, registro,
+                        Map.of(parametro, new BigDecimal("0.05")), LocalDate.of(2026, 12, 10)));
+    }
+
+    @Nested
+    @DisplayName("Leer")
+    class Leer {
+
+        @Test
+        @DisplayName("GET devuelve la plantilla, lo registrado y lo calculado, con el alcance de quien llama")
+        void devuelveLaCalibracion() throws Exception {
+            CalibrationView vista = unaVista();
+            when(calibrationReportServicePort.view(eq(REPORTE), any(ReadScope.class))).thenReturn(vista);
+
+            mockMvc.perform(get("/v1/api/reports/" + REPORTE + "/calibration"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.idReporte").value(REPORTE.toString()))
+                    .andExpect(jsonPath("$.estado").value("BORRADOR"))
+                    .andExpect(jsonPath("$.congelado").value(false))
+                    .andExpect(jsonPath("$.reglaDecision").value("ACEPTACION_SIMPLE"))
+                    .andExpect(jsonPath("$.calculo").value("GUM-1"))
+                    .andExpect(jsonPath("$.metodo").value("Metodo"))
+                    .andExpect(jsonPath("$.condiciones.temperaturaInicial").value(20.0))
+                    .andExpect(jsonPath("$.condiciones.presion").value(1013.0))
+                    .andExpect(jsonPath("$.completo").value(true))
+                    .andExpect(jsonPath("$.faltantes").isEmpty())
+                    .andExpect(jsonPath("$.avance.puntosCompletos").value(1))
+                    .andExpect(jsonPath("$.avance.puntosTotales").value(1))
+                    .andExpect(jsonPath("$.obsoletos").value(0))
+                    .andExpect(jsonPath("$.hayNoConforme").value(false))
+                    .andExpect(jsonPath("$.parametros[0].nombre").value("Presion"))
+                    .andExpect(jsonPath("$.parametros[0].unidad").value("°C"))
+                    .andExpect(jsonPath("$.parametros[0].resolucion").value(0.1))
+                    .andExpect(jsonPath("$.parametros[0].resolucionAnterior").value(0.05))
+                    .andExpect(jsonPath("$.parametros[0].patrones[0].desdeOrden").value(true))
+                    .andExpect(jsonPath("$.parametros[0].patrones[0].incertidumbre").value(0.3))
+                    .andExpect(jsonPath("$.parametros[0].patrones[0].factorCobertura").value(2))
+                    .andExpect(jsonPath("$.parametros[0].patrones[0].vigente").value(true))
+                    // «otraUnidad» y no «obsoleto», que es el del parametro y habla de sus lecturas.
+                    .andExpect(jsonPath("$.parametros[0].patrones[0].otraUnidad").value(false))
+                    .andExpect(jsonPath("$.parametros[0].patrones[0].obsoleto").doesNotExist())
+                    .andExpect(jsonPath("$.parametros[0].pruebas[0].forma").value("EXACTITUD"))
+                    .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].emp").value(1))
+                    .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].completo").value(true))
+                    .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.conforme").value(true))
+                    .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.impreso.uExpandida").exists())
+                    .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.impreso.media").value(100.4));
+
+            // El alcance que llega al servicio es el que decide el resolutor para quien llama, no uno libre: con
+            // unrestricted() todo lo de arriba pasaria igual y el filtro por dueno no existiria.
+            ArgumentCaptor<ReadScope> alcance = ArgumentCaptor.forClass(ReadScope.class);
+            verify(calibrationReportServicePort).view(eq(REPORTE), alcance.capture());
+            assertThat(alcance.getValue()).isSameAs(ALCANCE);
+            assertThat(alcance.getValue()).isNotEqualTo(ReadScope.unrestricted());
+        }
+
+        @Test
+        @DisplayName("un reporte que no es de calibracion responde 409 con su propio codigo")
+        void noAplicable() throws Exception {
+            when(calibrationReportServicePort.view(eq(REPORTE), any(ReadScope.class)))
+                    .thenThrow(new CalibrationNotApplicableException("no se calibra"));
+
+            mockMvc.perform(get("/v1/api/reports/" + REPORTE + "/calibration"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("ERR_SERVICE_REPORT_012"));
+        }
+
+        @Test
+        @DisplayName("un reporte que no existe o queda fuera del alcance responde 404")
+        void inexistente() throws Exception {
+            when(calibrationReportServicePort.view(eq(REPORTE), any(ReadScope.class)))
+                    .thenThrow(new ServiceReportNotFoundException(REPORTE));
+
+            mockMvc.perform(get("/v1/api/reports/" + REPORTE + "/calibration"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("ERR_SERVICE_REPORT_001"));
+        }
+
+        @Test
+        @DisplayName("una unidad de la plantilla que ya no esta en el catalogo responde 404 con su codigo, no 500")
+        void unidadInexistente() throws Exception {
+            UUID unidad = UUID.randomUUID();
+            when(calibrationReportServicePort.view(eq(REPORTE), any(ReadScope.class)))
+                    .thenThrow(new MeasurementUnitNotFoundException(unidad));
+
+            mockMvc.perform(get("/v1/api/reports/" + REPORTE + "/calibration"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("ERR_SERVICE_REPORT_014"));
+        }
+
+        @Test
+        @DisplayName("el reporte dice si es de calibracion por lo que su catalogo lleva, aunque aun no tenga su seccion")
+        void elReporteDiceSiEsDeCalibracion() throws Exception {
+            // Uno con seccion, uno que lo es desde que existe (la orden es de calibracion y su tipo tiene plantilla,
+            // y nadie ha escrito nada) y uno comun.
+            ServiceReport conSeccion = ServiceReport.open(UUID.randomUUID(), UUID.randomUUID());
+            conSeccion.recordConditions(new AmbientConditions(BigDecimal.ONE, null, null, null, null));
+            ServiceReport sinEscribir = ServiceReport.open(UUID.randomUUID(), UUID.randomUUID());
+            ServiceReport comun = ServiceReport.open(UUID.randomUUID(), UUID.randomUUID());
+            ReportCatalog deCalibracion = new ReportCatalog(List.of(), List.of(), List.of(),
+                    UnaFotografia.de(UnaPlantilla.soloExactitud()));
+            ReportCatalog comunDelTipo = new ReportCatalog(List.of(), List.of(), List.of());
+            when(serviceReportServicePort.catalogOf(sinEscribir)).thenReturn(deCalibracion);
+            when(serviceReportServicePort.catalogOf(comun)).thenReturn(comunDelTipo);
+            when(serviceReportServicePort.findById(eq(sinEscribir.getId()), any(ReadScope.class)))
+                    .thenReturn(sinEscribir);
+            when(serviceReportServicePort.findById(eq(comun.getId()), any(ReadScope.class))).thenReturn(comun);
+            when(serviceReportServicePort.findByWorkOrder(eq(comun.getIdOrdenTrabajo()), any(ReadScope.class)))
+                    .thenReturn(List.of(comun, sinEscribir, conSeccion));
+            // La lista pide los catalogos de todos de una vez.
+            when(serviceReportServicePort.catalogsOf(List.of(comun, sinEscribir, conSeccion)))
+                    .thenReturn(List.of(comunDelTipo, deCalibracion, deCalibracion));
+
+            mockMvc.perform(get("/v1/api/reports/" + sinEscribir.getId()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.calibracion").value(true));
+            mockMvc.perform(get("/v1/api/reports/" + comun.getId()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.calibracion").value(false));
+            mockMvc.perform(get("/v1/api/reports").param("idOrdenTrabajo", comun.getIdOrdenTrabajo().toString()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].calibracion").value(false))
+                    .andExpect(jsonPath("$[1].calibracion").value(true))
+                    .andExpect(jsonPath("$[2].calibracion").value(true));
+        }
+    }
+
+    @Nested
+    @DisplayName("Escribir")
+    class Escribir {
+
+        private void laVistaTrasEscribir() {
+            CalibrationView vista = unaVista();
+            when(calibrationReportServicePort.view(eq(REPORTE), any(ReadScope.class))).thenReturn(vista);
+        }
+
+        @Test
+        @DisplayName("PATCH conditions pasa los cinco valores tal cual y devuelve la calibracion recalculada")
+        void condiciones() throws Exception {
+            laVistaTrasEscribir();
+
+            mockMvc.perform(patch("/v1/api/reports/" + REPORTE + "/calibration/conditions")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"temperaturaInicial": 20.1, "temperaturaFinal": 20.3,
+                                     "humedadInicial": 55, "humedadFinal": 56, "presion": 1013}
+                                    """))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.idReporte").value(REPORTE.toString()));
+
+            ArgumentCaptor<RecordCalibrationConditionsCommand> comando =
+                    ArgumentCaptor.forClass(RecordCalibrationConditionsCommand.class);
+            verify(calibrationReportServicePort).recordConditions(comando.capture());
+            assertThat(comando.getValue().id()).isEqualTo(REPORTE);
+            assertThat(comando.getValue().temperaturaInicial()).isEqualByComparingTo("20.1");
+            assertThat(comando.getValue().humedadFinal()).isEqualByComparingTo("56");
+            assertThat(comando.getValue().presion()).isEqualByComparingTo("1013");
+        }
+
+        @Test
+        @DisplayName("las condiciones llegan a medias: lo que falta llega nulo")
+        void condicionesAMedias() throws Exception {
+            laVistaTrasEscribir();
+
+            mockMvc.perform(patch("/v1/api/reports/" + REPORTE + "/calibration/conditions")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"temperaturaInicial\": 20}"))
+                    .andExpect(status().isOk());
+
+            ArgumentCaptor<RecordCalibrationConditionsCommand> comando =
+                    ArgumentCaptor.forClass(RecordCalibrationConditionsCommand.class);
+            verify(calibrationReportServicePort).recordConditions(comando.capture());
+            assertThat(comando.getValue().humedadInicial()).isNull();
+            assertThat(comando.getValue().presion()).isNull();
+        }
+
+        @Test
+        @DisplayName("PATCH parameters/{id} pasa la resolucion, los puntos y sus lecturas, y el parametro sale de la ruta")
+        void parametro() throws Exception {
+            laVistaTrasEscribir();
+
+            mockMvc.perform(patch("/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"resolucion": 0.1, "puntos": [
+                                      {"idPunto": "%s",
+                                       "lecturas": [{"secuencia": 1, "valor": 100.4}, {"secuencia": 2, "valor": 100.5}]}]}
+                                    """.formatted(PUNTO)))
+                    .andExpect(status().isOk());
+
+            ArgumentCaptor<RecordCalibrationParameterCommand> comando =
+                    ArgumentCaptor.forClass(RecordCalibrationParameterCommand.class);
+            verify(calibrationReportServicePort).recordParameter(comando.capture());
+            assertThat(comando.getValue().id()).isEqualTo(REPORTE);
+            assertThat(comando.getValue().idParametro()).isEqualTo(PARAMETRO);
+            assertThat(comando.getValue().resolucion()).isEqualByComparingTo("0.1");
+            assertThat(comando.getValue().puntos()).hasSize(1);
+            assertThat(comando.getValue().puntos().getFirst().idPunto()).isEqualTo(PUNTO);
+            assertThat(comando.getValue().puntos().getFirst().lecturas()).hasSize(2);
+        }
+
+        @Test
+        @DisplayName("sin resolucion, sin puntos, un punto sin lecturas o una lectura sin valor se rechazan con 400")
+        void parametroInvalido() throws Exception {
+            String ruta = "/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO;
+            String punto = "{\"idPunto\": \"" + PUNTO + "\", \"lecturas\": [{\"secuencia\": 1, \"valor\": 1}]}";
+
+            for (String cuerpo : List.of(
+                    "{\"puntos\": [" + punto + "]}",
+                    "{\"resolucion\": 0.1}",
+                    "{\"resolucion\": 0.1, \"puntos\": []}",
+                    "{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + PUNTO + "\", \"lecturas\": []}]}",
+                    "{\"resolucion\": 0.1, \"puntos\": [{\"lecturas\": [{\"secuencia\": 1, \"valor\": 1}]}]}",
+                    "{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + PUNTO
+                            + "\", \"lecturas\": [{\"secuencia\": 1}]}]}",
+                    "{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + PUNTO
+                            + "\", \"lecturas\": [{\"secuencia\": 0, \"valor\": 1}]}]}",
+                    "{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + PUNTO
+                            + "\", \"lecturas\": [{\"secuencia\": 101, \"valor\": 1}]}]}")) {
+                mockMvc.perform(patch(ruta).contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                        .andExpect(status().isBadRequest());
+            }
+        }
+
+        @Test
+        @DisplayName("mas de 200 puntos o mas de 100 lecturas por punto se rechazan: un tope contra las peticiones enormes")
+        void topes() throws Exception {
+            String ruta = "/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO;
+            String punto = "{\"idPunto\": \"" + PUNTO + "\", \"lecturas\": [{\"secuencia\": 1, \"valor\": 1}]}";
+            String muchosPuntos = String.join(",", java.util.Collections.nCopies(201, punto));
+            String lecturas = String.join(",", java.util.Collections.nCopies(101, "{\"secuencia\": 1, \"valor\": 1}"));
+
+            mockMvc.perform(patch(ruta).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"resolucion\": 0.1, \"puntos\": [" + muchosPuntos + "]}"))
+                    .andExpect(status().isBadRequest());
+            mockMvc.perform(patch(ruta).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + PUNTO
+                                    + "\", \"lecturas\": [" + lecturas + "]}]}"))
+                    .andExpect(status().isBadRequest());
+        }
+
+        @Test
+        @DisplayName("un numero con una escala desorbitada (1e-100000000) se rechaza rapido con 400, sin llegar al servicio")
+        void escalaDesorbitada() throws Exception {
+            String parametro = "/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO;
+            String condiciones = "/v1/api/reports/" + REPORTE + "/calibration/conditions";
+
+            org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(5), () -> {
+                for (String numero : List.of("1e-100000000", "1e100000000")) {
+                    mockMvc.perform(patch(condiciones).contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"temperaturaInicial\": " + numero + "}"))
+                            .andExpect(status().isBadRequest());
+                    mockMvc.perform(patch(condiciones).contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"presion\": " + numero + "}"))
+                            .andExpect(status().isBadRequest());
+                    mockMvc.perform(patch(parametro).contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"resolucion\": " + numero + ", \"puntos\": [{\"idPunto\": \"" + PUNTO
+                                            + "\", \"lecturas\": [{\"secuencia\": 1, \"valor\": 1}]}]}"))
+                            .andExpect(status().isBadRequest());
+                    mockMvc.perform(patch(parametro).contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + PUNTO
+                                            + "\", \"lecturas\": [{\"secuencia\": 1, \"valor\": " + numero + "}]}]}"))
+                            .andExpect(status().isBadRequest());
+                }
+            });
+
+            verify(calibrationReportServicePort, never()).recordConditions(any());
+            verify(calibrationReportServicePort, never()).recordParameter(any());
+        }
+
+        @Test
+        @DisplayName("POST reference-standards pone el patron en el parametro de la ruta")
+        void ponerPatron() throws Exception {
+            laVistaTrasEscribir();
+
+            mockMvc.perform(post("/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO
+                                    + "/reference-standards")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"idEquipoPatron\": \"" + PATRON + "\"}"))
+                    .andExpect(status().isOk());
+
+            ArgumentCaptor<UseCalibrationStandardCommand> comando =
+                    ArgumentCaptor.forClass(UseCalibrationStandardCommand.class);
+            verify(calibrationReportServicePort).useStandard(comando.capture());
+            assertThat(comando.getValue())
+                    .isEqualTo(new UseCalibrationStandardCommand(REPORTE, PARAMETRO, PATRON));
+        }
+
+        @Test
+        @DisplayName("POST sin patron se rechaza con 400")
+        void ponerPatronSinPatron() throws Exception {
+            mockMvc.perform(post("/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO
+                                    + "/reference-standards")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{}"))
+                    .andExpect(status().isBadRequest());
+        }
+
+        @Test
+        @DisplayName("DELETE reference-standards quita el patron y responde 204")
+        void quitarPatron() throws Exception {
+            mockMvc.perform(delete("/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO
+                            + "/reference-standards/" + PATRON))
+                    .andExpect(status().isNoContent());
+
+            verify(calibrationReportServicePort)
+                    .removeStandard(new RemoveCalibrationStandardCommand(REPORTE, PARAMETRO, PATRON));
+        }
+
+        @Test
+        @DisplayName("un parametro que no es de la plantilla responde 404 con su propio codigo")
+        void parametroInexistente() throws Exception {
+            when(calibrationReportServicePort.recordParameter(any()))
+                    .thenThrow(new CalibrationParameterNotFoundException(UUID.randomUUID(), PARAMETRO));
+
+            mockMvc.perform(patch("/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + PUNTO
+                                    + "\", \"lecturas\": [{\"secuencia\": 1, \"valor\": 1}]}]}"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("ERR_SERVICE_REPORT_013"));
+        }
+
+        @Test
+        @DisplayName("un reporte que no admite una calibracion responde 409 al escribir")
+        void noAplicable() throws Exception {
+            when(calibrationReportServicePort.recordConditions(any()))
+                    .thenThrow(new CalibrationNotApplicableException("no se calibra"));
+
+            mockMvc.perform(patch("/v1/api/reports/" + REPORTE + "/calibration/conditions")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"temperaturaInicial\": 20}"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("ERR_SERVICE_REPORT_012"));
+        }
+
+        @Test
+        @DisplayName("una regla del servicio llega como 400 y un momento que no la admite como 409")
+        void reglasDelServicio() throws Exception {
+            when(calibrationReportServicePort.recordConditions(any()))
+                    .thenThrow(new IllegalArgumentException("La humedad esta entre 0 y 100"));
+            when(calibrationReportServicePort.useStandard(any()))
+                    .thenThrow(new IllegalStateException("La orden no ha empezado"));
+
+            mockMvc.perform(patch("/v1/api/reports/" + REPORTE + "/calibration/conditions")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"humedadInicial\": 101}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("ERR_SERVICE_REPORT_002"));
+            mockMvc.perform(post("/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO
+                                    + "/reference-standards")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"idEquipoPatron\": \"" + PATRON + "\"}"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("ERR_SERVICE_REPORT_003"));
+        }
+    }
+
+    @Test
+    @DisplayName("las cinco rutas de la calibracion aparecen en el grupo reports de OpenAPI")
+    void recursoDocumentado() throws Exception {
+        // Un patron de pathsToMatch que no casa no falla ni avisa: deja el recurso fuera de Swagger en silencio.
+        String docs = mockMvc.perform(get("/v3/api-docs/reports"))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThat(docs).contains("/v1/api/reports/{id}/calibration");
+        assertThat(docs).contains("/v1/api/reports/{id}/calibration/conditions");
+        assertThat(docs).contains("/v1/api/reports/{id}/calibration/parameters/{idParametro}");
+        assertThat(docs).contains("/v1/api/reports/{id}/calibration/parameters/{idParametro}/reference-standards");
+        assertThat(docs).contains(
+                "/v1/api/reports/{id}/calibration/parameters/{idParametro}/reference-standards/{idEquipoPatron}");
+        assertThat(docs).contains("CalibrationResponse");
+    }
+}

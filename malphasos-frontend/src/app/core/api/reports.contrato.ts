@@ -89,6 +89,106 @@ export interface paths {
         patch: operations["fill"];
         trace?: never;
     };
+    "/v1/api/reports/{id}/calibration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * La calibracion de un reporte
+         * @description La plantilla del tipo con lo que el reporte registro contra ella y lo que se calcula: error, desviacion, incertidumbre GUM y conformidad de cada punto, mas lo que falta para cerrar. En vivo de la plantilla de hoy si es un borrador; de la que se congelo al cerrar si no. 409 si el reporte no es de una calibracion. Con el mismo alcance que el reporte.
+         */
+        get: operations["get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/api/reports/{id}/calibration/conditions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Registrar las condiciones ambientales
+         * @description Temperatura y humedad al comenzar y al terminar, y la presion si se midio; todas juntas, y lo que no llega es lo que no se ha tomado. Con ellas el reporte entra en modo calibracion. Las cuatro primeras se exigen para cerrar. 409 si el reporte no admite una calibracion.
+         */
+        patch: operations["recordConditions"];
+        trace?: never;
+    };
+    "/v1/api/reports/{id}/calibration/parameters/{idParametro}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Registrar la resolucion y las lecturas de un parametro
+         * @description La tabla completa del parametro: sustituye a la anterior. Cada punto tiene que ser de la plantilla, y ninguna lectura puede pasar de las que su prueba declara. Tambien es como se pone al dia un parametro obsoleto tras un cambio de la plantilla.
+         */
+        patch: operations["recordParameter"];
+        trace?: never;
+    };
+    "/v1/api/reports/{id}/calibration/parameters/{idParametro}/reference-standards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Poner un patron en un parametro
+         * @description Copia su ficha y la incertidumbre y el factor k que su certificado declara para la unidad del parametro. Ponerlo otra vez refresca la copia. Tiene que estar activo, ser de los que el catalogo admite para el parametro y declarar su incertidumbre en esa unidad.
+         */
+        post: operations["useStandard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/api/reports/{id}/calibration/parameters/{idParametro}/reference-standards/{idEquipoPatron}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Quitar un patron de un parametro
+         * @description Los puntos que lo citaban se quedan sin patron. Quitar uno que no esta no hace nada.
+         */
+        delete: operations["removeStandard"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/api/reports/{id}/document": {
         parameters: {
             query?: never;
@@ -313,6 +413,188 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CalibrationConditions: {
+            /** @description %HR */
+            humedadFinal?: number;
+            /** @description %HR */
+            humedadInicial?: number;
+            /** @description hPa; opcional */
+            presion?: number;
+            /** @description °C */
+            temperaturaFinal?: number;
+            /** @description °C */
+            temperaturaInicial?: number;
+        };
+        CalibrationParameter: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            idUnidad?: string;
+            nombre?: string;
+            /** @description Si lo registrado es de una version de la plantilla que ya no existe: no se calcula nada hasta volver a enviarlo */
+            obsoleto?: boolean;
+            patrones?: components["schemas"]["CalibrationStandard"][];
+            pruebas?: components["schemas"]["CalibrationTest"][];
+            /** @description La que se registro en este reporte; nula mientras no se diga */
+            resolucion?: number;
+            /** @description La del ultimo reporte cerrado de este equipo: solo una sugerencia, no se guarda hasta que se registre. Nula si no hay, y siempre nula en un reporte cerrado */
+            resolucionAnterior?: number;
+            /** @description Si la resolucion entra dos veces en el presupuesto, como en una bascula */
+            resolucionEnCero?: boolean;
+            /**
+             * @description El simbolo de la unidad
+             * @example °C
+             */
+            unidad?: string;
+        };
+        CalibrationPoint: {
+            /** @description Si tiene todas las lecturas que su prueba declara */
+            completo?: boolean;
+            /** @description El error maximo permitido, absoluto y en la unidad del parametro */
+            emp?: number;
+            /** @description Si el EMP se calculo por interpolacion: se imprime con † */
+            empInterpolado?: boolean;
+            /** Format: uuid */
+            id?: string;
+            lecturas?: components["schemas"]["CalibrationReading"][];
+            /** Format: int32 */
+            orden?: number;
+            /** @description El nombre de la posicion; nulo en un punto con valor */
+            posicion?: string;
+            /** @description Nulo mientras el punto no este completo o falte la resolucion o un patron */
+            resultado?: components["schemas"]["CalibrationResult"];
+            /** @description El valor nominal; nulo en una posicion */
+            valor?: number;
+        };
+        CalibrationPrinted: {
+            desviacion?: number;
+            error?: number;
+            media?: number;
+            uExpandida?: number;
+        };
+        CalibrationProgress: {
+            /** Format: int32 */
+            puntosCompletos?: number;
+            /** Format: int32 */
+            puntosTotales?: number;
+        };
+        CalibrationReading: {
+            /** Format: int32 */
+            secuencia?: number;
+            valor?: number;
+        };
+        CalibrationResponse: {
+            /** @description Cuantos puntos de la plantilla tienen todas sus lecturas, de cuantos */
+            avance?: components["schemas"]["CalibrationProgress"];
+            /**
+             * @description Con que version del calculo de la incertidumbre
+             * @example GUM-1
+             */
+            calculo?: string;
+            /** @description Si no falta nada para cerrar */
+            completo?: boolean;
+            condiciones?: components["schemas"]["CalibrationConditions"];
+            /** @description Si sale de lo que el cierre congelo y no de la plantilla de hoy */
+            congelado?: boolean;
+            /** @enum {string} */
+            estado?: "BORRADOR" | "FINALIZADO";
+            /** @description Lo que falta para cerrar, dicho para una persona; vacia si esta completo */
+            faltantes?: string[];
+            /** @description Si algun punto calculado esta fuera del error maximo permitido: con eso el equipo no puede quedar operativo */
+            hayNoConforme?: boolean;
+            /**
+             * Format: int32
+             * @description Cuantos parametros guarda el reporte que la plantilla ya no tiene; no impiden cerrar
+             */
+            huerfanos?: number;
+            /** Format: uuid */
+            idReporte?: string;
+            /** @description El metodo de calibracion que imprime la portada */
+            metodo?: string;
+            /**
+             * Format: int32
+             * @description Cuantos parametros tienen lecturas hechas contra una version de la plantilla que ya no existe: hay que volver a enviarlos para poder cerrar
+             */
+            obsoletos?: number;
+            parametros?: components["schemas"]["CalibrationParameter"][];
+            /**
+             * @description Con que regla se decide la conformidad
+             * @example ACEPTACION_SIMPLE
+             */
+            reglaDecision?: string;
+        };
+        CalibrationResult: {
+            /** @description |E| ≤ EMP, decidido con lo sin redondear */
+            conforme?: boolean;
+            /** @description s de la muestra; nula con una sola lectura */
+            desviacion?: number;
+            /** @description E = x̄ − p, sin redondear */
+            error?: number;
+            /** @description Lo que se imprime: U a dos cifras significativas hacia arriba, x̄ y E al ultimo decimal de U, y s a dos cifras */
+            impreso?: components["schemas"]["CalibrationPrinted"];
+            /** Format: int32 */
+            lecturas?: number;
+            /** @description |E| + U > EMP: el punto que se imprime con * */
+            marcado?: boolean;
+            /** @description x̄, sin redondear */
+            media?: number;
+            /** @description u_c */
+            uCombinada?: number;
+            /** @description U = 2·u_c, sin redondear */
+            uExpandida?: number;
+            /** @description U/k del patron */
+            uPatron?: number;
+            /** @description s/√n; cero con una sola lectura */
+            uRepetibilidad?: number;
+            /** @description d/(2√3) */
+            uResolucion?: number;
+            /** @description Lo mismo otra vez si el parametro cuenta la resolucion del cero; si no, cero */
+            uResolucionEnCero?: number;
+        };
+        CalibrationStandard: {
+            certificado?: string;
+            codigoInterno?: string;
+            /**
+             * Format: date
+             * @description El dia en que se tomo la copia
+             */
+            copiado?: string;
+            desdeOrden?: boolean;
+            empresaCalibradora?: string;
+            /** @description Su factor de cobertura k */
+            factorCobertura?: number;
+            /** Format: date */
+            fechaCalibracion?: string;
+            /** Format: uuid */
+            id?: string;
+            /** @description La U expandida de su certificado, en la unidad del parametro */
+            incertidumbre?: number;
+            marca?: string;
+            modelo?: string;
+            nombre?: string;
+            /** @description Si se copio en otra unidad que la del parametro de hoy: no entra al presupuesto y hay que elegirlo otra vez */
+            otraUnidad?: boolean;
+            rango?: string;
+            resolucion?: string;
+            serie?: string;
+            /** @description U/k: lo que entra al presupuesto */
+            uTipica?: number;
+            /** Format: date */
+            vencimiento?: string;
+            /** @description Si su certificado vale el dia de la lectura: hoy, o el del cierre en un reporte cerrado */
+            vigente?: boolean;
+        };
+        CalibrationTest: {
+            /** @description La carga de la prueba de posiciones; nula en las demas */
+            carga?: number;
+            /** @description EXACTITUD, POSICIONES o REPETIBILIDAD */
+            forma?: string;
+            /** Format: uuid */
+            id?: string;
+            puntos?: components["schemas"]["CalibrationPoint"][];
+            /** Format: int32 */
+            repeticiones?: number;
+        };
         GlobalErrorResponse: {
             code?: string;
             details?: string[];
@@ -344,6 +626,39 @@ export interface components {
             estado: "PENDIENTE" | "HECHO" | "NO_APLICA";
             /** @example El equipo no tiene batería */
             nota?: string;
+        };
+        RecordCalibrationConditionsRequest: {
+            /** @description En %HR, entre 0 y 100, al terminar. Se exige para cerrar */
+            humedadFinal?: number;
+            /** @description En %HR, entre 0 y 100, al comenzar. Se exige para cerrar */
+            humedadInicial?: number;
+            /** @description En hPa. Opcional, tambien para cerrar */
+            presion?: number;
+            /** @description En grados Celsius, al terminar. Se exige para cerrar */
+            temperaturaFinal?: number;
+            /** @description En grados Celsius, al comenzar. Se exige para cerrar */
+            temperaturaInicial?: number;
+        };
+        RecordCalibrationParameterPoint: {
+            /**
+             * Format: uuid
+             * @description Un punto de este parametro en la plantilla del tipo
+             */
+            idPunto: string;
+            lecturas: components["schemas"]["RecordCalibrationParameterReading"][];
+        };
+        RecordCalibrationParameterReading: {
+            /**
+             * Format: int32
+             * @description Cual de las N lecturas del punto es; no mas de las que su prueba declara
+             */
+            secuencia?: number;
+            valor: number;
+        };
+        RecordCalibrationParameterRequest: {
+            puntos: components["schemas"]["RecordCalibrationParameterPoint"][];
+            /** @description La resolucion del equipo, en la unidad del parametro; mayor que cero */
+            resolucion: number;
         };
         RecordHandoverRequest: {
             /** @example Jefe de enfermeria */
@@ -518,6 +833,8 @@ export interface components {
         ServiceReportResponse: {
             /** @description Los accesorios con que llego, en su orden; desde V31 */
             accesorios?: components["schemas"]["ReportAccessoryResponse"][];
+            /** @description Si es un reporte de calibracion: lo es desde que existe en una orden de calibracion cuyo tipo tiene plantilla, tenga ya su seccion o no. Se lee en /calibration y no lleva lecturas ni patrones de verificacion */
+            calibracion?: boolean;
             /** @description Por que fallo el equipo. De un correctivo; desde V24 */
             causa?: string;
             diagnostico?: string;
@@ -593,6 +910,13 @@ export interface components {
              * @example Ana Perez
              */
             nombre?: string;
+        };
+        UseCalibrationStandardRequest: {
+            /**
+             * Format: uuid
+             * @description Un patron activo que el catalogo admite para este parametro y que declara su incertidumbre en la unidad del parametro
+             */
+            idEquipoPatron: string;
         };
         UseReferenceStandardRequest: {
             /**
@@ -1059,6 +1383,355 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["ServiceReportResponse"];
                 };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServiceReportErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServiceReportErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServiceReportErrorResponse"];
+                };
+            };
+        };
+    };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CalibrationResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServiceReportErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServiceReportErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServiceReportErrorResponse"];
+                };
+            };
+        };
+    };
+    recordConditions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordCalibrationConditionsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CalibrationResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServiceReportErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServiceReportErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServiceReportErrorResponse"];
+                };
+            };
+        };
+    };
+    recordParameter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                idParametro: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordCalibrationParameterRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CalibrationResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServiceReportErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServiceReportErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServiceReportErrorResponse"];
+                };
+            };
+        };
+    };
+    useStandard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                idParametro: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseCalibrationStandardRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CalibrationResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServiceReportErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServiceReportErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServiceReportErrorResponse"];
+                };
+            };
+        };
+    };
+    removeStandard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                idParametro: string;
+                idEquipoPatron: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {

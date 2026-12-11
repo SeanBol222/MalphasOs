@@ -55,6 +55,7 @@ import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardNotFo
 import com.malphasos.malphasos.shared.application.model.ReadScope;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
@@ -93,6 +94,10 @@ class ServiceReportRestAdapterTest {
     @org.junit.jupiter.api.BeforeEach
     void sinCatalogo() {
         when(serviceReportServicePort.catalogOf(any())).thenReturn(catalogo(List.of(), List.of(), List.of()));
+        when(serviceReportServicePort.catalogsOf(any())).thenAnswer(invocacion -> invocacion
+                .<List<ServiceReport>>getArgument(0).stream()
+                .map(reporte -> catalogo(List.of(), List.of(), List.of()))
+                .toList());
     }
 
     private static ReportCatalog catalogo(List<ReportDocument.Paso> pasos, List<ReportDocument.Verificacion> verificaciones,
@@ -638,6 +643,29 @@ class ServiceReportRestAdapterTest {
     }
 
     @Test
+    @DisplayName("una lectura con una escala desorbitada (1e-100000000) se rechaza rapido con 400, sin llegar al servicio")
+    void lecturaConEscalaDesorbitada() throws Exception {
+        org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(5), () -> {
+            for (String numero : List.of("1e-100000000", "1e100000000")) {
+                String lectura = "{\"idVerificacion\": \"" + UUID.randomUUID() + "\", \"secuencia\": 1, ";
+
+                mockMvc.perform(patch("/v1/api/reports/" + UUID.randomUUID() + "/verification")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"lecturas\": [" + lectura + "\"valorPatron\": " + numero
+                                        + ", \"valorEquipo\": 1}]}"))
+                        .andExpect(status().isBadRequest());
+                mockMvc.perform(patch("/v1/api/reports/" + UUID.randomUUID() + "/verification")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"lecturas\": [" + lectura + "\"valorPatron\": 1, \"valorEquipo\": " + numero
+                                        + "}]}"))
+                        .andExpect(status().isBadRequest());
+            }
+        });
+
+        verify(serviceReportServicePort, never()).recordVerification(any());
+    }
+
+    @Test
     @DisplayName("el informe viaja con lo congelado, el logo como data: URI y si es copia del cierre o tardía")
     void elInforme() throws Exception {
         ServiceReport reporte = unReporte();
@@ -755,7 +783,7 @@ class ServiceReportRestAdapterTest {
         reporte.fill(null, null, "Limpieza", null, ServiceResult.OPERATIVO);
         reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null),
                 new IntakeCheck(IntakeState.CONFORME, null), List.of());
-        reporte.finish(UnDocumento.CUALQUIERA);
+        reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
         when(serviceReportServicePort.finish(any())).thenReturn(reporte);
 
         mockMvc.perform(patch("/v1/api/reports/" + reporte.getId() + "/finish"))

@@ -16,6 +16,7 @@ import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportS
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -137,7 +138,7 @@ class ServiceReportStepsTest {
         reporte.fill(null, null, "Cambio de pila", null, ServiceResult.OPERATIVO);
         reporte.markStep(limpieza.id(), StepState.HECHO, null);
 
-        assertThatThrownBy(() -> reporte.finish(conTextos(limpieza, electrico)))
+        assertThatThrownBy(() -> reporte.finish(conTextos(limpieza, electrico), LocalDateTime.now()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("1 paso");
         assertThat(reporte.getEstado()).isEqualTo(ReportState.BORRADOR);
@@ -153,7 +154,7 @@ class ServiceReportStepsTest {
         reporte.markStep(limpieza.id(), StepState.HECHO, null);
         reporte.markStep(bateria.id(), StepState.NO_APLICA, "No tiene");
 
-        reporte.finish(conTextos(limpieza, bateria));
+        reporte.finish(conTextos(limpieza, bateria), LocalDateTime.now());
 
         assertThat(reporte.getEstado()).isEqualTo(ReportState.FINALIZADO);
     }
@@ -164,7 +165,7 @@ class ServiceReportStepsTest {
         ServiceReport reporte = conPasos();
         reporte.fill(null, null, null, null, ServiceResult.OPERATIVO);
 
-        assertThatThrownBy(() -> reporte.finish(UnDocumento.CUALQUIERA))
+        assertThatThrownBy(() -> reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("procedimientos");
     }
@@ -176,7 +177,7 @@ class ServiceReportStepsTest {
         ServiceReport reporte = conPasos(limpieza);
         reporte.fill(null, null, null, null, ServiceResult.OPERATIVO);
         reporte.markStep(limpieza.id(), StepState.HECHO, null);
-        reporte.finish(conTextos(limpieza));
+        reporte.finish(conTextos(limpieza), LocalDateTime.now());
 
         assertThatThrownBy(() -> reporte.markStep(limpieza.id(), StepState.PENDIENTE, null))
                 .isInstanceOf(IllegalStateException.class);
@@ -194,7 +195,7 @@ class ServiceReportStepsTest {
         reporte.markStep(bateria.id(), StepState.NO_APLICA, "No tiene");
         reporte.fill(null, null, "Cambio de fusible", null, ServiceResult.OPERATIVO);
 
-        reporte.finish(conTextos(limpieza, bateria, electrico));
+        reporte.finish(conTextos(limpieza, bateria, electrico), LocalDateTime.now());
 
         // Ya no enumera los pasos: el protocolo entero llenaba la columna. El detalle está en el reporte.
         assertThat(reporte.descripcionDelServicio())
@@ -209,7 +210,7 @@ class ServiceReportStepsTest {
         reporte.markStep(bateria.id(), StepState.NO_APLICA, "No tiene");
         reporte.fill(null, null, null, null, ServiceResult.OPERATIVO);
 
-        reporte.finish(conTextos(bateria));
+        reporte.finish(conTextos(bateria), LocalDateTime.now());
 
         assertThat(reporte.descripcionDelServicio()).isEqualTo("Mantenimiento preventivo");
     }
@@ -241,7 +242,7 @@ class ServiceReportStepsTest {
         ServiceReport reporte = conPasos(limpieza);
         reporte.markStep(limpieza.id(), StepState.HECHO, null);
         reporte.fill(null, null, "x".repeat(500), null, ServiceResult.OPERATIVO);
-        reporte.finish(conTextos(limpieza));
+        reporte.finish(conTextos(limpieza), LocalDateTime.now());
 
         assertThat(reporte.descripcionDelServicio()).hasSize(500).endsWith("…");
     }

@@ -68,7 +68,7 @@ class ServiceReportTest {
 
     private static ServiceReport unReporteCerrado() {
         ServiceReport reporte = unReporteCerrable();
-        reporte.finish(UnDocumento.CUALQUIERA);
+        reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
         reporte.pullEvents();
 
         return reporte;
@@ -654,7 +654,7 @@ class ServiceReportTest {
             // Un patron en otra verificacion no cuenta: no es contra el que se tomaron estas lecturas.
             reporte.useReferenceStandard(OTRA, unPatronQueVence(LocalDate.now().plusYears(1)).id());
 
-            assertThatIllegalStateException().isThrownBy(() -> reporte.finish(UnDocumento.CUALQUIERA))
+            assertThatIllegalStateException().isThrownBy(() -> reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now()))
                     .withMessageContaining("patron");
             assertThat(reporte.getEstado()).isEqualTo(ReportState.BORRADOR);
         }
@@ -668,7 +668,7 @@ class ServiceReportTest {
             reporte.useReferenceStandard(VERIFICACION, patron.id());
             reporte.removeReferenceStandard(VERIFICACION, patron.id());
 
-            assertThatIllegalStateException().isThrownBy(() -> reporte.finish(UnDocumento.CUALQUIERA));
+            assertThatIllegalStateException().isThrownBy(() -> reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now()));
         }
 
         @Test
@@ -684,8 +684,8 @@ class ServiceReportTest {
             ReportDocument documento = conFichas(new ReportDocument.Patron(VERIFICACION, vigente),
                     new ReportDocument.Patron(OTRA, vencido));
 
-            assertThatIllegalStateException().isThrownBy(() -> reporte.finish(documento))
-                    .withMessageContaining("vencio");
+            assertThatIllegalStateException().isThrownBy(() -> reporte.finish(documento, LocalDateTime.now()))
+                    .withMessageContaining("venció");
             assertThat(reporte.getEstado()).isEqualTo(ReportState.BORRADOR);
         }
 
@@ -700,7 +700,7 @@ class ServiceReportTest {
             reporte.useReferenceStandard(VERIFICACION, vencido.id());
             reporte.removeReferenceStandard(VERIFICACION, vencido.id());
 
-            reporte.finish(conFichas(new ReportDocument.Patron(VERIFICACION, vigente)));
+            reporte.finish(conFichas(new ReportDocument.Patron(VERIFICACION, vigente)), LocalDateTime.now());
 
             assertThat(reporte.getEstado()).isEqualTo(ReportState.FINALIZADO);
         }
@@ -713,7 +713,7 @@ class ServiceReportTest {
             UsedReferenceStandard hoy = unPatronQueVence(LocalDate.now());
             reporte.useReferenceStandard(VERIFICACION, hoy.id());
 
-            reporte.finish(conFichas(new ReportDocument.Patron(VERIFICACION, hoy)));
+            reporte.finish(conFichas(new ReportDocument.Patron(VERIFICACION, hoy)), LocalDateTime.now());
 
             assertThat(reporte.getEstado()).isEqualTo(ReportState.FINALIZADO);
         }
@@ -723,7 +723,7 @@ class ServiceReportTest {
         void sinLecturasNoHaceFalta() {
             ServiceReport reporte = unReporteCerrable();
 
-            reporte.finish(UnDocumento.CUALQUIERA);
+            reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
 
             assertThat(reporte.getEstado()).isEqualTo(ReportState.FINALIZADO);
         }
@@ -738,7 +738,7 @@ class ServiceReportTest {
         void quedaFinalizado() {
             ServiceReport reporte = unReporteCerrable();
 
-            reporte.finish(UnDocumento.CUALQUIERA);
+            reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
 
             assertThat(reporte.getEstado()).isEqualTo(ReportState.FINALIZADO);
             assertThat(reporte.getFinalizado()).isNotNull();
@@ -751,7 +751,7 @@ class ServiceReportTest {
             ServiceReport reporte = unReporte();
             reporte.fill(null, null, null, null, ServiceResult.OPERATIVO);
 
-            assertThatIllegalStateException().isThrownBy(() -> reporte.finish(UnDocumento.CUALQUIERA))
+            assertThatIllegalStateException().isThrownBy(() -> reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now()))
                     .withMessageContaining("procedimientos");
         }
 
@@ -761,7 +761,7 @@ class ServiceReportTest {
             ServiceReport reporte = unReporte();
             reporte.fill(null, null, "Limpieza", null, null);
 
-            assertThatIllegalStateException().isThrownBy(() -> reporte.finish(UnDocumento.CUALQUIERA))
+            assertThatIllegalStateException().isThrownBy(() -> reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now()))
                     .withMessageContaining("resultado");
         }
 
@@ -771,7 +771,7 @@ class ServiceReportTest {
             ServiceReport reporte = unReporte();
             reporte.fill(null, null, "   ", null, ServiceResult.OPERATIVO);
 
-            assertThatIllegalStateException().isThrownBy(() -> reporte.finish(UnDocumento.CUALQUIERA));
+            assertThatIllegalStateException().isThrownBy(() -> reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now()));
         }
 
         @Test
@@ -779,7 +779,7 @@ class ServiceReportTest {
         void noSeCierraDosVeces() {
             ServiceReport cerrado = unReporteCerrado();
 
-            assertThatIllegalStateException().isThrownBy(() -> cerrado.finish(UnDocumento.CUALQUIERA));
+            assertThatIllegalStateException().isThrownBy(() -> cerrado.finish(UnDocumento.CUALQUIERA, LocalDateTime.now()));
         }
 
         @Test
@@ -789,7 +789,7 @@ class ServiceReportTest {
             ServiceReport reporte = unReporteCerrable();
             reporte.fill(null, null, null, null, null);
 
-            reporte.finish(UnDocumento.CUALQUIERA);
+            reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
 
             assertThat(reporte.getEstado()).isEqualTo(ReportState.FINALIZADO);
             assertThat(reporte.getFallaReportada()).isNull();

@@ -337,7 +337,7 @@ public class WorkOrderService implements WorkOrderServicePort {
         boolean tipoNuevo = presentes.stream().noneMatch(equipo -> tipo.equals(tipos.get(equipo)));
 
         if (tipoNuevo && actuales.getPatrones().isEmpty()) {
-            workOrderStandardsCatalog.onlyCurrent(tipo).ifPresent(unico -> {
+            workOrderStandardsCatalog.onlyCurrent(tipo, orden.getTipoServicio()).ifPresent(unico -> {
                 actuales.assign(List.of(unico));
                 workOrderStandardsPersistencePort.save(actuales);
                 actuales.pullEvents().forEach(eventDispatcherPort::dispatch);

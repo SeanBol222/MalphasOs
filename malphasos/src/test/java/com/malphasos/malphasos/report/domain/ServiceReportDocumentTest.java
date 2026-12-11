@@ -49,7 +49,7 @@ class ServiceReportDocumentTest {
     void cerrarLoCongela() {
         ServiceReport reporte = cerrable();
 
-        reporte.finish(UnDocumento.CUALQUIERA);
+        reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
 
         assertThat(reporte.getDocumento()).isEqualTo(UnDocumento.CUALQUIERA);
         assertThat(reporte.isDocumentoTardio()).isFalse();
@@ -60,7 +60,7 @@ class ServiceReportDocumentTest {
     void sinDocumento() {
         ServiceReport reporte = cerrable();
 
-        assertThatNullPointerException().isThrownBy(() -> reporte.finish(null));
+        assertThatNullPointerException().isThrownBy(() -> reporte.finish(null, LocalDateTime.now()));
         assertThat(reporte.getEstado()).isEqualTo(ReportState.BORRADOR);
     }
 
@@ -87,7 +87,7 @@ class ServiceReportDocumentTest {
     @DisplayName("uno que ya tiene documento no se vuelve a congelar: la copia del cierre no se pisa")
     void unaSolaVez() {
         ServiceReport reporte = cerrable();
-        reporte.finish(UnDocumento.CUALQUIERA);
+        reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
         ReportDocument otro = new ReportDocument(ReportDocument.VERSION, UnDocumento.CUALQUIERA.orden(),
                 UnDocumento.CUALQUIERA.cliente(), UnDocumento.CUALQUIERA.equipo(), List.of(), null, "Otra persona",
                 null, List.of(), List.of());

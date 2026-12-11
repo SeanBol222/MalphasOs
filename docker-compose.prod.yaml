@@ -126,6 +126,10 @@ services:
       dockerfile: Dockerfile
     environment:
       SERVER_PORT: 8081
+      # La zona de la empresa para todo el proceso: el reloj de la aplicacion ya la toma de
+      # app.time-zone, y con esto lo que aun pida la hora sin reloj -los registros, la marca de
+      # tiempo de un error- tampoco la toma de UTC.
+      TZ: America/Bogota
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB}

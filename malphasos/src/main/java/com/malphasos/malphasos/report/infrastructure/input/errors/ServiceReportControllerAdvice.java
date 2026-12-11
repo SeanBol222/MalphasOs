@@ -1,13 +1,17 @@
 package com.malphasos.malphasos.report.infrastructure.input.errors;
 
+import com.malphasos.malphasos.equipment.domain.exception.CalibrationParameterNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.ClientEquipmentNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.EquipmentNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.EquipmentTypeNotFoundException;
+import com.malphasos.malphasos.equipment.domain.exception.MeasurementUnitNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.ModelNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardNotFoundException;
 import com.malphasos.malphasos.report.application.ports.output.ReportPdfUnavailableException;
+import com.malphasos.malphasos.report.domain.exception.CalibrationNotApplicableException;
 import com.malphasos.malphasos.report.domain.exception.ReceiverNotSupervisorException;
 import com.malphasos.malphasos.report.domain.exception.ServiceReportNotFoundException;
+import com.malphasos.malphasos.report.infrastructure.input.rest.CalibrationReportRestAdapter;
 import com.malphasos.malphasos.report.infrastructure.input.rest.ServiceReportRestAdapter;
 import com.malphasos.malphasos.workorder.domain.exception.WorkOrderNotFoundException;
 import java.util.List;
@@ -26,7 +30,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  * saldría como un 500 sin explicación. Es el hueco que se descubrió en la tanda del traslado por
  * dejarse una fuera.
  */
-@RestControllerAdvice(assignableTypes = ServiceReportRestAdapter.class)
+@RestControllerAdvice(assignableTypes = {ServiceReportRestAdapter.class, CalibrationReportRestAdapter.class})
 public class ServiceReportControllerAdvice {
 
     @ResponseStatus(HttpStatus.NOT_FOUND)
@@ -96,6 +100,30 @@ public class ServiceReportControllerAdvice {
     public ServiceReportErrorResponse handleState(IllegalStateException ex) {
         return ServiceReportErrorResponse.of(
                 ServiceReportErrorCatalog.SERVICE_REPORT_STATE_CONFLICT, List.of(ex.getMessage()));
+    }
+
+    /** El reporte no admite una calibracion: su tipo, su orden o sus lecturas no encajan. */
+    @ResponseStatus(HttpStatus.CONFLICT)
+    @ExceptionHandler(CalibrationNotApplicableException.class)
+    public ServiceReportErrorResponse handleCalibrationNotApplicable(CalibrationNotApplicableException ex) {
+        return ServiceReportErrorResponse.of(
+                ServiceReportErrorCatalog.CALIBRATION_NOT_APPLICABLE, List.of(ex.getMessage()));
+    }
+
+    /** La unidad de un parametro de la plantilla ya no esta en el catalogo: no existe, no es un error del servidor. */
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    @ExceptionHandler(MeasurementUnitNotFoundException.class)
+    public ServiceReportErrorResponse handleMeasurementUnit(MeasurementUnitNotFoundException ex) {
+        return ServiceReportErrorResponse.of(
+                ServiceReportErrorCatalog.MEASUREMENT_UNIT_NOT_FOUND, List.of(ex.getMessage()));
+    }
+
+    /** El parametro no es de la plantilla del tipo del equipo. */
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    @ExceptionHandler(CalibrationParameterNotFoundException.class)
+    public ServiceReportErrorResponse handleCalibrationParameter(CalibrationParameterNotFoundException ex) {
+        return ServiceReportErrorResponse.of(
+                ServiceReportErrorCatalog.CALIBRATION_PARAMETER_NOT_FOUND, List.of(ex.getMessage()));
     }
 
     /** Quien recibe como persona registrada tiene que supervisar al cliente (V55). */
