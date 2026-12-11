@@ -9,6 +9,7 @@ import {
   PlantillaEnEdicion,
   problemasDe,
   PruebaEnEdicion,
+  resumenDePrueba,
   textoDecimal,
 } from './plantilla-de-calibracion';
 import { PLANTILLA } from '../../../../testing/plantilla-de-calibracion';
@@ -249,6 +250,42 @@ describe('Reglas de la plantilla de calibracion', () => {
 
     it('sin parametros no viaja el metodo', () => {
       expect(aPeticion({ metodo: 'algo', parametros: [] }).metodo).toBeUndefined();
+    });
+  });
+
+  describe('el resumen de una prueba plegada', () => {
+    it('dice el rango nominal y el EMP, como la maqueta', () => {
+      const exactitud = prueba({
+        puntos: [punto('40', '3'), punto('55', '3'), punto('70', '3')],
+      });
+
+      expect(resumenDePrueba(exactitud, '%HR')).toBe(
+        'Exactitud · 3 puntos · 40 a 70 %HR · EMP ±3 %HR',
+      );
+    });
+
+    it('con un solo nominal no dice un rango, y sin nominales no lo dice', () => {
+      expect(resumenDePrueba(prueba({ puntos: [punto('25', '0,3')] }), '°C')).toBe(
+        'Exactitud · 1 punto · 25 °C · EMP ±0,3 °C',
+      );
+      expect(resumenDePrueba(prueba({ puntos: [punto('', '0,3')] }), '°C')).toBe(
+        'Exactitud · 1 punto · EMP ±0,3 °C',
+      );
+    });
+
+    it('la repetibilidad dice sus lecturas, y las posiciones no tienen nominal', () => {
+      expect(
+        resumenDePrueba(
+          prueba({ forma: 'REPETIBILIDAD', repeticiones: '10', puntos: [punto('25', '0,3')] }),
+          '°C',
+        ),
+      ).toBe('Repetibilidad · 1 punto × 10 lecturas · 25 °C · EMP ±0,3 °C');
+      expect(
+        resumenDePrueba(
+          prueba({ forma: 'POSICIONES', carga: '60', puntos: [punto('', '1'), punto('', '1')] }),
+          'kg',
+        ),
+      ).toBe('Posiciones · 2 posiciones · carga 60 kg · EMP ±1 kg');
     });
   });
 });

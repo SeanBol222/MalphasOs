@@ -3,7 +3,7 @@ import { PlantillaDeCalibracionApi } from '../plantilla-de-calibracion-api';
 import { traducirError } from '../../../core/errores/traducir';
 import { normalizar } from '../../../core/texto';
 import { Patron } from '../../../core/api/tipos';
-import { textoDecimal } from './plantilla-de-calibracion';
+import { incertidumbreEn } from './plantilla-de-calibracion';
 
 /**
  * Con qué equipos patrón se calibra un parámetro de la plantilla de un tipo (V70, 2026-12-10).
@@ -113,14 +113,10 @@ export class PatronesDelParametro {
 
   /** Un patrón y lo que declara en la unidad de este parámetro. */
   private describir(patron: Patron) {
-    const incertidumbre = (patron.incertidumbres ?? []).find((u) => u.idUnidad === this.idUnidad());
-
     return {
       patron,
       retirado: !patron.estadoActivo,
-      incertidumbre: incertidumbre
-        ? `U ${textoDecimal(incertidumbre.incertidumbre)} ${this.simbolo()} (k = ${textoDecimal(incertidumbre.factorCobertura)})`
-        : null,
+      incertidumbre: incertidumbreEn(patron, this.idUnidad(), this.simbolo()),
     };
   }
 

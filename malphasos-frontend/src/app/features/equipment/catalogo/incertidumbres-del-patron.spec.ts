@@ -95,6 +95,16 @@ describe('Incertidumbres de un equipo patron', () => {
     expect(filas()[0].textContent).toContain('Masa');
   });
 
+  it('el aviso de que sin incertidumbre no se calibra va en el recuadro rojo claro de la maqueta', async () => {
+    await abrir('pat1');
+
+    const aviso = raiz().querySelector<HTMLElement>('[data-aviso-sin-incertidumbre]')!;
+
+    expect(aviso.textContent).toContain('Sin incertidumbre, un patrón no sirve para calibrar');
+    expect(aviso.className).toContain('bg-accent-100');
+    expect(aviso.className).toContain('border-accent-700');
+  });
+
   it('lo obligatorio se marca con asterisco y aria-required', async () => {
     await abrir('pat1');
 

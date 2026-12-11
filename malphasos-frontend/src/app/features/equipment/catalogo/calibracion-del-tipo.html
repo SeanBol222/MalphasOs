@@ -88,7 +88,16 @@
           @if (!abierto(parametro)) {
             <div class="mt-1 flex flex-wrap gap-x-3 gap-y-1" data-resumen>
               @for (linea of resumenDe(i); track $index) {
-                <span>{{ linea }}</span>
+                <span
+                  ><b>{{ linea.split(' · ')[0] }}</b
+                  >{{ linea.slice(linea.split(' · ')[0].length) }}</span
+                >
+              }
+              @if (resumenDePatrones(parametro); as patronesDelResumen) {
+                <span data-resumen-patrones
+                  ><b>Patrones:</b>
+                  {{ patronesDelResumen.length ? patronesDelResumen.join('; ') : 'ninguno' }}</span
+                >
               }
             </div>
           } @else {
@@ -385,6 +394,13 @@
                       >
                         + Añadir punto
                       </button>
+                      @if (prueba.controls.forma.value === 'REPETIBILIDAD') {
+                        <p class="mt-1 text-sm text-neutral-700" data-nota-repetibilidad>
+                          En cada punto el ingeniero toma
+                          {{ prueba.controls.repeticiones.value || '…' }} lecturas: el informe saca
+                          su promedio, su desviación y su incertidumbre.
+                        </p>
+                      }
                       @if (!NOMINAL_OBLIGATORIO) {
                         <p class="mt-1 text-sm text-neutral-700">
                           Sin nominal, el punto es libre: se toma con el valor del momento.
@@ -415,19 +431,22 @@
                   @for (forma of FORMAS; track forma) {
                     @if (formasQueFaltan(parametro).includes(forma)) {
                       <button
-                        class="boton-secundario min-h-tactil"
+                        class="boton-secundario min-h-tactil min-w-[240px] flex-1 px-1.5 py-1 text-left"
                         type="button"
                         [attr.data-forma]="forma"
                         (click)="anadirPrueba(parametro, forma)"
                       >
-                        + {{ NOMBRE_DE_FORMA[forma] }}
+                        <b class="block">+ {{ NOMBRE_DE_FORMA[forma] }}</b>
+                        <span class="block text-sm font-normal text-neutral-700">{{
+                          DESCRIPCION_DE_FORMA[forma]
+                        }}</span>
                       </button>
                     } @else {
                       <span
-                        class="flex min-h-tactil items-center border border-neutral-300 bg-neutral-100 px-1.5 text-sm text-neutral-700"
+                        class="block min-h-tactil min-w-[240px] flex-1 border border-neutral-300 px-1.5 py-1 text-neutral-700"
                       >
-                        <b>{{ NOMBRE_DE_FORMA[forma] }}</b
-                        >&nbsp;· ya la tiene: una por parámetro
+                        <b class="block">{{ NOMBRE_DE_FORMA[forma] }}</b>
+                        <span class="block text-sm">Ya la tiene: una por parámetro</span>
                       </span>
                     }
                   }
@@ -506,7 +525,7 @@
         {{ guardado.isPending() ? 'Guardando…' : 'Guardar plantilla' }}
       </button>
       <button class="boton-secundario min-h-tactil" type="button" (click)="cancelar()">
-        Cancelar
+        {{ yaGuardo() ? 'Volver' : 'Cancelar' }}
       </button>
       <span class="text-sm text-neutral-700"
         >Cambiarla no toca las calibraciones ya cerradas: cada informe guarda la plantilla con la

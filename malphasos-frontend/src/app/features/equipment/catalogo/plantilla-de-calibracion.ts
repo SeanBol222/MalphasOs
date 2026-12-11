@@ -3,6 +3,7 @@ import { FormArray } from '@angular/forms';
 import {
   NuevaPlantillaDeCalibracion,
   ParametroDePlantilla,
+  Patron,
   PlantillaDeCalibracion,
 } from '../../../core/api/tipos';
 
@@ -25,6 +26,13 @@ export const NOMBRE_DE_FORMA: Readonly<Record<Forma, string>> = {
   EXACTITUD: 'Exactitud',
   POSICIONES: 'Posiciones',
   REPETIBILIDAD: 'Repetibilidad',
+};
+
+/** Qué es cada forma de prueba, en una línea: lo que dicen los botones de «Añadir prueba». */
+export const DESCRIPCION_DE_FORMA: Readonly<Record<Forma, string>> = {
+  EXACTITUD: 'Una lectura en cada punto, contra su valor nominal',
+  POSICIONES: 'Una carga en posiciones con nombre, como la excentricidad',
+  REPETIBILIDAD: 'Varias lecturas en cada punto: promedio, desviación e incertidumbre',
 };
 
 /** Los topes del agregado: la pantalla no deja escribir lo que el servidor rechazaría. */
@@ -374,6 +382,19 @@ export function resumenDePrueba(prueba: PruebaEnEdicion, simbolo: string): strin
     partes.push(`carga ${prueba.carga.trim()} ${simbolo}`);
   }
 
+  const nominales = prueba.puntos
+    .map((p) => leerDecimal(p.valor, true))
+    .filter((v): v is number => v !== null);
+
+  if (prueba.forma !== 'POSICIONES' && nominales.length) {
+    const menor = Math.min(...nominales);
+    const mayor = Math.max(...nominales);
+
+    partes.push(
+      `${textoDecimal(menor)}${mayor !== menor ? ` a ${textoDecimal(mayor)}` : ''} ${simbolo}`,
+    );
+  }
+
   const emps = prueba.puntos.map((p) => leerDecimal(p.emp)).filter((v): v is number => v !== null);
 
   if (emps.length) {
@@ -386,4 +407,16 @@ export function resumenDePrueba(prueba: PruebaEnEdicion, simbolo: string): strin
   }
 
   return partes.join(' · ');
+}
+
+/**
+ * La incertidumbre que el certificado de un patrón declara en una unidad, como se lee en pantalla —«U 0,3 °C
+ * (k = 2)»—, o nulo si no declara ninguna en esa unidad. Sin ella el ingeniero no podrá elegirlo para calibrar.
+ */
+export function incertidumbreEn(patron: Patron, idUnidad: string, simbolo: string): string | null {
+  const declarada = (patron.incertidumbres ?? []).find((u) => u.idUnidad === idUnidad);
+
+  return declarada
+    ? `U ${textoDecimal(declarada.incertidumbre)} ${simbolo} (k = ${textoDecimal(declarada.factorCobertura)})`
+    : null;
 }

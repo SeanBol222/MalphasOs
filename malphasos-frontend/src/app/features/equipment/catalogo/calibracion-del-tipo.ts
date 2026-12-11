@@ -14,10 +14,11 @@ import { map } from 'rxjs';
 import { PlantillaDeCalibracionApi } from '../plantilla-de-calibracion-api';
 import { CatalogoApi } from '../catalogo-api';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
-import { PlantillaDeCalibracion } from '../../../core/api/tipos';
+import { Patron, PlantillaDeCalibracion } from '../../../core/api/tipos';
 import { PatronesDelParametro } from './patrones-del-parametro';
 import {
   aPeticion,
+  DESCRIPCION_DE_FORMA,
   escritoPeroInvalido,
   Forma,
   FORMAS,
@@ -27,6 +28,7 @@ import {
   grupoDeParametro,
   grupoDePrueba,
   grupoDePunto,
+  incertidumbreEn,
   LARGO_DE_LA_POSICION,
   LARGO_DEL_METODO,
   LARGO_DEL_NOMBRE,
@@ -108,6 +110,9 @@ export class CalibracionDelTipo {
   protected readonly detalles = signal<readonly string[]>([]);
   protected readonly confirmacion = signal('');
 
+  /** Ya se guardó en esta visita: lo escrito está a salvo, y salir deja de ser «cancelar». */
+  protected readonly yaGuardo = signal(false);
+
   /** Los parámetros desplegados. Al llegar, solo el primero. */
   protected readonly desplegados = signal<ReadonlySet<GrupoDeParametro>>(new Set());
 
@@ -126,6 +131,7 @@ export class CalibracionDelTipo {
   protected readonly NOMINAL_OBLIGATORIO = NOMINAL_OBLIGATORIO;
   protected readonly FORMAS = FORMAS;
   protected readonly NOMBRE_DE_FORMA = NOMBRE_DE_FORMA;
+  protected readonly DESCRIPCION_DE_FORMA = DESCRIPCION_DE_FORMA;
   protected readonly MAXIMO_DE_PARAMETROS = MAXIMO_DE_PARAMETROS;
   protected readonly MAXIMO_DE_PUNTOS = MAXIMO_DE_PUNTOS;
   protected readonly REPETICIONES_MINIMAS = REPETICIONES_MINIMAS;
@@ -257,6 +263,28 @@ export class CalibracionDelTipo {
     return parametro.pruebas.map((prueba) => resumenDePrueba(prueba, simbolo));
   }
 
+  /**
+   * Con qué patrones se calibra un parámetro plegado, y qué incertidumbre declara cada uno en su unidad.
+   * Nulo si no se sabe todavía —el parámetro no está guardado o los listados no llegaron—: no se dice
+   * «ninguno» de lo que no se pudo consultar.
+   */
+  protected resumenDePatrones(parametro: GrupoDeParametro): string[] | null {
+    if (!parametro.controls.id.value || !this.patronesListos()) {
+      return null;
+    }
+    const porId = new Map((this.patrones.data() ?? []).map((p) => [p.id, p]));
+    const idUnidad = parametro.controls.idUnidad.value;
+    const simbolo = this.simboloDe(idUnidad);
+
+    return this.admitidosDe(parametro)
+      .map((id) => porId.get(id))
+      .filter((p): p is Patron => !!p)
+      .map(
+        (p) =>
+          `${p.nombre}${p.estadoActivo ? '' : ' (retirado)'} · ${incertidumbreEn(p, idUnidad, simbolo) ?? `sin incertidumbre en ${simbolo}`}`,
+      );
+  }
+
   // --- Desplegar -----------------------------------------------------------------------------
 
   protected abierto(parametro: GrupoDeParametro): boolean {
@@ -360,6 +388,7 @@ export class CalibracionDelTipo {
 
       this.aplicarRespuesta(respuesta);
       this.confirmacion.set('Plantilla guardada.');
+      this.yaGuardo.set(true);
     } catch (error) {
       this.fallo.set(traducirError(error));
       this.detalles.set(detallesDe(error));

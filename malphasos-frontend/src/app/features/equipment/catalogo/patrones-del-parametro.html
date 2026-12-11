@@ -1,4 +1,7 @@
-<div class="flex flex-wrap items-baseline gap-x-2 gap-y-1" data-patrones-admitidos>
+<div
+  class="flex flex-wrap items-baseline gap-x-4 gap-y-1 bg-[#f1f1f1] px-1.5 py-1"
+  data-patrones-admitidos
+>
   <b>Patrones admitidos</b>
   @if (!idParametro()) {
     <span class="text-neutral-700"
@@ -10,11 +13,11 @@
       anterior.</span
     >
   } @else if (errorDeCarga()) {
-    <span class="font-extrabold text-accent-700" data-error-patrones>{{
-      errorDeCarga()
-    }}</span>
+    <span class="font-extrabold text-accent-700" data-error-patrones>{{ errorDeCarga() }}</span>
   } @else if (!listos()) {
-    <span class="text-neutral-700" role="status" data-cargando-patrones>Cargando los patrones…</span>
+    <span class="text-neutral-700" role="status" data-cargando-patrones
+      >Cargando los patrones…</span
+    >
   } @else {
     @for (fila of resumen(); track fila.patron.id) {
       <span data-admitido>

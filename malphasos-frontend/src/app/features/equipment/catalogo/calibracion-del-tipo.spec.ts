@@ -163,6 +163,63 @@ describe('Plantilla de calibracion de un tipo', () => {
       );
     });
 
+    it('un parametro plegado dice el rango nominal y con que patrones se calibra', async () => {
+      await abrirLaPlantilla(fixture, http);
+      await pulsar(parametro(0).querySelector<HTMLElement>('[data-desplegar]')!);
+
+      const resumen = parametro(0).querySelector('[data-resumen]')!.textContent!;
+
+      expect(resumen).toContain('Exactitud · 3 puntos · 10 a 30 °C · EMP ±0,5 a ±0,75 °C');
+      expect(resumen).toContain('Repetibilidad · 1 punto × 10 lecturas · 25 °C · EMP ±0,3 °C');
+      expect(resumen).toContain('Patrones: Termómetro vencido · U 0,3 °C (k = 2)');
+      // Masa no tiene ninguno admitido: se dice «ninguno», que es distinto de «no se pudo consultar».
+      expect(parametro(1).querySelector('[data-resumen-patrones]')!.textContent).toContain(
+        'ninguno',
+      );
+    });
+
+    it('los botones de «Añadir prueba» dicen que es cada forma, como la maqueta', async () => {
+      await abrirLaPlantilla(fixture, http);
+
+      const posiciones = parametro(0).querySelector('button[data-forma="POSICIONES"]')!;
+
+      expect(posiciones.textContent).toContain('+ Posiciones');
+      expect(posiciones.textContent).toContain(
+        'Una carga en posiciones con nombre, como la excentricidad',
+      );
+    });
+
+    it('los patrones admitidos van en el recuadro gris de la maqueta', async () => {
+      await abrirLaPlantilla(fixture, http);
+
+      expect(parametro(0).querySelector('[data-patrones-admitidos]')!.className).toContain(
+        'bg-[#f1f1f1]',
+      );
+    });
+
+    it('la repetibilidad dice cuantas lecturas toma el ingeniero por punto', async () => {
+      await abrirLaPlantilla(fixture, http);
+
+      const nota = parametro(0).querySelector('[data-nota-repetibilidad]')!;
+
+      expect(nota.textContent).toContain('toma 10 lecturas');
+      await escribir(campo('Lecturas por punto', parametro(0)), '7');
+      expect(nota.textContent).toContain('toma 7 lecturas');
+    });
+
+    it('«Cancelar» pasa a «Volver» despues de guardar', async () => {
+      await abrirLaPlantilla(fixture, http);
+      expect(boton('Cancelar')).toBeTruthy();
+      expect(boton('Volver')).toBeUndefined();
+
+      await pulsar(guardar());
+      http.expectOne({ method: 'PATCH', url: URL_PLANTILLA }).flush(PLANTILLA);
+      await atenderRecargas();
+
+      expect(boton('Volver')).toBeTruthy();
+      expect(boton('Cancelar')).toBeUndefined();
+    });
+
     it('«Resolución también en cero» es el recuadro entero que se pone en tinta al marcarlo', async () => {
       await abrirLaPlantilla(fixture, http);
 
@@ -474,7 +531,7 @@ describe('Plantilla de calibracion de un tipo', () => {
         ),
       ).toEqual(['POSICIONES']);
       expect(parametro(0).querySelector('[data-anadir-prueba]')!.textContent).toContain(
-        'ya la tiene: una por parámetro',
+        'Ya la tiene: una por parámetro',
       );
     });
 
