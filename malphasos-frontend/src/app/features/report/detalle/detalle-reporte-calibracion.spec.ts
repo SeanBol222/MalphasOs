@@ -749,6 +749,78 @@ describe('Ficha de un reporte de calibración', () => {
       // Y la resolución, el mismo número que se escribió, se queda como se escribió.
       expect(resolucion.value).toBe('0,010');
     });
+
+    it('tras guardar, la calibración más nueva de otra pestaña se sigue: el bloque no se queda en la respuesta', async () => {
+      await abrir(deCalibracion(), CON_DOS);
+      const x1 = lectura('Lectura del equipo en el punto X1 de Humedad relativa');
+      await escribir(x1, '31,0');
+      const [ph1, ph2] = HUMEDAD.pruebas![0].puntos!;
+      const humedadCon = (lecturasX2: { secuencia: number; valor: number }[]) =>
+        calibracion({
+          parametros: [
+            TEMPERATURA,
+            {
+              ...HUMEDAD,
+              resolucion: 1,
+              pruebas: [
+                {
+                  ...HUMEDAD.pruebas![0],
+                  puntos: [
+                    { ...ph1, lecturas: [{ secuencia: 1, valor: 31 }] },
+                    { ...ph2, lecturas: lecturasX2 },
+                  ],
+                },
+              ],
+            },
+          ],
+        });
+      servidos.calibracion = humedadCon([]);
+      http
+        .expectOne({ method: 'PATCH', url: urlParametro(ID_REPORTE, ID_HUMEDAD_CAL) })
+        .flush(servidos.calibracion);
+      await atenderTodo();
+      expect(x1.value).toBe('31,0');
+
+      // Otra pestaña guarda X2, y al volver a esta la calibración se pide otra vez.
+      servidos.calibracion = humedadCon([{ secuencia: 1, valor: 62 }]);
+      void TestBed.inject(QueryClient).invalidateQueries({
+        queryKey: CalibracionApi.clave(ID_REPORTE),
+      });
+      await atenderTodo();
+
+      expect(lectura('Lectura del equipo en el punto X2 de Humedad relativa').value).toBe('62');
+      expect(x1.value).toBe('31,0');
+    });
+  });
+
+  it('tras guardar las condiciones, las más nuevas de otra pestaña se siguen', async () => {
+    await abrir();
+    const final = raiz().querySelector<HTMLInputElement>('#condicion-humedadFinal')!;
+    final.value = '57,50';
+    final.dispatchEvent(new Event('input'));
+    final.dispatchEvent(new Event('change', { bubbles: true }));
+    await asentar(fixture);
+    const guardada = calibracion({
+      condiciones: { ...calibracion().condiciones, humedadFinal: 57.5 },
+    });
+    servidos.calibracion = guardada;
+    http.expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) }).flush(guardada);
+    await atenderTodo();
+    expect(final.value).toBe('57,50');
+
+    // Otra pestaña corrige la temperatura inicial; al volver, la calibración se pide otra vez.
+    servidos.calibracion = calibracion({
+      condiciones: { ...guardada.condiciones, temperaturaInicial: 20.1 },
+    });
+    void TestBed.inject(QueryClient).invalidateQueries({
+      queryKey: CalibracionApi.clave(ID_REPORTE),
+    });
+    await atenderTodo();
+
+    expect(raiz().querySelector<HTMLInputElement>('#condicion-temperaturaInicial')?.value).toBe(
+      '20,1',
+    );
+    expect(final.value).toBe('57,50');
   });
 
   it('una humedad fuera de 0 a 100 se señala y no se manda', async () => {
