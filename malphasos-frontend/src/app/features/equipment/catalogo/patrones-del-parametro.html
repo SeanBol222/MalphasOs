@@ -55,6 +55,7 @@
       placeholder="Nombre, marca, serie o código interno"
       [value]="filtro()"
       (input)="filtro.set($any($event.target).value)"
+      (keydown.enter)="$event.preventDefault()"
     />
     <p class="mt-1 text-sm text-neutral-700">
       Los elegidos se ven siempre, aunque no casen con la búsqueda.

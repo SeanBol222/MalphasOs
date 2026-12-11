@@ -507,6 +507,21 @@ describe('Plantilla de calibracion de un tipo', () => {
       );
     });
 
+    it('Enter en «Buscar patrón» no envia la plantilla', async () => {
+      await abrirLaPlantilla(fixture, http);
+      await abrirPatrones();
+
+      const filtro = parametro(0).querySelector<HTMLInputElement>('input[type="search"]')!;
+      const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+
+      filtro.dispatchEvent(enter);
+      await asentar(fixture);
+
+      // La accion por omision de Enter en un campo es enviar el formulario que lo contiene.
+      expect(enter.defaultPrevented).toBe(true);
+      http.expectNone({ method: 'PATCH', url: URL_PLANTILLA });
+    });
+
     it('guarda la lista entera de ese parametro y recarga', async () => {
       await abrirLaPlantilla(fixture, http);
       await abrirPatrones();
