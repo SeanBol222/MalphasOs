@@ -366,6 +366,37 @@
         "required" : [ "fechaMantenimiento", "idCliente", "idSede", "tipoServicio" ],
         "type" : "object"
       },
+      "WorkOrderStandardsParameterResponse" : {
+        "properties" : {
+          "admitidos" : {
+            "description" : "Los patrones que el catalogo admite para este parametro, ordenados por identificador; vacia si ninguno",
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "idParametro" : {
+            "description" : "El parametro de la plantilla",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "idUnidad" : {
+            "description" : "La unidad en que se calibra",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nombre" : {
+            "description" : "Su nombre, como en la plantilla",
+            "type" : "string"
+          },
+          "unidad" : {
+            "description" : "El simbolo de esa unidad",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "WorkOrderStandardsResponse" : {
         "properties" : {
           "admitidos" : {
@@ -380,6 +411,13 @@
             "description" : "Un tipo de equipo con equipos en la orden",
             "format" : "uuid",
             "type" : "string"
+          },
+          "parametros" : {
+            "description" : "Los parametros de la plantilla de calibracion del tipo, en el orden de la plantilla, con los patrones que admite cada uno. Vacia salvo en una orden de calibracion cuyo tipo tiene la plantilla declarada. Es una lectura: los patrones se eligen por tipo, en patrones",
+            "items" : {
+              "$ref" : "#/components/schemas/WorkOrderStandardsParameterResponse"
+            },
+            "type" : "array"
           },
           "patrones" : {
             "description" : "Los patrones que lleva para el, ordenados por identificador; vacia si ninguno",
@@ -1471,7 +1509,7 @@
     },
     "/v1/api/work-orders/{id}/reference-standards" : {
       "get" : {
-        "description" : "Uno por cada tipo con equipos en la orden, con la lista vacia si no lleva ninguno.",
+        "description" : "Uno por cada tipo con equipos en la orden, con la lista vacia si no lleva ninguno. En una orden de calibracion, cada tipo con plantilla declarada trae ademas sus parametros con los patrones que admite cada uno.",
         "operationId" : "standardsOf",
         "parameters" : [ {
           "in" : "path",
