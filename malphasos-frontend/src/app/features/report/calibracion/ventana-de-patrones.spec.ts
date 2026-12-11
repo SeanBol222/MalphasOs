@@ -199,6 +199,13 @@ describe('La ventana para elegir el patrón de un parámetro', () => {
     );
   });
 
+  it('el foco no sale de la ventana: lleva las anclas de la trampa de foco', () => {
+    const ventana = raiz().querySelector('[role="dialog"]')!;
+
+    expect(ventana.previousElementSibling?.classList).toContain('cdk-focus-trap-anchor');
+    expect(ventana.nextElementSibling?.classList).toContain('cdk-focus-trap-anchor');
+  });
+
   it('Escape y «Cancelar» cierran sin mandar nada', async () => {
     raiz()
       .querySelector('[role="dialog"]')!

@@ -429,6 +429,33 @@ describe('Ficha de un reporte de calibración', () => {
       expect(alerta.textContent).not.toContain('El resultado no vale');
     });
 
+    it('la ventana guarda el foco, y tras cerrar el foco va al título: el botón ya no existe', async () => {
+      const listo = deCalibracion({
+        ...INGRESO,
+        procedimientos: 'Limpieza',
+        resultado: 'OPERATIVO',
+      });
+      await abrir(listo, COMPLETA);
+      const abrirla = raiz().querySelector<HTMLButtonElement>('[data-cerrar-calibracion]')!;
+      abrirla.focus();
+      abrirla.click();
+      await atenderTodo();
+
+      const dialogo = raiz().querySelector('[data-ventana-de-cierre]')!;
+      expect(dialogo.previousElementSibling?.classList).toContain('cdk-focus-trap-anchor');
+
+      dialogo.querySelector<HTMLButtonElement>('[data-confirmar-cierre]')!.click();
+      await asentar(fixture);
+      servidos.reporte = { ...listo, estado: 'FINALIZADO' };
+      http
+        .expectOne({ method: 'PATCH', url: urlCerrarReporte(ID_REPORTE) })
+        .flush(servidos.reporte);
+      await atenderTodo();
+
+      expect(raiz().querySelector('[data-cerrar-calibracion]')).toBeNull();
+      expect(document.activeElement).toBe(raiz().querySelector('h1'));
+    });
+
     it('«Volver a revisar» cierra la ventana sin cerrar nada', async () => {
       await abrir(
         deCalibracion({ ...INGRESO, procedimientos: 'Limpieza', resultado: 'OPERATIVO' }),
@@ -443,6 +470,19 @@ describe('Ficha de un reporte de calibración', () => {
       expect(raiz().querySelector('[data-ventana-de-cierre]')).toBeNull();
       http.expectNone(urlCerrarReporte(ID_REPORTE));
     });
+  });
+
+  it('lo que se encontró, plegado, se despliega con un botón que lo dice y lleva el foco a su título', async () => {
+    await abrir(deCalibracion({ ...INGRESO }));
+    const desplegar = raiz().querySelector<HTMLButtonElement>('[data-abrir-ingreso]')!;
+
+    expect(desplegar.getAttribute('aria-expanded')).toBe('false');
+    desplegar.focus();
+    desplegar.click();
+    await atenderTodo();
+
+    expect(raiz().querySelector('[data-ingreso-plegado]')).toBeNull();
+    expect(document.activeElement).toBe(raiz().querySelector('#seccion-encontrado'));
   });
 
   it('cerrado, la captura entera es de solo lectura', async () => {

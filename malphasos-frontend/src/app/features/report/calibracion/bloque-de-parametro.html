@@ -10,7 +10,9 @@
   [attr.data-parametro]="parametro().id"
 >
   <h2
-    class="titulo-seccion flex flex-wrap items-center gap-1.5 px-3 py-2"
+    #tituloDelBloque
+    class="titulo-seccion flex flex-wrap items-center gap-1.5 px-3 py-2 focus:outline-none"
+    tabindex="-1"
     [class.border-b]="desplegado()"
     [class.border-neutral-300]="desplegado()"
     [id]="idDelBloque()"
@@ -39,6 +41,7 @@
         class="min-h-tactil font-semibold text-accent-700 underline"
         type="button"
         [attr.aria-label]="'Abrir ' + nombre()"
+        aria-expanded="false"
         (click)="abrir()"
       >
         Abrir

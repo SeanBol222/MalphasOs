@@ -377,6 +377,20 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
     expect(casillas().length).toBeGreaterThan(0);
   });
 
+  it('«Abrir» dice que está plegado, y al desplegar el foco va al título del parámetro', async () => {
+    await montar({ ...HUMEDAD, resolucionAnterior: undefined }, { desplegado: false });
+    const abrir = raiz().querySelector<HTMLButtonElement>(
+      'button[aria-label="Abrir Humedad relativa"]',
+    )!;
+
+    expect(abrir.getAttribute('aria-expanded')).toBe('false');
+    abrir.focus();
+    abrir.click();
+    await asentar(fixture);
+
+    expect(document.activeElement).toBe(raiz().querySelector(`#parametro-${ID_HUMEDAD_CAL}`));
+  });
+
   it('un parámetro cuya plantilla cambió pide volver a enviarlo', async () => {
     await montar({ ...TEMPERATURA, obsoleto: true });
 

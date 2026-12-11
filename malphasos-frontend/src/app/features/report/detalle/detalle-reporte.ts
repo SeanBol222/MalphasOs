@@ -3,9 +3,11 @@ import {
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -741,13 +743,27 @@ export class DetalleReporte {
     );
   }
 
+  /**
+   * El título del reporte: adonde va el foco cuando lo que lo tenía desaparece —el botón de cerrar, que un
+   * reporte cerrado ya no tiene, o el de desplegar el ingreso—, para que el teclado no se quede en el vacío.
+   */
+  private readonly titulo = viewChild<ElementRef<HTMLElement>>('tituloDelReporte');
+  private readonly ingreso = viewChild<ElementRef<HTMLElement>>('tituloDelIngreso');
+
   protected cerrar(): void {
     this.cierre.mutate(this.id(), {
       onSuccess: () => {
         this.confirmandoCierre.set(false);
-        this.focoTrasElCierre?.focus();
+        // El botón que abrió la ventana ya no existe en un reporte cerrado: el foco va al título.
+        this.titulo()?.nativeElement.focus();
       },
     });
+  }
+
+  /** Despliega lo que se encontró, y el foco va a su título: el botón que lo abrió desaparece. */
+  protected abrirIngreso(): void {
+    this.ingresoAbierto.set(true);
+    this.ingreso()?.nativeElement.focus();
   }
 
   /** La ventana de cierre de una calibración, y el botón al que vuelve el foco al cerrarla. */

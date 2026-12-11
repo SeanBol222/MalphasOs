@@ -10,6 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { ParametroDeCalibracion, Patron } from '../../../core/api/tipos';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { fechaCorta, fechaIso, HOY } from '../../../core/fechas';
@@ -51,6 +52,7 @@ export interface OpcionDePatron {
  */
 @Component({
   selector: 'app-ventana-de-patrones',
+  imports: [CdkTrapFocus],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ventana-de-patrones.html',
 })

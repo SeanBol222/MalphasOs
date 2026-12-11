@@ -55,7 +55,7 @@
           }
           · {{ servicio() }}
         </p>
-        <h1 class="titulo-pagina mt-0.5">
+        <h1 #tituloDelReporte class="titulo-pagina mt-0.5 focus:outline-none" tabindex="-1">
           {{ esCalibracion() ? 'Calibración de' : 'Reporte de' }} {{ tipoDeEquipo() }}
         </h1>
         <p class="mt-0.5 text-neutral-700" data-subtitulo>
@@ -206,8 +206,10 @@
         <div [formGroup]="formulario">
           <section class="superficie p-0" aria-labelledby="seccion-encontrado">
             <h2
+              #tituloDelIngreso
               id="seccion-encontrado"
-              class="titulo-seccion flex items-center gap-1.5 border-b border-neutral-300 px-3 py-2"
+              class="titulo-seccion flex items-center gap-1.5 border-b border-neutral-300 px-3 py-2 focus:outline-none"
+              tabindex="-1"
             >
               <span
                 class="flex h-[1.75rem] w-[1.75rem] items-center justify-center bg-ink text-sm text-white"
@@ -232,7 +234,9 @@
                 <button
                   class="min-h-tactil font-semibold text-accent-700 underline"
                   type="button"
-                  (click)="ingresoAbierto.set(true)"
+                  aria-expanded="false"
+                  data-abrir-ingreso
+                  (click)="abrirIngreso()"
                 >
                   {{ editable() ? 'Editar' : 'Ver todo' }}
                 </button>

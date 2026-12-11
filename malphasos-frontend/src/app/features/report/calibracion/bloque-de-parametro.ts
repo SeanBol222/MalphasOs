@@ -3,11 +3,13 @@ import {
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
   input,
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
@@ -142,8 +144,12 @@ export class BloqueDeParametro {
     () => this.desplegadoAlEmpezar() || this.abiertoAMano() || !this.editable(),
   );
 
+  private readonly tituloDelBloque = viewChild.required<ElementRef<HTMLElement>>('tituloDelBloque');
+
+  /** Lo despliega, y el foco va a su título: el botón «Abrir» desaparece al desplegarlo. */
   protected abrir(): void {
     this.abiertoAMano.set(true);
+    this.tituloDelBloque().nativeElement.focus();
   }
 
   // --- El formulario -----------------------------------------------------------

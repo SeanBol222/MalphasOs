@@ -8,6 +8,7 @@ import {
   output,
   viewChild,
 } from '@angular/core';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { Calibracion } from '../../../core/api/tipos';
 
 /** Lo que el informe imprime del resultado: se guardan tres valores y se imprimen dos. */
@@ -65,6 +66,7 @@ export function resumenDeConformidad(calibracion: Calibracion | undefined) {
  */
 @Component({
   selector: 'app-ventana-de-cierre',
+  imports: [CdkTrapFocus],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fixed inset-0 z-50 flex justify-center bg-ink/75 px-2 pt-6 pb-2 text-ink md:py-4">
@@ -73,6 +75,7 @@ export function resumenDeConformidad(calibracion: Calibracion | undefined) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="cierre-titulo"
+        cdkTrapFocus
         (keydown.escape)="cerrar.emit()"
         data-ventana-de-cierre
       >
