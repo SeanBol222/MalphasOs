@@ -402,4 +402,91 @@ class WorkOrderStandardsIntegrationTest {
                 .extracting(ParameterOffer::idParametro)
                 .containsExactly(parametros.get(0).id(), parametros.get(1).id());
     }
+
+    private UUID clienteDeLaOrden() {
+        return jdbcTemplate.queryForObject(
+                "SELECT s.k_id_cliente FROM orden_trabajo o JOIN sede s USING (k_id_sede) WHERE o.k_id_orden_trabajo = ?",
+                UUID.class, orden);
+    }
+
+    @Test
+    @DisplayName("los parametros de una orden de calibracion los ve su cliente, y la de otro cliente no existe para el")
+    void losParametrosBajoElAlcanceDelCliente() {
+        unaOrdenDeCalibracionConPlantilla();
+        anadir(monitorUno);
+
+        assertThat(patronesDeLaOrden.standardsWithAdmittedOf(orden, ReadScope.ofClients(Set.of(clienteDeLaOrden()))))
+                .singleElement()
+                .satisfies(oferta -> assertThat(oferta.parametros()).hasSize(2));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> patronesDeLaOrden.standardsWithAdmittedOf(
+                        orden, ReadScope.ofClients(Set.of(UUID.randomUUID()))))
+                .isInstanceOf(com.malphasos.malphasos.workorder.domain.exception.WorkOrderNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("quitar todos los patrones de un tipo que se calibra deja sus parametros en la respuesta")
+    void quitarlosTodosDejaLosParametros() {
+        List<CalibrationParameter> parametros = unaOrdenDeCalibracionConPlantilla();
+        anadir(monitorUno);
+        assertThat(patronesEnLaOrden(monitor)).containsExactly(simulador);
+
+        WorkOrderStandards asignados =
+                patronesDeLaOrden.assign(new AssignWorkOrderStandardsCommand(orden, monitor, List.of()));
+        WorkOrderStandardsOffer oferta = patronesDeLaOrden.offerFor(orden, monitor, ReadScope.unrestricted());
+
+        assertThat(asignados.getPatrones()).isEmpty();
+        assertThat(oferta.patrones().getPatrones()).isEmpty();
+        assertThat(oferta.parametros())
+                .extracting(ParameterOffer::idParametro, ParameterOffer::admitidos)
+                .containsExactly(tuple(parametros.get(0).id(), Set.of(simulador, manometro)),
+                        tuple(parametros.get(1).id(), Set.of()));
+    }
+
+    @Test
+    @DisplayName("un parametro retirado de la plantilla conserva sus patrones en la base, pero ni sale ni cuenta para"
+            + " poner solo el unico que llega")
+    void unParametroRetiradoNoCuenta() {
+        List<CalibrationParameter> parametros = unaOrdenDeCalibracionConPlantilla();
+        UUID lpm = unidad("lpm");
+        // El manometro llega a la frecuencia: con U en lpm y admitido en ella. Con la frecuencia viva serian dos.
+        patronesDeParametro.assign(new AssignCalibrationParameterStandardsCommand(
+                monitor, parametros.get(1).id(), List.of(manometro)));
+        jdbcTemplate.update("INSERT INTO incertidumbre_patron VALUES (?, ?, 0.5, 2)", manometro, lpm);
+        // Se redeclara solo con la presion: la frecuencia queda retirada, y su enlace con el manometro se queda.
+        CalibrationParameter presionDeLaPlantilla = parametros.getFirst();
+        plantillas.declare(new DeclareCalibrationTemplateCommand(monitor, "Comparacion directa", List.of(
+                new ParameterDraft(presionDeLaPlantilla.id(), presionDeLaPlantilla.nombre(),
+                        presionDeLaPlantilla.idUnidad(), false, parametro("x", unidad("mmHg")).pruebas()))));
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM patron_parametro_calibracion WHERE k_id_parametro_calibracion = ?",
+                        Integer.class, parametros.get(1).id()))
+                .describedAs("el enlace del parametro retirado sigue en la base")
+                .isEqualTo(1);
+
+        anadir(monitorUno);
+
+        assertThat(patronesEnLaOrden(monitor)).containsExactly(simulador);
+        assertThat(patronesDeLaOrden.offerFor(orden, monitor, ReadScope.unrestricted()).parametros())
+                .extracting(ParameterOffer::idParametro)
+                .containsExactly(presionDeLaPlantilla.id());
+    }
+
+    @Test
+    @DisplayName("un parametro cuya unidad se retiro del catalogo sale igual, con el simbolo de esa unidad")
+    void unaUnidadRetiradaSaleConSuSimbolo() {
+        unaOrdenDeCalibracionConPlantilla();
+        anadir(monitorUno);
+        UUID lpm = unidad("lpm");
+
+        jdbcTemplate.update("UPDATE unidad_medida SET b_estado_activo = false WHERE k_id_unidad_medida = ?", lpm);
+        try {
+            assertThat(patronesDeLaOrden.offerFor(orden, monitor, ReadScope.unrestricted()).parametros())
+                    .extracting(ParameterOffer::nombre, ParameterOffer::idUnidad, ParameterOffer::unidad)
+                    .containsExactly(tuple("Presion no invasiva", unidad("mmHg"), "mmHg"),
+                            tuple("Frecuencia cardiaca", lpm, "lpm"));
+        } finally {
+            // La unidad es del catalogo sembrado y la comparten las demas clases: se devuelve como estaba.
+            jdbcTemplate.update("UPDATE unidad_medida SET b_estado_activo = true WHERE k_id_unidad_medida = ?", lpm);
+        }
+    }
 }
