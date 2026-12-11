@@ -1601,7 +1601,7 @@ export interface components {
             cliente?: string;
             /** @description Opcional */
             codigoInterno?: string;
-            /** @description Correos vigentes del cliente */
+            /** @description Los correos del cliente que salen en el documento: los dos primeros vigentes, como mucho 2 (V72) */
             correosCliente?: string[];
             direccionSede?: string;
             documentoCliente?: string;

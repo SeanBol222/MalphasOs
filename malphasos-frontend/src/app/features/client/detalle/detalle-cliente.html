@@ -305,13 +305,31 @@
           <h2 id="contacto" class="titulo-seccion">Contacto</h2>
 
           <h3 class="mt-1.5 text-xs tracking-[0.08em] text-neutral-700 uppercase">Correos</h3>
-          @if (!datos.correos?.length) {
+          @if (!correos().length) {
             <p class="text-sm text-neutral-800">Sin correos registrados.</p>
           } @else {
+            <!--
+              Los que salen en los documentos van en negrita, por peso y no por color, como manda el
+              manual de marca; y lo dicen también en palabras, para quien no ve la negrita (V72).
+            -->
+            @if (hayCorreosEnDocumentos()) {
+              <p class="text-sm text-neutral-800" data-regla-correos>
+                Los dos primeros correos activos salen en los reportes de servicio, los informes y
+                las hojas de vida.
+              </p>
+            }
             <ul>
-              @for (correo of datos.correos; track correo.id) {
+              @for (correo of correos(); track correo.id) {
                 <li class="flex items-center gap-1 text-sm">
-                  <span class="min-w-0 grow break-all">{{ correo.valor }}</span>
+                  <span
+                    class="min-w-0 grow break-all"
+                    [class.font-bold]="correo.enDocumentos"
+                    [attr.data-en-documentos]="correo.enDocumentos ? '' : null"
+                    >{{ correo.valor }}
+                    @if (correo.enDocumentos) {
+                      <span class="sr-only">(sale en los documentos)</span>
+                    }
+                  </span>
                   @if (editaCliente()) {
                     <button
                       class="min-h-tactil min-w-tactil font-semibold underline"
@@ -364,11 +382,11 @@
           >
             Teléfonos
           </h3>
-          @if (!datos.telefonos?.length) {
+          @if (!telefonos().length) {
             <p class="text-sm text-neutral-800">Sin teléfonos registrados.</p>
           } @else {
             <ul>
-              @for (telefono of datos.telefonos; track telefono.id) {
+              @for (telefono of telefonos(); track telefono.id) {
                 <li class="flex items-center gap-1 text-sm tabular-nums">
                   <span class="grow">{{ telefono.valor }}</span>
                   @if (editaCliente()) {

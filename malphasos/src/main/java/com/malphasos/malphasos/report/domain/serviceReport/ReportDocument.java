@@ -1,5 +1,6 @@
 package com.malphasos.malphasos.report.domain.serviceReport;
 
+import com.malphasos.malphasos.client.domain.client.DocumentEmails;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -116,7 +117,20 @@ public record ReportDocument(
         public Cliente {
             responsables = copia(responsables);
             telefonos = copia(telefonos);
+            // Todos, sin recortar: lo que se congeló se guarda entero (V72). El constructor corre también al leer
+            // el documento de la base, y el mapper lo vuelve a escribir en cada guardado; recortar aquí
+            // reescribiría en silencio los informes cerrados.
             correos = copia(correos);
+        }
+
+        /**
+         * Los correos que se muestran: los dos primeros de {@link #correos()} (2026-12-11). En un informe cerrado
+         * antes de V72 son los dos primeros de lo que congeló, sin reescribir el documento; en uno cerrado
+         * después la lista ya trae solo esos dos. No empieza por {@code get}: no es parte del documento, y así
+         * no se guarda con él.
+         */
+        public List<String> correosVisibles() {
+            return DocumentEmails.primeros(correos);
         }
     }
 

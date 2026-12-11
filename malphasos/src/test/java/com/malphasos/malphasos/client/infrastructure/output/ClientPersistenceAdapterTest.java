@@ -1,6 +1,8 @@
 package com.malphasos.malphasos.client.infrastructure.output;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.malphasos.malphasos.TestcontainersConfiguration;
 import com.malphasos.malphasos.client.domain.client.Client;
@@ -13,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 
@@ -119,6 +122,61 @@ class ClientPersistenceAdapterTest {
         assertThat(adapter.findById(guardado.getId()).orElseThrow().getCorreos())
                 .singleElement()
                 .extracting(EmailClient::isEstadoActivo).isEqualTo(false);
+    }
+
+    @Test
+    @DisplayName("la posicion de cada correo se guarda en i_orden y vuelve con el cliente (V72)")
+    void posicionDeLosCorreos() {
+        Client cliente = unCliente();
+        cliente.addEmail("a@hospital.com");
+        cliente.addEmail("b@hospital.com");
+        Client guardado = adapter.save(cliente);
+
+        assertThat(jdbcTemplate.queryForList(
+                        "SELECT i_orden FROM correo_cliente WHERE k_id_cliente = ? ORDER BY n_correo_cliente",
+                        Integer.class, guardado.getId()))
+                .containsExactly(1, 2);
+        assertThat(adapter.findById(guardado.getId()).orElseThrow().getCorreos())
+                .extracting(EmailClient::getCorreo, EmailClient::getOrden)
+                .containsExactly(tuple("a@hospital.com", 1), tuple("b@hospital.com", 2));
+    }
+
+    @Test
+    @DisplayName("los correos vuelven por su posicion aunque las filas se hayan escrito en otro orden (V72)")
+    void correosPorPosicionYNoPorFila() {
+        Client guardado = adapter.save(unCliente());
+        for (Object[] fila : new Object[][] {{"c@hospital.com", 3}, {"a@hospital.com", 1}, {"b@hospital.com", 2}}) {
+            jdbcTemplate.update(
+                    "INSERT INTO correo_cliente (k_id_correo_cliente, n_correo_cliente, k_id_cliente, i_orden)"
+                            + " VALUES (?, ?, ?, ?)",
+                    UUID.randomUUID(), fila[0], guardado.getId(), fila[1]);
+        }
+
+        assertThat(adapter.findById(guardado.getId()).orElseThrow().getCorreos())
+                .extracting(EmailClient::getCorreo)
+                .containsExactly("a@hospital.com", "b@hospital.com", "c@hospital.com");
+    }
+
+    @Test
+    @DisplayName("dos altas de correo a la vez sobre el mismo cliente: la segunda choca, no se cuela (V72)")
+    void dosAltasALaVez() {
+        Client cliente = unCliente();
+        cliente.addEmail("a@hospital.com");
+        Client guardado = adapter.save(cliente);
+
+        // Dos peticiones leen el mismo cliente y calculan la misma posicion siguiente.
+        Client unaPeticion = adapter.findById(guardado.getId()).orElseThrow();
+        Client otraPeticion = adapter.findById(guardado.getId()).orElseThrow();
+        unaPeticion.addEmail("b@hospital.com");
+        otraPeticion.addEmail("c@hospital.com");
+        adapter.save(unaPeticion);
+
+        assertThatThrownBy(() -> adapter.save(otraPeticion))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThat(jdbcTemplate.queryForList(
+                        "SELECT n_correo_cliente FROM correo_cliente WHERE k_id_cliente = ? ORDER BY i_orden",
+                        String.class, guardado.getId()))
+                .containsExactly("a@hospital.com", "b@hospital.com");
     }
 
     @Test

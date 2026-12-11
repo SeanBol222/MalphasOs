@@ -28,6 +28,13 @@ public class EmailClientEntity {
     @Column(name = "n_correo_cliente", nullable = false)
     private String correo;
 
+    /**
+     * Su posición entre los del cliente (V72). Sin {@code @OrderBy} en la colección: ordena el agregado. No se
+     * actualiza nunca: una posición se pone al añadir el correo y no cambia, ni al retirarlo.
+     */
+    @Column(name = "i_orden", nullable = false, updatable = false)
+    private int orden;
+
     @Column(name = "b_estado_activo", nullable = false)
     private boolean estadoActivo;
 

@@ -45,6 +45,8 @@ public record ReportDocumentResponse(
             String area,
             List<String> responsables,
             List<String> telefonos,
+            @Schema(description = "Los correos del cliente que salen en el informe: como mucho 2, los dos primeros. "
+                    + "En un informe cerrado antes de V72, los dos primeros de lo que congelo")
             List<String> correos) {
     }
 
@@ -107,7 +109,7 @@ public record ReportDocumentResponse(
                         orden.fechaProgramada()),
                 new Cliente(cliente.nombre(), cliente.documento(), cliente.sede(), cliente.direccionSede(),
                         cliente.ciudadSede(), cliente.area(), cliente.responsables(), cliente.telefonos(),
-                        cliente.correos()),
+                        cliente.correosVisibles()),
                 new Equipo(equipo.tipo(), equipo.marca(), equipo.modelo(), equipo.serie(), equipo.numeroHojaVida(),
                         equipo.numeroInventario(), equipo.codigoInterno(), equipo.tecnologia(), equipo.uso(),
                         equipo.riesgo(), equipo.alimentacion(), equipo.voltaje(), equipo.potencia(),

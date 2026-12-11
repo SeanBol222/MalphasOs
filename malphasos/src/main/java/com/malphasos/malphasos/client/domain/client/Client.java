@@ -9,6 +9,7 @@ import com.malphasos.malphasos.client.domain.client.events.SupervisorPayload;
 import com.malphasos.malphasos.client.domain.client.events.SupervisorRemovedEvent;
 import com.malphasos.malphasos.shared.domain.events.AggregateRoot;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +56,10 @@ public class Client extends AggregateRoot {
 
     private boolean estadoActivo;
 
+    /**
+     * Todos, también los retirados, ordenados por su posición (V72): en el orden de registro; los anteriores a
+     * V72, en el orden en que los imprimía su último informe.
+     */
     private final List<EmailClient> correos;
 
     private final List<PhoneClient> telefonos;
@@ -85,6 +90,9 @@ public class Client extends AggregateRoot {
         // original las listas ni siquiera se inicializaban, de modo que agregar el primer correo
         // lanzaba NullPointerException.
         this.correos = new ArrayList<>(correos);
+        // Por su posición y no por como llegaron: la base no promete el orden de las filas, y la entidad no
+        // lleva @OrderBy para que el orden no dependa de la persistencia (V72).
+        this.correos.sort(Comparator.comparingInt(EmailClient::getOrden));
         this.telefonos = new ArrayList<>(telefonos);
         this.supervisores = new LinkedHashMap<>();
         supervisores.forEach(supervisor -> this.supervisores.put(supervisor.idPersona(), supervisor));
@@ -250,9 +258,15 @@ public class Client extends AggregateRoot {
      *
      * <p>No emite evento: es contabilidad interna del cliente y no hay nadie fuera a quien le
      * importe. Los eventos describen hechos que otro contexto podría querer saber.
+     *
+     * <p>Queda de último (V72): su posición es la mayor del cliente más uno, <b>contando los retirados</b>.
+     * Una posición no se reutiliza, de modo que volver a registrar un correo retirado no lo cuela delante de
+     * otro más antiguo. Dos altas a la vez sobre el mismo cliente calculan la misma posición y la segunda
+     * choca con {@code UQ_correo_cliente_orden}: un conflicto, como cualquier otra escritura concurrente.
      */
     public EmailClient addEmail(String correo) {
-        EmailClient nuevo = EmailClient.create(correo);
+        int siguiente = correos.stream().mapToInt(EmailClient::getOrden).max().orElse(0) + 1;
+        EmailClient nuevo = EmailClient.create(correo, siguiente);
         correos.add(nuevo);
 
         return nuevo;
@@ -288,6 +302,14 @@ public class Client extends AggregateRoot {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "El cliente no tiene un telefono con el identificador " + idTelefono))
                 .deactivate();
+    }
+
+    /**
+     * Los correos que salen en sus documentos —informes y hojas de vida—: los dos primeros vigentes por su
+     * posición (V72). Nadie los elige: si se retira uno, sube el siguiente. Ver {@link DocumentEmails}.
+     */
+    public List<EmailClient> documentEmails() {
+        return DocumentEmails.primeros(correos.stream().filter(EmailClient::isEstadoActivo).toList());
     }
 
     /** Los correos y teléfonos se entregan sin posibilidad de alterarlos desde fuera. */

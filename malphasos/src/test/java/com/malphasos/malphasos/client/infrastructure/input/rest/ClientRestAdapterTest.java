@@ -21,6 +21,7 @@ import com.malphasos.malphasos.client.application.services.client.commands.Appoi
 import com.malphasos.malphasos.client.application.services.client.commands.RemoveSupervisorCommand;
 import com.malphasos.malphasos.client.domain.exception.SupervisorPersonTypeException;
 import com.malphasos.malphasos.client.domain.client.Client;
+import com.malphasos.malphasos.client.domain.client.EmailClient;
 import com.malphasos.malphasos.client.domain.client.IdentificationType;
 import com.malphasos.malphasos.client.domain.exception.ClientNotFoundException;
 import com.malphasos.malphasos.client.domain.headquarter.Address;
@@ -122,6 +123,47 @@ class ClientRestAdapterTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(jsonMapper.writeValueAsString(new ContactRequest("contacto@hospital.com"))))
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("los correos van en el orden en que se registraron, y aparte los dos que salen en los documentos (V72)")
+    void correosEnDocumentos() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID retirado = UUID.randomUUID();
+        UUID segundo = UUID.randomUUID();
+        UUID tercero = UUID.randomUUID();
+        UUID cuarto = UUID.randomUUID();
+        // Llegan desordenados, como podria devolverlos la base: manda la posicion.
+        Client cliente = Client.rehydrate(id, "900123456", IdentificationType.NIT_JURIDICO, "Hospital Central",
+                "CLI", null, true, List.of(
+                        EmailClient.rehydrate(cuarto, "d@hospital.co", 4, true),
+                        EmailClient.rehydrate(segundo, "b@hospital.co", 2, true),
+                        EmailClient.rehydrate(retirado, "a@hospital.co", 1, false),
+                        EmailClient.rehydrate(tercero, "c@hospital.co", 3, true)),
+                List.of(), List.of());
+        when(clientServicePort.findById(id, ReadScope.unrestricted())).thenReturn(cliente);
+
+        mockMvc.perform(get("/v1/api/clients/" + id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.correos[*].id").value(org.hamcrest.Matchers.contains(
+                        retirado.toString(), segundo.toString(), tercero.toString(), cuarto.toString())))
+                .andExpect(jsonPath("$.correos[0].estadoActivo").value(false))
+                .andExpect(jsonPath("$.correosEnDocumentos").value(org.hamcrest.Matchers.contains(
+                        segundo.toString(), tercero.toString())));
+    }
+
+    @Test
+    @DisplayName("dos altas de correo a la vez: la que choca con la posicion responde 409, no 500 (V72)")
+    void altaDeCorreoConcurrente() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(clientServicePort.addEmail(any())).thenThrow(new org.springframework.dao.DataIntegrityViolationException(
+                "duplicate key value violates unique constraint \"UQ_correo_cliente_orden\""));
+
+        mockMvc.perform(post("/v1/api/clients/" + id + "/emails")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(new ContactRequest("contacto@hospital.com"))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ERR_DATA_CONFLICT_003"));
     }
 
     @Test

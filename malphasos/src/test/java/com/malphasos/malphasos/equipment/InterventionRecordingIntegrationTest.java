@@ -480,7 +480,7 @@ class InterventionRecordingIntegrationTest {
                 """,
                 UUID.randomUUID(), contexto.cliente());
         jdbcTemplate.update(
-                "INSERT INTO correo_cliente (k_id_correo_cliente, n_correo_cliente, k_id_cliente) VALUES (?, 'compras@hospital.co', ?)",
+                "INSERT INTO correo_cliente (k_id_correo_cliente, n_correo_cliente, k_id_cliente, i_orden) VALUES (?, 'compras@hospital.co', ?, 1)",
                 UUID.randomUUID(), contexto.cliente());
 
         LifeSheet hoja = lifeSheetServicePort.findByEquipment(contexto.equipo(), ReadScope.unrestricted());
@@ -490,6 +490,46 @@ class InterventionRecordingIntegrationTest {
         // ninguno.
         assertThat(hoja.identificacion().telefonosCliente()).containsExactly("3001112233");
         assertThat(hoja.identificacion().correosCliente()).containsExactly("compras@hospital.co");
+    }
+
+    @Test
+    @DisplayName("la hoja de vida y el informe que se congela al cerrar llevan los dos primeros correos vigentes (V72)")
+    void dosCorreosEnLaHojaYEnElInforme() {
+        Contexto contexto = unBorrador("CORRECTIVO");
+        // Escritos fuera de orden a proposito: manda la posicion, no la fila. El primero esta retirado, asi
+        // que sube el siguiente; el cuarto no cabe.
+        String[][] correos = {
+            {"cuarto@hospital.co", "4", "true"},
+            {"retirado@hospital.co", "1", "false"},
+            {"tercero@hospital.co", "3", "true"},
+            {"segundo@hospital.co", "2", "true"}
+        };
+        for (String[] correo : correos) {
+            jdbcTemplate.update(
+                    """
+                    INSERT INTO correo_cliente (k_id_correo_cliente, n_correo_cliente, k_id_cliente, i_orden,
+                                                b_estado_activo)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    UUID.randomUUID(), correo[0], contexto.cliente(), Integer.parseInt(correo[1]),
+                    Boolean.parseBoolean(correo[2]));
+        }
+
+        LifeSheet hoja = lifeSheetServicePort.findByEquipment(contexto.equipo(), ReadScope.unrestricted());
+        llenarYCerrar(contexto.reporte(), ServiceResult.OPERATIVO);
+
+        assertThat(hoja.identificacion().correosCliente())
+                .containsExactly("segundo@hospital.co", "tercero@hospital.co");
+        // Lo que el informe congela al cerrar sale del mismo camino: desde hoy solo los dos que se imprimen.
+        assertThat(jdbcTemplate.queryForList(
+                        """
+                        SELECT x.correo FROM reporte_servicio r,
+                               jsonb_array_elements_text(r.t_documento -> 'cliente' -> 'correos')
+                                   WITH ORDINALITY AS x(correo, i)
+                         WHERE r.k_id_reporte_servicio = ? ORDER BY x.i
+                        """,
+                        String.class, contexto.reporte()))
+                .containsExactly("segundo@hospital.co", "tercero@hospital.co");
     }
 
     @Test

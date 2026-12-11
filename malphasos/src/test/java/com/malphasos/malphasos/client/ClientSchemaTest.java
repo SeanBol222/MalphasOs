@@ -168,11 +168,59 @@ class ClientSchemaTest {
     void correoSinCliente() {
         assertThatThrownBy(() -> jdbcTemplate.update(
                         """
-                        INSERT INTO correo_cliente (k_id_correo_cliente, n_correo_cliente, k_id_cliente)
-                        VALUES (?, 'huerfano@cliente.com', NULL)
+                        INSERT INTO correo_cliente (k_id_correo_cliente, n_correo_cliente, k_id_cliente, i_orden)
+                        VALUES (?, 'huerfano@cliente.com', NULL, 1)
                         """,
                         UUID.randomUUID()))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private void insertEmail(UUID cliente, String correo, Integer orden, boolean activo) {
+        jdbcTemplate.update(
+                """
+                INSERT INTO correo_cliente (k_id_correo_cliente, n_correo_cliente, k_id_cliente, i_orden,
+                                            b_estado_activo)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                UUID.randomUUID(), correo, cliente, orden, activo);
+    }
+
+    @Test
+    @DisplayName("un correo de cliente no entra sin su posicion (V72)")
+    void correoSinPosicion() {
+        UUID cliente = insertClient("NIT_juridico");
+
+        assertThatThrownBy(() -> insertEmail(cliente, "sin-orden@cliente.com", null, true))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @DisplayName("la posicion de un correo empieza en 1 (V72)")
+    void posicionDesdeUno() {
+        UUID cliente = insertClient("NIT_juridico");
+
+        assertThatThrownBy(() -> insertEmail(cliente, "cero@cliente.com", 0, true))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatCode(() -> insertEmail(cliente, "uno@cliente.com", 1, true)).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("dos correos de un cliente no comparten posicion, aunque uno este retirado (V72)")
+    void posicionUnicaPorClienteConRetirados() {
+        UUID cliente = insertClient("NIT_juridico");
+        insertEmail(cliente, "retirado@cliente.com", 1, false);
+
+        // El indice es entero y no parcial: la posicion de un retirado no se reutiliza.
+        assertThatThrownBy(() -> insertEmail(cliente, "nuevo@cliente.com", 1, true))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @DisplayName("dos clientes distintos si tienen cada uno su correo en la posicion 1 (V72)")
+    void mismaPosicionEnClientesDistintos() {
+        insertEmail(insertClient("NIT_juridico"), "a@uno.com", 1, true);
+
+        assertThatCode(() -> insertEmail(insertClient("CC"), "a@otro.com", 1, true)).doesNotThrowAnyException();
     }
 
     @Test

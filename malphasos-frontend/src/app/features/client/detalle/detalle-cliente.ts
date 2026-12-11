@@ -145,6 +145,31 @@ export class DetalleCliente {
   });
 
   /**
+   * Los correos y los teléfonos vigentes, que son los únicos que se pueden quitar.
+   *
+   * <p>El servidor devuelve también los retirados, con {@code estadoActivo} en falso, y la ficha los
+   * pintaba igual que a los demás, con su «Quitar»: un correo quitado seguía en la lista y quitarlo otra
+   * vez no hacía nada visible (2026-12-11). Un contacto retirado no le dice nada a quien mira la ficha.
+   */
+  protected readonly correos = computed(() => {
+    const datos = this.cliente.data();
+    // Los que salen en los informes, los reportes y las hojas de vida los dice el servidor (V72): los
+    // dos primeros vigentes por orden de registro. Se marcan con su lista y no contando posiciones
+    // aquí, para que la ficha no pueda contradecir a los documentos si la regla cambia.
+    const enDocumentos = new Set(datos?.correosEnDocumentos ?? []);
+
+    return (datos?.correos ?? [])
+      .filter((correo) => correo.estadoActivo !== false)
+      .map((correo) => ({ ...correo, enDocumentos: enDocumentos.has(correo.id ?? '') }));
+  });
+  protected readonly hayCorreosEnDocumentos = computed(() =>
+    this.correos().some((correo) => correo.enDocumentos),
+  );
+  protected readonly telefonos = computed(() =>
+    (this.cliente.data()?.telefonos ?? []).filter((telefono) => telefono.estadoActivo !== false),
+  );
+
+  /**
    * Quién puede cambiar los supervisores: hace falta escribir sobre el cliente y poder leer personas,
    * porque nombrar es elegir a alguien de una lista.
    */

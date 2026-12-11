@@ -642,6 +642,7 @@
         },
         "correos": {
           "type": "array",
+          "description": "En el orden en que se quieren: entran en ese orden, y los dos primeros son los que se imprimen en sus informes y hojas de vida (V72). El cliente conserva todos.",
           "items": {
             "$ref": "#/$defs/correo"
           },
