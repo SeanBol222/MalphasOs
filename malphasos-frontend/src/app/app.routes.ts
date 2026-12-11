@@ -71,6 +71,15 @@ export const routes: Routes = [
         canActivate: [requiereAutoridad('equipment.write')],
       },
       {
+        // La incertidumbre del certificado de un equipo patron, una por unidad (V70, 2026-12-10).
+        path: 'catalogo/patrones/:id/incertidumbres',
+        loadComponent: () =>
+          import('./features/equipment/catalogo/incertidumbres-del-patron').then(
+            (m) => m.IncertidumbresDelPatron,
+          ),
+        canActivate: [requiereAutoridad('equipment.write')],
+      },
+      {
         // La plantilla de calibracion del tipo (V70, 2026-12-10): parametros, pruebas, puntos con su EMP y
         // los patrones de cada parametro. Pagina propia, como los patrones de la verificacion.
         path: 'catalogo/tipos/:id/calibracion',
