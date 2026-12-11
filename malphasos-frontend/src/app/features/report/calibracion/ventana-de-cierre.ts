@@ -60,7 +60,8 @@ export function resumenDeConformidad(calibracion: Calibracion | undefined) {
  *
  * <p><b>Quién recibe y su firma son la pieza de siempre</b>, proyectada aquí: firmar sigue siendo su propio
  * botón, porque se puede firmar antes o después de cerrar —muchas veces el equipo se entrega después— y una
- * firma no se deshace. Lo que esta ventana añade es decir qué se congela antes de congelarlo.
+ * firma no se deshace. Lo que esta ventana añade es decir qué se congela antes de congelarlo, y avisar si
+ * todavía no ha firmado nadie.
  */
 @Component({
   selector: 'app-ventana-de-cierre',
@@ -145,6 +146,17 @@ export function resumenDeConformidad(calibracion: Calibracion | undefined) {
 
           <ng-content />
 
+          @if (!firmado()) {
+            <p
+              id="cierre-sin-firma"
+              class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-1.5 text-sm font-semibold"
+              data-aviso-sin-firma
+            >
+              Quien recibe todavía no ha firmado, y cerrar no firma por él. Si recibe ahora, que
+              firme arriba antes de cerrar; si no, puede firmar después desde la ficha del reporte.
+            </p>
+          }
+
           @if (error()) {
             <div class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">
               <p class="font-semibold">{{ error() }}</p>
@@ -167,6 +179,7 @@ export function resumenDeConformidad(calibracion: Calibracion | undefined) {
               type="button"
               data-confirmar-cierre
               [disabled]="enviando()"
+              [attr.aria-describedby]="firmado() ? null : 'cierre-sin-firma'"
               (click)="confirmar.emit()"
             >
               {{ enviando() ? 'Cerrando…' : 'Cerrar la calibración' }}
@@ -186,6 +199,12 @@ export class VentanaDeCierre {
   /** Por qué no se pudo cerrar, si el servidor lo rechazó: la ficha queda detrás y no se ve. */
   readonly error = input<string | null>(null);
   readonly detalles = input<readonly string[]>([]);
+  /**
+   * Si quien recibe ya firmó. Firmar y cerrar son dos operaciones —se firma antes o después, y muchas veces el
+   * equipo se entrega otro día— (decidido por el usuario el 2026-12-11), así que la ventana avisa cuando falta
+   * la firma: que nadie cierre creyendo que con eso también firmó.
+   */
+  readonly firmado = input(false);
   readonly cerrar = output<void>();
   readonly confirmar = output<void>();
 

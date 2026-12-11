@@ -355,6 +355,80 @@ describe('Ficha de un reporte de calibración', () => {
       },
     );
 
+    it('sin la firma de quien recibe, la ventana avisa de que cerrar no firma', async () => {
+      const listo = deCalibracion({
+        ...INGRESO,
+        procedimientos: 'Limpieza',
+        resultado: 'OPERATIVO',
+      });
+      await abrir(listo, COMPLETA);
+      raiz().querySelector<HTMLButtonElement>('[data-cerrar-calibracion]')!.click();
+      await atenderTodo();
+
+      const aviso = raiz().querySelector('[data-ventana-de-cierre] [data-aviso-sin-firma]');
+      expect(aviso?.textContent).toContain('cerrar no firma por él');
+      expect(
+        raiz().querySelector('[data-confirmar-cierre]')?.getAttribute('aria-describedby'),
+      ).toBe(aviso?.id);
+    });
+
+    it('con la firma de quien recibe, no avisa', async () => {
+      await abrir(
+        deCalibracion({
+          ...INGRESO,
+          procedimientos: 'Limpieza',
+          resultado: 'OPERATIVO',
+          firmadoRecibe: '2026-12-11T10:00:00Z',
+        }),
+        COMPLETA,
+      );
+      raiz().querySelector<HTMLButtonElement>('[data-cerrar-calibracion]')!.click();
+      await atenderTodo();
+
+      expect(raiz().querySelector('[data-ventana-de-cierre]')).not.toBeNull();
+      expect(raiz().querySelector('[data-aviso-sin-firma]')).toBeNull();
+    });
+
+    it('si el servidor no deja cerrar, la ventana dice el porqué del cierre, no el de otro guardado', async () => {
+      const listo = deCalibracion({
+        ...INGRESO,
+        procedimientos: 'Limpieza',
+        resultado: 'OPERATIVO',
+      });
+      await abrir(listo, COMPLETA);
+
+      // Un guardado anterior de la ficha falló: su error no es el del cierre.
+      radio('OPERATIVO_CON_RESTRICCIONES').click();
+      await asentar(fixture);
+      boton('Guardar')!.click();
+      await asentar(fixture);
+      http
+        .expectOne({ method: 'PATCH', url: urlReporte(ID_REPORTE) })
+        .flush(
+          { code: 'ERR_SERVICE_REPORT_002', details: ['El resultado no vale'] },
+          { status: 400, statusText: 'Bad Request' },
+        );
+      await atenderTodo();
+
+      raiz().querySelector<HTMLButtonElement>('[data-cerrar-calibracion]')!.click();
+      await atenderTodo();
+      raiz().querySelector<HTMLButtonElement>('[data-confirmar-cierre]')!.click();
+      await asentar(fixture);
+      http
+        .expectOne({ method: 'PATCH', url: urlCerrarReporte(ID_REPORTE) })
+        .flush(
+          { code: 'ERR_SERVICE_REPORT_003', details: ['Falta la humedad final'] },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await atenderTodo();
+
+      const alerta = raiz().querySelector('[data-ventana-de-cierre] [role="alert"]')!;
+      expect(alerta.textContent).toContain('Ahora no se puede');
+      expect(alerta.textContent).toContain('Falta la humedad final');
+      expect(alerta.textContent).not.toContain('Revise los datos del reporte.');
+      expect(alerta.textContent).not.toContain('El resultado no vale');
+    });
+
     it('«Volver a revisar» cierra la ventana sin cerrar nada', async () => {
       await abrir(
         deCalibracion({ ...INGRESO, procedimientos: 'Limpieza', resultado: 'OPERATIVO' }),

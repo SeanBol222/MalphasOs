@@ -986,8 +986,9 @@
         datos.resultado ? etiquetaDeResultado[datos.resultado] : 'Sin resultado'
       "
       [enviando]="cierre.isPending()"
-      [error]="cierre.isError() ? mensajeDeError() : null"
-      [detalles]="detalles()"
+      [error]="errorDelCierre()"
+      [detalles]="detallesDelCierre()"
+      [firmado]="!!datos.firmadoRecibe"
       (cerrar)="cancelarCierre()"
       (confirmar)="cerrar()"
     >

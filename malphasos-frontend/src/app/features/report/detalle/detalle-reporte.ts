@@ -667,6 +667,15 @@ export class DetalleReporte {
     detallesDe(this.guardado.error() ?? this.cierre.error()),
   );
 
+  /**
+   * Por qué no se pudo cerrar, solo del cierre: la ventana tapa la ficha, y el mensaje general de la ficha
+   * daría primero el error de un guardado anterior que ya no viene al caso.
+   */
+  protected readonly errorDelCierre = computed(() =>
+    this.cierre.isError() ? traducirError(this.cierre.error()) : null,
+  );
+  protected readonly detallesDelCierre = computed(() => detallesDe(this.cierre.error()));
+
   constructor() {
     /**
      * Vuelca en el formulario lo que el servidor tiene.
