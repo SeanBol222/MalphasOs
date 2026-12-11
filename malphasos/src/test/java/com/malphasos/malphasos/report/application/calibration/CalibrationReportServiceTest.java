@@ -386,6 +386,41 @@ class CalibrationReportServiceTest {
         }
 
         @Test
+        @DisplayName("puntos sin resolucion se siguen rechazando, y no se guarda nada (2026-12-11)")
+        void puntosSinResolucion() {
+            assertThatIllegalArgumentException().isThrownBy(() -> service.recordParameter(
+                            new RecordCalibrationParameterCommand(reporte.getId(), parametro(), null,
+                                    List.of(punto(puntoExactitud(0), "20.1")))))
+                    .withMessageContaining("resolución");
+
+            verify(serviceReportPersistencePort, never()).save(any(ServiceReport.class));
+            verify(eventDispatcherPort, never()).dispatch(any());
+        }
+
+        @Test
+        @DisplayName("la resolucion sola tambien tiene que ser mayor que cero (2026-12-11)")
+        void resolucionSolaNoPositiva() {
+            for (String resolucion : List.of("0", "-0.1", "0.0000001")) {
+                assertThatIllegalArgumentException().isThrownBy(() -> service.recordParameter(
+                        new RecordCalibrationParameterCommand(reporte.getId(), parametro(), new BigDecimal(resolucion),
+                                List.of())));
+            }
+
+            verify(serviceReportPersistencePort, never()).save(any(ServiceReport.class));
+        }
+
+        @Test
+        @DisplayName("guardar la misma resolucion sola dos veces solo guarda y avisa la primera (2026-12-11)")
+        void mismaResolucionDosVeces() {
+            service.recordParameter(new RecordCalibrationParameterCommand(reporte.getId(), parametro(),
+                    new BigDecimal("0.1"), List.of()));
+            service.recordParameter(new RecordCalibrationParameterCommand(reporte.getId(), parametro(),
+                    new BigDecimal("0.10"), null));
+
+            verify(eventDispatcherPort, org.mockito.Mockito.times(1)).dispatch(any());
+        }
+
+        @Test
         @DisplayName("un punto sin la lectura del patron ni lecturas del equipo se rechaza, y no se guarda (V71)")
         void niPatronNiLecturas() {
             CalibrationTemplate libres = UnaPlantilla.conPuntosLibres();

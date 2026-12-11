@@ -320,6 +320,23 @@ class CalibrationEvaluatorTest {
             assertThat(evaluacion.faltantes()).containsExactly("«Temperatura»: falta la resolución del equipo",
                     "«Temperatura»: faltan lecturas en 5 de 5 puntos");
         }
+
+        @Test
+        @DisplayName("la tabla vaciada —resolucion y patron, cero lecturas— solo dice que faltan las lecturas, y no"
+                + " calcula nada (2026-12-11)")
+        void tablaVaciada() {
+            CalibrationEvaluation evaluacion = evaluar(registro(CONDICIONES, new ParameterRecord(parametro,
+                    UnaPlantilla.UNIDAD, d("0.1"), List.of(patron(idPatron, "0.3")), List.of())));
+
+            assertThat(evaluacion.faltantes()).containsExactly("«Temperatura»: faltan lecturas en 5 de 5 puntos");
+            assertThat(evaluacion.puntosCompletos()).isZero();
+            assertThat(evaluacion.completo()).isFalse();
+            assertThat(evaluacion.obsoletos()).isZero();
+            PointEvaluation exactitud = punto(evaluacion, CalibrationShape.EXACTITUD, 0);
+            assertThat(exactitud.lecturas()).isEmpty();
+            assertThat(exactitud.resultado()).isNull();
+            assertThat(exactitud.impreso()).isNull();
+        }
     }
 
     @Nested
