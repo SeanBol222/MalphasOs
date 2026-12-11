@@ -157,7 +157,10 @@ aparatos, a uno se le quita la serie en el archivo y recibe la provisional.
   «Dar acceso». **Una carga nunca lleva contraseñas.** El primer correo será el de la cuenta. La
   **firma** de un ingeniero o un administrador se guarda como si la hubiera dibujado en su cuenta, si no
   tiene ya una; un supervisor no lleva firma.
-- **Clientes**: si no traen `sigla`, se genera de la razón social, como en la pantalla.
+- **Clientes**: si no traen `sigla`, se genera de la razón social, como en la pantalla. **El orden de sus
+  `correos` importa** (V72, 2026-12-11): entran en el orden del archivo, y **los dos primeros son los que
+  se imprimen** en sus informes y hojas de vida. El cliente conserva todos; nadie elige otros dos, así que
+  el que deba salir impreso va primero.
 - **Equipos**: reciben su número de hoja de vida, `HV-<sigla>-0001`, como en un alta normal. **Uno sin
   serie recibe una provisional**, `P:` y los seis primeros caracteres de su identificador —`P:3f9a1c`—,
   y es **la regla de todo equipo**, no solo de los cargados: el alta desde la pantalla hace lo mismo. Se
