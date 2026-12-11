@@ -20,12 +20,12 @@ public final class DocumentEmails {
     private DocumentEmails() {
     }
 
-    /** Los primeros {@link #MAXIMO} de una lista ya ordenada; nula, ninguno. */
+    /**
+     * Los primeros {@link #MAXIMO} de una lista ya ordenada. Nunca la recibe nula: el agregado {@link Client}
+     * siempre tiene su lista, y el bloque del cliente de un informe cambia un nulo por una lista vacía al
+     * construirse.
+     */
     public static <T> List<T> primeros(List<T> ordenados) {
-        if (ordenados == null) {
-            return List.of();
-        }
-
         return List.copyOf(ordenados.subList(0, Math.min(MAXIMO, ordenados.size())));
     }
 }

@@ -30,12 +30,6 @@ class DocumentEmailsTest {
     }
 
     @Test
-    @DisplayName("una lista nula no tiene correos que mostrar")
-    void nula() {
-        assertThat(DocumentEmails.primeros(null)).isEmpty();
-    }
-
-    @Test
     @DisplayName("lo que devuelve no depende de la lista que recibio")
     void copia() {
         List<String> original = new ArrayList<>(List.of("a", "b", "c"));
