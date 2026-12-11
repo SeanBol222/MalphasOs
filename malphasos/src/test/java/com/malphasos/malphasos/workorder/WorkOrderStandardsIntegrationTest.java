@@ -363,7 +363,8 @@ class WorkOrderStandardsIntegrationTest {
                         parametro("Frecuencia cardiaca", unidad("lpm"))))).getParametros();
         patronesDeParametro.assign(new AssignCalibrationParameterStandardsCommand(
                 monitor, parametros.getFirst().id(), List.of(simulador, manometro)));
-        jdbcTemplate.update("INSERT INTO incertidumbre_patron VALUES (?, ?, 0.5, 2)", simulador, mmHg);
+        jdbcTemplate.update("INSERT INTO incertidumbre_patron (k_id_equipo_patron, k_id_unidad_medida,"
+                + " d_incertidumbre, d_factor_cobertura) VALUES (?, ?, 0.5, 2)", simulador, mmHg);
 
         return parametros;
     }
@@ -456,7 +457,8 @@ class WorkOrderStandardsIntegrationTest {
         // El manometro llega a la frecuencia: con U en lpm y admitido en ella. Con la frecuencia viva serian dos.
         patronesDeParametro.assign(new AssignCalibrationParameterStandardsCommand(
                 monitor, parametros.get(1).id(), List.of(manometro)));
-        jdbcTemplate.update("INSERT INTO incertidumbre_patron VALUES (?, ?, 0.5, 2)", manometro, lpm);
+        jdbcTemplate.update("INSERT INTO incertidumbre_patron (k_id_equipo_patron, k_id_unidad_medida,"
+                + " d_incertidumbre, d_factor_cobertura) VALUES (?, ?, 0.5, 2)", manometro, lpm);
         // Se redeclara solo con la presion: la frecuencia queda retirada, y su enlace con el manometro se queda.
         CalibrationParameter presionDeLaPlantilla = parametros.getFirst();
         plantillas.declare(new DeclareCalibrationTemplateCommand(monitor, "Comparacion directa", List.of(
@@ -496,8 +498,8 @@ class WorkOrderStandardsIntegrationTest {
     }
 
     @Test
-    @DisplayName("el catalogo de patrones de la orden y el reparto a los reportes deciden la vigencia con el reloj de la"
-            + " aplicacion, el mismo bean que el cierre del reporte")
+    @DisplayName("el catalogo de patrones de la orden y el reparto a los reportes deciden la vigencia con el reloj"
+            + " de la aplicacion, el mismo bean que el cierre del reporte")
     void elRelojEsElDeLaAplicacion(
             @Autowired Clock relojDeLaAplicacion,
             @Autowired WorkOrderStandardsCatalog catalogo,

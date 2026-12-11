@@ -1,10 +1,12 @@
 package com.malphasos.malphasos.workorder.application.services.workOrderStandards;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.groups.Tuple.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -28,7 +30,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -71,7 +77,7 @@ class WorkOrderStandardsCatalogTest {
     /** Un patron con incertidumbre declarada en esas unidades. */
     private ReferenceStandard unPatron(LocalDate vence, boolean activo, UUID... conUEn) {
         ReferenceStandard patron = ReferenceStandard.rehydrate(UUID.randomUUID(), "Pesas", null, "P-1", "CAL-1",
-                vence, ReferenceStandardSheet.VACIA, activo, java.util.Arrays.stream(conUEn)
+                vence, ReferenceStandardSheet.VACIA, activo, Arrays.stream(conUEn)
                         .map(unidad -> new StandardUncertainty(unidad, new BigDecimal("0.500000"), new BigDecimal("2.00")))
                         .toList());
         when(patrones.findById(patron.getId())).thenReturn(patron);
@@ -82,7 +88,7 @@ class WorkOrderStandardsCatalogTest {
      * El tipo tiene la plantilla declarada con estos parametros, en este orden, las unidades tienen simbolo y el
      * catalogo admite en cada parametro lo que se dice.
      */
-    private void plantillaDeclarada(java.util.Map<CalibrationParameter, List<ReferenceStandard>> admitidos) {
+    private void plantillaDeclarada(Map<CalibrationParameter, List<ReferenceStandard>> admitidos) {
         // Rehidratar la ordena por el orden de cada parametro, como la base.
         when(plantillas.templateOf(TIPO)).thenReturn(CalibrationTemplate.rehydrate(TIPO, "Comparacion directa",
                 List.copyOf(admitidos.keySet())));
@@ -106,13 +112,13 @@ class WorkOrderStandardsCatalogTest {
     }
 
     private void plantillaDeclarada(CalibrationParameter parametro, ReferenceStandard... admitidos) {
-        plantillaDeclarada(java.util.Map.of(parametro, List.of(admitidos)));
+        plantillaDeclarada(Map.of(parametro, List.of(admitidos)));
     }
 
     /** Dos verificaciones del tipo: el primero en las dos, que cuenta una vez. */
     private void elTipoAdmite(ReferenceStandard primero, ReferenceStandard... resto) {
-        List<UUID> segunda = new java.util.ArrayList<>(List.of(primero.getId()));
-        java.util.Arrays.stream(resto).map(ReferenceStandard::getId).forEach(segunda::add);
+        List<UUID> segunda = new ArrayList<>(List.of(primero.getId()));
+        Arrays.stream(resto).map(ReferenceStandard::getId).forEach(segunda::add);
         when(verificaciones.standardsOf(TIPO)).thenReturn(List.of(
                 VerificationStandards.rehydrate(UUID.randomUUID(), List.of(primero.getId())),
                 VerificationStandards.rehydrate(UUID.randomUUID(), segunda)));
@@ -148,7 +154,7 @@ class WorkOrderStandardsCatalogTest {
     /** El tipo se calibra en un parametro con estos patrones; sus verificaciones admiten otros. */
     private void laPlantillaAdmite(ReferenceStandard... delParametro) {
         when(calibracion.standardsOf(TIPO)).thenReturn(List.of(CalibrationParameterStandards.rehydrate(
-                UUID.randomUUID(), java.util.Arrays.stream(delParametro).map(ReferenceStandard::getId).toList())));
+                UUID.randomUUID(), Arrays.stream(delParametro).map(ReferenceStandard::getId).toList())));
     }
 
     @Test
@@ -170,7 +176,7 @@ class WorkOrderStandardsCatalogTest {
         ReferenceStandard deCalibracion = unPatron(HOY, true);
         elTipoAdmite(deVerificacion);
         // Estubado a proposito: sin la regla, esto es lo que entraria.
-        org.mockito.Mockito.lenient().when(calibracion.standardsOf(TIPO)).thenReturn(List.of(
+        lenient().when(calibracion.standardsOf(TIPO)).thenReturn(List.of(
                 CalibrationParameterStandards.rehydrate(UUID.randomUUID(), List.of(deCalibracion.getId()))));
 
         assertThat(catalogo.admitted(TIPO, ServiceType.PREVENTIVO)).containsExactly(deVerificacion.getId());
@@ -208,7 +214,7 @@ class WorkOrderStandardsCatalogTest {
     @DisplayName("una orden de calibracion con la plantilla declarada da sus parametros en el orden de la plantilla")
     void losParametrosEnSuOrden() {
         ReferenceStandard simulador = unPatron(HOY, true, MMHG);
-        java.util.Map<CalibrationParameter, List<ReferenceStandard>> admitidos = new java.util.LinkedHashMap<>();
+        Map<CalibrationParameter, List<ReferenceStandard>> admitidos = new LinkedHashMap<>();
         // Declarados al reves de su orden: la plantilla manda.
         admitidos.put(FLUJO, List.of());
         admitidos.put(PRESION, List.of(simulador));
@@ -218,8 +224,8 @@ class WorkOrderStandardsCatalogTest {
                 .extracting(ParameterOffer::idParametro, ParameterOffer::nombre, ParameterOffer::idUnidad,
                         ParameterOffer::unidad)
                 .containsExactly(
-                        org.assertj.core.groups.Tuple.tuple(PRESION.id(), "Presion no invasiva", MMHG, "mmHg"),
-                        org.assertj.core.groups.Tuple.tuple(FLUJO.id(), "Flujo", LPM, "L/min"));
+                        tuple(PRESION.id(), "Presion no invasiva", MMHG, "mmHg"),
+                        tuple(FLUJO.id(), "Flujo", LPM, "L/min"));
     }
 
     @Test
@@ -228,7 +234,7 @@ class WorkOrderStandardsCatalogTest {
         ReferenceStandard simulador = unPatron(HOY, true, MMHG);
         ReferenceStandard manometro = unPatron(HOY, true, MMHG);
         ReferenceStandard analizador = unPatron(HOY, true, LPM);
-        java.util.Map<CalibrationParameter, List<ReferenceStandard>> admitidos = new java.util.LinkedHashMap<>();
+        Map<CalibrationParameter, List<ReferenceStandard>> admitidos = new LinkedHashMap<>();
         admitidos.put(PRESION, List.of(simulador, manometro));
         admitidos.put(FLUJO, List.of(analizador));
         plantillaDeclarada(admitidos);
@@ -236,8 +242,8 @@ class WorkOrderStandardsCatalogTest {
         assertThat(catalogo.offer(TIPO, ServiceType.CALIBRACION).parametros())
                 .extracting(ParameterOffer::idParametro, ParameterOffer::admitidos)
                 .containsExactly(
-                        org.assertj.core.groups.Tuple.tuple(PRESION.id(), Set.of(simulador.getId(), manometro.getId())),
-                        org.assertj.core.groups.Tuple.tuple(FLUJO.id(), Set.of(analizador.getId())));
+                        tuple(PRESION.id(), Set.of(simulador.getId(), manometro.getId())),
+                        tuple(FLUJO.id(), Set.of(analizador.getId())));
 
         // Un parametro sin patrones declarados sale igual, con la lista vacia.
         losParametrosAdmiten(List.of(
@@ -245,8 +251,8 @@ class WorkOrderStandardsCatalogTest {
         assertThat(catalogo.offer(TIPO, ServiceType.CALIBRACION).parametros())
                 .extracting(ParameterOffer::idParametro, ParameterOffer::admitidos)
                 .containsExactly(
-                        org.assertj.core.groups.Tuple.tuple(PRESION.id(), Set.of(simulador.getId())),
-                        org.assertj.core.groups.Tuple.tuple(FLUJO.id(), Set.of()));
+                        tuple(PRESION.id(), Set.of(simulador.getId())),
+                        tuple(FLUJO.id(), Set.of()));
     }
 
     @Test
@@ -344,7 +350,7 @@ class WorkOrderStandardsCatalogTest {
     @DisplayName("un patron que llega a dos parametros cuenta una vez y se pone solo")
     void elQueLlegaADosParametros() {
         ReferenceStandard analizador = unPatron(HOY, true, MMHG, LPM);
-        java.util.Map<CalibrationParameter, List<ReferenceStandard>> admitidos = new java.util.LinkedHashMap<>();
+        Map<CalibrationParameter, List<ReferenceStandard>> admitidos = new LinkedHashMap<>();
         admitidos.put(PRESION, List.of(analizador));
         admitidos.put(FLUJO, List.of(analizador));
         plantillaDeclarada(admitidos);
@@ -357,7 +363,7 @@ class WorkOrderStandardsCatalogTest {
     void conDosQueLleganNoElige() {
         ReferenceStandard simulador = unPatron(HOY, true, MMHG);
         ReferenceStandard analizador = unPatron(HOY, true, LPM);
-        java.util.Map<CalibrationParameter, List<ReferenceStandard>> admitidos = new java.util.LinkedHashMap<>();
+        Map<CalibrationParameter, List<ReferenceStandard>> admitidos = new LinkedHashMap<>();
         admitidos.put(PRESION, List.of(simulador));
         admitidos.put(FLUJO, List.of(analizador));
         plantillaDeclarada(admitidos);
@@ -454,7 +460,7 @@ class WorkOrderStandardsCatalogTest {
         assertThat(catalogo.onlyCurrent(TIPO, ServiceType.CALIBRACION)).contains(simulador.getId());
         assertThat(catalogo.offer(TIPO, ServiceType.CALIBRACION).parametros())
                 .extracting(ParameterOffer::idParametro, ParameterOffer::admitidos)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple(PRESION.id(), Set.of(simulador.getId())));
+                .containsExactly(tuple(PRESION.id(), Set.of(simulador.getId())));
     }
 
     @Test
@@ -466,7 +472,7 @@ class WorkOrderStandardsCatalogTest {
 
         assertThat(catalogo.offer(TIPO, ServiceType.CALIBRACION).parametros())
                 .extracting(ParameterOffer::idParametro, ParameterOffer::unidad, ParameterOffer::admitidos)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple(PRESION.id(), "mmHg", Set.of()));
+                .containsExactly(tuple(PRESION.id(), "mmHg", Set.of()));
     }
 
     @Test
@@ -474,15 +480,15 @@ class WorkOrderStandardsCatalogTest {
     void elSimboloSeLeeUnaVezPorUnidad() {
         CalibrationParameter sistolica = parametro("Sistolica", MMHG, 1);
         CalibrationParameter diastolica = parametro("Diastolica", MMHG, 2);
-        java.util.Map<CalibrationParameter, List<ReferenceStandard>> admitidos = new java.util.LinkedHashMap<>();
+        Map<CalibrationParameter, List<ReferenceStandard>> admitidos = new LinkedHashMap<>();
         admitidos.put(sistolica, List.of());
         admitidos.put(diastolica, List.of());
         plantillaDeclarada(admitidos);
 
         assertThat(catalogo.offer(TIPO, ServiceType.CALIBRACION).parametros())
                 .extracting(ParameterOffer::nombre, ParameterOffer::unidad)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple("Sistolica", "mmHg"),
-                        org.assertj.core.groups.Tuple.tuple("Diastolica", "mmHg"));
-        verify(metrologia, org.mockito.Mockito.times(1)).findUnitById(MMHG);
+                .containsExactly(tuple("Sistolica", "mmHg"),
+                        tuple("Diastolica", "mmHg"));
+        verify(metrologia, times(1)).findUnitById(MMHG);
     }
 }
