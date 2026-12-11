@@ -8,6 +8,7 @@ import com.malphasos.malphasos.equipment.application.services.lifeSheet.UnaHojaD
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.ClosingAtBottom;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergDelCompose;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergPdfConverter;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PdfContenido;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -76,6 +77,25 @@ class GotenbergLifeSheetPdfAdapterTest {
 
         assertThat(new String(pdf, 0, 5, StandardCharsets.ISO_8859_1)).isEqualTo("%PDF-");
         assertThat(paginas(pdf)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("el logo, la foto y la letra, que la página lleva dentro como data:, salen en el PDF (2026-12-11)")
+    void loQueLaPaginaLlevaDentro() {
+        // Chromium solo carga la página y lo que va en ella como data: (ver GotenbergComposeTest). Si eso
+        // dejara fuera algo de lo que la hoja necesita, el PDF saldría igual, sin ello y sin error. La letra
+        // del pie, que Chromium pinta aparte, también.
+        String foto = "data:image/png;base64,"
+                + java.util.Base64.getEncoder().encodeToString(PdfContenido.png(50, 30, java.awt.Color.GREEN));
+        byte[] pdf = adaptador.render(new UnaHojaDeVida()
+                .conLogo(com.malphasos.malphasos.company.domain.serviceCompany.CompanyLogo.of(
+                        PdfContenido.png(40, 20, java.awt.Color.RED)))
+                .conFoto(foto)
+                .conPasos(3).conServicios(2).impresa());
+
+        assertThat(PdfContenido.imagenes(pdf, 1)).contains("#FF0000", "#00FF00");
+        assertThat(PdfContenido.fuentes(pdf)).contains(PdfContenido.ARCHIVO);
+        assertThat(textoDe(pdf, 1)).contains("Página 1 de 2");
     }
 
     @Test

@@ -8,6 +8,8 @@ import com.malphasos.malphasos.report.application.ports.output.ReportPdfUnavaila
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.ClosingAtBottom;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergDelCompose;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergPdfConverter;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PdfContenido;
+import com.malphasos.malphasos.shared.domain.image.DocumentImage;
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.ReportSheetComposer;
 import com.malphasos.malphasos.report.application.sheet.UnInforme;
 import java.nio.charset.StandardCharsets;
@@ -91,6 +93,21 @@ class GotenbergReportPdfAdapterTest {
 
         assertThat(new String(pdf, 0, 5, StandardCharsets.ISO_8859_1)).isEqualTo("%PDF-");
         assertThat(paginas(pdf)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("el logo, la firma y la letra, que la página lleva dentro como data:, salen en el PDF (2026-12-11)")
+    void loQueLaPaginaLlevaDentro() {
+        // Chromium solo carga la página y lo que va en ella como data: (ver GotenbergComposeTest). Si eso
+        // dejara fuera algo de lo que el informe necesita, el PDF saldría igual, sin ello y sin error.
+        UnInforme informe = new UnInforme();
+        informe.logo = new DocumentImage(PdfContenido.png(40, 20, java.awt.Color.RED), "image/png");
+        informe.firmaIngeniero = new DocumentImage(PdfContenido.png(60, 12, java.awt.Color.BLUE), "image/png");
+
+        byte[] pdf = adaptador.render(ReportSheetComposer.compose(informe.vista()));
+
+        assertThat(PdfContenido.imagenes(pdf, 1)).contains("#FF0000", "#0000FF");
+        assertThat(PdfContenido.fuentes(pdf)).contains(PdfContenido.ARCHIVO);
     }
 
     @Test

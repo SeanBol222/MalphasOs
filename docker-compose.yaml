@@ -177,7 +177,19 @@ services:
     # Chromium arrancado al subir el contenedor, y no a la primera conversion, que esperaba ese arranque; y
     # reiniciado cada 1000 conversiones en vez de cada 100: un informe gasta varias, y el reinicio caia cada
     # veintitantos informes con una conversion lenta detras (2026-12-04).
-    command: ["gotenberg", "--chromium-auto-start=true", "--chromium-restart-after=1000"]
+    # Y Chromium solo carga la pagina que se le manda -en /tmp, donde Gotenberg la deja- y lo que va dentro
+    # de ella como data: -la letra, el logo, las firmas, la foto- (2026-12-11, revision de seguridad). Las
+    # plantillas llevan JavaScript -el informe pagina con el- y sin esta lista una pagina podia pedir lo que
+    # quisiera a la red interna: el backend, Keycloak, el propio Gotenberg en localhost:3000. Ningun texto
+    # del usuario entra sin escapar, asi que no habia por donde; esto cierra la puerta por si un dia entra.
+    # Lo que no casa con la lista ni sale de Chromium. Las pruebas de los PDF arrancan Gotenberg con esta
+    # misma orden, leida de docker-compose.prod.yaml, y otra exige que los dos compose digan lo mismo.
+    command:
+      - gotenberg
+      - --chromium-auto-start=true
+      - --chromium-restart-after=1000
+      - "--chromium-allow-list=^file:///tmp/"
+      - "--chromium-allow-list=^data:"
     networks:
       - malphasos-network
     restart: unless-stopped
