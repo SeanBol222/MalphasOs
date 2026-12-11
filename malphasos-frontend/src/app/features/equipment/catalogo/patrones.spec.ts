@@ -410,6 +410,23 @@ describe('Equipos patrón', () => {
     expect(enlace.textContent).toContain('Incertidumbres del certificado');
   });
 
+  it('con cambios sin guardar el enlace a las incertidumbres se apaga: salir perdería lo escrito', async () => {
+    montar();
+    await abrir();
+    await abrirFicha('Termómetro patrón');
+    expect(raiz().querySelector('[data-incertidumbres]')).not.toBeNull();
+
+    escribir('patronSerie', 'T-9');
+    await asentar(fixture);
+
+    expect(raiz().querySelector('[data-incertidumbres]')).toBeNull();
+
+    const bloqueado = raiz().querySelector<HTMLButtonElement>('[data-incertidumbres-bloqueado]')!;
+
+    expect(bloqueado.disabled).toBe(true);
+    expect(raiz().textContent).toContain('antes de abrir sus incertidumbres');
+  });
+
   it('«Renovar el certificado» vacía el certificado y sus fechas, y deja la empresa', async () => {
     montar();
     await abrir();

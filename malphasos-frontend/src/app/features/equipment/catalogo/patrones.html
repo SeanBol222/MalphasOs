@@ -279,17 +279,33 @@
         <!-- La incertidumbre del certificado, por unidad (V70, 2026-12-10): página propia. -->
         @if (editado()) {
           <div class="flex flex-wrap items-center gap-2">
-            <a
-              class="boton-secundario flex min-h-tactil items-center gap-0.5 no-underline"
-              [routerLink]="['/catalogo/patrones', editado()!.id, 'incertidumbres']"
-              data-incertidumbres
-            >
-              Incertidumbres del certificado <span aria-hidden="true">→</span>
-            </a>
-            <p class="flex-1 basis-[20rem] text-sm text-neutral-700">
-              La U y el factor k de cada unidad, para el informe de calibración. Cambiar el número del
-              certificado las borra.
-            </p>
+            @if (formulario.dirty) {
+              <!-- Salir por el enlace perdería lo escrito sin avisar: se apaga hasta guardar o cancelar. -->
+              <button
+                type="button"
+                class="boton-secundario flex min-h-tactil items-center gap-0.5"
+                disabled
+                data-incertidumbres-bloqueado
+              >
+                Incertidumbres del certificado <span aria-hidden="true">→</span>
+              </button>
+              <p class="flex-1 basis-[20rem] text-sm font-semibold text-neutral-700">
+                Guarde o cancele los cambios de este patrón antes de abrir sus incertidumbres: al salir
+                se perderían.
+              </p>
+            } @else {
+              <a
+                class="boton-secundario flex min-h-tactil items-center gap-0.5 no-underline"
+                [routerLink]="['/catalogo/patrones', editado()!.id, 'incertidumbres']"
+                data-incertidumbres
+              >
+                Incertidumbres del certificado <span aria-hidden="true">→</span>
+              </a>
+              <p class="flex-1 basis-[20rem] text-sm text-neutral-700">
+                La U y el factor k de cada unidad, para el informe de calibración. Cambiar el número del
+                certificado las borra.
+              </p>
+            }
           </div>
         }
 

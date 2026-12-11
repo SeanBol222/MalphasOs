@@ -318,6 +318,7 @@ export class Patrones {
     certificado.setValue('');
     fechaCalibracion.setValue('');
     vencimientoCertificado.setValue('');
+    this.formulario.markAsDirty();
     document.getElementById('patronCertificado')?.focus();
   }
 
