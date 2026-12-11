@@ -44,7 +44,13 @@ public enum ServiceReportErrorCatalog {
     CALIBRATION_NOT_APPLICABLE("ERR_SERVICE_REPORT_012", "This report does not admit a calibration"),
 
     /** El parametro no es de la plantilla de calibracion del tipo del equipo. Lleva codigo propio: es otra referencia. */
-    CALIBRATION_PARAMETER_NOT_FOUND("ERR_SERVICE_REPORT_013", "Calibration parameter not found");
+    CALIBRATION_PARAMETER_NOT_FOUND("ERR_SERVICE_REPORT_013", "Calibration parameter not found"),
+
+    /**
+     * La unidad de medida de un parametro de la plantilla ya no existe en el catalogo. Otra referencia hacia otro
+     * modulo, con su codigo: sin el, la vista de una calibracion respondia 500.
+     */
+    MEASUREMENT_UNIT_NOT_FOUND("ERR_SERVICE_REPORT_014", "Measurement unit not found");
 
     private final String code;
     private final String message;

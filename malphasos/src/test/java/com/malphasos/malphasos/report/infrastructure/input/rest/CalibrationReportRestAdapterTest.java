@@ -56,6 +56,11 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import com.malphasos.malphasos.client.infrastructure.input.security.ReadScopeResolver;
+import static org.mockito.Mockito.lenient;
+import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
+import com.malphasos.malphasos.equipment.domain.exception.MeasurementUnitNotFoundException;
 
 /** Contrato HTTP de la calibración de un reporte de servicio (lote 2, 2026-12-10). */
 @SpringBootTest
@@ -72,6 +77,15 @@ class CalibrationReportRestAdapterTest {
 
     @MockitoBean private CalibrationReportServicePort calibrationReportServicePort;
     @MockitoBean private ServiceReportServicePort serviceReportServicePort;
+    @MockitoBean private ReadScopeResolver readScopeResolver;
+
+    /** El alcance que el resolutor devuelve: uno que ninguna otra parte del codigo fabricaria. */
+    private static final ReadScope ALCANCE = ReadScope.ofClients(Set.of(UUID.randomUUID()));
+
+    @BeforeEach
+    void elResolutorDelAlcance() {
+        lenient().when(readScopeResolver.scopeFor(any())).thenReturn(ALCANCE);
+    }
 
     /** Una vista con un parametro completo y un patron, calculada de verdad. */
     private static CalibrationView unaVista() {
@@ -133,6 +147,13 @@ class CalibrationReportRestAdapterTest {
                     .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.conforme").value(true))
                     .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.impreso.uExpandida").exists())
                     .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.impreso.media").value(100.4));
+
+            // El alcance que llega al servicio es el que decide el resolutor para quien llama, no uno libre: con
+            // unrestricted() todo lo de arriba pasaria igual y el filtro por dueno no existiria.
+            ArgumentCaptor<ReadScope> alcance = ArgumentCaptor.forClass(ReadScope.class);
+            verify(calibrationReportServicePort).view(eq(REPORTE), alcance.capture());
+            assertThat(alcance.getValue()).isSameAs(ALCANCE);
+            assertThat(alcance.getValue()).isNotEqualTo(ReadScope.unrestricted());
         }
 
         @Test
@@ -155,6 +176,18 @@ class CalibrationReportRestAdapterTest {
             mockMvc.perform(get("/v1/api/reports/" + REPORTE + "/calibration"))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.code").value("ERR_SERVICE_REPORT_001"));
+        }
+
+        @Test
+        @DisplayName("una unidad de la plantilla que ya no esta en el catalogo responde 404 con su codigo, no 500")
+        void unidadInexistente() throws Exception {
+            UUID unidad = UUID.randomUUID();
+            when(calibrationReportServicePort.view(eq(REPORTE), any(ReadScope.class)))
+                    .thenThrow(new MeasurementUnitNotFoundException(unidad));
+
+            mockMvc.perform(get("/v1/api/reports/" + REPORTE + "/calibration"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("ERR_SERVICE_REPORT_014"));
         }
 
         @Test

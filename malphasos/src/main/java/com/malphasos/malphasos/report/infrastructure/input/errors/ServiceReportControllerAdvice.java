@@ -4,6 +4,7 @@ import com.malphasos.malphasos.equipment.domain.exception.CalibrationParameterNo
 import com.malphasos.malphasos.equipment.domain.exception.ClientEquipmentNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.EquipmentNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.EquipmentTypeNotFoundException;
+import com.malphasos.malphasos.equipment.domain.exception.MeasurementUnitNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.ModelNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardNotFoundException;
 import com.malphasos.malphasos.report.application.ports.output.ReportPdfUnavailableException;
@@ -107,6 +108,14 @@ public class ServiceReportControllerAdvice {
     public ServiceReportErrorResponse handleCalibrationNotApplicable(CalibrationNotApplicableException ex) {
         return ServiceReportErrorResponse.of(
                 ServiceReportErrorCatalog.CALIBRATION_NOT_APPLICABLE, List.of(ex.getMessage()));
+    }
+
+    /** La unidad de un parametro de la plantilla ya no esta en el catalogo: no existe, no es un error del servidor. */
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    @ExceptionHandler(MeasurementUnitNotFoundException.class)
+    public ServiceReportErrorResponse handleMeasurementUnit(MeasurementUnitNotFoundException ex) {
+        return ServiceReportErrorResponse.of(
+                ServiceReportErrorCatalog.MEASUREMENT_UNIT_NOT_FOUND, List.of(ex.getMessage()));
     }
 
     /** El parametro no es de la plantilla del tipo del equipo. */
