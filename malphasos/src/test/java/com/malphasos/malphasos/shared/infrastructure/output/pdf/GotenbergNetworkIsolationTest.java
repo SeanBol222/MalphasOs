@@ -1,6 +1,7 @@
 package com.malphasos.malphasos.shared.infrastructure.output.pdf;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -18,6 +19,8 @@ import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
 import org.springframework.util.LinkedMultiValueMap;
@@ -39,6 +42,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * <p>El conversor arranca con la orden de producción, leída del compose ({@link GotenbergDelCompose}), y al
  * lado hay un vecino en la misma red —otro Gotenberg, que responde y anota en su registro cada ruta que no
  * conoce—, que hace de cualquier servicio interno.
+ *
+ * <p>Cada canal se comprueba por su cuenta —un marco por conversión, y los demás con aserciones blandas—:
+ * si la lista se abre, el fallo dice todos los canales por los que salió la página, no solo el primero.
  */
 @Testcontainers
 class GotenbergNetworkIsolationTest {
@@ -71,20 +77,23 @@ class GotenbergNetworkIsolationTest {
         }
     }
 
-    @Test
-    @DisplayName("lo que un marco de la página carga de la red interna no llega al PDF")
-    void noLee() {
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"http://localhost:3000/health", "http://vecino:3000/health"})
+    @DisplayName("lo que un marco de la página carga de la red interna no llega al PDF: ni del propio Gotenberg ni de un vecino")
+    void noLee(String direccion) {
         // Un marco no necesita CORS: lo que carga se pinta tal cual. Sin la lista, el PDF traía el estado de
-        // salud del propio Gotenberg y del vecino, con sus componentes.
+        // salud del propio Gotenberg y del vecino, con sus componentes. Un marco por conversión, porque los dos
+        // pintan lo mismo y en el mismo PDF no se sabría cuál salió.
         byte[] pdf = conversor.convert("""
                 <!doctype html><html><head><meta charset="utf-8"></head><body>
                 <p>LA PAGINA PROPIA</p>
-                <iframe src="http://localhost:3000/health" width="600" height="120"></iframe>
-                <iframe src="http://vecino:3000/health" width="600" height="120"></iframe>
+                <iframe src="%s" width="600" height="120"></iframe>
                 </body></html>
-                """);
+                """.formatted(direccion));
+        String texto = texto(pdf);
 
-        assertThat(texto(pdf)).contains("LA PAGINA PROPIA").doesNotContain("status", "chromium", "libreoffice");
+        assertThat(texto).contains("LA PAGINA PROPIA");
+        assertThat(texto).doesNotContain("status", "chromium", "libreoffice");
     }
 
     @Test
@@ -108,7 +117,11 @@ class GotenbergNetworkIsolationTest {
                 """.formatted(marca));
         assertThat(texto(pdf)).contains("LA PAGINA PROPIA");
 
-        assertThat(registroDelVecino(marca)).doesNotContain("/xhr-" + marca).doesNotContain("/img-" + marca);
+        String registro = registroDelVecino(marca);
+        assertSoftly(canales -> {
+            canales.assertThat(registro).as("por XMLHttpRequest").doesNotContain("/xhr-" + marca);
+            canales.assertThat(registro).as("por imagen").doesNotContain("/img-" + marca);
+        });
     }
 
     @Test
@@ -150,7 +163,11 @@ class GotenbergNetworkIsolationTest {
                 .body(byte[].class);
         assertThat(texto(pdf)).contains("LA PAGINA PROPIA");
 
-        assertThat(registroDelVecino(marca)).doesNotContain("/ws-" + marca).doesNotContain("/fetch-" + marca);
+        String registro = registroDelVecino(marca);
+        assertSoftly(canales -> {
+            canales.assertThat(registro).as("por WebSocket").doesNotContain("/ws-" + marca);
+            canales.assertThat(registro).as("por fetch").doesNotContain("/fetch-" + marca);
+        });
     }
 
     /**
