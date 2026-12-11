@@ -1064,6 +1064,139 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       http.expectNone(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL));
       expect(texto()).toContain('Para guardar las lecturas hace falta la resolución del equipo.');
     });
+
+    it('el aviso dice qué pasó y el botón nombra el parámetro para el lector de pantalla', async () => {
+      await montar({ ...HUMEDAD, resolucion: 1 });
+      await escribir(casilla('Lectura del equipo en el punto X1 de Humedad relativa'), '31');
+      http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).error(new ProgressEvent('error'));
+      await asentar(fixture);
+
+      expect(
+        raiz().querySelector('[role="alert"] p')?.textContent?.replace(/\s+/g, ' ').trim(),
+      ).toBe(
+        'No se pudo guardar: no hay conexión o el servidor falló. Lo escrito sigue aquí, sin guardar.',
+      );
+      expect(volverAGuardar()?.getAttribute('aria-label')).toBe(
+        'Volver a guardar las lecturas de Humedad relativa',
+      );
+    });
+
+    it('un guardado que sale bien quita el botón aunque quede algo tecleado sin guardar', async () => {
+      await montar({ ...HUMEDAD, resolucion: 1 });
+      await escribir(casilla('Lectura del equipo en el punto X1 de Humedad relativa'), '31');
+      http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).error(new ProgressEvent('error'));
+      await asentar(fixture);
+
+      volverAGuardar()!.click();
+      await asentar(fixture);
+      // Mientras el reintento va, se teclea en otra casilla sin salir de ella: queda algo pendiente.
+      const x2 = casilla('Lectura del equipo en el punto X2 de Humedad relativa');
+      x2.value = '61';
+      x2.dispatchEvent(new Event('input'));
+      await asentar(fixture);
+      http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).flush(calibracion());
+      await asentar(fixture);
+
+      // El último guardado llegó: no hay fallo que reintentar, y lo tecleado se manda al salir de la casilla.
+      expect(volverAGuardar()).toBeNull();
+      expect(raiz().querySelector('[role="alert"]')).toBeNull();
+      expect(x2.value).toBe('61');
+    });
+
+    it('si el reporte deja de ser editable, no se ofrece y lo escrito se queda', async () => {
+      await montar({ ...HUMEDAD, resolucion: 1 });
+      const x1 = casilla('Lectura del equipo en el punto X1 de Humedad relativa');
+      await escribir(x1, '31');
+      http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).error(new ProgressEvent('error'));
+      await asentar(fixture);
+      expect(volverAGuardar()).not.toBeNull();
+
+      fixture.componentRef.setInput('editable', false);
+      await asentar(fixture);
+
+      expect(raiz().querySelector('button[data-volver-a-guardar]')).toBeNull();
+      expect(x1.disabled).toBe(true);
+    });
+
+    it('un 400 tras un fallo de red: el botón se va y el bloque vuelve a lo guardado, con el porqué', async () => {
+      await montar({ ...HUMEDAD, resolucion: 1 });
+      const x1 = casilla('Lectura del equipo en el punto X1 de Humedad relativa');
+      await escribir(x1, '31');
+      http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).error(new ProgressEvent('error'));
+      await asentar(fixture);
+
+      volverAGuardar()!.click();
+      await asentar(fixture);
+      http
+        .expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL))
+        .flush({ codigo: 'ERR_VALIDATION' }, { status: 400, statusText: 'Bad Request' });
+      await asentar(fixture);
+
+      // El servidor decidió: lo que tiene es lo que vale, y mandarlo otra vez daría lo mismo.
+      expect(raiz().querySelector('button[data-volver-a-guardar]')).toBeNull();
+      expect(raiz().querySelector('[role="alert"]')?.textContent).not.toContain(
+        'Lo escrito sigue aquí',
+      );
+      expect(raiz().querySelector('[role="alert"]')).not.toBeNull();
+      expect(x1.value).toBe('');
+    });
+
+    it('un 400 tras un fallo de red, con algo tecleado entretanto, tampoco lo ofrece', async () => {
+      await montar({ ...HUMEDAD, resolucion: 1 });
+      await escribir(casilla('Lectura del equipo en el punto X1 de Humedad relativa'), '31');
+      http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).error(new ProgressEvent('error'));
+      await asentar(fixture);
+
+      volverAGuardar()!.click();
+      await asentar(fixture);
+      // Mientras el reintento va se teclea en otra casilla: tras el rechazo queda algo sin guardar.
+      const x2 = casilla('Lectura del equipo en el punto X2 de Humedad relativa');
+      x2.value = '61';
+      x2.dispatchEvent(new Event('input'));
+      await asentar(fixture);
+      http
+        .expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL))
+        .flush({ codigo: 'ERR_VALIDATION' }, { status: 400, statusText: 'Bad Request' });
+      await asentar(fixture);
+
+      // El último fallo lo decidió el servidor: el fallo de red de antes ya no cuenta.
+      expect(x2.value).toBe('61');
+      expect(raiz().querySelector('button[data-volver-a-guardar]')).toBeNull();
+      expect(raiz().querySelector('[role="alert"]')?.textContent).not.toContain(
+        'Lo escrito sigue aquí',
+      );
+    });
+
+    it('sin red al borrar todas las lecturas, la casilla sigue vacía y el reintento manda la tabla vacía', async () => {
+      const [x1, x2] = HUMEDAD.pruebas![0].puntos!;
+      await montar({
+        ...HUMEDAD,
+        resolucion: 1,
+        pruebas: [
+          {
+            ...HUMEDAD.pruebas![0],
+            puntos: [{ ...x1, lecturas: [{ secuencia: 1, valor: 31 }] }, x2],
+          },
+        ],
+      });
+      const lectura = casilla('Lectura del equipo en el punto X1 de Humedad relativa');
+      await escribir(lectura, '');
+      http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).error(new ProgressEvent('error'));
+      await asentar(fixture);
+
+      // El servidor no borró nada, pero lo que se quería es borrarla: no vuelve el 31.
+      expect(lectura.value).toBe('');
+
+      volverAGuardar()!.click();
+      await asentar(fixture);
+      const reintento = http.expectOne({
+        method: 'PATCH',
+        url: urlParametro(ID_REPORTE, ID_HUMEDAD_CAL),
+      });
+      expect(reintento.request.body).toEqual({ resolucion: 1, puntos: [] });
+      reintento.flush(calibracion());
+      await asentar(fixture);
+    });
   });
 
   it('mientras hay algo escrito sin confirmar, lo que llega del servidor no lo pisa', async () => {
