@@ -704,6 +704,12 @@
         color: #ae1800;
       }
 
+      /* La nota y la gráfica de una prueba partida van solo con su último trozo. */
+      .cg-sin-cola [data-cola],
+      .cg-sin-cola [data-grafica] {
+        display: none;
+      }
+
       .cg-graf {
         margin: 0;
         display: flex;
@@ -1062,7 +1068,7 @@
                               </tr>
                             </tbody>
                           </table>
-                          <p class="cg-nota" th:insert="~{this :: nota(${prueba.nota})}"></p>
+                          <p class="cg-nota" data-cola th:insert="~{this :: nota(${prueba.nota})}"></p>
                         </div>
                         <th:block th:if="${prueba.grafica}"
                           ><figure th:replace="~{this :: grafica(${prueba.grafica})}"></figure
@@ -1120,7 +1126,7 @@
                             </tr>
                           </tbody>
                         </table>
-                        <div class="cg-lado">
+                        <div class="cg-lado" data-cola>
                           <p class="cg-nota" th:insert="~{this :: nota(${prueba.nota})}"></p>
                           <th:block th:if="${prueba.grafica}"
                           ><figure th:replace="~{this :: grafica(${prueba.grafica})}"></figure
@@ -1381,9 +1387,10 @@
       partes que tenga —la portada, una por parámetro y el cierre—, cada una en hoja nueva. Si una parte cabe
       entera en una hoja, no se parte. Si no, cada hoja se llena hasta el LLENADO del alto útil, y el bloque que
       no entra pasa entero a la siguiente.
-      Lo nuevo: una prueba que no cabe ni sola bajo el LLENADO —doce puntos de treinta lecturas— se parte entre
-      puntos. Sus filas sobrantes pasan a un bloque «(continuación)» con la cabecera de la tabla repetida, y la
-      nota y la gráfica se quedan con el primer trozo. Una fila nunca se parte.
+      Lo nuevo, decidido por el usuario el 2026-12-11: una prueba solo se parte cuando no cabe ni en una hoja
+      vacía —el alto útil menos la banda—. Entonces se parte entre puntos, nunca dentro de una fila, y cada trozo
+      que sigue, en cada hoja, es «{Parámetro} · {Prueba} (continuación)» con la cabecera de la tabla repetida y
+      llenando hasta el LLENADO. La nota de la prueba y su gráfica van con el último trozo, tras la tabla entera.
       Las firmas siguen al pie de la hoja donde cae el cierre; eso lo hace ClosingAtBottom en el servidor.
     -->
     <script>
@@ -1404,59 +1411,49 @@
         }
 
         /*
-          Deja en el bloque las filas que caben en «espacio» y pasa las demás a un bloque de continuación, que
-          devuelve ya puesto detrás. Nada si no se puede partir, o si ni una fila cabe en una hoja empezada.
+          El trozo que sigue a un bloque: su sección entera —con la nota y la gráfica, que van al último trozo—,
+          sin filas y con el título de continuación en lugar del de la prueba. Sigue siendo partible.
         */
-        function partir(bloque, espacio, hojaNueva) {
-          var tabla = tablaDe(bloque);
-          var filas = tabla ? tabla.tBodies[0].rows : [];
-          if (filas.length < 2) {
-            return null;
-          }
-          var seccion = tabla.closest('[data-continuacion]');
+        function continuacionDe(bloque) {
+          var seccion = bloque.querySelector('[data-continuacion]').cloneNode(true);
+          var cabeza = seccion.querySelector('.cg-cabeza');
+          var titulo = document.createElement('h2');
+          titulo.textContent = seccion.getAttribute('data-continuacion');
+          cabeza.replaceChildren(titulo);
+          tablaDe(seccion).tBodies[0].replaceChildren();
           var continuacion = document.createElement('div');
           continuacion.className = 'cg-bloque';
           continuacion.setAttribute('data-continua', '');
-          var cabeza = document.createElement('div');
-          cabeza.className = 'cg-cabeza';
-          var titulo = document.createElement('h2');
-          titulo.textContent = seccion.getAttribute('data-continuacion');
-          cabeza.appendChild(titulo);
-          var nueva = tabla.cloneNode(false);
-          nueva.removeAttribute('data-partible');
-          nueva.appendChild(tabla.tHead.cloneNode(true));
-          var cuerpo = document.createElement('tbody');
-          nueva.appendChild(cuerpo);
-          var sec = document.createElement('section');
-          sec.className = 'cg-sec';
-          sec.appendChild(cabeza);
-          // Con la gráfica al lado, la tabla sigue con el mismo ancho: las columnas no saltan.
-          if (tabla.closest('.cg-lado')) {
-            var lado = document.createElement('div');
-            lado.className = 'cg-lado';
-            var izquierda = document.createElement('div');
-            izquierda.className = 'cg-sec';
-            izquierda.appendChild(nueva);
-            lado.appendChild(izquierda);
-            lado.appendChild(document.createElement('div'));
-            sec.appendChild(lado);
-          } else {
-            sec.appendChild(nueva);
+          continuacion.appendChild(seccion);
+          return continuacion;
+        }
+
+        /*
+          Deja en el bloque las filas que caben en «espacio», sin la nota ni la gráfica, y pasa las demás a un trozo
+          de continuación que devuelve ya puesto detrás; si las filas caben pero no con la nota y la gráfica, la
+          última pasa con ellas. Nada si no se puede partir, o si ni una fila cabe en una hoja empezada.
+        */
+        function partir(bloque, espacio, hojaNueva) {
+          var filas = tablaDe(bloque).tBodies[0].rows;
+          if (filas.length < 2) {
+            return null;
           }
-          continuacion.appendChild(sec);
+          var continuacion = continuacionDe(bloque);
+          var cuerpo = tablaDe(continuacion).tBodies[0];
           bloque.parentNode.insertBefore(continuacion, bloque.nextSibling);
+          bloque.classList.add('cg-sin-cola');
 
           while (filas.length > 1 && alto(bloque) > espacio) {
             cuerpo.insertBefore(filas[filas.length - 1], cuerpo.firstChild);
           }
+          if (!cuerpo.rows.length) {
+            cuerpo.appendChild(filas[filas.length - 1]);
+          }
           if (alto(bloque) > espacio && !hojaNueva) {
             while (cuerpo.rows.length) {
-              tabla.tBodies[0].appendChild(cuerpo.rows[0]);
+              tablaDe(bloque).tBodies[0].appendChild(cuerpo.rows[0]);
             }
-            continuacion.remove();
-            return null;
-          }
-          if (!cuerpo.rows.length) {
+            bloque.classList.remove('cg-sin-cola');
             continuacion.remove();
             return null;
           }
@@ -1475,6 +1472,8 @@
           if (total <= UTIL) {
             return;
           }
+          // Lo que cabe en una hoja vacía: el alto útil menos la banda.
+          var vacia = UTIL - continua;
           var usado = inicio;
           var primero = true;
           var i = 0;
@@ -1482,32 +1481,34 @@
             var bloque = cuerpo.children[i];
             var medida = alto(bloque);
             var hueco = primero ? 0 : GAP;
-            if (primero || usado + hueco + medida <= LIMITE) {
-              // Va aquí; y si se pasa del llenado y se puede partir, lo que sobra sigue en otra hoja.
-              if (usado + hueco + medida > LIMITE && tablaDe(bloque)) {
-                var resto = partir(bloque, LIMITE - usado - hueco, true);
-                if (resto) {
-                  resto.style.breakBefore = 'page';
-                  usado = continua;
-                  primero = true;
-                  i++;
-                  continue;
-                }
-              }
+            // Se parte la prueba que no cabe ni en una hoja vacía, y cada trozo suyo, que llena hasta el LLENADO.
+            var partible = tablaDe(bloque) && (medida > vacia || bloque.hasAttribute('data-continua'));
+            if (usado + hueco + medida <= LIMITE) {
               usado += hueco + medida;
               primero = false;
               i++;
-            } else if (tablaDe(bloque) && continua + medida > LIMITE) {
-              // No cabría ni solo en una hoja: empieza aquí y sigue en la siguiente.
-              var siguiente = partir(bloque, LIMITE - usado - hueco, false);
-              if (siguiente) {
-                siguiente.style.breakBefore = 'page';
+            } else if (partible) {
+              var resto = partir(bloque, LIMITE - usado - hueco, primero);
+              if (resto) {
+                resto.style.breakBefore = 'page';
+                usado = continua;
+                primero = true;
+                i++;
+              } else if (primero) {
+                // Una sola fila que no cabe: se queda, que en otra hoja tampoco cabría.
+                usado += medida;
+                primero = false;
                 i++;
               } else {
                 bloque.style.breakBefore = 'page';
+                usado = continua;
+                primero = true;
               }
-              usado = continua;
-              primero = true;
+            } else if (primero) {
+              // Cabe en una hoja vacía, aunque pase del llenado: va entera.
+              usado += medida;
+              primero = false;
+              i++;
             } else {
               bloque.style.breakBefore = 'page';
               usado = continua;

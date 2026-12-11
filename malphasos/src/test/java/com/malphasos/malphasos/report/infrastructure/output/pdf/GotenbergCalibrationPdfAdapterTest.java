@@ -146,7 +146,8 @@ class GotenbergCalibrationPdfAdapterTest {
     }
 
     @Test
-    @DisplayName("doce puntos de treinta lecturas se parten entre puntos, con la cabecera repetida y la gráfica arriba")
+    @DisplayName("doce puntos de treinta lecturas no caben ni en una hoja vacía: se parten entre puntos, con la cabecera"
+            + " repetida, y la nota y la gráfica van con el último trozo")
     void repetibilidadLarga() {
         byte[] pdf = pdf(UnaCalibracion.repetibilidad(12, 30));
         List<String> paginas = paginas(pdf);
@@ -156,9 +157,10 @@ class GotenbergCalibrationPdfAdapterTest {
         assertThat(donde(paginas, "1 · Temperatura")).containsExactly(2);
         assertThat(donde(paginas, "Temperatura · Repetibilidad (continuación)")).containsExactly(3);
         assertThat(donde(paginas, "Lecturas del equipo, de la 1 a la 30")).containsExactly(2, 3);
-        // La gráfica y la nota se quedan con el primer trozo.
-        assertThat(donde(paginas, "banda gris: ±EMP del punto")).containsExactly(2);
-        assertThat(donde(paginas, "12 de 12 conformes")).containsExactly(2);
+        // La nota y la gráfica van con el último trozo, después de la tabla entera (decidido el 2026-12-11).
+        assertThat(donde(paginas, "banda gris: ±EMP del punto")).containsExactly(3);
+        assertThat(donde(paginas, "12 de 12 conformes")).containsExactly(3);
+        assertThat(paginas.get(2).indexOf("12de12conformes")).isGreaterThan(paginas.get(2).indexOf("31,10+0,10"));
 
         // Cada punto, entero en una sola hoja —su media lo dice—, y en orden: los primeros arriba, el resto después.
         List<Integer> hojaDeCadaPunto = new ArrayList<>();

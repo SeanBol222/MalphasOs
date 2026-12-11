@@ -16,6 +16,7 @@ import java.util.Locale;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.pdfbox.text.TextPosition;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,7 +33,8 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
  * Gotenberg de verdad: un parámetro de un solo punto, tres parámetros, una exactitud de veinte puntos que cabe
  * entera, tablas que no caben en una hoja ni en dos, y textos largos del cliente y de las observaciones. Las reglas
  * son las del informe técnico: una parte que cabe no se parte, cada punto entero en una sola hoja, y las firmas al
- * pie de la última hoja junto al resumen del servicio, nunca solas.
+ * pie de la última hoja junto al resumen del servicio, nunca solas. Y las de partir una prueba, del 2026-12-11: solo
+ * la que no cabe ni en una hoja vacía, con «(continuación)» en cada hoja que sigue y la nota y la gráfica al final.
  */
 @Testcontainers
 class GotenbergCalibrationPaginationTest {
@@ -209,6 +211,31 @@ class GotenbergCalibrationPaginationTest {
             assertThat(paginas.get(pagina - 1)).as("la hoja %d", pagina).contains("PuntoNominalLecturaEUEMPConforme");
         }
         assertThat(donde(paginas, "Resumen y cierre")).containsExactly(paginas.size());
+        // La nota y la gráfica, solo con el último trozo y después de su última fila.
+        assertThat(donde(paginas, "120 de 120 conformes")).containsExactly(ultimaDelParametro);
+        assertThat(donde(paginas, "banda gris: ±EMP del punto")).containsExactly(ultimaDelParametro);
+        String ultima = paginas.get(ultimaDelParametro - 1);
+        assertThat(ultima.indexOf("120de120conformes")).isGreaterThan(ultima.indexOf(fila(119)));
+        firmasAlPie(pdf, paginas);
+    }
+
+    @Test
+    @DisplayName("una prueba que no cabe tras la anterior pero sí en una hoja vacía pasa entera a la siguiente, sin"
+            + " partirse")
+    void cabeEnUnaHojaVacia() {
+        // Diez puntos de treinta lecturas pasan del llenado aun solos en su hoja, pero caben en ella.
+        byte[] pdf = pdf(UnaCalibracion.exactitudYRepetibilidad(5, 10, 30));
+        List<String> paginas = paginas(pdf);
+
+        assertThat(paginas).hasSize(4);
+        assertThat(donde(paginas, "1 · Temperatura")).containsExactly(2);
+        assertThat(donde(paginas, "5 puntos · una lectura por punto")).containsExactly(2);
+        assertThat(donde(paginas, "Lecturas del equipo, de la 1 a la 30")).containsExactly(3);
+        assertThat(hojaDeCadaPunto(paginas, 10, GotenbergCalibrationPaginationTest::filaDeRepetibilidad))
+                .containsOnly(3);
+        assertThat(donde(paginas, "10 de 10 conformes")).containsExactly(3);
+        assertThat(donde(paginas, "(continuación)")).isEmpty();
+        assertThat(donde(paginas, "Resumen y cierre")).containsExactly(4);
         firmasAlPie(pdf, paginas);
     }
 
@@ -225,13 +252,11 @@ class GotenbergCalibrationPaginationTest {
         for (int pagina = 3; pagina <= ultimaDelParametro; pagina++) {
             assertThat(paginas.get(pagina - 1)).as("la hoja %d", pagina).contains("Lecturasdelequipo,dela1ala30");
         }
+        assertThat(donde(paginas, "30 de 30 conformes")).containsExactly(ultimaDelParametro);
         firmasAlPie(pdf, paginas);
     }
 
     @Test
-    @org.junit.jupiter.api.Disabled("Defecto abierto (2026-12-11): partir() de informe-calibracion.html quita"
-            + " data-partible a la tabla de continuación, de modo que una prueba de más de dos hojas no se vuelve a"
-            + " partir: de la tercera hoja en adelante Chromium la corta solo, sin «(continuación)» y sin el llenado")
     @DisplayName("una prueba de más de dos hojas dice «(continuación)» en cada hoja que sigue")
     void continuacionEnCadaHoja() {
         List<String> exactitud = paginas(pdf(UnaCalibracion.exactitud(1, 120)));
@@ -247,6 +272,67 @@ class GotenbergCalibrationPaginationTest {
             assertThat(repetibilidad.get(pagina - 1)).as("la hoja %d", pagina)
                     .containsIgnoringCase("Temperatura·Repetibilidad(continuación)");
         }
+    }
+
+    /** Dónde acaba el texto de una página, en píxeles desde arriba, sin contar el pie: lo que la hoja se llenó. */
+    private static double fondoDelTexto(byte[] pdf, int pagina) {
+        double pie = 11 * 96 - 30;
+        double[] fondo = {0};
+        try (PDDocument documento = Loader.loadPDF(pdf)) {
+            PDFTextStripper texto = new PDFTextStripper() {
+                @Override
+                protected void writeString(String linea, List<TextPosition> letras) {
+                    for (TextPosition letra : letras) {
+                        double y = letra.getYDirAdj() * 96 / 72;
+                        if (y < pie) {
+                            fondo[0] = Math.max(fondo[0], y);
+                        }
+                    }
+                }
+            };
+            texto.setStartPage(pagina);
+            texto.setEndPage(pagina);
+            texto.getText(documento);
+
+            return fondo[0];
+        } catch (IOException ilegible) {
+            throw new UncheckedIOException(ilegible);
+        }
+    }
+
+    @Test
+    @DisplayName("cada trozo de una prueba partida llena su hoja como mucho hasta el 75 % del alto útil, también el"
+            + " último, con la nota y la gráfica")
+    void cadaTrozoRespetaElLlenado() {
+        double limite = 1020 * 0.75;
+        byte[] repetibilidad = pdf(UnaCalibracion.repetibilidad(30, 30));
+        List<String> paginas = paginas(repetibilidad);
+        int ultima = hojaDeCadaPunto(paginas, 30, GotenbergCalibrationPaginationTest::filaDeRepetibilidad).get(29);
+        for (int pagina = 2; pagina <= ultima; pagina++) {
+            assertThat(fondoDelTexto(repetibilidad, pagina)).as("la hoja %d", pagina).isLessThanOrEqualTo(limite);
+        }
+
+        byte[] exactitud = pdf(UnaCalibracion.exactitud(1, 120));
+        paginas = paginas(exactitud);
+        ultima = hojaDeCadaPunto(paginas, 120, GotenbergCalibrationPaginationTest::fila).get(119);
+        for (int pagina = 2; pagina <= ultima; pagina++) {
+            assertThat(fondoDelTexto(exactitud, pagina)).as("la hoja %d", pagina).isLessThanOrEqualTo(limite);
+        }
+    }
+
+    @Test
+    @DisplayName("cuando las últimas filas caben pero no con la nota y la gráfica, la última fila pasa con ellas: la nota"
+            + " nunca va sola tras la cabecera")
+    void laNotaNoVaSola() {
+        // Medidos en Gotenberg el 2026-12-11: el último trozo de estas dos cabe sin su nota y su gráfica, no con ellas.
+        List<String> repetibilidad = paginas(pdf(UnaCalibracion.repetibilidad(18, 30)));
+        int ultima = hojaDeCadaPunto(repetibilidad, 18, GotenbergCalibrationPaginationTest::filaDeRepetibilidad).get(17);
+        assertThat(donde(repetibilidad, "18 de 18 conformes")).containsExactly(ultima);
+        assertThat(donde(repetibilidad, "banda gris: ±EMP del punto")).containsExactly(ultima);
+
+        List<String> exactitud = paginas(pdf(UnaCalibracion.exactitud(1, 48)));
+        ultima = hojaDeCadaPunto(exactitud, 48, GotenbergCalibrationPaginationTest::fila).get(47);
+        assertThat(donde(exactitud, "48 de 48 conformes")).containsExactly(ultima);
     }
 
     @Test

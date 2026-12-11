@@ -240,18 +240,38 @@ public final class UnaCalibracion {
      * no cabe en una hoja y hay que partir entre puntos.
      */
     public static UnaCalibracion repetibilidad(int cuantos, int lecturas) {
+        return exactitudYRepetibilidad(0, cuantos, lecturas);
+    }
+
+    /**
+     * Una temperatura con nominal con una exactitud de tantos puntos —ninguna con cero— y detrás una repetibilidad
+     * de tantos puntos de tantas lecturas: lo que pone una prueba larga en una hoja ya empezada.
+     */
+    public static UnaCalibracion exactitudYRepetibilidad(int exactos, int cuantos, int lecturas) {
         UUID temperatura = uuid("0000b0b0", 9);
         List<Point> puntos = new ArrayList<>();
         for (int i = 0; i < cuantos; i++) {
             puntos.add(new Point(uuid("0000a0a0", 101 + i), i + 1, d(String.valueOf(20 + i)), null, d("1"), false));
         }
+        List<Point> exactitud = new ArrayList<>();
+        for (int i = 0; i < exactos; i++) {
+            exactitud.add(new Point(uuid("0000a0a0", 301 + i), i + 1, d(String.valueOf(20 + i)), null, d("1"),
+                    false));
+        }
+        List<Test> pruebas = new ArrayList<>();
+        if (exactos > 0) {
+            pruebas.add(new Test(uuid("0000c0c0", 8), Test.EXACTITUD, 1, null, exactitud));
+        }
+        pruebas.add(new Test(uuid("0000c0c0", 9), Test.REPETIBILIDAD, lecturas, null, puntos));
         CalibrationSnapshot plantilla = new CalibrationSnapshot("Método comparativo.",
-                List.of(new Parameter(temperatura, "Temperatura", GRADOS, "°C", false, List.of(
-                        new Test(uuid("0000c0c0", 9), Test.REPETIBILIDAD, lecturas, null, puntos)))),
+                List.of(new Parameter(temperatura, "Temperatura", GRADOS, "°C", false, pruebas)),
                 CalibrationSnapshot.ACEPTACION_SIMPLE, CalibrationSnapshot.GUM_1);
         CalibrationStandardCopy patron = patron(uuid("0000d0d0", 9), GRADOS, "Termómetro patrón", "KTJ", "T-1",
                 "77", null, "CC 1", LocalDate.of(2026, 1, 1), LocalDate.of(2027, 1, 1), "Laboratorio de Ejemplo", "0.3");
         List<PointRecord> registros = new ArrayList<>();
+        for (Point punto : exactitud) {
+            registros.add(lectura(punto, null, punto.valor().add(d("0.2")).toPlainString()));
+        }
         for (Point punto : puntos) {
             String[] valores = new String[lecturas];
             for (int j = 0; j < lecturas; j++) {
