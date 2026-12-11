@@ -318,7 +318,6 @@
                             <th class="py-0.5 pr-1 text-right">
                               EMP ± ({{ simboloDe(parametro.controls.idUnidad.value) }}) *
                             </th>
-                            <th class="py-0.5 pr-1">Interpolado</th>
                             <th class="py-0.5"><span class="sr-only">Quitar</span></th>
                           </tr>
                         </thead>
@@ -355,13 +354,6 @@
                                   aria-required="true"
                                   [attr.aria-label]="'EMP del punto ' + (k + 1)"
                                   [attr.aria-invalid]="marcado(punto.controls.emp.value)"
-                                />
-                              </td>
-                              <td class="py-0.5 pr-1">
-                                <input
-                                  type="checkbox"
-                                  formControlName="empInterpolado"
-                                  [attr.aria-label]="'EMP interpolado del punto ' + (k + 1)"
                                 />
                               </td>
                               <td class="py-0.5">

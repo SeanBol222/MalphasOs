@@ -100,12 +100,30 @@ describe('Plantilla de calibracion de un tipo', () => {
       // El primero va desplegado: sus puntos se pueden editar; el segundo, plegado, solo se resume.
       expect(campo('Valor nominal del punto 2', parametro(0)).value).toBe('20');
       expect(campo('EMP del punto 3', parametro(0)).value).toBe('0,75');
-      expect(campo('EMP interpolado del punto 3', parametro(0)).checked).toBe(true);
-      expect(campo('EMP interpolado del punto 1', parametro(0)).checked).toBe(false);
       expect(campo('Lecturas por punto', parametro(0)).value).toBe('10');
       expect(parametro(1).querySelector('[data-resumen]')!.textContent).toContain(
         'Posiciones · 2 posiciones · carga 60 kg · EMP ±1 kg',
       );
+    });
+
+    it('no hay columna «Interpolado»: el valor cargado no se muestra y viaja sin cambios', async () => {
+      await abrirLaPlantilla(fixture, http);
+
+      expect(parametro(0).textContent).not.toContain('Interpolado');
+      expect(parametro(0).querySelector('[formcontrolname="empInterpolado"]')).toBeNull();
+
+      await pulsar(guardar());
+
+      const peticion = http.expectOne({ method: 'PATCH', url: URL_PLANTILLA });
+      const puntos = peticion.request.body.parametros[0].pruebas[0].puntos;
+
+      expect(puntos.map((p: { empInterpolado: boolean }) => p.empInterpolado)).toEqual([
+        false,
+        false,
+        true,
+      ]);
+      peticion.flush(PLANTILLA);
+      await atenderRecargas();
     });
 
     it('los puntos de cada prueba llevan el nombre que el informe les da', async () => {
