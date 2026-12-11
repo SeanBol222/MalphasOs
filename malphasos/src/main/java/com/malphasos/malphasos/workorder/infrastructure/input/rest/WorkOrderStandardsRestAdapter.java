@@ -2,7 +2,7 @@ package com.malphasos.malphasos.workorder.infrastructure.input.rest;
 
 import com.malphasos.malphasos.client.infrastructure.input.security.ReadScopeResolver;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
-import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer;
+import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer.CatalogOffer;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderStandardsServicePort;
 import com.malphasos.malphasos.workorder.application.services.workOrderStandards.commands.AssignWorkOrderStandardsCommand;
 import com.malphasos.malphasos.workorder.domain.workOrderStandards.WorkOrderStandards;
@@ -48,7 +48,7 @@ public class WorkOrderStandardsRestAdapter {
     public List<WorkOrderStandardsResponse> standardsOf(@PathVariable UUID id, Authentication autenticacion) {
         return workOrderStandardsServicePort.standardsWithAdmittedOf(id, readScopeResolver.scopeFor(autenticacion))
                 .stream()
-                .map(oferta -> responder(oferta.patrones(), oferta))
+                .map(oferta -> responder(oferta.patrones(), oferta.catalogo()))
                 .toList();
     }
 
@@ -66,15 +66,15 @@ public class WorkOrderStandardsRestAdapter {
                 new AssignWorkOrderStandardsCommand(id, idTipoEquipo, request.patrones()));
 
         // Quien escribe ve lo que sigue: sin restriccion, que asignar exige work-order.write. Los patrones son los
-        // que la asignacion devolvio; lo admitido y los parametros, los de la orden y el tipo.
+        // que la asignacion devolvio; lo admitido y los parametros, lo que el catalogo ofrece en la orden y el tipo.
         return responder(asignados,
                 workOrderStandardsServicePort.offerFor(id, idTipoEquipo, ReadScope.unrestricted()));
     }
 
-    private static WorkOrderStandardsResponse responder(WorkOrderStandards patrones, WorkOrderStandardsOffer oferta) {
+    private static WorkOrderStandardsResponse responder(WorkOrderStandards patrones, CatalogOffer catalogo) {
         return new WorkOrderStandardsResponse(patrones.getIdTipoEquipo(), ordenados(patrones.getPatrones()),
-                ordenados(oferta.admitidos()),
-                oferta.parametros().stream()
+                ordenados(catalogo.admitidos()),
+                catalogo.parametros().stream()
                         .map(parametro -> new WorkOrderStandardsResponse.Parametro(parametro.idParametro(),
                                 parametro.nombre(), parametro.idUnidad(), parametro.unidad(),
                                 ordenados(parametro.admitidos())))

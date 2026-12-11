@@ -16,6 +16,7 @@ import com.malphasos.malphasos.client.infrastructure.input.security.ReadScopeRes
 import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardNotFoundException;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
 import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer;
+import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer.CatalogOffer;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderStandardsServicePort;
 import com.malphasos.malphasos.workorder.application.services.workOrderStandards.commands.AssignWorkOrderStandardsCommand;
 import com.malphasos.malphasos.workorder.domain.workOrderStandards.WorkOrderStandards;
@@ -59,8 +60,8 @@ class WorkOrderStandardsRestAdapterTest {
         when(readScopeResolver.scopeFor(any())).thenReturn(ReadScope.unrestricted());
         when(workOrderStandardsServicePort.standardsWithAdmittedOf(orden, ReadScope.unrestricted()))
                 .thenReturn(List.of(new WorkOrderStandardsOffer(
-                        WorkOrderStandards.rehydrate(orden, tipo, List.of(simulador)), Set.of(simulador, deCalibracion),
-                        List.of())));
+                        WorkOrderStandards.rehydrate(orden, tipo, List.of(simulador)),
+                        new CatalogOffer(Set.of(simulador, deCalibracion), List.of()))));
 
         mockMvc.perform(get("/v1/api/work-orders/" + orden + "/reference-standards"))
                 .andExpect(status().isOk())
@@ -80,7 +81,7 @@ class WorkOrderStandardsRestAdapterTest {
         when(readScopeResolver.scopeFor(any())).thenReturn(alcance);
         when(workOrderStandardsServicePort.standardsWithAdmittedOf(orden, alcance))
                 .thenReturn(List.of(new WorkOrderStandardsOffer(WorkOrderStandards.empty(orden, tipo),
-                        Set.of(mayor, menor), List.of())));
+                        new CatalogOffer(Set.of(mayor, menor), List.of()))));
 
         mockMvc.perform(get("/v1/api/work-orders/" + orden + "/reference-standards"))
                 .andExpect(status().isOk())
@@ -98,8 +99,7 @@ class WorkOrderStandardsRestAdapterTest {
         when(workOrderStandardsServicePort.assign(any()))
                 .thenReturn(WorkOrderStandards.rehydrate(orden, tipo, List.of(simulador)));
         when(workOrderStandardsServicePort.offerFor(eq(orden), eq(tipo), any()))
-                .thenReturn(new WorkOrderStandardsOffer(WorkOrderStandards.empty(orden, tipo),
-                        Set.of(simulador, deCalibracion), List.of()));
+                .thenReturn(new CatalogOffer(Set.of(simulador, deCalibracion), List.of()));
 
         mockMvc.perform(patch(ruta()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"patrones\": [\"" + simulador + "\"]}"))
@@ -135,7 +135,7 @@ class WorkOrderStandardsRestAdapterTest {
         when(readScopeResolver.scopeFor(any())).thenReturn(ReadScope.unrestricted());
         when(workOrderStandardsServicePort.standardsWithAdmittedOf(orden, ReadScope.unrestricted()))
                 .thenReturn(List.of(new WorkOrderStandardsOffer(WorkOrderStandards.empty(orden, tipo),
-                        Set.of(menor, mayor), dosParametros(presion, flujo, mmHg, menor, mayor))));
+                        new CatalogOffer(Set.of(menor, mayor), dosParametros(presion, flujo, mmHg, menor, mayor)))));
 
         // El orden de los parametros es el de la plantilla, no el de sus identificadores.
         mockMvc.perform(get("/v1/api/work-orders/" + orden + "/reference-standards"))
@@ -160,8 +160,7 @@ class WorkOrderStandardsRestAdapterTest {
         when(workOrderStandardsServicePort.assign(any()))
                 .thenReturn(WorkOrderStandards.rehydrate(orden, tipo, List.of(simulador)));
         when(workOrderStandardsServicePort.offerFor(eq(orden), eq(tipo), any()))
-                .thenReturn(new WorkOrderStandardsOffer(WorkOrderStandards.empty(orden, tipo),
-                        Set.of(simulador, deCalibracion),
+                .thenReturn(new CatalogOffer(Set.of(simulador, deCalibracion),
                         dosParametros(presion, flujo, mmHg, simulador, deCalibracion)));
 
         mockMvc.perform(patch(ruta()).contentType(MediaType.APPLICATION_JSON)
@@ -192,9 +191,9 @@ class WorkOrderStandardsRestAdapterTest {
         when(readScopeResolver.scopeFor(any())).thenReturn(deOtroCliente);
         // Sin restriccion la orden si existiria y traeria sus parametros: lo que da el 404 es el alcance.
         when(workOrderStandardsServicePort.standardsWithAdmittedOf(orden, ReadScope.unrestricted()))
-                .thenReturn(List.of(new WorkOrderStandardsOffer(WorkOrderStandards.empty(orden, tipo), Set.of(),
-                        List.of(new WorkOrderStandardsOffer.ParameterOffer(UUID.randomUUID(), "Presion",
-                                UUID.randomUUID(), "mmHg", Set.of())))));
+                .thenReturn(List.of(new WorkOrderStandardsOffer(WorkOrderStandards.empty(orden, tipo),
+                        new CatalogOffer(Set.of(), List.of(new WorkOrderStandardsOffer.ParameterOffer(UUID.randomUUID(),
+                                "Presion", UUID.randomUUID(), "mmHg", Set.of()))))));
         when(workOrderStandardsServicePort.standardsWithAdmittedOf(orden, deOtroCliente))
                 .thenThrow(new com.malphasos.malphasos.workorder.domain.exception.WorkOrderNotFoundException(orden));
 

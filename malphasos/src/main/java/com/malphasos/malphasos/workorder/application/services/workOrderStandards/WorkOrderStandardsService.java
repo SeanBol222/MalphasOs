@@ -6,6 +6,7 @@ import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStand
 import com.malphasos.malphasos.shared.application.model.ReadScope;
 import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPort;
 import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer;
+import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer.CatalogOffer;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderServicePort;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderStandardsServicePort;
 import com.malphasos.malphasos.workorder.application.ports.output.WorkOrderReportsPort;
@@ -63,15 +64,10 @@ public class WorkOrderStandardsService implements WorkOrderStandardsServicePort 
     public List<WorkOrderStandardsOffer> standardsWithAdmittedOf(UUID idOrdenTrabajo, ReadScope alcance) {
         WorkOrder orden = workOrderServicePort.findById(idOrdenTrabajo, alcance);
 
-        return porTipo(orden).stream().map(patrones -> ofrecer(patrones, orden.getTipoServicio())).toList();
-    }
-
-    /** Lo que la orden lleva para un tipo, con lo que el catálogo ofrece para él en una orden de ese servicio. */
-    private WorkOrderStandardsOffer ofrecer(WorkOrderStandards patrones, ServiceType tipoServicio) {
-        WorkOrderStandardsOffer.CatalogOffer oferta =
-                workOrderStandardsCatalog.offer(patrones.getIdTipoEquipo(), tipoServicio);
-
-        return new WorkOrderStandardsOffer(patrones, oferta.admitidos(), oferta.parametros());
+        return porTipo(orden).stream()
+                .map(patrones -> new WorkOrderStandardsOffer(patrones,
+                        workOrderStandardsCatalog.offer(patrones.getIdTipoEquipo(), orden.getTipoServicio())))
+                .toList();
     }
 
     /** Los de cada tipo con equipos en la orden, por identificador de tipo; vacíos si no lleva ninguno. */
@@ -88,10 +84,10 @@ public class WorkOrderStandardsService implements WorkOrderStandardsServicePort 
 
     @Override
     @Transactional(readOnly = true)
-    public WorkOrderStandardsOffer offerFor(UUID idOrdenTrabajo, UUID idTipoEquipo, ReadScope alcance) {
+    public CatalogOffer offerFor(UUID idOrdenTrabajo, UUID idTipoEquipo, ReadScope alcance) {
         WorkOrder orden = workOrderServicePort.findById(idOrdenTrabajo, alcance);
 
-        return ofrecer(workOrderStandardsPersistencePort.find(orden.getId(), idTipoEquipo), orden.getTipoServicio());
+        return workOrderStandardsCatalog.offer(idTipoEquipo, orden.getTipoServicio());
     }
 
     @Override

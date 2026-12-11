@@ -9,27 +9,26 @@ import java.util.UUID;
  * Los patrones de un tipo de equipo en una orden, con los que se pueden elegir: lo que la pantalla necesita para
  * pintar la lista y las casillas con una sola consulta (lote 2 de calibración, 2026-12-10).
  *
+ * <p>Son dos partes que se leen de sitios distintos —lo que la orden lleva, de la orden; lo que se ofrece, del
+ * catálogo— y por eso van separadas (2026-12-11): la respuesta de una asignación ya tiene la primera y solo pide la
+ * segunda.
+ *
  * @param patrones los que la orden lleva para el tipo
- * @param admitidos los que el catálogo admite para ese tipo en esta orden —los de sus verificaciones y, en una de
- *     calibración, los de los parámetros de su plantilla—; entre ellos se elige
- * @param parametros los parámetros de la plantilla del tipo, en su orden, con los patrones que admite cada uno, si el
- *     tipo se calibra en esta orden —una de calibración y la plantilla declarada—; vacía en otro caso (2026-12-11).
- *     Es una lectura: los patrones se siguen eligiendo por tipo
+ * @param catalogo lo que el catálogo ofrece para ese tipo en esta orden: entre qué patrones se elige y, si el tipo se
+ *     calibra en ella, sus parámetros
  */
-public record WorkOrderStandardsOffer(WorkOrderStandards patrones, Set<UUID> admitidos, List<ParameterOffer> parametros) {
-
-    public WorkOrderStandardsOffer {
-        admitidos = Set.copyOf(admitidos);
-        parametros = List.copyOf(parametros);
-    }
+public record WorkOrderStandardsOffer(WorkOrderStandards patrones, CatalogOffer catalogo) {
 
     /**
      * Lo que el catálogo ofrece para un tipo en una orden de un servicio: entre qué patrones se elige y, si el tipo se
      * calibra en ella, sus parámetros con lo que admite cada uno. Sale de leer una sola vez el tipo, su plantilla y los
      * patrones de sus parámetros (2026-12-11).
      *
-     * @param admitidos los que el catálogo admite para el tipo en esa orden
-     * @param parametros los de la plantilla, en su orden, si el tipo se calibra en esa orden; vacía en otro caso
+     * @param admitidos los que el catálogo admite para el tipo en esa orden —los de sus verificaciones y, en una de
+     *     calibración, los de los parámetros de su plantilla—; entre ellos se elige
+     * @param parametros los parámetros de la plantilla del tipo, en su orden, con los patrones que admite cada uno, si
+     *     el tipo se calibra en esa orden —una de calibración y la plantilla declarada—; vacía en otro caso. Es una
+     *     lectura: los patrones se siguen eligiendo por tipo
      */
     public record CatalogOffer(Set<UUID> admitidos, List<ParameterOffer> parametros) {
 

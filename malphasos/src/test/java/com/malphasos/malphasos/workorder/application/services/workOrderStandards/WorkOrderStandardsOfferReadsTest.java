@@ -23,6 +23,7 @@ import com.malphasos.malphasos.equipment.domain.verificationStandards.Verificati
 import com.malphasos.malphasos.shared.application.model.ReadScope;
 import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPort;
 import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer;
+import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer.CatalogOffer;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderServicePort;
 import com.malphasos.malphasos.workorder.application.ports.output.WorkOrderReportsPort;
 import com.malphasos.malphasos.workorder.application.ports.output.WorkOrderStandardsPersistencePort;
@@ -126,8 +127,8 @@ class WorkOrderStandardsOfferReadsTest {
 
         // Lo que sale es lo de siempre: lo admitido de los dos lados y los parametros de cada tipo.
         assertThat(ofertas)
-                .extracting(oferta -> oferta.patrones().getIdTipoEquipo(), WorkOrderStandardsOffer::admitidos,
-                        oferta -> oferta.parametros().stream()
+                .extracting(oferta -> oferta.patrones().getIdTipoEquipo(), oferta -> oferta.catalogo().admitidos(),
+                        oferta -> oferta.catalogo().parametros().stream()
                                 .map(parametro -> parametro.nombre() + " " + parametro.unidad() + " "
                                         + parametro.admitidos())
                                 .toList())
@@ -152,8 +153,8 @@ class WorkOrderStandardsOfferReadsTest {
         unaOrdenConDosTiposQueSeCalibran(ServiceType.PREVENTIVO);
 
         assertThat(service.standardsWithAdmittedOf(ORDEN, ReadScope.unrestricted()))
-                .extracting(oferta -> oferta.patrones().getIdTipoEquipo(), WorkOrderStandardsOffer::admitidos,
-                        WorkOrderStandardsOffer::parametros)
+                .extracting(oferta -> oferta.patrones().getIdTipoEquipo(), oferta -> oferta.catalogo().admitidos(),
+                        oferta -> oferta.catalogo().parametros())
                 .containsExactlyInAnyOrder(
                         tuple(MONITOR, Set.of(deVerificacion), List.of()),
                         tuple(BALANZA, Set.of(), List.of()));
@@ -161,5 +162,22 @@ class WorkOrderStandardsOfferReadsTest {
         verify(calibracion, never()).standardsOfTemplate(any());
         verify(calibracion, never()).standardsOf(any());
         verify(metrologia, never()).findUnitById(any());
+    }
+
+    @Test
+    @DisplayName("lo que acompana a una asignacion lee la plantilla y los patrones de los parametros una vez, y no relee"
+            + " lo que la orden lleva")
+    void laRespuestaDeUnaAsignacion() {
+        unaOrdenConDosTiposQueSeCalibran(ServiceType.CALIBRACION);
+
+        CatalogOffer oferta = service.offerFor(ORDEN, MONITOR, ReadScope.unrestricted());
+
+        assertThat(oferta.admitidos()).containsExactlyInAnyOrder(deVerificacion, simulador);
+        assertThat(oferta.parametros()).extracting(parametro -> parametro.idParametro()).containsExactly(presion.id());
+        verify(plantillas, times(1)).templateOf(MONITOR);
+        verify(calibracion, times(1)).standardsOfTemplate(any());
+        verify(calibracion, never()).standardsOf(any());
+        verify(guardados, never()).find(any(), any());
+        verify(guardados, never()).findByWorkOrder(any());
     }
 }

@@ -24,6 +24,7 @@ import com.malphasos.malphasos.report.domain.serviceReport.calibration.Calibrati
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.ParameterRecord;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
 import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer;
+import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer.CatalogOffer;
 import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer.ParameterOffer;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderServicePort;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderStandardsServicePort;
@@ -389,14 +390,14 @@ class WorkOrderStandardsIntegrationTest {
         List<WorkOrderStandardsOffer> ofertas = patronesDeLaOrden.standardsWithAdmittedOf(orden, ReadScope.unrestricted());
 
         assertThat(ofertas).filteredOn(oferta -> oferta.patrones().getIdTipoEquipo().equals(monitor)).singleElement()
-                .satisfies(oferta -> assertThat(oferta.parametros())
+                .satisfies(oferta -> assertThat(oferta.catalogo().parametros())
                         .extracting(ParameterOffer::idParametro, ParameterOffer::nombre, ParameterOffer::unidad,
                                 ParameterOffer::admitidos)
                         .containsExactly(
                                 tuple(parametros.get(0).id(), "Presion no invasiva", "mmHg", Set.of(simulador, manometro)),
                                 tuple(parametros.get(1).id(), "Frecuencia cardiaca", "lpm", Set.of())));
         assertThat(ofertas).filteredOn(oferta -> oferta.patrones().getIdTipoEquipo().equals(balanza)).singleElement()
-                .satisfies(oferta -> assertThat(oferta.parametros()).isEmpty());
+                .satisfies(oferta -> assertThat(oferta.catalogo().parametros()).isEmpty());
         // La misma lectura para un solo tipo, la que responde el PATCH.
         assertThat(patronesDeLaOrden.offerFor(orden, monitor, ReadScope.unrestricted()).parametros())
                 .extracting(ParameterOffer::idParametro)
@@ -417,7 +418,7 @@ class WorkOrderStandardsIntegrationTest {
 
         assertThat(patronesDeLaOrden.standardsWithAdmittedOf(orden, ReadScope.ofClients(Set.of(clienteDeLaOrden()))))
                 .singleElement()
-                .satisfies(oferta -> assertThat(oferta.parametros()).hasSize(2));
+                .satisfies(oferta -> assertThat(oferta.catalogo().parametros()).hasSize(2));
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> patronesDeLaOrden.standardsWithAdmittedOf(
                         orden, ReadScope.ofClients(Set.of(UUID.randomUUID()))))
                 .isInstanceOf(com.malphasos.malphasos.workorder.domain.exception.WorkOrderNotFoundException.class);
@@ -432,10 +433,10 @@ class WorkOrderStandardsIntegrationTest {
 
         WorkOrderStandards asignados =
                 patronesDeLaOrden.assign(new AssignWorkOrderStandardsCommand(orden, monitor, List.of()));
-        WorkOrderStandardsOffer oferta = patronesDeLaOrden.offerFor(orden, monitor, ReadScope.unrestricted());
+        CatalogOffer oferta = patronesDeLaOrden.offerFor(orden, monitor, ReadScope.unrestricted());
 
         assertThat(asignados.getPatrones()).isEmpty();
-        assertThat(oferta.patrones().getPatrones()).isEmpty();
+        assertThat(patronesEnLaOrden(monitor)).isEmpty();
         assertThat(oferta.parametros())
                 .extracting(ParameterOffer::idParametro, ParameterOffer::admitidos)
                 .containsExactly(tuple(parametros.get(0).id(), Set.of(simulador, manometro)),

@@ -276,7 +276,7 @@ class WorkOrderStandardsServiceTest {
 
         assertThat(service.standardsWithAdmittedOf(ORDEN, alcance))
                 .extracting(oferta -> oferta.patrones().getIdTipoEquipo(), oferta -> oferta.patrones().getPatrones(),
-                        oferta -> oferta.admitidos())
+                        oferta -> oferta.catalogo().admitidos())
                 .containsExactlyInAnyOrder(
                         org.assertj.core.groups.Tuple.tuple(TIPO, Set.of(puesto), Set.of(puesto, soloDeCalibracion)),
                         org.assertj.core.groups.Tuple.tuple(otroTipo, Set.of(), Set.of()));
@@ -300,23 +300,22 @@ class WorkOrderStandardsServiceTest {
 
     @Test
     @DisplayName("offerFor pregunta al catalogo lo admitido y los parametros con el tipo de servicio de la orden y con el"
-            + " alcance pedido, y lleva lo que la orden tiene guardado para el tipo")
+            + " alcance pedido, sin releer lo que la orden lleva: quien lo pide acaba de asignarlo")
     void ofertaDeLaOrden() {
         UUID patron = UUID.randomUUID();
         ReadScope alcance = ReadScope.unrestricted();
         WorkOrderStandardsOffer.ParameterOffer presion = new WorkOrderStandardsOffer.ParameterOffer(
                 UUID.randomUUID(), "Presion", UUID.randomUUID(), "mmHg", Set.of(patron));
         when(workOrderServicePort.findById(ORDEN, alcance)).thenReturn(unaOrdenDe(ServiceType.CALIBRACION));
-        when(workOrderStandardsPersistencePort.find(ORDEN, TIPO))
-                .thenReturn(WorkOrderStandards.rehydrate(ORDEN, TIPO, List.of(patron)));
         when(workOrderStandardsCatalog.offer(TIPO, ServiceType.CALIBRACION))
                 .thenReturn(new CatalogOffer(Set.of(patron), List.of(presion)));
 
-        WorkOrderStandardsOffer oferta = service.offerFor(ORDEN, TIPO, alcance);
+        CatalogOffer oferta = service.offerFor(ORDEN, TIPO, alcance);
 
-        assertThat(oferta.patrones().getPatrones()).containsExactly(patron);
         assertThat(oferta.admitidos()).containsExactly(patron);
         assertThat(oferta.parametros()).containsExactly(presion);
+        verify(workOrderStandardsPersistencePort, never()).find(any(), any());
+        verify(workOrderStandardsPersistencePort, never()).findByWorkOrder(any());
     }
 
     @Test
@@ -353,7 +352,7 @@ class WorkOrderStandardsServiceTest {
                 .thenReturn(new CatalogOffer(Set.of(), List.of()));
 
         assertThat(service.standardsWithAdmittedOf(ORDEN, alcance))
-                .extracting(oferta -> oferta.patrones().getIdTipoEquipo(), WorkOrderStandardsOffer::parametros)
+                .extracting(oferta -> oferta.patrones().getIdTipoEquipo(), oferta -> oferta.catalogo().parametros())
                 .containsExactlyInAnyOrder(
                         org.assertj.core.groups.Tuple.tuple(TIPO, List.of(presion)),
                         org.assertj.core.groups.Tuple.tuple(otroTipo, List.of()));
