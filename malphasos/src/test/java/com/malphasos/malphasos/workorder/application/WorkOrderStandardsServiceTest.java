@@ -146,7 +146,7 @@ class WorkOrderStandardsServiceTest {
 
         assertThatIllegalArgumentException().isThrownBy(() -> service.assign(
                         new AssignWorkOrderStandardsCommand(ORDEN, TIPO, List.of(ajeno.getId()))))
-                .withMessageContaining("no es de los que el catalogo admite");
+                .withMessageContaining("no es de los que el catálogo admite");
         verify(workOrderStandardsPersistencePort, never()).save(any());
     }
 

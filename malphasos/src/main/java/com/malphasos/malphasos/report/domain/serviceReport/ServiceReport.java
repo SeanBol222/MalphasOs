@@ -1295,7 +1295,7 @@ public class ServiceReport extends AggregateRoot {
                             + " patron " + usado.idEquipoPatron() + ": no se puede saber si estaba vigente"));
             if (!patron.vigenteEl(dia)) {
                 throw new IllegalStateException("No se puede cerrar el reporte: el certificado del patron "
-                        + patron.nombre() + " (" + patron.certificado() + ") vencio el " + patron.vencimiento());
+                        + patron.nombre() + " (" + patron.certificado() + ") venció el " + patron.vencimiento());
             }
         }
     }
@@ -1320,7 +1320,7 @@ public class ServiceReport extends AggregateRoot {
             for (CalibrationStandardCopy patron : parametro.patrones()) {
                 if (!patron.vigenteEl(dia)) {
                     throw new IllegalStateException("No se puede cerrar el reporte: el certificado del patrón "
-                            + patron.nombre() + " (" + patron.certificado() + ") vencio el " + patron.vencimiento());
+                            + patron.nombre() + " (" + patron.certificado() + ") venció el " + patron.vencimiento());
                 }
             }
         }

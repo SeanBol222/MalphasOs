@@ -144,12 +144,12 @@ public class WorkOrderStandardsService implements WorkOrderStandardsServicePort 
             ReferenceStandard patron = referenceStandardServicePort.findById(idPatron);
 
             if (!patron.isEstadoActivo() && !actuales.lleva(idPatron)) {
-                throw new IllegalArgumentException("El patron " + patron.getNombre() + " (" + patron.getSerie()
-                        + ") esta retirado: no se anade a una orden");
+                throw new IllegalArgumentException("El patrón " + patron.getNombre() + " (" + patron.getSerie()
+                        + ") está retirado: no se añade a una orden");
             }
             if (!admitidos.contains(idPatron)) {
-                throw new IllegalArgumentException("El patron " + patron.getNombre() + " (" + patron.getSerie()
-                        + ") no es de los que el catalogo admite para ninguna verificacion de este tipo"
+                throw new IllegalArgumentException("El patrón " + patron.getNombre() + " (" + patron.getSerie()
+                        + ") no es de los que el catálogo admite para ninguna verificación de este tipo"
                         + (tipoServicio == ServiceType.CALIBRACION ? " ni para ningún parámetro de su plantilla de calibración" : ""));
             }
         }

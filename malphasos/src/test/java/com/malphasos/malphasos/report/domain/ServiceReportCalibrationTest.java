@@ -158,7 +158,7 @@ class ServiceReportCalibrationTest {
             assertThatIllegalArgumentException().isThrownBy(() -> new AmbientConditions(
                     null, null, null, new BigDecimal("-1"), null));
             assertThatIllegalArgumentException().isThrownBy(() -> new AmbientConditions(
-                    null, null, null, null, BigDecimal.ZERO));
+                    null, null, null, null, BigDecimal.ZERO)).withMessage("La presión es mayor que cero");
         }
 
         @Test
@@ -339,6 +339,13 @@ class ServiceReportCalibrationTest {
     @Nested
     @DisplayName("Los patrones de un parametro, copiados")
     class Patrones {
+
+        @Test
+        @DisplayName("una copia sin unidad no existe: el mensaje dice que hay que decir cuál es")
+        void sinUnidad() {
+            assertThatIllegalArgumentException().isThrownBy(() -> unPatronEn(null, UUID.randomUUID(), "0.1"))
+                    .withMessageEndingWith("hay que decir cuál es");
+        }
 
         @Test
         @DisplayName("elegir uno guarda su copia con la incertidumbre y el factor k, y emite StandardChosen")

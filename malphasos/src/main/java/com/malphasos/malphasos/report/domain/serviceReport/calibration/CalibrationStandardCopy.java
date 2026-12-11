@@ -45,7 +45,7 @@ public record CalibrationStandardCopy(
     public CalibrationStandardCopy {
         if (idUnidad == null) {
             throw new IllegalArgumentException("La incertidumbre del patrón se copia en la unidad del parámetro: hay"
-                    + " que decir cual es");
+                    + " que decir cuál es");
         }
         if (id == null || nombre == null || serie == null || certificado == null || vencimiento == null) {
             throw new IllegalArgumentException("Un patrón de calibración necesita su identificador, nombre, serie,"

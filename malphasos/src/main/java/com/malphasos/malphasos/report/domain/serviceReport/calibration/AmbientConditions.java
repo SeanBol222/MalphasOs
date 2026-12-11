@@ -38,9 +38,9 @@ public record AmbientConditions(
         temperaturaFinal = normalizar(temperaturaFinal, "la temperatura final");
         humedadInicial = humedad(humedadInicial, "la humedad inicial");
         humedadFinal = humedad(humedadFinal, "la humedad final");
-        presion = normalizar(presion, "la presion");
+        presion = normalizar(presion, "la presión");
         if (presion != null && presion.signum() <= 0) {
-            throw new IllegalArgumentException("La presion es mayor que cero");
+            throw new IllegalArgumentException("La presión es mayor que cero");
         }
     }
 

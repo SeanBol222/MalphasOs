@@ -685,7 +685,7 @@ class ServiceReportTest {
                     new ReportDocument.Patron(OTRA, vencido));
 
             assertThatIllegalStateException().isThrownBy(() -> reporte.finish(documento, LocalDateTime.now()))
-                    .withMessageContaining("vencio");
+                    .withMessageContaining("venció");
             assertThat(reporte.getEstado()).isEqualTo(ReportState.BORRADOR);
         }
 
