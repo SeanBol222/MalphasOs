@@ -1089,7 +1089,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       [
         'un 401',
         (peticion) => peticion.flush(null, { status: 401, statusText: 'Unauthorized' }),
-        'Tu sesión expiró: vuelve a iniciar sesión; lo escrito sigue aquí, sin guardar.',
+        'Su sesión expiró: vuelva a iniciar sesión; lo escrito sigue aquí, sin guardar.',
       ],
       [
         'un 408',
@@ -1266,7 +1266,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
 
       expect(
         raiz().querySelector('[role="alert"] p')?.textContent?.replace(/\s+/g, ' ').trim(),
-      ).toBe('No tienes permiso para guardar estas lecturas.');
+      ).toBe('No tiene permiso para guardar estas lecturas.');
       // Sin permiso, mandar otra vez daría otro 403.
       expect(raiz().querySelector('button[data-volver-a-guardar]')).toBeNull();
       expect(raiz().querySelector('button[data-volver-a-enviar]')).toBeNull();

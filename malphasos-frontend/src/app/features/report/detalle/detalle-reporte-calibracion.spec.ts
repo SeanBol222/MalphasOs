@@ -357,7 +357,7 @@ describe('Ficha de un reporte de calibración', () => {
       [
         'un 401',
         (peticion) => peticion.flush(null, { status: 401, statusText: 'Unauthorized' }),
-        'Tu sesión expiró: vuelve a iniciar sesión; lo escrito sigue aquí, sin guardar.',
+        'Su sesión expiró: vuelva a iniciar sesión; lo escrito sigue aquí, sin guardar.',
       ],
       [
         'un 408',
@@ -456,7 +456,7 @@ describe('Ficha de un reporte de calibración', () => {
       await atenderTodo();
 
       expect(alerta()?.querySelector('p')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-        'No tienes permiso para guardar estas condiciones.',
+        'No tiene permiso para guardar estas condiciones.',
       );
       expect(raiz().querySelector('[data-condiciones] button[data-volver-a-guardar]')).toBeNull();
       expect(raiz().querySelector<HTMLInputElement>('#condicion-humedadFinal')!.value).toBe('57,5');
