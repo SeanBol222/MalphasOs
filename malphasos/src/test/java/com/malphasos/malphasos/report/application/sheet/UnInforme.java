@@ -71,6 +71,8 @@ public final class UnInforme {
     public List<String> responsables = List.of("Carla Ruiz");
     /** Los correos del cliente tal como los congeló el documento: antes de V72 podían ser más de dos. */
     public List<String> correos = List.of("compras@hospital.co");
+    /** La razón social del cliente tal como la congeló el documento. */
+    public String cliente = "Hospital Central";
     public String ingeniero = "Ana Ruiz";
     /** El voltaje del modelo, que desde V57 admite decimales. */
     public BigDecimal voltaje = new BigDecimal("110");
@@ -99,6 +101,14 @@ public final class UnInforme {
         return this;
     }
 
+    /** El mismo membrete con otro código de formato del informe técnico; lo demás de la empresa no cambia. */
+    public UnInforme conCodigoInforme(String codigo) {
+        empresa = new ReportDocument.Empresa(empresa.nombre(), empresa.nit(), empresa.direccion(), empresa.ciudad(),
+                empresa.movil(), empresa.garantia(), empresa.aclaracion(), codigo, empresa.huellaDelLogo(),
+                empresa.aclaracionCalibracion());
+        return this;
+    }
+
     public UnInforme cerrado(ServiceResult resultado) {
         this.estado = ReportState.FINALIZADO;
         this.finalizado = LocalDateTime.of(2026, 10, 20, 16, 30);
@@ -114,7 +124,7 @@ public final class UnInforme {
         ReportDocument documento = new ReportDocument(ReportDocument.VERSION,
                 new ReportDocument.Orden("4F2A9C", tipoServicio, garantiaDeLaOrden, periodicidad,
                         LocalDate.of(2026, 10, 15)),
-                new ReportDocument.Cliente("Hospital Central", "900123456", "Sede Norte", "Calle 10 # 20 - 30",
+                new ReportDocument.Cliente(cliente, "900123456", "Sede Norte", "Calle 10 # 20 - 30",
                         "Bogotá", "Urgencias", responsables, List.of("3001112233"), correos),
                 new ReportDocument.Equipo("Tensiómetro", "Welch Allyn", "ProBP 2400", "SN-0001", "HV-HCE-0007",
                         "INV-77", "MON-03", "Electrónica", "Medir la presión arterial", "IIA", "AC", voltaje, null, null,

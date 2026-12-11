@@ -566,4 +566,35 @@ class ReportHtmlRendererTest {
     void sinControles() {
         assertThat(pintar(new UnInforme().conLecturas()).select("input, textarea, select, button")).isEmpty();
     }
+
+    @Test
+    @DisplayName("lo que escribe el usuario sale como texto, también en el pie que va dentro del CSS: ni <script>, ni '</style>, ni comillas abren nada (2026-12-11)")
+    void loDelUsuarioSaleComoTexto() {
+        // Chromium ejecuta el JavaScript del informe, así que un texto que abriera un <script> correría en el
+        // conversor. Hoy todo entra escapado —th:text, y [[…]] en el CSS—; esto lo fija, para que un th:utext
+        // o un [(…)] futuro no pase sin que nada falle. Gotenberg además no deja a la página salir a la red:
+        // ver GotenbergNetworkIsolationTest.
+        String carga = "<script>window.inyectado = 1</script>'</style>\"<b data-inyectado>x</b>";
+        UnInforme informe = new UnInforme();
+        informe.cliente = "Clínica " + carga;
+        informe.observaciones = "Nota " + carga;
+        informe.conCodigoInforme("FT-002 " + carga);
+
+        String html = RENDERER.render(ReportSheetComposer.compose(informe.vista()));
+        Document hoja = Jsoup.parse(html);
+        String limpio = RENDERER.render(ReportSheetComposer.compose(new UnInforme().vista()));
+
+        // Ningún elemento que el texto haya abierto: el único script es el de la paginación, y las hojas de
+        // estilo cierran donde cierran sin la carga.
+        assertThat(hoja.select("script")).hasSize(1);
+        assertThat(hoja.select("script").first().data()).doesNotContain("inyectado");
+        assertThat(hoja.select("[data-inyectado]")).isEmpty();
+        assertThat(html).doesNotContain("<script>window", "<b data-inyectado");
+        assertThat(html.split("</style>", -1)).hasSameSizeAs(limpio.split("</style>", -1));
+        // Y el texto, entero y tal cual, en su sitio.
+        assertThat(texto(hoja, "[data-cliente]")).isEqualTo("Clínica " + carga + " · 900123456");
+        assertThat(texto(hoja, "[data-observaciones]")).isEqualTo("Observaciones. Nota " + carga);
+        assertThat(estilos(hoja)).contains(
+                "content: 'FT-002 " + carga + " · Carrera 1 N.º 2-3, Ciudad de Ejemplo · 300 000 0000';");
+    }
 }
