@@ -151,6 +151,37 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       expect(lectura.value).toBe('19');
     });
 
+    it('al cambiar la resolución, su casilla se queda como se escribió', async () => {
+      await montar({ ...HUMEDAD, resolucion: 1 });
+      const resolucion = raiz().querySelector<HTMLInputElement>(
+        `#parametro-${ID_HUMEDAD_CAL}-resolucion`,
+      )!;
+      await escribir(resolucion, '0,10');
+      // La calibración nueva entra antes de que el guardado termine: así el bloque se rehace una sola vez, ya
+      // con ella, y lo que se mira es solo la reescritura por los decimales.
+      http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).flush(calibracion());
+      fixture.componentRef.setInput('parametro', { ...HUMEDAD, resolucion: 0.1 });
+      await asentar(fixture);
+
+      // De 1 a 0,1: las lecturas toman un decimal, pero la resolución es el número que se escribió.
+
+      expect(resolucion.value).toBe('0,10');
+    });
+
+    it('si la resolución no cambia, una lectura escrita con más ceros se queda como se escribió', async () => {
+      await montar(TEMPERATURA);
+      const lectura = casilla('Lectura 1 del punto R1 de Temperatura');
+      await escribir(lectura, '19,00');
+      http.expectOne(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL)).flush(calibracion());
+      await asentar(fixture);
+
+      fixture.componentRef.setInput('parametro', { ...TEMPERATURA });
+      await asentar(fixture);
+
+      // Reescribirla con los decimales de la resolución solo toca si estos cambian: «19,00» no pasa a «19,0».
+      expect(lectura.value).toBe('19,00');
+    });
+
     it('una lectura con más decimales que la resolución no pierde ninguno', async () => {
       const [x1, ...resto] = TEMPERATURA.pruebas![0].puntos!;
       await montar({
