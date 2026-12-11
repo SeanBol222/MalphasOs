@@ -203,7 +203,9 @@ class CalibrationSourceTest {
         void unaCalibracion() {
             ServiceReport reporte = cerrado(documento(congelada, null), medido());
 
-            ReportDocument congelado = CalibrationSource.freeze(documento(congelada, null), reporte, CIERRE);
+            CalibrationEvaluation calculada =
+                    CalibrationSource.atClose(documento(congelada, null), reporte, CIERRE).orElseThrow();
+            ReportDocument congelado = CalibrationSource.freeze(documento(congelada, null), calculada);
 
             assertThat(congelado.resultadosCalibracion()).isEqualTo(CalibrationResults.of(CalibrationEvaluator.evaluate(
                     congelada, reporte.getCalibracion(), Map.of(), CIERRE, ServiceResult.FUERA_DE_SERVICIO)));
@@ -215,14 +217,13 @@ class CalibrationSourceTest {
         }
 
         @Test
-        @DisplayName("un reporte que no calibra: el documento como esta, sin resultados")
+        @DisplayName("un reporte que no calibra: nada que calcular ni que congelar")
         void sinCalibracion() {
             ServiceReport reporte = cerrado(UnDocumento.CUALQUIERA, null);
 
-            ReportDocument congelado = CalibrationSource.freeze(UnDocumento.CUALQUIERA, reporte, CIERRE);
-
-            assertThat(congelado).isSameAs(UnDocumento.CUALQUIERA);
-            assertThat(congelado.resultadosCalibracion()).isNull();
+            assertThat(CalibrationSource.atClose(UnDocumento.CUALQUIERA, reporte, CIERRE)).isEmpty();
+            assertThat(UnDocumento.congeladoAlCerrar(UnDocumento.CUALQUIERA, reporte, CIERRE))
+                    .isSameAs(UnDocumento.CUALQUIERA);
         }
     }
 }

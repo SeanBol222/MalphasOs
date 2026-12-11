@@ -71,7 +71,7 @@ public final class CalibrationSource {
     /**
      * Lo que la calibración calcula al cerrar: contra la plantilla que el propio documento congela —la de hoy—, con lo
      * medido y el resultado del reporte, y sin sugerencias. Es lo que el cierre comprueba completo y lo que congela,
-     * la misma lectura y no dos: {@link #freeze(ReportDocument, CalibrationEvaluation)} la guarda tal cual.
+     * la misma lectura y no dos: {@link #freeze} la guarda tal cual.
      *
      * @param diaDelCierre el día contra el que se juzgan los certificados de los patrones
      * @return vacío si el documento no lleva plantilla de calibración: no es una calibración
@@ -92,18 +92,6 @@ public final class CalibrationSource {
      */
     public static ReportDocument freeze(ReportDocument documento, CalibrationEvaluation calculada) {
         return documento.conResultadosCalibracion(CalibrationResults.of(calculada));
-    }
-
-    /**
-     * {@link #atClose} y {@link #freeze(ReportDocument, CalibrationEvaluation)} de una vez, para quien congela sin
-     * comprobar nada —un reporte que ya se cerró—. Un documento sin plantilla de calibración se devuelve como está.
-     *
-     * @param diaDelCierre el día contra el que se juzgan los certificados de los patrones
-     */
-    public static ReportDocument freeze(ReportDocument documento, ServiceReport reporte, LocalDate diaDelCierre) {
-        return atClose(documento, reporte, diaDelCierre)
-                .map(calculada -> freeze(documento, calculada))
-                .orElse(documento);
     }
 
     private static Outcome closed(ServiceReport reporte, LocalDate hoy) {

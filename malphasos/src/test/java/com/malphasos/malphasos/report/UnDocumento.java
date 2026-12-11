@@ -1,6 +1,8 @@
 package com.malphasos.malphasos.report;
 
+import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSource;
 import com.malphasos.malphasos.report.domain.serviceReport.ReportDocument;
+import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -25,5 +27,16 @@ public final class UnDocumento {
             List.of());
 
     private UnDocumento() {
+    }
+
+    /**
+     * Lo que congela el cierre de un reporte con ese documento, por el mismo camino que el servicio: lo que la
+     * calibración calcula ese día con {@link CalibrationSource#atClose}, guardado con {@link CalibrationSource#freeze}.
+     * Un documento sin plantilla de calibración, como está.
+     */
+    public static ReportDocument congeladoAlCerrar(ReportDocument documento, ServiceReport reporte, LocalDate dia) {
+        return CalibrationSource.atClose(documento, reporte, dia)
+                .map(calculada -> CalibrationSource.freeze(documento, calculada))
+                .orElse(documento);
     }
 }

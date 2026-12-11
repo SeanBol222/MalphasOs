@@ -78,7 +78,6 @@ import java.time.ZoneId;
 import java.time.Instant;
 import org.springframework.test.util.ReflectionTestUtils;
 import com.malphasos.malphasos.report.UnDocumento;
-import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSource;
 import com.malphasos.malphasos.report.domain.serviceReport.IntakeCheck;
 import com.malphasos.malphasos.report.domain.serviceReport.IntakeState;
 import com.malphasos.malphasos.report.domain.serviceReport.ReportDocument;
@@ -1091,7 +1090,7 @@ class CalibrationReportServiceTest {
                     base.verificaciones(), base.empresa(), base.ingeniero(), base.huellaFirmaIngeniero(), base.pasos(),
                     base.patrones(), fotografiador.of(plantilla));
             // Se cierra con el calculo de hoy: U = 2·√(0,15² + (0,1/√12)²) = 0,3055… → 0,31.
-            cerrado.finish(CalibrationSource.freeze(documento, cerrado, LocalDate.now(reloj)),
+            cerrado.finish(UnDocumento.congeladoAlCerrar(documento, cerrado, LocalDate.now(reloj)),
                     LocalDateTime.now(reloj));
             assertThat(primerImpreso(service.view(cerrado.getId(), ReadScope.unrestricted())).uExpandida())
                     .hasToString("0.31");

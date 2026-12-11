@@ -1459,8 +1459,7 @@ class ServiceReportPersistenceAdapterTest {
                     base.verificaciones(), base.empresa(), base.ingeniero(), base.huellaFirmaIngeniero(), base.pasos(),
                     base.patrones(), foto);
             LocalDateTime cierre = LocalDateTime.of(2026, 12, 11, 10, 0);
-            reporte.finish(com.malphasos.malphasos.report.application.services.serviceReport.calibration
-                    .CalibrationSource.freeze(documento, reporte, cierre.toLocalDate()), cierre);
+            reporte.finish(UnDocumento.congeladoAlCerrar(documento, reporte, cierre.toLocalDate()), cierre);
 
             return reporte;
         }
