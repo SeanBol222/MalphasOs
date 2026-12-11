@@ -1523,5 +1523,176 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
     expect(casillas().every((c) => c.disabled)).toBe(true);
   });
 
+  describe('lo que llega del servidor después de guardar, y dos guardados seguidos', () => {
+    const X1 = 'Lectura del equipo en el punto X1 de Humedad relativa';
+    const X2 = 'Lectura del equipo en el punto X2 de Humedad relativa';
+    const volverAGuardar = () =>
+      raiz().querySelector<HTMLButtonElement>('[role="alert"] button[data-volver-a-guardar]');
+    /** La humedad con resolución 1 y las lecturas que el servidor tenga de X1 y X2. */
+    const humedadCon = (x1: number | null, x2: number | null = null): ParametroDeCalibracion => {
+      const [p1, p2] = HUMEDAD.pruebas![0].puntos!;
+      const lecturas = (valor: number | null) => (valor === null ? [] : [{ secuencia: 1, valor }]);
+
+      return {
+        ...HUMEDAD,
+        resolucion: 1,
+        pruebas: [
+          {
+            ...HUMEDAD.pruebas![0],
+            puntos: [
+              { ...p1, lecturas: lecturas(x1) },
+              { ...p2, lecturas: lecturas(x2) },
+            ],
+          },
+        ],
+      };
+    };
+
+    it('tras guardar, una calibración más nueva —otra pestaña— se sigue: el bloque no se queda en la respuesta', async () => {
+      await montar({ ...HUMEDAD, resolucion: 1 });
+      const x1 = casilla(X1);
+      await escribir(x1, '31,0');
+      http
+        .expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL))
+        .flush(calibracion({ parametros: [TEMPERATURA, humedadCon(31)] }));
+      await asentar(fixture);
+      expect(x1.value).toBe('31,0');
+
+      // Otra pestaña guardó X2: la ficha vuelve a pedir la calibración y trae lo nuevo.
+      fixture.componentRef.setInput('parametro', humedadCon(31, 62));
+      await asentar(fixture);
+      expect(casilla(X2).value).toBe('62');
+      // Lo que vale lo mismo se queda como se escribió.
+      expect(x1.value).toBe('31,0');
+
+      // Y si la otra pestaña cambia X1, también se sigue.
+      fixture.componentRef.setInput('parametro', humedadCon(33, 62));
+      await asentar(fixture);
+      expect(x1.value).toBe('33');
+    });
+
+    it('un 404 —el reporte se retiró entretanto— lo decide el servidor: vuelve a lo guardado y no ofrece volver a guardar', async () => {
+      await montar(humedadCon(30));
+      const x1 = casilla(X1);
+      await escribir(x1, '31');
+      http
+        .expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL))
+        .flush({ code: 'ERR_SERVICE_REPORT_001' }, { status: 404, statusText: 'Not Found' });
+      await asentar(fixture);
+
+      expect(volverAGuardar()).toBeNull();
+      expect(x1.value).toBe('30');
+      expect(raiz().querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+        'Ese reporte no existe o fue retirado.',
+      );
+    });
+
+    it('dos guardados seguidos: si el primero no llega y el segundo sí, no queda nada que reintentar', async () => {
+      await montar({ ...HUMEDAD, resolucion: 1 });
+      await escribir(casilla(X1), '31');
+      await escribir(casilla(X2), '61');
+      // Van en fila: el segundo no sale hasta que el primero responde.
+      http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).error(new ProgressEvent('error'));
+      await asentar(fixture);
+      const segundo = http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL));
+      expect(segundo.request.body).toEqual({
+        resolucion: 1,
+        puntos: [
+          { idPunto: 'ph-1', lecturas: [{ secuencia: 1, valor: 31 }] },
+          { idPunto: 'ph-2', lecturas: [{ secuencia: 1, valor: 61 }] },
+        ],
+      });
+      // El fallo del primero ya no cuenta: el segundo lleva lo mismo y está en vuelo.
+      expect(volverAGuardar()).toBeNull();
+
+      segundo.flush(calibracion({ parametros: [TEMPERATURA, humedadCon(31, 61)] }));
+      await asentar(fixture);
+      expect(raiz().querySelector('[role="alert"]')).toBeNull();
+      expect(texto()).toContain('Guardado.');
+    });
+
+    it('dos guardados seguidos: si el primero llega y el segundo no, el reintento manda las dos lecturas', async () => {
+      await montar({ ...HUMEDAD, resolucion: 1 });
+      const x2 = casilla(X2);
+      await escribir(casilla(X1), '31');
+      await escribir(x2, '61');
+      http
+        .expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL))
+        .flush(calibracion({ parametros: [TEMPERATURA, humedadCon(31)] }));
+      await asentar(fixture);
+      // La respuesta del primero, sin X2, no borra lo que va en el segundo.
+      expect(x2.value).toBe('61');
+      http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).error(new ProgressEvent('error'));
+      await asentar(fixture);
+
+      expect(x2.value).toBe('61');
+      volverAGuardar()!.click();
+      await asentar(fixture);
+      const reintento = http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL));
+      expect(reintento.request.body).toEqual({
+        resolucion: 1,
+        puntos: [
+          { idPunto: 'ph-1', lecturas: [{ secuencia: 1, valor: 31 }] },
+          { idPunto: 'ph-2', lecturas: [{ secuencia: 1, valor: 61 }] },
+        ],
+      });
+      reintento.flush(calibracion({ parametros: [TEMPERATURA, humedadCon(31, 61)] }));
+      await asentar(fixture);
+      expect(volverAGuardar()).toBeNull();
+    });
+
+    it('tras un reintento fallido y un guardado bueno, el fallo siguiente empieza sin «Sigue sin guardarse.»', async () => {
+      const estadoDelReintento = () =>
+        raiz().querySelector('[data-estado-del-reintento]')?.textContent?.trim();
+      await montar({ ...HUMEDAD, resolucion: 1 });
+      await escribir(casilla(X1), '31');
+      http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).error(new ProgressEvent('error'));
+      await asentar(fixture);
+      volverAGuardar()!.click();
+      await asentar(fixture);
+      http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).error(new ProgressEvent('error'));
+      await asentar(fixture);
+      expect(estadoDelReintento()).toBe('Sigue sin guardarse.');
+
+      // Salir de una casilla cambiada también es un guardado, y se dice mientras va.
+      await escribir(casilla(X2), '61');
+      expect(estadoDelReintento()).toBe('Guardando…');
+      http
+        .expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL))
+        .flush(calibracion({ parametros: [TEMPERATURA, humedadCon(31, 61)] }));
+      await asentar(fixture);
+      expect(volverAGuardar()).toBeNull();
+
+      // Un fallo nuevo es el primero: se ofrece otra vez, sin arrastrar lo de antes.
+      await escribir(casilla(X2), '62');
+      http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).error(new ProgressEvent('error'));
+      await asentar(fixture);
+      expect(volverAGuardar()).not.toBeNull();
+      expect(estadoDelReintento()).toBe('');
+    });
+
+    it('«Volver a guardar» está dentro del formulario y no lo envía', async () => {
+      await montar({ ...HUMEDAD, resolucion: 1 });
+      await escribir(casilla(X1), '31');
+      http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).error(new ProgressEvent('error'));
+      await asentar(fixture);
+      const formulario = raiz().querySelector('form')!;
+      let enviado = 0;
+      formulario.addEventListener('submit', () => (enviado += 1));
+
+      const boton = volverAGuardar()!;
+      expect(formulario.contains(boton)).toBe(true);
+      boton.click();
+      await asentar(fixture);
+
+      // Un botón de envío dispararía también el envío implícito al pulsar Intro en cualquier casilla.
+      expect(enviado).toBe(0);
+      http
+        .expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL))
+        .flush(calibracion({ parametros: [TEMPERATURA, humedadCon(31)] }));
+      await asentar(fixture);
+    });
+  });
+
   afterEach(() => http.verify());
 });
