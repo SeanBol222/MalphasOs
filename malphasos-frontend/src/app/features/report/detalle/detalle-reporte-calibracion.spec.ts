@@ -274,6 +274,90 @@ describe('Ficha de un reporte de calibración', () => {
     }
   });
 
+  describe('«Volver a guardar» las condiciones, tras un fallo que el servidor no decidió', () => {
+    const alerta = () => raiz().querySelector('[data-condiciones] [role="alert"]');
+    const volverAGuardar = () =>
+      raiz().querySelector<HTMLButtonElement>(
+        '[data-condiciones] [role="alert"] button[data-volver-a-guardar]',
+      );
+    async function cambiarHumedadFinal(): Promise<void> {
+      const final = raiz().querySelector<HTMLInputElement>('#condicion-humedadFinal')!;
+      final.value = '57,5';
+      final.dispatchEvent(new Event('input'));
+      final.dispatchEvent(new Event('change', { bubbles: true }));
+      await asentar(fixture);
+    }
+    const fallos: [string, (peticion: ReturnType<HttpTestingController['expectOne']>) => void][] = [
+      ['sin red', (peticion) => peticion.error(new ProgressEvent('error'))],
+      [
+        'un 500',
+        (peticion) => peticion.flush(null, { status: 500, statusText: 'Internal Server Error' }),
+      ],
+    ];
+
+    for (const [nombre, fallar] of fallos) {
+      it(`${nombre}: el aviso lo ofrece, manda lo mismo sin salir de ninguna casilla y al guardarse desaparece`, async () => {
+        await abrir();
+        await cambiarHumedadFinal();
+        const primero = http.expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) });
+        const mandado = primero.request.body;
+        fallar(primero);
+        await atenderTodo();
+
+        expect(alerta()?.textContent).toContain('Lo escrito sigue aquí, sin guardar.');
+        expect(volverAGuardar()?.textContent?.trim()).toBe('Volver a guardar');
+
+        volverAGuardar()!.click();
+        await asentar(fixture);
+        const reintento = http.expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) });
+        expect(reintento.request.body).toEqual(mandado);
+        // Mientras va, el aviso sigue y el botón no se puede volver a pulsar.
+        expect(volverAGuardar()?.disabled).toBe(true);
+
+        reintento.flush(calibracion());
+        await atenderTodo();
+        expect(alerta()).toBeNull();
+        expect(volverAGuardar()).toBeNull();
+      });
+    }
+
+    it('tras un rechazo del servidor —un 400— no se ofrece, aunque quede algo sin guardar', async () => {
+      await abrir();
+      await cambiarHumedadFinal();
+      // Se teclea la presión mientras el guardado va: queda algo pendiente tras el rechazo.
+      const presion = raiz().querySelector<HTMLInputElement>('#condicion-presion')!;
+      presion.value = '752';
+      presion.dispatchEvent(new Event('input'));
+      await asentar(fixture);
+      http
+        .expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) })
+        .flush({ codigo: 'ERR_VALIDATION' }, { status: 400, statusText: 'Bad Request' });
+      await atenderTodo();
+
+      expect(presion.value).toBe('752');
+      expect(alerta()).not.toBeNull();
+      expect(raiz().querySelector('[data-condiciones] button[data-volver-a-guardar]')).toBeNull();
+    });
+
+    it('con una condición mal escrita no manda nada, como al salir de una casilla', async () => {
+      await abrir();
+      await cambiarHumedadFinal();
+      http
+        .expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) })
+        .error(new ProgressEvent('error'));
+      await atenderTodo();
+      const presion = raiz().querySelector<HTMLInputElement>('#condicion-presion')!;
+      presion.value = 'abc';
+      presion.dispatchEvent(new Event('input'));
+      await asentar(fixture);
+
+      volverAGuardar()!.click();
+      await asentar(fixture);
+
+      http.expectNone({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) });
+    });
+  });
+
   it('una humedad fuera de 0 a 100 se señala y no se manda', async () => {
     await abrir();
     const final = raiz().querySelector<HTMLInputElement>('#condicion-humedadFinal')!;

@@ -178,6 +178,28 @@ export class CapturaDeCalibracion {
   protected readonly mensajeDeError = computed(() => traducirError(this.registro.error()));
   protected readonly detalles = computed(() => detallesDe(this.registro.error()));
 
+  /**
+   * Si el último guardado de las condiciones falló sin que el servidor decidiera nada —sin red o con un 5xx—,
+   * hasta que uno salga bien o el servidor lo rechace. Aparte del error de la mutación, que se vacía al mandar
+   * otra vez: el aviso sigue a la vista, con su botón desactivado, mientras el reintento va.
+   */
+  private readonly falloSinDecidir = signal(false);
+
+  /**
+   * Si se ofrece «Volver a guardar», como en el bloque de un parámetro: salir de una casilla sin cambiarla no
+   * manda nada, y en una red que se cae hace falta una forma explícita de reintentar. Solo tras un fallo que el
+   * servidor no decidió y con algo todavía sin guardar.
+   */
+  protected readonly puedeVolverAGuardar = computed(
+    () => this.editable() && this.falloSinDecidir() && this.pendientes(),
+  );
+
+  /** Las vuelve a mandar como al salir de una casilla: con la misma revisión, que no manda nada mal escrito. */
+  protected volverAGuardar(): void {
+    this.condiciones.markAsDirty();
+    this.guardarCondiciones();
+  }
+
   constructor() {
     effect(() => {
       const guardadas = this.calibracion().condiciones;
@@ -230,6 +252,7 @@ export class CapturaDeCalibracion {
       { id: this.idReporte(), condiciones },
       {
         onSuccess: () => {
+          this.falloSinDecidir.set(false);
           if (nadaMasEscrito()) {
             this.condiciones.markAsPristine();
             this.guardadas.set(true);
@@ -239,6 +262,7 @@ export class CapturaDeCalibracion {
         // Como en el bloque de un parámetro: se rehacen con lo guardado solo tras un rechazo del servidor y sin
         // nada escrito mientras tanto. Sin red o con un 5xx lo escrito se queda para volver a mandarlo.
         onError: (fallo) => {
+          this.falloSinDecidir.set(!rechazadoPorElServidor(fallo));
           if (rechazadoPorElServidor(fallo) && nadaMasEscrito()) {
             this.pendientes.set(false);
           }

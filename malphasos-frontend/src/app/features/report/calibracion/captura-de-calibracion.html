@@ -50,7 +50,23 @@
       <span role="status">Guardadas.</span>
     }
   </p>
-  @if (registro.isError()) {
+  @if (puedeVolverAGuardar()) {
+    <div class="mx-3 mb-2 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">
+      <p class="font-semibold">
+        No se pudo guardar: no hay conexión o el servidor falló. Lo escrito sigue aquí, sin guardar.
+      </p>
+      <button
+        class="boton-secundario mt-1 min-h-tactil"
+        type="button"
+        data-volver-a-guardar
+        aria-label="Volver a guardar las condiciones ambientales"
+        [disabled]="registro.isPending()"
+        (click)="volverAGuardar()"
+      >
+        Volver a guardar
+      </button>
+    </div>
+  } @else if (registro.isError()) {
     <div class="mx-3 mb-2 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">
       <p class="font-semibold">{{ mensajeDeError() }}</p>
       @for (detalle of detalles(); track detalle) {
