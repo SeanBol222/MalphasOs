@@ -81,22 +81,14 @@ export function decimalesDeLaResolucion(resolucion: number | null | undefined): 
   return exponente ? decimales + Number(exponente) : decimales;
 }
 
-/**
- * Un número para leerlo, con la coma y el signo menos tipográfico; con {@code decimales}, exactamente
- * esos. «—» si no hay.
- */
-export function conComa(valor: number | null | undefined, decimales?: number): string {
+/** Un número para leerlo, con la coma y el signo menos tipográfico: «0,3», «−0,5». «—» si no hay. */
+export function conComa(valor: number | null | undefined): string {
   if (valor === null || valor === undefined) {
     return '—';
   }
 
-  const texto = new Intl.NumberFormat('es-CO', {
-    useGrouping: false,
-    minimumFractionDigits: decimales ?? 0,
-    maximumFractionDigits: decimales ?? 20,
-  }).format(Math.abs(valor));
-
-  return (valor < 0 && Number(texto.replace(',', '.')) !== 0 ? '−' : '') + texto;
+  // Con el valor absoluto, un cero negativo —que JSON sí trae— no se escribe «−0».
+  return `${valor < 0 ? '−' : ''}${enCasilla(Math.abs(valor))}`;
 }
 
 /**

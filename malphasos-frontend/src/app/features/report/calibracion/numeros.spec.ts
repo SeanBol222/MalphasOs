@@ -57,6 +57,12 @@ describe('Los números de una calibración', () => {
     expect(conComa(undefined)).toBe('—');
   });
 
+  it('un número para leerlo lleva la coma y el menos tipográfico, y un cero negativo no lleva signo', () => {
+    expect(conComa(0.3)).toBe('0,3');
+    expect(conComa(-0.5)).toBe('−0,5');
+    expect(conComa(-0)).toBe('0');
+  });
+
   it('compone el signo como el contrato lo dice: el servidor manda un guion ASCII en los negativos y nada más', () => {
     // Un error que redondea a cero llega sin signo y se queda sin él, con los decimales de U.
     expect(conSigno('0.00')).toBe('0,00');

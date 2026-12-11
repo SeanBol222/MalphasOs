@@ -152,9 +152,6 @@ export class BloqueDeParametro {
   private readonly fb = inject(FormBuilder);
   protected readonly registro = inject(CalibracionApi).registrarParametro();
 
-  protected readonly fechaCorta = fechaCorta;
-  protected readonly conComa = conComa;
-
   private readonly abiertoAMano = signal(false);
   protected readonly desplegado = computed(
     () => this.desplegadoAlEmpezar() || this.abiertoAMano() || !this.editable(),
