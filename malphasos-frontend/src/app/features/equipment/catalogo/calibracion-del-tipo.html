@@ -122,8 +122,15 @@
                     }
                   </select>
                 </div>
-                <label class="flex min-h-tactil items-center gap-1 font-semibold">
-                  <input type="checkbox" formControlName="resolucionEnCero" />
+                <!--
+                  El recuadro entero que se pone en tinta al marcarlo, como «En garantía» y «También firma el
+                  recibido»: sigue siendo una casilla —el espacio la marca— y el foco se dibuja en el recuadro.
+                -->
+                <label
+                  class="flex min-h-tactil cursor-pointer items-center border border-neutral-700 px-1.5 font-semibold has-[:checked]:border-2 has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+                  data-resolucion-en-cero
+                >
+                  <input class="sr-only" type="checkbox" formControlName="resolucionEnCero" />
                   Resolución también en cero
                 </label>
               </div>

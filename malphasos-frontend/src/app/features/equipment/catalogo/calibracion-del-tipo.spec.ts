@@ -163,6 +163,24 @@ describe('Plantilla de calibracion de un tipo', () => {
       );
     });
 
+    it('«Resolución también en cero» es el recuadro entero que se pone en tinta al marcarlo', async () => {
+      await abrirLaPlantilla(fixture, http);
+
+      const caja = raiz().querySelector<HTMLElement>('[data-resolucion-en-cero]')!;
+      const casilla = caja.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+
+      expect(caja.tagName).toBe('LABEL');
+      expect(casilla.classList.contains('sr-only')).toBe(true);
+      expect(caja.className).toContain('has-[:checked]:bg-ink');
+      expect(caja.className).toContain('has-[:checked]:text-white');
+      expect(caja.className).toContain('has-[:focus-visible]:outline-2');
+      expect(casilla.checked).toBe(false);
+      // Se marca con la caja, no con una casilla pequeña: pulsar el rotulo la cambia.
+      caja.click();
+      await asentar(fixture);
+      expect(casilla.checked).toBe(true);
+    });
+
     it('lo obligatorio se marca con asterisco y aria-required', async () => {
       await abrirLaPlantilla(fixture, http);
 
