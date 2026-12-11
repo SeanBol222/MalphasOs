@@ -68,11 +68,12 @@ public record CalibrationEvaluation(
     /**
      * Un patrón de un parámetro, con su incertidumbre típica y si su certificado vale el día de la lectura.
      *
-     * @param obsoleto si se copió en otra unidad que la del parámetro de hoy: no entra al presupuesto y hay que
-     *     elegir el patrón otra vez
+     * @param otraUnidad si se copió en otra unidad que la del parámetro de hoy: no entra al presupuesto y hay que
+     *     elegir el patrón otra vez. No se llama {@code obsoleto} para no confundirse con el del parámetro, que habla de
+     *     las lecturas
      */
     public record StandardEvaluation(
-            CalibrationStandardCopy copia, BigDecimal uTipica, boolean vigente, boolean obsoleto) {
+            CalibrationStandardCopy copia, BigDecimal uTipica, boolean vigente, boolean otraUnidad) {
     }
 
     public record TestEvaluation(

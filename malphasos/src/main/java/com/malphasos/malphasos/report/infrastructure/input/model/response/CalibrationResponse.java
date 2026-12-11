@@ -99,7 +99,7 @@ public record CalibrationResponse(
             boolean vigente,
             @Schema(description = "Si se copio en otra unidad que la del parametro de hoy: no entra al presupuesto y"
                     + " hay que elegirlo otra vez")
-            boolean obsoleto) {
+            boolean otraUnidad) {
     }
 
     @Schema(name = "CalibrationTest")
@@ -178,7 +178,7 @@ public record CalibrationResponse(
 
         return new Standard(c.id(), c.desdeOrden(), c.copiado(), c.nombre(), c.marca(), c.serie(), c.certificado(),
                 c.vencimiento(), c.modelo(), c.codigoInterno(), c.rango(), c.resolucion(), c.fechaCalibracion(),
-                c.empresaCalibradora(), c.incertidumbre(), c.factorCobertura(), s.uTipica(), s.vigente(), s.obsoleto());
+                c.empresaCalibradora(), c.incertidumbre(), c.factorCobertura(), s.uTipica(), s.vigente(), s.otraUnidad());
     }
 
     private static Test prueba(CalibrationEvaluation.TestEvaluation t) {

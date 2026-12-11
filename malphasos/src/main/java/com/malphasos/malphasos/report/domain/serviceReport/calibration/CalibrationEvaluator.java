@@ -93,7 +93,7 @@ public final class CalibrationEvaluator {
                             .toList())
                     .orElse(List.of());
             // Solo lo copiado en la unidad de hoy entra al presupuesto: una U en kPa no es una U en mmHg.
-            List<StandardEvaluation> patrones = copiados.stream().filter(p -> !p.obsoleto()).toList();
+            List<StandardEvaluation> patrones = copiados.stream().filter(p -> !p.otraUnidad()).toList();
             BigDecimal resolucion = guardado.map(ParameterRecord::resolucion).orElse(null);
 
             List<TestEvaluation> pruebas = new ArrayList<>();
@@ -139,7 +139,7 @@ public final class CalibrationEvaluator {
                 faltantes.add("«" + parametro.nombre() + "»: falta elegir un patrón");
             }
             for (StandardEvaluation copiado : copiados) {
-                if (copiado.obsoleto()) {
+                if (copiado.otraUnidad()) {
                     faltantes.add("«" + parametro.nombre() + "»: el patrón " + copiado.copia().nombre()
                             + " se copió en otra unidad que la del parámetro; hay que elegirlo otra vez");
                 } else if (!copiado.vigente()) {

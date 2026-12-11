@@ -427,7 +427,7 @@ class CalibrationEvaluatorTest {
 
             assertThat(punto(evaluacion, CalibrationShape.EXACTITUD, 0).resultado()).isNull();
             assertThat(evaluacion.parametros().getFirst().patrones()).singleElement()
-                    .satisfies(patron -> assertThat(patron.obsoleto()).isTrue());
+                    .satisfies(patron -> assertThat(patron.otraUnidad()).isTrue());
         }
 
         @Test

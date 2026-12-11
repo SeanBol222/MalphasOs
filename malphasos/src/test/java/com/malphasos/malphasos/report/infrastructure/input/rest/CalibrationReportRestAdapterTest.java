@@ -141,6 +141,9 @@ class CalibrationReportRestAdapterTest {
                     .andExpect(jsonPath("$.parametros[0].patrones[0].incertidumbre").value(0.3))
                     .andExpect(jsonPath("$.parametros[0].patrones[0].factorCobertura").value(2))
                     .andExpect(jsonPath("$.parametros[0].patrones[0].vigente").value(true))
+                    // «otraUnidad» y no «obsoleto», que es el del parametro y habla de sus lecturas.
+                    .andExpect(jsonPath("$.parametros[0].patrones[0].otraUnidad").value(false))
+                    .andExpect(jsonPath("$.parametros[0].patrones[0].obsoleto").doesNotExist())
                     .andExpect(jsonPath("$.parametros[0].pruebas[0].forma").value("EXACTITUD"))
                     .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].emp").value(1))
                     .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].completo").value(true))
