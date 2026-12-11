@@ -1,6 +1,6 @@
 package com.malphasos.malphasos.report.infrastructure.output.pdf;
 
-import com.malphasos.malphasos.report.application.model.ReportSheet;
+import com.malphasos.malphasos.report.application.model.PrintableReport;
 import com.malphasos.malphasos.report.application.ports.output.ReportPdfPort;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -35,11 +35,12 @@ public class StoredReportPdfAdapter implements ReportPdfPort {
     static final String VERSION = "gotenberg 8.38.1 · cierre con holgura de 1 px (2026-12-05)";
 
     private final GotenbergReportPdfAdapter conversor;
-    private final ReportHtmlRenderer renderer;
+    /** El HTML de cada clase de informe con su plantilla: la huella de uno de calibración es la de su HTML. */
+    private final PrintableReportRenderer renderer;
     private final ReportPdfFileStore guardados;
 
     @Override
-    public byte[] render(ReportSheet hoja) {
+    public byte[] render(PrintableReport hoja) {
         if (hoja.borrador() || hoja.idReporte() == null) {
             return conversor.render(hoja);
         }
@@ -56,7 +57,7 @@ public class StoredReportPdfAdapter implements ReportPdfPort {
         return pdf;
     }
 
-    String huella(ReportSheet hoja) {
+    String huella(PrintableReport hoja) {
         try {
             MessageDigest sha = MessageDigest.getInstance("SHA-256");
             sha.update(VERSION.getBytes(StandardCharsets.UTF_8));

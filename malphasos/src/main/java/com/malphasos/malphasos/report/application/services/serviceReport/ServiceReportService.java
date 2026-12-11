@@ -46,7 +46,9 @@ import com.malphasos.malphasos.report.domain.serviceReport.calibration.Calibrati
 import com.malphasos.malphasos.shared.application.ports.output.DocumentImageStorePort;
 import com.malphasos.malphasos.report.application.ports.output.ReportPdfPort;
 import com.malphasos.malphasos.report.application.model.ReportArchive;
+import com.malphasos.malphasos.report.application.model.PrintableReport;
 import com.malphasos.malphasos.report.application.model.ReportPdf;
+import com.malphasos.malphasos.report.application.services.serviceReport.sheet.CalibrationSheetComposer;
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.ReportSheetComposer;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.DiscardServiceReportCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.FillServiceReportCommand;
@@ -717,10 +719,34 @@ public class ServiceReportService implements ServiceReportServicePort {
     }
 
     private ReportPdf pdfOf(ServiceReport reporte) {
-        ReportDocumentView vista = documentOf(reporte);
+        return porConvertir(reporte).get();
+    }
 
-        return new ReportPdf("informe-" + vista.reporte().numero() + ".pdf",
-                reportPdfPort.render(ReportSheetComposer.compose(vista)));
+    /** Un informe compuesto y con su nombre: el de calibración o el técnico, sin convertir todavía. */
+    private record InformeImprimible(String nombre, PrintableReport hoja) {}
+
+    /**
+     * Qué informe se imprime de un reporte (2026-12-11, decidido por el usuario): el de calibración reemplaza al
+     * técnico en todo reporte cuyo documento lleva la plantilla de calibración —uno cerrado, la que congeló; un
+     * borrador, la de hoy—, y un reporte tiene un solo PDF. Lo que la calibración dice sale de
+     * {@link CalibrationSource}: lo congelado al cerrar, o lo calculado hoy en un borrador. Es el único sitio que lo
+     * decide, para el PDF suelto y para el ZIP.
+     */
+    private InformeImprimible imprimible(ServiceReport reporte) {
+        ReportDocumentView vista = documentOf(reporte);
+        String numero = vista.reporte().numero();
+        CalibrationSnapshot calibracion = vista.documento().calibracion();
+        if (calibracion == null) {
+            return new InformeImprimible("informe-" + numero + ".pdf", ReportSheetComposer.compose(vista));
+        }
+
+        // La plantilla de hoy de un borrador es la que su documento en vivo ya fotografió; la resolución anterior
+        // solo se sugiere en pantalla, y el papel no la imprime.
+        CalibrationSource.Outcome resultados =
+                CalibrationSource.of(reporte, () -> calibracion, plantilla -> Map.of(), LocalDate.now(reloj));
+
+        return new InformeImprimible("informe-calibracion-" + numero + ".pdf",
+                CalibrationSheetComposer.compose(vista, resultados));
     }
 
     /**
@@ -783,12 +809,11 @@ public class ServiceReportService implements ServiceReportServicePort {
         }
     }
 
-    /** Un informe del ZIP: compuesto ya, convertido cuando se pida. */
+    /** Un informe, suelto o del ZIP: compuesto ya, convertido cuando se pida. */
     private Supplier<ReportPdf> porConvertir(ServiceReport reporte) {
-        ReportDocumentView vista = documentOf(reporte);
-        var hoja = ReportSheetComposer.compose(vista);
+        InformeImprimible informe = imprimible(reporte);
 
-        return () -> new ReportPdf("informe-" + vista.reporte().numero() + ".pdf", reportPdfPort.render(hoja));
+        return () -> new ReportPdf(informe.nombre(), reportPdfPort.render(informe.hoja()));
     }
 
     /** Los reportes activos de una orden por número, si los hay y están todos cerrados. */

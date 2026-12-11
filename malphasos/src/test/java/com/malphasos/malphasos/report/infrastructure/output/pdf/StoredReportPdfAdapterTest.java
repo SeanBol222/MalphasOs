@@ -8,7 +8,10 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.malphasos.malphasos.report.application.model.CalibrationSheet;
 import com.malphasos.malphasos.report.application.model.ReportSheet;
+import com.malphasos.malphasos.report.application.services.serviceReport.sheet.CalibrationSheetComposer;
+import com.malphasos.malphasos.report.application.sheet.UnaCalibracion;
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.ReportSheetComposer;
 import com.malphasos.malphasos.report.application.sheet.UnInforme;
 import com.malphasos.malphasos.report.domain.serviceReport.IntakeCheck;
@@ -53,7 +56,9 @@ class StoredReportPdfAdapterTest {
 
     @BeforeEach
     void montar() {
-        adaptador = new StoredReportPdfAdapter(conversor, new ReportHtmlRenderer(motor(), "http://localhost:5173"),
+        adaptador = new StoredReportPdfAdapter(conversor, new PrintableReportRenderer(
+                new ReportHtmlRenderer(motor(), "http://localhost:5173"),
+                new CalibrationHtmlRenderer(motor(), "http://localhost:5173")),
                 new ReportPdfFileStore(directorio.toString()));
         when(conversor.render(any())).thenReturn(new byte[] {1}, new byte[] {2}, new byte[] {3});
     }
@@ -115,6 +120,40 @@ class StoredReportPdfAdapterTest {
 
         assertThat(adaptador.huella(hoja)).hasSize(64).isEqualTo(adaptador.huella(cerrado(new UnInforme())));
         verify(conversor, never()).render(any());
+    }
+
+    private static CalibrationSheet calibracion(UnaCalibracion calibracion) {
+        UnaCalibracion.Ejemplo ejemplo = calibracion.ejemplo();
+
+        return CalibrationSheetComposer.compose(ejemplo.vista(), ejemplo.calibracion());
+    }
+
+    @Test
+    @DisplayName("un informe de calibración cerrado también se convierte una vez, con la huella de su propio HTML (2026-12-11)")
+    void calibracionUnaVez() throws IOException {
+        byte[] primero = adaptador.render(calibracion(UnaCalibracion.termohigrometro()));
+        byte[] segundo = adaptador.render(calibracion(UnaCalibracion.termohigrometro()));
+
+        assertThat(segundo).isEqualTo(primero).isEqualTo(new byte[] {1});
+        verify(conversor, times(1)).render(any());
+        assertThat(guardados()).isEqualTo(1);
+        // La huella sale de la plantilla de calibración: lo que dice el informe de calibración está en ella.
+        String huella = adaptador.huella(calibracion(UnaCalibracion.termohigrometro()));
+        assertThat(huella).isNotEqualTo(adaptador.huella(calibracion(UnaCalibracion.balanza())));
+        assertThat(Files.exists(directorio.resolve(
+                calibracion(UnaCalibracion.termohigrometro()).idReporte() + "." + huella + ".pdf"))).isTrue();
+    }
+
+    @Test
+    @DisplayName("un borrador de calibración se convierte siempre, y no se guarda")
+    void calibracionBorrador() throws IOException {
+        CalibrationSheet borrador = calibracion(UnaCalibracion.termohigrometro().borrador());
+
+        adaptador.render(borrador);
+        adaptador.render(borrador);
+
+        verify(conversor, times(2)).render(any());
+        assertThat(guardados()).isZero();
     }
 
     /**
