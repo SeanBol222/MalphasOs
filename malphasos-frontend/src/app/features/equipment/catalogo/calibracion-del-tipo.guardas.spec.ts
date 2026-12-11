@@ -435,7 +435,7 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
       await asentar(fixture);
       await pulsar(boton('Añadir'));
       await escribir(raiz().querySelector<HTMLInputElement>('#nombre-2')!, 'Masa 2');
-      await escribir(campo('Valor nominal del punto X1', parametro(2)), '5');
+      await escribir(campo('Valor nominal del punto X1 (opcional)', parametro(2)), '5');
       await escribir(campo('EMP del punto X1', parametro(2)), '0,1');
       expect(parametro(2).querySelector('[data-cambiar-patrones]')).toBeNull();
       await pulsar(guardar());

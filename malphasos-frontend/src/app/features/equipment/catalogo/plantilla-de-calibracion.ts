@@ -48,11 +48,11 @@ export const LARGO_DE_LA_POSICION = 60;
 /**
  * Si el valor nominal de un punto de exactitud o de repetibilidad es obligatorio.
  *
- * <p><b>Un solo sitio.</b> Hoy el servidor lo exige; la migración V71 hará opcional el nominal —un punto
- * «libre», que se toma con lo que el patrón genere ese día—. Cuando llegue, basta con poner esto en falso:
- * la etiqueta, el asterisco, el marcador de posición, la validación y el envío salen de aquí.
+ * <p>No lo es desde V71: un punto sin nominal es «libre» y se toma con lo que haya en el momento, contra el
+ * patrón —un termohigrómetro, un termómetro de nevera—. El nominal solo tiene sentido cuando el patrón genera
+ * el valor: un simulador, unas pesas, el volumen de una pipeta.
  */
-export const NOMINAL_OBLIGATORIO = true;
+export const NOMINAL_OBLIGATORIO = false;
 
 // --- Números -----------------------------------------------------------------------------------
 
@@ -375,9 +375,13 @@ export function aPeticion(plantilla: PlantillaEnEdicion): NuevaPlantillaDeCalibr
 /** Una línea que dice qué lleva una prueba, para un parámetro plegado. */
 export function resumenDePrueba(prueba: PruebaEnEdicion, simbolo: string): string {
   const cuantos = prueba.puntos.length;
+  // Un punto sin nominal es libre; si lo son todos, lo dice la cuenta y no hay rango que decir.
+  const libres =
+    prueba.forma === 'POSICIONES' ? 0 : prueba.puntos.filter((p) => !p.valor.trim()).length;
+  const todosLibres = cuantos > 0 && libres === cuantos;
   const partes = [
     NOMBRE_DE_FORMA[prueba.forma],
-    `${cuantos} ${prueba.forma === 'POSICIONES' ? (cuantos === 1 ? 'posición' : 'posiciones') : cuantos === 1 ? 'punto' : 'puntos'}`,
+    `${cuantos} ${prueba.forma === 'POSICIONES' ? (cuantos === 1 ? 'posición' : 'posiciones') : cuantos === 1 ? 'punto' : 'puntos'}${todosLibres ? (cuantos === 1 ? ' libre' : ' libres') : ''}`,
   ];
 
   if (prueba.forma === 'REPETIBILIDAD') {
@@ -398,6 +402,9 @@ export function resumenDePrueba(prueba: PruebaEnEdicion, simbolo: string): strin
     partes.push(
       `${textoDecimal(menor)}${mayor !== menor ? ` a ${textoDecimal(mayor)}` : ''} ${simbolo}`,
     );
+    if (libres) {
+      partes.push(`${libres} ${libres === 1 ? 'libre' : 'libres'}`);
+    }
   }
 
   const emps = prueba.puntos.map((p) => leerDecimal(p.emp)).filter((v): v is number => v !== null);

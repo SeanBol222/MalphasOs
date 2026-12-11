@@ -196,10 +196,16 @@ describe('Reglas de la plantilla de calibracion', () => {
         plantilla(parametro('T', { pruebas: [prueba({ puntos: [punto(valor, emp)] })] })),
       ).join(' ');
 
-    it('con el nominal obligatorio, un nominal en blanco o ilegible se dice; el negativo vale', () => {
-      expect(con('', '0,5')).toContain('necesita un valor nominal válido');
-      expect(con('abc', '0,5')).toContain('necesita un valor nominal válido');
+    it('un nominal en blanco es un punto libre y vale; el ilegible se dice; el negativo vale', () => {
+      expect(con('', '0,5')).toBe('');
+      expect(con('   ', '0,5')).toBe('');
+      expect(con('abc', '0,5')).toContain('el punto 1 necesita un valor nominal válido');
+      expect(con('1,1234567', '0,5')).toContain('necesita un valor nominal válido');
       expect(con('-5,5', '0,5')).toBe('');
+    });
+
+    it('un punto libre sigue necesitando su EMP', () => {
+      expect(con('', '')).toContain('necesita un EMP mayor que cero');
     });
 
     it('el EMP en blanco, en cero, con ceros decimales o negativo se dice', () => {
@@ -248,6 +254,89 @@ describe('Reglas de la plantilla de calibracion', () => {
       expect(enviada.parametros?.[1].pruebas?.[0].carga).toBe(60);
     });
 
+    it('un punto libre viaja sin valor —ni cero, ni nulo—, junto a los que llevan nominal', () => {
+      const mezcla = plantilla(
+        parametro('T', {
+          pruebas: [
+            prueba({ puntos: [punto('', '3'), punto('25', '3'), punto('  ', '3')] }),
+            prueba({ forma: 'REPETIBILIDAD', repeticiones: '10', puntos: [punto('', '3')] }),
+          ],
+        }),
+      );
+
+      expect(problemasDe(mezcla)).toEqual([]);
+
+      // Lo que sale por la red: JSON, donde un campo indefinido no existe.
+      const enviada = JSON.parse(JSON.stringify(aPeticion(mezcla)));
+      const [exactitud, repetibilidad] = enviada.parametros[0].pruebas;
+
+      expect(exactitud.puntos).toEqual([
+        { emp: 3, empInterpolado: false },
+        { valor: 25, emp: 3, empInterpolado: false },
+        { emp: 3, empInterpolado: false },
+      ]);
+      expect(repetibilidad.puntos).toEqual([{ emp: 3, empInterpolado: false }]);
+    });
+
+    it('un punto guardado sin nominal se lee en blanco y se vuelve a enviar sin valor', () => {
+      const guardado = {
+        id: 'p1',
+        nombre: 'Temperatura',
+        idUnidad: 'u1',
+        resolucionEnCero: false,
+        pruebas: [
+          {
+            forma: 'EXACTITUD',
+            repeticiones: 1,
+            puntos: [
+              { valor: null, emp: 3, empInterpolado: false },
+              { emp: 3, empInterpolado: false },
+              { valor: 40, emp: 3, empInterpolado: false },
+            ],
+          },
+        ],
+      };
+      const enEdicionDelGuardado = enEdicion(guardado as never);
+
+      expect(enEdicionDelGuardado.pruebas[0].puntos.map((p) => p.valor)).toEqual(['', '', '40']);
+
+      const enviada = aPeticion(plantilla(enEdicionDelGuardado));
+
+      expect(enviada.parametros?.[0].id).toBe('p1');
+      expect(enviada.parametros?.[0].pruebas?.[0].puntos?.map((p) => p.valor)).toEqual([
+        undefined,
+        undefined,
+        40,
+      ]);
+    });
+
+    it('las posiciones siguen sin valor y con su nombre, aunque el nominal sea opcional', () => {
+      const posiciones = plantilla(
+        parametro('M', {
+          pruebas: [
+            prueba({
+              forma: 'POSICIONES',
+              carga: '60',
+              puntos: [
+                { ...punto('', '1'), posicion: ' Centro ' },
+                { ...punto('', '1'), posicion: '' },
+              ],
+            }),
+          ],
+        }),
+      );
+
+      expect(problemasDe(posiciones).join(' ')).toContain('la posición 2 necesita su nombre');
+
+      posiciones.parametros[0].pruebas[0].puntos[1].posicion = 'Atrás';
+
+      expect(problemasDe(posiciones)).toEqual([]);
+      expect(aPeticion(posiciones).parametros?.[0].pruebas?.[0].puntos).toEqual([
+        { valor: undefined, posicion: 'Centro', emp: 1, empInterpolado: false },
+        { valor: undefined, posicion: 'Atrás', emp: 1, empInterpolado: false },
+      ]);
+    });
+
     it('sin parametros no viaja el metodo', () => {
       expect(aPeticion({ metodo: 'algo', parametros: [] }).metodo).toBeUndefined();
     });
@@ -268,9 +357,33 @@ describe('Reglas de la plantilla de calibracion', () => {
       expect(resumenDePrueba(prueba({ puntos: [punto('25', '0,3')] }), '°C')).toBe(
         'Exactitud · 1 punto · 25 °C · EMP ±0,3 °C',
       );
-      expect(resumenDePrueba(prueba({ puntos: [punto('', '0,3')] }), '°C')).toBe(
+      expect(resumenDePrueba(prueba({ puntos: [punto('abc', '0,3')] }), '°C')).toBe(
         'Exactitud · 1 punto · EMP ±0,3 °C',
       );
+    });
+
+    it('con todos los puntos libres lo dice la cuenta, sin rango', () => {
+      expect(
+        resumenDePrueba(prueba({ puntos: [punto('', '3'), punto('', '3'), punto('', '3')] }), '°C'),
+      ).toBe('Exactitud · 3 puntos libres · EMP ±3 °C');
+      expect(
+        resumenDePrueba(
+          prueba({ forma: 'REPETIBILIDAD', repeticiones: '10', puntos: [punto('', '3')] }),
+          '°C',
+        ),
+      ).toBe('Repetibilidad · 1 punto libre × 10 lecturas · EMP ±3 °C');
+    });
+
+    it('con puntos libres y con nominal, el rango es el de los nominales y se cuentan los libres', () => {
+      expect(
+        resumenDePrueba(
+          prueba({ puntos: [punto('40', '3'), punto('', '3'), punto('70', '3'), punto('', '3')] }),
+          '%HR',
+        ),
+      ).toBe('Exactitud · 4 puntos · 40 a 70 %HR · 2 libres · EMP ±3 %HR');
+      expect(
+        resumenDePrueba(prueba({ puntos: [punto('25', '0,3'), punto('', '0,3')] }), '°C'),
+      ).toBe('Exactitud · 2 puntos · 25 °C · 1 libre · EMP ±0,3 °C');
     });
 
     it('la repetibilidad dice sus lecturas, y las posiciones no tienen nominal', () => {

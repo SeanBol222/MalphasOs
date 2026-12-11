@@ -99,7 +99,7 @@ describe('Plantilla de calibracion de un tipo', () => {
       expect(parametro(0).textContent).toContain('· °C');
       expect(parametro(1).textContent).toContain('Parámetro 2 · Masa');
       // El primero va desplegado: sus puntos se pueden editar; el segundo, plegado, solo se resume.
-      expect(campo('Valor nominal del punto X2', parametro(0)).value).toBe('20');
+      expect(campo('Valor nominal del punto X2 (opcional)', parametro(0)).value).toBe('20');
       expect(campo('EMP del punto X3', parametro(0)).value).toBe('0,75');
       expect(campo('Lecturas por punto', parametro(0)).value).toBe('10');
       expect(parametro(1).querySelector('[data-resumen]')!.textContent).toContain(
@@ -133,7 +133,7 @@ describe('Plantilla de calibracion de un tipo', () => {
       // Con el numero solo, «punto 1» seria dos campos distintos en la misma parametro.
       expect(campo('EMP del punto X1', parametro(0))).not.toBeNull();
       expect(campo('EMP del punto R1', parametro(0))).not.toBeNull();
-      expect(campo('Valor nominal del punto R1', parametro(0)).value).toBe('25');
+      expect(campo('Valor nominal del punto R1 (opcional)', parametro(0)).value).toBe('25');
       expect(campo('Quitar el punto X3', parametro(0))).not.toBeNull();
       expect(campo('Quitar el punto R1', parametro(0))).not.toBeNull();
       expect(campo('EMP del punto 1', parametro(0))).toBeNull();
@@ -173,6 +173,17 @@ describe('Plantilla de calibracion de un tipo', () => {
       expect(resumen).toContain('Exactitud · 3 puntos · 10 a 30 °C · EMP ±0,5 a ±0,75 °C');
       expect(resumen).toContain('Repetibilidad · 1 punto × 10 lecturas · 25 °C · EMP ±0,3 °C');
       expect(resumen).toContain('Patrones: Termómetro vencido · U 0,3 °C (k = 2)');
+
+      // Con los puntos de la repetibilidad libres y uno de la exactitud, el resumen lo dice.
+      await pulsar(parametro(0).querySelector<HTMLElement>('[data-desplegar]')!);
+      await escribir(campo('Valor nominal del punto X2 (opcional)', parametro(0)), '');
+      await escribir(campo('Valor nominal del punto R1 (opcional)', parametro(0)), '');
+      await pulsar(parametro(0).querySelector<HTMLElement>('[data-desplegar]')!);
+
+      const conLibres = parametro(0).querySelector('[data-resumen]')!.textContent!;
+
+      expect(conLibres).toContain('Exactitud · 3 puntos · 10 a 30 °C · 1 libre · EMP');
+      expect(conLibres).toContain('Repetibilidad · 1 punto libre × 10 lecturas · EMP ±0,3 °C');
       // Masa no tiene ninguno admitido: se dice «ninguno», que es distinto de «no se pudo consultar».
       expect(parametro(1).querySelector('[data-resumen-patrones]')!.textContent).toContain(
         'ninguno',
@@ -246,10 +257,28 @@ describe('Plantilla de calibracion de un tipo', () => {
       expect(raiz().querySelector('#nombre-0')!.getAttribute('aria-required')).toBe('true');
       expect(raiz().querySelector('#unidad-0')!.getAttribute('aria-required')).toBe('true');
       expect(campo('EMP del punto X1', parametro(0)).getAttribute('aria-required')).toBe('true');
-      expect(campo('Valor nominal del punto X1', parametro(0)).getAttribute('aria-required')).toBe(
-        'true',
-      );
       expect(raiz().textContent).toContain('son obligatorios');
+    });
+
+    it('el nominal es opcional, como en la maqueta: sin asterisco, «libre» en blanco y la nota que lo explica', async () => {
+      await abrirLaPlantilla(fixture, http);
+
+      const nominal = campo('Valor nominal del punto X1 (opcional)', parametro(0));
+      const cabecera = [...parametro(0).querySelectorAll('th')].find((th) =>
+        th.textContent?.includes('Nominal'),
+      )!;
+
+      expect(cabecera.textContent!.replace(/\s+/g, ' ').trim()).toBe('Nominal (opcional)');
+      expect(cabecera.querySelector('[aria-hidden="true"]')).toBeNull();
+      expect(nominal.getAttribute('aria-required')).not.toBe('true');
+      expect(nominal.placeholder).toBe('libre');
+      // La nota va bajo la exactitud, como en la maqueta; la repetibilidad lleva la suya.
+      const notas = parametro(0).querySelectorAll('[data-nota-libre]');
+
+      expect(notas.length).toBe(1);
+      expect(notas[0].textContent!.replace(/\s+/g, ' ').trim()).toBe(
+        'Sin nominal, el punto es libre: se toma con el valor del momento. Se escribe nominal solo cuando el patrón genera el valor (simulador, pesas, volumen).',
+      );
     });
 
     it('muestra los patrones admitidos con su incertidumbre en la unidad del parametro', async () => {
@@ -411,9 +440,84 @@ describe('Plantilla de calibracion de un tipo', () => {
       );
     });
 
+    it('un punto en blanco es libre: se guarda sin valor, junto a los que llevan nominal', async () => {
+      await abrirLaPlantilla(fixture, http);
+      await escribir(campo('Valor nominal del punto X2 (opcional)', parametro(0)), '');
+      await escribir(campo('Valor nominal del punto R1 (opcional)', parametro(0)), '  ');
+
+      expect(problemas()).toBe('');
+      expect(guardar().disabled).toBe(false);
+
+      await pulsar(guardar());
+
+      const peticion = http.expectOne({ method: 'PATCH', url: URL_PLANTILLA });
+      // Lo que viaja de verdad: el punto libre no lleva «valor», ni cero ni nulo.
+      const cuerpo = JSON.parse(JSON.stringify(peticion.request.body));
+      const [exactitud, repetibilidad] = cuerpo.parametros[0].pruebas;
+
+      expect(exactitud.puntos.map((p: { valor?: number }) => p.valor)).toEqual([10, undefined, 30]);
+      expect('valor' in exactitud.puntos[1]).toBe(false);
+      expect(repetibilidad.puntos).toEqual([{ emp: 0.3, empInterpolado: false }]);
+      // Las posiciones no cambian: nombre y EMP, sin valor.
+      expect(cuerpo.parametros[1].pruebas[0].puntos[0]).toEqual({
+        posicion: 'Centro',
+        emp: 1,
+        empInterpolado: false,
+      });
+      peticion.flush(PLANTILLA);
+      await atenderRecargas();
+    });
+
+    it('un nominal que no es numero se sigue rechazando', async () => {
+      await abrirLaPlantilla(fixture, http);
+
+      const nominal = campo('Valor nominal del punto X1 (opcional)', parametro(0));
+
+      await escribir(nominal, 'abc');
+
+      expect(nominal.getAttribute('aria-invalid')).toBe('true');
+      expect(problemas()).toContain('el punto 1 necesita un valor nominal válido');
+      expect(guardar().disabled).toBe(true);
+    });
+
+    it('una plantilla guardada con puntos libres los enseña en blanco y se vuelve a guardar igual, sin rehacer el formulario', async () => {
+      const conLibres = structuredClone(PLANTILLA) as typeof PLANTILLA & {
+        parametros: { pruebas: { puntos: { valor?: number | null }[] }[] }[];
+      };
+
+      conLibres.parametros[0].pruebas[0].puntos[0].valor = null;
+      delete conLibres.parametros[0].pruebas[0].puntos[1].valor;
+      await abrirLaPlantilla(fixture, http, conLibres);
+
+      const x1 = campo('Valor nominal del punto X1 (opcional)', parametro(0));
+
+      expect(x1.value).toBe('');
+      expect(campo('Valor nominal del punto X2 (opcional)', parametro(0)).value).toBe('');
+      expect(campo('Valor nominal del punto X3 (opcional)', parametro(0)).value).toBe('30');
+      expect(x1.getAttribute('aria-invalid')).not.toBe('true');
+      expect(problemas()).toBe('');
+
+      await pulsar(guardar());
+
+      const peticion = http.expectOne({ method: 'PATCH', url: URL_PLANTILLA });
+      const cuerpo = JSON.parse(JSON.stringify(peticion.request.body));
+
+      expect(cuerpo.parametros[0].pruebas[0].puntos).toEqual([
+        { emp: 0.5, empInterpolado: false },
+        { emp: 0.5, empInterpolado: false },
+        { valor: 30, emp: 0.75, empInterpolado: true },
+      ]);
+      peticion.flush(conLibres);
+      await atenderRecargas(conLibres);
+
+      // Guardar no rehace los puntos: el campo es el mismo y sigue en blanco.
+      expect(campo('Valor nominal del punto X1 (opcional)', parametro(0))).toBe(x1);
+      expect(x1.value).toBe('');
+    });
+
     it('acepta la coma decimal y manda el numero', async () => {
       await abrirLaPlantilla(fixture, http);
-      await escribir(campo('Valor nominal del punto X1', parametro(0)), '-0,5');
+      await escribir(campo('Valor nominal del punto X1 (opcional)', parametro(0)), '-0,5');
       await pulsar(guardar());
 
       const peticion = http.expectOne({ method: 'PATCH', url: URL_PLANTILLA });
@@ -434,7 +538,7 @@ describe('Plantilla de calibracion de un tipo', () => {
       expect(problemas()).toContain('«Masa»');
 
       await escribir(raiz().querySelector<HTMLInputElement>('#nombre-2')!, 'Masa 2');
-      await escribir(campo('Valor nominal del punto X1', parametro(2)), '5');
+      await escribir(campo('Valor nominal del punto X1 (opcional)', parametro(2)), '5');
       await escribir(campo('EMP del punto X1', parametro(2)), '0,1');
       await pulsar(guardar());
 

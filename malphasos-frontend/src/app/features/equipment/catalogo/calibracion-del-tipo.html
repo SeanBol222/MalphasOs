@@ -431,9 +431,11 @@
                             saca su promedio, su desviación y su incertidumbre.
                           </p>
                         }
-                        @if (!NOMINAL_OBLIGATORIO) {
-                          <p class="mt-1 text-sm text-neutral-700">
-                            Sin nominal, el punto es libre: se toma con el valor del momento.
+                        @if (!NOMINAL_OBLIGATORIO && prueba.controls.forma.value === 'EXACTITUD') {
+                          <p class="mt-1 text-sm text-neutral-700" data-nota-libre>
+                            Sin nominal, el punto es libre: se toma con el valor del momento. Se
+                            escribe nominal solo cuando el patrón genera el valor (simulador, pesas,
+                            volumen).
                           </p>
                         }
                       }
