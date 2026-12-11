@@ -459,6 +459,75 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
     expect(document.activeElement).toBe(raiz().querySelector(`#parametro-${ID_HUMEDAD_CAL}`));
   });
 
+  describe('las pruebas terminadas, en una línea (maqueta de la báscula)', () => {
+    const exactitud = () => raiz().querySelector('[data-prueba="EXACTITUD"]');
+    const ver = () => raiz().querySelector<HTMLButtonElement>('[data-ver-terminadas]')!;
+
+    it('una prueba que llega terminada y conforme se pliega, y «Ver» la despliega', async () => {
+      await montar(MASA);
+
+      expect(
+        raiz().querySelector('[data-terminadas]')?.textContent?.replace(/\s+/g, ' '),
+      ).toContain('✓ Exactitud · 1 de 1 conformes');
+      expect(exactitud()).toBeNull();
+      // La que falta sigue a la vista.
+      expect(raiz().querySelector('[data-prueba="POSICIONES"]')).not.toBeNull();
+      expect(ver().getAttribute('aria-expanded')).toBe('false');
+      expect(ver().textContent?.trim()).toBe('Ver');
+
+      ver().click();
+      await asentar(fixture);
+
+      expect(exactitud()).not.toBeNull();
+      expect(ver().getAttribute('aria-expanded')).toBe('true');
+      expect(ver().textContent?.trim()).toBe('Ocultar');
+    });
+
+    it('en un reporte cerrado no se pliega nada: se lee entero', async () => {
+      await montar(MASA, { editable: false });
+
+      expect(raiz().querySelector('[data-terminadas]')).toBeNull();
+      expect(exactitud()).not.toBeNull();
+    });
+
+    it('una prueba terminada con un punto no conforme no se pliega', async () => {
+      const [x1] = MASA.pruebas![0].puntos!;
+      await montar({
+        ...MASA,
+        pruebas: [
+          {
+            ...MASA.pruebas![0],
+            puntos: [{ ...x1, resultado: { ...x1.resultado!, conforme: false } }],
+          },
+          MASA.pruebas![1],
+        ],
+      });
+
+      expect(raiz().querySelector('[data-terminadas]')).toBeNull();
+      expect(exactitud()).not.toBeNull();
+    });
+
+    it('una prueba que se termina mientras se escribe no se pliega bajo los dedos', async () => {
+      const [x1] = MASA.pruebas![0].puntos!;
+      const sinTerminar = {
+        ...MASA,
+        pruebas: [
+          { ...MASA.pruebas![0], puntos: [{ ...x1, lecturas: [], resultado: undefined }] },
+          MASA.pruebas![1],
+        ],
+      };
+      await montar(sinTerminar);
+      expect(exactitud()).not.toBeNull();
+
+      // Llega del servidor terminada, tras guardar su lectura.
+      fixture.componentRef.setInput('parametro', MASA);
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-terminadas]')).toBeNull();
+      expect(exactitud()).not.toBeNull();
+    });
+  });
+
   it('un parámetro cuya plantilla cambió pide volver a enviarlo', async () => {
     await montar({ ...TEMPERATURA, obsoleto: true });
 

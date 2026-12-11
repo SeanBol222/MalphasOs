@@ -123,6 +123,9 @@ const LEJOS = 176;
  * vacía. Ningún dato es obligatorio para guardar, pero el servidor no registra nada sin la resolución del
  * equipo, así que sin ella se avisa y no se manda.
  *
+ * <p><b>Una prueba que llega terminada se pliega en una línea</b> —«✓ Exactitud · 5 de 5 conformes … Ver»—,
+ * como en la maqueta de la báscula: lo que se mira en la captura es lo que falta.
+ *
  * <p><b>El formulario se rehace sin crear controles nuevos</b>: tras cada guardado llega la calibración
  * recalculada y las casillas que ya existen cambian de valor; solo se añaden o quitan las que la plantilla
  * añadió o quitó. Y el estado —editable o no— se vuelve a aplicar al rehacerlo, porque un control añadido a
@@ -328,6 +331,57 @@ export class BloqueDeParametro {
   /** Los conformes de una prueba, según el servidor. */
   protected conformesEn(prueba: PruebaEnPantalla): number {
     return prueba.puntos.filter((punto) => punto.punto.resultado?.conforme).length;
+  }
+
+  // --- Las pruebas terminadas, plegadas en una línea ---------------------------
+
+  /**
+   * Las pruebas que se veían sin terminar en algún momento desde que se abrió la ficha. Una prueba que se
+   * termina mientras se escribe no se pliega bajo los dedos: solo las que ya llegaron terminadas.
+   */
+  private readonly vistasSinTerminar = signal<ReadonlySet<string>>(new Set());
+  /** Si se pidió ver las pruebas terminadas, con «Ver». */
+  protected readonly verTerminadas = signal(false);
+
+  /** Terminada: el servidor juzgó todos sus puntos. */
+  private terminada(prueba: PruebaEnPantalla): boolean {
+    return prueba.puntos.length > 0 && prueba.puntos.every((punto) => !!punto.punto.resultado);
+  }
+
+  /**
+   * Las que se pliegan en una línea, como en la maqueta de la báscula: «✓ Exactitud · 5 de 5 conformes». Solo
+   * en un borrador —un reporte cerrado se lee entero—, solo las que llegaron terminadas, y nunca una con un
+   * punto no conforme, que es justo lo que hay que mirar.
+   */
+  protected readonly plegables = computed(() =>
+    this.editable()
+      ? this.pruebas().filter(
+          (prueba) =>
+            this.terminada(prueba) &&
+            !this.vistasSinTerminar().has(prueba.prueba.id!) &&
+            prueba.puntos.every((punto) => punto.punto.resultado?.conforme),
+        )
+      : [],
+  );
+
+  protected plegada(prueba: PruebaEnPantalla): boolean {
+    return !this.verTerminadas() && this.plegables().includes(prueba);
+  }
+
+  /** Lo que dice la línea de una prueba terminada: lo mismo que su contador. */
+  protected resumenDe(prueba: PruebaEnPantalla): string {
+    const total = prueba.puntos.length * prueba.repeticiones;
+    if (prueba.forma === 'EXACTITUD') {
+      return `${this.conformesEn(prueba)} de ${prueba.puntos.length} conformes`;
+    }
+
+    return prueba.forma === 'POSICIONES'
+      ? `${this.escritasEn(prueba)} de ${total} posiciones`
+      : `${this.escritasEn(prueba)} de ${total} lecturas`;
+  }
+
+  protected nombreDe(prueba: PruebaEnPantalla): string {
+    return prueba.titulo.split(' · ')[0];
   }
 
   // --- Los patrones -----------------------------------------------------------
@@ -584,6 +638,18 @@ export class BloqueDeParametro {
       .subscribe(() => this.pendiente.set(true));
 
     effect(() => this.aplicarEstado(this.editable()));
+
+    effect(() => {
+      const sinTerminar = this.pruebas()
+        .filter((prueba) => !this.terminada(prueba))
+        .map((prueba) => prueba.prueba.id!);
+
+      untracked(() => {
+        if (sinTerminar.some((id) => !this.vistasSinTerminar().has(id))) {
+          this.vistasSinTerminar.update((vistas) => new Set([...vistas, ...sinTerminar]));
+        }
+      });
+    });
   }
 
   /**
