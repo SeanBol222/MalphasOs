@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.malphasos.malphasos.equipment.application.ports.output.LifeSheetPdfUnavailableException;
 import com.malphasos.malphasos.equipment.application.services.lifeSheet.UnaHojaDeVida;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.ClosingAtBottom;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergDelCompose;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergPdfConverter;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
@@ -19,7 +20,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.thymeleaf.spring6.SpringTemplateEngine;
@@ -28,16 +28,15 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
 /**
  * La hoja de vida en PDF contra un Gotenberg de verdad (2026-10-18): la misma imagen que corre en el
- * compose. Lo que se imprime lo fija {@link LifeSheetHtmlRendererTest}; aquí, que una hoja sea una página.
- * Es lo que falló al imprimir desde el navegador: la hoja 1 no cabía en una carta.
+ * compose, y desde el 2026-12-11 con su misma orden, leída de él —ver {@link GotenbergDelCompose}—. Lo
+ * que se imprime lo fija {@link LifeSheetHtmlRendererTest}; aquí, que una hoja sea una página. Es lo que
+ * falló al imprimir desde el navegador: la hoja 1 no cabía en una carta.
  */
 @Testcontainers
 class GotenbergLifeSheetPdfAdapterTest {
 
     @Container
-    private static final GenericContainer<?> GOTENBERG = new GenericContainer<>("gotenberg/gotenberg:8.38.1")
-            .withExposedPorts(3000)
-            .waitingFor(Wait.forHttp("/health").forStatusCode(200));
+    private static final GenericContainer<?> GOTENBERG = GotenbergDelCompose.contenedor();
 
     private static GotenbergLifeSheetPdfAdapter adaptador;
 

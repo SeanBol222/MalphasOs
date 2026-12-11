@@ -1,0 +1,93 @@
+package com.malphasos.malphasos.shared.infrastructure.output.pdf;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
+import org.yaml.snakeyaml.LoaderOptions;
+import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
+
+/**
+ * El Gotenberg de las pruebas, arrancado como lo arranca producción (2026-12-11): la imagen y la orden del
+ * servicio {@code gotenberg} se leen del {@code docker-compose.prod.yaml} de verdad, no se copian aquí. Así
+ * las pruebas de los PDF convierten con lo mismo que el servidor —también la lista de lo que Chromium puede
+ * cargar— y un cambio en el compose las alcanza sin tocarlas.
+ *
+ * <p>Los dos compose viven fuera del módulo, en la raíz del repositorio. Se buscan subiendo desde el
+ * directorio de trabajo, como el realm en {@code RealmFixture}, porque la batería se lanza desde el módulo o
+ * desde la raíz.
+ */
+public final class GotenbergDelCompose {
+
+    public static final String DESARROLLO = "docker-compose.yaml";
+    public static final String PRODUCCION = "docker-compose.prod.yaml";
+
+    /** La imagen y la orden con que un compose arranca Gotenberg. */
+    public record Servicio(String imagen, List<String> orden) {
+    }
+
+    private GotenbergDelCompose() {
+    }
+
+    /** Un contenedor de Gotenberg con la imagen y la orden de producción, sin arrancar. */
+    public static GenericContainer<?> contenedor() {
+        Servicio produccion = servicio(PRODUCCION);
+
+        return new GenericContainer<>(produccion.imagen())
+                .withCommand(produccion.orden().toArray(String[]::new))
+                .withExposedPorts(3000)
+                .waitingFor(Wait.forHttp("/health").forStatusCode(200));
+    }
+
+    /** El servicio {@code gotenberg} de uno de los dos compose. */
+    @SuppressWarnings("unchecked")
+    public static Servicio servicio(String compose) {
+        Map<String, Object> raiz = leer(compose);
+        Map<String, Object> servicios = (Map<String, Object>) raiz.get("services");
+        Map<String, Object> gotenberg = (Map<String, Object>) servicios.get("gotenberg");
+        if (gotenberg == null) {
+            throw new IllegalStateException(compose + " no declara el servicio gotenberg");
+        }
+        Object orden = gotenberg.get("command");
+        if (!(orden instanceof List<?> lista)) {
+            // En forma de texto, el compose la partiría con su propio intérprete: aquí no se adivina.
+            throw new IllegalStateException(
+                    "La orden de gotenberg en " + compose + " tiene que ser una lista, y es " + orden);
+        }
+
+        for (Object argumento : lista) {
+            // Sin comillas, «--chromium-allow-list=^data:» es una clave de YAML y no un texto: el compose lo
+            // rechaza, y aquí se habría convertido en «{...}» sin avisar.
+            if (!(argumento instanceof String)) {
+                throw new IllegalStateException("La orden de gotenberg en " + compose
+                        + " lleva un argumento que no es texto —¿faltan comillas?—: " + argumento);
+            }
+        }
+
+        return new Servicio((String) gotenberg.get("image"), lista.stream().map(String.class::cast).toList());
+    }
+
+    private static Map<String, Object> leer(String compose) {
+        Path directorio = Path.of("").toAbsolutePath();
+        while (directorio != null) {
+            Path candidato = directorio.resolve(compose);
+            if (Files.isRegularFile(candidato)) {
+                try (Reader texto = Files.newBufferedReader(candidato)) {
+                    return new Yaml(new SafeConstructor(new LoaderOptions())).load(texto);
+                } catch (IOException ilegible) {
+                    throw new UncheckedIOException(ilegible);
+                }
+            }
+            directorio = directorio.getParent();
+        }
+
+        throw new IllegalStateException(
+                "No se encontro " + compose + " subiendo desde " + Path.of("").toAbsolutePath());
+    }
+}

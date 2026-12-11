@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.within;
 
 import com.malphasos.malphasos.report.application.ports.output.ReportPdfUnavailableException;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.ClosingAtBottom;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergDelCompose;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergPdfConverter;
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.ReportSheetComposer;
 import com.malphasos.malphasos.report.application.sheet.UnInforme;
@@ -19,7 +20,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.thymeleaf.spring6.SpringTemplateEngine;
@@ -28,16 +28,15 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
 /**
  * El informe en PDF contra un Gotenberg de verdad (2026-10-17, RF-17): la misma imagen que corre en el
- * compose. Lo que se imprime lo fija {@link ReportHtmlRendererTest}; aquí, que la conversión funcione y
- * que una hoja carta sea una hoja: una página sin lecturas y dos con ellas.
+ * compose, y desde el 2026-12-11 con su misma orden, leída de él —ver {@link GotenbergDelCompose}—. Lo
+ * que se imprime lo fija {@link ReportHtmlRendererTest}; aquí, que la conversión funcione y que una hoja
+ * carta sea una hoja: una página sin lecturas y dos con ellas.
  */
 @Testcontainers
 class GotenbergReportPdfAdapterTest {
 
     @Container
-    private static final GenericContainer<?> GOTENBERG = new GenericContainer<>("gotenberg/gotenberg:8.38.1")
-            .withExposedPorts(3000)
-            .waitingFor(Wait.forHttp("/health").forStatusCode(200));
+    private static final GenericContainer<?> GOTENBERG = GotenbergDelCompose.contenedor();
 
     private static GotenbergReportPdfAdapter adaptador;
 
