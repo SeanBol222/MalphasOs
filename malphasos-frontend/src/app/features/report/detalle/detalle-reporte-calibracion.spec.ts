@@ -223,6 +223,23 @@ describe('Ficha de un reporte de calibración', () => {
     expect(texto()).toContain('La humedad relativa va de 0 a 100');
   });
 
+  it('una condición mal escrita se señala al salir de la casilla, no a cada tecla', async () => {
+    await abrir();
+    const final = raiz().querySelector<HTMLInputElement>('#condicion-humedadFinal')!;
+
+    final.value = '57,';
+    final.dispatchEvent(new Event('input'));
+    await asentar(fixture);
+    expect(final.hasAttribute('aria-invalid')).toBe(false);
+    expect(texto()).not.toContain('Escriba un número');
+
+    final.dispatchEvent(new Event('change', { bubbles: true }));
+    await asentar(fixture);
+    expect(final.getAttribute('aria-invalid')).toBe('true');
+    expect(texto()).toContain('Escriba un número');
+    http.expectNone(urlCondiciones(ID_REPORTE));
+  });
+
   describe('cómo queda el equipo', () => {
     it('con un punto fuera del EMP, «Operativo» no se puede elegir, y se dice antes de pulsar', async () => {
       await abrir();

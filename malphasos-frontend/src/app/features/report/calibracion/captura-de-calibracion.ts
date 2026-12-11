@@ -8,7 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
   Calibracion,
@@ -137,16 +137,20 @@ export class CapturaDeCalibracion {
     presion: '',
   });
 
-  private readonly escrito = toSignal(this.condiciones.valueChanges);
+  /** Una vuelta más al salir de una casilla cambiada, que es cuando se revisa, y otra al rehacerse. */
+  private readonly revisadas = signal(0);
   private readonly rehecho = signal(0);
 
   protected control(clave: Condicion): FormControl<string> {
     return this.condiciones.controls[clave];
   }
 
-  /** Lo que está mal escrito en cada condición, en palabras. */
+  /**
+   * Lo que está mal escrito en cada condición, en palabras: al salir de la casilla, no a cada tecla, que el
+   * lector de pantalla no diga «no es un número» a mitad de escribirlo.
+   */
   protected readonly errores = computed(() => {
-    this.escrito();
+    this.revisadas();
     this.rehecho();
     const errores: Partial<Record<Condicion, string>> = {};
 
@@ -205,6 +209,7 @@ export class CapturaDeCalibracion {
 
   /** Las manda todas si se tocaron y están bien escritas. */
   protected guardarCondiciones(): void {
+    this.revisadas.update((n) => n + 1);
     if (!this.editable() || !this.condiciones.dirty || Object.keys(this.errores()).length) {
       return;
     }

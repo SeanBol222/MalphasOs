@@ -160,6 +160,12 @@ export class BloqueDeParametro {
   /** Lo escrito como señal: un formulario reactivo no lo es. Y una vuelta más cada vez que se rehace. */
   private readonly escrito = toSignal(this.formulario.valueChanges);
   private readonly rehecho = signal(0);
+  /**
+   * Una vuelta más cada vez que se sale de una casilla cambiada: es cuando se revisa lo escrito. Revisarlo a
+   * cada tecla anunciaba «no es un número» por el lector de pantalla mientras se escribía «19,» camino de
+   * «19,7».
+   */
+  private readonly revisado = signal(0);
 
   protected patronDe(idPunto: string): FormControl<string> {
     return this.grupos.controls[idPunto]?.controls.patron ?? this.fb.nonNullable.control('');
@@ -475,9 +481,12 @@ export class BloqueDeParametro {
    */
   private readonly pendiente = signal(false);
 
-  /** Las casillas que no son un número, por su nombre accesible: se listan debajo de la tabla. */
+  /**
+   * Las casillas que no son un número, por su nombre accesible: se listan debajo de la tabla. Se revisan al
+   * salir de la casilla, no a cada tecla.
+   */
   protected readonly casillasMalEscritas = computed(() => {
-    this.escrito();
+    this.revisado();
     this.rehecho();
     const malas: { etiqueta: string; error: string; control: FormControl<string> }[] = [];
     const resolucion = leerNumero(this.formulario.controls.resolucion.value);
@@ -574,6 +583,7 @@ export class BloqueDeParametro {
    * el servidor lo rechazaría igual, pero con un 400.
    */
   guardar(): void {
+    this.revisado.update((n) => n + 1);
     if (!this.editable() || !this.formulario.dirty) {
       return;
     }

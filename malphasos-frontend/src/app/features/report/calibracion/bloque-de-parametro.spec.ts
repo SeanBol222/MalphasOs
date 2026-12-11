@@ -597,6 +597,26 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       );
     });
 
+    it('se revisan al salir de la casilla, no a cada tecla', async () => {
+      await montar(TEMPERATURA);
+      const lectura = casilla('Lectura del equipo en el punto X3 de Temperatura');
+
+      // «25,» camino de «25,9»: mientras se escribe no se anuncia nada.
+      lectura.value = '25,';
+      lectura.dispatchEvent(new Event('input'));
+      await asentar(fixture);
+      expect(raiz().querySelector('[data-mal-escritas]')).toBeNull();
+      expect(lectura.hasAttribute('aria-invalid')).toBe(false);
+
+      lectura.dispatchEvent(new Event('change', { bubbles: true }));
+      await asentar(fixture);
+      expect(raiz().querySelector('[data-mal-escritas]')?.textContent).toContain(
+        'Lectura del equipo en el punto X3 de Temperatura:',
+      );
+      expect(lectura.getAttribute('aria-invalid')).toBe('true');
+      http.expectNone(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL));
+    });
+
     it('más de quince cifras no se manda: JSON las redondearía en silencio', async () => {
       await montar(TEMPERATURA);
       const lectura = casilla('Lectura del equipo en el punto X3 de Temperatura');
