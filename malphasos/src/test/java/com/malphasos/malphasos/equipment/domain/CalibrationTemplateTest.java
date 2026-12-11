@@ -661,6 +661,33 @@ class CalibrationTemplateTest {
         }
 
         @Test
+        @DisplayName("volver a declarar los mismos puntos libres conserva sus identificadores y no emite nada (V71)")
+        void puntosLibresIgualesNoEmiten() {
+            CalibrationTemplate plantilla = declarada(parametro("Temperatura",
+                    exactitud(libre("1"), libre("1"), valor("37", "0.5")), repetibilidad(10, libre("0.5"))));
+            List<CalibrationParameter> antes = plantilla.getParametros();
+
+            plantilla.declare(METODO, antes.stream().map(CalibrationTemplateTest::comoEstaba).toList());
+
+            assertThat(plantilla.getParametros()).isEqualTo(antes);
+            assertThat(plantilla.pullEvents()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("un punto libre no hereda el identificador de uno con nominal del mismo EMP, ni al revés (V71)")
+        void libreYNominalNoSeConfunden() {
+            CalibrationTemplate plantilla = declarada(parametro("Temperatura", exactitud(valor("20", "1"))));
+            UUID id = plantilla.getParametros().getFirst().id();
+            UUID conNominal = primerPunto(plantilla).id();
+
+            plantilla.declare(METODO, List.of(conId(id, "Temperatura", exactitud(libre("1"), valor("20", "1")))));
+
+            List<CalibrationPoint> despues = plantilla.getParametros().getFirst().pruebas().getFirst().puntos();
+            assertThat(despues.get(0).id()).isNotEqualTo(conNominal);
+            assertThat(despues.get(1).id()).isEqualTo(conNominal);
+        }
+
+        @Test
         @DisplayName("ponerle o quitarle el nominal a un punto lo retira y nace otro (V71)")
         void libreANominal() {
             CalibrationTemplate plantilla = declarada(parametro("Temperatura", exactitud(libre("1"))));
