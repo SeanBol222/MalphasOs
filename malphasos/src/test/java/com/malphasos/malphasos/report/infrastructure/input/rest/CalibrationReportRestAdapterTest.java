@@ -107,6 +107,25 @@ class CalibrationReportRestAdapterTest {
                         Map.of(parametro, new BigDecimal("0.05")), LocalDate.of(2026, 12, 10)));
     }
 
+    /** Una vista de un solo punto de exactitud, nominal 100, con la resolucion, la U del patron y la lectura dadas. */
+    private static CalibrationView unaVistaCon(String resolucion, String uPatron, String lectura) {
+        CalibrationTemplate plantilla = UnaPlantilla.soloExactitud();
+        CalibrationSnapshot foto = UnaFotografia.de(plantilla);
+        UUID parametro = plantilla.getParametros().getFirst().id();
+        UUID punto = UnaPlantilla.punto(plantilla, 0, CalibrationShape.EXACTITUD, 0).id();
+        CalibrationStandardCopy copia = new CalibrationStandardCopy(PATRON, UnaPlantilla.UNIDAD, true, LocalDate.of(2026, 12, 1),
+                "Manometro patron", "Fluke", "S-1", "CAL-9", LocalDate.of(2099, 1, 1), null, null, null, null, null,
+                null, new BigDecimal(uPatron), new BigDecimal("2"));
+        CalibrationRecord registro = new CalibrationRecord(
+                new AmbientConditions(new BigDecimal("20"), new BigDecimal("21"), new BigDecimal("55"),
+                        new BigDecimal("56"), new BigDecimal("1013")),
+                List.of(new ParameterRecord(parametro, UnaPlantilla.UNIDAD, new BigDecimal(resolucion), List.of(copia),
+                        List.of(new PointRecord(punto, null, List.of(new PointReading(1, new BigDecimal(lectura))))))));
+
+        return new CalibrationView(REPORTE, ReportState.BORRADOR, false, foto.metodo(), foto.reglaDecision(),
+                foto.calculo(), CalibrationEvaluator.evaluate(foto, registro, Map.of(), LocalDate.of(2026, 12, 10)));
+    }
+
     @Nested
     @DisplayName("Leer")
     class Leer {
@@ -171,22 +190,7 @@ class CalibrationReportRestAdapterTest {
             // Resolucion de una millonesima —la menor que el parametro guarda— y un patron con U = 0: U = 2 · d/(2√3)
             // = 5,77·10⁻⁷, que a dos cifras hacia arriba es 5,8·10⁻⁷. toString() la escribiria 5.8E-7, y el error cero
             // a ocho decimales, 0E-8.
-            CalibrationTemplate plantilla = UnaPlantilla.soloExactitud();
-            CalibrationSnapshot foto = UnaFotografia.de(plantilla);
-            UUID parametro = plantilla.getParametros().getFirst().id();
-            UUID punto = UnaPlantilla.punto(plantilla, 0, CalibrationShape.EXACTITUD, 0).id();
-            CalibrationStandardCopy copia = new CalibrationStandardCopy(PATRON, UnaPlantilla.UNIDAD, true,
-                    LocalDate.of(2026, 12, 1), "Manometro patron", "Fluke", "S-1", "CAL-9", LocalDate.of(2099, 1, 1),
-                    null, null, null, null, null, null, BigDecimal.ZERO, new BigDecimal("2"));
-            CalibrationRecord registro = new CalibrationRecord(
-                    new AmbientConditions(new BigDecimal("20"), new BigDecimal("21"), new BigDecimal("55"),
-                            new BigDecimal("56"), new BigDecimal("1013")),
-                    List.of(new ParameterRecord(parametro, UnaPlantilla.UNIDAD, new BigDecimal("0.000001"),
-                            List.of(copia),
-                            List.of(new PointRecord(punto, null, List.of(new PointReading(1, new BigDecimal("100"))))))));
-            CalibrationView vista = new CalibrationView(REPORTE, ReportState.BORRADOR, false, foto.metodo(),
-                    foto.reglaDecision(), foto.calculo(),
-                    CalibrationEvaluator.evaluate(foto, registro, Map.of(), LocalDate.of(2026, 12, 10)));
+            CalibrationView vista = unaVistaCon("0.000001", "0", "100");
             when(calibrationReportServicePort.view(eq(REPORTE), any(ReadScope.class))).thenReturn(vista);
 
             String impreso = "$.parametros[0].pruebas[0].puntos[0].resultado.impreso.";
@@ -197,6 +201,23 @@ class CalibrationReportRestAdapterTest {
                     .andExpect(jsonPath(impreso + "error").value("0.00000000"))
                     // Una sola lectura: no hay desviacion que imprimir.
                     .andExpect(jsonPath(impreso + "desviacion").doesNotExist());
+        }
+
+        @Test
+        @DisplayName("un error de -0,004 con U = 0,31 viaja como 0.00, sin signo: el texto no inventa un cero negativo"
+                + " (2026-12-11)")
+        void elErrorCeroNoLlevaSigno() throws Exception {
+            CalibrationView vista = unaVistaCon("0.1", "0.3", "99.996");
+            when(calibrationReportServicePort.view(eq(REPORTE), any(ReadScope.class))).thenReturn(vista);
+
+            String resultado = "$.parametros[0].pruebas[0].puntos[0].resultado.";
+            mockMvc.perform(get("/v1/api/reports/" + REPORTE + "/calibration"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath(resultado + "impreso.uExpandida").value("0.31"))
+                    .andExpect(jsonPath(resultado + "impreso.media").value("100.00"))
+                    .andExpect(jsonPath(resultado + "impreso.error").value("0.00"))
+                    // Lo sin redondear si es negativo: el signo se pierde solo al imprimir, porque redondea a cero.
+                    .andExpect(jsonPath(resultado + "error").value(-0.004));
         }
 
         @Test
