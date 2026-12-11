@@ -24,6 +24,7 @@ const EMPRESA = {
   nit: '900.000.000-0',
   telefonos: ['601 000 0000', '601 000 0001'],
   garantia: 'La garantía cubre cinco días.',
+  aclaracionCalibracion: 'Resultados válidos para las condiciones del día de la calibración.',
   codigoInforme: 'FT-002',
 };
 
@@ -77,6 +78,11 @@ describe('Empresa', () => {
     expect(raiz().querySelector<HTMLTextAreaElement>('#empresa-garantia')!.value).toBe(
       'La garantía cubre cinco días.',
     );
+    expect(raiz().querySelector<HTMLTextAreaElement>('#empresa-aclaracionCalibracion')!.value).toBe(
+      'Resultados válidos para las condiciones del día de la calibración.',
+    );
+    // Cada aclaración es de su informe: la del técnico no se llena con la de la calibración.
+    expect(raiz().querySelector<HTMLTextAreaElement>('#empresa-aclaracion')!.value).toBe('');
   });
 
   it('la ciudad sale del catálogo: se ve por su nombre y se guarda por su identificador (V44)', async () => {
@@ -113,6 +119,7 @@ describe('Empresa', () => {
       nit: '900.000.000-0',
       telefonos: ['601 1', '601 2'],
       garantia: 'Nueva política de garantía.',
+      aclaracionCalibracion: 'Resultados válidos para las condiciones del día de la calibración.',
       codigoInforme: 'FT-002',
     });
     guardado.flush({ ...EMPRESA, garantia: 'Nueva política de garantía.' });
@@ -127,6 +134,83 @@ describe('Empresa', () => {
     escribir('movil', '300 111 1111');
     await asentar(fixture);
     expect(raiz().textContent).not.toContain('Datos guardados.');
+  });
+
+  /** La aclaración del informe de calibración (V73), que va en lugar de la del proceso. */
+  describe('la aclaración del informe de calibración', () => {
+    const aclaracionCalibracion = () =>
+      raiz().querySelector<HTMLTextAreaElement>('#empresa-aclaracionCalibracion')!;
+    const escribirAclaracion = (valor: string) => {
+      aclaracionCalibracion().value = valor;
+      aclaracionCalibracion().dispatchEvent(new Event('input'));
+    };
+
+    it('se explica junto al campo, sin asterisco, y la del proceso dice que es del técnico', async () => {
+      montar();
+      await abrir();
+
+      const etiqueta = raiz().querySelector('label[for="empresa-aclaracionCalibracion"]')!;
+      expect(etiqueta.textContent?.trim()).toBe('Aclaración del informe de calibración');
+      expect(aclaracionCalibracion().getAttribute('aria-required')).toBeNull();
+      expect(
+        raiz().querySelector(`#${aclaracionCalibracion().getAttribute('aria-describedby')}`)
+          ?.textContent,
+      ).toContain('en lugar de la aclaración del proceso');
+      expect(raiz().querySelector('#empresa-aclaracion-ayuda')?.textContent).toContain(
+        'Va en el informe técnico',
+      );
+    });
+
+    it('guardar la manda recortada', async () => {
+      montar();
+      await abrir();
+      escribirAclaracion('  Calibración por comparación directa.  ');
+      await asentar(fixture);
+      boton('Guardar datos')!.click();
+      await asentar(fixture);
+
+      const guardado = http.expectOne({ method: 'PATCH', url: URL });
+      expect(guardado.request.body.aclaracionCalibracion).toBe(
+        'Calibración por comparación directa.',
+      );
+      const guardada = {
+        ...EMPRESA,
+        aclaracionCalibracion: 'Calibración por comparación directa.',
+      };
+      guardado.flush(guardada);
+      await asentar(fixture);
+      await atenderRefresco(fixture, http, URL, guardada);
+    });
+
+    it('en blanco no viaja: la empresa se queda sin ella', async () => {
+      montar();
+      await abrir();
+      escribirAclaracion('   ');
+      await asentar(fixture);
+      boton('Guardar datos')!.click();
+      await asentar(fixture);
+
+      const guardado = http.expectOne({ method: 'PATCH', url: URL });
+      // Lo que viaja es el JSON: una clave indefinida no se escribe.
+      expect(JSON.parse(JSON.stringify(guardado.request.body))).not.toHaveProperty(
+        'aclaracionCalibracion',
+      );
+      const sinElla = { ...EMPRESA, aclaracionCalibracion: undefined };
+      guardado.flush(sinElla);
+      await asentar(fixture);
+      await atenderRefresco(fixture, http, URL, sinElla);
+    });
+
+    it('con más de 2000 caracteres no llega al servidor', async () => {
+      montar();
+      await abrir();
+      escribirAclaracion('x'.repeat(2001));
+      await asentar(fixture);
+      boton('Guardar datos')!.click();
+      await asentar(fixture);
+
+      http.expectNone({ method: 'PATCH', url: URL });
+    });
   });
 
   it('guardar deja vieja la hoja de vida en caché: imprime el membrete', async () => {

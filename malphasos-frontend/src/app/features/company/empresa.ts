@@ -41,6 +41,9 @@ export function telefonosDe(texto: string): string[] {
  *
  * <p>La ciudad sale del catálogo desde el 2026-10-27 (V44), con el buscador de las sedes: era texto
  * libre, y «Bogota» y «Bogotá D.C.» eran dos ciudades que nada comprobaba.
+ *
+ * <p>Desde el 2026-12-11 (V73) el informe de calibración tiene su propia aclaración: la del proceso habla de
+ * un mantenimiento, y en un certificado de calibración es justo el texto que está mal.
  */
 @Component({
   selector: 'app-empresa',
@@ -77,6 +80,8 @@ export class Empresa {
     correo: ['', [Validators.maxLength(120)]],
     garantia: ['', [Validators.maxLength(2000)]],
     aclaracion: ['', [Validators.maxLength(2000)]],
+    // La del informe de calibración (V73): va en lugar de la de arriba, que habla de un mantenimiento.
+    aclaracionCalibracion: ['', [Validators.maxLength(2000)]],
     codigoHojaDeVida: ['', [Validators.maxLength(40)]],
     codigoInforme: ['', [Validators.maxLength(40)]],
   });
@@ -139,6 +144,7 @@ export class Empresa {
         correo: opcional(valores.correo),
         garantia: opcional(valores.garantia),
         aclaracion: opcional(valores.aclaracion),
+        aclaracionCalibracion: opcional(valores.aclaracionCalibracion),
         codigoHojaDeVida: opcional(valores.codigoHojaDeVida),
         codigoInforme: opcional(valores.codigoInforme),
       },
@@ -176,6 +182,7 @@ export class Empresa {
         correo: datos.correo ?? '',
         garantia: datos.garantia ?? '',
         aclaracion: datos.aclaracion ?? '',
+        aclaracionCalibracion: datos.aclaracionCalibracion ?? '',
         codigoHojaDeVida: datos.codigoHojaDeVida ?? '',
         codigoInforme: datos.codigoInforme ?? '',
       },
