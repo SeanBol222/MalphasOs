@@ -1087,7 +1087,7 @@ class CalibrationReportServiceTest {
                     fotografiador.of(plantilla));
             // Se cierra con el calculo de hoy: U = 2·√(0,15² + (0,1/√12)²) = 0,3055… → 0,31.
             cerrado.finish(com.malphasos.malphasos.report.application.services.serviceReport.calibration
-                    .CalibrationEvaluations.freeze(documento, cerrado, LocalDate.now(reloj)), LocalDateTime.now(reloj));
+                    .CalibrationSource.freeze(documento, cerrado, LocalDate.now(reloj)), LocalDateTime.now(reloj));
             assertThat(primerImpreso(service.view(cerrado.getId(), ReadScope.unrestricted())).uExpandida())
                     .hasToString("0.31");
 

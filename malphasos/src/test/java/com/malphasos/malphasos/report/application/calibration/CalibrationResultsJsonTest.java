@@ -9,7 +9,7 @@ import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationT
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.TestDraft;
 import com.malphasos.malphasos.report.UnDocumento;
 import com.malphasos.malphasos.report.application.model.CalibrationView;
-import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationEvaluations;
+import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSource;
 import com.malphasos.malphasos.report.domain.serviceReport.ReportDocument;
 import com.malphasos.malphasos.report.domain.serviceReport.ReportState;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
@@ -114,12 +114,12 @@ class CalibrationResultsJsonTest {
     private DosRespuestas cerrarGuardarYLeer(CalibrationSnapshot foto, CalibrationRecord registro,
             ServiceResult resultado) {
         UUID id = UUID.randomUUID();
-        ReportDocument congelado = CalibrationEvaluations.freeze(documento(foto),
+        ReportDocument congelado = CalibrationSource.freeze(documento(foto),
                 cerrado(id, null, registro, resultado), CIERRE);
         ServiceReportEntity guardado = mapper.toEntity(cerrado(id, congelado, registro, resultado), null);
         ServiceReport leido = mapper.toDomain(guardado);
 
-        CalibrationEvaluations.Reading lectura = CalibrationEvaluations.of(leido, () -> {
+        CalibrationSource.Outcome calibracion = CalibrationSource.of(leido, () -> {
             throw new AssertionError("Un reporte cerrado no consulta la plantilla de hoy");
         }, plantilla -> {
             throw new AssertionError("Un reporte cerrado no sugiere resoluciones");
@@ -130,7 +130,7 @@ class CalibrationResultsJsonTest {
                 resultado);
 
         return new DosRespuestas(respuesta(id, foto, delCierre),
-                respuesta(id, lectura.plantilla(), lectura.evaluacion()), guardado.getDocumento());
+                respuesta(id, calibracion.plantilla(), calibracion.evaluacion()), guardado.getDocumento());
     }
 
     private static CalibrationResponse respuesta(UUID id, CalibrationSnapshot foto, CalibrationEvaluation evaluacion) {
@@ -287,7 +287,7 @@ class CalibrationResultsJsonTest {
                 plantilla.getParametros().getFirst().id(), UnaPlantilla.UNIDAD, d("0.1"), List.of(patron("0.3")),
                 List.of(punto(plantilla, CalibrationShape.REPETIBILIDAD, 0, null, "37.0", "37.0", "37.0")))));
         UUID id = UUID.randomUUID();
-        ReportDocument congelado = CalibrationEvaluations.freeze(documento(foto),
+        ReportDocument congelado = CalibrationSource.freeze(documento(foto),
                 cerrado(id, null, registro, ServiceResult.FUERA_DE_SERVICIO), CIERRE);
         ServiceReportEntity primera = mapper.toEntity(cerrado(id, congelado, registro, ServiceResult.FUERA_DE_SERVICIO),
                 null);

@@ -1460,7 +1460,7 @@ class ServiceReportPersistenceAdapterTest {
                     base.patrones(), foto);
             LocalDateTime cierre = LocalDateTime.of(2026, 12, 11, 10, 0);
             reporte.finish(com.malphasos.malphasos.report.application.services.serviceReport.calibration
-                    .CalibrationEvaluations.freeze(documento, reporte, cierre.toLocalDate()), cierre);
+                    .CalibrationSource.freeze(documento, reporte, cierre.toLocalDate()), cierre);
 
             return reporte;
         }
@@ -1515,7 +1515,7 @@ class ServiceReportPersistenceAdapterTest {
             ServiceReport reporte = cerradaConResultados(alcance);
             adapter.save(reporte);
             var congelada = com.malphasos.malphasos.report.application.services.serviceReport.calibration
-                    .CalibrationEvaluations.of(adapter.findById(reporte.getId()).orElseThrow(),
+                    .CalibrationSource.of(adapter.findById(reporte.getId()).orElseThrow(),
                             () -> { throw new AssertionError("un cerrado no lee la plantilla de hoy"); },
                             plantilla -> java.util.Map.of(), java.time.LocalDate.of(2027, 1, 1));
             jdbcTemplate.update("UPDATE reporte_servicio SET t_documento = jsonb_set(t_documento"
@@ -1524,7 +1524,7 @@ class ServiceReportPersistenceAdapterTest {
 
             ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
             var recalculada = com.malphasos.malphasos.report.application.services.serviceReport.calibration
-                    .CalibrationEvaluations.of(recuperado,
+                    .CalibrationSource.of(recuperado,
                             () -> { throw new AssertionError("un cerrado no lee la plantilla de hoy"); },
                             plantilla -> java.util.Map.of(), java.time.LocalDate.of(2027, 1, 1));
 

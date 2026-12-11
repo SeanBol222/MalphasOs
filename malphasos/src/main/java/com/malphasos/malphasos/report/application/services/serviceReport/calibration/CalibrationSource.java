@@ -27,9 +27,9 @@ import java.util.function.Supplier;
  * no. La única excepción es un documento de la versión 3, cerrado antes de que hubiera resultados que congelar, que se
  * recalcula contra su plantilla congelada y el día de su cierre, como hasta entonces.
  */
-public final class CalibrationEvaluations {
+public final class CalibrationSource {
 
-    private CalibrationEvaluations() {
+    private CalibrationSource() {
     }
 
     /**
@@ -37,7 +37,7 @@ public final class CalibrationEvaluations {
      *
      * @param congelado si sale de lo que congeló el cierre y no de la plantilla de hoy
      */
-    public record Reading(boolean congelado, CalibrationSnapshot plantilla, CalibrationEvaluation evaluacion) {
+    public record Outcome(boolean congelado, CalibrationSnapshot plantilla, CalibrationEvaluation evaluacion) {
     }
 
     /**
@@ -49,7 +49,7 @@ public final class CalibrationEvaluations {
      * @throws CalibrationNotApplicableException si el reporte está cerrado y su informe no congeló una plantilla de
      *     calibración: se cerró sin serlo
      */
-    public static Reading of(
+    public static Outcome of(
             ServiceReport reporte,
             Supplier<CalibrationSnapshot> plantillaDeHoy,
             Function<CalibrationSnapshot, Map<UUID, BigDecimal>> anteriores,
@@ -61,7 +61,7 @@ public final class CalibrationEvaluations {
 
         CalibrationSnapshot plantilla = plantillaDeHoy.get();
 
-        return new Reading(false, plantilla, CalibrationEvaluator.evaluate(plantilla, registro(reporte),
+        return new Outcome(false, plantilla, CalibrationEvaluator.evaluate(plantilla, registro(reporte),
                 anteriores.apply(plantilla), hoy, reporte.getResultado()));
     }
 
@@ -81,7 +81,7 @@ public final class CalibrationEvaluations {
                 documento.calibracion(), registro(reporte), Map.of(), diaDelCierre, reporte.getResultado())));
     }
 
-    private static Reading closed(ServiceReport reporte, LocalDate hoy) {
+    private static Outcome closed(ServiceReport reporte, LocalDate hoy) {
         ReportDocument documento = reporte.getDocumento();
         CalibrationSnapshot congelada = documento == null ? null : documento.calibracion();
         if (congelada == null) {
@@ -90,7 +90,7 @@ public final class CalibrationEvaluations {
         }
 
         if (documento.resultadosCalibracion() != null) {
-            return new Reading(true, congelada, documento.resultadosCalibracion().evaluation(congelada, registro(reporte)));
+            return new Outcome(true, congelada, documento.resultadosCalibracion().evaluation(congelada, registro(reporte)));
         }
 
         // Versión 3: se cerró antes de que se congelaran los resultados. Los certificados se juzgan contra el día en
@@ -98,7 +98,7 @@ public final class CalibrationEvaluations {
         LocalDateTime finalizado = reporte.getFinalizado();
         LocalDate diaDelCierre = finalizado == null ? hoy : finalizado.toLocalDate();
 
-        return new Reading(true, congelada, CalibrationEvaluator.evaluate(congelada, registro(reporte), Map.of(),
+        return new Outcome(true, congelada, CalibrationEvaluator.evaluate(congelada, registro(reporte), Map.of(),
                 diaDelCierre, reporte.getResultado()));
     }
 

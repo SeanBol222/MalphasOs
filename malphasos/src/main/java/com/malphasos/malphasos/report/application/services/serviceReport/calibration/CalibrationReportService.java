@@ -189,7 +189,7 @@ public class CalibrationReportService implements CalibrationReportServicePort {
      * Compone la calibración. Un borrador que todavía no tiene sección pero que la admitiría se enseña vacío:
      * la pantalla pinta la plantilla antes de que el ingeniero escriba nada.
      *
-     * <p>De dónde sale lo dice {@link CalibrationEvaluations}: un reporte cerrado responde con lo que congeló su
+     * <p>De dónde sale lo dice {@link CalibrationSource}: un reporte cerrado responde con lo que congeló su
      * cierre —la plantilla y, desde la versión 4 del documento, los resultados (2026-12-11)— sin consultar la
      * plantilla de hoy ni volver a calcular; un borrador, con la plantilla de hoy y contra el día de hoy.
      */
@@ -198,14 +198,14 @@ public class CalibrationReportService implements CalibrationReportServicePort {
     public CalibrationView view(UUID id, ReadScope alcance) {
         ServiceReport reporte = serviceReportServicePort.findById(id, alcance);
 
-        CalibrationEvaluations.Reading lectura = CalibrationEvaluations.of(reporte,
+        CalibrationSource.Outcome resultado = CalibrationSource.of(reporte,
                 () -> calibrationSnapshots.of(plantillaParaCalibrar(reporte)),
                 plantilla -> resolucionesAnteriores(reporte, plantilla),
                 LocalDate.now(reloj));
-        CalibrationSnapshot plantilla = lectura.plantilla();
+        CalibrationSnapshot plantilla = resultado.plantilla();
 
-        return new CalibrationView(reporte.getId(), reporte.getEstado(), lectura.congelado(), plantilla.metodo(),
-                plantilla.reglaDecision(), plantilla.calculo(), lectura.evaluacion());
+        return new CalibrationView(reporte.getId(), reporte.getEstado(), resultado.congelado(), plantilla.metodo(),
+                plantilla.reglaDecision(), plantilla.calculo(), resultado.evaluacion());
     }
 
     /**

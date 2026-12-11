@@ -3,7 +3,7 @@ package com.malphasos.malphasos.report.application.services.serviceReport;
 import com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemplateServicePort;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
 import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationEligibility;
-import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationEvaluations;
+import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSource;
 import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSnapshots;
 import com.malphasos.malphasos.report.domain.exception.CalibrationNotApplicableException;
 import com.malphasos.malphasos.report.domain.exception.ReceiverNotSupervisorException;
@@ -861,7 +861,7 @@ public class ServiceReportService implements ServiceReportServicePort {
             documentImageStorePort.store(compuesto.firmaIngeniero());
         }
 
-        return CalibrationEvaluations.freeze(compuesto.documento(), reporte, diaDelCierre);
+        return CalibrationSource.freeze(compuesto.documento(), reporte, diaDelCierre);
     }
 
     /** Una imagen congelada por su huella; nula sin huella. */

@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
 import com.malphasos.malphasos.report.UnDocumento;
-import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationEvaluations;
+import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSource;
 import com.malphasos.malphasos.report.domain.exception.CalibrationNotApplicableException;
 import com.malphasos.malphasos.report.domain.serviceReport.ReportDocument;
 import com.malphasos.malphasos.report.domain.serviceReport.ReportState;
@@ -36,7 +36,7 @@ import org.junit.jupiter.api.Test;
  * De dónde sale lo que dice una calibración (2026-12-11): un cerrado, de lo que congeló su cierre; un borrador, de la
  * plantilla de hoy y contra hoy. Y qué congela el cierre.
  */
-class CalibrationEvaluationsTest {
+class CalibrationSourceTest {
 
     private static final LocalDate CIERRE = LocalDate.of(2026, 6, 1);
     private static final LocalDate HOY = LocalDate.of(2026, 12, 11);
@@ -98,13 +98,13 @@ class CalibrationEvaluationsTest {
                     ServiceResult.FUERA_DE_SERVICIO);
             ServiceReport reporte = cerrado(documento(congelada, CalibrationResults.of(delCierre)), registro);
 
-            CalibrationEvaluations.Reading lectura = CalibrationEvaluations.of(reporte,
-                    CalibrationEvaluationsTest::nadaDeHoy, CalibrationEvaluationsTest::nadaQueSugerir, HOY);
+            CalibrationSource.Outcome resultado = CalibrationSource.of(reporte,
+                    CalibrationSourceTest::nadaDeHoy, CalibrationSourceTest::nadaQueSugerir, HOY);
 
-            assertThat(lectura.congelado()).isTrue();
-            assertThat(lectura.plantilla()).isEqualTo(congelada);
-            assertThat(lectura.evaluacion().parametros().getFirst().patrones().getFirst().vigente()).isTrue();
-            assertThat(lectura.evaluacion().parametros().getFirst().pruebas().getFirst().puntos().getFirst().impreso()
+            assertThat(resultado.congelado()).isTrue();
+            assertThat(resultado.plantilla()).isEqualTo(congelada);
+            assertThat(resultado.evaluacion().parametros().getFirst().patrones().getFirst().vigente()).isTrue();
+            assertThat(resultado.evaluacion().parametros().getFirst().pruebas().getFirst().puntos().getFirst().impreso()
                     .uExpandida()).hasToString("0.31");
         }
 
@@ -117,10 +117,10 @@ class CalibrationEvaluationsTest {
                     LocalDate.of(2026, 7, 1), ServiceResult.FUERA_DE_SERVICIO);
             ServiceReport reporte = cerrado(documento(congelada, CalibrationResults.of(otroDia)), registro);
 
-            CalibrationEvaluations.Reading lectura = CalibrationEvaluations.of(reporte,
-                    CalibrationEvaluationsTest::nadaDeHoy, CalibrationEvaluationsTest::nadaQueSugerir, HOY);
+            CalibrationSource.Outcome resultado = CalibrationSource.of(reporte,
+                    CalibrationSourceTest::nadaDeHoy, CalibrationSourceTest::nadaQueSugerir, HOY);
 
-            assertThat(lectura.evaluacion().parametros().getFirst().patrones().getFirst().vigente()).isFalse();
+            assertThat(resultado.evaluacion().parametros().getFirst().patrones().getFirst().vigente()).isFalse();
         }
 
         @Test
@@ -135,10 +135,10 @@ class CalibrationEvaluationsTest {
             reporte.deactivate();
 
             assertThat(reporte.getDocumento()).isSameAs(documento);
-            CalibrationEvaluations.Reading lectura = CalibrationEvaluations.of(reporte,
-                    CalibrationEvaluationsTest::nadaDeHoy, CalibrationEvaluationsTest::nadaQueSugerir, HOY);
-            assertThat(lectura.congelado()).isTrue();
-            assertThat(lectura.evaluacion()).usingRecursiveComparison()
+            CalibrationSource.Outcome resultado = CalibrationSource.of(reporte,
+                    CalibrationSourceTest::nadaDeHoy, CalibrationSourceTest::nadaQueSugerir, HOY);
+            assertThat(resultado.congelado()).isTrue();
+            assertThat(resultado.evaluacion()).usingRecursiveComparison()
                     .withComparatorForType(BigDecimal::compareTo, BigDecimal.class)
                     .isEqualTo(delCierre);
         }
@@ -149,14 +149,14 @@ class CalibrationEvaluationsTest {
             CalibrationRecord registro = medido();
             ServiceReport reporte = cerrado(documento(congelada, null), registro);
 
-            CalibrationEvaluations.Reading lectura = CalibrationEvaluations.of(reporte,
-                    CalibrationEvaluationsTest::nadaDeHoy, CalibrationEvaluationsTest::nadaQueSugerir, HOY);
+            CalibrationSource.Outcome resultado = CalibrationSource.of(reporte,
+                    CalibrationSourceTest::nadaDeHoy, CalibrationSourceTest::nadaQueSugerir, HOY);
 
-            assertThat(lectura.congelado()).isTrue();
-            assertThat(lectura.evaluacion()).isEqualTo(CalibrationEvaluator.evaluate(congelada, registro, Map.of(),
+            assertThat(resultado.congelado()).isTrue();
+            assertThat(resultado.evaluacion()).isEqualTo(CalibrationEvaluator.evaluate(congelada, registro, Map.of(),
                     CIERRE, ServiceResult.FUERA_DE_SERVICIO));
             // Contra hoy el certificado ya vencio; el dia del cierre no.
-            assertThat(lectura.evaluacion().parametros().getFirst().patrones().getFirst().vigente()).isTrue();
+            assertThat(resultado.evaluacion().parametros().getFirst().patrones().getFirst().vigente()).isTrue();
         }
 
         @Test
@@ -164,8 +164,8 @@ class CalibrationEvaluationsTest {
         void sinPlantilla() {
             ServiceReport reporte = cerrado(UnDocumento.CUALQUIERA, medido());
 
-            assertThatThrownBy(() -> CalibrationEvaluations.of(reporte, CalibrationEvaluationsTest::nadaDeHoy,
-                    CalibrationEvaluationsTest::nadaQueSugerir, HOY))
+            assertThatThrownBy(() -> CalibrationSource.of(reporte, CalibrationSourceTest::nadaDeHoy,
+                    CalibrationSourceTest::nadaQueSugerir, HOY))
                     .isInstanceOf(CalibrationNotApplicableException.class);
         }
     }
@@ -184,13 +184,13 @@ class CalibrationEvaluationsTest {
                 p.patrones().forEach(copia -> reporte.useCalibrationStandard(p.idParametro(), p.idUnidad(), copia));
             });
 
-            CalibrationEvaluations.Reading lectura = CalibrationEvaluations.of(reporte, () -> congelada,
+            CalibrationSource.Outcome resultado = CalibrationSource.of(reporte, () -> congelada,
                     foto -> Map.of(foto.parametros().getFirst().id(), d("0.5")), HOY);
 
-            assertThat(lectura.congelado()).isFalse();
+            assertThat(resultado.congelado()).isFalse();
             // Hoy el certificado ya vencio.
-            assertThat(lectura.evaluacion().parametros().getFirst().patrones().getFirst().vigente()).isFalse();
-            assertThat(lectura.evaluacion().parametros().getFirst().resolucionAnterior()).isEqualByComparingTo("0.5");
+            assertThat(resultado.evaluacion().parametros().getFirst().patrones().getFirst().vigente()).isFalse();
+            assertThat(resultado.evaluacion().parametros().getFirst().resolucionAnterior()).isEqualByComparingTo("0.5");
         }
     }
 
@@ -203,7 +203,7 @@ class CalibrationEvaluationsTest {
         void unaCalibracion() {
             ServiceReport reporte = cerrado(documento(congelada, null), medido());
 
-            ReportDocument congelado = CalibrationEvaluations.freeze(documento(congelada, null), reporte, CIERRE);
+            ReportDocument congelado = CalibrationSource.freeze(documento(congelada, null), reporte, CIERRE);
 
             assertThat(congelado.resultadosCalibracion()).isEqualTo(CalibrationResults.of(CalibrationEvaluator.evaluate(
                     congelada, reporte.getCalibracion(), Map.of(), CIERRE, ServiceResult.FUERA_DE_SERVICIO)));
@@ -219,7 +219,7 @@ class CalibrationEvaluationsTest {
         void sinCalibracion() {
             ServiceReport reporte = cerrado(UnDocumento.CUALQUIERA, null);
 
-            ReportDocument congelado = CalibrationEvaluations.freeze(UnDocumento.CUALQUIERA, reporte, CIERRE);
+            ReportDocument congelado = CalibrationSource.freeze(UnDocumento.CUALQUIERA, reporte, CIERRE);
 
             assertThat(congelado).isSameAs(UnDocumento.CUALQUIERA);
             assertThat(congelado.resultadosCalibracion()).isNull();
