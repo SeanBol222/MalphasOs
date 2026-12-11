@@ -1,6 +1,7 @@
 package com.malphasos.malphasos.report.infrastructure.input.rest;
 
 import com.malphasos.malphasos.report.application.model.ReportArchive;
+import com.malphasos.malphasos.report.application.model.ReportCatalog;
 import com.malphasos.malphasos.report.application.model.ReportPdf;
 import com.malphasos.malphasos.report.application.ports.input.ServiceReportServicePort;
 import com.malphasos.malphasos.client.infrastructure.input.security.ReadScopeResolver;
@@ -42,6 +43,7 @@ import java.io.UncheckedIOException;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import lombok.RequiredArgsConstructor;
@@ -106,8 +108,13 @@ public class ServiceReportRestAdapter {
         return mapper.toResponse(reporte, serviceReportServicePort.catalogOf(reporte));
     }
 
+    /** Una lista, con el catálogo de todos pedido de una vez: lo que se repite entre reportes se consulta una vez. */
     private List<ServiceReportResponse> responder(List<ServiceReport> reportes) {
-        return reportes.stream().map(this::responder).toList();
+        List<ReportCatalog> catalogos = serviceReportServicePort.catalogsOf(reportes);
+
+        return IntStream.range(0, reportes.size())
+                .mapToObj(i -> mapper.toResponse(reportes.get(i), catalogos.get(i)))
+                .toList();
     }
 
     @Operation(summary = "Listar reportes de una orden o de un equipo",

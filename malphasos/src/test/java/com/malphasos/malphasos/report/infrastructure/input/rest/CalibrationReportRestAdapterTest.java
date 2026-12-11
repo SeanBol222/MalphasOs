@@ -202,7 +202,6 @@ class CalibrationReportRestAdapterTest {
             ReportCatalog deCalibracion = new ReportCatalog(List.of(), List.of(), List.of(),
                     UnaFotografia.de(UnaPlantilla.soloExactitud()));
             ReportCatalog comunDelTipo = new ReportCatalog(List.of(), List.of(), List.of());
-            when(serviceReportServicePort.catalogOf(conSeccion)).thenReturn(deCalibracion);
             when(serviceReportServicePort.catalogOf(sinEscribir)).thenReturn(deCalibracion);
             when(serviceReportServicePort.catalogOf(comun)).thenReturn(comunDelTipo);
             when(serviceReportServicePort.findById(eq(sinEscribir.getId()), any(ReadScope.class)))
@@ -210,6 +209,9 @@ class CalibrationReportRestAdapterTest {
             when(serviceReportServicePort.findById(eq(comun.getId()), any(ReadScope.class))).thenReturn(comun);
             when(serviceReportServicePort.findByWorkOrder(eq(comun.getIdOrdenTrabajo()), any(ReadScope.class)))
                     .thenReturn(List.of(comun, sinEscribir, conSeccion));
+            // La lista pide los catalogos de todos de una vez.
+            when(serviceReportServicePort.catalogsOf(List.of(comun, sinEscribir, conSeccion)))
+                    .thenReturn(List.of(comunDelTipo, deCalibracion, deCalibracion));
 
             mockMvc.perform(get("/v1/api/reports/" + sinEscribir.getId()))
                     .andExpect(status().isOk())

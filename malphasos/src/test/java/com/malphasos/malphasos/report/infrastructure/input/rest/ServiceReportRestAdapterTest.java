@@ -94,6 +94,10 @@ class ServiceReportRestAdapterTest {
     @org.junit.jupiter.api.BeforeEach
     void sinCatalogo() {
         when(serviceReportServicePort.catalogOf(any())).thenReturn(catalogo(List.of(), List.of(), List.of()));
+        when(serviceReportServicePort.catalogsOf(any())).thenAnswer(invocacion -> invocacion
+                .<List<ServiceReport>>getArgument(0).stream()
+                .map(reporte -> catalogo(List.of(), List.of(), List.of()))
+                .toList());
     }
 
     private static ReportCatalog catalogo(List<ReportDocument.Paso> pasos, List<ReportDocument.Verificacion> verificaciones,

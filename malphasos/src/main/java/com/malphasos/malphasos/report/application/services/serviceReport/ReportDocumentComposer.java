@@ -8,6 +8,7 @@ import com.malphasos.malphasos.equipment.application.model.lifeSheet.LifeSheet;
 import com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemplateServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.ProtocolServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.ReferenceStandardServicePort;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
 import com.malphasos.malphasos.equipment.domain.protocol.Protocol;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandardSheet;
@@ -141,7 +142,32 @@ public class ReportDocumentComposer {
                 .findById(reporte.getIdOrdenTrabajo(), ReadScope.unrestricted()).getTipoServicio());
     }
 
+    /**
+     * El catálogo de un borrador sin fotografiar su plantilla de calibración: solo dice si lo es. Es lo que pide la
+     * respuesta del API, que de la calibración no muestra más que la marca (2026-12-10).
+     *
+     * <p>Fotografiar la plantilla consulta el símbolo de cada unidad, y en una lista se hacía por reporte; además, una
+     * unidad que ya no existe convertía la lista entera en un 404. El tipo de servicio y la plantilla llegan como
+     * proveedores para que quien recorre una lista los consulte una vez por orden y por tipo, y
+     * {@link CalibrationEligibility} los pide solo si los necesita.
+     *
+     * @param tipoServicio el de la orden del reporte
+     * @param plantilla la plantilla de calibración del tipo del equipo
+     */
+    public ReportCatalog catalogWithoutSnapshot(ServiceReport reporte, EquipmentType tipo,
+            Supplier<ServiceType> tipoServicio, Supplier<CalibrationTemplate> plantilla) {
+        return catalog(reporte, tipo, CalibrationEligibility.templateFor(reporte, tipoServicio, plantilla).isPresent(),
+                null);
+    }
+
     private ReportCatalog catalog(ServiceReport reporte, EquipmentType tipo, Supplier<ServiceType> tipoServicio) {
+        CalibrationSnapshot calibracion = calibracionDe(reporte, tipo, tipoServicio);
+
+        return catalog(reporte, tipo, calibracion != null, calibracion);
+    }
+
+    private ReportCatalog catalog(
+            ServiceReport reporte, EquipmentType tipo, boolean deCalibracion, CalibrationSnapshot calibracion) {
         Map<UUID, AssignedProtocolDetail> asignados = reporte.getPasos().isEmpty()
                 ? Map.of()
                 : protocolServicePort.protocolsOf(tipo.getId()).stream()
@@ -158,7 +184,8 @@ public class ReportDocumentComposer {
                         .map(usado -> new ReportDocument.Patron(usado.idVerificacion(),
                                 ficha(referenceStandardServicePort.findById(usado.idEquipoPatron()))))
                         .toList(),
-                calibracionDe(reporte, tipo, tipoServicio));
+                deCalibracion,
+                calibracion);
     }
 
     /**

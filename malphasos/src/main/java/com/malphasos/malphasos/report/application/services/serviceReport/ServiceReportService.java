@@ -78,12 +78,14 @@ import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderStanda
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderServicePort;
 import com.malphasos.malphasos.workorder.application.services.workOrder.commands.RemoveEquipmentFromWorkOrderCommand;
 import com.malphasos.malphasos.workorder.domain.workOrder.ExecutionState;
+import com.malphasos.malphasos.workorder.domain.workOrder.ServiceType;
 import com.malphasos.malphasos.workorder.domain.workOrder.WorkOrder;
 import com.malphasos.malphasos.workorder.domain.workOrder.WorkOrderDocument;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -644,9 +646,33 @@ public class ServiceReportService implements ServiceReportServicePort {
     @Override
     @Transactional(readOnly = true)
     public ReportCatalog catalogOf(ServiceReport reporte) {
-        return reporte.getDocumento() != null
-                ? ReportCatalog.of(reporte.getDocumento())
-                : reportDocumentComposer.catalog(reporte, tipoDelEquipo(reporte.getIdEquipoCliente()));
+        return catalogsOf(List.of(reporte)).getFirst();
+    }
+
+    /**
+     * Sin fotografiar la plantilla de calibración de ningún borrador, porque la respuesta solo dice si lo es; y con lo
+     * que se repite entre reportes consultado una vez (2026-12-10). Una lista de cuarenta reportes de una orden leía
+     * cuarenta veces la orden para saber su tipo de servicio, y cuarenta la plantilla del tipo con el símbolo de
+     * cada unidad: una unidad que faltaba dejaba la lista entera en un 404.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public List<ReportCatalog> catalogsOf(List<ServiceReport> reportes) {
+        Map<UUID, EquipmentType> tiposDeEquipo = new HashMap<>();
+        Map<UUID, ServiceType> tiposDeServicio = new HashMap<>();
+        Map<UUID, CalibrationTemplate> plantillas = new HashMap<>();
+
+        return reportes.stream().map(reporte -> {
+            if (reporte.getDocumento() != null) {
+                return ReportCatalog.of(reporte.getDocumento());
+            }
+            EquipmentType tipo = tiposDeEquipo.computeIfAbsent(reporte.getIdEquipoCliente(), this::tipoDelEquipo);
+
+            return reportDocumentComposer.catalogWithoutSnapshot(reporte, tipo,
+                    () -> tiposDeServicio.computeIfAbsent(reporte.getIdOrdenTrabajo(), idOrden -> workOrderServicePort
+                            .findById(idOrden, ReadScope.unrestricted()).getTipoServicio()),
+                    () -> plantillas.computeIfAbsent(tipo.getId(), calibrationTemplateServicePort::templateOf));
+        }).toList();
     }
 
     @Override

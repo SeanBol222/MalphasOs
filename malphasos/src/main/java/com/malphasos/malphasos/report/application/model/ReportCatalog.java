@@ -16,14 +16,18 @@ import java.util.UUID;
  * borrador se compone en vivo del catálogo, y de uno cerrado sale de su documento. Quien lo lee —el API y
  * el informe— no tiene que saber de cuál de los dos salió.
  *
- * @param calibracion la plantilla de calibración, si el reporte es de calibración: la de hoy en un borrador y la
- *     congelada en un cerrado; nula si no
  * @param pasos en su orden: la prioridad del protocolo en el tipo, y los que el tipo ya no tiene, al final
+ * @param deCalibracion si el reporte es de calibración. Va aparte de la plantilla porque la respuesta del API solo
+ *     necesita saberlo, y fotografiar la plantilla de cada reporte de una lista era una consulta por unidad y por
+ *     reporte (2026-12-10)
+ * @param calibracion la plantilla de calibración, si el reporte es de calibración y quien la pidió la necesita: la
+ *     de hoy en un borrador y la congelada en un cerrado; nula si no lo es, y nula también en la respuesta del API
  */
 public record ReportCatalog(
         List<ReportDocument.Paso> pasos,
         List<ReportDocument.Verificacion> verificaciones,
         List<ReportDocument.Patron> patrones,
+        boolean deCalibracion,
         CalibrationSnapshot calibracion) {
 
     /** Sin calibración, que es la de casi todos. */
@@ -34,10 +38,22 @@ public record ReportCatalog(
         this(pasos, verificaciones, patrones, null);
     }
 
+    /** Con la plantilla fotografiada, o sin ella si no es de calibración: lo dice la propia plantilla. */
+    public ReportCatalog(
+            List<ReportDocument.Paso> pasos,
+            List<ReportDocument.Verificacion> verificaciones,
+            List<ReportDocument.Patron> patrones,
+            CalibrationSnapshot calibracion) {
+        this(pasos, verificaciones, patrones, calibracion != null, calibracion);
+    }
+
     public ReportCatalog {
         pasos = List.copyOf(pasos);
         verificaciones = List.copyOf(verificaciones);
         patrones = List.copyOf(patrones);
+        if (calibracion != null && !deCalibracion) {
+            throw new IllegalArgumentException("Un catálogo con la plantilla de calibración es de calibración");
+        }
     }
 
     /** El de un reporte cerrado: el que se congeló con él. */

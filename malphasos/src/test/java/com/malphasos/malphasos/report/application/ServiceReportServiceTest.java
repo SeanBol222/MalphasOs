@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.lenient;
@@ -493,7 +494,7 @@ class ServiceReportServiceTest {
             estubarCadenaDelCatalogo(tipo);
             com.malphasos.malphasos.report.application.model.ReportCatalog vivo =
                     new com.malphasos.malphasos.report.application.model.ReportCatalog(List.of(), List.of(), List.of());
-            when(reportDocumentComposer.catalog(reporte, tipo)).thenReturn(vivo);
+            when(reportDocumentComposer.catalogWithoutSnapshot(eq(reporte), eq(tipo), any(), any())).thenReturn(vivo);
 
             assertThat(service.catalogOf(reporte)).isSameAs(vivo);
         }
@@ -514,7 +515,7 @@ class ServiceReportServiceTest {
 
             assertThat(service.catalogOf(cerrado).verificacion(verificacion)).get()
                     .extracting(ReportDocument.Verificacion::tolerancia).isEqualTo(new BigDecimal("0.5"));
-            verify(reportDocumentComposer, never()).catalog(any(), any());
+            verify(reportDocumentComposer, never()).catalogWithoutSnapshot(any(), any(), any(), any());
             verify(clientEquipmentServicePort, never()).findById(any(), any());
         }
 

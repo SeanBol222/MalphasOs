@@ -58,6 +58,12 @@ public interface ServiceReportServicePort {
     ReportCatalog catalogOf(ServiceReport reporte);
 
     /**
+     * El de cada reporte de una lista, en su orden: lo mismo que {@link #catalogOf} uno a uno, pero consultando
+     * una vez por orden el tipo de servicio y una vez por tipo de equipo la plantilla de calibración.
+     */
+    List<ReportCatalog> catalogsOf(List<ServiceReport> reportes);
+
+    /**
      * El avance de los reportes de cada orden del alcance que tenga alguno vivo: lo que el listado de
      * órdenes enseña en cada fila. Una orden sin reportes no aparece; para quien lee, son cero.
      */
