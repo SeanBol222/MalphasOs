@@ -79,6 +79,18 @@ export class EstadoDeGuardado {
     guardar();
   }
 
+  /**
+   * Lo escrito no dice nada que mandar: ni resolución ni ninguna lectura, en un parámetro que el servidor
+   * tiene sin lecturas. El fallo de antes deja de importar —volver a guardar no mandaría nada— y el aviso se
+   * va: decir «Lo escrito sigue aquí, sin guardar» de una tabla vacía, con un botón que no hace nada, era
+   * falso. Si lo pidió el botón, el foco va al título, como cuando se guarda.
+   */
+  nadaQueMandar(): void {
+    this.falloSinDecidir.set(false);
+    this.sigueSinGuardarse.set(false);
+    this.cuidarElFoco();
+  }
+
   /** Se escribió algo que el servidor no tiene: lo que se teclea, se pega o se va a mandar. */
   escrito(): void {
     this.pendiente.set(true);

@@ -710,6 +710,11 @@ export class BloqueDeParametro {
     const armado = this.armar();
     this.aviso.set(armado.aviso);
     if (!armado.lecturas) {
+      // Con un aviso, lo escrito se puede mandar en cuanto se corrija, y el de volver a guardar sigue valiendo.
+      // Sin él, no hay nada que mandar.
+      if (!armado.aviso) {
+        this.estado.nadaQueMandar();
+      }
       return;
     }
 

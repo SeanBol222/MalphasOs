@@ -1200,6 +1200,36 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
 
       http.expectNone(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL));
       expect(texto()).toContain('Para guardar las lecturas hace falta la resolución del equipo.');
+      // Con lo que falta dicho, lo escrito sigue sin guardar y el botón sigue ofreciéndose.
+      expect(volverAGuardar()).not.toBeNull();
+    });
+
+    it('con todo borrado —la resolución y las lecturas— no hay nada que mandar: el aviso se va', async () => {
+      await montar({ ...HUMEDAD, resolucion: 1 });
+      const x1 = casilla('Lectura del equipo en el punto X1 de Humedad relativa');
+      await escribir(x1, '31');
+      http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).error(new ProgressEvent('error'));
+      await asentar(fixture);
+      // Se borra lo tecleado y la resolución sin salir de las casillas: queda una tabla vacía.
+      const resolucion = raiz().querySelector<HTMLInputElement>(
+        `#parametro-${ID_HUMEDAD_CAL}-resolucion`,
+      )!;
+      for (const control of [x1, resolucion]) {
+        control.value = '';
+        control.dispatchEvent(new Event('input'));
+      }
+      await asentar(fixture);
+
+      const boton = volverAGuardar()!;
+      boton.focus();
+      boton.click();
+      await asentar(fixture);
+
+      // El servidor no tiene lecturas de este parámetro, y una tabla vacía sin resolución no se manda.
+      http.expectNone(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL));
+      expect(volverAGuardar()).toBeNull();
+      expect(texto()).not.toContain('Lo escrito sigue aquí');
+      expect(document.activeElement).toBe(raiz().querySelector(`#parametro-${ID_HUMEDAD_CAL}`));
     });
 
     it('el aviso dice qué pasó y el botón nombra el parámetro para el lector de pantalla', async () => {
