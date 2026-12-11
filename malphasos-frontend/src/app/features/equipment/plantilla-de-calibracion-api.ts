@@ -16,14 +16,16 @@ import {
 import { CalibracionApi } from '../report/calibracion/calibracion-api';
 
 /**
- * La unica puerta al servidor para la plantilla de calibracion de un tipo de equipo (V70).
+ * La única puerta al servidor para la plantilla de calibración de un tipo de equipo (V70).
  *
- * <p>Un servicio aparte del catalogo: la plantilla es su propio agregado, con su propia ruta
- * (`/equipment-types/{id}/calibration-template`), y sus claves cuelgan de `['calibracion', idTipo, ...]`
- * para invalidarse por prefijo sin arrastrar al resto del catalogo.
+ * <p>Un servicio aparte del catálogo: la plantilla es su propio agregado, con su propia ruta
+ * (`/equipment-types/{id}/calibration-template`), y sus claves cuelgan de
+ * `['plantilla-de-calibracion', idTipo, ...]` para invalidarse por prefijo sin arrastrar al resto del
+ * catálogo, y sin poder confundirse nunca con las de un reporte, cuya calibración cuelga de
+ * `['reportes', id, 'calibracion']`.
  *
- * <p>Los patrones admitidos de cada parametro se piden aparte de la plantilla porque el servidor los
- * guarda aparte: cuelgan del parametro que ya existe. Y al cambiar la unidad de un parametro el servidor
+ * <p>Los patrones admitidos de cada parámetro se piden aparte de la plantilla porque el servidor los
+ * guarda aparte: cuelgan del parámetro que ya existe. Y al cambiar la unidad de un parámetro el servidor
  * los quita, de modo que guardar la plantilla invalida los dos.
  *
  * <p><b>La captura de un reporte de calibración lee la misma consulta</b>, {@link patronesDeParametros},
@@ -37,9 +39,9 @@ export class PlantillaDeCalibracionApi {
 
   private readonly api = `${environment.api}/v1/api`;
 
-  static readonly CLAVE = ['calibracion'] as const;
+  static readonly CLAVE = ['plantilla-de-calibracion'] as const;
 
-  /** La plantilla de un tipo. Un tipo que no se calibra responde 200 con una plantilla vacia. */
+  /** La plantilla de un tipo. Un tipo que no se calibra responde 200 con una plantilla vacía. */
   plantilla(id: Signal<string>) {
     return injectQuery(() => ({
       queryKey: [...PlantillaDeCalibracionApi.CLAVE, id(), 'plantilla'],
@@ -53,7 +55,7 @@ export class PlantillaDeCalibracionApi {
     }));
   }
 
-  /** La plantilla entera: lo que se envia es lo que queda. Una lista de parametros vacia la retira. */
+  /** La plantilla entera: lo que se envía es lo que queda. Una lista de parámetros vacía la retira. */
   declarar() {
     return injectMutation(() => ({
       mutationFn: ({ id, plantilla }: { id: string; plantilla: NuevaPlantillaDeCalibracion }) =>
@@ -70,7 +72,7 @@ export class PlantillaDeCalibracionApi {
     }));
   }
 
-  /** Los patrones admitidos de cada parametro vigente, uno por parametro aunque no tenga ninguno. */
+  /** Los patrones admitidos de cada parámetro vigente, uno por parámetro aunque no tenga ninguno. */
   patronesDeParametros(id: Signal<string>) {
     return injectQuery(() => ({
       queryKey: [...PlantillaDeCalibracionApi.CLAVE, id(), 'patrones'],
@@ -84,7 +86,7 @@ export class PlantillaDeCalibracionApi {
     }));
   }
 
-  /** Fija los patrones de un parametro: la lista entera. Vacia, los quita todos. */
+  /** Fija los patrones de un parámetro: la lista entera. Vacía, los quita todos. */
   asignarPatrones() {
     return injectMutation(() => ({
       mutationFn: ({
@@ -121,9 +123,9 @@ export class PlantillaDeCalibracionApi {
     });
   }
 
-  /** Solo lo de ese tipo: guardar la plantilla de uno no recarga las de los demas. */
+  /** Solo lo de ese tipo: guardar la plantilla de uno no recarga las de los demás. */
   private invalidar(idTipo: string): void {
-    // Sin `return`, como en el catalogo: la recarga ocurre igual y no bloquea a quien escribio.
+    // Sin `return`, como en el catálogo: la recarga ocurre igual y no bloquea a quien escribió.
     void this.queryClient.invalidateQueries({
       queryKey: [...PlantillaDeCalibracionApi.CLAVE, idTipo],
     });

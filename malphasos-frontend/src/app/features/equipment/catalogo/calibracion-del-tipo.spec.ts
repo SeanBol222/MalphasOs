@@ -879,16 +879,16 @@ describe('Plantilla de calibracion de un tipo', () => {
     it('solo se invalida lo que cuelga de ese tipo', async () => {
       const cache = TestBed.inject(QueryClient);
 
-      cache.setQueryDefaults(['calibracion'], { gcTime: Infinity });
-      cache.setQueryData(['calibracion', 'otro-tipo', 'plantilla'], PLANTILLA);
+      cache.setQueryDefaults(['plantilla-de-calibracion'], { gcTime: Infinity });
+      cache.setQueryData(['plantilla-de-calibracion', 'otro-tipo', 'plantilla'], PLANTILLA);
       await abrirLaPlantilla(fixture, http);
       await pulsar(guardar());
       http.expectOne({ method: 'PATCH', url: URL_PLANTILLA }).flush(PLANTILLA);
       await atenderRecargas();
 
-      expect(cache.getQueryState(['calibracion', 'otro-tipo', 'plantilla'])!.isInvalidated).toBe(
-        false,
-      );
+      expect(
+        cache.getQueryState(['plantilla-de-calibracion', 'otro-tipo', 'plantilla'])!.isInvalidated,
+      ).toBe(false);
     });
   });
 
