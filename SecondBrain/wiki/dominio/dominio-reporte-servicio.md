@@ -713,7 +713,7 @@ la media y el error a **la posición de la última cifra significativa de la `U`
 coma: con `U` = 130 la media 1234,5 se imprime 1230— y con la mitad **alejándose del cero**, como Excel; la
 desviación a dos cifras significativas con sus ceros, y si es cero, con los decimales de la `U`. Cada cadena es un
 `toPlainString()`: punto decimal, sin exponente, un «-» ASCII en los negativos y nada en los positivos; la pantalla
-y el futuro PDF cambian el punto por coma y componen «+», «−» y «±». **Quien pinta no calcula ni redondea.** Las
+y el PDF (construido el 2026-12-11, lote 4) cambian el punto por coma y componen «+», «−» y «±». **Quien pinta no calcula ni redondea.** Las
 cuentas intermedias no cambian (20 cifras, `HALF_EVEN`) y la conformidad se decide antes con lo sin redondear. El
 porqué y las decisiones del usuario, en [[decisiones-tecnicas-malphasos]]. (La sección decía «la media y el error,
 con los decimales de la `U`», con `HALF_EVEN` y como número: cierto hasta el 2026-12-11.)
@@ -722,7 +722,7 @@ con los decimales de la `U`», con `HALF_EVEN` y como número: cierto hasta el 2
 `puntos` son opcionales —ausentes o vacíos, se borran todas las lecturas del parámetro, también las del patrón, y
 quedan la resolución y los patrones—; un punto o una lectura nulos dentro de la lista son un 400, no un 500.
 
-**Pendiente**: el PDF del informe de calibración. (Decía «la captura en pantalla —su rama,
+**Pendiente**: ~~el PDF del informe de calibración~~, **construido el 2026-12-11 por la tarde** (`64841bd5`): ver «El informe de calibración en PDF», más abajo. (Decía «la captura en pantalla —su rama,
 `feat/calibration-capture-screen`, no está mergeada— y el PDF»: la captura entró el 2026-12-11 por `ba77c2ca`, ver
 más abajo.) Ver [[hoja-de-ruta-producto]].
 
@@ -748,6 +748,41 @@ servidor, sin calcular. Cerrar abre una ventana que dice qué se congela y avisa
 los errores de guardado (solo 400, 404, 409 y 422 son una decisión del servidor; 401, 408, 429, 5xx y la red
 conservan lo escrito y ofrecen «Volver a guardar»; 403 dice que falta el permiso, sin reintento) están en
 [[decisiones-tecnicas-malphasos]] y la arquitectura en [[arquitectura-frontend-malphasos]].
+
+## El informe de calibración en PDF (2026-12-11, lote 4 y `V73`)
+
+Mergeado como `64841bd5` (17 commits), con la aclaración propia de la empresa de `37667802` (`V73`) debajo. **Un
+reporte cuyo documento lleva la plantilla de calibración se imprime con el «Informe de calibración» y no con el
+informe técnico** (decidido por el usuario; maqueta «Informe genérico» del lienzo «Informe de calibración»): su único PDF
+es `informe-calibracion-<número>.pdf`, en `/reports/{id}/pdf` y dentro del ZIP de la orden. Un reporte sin plantilla
+sigue con `informe-<número>.pdf`. El porqué de cada regla, en [[decisiones-tecnicas-malphasos]].
+
+- **Se compone aparte, con las mismas piezas comunes.** `CalibrationSheetComposer` arma una `CalibrationSheet`;
+  `PrintableReport` es una interfaz **sellada** (`ReportSheet`, `CalibrationSheet`) y quien convierte despacha por el
+  tipo. La tarjeta del cliente, el ingreso, el relato y las firmas salen de los mismos métodos de `ReportSheetComposer`
+  para que los dos informes no digan cosas distintas. El servicio decide en **un único sitio** cuál se imprime.
+- **No calcula ni redondea.** Un cerrado imprime lo que congeló su cierre (`t_documento` versión 4,
+  `resultadosCalibracion`); un borrador se calcula en vivo con `CalibrationSource` y el día del reloj de la
+  aplicación. Un cerrado en la versión 3 se calcula con la plantilla que congeló su documento (la fila de la versión 3 de
+  [[deuda-tecnica-y-riesgos]]). Lo medido se escribe con al menos los decimales de la resolución.
+- **Lo que lleva y lo que no.** Sí: la portada con cliente, equipo y rango del modelo, el relato, el bloque por
+  parámetro y prueba con su gráfica —el error de cada punto con su ±U y, detrás, la banda de ±EMP de ese punto—, la frase de trazabilidad con los patrones —con «‡» en el que
+  decide la `U` solo si hay más de uno—, la **«Aclaración del proceso.»** de la empresa (la de `V73`, como texto, y nada si
+  no la tenía al congelarse), como mucho dos correos y las firmas al pie. **No**: tabla del presupuesto de
+  incertidumbre, código de formato ni garantía de ninguna clase. «—» en «Próxima calibración» si el equipo queda fuera de
+  servicio, y «puntos» para todo equipo.
+- **Dos hechos de `V73` que conviene no confundir con el técnico**: la aclaración viaja en **todo** documento
+  (`ReportDocument.Empresa.aclaracionCalibracion`), pero el informe técnico no la imprime y **su huella no cambia**, y
+  un reporte cerrado antes de `V73` sale **sin** aclaración y nunca con la del técnico, que habla de mantenimiento.
+- **Paginación propia.** La plantilla tiene tres clases de parte —la portada, una por parámetro y el cierre— y su guion
+  las recorre todas. **Una prueba solo se parte cuando no cabe ni en una hoja vacía**; cada continuación se titula
+  «(continuación)» con la cabecera repetida, y la nota y la gráfica van con el último trozo. Las firmas bajan al pie con
+  `ClosingAtBottom`.
+- **Cuántos PDF a la vez.** Toda conversión espera turno en `GotenbergPdfConverter` (`app.pdf.parallel-conversions`,
+  120 s de espera, y 503 si no llega), y el PDF suelto se convierte **fuera** de la transacción de lectura.
+- **Límites conocidos**: signos con fuente de reserva, la `U` y la `k` de un patrón sin los ceros de la derecha, hojas
+  que pueden quedar bajo el 45 % y CSS copiado entre las dos plantillas —cuatro filas nuevas en
+  [[deuda-tecnica-y-riesgos]]—. El PDF **no necesita migración propia**; la única de la tarde es la de la aclaración.
 
 ## Los correos del cliente en el informe: como mucho dos (2026-12-11, `V72`)
 

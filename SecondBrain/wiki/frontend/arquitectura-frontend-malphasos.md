@@ -407,6 +407,30 @@ que valen para cualquier pantalla que guarde por bloques. El porqué y las regla
   necesita el contexto de inyección lo dice con el nombre de su función de creación y no con un `new` que solo
   funciona en un inicializador—.
 
+## El editor de la plantilla de calibración: lo que se aprendió (2026-12-11)
+
+El editor del catálogo (`features/equipment/catalogo/calibracion-del-tipo` e `incertidumbres-del-patron`, mergeado por
+`0723511a`, solo frontend) dejó cuatro reglas que valen para cualquier pantalla que comparta datos con otra:
+
+- **Dos cosas con casi el mismo nombre se nombran distinto.** Lo que se edita en el catálogo es el
+  `ParametroDePlantilla` de `PlantillaDeCalibracionApi`; lo que se captura en un reporte es el `ParametroDeCalibracion`
+  de `CalibracionApi`. Y la raíz de las claves de caché de cada uno dice de quién es —`['plantilla-de-calibracion', …]`
+  contra `['reportes', id, 'calibracion']`—: una invalidación por prefijo o por predicado que buscara la palabra
+  `calibracion` se llevaría las dos.
+- **Una ruta, una consulta.** Los patrones que admite cada parámetro los pedían el catálogo y la captura con dos
+  consultas y dos claves, y una escritura caducaba solo una de las dos. Hay **una**, con la clave
+  `['plantilla-de-calibracion', idTipo, 'patrones']`, **en el servicio que es dueño de la ruta y de las escrituras que
+  la cambian**; el otro módulo la lee de ahí.
+- **Quien escribe en un módulo caduca lo de los otros que lo muestran, por una función del dueño y no deletreando la
+  clave.** Guardar una plantilla caduca la calibración de todos los reportes (`CalibracionApi.esClaveDeCalibracion`),
+  porque la clave de un reporte no dice de qué tipo es y un borrador abierto dentro de los 30 s de frescura se
+  pintaba con los bloques de antes.
+- **Un formulario que se guarda entero no se guarda si no llegó entero**, y **guardar no lo rehace**: la respuesta solo
+  pone a cada parámetro el identificador que el servidor le dio, por posición, y el formulario se rehace únicamente si
+  la lista no coincide por nombre y orden; Enter en un campo de búsqueda **dentro** del formulario no lo envía.
+
+Ver [[decisiones-tecnicas-malphasos]].
+
 ## Por dónde se empieza
 
 **Rebanada vertical: arranque de la aplicación, autenticación y el flujo completo de órdenes de trabajo.** Atraviesa sesión, datos, formularios, errores y accesibilidad de una vez, de modo que una decisión equivocada aparece en la primera semana y no en la quinta.
