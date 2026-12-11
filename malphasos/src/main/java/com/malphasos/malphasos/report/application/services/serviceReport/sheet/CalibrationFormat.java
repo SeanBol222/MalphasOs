@@ -12,8 +12,9 @@ import java.util.Locale;
  * <p><b>No redondea nada.</b> Los resultados llegan como el texto exacto que imprimió la calibración —el
  * {@code toPlainString()} de cada valor impreso, con un «-» ASCII si es negativo—, y aquí solo se cambian el punto
  * por la coma y se compone el signo, como hace la pantalla. Lo medido —lecturas, referencias, cargas— se escribe con
- * al menos los decimales de la resolución del equipo, que es completar con ceros, no redondear: una lectura nunca
- * tiene más cifras que las que se anotaron.
+ * sus cifras significativas y al menos los decimales de la resolución del equipo: primero se quitan los ceros finales
+ * —la base guarda seis decimales— y después se completa con ceros hasta la resolución. Ninguna cifra distinta de cero
+ * se pierde, porque no se redondea; un cero final que se anotó más allá de la resolución sí se va.
  */
 public final class CalibrationFormat {
 
@@ -54,7 +55,8 @@ public final class CalibrationFormat {
 
     /**
      * Una lectura, una referencia o una carga con al menos los decimales de la resolución (d = 0,1 → «40,0»), y con los
-     * que tenga si son más: 20,45 con d = 0,1 sigue siendo «20,45». Sin resolución, como se anotó.
+     * que tenga si son más: 20,45 con d = 0,1 sigue siendo «20,45». Sin sus ceros finales antes de completar: 20,50 con
+     * d = 0,1 es «20,5». Sin resolución, sin ceros finales.
      */
     public static String medido(BigDecimal valor, BigDecimal resolucion) {
         if (valor == null) {

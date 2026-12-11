@@ -697,7 +697,7 @@ public class ServiceReportService implements ServiceReportServicePort {
                     aprobacionDe(reporte.getIdOrdenTrabajo()));
         }
 
-        // Un borrador, o uno cerrado que aún no se congeló tarde: en vivo, sin guardar nada.
+        // Un borrador, en vivo y sin guardar nada: desde V51 todo reporte cerrado tiene su documento.
         ReportDocumentComposer.Composed compuesto =
                 reportDocumentComposer.compose(reporte, tipoDelEquipo(reporte.getIdEquipoCliente()));
 

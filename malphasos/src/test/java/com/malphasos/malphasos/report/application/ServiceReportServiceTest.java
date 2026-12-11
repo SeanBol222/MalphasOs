@@ -1837,7 +1837,8 @@ class ServiceReportServiceTest {
         @Test
         @DisplayName("un borrador de calibración se imprime con la plantilla de hoy, calculado contra el día del reloj")
         void calibracionBorrador() {
-            // El día del servicio, con el certificado del patrón vigente; hoy ya venció y no daría U.
+            // El reloj en el día del servicio, para calcular contra un día fijo. Un certificado vencido daría la
+            // misma U —su U es la copiada—: solo añadiría lo que falta para cerrar.
             org.springframework.test.util.ReflectionTestUtils.setField(service, "reloj",
                     Clock.fixed(java.time.Instant.parse("2026-08-25T15:00:00Z"), ZoneId.of("America/Bogota")));
             UnaCalibracion calibracion = UnaCalibracion.termohigrometro().borrador();

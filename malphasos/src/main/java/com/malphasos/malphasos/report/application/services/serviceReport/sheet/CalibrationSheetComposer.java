@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Compone el informe de calibración de un reporte tal como se imprime (2026-12-11), sobre la maqueta que el usuario
@@ -556,7 +557,7 @@ public final class CalibrationSheetComposer {
             return de(parametros.stream().flatMap(p -> p.pruebas().stream()).flatMap(t -> t.puntos().stream()));
         }
 
-        static Cuenta de(java.util.stream.Stream<PointEvaluation> puntos) {
+        static Cuenta de(Stream<PointEvaluation> puntos) {
             Cuenta cuenta = new Cuenta();
             puntos.forEach(punto -> {
                 cuenta.total++;

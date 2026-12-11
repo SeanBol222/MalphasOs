@@ -55,6 +55,8 @@ class CalibrationFormatTest {
             "54.000000 | 1.000000 | 54",
             // Más decimales que la resolución: se quedan, nunca se redondea una lectura.
             "20.450000 | 0.1 | 20,45",
+            // Los ceros finales se quitan antes de completar: un cero anotado más allá de la resolución se va.
+            "20.50 | 0.1 | 20,5",
             "100 | 0.01 | 100,00",
             "-20.5 | 0.1 | −20,5",
             "60 | | 60"})
