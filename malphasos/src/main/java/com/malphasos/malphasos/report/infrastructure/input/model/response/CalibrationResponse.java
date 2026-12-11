@@ -95,7 +95,11 @@ public record CalibrationResponse(
             BigDecimal incertidumbre,
             @Schema(description = "Su factor de cobertura k") BigDecimal factorCobertura,
             @Schema(description = "U/k: lo que entra al presupuesto") BigDecimal uTipica,
-            @Schema(description = "Si su certificado vale hoy") boolean vigente) {
+            @Schema(description = "Si su certificado vale el dia de la lectura: hoy, o el del cierre en un reporte cerrado")
+            boolean vigente,
+            @Schema(description = "Si se copio en otra unidad que la del parametro de hoy: no entra al presupuesto y"
+                    + " hay que elegirlo otra vez")
+            boolean obsoleto) {
     }
 
     @Schema(name = "CalibrationTest")
@@ -174,7 +178,7 @@ public record CalibrationResponse(
 
         return new Standard(c.id(), c.desdeOrden(), c.copiado(), c.nombre(), c.marca(), c.serie(), c.certificado(),
                 c.vencimiento(), c.modelo(), c.codigoInterno(), c.rango(), c.resolucion(), c.fechaCalibracion(),
-                c.empresaCalibradora(), c.incertidumbre(), c.factorCobertura(), s.uTipica(), s.vigente());
+                c.empresaCalibradora(), c.incertidumbre(), c.factorCobertura(), s.uTipica(), s.vigente(), s.obsoleto());
     }
 
     private static Test prueba(CalibrationEvaluation.TestEvaluation t) {

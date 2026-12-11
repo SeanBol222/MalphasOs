@@ -50,9 +50,19 @@ class ServiceReportCalibrationTest {
     }
 
     private static CalibrationStandardCopy unPatron(UUID id, String incertidumbre) {
-        return new CalibrationStandardCopy(id, false, LocalDate.of(2026, 12, 1), "Termometro patron", "Fluke",
+        return new CalibrationStandardCopy(id, UNIDAD, false, LocalDate.of(2026, 12, 1), "Termometro patron", "Fluke",
                 "S-1", "CAL-9", LocalDate.of(2027, 6, 1), null, "TP-01", null, "0.01", null, null,
                 new BigDecimal(incertidumbre), new BigDecimal("2"));
+    }
+
+    /** Un patron copiado en otra unidad que la del parametro de hoy. */
+    private static CalibrationStandardCopy unPatronEn(UUID unidad, UUID id, String incertidumbre) {
+        CalibrationStandardCopy base = unPatron(id, incertidumbre);
+
+        return new CalibrationStandardCopy(base.id(), unidad, false, base.copiado(), base.nombre(), base.marca(),
+                base.serie(), base.certificado(), base.vencimiento(), base.modelo(), base.codigoInterno(), base.rango(),
+                base.resolucion(), base.fechaCalibracion(), base.empresaCalibradora(), base.incertidumbre(),
+                base.factorCobertura());
     }
 
     private static PointRecord unPunto(UUID punto, String... valores) {
@@ -353,7 +363,7 @@ class ServiceReportCalibrationTest {
             reporte.pullEvents();
 
             CalibrationStandardCopy deOtroDia = unPatron(PATRON, "0.3");
-            reporte.useCalibrationStandard(PARAMETRO, UNIDAD, new CalibrationStandardCopy(deOtroDia.id(), false,
+            reporte.useCalibrationStandard(PARAMETRO, UNIDAD, new CalibrationStandardCopy(deOtroDia.id(), UNIDAD, false,
                     LocalDate.of(2026, 12, 9), deOtroDia.nombre(), deOtroDia.marca(), deOtroDia.serie(),
                     deOtroDia.certificado(), deOtroDia.vencimiento(), deOtroDia.modelo(), deOtroDia.codigoInterno(),
                     deOtroDia.rango(), deOtroDia.resolucion(), deOtroDia.fechaCalibracion(),
@@ -471,10 +481,10 @@ class ServiceReportCalibrationTest {
         @DisplayName("la incertidumbre no puede faltar ni ser negativa y el factor k es al menos 1")
         void copiaInvalida() {
             assertThatIllegalArgumentException().isThrownBy(() -> unPatron(PATRON, "-0.1"));
-            assertThatIllegalArgumentException().isThrownBy(() -> new CalibrationStandardCopy(PATRON, false, null,
+            assertThatIllegalArgumentException().isThrownBy(() -> new CalibrationStandardCopy(PATRON, UNIDAD, false, null,
                     "P", null, "S", "C", LocalDate.of(2027, 1, 1), null, null, null, null, null, null,
                     new BigDecimal("0.1"), new BigDecimal("0.9")));
-            assertThatIllegalArgumentException().isThrownBy(() -> new CalibrationStandardCopy(PATRON, false, null,
+            assertThatIllegalArgumentException().isThrownBy(() -> new CalibrationStandardCopy(PATRON, UNIDAD, false, null,
                     "P", null, "S", "C", LocalDate.of(2027, 1, 1), null, null, null, null, null, null,
                     null, new BigDecimal("2")));
         }
@@ -497,6 +507,93 @@ class ServiceReportCalibrationTest {
 
             assertThatIllegalStateException()
                     .isThrownBy(() -> reporte.useCalibrationStandard(PARAMETRO, UNIDAD, unPatron(PATRON, "0.3")));
+        }
+    }
+
+    @Nested
+    @DisplayName("Cuando la plantilla cambia la unidad de un parametro")
+    class CambioDeUnidad {
+
+        private final UUID kpa = UUID.randomUUID();
+        private final UUID mmhg = UUID.randomUUID();
+
+        @Test
+        @DisplayName("reenviar las lecturas en la unidad nueva suelta los patrones copiados en la vieja: hay que elegirlos otra vez")
+        void reenviarSueltaLosPatrones() {
+            ServiceReport reporte = unReporte();
+            reporte.useCalibrationStandard(PARAMETRO, kpa, unPatronEn(kpa, PATRON, "0.3"));
+            reporte.recordCalibration(PARAMETRO, kpa, new BigDecimal("0.1"), List.of(unPunto(PUNTO, "100.0")));
+            reporte.pullEvents();
+
+            reporte.recordCalibration(PARAMETRO, mmhg, new BigDecimal("0.1"), List.of(unPunto(PUNTO, "750.0")));
+
+            ParameterRecord parametro = reporte.getCalibracion().parametro(PARAMETRO).orElseThrow();
+            assertThat(parametro.idUnidad()).isEqualTo(mmhg);
+            assertThat(parametro.patrones()).isEmpty();
+            assertThat(tiposDe(reporte)).containsExactly(ServiceReportParameterCalibratedEvent.TYPE);
+        }
+
+        @Test
+        @DisplayName("con la misma unidad los patrones se quedan")
+        void conLaMismaUnidadSeQuedan() {
+            ServiceReport reporte = unReporte();
+            reporte.useCalibrationStandard(PARAMETRO, kpa, unPatronEn(kpa, PATRON, "0.3"));
+
+            reporte.recordCalibration(PARAMETRO, kpa, new BigDecimal("0.1"), List.of(unPunto(PUNTO, "100.0")));
+
+            assertThat(reporte.getCalibracion().parametro(PARAMETRO).orElseThrow().patrones()).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("elegir un patron en la unidad nueva suelta los de la vieja y no deja a las lecturas viejas pasar por nuevas")
+        void elegirSueltaLosViejos() {
+            ServiceReport reporte = unReporte();
+            reporte.useCalibrationStandard(PARAMETRO, kpa, unPatronEn(kpa, PATRON, "0.3"));
+            reporte.recordCalibration(PARAMETRO, kpa, new BigDecimal("0.1"), List.of(unPunto(PUNTO, "100.0")));
+            UUID otroPatron = UUID.randomUUID();
+
+            reporte.useCalibrationStandard(PARAMETRO, mmhg, unPatronEn(mmhg, otroPatron, "2.0"));
+
+            ParameterRecord parametro = reporte.getCalibracion().parametro(PARAMETRO).orElseThrow();
+            assertThat(parametro.patrones()).extracting(CalibrationStandardCopy::id).containsExactly(otroPatron);
+            // Las lecturas son de antes del cambio: el registro sigue diciendo la unidad en que se tomaron, y asi se
+            // sabe que estan obsoletas en vez de leerse en mmHg.
+            assertThat(parametro.idUnidad()).isEqualTo(kpa);
+            assertThat(parametro.puntos()).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("sin nada medido, elegir un patron en la unidad nueva adopta la unidad nueva")
+        void sinNadaMedidoAdoptaLaNueva() {
+            ServiceReport reporte = unReporte();
+            reporte.useCalibrationStandard(PARAMETRO, kpa, unPatronEn(kpa, PATRON, "0.3"));
+
+            reporte.useCalibrationStandard(PARAMETRO, mmhg, unPatronEn(mmhg, UUID.randomUUID(), "2.0"));
+
+            ParameterRecord parametro = reporte.getCalibracion().parametro(PARAMETRO).orElseThrow();
+            assertThat(parametro.idUnidad()).isEqualTo(mmhg);
+            assertThat(parametro.patrones()).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("el patron de la orden en la unidad nueva se recibe aunque el mismo patron ya estuviera copiado en la vieja")
+        void laOrdenRefrescaElPatronDeOtraUnidad() {
+            ServiceReport reporte = unReporte();
+            reporte.useCalibrationStandard(PARAMETRO, kpa, unPatronEn(kpa, PATRON, "0.3"));
+            reporte.pullEvents();
+
+            reporte.receiveCalibrationStandardFromWorkOrder(PARAMETRO, mmhg, unPatronEn(mmhg, PATRON, "2.0"));
+
+            CalibrationStandardCopy copia = reporte.getCalibracion().parametro(PARAMETRO).orElseThrow()
+                    .patron(PATRON).orElseThrow();
+            assertThat(copia.idUnidad()).isEqualTo(mmhg);
+            assertThat(copia.desdeOrden()).isTrue();
+        }
+
+        @Test
+        @DisplayName("un patron necesita decir la unidad de su incertidumbre")
+        void sinUnidad() {
+            assertThatIllegalArgumentException().isThrownBy(() -> unPatronEn(null, PATRON, "0.3"));
         }
     }
 }

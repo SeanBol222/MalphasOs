@@ -130,6 +130,7 @@ public record ReportContentJson(
      */
     public record PatronCalibracion(
             UUID id,
+            UUID unidad,
             boolean desdeOrden,
             LocalDate copiado,
             String nombre,

@@ -10,6 +10,7 @@ import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationT
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.StandardUncertainty;
 import com.malphasos.malphasos.equipment.domain.verificationStandards.VerificationStandards;
+import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationEligibility;
 import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationStandardCopies;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy;
@@ -34,9 +35,10 @@ import org.springframework.stereotype.Component;
  * {@code desdeOrden}. Quitarlo de la orden lo saca solo de donde llegó por ella: lo que el ingeniero puso a
  * mano se queda aunque sea el mismo patrón.
  *
- * <p><b>En una orden de calibración, a los parámetros de la plantilla</b> (lote 2, 2026-12-10), no a las
+ * <p><b>En un reporte de calibración, a los parámetros de la plantilla</b> (lote 2, 2026-12-10), no a las
  * verificaciones: el reporte de una calibración no lleva patrones de verificación, y uno que los recibiera por la
- * orden no podría registrar sus condiciones. Un patrón de la orden llega a cada parámetro que el catálogo le admite
+ * orden no podría registrar sus condiciones. Cuándo es de calibración lo dice {@link CalibrationEligibility}, la regla
+ * que comparten todos. Un patrón de la orden llega a cada parámetro que el catálogo le admite
  * <b>si está activo, vigente hoy y declara su incertidumbre en la unidad del parámetro</b>; el que no cumple no
  * llega, y el ingeniero lo elige a mano si lo necesita —lo que se rechaza al elegirlo, no se cuela por la orden—. Llega
  * como una copia con la ficha y la incertidumbre de hoy, marcada {@code desdeOrden}, como la que el ingeniero
@@ -101,18 +103,13 @@ public class WorkOrderStandardsDistributor {
             return;
         }
 
-        if (tipoServicio == ServiceType.CALIBRACION && sinVerificacion(reporte)) {
-            CalibrationTemplate plantilla = calibrationTemplateServicePort.templateOf(idTipoEquipo);
+        // La regla de cuando un reporte es de calibracion es una sola, la de CalibrationEligibility: si lo es, los
+        // patrones van a los parametros y nunca a las verificaciones, que ese reporte no lleva.
+        Optional<CalibrationTemplate> plantilla = CalibrationEligibility.templateFor(reporte, () -> tipoServicio,
+                () -> calibrationTemplateServicePort.templateOf(idTipoEquipo));
+        if (plantilla.isPresent()) {
+            alosParametros(reporte, plantilla.get(), puestos);
 
-            if (plantilla.declarada()) {
-                alosParametros(reporte, plantilla, puestos);
-
-                return;
-            }
-        }
-
-        // Un reporte que ya es de calibración no recibe patrones de verificación: no los tendría.
-        if (reporte.esDeCalibracion()) {
             return;
         }
 
@@ -122,11 +119,6 @@ public class WorkOrderStandardsDistributor {
                     .sorted()
                     .forEach(patron -> reporte.receiveFromWorkOrder(verificacion.getIdVerificacion(), patron));
         }
-    }
-
-    /** Si el reporte puede ser de calibración: ya lo es, o no tiene lecturas ni patrones de verificación. */
-    private static boolean sinVerificacion(ServiceReport reporte) {
-        return reporte.esDeCalibracion() || (reporte.lecturasActivas().isEmpty() && reporte.patronesActivos().isEmpty());
     }
 
     private void retirarDeLosParametros(ServiceReport reporte, Set<UUID> quitados) {

@@ -965,7 +965,7 @@ class ServiceReportPersistenceAdapterTest {
         private com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy unaCopia(
                 UUID id, boolean desdeOrden) {
             return new com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy(
-                    id, desdeOrden, LocalDate.of(2026, 12, 8), "Termometro patron", "Fluke", "S-1", "CAL-9",
+                    id, unidad, desdeOrden, LocalDate.of(2026, 12, 8), "Termometro patron", "Fluke", "S-1", "CAL-9",
                     LocalDate.of(2027, 6, 1), "9100", "TP-01", "-20 a 120 C", "0.01", LocalDate.of(2026, 5, 2),
                     "Metrolab", new java.math.BigDecimal("0.3"), new java.math.BigDecimal("2"));
         }

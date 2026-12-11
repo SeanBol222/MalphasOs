@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
+import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.AmbientConditions;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluation;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluation.PointEvaluation;
@@ -40,7 +41,7 @@ class CalibrationEvaluatorTest {
     }
 
     private static CalibrationStandardCopy patron(UUID id, String incertidumbre, String k, LocalDate vencimiento) {
-        return new CalibrationStandardCopy(id, false, HOY, "Patron " + id.toString().substring(0, 4), null, "S-1",
+        return new CalibrationStandardCopy(id, UnaPlantilla.UNIDAD, false, HOY, "Patron " + id.toString().substring(0, 4), null, "S-1",
                 "CAL-1", vencimiento, null, null, null, null, null, null, d(incertidumbre), d(k));
     }
 
@@ -106,8 +107,8 @@ class CalibrationEvaluatorTest {
             assertThat(evaluacion.completo()).isFalse();
             assertThat(evaluacion.faltantes()).anyMatch(f -> f.contains("temperatura inicial"))
                     .anyMatch(f -> f.contains("humedad final"))
-                    .anyMatch(f -> f.contains("falta la resolucion"))
-                    .anyMatch(f -> f.contains("falta elegir un patron"))
+                    .anyMatch(f -> f.contains("falta la resolución"))
+                    .anyMatch(f -> f.contains("falta elegir un patrón"))
                     .anyMatch(f -> f.contains("faltan lecturas en 5 de 5"));
             assertThat(punto(evaluacion, CalibrationShape.EXACTITUD, 0).resultado()).isNull();
         }
@@ -305,7 +306,7 @@ class CalibrationEvaluatorTest {
 
             assertThat(evaluacion.puntosCompletos()).isEqualTo(5);
             assertThat(punto(evaluacion, CalibrationShape.EXACTITUD, 0).resultado()).isNull();
-            assertThat(evaluacion.faltantes()).containsExactly("«Temperatura»: falta elegir un patron");
+            assertThat(evaluacion.faltantes()).containsExactly("«Temperatura»: falta elegir un patrón");
         }
 
         @Test
@@ -314,7 +315,7 @@ class CalibrationEvaluatorTest {
             CalibrationEvaluation evaluacion = evaluar(registro(CONDICIONES, new ParameterRecord(parametro,
                     UnaPlantilla.UNIDAD, null, List.of(patron(idPatron, "0.3")), List.of())));
 
-            assertThat(evaluacion.faltantes()).containsExactly("«Temperatura»: falta la resolucion del equipo",
+            assertThat(evaluacion.faltantes()).containsExactly("«Temperatura»: falta la resolución del equipo",
                     "«Temperatura»: faltan lecturas en 5 de 5 puntos");
         }
     }
@@ -341,7 +342,7 @@ class CalibrationEvaluatorTest {
             assertThat(evaluacion.obsoletos()).isEqualTo(1);
             assertThat(evaluacion.parametros().getFirst().obsoleto()).isTrue();
             assertThat(evaluacion.completo()).isFalse();
-            assertThat(evaluacion.faltantes()).anyMatch(f -> f.contains("hay que volver a enviar el parametro"));
+            assertThat(evaluacion.faltantes()).anyMatch(f -> f.contains("hay que volver a enviar el parámetro"));
             // Ni uno solo se calcula, ni los que siguen siendo de la plantilla: el parametro se reenvia entero.
             evaluacion.parametros().getFirst().pruebas().forEach(
                     prueba -> prueba.puntos().forEach(p -> assertThat(p.resultado()).isNull()));
@@ -381,7 +382,7 @@ class CalibrationEvaluatorTest {
         }
 
         @Test
-        @DisplayName("volver a enviar el parametro lo deja al dia: el reenvio sustituye la tabla entera")
+        @DisplayName("volver a enviar el parámetro lo deja al dia: el reenvio sustituye la tabla entera")
         void reenviar() {
             assertThat(conLecturas(UnaPlantilla.UNIDAD, todosLosPuntos()).obsoletos()).isZero();
         }
@@ -399,7 +400,158 @@ class CalibrationEvaluatorTest {
 
             assertThat(evaluacion.parametros().getFirst().resolucionAnterior()).isEqualByComparingTo("0.01");
             assertThat(evaluacion.parametros().getFirst().resolucion()).isNull();
-            assertThat(evaluacion.faltantes()).anyMatch(f -> f.contains("falta la resolucion"));
+            assertThat(evaluacion.faltantes()).anyMatch(f -> f.contains("falta la resolución"));
+        }
+    }
+
+    @Nested
+    @DisplayName("Los patrones copiados en otra unidad y los vencidos")
+    class PatronesCaducados {
+
+        private final UUID idPatron = UUID.randomUUID();
+
+        private CalibrationStandardCopy enOtraUnidad(UUID id) {
+            CalibrationStandardCopy base = patron(id, "0.3");
+
+            return new CalibrationStandardCopy(base.id(), UUID.randomUUID(), false, base.copiado(), base.nombre(),
+                    base.marca(), base.serie(), base.certificado(), base.vencimiento(), base.modelo(),
+                    base.codigoInterno(), base.rango(), base.resolucion(), base.fechaCalibracion(),
+                    base.empresaCalibradora(), base.incertidumbre(), base.factorCobertura());
+        }
+
+        @Test
+        @DisplayName("un patron copiado en otra unidad no entra al presupuesto: sin otro, el punto queda sin resultado")
+        void noEntraAlPresupuesto() {
+            CalibrationEvaluation evaluacion =
+                    evaluar(registro(CONDICIONES, parametroCompleto(enOtraUnidad(idPatron))));
+
+            assertThat(punto(evaluacion, CalibrationShape.EXACTITUD, 0).resultado()).isNull();
+            assertThat(evaluacion.parametros().getFirst().patrones()).singleElement()
+                    .satisfies(patron -> assertThat(patron.obsoleto()).isTrue());
+        }
+
+        @Test
+        @DisplayName("y bloquea el cierre aunque haya otro patron bueno: hay que elegirlo otra vez")
+        void bloqueaElCierre() {
+            CalibrationEvaluation evaluacion = evaluar(registro(CONDICIONES,
+                    parametroCompleto(patron(idPatron, "0.3"), enOtraUnidad(UUID.randomUUID()))));
+
+            assertThat(evaluacion.completo()).isFalse();
+            assertThat(evaluacion.faltantes()).singleElement().asString().contains("otra unidad");
+            // El bueno si calcula: solo el copiado en otra unidad queda fuera del presupuesto.
+            assertThat(punto(evaluacion, CalibrationShape.EXACTITUD, 0).resultado().uPatron())
+                    .isEqualByComparingTo("0.15");
+        }
+
+        @Test
+        @DisplayName("un certificado vencido el dia de la lectura es un faltante: lo que se muestra completo es lo que cierra")
+        void vencidoEsFaltante() {
+            CalibrationEvaluation evaluacion = evaluar(registro(CONDICIONES,
+                    parametroCompleto(patron(idPatron, "0.3", "2", HOY.minusDays(1)))));
+
+            assertThat(evaluacion.completo()).isFalse();
+            assertThat(evaluacion.faltantes()).singleElement().asString().contains("venció");
+        }
+
+        @Test
+        @DisplayName("el ultimo dia de vigencia todavia vale")
+        void ultimoDia() {
+            CalibrationEvaluation evaluacion = evaluar(registro(CONDICIONES,
+                    parametroCompleto(patron(idPatron, "0.3", "2", HOY))));
+
+            assertThat(evaluacion.completo()).isTrue();
+        }
+
+        @Test
+        @DisplayName("un huerfano con el certificado vencido no impide cerrar: la plantilla ya no lo tiene")
+        void huerfanoVencido() {
+            ParameterRecord ajeno = new ParameterRecord(UUID.randomUUID(), UnaPlantilla.UNIDAD, d("0.1"),
+                    List.of(patron(UUID.randomUUID(), "0.3", "2", HOY.minusYears(1))), List.of());
+
+            CalibrationEvaluation evaluacion = evaluar(registro(CONDICIONES,
+                    parametroCompleto(patron(idPatron, "0.3")), ajeno));
+
+            assertThat(evaluacion.huerfanos()).isEqualTo(1);
+            assertThat(evaluacion.completo()).isTrue();
+        }
+    }
+
+    @Nested
+    @DisplayName("Segun el resultado con que se cierra")
+    class SegunElResultado {
+
+        private final UUID idPatron = UUID.randomUUID();
+
+        private CalibrationEvaluation evaluar(CalibrationRecord registro, ServiceResult resultado) {
+            return CalibrationEvaluator.evaluate(snapshot, registro, Map.of(), HOY, resultado);
+        }
+
+        private CalibrationRecord soloElPatron(LocalDate vencimiento) {
+            return registro(CONDICIONES, new ParameterRecord(parametro, UnaPlantilla.UNIDAD, null,
+                    List.of(patron(idPatron, "0.3", "2", vencimiento)), List.of()));
+        }
+
+        @Test
+        @DisplayName("fuera de servicio exime de las lecturas y de la resolucion")
+        void fueraDeServicioEximeLasLecturas() {
+            CalibrationEvaluation evaluacion =
+                    evaluar(soloElPatron(HOY.plusYears(1)), ServiceResult.FUERA_DE_SERVICIO);
+
+            assertThat(evaluacion.completo()).isTrue();
+            // Sin resultado de fuera de servicio, lo mismo si faltaria todo.
+            assertThat(evaluar(soloElPatron(HOY.plusYears(1)), ServiceResult.OPERATIVO).faltantes())
+                    .anyMatch(f -> f.contains("falta la resolución")).anyMatch(f -> f.contains("faltan lecturas"));
+        }
+
+        @Test
+        @DisplayName("pero no de las cuatro condiciones ambientales")
+        void noEximeLasCondiciones() {
+            CalibrationRecord sinCondiciones = new CalibrationRecord(AmbientConditions.empty(), List.of(
+                    new ParameterRecord(parametro, UnaPlantilla.UNIDAD, null, List.of(patron(idPatron, "0.3")),
+                            List.of())));
+
+            assertThat(evaluar(sinCondiciones, ServiceResult.FUERA_DE_SERVICIO).faltantes())
+                    .anyMatch(f -> f.contains("temperatura inicial")).anyMatch(f -> f.contains("humedad final"));
+        }
+
+        @Test
+        @DisplayName("ni de un patron por parametro, ni de su vigencia")
+        void noEximeElPatronNiLaVigencia() {
+            assertThat(evaluar(registro(CONDICIONES), ServiceResult.FUERA_DE_SERVICIO).faltantes())
+                    .containsExactly("«Temperatura»: falta elegir un patrón");
+            assertThat(evaluar(soloElPatron(HOY.minusDays(1)), ServiceResult.FUERA_DE_SERVICIO).faltantes())
+                    .singleElement().asString().contains("venció");
+        }
+
+        @Test
+        @DisplayName("un parametro con lecturas obsoletas no impide cerrar fuera de servicio: no se toman lecturas")
+        void obsoletoNoImpide() {
+            CalibrationRecord enOtraUnidad = registro(CONDICIONES, new ParameterRecord(parametro, UUID.randomUUID(),
+                    d("0.1"), List.of(), List.of()));
+
+            // Sin patron valido en la unidad de hoy sigue faltando el patron, pero no el reenvio del parametro.
+            assertThat(evaluar(enOtraUnidad, ServiceResult.FUERA_DE_SERVICIO).faltantes())
+                    .noneMatch(f -> f.contains("volver a enviar"));
+        }
+
+        @Test
+        @DisplayName("un punto fuera del EMP impide operativo y lo dice entre lo que falta, pero no impide los otros")
+        void noConformeImpideOperativo() {
+            // 21,0 donde se esperaba 20: un error de 1 con un EMP de 0,5.
+            List<PointRecord> puntos = new ArrayList<>(todosLosPuntos());
+            puntos.set(0, lecturasDe(CalibrationShape.EXACTITUD, 0, "21.0"));
+            CalibrationRecord registro = registro(CONDICIONES, new ParameterRecord(parametro, UnaPlantilla.UNIDAD,
+                    d("0.1"), List.of(patron(idPatron, "0.3")), puntos));
+
+            CalibrationEvaluation operativo = evaluar(registro, ServiceResult.OPERATIVO);
+
+            assertThat(operativo.hayNoConforme()).isTrue();
+            assertThat(operativo.completo()).isFalse();
+            assertThat(operativo.faltantes()).singleElement().asString().contains("operativo");
+            assertThat(evaluar(registro, ServiceResult.OPERATIVO_CON_RESTRICCIONES).completo()).isTrue();
+            assertThat(evaluar(registro, ServiceResult.FUERA_DE_SERVICIO).completo()).isTrue();
+            // Sin decir el resultado todavia, tampoco se avisa: no se sabe con cual se cerrara.
+            assertThat(CalibrationEvaluator.evaluate(snapshot, registro, Map.of(), HOY).completo()).isTrue();
         }
     }
 }

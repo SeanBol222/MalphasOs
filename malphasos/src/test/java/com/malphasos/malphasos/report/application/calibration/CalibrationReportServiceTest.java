@@ -70,6 +70,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Spy;
+import java.time.Clock;
+import java.time.ZoneId;
+import java.time.Instant;
+import org.springframework.test.util.ReflectionTestUtils;
+import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 
 /**
  * Las reglas cruzadas de la calibración de un reporte: las que exigen preguntar a la orden o a la plantilla del
@@ -98,6 +104,9 @@ class CalibrationReportServiceTest {
     @Mock EventDispatcherPort eventDispatcherPort;
     @Mock ServiceReportServicePort serviceReportServicePort;
     @Mock CalibrationSnapshots calibrationSnapshots;
+
+    /** El reloj de la aplicacion: Bogota, como en produccion. */
+    @Spy Clock reloj = Clock.system(ZoneId.of("America/Bogota"));
 
     @InjectMocks CalibrationReportService service;
 
@@ -178,7 +187,7 @@ class CalibrationReportServiceTest {
 
             assertThatThrownBy(() -> service.recordConditions(condiciones(reporte.getId())))
                     .isInstanceOf(CalibrationNotApplicableException.class)
-                    .hasMessageContaining("no es de calibracion");
+                    .hasMessageContaining("no es de calibración");
             verify(serviceReportPersistencePort, never()).save(any());
         }
 
@@ -192,7 +201,7 @@ class CalibrationReportServiceTest {
 
             assertThatThrownBy(() -> service.recordConditions(condiciones(reporte.getId())))
                     .isInstanceOf(CalibrationNotApplicableException.class)
-                    .hasMessageContaining("verificacion");
+                    .hasMessageContaining("verificación");
         }
 
         @Test
@@ -427,7 +436,7 @@ class CalibrationReportServiceTest {
             assertThat(copia.empresaCalibradora()).isEqualTo("Metrolab");
             assertThat(copia.incertidumbre()).isEqualByComparingTo("0.3");
             assertThat(copia.factorCobertura()).isEqualByComparingTo("2");
-            assertThat(copia.copiado()).isEqualTo(LocalDate.now());
+            assertThat(copia.copiado()).isEqualTo(LocalDate.now(reloj));
             assertThat(copia.desdeOrden()).isFalse();
         }
 
@@ -557,6 +566,64 @@ class CalibrationReportServiceTest {
             assertThatThrownBy(() -> service.useStandard(
                             new UseCalibrationStandardCommand(reporte.getId(), parametro, patron.getId())))
                     .isInstanceOf(CalibrationNotApplicableException.class);
+        }
+
+        @Test
+        @DisplayName("el dia de la copia es el de la zona de la empresa, no el del servidor")
+        void copiaConElDiaDeBogota() {
+            // Es el 11 de diciembre en UTC y todavia el 10 a las diez de la noche en Bogota.
+            ReflectionTestUtils.setField(service, "reloj",
+                    Clock.fixed(Instant.parse("2026-12-11T03:00:00Z"), ZoneId.of("America/Bogota")));
+            ReferenceStandard patron = unPatron("0.3", "2");
+            admitir(patron);
+
+            ServiceReport guardado = service.useStandard(new UseCalibrationStandardCommand(
+                    reporte.getId(), parametro, patron.getId()));
+
+            assertThat(guardado.getCalibracion().parametro(parametro).orElseThrow().patron(patron.getId())
+                    .orElseThrow().copiado()).isEqualTo(LocalDate.of(2026, 12, 10));
+        }
+
+        @Test
+        @DisplayName("la copia queda en la unidad del parametro, la de la incertidumbre que se uso")
+        void copiaEnLaUnidadDelParametro() {
+            ReferenceStandard patron = unPatron("0.3", "2");
+            admitir(patron);
+
+            ServiceReport guardado = service.useStandard(new UseCalibrationStandardCommand(
+                    reporte.getId(), parametro, patron.getId()));
+
+            assertThat(guardado.getCalibracion().parametro(parametro).orElseThrow().patron(patron.getId())
+                    .orElseThrow().idUnidad()).isEqualTo(UnaPlantilla.UNIDAD);
+        }
+
+        @Test
+        @DisplayName("si la plantilla cambio la unidad del parametro (kPa a mmHg), reenviarlo suelta los patrones: hay que elegirlos otra vez")
+        void cambioDeUnidad() {
+            ReferenceStandard patron = unPatron("0.3", "2");
+            admitir(patron);
+            service.useStandard(new UseCalibrationStandardCommand(reporte.getId(), parametro, patron.getId()));
+            UUID mmhg = UUID.randomUUID();
+            // La misma plantilla con el mismo parametro, ahora en otra unidad.
+            CalibrationTemplate enMmhg = plantilla;
+            enMmhg.declare("Metodo", List.of(new CalibrationTemplate
+                    .ParameterDraft(parametro, "Temperatura", mmhg, false, List.of(
+                            new CalibrationTemplate.TestDraft(
+                                    CalibrationShape.EXACTITUD, null, null, List.of(
+                                            new CalibrationTemplate
+                                                    .PointDraft(new BigDecimal("20"), null, new BigDecimal("0.5"),
+                                                            false)))))));
+            enMmhg.pullEvents();
+            conPlantilla(enMmhg);
+            UUID punto = enMmhg.getParametros().getFirst().pruebas().getFirst().puntos().getFirst().id();
+
+            ServiceReport guardado = service.recordParameter(new RecordCalibrationParameterCommand(reporte.getId(),
+                    parametro, new BigDecimal("1"), List.of(new RecordCalibrationParameterCommand.Point(punto,
+                            List.of(new RecordCalibrationParameterCommand.Reading(1, new BigDecimal("750")))))));
+
+            ParameterRecord registrado = guardado.getCalibracion().parametro(parametro).orElseThrow();
+            assertThat(registrado.idUnidad()).isEqualTo(mmhg);
+            assertThat(registrado.patrones()).isEmpty();
         }
 
         @Test
@@ -708,6 +775,121 @@ class CalibrationReportServiceTest {
             assertThat(vista.evaluacion().puntosTotales()).isEqualTo(5);
             verify(calibrationTemplateServicePort, never()).templateOf(any());
             verify(serviceReportPersistencePort, never()).findByEquipment(any());
+        }
+
+        /** Un reporte cerrado en ese instante, con el documento que congelo la plantilla y el patron copiado. */
+        private ServiceReport cerradoCon(
+                LocalDateTime finalizado, ServiceResult resultado, LocalDate vencimientoDelPatron, boolean conDocumento) {
+            var base = com.malphasos.malphasos.report.UnDocumento.CUALQUIERA;
+            var documento = new com.malphasos.malphasos.report.domain.serviceReport.ReportDocument(base.version(),
+                    base.orden(), base.cliente(), base.equipo(), base.verificaciones(), base.empresa(),
+                    base.ingeniero(), base.huellaFirmaIngeniero(), base.pasos(), base.patrones(),
+                    conDocumento ? fotografiador.of(plantilla) : null);
+            CalibrationStandardCopy copia = new CalibrationStandardCopy(UUID.randomUUID(), UnaPlantilla.UNIDAD, false,
+                    LocalDate.of(2026, 1, 1), "Patron", null, "S-1", "CAL-1", vencimientoDelPatron, null, null, null,
+                    null, null, null, new BigDecimal("0.3"), new BigDecimal("2"));
+
+            return ServiceReport.rehydrate(UUID.randomUUID(), ORDEN, EQUIPO, ReportState.FINALIZADO, null, null,
+                    "Hecho", null, null, null, List.of(), null, null, List.of(), null, resultado, finalizado,
+                    List.of(), List.of(), true, documento, false, null, null,
+                    new CalibrationRecord(AmbientConditions.empty(), List.of(new ParameterRecord(parametro,
+                            UnaPlantilla.UNIDAD, null, List.of(copia), List.of()))));
+        }
+
+        @Test
+        @DisplayName("un certificado se juzga contra el dia del cierre en uno cerrado: el que vencio despues no estaba vencido")
+        void vigenteEsElDiaDelCierre() {
+            // Se cerro el 1 de junio con el certificado vigente hasta el 15: hoy ya vencio, y el informe no lo dice.
+            ServiceReport cerrado = cerradoCon(LocalDateTime.of(2026, 6, 1, 8, 0), ServiceResult.FUERA_DE_SERVICIO,
+                    LocalDate.of(2026, 6, 15), true);
+            when(serviceReportServicePort.findById(cerrado.getId(), ReadScope.unrestricted())).thenReturn(cerrado);
+
+            CalibrationView vista = service.view(cerrado.getId(), ReadScope.unrestricted());
+
+            assertThat(vista.evaluacion().parametros().getFirst().patrones()).singleElement()
+                    .satisfies(patron -> assertThat(patron.vigente()).isTrue());
+        }
+
+        @Test
+        @DisplayName("y el que ya estaba vencido el dia del cierre sigue diciendo que lo estaba")
+        void vencidoElDiaDelCierre() {
+            ServiceReport cerrado = cerradoCon(LocalDateTime.of(2026, 6, 16, 8, 0), ServiceResult.FUERA_DE_SERVICIO,
+                    LocalDate.of(2026, 6, 15), true);
+            when(serviceReportServicePort.findById(cerrado.getId(), ReadScope.unrestricted())).thenReturn(cerrado);
+
+            CalibrationView vista = service.view(cerrado.getId(), ReadScope.unrestricted());
+
+            assertThat(vista.evaluacion().parametros().getFirst().patrones()).singleElement()
+                    .satisfies(patron -> assertThat(patron.vigente()).isFalse());
+        }
+
+        @Test
+        @DisplayName("uno cerrado cuyo informe no congelo una plantilla de calibracion no es una calibracion: 409, sin mirar la de hoy")
+        void cerradoSinPlantillaCongelada() {
+            ServiceReport cerrado = cerradoCon(LocalDateTime.of(2026, 6, 1, 8, 0), ServiceResult.OPERATIVO,
+                    LocalDate.of(2027, 1, 1), false);
+            when(serviceReportServicePort.findById(cerrado.getId(), ReadScope.unrestricted())).thenReturn(cerrado);
+
+            assertThatThrownBy(() -> service.view(cerrado.getId(), ReadScope.unrestricted()))
+                    .isInstanceOf(CalibrationNotApplicableException.class);
+            verify(calibrationTemplateServicePort, never()).templateOf(any());
+        }
+
+        @Test
+        @DisplayName("un borrador se juzga contra hoy, en la zona de la empresa")
+        void borradorContraHoy() {
+            // Es el 2 de enero en UTC y el 1 en Bogota: el certificado que vence el 1 todavia vale.
+            ReflectionTestUtils.setField(service, "reloj",
+                    Clock.fixed(Instant.parse("2026-01-02T03:00:00Z"), ZoneId.of("America/Bogota")));
+            ServiceReport reporte = borrador();
+            reporte.useCalibrationStandard(parametro, UnaPlantilla.UNIDAD, new CalibrationStandardCopy(UUID.randomUUID(),
+                    UnaPlantilla.UNIDAD, false, LocalDate.of(2025, 12, 1), "Patron", null, "S-1", "CAL-1",
+                    LocalDate.of(2026, 1, 1), null, null, null, null, null, null, new BigDecimal("0.3"),
+                    new BigDecimal("2")));
+
+            CalibrationView vista = service.view(reporte.getId(), ReadScope.unrestricted());
+
+            assertThat(vista.evaluacion().parametros().getFirst().patrones()).singleElement()
+                    .satisfies(patron -> assertThat(patron.vigente()).isTrue());
+        }
+
+        @Test
+        @DisplayName("si hay un punto fuera del EMP y el resultado es operativo, lo dice entre lo que falta: completo es lo que el cierre acepta")
+        void noConformeConOperativo() {
+            ServiceReport reporte = borrador();
+            reporte.recordConditions(new AmbientConditions(
+                    new BigDecimal("20"), new BigDecimal("20.5"), new BigDecimal("55"), new BigDecimal("56"), null));
+            reporte.useCalibrationStandard(parametro, UnaPlantilla.UNIDAD, new CalibrationStandardCopy(UUID.randomUUID(),
+                    UnaPlantilla.UNIDAD, false, LocalDate.now(), "Patron", null, "S-1", "CAL-1",
+                    LocalDate.now().plusYears(1), null, null, null, null, null, null, new BigDecimal("0.3"),
+                    new BigDecimal("2")));
+            // El EMP del primer punto es 0,5: leer 21,0 donde se esperaba 20 es un error de 1; los otros puntos, bien.
+            reporte.recordCalibration(parametro, UnaPlantilla.UNIDAD, new BigDecimal("0.1"), List.of(
+                    puntoConLecturas(CalibrationShape.EXACTITUD, 0, "21.0"),
+                    puntoConLecturas(CalibrationShape.EXACTITUD, 1, "37.0"),
+                    puntoConLecturas(CalibrationShape.POSICIONES, 0, "100.0"),
+                    puntoConLecturas(CalibrationShape.POSICIONES, 1, "100.0"),
+                    puntoConLecturas(CalibrationShape.REPETIBILIDAD, 0, "37.0", "37.0", "37.0")));
+            reporte.fill(null, null, "Calibrado", null, ServiceResult.OPERATIVO);
+
+            CalibrationView operativo = service.view(reporte.getId(), ReadScope.unrestricted());
+
+            assertThat(operativo.evaluacion().hayNoConforme()).isTrue();
+            assertThat(operativo.evaluacion().completo()).isFalse();
+            assertThat(operativo.evaluacion().faltantes()).singleElement().asString().contains("operativo");
+
+            reporte.fill(null, null, "Calibrado", null, ServiceResult.OPERATIVO_CON_RESTRICCIONES);
+
+            assertThat(service.view(reporte.getId(), ReadScope.unrestricted()).evaluacion().completo()).isTrue();
+        }
+
+        private PointRecord puntoConLecturas(CalibrationShape forma, int posicion, String... valores) {
+            List<PointReading> lecturas = new java.util.ArrayList<>();
+            for (int i = 0; i < valores.length; i++) {
+                lecturas.add(new PointReading(i + 1, new BigDecimal(valores[i])));
+            }
+
+            return new PointRecord(UnaPlantilla.punto(plantilla, 0, forma, posicion).id(), lecturas);
         }
 
         @Test

@@ -221,6 +221,56 @@ class ReportDocumentComposerTest {
             assertThat(composer.compose(calibracion, tipo).documento().calibracion()).isSameAs(foto);
         }
 
+        private WorkOrder ordenDeCalibracion() {
+            return WorkOrder.rehydrate(ORDEN, UUID.randomUUID(), UUID.randomUUID(), LocalDate.of(2026, 10, 1),
+                    Periodicity.TRIMESTRAL, ServiceType.CALIBRACION, true, ExecutionState.EN_EJECUCION, null,
+                    null, true, null, false);
+        }
+
+        @Test
+        @DisplayName("uno sin la seccion, de una orden de calibracion de un tipo con plantilla, la lleva igual: lo es desde que existe")
+        void sinSeccionPeroDeCalibracion() {
+            when(workOrderServicePort.findById(ORDEN, ReadScope.unrestricted())).thenReturn(ordenDeCalibracion());
+            when(serviceCompanyServicePort.find()).thenReturn(Optional.empty());
+            EquipmentType tipo = tipo();
+            var plantilla = com.malphasos.malphasos.report.application.calibration.UnaPlantilla.completa();
+            var foto = com.malphasos.malphasos.report.application.calibration.UnaFotografia.de(plantilla);
+            when(calibrationTemplateServicePort.templateOf(tipo.getId())).thenReturn(plantilla);
+            when(calibrationSnapshots.of(plantilla)).thenReturn(foto);
+            reporte.fill(null, null, "No enciende", null, com.malphasos.malphasos.report.domain.serviceReport
+                    .ServiceResult.FUERA_DE_SERVICIO);
+
+            // Es el que se congela al cerrar fuera de servicio sin una sola lectura: el informe sigue siendo el de una
+            // calibracion y su documento lleva la plantilla del dia.
+            assertThat(reporte.esDeCalibracion()).isFalse();
+            assertThat(composer.compose(reporte, tipo).documento().calibracion()).isSameAs(foto);
+            assertThat(composer.catalog(reporte, tipo).calibracion()).isSameAs(foto);
+        }
+
+        @Test
+        @DisplayName("lo mismo si el tipo no tiene plantilla declarada: no es de calibracion")
+        void sinPlantilla() {
+            when(workOrderServicePort.findById(ORDEN, ReadScope.unrestricted())).thenReturn(ordenDeCalibracion());
+            when(serviceCompanyServicePort.find()).thenReturn(Optional.empty());
+            EquipmentType tipo = tipo();
+            when(calibrationTemplateServicePort.templateOf(tipo.getId()))
+                    .thenReturn(com.malphasos.malphasos.report.application.calibration.UnaPlantilla.vacia());
+
+            assertThat(composer.compose(reporte, tipo).documento().calibracion()).isNull();
+        }
+
+        @Test
+        @DisplayName("ni uno que ya tiene lecturas de verificacion, de antes de la regla: conserva su flujo")
+        void conLecturasDeVerificacion() {
+            when(workOrderServicePort.findById(ORDEN, ReadScope.unrestricted())).thenReturn(ordenDeCalibracion());
+            when(serviceCompanyServicePort.find()).thenReturn(Optional.empty());
+            reporte.recordVerification(List.of(com.malphasos.malphasos.report.domain.serviceReport.VerificationReading
+                    .of(UUID.randomUUID(), UUID.randomUUID(), 1, BigDecimal.ONE, BigDecimal.ONE)));
+
+            assertThat(composer.compose(reporte, tipo()).documento().calibracion()).isNull();
+            verify(calibrationTemplateServicePort, never()).templateOf(org.mockito.ArgumentMatchers.any());
+        }
+
         @Test
         @DisplayName("uno sin la seccion no la lleva y no consulta ninguna plantilla")
         void sinSeccion() {

@@ -34,7 +34,7 @@ public final class CalibrationStandardCopies {
             ReferenceStandard patron, StandardUncertainty incertidumbre, LocalDate hoy, boolean desdeOrden) {
         ReferenceStandardSheet ficha = patron.getFicha();
 
-        return new CalibrationStandardCopy(patron.getId(), desdeOrden, hoy, patron.getNombre(), patron.getMarca(),
+        return new CalibrationStandardCopy(patron.getId(), incertidumbre.idUnidad(), desdeOrden, hoy, patron.getNombre(), patron.getMarca(),
                 patron.getSerie(), patron.getCertificado(), patron.getVencimientoCertificado(), ficha.modelo(),
                 ficha.codigoInterno(), ficha.rango(), ficha.resolucion(), ficha.fechaCalibracion(),
                 ficha.empresaCalibradora(), incertidumbre.incertidumbre(), incertidumbre.factorCobertura());

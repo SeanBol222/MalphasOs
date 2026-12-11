@@ -7,6 +7,7 @@ import com.malphasos.malphasos.report.domain.serviceReport.calibration.Calibrati
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot.Parameter;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot.Point;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot.Test;
+import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.GumCalculator.PointResult;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -43,10 +44,34 @@ public final class CalibrationEvaluator {
      * @param plantilla la plantilla vigente en un borrador, o la que el cierre congeló en uno cerrado
      * @param registro lo que el reporte registró; vacío si no tiene sección
      * @param anteriores la resolución del último reporte cerrado del equipo por parámetro, solo una sugerencia
-     * @param hoy el día contra el que se dice si el certificado de un patrón vale
+     * @param hoy el día contra el que se dice si el certificado de un patrón vale: hoy en un borrador, el del cierre
+     *     en un reporte cerrado
      */
     public static CalibrationEvaluation evaluate(
             CalibrationSnapshot plantilla, CalibrationRecord registro, Map<UUID, BigDecimal> anteriores, LocalDate hoy) {
+        return evaluate(plantilla, registro, anteriores, hoy, null);
+    }
+
+    /**
+     * Lo mismo, diciendo con qué resultado se cierra, porque de él depende lo que falta (decidido el 2026-12-10):
+     *
+     * <ul>
+     *   <li>{@code FUERA_DE_SERVICIO} exime de las lecturas y de la resolución —a un equipo que no enciende no se le
+     *       puede tomar una lectura, y sin lecturas no hay resolución que hace falta—, pero no de las cuatro
+     *       condiciones ambientales ni de un patrón por parámetro, con el certificado vigente y en la unidad del
+     *       parámetro;
+     *   <li>{@code OPERATIVO} no se admite con un punto fuera del EMP.
+     * </ul>
+     *
+     * <p>Es lo mismo que el cierre exige: lo que la pantalla dice que falta es lo que el servidor rechaza.
+     */
+    public static CalibrationEvaluation evaluate(
+            CalibrationSnapshot plantilla,
+            CalibrationRecord registro,
+            Map<UUID, BigDecimal> anteriores,
+            LocalDate hoy,
+            ServiceResult resultado) {
+        boolean sinLecturas = resultado == ServiceResult.FUERA_DE_SERVICIO;
 
         List<ParameterEvaluation> parametros = new ArrayList<>();
         List<String> faltantes = new ArrayList<>();
@@ -62,10 +87,13 @@ public final class CalibrationEvaluator {
         for (Parameter parametro : plantilla.parametros()) {
             Optional<ParameterRecord> guardado = registro.parametro(parametro.id());
             boolean obsoleto = guardado.map(g -> esObsoleto(parametro, g)).orElse(false);
-            List<StandardEvaluation> patrones = guardado.map(g -> g.patrones().stream()
-                            .map(copia -> new StandardEvaluation(copia, copia.uTipica(), copia.vigenteEl(hoy)))
+            List<StandardEvaluation> copiados = guardado.map(g -> g.patrones().stream()
+                            .map(copia -> new StandardEvaluation(copia, copia.uTipica(), copia.vigenteEl(hoy),
+                                    !copia.idUnidad().equals(parametro.idUnidad())))
                             .toList())
                     .orElse(List.of());
+            // Solo lo copiado en la unidad de hoy entra al presupuesto: una U en kPa no es una U en mmHg.
+            List<StandardEvaluation> patrones = copiados.stream().filter(p -> !p.obsoleto()).toList();
             BigDecimal resolucion = guardado.map(ParameterRecord::resolucion).orElse(null);
 
             List<TestEvaluation> pruebas = new ArrayList<>();
@@ -93,29 +121,46 @@ public final class CalibrationEvaluator {
             completos += completosDelParametro;
             if (obsoleto) {
                 obsoletos++;
-                faltantes.add("«" + parametro.nombre() + "»: la plantilla cambio despues de registrar sus lecturas;"
-                        + " hay que volver a enviar el parametro");
-            } else {
-                if (resolucion == null) {
-                    faltantes.add("«" + parametro.nombre() + "»: falta la resolucion del equipo");
+                // Fuera de servicio no se toman lecturas: que las viejas esten obsoletas no impide cerrar.
+                if (!sinLecturas) {
+                    faltantes.add("«" + parametro.nombre() + "»: la plantilla cambió después de registrar sus lecturas;"
+                            + " hay que volver a enviar el parámetro");
                 }
-                if (patrones.isEmpty()) {
-                    faltantes.add("«" + parametro.nombre() + "»: falta elegir un patron");
+            } else if (!sinLecturas) {
+                if (resolucion == null) {
+                    faltantes.add("«" + parametro.nombre() + "»: falta la resolución del equipo");
                 }
                 if (completosDelParametro < totalDelParametro) {
                     faltantes.add("«" + parametro.nombre() + "»: faltan lecturas en "
                             + (totalDelParametro - completosDelParametro) + " de " + totalDelParametro + " puntos");
                 }
             }
+            if (patrones.isEmpty()) {
+                faltantes.add("«" + parametro.nombre() + "»: falta elegir un patrón");
+            }
+            for (StandardEvaluation copiado : copiados) {
+                if (copiado.obsoleto()) {
+                    faltantes.add("«" + parametro.nombre() + "»: el patrón " + copiado.copia().nombre()
+                            + " se copió en otra unidad que la del parámetro; hay que elegirlo otra vez");
+                } else if (!copiado.vigente()) {
+                    faltantes.add("«" + parametro.nombre() + "»: el certificado del patrón " + copiado.copia().nombre()
+                            + " (" + copiado.copia().certificado() + ") venció el " + copiado.copia().vencimiento());
+                }
+            }
 
             parametros.add(new ParameterEvaluation(parametro.id(), parametro.nombre(), parametro.idUnidad(),
                     parametro.unidad(), parametro.resolucionEnCero(), resolucion,
-                    anteriores.get(parametro.id()), obsoleto, patrones, pruebas));
+                    anteriores.get(parametro.id()), obsoleto, copiados, pruebas));
         }
 
         Set<UUID> deLaPlantilla = new TreeSet<>(Comparator.comparing(UUID::toString));
         plantilla.parametros().forEach(p -> deLaPlantilla.add(p.id()));
         int huerfanos = (int) registro.parametros().stream().filter(p -> !deLaPlantilla.contains(p.idParametro())).count();
+
+        if (resultado == ServiceResult.OPERATIVO && hayNoConforme) {
+            faltantes.add("Hay un punto fuera del error máximo permitido: el equipo no puede quedar operativo; el"
+                    + " resultado es con restricciones o fuera de servicio");
+        }
 
         return new CalibrationEvaluation(registro.condiciones(), parametros, total, completos, obsoletos, huerfanos,
                 faltantes, hayNoConforme);

@@ -221,7 +221,7 @@ public class ServiceReportPersistenceMapper {
     }
 
     private static ReportContentJson.PatronCalibracion aJson(CalibrationStandardCopy p) {
-        return new ReportContentJson.PatronCalibracion(p.id(), p.desdeOrden(), p.copiado(), p.nombre(), p.marca(),
+        return new ReportContentJson.PatronCalibracion(p.id(), p.idUnidad(), p.desdeOrden(), p.copiado(), p.nombre(), p.marca(),
                 p.serie(), p.certificado(), p.vencimiento(), p.modelo(), p.codigoInterno(), p.rango(),
                 p.resolucion(), p.fechaCalibracion(), p.empresaCalibradora(), p.incertidumbre(),
                 p.factorCobertura());
@@ -236,7 +236,7 @@ public class ServiceReportPersistenceMapper {
                 json.parametros().stream()
                         .map(p -> new ParameterRecord(p.id(), p.unidad(), p.resolucion(),
                                 p.patrones().stream()
-                                        .map(patron -> new CalibrationStandardCopy(patron.id(), patron.desdeOrden(),
+                                        .map(patron -> new CalibrationStandardCopy(patron.id(), patron.unidad(), patron.desdeOrden(),
                                                 patron.copiado(), patron.nombre(), patron.marca(), patron.serie(),
                                                 patron.certificado(), patron.vencimiento(), patron.modelo(),
                                                 patron.codigoInterno(), patron.rango(), patron.resolucion(),

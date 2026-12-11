@@ -37,12 +37,14 @@ import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderServic
 import com.malphasos.malphasos.workorder.domain.workOrder.ExecutionState;
 import com.malphasos.malphasos.workorder.domain.workOrder.ServiceType;
 import com.malphasos.malphasos.workorder.domain.workOrder.WorkOrder;
-import java.time.LocalDate;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -57,9 +59,12 @@ import org.springframework.transaction.annotation.Transactional;
  * verificación. Lo que sí comparte con él es el momento —un reporte solo se escribe con su orden empezada y
  * sin cancelar— y la manera de llegar al tipo del equipo.
  *
- * <p><b>Cuándo un reporte admite una calibración</b>: si ya tiene su sección, o si su orden es de calibración,
- * el tipo de su equipo tiene una plantilla declarada y no tiene lecturas de verificación vigentes. Si no, se
- * sigue el flujo de siempre y esto responde 409.
+ * <p><b>Cuándo un reporte admite una calibración</b> lo decide {@link CalibrationEligibility}, la misma regla que
+ * usan el cierre, el reparto de los patrones de la orden y el informe: ya tiene su sección, o es un borrador de una
+ * orden de calibración cuyo tipo tiene plantilla y no tiene lecturas de verificación. Si no, se sigue el flujo de
+ * siempre y esto responde 409.
+ *
+ * <p>El día es el del reloj de la aplicación, no el del servidor: la zona es la de la empresa.
  */
 @Service
 @RequiredArgsConstructor
@@ -76,6 +81,7 @@ public class CalibrationReportService implements CalibrationReportServicePort {
     private final EventDispatcherPort eventDispatcherPort;
     private final ServiceReportServicePort serviceReportServicePort;
     private final CalibrationSnapshots calibrationSnapshots;
+    private final Clock reloj;
 
     @Override
     @Transactional
@@ -158,7 +164,7 @@ public class CalibrationReportService implements CalibrationReportServicePort {
                         + " catalogo de patrones"));
 
         reporte.useCalibrationStandard(parametro.id(), parametro.idUnidad(),
-                CalibrationStandardCopies.copyOf(patron, incertidumbre, LocalDate.now(), false));
+                CalibrationStandardCopies.copyOf(patron, incertidumbre, LocalDate.now(reloj), false));
 
         return persistAndPublish(reporte);
     }
@@ -185,17 +191,32 @@ public class CalibrationReportService implements CalibrationReportServicePort {
     @Transactional(readOnly = true)
     public CalibrationView view(UUID id, ReadScope alcance) {
         ServiceReport reporte = serviceReportServicePort.findById(id, alcance);
-        // Un reporte cerrado se lee de lo que el cierre congeló: la plantilla de hoy pudo cambiar desde entonces.
-        boolean congelado = reporte.getDocumento() != null && reporte.getDocumento().calibracion() != null;
-        CalibrationSnapshot plantilla = congelado
-                ? reporte.getDocumento().calibracion()
-                : calibrationSnapshots.of(plantillaParaCalibrar(reporte));
+
+        // Un reporte cerrado se lee de lo que el cierre congeló, y los certificados se juzgan contra el dia en que se
+        // cerro: la plantilla de hoy pudo cambiar desde entonces, y un certificado que venció despues no estaba
+        // vencido el dia del servicio.
+        if (reporte.getEstado() == ReportState.FINALIZADO) {
+            CalibrationSnapshot congelada = reporte.getDocumento() == null ? null : reporte.getDocumento().calibracion();
+            if (congelada == null) {
+                throw new CalibrationNotApplicableException("Este reporte se cerro sin calibracion: su informe no"
+                        + " lleva plantilla de calibracion");
+            }
+            LocalDate diaDelCierre = reporte.getFinalizado() == null ? LocalDate.now(reloj)
+                    : reporte.getFinalizado().toLocalDate();
+
+            return vista(reporte, true, congelada, diaDelCierre);
+        }
+
+        return vista(reporte, false, calibrationSnapshots.of(plantillaParaCalibrar(reporte)), LocalDate.now(reloj));
+    }
+
+    private CalibrationView vista(ServiceReport reporte, boolean congelado, CalibrationSnapshot plantilla, LocalDate hoy) {
         CalibrationRecord registro = reporte.getCalibracion() == null ? CalibrationRecord.empty() : reporte.getCalibracion();
 
         return new CalibrationView(reporte.getId(), reporte.getEstado(), congelado, plantilla.metodo(),
                 plantilla.reglaDecision(), plantilla.calculo(),
-                CalibrationEvaluator.evaluate(plantilla, registro, resolucionesAnteriores(reporte, plantilla),
-                        LocalDate.now()));
+                CalibrationEvaluator.evaluate(plantilla, registro, resolucionesAnteriores(reporte, plantilla), hoy,
+                        reporte.getResultado()));
     }
 
     /**
@@ -270,27 +291,30 @@ public class CalibrationReportService implements CalibrationReportServicePort {
      *     calibración, o si ya tiene lecturas o patrones de verificación
      */
     CalibrationTemplate plantillaParaCalibrar(ServiceReport reporte) {
-        CalibrationTemplate plantilla = calibrationTemplateServicePort.templateOf(idTipoDe(reporte.getIdEquipoCliente()));
+        UUID idTipo = idTipoDe(reporte.getIdEquipoCliente());
+        CalibrationTemplate plantilla = calibrationTemplateServicePort.templateOf(idTipo);
 
         if (!plantilla.declarada()) {
             throw new CalibrationNotApplicableException(
-                    "El tipo de equipo de este reporte no tiene plantilla de calibracion: se declara en el catalogo");
+                    "El tipo de equipo de este reporte no tiene plantilla de calibración: se declara en el catálogo");
         }
-        if (reporte.esDeCalibracion()) {
+
+        Optional<CalibrationTemplate> admitida = CalibrationEligibility.templateFor(reporte,
+                () -> workOrderServicePort.findById(reporte.getIdOrdenTrabajo(), ReadScope.unrestricted())
+                        .getTipoServicio(),
+                () -> plantilla);
+        if (admitida.isPresent()) {
             return plantilla;
         }
 
         WorkOrder orden = workOrderServicePort.findById(reporte.getIdOrdenTrabajo(), ReadScope.unrestricted());
         if (orden.getTipoServicio() != ServiceType.CALIBRACION) {
-            throw new CalibrationNotApplicableException("La orden " + orden.numero() + " no es de calibracion: un"
+            throw new CalibrationNotApplicableException("La orden " + orden.numero() + " no es de calibración: un"
                     + " reporte solo se calibra en una orden de ese tipo");
         }
-        if (!reporte.lecturasActivas().isEmpty() || !reporte.patronesActivos().isEmpty()) {
-            throw new CalibrationNotApplicableException("Este reporte ya tiene lecturas o patrones de verificacion:"
-                    + " no se mezclan con una calibracion");
-        }
 
-        return plantilla;
+        throw new CalibrationNotApplicableException("Este reporte ya tiene lecturas o patrones de verificación, o ya"
+                + " está cerrado: no se mezclan con una calibración");
     }
 
     /**

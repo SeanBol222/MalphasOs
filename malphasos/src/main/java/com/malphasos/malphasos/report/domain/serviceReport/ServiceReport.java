@@ -840,7 +840,8 @@ public class ServiceReport extends AggregateRoot {
     /**
      * Registra la resolución del equipo y las lecturas de un parámetro, sustituyendo las que hubiera
      * (decidido el 2026-12-10: la tabla se manda entera, como la de una verificación). Los patrones del
-     * parámetro no se tocan. Dejar lo mismo no emite evento; sin lecturas no se registra nada.
+     * parámetro no se tocan, salvo los que se copiaron en otra unidad: si la unidad del parámetro cambió, esos se
+     * sueltan y hay que elegirlos otra vez. Dejar lo mismo no emite evento; sin lecturas no se registra nada.
      *
      * <p>Que el parámetro, sus puntos y el número de lecturas sean los de la plantilla lo comprueba el
      * servicio, que es quien la tiene delante.
@@ -854,8 +855,12 @@ public class ServiceReport extends AggregateRoot {
         ParameterRecord anterior = actual.parametro(idParametro)
                 .orElse(new ParameterRecord(idParametro, idUnidad, null, List.of(), List.of()));
 
-        ParameterRecord nuevo = new ParameterRecord(idParametro, idUnidad, resolucion, anterior.patrones(),
-                List.copyOf(puntos));
+        // Si la plantilla cambio la unidad del parametro, lo copiado en la unidad vieja ya no vale: una U en kPa no es
+        // una U en mmHg. Se sueltan y hay que elegir el patron otra vez; los que ya estaban en la unidad nueva se quedan.
+        List<CalibrationStandardCopy> patrones = anterior.patrones().stream()
+                .filter(copia -> copia.idUnidad().equals(idUnidad))
+                .toList();
+        ParameterRecord nuevo = new ParameterRecord(idParametro, idUnidad, resolucion, patrones, List.copyOf(puntos));
         if (nuevo.diceLoMismoQue(anterior)) {
             return;
         }
@@ -890,7 +895,8 @@ public class ServiceReport extends AggregateRoot {
         exigirModificable("recibir un patron de calibracion de la orden");
         Objects.requireNonNull(copia, "Hace falta la copia del patron");
 
-        if (calibracion != null && calibracion.parametro(idParametro).flatMap(p -> p.patron(copia.id())).isPresent()) {
+        if (calibracion != null && calibracion.parametro(idParametro).flatMap(p -> p.patron(copia.id()))
+                .filter(existente -> existente.idUnidad().equals(copia.idUnidad())).isPresent()) {
             return;
         }
 
@@ -919,11 +925,20 @@ public class ServiceReport extends AggregateRoot {
                 .orElse(new ParameterRecord(idParametro, idUnidad, null, List.of(), List.of()));
         CalibrationStandardCopy nueva = porLaOrden ? copia.desdeLaOrden() : copia.puestaAMano();
 
+        // Lo copiado en otra unidad no entra al presupuesto del parametro: se suelta al poner uno en la unidad de hoy.
         List<CalibrationStandardCopy> patrones = new ArrayList<>(anterior.patrones());
-        patrones.removeIf(existente -> existente.id().equals(nueva.id()));
+        patrones.removeIf(existente -> existente.id().equals(nueva.id())
+                || !existente.idUnidad().equals(nueva.idUnidad()));
         patrones.add(nueva);
 
-        ParameterRecord nuevo = anterior.conPatrones(patrones);
+        // El registro dice la unidad de lo que se midio: con lecturas o resolucion de antes de que la plantilla
+        // cambiara de unidad sigue diciendo la vieja, y asi el reporte sabe que estan obsoletas. Sin nada medido no
+        // hay unidad vieja que conservar, y adopta la de hoy.
+        UUID unidadDelRegistro = anterior.puntos().isEmpty() && anterior.resolucion() == null
+                ? nueva.idUnidad()
+                : anterior.idUnidad();
+        ParameterRecord nuevo = new ParameterRecord(idParametro, unidadDelRegistro, anterior.resolucion(), patrones,
+                anterior.puntos());
         if (nuevo.diceLoMismoQue(anterior)) {
             return;
         }
@@ -1143,7 +1158,7 @@ public class ServiceReport extends AggregateRoot {
         }
 
         exigirPatrones(ahora.toLocalDate(), documento);
-        exigirPatronesDeCalibracion(ahora.toLocalDate());
+        exigirPatronesDeCalibracion(ahora.toLocalDate(), documento);
 
         this.estado = ReportState.FINALIZADO;
         this.finalizado = ahora;
@@ -1295,14 +1310,19 @@ public class ServiceReport extends AggregateRoot {
      * Ningún patrón de una calibración puede tener el certificado vencido el día del servicio, tenga lecturas su
      * parámetro o no: el informe los imprime todos, y uno vencido no certifica nada. Se comprueba sobre la copia
      * que el reporte guardó al elegirlo —con la ficha de ese día—, porque es la que el informe va a imprimir: un
-     * patrón renovado en el catálogo después se elige otra vez para refrescarla.
+     * patrón renovado en el catálogo después se elige otra vez para refrescarla. Solo cuentan los parámetros que la
+     * plantilla congelada en el documento todavía tiene.
      */
-    private void exigirPatronesDeCalibracion(LocalDate dia) {
+    private void exigirPatronesDeCalibracion(LocalDate dia, ReportDocument documento) {
         if (calibracion == null) {
             return;
         }
 
         for (ParameterRecord parametro : calibracion.parametros()) {
+            // Un parametro que la plantilla ya no tiene no se imprime ni se calcula: sus patrones no impiden cerrar.
+            if (documento.calibracion() != null && documento.calibracion().parametro(parametro.idParametro()).isEmpty()) {
+                continue;
+            }
             for (CalibrationStandardCopy patron : parametro.patrones()) {
                 if (!patron.vigenteEl(dia)) {
                     throw new IllegalStateException("No se puede cerrar el reporte: el certificado del patron "

@@ -15,6 +15,8 @@ import java.util.UUID;
  * dato con el que ya midió. Elegirlo otra vez refresca la copia.
  *
  * @param id el patrón en el catálogo, para poder llegar al de hoy
+ * @param idUnidad la unidad de la incertidumbre copiada, que es la del parámetro de entonces: si la plantilla cambia
+ *     la unidad del parámetro, esta copia queda en otra y no entra al presupuesto (hay que elegir el patrón otra vez)
  * @param desdeOrden si llegó de los patrones de la orden (V60) y no lo puso el ingeniero
  * @param copiado el día en que se tomó la copia
  * @param incertidumbre la {@code U} del certificado, en la unidad del parámetro
@@ -22,6 +24,7 @@ import java.util.UUID;
  */
 public record CalibrationStandardCopy(
         UUID id,
+        UUID idUnidad,
         boolean desdeOrden,
         LocalDate copiado,
         String nombre,
@@ -39,6 +42,10 @@ public record CalibrationStandardCopy(
         BigDecimal factorCobertura) {
 
     public CalibrationStandardCopy {
+        if (idUnidad == null) {
+            throw new IllegalArgumentException("La incertidumbre del patron se copia en la unidad del parametro: hay"
+                    + " que decir cual es");
+        }
         if (id == null || nombre == null || serie == null || certificado == null || vencimiento == null) {
             throw new IllegalArgumentException("Un patron de calibracion necesita su identificador, nombre, serie,"
                     + " certificado y vencimiento: es lo que el informe imprime");
@@ -63,14 +70,14 @@ public record CalibrationStandardCopy(
 
     /** La misma, dicha como llegada de la orden. */
     public CalibrationStandardCopy desdeLaOrden() {
-        return new CalibrationStandardCopy(id, true, copiado, nombre, marca, serie, certificado, vencimiento,
+        return new CalibrationStandardCopy(id, idUnidad, true, copiado, nombre, marca, serie, certificado, vencimiento,
                 modelo, codigoInterno, rango, resolucion, fechaCalibracion, empresaCalibradora, incertidumbre,
                 factorCobertura);
     }
 
     /** La misma, dicha como puesta por el ingeniero. */
     public CalibrationStandardCopy puestaAMano() {
-        return new CalibrationStandardCopy(id, false, copiado, nombre, marca, serie, certificado, vencimiento,
+        return new CalibrationStandardCopy(id, idUnidad, false, copiado, nombre, marca, serie, certificado, vencimiento,
                 modelo, codigoInterno, rango, resolucion, fechaCalibracion, empresaCalibradora, incertidumbre,
                 factorCobertura);
     }
@@ -78,6 +85,7 @@ public record CalibrationStandardCopy(
     /** Si dice lo mismo que otra, sin contar el día en que se copió ni de dónde vino. */
     public boolean diceLoMismoQue(CalibrationStandardCopy otra) {
         return id.equals(otra.id)
+                && idUnidad.equals(otra.idUnidad)
                 && nombre.equals(otra.nombre)
                 && java.util.Objects.equals(marca, otra.marca)
                 && serie.equals(otra.serie)

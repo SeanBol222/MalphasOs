@@ -1,6 +1,7 @@
 package com.malphasos.malphasos.report.application.calibration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
@@ -28,6 +29,7 @@ import com.malphasos.malphasos.report.application.services.serviceReport.calibra
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.FinishServiceReportCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordVerificationCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.VerificationReadingCommand;
+import com.malphasos.malphasos.report.domain.exception.CalibrationNotApplicableException;
 import com.malphasos.malphasos.equipment.domain.equipmentType.TypeVerification;
 import com.malphasos.malphasos.equipment.domain.equipmentType.VerificationMode;
 import com.malphasos.malphasos.equipment.domain.equipmentType.VerificationPoint;
@@ -68,6 +70,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.Spy;
 import java.time.Clock;
 import java.time.ZoneId;
+import com.malphasos.malphasos.report.application.services.serviceReport.commands.RemoveReferenceStandardCommand;
+import com.malphasos.malphasos.report.application.services.serviceReport.commands.UseReferenceStandardCommand;
 import java.time.Instant;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -111,7 +115,7 @@ class ServiceReportCalibrationCloseTest {
     }
 
     private static CalibrationStandardCopy patron(LocalDate vencimiento) {
-        return new CalibrationStandardCopy(PATRON, false, LocalDate.now(), "Termometro patron", "Fluke", "S-1",
+        return new CalibrationStandardCopy(PATRON, UnaPlantilla.UNIDAD, false, LocalDate.now(), "Termometro patron", "Fluke", "S-1",
                 "CAL-9", vencimiento, null, "TP-01", null, "0.01", null, null, new BigDecimal("0.3"),
                 new BigDecimal("2"));
     }
@@ -221,9 +225,26 @@ class ServiceReportCalibrationCloseTest {
         void patronVencido() {
             ServiceReport reporte = listo("20.1", ServiceResult.OPERATIVO, LocalDate.now().minusDays(1));
 
-            assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte)).withMessageContaining("vencio");
+            assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte)).withMessageContaining("venció");
             assertThat(reporte.getEstado()).isEqualTo(ReportState.BORRADOR);
             verify(serviceReportPersistencePort, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("un parametro que la plantilla ya no tiene no impide cerrar con su patron vencido")
+        void huerfanoVencidoNoImpide() {
+            ServiceReport reporte = listo("20.1", ServiceResult.OPERATIVO, LocalDate.now().plusYears(1));
+            UUID huerfano = UUID.randomUUID();
+            CalibrationStandardCopy vencido = patron(LocalDate.now().minusYears(1));
+            reporte.useCalibrationStandard(huerfano, UnaPlantilla.UNIDAD, new CalibrationStandardCopy(UUID.randomUUID(),
+                    UnaPlantilla.UNIDAD, false, vencido.copiado(), "Patron viejo", null, "S-9", "CAL-1",
+                    vencido.vencimiento(), null, null, null, null, null, null, new BigDecimal("0.3"),
+                    new BigDecimal("2")));
+
+            cerrar(reporte);
+
+            assertThat(reporte.getEstado()).isEqualTo(ReportState.FINALIZADO);
+            assertThat(reporte.getCalibracion().parametro(huerfano)).isPresent();
         }
 
         @Test
@@ -247,7 +268,7 @@ class ServiceReportCalibrationCloseTest {
                     Clock.fixed(Instant.parse("2026-01-02T05:30:00Z"), ZoneId.of("America/Bogota")));
             ServiceReport reporte = listo("20.1", ServiceResult.OPERATIVO, LocalDate.of(2026, 1, 1));
 
-            assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte)).withMessageContaining("vencio");
+            assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte)).withMessageContaining("venció");
         }
 
         @Test
@@ -333,7 +354,7 @@ class ServiceReportCalibrationCloseTest {
             reporte.removeCalibrationStandard(parametro, PATRON);
 
             assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte))
-                    .withMessageContaining("falta elegir un patron");
+                    .withMessageContaining("falta elegir un patrón");
         }
 
         @Test
@@ -349,7 +370,7 @@ class ServiceReportCalibrationCloseTest {
             guardado(reporte);
 
             assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte))
-                    .withMessageContaining("falta la resolucion");
+                    .withMessageContaining("falta la resolución");
         }
 
         @Test
@@ -393,7 +414,7 @@ class ServiceReportCalibrationCloseTest {
             guardado(reporte);
 
             assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte))
-                    .withMessageContaining("volver a enviar el parametro");
+                    .withMessageContaining("volver a enviar el parámetro");
             assertThat(reporte.getEstado()).isEqualTo(ReportState.BORRADOR);
         }
     }
@@ -402,37 +423,85 @@ class ServiceReportCalibrationCloseTest {
     @DisplayName("Fuera de servicio")
     class FueraDeServicio {
 
-        @Test
-        @DisplayName("exime de las lecturas: un equipo que no enciende no se puede medir")
-        void eximeDeLasLecturas() {
+        /** Un equipo que no enciende: las cuatro condiciones, un patron copiado y ninguna lectura ni resolucion. */
+        private ServiceReport sinLecturas(boolean conCondiciones, LocalDate vencimientoDelPatron, UUID unidadDelPatron) {
             ServiceReport reporte = ServiceReport.open(ORDEN, EQUIPO);
             reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null),
                     new IntakeCheck(IntakeState.NO_CONFORME, "No enciende"), List.of());
+            if (conCondiciones) {
+                reporte.recordConditions(new AmbientConditions(
+                        new BigDecimal("20"), new BigDecimal("20.5"), new BigDecimal("55"), new BigDecimal("56"), null));
+            }
+            if (vencimientoDelPatron != null) {
+                CalibrationStandardCopy copia = patron(vencimientoDelPatron);
+                reporte.useCalibrationStandard(parametro, unidadDelPatron, new CalibrationStandardCopy(copia.id(),
+                        unidadDelPatron, false, copia.copiado(), copia.nombre(), copia.marca(), copia.serie(),
+                        copia.certificado(), copia.vencimiento(), copia.modelo(), copia.codigoInterno(), copia.rango(),
+                        copia.resolucion(), copia.fechaCalibracion(), copia.empresaCalibradora(), copia.incertidumbre(),
+                        copia.factorCobertura()));
+            }
             reporte.fill(null, null, "No enciende", null, ServiceResult.FUERA_DE_SERVICIO);
             guardado(reporte);
+
+            return reporte;
+        }
+
+        @Test
+        @DisplayName("exime de las lecturas y de la resolucion: un equipo que no enciende no se puede medir")
+        void eximeDeLasLecturas() {
+            ServiceReport reporte = sinLecturas(true, LocalDate.now().plusYears(1), UnaPlantilla.UNIDAD);
 
             cerrar(reporte);
 
             assertThat(reporte.getEstado()).isEqualTo(ReportState.FINALIZADO);
             assertThat(reporte.getResultado()).isEqualTo(ServiceResult.FUERA_DE_SERVICIO);
+            assertThat(reporte.getCalibracion().parametro(parametro).orElseThrow().puntos()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("no exime de las cuatro condiciones ambientales")
+        void noEximeLasCondiciones() {
+            ServiceReport reporte = sinLecturas(false, LocalDate.now().plusYears(1), UnaPlantilla.UNIDAD);
+
+            assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte))
+                    .withMessageContaining("temperatura inicial")
+                    .withMessageContaining("humedad final");
+            assertThat(reporte.getEstado()).isEqualTo(ReportState.BORRADOR);
+            verify(serviceReportPersistencePort, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("no exime de elegir un patron en cada parametro")
+        void noEximeElPatron() {
+            ServiceReport reporte = sinLecturas(true, null, null);
+
+            assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte))
+                    .withMessageContaining("falta elegir un patrón");
+            assertThat(reporte.getEstado()).isEqualTo(ReportState.BORRADOR);
         }
 
         @Test
         @DisplayName("no exime de un certificado vencido en lo que si se eligio")
         void noEximeLaVigencia() {
-            ServiceReport reporte = ServiceReport.open(ORDEN, EQUIPO);
-            reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null),
-                    new IntakeCheck(IntakeState.NO_CONFORME, "No enciende"), List.of());
-            reporte.useCalibrationStandard(parametro, UnaPlantilla.UNIDAD, patron(LocalDate.now().minusDays(1)));
-            reporte.fill(null, null, "No enciende", null, ServiceResult.FUERA_DE_SERVICIO);
-            guardado(reporte);
+            ServiceReport reporte = sinLecturas(true, LocalDate.now().minusDays(1), UnaPlantilla.UNIDAD);
 
-            assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte)).withMessageContaining("vencio");
+            assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte)).withMessageContaining("venció");
+            assertThat(reporte.getEstado()).isEqualTo(ReportState.BORRADOR);
+        }
+
+        @Test
+        @DisplayName("no exime de un patron copiado en otra unidad que la del parametro")
+        void noEximeLaUnidad() {
+            ServiceReport reporte = sinLecturas(true, LocalDate.now().plusYears(1), UUID.randomUUID());
+
+            assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte))
+                    .withMessageContaining("otra unidad");
+            assertThat(reporte.getEstado()).isEqualTo(ReportState.BORRADOR);
         }
     }
 
     @Nested
-    @DisplayName("Un punto fuera del error maximo permitido")
+    @DisplayName("Un punto fuera del error máximo permitido")
     class PuntoFueraDelEmp {
 
         @Test
@@ -443,7 +512,7 @@ class ServiceReportCalibrationCloseTest {
 
             assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte))
                     .withMessageContaining("operativo")
-                    .withMessageContaining("error maximo permitido");
+                    .withMessageContaining("error máximo permitido");
             assertThat(reporte.getEstado()).isEqualTo(ReportState.BORRADOR);
             verify(serviceReportPersistencePort, never()).save(any());
         }
@@ -507,6 +576,77 @@ class ServiceReportCalibrationCloseTest {
     @DisplayName("Un reporte de calibracion no registra lecturas de verificacion")
     class SinVerificacion {
 
+        /** Un borrador de la orden de calibracion de un tipo con plantilla al que nadie le ha escrito nada. */
+        private ServiceReport sinEscribir() {
+            ServiceReport reporte = ServiceReport.open(ORDEN, EQUIPO);
+            reporte.pullEvents();
+            guardado(reporte);
+
+            return reporte;
+        }
+
+        @Test
+        @DisplayName("lo es desde que existe: sin que nadie escriba nada, registrar lecturas de verificacion se rechaza con 409")
+        void desdeQueExiste() {
+            ServiceReport reporte = sinEscribir();
+
+            assertThatExceptionOfType(CalibrationNotApplicableException.class).isThrownBy(() -> service.recordVerification(
+                    new RecordVerificationCommand(reporte.getId(), List.of(new VerificationReadingCommand(
+                            UUID.randomUUID(), UUID.randomUUID(), 1, new BigDecimal("50"), new BigDecimal("50.1"))))));
+            verify(serviceReportPersistencePort, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("elegir un patron de verificacion tambien se rechaza")
+        void elegirPatron() {
+            ServiceReport reporte = sinEscribir();
+
+            assertThatExceptionOfType(CalibrationNotApplicableException.class).isThrownBy(() ->
+                    service.useReferenceStandard(new UseReferenceStandardCommand(
+                            reporte.getId(), UUID.randomUUID(), UUID.randomUUID())));
+            verify(serviceReportPersistencePort, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("y quitarlo")
+        void quitarPatron() {
+            ServiceReport reporte = sinEscribir();
+
+            assertThatExceptionOfType(CalibrationNotApplicableException.class).isThrownBy(() ->
+                    service.removeReferenceStandard(new RemoveReferenceStandardCommand(
+                            reporte.getId(), UUID.randomUUID(), UUID.randomUUID())));
+            verify(serviceReportPersistencePort, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("uno de una orden que no es de calibracion sigue su flujo: el patron de verificacion se quita")
+        void ordenPreventiva() {
+            when(workOrderServicePort.findById(ORDEN, ReadScope.unrestricted()))
+                    .thenReturn(unaOrden(ServiceType.PREVENTIVO));
+            ServiceReport reporte = sinEscribir();
+            UUID verificacion = UUID.randomUUID();
+            reporte.useReferenceStandard(verificacion, PATRON);
+            reporte.pullEvents();
+
+            service.removeReferenceStandard(new RemoveReferenceStandardCommand(reporte.getId(), verificacion, PATRON));
+
+            assertThat(reporte.patronesActivos()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("uno que ya tiene lecturas o patrones de verificacion, de antes de la regla, conserva su flujo sin consultar la plantilla")
+        void conDatosDeVerificacionSigueSuFlujo() {
+            ServiceReport reporte = sinEscribir();
+            UUID verificacion = UUID.randomUUID();
+            reporte.useReferenceStandard(verificacion, PATRON);
+            reporte.pullEvents();
+
+            service.removeReferenceStandard(new RemoveReferenceStandardCommand(reporte.getId(), verificacion, PATRON));
+
+            assertThat(reporte.patronesActivos()).isEmpty();
+            verify(calibrationTemplateServicePort, never()).templateOf(any());
+        }
+
         @Test
         @DisplayName("registrar una verificacion en uno con su seccion se rechaza con un conflicto, no se guarda")
         void verificacionEnUnaCalibracion() {
@@ -521,10 +661,10 @@ class ServiceReportCalibrationCloseTest {
                     UnaPlantilla.TIPO, "Tensiometro", "Definicion", "Cuidados", "Electronica", null, null,
                     List.of(verificacion), true));
 
-            assertThatIllegalStateException().isThrownBy(() -> service.recordVerification(new RecordVerificationCommand(
-                            reporte.getId(), List.of(new VerificationReadingCommand(
+            assertThatExceptionOfType(CalibrationNotApplicableException.class).isThrownBy(() -> service.recordVerification(
+                            new RecordVerificationCommand(reporte.getId(), List.of(new VerificationReadingCommand(
                                     verificacion.id(), punto.id(), 1, new BigDecimal("50"), new BigDecimal("50.1"))))))
-                    .withMessageContaining("reporte de calibracion");
+                    .withMessageContaining("reporte de calibración");
             assertThat(reporte.lecturasActivas()).isEmpty();
             verify(serviceReportPersistencePort, never()).save(any());
         }

@@ -63,15 +63,14 @@ import com.malphasos.malphasos.report.domain.serviceReport.ReportState;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 import com.malphasos.malphasos.report.domain.serviceReport.VerificationReading;
+import com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemplateServicePort;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
+import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationEligibility;
 import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSnapshots;
+import com.malphasos.malphasos.report.domain.exception.CalibrationNotApplicableException;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluation;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluator;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord;
-import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
-import com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemplateServicePort;
-import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
-import com.malphasos.malphasos.workorder.domain.workOrder.ServiceType;
-import java.time.LocalDate;
 import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPort;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderApprovalServicePort;
@@ -82,9 +81,11 @@ import com.malphasos.malphasos.workorder.domain.workOrder.ExecutionState;
 import com.malphasos.malphasos.workorder.domain.workOrder.WorkOrder;
 import com.malphasos.malphasos.workorder.domain.workOrder.WorkOrderDocument;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -339,6 +340,7 @@ public class ServiceReportService implements ServiceReportServicePort {
     public ServiceReport recordVerification(RecordVerificationCommand command) {
         ServiceReport reporte = paraEscribir(command.id());
         EquipmentType tipo = tipoDelEquipo(reporte.getIdEquipoCliente());
+        exigirSinCalibracion(reporte, tipo::getId, "registrar lecturas de verificación");
 
         reporte.recordVerification(traducirLecturas(tipo, command.lecturas()));
 
@@ -546,6 +548,7 @@ public class ServiceReportService implements ServiceReportServicePort {
     public ServiceReport useReferenceStandard(UseReferenceStandardCommand command) {
         ServiceReport reporte = paraEscribir(command.id());
         EquipmentType tipo = tipoDelEquipo(reporte.getIdEquipoCliente());
+        exigirSinCalibracion(reporte, tipo::getId, "elegir un patrón de verificación");
         TypeVerification verificacion = requireActiveVerification(tipo, command.idVerificacion());
         ReferenceStandard patron = referenceStandardServicePort.findById(command.idEquipoPatron());
 
@@ -578,6 +581,8 @@ public class ServiceReportService implements ServiceReportServicePort {
     @Transactional
     public ServiceReport removeReferenceStandard(RemoveReferenceStandardCommand command) {
         ServiceReport reporte = paraEscribir(command.id());
+        exigirSinCalibracion(reporte, () -> tipoDelEquipo(reporte.getIdEquipoCliente()).getId(),
+                "quitar un patrón de verificación");
         reporte.removeReferenceStandard(command.idVerificacion(), command.idEquipoPatron());
 
         return persistAndPublish(reporte);
@@ -614,8 +619,10 @@ public class ServiceReportService implements ServiceReportServicePort {
 
         // Una calibracion se cierra por sus propias reglas: sus lecturas son las de la plantilla, no las de las
         // verificaciones del tipo, que aunque el tipo se verifique el reporte no lleva.
-        if (esDeCalibracion(reporte)) {
-            requireCompleteCalibration(reporte, ahora.toLocalDate());
+        Optional<CalibrationTemplate> plantilla =
+                plantillaDeCalibracion(reporte, () -> tipoDelEquipo(reporte.getIdEquipoCliente()).getId());
+        if (plantilla.isPresent()) {
+            requireCompleteCalibration(reporte, plantilla.get(), ahora.toLocalDate());
         } else {
             requireCompleteVerification(reporte);
             requireStandardsForReadings(reporte);
@@ -1052,57 +1059,55 @@ public class ServiceReportService implements ServiceReportServicePort {
     }
 
     /**
-     * Si el reporte se cierra como una calibración (lote 2, 2026-12-10): ya tiene su sección, o su orden es de
-     * calibración, el tipo de su equipo tiene plantilla y no tiene lecturas de verificación. Es la misma regla con
-     * que {@code CalibrationReportService} decide si admite una calibración, y por eso la segunda mitad cuenta:
-     * un reporte de una orden de calibración sin nada registrado <b>no se cierra como si no hubiera nada que
-     * calibrar</b>.
+     * La plantilla con que se cierra el reporte si es de calibración, por la regla única de
+     * {@link CalibrationEligibility}: la misma con que {@code CalibrationReportService} admite una calibración, la
+     * del compositor del informe y la del reparto de los patrones de la orden.
      */
-    private boolean esDeCalibracion(ServiceReport reporte) {
-        if (reporte.esDeCalibracion()) {
-            return true;
-        }
-
-        WorkOrder orden = workOrderServicePort.findById(reporte.getIdOrdenTrabajo(), ReadScope.unrestricted());
-
-        return orden.getTipoServicio() == ServiceType.CALIBRACION
-                && reporte.lecturasActivas().isEmpty()
-                && reporte.patronesActivos().isEmpty()
-                && calibrationTemplateServicePort.templateOf(tipoDelEquipo(reporte.getIdEquipoCliente()).getId())
-                        .declarada();
+    private Optional<CalibrationTemplate> plantillaDeCalibracion(ServiceReport reporte, Supplier<UUID> idTipo) {
+        return CalibrationEligibility.templateFor(reporte,
+                () -> workOrderServicePort.findById(reporte.getIdOrdenTrabajo(), ReadScope.unrestricted())
+                        .getTipoServicio(),
+                () -> calibrationTemplateServicePort.templateOf(idTipo.get()));
     }
 
     /**
-     * Una calibración se cierra completa o fuera de servicio.
-     *
-     * <p>Completa es: las cuatro condiciones ambientales, y por cada parámetro de la plantilla de hoy su
-     * resolución, al menos un patrón y todas las lecturas de todos sus puntos, al día con la plantilla. Y {@code
-     * FUERA_DE_SERVICIO} exime de las lecturas, como en una verificación: a un equipo que no enciende no se le
-     * puede tomar una lectura. Lo que se calcula con lo que sí hay no cambia.
-     *
-     * <p><b>Un solo punto fuera del EMP impide el resultado {@code OPERATIVO}</b> (D7): con restricciones o fuera de
-     * servicio sí, pero no operativo sin más. Se comprueba aquí y no al llenar el reporte, porque las lecturas
-     * llegan después del resultado y una corrección puede devolver el punto a su EMP.
+     * Un reporte de calibración no admite lecturas ni patrones de verificación (decidido el 2026-12-10): desde que
+     * existe, sus lecturas son las de los parámetros de la plantilla. Se rechaza con el mismo 409 de las demás
+     * escrituras de calibración que no encajan.
      */
-    private void requireCompleteCalibration(ServiceReport reporte, LocalDate hoy) {
-        CalibrationTemplate plantilla =
-                calibrationTemplateServicePort.templateOf(tipoDelEquipo(reporte.getIdEquipoCliente()).getId());
+    private void exigirSinCalibracion(ServiceReport reporte, Supplier<UUID> idTipo, String accion) {
+        if (plantillaDeCalibracion(reporte, idTipo).isPresent()) {
+            throw new CalibrationNotApplicableException("No se puede " + accion + " en un reporte de calibración: sus"
+                    + " lecturas son las de los parámetros de la plantilla, en /calibration");
+        }
+    }
+
+    /**
+     * Una calibración se cierra completa o fuera de servicio, y lo que falta lo dice {@link CalibrationEvaluator}: la
+     * misma lectura que la pantalla enseña, de modo que lo que se muestra completo es lo que se cierra.
+     *
+     * <p>Completa es: las cuatro condiciones ambientales, y por cada parámetro de la plantilla de hoy su resolución,
+     * al menos un patrón copiado en su unidad y con el certificado vigente el día del cierre, y todas las lecturas de
+     * todos sus puntos, al día con la plantilla. {@code FUERA_DE_SERVICIO} exime de las lecturas y de la resolución
+     * —a un equipo que no enciende no se le puede tomar una lectura— y de nada más. Y <b>un solo punto fuera del
+     * EMP impide el resultado {@code OPERATIVO}</b> (D7): con restricciones o fuera de servicio sí.
+     *
+     * <p>Solo cuentan los parámetros que la plantilla todavía tiene: los que quedaron huérfanos no se imprimen y sus
+     * patrones no impiden cerrar.
+     */
+    private void requireCompleteCalibration(ServiceReport reporte, CalibrationTemplate plantilla, LocalDate hoy) {
         if (!plantilla.declarada()) {
             throw new IllegalStateException("No se puede cerrar la calibracion: el tipo de equipo ya no tiene plantilla"
                     + " de calibracion");
         }
 
         CalibrationEvaluation lectura = CalibrationEvaluator.evaluate(calibrationSnapshots.of(plantilla),
-                reporte.getCalibracion() == null ? CalibrationRecord.empty() : reporte.getCalibracion(), java.util.Map.of(),
-                hoy);
+                reporte.getCalibracion() == null ? CalibrationRecord.empty() : reporte.getCalibracion(),
+                Map.of(), hoy, reporte.getResultado());
 
-        if (reporte.getResultado() != ServiceResult.FUERA_DE_SERVICIO && !lectura.completo()) {
-            throw new IllegalStateException("No se puede cerrar la calibracion: falta " + String.join("; ",
-                    lectura.faltantes()));
-        }
-        if (reporte.getResultado() == ServiceResult.OPERATIVO && lectura.hayNoConforme()) {
-            throw new IllegalStateException("No se puede cerrar como operativo un equipo con un punto fuera del error"
-                    + " maximo permitido: el resultado es con restricciones o fuera de servicio");
+        if (!lectura.completo()) {
+            throw new IllegalStateException("No se puede cerrar la calibracion: falta "
+                    + String.join("; ", lectura.faltantes()));
         }
     }
 

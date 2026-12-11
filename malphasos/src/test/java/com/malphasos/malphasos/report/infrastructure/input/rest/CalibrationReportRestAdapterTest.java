@@ -78,7 +78,7 @@ class CalibrationReportRestAdapterTest {
         CalibrationSnapshot foto = UnaFotografia.de(plantilla);
         UUID parametro = plantilla.getParametros().getFirst().id();
         UUID punto = UnaPlantilla.punto(plantilla, 0, CalibrationShape.EXACTITUD, 0).id();
-        CalibrationStandardCopy copia = new CalibrationStandardCopy(PATRON, true, LocalDate.of(2026, 12, 1),
+        CalibrationStandardCopy copia = new CalibrationStandardCopy(PATRON, UnaPlantilla.UNIDAD, true, LocalDate.of(2026, 12, 1),
                 "Manometro patron", "Fluke", "S-1", "CAL-9", LocalDate.of(2099, 1, 1), null, null, null, null, null,
                 null, new BigDecimal("0.3"), new BigDecimal("2"));
         CalibrationRecord registro = new CalibrationRecord(
@@ -157,18 +157,27 @@ class CalibrationReportRestAdapterTest {
         }
 
         @Test
-        @DisplayName("el reporte dice si es de calibracion, en su lectura y en el listado")
+        @DisplayName("el reporte dice si es de calibracion por lo que su catalogo lleva, aunque aun no tenga su seccion")
         void elReporteDiceSiEsDeCalibracion() throws Exception {
-            ServiceReport calibracion = ServiceReport.open(UUID.randomUUID(), UUID.randomUUID());
-            calibracion.recordConditions(new AmbientConditions(BigDecimal.ONE, null, null, null, null));
+            // Uno con seccion, uno que lo es desde que existe (la orden es de calibracion y su tipo tiene plantilla,
+            // y nadie ha escrito nada) y uno comun.
+            ServiceReport conSeccion = ServiceReport.open(UUID.randomUUID(), UUID.randomUUID());
+            conSeccion.recordConditions(new AmbientConditions(BigDecimal.ONE, null, null, null, null));
+            ServiceReport sinEscribir = ServiceReport.open(UUID.randomUUID(), UUID.randomUUID());
             ServiceReport comun = ServiceReport.open(UUID.randomUUID(), UUID.randomUUID());
-            when(serviceReportServicePort.catalogOf(any())).thenReturn(new ReportCatalog(List.of(), List.of(), List.of()));
-            when(serviceReportServicePort.findById(eq(calibracion.getId()), any(ReadScope.class))).thenReturn(calibracion);
+            ReportCatalog deCalibracion = new ReportCatalog(List.of(), List.of(), List.of(),
+                    UnaFotografia.de(UnaPlantilla.soloExactitud()));
+            ReportCatalog comunDelTipo = new ReportCatalog(List.of(), List.of(), List.of());
+            when(serviceReportServicePort.catalogOf(conSeccion)).thenReturn(deCalibracion);
+            when(serviceReportServicePort.catalogOf(sinEscribir)).thenReturn(deCalibracion);
+            when(serviceReportServicePort.catalogOf(comun)).thenReturn(comunDelTipo);
+            when(serviceReportServicePort.findById(eq(sinEscribir.getId()), any(ReadScope.class)))
+                    .thenReturn(sinEscribir);
             when(serviceReportServicePort.findById(eq(comun.getId()), any(ReadScope.class))).thenReturn(comun);
             when(serviceReportServicePort.findByWorkOrder(eq(comun.getIdOrdenTrabajo()), any(ReadScope.class)))
-                    .thenReturn(List.of(comun, calibracion));
+                    .thenReturn(List.of(comun, sinEscribir, conSeccion));
 
-            mockMvc.perform(get("/v1/api/reports/" + calibracion.getId()))
+            mockMvc.perform(get("/v1/api/reports/" + sinEscribir.getId()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.calibracion").value(true));
             mockMvc.perform(get("/v1/api/reports/" + comun.getId()))
@@ -177,7 +186,8 @@ class CalibrationReportRestAdapterTest {
             mockMvc.perform(get("/v1/api/reports").param("idOrdenTrabajo", comun.getIdOrdenTrabajo().toString()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[0].calibracion").value(false))
-                    .andExpect(jsonPath("$[1].calibracion").value(true));
+                    .andExpect(jsonPath("$[1].calibracion").value(true))
+                    .andExpect(jsonPath("$[2].calibracion").value(true));
         }
     }
 
