@@ -22,6 +22,7 @@ import {
   ID_PARAMETRO_TEMPERATURA,
   UNIDADES_DE_CALIBRACION,
   PLANTILLA,
+  responderALasUnidades,
   URL_ASIGNAR_A_PARAMETRO,
   URL_PATRONES_DE_PARAMETROS,
   URL_PLANTILLA,
@@ -227,6 +228,74 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
       expect(
         parametro(0).querySelector<HTMLButtonElement>('[data-cambiar-patrones]')!.disabled,
       ).toBe(false);
+    });
+  });
+
+  describe('la lista para elegir patrones', () => {
+    const patron = (i: number, extra: object = {}) => ({
+      id: `p${String(i).padStart(3, '0')}`,
+      nombre: `Patron ${String(i).padStart(3, '0')}`,
+      serie: `S${i}`,
+      estadoActivo: true,
+      incertidumbres: [],
+      ...extra,
+    });
+
+    async function abrirConListados(patrones: object[], admitidos: string[]) {
+      fixture.detectChanges();
+      await responderA(fixture, http, `${URL_TIPOS}/${ID_TIPO}`, TIPOS[0]);
+      await responderA(fixture, http, URL_PLANTILLA, PLANTILLA);
+      await responderA(fixture, http, URL_PATRONES_DE_PARAMETROS, [
+        { idParametro: ID_PARAMETRO_TEMPERATURA, patrones: admitidos },
+      ]);
+      await responderA(fixture, http, URL_PATRONES, patrones);
+      await responderALasUnidades(fixture, http);
+      await pulsar(parametro(0).querySelector<HTMLElement>('[data-cambiar-patrones]')!);
+    }
+
+    const ids = () =>
+      [...parametro(0).querySelectorAll('li[data-patron]')].map((li) =>
+        li.getAttribute('data-patron'),
+      );
+
+    it('primero los elegidos, luego los que declaran incertidumbre en la unidad y por ultimo el resto', async () => {
+      const conU = [{ idUnidad: ID_CELSIUS, incertidumbre: 0.3, factorCobertura: 2 }];
+
+      await abrirConListados(
+        [
+          patron(1),
+          patron(2, { incertidumbres: conU }),
+          patron(3, {
+            incertidumbres: [{ idUnidad: ID_KG, incertidumbre: 1, factorCobertura: 2 }],
+          }),
+          patron(4, { incertidumbres: conU }),
+          patron(5),
+        ],
+        ['p005'],
+      );
+
+      // p005 esta elegido, aunque no declare nada; p002 y p004 sirven en °C; p001 y p003 no.
+      expect(ids()).toEqual(['p005', 'p002', 'p004', 'p001', 'p003']);
+    });
+
+    it('con cien elegidos no deja marcar otro, y lo dice', async () => {
+      const todos = Array.from({ length: 101 }, (_, i) => patron(i));
+
+      await abrirConListados(
+        todos,
+        todos.slice(0, 99).map((p) => p.id),
+      );
+      const casilla = (id: string) =>
+        parametro(0).querySelector<HTMLInputElement>(`li[data-patron="${id}"] input`)!;
+
+      expect(parametro(0).querySelector('[data-tope-de-patrones]')).toBeNull();
+      await pulsar(casilla('p099'));
+      expect(parametro(0).querySelector('[data-tope-de-patrones]')).not.toBeNull();
+      expect(casilla('p100').disabled).toBe(true);
+      // Un elegido siempre se puede quitar.
+      expect(casilla('p099').disabled).toBe(false);
+      await pulsar(casilla('p099'));
+      expect(casilla('p100').disabled).toBe(false);
     });
   });
 

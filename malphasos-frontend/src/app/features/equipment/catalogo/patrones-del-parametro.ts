@@ -5,6 +5,9 @@ import { normalizar } from '../../../core/texto';
 import { Patron } from '../../../core/api/tipos';
 import { incertidumbreEn } from './plantilla-de-calibracion';
 
+/** Lo que el servidor admite por parámetro: más de cien patrones se rechazan, y mejor no dejarlos elegir. */
+export const MAXIMO_DE_PATRONES = 100;
+
 /**
  * Con qué equipos patrón se calibra un parámetro de la plantilla de un tipo (V70, 2026-12-10).
  *
@@ -69,10 +72,18 @@ export class PatronesDelParametro {
       .map((patron) => ({ ...this.describir(patron), elegido: suyos.has(patron.id!) }))
       .sort(
         (a, b) =>
+          // Los elegidos primero; luego los que sirven para calibrar en esta unidad, que son los que
+          // alguien viene a buscar; y por nombre.
           Number(b.elegido) - Number(a.elegido) ||
+          Number(!!b.incertidumbre) - Number(!!a.incertidumbre) ||
           (a.patron.nombre ?? '').localeCompare(b.patron.nombre ?? ''),
       );
   });
+
+  /** Ya hay el máximo elegido: los demás no se pueden marcar hasta quitar alguno. */
+  protected readonly lleno = computed(() => this.elegidos().length >= MAXIMO_DE_PATRONES);
+
+  protected readonly MAXIMO_DE_PATRONES = MAXIMO_DE_PATRONES;
 
   protected readonly hayCambios = computed(() => {
     const antes = new Set(this.admitidos());
@@ -92,6 +103,9 @@ export class PatronesDelParametro {
   }
 
   protected alternar(id: string): void {
+    if (!this.elegidos().includes(id) && this.lleno()) {
+      return;
+    }
     this.elegidos.update((lista) =>
       lista.includes(id) ? lista.filter((otro) => otro !== id) : [...lista, id],
     );

@@ -70,6 +70,13 @@
       </div>
     }
 
+    @if (lleno()) {
+      <p class="mt-1 font-semibold" data-tope-de-patrones>
+        Un parámetro admite como mucho {{ MAXIMO_DE_PATRONES }} patrones: quite uno para elegir
+        otro.
+      </p>
+    }
+
     <ul class="mt-1">
       @for (candidato of candidatos(); track candidato.patron.id) {
         <li [attr.data-patron]="candidato.patron.id">
@@ -78,6 +85,7 @@
               class="mt-1"
               type="checkbox"
               [checked]="candidato.elegido"
+              [disabled]="!candidato.elegido && lleno()"
               (change)="alternar(candidato.patron.id!)"
             />
             <span>
