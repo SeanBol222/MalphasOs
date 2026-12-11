@@ -3630,3 +3630,19 @@ Sigue `V71` (puntos sin nominal), más grande de lo previsto. Mergeado por `2869
 el orquestador sobre `cde7755c`, no recontados en esta pasada. Corregido el índice, que seguía en 32 tablas sobre
 `V59`. Deuda recontada con su receta: 105 filas, 56 tachadas, 49 abiertas. Tocadas [[decisiones-tecnicas-malphasos]],
 [[dominio-reporte-servicio]], [[esquema-bd-malphasos]], [[hoja-de-ruta-producto]] y [[deuda-tecnica-y-riesgos]].
+
+## [2026-12-11] ingest | Puntos de calibración sin valor nominal (V71)
+
+Un punto de exactitud o de repetibilidad puede no tener nominal —un punto libre— y el error se calcula contra la
+lectura del patrón que el ingeniero anota en el reporte, una por punto: lo que una calibración por comparación
+—termohigrómetro, termómetro de nevera— necesita. `CHK_punto_calibracion_valor_o_posicion` pasa a
+`CHK_punto_calibracion_posicion_sin_valor` y solo afloja: ninguna tabla, columna ni índice nuevos, sin relleno.
+`t_contenido` sigue en la versión 2 con una clave `lecturaPatron` opcional y `t_documento` en la 3. Decididas por el
+usuario el 2026-12-10 cinco cosas, entre ellas que el presupuesto de incertidumbre no cambia. Mergeado por
+`ca08e121` (13 commits); 2579 `<testcase` medidos por el agente que limpió la rama sobre `44e7cb2a`, no recontados
+en esta pasada; aplicada en la base de desarrollo, Flyway 70 a 71. Las pantallas del catálogo, con el nominal
+opcional, siguen en una rama sin mergear. Corregidas por el camino frases de [[decisiones-tecnicas-malphasos]],
+[[esquema-bd-malphasos]], [[dominio-reporte-servicio]], [[dominio-equipo-mantenimiento]] y [[hoja-de-ruta-producto]]
+que daban por pendiente el cálculo contra el nominal. Deuda recontada con su receta: 106 filas, 57 tachadas, 49
+abiertas (cierra la del error contra el nominal; no abre ninguna). `verificar-esquema.py` no se ejecutó: exige la
+base en marcha y esta pasada no toca Docker, y `V71` no añade ni quita columnas. Notas del wiki: 58, sin cambio.

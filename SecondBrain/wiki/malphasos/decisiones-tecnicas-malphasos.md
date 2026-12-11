@@ -2,7 +2,7 @@
 name: decisiones-tecnicas-malphasos
 description: Registro cronológico de decisiones técnicas tomadas al construir MalphasOS, con su justificación y en qué se apartan del proyecto original
 tags: [malphasos, decisiones, adr, "describe:malphasos"]
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 
 # Decisiones técnicas de MalphasOS
@@ -2139,7 +2139,7 @@ Lote 2 de los cinco de la calibración, construido y mergeado el 2026-12-10 como
 `15101b4a` a `cde7755c`, sobre `1ec4bf77`). **No hay migración: la base sigue en `V70`.** Lo diseñó `architect`
 (D1 a D11), el usuario contestó tres preguntas tras la revisión (U1 a U3), y lo construyeron `backend-builder`,
 `qa-tester`, `code-reviewer` y `security-reviewer`. El lote deja el cálculo hecho y probado en el servidor;
-**faltan la captura en pantalla, el cálculo con un patrón por punto (más abajo) y el PDF**.
+**faltan la captura en pantalla, el cálculo con un patrón por punto (más abajo) y el PDF**. (**Hecho el 2026-12-11** el cálculo contra la lectura del patrón en cada punto, con `V71`: ver «Los puntos libres». Faltan la captura y el PDF.)
 
 ### Dónde viven las lecturas
 
@@ -2155,7 +2155,7 @@ Lote 2 de los cinco de la calibración, construido y mergeado el 2026-12-10 como
   recalculan cada vez que se pide la vista o el informe con el mismo resultado, así que no hay un valor que
   pueda quedar viejo. **No se añade ningún `CHECK` sobre el bloque `calibracion`** (D10, decidido el mismo
   día): la forma la valida el agregado, y el `CHECK` que ya existe sobre el documento solo mira la versión y los
-  tres arreglos de `V59`. (El `V71` que se menciona más abajo es otra cosa: los puntos sin valor nominal.)
+  tres arreglos de `V59`. (El `V71` que se menciona más abajo es otra cosa: los puntos sin valor nominal. **Desde el 2026-12-11** el punto del bloque admite además una clave `lecturaPatron` opcional, sin cambiar la versión: ver «Los puntos libres».)
 
 ### El cálculo: `GumCalculator`
 
@@ -2274,12 +2274,75 @@ fallos, sobre `cde7755c` (`2263` tras el lote 1 el mismo día). Esta pasada de w
 
 ### Lo que falta, y es más de lo planeado
 
-- **`V71`: puntos libres, sin valor nominal.** Hoy el error es `lectura − valor nominal de la plantilla`, que es
-  correcto cuando el patrón genera el valor nominal (una masa de 100 g) y **es falso en una calibración por
-  comparación** —un termohigrómetro, una pipeta contra una balanza—: ahí el punto no tiene un valor nominal
-  fijo, y cada punto necesita **la lectura del patrón tomada en el momento**, con `E = lectura del equipo −
-  lectura del patrón`. Es más grande de lo previsto: toca la plantilla (puntos sin nominal) y el contenido del
-  reporte (la lectura del patrón por punto). **Hasta que entre, una calibración por comparación calcula un
-  error sin sentido.**
+- ~~**`V71`: puntos libres, sin valor nominal.**~~ **Hecho el 2026-12-11**; ver la sección siguiente. El texto de
+  entonces decía que el error era `lectura − valor nominal de la plantilla`, correcto cuando el patrón genera el
+  valor (una masa de 100 g) y **falso en una calibración por comparación** —un termohigrómetro, una pipeta contra
+  una balanza—, y que «hasta que entre, una calibración por comparación calcula un error sin sentido». **Dejó de
+  ser cierto con `V71`** (mergeada como `ca08e121`), pero solo se puede declarar un punto libre por el API: el
+  editor del catálogo con el nominal opcional está en `feat/calibration-catalog-screens`, sin mergear.
 - La captura de lecturas en pantalla (lote 3, con su maqueta) y el PDF del informe de calibración (lote 4).
   Sembrar la plantilla de cada tipo es el lote 5. Ver [[hoja-de-ruta-producto]].
+
+## Los puntos libres: una calibración por comparación (2026-12-11, V71)
+
+Decidido por el usuario el 2026-12-10 —la señaló la revisión de código del lote 2—; construido con los
+subagentes del proyecto (construcción, pruebas y revisión) y mergeado el 2026-12-11 como `ca08e121`, 13 commits
+de `ee5a03a0` a `44e7cb2a`, sobre `bef54b04`.
+
+**El problema.** El lote 2 calculaba el error de cada punto contra su valor nominal. Eso vale cuando el patrón
+**genera** el valor —un simulador, unas pesas, el volumen de una pipeta—. En una calibración **por comparación**
+—termohigrómetro, termómetro de nevera, infrarrojo— nadie fija una temperatura: el ingeniero pone el equipo junto
+al patrón y lee los dos con la condición del momento; el error es `lectura del equipo − lectura del patrón` y el
+nominal no entra en ninguna cuenta. Un termohigrómetro que marca 20,5 °C junto a un patrón que marca 19,4 °C
+habría salido con el error contra «18 °C».
+
+**Las cinco decisiones del usuario (2026-12-10):**
+
+1. **Una lectura del patrón por punto** (`lecturaPatron`), **no una por cada lectura del equipo.** Un punto de
+   repetibilidad con cinco lecturas del equipo compara las cinco contra la misma lectura del patrón.
+2. **Solo en un punto libre.** Un punto con nominal compara contra su nominal; uno de posiciones, contra la carga
+   de la prueba. `lecturaPatron` en cualquiera de los dos se rechaza con **400 `ERR_SERVICE_REPORT_002`**, con el
+   porqué en el mensaje.
+3. **Los puntos libres se distinguen por su orden en pantalla (X1, X2…), pero su identidad al volver a
+   declarar la plantilla es la de cualquier punto: valor, posición, EMP y marca de interpolado.** Dos puntos libres
+   con el mismo EMP son **intercambiables**, y sus identificadores se reparten en el orden en que llegan: aceptado
+   porque lo que importa es el EMP de cada uno y no cuál es cuál.
+4. **El presupuesto de incertidumbre no cambia.** No entra un término por la resolución del propio patrón, y
+   **queda anotado como candidato para después**, junto con la uniformidad del medio —la cámara o la nevera donde
+   se comparan equipo y patrón—, que en un termohigrómetro suele ser el término dominante. No es deuda registrada:
+   es una mejora del cálculo que el usuario aún no pidió.
+5. **Las pantallas del catálogo se revisan una vez**, ya con el nominal opcional, y no dos.
+
+**Qué cambió, y dónde.**
+
+- **Esquema** (`V71`): `CHK_punto_calibracion_valor_o_posicion` se sustituye por
+  `CHK_punto_calibracion_posicion_sin_valor`, un `CASE` —no un `OR`, porque un `CHECK` pasa con `NULL`—, y se
+  comentan la tabla y las dos columnas. **Ninguna tabla, columna ni índice nuevos, y ningún dato se toca**: la
+  restricción solo afloja la de `V70`. Ver [[esquema-bd-malphasos]].
+- **`equipment`**: `CalibrationTemplate` acepta un punto sin valor en exactitud y repetibilidad; una posición
+  sigue pidiendo su nombre y sin valor. Libres y con nominal caben en la misma prueba.
+- **`report`**: `PointRecord(idPunto, lecturaPatron, lecturas)` —al menos una de las dos; la lectura se
+  normaliza y **puede ser negativa**—. `t_contenido` **sigue en la versión 2** con una clave `lecturaPatron`
+  opcional por punto, y `t_documento` **sigue en la 3**: el valor de un punto congelado puede ser nulo. La
+  referencia del error la decide `CalibrationEvaluator`: libre → `lecturaPatron`, posiciones → la carga, el resto
+  → el nominal. **Un punto es `completo` si tiene las N lecturas y una referencia**; lo que falta se dice
+  «falta la lectura del patrón en K puntos libres», y `FUERA_DE_SERVICIO` lo exime (U3 del lote 2). **Una cuarta
+  causa de parámetro obsoleto**, defensiva: una `lecturaPatron` en un punto que ya no la admite, porque la
+  plantilla cambió. **Un solo predicado** —`CalibrationSnapshot.Test#admiteLecturaPatron`— lo usan la evaluación y
+  el registro de lecturas, para que la regla no se diga dos veces.
+- **API**: `PATCH /reports/{id}/calibration/parameters/{idParametro}`: cada punto gana `lecturaPatron`
+  (`@SaneScale`) y `lecturas` pasa a ser opcional; el `GET` devuelve `lecturaPatron` y `referencia` —contra qué se
+  calculó el error— en cada punto. **Ningún endpoint, autoridad, código de error, puerto ni evento nuevo.**
+- **Excepción a `V51`, ya documentada en el lote 2, que aquí se mantiene**: la lectura del patrón es del reporte y
+  no del catálogo, como las del equipo.
+
+**Verificado.** **2579** `<testcase` sobre `44e7cb2a`, cero fallos, medidos por el agente que limpió la rama
+(**2528** sobre `cde7755c` el 2026-12-10); esta pasada de wiki no los recontó. `qa-tester` mató 26 de 26
+mutaciones y añadió 8 pruebas; la revisión no encontró ningún error. Aplicada en la base de desarrollo el
+2026-12-11: Flyway de 70 a 71 en 0,021 s, `reporte_servicio` (7552) y `orden_trabajo` (2812) sin cambio,
+`punto_calibracion` con 0 filas y sus tres `CHECK` ahora `_emp`, `_orden` y `_posicion_sin_valor`.
+
+**Lo que no está.** Las pantallas del catálogo con el nominal opcional están en `feat/calibration-catalog-screens`,
+**sin mergear**: hasta que entre, un punto libre se declara por el API. Tampoco hay pantalla de captura de
+lecturas ni PDF. **Sigue sin haber tag ni despliegue hasta el PDF** (D9). Ver [[hoja-de-ruta-producto]] y
+[[dominio-reporte-servicio]].

@@ -3,7 +3,7 @@ name: dominio-equipo-mantenimiento
 description: equipment_hexagon — Equipment, EquipmentType, Brand, Manufacturer, Model, TechnicalVerification, MetrologicalData. El corazón del negocio de mantenimiento preventivo y la referencia arquitectónica principal
 tags: [dominio, backend, mantenimiento-preventivo, nucleo-malphasos, "reusable:alta", "describe:ambos"]
 source: Backend/sigma-bb/src/main/java/.../equipment_hexagon/
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 
 # Dominio Equipo y Mantenimiento Preventivo (`equipment_hexagon`)
@@ -433,7 +433,18 @@ pruebas y puntos con su error máximo permitido—, y `CalibrationParameterStand
 calibra cada parámetro; ahora son **doce** los agregados y piezas (decía **diez** en la primera tanda y no se
 recontó con cada añadido). `ReferenceStandard` declara además la incertidumbre de su certificado, por unidad.
 Es el lote 1 de cinco de la calibración; el cálculo de lecturas aún no existe. Tablas en
-[[esquema-bd-malphasos]], decisiones en [[decisiones-tecnicas-malphasos]].
+[[esquema-bd-malphasos]], decisiones en [[decisiones-tecnicas-malphasos]]. (El cálculo entró el 2026-12-10, en
+`report`; esta frase decía «aún no existe» y era cierta hasta ese día.)
+
+**Un punto de la plantilla puede no tener valor nominal (desde `V71`, 2026-12-11).** Un punto de exactitud o de
+repetibilidad lleva su valor nominal, o ninguno —un *punto libre*—, y conserva siempre su error máximo permitido;
+uno de posiciones sigue llevando su nombre y nunca un valor. `CalibrationTemplate` lo acepta, y libres y con
+nominal caben en la misma prueba. **El nominal solo tiene sentido cuando el patrón genera el valor** —simulador,
+pesas, volumen de una pipeta—; en una calibración por comparación (termohigrómetro, termómetro de nevera) el
+punto se toma con la condición del momento contra la lectura del patrón, que se anota en el reporte y no aquí.
+**Identidad al volver a declarar la plantilla**: valor, posición, EMP y marca de interpolado, también en un punto
+libre: dos libres con el mismo EMP son intercambiables y se distinguen en pantalla por su orden (X1, X2…).
+(Esta nota decía, por implicación, que cada punto necesitaba valor o posición: cierto hasta el 2026-12-11.)
 
 ## Reutilizable en MalphasOS
 

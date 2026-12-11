@@ -4,7 +4,7 @@ description: Que falta por construir en MalphasOS -backend y frontend- ordenado 
 tags: [malphasos, planificacion, hoja-de-ruta, "describe:malphasos"]
 source: Documentation/IEEE830/IEEE830.tex apartado 3.2 y Documentation/wiki/ (28 notas), contrastados contra malphasos/
 estado: estable
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 
 # Hoja de ruta del producto
@@ -746,23 +746,25 @@ porqué de cada regla, en [[decisiones-tecnicas-malphasos]].
 |---|---|---|
 | 1 | **La plantilla y la incertidumbre de los patrones** (`V70`): agregados `CalibrationTemplate` y `CalibrationParameterStandards`, la U dentro de `ReferenceStandard`, persistencia y API | **Hecho el 2026-12-10**, mergeado (27 commits) |
 | 2 | Las lecturas en el JSON del contenido del reporte y el cálculo de la incertidumbre con la GUM (`t_contenido` v2, `t_documento` v3, `GumCalculator`, `CalibrationEligibility`, cinco operaciones REST; **sin migración**) | **Hecho el 2026-12-10**, mergeado por `2869ee15` (33 commits). *(Decía «Pendiente» hasta ese día.)* |
-| 3 | Las pantallas: el editor de la plantilla en el catálogo y la captura de lecturas | Pendiente; hay maquetas |
+| 2b | **Puntos libres** (`V71`): un punto puede no tener valor nominal y el error se calcula contra la lectura del patrón anotada en el reporte, para las calibraciones por comparación | **Hecho el 2026-12-11**, mergeado por `ca08e121` (13 commits). Sin tabla ni columna nuevas |
+| 3 | Las pantallas: el editor de la plantilla en el catálogo y la captura de lecturas | Pendiente; hay maquetas. **El editor del catálogo, con el nominal ya opcional, está en la rama `feat/calibration-catalog-screens`, sin mergear** |
 | 4 | El PDF del informe de calibración | Pendiente |
 | 5 | Sembrar la plantilla de cada tipo | Pendiente |
 
-**Lo que sigue, en este orden, tras el lote 2 (2026-12-10):**
+**Lo que sigue, en este orden, tras `V71` (2026-12-11):**
 
-1. **`V71`: puntos libres, sin valor nominal.** Hoy el error es `lectura − valor nominal de la plantilla`: vale
-   cuando el patrón genera el valor (una masa de 100 g) y **es falso en una calibración por comparación**
-   —termohigrómetro, pipeta contra balanza—, donde cada punto necesita la lectura del patrón tomada en el momento y
-   `E = lectura del equipo − lectura del patrón`. **Es más grande de lo planeado**: toca la plantilla y el contenido
-   del reporte, y es previo a la pantalla de captura, que sería la que lo pidiera. Va con su diseño en el artifact
-   del esquema, como toda migración.
-2. **La pantalla de captura de lecturas** y el editor de la plantilla (lote 3), con maqueta aprobada antes.
+1. ~~**`V71`: puntos libres, sin valor nominal.**~~ **Hecho el 2026-12-11** (`ca08e121`): el error se calcula
+   contra la lectura del patrón en un punto libre, contra la carga en una posición y contra el nominal en el
+   resto. (Decía «hoy el error es `lectura − valor nominal`, falso en una calibración por comparación»: cierto
+   hasta ese día.)
+2. **La pantalla de captura de lecturas** (lote 3), con maqueta aprobada antes —tiene que dejar anotar la lectura
+   del patrón de cada punto libre y mostrar la `referencia` que el servidor devuelve— y **la pantalla de los
+   patrones de la orden**, que use el campo `admitidos` de la respuesta de patrones de la orden, que ya incluye los de calibración (lote 2). El editor de la
+   plantilla ya existe en `feat/calibration-catalog-screens`, sin mergear.
 3. **El PDF del informe de calibración** (lote 4).
 
 **No hay tag ni despliegue a producción hasta que exista el PDF** (decidido por el usuario el 2026-12-10): una
-calibración cerrada antes guardaría un PDF sin sus datos. El lote 2 está en `main` pero **no es publicable**.
+calibración cerrada antes guardaría un PDF sin sus datos. El lote 2 y `V71` están en `main` pero **no son publicables**.
 
 ## El orden propuesto
 
