@@ -161,6 +161,35 @@ class ServiceCompanyPersistenceTest {
                 .isTrue();
     }
 
+    /**
+     * El {@code varchar(2000)} cuenta caracteres y no bytes: lo más largo que el dominio deja pasar —2000 letras con
+     * tilde, 4000 bytes; o mil emojis, 2000 unidades UTF-16— va y vuelve entero. Y la base corta en 2001 caracteres,
+     * aunque con emojis admite más de lo que el dominio deja pasar: es el dominio el que manda.
+     */
+    @Test
+    @DisplayName("la aclaración del informe de calibración más larga va y vuelve con tildes y emojis; la base corta"
+            + " en 2001 caracteres (V73)")
+    void aclaracionCalibracionAlLimite() {
+        for (String texto : List.of("ñ".repeat(2000), "\uD83D\uDD2C".repeat(1000))) {
+            jdbc.update("DELETE FROM telefono_empresa");
+            jdbc.update("DELETE FROM empresa");
+            CompanyDetails d = datos("Ejemplo");
+            almacen.save(ServiceCompany.configure(new CompanyDetails(d.nombre(), d.nit(), d.direccion(),
+                    d.idCiudad(), d.telefonos(), d.movil(), d.correo(), d.garantia(), d.aclaracion(), texto,
+                    d.codigoHojaDeVida(), d.codigoInforme())));
+
+            assertThat(almacen.find().orElseThrow().getDatos().aclaracionCalibracion()).isEqualTo(texto);
+        }
+        assertThat(jdbc.queryForObject("SELECT octet_length(t_aclaracion_calibracion) FROM empresa", Integer.class))
+                .isEqualTo(4000);
+
+        assertThatThrownBy(() -> jdbc.update("UPDATE empresa SET t_aclaracion_calibracion = ?", "ñ".repeat(2001)))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        jdbc.update("UPDATE empresa SET t_aclaracion_calibracion = ?", "\uD83D\uDD2C".repeat(2000));
+        assertThat(jdbc.queryForObject("SELECT char_length(t_aclaracion_calibracion) FROM empresa", Integer.class))
+                .isEqualTo(2000);
+    }
+
     @Test
     @DisplayName("la base impide una ciudad que no está en el catálogo (V44)")
     void ciudadDelCatalogo() {

@@ -147,6 +147,32 @@ class ServiceCompanyRestAdapterTest {
         verify(servicio, never()).save(any());
     }
 
+    /**
+     * {@code @Size} cuenta caracteres del texto ya leído del JSON, no bytes del cuerpo: 2000 letras con tilde llegan
+     * al servicio enteras. Con emojis cuenta unidades UTF-16, como el dominio.
+     */
+    @Test
+    @DisplayName("PATCH con 2000 caracteres con tilde en la aclaración del informe de calibración llega al servicio;"
+            + " con 1001 emojis, 400 (V73)")
+    void aclaracionCalibracionConTildesYEmojis() throws Exception {
+        when(servicio.save(any())).thenReturn(unaEmpresa(null));
+
+        mockMvc.perform(patch(RUTA).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"nombre": "Ejemplo S.A.S.", "aclaracionCalibracion": "%s"}
+                        """.formatted("é".repeat(2000))))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<SaveServiceCompanyCommand> comando = ArgumentCaptor.forClass(SaveServiceCompanyCommand.class);
+        verify(servicio).save(comando.capture());
+        assertThat(comando.getValue().aclaracionCalibracion()).isEqualTo("é".repeat(2000));
+
+        mockMvc.perform(patch(RUTA).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"nombre": "Ejemplo S.A.S.", "aclaracionCalibracion": "%s"}
+                        """.formatted("\uD83D\uDD2C".repeat(1001))))
+                .andExpect(status().isBadRequest());
+        verify(servicio).save(any());
+    }
+
     @Test
     @DisplayName("GET trae la aclaración del informe de calibración (V73)")
     void obtenerAclaracionCalibracion() throws Exception {

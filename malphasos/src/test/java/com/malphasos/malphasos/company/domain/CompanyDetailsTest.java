@@ -104,4 +104,23 @@ class CompanyDetailsTest {
                 .withMessageContaining("aclaración del informe de calibración")
                 .withMessageContaining("2000");
     }
+
+    /**
+     * El límite es de caracteres, no de bytes: 2000 letras con tilde son 4000 bytes en UTF-8 y caben, como caben en
+     * el {@code varchar(2000)} de la base, que cuenta caracteres. Lo que el dominio mide es {@code String.length()},
+     * unidades UTF-16: un emoji fuera del plano básico cuenta dos, de modo que el dominio es más estricto que la base
+     * con ellos y nunca más laxo.
+     */
+    @Test
+    @DisplayName("la aclaración del informe de calibración cuenta caracteres y no bytes: 2000 con tilde caben (V73)")
+    void aclaracionCalibracionConTildes() {
+        assertThat(conAclaracionCalibracion("é".repeat(2000)).aclaracionCalibracion()).hasSize(2000);
+        assertThat(conAclaracionCalibracion("ñ".repeat(2000)).aclaracionCalibracion())
+                .isEqualTo("ñ".repeat(2000));
+        assertThatIllegalArgumentException().isThrownBy(() -> conAclaracionCalibracion("é".repeat(2001)));
+        // Mil emojis son dos mil unidades UTF-16: el máximo que el dominio deja pasar con ellos.
+        assertThat(conAclaracionCalibracion("\uD83D\uDD2C".repeat(1000)).aclaracionCalibracion()).hasSize(2000);
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> conAclaracionCalibracion("\uD83D\uDD2C".repeat(1000) + "x"));
+    }
 }

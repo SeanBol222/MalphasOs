@@ -95,6 +95,47 @@ class ServiceCompanyServiceTest {
         assertThat(persistida.getValue().getDatos().aclaracionCalibracion()).isEqualTo("La de la calibración");
     }
 
+    /**
+     * El PATCH de la empresa reemplaza, no mezcla: lo que el comando no trae queda vacío. Vale para la aclaración del
+     * informe de calibración igual que para la garantía y la del técnico, de modo que un cliente que no conoce el
+     * campo la borra; la pantalla siempre lo manda.
+     */
+    @Test
+    @DisplayName("guardar sin la aclaración del informe de calibración la borra, como a la garantía (V73)")
+    void sinAclaracionCalibracionLaBorra() {
+        ServiceCompany empresa = ServiceCompany.rehydrate(UUID.randomUUID(),
+                new CompanyDetails("Ejemplo", null, null, null, List.of(), null, null, "Vieja", "La del técnico",
+                        "La de la calibración", null, null),
+                null);
+        when(persistencia.find()).thenReturn(Optional.of(empresa));
+        when(persistencia.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        ServiceCompany guardada = servicio.save(comando("Ejemplo", null));
+
+        assertThat(guardada.getDatos().aclaracionCalibracion()).isNull();
+        assertThat(guardada.getDatos().garantia()).isNull();
+        assertThat(guardada.getDatos().aclaracion()).isNull();
+        ArgumentCaptor<ServiceCompany> persistida = ArgumentCaptor.forClass(ServiceCompany.class);
+        verify(persistencia).save(persistida.capture());
+        assertThat(persistida.getValue().getDatos().aclaracionCalibracion()).isNull();
+    }
+
+    @Test
+    @DisplayName("sembrar con la aclaración del informe de calibración en blanco la deja nula, sin tropezar con el"
+            + " CHECK (V73)")
+    void siembraConAclaracionCalibracionEnBlanco() {
+        when(persistencia.find()).thenReturn(Optional.empty());
+        when(persistencia.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        assertThat(servicio.seed(new SeedServiceCompanyCommand(new SaveServiceCompanyCommand("Del archivo", null,
+                null, null, List.of(), null, null, null, "La del técnico", " \t ", null, null), null))).isTrue();
+
+        ArgumentCaptor<ServiceCompany> guardada = ArgumentCaptor.forClass(ServiceCompany.class);
+        verify(persistencia).save(guardada.capture());
+        assertThat(guardada.getValue().getDatos().aclaracionCalibracion()).isNull();
+        assertThat(guardada.getValue().getDatos().aclaracion()).isEqualTo("La del técnico");
+    }
+
     @Test
     @DisplayName("guardar con una ciudad que no está en el catálogo falla antes de guardar nada (V44)")
     void ciudadQueNoExiste() {
