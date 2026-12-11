@@ -9,8 +9,11 @@ import com.malphasos.malphasos.person.application.ports.output.PersonSignaturePe
 import com.malphasos.malphasos.person.domain.person.PersonSignature;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,13 +28,14 @@ import org.springframework.test.context.jdbc.Sql;
  * tres nombres con que se reconoce.
  *
  * <p>Inserta con SQL y comprueba con {@code contains}: la base es compartida, y otras clases dejan sus filas.
+ * Las suyas no las deja: cada fila que inserta se anota y se borra al terminar, de la última a la primera,
+ * que es el orden de las foráneas. Sin eso, la sede y las órdenes de la cadena impedían a las clases que
+ * vacían {@code sede} y {@code cliente} limpiar sus propias filas cuando Surefire las corría después.
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @Sql(
         statements = {
-            "DELETE FROM equipo_cliente WHERE k_serie LIKE 'CARGA-%'",
-            "DELETE FROM modelo WHERE n_nombre_modelo LIKE 'Carga %'",
             "DELETE FROM equipo_patron WHERE k_serie LIKE 'CARGA-%'",
             "DELETE FROM firma_persona WHERE k_identificador IN (SELECT k_identificador FROM persona WHERE n_primer_nombre = 'Carga')",
             "DELETE FROM persona WHERE n_primer_nombre = 'Carga'"
@@ -42,6 +46,25 @@ class ExistingRecordsAdapterTest {
     @Autowired private ExistingRecordsAdapter adaptador;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private PersonSignaturePersistencePort firmas;
+
+    /** Lo insertado por la prueba en curso, la última fila arriba. */
+    private final Deque<Insertada> insertadas = new ArrayDeque<>();
+
+    private record Insertada(String tabla, String llave, UUID id) {}
+
+    private UUID inserta(String tabla, String llave, UUID id, String sql, Object... argumentos) {
+        jdbcTemplate.update(sql, argumentos);
+        insertadas.push(new Insertada(tabla, llave, id));
+        return id;
+    }
+
+    @AfterEach
+    void borraLoInsertado() {
+        while (!insertadas.isEmpty()) {
+            Insertada fila = insertadas.pop();
+            jdbcTemplate.update("DELETE FROM " + fila.tabla() + " WHERE " + fila.llave() + " = ?", fila.id());
+        }
+    }
 
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 7};
 
@@ -54,43 +77,54 @@ class ExistingRecordsAdapterTest {
     void laCadenaDelCatalogo() {
         String u = unico();
         UUID tipo = UUID.randomUUID();
-        jdbcTemplate.update("""
+        inserta("tipo_equipo", "k_id_tipo_equipo", tipo, """
                 INSERT INTO tipo_equipo (k_id_tipo_equipo, n_nombre_tipo_equipo, t_definicion_tecnica,
                                          t_recomendaciones_cuidado, t_tecnologia_predominante)
                 VALUES (?, ?, 'Definicion', 'Cuidados', 'Electronica')""", tipo, "Tipo " + u);
         UUID marca = UUID.randomUUID();
-        jdbcTemplate.update("INSERT INTO marca (k_id_marca, n_nombre_marca) VALUES (?, ?)", marca, "Marca " + u);
+        inserta("marca", "k_id_marca", marca, "INSERT INTO marca (k_id_marca, n_nombre_marca) VALUES (?, ?)", marca, "Marca " + u);
         UUID asociacion = UUID.randomUUID();
-        jdbcTemplate.update("INSERT INTO equipo (k_id_equipo, k_id_tipo_equipo, k_id_marca) VALUES (?, ?, ?)", asociacion, tipo, marca);
+        inserta("equipo", "k_id_equipo", asociacion,
+                "INSERT INTO equipo (k_id_equipo, k_id_tipo_equipo, k_id_marca) VALUES (?, ?, ?)", asociacion, tipo, marca);
         UUID fabricante = UUID.randomUUID();
-        jdbcTemplate.update("INSERT INTO fabricante (k_id_fabricante, n_nombre_fabricante) VALUES (?, ?)", fabricante, "Fabricante " + u);
+        inserta("fabricante", "k_id_fabricante", fabricante,
+                "INSERT INTO fabricante (k_id_fabricante, n_nombre_fabricante) VALUES (?, ?)", fabricante, "Fabricante " + u);
         UUID modelo = UUID.randomUUID();
-        jdbcTemplate.update("INSERT INTO modelo (k_id_modelo, n_nombre_modelo, k_id_fabricante, k_id_equipo) VALUES (?, ?, ?, ?)",
+        inserta("modelo", "k_id_modelo", modelo,
+                "INSERT INTO modelo (k_id_modelo, n_nombre_modelo, k_id_fabricante, k_id_equipo) VALUES (?, ?, ?, ?)",
                 modelo, "Carga " + u, fabricante, asociacion);
 
         UUID cliente = UUID.randomUUID();
-        jdbcTemplate.update("INSERT INTO cliente (k_id_cliente, k_documento, n_tipo_identificacion, n_razon_social) VALUES (?, ?, 'NIT_juridico', ?)",
+        inserta("cliente", "k_id_cliente", cliente,
+                "INSERT INTO cliente (k_id_cliente, k_documento, n_tipo_identificacion, n_razon_social) VALUES (?, ?, 'NIT_juridico', ?)",
                 cliente, u, "Cliente " + u);
         UUID pais = UUID.randomUUID();
-        jdbcTemplate.update("INSERT INTO pais (k_id_pais, k_codigo_iso, n_nombre_pais) VALUES (?, ?, ?)", pais, CodigoIsoLibre.en(jdbcTemplate), "Pais " + u);
+        inserta("pais", "k_id_pais", pais, "INSERT INTO pais (k_id_pais, k_codigo_iso, n_nombre_pais) VALUES (?, ?, ?)",
+                pais, CodigoIsoLibre.en(jdbcTemplate), "Pais " + u);
         UUID ciudad = UUID.randomUUID();
-        jdbcTemplate.update("INSERT INTO ciudad (k_id_ciudad, n_nombre_ciudad, k_id_pais) VALUES (?, ?, ?)", ciudad, "Ciudad " + u, pais);
+        inserta("ciudad", "k_id_ciudad", ciudad, "INSERT INTO ciudad (k_id_ciudad, n_nombre_ciudad, k_id_pais) VALUES (?, ?, ?)",
+                ciudad, "Ciudad " + u, pais);
         UUID sede = UUID.randomUUID();
-        jdbcTemplate.update("""
+        inserta("sede", "k_id_sede", sede, """
                 INSERT INTO sede (k_id_sede, n_nombre_sede, t_calle, t_carrera, t_numero, k_id_cliente, k_id_ciudad)
                 VALUES (?, ?, '1', '2', '3', ?, ?)""", sede, "Sede " + u, cliente, ciudad);
         UUID area = UUID.randomUUID();
-        jdbcTemplate.update("INSERT INTO area_servicio (k_id_area_servicio, n_nombre_area, k_id_sede) VALUES (?, ?, ?)", area, "Area " + u, sede);
-        jdbcTemplate.update("INSERT INTO equipo_cliente (k_id_equipo_cliente, k_serie, k_id_modelo, k_id_area_servicio) VALUES (?, ?, ?, ?)",
-                UUID.randomUUID(), "CARGA-" + u, modelo, area);
+        inserta("area_servicio", "k_id_area_servicio", area,
+                "INSERT INTO area_servicio (k_id_area_servicio, n_nombre_area, k_id_sede) VALUES (?, ?, ?)", area, "Area " + u, sede);
+        UUID equipo = UUID.randomUUID();
+        inserta("equipo_cliente", "k_id_equipo_cliente", equipo,
+                "INSERT INTO equipo_cliente (k_id_equipo_cliente, k_serie, k_id_modelo, k_id_area_servicio) VALUES (?, ?, ?, ?)",
+                equipo, "CARGA-" + u, modelo, area);
 
-        jdbcTemplate.update("""
+        UUID activa = UUID.randomUUID();
+        inserta("orden_trabajo", "k_id_orden_trabajo", activa, """
                 INSERT INTO orden_trabajo (k_id_orden_trabajo, k_id_sede, f_fecha_mantenimiento, n_periodicidad, t_tipo_servicio)
-                VALUES (?, ?, ?, 'MENSUAL', 'PREVENTIVO')""", UUID.randomUUID(), sede, LocalDate.of(2025, 3, 10));
-        jdbcTemplate.update("""
+                VALUES (?, ?, ?, 'MENSUAL', 'PREVENTIVO')""", activa, sede, LocalDate.of(2025, 3, 10));
+        UUID cancelada = UUID.randomUUID();
+        inserta("orden_trabajo", "k_id_orden_trabajo", cancelada, """
                 INSERT INTO orden_trabajo (k_id_orden_trabajo, k_id_sede, f_fecha_mantenimiento, n_periodicidad,
                                            t_tipo_servicio, b_estado_activo)
-                VALUES (?, ?, ?, 'MENSUAL', 'PREVENTIVO', false)""", UUID.randomUUID(), sede, LocalDate.of(2025, 4, 1));
+                VALUES (?, ?, ?, 'MENSUAL', 'PREVENTIVO', false)""", cancelada, sede, LocalDate.of(2025, 4, 1));
 
         ExistingRecords existentes = adaptador.read();
 
@@ -137,8 +171,9 @@ class ExistingRecordsAdapterTest {
     @DisplayName("lo retirado no se reconoce: una marca dada de baja no cuenta como existente")
     void loRetiradoNo() {
         String u = unico();
-        jdbcTemplate.update("INSERT INTO marca (k_id_marca, n_nombre_marca, b_estado_activo) VALUES (?, ?, false)",
-                UUID.randomUUID(), "Retirada " + u);
+        UUID retirada = UUID.randomUUID();
+        inserta("marca", "k_id_marca", retirada,
+                "INSERT INTO marca (k_id_marca, n_nombre_marca, b_estado_activo) VALUES (?, ?, false)", retirada, "Retirada " + u);
 
         assertThat(adaptador.read().marcas()).doesNotContain("Retirada " + u);
     }
