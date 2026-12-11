@@ -4,7 +4,7 @@ description: Como se construye el frontend de MalphasOS -Angular, por modulo de 
 tags: [frontend, arquitectura, angular, "describe:malphasos"]
 source: Documentation/FrontendDesign/DeclaracionDeDisenoFrontend.tex
 estado: estable
-updated: 2026-12-04
+updated: 2026-12-11
 ---
 
 # Arquitectura del frontend de MalphasOS
@@ -383,6 +383,29 @@ filtros, cuentas y orden siguen sobre todas, y lo que se reparte es el dibujo. L
 `linkedSignal` cuando cambia lo que la define —filtro, búsqueda, orden—, no cuando los datos se refrescan por
 detrás. Y un listado no cruza nombres con otras listas si el servidor puede mandarlos: cada orden trae ya los de
 su cliente y su sede. Ver [[decisiones-tecnicas-malphasos]].
+
+## La captura de la calibración: lo que se aprendió (2026-12-11)
+
+La pantalla del reporte de calibración (`features/report/calibracion/`, mergeada por `ba77c2ca`) dejó tres reglas
+que valen para cualquier pantalla que guarde por bloques. El porqué y las reglas de los errores, en
+[[decisiones-tecnicas-malphasos]].
+
+- **`linkedSignal` para lo que se pinta de un servidor y se rehace con la respuesta de un guardado.** Una señal
+  enlazada a la entrada que también recibe la respuesta del guardado se rehace con lo que el servidor contestó, sin
+  esperar a que la consulta se entere —la respuesta entra en la caché antes de que la mutación avise, y la consulta
+  la ve un tic después—. Esperar ese tic y apagar «pendiente» rehacía el bloque con lo de antes: «31,0» pasaba a
+  «31». Lo escrito que vale lo mismo que lo guardado se queda como se escribió.
+- **Una línea de estado va junto a un aviso, nunca dentro.** Un `role="status"` dentro de un `role="alert"` hace que
+  lectores como NVDA y JAWS relean el aviso entero con cada cambio de la línea. Va como hermano justo después, nace
+  con el aviso y vacía para que su primer cambio se anuncie (WCAG 4.1.3). Y el foco que se queda sin su botón va a
+  un destino que se dice, el título del trozo o el botón que lo sustituye (WCAG 2.4.3); un botón que no debe perder
+  el foco mientras trabaja se marca `aria-disabled` en vez de `disabled`.
+- **Qué fallo rehace lo escrito y cuál lo conserva.** Solo 400, 404, 409 y 422 son una decisión del servidor y
+  rehacen el bloque con lo guardado; 401, 408, 429, 5xx y la red conservan lo escrito y ofrecen «Volver a guardar»
+  (el 401 dice que la sesión expiró), y el 403 dice que falta el permiso, sin reintento. La máquina de guardar vive
+  una vez en `EstadoDeGuardado`, que se crea con `injectEstadoDeGuardado` —como `injectQuery`: un servicio que
+  necesita el contexto de inyección lo dice con el nombre de su función de creación y no con un `new` que solo
+  funciona en un inicializador—.
 
 ## Por dónde se empieza
 

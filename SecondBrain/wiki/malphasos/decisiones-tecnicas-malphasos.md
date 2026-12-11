@@ -978,6 +978,16 @@ tres verificaciones tiene tres y no se rellena solo. Y solo al entrar: si alguie
 añadir otro equipo del mismo tipo no se la vuelve a poner. **Con el último equipo de un tipo salen sus
 patrones**, porque los de una orden son de los tipos que tiene.
 
+> **Corregido el 2026-12-11.** Lo de arriba —«entre todos los patrones que el catálogo admite para el tipo»,
+> «en alguna verificación vigente del tipo»— **es falso de una orden de calibración cuyo tipo tiene la plantilla
+> declarada**. Desde el lote 2 (2026-12-10) el catálogo admite ahí también los de los parámetros, y desde el
+> 2026-12-11 el único que la orden pone sola se busca **solo entre los que llegan a algún parámetro**: activos,
+> con el certificado vigente hoy en Bogotá y con su incertidumbre en la unidad del parámetro. Un patrón de
+> verificación vigente al lado ya no impide poner el que de verdad llega, y uno sin `U` ya no se pone sin llegar
+> a ningún reporte. En un mantenimiento y en un tipo sin plantilla la regla sigue como se describe aquí. Ver
+> «Los patrones de una orden de calibración dicen a qué parámetro llegan». (Decía lo de arriba, sin excepción,
+> hasta el 2026-12-11.)
+
 **Cambiar los patrones de la orden llega a los borradores de ese tipo**, en las verificaciones que el
 catálogo les permite —el simulador a la presión del monitor y no a su frecuencia, si así está declarado—, y
 marcados `desdeOrden`, que desde hoy vive en el dominio del reporte y en su respuesta del API. Solo se lleva
@@ -2139,7 +2149,7 @@ Lote 2 de los cinco de la calibración, construido y mergeado el 2026-12-10 como
 `15101b4a` a `cde7755c`, sobre `1ec4bf77`). **No hay migración: la base sigue en `V70`.** Lo diseñó `architect`
 (D1 a D11), el usuario contestó tres preguntas tras la revisión (U1 a U3), y lo construyeron `backend-builder`,
 `qa-tester`, `code-reviewer` y `security-reviewer`. El lote deja el cálculo hecho y probado en el servidor;
-**faltan la captura en pantalla, el cálculo con un patrón por punto (más abajo) y el PDF**. (**Hecho el 2026-12-11** el cálculo contra la lectura del patrón en cada punto, con `V71`: ver «Los puntos libres». Faltan la captura y el PDF.)
+**faltan la captura en pantalla, el cálculo con un patrón por punto (más abajo) y el PDF**. (**Hecho el 2026-12-11** el cálculo contra la lectura del patrón en cada punto, con `V71`: ver «Los puntos libres». Faltan la captura y el PDF. **La captura se construyó el 2026-12-11**: ver «La captura de la calibración en el reporte». Falta el PDF.)
 
 ### Dónde viven las lecturas
 
@@ -2151,9 +2161,14 @@ Lote 2 de los cinco de la calibración, construido y mergeado el 2026-12-10 como
 - **`t_documento` pasa a la versión 3**: al cerrar congela la plantilla del tipo tal como estaba —método,
   parámetros, pruebas, puntos con su EMP—, la regla de decisión `ACEPTACION_SIMPLE` y la forma de calcular
   `GUM-1`. Lo medido no va ahí: está en el contenido. Los documentos de la 1 y la 2 se leen igual.
+  (**Corregido el 2026-12-11**: el documento que escribe hoy el cierre es de la **versión 4**, que además
+  congela lo calculado: ver «Congelar los resultados al cerrar». La 3 se sigue leyendo. Decía «versión 3» como la
+  que se escribe, cierto hasta ese día.)
 - **Nada calculado se guarda**: ni el error, ni la desviación, ni la incertidumbre, ni la conformidad. Se
   recalculan cada vez que se pide la vista o el informe con el mismo resultado, así que no hay un valor que
-  pueda quedar viejo. **No se añade ningún `CHECK` sobre el bloque `calibracion`** (D10, decidido el mismo
+  pueda quedar viejo. (**Corregido el 2026-12-11, decidido por el usuario: «congelar al cerrar».** Vale solo
+  **mientras el reporte es borrador**; al cerrarse, lo calculado ese día se congela en `t_documento` y un informe
+  cerrado no vuelve a calcularse. Decía «nada calculado se guarda» sin más, cierto hasta ese día.) **No se añade ningún `CHECK` sobre el bloque `calibracion`** (D10, decidido el mismo
   día): la forma la valida el agregado, y el `CHECK` que ya existe sobre el documento solo mira la versión y los
   tres arreglos de `V59`. (El `V71` que se menciona más abajo es otra cosa: los puntos sin valor nominal. **Desde el 2026-12-11** el punto del bloque admite además una clave `lecturaPatron` opcional, sin cambiar la versión: ver «Los puntos libres».)
 
@@ -2284,7 +2299,7 @@ fallos, sobre `cde7755c` (`2263` tras el lote 1 el mismo día). Esta pasada de w
   una balanza—, y que «hasta que entre, una calibración por comparación calcula un error sin sentido». **Dejó de
   ser cierto con `V71`** (mergeada como `ca08e121`), pero solo se puede declarar un punto libre por el API: el
   editor del catálogo con el nominal opcional está en `feat/calibration-catalog-screens`, sin mergear.
-- La captura de lecturas en pantalla (lote 3, con su maqueta) y el PDF del informe de calibración (lote 4).
+- La captura de lecturas en pantalla (lote 3, con su maqueta) —**hecha el 2026-12-11**, ver «La captura de la calibración en el reporte»— y el PDF del informe de calibración (lote 4), que sigue sin construirse.
   Sembrar la plantilla de cada tipo es el lote 5. Ver [[hoja-de-ruta-producto]].
 
 ## Los puntos libres: una calibración por comparación (2026-12-11, V71)
@@ -2348,7 +2363,8 @@ mutaciones y añadió 8 pruebas; la revisión no encontró ningún error. Aplica
 
 **Lo que no está.** Las pantallas del catálogo con el nominal opcional están en `feat/calibration-catalog-screens`,
 **sin mergear**: hasta que entre, un punto libre se declara por el API. Tampoco hay pantalla de captura de
-lecturas ni PDF. **Sigue sin haber tag ni despliegue hasta el PDF** (D9). Ver [[hoja-de-ruta-producto]] y
+lecturas ni PDF. (**Corregido el 2026-12-11**: la pantalla de captura entró ese mismo día por `ba77c2ca`; el
+editor del catálogo y el PDF siguen sin estar en `main`.) **Sigue sin haber tag ni despliegue hasta el PDF** (D9). Ver [[hoja-de-ruta-producto]] y
 [[dominio-reporte-servicio]].
 
 ## Como mucho dos correos del cliente en los documentos (2026-12-11, V72)
@@ -2416,7 +2432,9 @@ de la rama, y no recontadas sobre `main` por esta pasada. Las de backend, abajo.
 
 Mergeado el 2026-12-11 como `5cb00645` (11 commits, de `908a5eca` a `1224bae4`, sobre `76e855ed`), **sin
 migración**: la base sigue en `V72` por el otro merge del día. **No lo ve ninguna pantalla todavía**: la de
-captura de lecturas está en `feat/calibration-capture-screen`, sin mergear, y el PDF no existe.
+captura de lecturas está en `feat/calibration-capture-screen`, sin mergear, y el PDF no existe. (**Corregido el
+2026-12-11, unas horas después**: la captura entró por `ba77c2ca` y pinta justo esos textos, sin calcular
+nada; el PDF sigue sin existir.)
 
 **Decidido por el usuario el 2026-12-11:**
 
@@ -2454,7 +2472,9 @@ construido.
 **Otras decisiones del usuario sobre la calibración, del mismo día:**
 
 - **«Firmar» y «cerrar» siguen separados**, con un aviso cuando el recibido no está firmado. **Decidido; su pantalla
-  está en la rama `feat/calibration-capture-screen`, sin mergear.** No hay nada del aviso en `main`.
+  está en la rama `feat/calibration-capture-screen`, sin mergear.** No hay nada del aviso en `main`. (**Corregido
+  el 2026-12-11, unas horas después**: la ventana de cierre con el aviso de que nadie ha firmado entró por
+  `ba77c2ca`.)
 - **Las pesas apiladas, a decidir más adelante.** Un punto de calibración de una balanza ensayado con varias pesas
   apiladas: hoy la plantilla trae **un** nominal o carga por punto y las `U` de los patrones **no se combinan por
   pesa apilada**. Se anotó como **deuda abierta** (en la lista de decisiones de ese día se llamó D3; no es la D3 del
@@ -2463,3 +2483,250 @@ construido.
 **Verificado.** **2656** `<testcase` en **220** archivos XML de Surefire, cero fallos, medidos por el orquestador
 sobre el merge de las dos ramas **antes** de confirmar `5cb00645`; esta pasada no los recontó (correr la batería
 exige Testcontainers y no se tocó Docker más que para leer). La cifra anterior, **2579**, era de `44e7cb2a`.
+
+## Los patrones de una orden de calibración dicen a qué parámetro llegan (2026-12-11, sin migración)
+
+Mergeado el 2026-12-11 como `4eededf8` (16 commits, de `7f4d2a27` a `de0d9f88`, sobre `53368458`). **Sin
+migración**: la base sigue en `V72`; ningún archivo de `db/migration` entra en el diff `53368458..ba77c2ca`
+(comprobado). Cambia la respuesta de los patrones de la orden, `GET /work-orders/{id}/reference-standards` y el
+`PATCH /work-orders/{id}/equipment-types/{idTipo}/reference-standards`, sin endpoint, autoridad ni código de
+error nuevos.
+
+**Decidido por el usuario el 2026-12-11: la elección sigue siendo POR TIPO DE EQUIPO**, no por parámetro. La
+pantalla de patrones de una orden de calibración no podía decir a qué parámetro de la plantilla llega cada
+patrón —el ingeniero veía una lista plana con los de verificación y los de calibración mezclados—, y la
+respuesta lo dice ahora sin cambiar dónde se elige: cada tipo trae `parametros`, una lista de
+`{idParametro, nombre, idUnidad, unidad, admitidos}` en el orden de la plantilla, con la unidad y los patrones
+que el catálogo admite para ese parámetro. **Es una lectura, no una elección**: un patrón se asigna al tipo y el
+reparto lo lleva a los parámetros que alcanza. Vacía salvo en una orden de `CALIBRACION` cuyo tipo tiene la
+plantilla declarada, que es la regla con la que `CalibrationEligibility` decide que un borrador nuevo es de
+calibración; **no se reutiliza aquella porque vive en `report`**, y `work-order` no puede leerlo. El `PATCH`
+responde lo mismo que el `GET` para ese tipo: `offerFor` sustituye a `admittedFor` y devuelve lo admitido y los
+parámetros en una sola lectura.
+
+**Lo que llega a un parámetro es una sola regla, y vive en el patrón.** Que un patrón llegue a un parámetro
+—activo, con el certificado vigente ese día y con la incertidumbre declarada en la unidad del parámetro— lo
+decidía solo el reparto de la orden, en `report`. La orden necesitaba la misma pregunta para decidir si pone
+sola el único patrón de un tipo, y `work-order` no puede leer `report`, que depende de él: la regla pasó a
+**`ReferenceStandard.incertidumbreParaCalibrarEl(día, idUnidad)`**, en `equipment`, de donde dependen los dos.
+Así no se escribe una tercera vez; `CalibrationStandardCopies` y el reparto la usan sin copia propia.
+
+**El único patrón que la orden pone sola, corregido.** Ver la nota del 2026-12-11 en «La orden, también ese día
+(tanda 3)». En un tipo que se calibra en la orden solo cuentan los patrones que llegan a algún parámetro; los
+mantenimientos y los tipos sin plantilla siguen con la regla de antes y no consultan la plantilla.
+
+**La orden y el reparto usan el reloj de la aplicación.** El catálogo de patrones de la orden y el reparto se
+construían su propio reloj con `app.time-zone`, y por eso ninguna prueba de integración podía fijar el día con
+que se decide si un certificado está vigente. Ahora reciben el bean `Clock` por constructor, el mismo del cierre
+del reporte y la calibración (ver «El reloj de la empresa»); la zona es la misma y nada cambia en marcha, y una
+prueba comprueba que los dos tienen el bean.
+
+**Se lee menos.** Para pintar los patrones de una orden, un tipo que se calibra leía su plantilla tres veces y
+los patrones de sus parámetros dos. `WorkOrderStandardsCatalog.offer` lee el tipo, la plantilla y los patrones
+una vez y saca de ahí las dos partes —`CatalogOffer`, lo que el catálogo ofrece, y lo que la orden lleva—;
+`CalibrationParameterStandardsService.standardsOfTemplate` pide los patrones a partir de una plantilla ya leída.
+Una prueba compara lo ofrecido con lo que se acepta al asignar (`admitted`) y otra cuenta las lecturas de una
+orden con dos tipos que se calibran, vista fallar con la lectura doble.
+
+**Decisiones del usuario para la pantalla de la orden, 2026-12-11:**
+
+1. **Se muestran también los patrones no elegibles, con su razón**, y también en un mantenimiento: el ingeniero
+   ve por qué un patrón no está disponible —vencido, sin `U` en la unidad del parámetro, retirado— en vez de no
+   verlo.
+2. **Si un patrón se arregla después en el catálogo, el ingeniero lo vuelve a elegir**: **no hay botón de
+   «repartir otra vez»**. Es la regla de siempre —cambiar los patrones de la orden llega a los borradores—; lo
+   que se descarta es un camino aparte que repartiera sin que el ingeniero tocara la lista.
+
+**La pantalla de la orden NO está construida.** Su maqueta es la página «Orden» del lienzo «Informe de
+calibración»; lo de arriba es el contrato sobre el que se construirá.
+
+**Verificado.** Dos mutaciones sobrevivían a las pruebas hasta que se añadieron casos: contar los patrones de un
+parámetro que ya no está en la plantilla —una guarda defensiva, porque el puerto real ya filtra los retirados— y
+tomar el día en UTC en vez del de Bogotá, que pone un patrón un día de más o de menos desde las siete de la
+noche. Hay además pruebas contra PostgreSQL de que el enlace de un parámetro retirado sigue en
+`patron_parametro_calibracion` y no cuenta, de que una orden fuera del alcance responde 404 sin revelar sus
+parámetros, y las dos rutas están en la prueba de seguridad por grupo del realm: leerlas es `work-order.read`
+—también la cuenta de un cliente— y fijarlas, `work-order.write`. El contrato `work-order.json` se regeneró con
+la lista de parámetros y su esquema `WorkOrderStandardsParameterResponse`.
+
+**Deuda abierta por este merge**, en [[deuda-tecnica-y-riesgos]]: un patrón admitido **solo para verificar**
+sigue ofreciéndose y aceptándose en un tipo que se calibra, y nunca llega a un reporte de calibración; y el
+`PATCH` lee la plantilla dos veces.
+
+## Congelar los resultados al cerrar (2026-12-11, sin migración)
+
+Mergeado el 2026-12-11 como `75dbc990` (17 commits, de `60394aaf` a `194a2bdc`, sobre `4eededf8`). **Decidido por
+el usuario el 2026-12-11: «congelar al cerrar».** Un informe de calibración cerrado no vuelve a calcular sus
+resultados, porque el cálculo va a cambiar —la resolución del propio patrón, la uniformidad del medio, las
+pesas apiladas— y un cambio de `GumCalculator` o de `CalibrationEvaluator` no puede cambiar un informe ya
+firmado. Es la misma decisión que con la plantilla (versión 3), la tolerancia de una verificación o la ficha de
+un patrón, llevada a lo que de ellos se calcula. **Corrige la regla del lote 2, «nada calculado se guarda»**, que
+pasa a valer solo mientras el reporte es borrador (la frase corregida está en «Dónde viven las lecturas»).
+
+**`t_documento` pasa a la versión 4** (`ReportDocument.VERSION = 4`, la que escribe todo cierre desde hoy). Añade:
+
+- **`resultadosCalibracion`** (`CalibrationResults`): por parámetro, prueba y punto, **lo calculado ese día** —
+  referencia, media, error, desviación, incertidumbres, conformidad, marca— y los cuatro textos impresos, como
+  cadenas para que no se pierdan los ceros de la derecha, más el patrón que decidió la incertidumbre
+  (`ParameterEvaluation.idPatron`, que ahora la evaluación nombra una vez por parámetro: la regla de la mayor
+  `U/k` ya elegía uno, pero la elección se quedaba dentro del cálculo de cada punto y nadie la podía leer). **Solo
+  lo calculado**: lo medido sigue en `t_contenido` y la plantilla en `calibracion`, y los tres juntos componen la
+  misma lectura que la vista ya respondía, sin llamar al cálculo. El API no cambia de forma.
+- **`equipo.rango`**, el rango del modelo (`V67`), que imprimirá el informe de calibración. **Ningún informe
+  técnico cambia su HTML**: una prueba fija la huella SHA-256 de un informe técnico de prueba, medida antes del
+  cambio, porque el PDF guardado vale mientras esa huella no cambie y un HTML distinto los volvería a convertir
+  todos sin motivo. Si la plantilla cambia a propósito, se escribe la huella nueva sabiendo que cada PDF
+  guardado se regenera.
+
+**De dónde sale lo que una calibración dice: `CalibrationSource`** (antes `CalibrationEvaluations`, renombrada
+porque se distinguía de `CalibrationEvaluation` y `CalibrationEvaluator` por una letra). La regla, en un solo
+sitio: **un cerrado de la versión 4 lee lo congelado y nunca llama al cálculo; un cerrado de la versión 3 se
+recalcula contra su plantilla congelada y el día de su cierre; un borrador se calcula en vivo, con la plantilla y
+el día de hoy.** El día del cierre lo da el reporte (`ServiceReport.diaDelCierre`), que es quien sabe cuándo se
+cerró: estaba derivado en dos sitios con la misma expresión. Leer lo congelado **falla en voz alta** si a los
+resultados les falta un parámetro, una prueba, un punto o un patrón que la plantilla congelada trae
+(`IllegalStateException`): calcular para tapar el hueco diría algo que nadie firmó.
+
+**Cómo cierra el servicio.** La calibración se evalúa **una vez**, contra la plantilla que el propio documento
+congela, y esa misma lectura se comprueba y se congela. Antes se calculaba dos veces —una para comprobar que
+estaba completa con la plantilla que fotografiaba el servicio, otra para congelar con la que fotografiaba el
+compositor del informe—, y que lo comprobado fuera lo firmado dependía de que dos fotografías coincidieran. Las
+dos comprobaciones (la plantilla sigue declarada, la calibración está completa) leen ahora el documento que se
+congela, y se hacen **antes de guardar el logo de la empresa y la firma del ingeniero**: un cierre rechazado no
+guarda ninguna imagen, y hay una prueba de eso y otra de que uno que se cierra guarda las dos. Mismo código de
+error y mismo mensaje. `freeze` deja de llevar el indicador que decía si comprobar: componer devuelve el
+documento con lo que la calibración calcula, el cierre comprueba lo que le toca y congelar solo guarda las
+imágenes y devuelve lo que se firma. **Sustituir un reporte cerrado** lo retira y abre un borrador nuevo; el
+retirado sigue siendo un informe firmado y su calibración se sigue leyendo de lo congelado.
+
+**La carga de datos conserva todos los componentes del documento.** `HistoryWriter` rehacía el documento con el
+constructor de diez componentes para poner a cada patrón el certificado vigente el día del servicio: dejaba fuera
+la plantilla y los resultados de una calibración y lo sellaba igual como versión 4. Hoy el formato de carga no trae
+calibraciones y no se perdía nada, pero cada componente nuevo se habría perdido en silencio al cargar. Cambia solo
+los patrones, con `conPatrones`, una copia componente a componente, y la prueba compara todo lo demás con lo que
+compuso el compositor.
+
+**La versión 3 se conserva a sabiendas.** En desarrollo no hay ningún informe cerrado de la versión 3 con
+calibración y producción no recibió el lote 2, así que el camino hoy no lo recorre nada; se queda porque es lo que
+leería uno si apareciera y no cuesta más que unas líneas. **Está registrado como deuda** en
+[[deuda-tecnica-y-riesgos]], para retirarlo cuando se pueda afirmar que no existe ninguno donde se despliegue.
+
+**Pruebas notables.**
+
+- **El primer `mockStatic` del proyecto**, en `CalibrationReportServiceTest`: con `MockedStatic<GumCalculator>`
+  se comprueba que **un cerrado no vuelve a llamar al cálculo** (la prueba que fija la decisión). Mockito no
+  puede observar una llamada estática de otra forma; es la única clase de `src/` que lo usa (comprobado con
+  `grep` el 2026-12-11). Si se añade otro, conviene decir por qué no bastaba un doble inyectado.
+- **Una intermitencia, con su causa.** Una prueba que compara lo calculado al cerrar con lo congelado tras pasar
+  por la base fallaba **la mitad de las veces** —cuatro de ocho ejecuciones—: congelaba lo medido en el orden en
+  que se escribió y recalculaba sobre lo que devolvía la base, y **el mapeador de persistencia ordena los
+  patrones por identificador al escribir el documento** —no es la base—; con dos patrones de identificador
+  aleatorio, lo que falta salía en otro orden. Se arregló congelando en la prueba lo que el servicio de verdad
+  lee de la base, y el comentario de la prueba, que atribuía el orden a la base, nombra ahora al mapeador. Ninguna
+  aserción cambió. Otra causa más de batería intermitente: **dos identificadores `UUID` aleatorios dan un orden
+  distinto cada ejecución**, y una prueba que depende de él es un sorteo.
+- Una ida y vuelta de lo congelado por el `JsonMapper` que escribe `t_documento` —una repetibilidad con `s` = 0
+  cuya `u` sale como `0E+19` y se guarda como `"0"`; una `U` en las decenas; puntos libres; un fuera de servicio
+  sin sección; un parámetro obsoleto, uno huérfano, un patrón vencido y otro en otra unidad—, y que guardar otra
+  vez un cerrado ya leído deja el mismo documento.
+
+**Verificado.** **2743** `<testcase` en **224** archivos XML de Surefire, cero fallos, medidos por el orquestador
+el 2026-12-11 sobre el árbol combinado del merge `75dbc990` (los dos merges del backend de ese día); esta pasada de
+wiki no los recontó, porque correr la batería exige Testcontainers y no se tocó Docker. La cifra anterior, **2656**,
+era de antes de confirmar `5cb00645`.
+
+## La captura de la calibración en el reporte (2026-12-11, lote 3)
+
+Mergeado el 2026-12-11 como `ba77c2ca` (50 commits, de `0ccddc30` a `efee5e42`, sobre `75dbc990`), **solo
+frontend** más sus pruebas: ningún archivo del backend ni de `db/migration` entra en el diff. Es el lote 3 de los
+cinco de la calibración, la parte de la captura; **el editor de la plantilla en el catálogo sigue en
+`feat/calibration-catalog-screens`, sin mergear**. Maqueta «Captura» aprobada por el usuario; la ventana de cierre,
+«Ventana · cerrar y firmar», también el 2026-12-11. Vive en `features/report/calibracion/`
+(`captura-de-calibracion`, `bloque-de-parametro`, `ventana-de-patrones`, `ventana-de-cierre`,
+`estado-de-guardado`, `calibracion-api`, `numeros`) y ocupa en la ficha del reporte el sitio de la tabla de
+verificación, que un reporte de calibración no tiene.
+
+**Qué hace.** Las condiciones ambientales —las cuatro primeras obligatorias para cerrar, también fuera de
+servicio; la presión, opcional— y **un bloque por parámetro de la plantilla**, con su resolución, la lectura de
+cada prueba y punto y la ventana donde se eligen los patrones del parámetro (también el refresco de uno cuya
+copia en el reporte quedó vieja). **Lo impreso lo manda el servidor como texto y la pantalla no calcula ni
+redondea nada**: solo compone «+», «−» tipográfico y «±» y cambia el punto por la coma. Una prueba terminada y
+conforme se pliega en una línea en un borrador, **nunca bajo los dedos de quien escribe**: se recuerda toda
+prueba vista sin poder plegarse —sin terminar o con un punto no conforme— y se queda desplegada el resto de la
+visita. **Cerrar** abre una ventana propia que dice qué se va a congelar —el resultado, cuántos puntos son
+conformes y cuántos van con «\*»— y **avisa si nadie ha firmado**; firmar sigue siendo su propio botón, porque se
+puede firmar antes o después de cerrar y una firma no se deshace.
+
+**Se guarda por bloque, al salir de cada casilla, con una cola.** Cada parámetro y las condiciones guardan solos;
+las escrituras de un reporte van en fila (`CalibracionApi` encadena cada una a la anterior, y un fallo no rompe la
+cola) y una lectura vieja ya no pisa un guardado nuevo. La máquina de guardar —qué queda pendiente, qué fallo
+decidió el servidor, cuándo se ofrece «Volver a guardar»— era una copia línea a línea en las condiciones y en el
+bloque, y vive una vez en **`EstadoDeGuardado`**, que se crea con **`injectEstadoDeGuardado`**, como `injectQuery`
+(antes se construía con `new` y por dentro llamaba a `inject`, de modo que solo funcionaba en el inicializador de
+un componente y su firma no lo decía).
+
+**Las reglas de los errores de guardado, decididas en esta sesión.**
+
+| Respuesta | Qué es | Qué hace la pantalla |
+|---|---|---|
+| **400, 404, 409, 422** | **Una decisión del servidor** sobre lo mandado | El bloque **se rehace con lo guardado** y tira lo escrito. Con 404 y 409 **además se recarga el reporte entero** (y la calibración que cuelga de su clave): lo que la caché tenía es justo lo que el servidor acababa de rechazar —un reporte cerrado en otra pestaña seguía editable, un parámetro que la plantilla quitó seguía en pantalla—. Con 400 o 422 no se toca nada: lo rechazado es lo escrito |
+| **401** | La sesión expiró | Dice que la sesión expiró y que **lo escrito sigue aquí**, y **ofrece «Volver a guardar»**: la sesión se renueva sola, y si ya se renovó el reintento sale bien. «Volver a entrar» no se ofrece, porque lleva a Keycloak y lo escrito se perdería |
+| **403** | Falta el permiso | Dice que no hay permiso, **sin ningún botón**: mandar otra vez da otro 403 |
+| **408, 429, 5xx, sin red** | El servidor no decidió nada | Lo escrito **se queda** y se ofrece «Volver a guardar» |
+
+La razón de la primera fila es que el primer diseño trataba todo 4xx como una decisión, y entonces un 401, un 403,
+un 408 o un 429 hacían que el bloque se rehiciera y tirara unas lecturas que en el campo quizá no se pueden volver
+a tomar —la red de un hospital es inestable—. `rechazadoPorElServidor` y la lista `[400, 404, 409, 422]` lo
+fijan en un solo sitio.
+
+**«Volver a guardar»: foco y lector de pantalla.** El botón **no se desactiva mientras el reintento va: se marca
+`aria-disabled`** y no hace nada, porque un `disabled` suelta el foco y el teclado caía en `body`. Si el botón
+pulsado desaparece —salió bien o el servidor lo rechazó—, el foco va al título del parámetro o de las condiciones;
+tras un «Volver a enviar» que vuelve a fallar sin decidir nada va al «Volver a guardar» del aviso. Si quien lo
+pulsó ya está en otra casilla, no se le quita; y un reintento que no mandó nada (una casilla mal escrita, falta la
+resolución) **olvida su botón**, para que un guardado posterior no lleve al título un foco que había dejado en
+otro sitio.
+
+**Dos reglas que valen para cualquier pantalla de este frontend** (también en [[arquitectura-frontend-malphasos]]):
+
+1. **`linkedSignal` para lo que se pinta de un servidor y se rehace con la respuesta de un guardado.** El bloque y
+   las condiciones se pintan de una señal enlazada a la entrada que **también recibe la respuesta del guardado**.
+   El primer arreglo esperaba a que la consulta se enterara de la respuesta (la respuesta entra en la caché antes
+   de que la mutación avise, pero la consulta se entera un tic después) y apagar «pendiente» en ese tic rehacía el
+   bloque con **lo de antes**: «31,0» pasaba a vacía y luego a «31», y «0,010» acababa en «0,01». Con el enlace no
+   hay que esperar ni adivinar cuándo llega, y lo escrito que vale lo mismo que lo guardado se queda como se
+   escribió.
+2. **Una línea de estado va junto a un aviso, nunca dentro de él.** La línea que dice cada reintento
+   —«Guardando…», «Sigue sin guardarse.»— era un `role="status"` dentro del `role="alert"` del aviso. Un aviso es
+   asertivo y atómico: con un estado dentro, NVDA y JAWS pueden releer el aviso entero cada vez que la línea
+   cambia. Va como **hermano, justo después del aviso**, y nace con él y vacía para que su primer cambio se
+   anuncie (WCAG 4.1.3, mensajes de estado). Y el foco que vuelve al título o al botón responde a 2.4.3 (orden del
+   foco). Los dos avisos nuevos —sesión caducada y permiso que falta— tratan de «usted», como el resto de la
+   aplicación.
+
+**Un defecto que ya estaba y que la revisión encontró**: las lecturas se escriben con los decimales de la
+resolución del equipo, pero al rehacerse el bloque dejaba el texto como se escribió si el número no cambió, de
+modo que pasar la resolución de 0,1 a 0,01 dejaba «19,0» donde el informe imprime «19,00». Ahora las lecturas que
+se ven se reescriben con los decimales nuevos; la que se está tecleando no. El contrato `Calibracion` hace
+siempre obligatoria la resolución del parámetro, como el `PATCH`.
+
+**Verificado.** **83** archivos de prueba y **1446** pruebas de frontend, medidas por el orquestador el 2026-12-11
+sobre el árbol combinado del merge `ba77c2ca`; esta pasada de wiki no las recontó. La cifra anterior, **1253**, era
+de la punta de la rama de los correos de los documentos. Las pruebas de la captura se escribieron con mutaciones:
+cada regla de la tabla anterior tiene la suya.
+
+## El informe de calibración (lote 4): decidido y en construcción (2026-12-11)
+
+**No está construido ni mergeado.** El 2026-12-11 el usuario decidió, con la maqueta aprobada:
+
+1. **El «Informe de calibración» sustituye al informe técnico en un reporte de calibración.** Un reporte que
+   calibra ya no se imprime con el informe técnico: lleva su propio documento.
+2. **Maqueta genérica aprobada**, página «Informe genérico» del lienzo «Informe de calibración»: el mismo diseño
+   para cualquier tipo de equipo, con la plantilla del tipo dando los parámetros, las pruebas y los puntos.
+3. **Sin tabla del presupuesto de incertidumbre, sin código de formato y sin garantía.** El informe imprime el
+   resultado y su incertidumbre expandida, no el desglose del presupuesto.
+4. **Descargo propio.** El informe lleva su propio texto de descargo, distinto del del informe técnico. Su
+   almacenamiento sería la migración **`V73`**, **propuesta y en construcción**: no existe en `main` ni hay ningún
+   archivo `V73` en `db/migration`, y esta nota no describe su forma hasta que se mergee.
+
+Hasta que exista, **sigue sin haber tag ni despliegue** (decisión del 2026-12-10). Ver [[hoja-de-ruta-producto]].

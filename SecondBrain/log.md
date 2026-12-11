@@ -3677,3 +3677,27 @@ cero fallos, medidas por el orquestador sobre el merge de las dos ramas antes de
 no las recontó, ni las 1253 del frontend, medidas sobre la punta de la rama de los correos. Tocadas
 [[decisiones-tecnicas-malphasos]], [[dominio-reporte-servicio]], [[hoja-de-ruta-producto]] y
 [[deuda-tecnica-y-riesgos]]. Notas del wiki: 58, sin cambio.
+
+## [2026-12-11] ingest | Calibración: patrones de la orden con parámetros, resultados congelados al cerrar y captura en pantalla
+
+Tres merges del mismo día, ninguno con migración (la base sigue en `V72`; el directorio `db/migration` tiene 72
+archivos, recontados). **`4eededf8`** (16 commits): la respuesta de los patrones de la orden trae los `parametros`
+de la plantilla en una orden de calibración, la elección sigue siendo por tipo (decidido por el usuario) y el
+único patrón que la orden pone sola cuenta solo los que llegan a un parámetro, con la regla en
+`ReferenceStandard.incertidumbreParaCalibrarEl`. **`75dbc990`** (17 commits): «congelar al cerrar» —`t_documento`
+versión 4 con `resultadosCalibracion` y el rango del equipo, `CalibrationSource`, el cierre evalúa una vez—, el
+primer `mockStatic` del proyecto y la causa de una prueba intermitente (el mapeador ordena los patrones por
+identificador al escribir). **`ba77c2ca`** (50 commits, solo frontend): la captura de la calibración, con las reglas
+de los errores de guardado y dos convenciones de frontend (`linkedSignal`, la línea de estado junto al aviso).
+Anotado como **decidido y en construcción, no construido**, el informe de calibración (lote 4). **Corregidas, con
+rastro, afirmaciones que ya eran falsas**: «uno solo vigente» entre los admitidos de una calibración, «nada calculado
+se guarda», «`t_documento` versión 3» (en `CONVENCIONES.md` de la raíz, [[decisiones-tecnicas-malphasos]],
+[[dominio-reporte-servicio]] y [[esquema-bd-malphasos]]), las dos ramas de calibración «sin mergear» (queda una) y
+«no hay captura de lecturas en `main`» en la fila de las pesas apiladas. **Deuda recontada con su receta: 110 filas,
+57 tachadas, 53 abiertas** (107, 57 y 50 antes de añadir tres: un patrón de verificación ofrecido en un tipo que se
+calibra, el `PATCH` que lee la plantilla dos veces y el camino de la versión 3). **Pruebas, no recontadas por esta
+pasada**: 2743 `<testcase` en 224 archivos XML de Surefire, cero fallos, sobre el árbol combinado de `75dbc990`, y
+1446 pruebas de frontend en 83 archivos sobre el de `ba77c2ca`, ambas medidas por el orquestador el 2026-12-11.
+`verificar-esquema.py` no se ejecutó: exige la base en marcha y esta pasada no toca Docker, y ninguna columna
+cambió. Tocadas [[hoja-de-ruta-producto]], [[deuda-tecnica-y-riesgos]] y [[arquitectura-frontend-malphasos]]. Notas
+del wiki: 58, sin cambio.
