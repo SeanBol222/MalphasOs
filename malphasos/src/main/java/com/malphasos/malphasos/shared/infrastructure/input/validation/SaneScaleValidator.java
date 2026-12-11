@@ -10,7 +10,6 @@ public class SaneScaleValidator implements ConstraintValidator<SaneScale, BigDec
 
     @Override
     public boolean isValid(BigDecimal valor, ConstraintValidatorContext contexto) {
-        return valor == null
-                || (valor.scale() <= SaneDecimal.ESCALA_MAXIMA && valor.scale() >= -SaneDecimal.ESCALA_MAXIMA);
+        return SaneDecimal.isSane(valor);
     }
 }

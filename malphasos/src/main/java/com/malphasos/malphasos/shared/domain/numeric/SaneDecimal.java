@@ -20,21 +20,37 @@ public final class SaneDecimal {
     /** El valor absoluto máximo de la escala: 18 decimales, o un exponente de hasta 18 hacia el otro lado. */
     public static final int ESCALA_MAXIMA = 18;
 
+    /**
+     * Lo que se rechaza, dicho para quien lo escribió. Es una constante para que la anotación de la puerta,
+     * {@code SaneScale}, diga lo mismo que el dominio: una anotación solo admite constantes.
+     */
+    public static final String LIMITE = "no se admiten más de " + ESCALA_MAXIMA
+            + " decimales ni un exponente mayor que " + ESCALA_MAXIMA;
+
     private SaneDecimal() {
+    }
+
+    /**
+     * Si la escala que el número trae escrita es razonable: la regla única, que usan el dominio y la puerta. Nulo lo
+     * es, porque decidir si falta es de quien llama.
+     */
+    public static boolean isSane(BigDecimal valor) {
+        // La escala es un int que BigDecimal ya trae calculado: mirarla no hace ninguna cuenta. Math.abs de
+        // Integer.MIN_VALUE seguiria siendo negativo, y por eso se compara con el limite en los dos sentidos.
+        return valor == null || (valor.scale() <= ESCALA_MAXIMA && valor.scale() >= -ESCALA_MAXIMA);
     }
 
     /**
      * Devuelve el mismo número si su escala es razonable; nulo se deja pasar, que decidir si falta es de quien llama.
      *
-     * @param campo cómo se llama el dato, para el mensaje
+     * @param campo cómo se llama el dato, para el mensaje: va entre paréntesis, así que sirve cualquier etiqueta —«una
+     *     lectura», «voltaje», «valor de un punto de «Masa»»—
      * @throws IllegalArgumentException si la escala pasa de {@value #ESCALA_MAXIMA} en un sentido o en otro
      */
     public static BigDecimal require(BigDecimal valor, String campo) {
-        // La escala es un int que BigDecimal ya trae calculado: mirarla no hace ninguna cuenta. Math.abs de
-        // Integer.MIN_VALUE seguiria siendo negativo, y por eso se compara con el limite en los dos sentidos.
-        if (valor != null && (valor.scale() > ESCALA_MAXIMA || valor.scale() < -ESCALA_MAXIMA)) {
-            throw new IllegalArgumentException("El valor de " + campo + " tiene una escala fuera de lo razonable: no se"
-                    + " admiten más de " + ESCALA_MAXIMA + " decimales ni un exponente mayor que " + ESCALA_MAXIMA);
+        if (!isSane(valor)) {
+            throw new IllegalArgumentException(
+                    "Un número tiene una escala fuera de lo razonable (" + campo + "): " + LIMITE);
         }
 
         return valor;

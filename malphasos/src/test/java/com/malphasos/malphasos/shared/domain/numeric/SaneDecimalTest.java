@@ -67,7 +67,8 @@ class SaneDecimalTest {
         void seRechaza() {
             assertThatIllegalArgumentException()
                     .isThrownBy(() -> SaneDecimal.require(new BigDecimal("0.1234567890123456789"), "una lectura"))
-                    .withMessageContaining("una lectura");
+                    .withMessage("Un número tiene una escala fuera de lo razonable (una lectura): no se admiten más de"
+                            + " 18 decimales ni un exponente mayor que 18");
             assertThatIllegalArgumentException().isThrownBy(() -> SaneDecimal.require(new BigDecimal("1E+19"), "x"));
             assertThatIllegalArgumentException().isThrownBy(() -> SaneDecimal.require(DIMINUTO, "x"));
             assertThatIllegalArgumentException().isThrownBy(() -> SaneDecimal.require(ENORME, "x"));
