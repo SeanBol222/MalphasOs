@@ -18,7 +18,8 @@ import java.util.Objects;
  * <p>Las cuentas se hacen en {@link BigDecimal} con 20 cifras significativas y {@code HALF_EVEN}, y la raíz
  * es la de {@link BigDecimal#sqrt}: el doble de las hojas de cálculo viejas daba 0,5 de más en el borde de
  * la tolerancia, y la conformidad se decide justo ahí. <b>La conformidad no pasa por la media</b>: la media
- * es una división que no termina, así que se decide con {@code |Σx − n·p| ≤ n·EMP}, que es exacta.
+ * es una división que no termina, así que se decide con {@code |Σx − n·p| ≤ n·EMP}, que es exacta. Lo que se
+ * imprime se redondea aparte y con otras reglas: ver {@link PrintedPoint}.
  *
  * <p>La incertidumbre de la repetibilidad {@code s/√n} solo existe con dos o más lecturas; la exactitud y las
  * posiciones, con una, combinan solo el patrón y la resolución.
@@ -30,6 +31,9 @@ public final class GumCalculator {
 
     /** El factor de cobertura de la incertidumbre expandida: ≈ 95 % para una distribución normal. */
     public static final BigDecimal K = BigDecimal.valueOf(2);
+
+    /** Cifras significativas con que se imprimen la {@code U} y la desviación. */
+    static final int CIFRAS_IMPRESAS = 2;
 
     private static final BigDecimal DOS_RAIZ_DE_TRES = BigDecimal.valueOf(12).sqrt(PRECISION);
 
@@ -72,8 +76,24 @@ public final class GumCalculator {
     /**
      * Lo que el informe imprime de un punto, redondeado (decidido el 2026-12-10): la {@code U} a dos cifras
      * significativas <b>hacia arriba</b> —nunca se promete menos incertidumbre de la que hay—, la media y el
-     * error al último decimal de la {@code U}, y la desviación a dos cifras. La conformidad se decidió antes,
-     * con lo sin redondear.
+     * error a la posición de la última cifra significativa de la {@code U}, y la desviación a dos cifras. La
+     * conformidad se decidió antes, con lo sin redondear.
+     *
+     * <p><b>La media y el error se redondean como Excel</b> (decidido por el usuario el 2026-12-11): la mitad se
+     * aleja del cero ({@code HALF_UP}), igual que la desviación, porque es como redondeaban las hojas con que la
+     * empresa calibraba y el ingeniero las compara: 20,485 se imprime 20,49 y −0,025, −0,03. Y van a la posición de
+     * la última cifra de la {@code U} <b>también cuando está a la izquierda de la coma</b>, como pide la GUM en
+     * 7.2.6: con U = 130 la media de 1234,5 se imprime 1230, y con una U de 99,6 —que a dos cifras hacia arriba es
+     * 100, con su última cifra en las decenas— la media va a decenas. La desviación no sigue esa regla: guarda la
+     * suya, dos cifras significativas.
+     *
+     * <p><b>La escala de cada número es la que se imprime</b> (decidido por el usuario el 2026-12-11): las dos
+     * cifras de la {@code U} y de la desviación se completan con ceros —una {@code s} exacta de 0,1 se imprime
+     * 0,10 y una de 0,02, 0,020—, y una {@code s} de cero se imprime con los decimales de la {@code U} del punto:
+     * con U = 0,31, s = 0,00; con una {@code U} sin decimales, 0. Así la pantalla escribe el
+     * {@code toPlainString()} de cada uno y nunca enseña un número distinto del que se firma. <b>Ninguno tiene
+     * escala negativa</b>, y por eso {@code toPlainString()} los escribe sin exponente; {@code toString()} sí lo
+     * pondría a uno muy pequeño —una U de 0,00000058 es {@code 5.8E-7}—, y no es lo que se escribe.
      */
     public record PrintedPoint(
             BigDecimal media, BigDecimal error, BigDecimal desviacion, BigDecimal uExpandida, boolean conforme,
@@ -170,25 +190,86 @@ public final class GumCalculator {
 
     /** Lo que se imprime de un punto: ver {@link PrintedPoint}. */
     public static PrintedPoint printed(PointResult punto) {
-        BigDecimal u = sinExponente(redondearArriba(punto.uExpandida(), 2));
-        int decimales = Math.max(0, u.scale());
+        BigDecimal u = uConSuPosicion(punto.uExpandida());
+        // La escala de la U redondeada es la posición de su última cifra: 2 en 0,31, −1 en 130 (1,3E+2).
+        int posicion = u.scale();
 
         return new PrintedPoint(
-                punto.media().setScale(decimales, RoundingMode.HALF_EVEN),
-                punto.error().setScale(decimales, RoundingMode.HALF_EVEN),
-                punto.desviacion() == null
-                        ? null
-                        : sinExponente(punto.desviacion().round(new MathContext(2, RoundingMode.HALF_UP))),
-                u,
+                aLaPosicionDeU(punto.media(), posicion),
+                aLaPosicionDeU(punto.error(), posicion),
+                desviacionImpresa(punto.desviacion(), posicion),
+                sinEscalaNegativa(u),
                 punto.conforme(),
                 punto.marcado());
     }
 
     /**
-     * Sin notación de exponente: redondear 123 a dos cifras da {@code 1.2E+2} (escala negativa), que el informe y
-     * el JSON imprimirían tal cual. Una escala negativa se lleva a cero, y 120 se lee 120.
+     * La {@code U} como se imprime: dos cifras significativas hacia arriba, completadas con ceros si la cuenta
+     * diera una exacta de una cifra —0,3 se imprime 0,30—, y sin escala negativa. Con la resolución en el
+     * presupuesto la {@code U} nunca es exacta, pero el relleno no se deja a eso.
      */
-    private static BigDecimal sinExponente(BigDecimal valor) {
+    static BigDecimal uImpresa(BigDecimal uExpandida) {
+        return sinEscalaNegativa(uConSuPosicion(uExpandida));
+    }
+
+    /**
+     * La {@code U} redondeada y completada, <b>con</b> la escala negativa que le dé el redondeo: es la que dice a qué
+     * posición van la media y el error.
+     */
+    private static BigDecimal uConSuPosicion(BigDecimal uExpandida) {
+        return completarCifras(redondearArriba(uExpandida, CIFRAS_IMPRESAS));
+    }
+
+    /**
+     * La media o el error a la posición de la última cifra de la {@code U}, con la mitad alejándose del cero, como
+     * Excel: 20,485 da 20,49 y −0,005 da −0,01. Con una posición negativa redondea a decenas o a centenas: 1234,5
+     * con U = 130 da 1230. Un error que redondea a cero sale sin signo, porque {@link BigDecimal} no tiene cero
+     * negativo.
+     */
+    private static BigDecimal aLaPosicionDeU(BigDecimal valor, int posicion) {
+        return sinEscalaNegativa(valor.setScale(posicion, RoundingMode.HALF_UP));
+    }
+
+    /**
+     * La desviación como se imprime: dos cifras significativas, completadas con ceros —0,1 se imprime 0,10—, y
+     * cero con los decimales de la {@code U} del punto, porque un cero no tiene cifras significativas que contar:
+     * con una {@code U} cuya última cifra está a la izquierda de la coma, 0. Nula con una sola lectura.
+     *
+     * @param posicionDeU la escala de la {@code U} redondeada; negativa si su última cifra son las decenas o más
+     */
+    static BigDecimal desviacionImpresa(BigDecimal desviacion, int posicionDeU) {
+        if (desviacion == null) {
+            return null;
+        }
+        if (desviacion.signum() == 0) {
+            return BigDecimal.ZERO.setScale(Math.max(0, posicionDeU));
+        }
+
+        BigDecimal redondeada = desviacion.round(new MathContext(CIFRAS_IMPRESAS, RoundingMode.HALF_UP));
+
+        return sinEscalaNegativa(completarCifras(redondeada));
+    }
+
+    /**
+     * Completa con ceros a la derecha hasta {@link #CIFRAS_IMPRESAS} cifras significativas un número ya redondeado a
+     * ellas, sin cambiar su valor. Cero se queda como está. Puede dejar una escala negativa: 1E+2 se completa a
+     * 1,0E+2.
+     */
+    private static BigDecimal completarCifras(BigDecimal redondeado) {
+        if (redondeado.signum() != 0 && redondeado.precision() < CIFRAS_IMPRESAS) {
+            return redondeado.setScale(redondeado.scale() + CIFRAS_IMPRESAS - redondeado.precision());
+        }
+
+        return redondeado;
+    }
+
+    /**
+     * Sin escala negativa al escribir; se escribe con {@code toPlainString()}. Redondear 123 a dos cifras da
+     * {@code 1.2E+2}, de escala −1, y llevarla a cero no cambia el valor: 120. Lo que esto garantiza es que
+     * {@code toPlainString()} escribe el número entero sin exponente; {@code toString()} lo seguiría poniendo en uno
+     * muy pequeño, como {@code 5.8E-7}, y por eso no es lo que se escribe.
+     */
+    private static BigDecimal sinEscalaNegativa(BigDecimal valor) {
         return valor.scale() < 0 ? valor.setScale(0) : valor;
     }
 

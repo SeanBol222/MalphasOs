@@ -107,6 +107,25 @@ class CalibrationReportRestAdapterTest {
                         Map.of(parametro, new BigDecimal("0.05")), LocalDate.of(2026, 12, 10)));
     }
 
+    /** Una vista de un solo punto de exactitud, nominal 100, con la resolucion, la U del patron y la lectura dadas. */
+    private static CalibrationView unaVistaCon(String resolucion, String uPatron, String lectura) {
+        CalibrationTemplate plantilla = UnaPlantilla.soloExactitud();
+        CalibrationSnapshot foto = UnaFotografia.de(plantilla);
+        UUID parametro = plantilla.getParametros().getFirst().id();
+        UUID punto = UnaPlantilla.punto(plantilla, 0, CalibrationShape.EXACTITUD, 0).id();
+        CalibrationStandardCopy copia = new CalibrationStandardCopy(PATRON, UnaPlantilla.UNIDAD, true, LocalDate.of(2026, 12, 1),
+                "Manometro patron", "Fluke", "S-1", "CAL-9", LocalDate.of(2099, 1, 1), null, null, null, null, null,
+                null, new BigDecimal(uPatron), new BigDecimal("2"));
+        CalibrationRecord registro = new CalibrationRecord(
+                new AmbientConditions(new BigDecimal("20"), new BigDecimal("21"), new BigDecimal("55"),
+                        new BigDecimal("56"), new BigDecimal("1013")),
+                List.of(new ParameterRecord(parametro, UnaPlantilla.UNIDAD, new BigDecimal(resolucion), List.of(copia),
+                        List.of(new PointRecord(punto, null, List.of(new PointReading(1, new BigDecimal(lectura))))))));
+
+        return new CalibrationView(REPORTE, ReportState.BORRADOR, false, foto.metodo(), foto.reglaDecision(),
+                foto.calculo(), CalibrationEvaluator.evaluate(foto, registro, Map.of(), LocalDate.of(2026, 12, 10)));
+    }
+
     @Nested
     @DisplayName("Leer")
     class Leer {
@@ -149,8 +168,12 @@ class CalibrationReportRestAdapterTest {
                     .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].completo").value(true))
                     .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].referencia").value(100))
                     .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.conforme").value(true))
-                    .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.impreso.uExpandida").exists())
-                    .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.impreso.media").value(100.4));
+                    // Lo impreso viaja como texto, con sus ceros: 100.40 y no 100.4 (2026-12-11).
+                    .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.impreso.uExpandida").value("0.31"))
+                    .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.impreso.media").value("100.40"))
+                    .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.impreso.error").value("0.40"))
+                    // Lo sin redondear sigue siendo un numero.
+                    .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.media").value(100.4));
 
             // El alcance que llega al servicio es el que decide el resolutor para quien llama, no uno libre: con
             // unrestricted() todo lo de arriba pasaria igual y el filtro por dueno no existiria.
@@ -158,6 +181,43 @@ class CalibrationReportRestAdapterTest {
             verify(calibrationReportServicePort).view(eq(REPORTE), alcance.capture());
             assertThat(alcance.getValue()).isSameAs(ALCANCE);
             assertThat(alcance.getValue()).isNotEqualTo(ReadScope.unrestricted());
+        }
+
+        @Test
+        @DisplayName("una U por debajo de una millonesima viaja como 0.00000058 y un error cero como 0.00000000, sin"
+                + " exponente: el texto es el toPlainString() del valor impreso (2026-12-11)")
+        void loImpresoNuncaLlevaExponente() throws Exception {
+            // Resolucion de una millonesima —la menor que el parametro guarda— y un patron con U = 0: U = 2 · d/(2√3)
+            // = 5,77·10⁻⁷, que a dos cifras hacia arriba es 5,8·10⁻⁷. toString() la escribiria 5.8E-7, y el error cero
+            // a ocho decimales, 0E-8.
+            CalibrationView vista = unaVistaCon("0.000001", "0", "100");
+            when(calibrationReportServicePort.view(eq(REPORTE), any(ReadScope.class))).thenReturn(vista);
+
+            String impreso = "$.parametros[0].pruebas[0].puntos[0].resultado.impreso.";
+            mockMvc.perform(get("/v1/api/reports/" + REPORTE + "/calibration"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath(impreso + "uExpandida").value("0.00000058"))
+                    .andExpect(jsonPath(impreso + "media").value("100.00000000"))
+                    .andExpect(jsonPath(impreso + "error").value("0.00000000"))
+                    // Una sola lectura: no hay desviacion que imprimir.
+                    .andExpect(jsonPath(impreso + "desviacion").doesNotExist());
+        }
+
+        @Test
+        @DisplayName("un error de -0,004 con U = 0,31 viaja como 0.00, sin signo: el texto no inventa un cero negativo"
+                + " (2026-12-11)")
+        void elErrorCeroNoLlevaSigno() throws Exception {
+            CalibrationView vista = unaVistaCon("0.1", "0.3", "99.996");
+            when(calibrationReportServicePort.view(eq(REPORTE), any(ReadScope.class))).thenReturn(vista);
+
+            String resultado = "$.parametros[0].pruebas[0].puntos[0].resultado.";
+            mockMvc.perform(get("/v1/api/reports/" + REPORTE + "/calibration"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath(resultado + "impreso.uExpandida").value("0.31"))
+                    .andExpect(jsonPath(resultado + "impreso.media").value("100.00"))
+                    .andExpect(jsonPath(resultado + "impreso.error").value("0.00"))
+                    // Lo sin redondear si es negativo: el signo se pierde solo al imprimir, porque redondea a cero.
+                    .andExpect(jsonPath(resultado + "error").value(-0.004));
         }
 
         @Test
@@ -339,15 +399,11 @@ class CalibrationReportRestAdapterTest {
         }
 
         @Test
-        @DisplayName("sin resolucion, sin puntos, un punto sin identificador o una lectura sin valor se rechazan con 400")
+        @DisplayName("un punto sin identificador o una lectura sin valor o fuera de 1..100 se rechazan con 400")
         void parametroInvalido() throws Exception {
             String ruta = "/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO;
-            String punto = "{\"idPunto\": \"" + PUNTO + "\", \"lecturas\": [{\"secuencia\": 1, \"valor\": 1}]}";
 
             for (String cuerpo : List.of(
-                    "{\"puntos\": [" + punto + "]}",
-                    "{\"resolucion\": 0.1}",
-                    "{\"resolucion\": 0.1, \"puntos\": []}",
                     "{\"resolucion\": 0.1, \"puntos\": [{\"lecturas\": [{\"secuencia\": 1, \"valor\": 1}]}]}",
                     "{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + PUNTO
                             + "\", \"lecturas\": [{\"secuencia\": 1}]}]}",
@@ -358,6 +414,81 @@ class CalibrationReportRestAdapterTest {
                 mockMvc.perform(patch(ruta).contentType(MediaType.APPLICATION_JSON).content(cuerpo))
                         .andExpect(status().isBadRequest());
             }
+        }
+
+        @Test
+        @DisplayName("la resolucion sola llega al servicio con la tabla vacia, venga la lista vacia o sin venir"
+                + " (2026-12-11)")
+        void soloLaResolucion() throws Exception {
+            laVistaTrasEscribir();
+            String ruta = "/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO;
+
+            for (String cuerpo : List.of("{\"resolucion\": 0.1}", "{\"resolucion\": 0.1, \"puntos\": []}")) {
+                mockMvc.perform(patch(ruta).contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                        .andExpect(status().isOk());
+            }
+
+            ArgumentCaptor<RecordCalibrationParameterCommand> comando =
+                    ArgumentCaptor.forClass(RecordCalibrationParameterCommand.class);
+            verify(calibrationReportServicePort, org.mockito.Mockito.times(2)).recordParameter(comando.capture());
+            assertThat(comando.getAllValues()).allSatisfy(c -> {
+                assertThat(c.resolucion()).isEqualByComparingTo("0.1");
+                assertThat(c.puntos()).isEmpty();
+            });
+        }
+
+        @Test
+        @DisplayName("puntos sin resolucion se rechazan en la frontera: 400 que nombra el campo, y el servicio no se"
+                + " llama (2026-12-11)")
+        void puntosSinResolucion() throws Exception {
+            // Con el servicio respondiendo, lo unico que puede dar el 400 es la anotacion del campo.
+            laVistaTrasEscribir();
+
+            mockMvc.perform(patch("/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"puntos\": [{\"idPunto\": \"" + PUNTO
+                                    + "\", \"lecturas\": [{\"secuencia\": 1, \"valor\": 1}]}]}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("ERR_INVALID_DATA_002"))
+                    .andExpect(jsonPath("$.details[0]").value("La resolución del equipo es obligatoria"));
+
+            verify(calibrationReportServicePort, never()).recordParameter(any());
+        }
+
+        @Test
+        @DisplayName("sin resolucion ni puntos tambien se rechaza en la frontera, con el mismo 400 (2026-12-11)")
+        void niResolucionNiPuntos() throws Exception {
+            laVistaTrasEscribir();
+
+            mockMvc.perform(patch("/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("ERR_INVALID_DATA_002"))
+                    .andExpect(jsonPath("$.details[0]").value("La resolución del equipo es obligatoria"));
+
+            verify(calibrationReportServicePort, never()).recordParameter(any());
+        }
+
+        @Test
+        @DisplayName("un punto o una lectura nulos dentro de su lista son un 400 que lo dice, no un 500 (2026-12-11)")
+        void elementosNulos() throws Exception {
+            laVistaTrasEscribir();
+            String ruta = "/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO;
+
+            mockMvc.perform(patch(ruta).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"resolucion\": 0.1, \"puntos\": [null]}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("ERR_INVALID_DATA_002"))
+                    .andExpect(jsonPath("$.details[0]").value("Un punto de la tabla no puede ser nulo"));
+            mockMvc.perform(patch(ruta).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + PUNTO
+                                    + "\", \"lecturas\": [null]}]}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("ERR_INVALID_DATA_002"))
+                    .andExpect(jsonPath("$.details[0]").value("Una lectura del punto no puede ser nula"));
+
+            verify(calibrationReportServicePort, never()).recordParameter(any());
         }
 
         @Test

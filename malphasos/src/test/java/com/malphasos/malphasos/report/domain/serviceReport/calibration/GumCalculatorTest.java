@@ -287,6 +287,254 @@ class GumCalculatorTest {
     }
 
     @Nested
+    @DisplayName("Lo impreso lleva sus ceros: la pantalla escribe el mismo texto que se firma (2026-12-11)")
+    class ConSusCeros {
+
+        /** U del patron 0,30 con k = 2 y resolucion 0,1: U = 0,31 en los tres casos de la revision. */
+        private PrintedPoint impreso(List<BigDecimal> lecturas) {
+            return GumCalculator.printed(GumCalculator.point(
+                    d("20.5"), lecturas, d("0.5"), d("0.1"), false, GumCalculator.uStandard(d("0.30"), d("2"))));
+        }
+
+        /** Un resultado escrito a mano, para tener una U exacta que la cuenta de verdad no da nunca. */
+        private static PointResult conU(String media, String error, String desviacion, String uExpandida) {
+            return new PointResult(d(media), d(error), desviacion == null ? null : d(desviacion), 5, BigDecimal.ZERO,
+                    BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, d(uExpandida), true, false);
+        }
+
+        @Test
+        @DisplayName("diez lecturas de 20,5: s = 0 se imprime con los decimales de la U, 0.00, y no 0.0")
+        void desviacionCeroConLosDecimalesDeLaU() {
+            PrintedPoint impreso = impreso(repetido("20.5", 10));
+
+            assertThat(impreso.uExpandida().toPlainString()).isEqualTo("0.31");
+            assertThat(impreso.desviacion().toPlainString()).isEqualTo("0.00");
+            assertThat(impreso.media().toPlainString()).isEqualTo("20.50");
+            assertThat(impreso.error().toPlainString()).isEqualTo("0.00");
+        }
+
+        @Test
+        @DisplayName("20,4 20,4 20,5 20,6 20,6: s exacta de 0,1 se imprime 0.10, con dos cifras")
+        void desviacionExactaDeUnaCifra() {
+            PrintedPoint impreso = impreso(List.of(d("20.4"), d("20.4"), d("20.5"), d("20.6"), d("20.6")));
+
+            assertThat(impreso.desviacion().toPlainString()).isEqualTo("0.10");
+            assertThat(impreso.uExpandida().toPlainString()).isEqualTo("0.32");
+            assertThat(impreso.media().toPlainString()).isEqualTo("20.50");
+        }
+
+        @Test
+        @DisplayName("20,48 20,5 20,52: s exacta de 0,02 se imprime 0.020")
+        void desviacionExactaPequena() {
+            PrintedPoint impreso = impreso(List.of(d("20.48"), d("20.5"), d("20.52")));
+
+            assertThat(impreso.desviacion().toPlainString()).isEqualTo("0.020");
+            assertThat(impreso.uExpandida().toPlainString()).isEqualTo("0.31");
+        }
+
+        @Test
+        @DisplayName("una U exacta de una cifra se completa: 0,3 se imprime 0.30, y la media y el error a dos decimales")
+        void uExactaSeCompleta() {
+            PrintedPoint impreso = GumCalculator.printed(conU("20.5", "0", "0.1", "0.3"));
+
+            assertThat(impreso.uExpandida().toPlainString()).isEqualTo("0.30");
+            assertThat(impreso.media().toPlainString()).isEqualTo("20.50");
+            assertThat(impreso.error().toPlainString()).isEqualTo("0.00");
+            assertThat(impreso.desviacion().toPlainString()).isEqualTo("0.10");
+        }
+
+        @Test
+        @DisplayName("la U se completa a dos cifras sea cual sea su escala, y sin exponente")
+        void uImpresa() {
+            assertThat(GumCalculator.uImpresa(d("0.3")).toPlainString()).isEqualTo("0.30");
+            assertThat(GumCalculator.uImpresa(d("2")).toPlainString()).isEqualTo("2.0");
+            assertThat(GumCalculator.uImpresa(d("0.25")).toPlainString()).isEqualTo("0.25");
+            assertThat(GumCalculator.uImpresa(d("0.2501")).toPlainString()).isEqualTo("0.26");
+            assertThat(GumCalculator.uImpresa(d("1E+2")).toString()).isEqualTo("100");
+            assertThat(GumCalculator.uImpresa(d("123.4")).toString()).isEqualTo("130");
+        }
+
+        @Test
+        @DisplayName("la desviacion se completa a dos cifras, y la de cero toma los decimales que le digan")
+        void desviacionImpresa() {
+            assertThat(GumCalculator.desviacionImpresa(d("0.1"), 2).toPlainString()).isEqualTo("0.10");
+            assertThat(GumCalculator.desviacionImpresa(d("0.02"), 2).toPlainString()).isEqualTo("0.020");
+            assertThat(GumCalculator.desviacionImpresa(d("0.041633"), 2).toPlainString()).isEqualTo("0.042");
+            assertThat(GumCalculator.desviacionImpresa(d("3"), 0).toPlainString()).isEqualTo("3.0");
+            assertThat(GumCalculator.desviacionImpresa(d("0"), 2).toPlainString()).isEqualTo("0.00");
+            assertThat(GumCalculator.desviacionImpresa(d("0.000"), 0).toPlainString()).isEqualTo("0");
+            assertThat(GumCalculator.desviacionImpresa(d("0"), 3).toPlainString()).isEqualTo("0.000");
+            assertThat(GumCalculator.desviacionImpresa(d("1234"), 0).toString()).isEqualTo("1200");
+            assertThat(GumCalculator.desviacionImpresa(null, 2)).isNull();
+        }
+
+        @Test
+        @DisplayName("un error que redondea a cero se imprime sin signo")
+        void errorCeroSinSigno() {
+            PrintedPoint impreso = GumCalculator.printed(conU("20.496", "-0.004", null, "0.31"));
+
+            assertThat(impreso.error().toPlainString()).isEqualTo("0.00");
+            assertThat(impreso.media().toPlainString()).isEqualTo("20.50");
+            assertThat(impreso.desviacion()).isNull();
+        }
+    }
+
+    @Nested
+    @DisplayName("Los bordes de lo impreso: cifras que suben de orden, signos y escalas extremas (2026-12-11)")
+    class BordesDeLoImpreso {
+
+        /** Un resultado escrito a mano: aqui importa lo que se imprime, no la cuenta que lo produjo. */
+        private static PointResult resultado(String media, String error, String desviacion, String uExpandida) {
+            return new PointResult(d(media), d(error), desviacion == null ? null : d(desviacion), 5, BigDecimal.ZERO,
+                    BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, d(uExpandida), true, false);
+        }
+
+        @Test
+        @DisplayName("una U de 123,4 se imprime 130, y la media y el error van a decenas, la posicion de su ultima"
+                + " cifra (GUM 7.2.6); la s guarda sus dos cifras (2026-12-11)")
+        void uMayorQueCien() {
+            PrintedPoint impreso = GumCalculator.printed(resultado("1234.4", "34.6", "12.34", "123.4"));
+
+            assertThat(impreso.uExpandida().toPlainString()).isEqualTo("130");
+            // Decia 1234 y 35, «al ultimo decimal de la U»: el usuario decidio el 2026-12-11 la posicion de la ultima
+            // cifra, tambien a la izquierda de la coma.
+            assertThat(impreso.media().toPlainString()).isEqualTo("1230");
+            assertThat(impreso.error().toPlainString()).isEqualTo("30");
+            assertThat(impreso.desviacion().toPlainString()).isEqualTo("12");
+            assertThat(impreso.media().scale()).isZero();
+            assertThat(impreso.error().scale()).isZero();
+        }
+
+        @Test
+        @DisplayName("con U = 130, una media de 1234,5 se imprime 1230 y un error de 35,2, 40 (2026-12-11)")
+        void mediaYErrorADecenas() {
+            PrintedPoint impreso = GumCalculator.printed(resultado("1234.5", "35.2", null, "130"));
+
+            assertThat(impreso.uExpandida().toPlainString()).isEqualTo("130");
+            assertThat(impreso.media().toPlainString()).isEqualTo("1230");
+            assertThat(impreso.error().toPlainString()).isEqualTo("40");
+            // La mitad se aleja del cero tambien en las decenas: 1235 sube a 1240 y −25 baja a −30.
+            assertThat(GumCalculator.printed(resultado("1235", "-25", null, "130")).media().toPlainString())
+                    .isEqualTo("1240");
+            assertThat(GumCalculator.printed(resultado("1235", "-25", null, "130")).error().toPlainString())
+                    .isEqualTo("-30");
+            // Un error que a decenas es cero sale sin signo.
+            assertThat(GumCalculator.printed(resultado("1230", "-4.9", null, "130")).error().toPlainString())
+                    .isEqualTo("0");
+        }
+
+        @Test
+        @DisplayName("una U de 99,6 se imprime 100, con su ultima cifra en las decenas, y la media va a decenas: 1234,5"
+                + " se imprime 1230 (2026-12-11)")
+        void uQueSubeACienLlevaLaMediaADecenas() {
+            PrintedPoint impreso = GumCalculator.printed(resultado("1234.5", "35.2", "0", "99.6"));
+
+            assertThat(impreso.uExpandida().toPlainString()).isEqualTo("100");
+            assertThat(impreso.media().toPlainString()).isEqualTo("1230");
+            assertThat(impreso.error().toPlainString()).isEqualTo("40");
+            // Una s de cero con una U sin decimales se imprime 0, sin decimales ni exponente.
+            assertThat(impreso.desviacion().toPlainString()).isEqualTo("0");
+            assertThat(impreso.desviacion().toString()).isEqualTo("0");
+        }
+
+        @Test
+        @DisplayName("una U de 9,96 se imprime 10, con su ultima cifra en las unidades: la media va a unidades")
+        void uQueSubeADiez() {
+            PrintedPoint impreso = GumCalculator.printed(resultado("1234.5", "35.5", "0", "9.96"));
+
+            assertThat(impreso.uExpandida().toPlainString()).isEqualTo("10");
+            assertThat(impreso.media().toPlainString()).isEqualTo("1235");
+            assertThat(impreso.error().toPlainString()).isEqualTo("36");
+            assertThat(impreso.desviacion().toPlainString()).isEqualTo("0");
+        }
+
+        @Test
+        @DisplayName("una s de 99,6 sube a 100 y se imprime 100, sin exponente; lo mismo 9,96 y 0,0996")
+        void desviacionQueSubeDeOrden() {
+            assertThat(GumCalculator.desviacionImpresa(d("99.6"), 0).toPlainString()).isEqualTo("100");
+            assertThat(GumCalculator.desviacionImpresa(d("99.6"), 0).toString()).isEqualTo("100");
+            assertThat(GumCalculator.desviacionImpresa(d("9.96"), 0).toPlainString()).isEqualTo("10");
+            assertThat(GumCalculator.desviacionImpresa(d("0.0996"), 2).toPlainString()).isEqualTo("0.10");
+            assertThat(GumCalculator.desviacionImpresa(d("0.995"), 2).toPlainString()).isEqualTo("1.0");
+            // Media cifra por debajo no sube: HALF_UP, no hacia arriba.
+            assertThat(GumCalculator.desviacionImpresa(d("0.0994"), 2).toPlainString()).isEqualTo("0.099");
+        }
+
+        @Test
+        @DisplayName("una U que sube de orden al redondear hacia arriba: 99,01 se imprime 100, 9,901 se imprime 10 y"
+                + " 0,9901 se imprime 1.0")
+        void uQueSubeDeOrden() {
+            assertThat(GumCalculator.uImpresa(d("99.01")).toString()).isEqualTo("100");
+            assertThat(GumCalculator.uImpresa(d("9.901")).toPlainString()).isEqualTo("10");
+            assertThat(GumCalculator.uImpresa(d("0.9901")).toPlainString()).isEqualTo("1.0");
+
+            PrintedPoint impreso = GumCalculator.printed(resultado("500.46", "0.46", "40.04", "99.01"));
+            assertThat(impreso.uExpandida().toPlainString()).isEqualTo("100");
+            assertThat(impreso.media().toPlainString()).isEqualTo("500");
+            assertThat(impreso.error().toPlainString()).isEqualTo("0");
+            assertThat(impreso.desviacion().toPlainString()).isEqualTo("40");
+        }
+
+        @Test
+        @DisplayName("un error negativo conserva su signo y sus ceros: -0,126 se imprime -0.13 y -1,5 se imprime -1.50")
+        void errorNegativo() {
+            assertThat(GumCalculator.printed(resultado("20.374", "-0.126", null, "0.31")).error().toPlainString())
+                    .isEqualTo("-0.13");
+            assertThat(GumCalculator.printed(resultado("19", "-1.5", null, "0.31")).error().toPlainString())
+                    .isEqualTo("-1.50");
+            assertThat(GumCalculator.printed(resultado("19", "-1.5", null, "0.31")).media().toPlainString())
+                    .isEqualTo("19.00");
+        }
+
+        @Test
+        @DisplayName("un error de exactamente -0,005 con U = 0,31 se imprime -0.01: la media y el error redondean la"
+                + " mitad alejandose del cero, como Excel (2026-12-11)")
+        void errorEnElBordeDelMedioCentesimo() {
+            // Decia 0.00, -0.02 y 0.00 en el primero, el cuarto y el ultimo: redondeaban al par (HALF_EVEN) hasta que el
+            // usuario decidio el 2026-12-11 redondear como Excel.
+            assertThat(GumCalculator.printed(resultado("20.495", "-0.005", null, "0.31")).error().toPlainString())
+                    .isEqualTo("-0.01");
+            assertThat(GumCalculator.printed(resultado("20.495", "-0.0050001", null, "0.31")).error().toPlainString())
+                    .isEqualTo("-0.01");
+            assertThat(GumCalculator.printed(resultado("20.495", "-0.0049999", null, "0.31")).error().toPlainString())
+                    .isEqualTo("0.00");
+            assertThat(GumCalculator.printed(resultado("20.495", "-0.015", null, "0.31")).error().toPlainString())
+                    .isEqualTo("-0.02");
+            assertThat(GumCalculator.printed(resultado("20.495", "-0.025", null, "0.31")).error().toPlainString())
+                    .isEqualTo("-0.03");
+            assertThat(GumCalculator.printed(resultado("20.505", "0.005", null, "0.31")).error().toPlainString())
+                    .isEqualTo("0.01");
+        }
+
+        @Test
+        @DisplayName("una media de 20,485 con U = 0,31 se imprime 20.49, y 20,475, 20.48: la mitad sube, no va al par"
+                + " (2026-12-11)")
+        void mediaEnElBordeDelMedioCentesimo() {
+            assertThat(GumCalculator.printed(resultado("20.485", "-0.015", null, "0.31")).media().toPlainString())
+                    .isEqualTo("20.49");
+            assertThat(GumCalculator.printed(resultado("20.475", "-0.025", null, "0.31")).media().toPlainString())
+                    .isEqualTo("20.48");
+            assertThat(GumCalculator.printed(resultado("-20.485", "0", null, "0.31")).media().toPlainString())
+                    .isEqualTo("-20.49");
+        }
+
+        @Test
+        @DisplayName("una U diminuta se imprime con todos sus ceros y sin exponente: 0.00000058, y el error cero como"
+                + " 0.00000000, no 0E-8")
+        void uDiminuta() {
+            PrintedPoint impreso = GumCalculator.printed(resultado("100", "0", "0", "0.000000577"));
+
+            assertThat(impreso.uExpandida().toPlainString()).isEqualTo("0.00000058");
+            assertThat(impreso.media().toPlainString()).isEqualTo("100.00000000");
+            assertThat(impreso.error().toPlainString()).isEqualTo("0.00000000");
+            assertThat(impreso.desviacion().toPlainString()).isEqualTo("0.00000000");
+            // Por esto la respuesta usa toPlainString(): toString() de estos mismos valores lleva exponente.
+            assertThat(impreso.uExpandida().toString()).isEqualTo("5.8E-7");
+            assertThat(impreso.error().toString()).isEqualTo("0E-8");
+        }
+    }
+
+    @Nested
     @DisplayName("Los datos invalidos")
     class Invalidos {
 

@@ -1228,6 +1228,23 @@ class ServiceReportPersistenceAdapterTest {
         }
 
         @Test
+        @DisplayName("un parametro con la resolucion y sin lecturas vuelve igual: vaciar la tabla se guarda (2026-12-11)")
+        void soloLaResolucion() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = unaCalibracion(alcance);
+            reporte.recordCalibration(parametro, unidad, new java.math.BigDecimal("0.05"), List.of());
+            adapter.save(reporte);
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            var guardado = recuperado.getCalibracion().parametro(parametro).orElseThrow();
+            assertThat(guardado.puntos()).isEmpty();
+            assertThat(guardado.resolucion()).isEqualByComparingTo("0.05");
+            assertThat(guardado.patron(patron)).isPresent();
+            assertThat(recuperado.getCalibracion().diceLoMismoQue(reporte.getCalibracion())).isTrue();
+        }
+
+        @Test
         @DisplayName("la seccion vacia, solo con el modo calibracion, tambien se conserva")
         void seccionVacia() {
             Alcance alcance = unAlcance();

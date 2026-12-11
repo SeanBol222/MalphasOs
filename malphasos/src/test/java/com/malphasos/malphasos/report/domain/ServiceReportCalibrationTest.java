@@ -282,14 +282,82 @@ class ServiceReportCalibrationTest {
         }
 
         @Test
-        @DisplayName("sin lecturas no se registra nada: vaciar una tabla no es registrarla")
-        void sinLecturas() {
+        @DisplayName("sin resolucion no se registra nada, tampoco sin lecturas, y el reporte no cambia (2026-12-11)")
+        void sinResolucionNiLecturas() {
             ServiceReport reporte = unReporte();
 
             assertThatIllegalArgumentException()
-                    .isThrownBy(() -> reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"), List.of()));
+                    .isThrownBy(() -> reporte.recordCalibration(PARAMETRO, UNIDAD, null, List.of()))
+                    .withMessageContaining("resolución del equipo es obligatoria");
             assertThatIllegalArgumentException()
-                    .isThrownBy(() -> reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"), null));
+                    .isThrownBy(() -> reporte.recordCalibration(PARAMETRO, UNIDAD, null, null));
+            assertThat(reporte.getCalibracion()).isNull();
+            assertThat(reporte.pullEvents()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("la resolucion sola se guarda, sin lecturas, y emite un evento (2026-12-11)")
+        void soloLaResolucion() {
+            ServiceReport reporte = unReporte();
+
+            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"), List.of());
+
+            ParameterRecord parametro = reporte.getCalibracion().parametro(PARAMETRO).orElseThrow();
+            assertThat(parametro.resolucion()).isEqualByComparingTo("0.1");
+            assertThat(parametro.puntos()).isEmpty();
+            assertThat(tiposDe(reporte)).containsExactly(ServiceReportParameterCalibratedEvent.TYPE);
+
+            // Lo mismo dicho sin lista tampoco lleva lecturas.
+            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.2"), null);
+            assertThat(reporte.getCalibracion().parametro(PARAMETRO).orElseThrow().puntos()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("sin puntos se borran todas las lecturas, tambien las del patron; la resolucion y los patrones se"
+                + " quedan (2026-12-11)")
+        void vaciarLaTabla() {
+            ServiceReport reporte = unReporte();
+            UUID libre = UUID.randomUUID();
+            reporte.useCalibrationStandard(PARAMETRO, UNIDAD, unPatron(PATRON, "0.3"));
+            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"), List.of(unPunto(PUNTO, "20.1", "20.2"),
+                    new PointRecord(libre, new BigDecimal("19.4"), List.of())));
+            reporte.pullEvents();
+
+            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"), List.of());
+
+            ParameterRecord parametro = reporte.getCalibracion().parametro(PARAMETRO).orElseThrow();
+            assertThat(parametro.puntos()).isEmpty();
+            assertThat(parametro.punto(libre)).isEmpty();
+            assertThat(parametro.resolucion()).isEqualByComparingTo("0.1");
+            assertThat(parametro.patron(PATRON)).isPresent();
+            assertThat(tiposDe(reporte)).containsExactly(ServiceReportParameterCalibratedEvent.TYPE);
+        }
+
+        @Test
+        @DisplayName("vaciar otra vez una tabla ya vacia no emite evento")
+        void vaciarDosVeces() {
+            ServiceReport reporte = unReporte();
+            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"), List.of());
+            reporte.pullEvents();
+
+            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.10"), List.of());
+
+            assertThat(reporte.pullEvents()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("tampoco se vacia una tabla en un reporte cerrado")
+        void noSeVaciaEnUnCerrado() {
+            ServiceReport reporte = unReporte();
+            reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null), new IntakeCheck(IntakeState.CONFORME, null),
+                    List.of());
+            reporte.fill(null, null, "Hecho", null, ServiceResult.OPERATIVO);
+            reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
+
+            assertThatIllegalStateException()
+                    .isThrownBy(() -> reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"), List.of()))
+                    .withMessageContaining("cerrado");
+            assertThat(reporte.getCalibracion()).isNull();
         }
 
         @Test
