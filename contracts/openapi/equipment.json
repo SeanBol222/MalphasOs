@@ -193,7 +193,7 @@
             "type" : "string"
           },
           "valor" : {
-            "description" : "El valor nominal; en la prueba de posiciones no va",
+            "description" : "El valor nominal; nulo en una posición y en un punto libre, que se compara contra la lectura del patrón (V71)",
             "type" : "number"
           }
         },
@@ -216,9 +216,11 @@
             "type" : "integer"
           },
           "posicion" : {
+            "description" : "El nombre de la posición, solo en la prueba de posiciones",
             "type" : "string"
           },
           "valor" : {
+            "description" : "El valor nominal; nulo en una posición y en un punto libre, que se compara contra la lectura del patrón (V71)",
             "type" : "number"
           }
         },

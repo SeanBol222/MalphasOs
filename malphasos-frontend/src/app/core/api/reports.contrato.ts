@@ -144,7 +144,7 @@ export interface paths {
         head?: never;
         /**
          * Registrar la resolucion y las lecturas de un parametro
-         * @description La tabla completa del parametro: sustituye a la anterior. Cada punto tiene que ser de la plantilla, y ninguna lectura puede pasar de las que su prueba declara. Tambien es como se pone al dia un parametro obsoleto tras un cambio de la plantilla.
+         * @description La tabla completa del parametro: sustituye a la anterior. Cada punto tiene que ser de la plantilla, y ninguna lectura puede pasar de las que su prueba declara. Un punto libre (sin valor nominal ni posicion) lleva ademas la lectura del patron, que no cabe en los demas; un punto trae al menos una de las dos. Tambien es como se pone al dia un parametro obsoleto tras un cambio de la plantilla.
          */
         patch: operations["recordParameter"];
         trace?: never;
@@ -448,7 +448,7 @@ export interface components {
             unidad?: string;
         };
         CalibrationPoint: {
-            /** @description Si tiene todas las lecturas que su prueba declara */
+            /** @description Si tiene todas las lecturas que su prueba declara y su referencia: en un punto libre, la lectura del patron */
             completo?: boolean;
             /** @description El error maximo permitido, absoluto y en la unidad del parametro */
             emp?: number;
@@ -456,14 +456,18 @@ export interface components {
             empInterpolado?: boolean;
             /** Format: uuid */
             id?: string;
+            /** @description Lo que marco el patron, solo en un punto libre (V71); nula mientras no se anote */
+            lecturaPatron?: number;
             lecturas?: components["schemas"]["CalibrationReading"][];
             /** Format: int32 */
             orden?: number;
-            /** @description El nombre de la posicion; nulo en un punto con valor */
+            /** @description El nombre de la posicion; nulo fuera de la prueba de posiciones */
             posicion?: string;
+            /** @description p, contra lo que se calcula el error: el valor nominal, la carga en una posicion o la lectura del patron en un punto libre; nula en un punto libre sin esa lectura */
+            referencia?: number;
             /** @description Nulo mientras el punto no este completo o falte la resolucion o un patron */
             resultado?: components["schemas"]["CalibrationResult"];
-            /** @description El valor nominal; nulo en una posicion */
+            /** @description El valor nominal; nulo en una posicion y en un punto libre (V71) */
             valor?: number;
         };
         CalibrationPrinted: {
@@ -484,7 +488,7 @@ export interface components {
             valor?: number;
         };
         CalibrationResponse: {
-            /** @description Cuantos puntos de la plantilla tienen todas sus lecturas, de cuantos */
+            /** @description Cuantos puntos de la plantilla estan completos —todas sus lecturas y, en un punto libre, la lectura del patron—, de cuantos */
             avance?: components["schemas"]["CalibrationProgress"];
             /**
              * @description Con que version del calculo de la incertidumbre
@@ -645,7 +649,10 @@ export interface components {
              * @description Un punto de este parametro en la plantilla del tipo
              */
             idPunto: string;
-            lecturas: components["schemas"]["RecordCalibrationParameterReading"][];
+            /** @description Lo que marco el patron, solo en un punto libre (sin valor nominal ni posicion, V71): el error del punto se calcula contra ella. Se rechaza en un punto con valor nominal o en una posicion. Puede ser negativa */
+            lecturaPatron?: number;
+            /** @description Las lecturas del equipo. Pueden faltar si viene la lectura del patron, pero no las dos */
+            lecturas?: components["schemas"]["RecordCalibrationParameterReading"][];
         };
         RecordCalibrationParameterReading: {
             /**

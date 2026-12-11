@@ -1034,7 +1034,7 @@ export interface components {
             empInterpolado?: boolean;
             /** @description El nombre de la posición; solo en la prueba de posiciones */
             posicion?: string;
-            /** @description El valor nominal; en la prueba de posiciones no va */
+            /** @description El valor nominal; nulo en una posición y en un punto libre, que se compara contra la lectura del patrón (V71) */
             valor?: number;
         };
         CalibrationPointResponse: {
@@ -1044,7 +1044,9 @@ export interface components {
             id?: string;
             /** Format: int32 */
             orden?: number;
+            /** @description El nombre de la posición, solo en la prueba de posiciones */
             posicion?: string;
+            /** @description El valor nominal; nulo en una posición y en un punto libre, que se compara contra la lectura del patrón (V71) */
             valor?: number;
         };
         CalibrationTemplateResponse: {
