@@ -115,4 +115,21 @@ class StoredReportPdfAdapterTest {
         assertThat(adaptador.huella(hoja)).hasSize(64).isEqualTo(adaptador.huella(cerrado(new UnInforme())));
         verify(conversor, never()).render(any());
     }
+
+    /**
+     * La huella de un informe técnico fijo, escrita a mano (2026-12-11). Un cambio del documento que el informe no
+     * imprime —la versión 4 congela los resultados de una calibración y el rango del modelo— no puede cambiar el HTML
+     * de un informe que no calibra: si lo cambiara, todos los PDF guardados se volverían a convertir sin que nada de
+     * lo que dicen hubiera cambiado. Si esta prueba falla porque la plantilla del informe cambió a propósito, se
+     * escribe la huella nueva: es el aviso de que cada PDF guardado se convertirá otra vez al pedirse.
+     */
+    @Test
+    @DisplayName("la huella de un informe técnico fijo no cambia si no cambia lo que imprime")
+    void laHuellaFija() {
+        assertThat(adaptador.huella(cerrado(new UnInforme().conLecturas()))).isEqualTo(HUELLA_DEL_INFORME_FIJO);
+    }
+
+    /** Medida sobre el informe de {@link UnInforme} con sus lecturas, cerrado operativo, antes de la versión 4. */
+    private static final String HUELLA_DEL_INFORME_FIJO =
+            "f2f48665948d9338bf6b12656a48c8e06f3f8a3d23ef740484499ec4a930621b";
 }
