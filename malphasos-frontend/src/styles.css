@@ -175,11 +175,14 @@
     font-weight: 700;
     cursor: pointer;
 
-    &:hover {
+    /* Uno desactivado no cambia al pasar el ratón: invitaría a pulsar lo que no hace nada. */
+    &:hover:not(:disabled, [aria-disabled='true']) {
       background-color: var(--color-neutral-100);
     }
 
-    &:disabled {
+    /* aria-disabled se ve igual: es el que no le quita el foco a quien lo pulsó (ver EstadoDeGuardado). */
+    &:disabled,
+    &[aria-disabled='true'] {
       border-color: var(--color-neutral-400);
       color: var(--color-neutral-600);
       cursor: not-allowed;

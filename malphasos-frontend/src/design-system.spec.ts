@@ -118,6 +118,15 @@ describe('Sistema de diseño', () => {
       ).toBeGreaterThanOrEqual(AA_TEXTO);
     });
 
+    it('el botón secundario desactivado no cambia al pasar el ratón: tampoco con aria-disabled', () => {
+      // «Volver a guardar» se marca aria-disabled y no disabled mientras va, para no perder el foco: un
+      // hover que lo iluminara invitaría a pulsar lo que no hace nada.
+      expect(regla('boton-secundario')).toContain(
+        "&:hover:not(:disabled, [aria-disabled='true']) {",
+      );
+      expect(regla('boton-secundario')).not.toMatch(/&:hover\s*\{/);
+    });
+
     it('ninguna pieza común fija el área táctil: se escribe en cada control', () => {
       // Si min-height viviera dentro de .boton-primario, las pruebas que buscan min-h-tactil en
       // cada control dejarian de demostrar nada.
