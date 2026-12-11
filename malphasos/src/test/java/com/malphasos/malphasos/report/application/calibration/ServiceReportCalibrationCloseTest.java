@@ -538,6 +538,25 @@ class ServiceReportCalibrationCloseTest {
         }
 
         @Test
+        @DisplayName("que la plantilla siga declarada se lee del documento que se congela, no de otra lectura del"
+                + " catalogo: la misma fotografia que se comprueba completa (2026-12-11)")
+        void plantillaRetiradaEnElDocumento() {
+            // El catalogo todavia da la plantilla cuando el cierre decide que es una calibracion, y el documento
+            // fotografia una ya vaciada: sin parametros, lo calculado no echa nada en falta y se cerraria un informe
+            // de calibracion que no calibra nada.
+            ServiceReport reporte = listo("20.1", ServiceResult.OPERATIVO, LocalDate.now().plusYears(1));
+            doAnswer(llamada -> compuesto(llamada.getArgument(0), UnaPlantilla.vacia(), LOGO, FIRMA))
+                    .when(reportDocumentComposer).compose(any(), any());
+
+            assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte))
+                    .withMessage("No se puede cerrar la calibración: el tipo de equipo ya no tiene plantilla de"
+                            + " calibración");
+            assertThat(reporte.getEstado()).isEqualTo(ReportState.BORRADOR);
+            verify(serviceReportPersistencePort, never()).save(any());
+            verify(documentImageStorePort, never()).store(any());
+        }
+
+        @Test
         @DisplayName("si la plantilla cambio despues de las lecturas, el parametro hay que volver a enviarlo")
         void obsoleto() {
             // Las lecturas se tomaron con el parametro en otra unidad que la que la plantilla de hoy le da.
