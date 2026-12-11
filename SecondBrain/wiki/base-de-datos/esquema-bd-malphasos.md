@@ -1005,6 +1005,33 @@ que escribe `ServiceReportPersistenceMapper` al leerlo y volver a guardarlo.
 > —el ingreso son dos entradas fijas, quien recibe puede no estar registrado—; lo que cambió es dónde
 > viven. Ver [[dominio-reporte-servicio]] y [[decisiones-tecnicas-malphasos]].
 
+### `t_contenido` versión 2 y `t_documento` versión 3 (2026-12-10, lote 2 de la calibración) — sin cambio de tablas
+
+**El lote 2 no añadió ninguna migración: la base sigue en `V70`, con 41 tablas, y ninguna columna ni
+restricción cambió** (comprobado: ningún archivo de `db/migration` entra en el diff del lote, `1ec4bf77..2869ee15`).
+Lo que cambió es **lo que dos columnas `jsonb` de `reporte_servicio` pueden contener**, y por eso se anota aquí:
+
+- **`t_contenido` pasa de la versión 1 a la 2.** La 2 añade la clave `calibracion`
+  —`{ condiciones: {temperaturaInicial, temperaturaFinal, humedadInicial, humedadFinal, presion}, parametros:
+  [{id, unidad, resolucion, patrones: [...], puntos: [{id, lecturas: [{secuencia, valor}]}]}] }`—, **nula en un
+  reporte que no calibra**. El código **lee la 1 y la 2** y **escribe siempre la 2**; una fila de la 1 se lee
+  sin la sección y **no se rellena**: pasa a 2 la próxima vez que se guarde. El ejemplo de arriba, con
+  `"version": 1`, es la forma de `V59` y sigue siendo válida; la clave nueva va a su lado.
+- **El patrón de un parámetro copia su ficha, su incertidumbre `U`, su factor `k` y la unidad de la `U`**
+  (`idUnidad`) el día que se elige. **Es una excepción a «una sola fuente para cada momento»** de más arriba:
+  la regla de `V51` —mientras es borrador, el catálogo; al cerrar, el documento— sigue para todo lo demás, pero
+  la `U` de un certificado se borra del catálogo al renovarlo (`V70`) y el cálculo de lo ya medido depende de
+  ella. Por la misma razón el patrón de una calibración **no** se lee de `incertidumbre_patron` al calcular.
+- **`t_documento` pasa de la versión 2 a la 3**, y un informe de calibración cerrado congela además la plantilla
+  del tipo tal como estaba el día del cierre: método, parámetros, pruebas y puntos con su EMP, la regla
+  `ACEPTACION_SIMPLE` y el cálculo `GUM-1`. Los documentos de la 1 y la 2 se leen igual, con la sección nula.
+- **No se guarda nada calculado** —error, desviación, incertidumbre, conformidad—: se recalcula del contenido y
+  de la plantilla. **Y no hay `CHECK` sobre el bloque**: `CHK_reporte_servicio_contenido` sigue pidiendo solo la
+  versión numérica y los tres arreglos de `V59`; la forma del bloque la valida el agregado.
+
+*(Esta sección decía, hasta el 2026-12-10, que el documento tenía la versión 1 y no mencionaba la
+calibración: cierto hasta ese día.)*
+
 ## Las foráneas compuestas: ya no queda ninguna
 
 **Desde `V59` (2026-11-19) el esquema no tiene ninguna.** La última era la de `dato_verificacion` con

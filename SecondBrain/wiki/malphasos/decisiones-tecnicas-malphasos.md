@@ -2128,7 +2128,158 @@ arregló con `Files.exists`.
 **Medido el 2026-12-10**: la batería completa del backend, **2263** `testcase`, cero fallos, sobre la punta de
 la rama; `V70` aplicada en la base de desarrollo, Flyway en 70.
 
-**Pendiente, en cuatro lotes más**: el 2, las lecturas dentro del JSON del contenido del reporte y el cálculo
+**Pendiente, en cuatro lotes más** (el 2 se construyó ese mismo día: ver la sección siguiente): el 2, las lecturas dentro del JSON del contenido del reporte y el cálculo
 GUM; el 3, las pantallas —el editor de la plantilla en el catálogo y la captura de lecturas, con maquetas en
 el artefacto de las maquetas, páginas «Catálogo» y «Captura»—; el 4, el PDF; el 5, sembrar los tipos. Ver
 [[hoja-de-ruta-producto]].
+
+## Las lecturas y el cálculo de la calibración, dentro del reporte (2026-12-10, lote 2, sin migración)
+
+Lote 2 de los cinco de la calibración, construido y mergeado el 2026-12-10 como `2869ee15` (33 commits, de
+`15101b4a` a `cde7755c`, sobre `1ec4bf77`). **No hay migración: la base sigue en `V70`.** Lo diseñó `architect`
+(D1 a D11), el usuario contestó tres preguntas tras la revisión (U1 a U3), y lo construyeron `backend-builder`,
+`qa-tester`, `code-reviewer` y `security-reviewer`. El lote deja el cálculo hecho y probado en el servidor;
+**faltan la captura en pantalla, el cálculo con un patrón por punto (más abajo) y el PDF**.
+
+### Dónde viven las lecturas
+
+- **Dentro del reporte, no en tablas.** `t_contenido` pasa a la **versión 2**: la lee la 1 y la 2, **escribe
+  siempre la 2** y no rellena nada —una fila de la 1 se lee igual, sin la sección, y se reescribe como 2 la
+  próxima vez que se guarde—. Añade un bloque `calibracion` con las condiciones (temperatura y humedad al
+  principio y al final, y la presión) y, por parámetro de la plantilla: su unidad, la resolución del equipo, los
+  patrones copiados y los puntos con sus lecturas. Un reporte que no calibra no lleva el bloque (nulo).
+- **`t_documento` pasa a la versión 3**: al cerrar congela la plantilla del tipo tal como estaba —método,
+  parámetros, pruebas, puntos con su EMP—, la regla de decisión `ACEPTACION_SIMPLE` y la forma de calcular
+  `GUM-1`. Lo medido no va ahí: está en el contenido. Los documentos de la 1 y la 2 se leen igual.
+- **Nada calculado se guarda**: ni el error, ni la desviación, ni la incertidumbre, ni la conformidad. Se
+  recalculan cada vez que se pide la vista o el informe con el mismo resultado, así que no hay un valor que
+  pueda quedar viejo. **No se añade ningún `CHECK` sobre el bloque `calibracion`** (D10, decidido el mismo
+  día): la forma la valida el agregado, y el `CHECK` que ya existe sobre el documento solo mira la versión y los
+  tres arreglos de `V59`. (El `V71` que se menciona más abajo es otra cosa: los puntos sin valor nominal.)
+
+### El cálculo: `GumCalculator`
+
+Función pura, en `BigDecimal` con 20 cifras significativas y `HALF_EVEN`. Error `E = x̄ − p`; desviación
+estándar de la muestra `s` (solo con dos o más lecturas); incertidumbre de repetibilidad `s/√n`, del patrón
+`U/k`, de la resolución `d/(2√3)` —dos veces en el parámetro que cuenta la resolución del cero, como la
+báscula—, todas **en cuadratura**; `U = 2·uc` (k = 2). **La conformidad es exacta y no pasa por la media**:
+la media de tres lecturas es una división que no termina, y en el borde del EMP redondearla cambia la decisión;
+se decide con `|Σx − n·p| ≤ n·EMP`. **`marcado`** = conforme y `|E| + U > EMP`: el punto que la aceptación
+simple deja pasar y la banda de guarda no. **Un punto no conforme no se marca** —ya está fuera—; la primera
+versión lo marcaba también y la revisión lo encontró (`1ff37809`).
+
+### Cuándo un reporte es de calibración: `CalibrationEligibility`
+
+Una sola regla para el servicio de reportes, el de calibración, el reparto de los patrones de la orden, el
+compositor del informe y la marca `calibracion` de la respuesta: **un borrador de una orden de `CALIBRACION`
+cuyo tipo de equipo tiene plantilla declarada es una calibración desde que existe**, sin que el ingeniero
+escriba nada primero. Desde entonces **escribir lecturas o elegir patrones de verificación se rechaza con 409,
+`ERR_SERVICE_REPORT_012`**. Dos excepciones para no perder datos: un reporte que ya tiene su sección lo es
+siempre, y uno **con lecturas o patrones de verificación de antes** sigue el flujo viejo. Uno cerrado solo lo
+es si tiene su sección; lo demás lo dice su documento congelado. Antes cada pieza lo decidía por su cuenta, y
+fue el fallo que la segunda ronda de revisión encontró: se podían escribir lecturas de verificación en un
+reporte que iba a ser de calibración (`90bea44d`).
+
+### Decisiones del 2026-12-10
+
+**D1 — El patrón copia su ficha, su U y su k al elegirlo.** **Excepción deliberada a `V51`** («una sola fuente
+para cada momento»: mientras es borrador, el catálogo; al cerrar, `t_documento`). Se copian porque **la U que el
+ingeniero ve tiene que ser la que se firma** y porque renovar el certificado en el catálogo **borra la U** del
+patrón (`V70`): un reporte que se está llenando se quedaría sin el dato con el que ya midió. Elegirlo otra vez
+refresca la copia. La copia lleva su unidad (`idUnidad`): si la plantilla cambia la unidad del parámetro, la
+copia queda en otra y **no entra al presupuesto** —una U en kPa metida en un presupuesto en mmHg era el defecto
+más serio de la revisión— y hay que elegir el patrón otra vez. (Esta decisión del usuario, U1, confirmó la
+excepción tras la revisión.)
+
+**D2 — Si la plantilla cambia, las lecturas viejas bloquean el cierre.** Un parámetro cuyo registro es de una
+versión de la plantilla que ya no existe —otra unidad, un punto que ya no está, una lectura más allá de las
+que su prueba declara— es **obsoleto**: no se calcula nada sobre él y no se cierra hasta que el ingeniero vuelva
+a enviarlo, porque calcular sobre un punto ajeno diría algo falso en un informe firmado.
+
+**D3 — Decide la mayor `U/k` de los patrones del parámetro, para todos sus puntos** (con empate, el
+identificador más bajo). **U2: se quitó el patrón por punto** que la primera versión dejaba elegir: permitía
+escoger el más favorable, que es justo lo que la regla prohíbe (`5c6b6805`).
+
+**D4 — Cuatro condiciones, obligatorias; la presión, opcional.** Temperatura inicial y final, humedad inicial
+y final. La humedad está entre 0 y 100 %HR.
+
+**D5 — Exactitud y posiciones también llevan U y la marca**, no solo la repetibilidad. Con una sola lectura se
+combinan el patrón y la resolución.
+
+**D6 — Cómo se imprime**: la `U` a dos cifras significativas **redondeada hacia arriba** —nunca se promete menos
+incertidumbre de la que hay—; la media y el error, con los decimales de la `U`; la desviación a dos cifras. La
+conformidad se decidió antes, con lo sin redondear. Nunca con notación de exponente: redondear 123 a dos cifras
+daba `1.2E+2`, y se lleva a escala cero.
+
+**D7 — Un punto no conforme prohíbe `OPERATIVO`.** El resultado tiene que ser con restricciones o fuera de
+servicio, y la vista lo dice entre lo que falta, de modo que «completo» es lo que el cierre acepta.
+
+**D8 — La resolución anterior solo se sugiere.** La vista ofrece la del último reporte cerrado del equipo para
+ese parámetro; el ingeniero la escribe, no se rellena sola.
+
+**D9 — Sin tag ni despliegue hasta que exista el PDF de calibración.** Una calibración cerrada antes guardaría
+un PDF sin sus datos. Lo decidió el usuario.
+
+**D11 — Los patrones de calibración se admiten en una orden solo si es de `CALIBRACION`.** En un preventivo no
+hay parámetro al que repartirlos. La orden reparte los de los parámetros de la plantilla a los reportes de
+calibración: activos, con el certificado vigente hoy y con una U **en la unidad del parámetro**.
+
+**U3 — `FUERA_DE_SERVICIO` exime de las lecturas y de la resolución** —a un equipo que no enciende no se le
+puede leer nada—, **pero no de las cuatro condiciones ni de un patrón vigente por parámetro** y en su unidad.
+
+### API
+
+`GET /reports/{id}/calibration` (vista con los resultados, `report.read`); `PATCH …/conditions`;
+`PATCH …/parameters/{idParametro}` (resolución y lecturas del parámetro); `POST` y `DELETE`
+`…/parameters/{idParametro}/reference-standards[/{idEquipoPatron}]` (`report.write`). Las respuestas de reporte
+ganan la marca `calibracion`. Códigos nuevos: `ERR_SERVICE_REPORT_012` (el reporte no admite una calibración,
+409), `013` (el parámetro no es de la plantilla) y `014` (la unidad de un parámetro ya no existe en el
+catálogo, 404; sin él la vista respondía 500).
+
+### El reloj de la empresa
+
+Un bean `Clock` en `app.time-zone` (`America/Bogota`). **El cierre de un reporte, la firma de quien recibe y la
+aprobación de una orden se sellan con él.** Antes tomaban la hora de la máquina virtual, que en producción es
+UTC: una firma a las diez de la noche en Bogotá se imprimía con la fecha del día siguiente. Los certificados se
+juzgan contra el día del reloj de la aplicación en un borrador y **contra el del cierre en uno cerrado**
+—la revisión encontró uno cerrado juzgado contra hoy—. Ambos `docker-compose` llevan `TZ: America/Bogota` en el
+contenedor de la aplicación, para que lo que aún pida la hora sin reloj —los registros— tampoco la tome de UTC.
+
+### La seguridad: `SaneDecimal`
+
+**Un hueco que ya estaba en `main`**: un decimal como `1e-100000000` son doce caracteres, pero normalizarlo a
+seis decimales con `setScale` es dividirlo entre una potencia de diez de cien millones de cifras, y un valor
+tardaba segundos —según lo que midió la revisión de seguridad— en ocupar un hilo y la memoria. Valía para **las
+lecturas de verificación que ya existían**, no solo para las de la calibración. `SaneDecimal` rechaza toda
+escala mayor que 18 en un sentido o en otro **antes de hacer ninguna cuenta** (dieciocho da holgura de sobra:
+ningún campo pide más de seis decimales); se llama desde los normalizadores de las lecturas, las condiciones y
+la resolución de la calibración, las lecturas de verificación, los puntos y la tolerancia de un tipo, la ficha
+técnica, la incertidumbre de un patrón y la plantilla de calibración, y la restricción `SaneScale` lo rechaza
+en la puerta con un 400. Cerrado el mismo día que se encontró; ver [[deuda-tecnica-y-riesgos]].
+
+### Otros arreglos del lote
+
+- `GET /reports` pedía el catálogo de cada reporte por separado y leía la orden y la plantilla de cada
+  borrador: cuarenta reportes eran cuarenta lecturas de la orden. Ahora **los catálogos se calculan una vez por
+  orden** (`catalogsOf`), y una unidad que faltaba ya no deja la lista entera en un 404.
+- Una unidad de parámetro que ya no existe es un 404 con su código, no un 500.
+
+### Cómo se construyó
+
+Los cinco subagentes del proyecto, con **tres rondas de revisión**. Encontraron: la unidad que cambia en la
+plantilla y deja una U en kPa dentro de un presupuesto en mmHg, la marca en puntos no conformes, la escritura de
+lecturas de verificación en un reporte de calibración, un reporte cerrado juzgado contra el día de hoy y el
+decimal que agota el procesador. **Medido el 2026-12-10 por el orquestador**: **2528** `<testcase`, cero
+fallos, sobre `cde7755c` (`2263` tras el lote 1 el mismo día). Esta pasada de wiki no recontó la batería.
+
+### Lo que falta, y es más de lo planeado
+
+- **`V71`: puntos libres, sin valor nominal.** Hoy el error es `lectura − valor nominal de la plantilla`, que es
+  correcto cuando el patrón genera el valor nominal (una masa de 100 g) y **es falso en una calibración por
+  comparación** —un termohigrómetro, una pipeta contra una balanza—: ahí el punto no tiene un valor nominal
+  fijo, y cada punto necesita **la lectura del patrón tomada en el momento**, con `E = lectura del equipo −
+  lectura del patrón`. Es más grande de lo previsto: toca la plantilla (puntos sin nominal) y el contenido del
+  reporte (la lectura del patrón por punto). **Hasta que entre, una calibración por comparación calcula un
+  error sin sentido.**
+- La captura de lecturas en pantalla (lote 3, con su maqueta) y el PDF del informe de calibración (lote 4).
+  Sembrar la plantilla de cada tipo es el lote 5. Ver [[hoja-de-ruta-producto]].

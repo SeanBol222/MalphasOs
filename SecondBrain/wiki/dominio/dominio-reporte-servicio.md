@@ -4,7 +4,7 @@ description: El modulo de reportes de servicio de MalphasOS, backend completo el
 tags: [dominio, reportes, esquema, mantenimiento, "describe:malphasos"]
 source: malphasos/src/main/java/com/malphasos/malphasos/report/, malphasos/src/main/resources/db/migration/V9__service_report.sql y malphasos-frontend/src/app/features/report/
 estado: estable
-updated: 2026-11-19
+updated: 2026-12-10
 ---
 
 # Reportes de servicio — el módulo completo
@@ -656,3 +656,37 @@ Las demás reglas que la base cuidaba —lectura en un punto de su verificación
 con nota, accesorio no conforme con observación, cédula con nombre— **ya las validaba el agregado**, y sus
 pruebas de esquema salieron con las tablas.
 
+
+## La calibración, dentro del reporte (2026-12-10, lote 2, sin migración)
+
+**Un reporte de una orden de `CALIBRACION` cuyo tipo de equipo tiene plantilla declarada es una calibración desde
+que nace.** La regla es una sola, `CalibrationEligibility`, y la usan el servicio de reportes, el de calibración,
+el reparto de los patrones de la orden, el compositor del informe y la marca `calibracion` de la respuesta. Un
+reporte de calibración **no lleva lecturas ni patrones de verificación**: escribirlos responde 409
+(`ERR_SERVICE_REPORT_012`). Los reportes de antes con datos de verificación conservan el flujo viejo.
+
+**Qué guarda.** En `t_contenido` (versión 2), un bloque `calibracion`: las condiciones ambientales —cuatro
+obligatorias, la presión opcional— y, por parámetro de la plantilla, su unidad, la resolución del equipo, los
+patrones elegidos **con su ficha, su U y su k copiados** (la excepción a `V51` que explica
+[[decisiones-tecnicas-malphasos]]) y los puntos con sus lecturas. Al cerrar, `t_documento` (versión 3) congela
+la plantilla. **Nada calculado se guarda**; la forma está en [[esquema-bd-malphasos]].
+
+**Qué calcula, y dónde.** `GumCalculator` es una función pura (`BigDecimal`, 20 cifras): error, desviación
+estándar de la muestra, incertidumbre en cuadratura con k = 2 y conformidad exacta por aceptación simple
+(`|Σx − n·p| ≤ n·EMP`); `CalibrationEvaluator` lee lo registrado contra la plantilla —viva en un borrador,
+congelada en un cerrado— y dice qué puntos están completos, cuáles son **obsoletos** porque la plantilla cambió,
+qué resultados salen y qué falta para cerrar. **Lo que la vista dice que falta es lo que el cierre rechaza.**
+Decide la incertidumbre el patrón de **mayor U/k** del parámetro, no uno por punto.
+
+**Cómo se cierra.** Completa, o `FUERA_DE_SERVICIO`, que exime de las lecturas y de la resolución pero no de las
+condiciones ni de un patrón vigente por parámetro. `OPERATIVO` no se admite con un punto fuera del EMP. Los
+certificados se juzgan contra el día del cierre, con el reloj de la empresa (`America/Bogota`), no el del
+servidor.
+
+**API** (`/v1/api/reports/{id}/calibration`): `GET` (la vista con resultados), `PATCH conditions`,
+`PATCH parameters/{idParametro}`, `POST` y `DELETE parameters/{idParametro}/reference-standards`. Códigos nuevos
+`ERR_SERVICE_REPORT_012` a `014`. **El módulo sumaba seis operaciones REST** en su primera forma; hoy el
+adaptador de reportes tiene 17 y el de calibración 5, contadas por sus anotaciones de mapeo el 2026-12-10.
+
+**Pendiente**: el error es `lectura − valor nominal de la plantilla`, falso en una calibración por comparación;
+la captura en pantalla y el PDF. Ver [[hoja-de-ruta-producto]].
