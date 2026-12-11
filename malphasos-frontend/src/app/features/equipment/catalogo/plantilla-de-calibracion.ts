@@ -76,6 +76,17 @@ export function textoDecimal(valor: number | null | undefined): string {
   return valor === null || valor === undefined ? '' : String(valor).replace('.', ',');
 }
 
+/** Las lecturas de la repetibilidad: un entero, entre el mínimo y el máximo que el servidor admite. */
+export function repeticionesValidas(texto: string): boolean {
+  const limpio = texto.trim();
+
+  return (
+    /^\d+$/.test(limpio) &&
+    Number(limpio) >= REPETICIONES_MINIMAS &&
+    Number(limpio) <= REPETICIONES_MAXIMAS
+  );
+}
+
 /** Si lo escrito no está en blanco y, aun así, no es un número válido: se marca el campo. */
 export function escritoPeroInvalido(texto: string, conSigno = false): boolean {
   return texto.trim() !== '' && leerDecimal(texto, conSigno) === null;
@@ -283,13 +294,7 @@ function problemasDeLaPrueba(parametro: string, prueba: PruebaEnEdicion): string
   }
 
   if (prueba.forma === 'REPETIBILIDAD') {
-    const lecturas = Number(prueba.repeticiones);
-
-    if (
-      !/^\d+$/.test(prueba.repeticiones.trim()) ||
-      lecturas < REPETICIONES_MINIMAS ||
-      lecturas > REPETICIONES_MAXIMAS
-    ) {
+    if (!repeticionesValidas(prueba.repeticiones)) {
       problemas.push(
         `${de} lee entre ${REPETICIONES_MINIMAS} y ${REPETICIONES_MAXIMAS} veces por punto.`,
       );

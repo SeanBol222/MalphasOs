@@ -51,8 +51,10 @@
           <thead>
             <tr class="border-b-2 border-ink text-left text-xs text-neutral-700">
               <th class="py-0.5 pr-1">Unidad</th>
-              <th class="py-0.5 pr-1 text-right">U (incertidumbre expandida) *</th>
-              <th class="py-0.5 pr-1 text-right">Factor k *</th>
+              <th class="py-0.5 pr-1 text-right">
+                U (incertidumbre expandida) <span aria-hidden="true">*</span>
+              </th>
+              <th class="py-0.5 pr-1 text-right">Factor k <span aria-hidden="true">*</span></th>
               <th class="py-0.5"><span class="sr-only">Quitar</span></th>
             </tr>
           </thead>
@@ -156,8 +158,11 @@
       </div>
     </section>
 
+    <p class="sr-only" role="status" aria-live="polite" data-aviso-de-faltas>
+      {{ avisoDeFaltas() }}
+    </p>
     @if (problemas().length && !bloqueado()) {
-      <div class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-2" role="status" data-problemas>
+      <div class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-2" data-problemas>
         <p class="font-semibold">Para guardar falta:</p>
         <ul class="mt-0.5 list-disc pl-3">
           @for (problema of problemas(); track $index) {

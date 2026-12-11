@@ -115,6 +115,22 @@ describe('Incertidumbres de un equipo patron', () => {
     expect(aviso.className).toContain('border-accent-700');
   });
 
+  it('el asterisco de las cabeceras no se lee, y la lista de lo que falta no es un aviso vivo', async () => {
+    await abrir('pat1');
+    for (const th of raiz().querySelectorAll('th')) {
+      const copia = th.cloneNode(true) as HTMLElement;
+
+      copia.querySelectorAll('[aria-hidden="true"]').forEach((e) => e.remove());
+      expect(copia.textContent, th.outerHTML).not.toContain('*');
+    }
+
+    await escribir(campo('U en kg'), '0');
+    expect(raiz().querySelector('[data-problemas]')!.getAttribute('role')).toBeNull();
+    expect(raiz().querySelector('[data-aviso-de-faltas]')!.textContent).toContain(
+      'Para guardar falta 1 cosa.',
+    );
+  });
+
   it('lo obligatorio se marca con asterisco y aria-required', async () => {
     await abrir('pat1');
 

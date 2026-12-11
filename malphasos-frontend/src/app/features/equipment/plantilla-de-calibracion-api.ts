@@ -58,7 +58,7 @@ export class PlantillaDeCalibracionApi {
             plantilla,
           ),
         ),
-      onSuccess: () => this.invalidar(),
+      onSuccess: (_respuesta, { id }) => this.invalidar(id),
     }));
   }
 
@@ -94,12 +94,15 @@ export class PlantillaDeCalibracionApi {
             asignacion,
           ),
         ),
-      onSuccess: () => this.invalidar(),
+      onSuccess: (_respuesta, { id }) => this.invalidar(id),
     }));
   }
 
-  private invalidar(): void {
+  /** Solo lo de ese tipo: guardar la plantilla de uno no recarga las de los demas. */
+  private invalidar(idTipo: string): void {
     // Sin `return`, como en el catalogo: la recarga ocurre igual y no bloquea a quien escribio.
-    void this.queryClient.invalidateQueries({ queryKey: PlantillaDeCalibracionApi.CLAVE });
+    void this.queryClient.invalidateQueries({
+      queryKey: [...PlantillaDeCalibracionApi.CLAVE, idTipo],
+    });
   }
 }

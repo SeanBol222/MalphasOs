@@ -41,6 +41,7 @@ import {
   problemasDe,
   REPETICIONES_MAXIMAS,
   REPETICIONES_MINIMAS,
+  repeticionesValidas,
   resumenDePrueba,
 } from './plantilla-de-calibracion';
 
@@ -140,7 +141,7 @@ export class CalibracionDelTipo {
   protected readonly LARGO_DEL_NOMBRE = LARGO_DEL_NOMBRE;
   protected readonly LARGO_DE_LA_POSICION = LARGO_DE_LA_POSICION;
   protected readonly POSICIONES_DEL_PLATO = POSICIONES_DEL_PLATO;
-  protected readonly escritoPeroInvalido = escritoPeroInvalido;
+  protected readonly repeticionesValidas = repeticionesValidas;
 
   constructor() {
     effect(() => {
@@ -200,6 +201,18 @@ export class CalibracionDelTipo {
 
   /** Cuántos parámetros hay: lo que lee el tope. Depende de lo escrito para recalcularse al añadir. */
   protected readonly cuantos = computed(() => this.escrito().parametros.length);
+
+  /**
+   * Cuántas cosas faltan, dicho para quien lee con voz. Es lo único que se anuncia: la lista cambia en
+   * cada tecla y leerla entera cada vez sería ruido; este texto solo cambia cuando cambia la cuenta.
+   */
+  protected readonly avisoDeFaltas = computed(() => {
+    const faltan = this.problemas().length;
+
+    return faltan
+      ? `Para guardar falta${faltan === 1 ? '' : 'n'} ${faltan} ${faltan === 1 ? 'cosa' : 'cosas'}.`
+      : 'Todo listo para guardar.';
+  });
 
   protected readonly puedeGuardar = computed(
     () =>

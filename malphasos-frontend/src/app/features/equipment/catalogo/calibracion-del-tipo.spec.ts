@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
+import { QueryClient } from '@tanstack/angular-query-experimental';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { proveerApiSimulado } from '../../../../testing/entorno';
@@ -681,6 +682,109 @@ describe('Plantilla de calibracion de un tipo', () => {
       const panel = parametro(0).querySelector('[data-panel-patrones]')!;
 
       expect(panel.querySelector('[role="alert"]')!.textContent).toContain('ya no está');
+    });
+  });
+
+  describe('lo que oye quien lee la pantalla con voz', () => {
+    it('cada «Desplegar» o «Plegar» dice a que parametro se refiere, y lo que controla existe plegado o no', async () => {
+      await abrirLaPlantilla(fixture, http);
+
+      const botones = raiz().querySelectorAll<HTMLElement>('[data-desplegar]');
+      const nombres = [...botones].map((b) => b.getAttribute('aria-label'));
+
+      // El primero esta desplegado y el segundo plegado: nombres distintos entre si y con su palabra visible.
+      expect(nombres).toEqual([
+        'Plegar el parámetro 1, Temperatura',
+        'Desplegar el parámetro 2, Masa',
+      ]);
+      expect(botones[0].textContent!.trim()).toBe('Plegar');
+      expect(botones[1].textContent!.trim()).toBe('Desplegar');
+      for (const boton of botones) {
+        expect(
+          raiz().querySelector(`#${boton.getAttribute('aria-controls')}`),
+          boton.outerHTML,
+        ).not.toBeNull();
+      }
+    });
+
+    it('«Lecturas por punto» se marca invalido si no es un entero entre 2 y 30, no si es un decimal valido', async () => {
+      await abrirLaPlantilla(fixture, http);
+      const lecturas = campo('Lecturas por punto', parametro(0));
+
+      for (const [texto, invalido] of [
+        ['10', 'false'],
+        ['2,5', 'true'],
+        ['1', 'true'],
+        ['31', 'true'],
+        ['', 'true'],
+        ['30', 'false'],
+      ] as const) {
+        await escribir(lecturas, texto);
+        expect(lecturas.getAttribute('aria-invalid'), `«${texto}»`).toBe(invalido);
+      }
+    });
+
+    it('el plato no dice que dibuja mas posiciones de las que dibuja', async () => {
+      await abrirLaPlantilla(fixture, http);
+      await pulsar(parametro(1).querySelector<HTMLElement>('[data-desplegar]')!);
+      const plato = () => parametro(1).querySelector('[role="img"]')!.getAttribute('aria-label');
+
+      for (let i = 0; i < 3; i += 1) {
+        await pulsar(parametro(1).querySelector<HTMLElement>('[data-anadir-punto]')!);
+      }
+      expect(plato()).toBe('Plato visto desde arriba con 5 posiciones');
+      await pulsar(parametro(1).querySelector<HTMLElement>('[data-anadir-punto]')!);
+      expect(plato()).toBe('Plato visto desde arriba: se dibujan las primeras 5 de 6 posiciones');
+    });
+
+    it('lo que falta no se anuncia entero en cada tecla: solo la cuenta, y la lista no es un aviso vivo', async () => {
+      await abrirLaPlantilla(fixture, http);
+      const aviso = () => raiz().querySelector('[data-aviso-de-faltas]')!;
+
+      expect(aviso().getAttribute('role')).toBe('status');
+      expect(aviso().textContent).toContain('Todo listo para guardar');
+
+      await escribir(campo('EMP del punto X1', parametro(0)), '0');
+      expect(raiz().querySelector('[data-problemas]')!.getAttribute('role')).toBeNull();
+      expect(aviso().textContent).toContain('Para guardar falta 1 cosa.');
+
+      // Otra tecla en el mismo campo no cambia la cuenta, y por tanto no cambia lo que se anuncia.
+      const texto = aviso().textContent;
+
+      await escribir(campo('EMP del punto X1', parametro(0)), '00');
+      expect(aviso().textContent).toBe(texto);
+    });
+
+    it('el asterisco de las cabeceras de una tabla no se lee', async () => {
+      await abrirLaPlantilla(fixture, http);
+      await pulsar(parametro(1).querySelector<HTMLElement>('[data-desplegar]')!);
+
+      const cabeceras = raiz().querySelectorAll('th');
+
+      expect(cabeceras.length).toBeGreaterThan(0);
+      for (const th of cabeceras) {
+        const copia = th.cloneNode(true) as HTMLElement;
+
+        copia.querySelectorAll('[aria-hidden="true"]').forEach((e) => e.remove());
+        expect(copia.textContent, th.outerHTML).not.toContain('*');
+      }
+    });
+  });
+
+  describe('guardar un tipo no recarga los de los demas', () => {
+    it('solo se invalida lo que cuelga de ese tipo', async () => {
+      const cache = TestBed.inject(QueryClient);
+
+      cache.setQueryDefaults(['calibracion'], { gcTime: Infinity });
+      cache.setQueryData(['calibracion', 'otro-tipo', 'plantilla'], PLANTILLA);
+      await abrirLaPlantilla(fixture, http);
+      await pulsar(guardar());
+      http.expectOne({ method: 'PATCH', url: URL_PLANTILLA }).flush(PLANTILLA);
+      await atenderRecargas();
+
+      expect(cache.getQueryState(['calibracion', 'otro-tipo', 'plantilla'])!.isInvalidated).toBe(
+        false,
+      );
     });
   });
 

@@ -166,6 +166,15 @@ export class IncertidumbresDelPatron {
     return problemas;
   });
 
+  /** Cuántas cosas faltan, para quien lee con voz: solo cambia —y solo se anuncia— cuando cambia la cuenta. */
+  protected readonly avisoDeFaltas = computed(() => {
+    const faltan = this.problemas().length;
+
+    return faltan
+      ? `Para guardar falta${faltan === 1 ? '' : 'n'} ${faltan} ${faltan === 1 ? 'cosa' : 'cosas'}.`
+      : 'Todo listo para guardar.';
+  });
+
   protected readonly puedeGuardar = computed(
     () =>
       !this.guardado.isPending() &&
