@@ -196,6 +196,17 @@ class GumCalculatorTest {
         }
 
         @Test
+        @DisplayName("un punto no conforme no se marca: ya esta fuera, y el asterisco es para el que pasa por poco")
+        void noConformeNoSeMarca() {
+            // E = 0,6 > EMP = 0,5, y ademas |E| + U > EMP: sin el requisito de conforme se marcaria.
+            PointResult punto = GumCalculator.point(d("10"), List.of(d("10.6")), d("0.5"), d("0.1"), false, d("0.1"));
+
+            assertThat(punto.conforme()).isFalse();
+            assertThat(punto.marcado()).isFalse();
+            assertThat(GumCalculator.printed(punto).marcado()).isFalse();
+        }
+
+        @Test
         @DisplayName("un punto con holgura no se marca")
         void sinMarca() {
             PointResult punto = GumCalculator.point(d("10"), List.of(d("10.0")), d("0.5"), d("0.1"), false, d("0.01"));
@@ -241,6 +252,28 @@ class GumCalculatorTest {
             assertThat(impreso.error().scale()).isEqualTo(2);
             assertThat(impreso.media()).isEqualByComparingTo("20.47");
             assertThat(impreso.error()).isEqualByComparingTo("-0.03");
+        }
+
+        @Test
+        @DisplayName("una U de 100 o mas se imprime sin exponente: 123,4 se imprime 130 y no 1,3E+2")
+        void uGrandeSinExponente() {
+            PointResult punto = GumCalculator.point(d("1000"), repetido("1000", 5), d("500"), d("1"), false, d("60"));
+
+            PrintedPoint impreso = GumCalculator.printed(punto);
+
+            assertThat(impreso.uExpandida()).isEqualByComparingTo("130");
+            assertThat(impreso.uExpandida().scale()).isGreaterThanOrEqualTo(0);
+            assertThat(impreso.uExpandida().toString()).doesNotContain("E");
+            assertThat(impreso.media().toString()).doesNotContain("E");
+        }
+
+        @Test
+        @DisplayName("una desviacion de 100 o mas tampoco lleva exponente")
+        void desviacionGrandeSinExponente() {
+            PointResult punto = GumCalculator.point(
+                    d("1000"), List.of(d("0"), d("1234"), d("2468")), d("5000"), d("1"), false, d("1"));
+
+            assertThat(GumCalculator.printed(punto).desviacion().toString()).doesNotContain("E");
         }
 
         @Test

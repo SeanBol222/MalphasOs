@@ -50,8 +50,9 @@ public final class GumCalculator {
      * @param uCombinada {@code u_c}
      * @param uExpandida {@code U = k·u_c}
      * @param conforme {@code |E| ≤ EMP}
-     * @param marcado {@code |E| + U > EMP}: el punto que la aceptación simple deja pasar y la banda de
-     *     guarda no
+     * @param marcado {@code conforme} y {@code |E| + U > EMP}: el punto que la aceptación simple deja pasar y la
+     *     banda de guarda no. Un punto no conforme no se marca: ya está fuera, y el asterisco avisa de lo que
+     *     pasa por poco
      */
     public record PointResult(
             BigDecimal media,
@@ -160,7 +161,7 @@ public final class GumCalculator {
         // de la tolerancia redondearla cambiaría la decisión.
         BigDecimal desvioTotal = suma.subtract(cuenta.multiply(referencia)).abs();
         boolean conforme = desvioTotal.compareTo(cuenta.multiply(emp)) <= 0;
-        boolean marcado = error.abs().add(uExpandida).compareTo(emp) > 0;
+        boolean marcado = conforme && error.abs().add(uExpandida).compareTo(emp) > 0;
 
         return new PointResult(media, error, desviacion, n, uRepetibilidad, uPatron, uResolucion, uEnCero,
                 uCombinada, uExpandida, conforme, marcado);
@@ -168,16 +169,26 @@ public final class GumCalculator {
 
     /** Lo que se imprime de un punto: ver {@link PrintedPoint}. */
     public static PrintedPoint printed(PointResult punto) {
-        BigDecimal u = redondearArriba(punto.uExpandida(), 2);
+        BigDecimal u = sinExponente(redondearArriba(punto.uExpandida(), 2));
         int decimales = Math.max(0, u.scale());
 
         return new PrintedPoint(
                 punto.media().setScale(decimales, RoundingMode.HALF_EVEN),
                 punto.error().setScale(decimales, RoundingMode.HALF_EVEN),
-                punto.desviacion() == null ? null : punto.desviacion().round(new MathContext(2, RoundingMode.HALF_UP)),
+                punto.desviacion() == null
+                        ? null
+                        : sinExponente(punto.desviacion().round(new MathContext(2, RoundingMode.HALF_UP))),
                 u,
                 punto.conforme(),
                 punto.marcado());
+    }
+
+    /**
+     * Sin notación de exponente: redondear 123 a dos cifras da {@code 1.2E+2} (escala negativa), que el informe y
+     * el JSON imprimirían tal cual. Una escala negativa se lleva a cero, y 120 se lee 120.
+     */
+    private static BigDecimal sinExponente(BigDecimal valor) {
+        return valor.scale() < 0 ? valor.setScale(0) : valor;
     }
 
     /** A {@code cifras} cifras significativas, siempre hacia arriba. Cero se queda en cero. */
