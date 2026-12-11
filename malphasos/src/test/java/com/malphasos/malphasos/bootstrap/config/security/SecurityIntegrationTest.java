@@ -827,6 +827,57 @@ class SecurityIntegrationTest {
     }
 
     /**
+     * Los patrones de la orden por tipo (V60), que desde el 2026-12-11 traen los parámetros de calibración de cada
+     * tipo: leerlos es {@code work-order.read} —también la cuenta de un cliente, que la sigue el filtrado por dueño— y
+     * fijarlos {@code work-order.write}. Con los roles tal como el realm los asigna a cada grupo; el PATCH lleva un
+     * cuerpo válido, porque la validación del cuerpo se resuelve antes que {@code @PreAuthorize}.
+     */
+    @Nested
+    @DisplayName("los patrones de la orden segun el grupo del realm")
+    class PatronesDeLaOrdenPorGrupo {
+
+        private static final String LISTA = "/v1/api/work-orders/" + ID + "/reference-standards";
+        private static final String DEL_TIPO = "/v1/api/work-orders/" + ID + "/equipment-types/" + ID
+                + "/reference-standards";
+
+        private RequestBuilder fijar(RequestPostProcessor quien) {
+            return patch(DEL_TIPO).with(quien).contentType(MediaType.APPLICATION_JSON).content("{\"patrones\": []}");
+        }
+
+        @ParameterizedTest(name = "{0} los lee y los fija")
+        @ValueSource(strings = {"admins", "engineers"})
+        @DisplayName("administradores e ingenieros los leen y los fijan")
+        void quienArmaLaOrden(String grupo) throws Exception {
+            autorizado(get(LISTA).with(comoElGrupo(grupo)));
+            autorizado(fijar(comoElGrupo(grupo)));
+        }
+
+        @Test
+        @DisplayName("la cuenta de un cliente los lee y no los fija")
+        void clienteSoloLee() throws Exception {
+            autorizado(get(LISTA).with(comoElGrupo("clients")));
+            prohibido(fijar(comoElGrupo("clients")));
+        }
+
+        @Test
+        @DisplayName("el super usuario los lee y los fija")
+        void superUsuario() throws Exception {
+            autorizado(get(LISTA).with(conRoles(ApiAuthority.SUPER_ADMIN_FULL)));
+            autorizado(fijar(conRoles(ApiAuthority.SUPER_ADMIN_FULL)));
+        }
+
+        @Test
+        @DisplayName("work-order.read no los fija y una autoridad ajena no los lee; sin token, ninguna")
+        void laAutoridadDeCadaUna() throws Exception {
+            prohibido(fijar(conRoles("work-order.read")));
+            prohibido(get(LISTA).with(conRoles("equipment.read")));
+            mockMvc.perform(get(LISTA)).andExpect(status().isUnauthorized());
+            mockMvc.perform(patch(DEL_TIPO).contentType(MediaType.APPLICATION_JSON).content("{\"patrones\": []}"))
+                    .andExpect(status().isUnauthorized());
+        }
+    }
+
+    /**
      * La calibración de un reporte (lote 2, 2026-12-10): leerla es {@code report.read} y escribirla {@code report.write},
      * las mismas dos del reporte. Las escrituras llevan cuerpo, así que aquí se manda uno válido: la validación del
      * cuerpo se resuelve antes que {@code @PreAuthorize} y uno vacío taparía el 403.
