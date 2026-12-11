@@ -2,6 +2,7 @@ package com.malphasos.malphasos.equipment.domain.equipmentType;
 
 import com.malphasos.malphasos.equipment.domain.magnitude.Magnitude;
 import com.malphasos.malphasos.equipment.domain.magnitude.MeasurementUnit;
+import com.malphasos.malphasos.shared.domain.numeric.SaneDecimal;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
@@ -225,6 +226,7 @@ public record TypeVerification(
                     "La tolerancia tiene que ser mayor que cero: una tolerancia cero exige una igualdad que"
                             + " ningun instrumento da");
         }
+        SaneDecimal.require(tolerancia, "la tolerancia");
         if (tolerancia.stripTrailingZeros().scale() > DECIMALES_TOLERANCIA) {
             throw new IllegalArgumentException(
                     "La tolerancia admite como mucho " + DECIMALES_TOLERANCIA + " decimales");

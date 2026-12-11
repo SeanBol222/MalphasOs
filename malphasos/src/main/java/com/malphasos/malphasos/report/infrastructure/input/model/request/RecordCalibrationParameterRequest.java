@@ -1,5 +1,6 @@
 package com.malphasos.malphasos.report.infrastructure.input.model.request;
 
+import com.malphasos.malphasos.shared.infrastructure.input.validation.SaneScale;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -21,6 +22,7 @@ import java.util.UUID;
 @Schema(name = "RecordCalibrationParameterRequest")
 public record RecordCalibrationParameterRequest(
         @NotNull(message = "La resolucion del equipo es obligatoria para registrar lecturas")
+        @SaneScale
         @Schema(description = "La resolucion del equipo, en la unidad del parametro; mayor que cero")
         BigDecimal resolucion,
 
@@ -48,6 +50,6 @@ public record RecordCalibrationParameterRequest(
             @Max(value = 100, message = "No se admiten mas de 100 lecturas por punto")
             int secuencia,
 
-            @NotNull(message = "Una lectura necesita su valor") BigDecimal valor) {
+            @NotNull(message = "Una lectura necesita su valor") @SaneScale BigDecimal valor) {
     }
 }

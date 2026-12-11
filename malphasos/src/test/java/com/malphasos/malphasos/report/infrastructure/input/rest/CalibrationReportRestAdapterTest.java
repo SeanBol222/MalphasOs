@@ -3,6 +3,7 @@ package com.malphasos.malphasos.report.infrastructure.input.rest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -303,6 +304,35 @@ class CalibrationReportRestAdapterTest {
                             .content("{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + PUNTO
                                     + "\", \"lecturas\": [" + lecturas + "]}]}"))
                     .andExpect(status().isBadRequest());
+        }
+
+        @Test
+        @DisplayName("un numero con una escala desorbitada (1e-100000000) se rechaza rapido con 400, sin llegar al servicio")
+        void escalaDesorbitada() throws Exception {
+            String parametro = "/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO;
+            String condiciones = "/v1/api/reports/" + REPORTE + "/calibration/conditions";
+
+            org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(5), () -> {
+                for (String numero : List.of("1e-100000000", "1e100000000")) {
+                    mockMvc.perform(patch(condiciones).contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"temperaturaInicial\": " + numero + "}"))
+                            .andExpect(status().isBadRequest());
+                    mockMvc.perform(patch(condiciones).contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"presion\": " + numero + "}"))
+                            .andExpect(status().isBadRequest());
+                    mockMvc.perform(patch(parametro).contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"resolucion\": " + numero + ", \"puntos\": [{\"idPunto\": \"" + PUNTO
+                                            + "\", \"lecturas\": [{\"secuencia\": 1, \"valor\": 1}]}]}"))
+                            .andExpect(status().isBadRequest());
+                    mockMvc.perform(patch(parametro).contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + PUNTO
+                                            + "\", \"lecturas\": [{\"secuencia\": 1, \"valor\": " + numero + "}]}]}"))
+                            .andExpect(status().isBadRequest());
+                }
+            });
+
+            verify(calibrationReportServicePort, never()).recordConditions(any());
+            verify(calibrationReportServicePort, never()).recordParameter(any());
         }
 
         @Test

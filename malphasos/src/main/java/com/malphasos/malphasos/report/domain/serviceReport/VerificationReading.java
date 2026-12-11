@@ -1,5 +1,6 @@
 package com.malphasos.malphasos.report.domain.serviceReport;
 
+import com.malphasos.malphasos.shared.domain.numeric.SaneDecimal;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.UUID;
@@ -71,6 +72,8 @@ public record VerificationReading(
             throw new IllegalArgumentException(
                     "Una lectura necesita el valor del patron y el del equipo: el reporte imprime los dos");
         }
+        SaneDecimal.require(valorPatron, "una lectura");
+        SaneDecimal.require(valorEquipo, "una lectura");
         if (valorPatron.abs().compareTo(LIMITE) >= 0 || valorEquipo.abs().compareTo(LIMITE) >= 0) {
             throw new IllegalArgumentException(
                     "Un valor de lectura tiene como mucho " + CIFRAS_ENTERAS + " cifras enteras");
@@ -177,6 +180,6 @@ public record VerificationReading(
     }
 
     private static BigDecimal normalizar(BigDecimal valor) {
-        return valor == null ? null : valor.setScale(DECIMALES, RoundingMode.HALF_UP);
+        return valor == null ? null : SaneDecimal.require(valor, "una lectura").setScale(DECIMALES, RoundingMode.HALF_UP);
     }
 }

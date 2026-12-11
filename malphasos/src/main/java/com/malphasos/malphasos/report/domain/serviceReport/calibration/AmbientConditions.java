@@ -1,5 +1,6 @@
 package com.malphasos.malphasos.report.domain.serviceReport.calibration;
 
+import com.malphasos.malphasos.shared.domain.numeric.SaneDecimal;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
@@ -84,6 +85,7 @@ public record AmbientConditions(
         if (valor == null) {
             return null;
         }
+        SaneDecimal.require(valor, campo);
         if (valor.abs().compareTo(LIMITE) >= 0) {
             throw new IllegalArgumentException("El valor de " + campo + " tiene como mucho " + CIFRAS_ENTERAS
                     + " cifras enteras");

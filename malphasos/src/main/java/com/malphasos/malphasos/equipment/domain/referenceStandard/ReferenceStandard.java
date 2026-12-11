@@ -9,6 +9,7 @@ import com.malphasos.malphasos.equipment.domain.referenceStandard.events.Referen
 import com.malphasos.malphasos.equipment.domain.referenceStandard.events.ReferenceStandardUncertaintiesDeclaredPayload;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.events.ReferenceStandardUpdatedEvent;
 import com.malphasos.malphasos.shared.domain.events.AggregateRoot;
+import com.malphasos.malphasos.shared.domain.numeric.SaneDecimal;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -281,7 +282,7 @@ public class ReferenceStandard extends AggregateRoot {
             throw new IllegalArgumentException("Cada incertidumbre necesita su " + campo);
         }
 
-        BigDecimal sinCeros = valor.stripTrailingZeros();
+        BigDecimal sinCeros = SaneDecimal.require(valor, campo).stripTrailingZeros();
         if (sinCeros.scale() > decimales) {
             throw new IllegalArgumentException("El " + campo + " tiene como mucho " + decimales + " decimales");
         }

@@ -638,6 +638,29 @@ class ServiceReportRestAdapterTest {
     }
 
     @Test
+    @DisplayName("una lectura con una escala desorbitada (1e-100000000) se rechaza rapido con 400, sin llegar al servicio")
+    void lecturaConEscalaDesorbitada() throws Exception {
+        org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(5), () -> {
+            for (String numero : List.of("1e-100000000", "1e100000000")) {
+                String lectura = "{\"idVerificacion\": \"" + UUID.randomUUID() + "\", \"secuencia\": 1, ";
+
+                mockMvc.perform(patch("/v1/api/reports/" + UUID.randomUUID() + "/verification")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"lecturas\": [" + lectura + "\"valorPatron\": " + numero
+                                        + ", \"valorEquipo\": 1}]}"))
+                        .andExpect(status().isBadRequest());
+                mockMvc.perform(patch("/v1/api/reports/" + UUID.randomUUID() + "/verification")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"lecturas\": [" + lectura + "\"valorPatron\": 1, \"valorEquipo\": " + numero
+                                        + "}]}"))
+                        .andExpect(status().isBadRequest());
+            }
+        });
+
+        verify(serviceReportServicePort, never()).recordVerification(any());
+    }
+
+    @Test
     @DisplayName("el informe viaja con lo congelado, el logo como data: URI y si es copia del cierre o tardía")
     void elInforme() throws Exception {
         ServiceReport reporte = unReporte();

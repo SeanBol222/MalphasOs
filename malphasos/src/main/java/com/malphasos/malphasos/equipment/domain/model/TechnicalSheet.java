@@ -1,5 +1,6 @@
 package com.malphasos.malphasos.equipment.domain.model;
 
+import com.malphasos.malphasos.shared.domain.numeric.SaneDecimal;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
@@ -104,6 +105,7 @@ public record TechnicalSheet(
         if (valor == null) {
             return null;
         }
+        SaneDecimal.require(valor, campo);
         if (valor.signum() <= 0) {
             throw new IllegalArgumentException("El " + campo + " es positivo, y se recibio " + valor);
         }

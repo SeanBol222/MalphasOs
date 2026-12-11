@@ -1,5 +1,6 @@
 package com.malphasos.malphasos.equipment.domain.equipmentType;
 
+import com.malphasos.malphasos.shared.domain.numeric.SaneDecimal;
 import java.math.BigDecimal;
 import java.util.UUID;
 
@@ -62,6 +63,6 @@ public record VerificationPoint(UUID id, BigDecimal valor, boolean estadoActivo)
     }
 
     private static BigDecimal normalizar(BigDecimal valor) {
-        return valor == null ? null : valor.setScale(DECIMALES, java.math.RoundingMode.HALF_UP);
+        return valor == null ? null : SaneDecimal.require(valor, "un punto de verificacion").setScale(DECIMALES, java.math.RoundingMode.HALF_UP);
     }
 }

@@ -4,6 +4,7 @@ import com.malphasos.malphasos.equipment.domain.calibrationTemplate.events.Calib
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.events.CalibrationTemplateDeclaredPayload;
 import com.malphasos.malphasos.equipment.domain.exception.CalibrationParameterNotFoundException;
 import com.malphasos.malphasos.shared.domain.events.AggregateRoot;
+import com.malphasos.malphasos.shared.domain.numeric.SaneDecimal;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -427,7 +428,7 @@ public class CalibrationTemplate extends AggregateRoot {
             return null;
         }
 
-        BigDecimal sinCeros = valor.stripTrailingZeros();
+        BigDecimal sinCeros = SaneDecimal.require(valor, campo).stripTrailingZeros();
         if (sinCeros.scale() > DECIMALES) {
             throw new IllegalArgumentException("El " + campo + " tiene como mucho " + DECIMALES + " decimales");
         }
