@@ -3,6 +3,8 @@ package com.malphasos.malphasos.workorder.application.services.workOrderStandard
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.malphasos.malphasos.equipment.application.ports.input.CalibrationParameterStandardsServicePort;
@@ -181,9 +183,10 @@ class WorkOrderStandardsCatalogTest {
     @DisplayName("el unico vigente se busca tambien entre los de la plantilla, en una orden de calibracion")
     void elUnicoVigenteDeLaCalibracion() {
         ReferenceStandard vencido = unPatron(HOY.minusDays(1), true);
-        ReferenceStandard vigente = unPatron(HOY, true);
+        // Con U en la unidad del parametro: desde el 2026-12-11 solo cuenta el que llega a un parametro.
+        ReferenceStandard vigente = unPatron(HOY, true, MMHG);
         elTipoAdmite(vencido);
-        laPlantillaAdmite(vigente);
+        plantillaDeclarada(PRESION, vigente);
 
         assertThat(catalogo.onlyCurrent(TIPO, ServiceType.CALIBRACION)).contains(vigente.getId());
         assertThat(catalogo.onlyCurrent(TIPO, ServiceType.PREVENTIVO)).isEmpty();
@@ -258,5 +261,103 @@ class WorkOrderStandardsCatalogTest {
         lenient().when(calibracion.standardsOf(TIPO)).thenReturn(List.of());
 
         assertThat(catalogo.parameters(TIPO, ServiceType.CALIBRACION)).isEmpty();
+    }
+
+    // --- El unico que la orden pone sola, en un tipo que se calibra (2026-12-11) ---
+
+    @Test
+    @DisplayName("en un tipo que se calibra, uno de verificacion vigente no cuenta: se pone solo el que llega al parametro")
+    void soloCuentaElQueLlegaNoElDeVerificacion() {
+        ReferenceStandard deVerificacion = unPatron(HOY, true);
+        ReferenceStandard simulador = unPatron(HOY, true, MMHG);
+        elTipoAdmite(deVerificacion);
+        plantillaDeclarada(PRESION, simulador);
+
+        assertThat(catalogo.onlyCurrent(TIPO, ServiceType.CALIBRACION)).contains(simulador.getId());
+    }
+
+    @Test
+    @DisplayName("en un tipo que se calibra, uno sin U en la unidad del parametro no cuenta, aunque la tenga en otra")
+    void soloCuentaElQueTieneUEnLaUnidad() {
+        ReferenceStandard sinU = unPatron(HOY, true);
+        ReferenceStandard enOtraUnidad = unPatron(HOY, true, LPM);
+        ReferenceStandard simulador = unPatron(HOY, true, MMHG);
+        elTipoAdmite(simulador);
+        plantillaDeclarada(PRESION, sinU, enOtraUnidad, simulador);
+
+        assertThat(catalogo.onlyCurrent(TIPO, ServiceType.CALIBRACION)).contains(simulador.getId());
+    }
+
+    @Test
+    @DisplayName("en un tipo que se calibra, uno retirado o vencido no cuenta aunque tenga U en la unidad")
+    void soloCuentaElActivoYVigente() {
+        ReferenceStandard retirado = unPatron(HOY, false, MMHG);
+        ReferenceStandard vencido = unPatron(HOY.minusDays(1), true, MMHG);
+        ReferenceStandard simulador = unPatron(HOY, true, MMHG);
+        plantillaDeclarada(PRESION, retirado, vencido, simulador);
+
+        assertThat(catalogo.onlyCurrent(TIPO, ServiceType.CALIBRACION)).contains(simulador.getId());
+    }
+
+    @Test
+    @DisplayName("un patron que llega a dos parametros cuenta una vez y se pone solo")
+    void elQueLlegaADosParametros() {
+        ReferenceStandard analizador = unPatron(HOY, true, MMHG, LPM);
+        java.util.Map<CalibrationParameter, List<ReferenceStandard>> admitidos = new java.util.LinkedHashMap<>();
+        admitidos.put(PRESION, List.of(analizador));
+        admitidos.put(FLUJO, List.of(analizador));
+        plantillaDeclarada(admitidos);
+
+        assertThat(catalogo.onlyCurrent(TIPO, ServiceType.CALIBRACION)).contains(analizador.getId());
+    }
+
+    @Test
+    @DisplayName("con dos que llegan no se pone ninguno, aunque cada uno llegue a un parametro distinto")
+    void conDosQueLleganNoElige() {
+        ReferenceStandard simulador = unPatron(HOY, true, MMHG);
+        ReferenceStandard analizador = unPatron(HOY, true, LPM);
+        java.util.Map<CalibrationParameter, List<ReferenceStandard>> admitidos = new java.util.LinkedHashMap<>();
+        admitidos.put(PRESION, List.of(simulador));
+        admitidos.put(FLUJO, List.of(analizador));
+        plantillaDeclarada(admitidos);
+
+        assertThat(catalogo.onlyCurrent(TIPO, ServiceType.CALIBRACION)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("en un tipo que se calibra sin ninguno que llegue no se pone nada, aunque haya uno de verificacion")
+    void sinNingunoQueLlegue() {
+        ReferenceStandard deVerificacion = unPatron(HOY, true);
+        ReferenceStandard sinU = unPatron(HOY, true);
+        elTipoAdmite(deVerificacion);
+        plantillaDeclarada(PRESION, sinU);
+
+        assertThat(catalogo.onlyCurrent(TIPO, ServiceType.CALIBRACION)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("en una orden preventiva con la plantilla declarada la regla es la de siempre: cuentan los de verificacion")
+    void elMantenimientoNoCambia() {
+        ReferenceStandard deVerificacion = unPatron(HOY, true);
+        elTipoAdmite(deVerificacion);
+        // Estubado a proposito: con la regla de la calibracion, el de verificacion no contaria y no se pondria nada.
+        lenient().when(plantillas.templateOf(TIPO)).thenReturn(
+                CalibrationTemplate.rehydrate(TIPO, "Comparacion directa", List.of(PRESION)));
+
+        assertThat(catalogo.onlyCurrent(TIPO, ServiceType.PREVENTIVO)).contains(deVerificacion.getId());
+        assertThat(catalogo.onlyCurrent(TIPO, ServiceType.CORRECTIVO)).contains(deVerificacion.getId());
+        // Ni siquiera se pregunta por la plantilla fuera de una calibracion.
+        verify(plantillas, never()).templateOf(TIPO);
+    }
+
+    @Test
+    @DisplayName("en una orden de calibracion sin la plantilla declarada la regla es la de siempre")
+    void sinPlantillaNoCambia() {
+        ReferenceStandard deVerificacion = unPatron(HOY, true);
+        elTipoAdmite(deVerificacion);
+        when(plantillas.templateOf(TIPO)).thenReturn(CalibrationTemplate.empty(TIPO));
+        when(calibracion.standardsOf(TIPO)).thenReturn(List.of());
+
+        assertThat(catalogo.onlyCurrent(TIPO, ServiceType.CALIBRACION)).contains(deVerificacion.getId());
     }
 }

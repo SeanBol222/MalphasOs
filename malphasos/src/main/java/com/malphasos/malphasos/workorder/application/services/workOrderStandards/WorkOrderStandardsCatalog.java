@@ -5,6 +5,7 @@ import com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemp
 import com.malphasos.malphasos.equipment.application.ports.input.MetrologyCatalogServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.ReferenceStandardServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.VerificationStandardsServicePort;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameter;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameterStandards;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
@@ -39,7 +40,8 @@ import org.springframework.stereotype.Component;
  *
  * <p><b>Un tipo que se calibra en la orden</b> —orden de calibración y plantilla declarada, la regla con la que el
  * reporte decide que es de calibración— <b>se mira por sus parámetros</b> (2026-12-11): la orden dice cuáles tiene y
- * qué patrones admite cada uno.
+ * qué patrones admite cada uno, y el único que pone sola se busca solo entre los que de verdad llegan a un parámetro.
+ * Sus reportes no llevan patrones de verificación, así que uno admitido solo para verificar no cuenta ahí.
  *
  * <p>Vive aparte del servicio de patrones de la orden porque lo usan los dos servicios del módulo: el de
  * patrones al asignarlos y el de órdenes al añadir el primer equipo de un tipo.
@@ -130,22 +132,51 @@ public class WorkOrderStandardsCatalog {
     /**
      * El único patrón vigente hoy entre los que el catálogo admite para el tipo, si hay exactamente uno.
      * Con varios no se elige: decide quien arma la orden.
+     *
+     * <p>En un tipo que se calibra en esta orden solo cuentan los que <b>llegan</b> a algún parámetro de la plantilla:
+     * admitidos por él, activos, con el certificado vigente hoy y con su incertidumbre en la unidad de ese parámetro,
+     * la misma regla con la que la orden los reparte a los reportes. Contar otro —uno de verificación, uno sin U—
+     * impedía poner solo el que de verdad llega, o ponía uno que no llega a ninguna parte.
      */
     public Optional<UUID> onlyCurrent(UUID idTipoEquipo, ServiceType tipoServicio) {
         LocalDate hoy = LocalDate.now(reloj);
-        List<UUID> vigentes = admitted(idTipoEquipo, tipoServicio).stream()
-                .map(referenceStandardServicePort::findById)
-                .filter(patron -> patron.isEstadoActivo() && patron.vigenteEl(hoy))
-                .map(ReferenceStandard::getId)
-                .toList();
+        Optional<CalibrationTemplate> plantilla = plantillaQueCalibra(idTipoEquipo, tipoServicio);
+        List<UUID> vigentes = plantilla.isPresent()
+                ? lleganALaCalibracion(plantilla.get(), hoy)
+                : admitted(idTipoEquipo, tipoServicio).stream()
+                        .map(referenceStandardServicePort::findById)
+                        .filter(patron -> patron.isEstadoActivo() && patron.vigenteEl(hoy))
+                        .map(ReferenceStandard::getId)
+                        .toList();
 
         return vigentes.size() == 1 ? Optional.of(vigentes.getFirst()) : Optional.empty();
     }
 
+    /** Los patrones que la orden llevaría a algún parámetro de la plantilla hoy, sin repetidos. */
+    private List<UUID> lleganALaCalibracion(CalibrationTemplate plantilla, LocalDate hoy) {
+        Map<UUID, ReferenceStandard> leidos = new HashMap<>();
+        Set<UUID> llegan = new LinkedHashSet<>();
+
+        for (CalibrationParameterStandards delParametro :
+                calibrationParameterStandardsServicePort.standardsOf(plantilla.getIdTipoEquipo())) {
+            Optional<CalibrationParameter> parametro = plantilla.parametroPorId(delParametro.getIdParametro());
+            if (parametro.isEmpty()) {
+                continue;
+            }
+            delParametro.getPatrones().stream()
+                    .map(idPatron -> leidos.computeIfAbsent(idPatron, referenceStandardServicePort::findById))
+                    .filter(patron -> patron.incertidumbreParaCalibrarEl(hoy, parametro.get().idUnidad()).isPresent())
+                    .map(ReferenceStandard::getId)
+                    .forEach(llegan::add);
+        }
+
+        return List.copyOf(llegan);
+    }
+
     /**
      * La plantilla con la que se calibra el tipo en esta orden: la de una orden de calibración, si está declarada
-     * —tiene parámetros—. Es la regla de {@code CalibrationEligibility} para un borrador nuevo; aquí no se puede usar
-     * aquella, que es de {@code report}.
+     * —tiene parámetros—. Es la regla de {@code CalibrationEligibility} para un borrador nuevo, que es lo que abre el
+     * primer equipo de un tipo; aquí no se puede usar aquella, que es de {@code report}.
      */
     private Optional<CalibrationTemplate> plantillaQueCalibra(UUID idTipoEquipo, ServiceType tipoServicio) {
         if (tipoServicio != ServiceType.CALIBRACION) {

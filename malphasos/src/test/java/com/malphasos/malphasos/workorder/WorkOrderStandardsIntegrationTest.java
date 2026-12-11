@@ -20,6 +20,8 @@ import com.malphasos.malphasos.report.application.ports.output.ServiceReportPers
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.UseReferenceStandardCommand;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
 import com.malphasos.malphasos.report.domain.serviceReport.VerificationStandard;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.ParameterRecord;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
 import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer;
 import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer.ParameterOffer;
@@ -342,7 +344,9 @@ class WorkOrderStandardsIntegrationTest {
 
     /**
      * La orden pasa a ser de calibracion, y el monitor declara su plantilla: la presion en mmHg admite el simulador
-     * —con U en mmHg— y el manometro —sin U—; la frecuencia, en lpm, no admite ninguno.
+     * —con U en mmHg— y el manometro —sin U—; la frecuencia, en lpm, no admite ninguno. Los dos patrones siguen
+     * admitidos en las verificaciones del monitor y vigentes, de modo que con la regla de antes eran dos y no se
+     * ponia ninguno.
      */
     private List<CalibrationParameter> unaOrdenDeCalibracionConPlantilla() {
         jdbcTemplate.update(
@@ -357,6 +361,22 @@ class WorkOrderStandardsIntegrationTest {
         jdbcTemplate.update("INSERT INTO incertidumbre_patron VALUES (?, ?, 0.5, 2)", simulador, mmHg);
 
         return parametros;
+    }
+
+    @Test
+    @DisplayName("en una orden de calibracion la orden pone sola el unico patron que llega a un parametro, y llega")
+    void elUnicoQueLlegaEnUnaCalibracion() {
+        List<CalibrationParameter> parametros = unaOrdenDeCalibracionConPlantilla();
+
+        anadir(monitorUno);
+
+        assertThat(patronesEnLaOrden(monitor)).containsExactly(simulador);
+        ParameterRecord presion = borradorDe(monitorUno).getCalibracion().parametros().stream()
+                .filter(registro -> registro.idParametro().equals(parametros.getFirst().id()))
+                .findFirst().orElseThrow();
+        assertThat(presion.patrones())
+                .extracting(CalibrationStandardCopy::id, CalibrationStandardCopy::desdeOrden)
+                .containsExactly(tuple(simulador, true));
     }
 
     @Test
