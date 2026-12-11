@@ -95,7 +95,9 @@ class GotenbergLifeSheetPdfAdapterTest {
                 .conPasos(3).conServicios(2).impresa());
 
         assertThat(PdfContenido.imagenes(pdf, 1)).contains("#FF0000", "#00FF00");
-        assertThat(PdfContenido.fuentes(pdf)).contains(PdfContenido.ARCHIVO);
+        // Toda en Archivo, también el pie: si una parte cayera en la letra de reserva, Liberation Sans, saldría
+        // aquí con su nombre. El informe técnico no puede exigir tanto (ver PdfContenido.fuentes).
+        assertThat(PdfContenido.fuentes(pdf)).isEqualTo(java.util.Set.of(PdfContenido.ARCHIVO));
         assertThat(textoDe(pdf, 1)).contains("Página 1 de 2");
     }
 

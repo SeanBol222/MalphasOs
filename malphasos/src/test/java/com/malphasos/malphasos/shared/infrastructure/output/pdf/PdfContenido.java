@@ -93,8 +93,14 @@ public final class PdfContenido {
 
     /**
      * Las letras con que se escribe el documento: su nombre, sin el prefijo del subconjunto, o {@link #ARCHIVO}
-     * para las de tipo 3. Medido el 2026-12-11: la hoja de vida sale toda en tipo 3, y el informe técnico
-     * además con Liberation Sans en algún texto, con y sin la lista de lo que Chromium puede cargar.
+     * para las de tipo 3. Medido el 2026-12-11, con y sin la lista de lo que Chromium puede cargar: la hoja de
+     * vida sale toda en tipo 3, y por eso su prueba exige exactamente {@code {ARCHIVO}}. El informe técnico no
+     * puede: las casillas del tipo de servicio, ■ y □ ({@code informe.html}, {@code rs-servicio}), salen con
+     * Liberation Sans y Liberation Sans Bold, y el ✓ de los pasos del protocolo ({@code rs-pasos__marca}) con
+     * otra de reserva que Chromium también escribe como tipo 3. Ninguno de los tres está en el
+     * {@code unicode-range} de los {@code @font-face} de Archivo, así que Chromium los busca en las letras del
+     * contenedor; es de antes de la lista y no lo causa ella. Por lo mismo, en el informe «tipo 3» no prueba
+     * por sí solo que una letra sea Archivo.
      */
     public static Set<String> fuentes(byte[] pdf) {
         try (PDDocument documento = Loader.loadPDF(pdf)) {
