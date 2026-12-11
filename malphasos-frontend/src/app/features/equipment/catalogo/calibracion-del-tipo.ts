@@ -36,7 +36,6 @@ import {
   MAXIMO_DE_PARAMETROS,
   MAXIMO_DE_PUNTOS,
   NOMBRE_DE_FORMA,
-  NOMINAL_OBLIGATORIO,
   PlantillaEnEdicion,
   problemasDe,
   REPETICIONES_MAXIMAS,
@@ -129,7 +128,6 @@ export class CalibracionDelTipo {
    */
   private readonly llenado = signal(false);
 
-  protected readonly NOMINAL_OBLIGATORIO = NOMINAL_OBLIGATORIO;
   protected readonly FORMAS = FORMAS;
   protected readonly NOMBRE_DE_FORMA = NOMBRE_DE_FORMA;
   protected readonly DESCRIPCION_DE_FORMA = DESCRIPCION_DE_FORMA;

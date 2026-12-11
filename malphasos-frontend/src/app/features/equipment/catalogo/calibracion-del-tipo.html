@@ -352,14 +352,7 @@
                           <thead>
                             <tr class="border-b-2 border-ink text-left text-xs text-neutral-700">
                               <th class="py-0.5 pr-1">Punto</th>
-                              <th class="py-0.5 pr-1 text-right">
-                                Nominal
-                                @if (NOMINAL_OBLIGATORIO) {
-                                  <span aria-hidden="true">*</span>
-                                } @else {
-                                  (opcional)
-                                }
-                              </th>
+                              <th class="py-0.5 pr-1 text-right">Nominal (opcional)</th>
                               <th class="py-0.5 pr-1 text-right">
                                 EMP ± ({{ simboloDe(parametro.controls.idUnidad.value) }})
                                 <span aria-hidden="true">*</span>
@@ -381,12 +374,9 @@
                                     class="campo min-h-tactil w-[88px] text-right tabular-nums"
                                     formControlName="valor"
                                     inputmode="decimal"
-                                    [placeholder]="NOMINAL_OBLIGATORIO ? '' : 'libre'"
-                                    [attr.aria-required]="NOMINAL_OBLIGATORIO"
+                                    placeholder="libre"
                                     [attr.aria-label]="
-                                      'Valor nominal del punto ' +
-                                      nombre +
-                                      (NOMINAL_OBLIGATORIO ? '' : ' (opcional)')
+                                      'Valor nominal del punto ' + nombre + ' (opcional)'
                                     "
                                     [attr.aria-invalid]="marcado(punto.controls.valor.value, true)"
                                   />
@@ -431,7 +421,7 @@
                             saca su promedio, su desviación y su incertidumbre.
                           </p>
                         }
-                        @if (!NOMINAL_OBLIGATORIO && prueba.controls.forma.value === 'EXACTITUD') {
+                        @if (prueba.controls.forma.value === 'EXACTITUD') {
                           <p class="mt-1 text-sm text-neutral-700" data-nota-libre>
                             Sin nominal, el punto es libre: se toma con el valor del momento. Se
                             escribe nominal solo cuando el patrón genera el valor (simulador, pesas,

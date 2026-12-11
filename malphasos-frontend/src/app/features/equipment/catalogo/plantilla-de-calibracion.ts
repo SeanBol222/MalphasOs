@@ -45,15 +45,6 @@ export const LARGO_DEL_METODO = 2000;
 export const LARGO_DEL_NOMBRE = 80;
 export const LARGO_DE_LA_POSICION = 60;
 
-/**
- * Si el valor nominal de un punto de exactitud o de repetibilidad es obligatorio.
- *
- * <p>No lo es desde V71: un punto sin nominal es «libre» y se toma con lo que haya en el momento, contra el
- * patrón —un termohigrómetro, un termómetro de nevera—. El nominal solo tiene sentido cuando el patrón genera
- * el valor: un simulador, unas pesas, el volumen de una pipeta.
- */
-export const NOMINAL_OBLIGATORIO = false;
-
 // --- Números -----------------------------------------------------------------------------------
 
 /** Hasta ocho cifras enteras y seis decimales, que es lo que la base guarda. */
@@ -236,7 +227,8 @@ export function llenar(
  *
  * <p>Son las reglas de `CalibrationTemplate`: método si hay parámetros, nombres distintos, de una a tres
  * pruebas de formas distintas, lecturas de la repetibilidad entre 2 y 30, carga mayor que cero y al menos
- * dos posiciones con nombre en la prueba de posiciones, y un EMP mayor que cero en cada punto.
+ * dos posiciones con nombre en la prueba de posiciones, un nominal legible donde se escriba —en blanco, el
+ * punto es libre— y un EMP mayor que cero en cada punto.
  */
 export function problemasDe(plantilla: PlantillaEnEdicion): string[] {
   const problemas: string[] = [];
@@ -328,10 +320,11 @@ function problemasDeLaPrueba(parametro: string, prueba: PruebaEnEdicion): string
         problemas.push(`${de}: la posición «${posicion}» está dos veces.`);
       }
       posiciones.add(posicion.toLowerCase());
-    } else if (NOMINAL_OBLIGATORIO || punto.valor.trim() !== '') {
-      if (leerDecimal(punto.valor, true) === null) {
-        problemas.push(`${de}: el punto ${numero} necesita un valor nominal válido.`);
-      }
+    } else if (escritoPeroInvalido(punto.valor, true)) {
+      // El nominal es opcional desde V71: en blanco, el punto es libre y se toma con lo que haya en el
+      // momento, contra el patrón. Solo tiene sentido cuando el patrón genera el valor —un simulador, unas
+      // pesas, el volumen de una pipeta—. Escrito, tiene que ser un número.
+      problemas.push(`${de}: el punto ${numero} necesita un valor nominal válido.`);
     }
 
     const emp = leerDecimal(punto.emp);
