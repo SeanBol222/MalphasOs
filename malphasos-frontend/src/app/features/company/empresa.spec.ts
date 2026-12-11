@@ -201,6 +201,22 @@ describe('Empresa', () => {
       await atenderRefresco(fixture, http, URL, sinElla);
     });
 
+    it('con 2000 caracteres con tilde llega entera al servidor: el límite cuenta caracteres', async () => {
+      montar();
+      await abrir();
+      escribirAclaracion('é'.repeat(2000));
+      await asentar(fixture);
+      boton('Guardar datos')!.click();
+      await asentar(fixture);
+
+      const guardado = http.expectOne({ method: 'PATCH', url: URL });
+      expect(guardado.request.body.aclaracionCalibracion).toBe('é'.repeat(2000));
+      const guardada = { ...EMPRESA, aclaracionCalibracion: 'é'.repeat(2000) };
+      guardado.flush(guardada);
+      await asentar(fixture);
+      await atenderRefresco(fixture, http, URL, guardada);
+    });
+
     it('con más de 2000 caracteres no llega al servidor', async () => {
       montar();
       await abrir();
