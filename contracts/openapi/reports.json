@@ -330,7 +330,7 @@
           "nombre" : {
             "type" : "string"
           },
-          "obsoleto" : {
+          "otraUnidad" : {
             "description" : "Si se copio en otra unidad que la del parametro de hoy: no entra al presupuesto y hay que elegirlo otra vez",
             "type" : "boolean"
           },

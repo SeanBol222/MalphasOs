@@ -573,7 +573,7 @@ export interface components {
             modelo?: string;
             nombre?: string;
             /** @description Si se copio en otra unidad que la del parametro de hoy: no entra al presupuesto y hay que elegirlo otra vez */
-            obsoleto?: boolean;
+            otraUnidad?: boolean;
             rango?: string;
             resolucion?: string;
             serie?: string;
