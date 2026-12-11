@@ -977,7 +977,7 @@ class ServiceReportPersistenceAdapterTest {
                             new java.math.BigDecimal("55"), new java.math.BigDecimal("56"), new java.math.BigDecimal("1013")));
             reporte.useCalibrationStandard(parametro, unidad, unaCopia(patron, false));
             reporte.recordCalibration(parametro, unidad, new java.math.BigDecimal("0.1"), List.of(
-                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(punto, patron, List.of(
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(punto, List.of(
                             new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading(
                                     2, new java.math.BigDecimal("20.2")),
                             new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading(

@@ -80,9 +80,6 @@ public record CalibrationEvaluation(
     /**
      * Un punto con lo que se leyó en él.
      *
-     * @param idPatron el patrón que el ingeniero dijo para este punto; nulo si no dijo
-     * @param idPatronUsado el patrón de cuya incertidumbre se calculó: el dicho, o el de mayor {@code U/k}; nulo
-     *     si no se calculó
      * @param resultado nulo mientras el punto no esté completo o falte la resolución o un patrón
      * @param impreso lo mismo, redondeado como se imprime
      */
@@ -93,8 +90,6 @@ public record CalibrationEvaluation(
             String posicion,
             BigDecimal emp,
             boolean empInterpolado,
-            UUID idPatron,
-            UUID idPatronUsado,
             List<PointReading> lecturas,
             boolean completo,
             PointResult resultado,

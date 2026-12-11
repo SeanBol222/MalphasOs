@@ -55,13 +55,13 @@ class ServiceReportCalibrationTest {
                 new BigDecimal(incertidumbre), new BigDecimal("2"));
     }
 
-    private static PointRecord unPunto(UUID punto, UUID patron, String... valores) {
+    private static PointRecord unPunto(UUID punto, String... valores) {
         java.util.ArrayList<PointReading> lecturas = new java.util.ArrayList<>();
         for (int i = 0; i < valores.length; i++) {
             lecturas.add(new PointReading(i + 1, new BigDecimal(valores[i])));
         }
 
-        return new PointRecord(punto, patron, lecturas);
+        return new PointRecord(punto, lecturas);
     }
 
     private static List<String> tiposDe(ServiceReport reporte) {
@@ -220,7 +220,7 @@ class ServiceReportCalibrationTest {
             ServiceReport reporte = unReporte();
 
             reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"),
-                    List.of(unPunto(PUNTO, null, "20.1", "20.2")));
+                    List.of(unPunto(PUNTO, "20.1", "20.2")));
 
             ParameterRecord parametro = reporte.getCalibracion().parametro(PARAMETRO).orElseThrow();
             assertThat(parametro.resolucion()).isEqualByComparingTo("0.1");
@@ -235,10 +235,10 @@ class ServiceReportCalibrationTest {
             ServiceReport reporte = unReporte();
             UUID otroPunto = UUID.randomUUID();
             reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"),
-                    List.of(unPunto(PUNTO, null, "20.1"), unPunto(otroPunto, null, "30.0")));
+                    List.of(unPunto(PUNTO, "20.1"), unPunto(otroPunto, "30.0")));
             reporte.pullEvents();
 
-            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"), List.of(unPunto(PUNTO, null, "20.4")));
+            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"), List.of(unPunto(PUNTO, "20.4")));
 
             ParameterRecord parametro = reporte.getCalibracion().parametro(PARAMETRO).orElseThrow();
             assertThat(parametro.puntos()).hasSize(1);
@@ -250,10 +250,10 @@ class ServiceReportCalibrationTest {
         @DisplayName("registrar exactamente lo mismo no emite evento, aunque la escala sea otra")
         void igualesNoEmiten() {
             ServiceReport reporte = unReporte();
-            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"), List.of(unPunto(PUNTO, null, "20.1")));
+            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"), List.of(unPunto(PUNTO, "20.1")));
             reporte.pullEvents();
 
-            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.10"), List.of(unPunto(PUNTO, null, "20.10")));
+            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.10"), List.of(unPunto(PUNTO, "20.10")));
 
             assertThat(reporte.pullEvents()).isEmpty();
         }
@@ -262,10 +262,10 @@ class ServiceReportCalibrationTest {
         @DisplayName("cambiar solo la resolucion es un cambio")
         void laResolucionCuenta() {
             ServiceReport reporte = unReporte();
-            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"), List.of(unPunto(PUNTO, null, "20.1")));
+            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"), List.of(unPunto(PUNTO, "20.1")));
             reporte.pullEvents();
 
-            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.01"), List.of(unPunto(PUNTO, null, "20.1")));
+            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.01"), List.of(unPunto(PUNTO, "20.1")));
 
             assertThat(tiposDe(reporte)).containsExactly(ServiceReportParameterCalibratedEvent.TYPE);
         }
@@ -287,9 +287,9 @@ class ServiceReportCalibrationTest {
             ServiceReport reporte = unReporte();
 
             assertThatIllegalArgumentException().isThrownBy(
-                    () -> reporte.recordCalibration(PARAMETRO, UNIDAD, null, List.of(unPunto(PUNTO, null, "1"))));
+                    () -> reporte.recordCalibration(PARAMETRO, UNIDAD, null, List.of(unPunto(PUNTO, "1"))));
             assertThatIllegalArgumentException().isThrownBy(() -> reporte.recordCalibration(
-                    PARAMETRO, UNIDAD, BigDecimal.ZERO, List.of(unPunto(PUNTO, null, "1"))));
+                    PARAMETRO, UNIDAD, BigDecimal.ZERO, List.of(unPunto(PUNTO, "1"))));
         }
 
         @Test
@@ -298,30 +298,9 @@ class ServiceReportCalibrationTest {
             ServiceReport reporte = unReporte();
 
             assertThatIllegalArgumentException().isThrownBy(() -> reporte.recordCalibration(PARAMETRO, UNIDAD,
-                    new BigDecimal("0.1"), List.of(unPunto(PUNTO, null, "1"), unPunto(PUNTO, null, "2"))));
-            assertThatIllegalArgumentException().isThrownBy(() -> new PointRecord(PUNTO, null,
+                    new BigDecimal("0.1"), List.of(unPunto(PUNTO, "1"), unPunto(PUNTO, "2"))));
+            assertThatIllegalArgumentException().isThrownBy(() -> new PointRecord(PUNTO,
                     List.of(new PointReading(1, BigDecimal.ONE), new PointReading(1, BigDecimal.TEN))));
-        }
-
-        @Test
-        @DisplayName("un punto no cita un patron que el parametro no tiene")
-        void patronAjeno() {
-            ServiceReport reporte = unReporte();
-
-            assertThatIllegalArgumentException().isThrownBy(() -> reporte.recordCalibration(PARAMETRO, UNIDAD,
-                    new BigDecimal("0.1"), List.of(unPunto(PUNTO, PATRON, "1"))));
-        }
-
-        @Test
-        @DisplayName("un punto puede citar un patron del parametro")
-        void patronPropio() {
-            ServiceReport reporte = unReporte();
-            reporte.useCalibrationStandard(PARAMETRO, UNIDAD, unPatron(PATRON, "0.3"));
-
-            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"), List.of(unPunto(PUNTO, PATRON, "1")));
-
-            assertThat(reporte.getCalibracion().parametro(PARAMETRO).orElseThrow().punto(PUNTO).orElseThrow()
-                    .idPatron()).isEqualTo(PATRON);
         }
 
         @Test
@@ -341,7 +320,7 @@ class ServiceReportCalibrationTest {
             reporte.deactivate();
 
             assertThatIllegalStateException().isThrownBy(() -> reporte.recordCalibration(
-                    PARAMETRO, UNIDAD, new BigDecimal("0.1"), List.of(unPunto(PUNTO, null, "1"))))
+                    PARAMETRO, UNIDAD, new BigDecimal("0.1"), List.of(unPunto(PUNTO, "1"))))
                     .withMessageContaining("retirado");
         }
     }
@@ -447,18 +426,18 @@ class ServiceReportCalibrationTest {
         }
 
         @Test
-        @DisplayName("quitar un patron los puntos que lo citaban se quedan sin patron")
-        void quitarDejaLosPuntosSinPatron() {
+        @DisplayName("quitar un patron deja las lecturas de los puntos como estaban")
+        void quitarDejaLasLecturas() {
             ServiceReport reporte = unReporte();
             reporte.useCalibrationStandard(PARAMETRO, UNIDAD, unPatron(PATRON, "0.3"));
-            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"), List.of(unPunto(PUNTO, PATRON, "1")));
+            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"), List.of(unPunto(PUNTO, "1")));
             reporte.pullEvents();
 
             reporte.removeCalibrationStandard(PARAMETRO, PATRON);
 
             ParameterRecord parametro = reporte.getCalibracion().parametro(PARAMETRO).orElseThrow();
             assertThat(parametro.patrones()).isEmpty();
-            assertThat(parametro.punto(PUNTO).orElseThrow().idPatron()).isNull();
+            assertThat(parametro.punto(PUNTO)).isPresent();
             assertThat(tiposDe(reporte)).containsExactly(ServiceReportStandardRemovedEvent.TYPE);
         }
 

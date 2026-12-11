@@ -8,8 +8,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Lo que se midió en un punto de la plantilla de calibración: sus lecturas y, si el parámetro usó varios
- * patrones, con cuál se tomaron.
+ * Lo que se midió en un punto de la plantilla de calibración: sus lecturas.
  *
  * <p>El punto se identifica por el de la plantilla. <b>No guarda su valor nominal ni su EMP</b>: se leen de
  * la plantilla en un borrador y del documento congelado en un reporte cerrado, como la tolerancia de una
@@ -17,11 +16,9 @@ import java.util.UUID;
  *
  * @param idPunto el punto de la plantilla; si la plantilla cambió y ese punto ya no existe, el reporte lo
  *     sabe y lo dice ({@code obsoleto}) en vez de calcular sobre un punto ajeno
- * @param idPatron el patrón con el que se tomó, de los copiados al parámetro; nulo si no se dijo, y
- *     entonces cuenta el de mayor incertidumbre típica
  * @param lecturas lo que marcó el equipo, numeradas desde 1 y sin huecos
  */
-public record PointRecord(UUID idPunto, UUID idPatron, List<PointReading> lecturas) {
+public record PointRecord(UUID idPunto, List<PointReading> lecturas) {
 
     public PointRecord {
         if (idPunto == null) {

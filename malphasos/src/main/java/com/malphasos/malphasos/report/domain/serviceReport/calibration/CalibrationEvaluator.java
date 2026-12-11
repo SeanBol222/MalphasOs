@@ -30,8 +30,9 @@ import java.util.UUID;
  * cerrar hasta que el ingeniero vuelva a enviar el parámetro, porque calcular sobre un punto ajeno diría algo
  * falso en un informe firmado.
  *
- * <p><b>Qué patrón decide la incertidumbre de un punto</b> (D3): el que el ingeniero dijo para ese punto o, si
- * no dijo, el de mayor incertidumbre típica {@code U/k} de los del parámetro. Nunca el más favorable.
+ * <p><b>Qué patrón decide la incertidumbre</b> (D3, decidido otra vez el 2026-12-10): el de mayor incertidumbre
+ * típica {@code U/k} de los del parámetro, para todos sus puntos; con empate, el de identificador más bajo. El
+ * ingeniero no escoge un patrón por punto, y nunca decide el más favorable.
  */
 public final class CalibrationEvaluator {
 
@@ -150,7 +151,6 @@ public final class CalibrationEvaluator {
 
         Optional<PointRecord> registrado = guardado == null ? Optional.empty() : guardado.punto(punto.id());
         List<PointReading> lecturas = registrado.map(PointRecord::lecturas).orElse(List.of());
-        UUID idPatron = registrado.map(PointRecord::idPatron).orElse(null);
 
         // Completo: las lecturas 1..n de la prueba, ni una menos. Las obsoletas no cuentan, pero se enseñan.
         boolean completo = lecturas.size() == prueba.repeticiones()
@@ -158,10 +158,8 @@ public final class CalibrationEvaluator {
                 && lecturas.stream().allMatch(l -> l.secuencia() >= 1 && l.secuencia() <= prueba.repeticiones());
 
         PointResult resultado = null;
-        UUID usado = null;
         if (completo && !obsoleto && resolucion != null && !patrones.isEmpty()) {
-            StandardEvaluation elegido = patronDelPunto(patrones, idPatron);
-            usado = elegido.copia().id();
+            StandardEvaluation elegido = patronDelParametro(patrones);
             BigDecimal referencia = CalibrationSnapshot.Test.POSICIONES.equals(prueba.forma()) ? prueba.carga() : punto.valor();
             resultado = GumCalculator.point(referencia,
                     lecturas.stream().map(PointReading::valor).toList(), punto.emp(), resolucion,
@@ -169,23 +167,15 @@ public final class CalibrationEvaluator {
         }
 
         return new PointEvaluation(punto.id(), punto.orden(), punto.valor(), punto.posicion(), punto.emp(),
-                punto.empInterpolado(), idPatron, usado, lecturas, completo, resultado,
+                punto.empInterpolado(), lecturas, completo, resultado,
                 resultado == null ? null : GumCalculator.printed(resultado));
     }
 
     /**
-     * El patrón que decide la incertidumbre del punto: el que se dijo, si es del parámetro, y si no el de mayor
-     * {@code U/k} (D3). Con empate, el primero que se eligió.
+     * El patrón que decide la incertidumbre del parámetro: el de mayor {@code U/k} (D3). Con empate, el de
+     * identificador más bajo.
      */
-    private static StandardEvaluation patronDelPunto(List<StandardEvaluation> patrones, UUID idPatron) {
-        if (idPatron != null) {
-            Optional<StandardEvaluation> dicho =
-                    patrones.stream().filter(p -> p.copia().id().equals(idPatron)).findFirst();
-            if (dicho.isPresent()) {
-                return dicho.get();
-            }
-        }
-
+    private static StandardEvaluation patronDelParametro(List<StandardEvaluation> patrones) {
         StandardEvaluation mayor = patrones.getFirst();
         for (StandardEvaluation patron : patrones) {
             int comparacion = patron.uTipica().compareTo(mayor.uTipica());

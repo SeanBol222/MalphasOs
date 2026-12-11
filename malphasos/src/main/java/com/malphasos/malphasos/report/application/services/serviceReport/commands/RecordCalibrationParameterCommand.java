@@ -13,12 +13,8 @@ import java.util.UUID;
 public record RecordCalibrationParameterCommand(
         UUID id, UUID idParametro, BigDecimal resolucion, List<Point> puntos) {
 
-    /**
-     * Las lecturas de un punto de la plantilla.
-     *
-     * @param idPatron con qué patrón del parámetro se tomaron; nulo si no se dice
-     */
-    public record Point(UUID idPunto, UUID idPatron, List<Reading> lecturas) {
+    /** Las lecturas de un punto de la plantilla. */
+    public record Point(UUID idPunto, List<Reading> lecturas) {
     }
 
     public record Reading(int secuencia, BigDecimal valor) {

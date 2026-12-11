@@ -843,8 +843,7 @@ public class ServiceReport extends AggregateRoot {
      * parámetro no se tocan. Dejar lo mismo no emite evento; sin lecturas no se registra nada.
      *
      * <p>Que el parámetro, sus puntos y el número de lecturas sean los de la plantilla lo comprueba el
-     * servicio, que es quien la tiene delante. Aquí se defiende lo que se decide con lo que el reporte tiene:
-     * un punto no cita un patrón que el parámetro no tiene.
+     * servicio, que es quien la tiene delante.
      */
     public void recordCalibration(UUID idParametro, UUID idUnidad, BigDecimal resolucion, Collection<PointRecord> puntos) {
         exigirModificable("registrar las lecturas de calibracion");
@@ -855,15 +854,8 @@ public class ServiceReport extends AggregateRoot {
         ParameterRecord anterior = actual.parametro(idParametro)
                 .orElse(new ParameterRecord(idParametro, idUnidad, null, List.of(), List.of()));
 
-        List<PointRecord> nuevos = List.copyOf(puntos);
-        for (PointRecord punto : nuevos) {
-            if (punto.idPatron() != null && anterior.patron(punto.idPatron()).isEmpty()) {
-                throw new IllegalArgumentException("El punto " + punto.idPunto() + " cita el patron " + punto.idPatron()
-                        + ", que no es de este parametro");
-            }
-        }
-
-        ParameterRecord nuevo = new ParameterRecord(idParametro, idUnidad, resolucion, anterior.patrones(), nuevos);
+        ParameterRecord nuevo = new ParameterRecord(idParametro, idUnidad, resolucion, anterior.patrones(),
+                List.copyOf(puntos));
         if (nuevo.diceLoMismoQue(anterior)) {
             return;
         }

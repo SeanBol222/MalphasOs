@@ -48,32 +48,32 @@ class CalibrationEvaluatorTest {
         return patron(id, incertidumbre, "2", LocalDate.of(2027, 1, 1));
     }
 
-    private PointRecord lecturasDe(CalibrationShape forma, int posicion, UUID patron, String... valores) {
+    private PointRecord lecturasDe(CalibrationShape forma, int posicion, String... valores) {
         List<PointReading> lecturas = new ArrayList<>();
         for (int i = 0; i < valores.length; i++) {
             lecturas.add(new PointReading(i + 1, d(valores[i])));
         }
 
-        return new PointRecord(UnaPlantilla.punto(plantilla, 0, forma, posicion).id(), patron, lecturas);
+        return new PointRecord(UnaPlantilla.punto(plantilla, 0, forma, posicion).id(), lecturas);
     }
 
     /** Todos los puntos de la plantilla con lecturas, y un patron. */
-    private List<PointRecord> todosLosPuntos(UUID patron) {
+    private List<PointRecord> todosLosPuntos() {
         return List.of(
-                lecturasDe(CalibrationShape.EXACTITUD, 0, patron, "20.1"),
-                lecturasDe(CalibrationShape.EXACTITUD, 1, patron, "37.2"),
-                lecturasDe(CalibrationShape.POSICIONES, 0, patron, "100.1"),
-                lecturasDe(CalibrationShape.POSICIONES, 1, patron, "100.0"),
-                lecturasDe(CalibrationShape.REPETIBILIDAD, 0, patron, "37.0", "37.1", "37.2"));
+                lecturasDe(CalibrationShape.EXACTITUD, 0, "20.1"),
+                lecturasDe(CalibrationShape.EXACTITUD, 1, "37.2"),
+                lecturasDe(CalibrationShape.POSICIONES, 0, "100.1"),
+                lecturasDe(CalibrationShape.POSICIONES, 1, "100.0"),
+                lecturasDe(CalibrationShape.REPETIBILIDAD, 0, "37.0", "37.1", "37.2"));
     }
 
     private CalibrationRecord registro(AmbientConditions condiciones, ParameterRecord... parametros) {
         return new CalibrationRecord(condiciones, List.of(parametros));
     }
 
-    private ParameterRecord parametroCompleto(UUID idPatron, CalibrationStandardCopy... patrones) {
+    private ParameterRecord parametroCompleto(CalibrationStandardCopy... patrones) {
         return new ParameterRecord(parametro, UnaPlantilla.UNIDAD, d("0.1"), List.of(patrones),
-                todosLosPuntos(idPatron));
+                todosLosPuntos());
     }
 
     private CalibrationEvaluation evaluar(CalibrationRecord registro) {
@@ -122,7 +122,7 @@ class CalibrationEvaluatorTest {
         @Test
         @DisplayName("no le falta nada, y cada punto trae su resultado")
         void completo() {
-            CalibrationEvaluation evaluacion = evaluar(registro(CONDICIONES, parametroCompleto(idPatron, patron(idPatron, "0.3"))));
+            CalibrationEvaluation evaluacion = evaluar(registro(CONDICIONES, parametroCompleto(patron(idPatron, "0.3"))));
 
             assertThat(evaluacion.faltantes()).isEmpty();
             assertThat(evaluacion.completo()).isTrue();
@@ -137,7 +137,7 @@ class CalibrationEvaluatorTest {
         @DisplayName("la exactitud calcula el error contra el valor del punto")
         void exactitud() {
             PointEvaluation punto = punto(
-                    evaluar(registro(CONDICIONES, parametroCompleto(idPatron, patron(idPatron, "0.3")))),
+                    evaluar(registro(CONDICIONES, parametroCompleto(patron(idPatron, "0.3")))),
                     CalibrationShape.EXACTITUD, 1);
 
             assertThat(punto.resultado().media()).isEqualByComparingTo("37.2");
@@ -150,7 +150,7 @@ class CalibrationEvaluatorTest {
         @DisplayName("las posiciones calculan el error contra la carga, no contra un valor del punto")
         void posiciones() {
             PointEvaluation centro = punto(
-                    evaluar(registro(CONDICIONES, parametroCompleto(idPatron, patron(idPatron, "0.3")))),
+                    evaluar(registro(CONDICIONES, parametroCompleto(patron(idPatron, "0.3")))),
                     CalibrationShape.POSICIONES, 0);
 
             assertThat(centro.valor()).isNull();
@@ -164,7 +164,7 @@ class CalibrationEvaluatorTest {
         @DisplayName("la repetibilidad trae s y la componente s/raiz(n)")
         void repetibilidad() {
             PointEvaluation punto = punto(
-                    evaluar(registro(CONDICIONES, parametroCompleto(idPatron, patron(idPatron, "0.3")))),
+                    evaluar(registro(CONDICIONES, parametroCompleto(patron(idPatron, "0.3")))),
                     CalibrationShape.REPETIBILIDAD, 0);
 
             assertThat(punto.resultado().lecturas()).isEqualTo(3);
@@ -176,8 +176,8 @@ class CalibrationEvaluatorTest {
         @Test
         @DisplayName("un punto fuera del EMP lo dice, y con eso el equipo no puede quedar operativo")
         void noConforme() {
-            List<PointRecord> puntos = new ArrayList<>(todosLosPuntos(idPatron));
-            puntos.set(0, lecturasDe(CalibrationShape.EXACTITUD, 0, idPatron, "20.6"));
+            List<PointRecord> puntos = new ArrayList<>(todosLosPuntos());
+            puntos.set(0, lecturasDe(CalibrationShape.EXACTITUD, 0, "20.6"));
             ParameterRecord parametroRecord = new ParameterRecord(parametro, UnaPlantilla.UNIDAD, d("0.1"),
                     List.of(patron(idPatron, "0.3")), puntos);
 
@@ -191,14 +191,14 @@ class CalibrationEvaluatorTest {
         @DisplayName("la presion es opcional: con las otras cuatro condiciones no falta nada")
         void presionOpcional() {
             assertThat(CONDICIONES.presion()).isNull();
-            assertThat(evaluar(registro(CONDICIONES, parametroCompleto(idPatron, patron(idPatron, "0.3")))).completo()).isTrue();
+            assertThat(evaluar(registro(CONDICIONES, parametroCompleto(patron(idPatron, "0.3")))).completo()).isTrue();
         }
 
         @Test
         @DisplayName("sin las condiciones, aunque todo lo demas este, no esta completo")
         void sinCondiciones() {
             CalibrationEvaluation evaluacion = evaluar(
-                    registro(AmbientConditions.empty(), parametroCompleto(idPatron, patron(idPatron, "0.3"))));
+                    registro(AmbientConditions.empty(), parametroCompleto(patron(idPatron, "0.3"))));
 
             assertThat(evaluacion.completo()).isFalse();
             assertThat(evaluacion.faltantes()).hasSize(4).allMatch(f -> f.startsWith("Condiciones ambientales"));
@@ -210,7 +210,7 @@ class CalibrationEvaluatorTest {
             UUID vencido = UUID.randomUUID();
             CalibrationEvaluation evaluacion = evaluar(registro(CONDICIONES, new ParameterRecord(parametro,
                     UnaPlantilla.UNIDAD, d("0.1"),
-                    List.of(patron(idPatron, "0.3"), patron(vencido, "0.1", "2", HOY.minusDays(1))), todosLosPuntos(null))));
+                    List.of(patron(idPatron, "0.3"), patron(vencido, "0.1", "2", HOY.minusDays(1))), todosLosPuntos())));
 
             assertThat(evaluacion.parametros().getFirst().patrones())
                     .extracting(p -> p.copia().id(), p -> p.vigente())
@@ -226,53 +226,49 @@ class CalibrationEvaluatorTest {
         private final UUID chico = UUID.fromString("00000000-0000-0000-0000-000000000001");
         private final UUID grande = UUID.fromString("00000000-0000-0000-0000-000000000002");
 
-        private ParameterRecord con(UUID patronDelPunto, CalibrationStandardCopy... patrones) {
+        private ParameterRecord con(CalibrationStandardCopy... patrones) {
             return new ParameterRecord(parametro, UnaPlantilla.UNIDAD, d("0.1"), List.of(patrones),
-                    todosLosPuntos(patronDelPunto));
+                    todosLosPuntos());
         }
 
         @Test
-        @DisplayName("sin decir cual, manda el de mayor U/k: nunca el mas favorable")
+        @DisplayName("manda el de mayor U/k en todos los puntos, nunca el mas favorable")
         void mandaElMayor() {
             CalibrationEvaluation evaluacion = evaluar(registro(CONDICIONES,
-                    con(null, patron(chico, "0.1"), patron(grande, "0.8"))));
+                    con(patron(chico, "0.1"), patron(grande, "0.8"))));
 
-            PointEvaluation punto = punto(evaluacion, CalibrationShape.EXACTITUD, 0);
-            assertThat(punto.idPatronUsado()).isEqualTo(grande);
-            assertThat(punto.resultado().uPatron()).isEqualByComparingTo("0.4");
+            evaluacion.parametros().getFirst().pruebas().forEach(prueba -> prueba.puntos().forEach(punto ->
+                    assertThat(punto.resultado().uPatron()).isEqualByComparingTo("0.4")));
         }
 
         @Test
         @DisplayName("el mismo resultado sin importar en que orden se eligieron los patrones")
         void sinImportarElOrden() {
             CalibrationEvaluation uno = evaluar(registro(CONDICIONES,
-                    con(null, patron(chico, "0.5"), patron(grande, "0.5"))));
+                    con(patron(chico, "0.5"), patron(grande, "0.5"))));
             CalibrationEvaluation otro = evaluar(registro(CONDICIONES,
-                    con(null, patron(grande, "0.5"), patron(chico, "0.5"))));
+                    con(patron(grande, "0.5"), patron(chico, "0.5"))));
 
-            // Con empate manda el identificador mas bajo, que es lo que el guardado conserva.
-            assertThat(punto(uno, CalibrationShape.EXACTITUD, 0).idPatronUsado()).isEqualTo(chico);
-            assertThat(punto(otro, CalibrationShape.EXACTITUD, 0).idPatronUsado()).isEqualTo(chico);
+            assertThat(punto(uno, CalibrationShape.EXACTITUD, 0).resultado())
+                    .isEqualTo(punto(otro, CalibrationShape.EXACTITUD, 0).resultado());
         }
 
         @Test
-        @DisplayName("si el punto dice con cual se tomo, cuenta ese, aunque haya uno mayor")
-        void elDelPunto() {
-            CalibrationEvaluation evaluacion = evaluar(registro(CONDICIONES,
-                    con(chico, patron(chico, "0.1"), patron(grande, "0.8"))));
-
-            PointEvaluation punto = punto(evaluacion, CalibrationShape.EXACTITUD, 0);
-            assertThat(punto.idPatronUsado()).isEqualTo(chico);
-            assertThat(punto.resultado().uPatron()).isEqualByComparingTo("0.05");
+        @DisplayName("el patron no se elige por punto: ni lo registrado ni lo calculado de un punto lo nombran")
+        void noSeEligePorPunto() {
+            assertThat(java.util.Arrays.stream(PointRecord.class.getRecordComponents()).map(c -> c.getName()))
+                    .containsExactly("idPunto", "lecturas");
+            assertThat(java.util.Arrays.stream(PointEvaluation.class.getRecordComponents()).map(c -> c.getName()))
+                    .noneMatch(nombre -> nombre.toLowerCase().contains("patron"));
         }
 
         @Test
         @DisplayName("la U del punto crece con el patron de mayor incertidumbre")
         void laUCrece() {
-            PointEvaluation conChico = punto(evaluar(registro(CONDICIONES, con(chico, patron(chico, "0.1")))),
+            PointEvaluation conChico = punto(evaluar(registro(CONDICIONES, con(patron(chico, "0.1")))),
                     CalibrationShape.EXACTITUD, 0);
             PointEvaluation conGrande = punto(evaluar(registro(CONDICIONES,
-                    con(null, patron(chico, "0.1"), patron(grande, "0.8")))), CalibrationShape.EXACTITUD, 0);
+                    con(patron(chico, "0.1"), patron(grande, "0.8")))), CalibrationShape.EXACTITUD, 0);
 
             assertThat(conGrande.resultado().uExpandida()).isGreaterThan(conChico.resultado().uExpandida());
         }
@@ -287,8 +283,8 @@ class CalibrationEvaluatorTest {
         @Test
         @DisplayName("una lectura menos de las que declara la repetibilidad deja el punto incompleto y sin resultado")
         void lecturaMenos() {
-            List<PointRecord> puntos = new ArrayList<>(todosLosPuntos(idPatron));
-            puntos.set(4, lecturasDe(CalibrationShape.REPETIBILIDAD, 0, idPatron, "37.0", "37.1"));
+            List<PointRecord> puntos = new ArrayList<>(todosLosPuntos());
+            puntos.set(4, lecturasDe(CalibrationShape.REPETIBILIDAD, 0, "37.0", "37.1"));
 
             CalibrationEvaluation evaluacion = evaluar(registro(CONDICIONES, new ParameterRecord(parametro,
                     UnaPlantilla.UNIDAD, d("0.1"), List.of(patron(idPatron, "0.3")), puntos)));
@@ -305,7 +301,7 @@ class CalibrationEvaluatorTest {
         @DisplayName("sin patron no hay incertidumbre: los puntos se enseñan completos pero sin resultado")
         void sinPatron() {
             CalibrationEvaluation evaluacion = evaluar(registro(CONDICIONES,
-                    new ParameterRecord(parametro, UnaPlantilla.UNIDAD, d("0.1"), List.of(), todosLosPuntos(null))));
+                    new ParameterRecord(parametro, UnaPlantilla.UNIDAD, d("0.1"), List.of(), todosLosPuntos())));
 
             assertThat(evaluacion.puntosCompletos()).isEqualTo(5);
             assertThat(punto(evaluacion, CalibrationShape.EXACTITUD, 0).resultado()).isNull();
@@ -337,8 +333,8 @@ class CalibrationEvaluatorTest {
         @Test
         @DisplayName("un punto que la plantilla ya no tiene vuelve obsoleto al parametro y se deja de calcular")
         void puntoDesaparecido() {
-            List<PointRecord> puntos = new ArrayList<>(todosLosPuntos(idPatron));
-            puntos.set(0, new PointRecord(UUID.randomUUID(), idPatron, List.of(new PointReading(1, d("20.1")))));
+            List<PointRecord> puntos = new ArrayList<>(todosLosPuntos());
+            puntos.set(0, new PointRecord(UUID.randomUUID(), List.of(new PointReading(1, d("20.1")))));
 
             CalibrationEvaluation evaluacion = conLecturas(UnaPlantilla.UNIDAD, puntos);
 
@@ -355,7 +351,7 @@ class CalibrationEvaluatorTest {
         @Test
         @DisplayName("una unidad distinta a la de la plantilla de hoy tambien lo vuelve obsoleto")
         void otraUnidad() {
-            CalibrationEvaluation evaluacion = conLecturas(UUID.randomUUID(), todosLosPuntos(idPatron));
+            CalibrationEvaluation evaluacion = conLecturas(UUID.randomUUID(), todosLosPuntos());
 
             assertThat(evaluacion.obsoletos()).isEqualTo(1);
             assertThat(evaluacion.completo()).isFalse();
@@ -364,8 +360,8 @@ class CalibrationEvaluatorTest {
         @Test
         @DisplayName("una lectura mas alla de las que la prueba declara ahora tambien")
         void lecturaDeMas() {
-            List<PointRecord> puntos = new ArrayList<>(todosLosPuntos(idPatron));
-            puntos.set(0, lecturasDe(CalibrationShape.EXACTITUD, 0, idPatron, "20.1", "20.2"));
+            List<PointRecord> puntos = new ArrayList<>(todosLosPuntos());
+            puntos.set(0, lecturasDe(CalibrationShape.EXACTITUD, 0, "20.1", "20.2"));
 
             assertThat(conLecturas(UnaPlantilla.UNIDAD, puntos).obsoletos()).isEqualTo(1);
         }
@@ -377,7 +373,7 @@ class CalibrationEvaluatorTest {
                     List.of(patron(idPatron, "0.3")), List.of());
 
             CalibrationEvaluation evaluacion =
-                    evaluar(registro(CONDICIONES, parametroCompleto(idPatron, patron(idPatron, "0.3")), ajeno));
+                    evaluar(registro(CONDICIONES, parametroCompleto(patron(idPatron, "0.3")), ajeno));
 
             assertThat(evaluacion.huerfanos()).isEqualTo(1);
             assertThat(evaluacion.obsoletos()).isZero();
@@ -387,7 +383,7 @@ class CalibrationEvaluatorTest {
         @Test
         @DisplayName("volver a enviar el parametro lo deja al dia: el reenvio sustituye la tabla entera")
         void reenviar() {
-            assertThat(conLecturas(UnaPlantilla.UNIDAD, todosLosPuntos(idPatron)).obsoletos()).isZero();
+            assertThat(conLecturas(UnaPlantilla.UNIDAD, todosLosPuntos()).obsoletos()).isZero();
         }
     }
 

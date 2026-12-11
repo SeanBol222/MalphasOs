@@ -85,7 +85,7 @@ class CalibrationReportRestAdapterTest {
                 new AmbientConditions(new BigDecimal("20"), new BigDecimal("21"), new BigDecimal("55"),
                         new BigDecimal("56"), new BigDecimal("1013")),
                 List.of(new ParameterRecord(parametro, UnaPlantilla.UNIDAD, new BigDecimal("0.1"), List.of(copia),
-                        List.of(new PointRecord(punto, null, List.of(new PointReading(1, new BigDecimal("100.4"))))))));
+                        List.of(new PointRecord(punto, List.of(new PointReading(1, new BigDecimal("100.4"))))))));
 
         return new CalibrationView(REPORTE, ReportState.BORRADOR, false, foto.metodo(), foto.reglaDecision(),
                 foto.calculo(), CalibrationEvaluator.evaluate(foto, registro,
@@ -239,9 +239,9 @@ class CalibrationReportRestAdapterTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
                                     {"resolucion": 0.1, "puntos": [
-                                      {"idPunto": "%s", "idPatron": "%s",
+                                      {"idPunto": "%s",
                                        "lecturas": [{"secuencia": 1, "valor": 100.4}, {"secuencia": 2, "valor": 100.5}]}]}
-                                    """.formatted(PUNTO, PATRON)))
+                                    """.formatted(PUNTO)))
                     .andExpect(status().isOk());
 
             ArgumentCaptor<RecordCalibrationParameterCommand> comando =
@@ -252,7 +252,6 @@ class CalibrationReportRestAdapterTest {
             assertThat(comando.getValue().resolucion()).isEqualByComparingTo("0.1");
             assertThat(comando.getValue().puntos()).hasSize(1);
             assertThat(comando.getValue().puntos().getFirst().idPunto()).isEqualTo(PUNTO);
-            assertThat(comando.getValue().puntos().getFirst().idPatron()).isEqualTo(PATRON);
             assertThat(comando.getValue().puntos().getFirst().lecturas()).hasSize(2);
         }
 

@@ -268,7 +268,7 @@ class CalibrationReportServiceTest {
                 lecturas.add(new RecordCalibrationParameterCommand.Reading(i + 1, new BigDecimal(valores[i])));
             }
 
-            return new RecordCalibrationParameterCommand.Point(idPunto, null, lecturas);
+            return new RecordCalibrationParameterCommand.Point(idPunto, lecturas);
         }
 
         private UUID puntoExactitud(int posicion) {
@@ -348,7 +348,7 @@ class CalibrationReportServiceTest {
         void sinLecturas() {
             assertThatIllegalArgumentException().isThrownBy(() -> service.recordParameter(
                     new RecordCalibrationParameterCommand(reporte.getId(), parametro(), new BigDecimal("0.1"),
-                            List.of(new RecordCalibrationParameterCommand.Point(puntoExactitud(0), null, List.of())))));
+                            List.of(new RecordCalibrationParameterCommand.Point(puntoExactitud(0), List.of())))));
             assertThatIllegalArgumentException().isThrownBy(() -> service.recordParameter(
                     new RecordCalibrationParameterCommand(reporte.getId(), parametro(), new BigDecimal("0.1"), List.of())));
         }
@@ -674,7 +674,7 @@ class CalibrationReportServiceTest {
             ServiceReport reporte = borrador();
             UUID punto = UnaPlantilla.punto(plantilla, 0, CalibrationShape.EXACTITUD, 0).id();
             reporte.recordCalibration(parametro, UnaPlantilla.UNIDAD, new BigDecimal("0.7"), List.of(
-                    new PointRecord(punto, null, List.of(new PointReading(1, new BigDecimal("20"))))));
+                    new PointRecord(punto, List.of(new PointReading(1, new BigDecimal("20"))))));
             when(serviceReportPersistencePort.findByEquipment(EQUIPO)).thenReturn(List.of(reporte));
 
             CalibrationView vista = service.view(reporte.getId(), ReadScope.unrestricted());

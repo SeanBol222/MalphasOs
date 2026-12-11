@@ -97,7 +97,7 @@ public class CalibrationReportRestAdapter {
         calibrationReportServicePort.recordParameter(new RecordCalibrationParameterCommand(
                 id, idParametro, request.resolucion(),
                 request.puntos().stream()
-                        .map(punto -> new RecordCalibrationParameterCommand.Point(punto.idPunto(), punto.idPatron(),
+                        .map(punto -> new RecordCalibrationParameterCommand.Point(punto.idPunto(),
                                 punto.lecturas().stream()
                                         .map(l -> new RecordCalibrationParameterCommand.Reading(l.secuencia(), l.valor()))
                                         .toList()))

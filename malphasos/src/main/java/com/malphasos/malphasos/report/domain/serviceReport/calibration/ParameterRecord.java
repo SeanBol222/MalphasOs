@@ -1,10 +1,8 @@
 package com.malphasos.malphasos.report.domain.serviceReport.calibration;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -77,18 +75,9 @@ public record ParameterRecord(
         return puntos.stream().filter(punto -> punto.idPunto().equals(idPunto)).findFirst();
     }
 
-    /** Con otros patrones; un punto que citaba uno que ya no está queda sin patrón. */
+    /** Con otros patrones: las lecturas no dicen con cuál se tomaron, y las de todos los puntos se quedan. */
     public ParameterRecord conPatrones(List<CalibrationStandardCopy> nuevos) {
-        Set<UUID> ids = new HashSet<>();
-        nuevos.forEach(patron -> ids.add(patron.id()));
-        List<PointRecord> puntosAjustados = new ArrayList<>();
-        for (PointRecord punto : puntos) {
-            puntosAjustados.add(punto.idPatron() != null && !ids.contains(punto.idPatron())
-                    ? new PointRecord(punto.idPunto(), null, punto.lecturas())
-                    : punto);
-        }
-
-        return new ParameterRecord(idParametro, idUnidad, resolucion, nuevos, puntosAjustados);
+        return new ParameterRecord(idParametro, idUnidad, resolucion, nuevos, puntos);
     }
 
     public ParameterRecord conLecturas(BigDecimal nuevaResolucion, List<PointRecord> nuevosPuntos) {
@@ -109,7 +98,7 @@ public record ParameterRecord(
                 .orElse(false));
 
         return mismosPatrones && puntos.stream().allMatch(punto -> otro.punto(punto.idPunto())
-                .map(p -> Objects.equals(p.idPatron(), punto.idPatron()) && p.lecturas().equals(punto.lecturas()))
+                .map(p -> p.lecturas().equals(punto.lecturas()))
                 .orElse(false));
     }
 }

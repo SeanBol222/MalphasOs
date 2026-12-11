@@ -147,8 +147,8 @@ public record ReportContentJson(
             BigDecimal factorCobertura) {
     }
 
-    /** Un punto de la plantilla con lo que se leyó y, si se dijo, con qué patrón. */
-    public record PuntoCalibracion(UUID id, UUID patron, List<LecturaCalibracion> lecturas) {
+    /** Un punto de la plantilla con lo que se leyó. */
+    public record PuntoCalibracion(UUID id, List<LecturaCalibracion> lecturas) {
 
         public PuntoCalibracion {
             lecturas = lecturas == null ? List.of() : List.copyOf(lecturas);

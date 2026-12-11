@@ -35,10 +35,6 @@ public record RecordCalibrationParameterRequest(
             @Schema(description = "Un punto de este parametro en la plantilla del tipo")
             UUID idPunto,
 
-            @Schema(description = "Con cual de los patrones del parametro se tomaron. Nulo: cuenta el de mayor"
-                    + " incertidumbre tipica")
-            UUID idPatron,
-
             @NotEmpty(message = "Un punto sin lecturas no se registra")
             @Size(max = 100, message = "No se admiten mas de 100 lecturas por punto")
             @Valid

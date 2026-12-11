@@ -115,9 +115,6 @@ public record CalibrationResponse(
             @Schema(description = "El nombre de la posicion; nulo en un punto con valor") String posicion,
             @Schema(description = "El error maximo permitido, absoluto y en la unidad del parametro") BigDecimal emp,
             @Schema(description = "Si el EMP se calculo por interpolacion: se imprime con †") boolean empInterpolado,
-            @Schema(description = "El patron que se dijo para este punto; nulo si no se dijo") UUID idPatron,
-            @Schema(description = "El patron de cuya incertidumbre se calculo: el dicho, o el de mayor U/k")
-            UUID idPatronUsado,
             List<Reading> lecturas,
             @Schema(description = "Si tiene todas las lecturas que su prueba declara") boolean completo,
             @Schema(description = "Nulo mientras el punto no este completo o falte la resolucion o un patron")
@@ -186,8 +183,7 @@ public record CalibrationResponse(
     }
 
     private static Point punto(CalibrationEvaluation.PointEvaluation p) {
-        return new Point(p.id(), p.orden(), p.valor(), p.posicion(), p.emp(), p.empInterpolado(), p.idPatron(),
-                p.idPatronUsado(),
+        return new Point(p.id(), p.orden(), p.valor(), p.posicion(), p.emp(), p.empInterpolado(),
                 p.lecturas().stream().map(l -> new Reading(l.secuencia(), l.valor())).toList(), p.completo(),
                 p.resultado() == null ? null : resultado(p.resultado(), p.impreso()));
     }
