@@ -28,6 +28,7 @@ import {
   NuevoFabricante,
   NuevoModelo,
   NuevoNombre,
+  NuevasIncertidumbres,
   NuevoPatron,
   NuevoProtocolo,
   Patron,
@@ -417,6 +418,20 @@ export class CatalogoApi {
 
   retirarPatron() {
     return this.retirar('reference-standards');
+  }
+
+  /**
+   * Las incertidumbres que declara el certificado de un patrón (V70): la lista entera, una por unidad.
+   * Vacía, las quita todas. Cambiar el número del certificado, con `editarPatron`, las borra.
+   */
+  declararIncertidumbres() {
+    return injectMutation(() => ({
+      mutationFn: ({ id, cuerpo }: { id: string; cuerpo: NuevasIncertidumbres }) =>
+        firstValueFrom(
+          this.http.patch<Patron>(`${this.api}/reference-standards/${id}/uncertainties`, cuerpo),
+        ),
+      onSuccess: () => this.invalidar(),
+    }));
   }
 
   /** Los protocolos de un tipo, en orden de prioridad. Vacio sin identificador: el alta aun no lo tiene. */
