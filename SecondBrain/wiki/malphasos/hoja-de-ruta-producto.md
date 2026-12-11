@@ -745,10 +745,24 @@ porqué de cada regla, en [[decisiones-tecnicas-malphasos]].
 | Lote | Qué | Estado |
 |---|---|---|
 | 1 | **La plantilla y la incertidumbre de los patrones** (`V70`): agregados `CalibrationTemplate` y `CalibrationParameterStandards`, la U dentro de `ReferenceStandard`, persistencia y API | **Hecho el 2026-12-10**, mergeado (27 commits) |
-| 2 | Las lecturas en el JSON del contenido del reporte y el cálculo de la incertidumbre con la GUM | Pendiente |
+| 2 | Las lecturas en el JSON del contenido del reporte y el cálculo de la incertidumbre con la GUM (`t_contenido` v2, `t_documento` v3, `GumCalculator`, `CalibrationEligibility`, cinco operaciones REST; **sin migración**) | **Hecho el 2026-12-10**, mergeado por `2869ee15` (33 commits). *(Decía «Pendiente» hasta ese día.)* |
 | 3 | Las pantallas: el editor de la plantilla en el catálogo y la captura de lecturas | Pendiente; hay maquetas |
 | 4 | El PDF del informe de calibración | Pendiente |
 | 5 | Sembrar la plantilla de cada tipo | Pendiente |
+
+**Lo que sigue, en este orden, tras el lote 2 (2026-12-10):**
+
+1. **`V71`: puntos libres, sin valor nominal.** Hoy el error es `lectura − valor nominal de la plantilla`: vale
+   cuando el patrón genera el valor (una masa de 100 g) y **es falso en una calibración por comparación**
+   —termohigrómetro, pipeta contra balanza—, donde cada punto necesita la lectura del patrón tomada en el momento y
+   `E = lectura del equipo − lectura del patrón`. **Es más grande de lo planeado**: toca la plantilla y el contenido
+   del reporte, y es previo a la pantalla de captura, que sería la que lo pidiera. Va con su diseño en el artifact
+   del esquema, como toda migración.
+2. **La pantalla de captura de lecturas** y el editor de la plantilla (lote 3), con maqueta aprobada antes.
+3. **El PDF del informe de calibración** (lote 4).
+
+**No hay tag ni despliegue a producción hasta que exista el PDF** (decidido por el usuario el 2026-12-10): una
+calibración cerrada antes guardaría un PDF sin sus datos. El lote 2 está en `main` pero **no es publicable**.
 
 ## El orden propuesto
 

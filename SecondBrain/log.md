@@ -3618,3 +3618,15 @@ patrón. Una solución para todos los tipos; conformidad por aceptación simple 
 cinco, hecho con los subagentes del proyecto. Recontadas las cifras del esquema sobre `V70`: 41 tablas, 57
 foráneas, 13 únicos parciales; `verificar-esquema.py` en 0. Tocadas [[esquema-bd-malphasos]],
 [[decisiones-tecnicas-malphasos]], [[hoja-de-ruta-producto]] y [[dominio-equipo-mantenimiento]].
+
+## [2026-12-10] ingest | Las lecturas y el cálculo de la calibración, dentro del reporte (lote 2, sin migración)
+
+`t_contenido` v2 con un bloque `calibracion` y `t_documento` v3 con la plantilla congelada; nada calculado se
+guarda, `GumCalculator` recalcula. `CalibrationEligibility`: un borrador de una orden de calibración con plantilla
+declarada es calibración desde que nace. El patrón copia su U y su k al elegirlo —excepción a `V51`—. Reloj de la
+empresa en `America/Bogota` para el cierre, la firma de quien recibe y la aprobación. `SaneDecimal` cierra un
+hueco de denegación de servicio que ya estaba en las lecturas de verificación. Sin tag ni despliegue hasta el PDF.
+Sigue `V71` (puntos sin nominal), más grande de lo previsto. Mergeado por `2869ee15`; 2528 `<testcase` medidos por
+el orquestador sobre `cde7755c`, no recontados en esta pasada. Corregido el índice, que seguía en 32 tablas sobre
+`V59`. Deuda recontada con su receta: 105 filas, 56 tachadas, 49 abiertas. Tocadas [[decisiones-tecnicas-malphasos]],
+[[dominio-reporte-servicio]], [[esquema-bd-malphasos]], [[hoja-de-ruta-producto]] y [[deuda-tecnica-y-riesgos]].
