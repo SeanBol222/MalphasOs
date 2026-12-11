@@ -381,14 +381,20 @@ describe('Ficha de un reporte de calibración', () => {
 
     it('el botón no suelta el foco mientras va, y lo que se dice en cada intento se anuncia', async () => {
       const estadoDelReintento = () =>
-        alerta()?.querySelector('[role="status"][data-estado-del-reintento]')?.textContent?.trim();
+        raiz()
+          .querySelector(
+            '[data-condiciones] [role="alert"] + [role="status"][data-estado-del-reintento]',
+          )
+          ?.textContent?.trim();
       await abrir();
       await cambiarHumedadFinal();
       http
         .expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) })
         .error(new ProgressEvent('error'));
       await atenderTodo();
+      // Al lado del aviso y no dentro: un estado dentro de un aviso atómico se releería con él.
       expect(estadoDelReintento()).toBe('');
+      expect(alerta()?.querySelector('[role="status"]')).toBeNull();
 
       const boton = volverAGuardar()!;
       boton.focus();

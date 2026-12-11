@@ -68,15 +68,16 @@
       >
         Volver a guardar
       </button>
-      <p
-        class="text-sm font-semibold"
-        [class.mt-1]="estado.estadoDelReintento()"
-        role="status"
-        data-estado-del-reintento
-      >
-        {{ estado.estadoDelReintento() }}
-      </p>
     </div>
+    <!-- Al lado del aviso y no dentro: un estado dentro de un aviso atómico hacía releerlo entero. -->
+    <p
+      class="mx-3 text-sm font-semibold"
+      [class.mb-2]="estado.estadoDelReintento()"
+      role="status"
+      data-estado-del-reintento
+    >
+      {{ estado.estadoDelReintento() }}
+    </p>
   } @else if (registro.isError()) {
     <div class="mx-3 mb-2 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">
       <p class="font-semibold">{{ mensajeDeError() }}</p>

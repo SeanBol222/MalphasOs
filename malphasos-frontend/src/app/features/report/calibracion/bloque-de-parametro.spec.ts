@@ -1118,7 +1118,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       const titulo = () => raiz().querySelector<HTMLElement>(`#parametro-${ID_HUMEDAD_CAL}`);
       const estadoDelReintento = () =>
         raiz()
-          .querySelector('[role="alert"] [role="status"][data-estado-del-reintento]')
+          .querySelector('[role="alert"] + [role="status"][data-estado-del-reintento]')
           ?.textContent?.trim();
 
       /** Un primer guardado que no llega, y el botón pulsado desde el teclado: con el foco en él. */
@@ -1127,7 +1127,10 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
         await escribir(casilla('Lectura del equipo en el punto X1 de Humedad relativa'), '31');
         http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).error(new ProgressEvent('error'));
         await asentar(fixture);
+        // La línea de estado está a la vista antes de decir nada, al lado del aviso y no dentro: un estado
+        // dentro de un aviso atómico hace que NVDA o JAWS lo relean entero.
         expect(estadoDelReintento()).toBe('');
+        expect(raiz().querySelector('[role="alert"] [role="status"]')).toBeNull();
         const boton = volverAGuardar()!;
         boton.focus();
         boton.click();
