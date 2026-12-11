@@ -67,7 +67,7 @@ public final class UnInforme {
     public java.util.Map<UUID, UsedReferenceStandard> fichas = new java.util.LinkedHashMap<>(java.util.Map.of(PATRON.id(), PATRON));
     public ReportDocument.Empresa empresa = new ReportDocument.Empresa("Servicios de Ejemplo S.A.S.", "900.000.000-0",
             "Carrera 1 N.º 2-3", "Ciudad de Ejemplo", "300 000 0000", GARANTIA,
-            "Mantenimiento realizado bajo el protocolo de la empresa.", "FT-002 · Versión 1", null);
+            "Mantenimiento realizado bajo el protocolo de la empresa.", "FT-002 · Versión 1", null, null);
     public List<String> responsables = List.of("Carla Ruiz");
     /** Los correos del cliente tal como los congeló el documento: antes de V72 podían ser más de dos. */
     public List<String> correos = List.of("compras@hospital.co");

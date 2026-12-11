@@ -1384,8 +1384,8 @@ class ServiceReportServiceTest {
         private ReportDocument conLogo(String huella) {
             ReportDocument base = UnDocumento.CUALQUIERA;
             return new ReportDocument(base.version(), base.orden(), base.cliente(), base.equipo(), List.of(),
-                    new ReportDocument.Empresa("Ejemplo", null, null, null, null, null, null, null, huella), null,
-                    null, List.of(), List.of());
+                    new ReportDocument.Empresa("Ejemplo", null, null, null, null, null, null, null, huella, null),
+                    null, null, List.of(), List.of());
         }
 
         @Test

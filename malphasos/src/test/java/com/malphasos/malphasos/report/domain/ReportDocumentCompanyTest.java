@@ -16,11 +16,13 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * La empresa congelada en el documento de un informe y su aclaración del informe de calibración (V73,
- * 2026-12-11): las dos copias que hacen el cierre de una calibración y la carga de datos la conservan, y la forma
- * de nueve componentes —la de las versiones 1 a 3— la deja nula.
+ * 2026-12-11): las dos copias que hacen el cierre de una calibración y la carga de datos la conservan, y un
+ * documento congelado antes de V73, que no trae la clave, la lee nula.
  */
 class ReportDocumentCompanyTest {
 
@@ -36,13 +38,19 @@ class ReportDocumentCompanyTest {
     }
 
     @Test
-    @DisplayName("la forma de las versiones 1 a 3 deja nula la aclaración del informe de calibración")
-    void laFormaVieja() {
-        ReportDocument.Empresa vieja = new ReportDocument.Empresa("Ejemplo S.A.S.", "900", "Carrera 1", "Ciudad",
-                "300", "La garantía", "La del técnico", "FT-2", "a".repeat(64));
+    @DisplayName("un documento congelado antes de V73, sin la clave, lee nula la aclaración del informe de calibración")
+    void unDocumentoSinLaClave() {
+        // El mismo lector que la persistencia: JSON.readValue en ServiceReportPersistenceMapper.
+        JsonMapper json = JsonMapper.builder().build();
+        ObjectNode escrito = json.valueToTree(EMPRESA);
+        escrito.remove("aclaracionCalibracion");
 
-        assertThat(vieja.aclaracionCalibracion()).isNull();
-        assertThat(vieja.aclaracion()).isEqualTo("La del técnico");
+        ReportDocument.Empresa leida = json.treeToValue(escrito, ReportDocument.Empresa.class);
+
+        assertThat(leida.aclaracionCalibracion()).isNull();
+        // La del informe técnico no se cuela en su lugar: es justo el texto que no vale en una calibración.
+        assertThat(leida.aclaracion()).isEqualTo("La del técnico");
+        assertThat(leida).usingRecursiveComparison().ignoringFields("aclaracionCalibracion").isEqualTo(EMPRESA);
     }
 
     @Test

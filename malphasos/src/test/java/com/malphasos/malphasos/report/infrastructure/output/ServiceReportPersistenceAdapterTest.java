@@ -271,7 +271,7 @@ class ServiceReportPersistenceAdapterTest {
                     List.of(new ReportDocument.Verificacion(VERIFICACION, "Masa", "kg", 3, new BigDecimal("0.0500"),
                             List.of(new ReportDocument.Punto(PUNTO, new BigDecimal("10.5000"))))),
                     new ReportDocument.Empresa("Ejemplo S.A.S.", null, null, null, null, "Garantía", null, "FT-2",
-                            "a".repeat(64)),
+                            "a".repeat(64), null),
                     "Ana Pérez",
                     "b".repeat(64),
                     List.of(new ReportDocument.Paso(UUID.fromString("0e0e0e0e-0000-4000-8000-0000000000aa"), 1,
@@ -356,7 +356,7 @@ class ServiceReportPersistenceAdapterTest {
             assertThat(leido.getDocumento().empresa().aclaracionCalibracion()).isNull();
             assertThat(releido.getDocumento()).isEqualTo(leido.getDocumento());
             assertThat(releido.getDocumento().empresa()).isEqualTo(new ReportDocument.Empresa("Ejemplo S.A.S.", null,
-                    null, null, null, "Garantía", null, "FT-2", "a".repeat(64)));
+                    null, null, null, "Garantía", null, "FT-2", "a".repeat(64), null));
             // Medido el 2026-12-11: el mapper escribe los componentes nulos, así que la clave vuelve, pero con null.
             assertThat(jdbcTemplate.queryForObject("SELECT coalesce(jsonb_typeof(t_documento -> 'empresa'"
                     + " -> 'aclaracionCalibracion'), 'ausente') FROM reporte_servicio WHERE k_id_reporte_servicio = ?",

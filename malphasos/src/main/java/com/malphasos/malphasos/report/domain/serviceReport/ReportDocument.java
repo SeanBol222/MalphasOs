@@ -269,8 +269,8 @@ public record ReportDocument(
      *
      * @param aclaracion la del informe técnico
      * @param aclaracionCalibracion la propia del informe de calibración (V73, 2026-12-11), que el informe técnico
-     *     no imprime; nula si la empresa no tiene, y en los documentos congelados antes de V73. Va al final para que
-     *     un documento que no la trae se lea igual
+     *     no imprime; nula si la empresa no tiene, y en los documentos congelados antes de V73, que no traen la
+     *     clave y se leen con ella nula
      */
     public record Empresa(
             String nombre,
@@ -283,20 +283,6 @@ public record ReportDocument(
             String codigoInforme,
             String huellaDelLogo,
             String aclaracionCalibracion) {
-
-        /** Sin la aclaración del informe de calibración: la forma de las versiones 1 a 3. */
-        public Empresa(
-                String nombre,
-                String nit,
-                String direccion,
-                String ciudad,
-                String movil,
-                String garantia,
-                String aclaracion,
-                String codigoInforme,
-                String huellaDelLogo) {
-            this(nombre, nit, direccion, ciudad, movil, garantia, aclaracion, codigoInforme, huellaDelLogo, null);
-        }
     }
 
     private static <T> List<T> copia(List<T> lista) {
