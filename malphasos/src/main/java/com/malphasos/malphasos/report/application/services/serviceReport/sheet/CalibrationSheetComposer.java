@@ -238,11 +238,14 @@ public final class CalibrationSheetComposer {
                 .toList();
     }
 
-    /** «‡ El patrón que decide la incertidumbre de Masa: el de mayor U / k de los tres.», por parámetro. */
+    /**
+     * «‡ El patrón que decide la incertidumbre de masa: el de mayor U / k de los tres.», por parámetro, con el nombre
+     * del parámetro en la frase como en las demás ({@link CalibrationFormat#enFrase}).
+     */
     private static List<String> notasTrazabilidad(List<ParameterEvaluation> parametros) {
         return parametros.stream()
                 .filter(parametro -> patrones(parametro).size() > 1 && parametro.idPatron() != null)
-                .map(parametro -> "‡ El patrón que decide la incertidumbre de " + parametro.nombre()
+                .map(parametro -> "‡ El patrón que decide la incertidumbre de " + enFrase(parametro.nombre())
                         + ": el de mayor U / k de los " + enLetras(patrones(parametro).size()) + ".")
                 .toList();
     }

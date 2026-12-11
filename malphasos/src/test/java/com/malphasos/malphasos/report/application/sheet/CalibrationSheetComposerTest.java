@@ -234,7 +234,7 @@ class CalibrationSheetComposerTest {
                             org.assertj.core.groups.Tuple.tuple("Pesa 10 kg", false),
                             org.assertj.core.groups.Tuple.tuple("Pesa 20 kg", false));
             assertThat(hoja.notasTrazabilidad()).containsExactly(
-                    "‡ El patrón que decide la incertidumbre de Masa: el de mayor U / k de los tres.");
+                    "‡ El patrón que decide la incertidumbre de masa: el de mayor U / k de los tres.");
             assertThat(hoja.parametros().get(0).meta()).isEqualTo("Unidad kg · Resolución d = 0,1 kg, también en cero"
                     + " · Patrones: pesa 5 kg, pesa 10 kg y pesa 20 kg");
 

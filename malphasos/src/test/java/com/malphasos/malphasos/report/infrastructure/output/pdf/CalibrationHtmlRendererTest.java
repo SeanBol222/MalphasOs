@@ -182,7 +182,7 @@ class CalibrationHtmlRendererTest {
         assertThat(balanza.select("[data-trazabilidad] strong").eachText())
                 .containsExactly("Pesa 5 kg ‡", "Pesa 10 kg", "Pesa 20 kg");
         assertThat(balanza.select("[data-nota-trazabilidad]").eachText())
-                .containsExactly("‡ El patrón que decide la incertidumbre de Masa: el de mayor U / k de los tres.");
+                .containsExactly("‡ El patrón que decide la incertidumbre de masa: el de mayor U / k de los tres.");
         assertThat(balanza.select("[data-trazabilidad]").get(0).select("td").get(5).text())
                 .isEqualTo("±0,012 kg · k = 2");
 
