@@ -34,7 +34,7 @@ public final class SaneDecimal {
         // Integer.MIN_VALUE seguiria siendo negativo, y por eso se compara con el limite en los dos sentidos.
         if (valor != null && (valor.scale() > ESCALA_MAXIMA || valor.scale() < -ESCALA_MAXIMA)) {
             throw new IllegalArgumentException("El valor de " + campo + " tiene una escala fuera de lo razonable: no se"
-                    + " admiten mas de " + ESCALA_MAXIMA + " decimales ni un exponente mayor que " + ESCALA_MAXIMA);
+                    + " admiten más de " + ESCALA_MAXIMA + " decimales ni un exponente mayor que " + ESCALA_MAXIMA);
         }
 
         return valor;

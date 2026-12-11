@@ -3,6 +3,8 @@ package com.malphasos.malphasos.report.domain.serviceReport.calibration;
 import com.malphasos.malphasos.shared.domain.numeric.SaneDecimal;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Las condiciones ambientales en que se calibró (2026-12-10): temperatura y humedad al comenzar y al
@@ -54,8 +56,8 @@ public record AmbientConditions(
     }
 
     /** Cuáles de las cuatro obligatorias faltan, por su nombre, para decirlo en el error. */
-    public java.util.List<String> faltantes() {
-        java.util.List<String> faltan = new java.util.ArrayList<>();
+    public List<String> faltantes() {
+        List<String> faltan = new ArrayList<>();
         if (temperaturaInicial == null) {
             faltan.add("temperatura inicial");
         }
@@ -75,7 +77,7 @@ public record AmbientConditions(
     private static BigDecimal humedad(BigDecimal valor, String campo) {
         BigDecimal normal = normalizar(valor, campo);
         if (normal != null && (normal.signum() < 0 || normal.compareTo(CIEN) > 0)) {
-            throw new IllegalArgumentException("La humedad relativa esta entre 0 y 100 %HR: " + campo);
+            throw new IllegalArgumentException("La humedad relativa está entre 0 y 100 %HR: " + campo);
         }
 
         return normal;

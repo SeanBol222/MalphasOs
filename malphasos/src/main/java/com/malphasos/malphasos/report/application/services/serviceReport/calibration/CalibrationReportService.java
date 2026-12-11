@@ -24,11 +24,11 @@ import com.malphasos.malphasos.report.domain.exception.CalibrationNotApplicableE
 import com.malphasos.malphasos.report.domain.exception.ServiceReportNotFoundException;
 import com.malphasos.malphasos.report.domain.serviceReport.ReportState;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.AmbientConditions;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluator;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.ParameterRecord;
-import com.malphasos.malphasos.report.domain.serviceReport.calibration.AmbientConditions;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
@@ -108,7 +108,7 @@ public class CalibrationReportService implements CalibrationReportServicePort {
         CalibrationParameter parametro = parametroDe(plantilla, command.idParametro());
 
         if (command.puntos() == null || command.puntos().isEmpty()) {
-            throw new IllegalArgumentException("Registrar un parametro de calibracion sin lecturas no es registrar nada");
+            throw new IllegalArgumentException("Registrar un parámetro de calibración sin lecturas no es registrar nada");
         }
 
         Map<UUID, Integer> repeticionesPorPunto = new HashMap<>();
@@ -144,24 +144,24 @@ public class CalibrationReportService implements CalibrationReportServicePort {
         ReferenceStandard patron = referenceStandardServicePort.findById(command.idEquipoPatron());
 
         if (!patron.isEstadoActivo()) {
-            throw new IllegalArgumentException("El patron " + patron.getNombre() + " (" + patron.getSerie()
-                    + ") esta retirado: no se calibra con el");
+            throw new IllegalArgumentException("El patrón " + patron.getNombre() + " (" + patron.getSerie()
+                    + ") está retirado: no se calibra con él");
         }
 
         boolean admitido = calibrationParameterStandardsServicePort.standardsOf(plantilla.getIdTipoEquipo()).stream()
                 .anyMatch(declarados -> declarados.getIdParametro().equals(parametro.id())
                         && declarados.admite(patron.getId()));
         if (!admitido) {
-            throw new IllegalArgumentException("El patron " + patron.getNombre() + " (" + patron.getSerie()
-                    + ") no es de los que el catalogo admite para el parametro «" + parametro.nombre()
-                    + "»: hay que declararlo antes en los patrones del parametro, en el catalogo");
+            throw new IllegalArgumentException("El patrón " + patron.getNombre() + " (" + patron.getSerie()
+                    + ") no es de los que el catálogo admite para el parámetro «" + parametro.nombre()
+                    + "»: hay que declararlo antes en los patrones del parámetro, en el catálogo");
         }
 
         StandardUncertainty incertidumbre = CalibrationStandardCopies.uncertaintyFor(patron, parametro.idUnidad())
-                .orElseThrow(() -> new IllegalArgumentException("El patron " + patron.getNombre() + " ("
-                        + patron.getSerie() + ") no declara incertidumbre en la unidad del parametro «"
+                .orElseThrow(() -> new IllegalArgumentException("El patrón " + patron.getNombre() + " ("
+                        + patron.getSerie() + ") no declara incertidumbre en la unidad del parámetro «"
                         + parametro.nombre() + "»: sin ella no se puede calcular la incertidumbre. Se declara en el"
-                        + " catalogo de patrones"));
+                        + " catálogo de patrones"));
 
         reporte.useCalibrationStandard(parametro.id(), parametro.idUnidad(),
                 CalibrationStandardCopies.copyOf(patron, incertidumbre, LocalDate.now(reloj), false));
@@ -198,8 +198,8 @@ public class CalibrationReportService implements CalibrationReportServicePort {
         if (reporte.getEstado() == ReportState.FINALIZADO) {
             CalibrationSnapshot congelada = reporte.getDocumento() == null ? null : reporte.getDocumento().calibracion();
             if (congelada == null) {
-                throw new CalibrationNotApplicableException("Este reporte se cerro sin calibracion: su informe no"
-                        + " lleva plantilla de calibracion");
+                throw new CalibrationNotApplicableException("Este reporte se cerró sin calibración: su informe no"
+                        + " lleva plantilla de calibración");
             }
             LocalDate diaDelCierre = reporte.getFinalizado() == null ? LocalDate.now(reloj)
                     : reporte.getFinalizado().toLocalDate();
@@ -264,7 +264,7 @@ public class CalibrationReportService implements CalibrationReportServicePort {
         Integer repeticiones = punto.idPunto() == null ? null : repeticionesPorPunto.get(punto.idPunto());
         if (repeticiones == null) {
             throw new IllegalArgumentException("El punto " + punto.idPunto() + " no es un punto de la plantilla del"
-                    + " parametro «" + parametro.nombre() + "»");
+                    + " parámetro «" + parametro.nombre() + "»");
         }
         if (punto.lecturas() == null || punto.lecturas().isEmpty()) {
             throw new IllegalArgumentException("El punto " + punto.idPunto() + " no trae ninguna lectura");
@@ -272,8 +272,8 @@ public class CalibrationReportService implements CalibrationReportServicePort {
 
         for (RecordCalibrationParameterCommand.Reading lectura : punto.lecturas()) {
             if (lectura.secuencia() > repeticiones) {
-                throw new IllegalArgumentException("El punto " + punto.idPunto() + " del parametro «"
-                        + parametro.nombre() + "» declara " + repeticiones + " lecturas, y se recibio la numero "
+                throw new IllegalArgumentException("El punto " + punto.idPunto() + " del parámetro «"
+                        + parametro.nombre() + "» declara " + repeticiones + " lecturas, y se recibió la número "
                         + lectura.secuencia());
             }
         }

@@ -487,7 +487,7 @@ class CalibrationReportServiceTest {
 
             assertThatIllegalArgumentException().isThrownBy(() -> service.useStandard(
                             new UseCalibrationStandardCommand(reporte.getId(), parametro, patron.getId())))
-                    .withMessageContaining("no es de los que el catalogo admite");
+                    .withMessageContaining("no es de los que el catálogo admite");
         }
 
         @Test

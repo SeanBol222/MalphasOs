@@ -2,6 +2,7 @@ package com.malphasos.malphasos.report.domain.serviceReport.calibration;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -43,18 +44,18 @@ public record CalibrationStandardCopy(
 
     public CalibrationStandardCopy {
         if (idUnidad == null) {
-            throw new IllegalArgumentException("La incertidumbre del patron se copia en la unidad del parametro: hay"
+            throw new IllegalArgumentException("La incertidumbre del patrón se copia en la unidad del parámetro: hay"
                     + " que decir cual es");
         }
         if (id == null || nombre == null || serie == null || certificado == null || vencimiento == null) {
-            throw new IllegalArgumentException("Un patron de calibracion necesita su identificador, nombre, serie,"
+            throw new IllegalArgumentException("Un patrón de calibración necesita su identificador, nombre, serie,"
                     + " certificado y vencimiento: es lo que el informe imprime");
         }
         if (incertidumbre == null || incertidumbre.signum() < 0) {
-            throw new IllegalArgumentException("La incertidumbre del patron " + nombre + " no puede faltar ni ser negativa");
+            throw new IllegalArgumentException("La incertidumbre del patrón " + nombre + " no puede faltar ni ser negativa");
         }
         if (factorCobertura == null || factorCobertura.compareTo(BigDecimal.ONE) < 0) {
-            throw new IllegalArgumentException("El factor de cobertura del patron " + nombre + " es al menos 1");
+            throw new IllegalArgumentException("El factor de cobertura del patrón " + nombre + " es al menos 1");
         }
     }
 
@@ -87,16 +88,16 @@ public record CalibrationStandardCopy(
         return id.equals(otra.id)
                 && idUnidad.equals(otra.idUnidad)
                 && nombre.equals(otra.nombre)
-                && java.util.Objects.equals(marca, otra.marca)
+                && Objects.equals(marca, otra.marca)
                 && serie.equals(otra.serie)
                 && certificado.equals(otra.certificado)
                 && vencimiento.equals(otra.vencimiento)
-                && java.util.Objects.equals(modelo, otra.modelo)
-                && java.util.Objects.equals(codigoInterno, otra.codigoInterno)
-                && java.util.Objects.equals(rango, otra.rango)
-                && java.util.Objects.equals(resolucion, otra.resolucion)
-                && java.util.Objects.equals(fechaCalibracion, otra.fechaCalibracion)
-                && java.util.Objects.equals(empresaCalibradora, otra.empresaCalibradora)
+                && Objects.equals(modelo, otra.modelo)
+                && Objects.equals(codigoInterno, otra.codigoInterno)
+                && Objects.equals(rango, otra.rango)
+                && Objects.equals(resolucion, otra.resolucion)
+                && Objects.equals(fechaCalibracion, otra.fechaCalibracion)
+                && Objects.equals(empresaCalibradora, otra.empresaCalibradora)
                 && incertidumbre.compareTo(otra.incertidumbre) == 0
                 && factorCobertura.compareTo(otra.factorCobertura) == 0;
     }

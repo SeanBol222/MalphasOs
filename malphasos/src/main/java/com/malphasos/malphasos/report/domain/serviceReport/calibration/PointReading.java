@@ -16,7 +16,7 @@ public record PointReading(int secuencia, BigDecimal valor) {
     public PointReading {
         if (secuencia < 1 || secuencia > MAXIMA_SECUENCIA) {
             throw new IllegalArgumentException(
-                    "La lectura va numerada entre 1 y " + MAXIMA_SECUENCIA + ", y se recibio " + secuencia);
+                    "La lectura va numerada entre 1 y " + MAXIMA_SECUENCIA + ", y se recibió " + secuencia);
         }
         if (valor == null) {
             throw new IllegalArgumentException("Una lectura necesita su valor");

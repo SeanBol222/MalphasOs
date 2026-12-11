@@ -1,5 +1,10 @@
 package com.malphasos.malphasos.report.application.services.serviceReport;
 
+import com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemplateServicePort;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
+import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationEligibility;
+import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSnapshots;
+import com.malphasos.malphasos.report.domain.exception.CalibrationNotApplicableException;
 import com.malphasos.malphasos.report.domain.exception.ReceiverNotSupervisorException;
 import com.malphasos.malphasos.client.domain.client.ClientSupervisor;
 import com.malphasos.malphasos.client.application.ports.input.ClientServicePort;
@@ -35,6 +40,9 @@ import com.malphasos.malphasos.report.application.ports.output.WorkOrderSchedule
 import com.malphasos.malphasos.report.application.ports.output.WorkOrderSummaryPdfPort;
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.WorkOrderScheduleComposer;
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.WorkOrderSummaryComposer;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluation;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluator;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord;
 import com.malphasos.malphasos.shared.application.ports.output.DocumentImageStorePort;
 import com.malphasos.malphasos.report.application.ports.output.ReportPdfPort;
 import com.malphasos.malphasos.report.application.model.ReportArchive;
@@ -63,14 +71,6 @@ import com.malphasos.malphasos.report.domain.serviceReport.ReportState;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 import com.malphasos.malphasos.report.domain.serviceReport.VerificationReading;
-import com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemplateServicePort;
-import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
-import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationEligibility;
-import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSnapshots;
-import com.malphasos.malphasos.report.domain.exception.CalibrationNotApplicableException;
-import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluation;
-import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluator;
-import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord;
 import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPort;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderApprovalServicePort;
@@ -1097,8 +1097,8 @@ public class ServiceReportService implements ServiceReportServicePort {
      */
     private void requireCompleteCalibration(ServiceReport reporte, CalibrationTemplate plantilla, LocalDate hoy) {
         if (!plantilla.declarada()) {
-            throw new IllegalStateException("No se puede cerrar la calibracion: el tipo de equipo ya no tiene plantilla"
-                    + " de calibracion");
+            throw new IllegalStateException("No se puede cerrar la calibración: el tipo de equipo ya no tiene plantilla"
+                    + " de calibración");
         }
 
         CalibrationEvaluation lectura = CalibrationEvaluator.evaluate(calibrationSnapshots.of(plantilla),
@@ -1106,7 +1106,7 @@ public class ServiceReportService implements ServiceReportServicePort {
                 Map.of(), hoy, reporte.getResultado());
 
         if (!lectura.completo()) {
-            throw new IllegalStateException("No se puede cerrar la calibracion: falta "
+            throw new IllegalStateException("No se puede cerrar la calibración: falta "
                     + String.join("; ", lectura.faltantes()));
         }
     }

@@ -20,11 +20,11 @@ import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportS
 import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportStepMarkedEvent;
 import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportVerifiedEvent;
 import com.malphasos.malphasos.shared.domain.events.AggregateRoot;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -682,7 +682,7 @@ public class ServiceReport extends AggregateRoot {
      */
     public void recordVerification(Collection<VerificationReading> lecturas) {
         exigirModificable("registrar la verificacion");
-        exigirSinCalibracion("registrar lecturas de verificacion");
+        exigirSinCalibracion("registrar lecturas de verificación");
 
         List<VerificationReading> nuevas = validarLecturas(lecturas);
 
@@ -847,9 +847,9 @@ public class ServiceReport extends AggregateRoot {
      * servicio, que es quien la tiene delante.
      */
     public void recordCalibration(UUID idParametro, UUID idUnidad, BigDecimal resolucion, Collection<PointRecord> puntos) {
-        exigirModificable("registrar las lecturas de calibracion");
+        exigirModificable("registrar las lecturas de calibración");
         if (puntos == null || puntos.isEmpty()) {
-            throw new IllegalArgumentException("Registrar un parametro de calibracion sin lecturas no es registrar nada");
+            throw new IllegalArgumentException("Registrar un parámetro de calibración sin lecturas no es registrar nada");
         }
         CalibrationRecord actual = seccionDeCalibracion();
         ParameterRecord anterior = actual.parametro(idParametro)
@@ -881,8 +881,8 @@ public class ServiceReport extends AggregateRoot {
      * verificación.
      */
     public void useCalibrationStandard(UUID idParametro, UUID idUnidad, CalibrationStandardCopy copia) {
-        exigirModificable("elegir un patron de calibracion");
-        ponerPatronDeCalibracion(idParametro, idUnidad, Objects.requireNonNull(copia, "Hace falta la copia del patron"),
+        exigirModificable("elegir un patrón de calibración");
+        ponerPatronDeCalibracion(idParametro, idUnidad, Objects.requireNonNull(copia, "Hace falta la copia del patrón"),
                 false);
     }
 
@@ -892,8 +892,8 @@ public class ServiceReport extends AggregateRoot {
      * de dueño ni se refresca solo.
      */
     public void receiveCalibrationStandardFromWorkOrder(UUID idParametro, UUID idUnidad, CalibrationStandardCopy copia) {
-        exigirModificable("recibir un patron de calibracion de la orden");
-        Objects.requireNonNull(copia, "Hace falta la copia del patron");
+        exigirModificable("recibir un patrón de calibración de la orden");
+        Objects.requireNonNull(copia, "Hace falta la copia del patrón");
 
         if (calibracion != null && calibracion.parametro(idParametro).flatMap(p -> p.patron(copia.id()))
                 .filter(existente -> existente.idUnidad().equals(copia.idUnidad())).isPresent()) {
@@ -908,13 +908,13 @@ public class ServiceReport extends AggregateRoot {
      * uno que no está no hace nada.
      */
     public void removeCalibrationStandard(UUID idParametro, UUID idEquipoPatron) {
-        exigirModificable("quitar un patron de calibracion");
+        exigirModificable("quitar un patrón de calibración");
         quitarPatronDeCalibracion(idParametro, idEquipoPatron, false);
     }
 
     /** Devuelve a la orden un patrón que vino de ella: lo quita solo si llegó por la orden. */
     public void withdrawCalibrationStandardFromWorkOrder(UUID idParametro, UUID idEquipoPatron) {
-        exigirModificable("quitar un patron de calibracion de la orden");
+        exigirModificable("quitar un patrón de calibración de la orden");
         quitarPatronDeCalibracion(idParametro, idEquipoPatron, true);
     }
 
@@ -978,8 +978,8 @@ public class ServiceReport extends AggregateRoot {
             return calibracion;
         }
         if (!lecturasActivas().isEmpty() || !patronesActivos().isEmpty()) {
-            throw new IllegalStateException("Este reporte ya tiene lecturas o patrones de verificacion: no se"
-                    + " mezcla con una calibracion. Para calibrar hay que quitarlos antes");
+            throw new IllegalStateException("Este reporte ya tiene lecturas o patrones de verificación: no se"
+                    + " mezcla con una calibración. Para calibrar hay que quitarlos antes");
         }
 
         return CalibrationRecord.empty();
@@ -987,8 +987,8 @@ public class ServiceReport extends AggregateRoot {
 
     private void exigirSinCalibracion(String accion) {
         if (calibracion != null) {
-            throw new IllegalStateException("No se puede " + accion + " en un reporte de calibracion: sus lecturas"
-                    + " son las de los parametros de la plantilla");
+            throw new IllegalStateException("No se puede " + accion + " en un reporte de calibración: sus lecturas"
+                    + " son las de los parámetros de la plantilla");
         }
     }
 
@@ -1325,7 +1325,7 @@ public class ServiceReport extends AggregateRoot {
             }
             for (CalibrationStandardCopy patron : parametro.patrones()) {
                 if (!patron.vigenteEl(dia)) {
-                    throw new IllegalStateException("No se puede cerrar el reporte: el certificado del patron "
+                    throw new IllegalStateException("No se puede cerrar el reporte: el certificado del patrón "
                             + patron.nombre() + " (" + patron.certificado() + ") vencio el " + patron.vencimiento());
                 }
             }

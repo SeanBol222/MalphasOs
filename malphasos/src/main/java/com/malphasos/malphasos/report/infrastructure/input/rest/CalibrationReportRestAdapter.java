@@ -35,8 +35,9 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>Va aparte del adaptador de los reportes, que ya es largo, y cuelga de la misma ruta. Las mismas dos
  * autoridades: consultar es {@code report.read} y todo lo demás {@code report.write}. <b>Cada escritura devuelve la
- * calibración recalculada</b> y no el reporte: lo que la pantalla necesita después de guardar una lectura es el
- * resultado de ese punto, lo que falta para cerrar y el avance, que son lo que cambió.
+ * calibración recalculada</b> y no el reporte —salvo quitar un patrón, el único {@code DELETE}, que responde 204 sin
+ * cuerpo—: lo que la pantalla necesita después de guardar una lectura es el resultado de ese punto, lo que falta para
+ * cerrar y el avance, que son lo que cambió.
  *
  * <p>Cerrar el reporte, retirarlo y todo lo demás siguen en {@code /v1/api/reports}: la calibración no lo cierra,
  * lo cierra {@code PATCH /{id}/finish}, que añade las reglas de completitud de una calibración.

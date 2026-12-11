@@ -383,7 +383,7 @@ class ServiceReportCalibrationCloseTest {
             guardado(reporte);
 
             assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte))
-                    .withMessageContaining("No se puede cerrar la calibracion");
+                    .withMessageContaining("No se puede cerrar la calibración");
             assertThat(reporte.getEstado()).isEqualTo(ReportState.BORRADOR);
         }
 

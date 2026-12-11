@@ -50,7 +50,7 @@ public record CalibrationSnapshot(
             UUID id, String nombre, UUID idUnidad, String unidad, boolean resolucionEnCero, List<Test> pruebas) {
 
         public Parameter {
-            Objects.requireNonNull(id, "Un parametro de la plantilla tiene su identificador");
+            Objects.requireNonNull(id, "Un parámetro de la plantilla tiene su identificador");
             pruebas = pruebas == null ? List.of() : List.copyOf(pruebas);
         }
 

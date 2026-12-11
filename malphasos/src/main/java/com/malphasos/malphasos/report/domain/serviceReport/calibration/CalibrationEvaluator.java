@@ -1,5 +1,6 @@
 package com.malphasos.malphasos.report.domain.serviceReport.calibration;
 
+import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluation.ParameterEvaluation;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluation.PointEvaluation;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluation.StandardEvaluation;
@@ -7,7 +8,6 @@ import com.malphasos.malphasos.report.domain.serviceReport.calibration.Calibrati
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot.Parameter;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot.Point;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot.Test;
-import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.GumCalculator.PointResult;
 import java.math.BigDecimal;
 import java.time.LocalDate;

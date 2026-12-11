@@ -22,7 +22,7 @@ public record PointRecord(UUID idPunto, List<PointReading> lecturas) {
 
     public PointRecord {
         if (idPunto == null) {
-            throw new IllegalArgumentException("Las lecturas de un punto dicen de que punto de la plantilla son");
+            throw new IllegalArgumentException("Las lecturas de un punto dicen de qué punto de la plantilla son");
         }
         if (lecturas == null || lecturas.isEmpty()) {
             throw new IllegalArgumentException("Un punto registrado necesita al menos una lectura");
@@ -33,7 +33,7 @@ public record PointRecord(UUID idPunto, List<PointReading> lecturas) {
         for (PointReading lectura : lecturas) {
             if (!vistas.add(lectura.secuencia())) {
                 throw new IllegalArgumentException(
-                        "La lectura numero " + lectura.secuencia() + " del punto " + idPunto + " esta dos veces");
+                        "La lectura número " + lectura.secuencia() + " del punto " + idPunto + " está dos veces");
             }
         }
     }

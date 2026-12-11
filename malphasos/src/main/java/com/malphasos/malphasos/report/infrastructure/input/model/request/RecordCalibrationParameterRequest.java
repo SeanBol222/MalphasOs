@@ -21,24 +21,24 @@ import java.util.UUID;
  */
 @Schema(name = "RecordCalibrationParameterRequest")
 public record RecordCalibrationParameterRequest(
-        @NotNull(message = "La resolucion del equipo es obligatoria para registrar lecturas")
+        @NotNull(message = "La resolución del equipo es obligatoria para registrar lecturas")
         @SaneScale
         @Schema(description = "La resolucion del equipo, en la unidad del parametro; mayor que cero")
         BigDecimal resolucion,
 
-        @NotEmpty(message = "Un parametro sin lecturas no se registra")
-        @Size(max = 200, message = "Un parametro no tiene mas de 200 puntos")
+        @NotEmpty(message = "Un parámetro sin lecturas no se registra")
+        @Size(max = 200, message = "Un parámetro no tiene más de 200 puntos")
         @Valid
         List<Point> puntos) {
 
     @Schema(name = "RecordCalibrationParameterPoint")
     public record Point(
-            @NotNull(message = "Las lecturas dicen de que punto de la plantilla son")
+            @NotNull(message = "Las lecturas dicen de qué punto de la plantilla son")
             @Schema(description = "Un punto de este parametro en la plantilla del tipo")
             UUID idPunto,
 
             @NotEmpty(message = "Un punto sin lecturas no se registra")
-            @Size(max = 100, message = "No se admiten mas de 100 lecturas por punto")
+            @Size(max = 100, message = "No se admiten más de 100 lecturas por punto")
             @Valid
             List<Reading> lecturas) {
     }
@@ -47,7 +47,7 @@ public record RecordCalibrationParameterRequest(
     public record Reading(
             @Schema(description = "Cual de las N lecturas del punto es; no mas de las que su prueba declara")
             @Min(value = 1, message = "La lectura se numera desde 1")
-            @Max(value = 100, message = "No se admiten mas de 100 lecturas por punto")
+            @Max(value = 100, message = "No se admiten más de 100 lecturas por punto")
             int secuencia,
 
             @NotNull(message = "Una lectura necesita su valor") @SaneScale BigDecimal valor) {

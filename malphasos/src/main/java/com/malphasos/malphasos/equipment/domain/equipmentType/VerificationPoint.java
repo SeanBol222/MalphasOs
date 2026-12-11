@@ -63,6 +63,6 @@ public record VerificationPoint(UUID id, BigDecimal valor, boolean estadoActivo)
     }
 
     private static BigDecimal normalizar(BigDecimal valor) {
-        return valor == null ? null : SaneDecimal.require(valor, "un punto de verificacion").setScale(DECIMALES, java.math.RoundingMode.HALF_UP);
+        return valor == null ? null : SaneDecimal.require(valor, "un punto de verificación").setScale(DECIMALES, java.math.RoundingMode.HALF_UP);
     }
 }

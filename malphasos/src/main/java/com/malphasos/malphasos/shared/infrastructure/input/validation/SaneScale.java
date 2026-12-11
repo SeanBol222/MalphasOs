@@ -23,7 +23,7 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 public @interface SaneScale {
 
-    String message() default "El numero tiene una escala fuera de lo razonable: no se admiten mas de 18 decimales";
+    String message() default "El número tiene una escala fuera de lo razonable: no se admiten más de 18 decimales";
 
     Class<?>[] groups() default {};
 

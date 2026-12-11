@@ -30,15 +30,15 @@ public record ParameterRecord(
 
     public ParameterRecord {
         if (idParametro == null || idUnidad == null) {
-            throw new IllegalArgumentException("Un parametro de calibracion dice cual es y en que unidad esta");
+            throw new IllegalArgumentException("Un parámetro de calibración dice cuál es y en qué unidad está");
         }
         if (resolucion != null) {
             if (resolucion.signum() <= 0) {
-                throw new IllegalArgumentException("La resolucion del equipo es mayor que cero");
+                throw new IllegalArgumentException("La resolución del equipo es mayor que cero");
             }
-            resolucion = AmbientConditions.normalizar(resolucion, "la resolucion");
+            resolucion = AmbientConditions.normalizar(resolucion, "la resolución");
             if (resolucion.signum() <= 0) {
-                throw new IllegalArgumentException("La resolucion del equipo es mayor que cero");
+                throw new IllegalArgumentException("La resolución del equipo es mayor que cero");
             }
         }
         patrones = patrones == null ? List.of() : List.copyOf(patrones);
@@ -47,18 +47,18 @@ public record ParameterRecord(
         Set<UUID> patronesVistos = new HashSet<>();
         for (CalibrationStandardCopy patron : patrones) {
             if (!patronesVistos.add(patron.id())) {
-                throw new IllegalArgumentException("El patron " + patron.nombre() + " esta dos veces en el parametro");
+                throw new IllegalArgumentException("El patrón " + patron.nombre() + " está dos veces en el parámetro");
             }
         }
         Set<UUID> puntosVistos = new HashSet<>();
         for (PointRecord punto : puntos) {
             if (!puntosVistos.add(punto.idPunto())) {
-                throw new IllegalArgumentException("El punto " + punto.idPunto() + " esta dos veces en el parametro");
+                throw new IllegalArgumentException("El punto " + punto.idPunto() + " está dos veces en el parámetro");
             }
         }
         if (!puntos.isEmpty() && resolucion == null) {
             throw new IllegalArgumentException(
-                    "Con lecturas hay que decir la resolucion del equipo: sin ella no hay incertidumbre");
+                    "Con lecturas hay que decir la resolución del equipo: sin ella no hay incertidumbre");
         }
     }
 
