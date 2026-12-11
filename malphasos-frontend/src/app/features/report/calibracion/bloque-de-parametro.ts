@@ -1,0 +1,716 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import {
+  FormArray,
+  FormBuilder,
+  FormControl,
+  FormGroup,
+  FormRecord,
+  ReactiveFormsModule,
+} from '@angular/forms';
+import {
+  LecturasDeParametro,
+  ParametroDeCalibracion,
+  PatronDeCalibracion,
+  PruebaDeCalibracion,
+  PuntoDeCalibracion,
+  PuntoMedido,
+} from '../../../core/api/tipos';
+import { traducirError, detallesDe } from '../../../core/errores/traducir';
+import { fechaCorta } from '../../../core/fechas';
+import { normalizar } from '../../../core/texto';
+import { CalibracionApi } from './calibracion-api';
+import { conComa, conSigno, decimalesDe, enCasilla, leerNumero } from './numeros';
+
+/** Lo que se escribe de un punto: la lectura del patrón, solo si es libre, y las del equipo. */
+type GrupoDePunto = FormGroup<{
+  patron: FormControl<string>;
+  lecturas: FormArray<FormControl<string>>;
+}>;
+
+/** Un punto como lo pinta la tabla: su nombre corto, qué columna del patrón lleva y su resultado. */
+export interface PuntoEnPantalla {
+  readonly punto: PuntoDeCalibracion;
+  /** «X1», «R2» o el número de la posición. */
+  readonly nombre: string;
+  /**
+   * Si es un punto libre (V71): sin valor nominal y fuera de la prueba de posiciones. Solo entonces se
+   * escribe la lectura del patrón; en los demás la referencia es el nominal o la carga, y el servidor
+   * rechaza con un 400 una lectura del patrón que se le mande.
+   */
+  readonly libre: boolean;
+  /** Lo que se compara, en texto, cuando no se escribe: el nominal o la carga. */
+  readonly referenciaFija: string;
+  readonly emp: string;
+}
+
+export interface PruebaEnPantalla {
+  readonly prueba: PruebaDeCalibracion;
+  readonly forma: 'EXACTITUD' | 'REPETIBILIDAD' | 'POSICIONES';
+  readonly titulo: string;
+  readonly repeticiones: number;
+  readonly puntos: readonly PuntoEnPantalla[];
+  readonly hayLibres: boolean;
+}
+
+/** Lo que dice la columna «Resultado» de un punto, y con qué peso se pinta. */
+export interface VeredictoDePunto {
+  readonly texto: string;
+  readonly estado: 'conforme' | 'no-conforme' | 'pendiente';
+}
+
+const EN_LETRAS = [
+  '',
+  'una',
+  'dos',
+  'tres',
+  'cuatro',
+  'cinco',
+  'seis',
+  'siete',
+  'ocho',
+  'nueve',
+  'diez',
+];
+
+/** Dónde cae cada posición en el plato visto desde arriba, con el frente abajo, en píxeles. */
+const BORDE = 20;
+const MEDIO = 98;
+const LEJOS = 176;
+
+/**
+ * Un parámetro de la plantilla de calibración —Temperatura, Humedad relativa, Masa— con su patrón, la
+ * resolución del equipo y sus pruebas (lote 3, 2026-12-11, maqueta aprobada por el usuario).
+ *
+ * <p><b>Lo que va en la columna del patrón lo dice el punto</b> (V71): en una posición, la carga de la
+ * prueba, fija; en un punto con valor nominal, el nominal, fijo; y solo en un punto libre una casilla
+ * «Lectura del patrón», una por punto —en la exactitud una por fila, en la repetibilidad una fila encima de
+ * las N lecturas—. Una casilla donde no cabe una lectura del patrón sería invitar a mandar lo que el servidor
+ * rechaza.
+ *
+ * <p><b>No calcula nada.</b> El error, la desviación, la incertidumbre y la conformidad de cada punto los da
+ * el servidor al guardar, y la pantalla enseña lo que el informe imprime. En la repetibilidad la media, E, s y
+ * U se quedan en «—» hasta que el servidor da el resultado, que es con todas las lecturas y la referencia:
+ * decidido por el usuario el 2026-12-11, no se enseña un número distinto del que se firma.
+ *
+ * <p><b>Se guarda sola</b> al salir de cada casilla, como la tabla de verificación: se manda el parámetro
+ * entero, que sustituye al anterior. Ningún dato es obligatorio para guardar, pero el servidor no registra
+ * lecturas sin la resolución del equipo, así que sin ella se avisa y no se manda.
+ *
+ * <p><b>El formulario se rehace sin crear controles nuevos</b>: tras cada guardado llega la calibración
+ * recalculada y las casillas que ya existen cambian de valor; solo se añaden o quitan las que la plantilla
+ * añadió o quitó. Y el estado —editable o no— se vuelve a aplicar al rehacerlo, porque un control añadido a
+ * un formulario desactivado nace activo.
+ */
+@Component({
+  selector: 'app-bloque-de-parametro',
+  imports: [ReactiveFormsModule],
+  templateUrl: './bloque-de-parametro.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class BloqueDeParametro {
+  readonly idReporte = input.required<string>();
+  readonly parametro = input.required<ParametroDeCalibracion>();
+  /** El número del bloque en la ficha: 3, 4… */
+  readonly numero = input.required<number>();
+  readonly editable = input(false);
+  /** Si empieza desplegado: lo decide la captura, que ve todos los parámetros. */
+  readonly desplegadoAlEmpezar = input(true);
+
+  /** Pide la ventana para elegir los patrones de este parámetro. */
+  readonly elegirPatrones = output<void>();
+
+  private readonly fb = inject(FormBuilder);
+  protected readonly registro = inject(CalibracionApi).registrarParametro();
+
+  protected readonly fechaCorta = fechaCorta;
+  protected readonly conComa = conComa;
+
+  private readonly abiertoAMano = signal(false);
+  protected readonly desplegado = computed(
+    () => this.desplegadoAlEmpezar() || this.abiertoAMano() || !this.editable(),
+  );
+
+  protected abrir(): void {
+    this.abiertoAMano.set(true);
+  }
+
+  // --- El formulario -----------------------------------------------------------
+
+  protected readonly formulario = this.fb.group({
+    resolucion: this.fb.nonNullable.control(''),
+    puntos: this.fb.record<GrupoDePunto>({}),
+  });
+
+  private get grupos(): FormRecord<GrupoDePunto> {
+    return this.formulario.controls.puntos;
+  }
+
+  /** Lo escrito como señal: un formulario reactivo no lo es. Y una vuelta más cada vez que se rehace. */
+  private readonly escrito = toSignal(this.formulario.valueChanges);
+  private readonly rehecho = signal(0);
+
+  protected patronDe(idPunto: string): FormControl<string> {
+    return this.grupos.controls[idPunto]?.controls.patron ?? this.fb.nonNullable.control('');
+  }
+
+  protected lecturaDe(idPunto: string, indice: number): FormControl<string> {
+    return (
+      this.grupos.controls[idPunto]?.controls.lecturas.at(indice) ?? this.fb.nonNullable.control('')
+    );
+  }
+
+  // --- Lo que se pinta -----------------------------------------------------------
+
+  protected readonly nombre = computed(() => this.parametro().nombre ?? '');
+  protected readonly unidad = computed(() => this.parametro().unidad ?? '');
+  protected readonly idDelBloque = computed(() => `parametro-${this.parametro().id}`);
+
+  protected readonly pruebas = computed<readonly PruebaEnPantalla[]>(() =>
+    (this.parametro().pruebas ?? []).map((prueba) => {
+      const forma = (prueba.forma ?? 'EXACTITUD') as PruebaEnPantalla['forma'];
+      const repeticiones = Math.max(1, prueba.repeticiones ?? 1);
+      const puntos = (prueba.puntos ?? []).map((punto, indice) =>
+        this.enPantalla(prueba, forma, punto, indice),
+      );
+
+      return {
+        prueba,
+        forma,
+        titulo: this.tituloDe(forma, repeticiones),
+        repeticiones,
+        puntos,
+        hayLibres: puntos.some((punto) => punto.libre),
+      };
+    }),
+  );
+
+  private enPantalla(
+    prueba: PruebaDeCalibracion,
+    forma: PruebaEnPantalla['forma'],
+    punto: PuntoDeCalibracion,
+    indice: number,
+  ): PuntoEnPantalla {
+    const posiciones = forma === 'POSICIONES';
+    const libre = !posiciones && (punto.valor === null || punto.valor === undefined);
+    const fija = posiciones ? prueba.carga : punto.valor;
+
+    return {
+      punto,
+      nombre: posiciones
+        ? String(indice + 1)
+        : `${forma === 'REPETIBILIDAD' ? 'R' : 'X'}${indice + 1}`,
+      libre,
+      referenciaFija: libre ? '' : conComa(fija),
+      emp: `±${conComa(punto.emp)}${punto.empInterpolado ? ' †' : ''}`,
+    };
+  }
+
+  private tituloDe(forma: PruebaEnPantalla['forma'], repeticiones: number): string {
+    if (forma === 'POSICIONES') {
+      return 'Posiciones · excentricidad';
+    }
+    const cuantas =
+      repeticiones === 1
+        ? 'una lectura por punto'
+        : `${EN_LETRAS[repeticiones] ?? repeticiones} lecturas por punto`;
+
+    return `${forma === 'REPETIBILIDAD' ? 'Repetibilidad' : 'Exactitud'} · ${cuantas}`;
+  }
+
+  /** «EMP ±3 °C en todos los puntos», o que cambia de un punto a otro y va en cada uno. */
+  protected readonly resumenDelEmp = computed(() => {
+    const emps = new Set(
+      this.pruebas().flatMap((prueba) => prueba.puntos.map((punto) => punto.emp)),
+    );
+    const enCero = this.parametro().resolucionEnCero ? ' · resolución también en cero' : '';
+
+    if (emps.size === 1) {
+      return `EMP ${[...emps][0]} ${this.unidad()} en todos los puntos${enCero}`;
+    }
+
+    return emps.size ? `EMP distinto en cada punto${enCero}` : '';
+  });
+
+  protected readonly empUniforme = computed(
+    () => new Set(this.pruebas().flatMap((p) => p.puntos.map((punto) => punto.emp))).size <= 1,
+  );
+
+  /** Cuántas lecturas del equipo pide el parámetro entero: lo que el bloque plegado dice. */
+  protected readonly lecturasPedidas = computed(() =>
+    this.pruebas().reduce((suma, prueba) => suma + prueba.puntos.length * prueba.repeticiones, 0),
+  );
+
+  /** Las lecturas del equipo escritas en una prueba, o en todo el parámetro. Contar no es calcular. */
+  protected escritasEn(prueba?: PruebaEnPantalla): number {
+    this.escrito();
+    this.rehecho();
+
+    return (prueba ? [prueba] : this.pruebas()).reduce(
+      (suma, una) =>
+        suma +
+        una.puntos.reduce(
+          (deLaPrueba, punto) =>
+            deLaPrueba +
+            (this.grupos.controls[punto.punto.id!]?.controls.lecturas.controls ?? []).filter(
+              (control) => leerNumero(control.value).valor !== null,
+            ).length,
+          0,
+        ),
+      0,
+    );
+  }
+
+  /** Lo que la plantilla pide de cada prueba, para el bloque plegado: «exactitud en 5 puntos». */
+  protected readonly descripcion = computed(() => {
+    const partes = this.pruebas().map((prueba) => {
+      const n = prueba.puntos.length;
+      if (prueba.forma === 'POSICIONES') {
+        return `posiciones en ${n} ${n === 1 ? 'lugar' : 'lugares'}`;
+      }
+      const nombre = prueba.forma === 'REPETIBILIDAD' ? 'repetibilidad' : 'exactitud';
+
+      return prueba.repeticiones > 1
+        ? `${nombre} en ${n} ${n === 1 ? 'punto' : 'puntos'} × ${prueba.repeticiones}`
+        : `${nombre} en ${n} ${n === 1 ? 'punto' : 'puntos'}`;
+    });
+    const texto = partes.join(', ').replace(/, ([^,]*)$/, ' y $1');
+
+    return texto ? `${texto.charAt(0).toUpperCase()}${texto.slice(1)}.` : '';
+  });
+
+  /** Los conformes de una prueba, según el servidor. */
+  protected conformesEn(prueba: PruebaEnPantalla): number {
+    return prueba.puntos.filter((punto) => punto.punto.resultado?.conforme).length;
+  }
+
+  // --- Los patrones -----------------------------------------------------------
+
+  protected readonly patrones = computed(() => this.parametro().patrones ?? []);
+
+  /** «Cert. CC 485407 · vence 10 nov 2026 · U 0,3 °C (k = 2)». */
+  protected fichaDe(patron: PatronDeCalibracion): string {
+    const partes = [
+      patron.certificado ? `Cert. ${patron.certificado}` : '',
+      patron.vencimiento ? `vence ${fechaCorta(patron.vencimiento)}` : '',
+      patron.incertidumbre !== null && patron.incertidumbre !== undefined
+        ? `U ${conComa(patron.incertidumbre)} ${this.unidad()} (k = ${conComa(patron.factorCobertura ?? 2)})`
+        : '',
+    ];
+
+    return partes.filter(Boolean).join(' · ');
+  }
+
+  // --- La resolución -----------------------------------------------------------
+
+  /** Si lo que hay en la casilla es la resolución de la calibración anterior: se dice, y se puede cambiar. */
+  protected readonly resolucionSugerida = computed(() => {
+    this.escrito();
+    this.rehecho();
+    const anterior = this.parametro().resolucionAnterior;
+
+    return (
+      anterior !== null &&
+      anterior !== undefined &&
+      leerNumero(this.formulario.controls.resolucion.value).valor === anterior
+    );
+  });
+
+  // --- El resultado de cada punto ----------------------------------------------
+
+  /**
+   * Lo que dice la columna «Resultado»: el veredicto del servidor, con «*» si está marcado —su error más la
+   * incertidumbre pasa del EMP—, o por qué todavía no hay veredicto.
+   */
+  protected veredicto(prueba: PruebaEnPantalla, punto: PuntoEnPantalla): VeredictoDePunto {
+    const resultado = punto.punto.resultado;
+    const parametro = this.parametro();
+
+    if (resultado) {
+      if (!resultado.conforme) {
+        return { texto: 'No conforme', estado: 'no-conforme' };
+      }
+
+      return { texto: resultado.marcado ? 'Conforme *' : 'Conforme', estado: 'conforme' };
+    }
+    if (parametro.obsoleto) {
+      return { texto: 'Por volver a enviar', estado: 'pendiente' };
+    }
+
+    const tomadas = punto.punto.lecturas?.length ?? 0;
+    const faltan = prueba.repeticiones - tomadas;
+    if (faltan > 0) {
+      return {
+        texto: prueba.repeticiones === 1 ? 'Falta' : `Faltan ${faltan}`,
+        estado: 'pendiente',
+      };
+    }
+    if (
+      punto.libre &&
+      (punto.punto.lecturaPatron === null || punto.punto.lecturaPatron === undefined)
+    ) {
+      return { texto: 'Falta el patrón', estado: 'pendiente' };
+    }
+    if (parametro.resolucion === null || parametro.resolucion === undefined) {
+      return { texto: 'Falta la resolución', estado: 'pendiente' };
+    }
+
+    return { texto: 'Sin patrón elegido', estado: 'pendiente' };
+  }
+
+  /**
+   * Lo que el informe imprime de un punto, con los decimales con que lo imprime: la U a dos cifras, la media
+   * y el error al último decimal de la U, y la desviación a dos cifras. «—» mientras no hay resultado.
+   */
+  protected impreso(punto: PuntoEnPantalla) {
+    const impreso = punto.punto.resultado?.impreso;
+    if (!impreso) {
+      return { media: '—', error: '—', desviacion: '—', u: '—' };
+    }
+    const decimales = decimalesDe(impreso.uExpandida);
+
+    return {
+      media: conComa(impreso.media, decimales),
+      error: conSigno(impreso.error, decimales),
+      desviacion:
+        impreso.desviacion === null || impreso.desviacion === undefined
+          ? '—'
+          : conComa(impreso.desviacion, decimalesDe(impreso.desviacion)),
+      u: `±${conComa(impreso.uExpandida, decimales)}`,
+    };
+  }
+
+  // --- Los nombres para el lector de pantalla ----------------------------------
+
+  protected etiquetaDelPatron(punto: PuntoEnPantalla): string {
+    return `Lectura del patrón en el punto ${punto.nombre} de ${this.nombre()}`;
+  }
+
+  protected etiquetaDeLectura(
+    prueba: PruebaEnPantalla,
+    punto: PuntoEnPantalla,
+    indice: number,
+  ): string {
+    if (prueba.forma === 'POSICIONES') {
+      return prueba.repeticiones === 1
+        ? `Indicación en la posición ${punto.nombre} de ${this.nombre()}`
+        : `Indicación ${indice + 1} en la posición ${punto.nombre} de ${this.nombre()}`;
+    }
+    if (prueba.forma === 'EXACTITUD' && prueba.repeticiones === 1) {
+      return `Lectura del equipo en el punto ${punto.nombre} de ${this.nombre()}`;
+    }
+
+    return `Lectura ${indice + 1} del punto ${punto.nombre} de ${this.nombre()}`;
+  }
+
+  protected readonly indices = (n: number) => Array.from({ length: n }, (_, i) => i);
+
+  // --- El plato de la báscula --------------------------------------------------
+
+  /**
+   * Dónde va cada posición en el plato, por su nombre: «Centro», «Adelante, izquierda»… Si alguna no se deja
+   * situar, no se dibuja el plato: un dibujo con una posición en el sitio equivocado confunde más que la
+   * tabla sola.
+   */
+  protected plato(prueba: PruebaEnPantalla) {
+    const lugares = prueba.puntos.map((punto) => this.lugar(punto.punto.posicion ?? ''));
+    if (!lugares.length || lugares.some((lugar) => !lugar)) {
+      return null;
+    }
+    const siguiente = prueba.puntos.findIndex(
+      (punto) => (punto.punto.lecturas?.length ?? 0) < prueba.repeticiones,
+    );
+
+    return {
+      puntos: prueba.puntos.map((punto, indice) => ({
+        nombre: punto.nombre,
+        ...lugares[indice]!,
+        siguiente: indice === siguiente,
+      })),
+      descripcion:
+        siguiente < 0
+          ? 'Plato visto desde arriba; todas las posiciones están tomadas'
+          : `Plato visto desde arriba; la posición ${prueba.puntos[siguiente].nombre} está pendiente`,
+    };
+  }
+
+  private lugar(nombre: string): { x: number; y: number } | null {
+    const texto = normalizar(nombre);
+    const y = /adelante|frente|delante/.test(texto)
+      ? LEJOS
+      : /atras|fondo/.test(texto)
+        ? BORDE
+        : null;
+    const x = /izquierda/.test(texto) ? BORDE : /derecha/.test(texto) ? LEJOS : null;
+
+    if (x === null && y === null) {
+      return /centro/.test(texto) ? { x: MEDIO, y: MEDIO } : null;
+    }
+
+    return { x: x ?? MEDIO, y: y ?? MEDIO };
+  }
+
+  // --- Guardar -------------------------------------------------------------------
+
+  /** Lo que impide mandar el parámetro, en palabras. Nulo si no hay nada que decir. */
+  protected readonly aviso = signal<string | null>(null);
+  protected readonly guardado = signal(false);
+
+  /** Las casillas que no son un número, por su nombre accesible: se listan debajo de la tabla. */
+  protected readonly casillasMalEscritas = computed(() => {
+    this.escrito();
+    this.rehecho();
+    const malas: { etiqueta: string; error: string; control: FormControl<string> }[] = [];
+    const resolucion = leerNumero(this.formulario.controls.resolucion.value);
+
+    if (resolucion.error) {
+      malas.push({
+        etiqueta: `Resolución del equipo de ${this.nombre()}`,
+        error: resolucion.error,
+        control: this.formulario.controls.resolucion,
+      });
+    }
+    for (const prueba of this.pruebas()) {
+      for (const punto of prueba.puntos) {
+        const grupo = this.grupos.controls[punto.punto.id!];
+        if (!grupo) {
+          continue;
+        }
+        const patron = leerNumero(grupo.controls.patron.value);
+        if (punto.libre && patron.error) {
+          malas.push({
+            etiqueta: this.etiquetaDelPatron(punto),
+            error: patron.error,
+            control: grupo.controls.patron,
+          });
+        }
+        grupo.controls.lecturas.controls.forEach((control, indice) => {
+          const leida = leerNumero(control.value);
+          if (leida.error) {
+            malas.push({
+              etiqueta: this.etiquetaDeLectura(prueba, punto, indice),
+              error: leida.error,
+              control,
+            });
+          }
+        });
+      }
+    }
+
+    return malas;
+  });
+
+  protected malEscrita(control: FormControl<string>): boolean {
+    return this.casillasMalEscritas().some((mala) => mala.control === control);
+  }
+
+  protected readonly hayError = computed(() => this.registro.isError());
+  protected readonly mensajeDeError = computed(() => traducirError(this.registro.error()));
+  protected readonly detalles = computed(() => detallesDe(this.registro.error()));
+
+  constructor() {
+    // Se rehace con lo que el servidor tiene, mientras nadie esté escribiendo: sin la guarda, la respuesta de
+    // un guardado pisaría lo que se teclea en la casilla siguiente.
+    effect(() => {
+      const parametro = this.parametro();
+
+      if (this.formulario.dirty) {
+        return;
+      }
+
+      untracked(() => this.rehacer(parametro));
+    });
+
+    effect(() => this.aplicarEstado(this.editable()));
+  }
+
+  /**
+   * Pega una columna desde el portapapeles, hacia abajo desde la casilla en que se pega: lo que la maqueta
+   * promete para la repetibilidad, donde se toman diez lecturas seguidas. Un solo valor se pega como siempre.
+   */
+  protected pegar(evento: ClipboardEvent, idPunto: string, desde: number): void {
+    const valores = (evento.clipboardData?.getData('text') ?? '')
+      .split(/\r?\n|\t/)
+      .map((valor) => valor.trim())
+      .filter(Boolean);
+
+    if (valores.length < 2 || !this.editable()) {
+      return;
+    }
+    evento.preventDefault();
+
+    const lecturas = this.grupos.controls[idPunto]?.controls.lecturas;
+    valores.forEach((valor, k) => lecturas?.at(desde + k)?.setValue(valor));
+    this.formulario.markAsDirty();
+    this.guardar();
+  }
+
+  /**
+   * Manda el parámetro entero si hay algo que mandar y se puede. Lo que lo impide se dice en {@link aviso};
+   * el servidor lo rechazaría igual, pero con un 400.
+   */
+  guardar(): void {
+    if (!this.editable() || !this.formulario.dirty) {
+      return;
+    }
+
+    const armado = this.armar();
+    this.aviso.set(armado.aviso);
+    if (!armado.lecturas) {
+      return;
+    }
+
+    const enviado = JSON.stringify(this.formulario.getRawValue());
+    this.guardado.set(false);
+    this.registro.mutate(
+      { id: this.idReporte(), idParametro: this.parametro().id!, lecturas: armado.lecturas },
+      {
+        onSuccess: () => {
+          // Solo se da por guardado si nadie cambió nada mientras tanto: si no, eso sigue pendiente.
+          if (JSON.stringify(this.formulario.getRawValue()) === enviado) {
+            this.formulario.markAsPristine();
+            this.guardado.set(true);
+          }
+        },
+      },
+    );
+  }
+
+  /** Lo que se manda, o por qué no. */
+  private armar(): { lecturas?: LecturasDeParametro; aviso: string | null } {
+    if (this.casillasMalEscritas().length) {
+      return { aviso: 'Hay casillas que no son un número: corríjalas para guardar.' };
+    }
+
+    const puntos: PuntoMedido[] = [];
+    for (const prueba of this.pruebas()) {
+      for (const punto of prueba.puntos) {
+        const grupo = this.grupos.controls[punto.punto.id!];
+        if (!grupo) {
+          continue;
+        }
+        const lecturas = grupo.controls.lecturas.controls.flatMap((control, indice) => {
+          const valor = leerNumero(control.value).valor;
+
+          return valor === null ? [] : [{ secuencia: indice + 1, valor }];
+        });
+        // La lectura del patrón solo de un punto libre: en un nominal o una posición el servidor la rechaza.
+        const lecturaPatron = punto.libre ? leerNumero(grupo.controls.patron.value).valor : null;
+
+        if (lecturas.length || lecturaPatron !== null) {
+          puntos.push({
+            idPunto: punto.punto.id!,
+            ...(lecturaPatron !== null ? { lecturaPatron } : {}),
+            ...(lecturas.length ? { lecturas } : {}),
+          });
+        }
+      }
+    }
+
+    const resolucion = leerNumero(this.formulario.controls.resolucion.value).valor;
+
+    if (!puntos.length) {
+      const habiaAlgo = this.pruebas().some((prueba) =>
+        prueba.puntos.some(
+          (punto) =>
+            !!punto.punto.lecturas?.length ||
+            (punto.punto.lecturaPatron !== null && punto.punto.lecturaPatron !== undefined),
+        ),
+      );
+
+      return {
+        aviso: habiaAlgo
+          ? 'Un parámetro no se puede dejar sin ninguna lectura: escriba al menos una para guardar el cambio.'
+          : resolucion !== null
+            ? 'La resolución se guarda junto con la primera lectura.'
+            : null,
+      };
+    }
+    if (resolucion === null) {
+      return { aviso: 'Para guardar las lecturas hace falta la resolución del equipo.' };
+    }
+    if (resolucion <= 0) {
+      return { aviso: 'La resolución del equipo tiene que ser mayor que cero.' };
+    }
+
+    return { lecturas: { resolucion, puntos }, aviso: null };
+  }
+
+  /**
+   * Pone en el formulario lo que el servidor tiene. Reutiliza los controles que ya existen y solo cambia sus
+   * valores; y si el número escrito es el mismo que el guardado, deja el texto como se escribió —«19,0» no se
+   * vuelve «19» al guardarse—.
+   */
+  private rehacer(parametro: ParametroDeCalibracion): void {
+    const poner = (control: FormControl<string>, valor: number | null | undefined) => {
+      const guardado = valor ?? null;
+      if (leerNumero(control.value).valor !== guardado || leerNumero(control.value).error) {
+        control.setValue(enCasilla(guardado), { emitEvent: false });
+      }
+    };
+
+    poner(
+      this.formulario.controls.resolucion,
+      parametro.resolucion ?? parametro.resolucionAnterior ?? null,
+    );
+
+    const vigentes = new Set<string>();
+    for (const prueba of parametro.pruebas ?? []) {
+      const repeticiones = Math.max(1, prueba.repeticiones ?? 1);
+
+      for (const punto of prueba.puntos ?? []) {
+        const id = punto.id!;
+        vigentes.add(id);
+
+        let grupo = this.grupos.controls[id];
+        if (!grupo) {
+          grupo = this.fb.group({
+            patron: this.fb.nonNullable.control(''),
+            lecturas: this.fb.array<FormControl<string>>([]),
+          });
+          this.grupos.addControl(id, grupo, { emitEvent: false });
+        }
+
+        poner(grupo.controls.patron, punto.lecturaPatron);
+
+        const lecturas = grupo.controls.lecturas;
+        while (lecturas.length > repeticiones) {
+          lecturas.removeAt(lecturas.length - 1, { emitEvent: false });
+        }
+        while (lecturas.length < repeticiones) {
+          lecturas.push(this.fb.nonNullable.control(''), { emitEvent: false });
+        }
+        lecturas.controls.forEach((control, indice) =>
+          poner(control, punto.lecturas?.find((l) => l.secuencia === indice + 1)?.valor),
+        );
+      }
+    }
+
+    for (const id of Object.keys(this.grupos.controls)) {
+      if (!vigentes.has(id)) {
+        this.grupos.removeControl(id, { emitEvent: false });
+      }
+    }
+
+    this.aplicarEstado(this.editable());
+    this.rehecho.update((n) => n + 1);
+  }
+
+  private aplicarEstado(editable: boolean): void {
+    if (editable) {
+      this.formulario.enable({ emitEvent: false });
+    } else {
+      this.formulario.disable({ emitEvent: false });
+    }
+  }
+}
