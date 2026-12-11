@@ -98,6 +98,27 @@ describe('Documento del reporte', () => {
     expect(texto()).not.toContain('técnico');
   });
 
+  it('mientras el reporte no llega se titula «Informe», sin adelantar si es técnico o de calibración', async () => {
+    fixture.detectChanges();
+    await asentar(fixture);
+
+    expect(texto(raiz().querySelector('h2'))).toBe('Informe');
+
+    // El PDF puede llegar antes que el reporte: el visor tampoco adelanta nada.
+    http.expectOne(URL_PDF).flush(PDF);
+    await asentar(fixture);
+    expect(texto(raiz().querySelector('h2'))).toBe('Informe');
+    expect(raiz().querySelector('iframe[data-visor]')!.getAttribute('title')).toBe(
+      'Informe en PDF',
+    );
+    expect(texto()).not.toContain('técnico');
+
+    http.expectOne(urlReporte(ID_REPORTE)).flush(reporte({ calibracion: true }));
+    http.expectOne(`${urlReporte(ID_REPORTE)}/document`).flush({ tardio: false });
+    await asentar(fixture);
+    expect(texto(raiz().querySelector('h2'))).toBe('Informe de calibración');
+  });
+
   it('muestra el PDF del servidor en el visor', async () => {
     await abrir();
 

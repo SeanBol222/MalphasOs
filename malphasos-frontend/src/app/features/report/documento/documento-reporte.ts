@@ -88,11 +88,17 @@ export class DocumentoReporte implements OnDestroy {
   protected readonly tardio = computed(() => !!this.informe.data()?.tardio);
   /**
    * El de calibración reemplaza al técnico en un reporte de calibración (2026-12-11): el servidor lo marca con
-   * {@code calibracion}, con la misma regla con que decide qué PDF entrega.
+   * {@code calibracion}, con la misma regla con que decide qué PDF entrega. Mientras el reporte no llega, «Informe»
+   * a secas: adelantar «técnico» lo cambiaba a la vista en uno de calibración.
    */
-  protected readonly titulo = computed(() =>
-    this.reporte.data()?.calibracion ? 'Informe de calibración' : 'Informe técnico',
-  );
+  protected readonly titulo = computed(() => {
+    const datos = this.reporte.data();
+    if (!datos) {
+      return 'Informe';
+    }
+
+    return datos.calibracion ? 'Informe de calibración' : 'Informe técnico';
+  });
   protected readonly mensajeDeError = computed(() => traducirError(this.pdf.error()));
 
   /** La dirección local del PDF descargado: la usan el visor y el botón de exportar. */

@@ -172,10 +172,19 @@ export class VentanaDelInforme implements OnDestroy {
     () => !!this.reporte.data() && this.reporte.data()?.estado !== 'FINALIZADO',
   );
   protected readonly tardio = computed(() => !!this.informe.data()?.tardio);
-  /** El de calibración en un reporte de calibración, que el servidor marca con {@code calibracion} (2026-12-11). */
-  protected readonly titulo = computed(() =>
-    this.reporte.data()?.calibracion ? 'Informe de calibración en PDF' : 'Informe técnico en PDF',
-  );
+  /**
+   * El de calibración en un reporte de calibración, que el servidor marca con {@code calibracion} (2026-12-11).
+   * Mientras el reporte no llega, «Informe en PDF» a secas: es también el nombre de la ventana para un lector de
+   * pantalla, y adelantar «técnico» lo cambiaba en uno de calibración.
+   */
+  protected readonly titulo = computed(() => {
+    const datos = this.reporte.data();
+    if (!datos) {
+      return 'Informe en PDF';
+    }
+
+    return datos.calibracion ? 'Informe de calibración en PDF' : 'Informe técnico en PDF';
+  });
   protected readonly mensajeDeError = computed(() => traducirError(this.pdf.error()));
 
   /** La dirección local del PDF descargado: la usan el visor y el botón de exportar. */
