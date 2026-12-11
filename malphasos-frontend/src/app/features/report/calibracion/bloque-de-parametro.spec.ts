@@ -565,6 +565,52 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
     });
   });
 
+  it('tras un rechazo del servidor, el bloque se vuelve a rehacer con lo que llega', async () => {
+    await montar({ ...HUMEDAD, resolucion: 1 });
+    await escribir(casilla('Lectura del equipo en el punto X1 de Humedad relativa'), '31');
+    http
+      .expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL))
+      .flush({ codigo: 'ERR_VALIDATION' }, { status: 400, statusText: 'Bad Request' });
+    await asentar(fixture);
+
+    // Lo rechazado no se guardó: la casilla enseña lo que el servidor tiene, y el error sigue a la vista.
+    expect(casilla('Lectura del equipo en el punto X1 de Humedad relativa').value).toBe('');
+    expect(raiz().querySelector('[role="alert"]')).not.toBeNull();
+
+    // Y lo que llega después —otra pestaña, otro guardado— lo rehace, aunque el formulario se ensució.
+    const [x1, x2] = HUMEDAD.pruebas![0].puntos!;
+    fixture.componentRef.setInput('parametro', {
+      ...HUMEDAD,
+      resolucion: 1,
+      pruebas: [
+        {
+          ...HUMEDAD.pruebas![0],
+          puntos: [{ ...x1, lecturas: [{ secuencia: 1, valor: 29 }] }, x2],
+        },
+      ],
+    });
+    await asentar(fixture);
+
+    expect(casilla('Lectura del equipo en el punto X1 de Humedad relativa').value).toBe('29');
+  });
+
+  it('mientras hay algo escrito sin confirmar, lo que llega del servidor no lo pisa', async () => {
+    await montar({ ...HUMEDAD, resolucion: 1 });
+    const x2 = casilla('Lectura del equipo en el punto X2 de Humedad relativa');
+    await escribir(casilla('Lectura del equipo en el punto X1 de Humedad relativa'), '31');
+    // Se teclea en la casilla siguiente sin salir de ella, mientras el primer guardado está en vuelo.
+    x2.value = '61';
+    x2.dispatchEvent(new Event('input'));
+    await asentar(fixture);
+
+    http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).flush(calibracion());
+    await asentar(fixture);
+    fixture.componentRef.setInput('parametro', { ...HUMEDAD, resolucion: 1 });
+    await asentar(fixture);
+
+    expect(x2.value).toBe('61');
+  });
+
   it('rehacerse cambia los valores de los mismos controles, no crea otros', async () => {
     await montar({ ...HUMEDAD, resolucion: 1 });
     const bloque = fixture.componentInstance;

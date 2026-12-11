@@ -9,7 +9,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   FormArray,
   FormBuilder,
@@ -462,6 +462,18 @@ export class BloqueDeParametro {
   protected readonly aviso = signal<string | null>(null);
   protected readonly guardado = signal(false);
 
+  /**
+   * Si hay algo escrito que el servidor todavía no tiene: tecleado, mandándose o sin poder mandarse —una casilla
+   * mal escrita, falta la resolución—. Mientras lo haya, lo que llega del servidor no rehace el bloque.
+   *
+   * <p>Es una señal y no {@code formulario.dirty}, que no lo es: el efecto que rehace el bloque no se enteraba de
+   * que el formulario volvía a estar limpio, y un bloque que se quedaba sucio —tras un 400— ya no se rehacía con
+   * nada de lo que llegara después. Se apaga cuando el servidor confirma lo mandado sin que se haya escrito nada
+   * más, y también cuando lo rechaza: entonces el bloque vuelve a enseñar lo que de verdad está guardado, con el
+   * error a la vista.
+   */
+  private readonly pendiente = signal(false);
+
   /** Las casillas que no son un número, por su nombre accesible: se listan debajo de la tabla. */
   protected readonly casillasMalEscritas = computed(() => {
     this.escrito();
@@ -520,12 +532,17 @@ export class BloqueDeParametro {
     effect(() => {
       const parametro = this.parametro();
 
-      if (this.formulario.dirty) {
+      if (this.pendiente()) {
         return;
       }
 
       untracked(() => this.rehacer(parametro));
     });
+
+    // Lo que se teclea o se pega; rehacer y cambiar de estado no emiten.
+    this.formulario.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.pendiente.set(true));
 
     effect(() => this.aplicarEstado(this.editable()));
   }
@@ -559,6 +576,7 @@ export class BloqueDeParametro {
     if (!this.editable() || !this.formulario.dirty) {
       return;
     }
+    this.pendiente.set(true);
 
     const armado = this.armar();
     this.aviso.set(armado.aviso);
@@ -576,8 +594,10 @@ export class BloqueDeParametro {
           if (JSON.stringify(this.formulario.getRawValue()) === enviado) {
             this.formulario.markAsPristine();
             this.guardado.set(true);
+            this.pendiente.set(false);
           }
         },
+        onError: () => this.pendiente.set(false),
       },
     );
   }
@@ -698,6 +718,7 @@ export class BloqueDeParametro {
       }
     }
 
+    this.formulario.markAsPristine();
     this.aplicarEstado(this.editable());
     this.rehecho.update((n) => n + 1);
   }

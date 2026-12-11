@@ -192,6 +192,23 @@ describe('Ficha de un reporte de calibración', () => {
     await atenderTodo();
   });
 
+  it('las condiciones que el servidor rechaza vuelven a enseñar lo guardado, con el error', async () => {
+    await abrir();
+    const final = raiz().querySelector<HTMLInputElement>('#condicion-humedadFinal')!;
+
+    final.value = '57,5';
+    final.dispatchEvent(new Event('input'));
+    final.dispatchEvent(new Event('change', { bubbles: true }));
+    await asentar(fixture);
+    http
+      .expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) })
+      .flush({ codigo: 'ERR_VALIDATION' }, { status: 400, statusText: 'Bad Request' });
+    await atenderTodo();
+
+    expect(final.value).toBe('');
+    expect(raiz().querySelector('[data-condiciones] [role="alert"]')).not.toBeNull();
+  });
+
   it('una humedad fuera de 0 a 100 se señala y no se manda', async () => {
     await abrir();
     const final = raiz().querySelector<HTMLInputElement>('#condicion-humedadFinal')!;

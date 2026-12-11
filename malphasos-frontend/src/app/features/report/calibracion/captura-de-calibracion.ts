@@ -8,7 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
   Calibracion,
@@ -163,6 +163,13 @@ export class CapturaDeCalibracion {
   });
 
   protected readonly guardadas = signal(false);
+
+  /**
+   * Si hay alguna condición escrita que el servidor todavía no tiene. Una señal, y no
+   * {@code condiciones.dirty}, que no lo es: como en el bloque de un parámetro, tras un rechazo las condiciones
+   * vuelven a rehacerse con lo que llega del servidor.
+   */
+  private readonly pendientes = signal(false);
   protected readonly mensajeDeError = computed(() => traducirError(this.registro.error()));
   protected readonly detalles = computed(() => detallesDe(this.registro.error()));
 
@@ -170,7 +177,7 @@ export class CapturaDeCalibracion {
     effect(() => {
       const guardadas = this.calibracion().condiciones;
 
-      if (this.condiciones.dirty) {
+      if (this.pendientes()) {
         return;
       }
 
@@ -183,12 +190,17 @@ export class CapturaDeCalibracion {
             control.setValue(enCasilla(valor), { emitEvent: false });
           }
         }
+        this.condiciones.markAsPristine();
         this.aplicarEstado(this.editable());
         this.rehecho.update((n) => n + 1);
       });
     });
 
     effect(() => this.aplicarEstado(this.editable()));
+
+    this.condiciones.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.pendientes.set(true));
   }
 
   /** Las manda todas si se tocaron y están bien escritas. */
@@ -214,8 +226,10 @@ export class CapturaDeCalibracion {
           if (JSON.stringify(this.condiciones.getRawValue()) === enviado) {
             this.condiciones.markAsPristine();
             this.guardadas.set(true);
+            this.pendientes.set(false);
           }
         },
+        onError: () => this.pendientes.set(false),
       },
     );
   }
