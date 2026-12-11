@@ -1,4 +1,12 @@
-import { conComa, conSigno, enCasilla, impreso, leerNumero } from './numeros';
+import {
+  conComa,
+  conResolucion,
+  conSigno,
+  decimalesDeLaResolucion,
+  enCasilla,
+  impreso,
+  leerNumero,
+} from './numeros';
 
 describe('Los números de una calibración', () => {
   it('lee la coma decimal, el punto y el menos tipográfico', () => {
@@ -57,5 +65,29 @@ describe('Los números de una calibración', () => {
     // La media no lleva «+», pero un negativo sí el menos tipográfico, no el guion.
     expect(impreso('-20.48')).toBe('−20,48');
     expect(impreso('20.48')).toBe('20,48');
+  });
+
+  it('los decimales de la resolución se cuentan en el número que la dice', () => {
+    expect(decimalesDeLaResolucion(0.1)).toBe(1);
+    expect(decimalesDeLaResolucion(0.05)).toBe(2);
+    expect(decimalesDeLaResolucion(1)).toBe(0);
+    expect(decimalesDeLaResolucion(10)).toBe(0);
+    // Por debajo de una millonésima, JavaScript escribe el número en notación científica: «1e-7», «2.5e-7».
+    expect(decimalesDeLaResolucion(0.0000001)).toBe(7);
+    expect(decimalesDeLaResolucion(0.00000025)).toBe(8);
+    expect(decimalesDeLaResolucion(null)).toBe(0);
+    expect(decimalesDeLaResolucion(undefined)).toBe(0);
+    expect(decimalesDeLaResolucion(0)).toBe(0);
+    expect(decimalesDeLaResolucion(-0.1)).toBe(0);
+  });
+
+  it('una referencia se lee con al menos los decimales de la resolución y el menos tipográfico', () => {
+    expect(conResolucion(60, 1)).toBe('60,0');
+    // El nominal de un congelador: el menos tipográfico, como en lo impreso.
+    expect(conResolucion(-20, 1)).toBe('−20,0');
+    expect(conResolucion(16.05, 1)).toBe('16,05');
+    expect(conResolucion(5, 0)).toBe('5');
+    expect(conResolucion(null, 1)).toBe('—');
+    expect(conResolucion(undefined, 2)).toBe('—');
   });
 });
