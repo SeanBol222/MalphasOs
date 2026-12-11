@@ -58,6 +58,11 @@ public record ReportDocument(
         CalibrationSnapshot calibracion,
         CalibrationResults resultadosCalibracion) {
 
+    /**
+     * La versión que se escribe. La 4 lleva los resultados congelados de una calibración y el rango del modelo, y
+     * desde V73 (2026-12-11) también la aclaración del informe de calibración de la empresa, sin subir de versión: es
+     * un campo más que un documento anterior no trae y se lee nulo, y el informe técnico no lo imprime.
+     */
     public static final int VERSION = 4;
 
     /** Sin resultados congelados: un borrador, o un documento de la versión 3. */
@@ -259,7 +264,14 @@ public record ReportDocument(
     public record Punto(UUID id, BigDecimal valor) {
     }
 
-    /** La empresa que presta el servicio, como estaba. El logo, por su huella. */
+    /**
+     * La empresa que presta el servicio, como estaba. El logo, por su huella.
+     *
+     * @param aclaracion la del informe técnico
+     * @param aclaracionCalibracion la propia del informe de calibración (V73, 2026-12-11), que el informe técnico
+     *     no imprime; nula si la empresa no tiene, y en los documentos congelados antes de V73. Va al final para que
+     *     un documento que no la trae se lea igual
+     */
     public record Empresa(
             String nombre,
             String nit,
@@ -269,7 +281,22 @@ public record ReportDocument(
             String garantia,
             String aclaracion,
             String codigoInforme,
-            String huellaDelLogo) {
+            String huellaDelLogo,
+            String aclaracionCalibracion) {
+
+        /** Sin la aclaración del informe de calibración: la forma de las versiones 1 a 3. */
+        public Empresa(
+                String nombre,
+                String nit,
+                String direccion,
+                String ciudad,
+                String movil,
+                String garantia,
+                String aclaracion,
+                String codigoInforme,
+                String huellaDelLogo) {
+            this(nombre, nit, direccion, ciudad, movil, garantia, aclaracion, codigoInforme, huellaDelLogo, null);
+        }
     }
 
     private static <T> List<T> copia(List<T> lista) {

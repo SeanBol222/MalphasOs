@@ -303,6 +303,34 @@ class ServiceReportPersistenceAdapterTest {
         }
 
         @Test
+        @DisplayName("la aclaración del informe de calibración de la empresa va y vuelve en el documento; uno anterior a"
+                + " V73, sin la clave, se lee con ella nula y la misma versión")
+        void laAclaracionDeCalibracion() {
+            ReportDocument base = completo();
+            ReportDocument.Empresa e = base.empresa();
+            ReportDocument conAclaracion = new ReportDocument(base.version(), base.orden(), base.cliente(),
+                    base.equipo(), base.verificaciones(),
+                    new ReportDocument.Empresa(e.nombre(), e.nit(), e.direccion(), e.ciudad(), e.movil(), e.garantia(),
+                            e.aclaracion(), e.codigoInforme(), e.huellaDelLogo(), "Calibración por comparación."),
+                    base.ingeniero(), base.huellaFirmaIngeniero(), base.pasos(), base.patrones());
+            ServiceReport reporte = cerrado(conAclaracion);
+            adapter.save(reporte);
+
+            assertThat(adapter.findById(reporte.getId()).orElseThrow().getDocumento()).isEqualTo(conAclaracion);
+            assertThat(jdbcTemplate.queryForObject("SELECT t_documento #>> '{empresa,aclaracionCalibracion}'"
+                    + " FROM reporte_servicio WHERE k_id_reporte_servicio = ?", String.class, reporte.getId()))
+                    .isEqualTo("Calibración por comparación.");
+
+            jdbcTemplate.update("UPDATE reporte_servicio SET t_documento = t_documento #- '{empresa,aclaracionCalibracion}'"
+                    + " WHERE k_id_reporte_servicio = ?", reporte.getId());
+            ReportDocument anterior = adapter.findById(reporte.getId()).orElseThrow().getDocumento();
+
+            assertThat(anterior.empresa().aclaracionCalibracion()).isNull();
+            assertThat(anterior.empresa().aclaracion()).isEqualTo(e.aclaracion());
+            assertThat(anterior.version()).isEqualTo(ReportDocument.VERSION);
+        }
+
+        @Test
         @DisplayName("un cerrado con diez correos congelados se lee y se vuelve a guardar con los diez (V72)")
         void diezCorreosCongeladosSeQuedan() {
             List<String> diez = java.util.stream.IntStream.rangeClosed(1, 10)

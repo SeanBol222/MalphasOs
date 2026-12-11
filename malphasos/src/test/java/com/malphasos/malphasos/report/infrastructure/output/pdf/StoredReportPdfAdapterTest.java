@@ -12,6 +12,7 @@ import com.malphasos.malphasos.report.application.model.ReportSheet;
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.ReportSheetComposer;
 import com.malphasos.malphasos.report.application.sheet.UnInforme;
 import com.malphasos.malphasos.report.domain.serviceReport.IntakeCheck;
+import com.malphasos.malphasos.report.domain.serviceReport.ReportDocument;
 import com.malphasos.malphasos.report.domain.serviceReport.IntakeState;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 import java.io.IOException;
@@ -127,6 +128,23 @@ class StoredReportPdfAdapterTest {
     @DisplayName("la huella de un informe técnico fijo no cambia si no cambia lo que imprime")
     void laHuellaFija() {
         assertThat(adaptador.huella(cerrado(new UnInforme().conLecturas()))).isEqualTo(HUELLA_DEL_INFORME_FIJO);
+    }
+
+    /**
+     * La aclaración del informe de calibración (V73) viaja en el documento de todo informe, y el técnico no la imprime:
+     * con ella o sin ella, el HTML —y la huella— de un informe técnico es el mismo, y ningún PDF guardado se vuelve a
+     * convertir porque la empresa la escriba.
+     */
+    @Test
+    @DisplayName("la aclaración del informe de calibración no cambia la huella de un informe técnico (V73)")
+    void laAclaracionDeCalibracionNoEntra() {
+        UnInforme conAclaracion = new UnInforme().conLecturas();
+        ReportDocument.Empresa e = conAclaracion.empresa;
+        conAclaracion.empresa = new ReportDocument.Empresa(e.nombre(), e.nit(), e.direccion(), e.ciudad(), e.movil(),
+                e.garantia(), e.aclaracion(), e.codigoInforme(), e.huellaDelLogo(),
+                "Calibración por comparación directa contra patrones trazables.");
+
+        assertThat(adaptador.huella(cerrado(conAclaracion))).isEqualTo(HUELLA_DEL_INFORME_FIJO);
     }
 
     /** Medida sobre el informe de {@link UnInforme} con sus lecturas, cerrado operativo, antes de la versión 4. */

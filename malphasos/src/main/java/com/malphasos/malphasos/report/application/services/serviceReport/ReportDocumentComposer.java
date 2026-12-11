@@ -263,6 +263,6 @@ public class ReportDocumentComposer {
     private static ReportDocument.Empresa empresa(CompanyDetails datos, String ciudad, DocumentImage logo) {
         return new ReportDocument.Empresa(datos.nombre(), datos.nit(), datos.direccion(), ciudad,
                 datos.movil(), datos.garantia(), datos.aclaracion(), datos.codigoInforme(),
-                logo == null ? null : logo.huella());
+                logo == null ? null : logo.huella(), datos.aclaracionCalibracion());
     }
 }
