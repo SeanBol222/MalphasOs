@@ -360,4 +360,88 @@ class WorkOrderStandardsCatalogTest {
 
         assertThat(catalogo.onlyCurrent(TIPO, ServiceType.CALIBRACION)).contains(deVerificacion.getId());
     }
+
+    @Test
+    @DisplayName("en una orden preventiva uno que llegaria a un parametro no desplaza al de verificacion")
+    void elPreventivoNoMiraLosParametros() {
+        ReferenceStandard deVerificacion = unPatron(HOY, true);
+        ReferenceStandard simulador = unPatron(HOY, true, MMHG);
+        elTipoAdmite(deVerificacion);
+        // Estubado a proposito: sin la regla del tipo de servicio, la orden tomaria el camino de la calibracion y
+        // pondria el simulador, que es el unico que llega. Asi la prueba falla por el patron equivocado y no por un
+        // doble sin estubar.
+        lenient().when(plantillas.templateOf(TIPO)).thenReturn(
+                CalibrationTemplate.rehydrate(TIPO, "Comparacion directa", List.of(PRESION)));
+        lenient().when(calibracion.standardsOf(TIPO)).thenReturn(List.of(
+                CalibrationParameterStandards.rehydrate(PRESION.id(), List.of(simulador.getId()))));
+
+        assertThat(catalogo.onlyCurrent(TIPO, ServiceType.PREVENTIVO)).contains(deVerificacion.getId());
+    }
+
+    @Test
+    @DisplayName("el dia es el de Bogota: a las diez de la noche del dia del vencimiento el patron todavia se pone,"
+            + " aunque en UTC ya sea el dia siguiente")
+    void elDiaDelVencimientoEsElDeBogota() {
+        // 2026-11-20 a las 03:00 en UTC son las 22:00 del 2026-11-19 en Bogota, el ultimo dia de los dos patrones.
+        WorkOrderStandardsCatalog deNoche = new WorkOrderStandardsCatalog(verificaciones, calibracion, plantillas,
+                metrologia, patrones, Clock.fixed(Instant.parse("2026-11-20T03:00:00Z"), ZoneId.of("America/Bogota")));
+        ReferenceStandard simulador = unPatron(HOY, true, MMHG);
+        plantillaDeclarada(PRESION, simulador);
+        ReferenceStandard pesas = unPatron(HOY, true);
+        elTipoAdmite(pesas);
+
+        assertThat(deNoche.onlyCurrent(TIPO, ServiceType.CALIBRACION)).contains(simulador.getId());
+        assertThat(deNoche.onlyCurrent(TIPO, ServiceType.PREVENTIVO)).contains(pesas.getId());
+    }
+
+    @Test
+    @DisplayName("los patrones de un parametro que ya no esta en la plantilla no cuentan para ponerlo solo, ni el"
+            + " parametro sale entre los de la orden")
+    void unParametroRetiradoNoCuenta() {
+        ReferenceStandard simulador = unPatron(HOY, true, MMHG);
+        // Llegaria a un parametro en mmHg si el retirado contara: con el, serian dos y no se pondria ninguno.
+        ReferenceStandard delRetirado = unPatron(HOY, true, MMHG);
+        CalibrationParameter retirado = parametro("Presion invasiva", MMHG, 2);
+        when(plantillas.templateOf(TIPO)).thenReturn(
+                CalibrationTemplate.rehydrate(TIPO, "Comparacion directa", List.of(PRESION)));
+        when(calibracion.standardsOf(TIPO)).thenReturn(List.of(
+                CalibrationParameterStandards.rehydrate(PRESION.id(), List.of(simulador.getId())),
+                CalibrationParameterStandards.rehydrate(retirado.id(), List.of(delRetirado.getId()))));
+        lenient().when(metrologia.findUnitById(MMHG)).thenReturn(new MeasurementUnit(MMHG, UUID.randomUUID(), "mmHg",
+                "milimetro de mercurio", true));
+
+        assertThat(catalogo.onlyCurrent(TIPO, ServiceType.CALIBRACION)).contains(simulador.getId());
+        assertThat(catalogo.parameters(TIPO, ServiceType.CALIBRACION))
+                .extracting(ParameterOffer::idParametro, ParameterOffer::admitidos)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(PRESION.id(), Set.of(simulador.getId())));
+    }
+
+    @Test
+    @DisplayName("un parametro en una unidad retirada sale igual, con su simbolo: la plantilla la sigue usando")
+    void unaUnidadRetiradaSaleConSuSimbolo() {
+        plantillaDeclarada(PRESION);
+        when(metrologia.findUnitById(MMHG)).thenReturn(new MeasurementUnit(MMHG, UUID.randomUUID(), "mmHg",
+                "milimetro de mercurio", false));
+
+        assertThat(catalogo.parameters(TIPO, ServiceType.CALIBRACION))
+                .extracting(ParameterOffer::idParametro, ParameterOffer::unidad, ParameterOffer::admitidos)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(PRESION.id(), "mmHg", Set.of()));
+    }
+
+    @Test
+    @DisplayName("dos parametros en la misma unidad preguntan su simbolo una vez")
+    void elSimboloSeLeeUnaVezPorUnidad() {
+        CalibrationParameter sistolica = parametro("Sistolica", MMHG, 1);
+        CalibrationParameter diastolica = parametro("Diastolica", MMHG, 2);
+        java.util.Map<CalibrationParameter, List<ReferenceStandard>> admitidos = new java.util.LinkedHashMap<>();
+        admitidos.put(sistolica, List.of());
+        admitidos.put(diastolica, List.of());
+        plantillaDeclarada(admitidos);
+
+        assertThat(catalogo.parameters(TIPO, ServiceType.CALIBRACION))
+                .extracting(ParameterOffer::nombre, ParameterOffer::unidad)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("Sistolica", "mmHg"),
+                        org.assertj.core.groups.Tuple.tuple("Diastolica", "mmHg"));
+        verify(metrologia, org.mockito.Mockito.times(1)).findUnitById(MMHG);
+    }
 }
