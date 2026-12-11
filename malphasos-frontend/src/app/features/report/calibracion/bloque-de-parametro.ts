@@ -620,6 +620,28 @@ export class BloqueDeParametro {
   }
 
   protected readonly hayError = computed(() => this.registro.isError());
+
+  /**
+   * Si el último guardado falló sin que el servidor decidiera nada —sin red o con un 5xx—. Se apaga cuando uno
+   * sale bien o el servidor lo rechaza. Es una señal aparte del error de la mutación, que se vacía al mandar
+   * otra vez: el aviso tiene que seguir a la vista, con su botón desactivado, mientras el reintento va.
+   */
+  private readonly falloSinDecidir = signal(false);
+
+  /**
+   * Si se ofrece «Volver a guardar»: en el campo la red se cae, y salir de una casilla sin cambiarla no manda
+   * nada, así que sin el botón la única forma de reintentar era tocar una lectura. Solo tras un fallo que el
+   * servidor no decidió —tras un 4xx mandar lo mismo daría lo mismo— y con algo todavía sin guardar.
+   */
+  protected readonly puedeVolverAGuardar = computed(
+    () => this.editable() && this.falloSinDecidir() && this.pendiente(),
+  );
+
+  /** Lo vuelve a mandar como al salir de una casilla: con la misma revisión, que sin resolución no manda nada. */
+  protected volverAGuardar(): void {
+    this.formulario.markAsDirty();
+    this.guardar();
+  }
   protected readonly mensajeDeError = computed(() => traducirError(this.registro.error()));
   protected readonly detalles = computed(() => detallesDe(this.registro.error()));
 
@@ -701,6 +723,7 @@ export class BloqueDeParametro {
       { id: this.idReporte(), idParametro: this.parametro().id!, lecturas: armado.lecturas },
       {
         onSuccess: () => {
+          this.falloSinDecidir.set(false);
           // Solo se da por guardado si nadie cambió nada mientras tanto: si no, eso sigue pendiente.
           if (nadaMasEscrito()) {
             this.formulario.markAsPristine();
@@ -711,6 +734,7 @@ export class BloqueDeParametro {
         // Rehacerse con lo guardado, solo si el servidor lo rechazó y nadie escribió nada mientras tanto. Sin
         // red o con un 5xx lo escrito se queda, sucio, y la siguiente salida de una casilla lo vuelve a mandar.
         onError: (fallo) => {
+          this.falloSinDecidir.set(!rechazadoPorElServidor(fallo));
           if (rechazadoPorElServidor(fallo) && nadaMasEscrito()) {
             this.pendiente.set(false);
           }

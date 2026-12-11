@@ -987,6 +987,85 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
     }
   });
 
+  describe('«Volver a guardar», tras un fallo que el servidor no decidió', () => {
+    const volverAGuardar = () =>
+      raiz().querySelector<HTMLButtonElement>('[role="alert"] button[data-volver-a-guardar]');
+    const fallos: [string, (peticion: ReturnType<HttpTestingController['expectOne']>) => void][] = [
+      ['sin red', (peticion) => peticion.error(new ProgressEvent('error'))],
+      [
+        'un 500',
+        (peticion) => peticion.flush(null, { status: 500, statusText: 'Internal Server Error' }),
+      ],
+    ];
+
+    for (const [nombre, fallar] of fallos) {
+      it(`${nombre}: el aviso lo ofrece, manda lo mismo sin salir de ninguna casilla y al guardarse desaparece`, async () => {
+        await montar({ ...HUMEDAD, resolucion: 1 });
+        await escribir(casilla('Lectura del equipo en el punto X1 de Humedad relativa'), '31');
+        const primero = http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL));
+        const mandado = primero.request.body;
+        fallar(primero);
+        await asentar(fixture);
+
+        expect(raiz().querySelector('[role="alert"]')?.textContent).toContain(
+          'Lo escrito sigue aquí, sin guardar.',
+        );
+        expect(volverAGuardar()?.textContent?.trim()).toBe('Volver a guardar');
+
+        volverAGuardar()!.click();
+        await asentar(fixture);
+        const reintento = http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL));
+        expect(reintento.request.method).toBe('PATCH');
+        expect(reintento.request.body).toEqual(mandado);
+        // Mientras va, el aviso sigue y el botón no se puede volver a pulsar.
+        expect(volverAGuardar()?.disabled).toBe(true);
+
+        reintento.flush(calibracion());
+        await asentar(fixture);
+        expect(raiz().querySelector('[role="alert"]')).toBeNull();
+        expect(volverAGuardar()).toBeNull();
+      });
+    }
+
+    it('tras un rechazo del servidor —un 400— no se ofrece, aunque quede algo sin guardar', async () => {
+      await montar({ ...HUMEDAD, resolucion: 1 });
+      await escribir(casilla('Lectura del equipo en el punto X1 de Humedad relativa'), '31');
+      // Se teclea en otra casilla mientras el guardado va: queda algo pendiente tras el rechazo.
+      const x2 = casilla('Lectura del equipo en el punto X2 de Humedad relativa');
+      x2.value = '61';
+      x2.dispatchEvent(new Event('input'));
+      await asentar(fixture);
+      http
+        .expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL))
+        .flush({ codigo: 'ERR_VALIDATION' }, { status: 400, statusText: 'Bad Request' });
+      await asentar(fixture);
+
+      expect(x2.value).toBe('61');
+      expect(raiz().querySelector('[role="alert"]')).not.toBeNull();
+      expect(raiz().querySelector('button[data-volver-a-guardar]')).toBeNull();
+    });
+
+    it('sin la resolución no manda nada, como al salir de una casilla', async () => {
+      await montar({ ...HUMEDAD, resolucion: 1 });
+      await escribir(casilla('Lectura del equipo en el punto X1 de Humedad relativa'), '31');
+      http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).error(new ProgressEvent('error'));
+      await asentar(fixture);
+      // Se borra la resolución sin salir de la casilla: lo que hay ahora no se puede mandar.
+      const resolucion = raiz().querySelector<HTMLInputElement>(
+        `#parametro-${ID_HUMEDAD_CAL}-resolucion`,
+      )!;
+      resolucion.value = '';
+      resolucion.dispatchEvent(new Event('input'));
+      await asentar(fixture);
+
+      volverAGuardar()!.click();
+      await asentar(fixture);
+
+      http.expectNone(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL));
+      expect(texto()).toContain('Para guardar las lecturas hace falta la resolución del equipo.');
+    });
+  });
+
   it('mientras hay algo escrito sin confirmar, lo que llega del servidor no lo pisa', async () => {
     await montar({ ...HUMEDAD, resolucion: 1 });
     const x2 = casilla('Lectura del equipo en el punto X2 de Humedad relativa');

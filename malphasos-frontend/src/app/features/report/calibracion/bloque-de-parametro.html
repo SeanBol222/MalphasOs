@@ -501,7 +501,9 @@
         }
       }
 
-      @if (casillasMalEscritas().length || aviso() || hayError() || guardado()) {
+      @if (
+        casillasMalEscritas().length || aviso() || hayError() || puedeVolverAGuardar() || guardado()
+      ) {
         <div class="px-3 pb-2">
           @if (casillasMalEscritas().length) {
             <ul
@@ -519,7 +521,24 @@
           @if (aviso()) {
             <p class="mt-1 font-semibold" role="status" data-aviso>{{ aviso() }}</p>
           }
-          @if (hayError()) {
+          @if (puedeVolverAGuardar()) {
+            <div class="mt-1 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">
+              <p class="font-semibold">
+                No se pudo guardar: no hay conexión o el servidor falló. Lo escrito sigue aquí, sin
+                guardar.
+              </p>
+              <button
+                class="boton-secundario mt-1 min-h-tactil"
+                type="button"
+                data-volver-a-guardar
+                [attr.aria-label]="'Volver a guardar las lecturas de ' + nombre()"
+                [disabled]="registro.isPending()"
+                (click)="volverAGuardar()"
+              >
+                Volver a guardar
+              </button>
+            </div>
+          } @else if (hayError()) {
             <div class="mt-1 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">
               <p class="font-semibold">{{ mensajeDeError() }}</p>
               @for (detalle of detalles(); track detalle) {
