@@ -58,6 +58,8 @@ public final class UnaCalibracion {
     public List<String> correos = List.of("consultorio@ejemplo.co");
     public String razonSocial = "Consultorio de Ejemplo";
     public String observaciones;
+    /** La aclaración del informe de calibración de la empresa (V73); sin ella, como antes de V73. */
+    public String aclaracionCalibracion;
 
     private UnaCalibracion(UUID id, UUID equipo, ReportDocument.Equipo ficha, CalibrationSnapshot plantilla,
             CalibrationRecord registro, String procedimientos) {
@@ -382,6 +384,7 @@ public final class UnaCalibracion {
         otra.correos = correos;
         otra.razonSocial = razonSocial;
         otra.observaciones = observaciones;
+        otra.aclaracionCalibracion = aclaracionCalibracion;
         return otra;
     }
 
@@ -393,6 +396,7 @@ public final class UnaCalibracion {
         otra.correos = correos;
         otra.razonSocial = razonSocial;
         otra.observaciones = observaciones;
+        otra.aclaracionCalibracion = aclaracionCalibracion;
         return otra;
     }
 
@@ -426,7 +430,8 @@ public final class UnaCalibracion {
                 List.of(),
                 new ReportDocument.Empresa("Servicios de Ejemplo S.A.S.", "900.000.000-0", "Carrera 1 N.º 2-3",
                         "Ciudad de Ejemplo", "300 000 0000", UnInforme.GARANTIA,
-                        "Mantenimiento realizado bajo el protocolo de la empresa.", "FT-002 · Versión 1", null, null),
+                        "Mantenimiento realizado bajo el protocolo de la empresa.", "FT-002 · Versión 1", null,
+                        aclaracionCalibracion),
                 "Ana Ruiz", null, List.of(), List.of(), plantilla, null);
     }
 

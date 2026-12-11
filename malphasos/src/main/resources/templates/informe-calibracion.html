@@ -1253,7 +1253,7 @@
                     </section>
                     <section class="rs-relato">
                       <!-- La aclaración de calibración de la empresa; sin ella no sale. Nunca la del informe técnico. -->
-                      <p th:if="${hoja.aclaracion}" data-aclaracion>
+                      <p th:if="${hoja.aclaracion != null}" data-aclaracion>
                         <strong>Aclaración del proceso.</strong> <th:block th:text="${hoja.aclaracion}" />
                       </p>
                       <p data-reproduccion th:text="${hoja.reproduccion}">Reproducción</p>

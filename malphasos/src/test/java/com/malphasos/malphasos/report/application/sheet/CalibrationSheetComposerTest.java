@@ -161,7 +161,7 @@ class CalibrationSheetComposerTest {
         void sinGarantia() {
             assertThat(hoja.pie()).isEqualTo("Carrera 1 N.º 2-3, Ciudad de Ejemplo · 300 000 0000")
                     .doesNotContain("FT-002");
-            // La aclaración de calibración llega con V73; hasta entonces no sale, y nunca la del mantenimiento.
+            // La empresa del ejemplo no tiene aclaración de calibración (V73): no sale, y nunca la del mantenimiento.
             assertThat(hoja.aclaracion()).isNull();
             assertThat(hoja.toString()).doesNotContain(UnInforme.GARANTIA)
                     .doesNotContain("Mantenimiento realizado bajo el protocolo de la empresa.");

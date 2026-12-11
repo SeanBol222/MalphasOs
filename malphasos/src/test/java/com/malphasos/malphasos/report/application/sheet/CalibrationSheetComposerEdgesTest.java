@@ -22,6 +22,9 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Lo que el informe de calibración imprime en los casos que la maqueta no dibujó (2026-12-11): cargas grandes sin
@@ -261,6 +264,57 @@ class CalibrationSheetComposerEdgesTest {
             assertThat(hoja.estado().marcados()).isEqualTo("7 con *");
             assertThat(hoja.trazabilidad()).singleElement()
                     .satisfies(patron -> assertThat(patron.vence()).isEqualTo("vence 10 nov 2026"));
+        }
+    }
+
+    @Nested
+    @DisplayName("La aclaración del informe de calibración (V73)")
+    class Aclaracion {
+
+        private static final String TEXTO = "Los resultados describen el equipo el día de la calibración.";
+
+        @Test
+        @DisplayName("sale la de la empresa, en un informe cerrado y en un borrador")
+        void laDeLaEmpresa() {
+            UnaCalibracion cerrado = UnaCalibracion.termohigrometro();
+            cerrado.aclaracionCalibracion = TEXTO;
+            UnaCalibracion borrador = UnaCalibracion.balanza().borrador();
+            borrador.aclaracionCalibracion = TEXTO;
+
+            assertThat(hoja(cerrado).aclaracion()).isEqualTo(TEXTO);
+            assertThat(hoja(borrador).aclaracion()).isEqualTo(TEXTO);
+        }
+
+        @Test
+        @DisplayName("sin la de la empresa no sale ninguna, tampoco la del informe técnico")
+        void sinLaDeLaEmpresa() {
+            CalibrationSheet hoja = hoja(UnaCalibracion.termohigrometro());
+
+            assertThat(hoja.aclaracion()).isNull();
+            assertThat(hoja.toString()).doesNotContain("Mantenimiento realizado bajo el protocolo de la empresa.");
+        }
+
+        @Test
+        @DisplayName("un documento congelado antes de V73, sin la clave y con la aclaración del informe técnico, no"
+                + " imprime ninguna")
+        void congeladoAntesDeV73() {
+            UnaCalibracion base = UnaCalibracion.termohigrometro();
+            base.aclaracionCalibracion = TEXTO;
+            ReportDocument hoy = base.ejemplo().vista().documento();
+            // Como lo guarda la persistencia, menos la clave que V73 añadió.
+            JsonMapper json = JsonMapper.builder().build();
+            JsonNode arbol = json.readTree(json.writeValueAsString(hoy));
+            ((ObjectNode) arbol.get("empresa")).remove("aclaracionCalibracion");
+            ReportDocument anterior = json.treeToValue(arbol, ReportDocument.class);
+            assertThat(anterior.empresa().aclaracion()).isEqualTo("Mantenimiento realizado bajo el protocolo de la"
+                    + " empresa.");
+            assertThat(anterior.empresa().aclaracionCalibracion()).isNull();
+
+            CalibrationSheet hoja = cerrado(base, anterior);
+
+            assertThat(hoja.aclaracion()).isNull();
+            assertThat(hoja.toString()).doesNotContain("Mantenimiento realizado bajo el protocolo de la empresa.")
+                    .doesNotContain(TEXTO);
         }
     }
 }

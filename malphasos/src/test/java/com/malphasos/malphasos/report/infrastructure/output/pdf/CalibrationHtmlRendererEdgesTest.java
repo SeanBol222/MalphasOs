@@ -169,4 +169,24 @@ class CalibrationHtmlRendererEdgesTest {
         assertThat(hoja.select("[data-resumen] tbody tr").get(0).select("td").get(0).text())
                 .isEqualTo("Temp <i>&</i> \"x\"");
     }
+
+    @Test
+    @DisplayName("la aclaración del informe de calibración de la empresa sale como texto, nunca como marcado (V73)")
+    void aclaracionEscapada() {
+        UnaCalibracion base = UnaCalibracion.termohigrometro();
+        base.aclaracionCalibracion = "<script>alert('x')</script> & <b>negrita</b>";
+        String html = html(base);
+        Document hoja = Jsoup.parse(html);
+
+        assertThat(html).doesNotContain("<script>alert").doesNotContain("<b>negrita");
+        assertThat(hoja.select("script")).hasSize(1);
+        assertThat(hoja.select("[data-aclaracion]")).singleElement().satisfies(aclaracion -> assertThat(
+                aclaracion.text()).isEqualTo("Aclaración del proceso. <script>alert('x')</script> & <b>negrita</b>"));
+    }
+
+    @Test
+    @DisplayName("sin la aclaración del informe de calibración no hay bloque de aclaración (V73)")
+    void sinAclaracion() {
+        assertThat(pintar(UnaCalibracion.termohigrometro()).select("[data-aclaracion]")).isEmpty();
+    }
 }

@@ -154,12 +154,12 @@ public final class CalibrationSheetComposer {
     }
 
     /**
-     * La aclaración de calibración de la empresa. Nula por ahora: {@code ReportDocument.Empresa.aclaracionCalibracion}
-     * llega con {@code V73}, y entonces se lee de aquí y de ningún otro sitio. Nunca la aclaración del informe técnico,
-     * que habla de mantenimiento.
+     * La aclaración del informe de calibración que la empresa tenía al congelarse el documento (V73), y nada si no la
+     * tenía: un documento anterior a V73 no trae la clave y la lee nula. Nunca la aclaración del informe técnico, que
+     * habla de mantenimiento.
      */
     static String aclaracion(ReportDocument.Empresa empresa) {
-        return null;
+        return empresa == null ? null : empresa.aclaracionCalibracion();
     }
 
     /** La frase contra la reproducción parcial, con el nombre de la empresa como lo congeló el documento. */
