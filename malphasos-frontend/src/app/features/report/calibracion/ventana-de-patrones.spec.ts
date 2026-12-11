@@ -124,6 +124,11 @@ describe('La ventana para elegir el patrón de un parámetro', () => {
     it.each([
       ['vencida en el reporte', { vigente: false }, 'La copia del reporte está vencida'],
       ['con otro certificado', { certificado: 'CC 400001' }, 'El catálogo tiene otro certificado'],
+      [
+        'con otro vencimiento del mismo certificado',
+        { vencimiento: '2098-01-01' },
+        'El catálogo tiene otro certificado',
+      ],
       ['con otra U', { incertidumbre: 0.5 }, 'El catálogo tiene otra U'],
       ['con otra k', { factorCobertura: 3 }, 'El catálogo tiene otra U'],
     ] as const)('%s: cuenta como por poner y lo dice', async (_, cambio, motivo) => {
@@ -149,6 +154,41 @@ describe('La ventana para elegir el patrón de un parámetro', () => {
       expect(peticion.request.body).toEqual({ idEquipoPatron: 'pat-ta218b' });
       peticion.flush(calibracion());
       await asentar(fixture);
+      expect(cerrada).toBe(1);
+    });
+
+    it('dos copias viejas se actualizan las dos, y el botón lo dice en plural', async () => {
+      fixture.componentRef.setInput('parametro', {
+        ...TEMPERATURA,
+        patrones: [
+          { ...TEMPERATURA.patrones![0], vigente: false },
+          {
+            ...TEMPERATURA.patrones![0],
+            id: 'pat-sdl200',
+            certificado: 'CC 521365',
+            vencimiento: '2099-08-03',
+            incertidumbre: 0.25,
+          },
+        ],
+      });
+      await asentar(fixture);
+
+      expect(opcion('pat-sdl200').querySelector('[data-actualizar]')?.textContent).toContain(
+        'Actualizar · El catálogo tiene otra U',
+      );
+      expect(usar().textContent?.trim()).toBe('Actualizar los 2 patrones');
+
+      usar().click();
+      await asentar(fixture);
+      for (const idEquipoPatron of ['pat-ta218b', 'pat-sdl200']) {
+        const peticion = http.expectOne({
+          method: 'POST',
+          url: urlPatronesDelParametro(ID_REPORTE, ID_TEMPERATURA_CAL),
+        });
+        expect(peticion.request.body).toEqual({ idEquipoPatron });
+        peticion.flush(calibracion());
+        await asentar(fixture);
+      }
       expect(cerrada).toBe(1);
     });
 
