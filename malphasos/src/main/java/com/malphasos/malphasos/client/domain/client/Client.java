@@ -56,7 +56,10 @@ public class Client extends AggregateRoot {
 
     private boolean estadoActivo;
 
-    /** Todos, también los retirados, ordenados por su posición (V72): el primero es el primero que se registró. */
+    /**
+     * Todos, también los retirados, ordenados por su posición (V72): en el orden de registro; los anteriores a
+     * V72, en el orden en que los imprimía su último informe.
+     */
     private final List<EmailClient> correos;
 
     private final List<PhoneClient> telefonos;

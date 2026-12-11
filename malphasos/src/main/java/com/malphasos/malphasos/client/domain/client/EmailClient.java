@@ -18,8 +18,9 @@ public class EmailClient {
     private final String correo;
 
     /**
-     * Su posición entre los correos del cliente, desde 1, en el orden en que se registró (V72). La pone
-     * {@link Client#addEmail} y no cambia: de ella sale cuáles son «los dos primeros» que se imprimen.
+     * Su posición entre los correos del cliente, desde 1, en el orden de registro; los anteriores a V72, en el
+     * orden en que los imprimía su último informe (V72). La pone {@link Client#addEmail} y no cambia: de ella
+     * sale cuáles son «los dos primeros» que se imprimen.
      */
     private final int orden;
 

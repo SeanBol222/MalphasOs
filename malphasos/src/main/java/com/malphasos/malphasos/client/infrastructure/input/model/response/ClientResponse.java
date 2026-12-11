@@ -16,7 +16,8 @@ public record ClientResponse(
         @Schema(description = "Encabeza el numero de sus hojas de vida", example = "CDN") String sigla,
         UUID idPais,
         boolean estadoActivo,
-        @Schema(description = "Sus correos en el orden en que se registraron, tambien los retirados (V72)")
+        @Schema(description = "Sus correos en el orden de registro; los anteriores a V72, en el orden en que los"
+                + " imprimia su ultimo informe. Tambien los retirados (V72)")
         List<ContactResponse> correos,
         @Schema(description = "Los correos que salen en sus informes y hojas de vida: los dos primeros vigentes de "
                 + "correos, por su identificador; como mucho 2, y nadie los elige (V72)")
