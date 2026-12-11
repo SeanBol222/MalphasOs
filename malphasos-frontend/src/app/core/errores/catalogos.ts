@@ -137,12 +137,20 @@ export const CATALOGO_SERVICE_REPORT: Readonly<Record<string, string>> = {
   ERR_SERVICE_REPORT_007: 'El equipo del catálogo al que pertenece no existe o fue retirado.',
   ERR_SERVICE_REPORT_008:
     'El tipo de equipo no existe o fue retirado: sin él no se sabe cómo verificarlo.',
+  ERR_SERVICE_REPORT_009: 'Ese equipo patrón no existe o fue retirado del catálogo.',
   // El PDF del informe (2026-10-17): el conversor no respondió. No es culpa de nadie y se reintenta.
   ERR_SERVICE_REPORT_010:
     'No se pudo generar el PDF del informe: el servicio que lo convierte no respondió. Vuelva a intentarlo en un momento.',
   // Quien recibe como persona registrada (V55).
   ERR_SERVICE_REPORT_011:
     'Esa persona no supervisa al cliente de esta orden. Escriba el nombre de quien recibe en vez de elegirla.',
+  // La calibración de un reporte (lote 2, 2026-12-10; su pantalla, 2026-12-11).
+  ERR_SERVICE_REPORT_012:
+    'Este reporte no admite esa operación: un reporte de calibración no lleva lecturas de verificación, y uno de verificación no se calibra.',
+  ERR_SERVICE_REPORT_013:
+    'Ese parámetro ya no está en la plantilla de calibración del tipo. Vuelva a abrir el reporte.',
+  ERR_SERVICE_REPORT_014:
+    'La unidad de un parámetro de la plantilla ya no está en el catálogo: hay que corregir la plantilla del tipo.',
 };
 
 /**

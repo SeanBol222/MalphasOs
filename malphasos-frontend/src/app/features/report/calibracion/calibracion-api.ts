@@ -1,0 +1,168 @@
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable, Signal } from '@angular/core';
+import {
+  injectMutation,
+  injectQuery,
+  injectQueryClient,
+} from '@tanstack/angular-query-experimental';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../../environments/environment';
+import { Calibracion, CondicionesAmbientales, LecturasDeParametro } from '../../../core/api/tipos';
+import { ReporteApi } from '../reporte-api';
+
+/** Qué patrón, en qué parámetro de qué reporte. */
+export interface PatronDeParametro {
+  readonly id: string;
+  readonly idParametro: string;
+  readonly idEquipoPatron: string;
+}
+
+/** Las condiciones ambientales de un reporte. */
+export interface CondicionesDeReporte {
+  readonly id: string;
+  readonly condiciones: CondicionesAmbientales;
+}
+
+/** La resolución y las lecturas de un parámetro de un reporte. */
+export interface LecturasDeReporte {
+  readonly id: string;
+  readonly idParametro: string;
+  readonly lecturas: LecturasDeParametro;
+}
+
+/**
+ * La única puerta al servidor para la calibración de un reporte (lote 3, 2026-12-11).
+ *
+ * <p><b>Va aparte de {@link ReporteApi} por lo mismo que en el servidor</b>: la calibración tiene su propio
+ * adaptador y su propio servicio, cuelga de {@code /reports/{id}/calibration} y responde otra cosa —la
+ * calibración recalculada y no el reporte—. Sigue siendo del agregado del reporte, y por eso su clave cuelga
+ * de la del reporte: todo lo que caduca el reporte —cerrarlo, sustituirlo— caduca también su calibración.
+ *
+ * <p><b>Cada escritura devuelve la calibración recalculada, y se pone en la caché tal cual</b>: es lo que la
+ * pantalla necesita para enseñar el resultado del punto que se acaba de guardar, y pedirla otra vez sería
+ * una vuelta de más. El resto del reporte —su informe, su PDF— sí se caduca, porque imprime lo que cambió.
+ *
+ * <p><b>Las escrituras van en fila, una detrás de otra.</b> La captura se guarda sola al salir de cada
+ * casilla, y las condiciones y dos parámetros pueden salir casi a la vez; si la respuesta de la primera
+ * llegara después que la de la segunda, la caché se quedaría con una calibración vieja. En fila, la última
+ * respuesta es siempre la más nueva.
+ */
+@Injectable({ providedIn: 'root' })
+export class CalibracionApi {
+  private readonly http = inject(HttpClient);
+  private readonly queryClient = injectQueryClient();
+
+  private readonly url = `${environment.api}/v1/api/reports`;
+
+  /** La última escritura en vuelo: la siguiente espera a que termine, salga bien o mal. */
+  private cola: Promise<unknown> = Promise.resolve();
+
+  static clave(id: string) {
+    return [...ReporteApi.claveDetalle(id), 'calibracion'] as const;
+  }
+
+  /**
+   * La calibración de un reporte, solo si lo es: a uno que no lo es el servidor responde 409, y quien llama
+   * lo sabe por la marca {@code calibracion} del reporte.
+   */
+  vista(id: Signal<string>, habilitada: Signal<boolean>) {
+    return injectQuery(() => ({
+      queryKey: CalibracionApi.clave(id()),
+      queryFn: () => firstValueFrom(this.http.get<Calibracion>(`${this.url}/${id()}/calibration`)),
+      enabled: !!id() && habilitada(),
+    }));
+  }
+
+  /** Las condiciones ambientales, todas juntas: la que no va es la que no se ha tomado. */
+  registrarCondiciones() {
+    return injectMutation(() => ({
+      mutationFn: ({ id, condiciones }: CondicionesDeReporte) =>
+        this.enFila(() =>
+          firstValueFrom(
+            this.http.patch<Calibracion>(`${this.url}/${id}/calibration/conditions`, condiciones),
+          ),
+        ),
+      onSuccess: (calibracion: Calibracion, { id }: CondicionesDeReporte) =>
+        this.alDia(id, calibracion),
+    }));
+  }
+
+  /** La resolución y las lecturas de un parámetro: la tabla entera, que sustituye a la anterior. */
+  registrarParametro() {
+    return injectMutation(() => ({
+      mutationFn: ({ id, idParametro, lecturas }: LecturasDeReporte) =>
+        this.enFila(() =>
+          firstValueFrom(
+            this.http.patch<Calibracion>(
+              `${this.url}/${id}/calibration/parameters/${idParametro}`,
+              lecturas,
+            ),
+          ),
+        ),
+      onSuccess: (calibracion: Calibracion, { id }: LecturasDeReporte) =>
+        this.alDia(id, calibracion),
+    }));
+  }
+
+  /** Pone un patrón en un parámetro: el servidor copia su ficha y la U y la k de su certificado. */
+  usarPatron() {
+    return injectMutation(() => ({
+      mutationFn: ({ id, idParametro, idEquipoPatron }: PatronDeParametro) =>
+        this.enFila(() =>
+          firstValueFrom(
+            this.http.post<Calibracion>(
+              `${this.url}/${id}/calibration/parameters/${idParametro}/reference-standards`,
+              { idEquipoPatron },
+            ),
+          ),
+        ),
+      onSuccess: (calibracion: Calibracion, { id }: PatronDeParametro) =>
+        this.alDia(id, calibracion),
+    }));
+  }
+
+  /** Quita un patrón de un parámetro. Responde 204 sin cuerpo: aquí sí se vuelve a pedir la calibración. */
+  quitarPatron() {
+    return injectMutation(() => ({
+      mutationFn: ({ id, idParametro, idEquipoPatron }: PatronDeParametro) =>
+        this.enFila(() =>
+          firstValueFrom(
+            this.http.delete<void>(
+              `${this.url}/${id}/calibration/parameters/${idParametro}/reference-standards/${idEquipoPatron}`,
+            ),
+          ),
+        ),
+      onSuccess: (_: void, { id }: PatronDeParametro) => {
+        void this.queryClient.invalidateQueries({ queryKey: CalibracionApi.clave(id) });
+        this.caducarElReporte(id);
+      },
+    }));
+  }
+
+  private enFila<T>(escritura: () => Promise<T>): Promise<T> {
+    const esta = this.cola.then(escritura, escritura);
+    this.cola = esta.catch(() => undefined);
+
+    return esta;
+  }
+
+  /** La respuesta ya es la calibración entera: a la caché, y lo demás del reporte, caducado. */
+  private alDia(id: string, calibracion: Calibracion): void {
+    this.queryClient.setQueryData(CalibracionApi.clave(id), calibracion);
+    this.caducarElReporte(id);
+  }
+
+  /**
+   * Caduca el reporte —su ficha, su informe, su PDF— <b>sin</b> su calibración, que se acaba de poner al
+   * día: caducarla la volvería a pedir para nada. Sin esperar la recarga, como {@code ReporteApi}.
+   */
+  private caducarElReporte(id: string): void {
+    const delReporte = ReporteApi.claveDetalle(id);
+
+    void this.queryClient.invalidateQueries({
+      predicate: (consulta) =>
+        delReporte.every((parte, indice) => consulta.queryKey[indice] === parte) &&
+        consulta.queryKey[delReporte.length] !== 'calibracion',
+    });
+  }
+}

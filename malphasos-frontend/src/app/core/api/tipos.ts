@@ -151,6 +151,8 @@ export type AsignacionDeProtocolos = equipos['schemas']['AssignProtocolsRequest'
 /** Los patrones con que se hace cada verificación de un tipo (V60), por identificador. */
 export type PatronesDeVerificacion = equipos['schemas']['VerificationStandardsResponse'];
 export type AsignacionDePatrones = equipos['schemas']['AssignVerificationStandardsRequest'];
+/** Los patrones que el catálogo admite para calibrar cada parámetro de la plantilla de un tipo (V70). */
+export type PatronesDeParametro = equipos['schemas']['CalibrationParameterStandardsResponse'];
 export type NuevoTipoDeEquipo = equipos['schemas']['EquipmentTypeCreateRequest'];
 export type CambioDeTipoDeEquipo = equipos['schemas']['EquipmentTypeUpdateRequest'];
 
@@ -523,6 +525,22 @@ export const ETIQUETA_DE_ESTADO_AL_INGRESO: Readonly<Record<EstadoAlIngreso, str
   NO_CONFORME: 'No conforme',
   NO_APLICA: 'No aplica',
 };
+
+/**
+ * La calibración de un reporte (lote 2, 2026-12-10): la plantilla del tipo, lo que el reporte registró
+ * contra ella y lo que el servidor calcula de eso —error, desviación, incertidumbre y conformidad de cada
+ * punto— más lo que falta para cerrar. La pantalla no calcula nada de esto: lo enseña.
+ */
+export type Calibracion = reportes['schemas']['CalibrationResponse'];
+export type ParametroDeCalibracion = reportes['schemas']['CalibrationParameter'];
+export type PruebaDeCalibracion = reportes['schemas']['CalibrationTest'];
+export type PuntoDeCalibracion = reportes['schemas']['CalibrationPoint'];
+export type ResultadoDePunto = reportes['schemas']['CalibrationResult'];
+/** Un patrón copiado en un parámetro, con la U y la k de su certificado en la unidad del parámetro. */
+export type PatronDeCalibracion = reportes['schemas']['CalibrationStandard'];
+export type CondicionesAmbientales = reportes['schemas']['RecordCalibrationConditionsRequest'];
+export type LecturasDeParametro = reportes['schemas']['RecordCalibrationParameterRequest'];
+export type PuntoMedido = reportes['schemas']['RecordCalibrationParameterPoint'];
 
 /** Cuántos equipos de una orden tienen su reporte cerrado y cuántos en borrador (2026-10-16). */
 export type AvanceDeReportes = reportes['schemas']['WorkOrderReportProgressResponse'];

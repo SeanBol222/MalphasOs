@@ -1,0 +1,171 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { HttpTestingController } from '@angular/common/http/testing';
+import { QueryClient } from '@tanstack/angular-query-experimental';
+import { proveerApiSimulado } from '../../../../testing/entorno';
+import {
+  calibracion,
+  ID_TEMPERATURA_CAL,
+  urlCalibracion,
+  urlCondiciones,
+  urlParametro,
+  urlPatronesDelParametro,
+} from '../../../../testing/calibracion';
+import { ID_REPORTE } from '../../../../testing/reportes';
+import { ReporteApi } from '../reporte-api';
+import { CalibracionApi } from './calibracion-api';
+
+describe('Puerta al API de la calibración de un reporte', () => {
+  let http: HttpTestingController;
+  let cache: QueryClient;
+  let api: CalibracionApi;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: proveerApiSimulado() });
+    http = TestBed.inject(HttpTestingController);
+    cache = TestBed.inject(QueryClient);
+    api = TestBed.inject(CalibracionApi);
+  });
+
+  async function asentar(): Promise<void> {
+    for (let i = 0; i < 20; i += 1) {
+      await new Promise((seguir) => setTimeout(seguir, 0));
+    }
+  }
+
+  /** Siembra el reporte y su calibración en la caché, con observadores para que no se recojan. */
+  function sembrar() {
+    for (const clave of [ReporteApi.claveDetalle(ID_REPORTE), CalibracionApi.clave(ID_REPORTE)]) {
+      cache.setQueryDefaults(clave, { gcTime: Infinity });
+    }
+    cache.setQueryData(ReporteApi.claveDetalle(ID_REPORTE), { id: ID_REPORTE });
+    cache.setQueryData(CalibracionApi.clave(ID_REPORTE), calibracion());
+  }
+
+  const caducado = (clave: readonly unknown[]) => cache.getQueryState(clave)?.isInvalidated;
+
+  it('no pide la calibración de un reporte que no lo es: el servidor respondería 409', async () => {
+    const habilitada = signal(false);
+    const vista = TestBed.runInInjectionContext(() => api.vista(signal(ID_REPORTE), habilitada));
+
+    await asentar();
+    http.expectNone(urlCalibracion(ID_REPORTE));
+
+    habilitada.set(true);
+    await asentar();
+    http.expectOne({ method: 'GET', url: urlCalibracion(ID_REPORTE) }).flush(calibracion());
+    await asentar();
+
+    expect(vista.data()?.parametros).toHaveLength(2);
+  });
+
+  it('las condiciones van todas juntas, y la respuesta se queda en la caché tal cual', async () => {
+    sembrar();
+    const registro = TestBed.runInInjectionContext(() => api.registrarCondiciones());
+
+    registro.mutate({
+      id: ID_REPORTE,
+      condiciones: { temperaturaInicial: 19.7, humedadInicial: 55 },
+    });
+    await asentar();
+    const peticion = http.expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) });
+    expect(peticion.request.body).toEqual({ temperaturaInicial: 19.7, humedadInicial: 55 });
+    peticion.flush(calibracion({ completo: true }));
+    await asentar();
+
+    expect(
+      cache.getQueryData<{ completo: boolean }>(CalibracionApi.clave(ID_REPORTE))?.completo,
+    ).toBe(true);
+    // El reporte —su informe, su PDF— se caduca; la calibración, que acaba de llegar, no.
+    expect(caducado(ReporteApi.claveDetalle(ID_REPORTE))).toBe(true);
+    expect(caducado(CalibracionApi.clave(ID_REPORTE))).toBe(false);
+  });
+
+  it('las lecturas de un parámetro van a su ruta, con la tabla entera', async () => {
+    sembrar();
+    const registro = TestBed.runInInjectionContext(() => api.registrarParametro());
+    const lecturas = {
+      resolucion: 0.1,
+      puntos: [
+        { idPunto: 'pt-x1', lecturaPatron: 15.2, lecturas: [{ secuencia: 1, valor: 16.1 }] },
+      ],
+    };
+
+    registro.mutate({ id: ID_REPORTE, idParametro: ID_TEMPERATURA_CAL, lecturas });
+    await asentar();
+    const peticion = http.expectOne({
+      method: 'PATCH',
+      url: urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL),
+    });
+    expect(peticion.request.body).toEqual(lecturas);
+    peticion.flush(calibracion({ hayNoConforme: false }));
+    await asentar();
+
+    expect(
+      cache.getQueryData<{ hayNoConforme: boolean }>(CalibracionApi.clave(ID_REPORTE))
+        ?.hayNoConforme,
+    ).toBe(false);
+    expect(caducado(ReporteApi.claveDetalle(ID_REPORTE))).toBe(true);
+  });
+
+  it('elegir un patrón lo manda por su identificador; quitarlo, sin cuerpo, vuelve a pedir la calibración', async () => {
+    sembrar();
+    const { uso, retiro } = TestBed.runInInjectionContext(() => ({
+      uso: api.usarPatron(),
+      retiro: api.quitarPatron(),
+    }));
+    const patron = { id: ID_REPORTE, idParametro: ID_TEMPERATURA_CAL, idEquipoPatron: 'pat-x' };
+
+    uso.mutate(patron);
+    await asentar();
+    const alta = http.expectOne({
+      method: 'POST',
+      url: urlPatronesDelParametro(ID_REPORTE, ID_TEMPERATURA_CAL),
+    });
+    expect(alta.request.body).toEqual({ idEquipoPatron: 'pat-x' });
+    alta.flush(calibracion());
+    await asentar();
+
+    retiro.mutate(patron);
+    await asentar();
+    http
+      .expectOne({
+        method: 'DELETE',
+        url: `${urlPatronesDelParametro(ID_REPORTE, ID_TEMPERATURA_CAL)}/pat-x`,
+      })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await asentar();
+
+    // El 204 no trae la calibración: queda caducada para que la pantalla la vuelva a pedir.
+    expect(caducado(CalibracionApi.clave(ID_REPORTE))).toBe(true);
+    expect(caducado(ReporteApi.claveDetalle(ID_REPORTE))).toBe(true);
+  });
+
+  it('las escrituras van en fila: la segunda no sale hasta que la primera responde', async () => {
+    sembrar();
+    const { condiciones, parametro } = TestBed.runInInjectionContext(() => ({
+      condiciones: api.registrarCondiciones(),
+      parametro: api.registrarParametro(),
+    }));
+
+    condiciones.mutate({ id: ID_REPORTE, condiciones: {} });
+    parametro.mutate({
+      id: ID_REPORTE,
+      idParametro: ID_TEMPERATURA_CAL,
+      lecturas: {
+        resolucion: 0.1,
+        puntos: [{ idPunto: 'pt-x1', lecturas: [{ secuencia: 1, valor: 1 }] }],
+      },
+    });
+    await asentar();
+
+    const primera = http.expectOne(urlCondiciones(ID_REPORTE));
+    http.expectNone(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL));
+    primera.flush(calibracion());
+    await asentar();
+    http.expectOne(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL)).flush(calibracion());
+    await asentar();
+  });
+
+  afterEach(() => http.verify());
+});
