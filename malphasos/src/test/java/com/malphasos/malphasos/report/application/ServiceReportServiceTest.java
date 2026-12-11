@@ -836,6 +836,20 @@ class ServiceReportServiceTest {
         }
 
         @Test
+        @DisplayName("el momento del cierre de un reporte de verificacion es el del reloj de la aplicacion, en Bogota")
+        void elCierreSeSellaEnLaZonaDeLaEmpresa() {
+            // 2026-01-02 03:00 UTC es el 1 de enero a las 22:00 en Bogota: el servidor puede estar en UTC.
+            org.springframework.test.util.ReflectionTestUtils.setField(service, "reloj",
+                    Clock.fixed(java.time.Instant.parse("2026-01-02T03:00:00Z"), ZoneId.of("America/Bogota")));
+            ServiceReport reporte = unReporteSinVerificacion();
+            estubarGuardado();
+
+            service.finish(new FinishServiceReportCommand(reporte.getId()));
+
+            assertThat(reporte.getFinalizado()).isEqualTo(java.time.LocalDateTime.of(2026, 1, 1, 22, 0));
+        }
+
+        @Test
         @DisplayName("cierra cuando estan todas las lecturas de todos los puntos")
         void cierraConLaVerificacionCompleta() {
             VerificationPoint punto = unPunto("50");
