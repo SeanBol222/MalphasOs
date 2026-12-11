@@ -103,6 +103,8 @@ describe('Ficha de un reporte de calibración', () => {
     );
 
   let servidos: { reporte: object; calibracion: Calibracion; orden: object };
+  /** Cuántas veces se pidió cada dirección: responder lo que no se debió pedir no basta para verlo. */
+  let pedidas: Map<string, number>;
 
   /** Responde a todo lo que la ficha pide, en vueltas, hasta que no quede nada abierto. */
   async function atenderTodo(): Promise<void> {
@@ -124,7 +126,9 @@ describe('Ficha de un reporte de calibración', () => {
         [urlSede(ID_SEDE), SEDE],
       ];
       for (const [url, cuerpo] of cuerpos) {
-        http.match(url).forEach((peticion) => peticion.flush(cuerpo));
+        const pendientes = http.match(url);
+        pedidas.set(url, (pedidas.get(url) ?? 0) + pendientes.length);
+        pendientes.forEach((peticion) => peticion.flush(cuerpo));
       }
       await asentar(fixture);
     }
@@ -136,6 +140,7 @@ describe('Ficha de un reporte de calibración', () => {
     laOrden: object = DE_CALIBRACION,
   ): Promise<void> {
     servidos = { reporte: datos, calibracion: laCalibracion, orden: laOrden };
+    pedidas = new Map();
     fixture.detectChanges();
     await responderA(fixture, http, urlReporte(ID_REPORTE), datos);
     await atenderTodo();
@@ -162,8 +167,9 @@ describe('Ficha de un reporte de calibración', () => {
 
     expect(raiz().querySelector('app-tabla-de-verificacion')).not.toBeNull();
     expect(texto()).not.toContain('Condiciones ambientales');
-    // Si la hubiera pedido, el verify() del final la encontraría abierta… o respondida aquí: se mira.
+    // Si la hubiera pedido, atenderTodo() la habría respondido sin que nada fallara: se cuenta.
     http.expectNone(urlCalibracion(ID_REPORTE));
+    expect(pedidas.get(urlCalibracion(ID_REPORTE)) ?? 0).toBe(0);
   });
 
   it('las condiciones se guardan solas y van todas juntas', async () => {
@@ -294,6 +300,26 @@ describe('Ficha de un reporte de calibración', () => {
 
       expect(raiz().querySelector('[data-ventana-de-cierre]')).toBeNull();
     });
+
+    it.each([
+      ['Verificaciones al ingreso', { procedimientos: 'Limpieza', resultado: 'OPERATIVO' }],
+      ['Procedimientos', { ...INGRESO, procedimientos: '   ', resultado: 'OPERATIVO' }],
+      ['Resultado', { ...INGRESO, procedimientos: 'Limpieza' }],
+    ] as const)(
+      'con la calibración completa, sin «%s» el panel lo pide y el botón espera',
+      async (falta, datos) => {
+        await abrir(deCalibracion(datos as Partial<ReporteDeServicio>), COMPLETA);
+
+        const pendientes = [...raiz().querySelectorAll('li')]
+          .filter((li) => li.textContent?.includes('(falta)'))
+          .map((li) => (li.textContent ?? '').replace('○', '').replace('(falta)', '').trim());
+        expect(pendientes).toEqual([falta]);
+        expect(texto()).toContain('Calibración completa');
+        expect(raiz().querySelector<HTMLButtonElement>('[data-cerrar-calibracion]')?.disabled).toBe(
+          true,
+        );
+      },
+    );
 
     it('«Volver a revisar» cierra la ventana sin cerrar nada', async () => {
       await abrir(
