@@ -175,7 +175,8 @@
     font-weight: 700;
     cursor: pointer;
 
-    &:hover {
+    /* Uno desactivado no cambia al pasar el ratón: invitaría a pulsar lo que no hace nada. */
+    &:hover:not(:disabled, [aria-disabled='true']) {
       background-color: var(--color-neutral-100);
     }
 
