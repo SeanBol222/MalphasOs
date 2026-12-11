@@ -23,7 +23,7 @@ import java.util.UUID;
  * puntos —o con la lista vacía— se borran todas las lecturas del parámetro, también las del patrón, y se guarda
  * solo la resolución, que es como el ingeniero la anota antes de medir o vacía una tabla que tomó mal; los patrones
  * se quedan. Sin resolución la petición se rechaza aquí, con un 400 que nombra el campo, venga con puntos o sin
- * ellos.
+ * ellos. Un punto o una lectura nulos dentro de su lista también son un 400, no un fallo del servidor.
  *
  * <p>Los topes de tamaño —200 puntos, 100 lecturas por punto— son los de la plantilla con holgura: sin ellos una
  * petición puede pedir miles de filas antes de que nadie mire contra qué plantilla va.
@@ -40,7 +40,7 @@ public record RecordCalibrationParameterRequest(
         @Schema(description = "La tabla completa del parametro. Vacia o ausente borra todas sus lecturas, tambien las"
                 + " del patron, y deja la resolucion y los patrones")
         @Valid
-        List<Point> puntos) {
+        List<@NotNull(message = "Un punto de la tabla no puede ser nulo") Point> puntos) {
 
     @Schema(name = "RecordCalibrationParameterPoint")
     public record Point(
@@ -58,7 +58,7 @@ public record RecordCalibrationParameterRequest(
                     + " dos")
             @Size(max = 100, message = "No se admiten más de 100 lecturas por punto")
             @Valid
-            List<Reading> lecturas) {
+            List<@NotNull(message = "Una lectura del punto no puede ser nula") Reading> lecturas) {
     }
 
     @Schema(name = "RecordCalibrationParameterReading")

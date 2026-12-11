@@ -471,6 +471,27 @@ class CalibrationReportRestAdapterTest {
         }
 
         @Test
+        @DisplayName("un punto o una lectura nulos dentro de su lista son un 400 que lo dice, no un 500 (2026-12-11)")
+        void elementosNulos() throws Exception {
+            laVistaTrasEscribir();
+            String ruta = "/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO;
+
+            mockMvc.perform(patch(ruta).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"resolucion\": 0.1, \"puntos\": [null]}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("ERR_INVALID_DATA_002"))
+                    .andExpect(jsonPath("$.details[0]").value("Un punto de la tabla no puede ser nulo"));
+            mockMvc.perform(patch(ruta).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + PUNTO
+                                    + "\", \"lecturas\": [null]}]}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("ERR_INVALID_DATA_002"))
+                    .andExpect(jsonPath("$.details[0]").value("Una lectura del punto no puede ser nula"));
+
+            verify(calibrationReportServicePort, never()).recordParameter(any());
+        }
+
+        @Test
         @DisplayName("la lectura del patron llega al comando, y un punto puede traerla sin lecturas del equipo (V71)")
         void lecturaPatron() throws Exception {
             laVistaTrasEscribir();
