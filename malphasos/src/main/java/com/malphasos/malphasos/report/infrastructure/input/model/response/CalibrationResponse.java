@@ -32,7 +32,9 @@ public record CalibrationResponse(
         @Schema(description = "Si no falta nada para cerrar") boolean completo,
         @Schema(description = "Lo que falta para cerrar, dicho para una persona; vacia si esta completo")
         List<String> faltantes,
-        @Schema(description = "Cuantos puntos de la plantilla tienen todas sus lecturas, de cuantos") Progress avance,
+        @Schema(description = "Cuantos puntos de la plantilla estan completos —todas sus lecturas y, en un punto libre,"
+                + " la lectura del patron—, de cuantos")
+        Progress avance,
         @Schema(description = "Cuantos parametros tienen lecturas hechas contra una version de la plantilla que"
                 + " ya no existe: hay que volver a enviarlos para poder cerrar")
         int obsoletos,
@@ -115,12 +117,19 @@ public record CalibrationResponse(
     public record Point(
             UUID id,
             int orden,
-            @Schema(description = "El valor nominal; nulo en una posicion") BigDecimal valor,
-            @Schema(description = "El nombre de la posicion; nulo en un punto con valor") String posicion,
+            @Schema(description = "El valor nominal; nulo en una posicion y en un punto libre (V71)") BigDecimal valor,
+            @Schema(description = "El nombre de la posicion; nulo fuera de la prueba de posiciones") String posicion,
             @Schema(description = "El error maximo permitido, absoluto y en la unidad del parametro") BigDecimal emp,
             @Schema(description = "Si el EMP se calculo por interpolacion: se imprime con †") boolean empInterpolado,
+            @Schema(description = "Lo que marco el patron, solo en un punto libre (V71); nula mientras no se anote")
+            BigDecimal lecturaPatron,
+            @Schema(description = "p, contra lo que se calcula el error: el valor nominal, la carga en una posicion o la"
+                    + " lectura del patron en un punto libre; nula en un punto libre sin esa lectura")
+            BigDecimal referencia,
             List<Reading> lecturas,
-            @Schema(description = "Si tiene todas las lecturas que su prueba declara") boolean completo,
+            @Schema(description = "Si tiene todas las lecturas que su prueba declara y su referencia: en un punto"
+                    + " libre, la lectura del patron")
+            boolean completo,
             @Schema(description = "Nulo mientras el punto no este completo o falte la resolucion o un patron")
             Result resultado) {
     }
@@ -187,8 +196,8 @@ public record CalibrationResponse(
     }
 
     private static Point punto(CalibrationEvaluation.PointEvaluation p) {
-        return new Point(p.id(), p.orden(), p.valor(), p.posicion(), p.emp(), p.empInterpolado(),
-                p.lecturas().stream().map(l -> new Reading(l.secuencia(), l.valor())).toList(), p.completo(),
+        return new Point(p.id(), p.orden(), p.valor(), p.posicion(), p.emp(), p.empInterpolado(), p.lecturaPatron(),
+                p.referencia(), p.lecturas().stream().map(l -> new Reading(l.secuencia(), l.valor())).toList(), p.completo(),
                 p.resultado() == null ? null : resultado(p.resultado(), p.impreso()));
     }
 

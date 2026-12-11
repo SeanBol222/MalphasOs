@@ -7,7 +7,10 @@ import com.malphasos.malphasos.equipment.application.ports.input.EquipmentServic
 import com.malphasos.malphasos.equipment.application.ports.input.ModelServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.ReferenceStandardServicePort;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameter;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationPoint;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTest;
 import com.malphasos.malphasos.equipment.domain.clientEquipment.ClientEquipment;
 import com.malphasos.malphasos.equipment.domain.exception.CalibrationParameterNotFoundException;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
@@ -97,8 +100,8 @@ public class CalibrationReportService implements CalibrationReportServicePort {
 
     /**
      * Las lecturas de un parámetro, comprobadas contra la plantilla: que el parámetro sea de ella, que cada
-     * punto sea uno de sus puntos y que ninguna lectura pase del número que su prueba declara. La unidad no
-     * viaja: es la del parámetro.
+     * punto sea uno de sus puntos, que ninguna lectura pase del número que su prueba declara y que la lectura del
+     * patrón venga solo en un punto libre (V71). La unidad no viaja: es la del parámetro.
      */
     @Override
     @Transactional
@@ -111,12 +114,15 @@ public class CalibrationReportService implements CalibrationReportServicePort {
             throw new IllegalArgumentException("Registrar un parámetro de calibración sin lecturas no es registrar nada");
         }
 
-        Map<UUID, Integer> repeticionesPorPunto = new HashMap<>();
-        parametro.pruebas().forEach(prueba -> prueba.puntos()
-                .forEach(punto -> repeticionesPorPunto.put(punto.id(), prueba.repeticiones())));
+        Map<UUID, CalibrationTest> pruebaPorPunto = new HashMap<>();
+        Map<UUID, CalibrationPoint> puntosDeLaPlantilla = new HashMap<>();
+        parametro.pruebas().forEach(prueba -> prueba.puntos().forEach(punto -> {
+            pruebaPorPunto.put(punto.id(), prueba);
+            puntosDeLaPlantilla.put(punto.id(), punto);
+        }));
 
         List<PointRecord> puntos = command.puntos().stream()
-                .map(punto -> traducir(parametro, repeticionesPorPunto, punto))
+                .map(punto -> traducir(parametro, pruebaPorPunto, puntosDeLaPlantilla, punto))
                 .toList();
 
         reporte.recordCalibration(parametro.id(), parametro.idUnidad(), command.resolucion(), puntos);
@@ -256,21 +262,43 @@ public class CalibrationReportService implements CalibrationReportServicePort {
                 () -> new CalibrationParameterNotFoundException(plantilla.getIdTipoEquipo(), idParametro));
     }
 
+    /**
+     * Un punto enviado, comprobado contra el de la plantilla. Trae la lectura del patrón, las del equipo o las dos:
+     * un punto libre con lecturas y sin la del patrón se admite, porque es un borrador a medias, y lo que falta lo
+     * dice la evaluación.
+     */
     private static PointRecord traducir(
             CalibrationParameter parametro,
-            Map<UUID, Integer> repeticionesPorPunto,
+            Map<UUID, CalibrationTest> pruebaPorPunto,
+            Map<UUID, CalibrationPoint> puntosDeLaPlantilla,
             RecordCalibrationParameterCommand.Point punto) {
 
-        Integer repeticiones = punto.idPunto() == null ? null : repeticionesPorPunto.get(punto.idPunto());
-        if (repeticiones == null) {
+        CalibrationTest prueba = punto.idPunto() == null ? null : pruebaPorPunto.get(punto.idPunto());
+        if (prueba == null) {
             throw new IllegalArgumentException("El punto " + punto.idPunto() + " no es un punto de la plantilla del"
                     + " parámetro «" + parametro.nombre() + "»");
         }
-        if (punto.lecturas() == null || punto.lecturas().isEmpty()) {
-            throw new IllegalArgumentException("El punto " + punto.idPunto() + " no trae ninguna lectura");
+        List<RecordCalibrationParameterCommand.Reading> lecturas =
+                punto.lecturas() == null ? List.of() : punto.lecturas();
+        if (lecturas.isEmpty() && punto.lecturaPatron() == null) {
+            throw new IllegalArgumentException("El punto " + punto.idPunto() + " no trae la lectura del patrón ni"
+                    + " ninguna lectura del equipo");
+        }
+        if (punto.lecturaPatron() != null) {
+            if (prueba.forma() == CalibrationShape.POSICIONES) {
+                throw new IllegalArgumentException("El punto " + punto.idPunto() + " del parámetro «"
+                        + parametro.nombre() + "» es una posición: se compara contra la carga de la prueba y no lleva"
+                        + " lectura del patrón");
+            }
+            if (puntosDeLaPlantilla.get(punto.idPunto()).valor() != null) {
+                throw new IllegalArgumentException("El punto " + punto.idPunto() + " del parámetro «"
+                        + parametro.nombre() + "» tiene valor nominal: se compara contra él y no lleva lectura del"
+                        + " patrón");
+            }
         }
 
-        for (RecordCalibrationParameterCommand.Reading lectura : punto.lecturas()) {
+        int repeticiones = prueba.repeticiones();
+        for (RecordCalibrationParameterCommand.Reading lectura : lecturas) {
             if (lectura.secuencia() > repeticiones) {
                 throw new IllegalArgumentException("El punto " + punto.idPunto() + " del parámetro «"
                         + parametro.nombre() + "» declara " + repeticiones + " lecturas, y se recibió la número "
@@ -278,8 +306,8 @@ public class CalibrationReportService implements CalibrationReportServicePort {
             }
         }
 
-        return new PointRecord(punto.idPunto(), null,
-                punto.lecturas().stream().map(l -> new PointReading(l.secuencia(), l.valor())).toList());
+        return new PointRecord(punto.idPunto(), punto.lecturaPatron(),
+                lecturas.stream().map(l -> new PointReading(l.secuencia(), l.valor())).toList());
     }
 
     // ---------------------------------------------------------------------------

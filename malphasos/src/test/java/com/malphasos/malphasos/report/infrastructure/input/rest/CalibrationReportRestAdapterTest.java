@@ -147,6 +147,7 @@ class CalibrationReportRestAdapterTest {
                     .andExpect(jsonPath("$.parametros[0].pruebas[0].forma").value("EXACTITUD"))
                     .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].emp").value(1))
                     .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].completo").value(true))
+                    .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].referencia").value(100))
                     .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.conforme").value(true))
                     .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.impreso.uExpandida").exists())
                     .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.impreso.media").value(100.4));
@@ -157,6 +158,39 @@ class CalibrationReportRestAdapterTest {
             verify(calibrationReportServicePort).view(eq(REPORTE), alcance.capture());
             assertThat(alcance.getValue()).isSameAs(ALCANCE);
             assertThat(alcance.getValue()).isNotEqualTo(ReadScope.unrestricted());
+        }
+
+        @Test
+        @DisplayName("un punto libre trae la lectura del patron y la referencia, que es ella; sin ella, sin referencia"
+                + " y sin completar (V71)")
+        void puntoLibre() throws Exception {
+            CalibrationTemplate plantilla = UnaPlantilla.conPuntosLibres();
+            CalibrationSnapshot foto = UnaFotografia.de(plantilla);
+            UUID parametro = plantilla.getParametros().getFirst().id();
+            UUID x1 = UnaPlantilla.punto(plantilla, 0, CalibrationShape.EXACTITUD, 0).id();
+            UUID r1 = UnaPlantilla.punto(plantilla, 0, CalibrationShape.REPETIBILIDAD, 0).id();
+            CalibrationRecord registro = new CalibrationRecord(AmbientConditions.empty(), List.of(new ParameterRecord(
+                    parametro, UnaPlantilla.UNIDAD, new BigDecimal("0.1"), List.of(), List.of(
+                            new PointRecord(x1, new BigDecimal("19.4"), List.of(new PointReading(1, new BigDecimal("20.4")))),
+                            new PointRecord(r1, null, List.of(new PointReading(1, new BigDecimal("20.4"))))))));
+            when(calibrationReportServicePort.view(eq(REPORTE), any(ReadScope.class))).thenReturn(new CalibrationView(
+                    REPORTE, ReportState.BORRADOR, false, foto.metodo(), foto.reglaDecision(), foto.calculo(),
+                    CalibrationEvaluator.evaluate(foto, registro, Map.of(), LocalDate.of(2026, 12, 10))));
+
+            mockMvc.perform(get("/v1/api/reports/" + REPORTE + "/calibration"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].valor").value(
+                            org.hamcrest.Matchers.nullValue()))
+                    .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].lecturaPatron").value(19.4))
+                    .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].referencia").value(19.4))
+                    .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].completo").value(true))
+                    .andExpect(jsonPath("$.parametros[0].pruebas[1].puntos[0].referencia").value(
+                            org.hamcrest.Matchers.nullValue()))
+                    .andExpect(jsonPath("$.parametros[0].pruebas[1].puntos[0].lecturaPatron").value(
+                            org.hamcrest.Matchers.nullValue()))
+                    .andExpect(jsonPath("$.parametros[0].pruebas[1].puntos[0].completo").value(false))
+                    .andExpect(jsonPath("$.faltantes[?(@ == '«Temperatura»: falta la lectura del patrón en 1 punto"
+                            + " libre')]").exists());
         }
 
         @Test
@@ -305,7 +339,7 @@ class CalibrationReportRestAdapterTest {
         }
 
         @Test
-        @DisplayName("sin resolucion, sin puntos, un punto sin lecturas o una lectura sin valor se rechazan con 400")
+        @DisplayName("sin resolucion, sin puntos, un punto sin identificador o una lectura sin valor se rechazan con 400")
         void parametroInvalido() throws Exception {
             String ruta = "/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO;
             String punto = "{\"idPunto\": \"" + PUNTO + "\", \"lecturas\": [{\"secuencia\": 1, \"valor\": 1}]}";
@@ -314,7 +348,6 @@ class CalibrationReportRestAdapterTest {
                     "{\"puntos\": [" + punto + "]}",
                     "{\"resolucion\": 0.1}",
                     "{\"resolucion\": 0.1, \"puntos\": []}",
-                    "{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + PUNTO + "\", \"lecturas\": []}]}",
                     "{\"resolucion\": 0.1, \"puntos\": [{\"lecturas\": [{\"secuencia\": 1, \"valor\": 1}]}]}",
                     "{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + PUNTO
                             + "\", \"lecturas\": [{\"secuencia\": 1}]}]}",
@@ -325,6 +358,71 @@ class CalibrationReportRestAdapterTest {
                 mockMvc.perform(patch(ruta).contentType(MediaType.APPLICATION_JSON).content(cuerpo))
                         .andExpect(status().isBadRequest());
             }
+        }
+
+        @Test
+        @DisplayName("la lectura del patron llega al comando, y un punto puede traerla sin lecturas del equipo (V71)")
+        void lecturaPatron() throws Exception {
+            laVistaTrasEscribir();
+            UUID otroPunto = UUID.randomUUID();
+
+            mockMvc.perform(patch("/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"resolucion": 0.1, "puntos": [
+                                      {"idPunto": "%s", "lecturaPatron": -18.4,
+                                       "lecturas": [{"secuencia": 1, "valor": -18.1}]},
+                                      {"idPunto": "%s", "lecturaPatron": 19.4}]}
+                                    """.formatted(PUNTO, otroPunto)))
+                    .andExpect(status().isOk());
+
+            ArgumentCaptor<RecordCalibrationParameterCommand> comando =
+                    ArgumentCaptor.forClass(RecordCalibrationParameterCommand.class);
+            verify(calibrationReportServicePort).recordParameter(comando.capture());
+            assertThat(comando.getValue().puntos().get(0).lecturaPatron()).isEqualByComparingTo("-18.4");
+            assertThat(comando.getValue().puntos().get(0).lecturas()).hasSize(1);
+            assertThat(comando.getValue().puntos().get(1).idPunto()).isEqualTo(otroPunto);
+            assertThat(comando.getValue().puntos().get(1).lecturaPatron()).isEqualByComparingTo("19.4");
+            assertThat(comando.getValue().puntos().get(1).lecturas()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("sin lectura del patron llega nula, y una con una escala fuera de lo razonable se rechaza con 400")
+        void lecturaPatronAusenteOInsensata() throws Exception {
+            laVistaTrasEscribir();
+            String ruta = "/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO;
+
+            mockMvc.perform(patch(ruta).contentType(MediaType.APPLICATION_JSON).content(
+                            "{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + PUNTO
+                                    + "\", \"lecturas\": [{\"secuencia\": 1, \"valor\": 1}]}]}"))
+                    .andExpect(status().isOk());
+            ArgumentCaptor<RecordCalibrationParameterCommand> comando =
+                    ArgumentCaptor.forClass(RecordCalibrationParameterCommand.class);
+            verify(calibrationReportServicePort).recordParameter(comando.capture());
+            assertThat(comando.getValue().puntos().getFirst().lecturaPatron()).isNull();
+
+            mockMvc.perform(patch(ruta).contentType(MediaType.APPLICATION_JSON).content(
+                            "{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + PUNTO
+                                    + "\", \"lecturaPatron\": 1e-100000}]}"))
+                    .andExpect(status().isBadRequest());
+            verify(calibrationReportServicePort).recordParameter(any());
+        }
+
+        @Test
+        @DisplayName("lo que el servicio rechaza de un punto —ninguna de las dos, o la lectura del patron donde no cabe—"
+                + " responde 400 con el codigo de datos invalidos")
+        void lecturaPatronRechazada() throws Exception {
+            when(calibrationReportServicePort.recordParameter(any())).thenThrow(new IllegalArgumentException(
+                    "El punto tiene valor nominal: se compara contra él y no lleva lectura del patrón"));
+
+            mockMvc.perform(patch("/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + PUNTO
+                                    + "\", \"lecturaPatron\": 20}]}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("ERR_SERVICE_REPORT_002"))
+                    .andExpect(jsonPath("$.details[0]").value(
+                            "El punto tiene valor nominal: se compara contra él y no lleva lectura del patrón"));
         }
 
         @Test

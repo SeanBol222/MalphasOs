@@ -16,6 +16,10 @@ import java.util.UUID;
  * La resolución del equipo y las lecturas de un parámetro de la plantilla, completas: sustituyen a las
  * anteriores del parámetro, como la tabla de una verificación. La unidad no se envía: es la del parámetro.
  *
+ * <p>En un punto libre de la plantilla —sin nominal ni posición, V71— va además la lectura del patrón, una por
+ * punto: el error se calcula contra ella. Un punto puede llevar solo esa lectura mientras se toman las del equipo,
+ * y en un punto con nominal o en una posición se rechaza.
+ *
  * <p>Los topes de tamaño —200 puntos, 100 lecturas por punto— son los de la plantilla con holgura: sin ellos una
  * petición puede pedir miles de filas antes de que nadie mire contra qué plantilla va.
  */
@@ -37,7 +41,14 @@ public record RecordCalibrationParameterRequest(
             @Schema(description = "Un punto de este parametro en la plantilla del tipo")
             UUID idPunto,
 
-            @NotEmpty(message = "Un punto sin lecturas no se registra")
+            @SaneScale
+            @Schema(description = "Lo que marco el patron, solo en un punto libre (sin valor nominal ni posicion, V71):"
+                    + " el error del punto se calcula contra ella. Se rechaza en un punto con valor nominal o en una"
+                    + " posicion. Puede ser negativa")
+            BigDecimal lecturaPatron,
+
+            @Schema(description = "Las lecturas del equipo. Pueden faltar si viene la lectura del patron, pero no las"
+                    + " dos")
             @Size(max = 100, message = "No se admiten más de 100 lecturas por punto")
             @Valid
             List<Reading> lecturas) {

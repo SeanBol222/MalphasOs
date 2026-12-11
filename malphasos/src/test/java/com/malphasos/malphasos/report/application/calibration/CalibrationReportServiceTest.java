@@ -277,7 +277,7 @@ class CalibrationReportServiceTest {
                 lecturas.add(new RecordCalibrationParameterCommand.Reading(i + 1, new BigDecimal(valores[i])));
             }
 
-            return new RecordCalibrationParameterCommand.Point(idPunto, lecturas);
+            return new RecordCalibrationParameterCommand.Point(idPunto, null, lecturas);
         }
 
         private UUID puntoExactitud(int posicion) {
@@ -357,9 +357,87 @@ class CalibrationReportServiceTest {
         void sinLecturas() {
             assertThatIllegalArgumentException().isThrownBy(() -> service.recordParameter(
                     new RecordCalibrationParameterCommand(reporte.getId(), parametro(), new BigDecimal("0.1"),
-                            List.of(new RecordCalibrationParameterCommand.Point(puntoExactitud(0), List.of())))));
+                            List.of(new RecordCalibrationParameterCommand.Point(puntoExactitud(0), null, List.of())))));
             assertThatIllegalArgumentException().isThrownBy(() -> service.recordParameter(
                     new RecordCalibrationParameterCommand(reporte.getId(), parametro(), new BigDecimal("0.1"), List.of())));
+        }
+
+        @Test
+        @DisplayName("un punto sin la lectura del patron ni lecturas del equipo se rechaza, y no se guarda (V71)")
+        void niPatronNiLecturas() {
+            CalibrationTemplate libres = UnaPlantilla.conPuntosLibres();
+            conPlantilla(libres);
+            UUID libre = UnaPlantilla.punto(libres, 0, CalibrationShape.EXACTITUD, 0).id();
+
+            assertThatIllegalArgumentException().isThrownBy(() -> service.recordParameter(
+                            new RecordCalibrationParameterCommand(reporte.getId(), libres.getParametros().getFirst().id(),
+                                    new BigDecimal("0.1"),
+                                    List.of(new RecordCalibrationParameterCommand.Point(libre, null, null)))))
+                    .withMessageContaining("no trae la lectura del patrón ni ninguna lectura");
+            verify(serviceReportPersistencePort, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("la lectura del patron en un punto con valor nominal se rechaza: la referencia es el nominal (V71)")
+        void lecturaPatronEnUnNominal() {
+            assertThatIllegalArgumentException().isThrownBy(() -> service.recordParameter(
+                            new RecordCalibrationParameterCommand(reporte.getId(), parametro(), new BigDecimal("0.1"),
+                                    List.of(new RecordCalibrationParameterCommand.Point(puntoExactitud(0),
+                                            new BigDecimal("20.05"), List.of(new RecordCalibrationParameterCommand
+                                                    .Reading(1, new BigDecimal("20.1"))))))))
+                    .withMessageContaining("tiene valor nominal");
+            verify(serviceReportPersistencePort, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("la lectura del patron en una posicion se rechaza: la referencia es la carga (V71)")
+        void lecturaPatronEnUnaPosicion() {
+            UUID centro = UnaPlantilla.punto(plantilla, 0, CalibrationShape.POSICIONES, 0).id();
+
+            assertThatIllegalArgumentException().isThrownBy(() -> service.recordParameter(
+                            new RecordCalibrationParameterCommand(reporte.getId(), parametro(), new BigDecimal("0.1"),
+                                    List.of(new RecordCalibrationParameterCommand.Point(centro,
+                                            new BigDecimal("100"), List.of(new RecordCalibrationParameterCommand
+                                                    .Reading(1, new BigDecimal("100.1"))))))))
+                    .withMessageContaining("es una posición");
+            verify(serviceReportPersistencePort, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("en un punto libre la lectura del patron se guarda con las lecturas, o sola (V71)")
+        void lecturaPatronEnUnPuntoLibre() {
+            CalibrationTemplate libres = UnaPlantilla.conPuntosLibres();
+            conPlantilla(libres);
+            UUID x1 = UnaPlantilla.punto(libres, 0, CalibrationShape.EXACTITUD, 0).id();
+            UUID r1 = UnaPlantilla.punto(libres, 0, CalibrationShape.REPETIBILIDAD, 0).id();
+            UUID idParametro = libres.getParametros().getFirst().id();
+
+            ServiceReport guardado = service.recordParameter(new RecordCalibrationParameterCommand(reporte.getId(),
+                    idParametro, new BigDecimal("0.1"), List.of(
+                            new RecordCalibrationParameterCommand.Point(x1, new BigDecimal("-18.4"), List.of(
+                                    new RecordCalibrationParameterCommand.Reading(1, new BigDecimal("-18.1")))),
+                            new RecordCalibrationParameterCommand.Point(r1, new BigDecimal("19.4"), List.of()))));
+
+            var registro = guardado.getCalibracion().parametro(idParametro).orElseThrow();
+            assertThat(registro.punto(x1).orElseThrow().lecturaPatron()).isEqualByComparingTo("-18.4");
+            assertThat(registro.punto(x1).orElseThrow().valores()).hasSize(1);
+            assertThat(registro.punto(r1).orElseThrow().lecturaPatron()).isEqualByComparingTo("19.4");
+            assertThat(registro.punto(r1).orElseThrow().lecturas()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("un punto libre con lecturas y sin la del patron se admite: es un borrador a medias (V71)")
+        void puntoLibreSinLaLecturaDelPatron() {
+            CalibrationTemplate libres = UnaPlantilla.conPuntosLibres();
+            conPlantilla(libres);
+            UUID x1 = UnaPlantilla.punto(libres, 0, CalibrationShape.EXACTITUD, 0).id();
+            UUID idParametro = libres.getParametros().getFirst().id();
+
+            ServiceReport guardado = service.recordParameter(new RecordCalibrationParameterCommand(reporte.getId(),
+                    idParametro, new BigDecimal("0.1"), List.of(punto(x1, "4.6"))));
+
+            assertThat(guardado.getCalibracion().parametro(idParametro).orElseThrow().punto(x1).orElseThrow()
+                    .lecturaPatron()).isNull();
         }
 
         @Test
@@ -618,7 +696,7 @@ class CalibrationReportServiceTest {
             UUID punto = enMmhg.getParametros().getFirst().pruebas().getFirst().puntos().getFirst().id();
 
             ServiceReport guardado = service.recordParameter(new RecordCalibrationParameterCommand(reporte.getId(),
-                    parametro, new BigDecimal("1"), List.of(new RecordCalibrationParameterCommand.Point(punto,
+                    parametro, new BigDecimal("1"), List.of(new RecordCalibrationParameterCommand.Point(punto, null,
                             List.of(new RecordCalibrationParameterCommand.Reading(1, new BigDecimal("750")))))));
 
             ParameterRecord registrado = guardado.getCalibracion().parametro(parametro).orElseThrow();
