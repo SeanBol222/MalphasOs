@@ -526,6 +526,66 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       expect(raiz().querySelector('[data-terminadas]')).toBeNull();
       expect(exactitud()).not.toBeNull();
     });
+    it('una prueba a medio juzgar se cuenta como sin terminar: al completarse no se pliega bajo los dedos', async () => {
+      // Las posiciones de MASA llegan con una juzgada y conforme y otra sin lecturas: no está terminada,
+      // aunque todo lo juzgado sea conforme. Si se completa mientras se escribe, sigue a la vista.
+      const [p1, p2] = MASA.pruebas![1].puntos!;
+      await montar(MASA);
+      const posiciones = () => raiz().querySelector('[data-prueba="POSICIONES"]');
+      expect(posiciones()).not.toBeNull();
+
+      fixture.componentRef.setInput('parametro', {
+        ...MASA,
+        pruebas: [
+          MASA.pruebas![0],
+          {
+            ...MASA.pruebas![1],
+            puntos: [
+              p1,
+              {
+                ...p2,
+                lecturas: [{ secuencia: 1, valor: 60.2 }],
+                completo: true,
+                resultado: p1.resultado,
+              },
+            ],
+          },
+        ],
+      });
+      await asentar(fixture);
+
+      expect(posiciones()).not.toBeNull();
+      expect(
+        raiz().querySelector('[data-terminadas]')?.textContent?.replace(/\s+/g, ' '),
+      ).not.toContain('Posiciones');
+    });
+
+    it('unas posiciones que llegan terminadas y conformes se resumen en posiciones, no en conformes', async () => {
+      const [p1, p2] = MASA.pruebas![1].puntos!;
+      await montar({
+        ...MASA,
+        pruebas: [
+          MASA.pruebas![0],
+          {
+            ...MASA.pruebas![1],
+            puntos: [
+              p1,
+              {
+                ...p2,
+                lecturas: [{ secuencia: 1, valor: 60.2 }],
+                completo: true,
+                resultado: p1.resultado,
+              },
+            ],
+          },
+        ],
+      });
+
+      const linea = raiz().querySelector('[data-terminadas]')?.textContent?.replace(/\s+/g, ' ');
+      expect(linea).toContain('✓ Exactitud · 1 de 1 conformes');
+      expect(linea).toContain('Posiciones · 2 de 2 posiciones');
+      expect(raiz().querySelector('[data-prueba="POSICIONES"]')).toBeNull();
+    });
   });
 
   it('un parámetro cuya plantilla cambió pide volver a enviarlo', async () => {
@@ -883,6 +943,39 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
 
     const repetibilidad = raiz().querySelector('[data-prueba="REPETIBILIDAD"]')!;
     expect(repetibilidad.querySelector('[data-desviacion]')?.textContent?.trim()).toBe('0,050');
+  });
+
+  it('un resultado impreso sin U dice «—» en la columna de la U, no «±»', async () => {
+    const r1 = TEMPERATURA.pruebas![1].puntos![0];
+    await montar({
+      ...TEMPERATURA,
+      pruebas: [
+        TEMPERATURA.pruebas![0],
+        {
+          ...TEMPERATURA.pruebas![1],
+          puntos: [
+            {
+              ...r1,
+              resultado: {
+                ...r1.resultado!,
+                impreso: { ...r1.resultado!.impreso!, uExpandida: undefined },
+              },
+            },
+            TEMPERATURA.pruebas![1].puntos![1],
+          ],
+        },
+      ],
+    });
+
+    const repetibilidad = raiz().querySelector('[data-prueba="REPETIBILIDAD"]')!;
+    expect(repetibilidad.querySelector('[data-u]')?.textContent?.trim()).toBe('—');
+  });
+
+  it('sin resolución guardada, los decimales salen de la del servicio anterior', async () => {
+    // La resolución que se propone en la casilla es la anterior, y con ella se escriben la carga y el nominal.
+    await montar({ ...MASA, resolucion: undefined, resolucionAnterior: 0.1 });
+
+    expect(texto()).toContain('Carga en todas las posiciones: 60,0 kg');
   });
 
   it('cerrarse con una casilla a medio escribir también lo desactiva todo, aunque no llegue otra calibración', async () => {
