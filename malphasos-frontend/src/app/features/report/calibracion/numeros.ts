@@ -109,11 +109,14 @@ export function conResolucion(valor: number | null | undefined, minimo: number):
 
 /**
  * Un número que el servidor manda ya impreso —la U, la media, el error, la desviación del informe—: su texto
- * exacto, con la coma en lugar del punto y nada más. Sus cifras son las que se firman, y aquí no se redondea ni
- * se rellena nada (decidido por el usuario el 2026-12-11). «—» si no hay.
+ * exacto, con la coma en lugar del punto y el menos tipográfico en lugar del guion ASCII que trae —una media de
+ * un congelador, «-20.48», es «−20,48», como en el informe—. Sus cifras son las que se firman, y aquí no se
+ * redondea ni se rellena nada (decidido por el usuario el 2026-12-11). «—» si no hay.
  */
 export function impreso(texto: string | null | undefined): string {
-  return texto === null || texto === undefined || texto === '' ? '—' : texto.replace('.', ',');
+  return texto === null || texto === undefined || texto === ''
+    ? '—'
+    : texto.replace('.', ',').replace(/^-/, '−');
 }
 
 /**
@@ -122,11 +125,9 @@ export function impreso(texto: string | null | undefined): string {
  */
 export function conSigno(texto: string | null | undefined): string {
   const conComa = impreso(texto);
-  if (conComa === '—') {
+  // Un cero no lleva signo —el servidor ya lo manda sin él—, y un negativo trae ya su menos tipográfico.
+  if (conComa === '—' || conComa.startsWith('−')) {
     return conComa;
-  }
-  if (conComa.startsWith('-')) {
-    return `−${conComa.slice(1)}`;
   }
 
   return /[1-9]/.test(conComa) ? `+${conComa}` : conComa;

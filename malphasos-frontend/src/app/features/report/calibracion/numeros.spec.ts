@@ -48,4 +48,14 @@ describe('Los números de una calibración', () => {
     expect(conSigno('0.0')).toBe('0,0');
     expect(conComa(undefined)).toBe('—');
   });
+
+  it('compone el signo como el contrato lo dice: el servidor manda un guion ASCII en los negativos y nada más', () => {
+    // Un error que redondea a cero llega sin signo y se queda sin él, con los decimales de U.
+    expect(conSigno('0.00')).toBe('0,00');
+    expect(conSigno('-0.03')).toBe('−0,03');
+    expect(conSigno('0.40')).toBe('+0,40');
+    // La media no lleva «+», pero un negativo sí el menos tipográfico, no el guion.
+    expect(impreso('-20.48')).toBe('−20,48');
+    expect(impreso('20.48')).toBe('20,48');
+  });
 });
