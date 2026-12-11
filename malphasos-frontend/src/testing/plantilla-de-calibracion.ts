@@ -21,7 +21,10 @@ import { responderA } from './pantalla';
  */
 
 export const URL_PLANTILLA = `${URL_TIPOS}/${ID_TIPO}/calibration-template`;
-export const URL_PATRONES_DE_PARAMETROS = `${URL_PLANTILLA}/reference-standards`;
+/** Los patrones admitidos de cada parámetro de la plantilla de un tipo: la ruta que lee también la captura. */
+export const urlPatronesDeParametros = (idTipo: string) =>
+  `${URL_TIPOS}/${idTipo}/calibration-template/reference-standards`;
+export const URL_PATRONES_DE_PARAMETROS = urlPatronesDeParametros(ID_TIPO);
 export const URL_ASIGNAR_A_PARAMETRO = (idParametro: string) =>
   `${URL_TIPOS}/${ID_TIPO}/calibration-parameters/${idParametro}/reference-standards`;
 export const URL_INCERTIDUMBRES = (idPatron: string) => `${URL_PATRONES}/${idPatron}/uncertainties`;

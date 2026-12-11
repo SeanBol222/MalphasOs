@@ -48,6 +48,7 @@ import {
   urlCerrarReporte,
   urlReporte,
 } from '../../../../testing/reportes';
+import { urlPatronesDeParametros } from '../../../../testing/plantilla-de-calibracion';
 import { Calibracion, ReporteDeServicio } from '../../../core/api/tipos';
 import { PlantillaDeCalibracionApi } from '../../equipment/plantilla-de-calibracion-api';
 import { CalibracionApi } from '../calibracion/calibracion-api';
@@ -74,7 +75,7 @@ const deCalibracion = (cambios: Partial<ReporteDeServicio> = {}) =>
   reporte({ calibracion: true, ...cambios });
 
 /** Lo que el catálogo admite en cada parámetro de la plantilla del tipo del equipo. */
-const URL_ADMITIDOS = `${URL_TIPOS}/${TIPOS[0].id}/calibration-template/reference-standards`;
+const URL_ADMITIDOS = urlPatronesDeParametros(TIPOS[0].id);
 
 /** Una calibración que el servidor da por completa, sin nada fuera del EMP. */
 const COMPLETA = calibracion({ completo: true, faltantes: [], hayNoConforme: false });
