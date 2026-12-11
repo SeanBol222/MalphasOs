@@ -27,7 +27,7 @@ import { VisorPdf } from '../../../shared/visor-pdf/visor-pdf';
   template: `
     <div class="flex flex-wrap items-center gap-2">
       <!-- Más grande que un título de sección: 2 rem, como la hoja de vida (2026-12-05, pedido por el usuario). -->
-      <h2 class="titulo-seccion text-[2rem]">Informe técnico</h2>
+      <h2 class="titulo-seccion text-[2rem]">{{ titulo() }}</h2>
       @if (pdf.data(); as informe) {
         <a
           class="boton-primario ml-auto flex min-h-tactil items-center"
@@ -68,7 +68,7 @@ import { VisorPdf } from '../../../shared/visor-pdf/visor-pdf';
         <p class="font-semibold">{{ mensajeDeError() }}</p>
       </div>
     } @else if (direccion(); as direccion) {
-      <app-visor-pdf [direccion]="direccion" titulo="Informe técnico en PDF" />
+      <app-visor-pdf [direccion]="direccion" [titulo]="titulo() + ' en PDF'" />
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -86,6 +86,13 @@ export class DocumentoReporte implements OnDestroy {
     () => !!this.reporte.data() && this.reporte.data()?.estado !== 'FINALIZADO',
   );
   protected readonly tardio = computed(() => !!this.informe.data()?.tardio);
+  /**
+   * El de calibración reemplaza al técnico en un reporte de calibración (2026-12-11): el servidor lo marca con
+   * {@code calibracion}, con la misma regla con que decide qué PDF entrega.
+   */
+  protected readonly titulo = computed(() =>
+    this.reporte.data()?.calibracion ? 'Informe de calibración' : 'Informe técnico',
+  );
   protected readonly mensajeDeError = computed(() => traducirError(this.pdf.error()));
 
   /** La dirección local del PDF descargado: la usan el visor y el botón de exportar. */

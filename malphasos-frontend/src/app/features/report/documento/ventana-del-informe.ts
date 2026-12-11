@@ -24,6 +24,8 @@ import { ReporteApi } from '../reporte-api';
  * e imprimir; en un teléfono, las hojas dibujadas con pdf.js. «Exportar PDF» va en la cabecera en el
  * escritorio y abajo, a todo el ancho, en un teléfono.
  *
+ * <p>En un reporte de calibración es el informe de calibración, que reemplaza al técnico (2026-12-11).
+ *
  * <p>Los dos avisos de la página —reporte en borrador e informe congelado tarde— van encima del documento:
  * son para quien lo mira, no parte de lo que se entrega. La dirección {@code blob:} la crea la ventana y la
  * libera al cerrarse.
@@ -48,7 +50,7 @@ import { ReporteApi } from '../reporte-api';
               {{ subtitulo() }}
             </p>
             <h2 id="informe-titulo" class="mt-0.5 text-[1.75rem] leading-tight font-extrabold">
-              Informe técnico en PDF
+              {{ titulo() }}
             </h2>
           </div>
           <div class="flex items-center gap-1">
@@ -130,7 +132,7 @@ import { ReporteApi } from '../reporte-api';
             <app-visor-pdf
               class="block h-full"
               [direccion]="direccion"
-              titulo="Informe técnico en PDF"
+              [titulo]="titulo()"
               [enVentana]="true"
             />
           }
@@ -170,6 +172,10 @@ export class VentanaDelInforme implements OnDestroy {
     () => !!this.reporte.data() && this.reporte.data()?.estado !== 'FINALIZADO',
   );
   protected readonly tardio = computed(() => !!this.informe.data()?.tardio);
+  /** El de calibración en un reporte de calibración, que el servidor marca con {@code calibracion} (2026-12-11). */
+  protected readonly titulo = computed(() =>
+    this.reporte.data()?.calibracion ? 'Informe de calibración en PDF' : 'Informe técnico en PDF',
+  );
   protected readonly mensajeDeError = computed(() => traducirError(this.pdf.error()));
 
   /** La dirección local del PDF descargado: la usan el visor y el botón de exportar. */

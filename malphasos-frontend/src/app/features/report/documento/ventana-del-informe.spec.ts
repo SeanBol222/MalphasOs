@@ -72,6 +72,24 @@ describe('Ventana del informe técnico', () => {
     expect(document.activeElement).toBe(raiz().querySelector('[data-cerrar]'));
   });
 
+  it('en un reporte de calibración es el informe de calibración, en el título y en el visor', async () => {
+    await abrir({ calibracion: true });
+
+    expect(texto(raiz().querySelector('h2'))).toBe('Informe de calibración en PDF');
+    expect(raiz().querySelector('[data-visor]')!.getAttribute('title')).toBe(
+      'Informe de calibración en PDF',
+    );
+    expect(texto(raiz())).not.toContain('técnico');
+  });
+
+  it('en uno técnico, el visor se titula como la ventana', async () => {
+    await abrir();
+
+    expect(raiz().querySelector('[data-visor]')!.getAttribute('title')).toBe(
+      'Informe técnico en PDF',
+    );
+  });
+
   it('pide el PDF al abrirse y lo muestra en el visor, que llena la ventana', async () => {
     await abrir();
 
