@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -311,6 +312,39 @@ class CalibrationResultsTest {
             assertThatIllegalArgumentException().isThrownBy(() -> new ReportDocument(base.version(), base.orden(),
                     base.cliente(), base.equipo(), base.verificaciones(), base.empresa(), base.ingeniero(),
                     base.huellaFirmaIngeniero(), base.pasos(), base.patrones(), null, resultados));
+        }
+
+        /** Los mismos resultados con un trozo quitado: lo que un documento ajeno o truncado traería. */
+        private CalibrationResults sin(CalibrationResults r, UnaryOperator<CalibrationResults.Parametro> quitar) {
+            return new CalibrationResults(r.puntosTotales(), r.puntosCompletos(), r.obsoletos(), r.huerfanos(),
+                    r.hayNoConforme(), r.faltantes(), r.parametros().stream().map(quitar).toList());
+        }
+
+        @Test
+        @DisplayName("si falta un solo punto, una sola prueba o un solo patron en los resultados, tampoco se tapa el"
+                + " hueco")
+        void unTrozoQueFalta() {
+            CalibrationRecord registro = completa(patron(UUID.randomUUID(), "0.3"));
+            CalibrationResults resultados = CalibrationResults.of(calculada(snapshot, registro, ServiceResult.OPERATIVO));
+
+            CalibrationResults sinPunto = sin(resultados, p -> new CalibrationResults.Parametro(p.id(), p.obsoleto(),
+                    p.idPatron(), p.patrones(), p.pruebas().stream()
+                            .map(t -> new CalibrationResults.Prueba(t.id(),
+                                    t.puntos().subList(0, t.puntos().size() - 1)))
+                            .toList()));
+            CalibrationResults sinPrueba = sin(resultados, p -> new CalibrationResults.Parametro(p.id(), p.obsoleto(),
+                    p.idPatron(), p.patrones(), p.pruebas().subList(0, p.pruebas().size() - 1)));
+            CalibrationResults sinPatron = sin(resultados, p -> new CalibrationResults.Parametro(p.id(), p.obsoleto(),
+                    p.idPatron(), List.of(), p.pruebas()));
+
+            assertThatIllegalStateException().isThrownBy(() -> sinPunto.evaluation(snapshot, registro))
+                    .withMessageContaining("el punto");
+            assertThatIllegalStateException().isThrownBy(() -> sinPrueba.evaluation(snapshot, registro))
+                    .withMessageContaining("la prueba");
+            assertThatIllegalStateException().isThrownBy(() -> sinPatron.evaluation(snapshot, registro))
+                    .withMessageContaining("el patrón");
+            // Y los completos se leen: el hueco es lo unico que falla.
+            assertThat(resultados.evaluation(snapshot, registro).parametros()).hasSize(1);
         }
     }
 }
