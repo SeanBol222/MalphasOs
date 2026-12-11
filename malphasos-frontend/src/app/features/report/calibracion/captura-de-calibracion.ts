@@ -180,10 +180,13 @@ export class CapturaDeCalibracion {
     editable: this.editable,
     enVuelo: this.registro.isPending,
     titulo: () => this.tituloDeCondiciones()?.nativeElement,
+    boton: () => this.botonVolverAGuardar()?.nativeElement,
   });
 
   /** El título de las condiciones: adonde va el foco si el botón de volver a guardar desaparece. */
   private readonly tituloDeCondiciones = viewChild<ElementRef<HTMLElement>>('tituloDeCondiciones');
+  /** El «Volver a guardar» del aviso de las condiciones, si está a la vista. */
+  private readonly botonVolverAGuardar = viewChild<ElementRef<HTMLElement>>('botonVolverAGuardar');
 
   /**
    * Las condiciones que el servidor tiene: las de la ficha y, antes, las de la respuesta de cada guardado. Como

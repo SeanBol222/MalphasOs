@@ -537,6 +537,7 @@
               <button
                 class="boton-secundario mt-1 min-h-tactil"
                 type="button"
+                #botonVolverAGuardar
                 data-volver-a-guardar
                 [attr.aria-label]="'Volver a guardar las lecturas de ' + nombre()"
                 [attr.aria-disabled]="registro.isPending() || null"

@@ -17,6 +17,8 @@ export interface OpcionesDelGuardado {
   readonly enVuelo: Signal<boolean>;
   /** Adonde va el foco si el botón pulsado desaparece: el título del trozo, con {@code tabindex="-1"}. */
   readonly titulo: () => HTMLElement | undefined;
+  /** El «Volver a guardar» del aviso, mientras está en la pantalla. */
+  readonly boton: () => HTMLElement | undefined;
 }
 
 /** Lo que una mutación hace con la respuesta de un guardado, en la forma que espera {@code mutate}. */
@@ -166,10 +168,21 @@ export class EstadoDeGuardado {
 
   /**
    * Si el botón pulsado ya no está en la pantalla cuando esta se pinta, y el foco se quedó en el vacío —en él o
-   * en {@code body}—, lo lleva al título. Si quien lo pulsó ya está en otra casilla, no se lo quita.
+   * en {@code body}—, lo lleva al «Volver a guardar» del aviso si lo hay, y si no al título. Si quien lo pulsó
+   * ya está en otra casilla, no se lo quita.
+   *
+   * <p><b>Cuenta como pulsado el «Volver a guardar» que tiene el foco al llegar la respuesta</b>, aunque no se
+   * pulsara: quien sale de una casilla cambiada con el tabulador cae en él mientras el guardado que lanzó esa
+   * salida va, y si sale bien el botón se va con el aviso. Sin esto el foco caía en {@code body}.
+   *
+   * <p><b>Tras un «Volver a enviar» que vuelve a fallar sin decidir nada</b>, su botón se va y el aviso trae
+   * el suyo, que hace lo mismo: el foco va a ese, y quien usa el teclado puede reintentar sin buscarlo.
    */
   private cuidarElFoco(): void {
-    const pulsado = this.pulsado;
+    const activo = this.documento.activeElement;
+    const enElBoton =
+      activo instanceof HTMLElement && activo === this.opciones.boton() ? activo : null;
+    const pulsado = this.pulsado ?? enElBoton;
     this.pulsado = null;
     if (!pulsado) {
       return;
@@ -177,12 +190,12 @@ export class EstadoDeGuardado {
 
     afterNextRender(
       () => {
-        const activo = this.documento.activeElement;
+        const ahora = this.documento.activeElement;
         if (
           !pulsado.isConnected &&
-          (activo === null || activo === this.documento.body || activo === pulsado)
+          (ahora === null || ahora === this.documento.body || ahora === pulsado)
         ) {
-          this.opciones.titulo()?.focus();
+          (this.opciones.boton() ?? this.opciones.titulo())?.focus();
         }
       },
       { injector: this.injector },

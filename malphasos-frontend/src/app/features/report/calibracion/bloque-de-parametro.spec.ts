@@ -755,8 +755,8 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
 
       expect(botones().map((b) => b.textContent?.trim())).toEqual(['Volver a guardar']);
       expect(volverAEnviar()).toBeNull();
-      // El botón pulsado se fue: el foco no se queda en el vacío.
-      expect(document.activeElement).toBe(raiz().querySelector(`#parametro-${ID_HUMEDAD_CAL}`));
+      // El botón pulsado se fue y el del aviso hace lo mismo: el foco va a él, no al vacío ni al título.
+      expect(document.activeElement).toBe(volverAGuardar());
 
       volverAGuardar()!.click();
       await asentar(fixture);
@@ -1189,6 +1189,39 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
         http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).flush(calibracion());
         await asentar(fixture);
       });
+
+      for (const pulsar of [false, true]) {
+        it(`con el tabulador desde una casilla cambiada hasta el botón${pulsar ? ', pulsado mientras va,' : ''} y el guardado que lanzó esa salida sale bien: el foco va al título`, async () => {
+          await montar({ ...HUMEDAD, resolucion: 1 });
+          await escribir(casilla('Lectura del equipo en el punto X1 de Humedad relativa'), '31');
+          http
+            .expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL))
+            .error(new ProgressEvent('error'));
+          await asentar(fixture);
+
+          // Se corrige X2 y se sale con el tabulador: la salida manda el guardado y el foco cae en el botón.
+          const x2 = casilla('Lectura del equipo en el punto X2 de Humedad relativa');
+          x2.focus();
+          x2.value = '61';
+          x2.dispatchEvent(new Event('input'));
+          x2.dispatchEvent(new Event('change', { bubbles: true }));
+          volverAGuardar()!.focus();
+          await asentar(fixture);
+          if (pulsar) {
+            // Con el guardado en vuelo el botón no hace nada: tampoco se recuerda como pulsado.
+            volverAGuardar()!.click();
+            await asentar(fixture);
+          }
+
+          http
+            .expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL))
+            .flush(calibracion({ parametros: [TEMPERATURA, { ...HUMEDAD, resolucion: 1 }] }));
+          await asentar(fixture);
+
+          expect(volverAGuardar()).toBeNull();
+          expect(document.activeElement).toBe(titulo());
+        });
+      }
 
       it('si quien lo pulsó ya está en otra casilla, el foco no se le quita', async () => {
         await pulsarTrasUnFallo();

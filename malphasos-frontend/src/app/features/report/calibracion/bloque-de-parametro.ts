@@ -579,7 +579,11 @@ export class BloqueDeParametro {
     editable: this.editable,
     enVuelo: this.registro.isPending,
     titulo: () => this.tituloDelBloque().nativeElement,
+    boton: () => this.botonVolverAGuardar()?.nativeElement,
   });
+
+  /** El «Volver a guardar» del aviso, si está a la vista. */
+  private readonly botonVolverAGuardar = viewChild<ElementRef<HTMLElement>>('botonVolverAGuardar');
 
   /**
    * Las casillas que no son un número, por su nombre accesible: se listan debajo de la tabla. Se revisan al
