@@ -1,6 +1,7 @@
 package com.malphasos.malphasos.dataload.infrastructure.output.writer;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.malphasos.malphasos.TestcontainersConfiguration;
@@ -122,6 +123,23 @@ class ClientLoadIntegrationTest {
         });
         assertThat(areas.findByHeadquarter(suyas.getFirst().getId())).extracting(ServiceArea::getNombre)
                 .containsExactlyInAnyOrder("Consultorio", "Enfermería");
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("los correos del cliente entran en el orden del archivo, y los dos primeros son los de sus documentos (V72)")
+    void correosEnElOrdenDelArchivo() {
+        DataLoadFile conTres = cliente("\"contacto@clinica-ejemplo.com\"",
+                "\"zeta@clinica-ejemplo.com\", \"alfa@clinica-ejemplo.com\", \"media@clinica-ejemplo.com\"");
+
+        assertThat(carga.apply(List.of(CATALOGO, conTres)).errores()).isEmpty();
+
+        Client cliente = elCliente();
+        assertThat(cliente.getCorreos()).extracting(c -> c.getCorreo(), c -> c.getOrden()).containsExactly(
+                tuple("zeta@clinica-ejemplo.com", 1), tuple("alfa@clinica-ejemplo.com", 2),
+                tuple("media@clinica-ejemplo.com", 3));
+        assertThat(cliente.documentEmails()).extracting(c -> c.getCorreo())
+                .containsExactly("zeta@clinica-ejemplo.com", "alfa@clinica-ejemplo.com");
     }
 
     @Test
