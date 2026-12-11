@@ -305,6 +305,75 @@ describe('Ficha de un cliente', () => {
     });
   });
 
+  describe('Los correos que salen en los documentos (V72)', () => {
+    // El primero está retirado: si la ficha contara posiciones en vez de leer correosEnDocumentos,
+    // marcaría c0 y c1. El servidor dice c1 y c2, y c3 queda sin marcar aunque esté vigente.
+    const CON_TRES = {
+      ...CLIENTE,
+      correos: [
+        { id: 'c0', valor: 'viejo@hospital.co', estadoActivo: false },
+        { id: 'c1', valor: 'contacto@hospital.co', estadoActivo: true },
+        { id: 'c2', valor: 'compras@hospital.co', estadoActivo: true },
+        { id: 'c3', valor: 'gerencia@hospital.co', estadoActivo: true },
+      ],
+      correosEnDocumentos: ['c1', 'c2'],
+    };
+
+    const marcados = () =>
+      [...raiz().querySelectorAll('[data-en-documentos]')].map((m) =>
+        m.textContent?.replace('(sale en los documentos)', '').trim(),
+      );
+    const correo = (valor: string) =>
+      [...raiz().querySelectorAll('#contacto ~ ul li span')].find((s) =>
+        s.textContent?.trim().startsWith(valor),
+      )!;
+
+    it('marca los que dice el servidor, en negrita, y no enseña el retirado', async () => {
+      await abrir(CON_TRES);
+
+      expect(marcados()).toEqual(['contacto@hospital.co', 'compras@hospital.co']);
+      expect(correo('contacto@hospital.co').className).toContain('font-bold');
+      expect(correo('compras@hospital.co').className).toContain('font-bold');
+      expect(correo('gerencia@hospital.co').className).not.toContain('font-bold');
+      expect(texto()).not.toContain('viejo@hospital.co');
+    });
+
+    it('la marca es de peso, no de color: los marcados y el que no, con las mismas clases de color', async () => {
+      await abrir(CON_TRES);
+
+      const sinPeso = (s: Element) =>
+        s.className
+          .split(/\s+/)
+          .filter((c) => c !== 'font-bold')
+          .join(' ');
+
+      expect(sinPeso(correo('contacto@hospital.co'))).toBe(sinPeso(correo('gerencia@hospital.co')));
+    });
+
+    it('explica la regla en una frase, y quien no ve la negrita la oye en cada correo', async () => {
+      await abrir(CON_TRES);
+
+      expect(raiz().querySelector('[data-regla-correos]')?.textContent?.trim()).toBe(
+        'Los dos primeros correos activos salen en los informes y en las hojas de vida.',
+      );
+      const ocultos = [...raiz().querySelectorAll('[data-en-documentos] .sr-only')];
+      expect(ocultos.map((o) => o.textContent?.trim())).toEqual([
+        '(sale en los documentos)',
+        '(sale en los documentos)',
+      ]);
+      expect(correo('gerencia@hospital.co').querySelector('.sr-only')).toBeNull();
+    });
+
+    it('sin correosEnDocumentos no marca ninguno ni explica nada', async () => {
+      await abrir({ ...CON_TRES, correosEnDocumentos: [] });
+
+      expect(marcados()).toEqual([]);
+      expect(raiz().querySelector('[data-regla-correos]')).toBeNull();
+      expect(raiz().querySelector('#contacto ~ ul .font-bold')).toBeNull();
+      expect(texto()).not.toContain('sale en los documentos');
+    });
+  });
+
   it('anadir un correo manda el cuerpo que el contrato declara y refresca la ficha', async () => {
     await abrir();
 

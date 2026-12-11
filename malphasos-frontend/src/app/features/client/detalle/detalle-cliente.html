@@ -308,10 +308,27 @@
           @if (!correos().length) {
             <p class="text-sm text-neutral-800">Sin correos registrados.</p>
           } @else {
+            <!--
+              Los que salen en los documentos van en negrita, por peso y no por color, como manda el
+              manual de marca; y lo dicen también en palabras, para quien no ve la negrita (V72).
+            -->
+            @if (hayCorreosEnDocumentos()) {
+              <p class="text-sm text-neutral-800" data-regla-correos>
+                Los dos primeros correos activos salen en los informes y en las hojas de vida.
+              </p>
+            }
             <ul>
               @for (correo of correos(); track correo.id) {
                 <li class="flex items-center gap-1 text-sm">
-                  <span class="min-w-0 grow break-all">{{ correo.valor }}</span>
+                  <span
+                    class="min-w-0 grow break-all"
+                    [class.font-bold]="correo.enDocumentos"
+                    [attr.data-en-documentos]="correo.enDocumentos ? '' : null"
+                    >{{ correo.valor }}
+                    @if (correo.enDocumentos) {
+                      <span class="sr-only">(sale en los documentos)</span>
+                    }
+                  </span>
                   @if (editaCliente()) {
                     <button
                       class="min-h-tactil min-w-tactil font-semibold underline"
