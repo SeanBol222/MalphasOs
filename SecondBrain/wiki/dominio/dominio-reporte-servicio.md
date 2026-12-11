@@ -4,7 +4,7 @@ description: El modulo de reportes de servicio de MalphasOS, backend completo el
 tags: [dominio, reportes, esquema, mantenimiento, "describe:malphasos"]
 source: malphasos/src/main/java/com/malphasos/malphasos/report/, malphasos/src/main/resources/db/migration/V9__service_report.sql y malphasos-frontend/src/app/features/report/
 estado: estable
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 
 # Reportes de servicio — el módulo completo
@@ -668,7 +668,8 @@ reporte de calibración **no lleva lecturas ni patrones de verificación**: escr
 **Qué guarda.** En `t_contenido` (versión 2), un bloque `calibracion`: las condiciones ambientales —cuatro
 obligatorias, la presión opcional— y, por parámetro de la plantilla, su unidad, la resolución del equipo, los
 patrones elegidos **con su ficha, su U y su k copiados** (la excepción a `V51` que explica
-[[decisiones-tecnicas-malphasos]]) y los puntos con sus lecturas. Al cerrar, `t_documento` (versión 3) congela
+[[decisiones-tecnicas-malphasos]]) y los puntos con sus lecturas y, en un punto libre, la lectura del patrón
+(`lecturaPatron`, desde el 2026-12-11). Al cerrar, `t_documento` (versión 3) congela
 la plantilla. **Nada calculado se guarda**; la forma está en [[esquema-bd-malphasos]].
 
 **Qué calcula, y dónde.** `GumCalculator` es una función pura (`BigDecimal`, 20 cifras): error, desviación
@@ -688,5 +689,19 @@ servidor.
 `ERR_SERVICE_REPORT_012` a `014`. **El módulo sumaba seis operaciones REST** en su primera forma; hoy el
 adaptador de reportes tiene 17 y el de calibración 5, contadas por sus anotaciones de mapeo el 2026-12-10.
 
-**Pendiente**: el error es `lectura − valor nominal de la plantilla`, falso en una calibración por comparación;
-la captura en pantalla y el PDF. Ver [[hoja-de-ruta-producto]].
+**Contra qué se calcula el error (desde el 2026-12-11, `V71`).** Hasta ese día era siempre
+`lectura − valor nominal de la plantilla`, **falso en una calibración por comparación** —un termohigrómetro, un
+termómetro de nevera—, donde nadie fija el valor. Ahora la referencia de cada punto la decide
+`CalibrationEvaluator`: **un punto libre** (sin nominal, fuera de la prueba de posiciones) usa **la lectura del
+patrón** que el ingeniero anota, **una por punto** y no una por lectura del equipo; **las posiciones** usan la
+carga de la prueba; **el resto** usa su nominal. `PointRecord(idPunto, lecturaPatron, lecturas)` lleva al menos
+una de las dos, y la lectura del patrón **solo en un punto libre**: en otro se rechaza con 400
+(`ERR_SERVICE_REPORT_002`), y si la plantilla cambia y deja una en un punto que ya no la admite, el parámetro es
+obsoleto. Un punto es **completo** con todas sus lecturas y una referencia; falta dicho como «falta la lectura
+del patrón en K puntos libres», y `FUERA_DE_SERVICIO` lo exime. `PATCH …/parameters/{idParametro}` gana
+`lecturaPatron` por punto y las `lecturas` se vuelven opcionales; el `GET` devuelve `lecturaPatron` y `referencia`.
+`t_contenido` sigue en la versión 2 y `t_documento` en la 3. Detalle y porqué en [[decisiones-tecnicas-malphasos]].
+(Esta sección decía «Pendiente: el error es `lectura − valor nominal`, falso en una calibración por comparación»,
+cierto hasta el 2026-12-11.)
+
+**Pendiente**: la captura en pantalla y el PDF. Ver [[hoja-de-ruta-producto]].
