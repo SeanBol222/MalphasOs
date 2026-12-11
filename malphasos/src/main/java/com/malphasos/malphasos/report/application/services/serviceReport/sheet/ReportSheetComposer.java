@@ -109,7 +109,8 @@ public final class ReportSheetComposer {
                         oRaya(cliente.direccionSede()),
                         supervisor,
                         unidos(cliente.telefonos()),
-                        unidos(cliente.correos())),
+                        // Como mucho dos, también en un informe cerrado con más (V72).
+                        unidos(cliente.correosVisibles())),
                 new ReportSheet.Equipo(
                         oRaya(equipo.marca()) + " · " + oRaya(equipo.modelo()),
                         // El código interno es el identificador corto del equipo (V64), también en los

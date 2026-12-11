@@ -303,6 +303,34 @@ class ServiceReportPersistenceAdapterTest {
         }
 
         @Test
+        @DisplayName("un cerrado con diez correos congelados se lee y se vuelve a guardar con los diez (V72)")
+        void diezCorreosCongeladosSeQuedan() {
+            List<String> diez = java.util.stream.IntStream.rangeClosed(1, 10)
+                    .mapToObj(i -> "correo" + i + "@clinica.co").toList();
+            ReportDocument base = completo();
+            ReportDocument conDiez = new ReportDocument(base.version(), base.orden(),
+                    new ReportDocument.Cliente("Clínica del Norte", "900.111.222-3", "Sede Norte", "Calle 1",
+                            "Ciudad", "Urgencias", List.of("Ana"), List.of("601 1"), diez),
+                    base.equipo(), base.verificaciones(), base.empresa(), base.ingeniero(),
+                    base.huellaFirmaIngeniero(), base.pasos(), base.patrones());
+            ServiceReport reporte = cerrado(conDiez);
+            adapter.save(reporte);
+
+            // Ida y vuelta por el mapper: se lee del JSON y se vuelve a escribir, como en cada guardado.
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+            adapter.save(recuperado);
+
+            assertThat(recuperado.getDocumento().cliente().correos()).isEqualTo(diez);
+            assertThat(jdbcTemplate.queryForObject("SELECT jsonb_array_length(t_documento -> 'cliente' -> 'correos')"
+                    + " FROM reporte_servicio WHERE k_id_reporte_servicio = ?", Integer.class, reporte.getId()))
+                    .isEqualTo(10);
+            // Lo que se muestra no se guarda: no es parte del documento.
+            assertThat(jdbcTemplate.queryForObject("SELECT jsonb_exists(t_documento -> 'cliente', 'correosVisibles')"
+                    + " FROM reporte_servicio WHERE k_id_reporte_servicio = ?", Boolean.class, reporte.getId()))
+                    .isFalse();
+        }
+
+        @Test
         @DisplayName("un documento congelado antes de V57, con el voltaje entero, se sigue leyendo; y uno con 1,5 V vuelve igual")
         void voltajeEnteroYDecimal() {
             ServiceReport reporte = cerrado(completo());

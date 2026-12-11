@@ -2,7 +2,11 @@ package com.malphasos.malphasos.report.application.services.serviceReport.sheet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.malphasos.malphasos.report.application.sheet.UnInforme;
+import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -42,5 +46,27 @@ class ReportSheetComposerTest {
     void sinDatos() {
         assertThat(ReportSheetComposer.proximoServicio(null, "ANUAL")).isNull();
         assertThat(ReportSheetComposer.proximoServicio(LocalDate.of(2026, 1, 7), null)).isNull();
+    }
+
+    @Test
+    @DisplayName("un informe cerrado con diez correos congelados imprime los dos primeros (V72)")
+    void dosCorreosDeLosCongelados() {
+        UnInforme informe = new UnInforme().cerrado(ServiceResult.OPERATIVO);
+        informe.correos = IntStream.rangeClosed(1, 10).mapToObj(i -> "correo" + i + "@hospital.co").toList();
+
+        assertThat(ReportSheetComposer.compose(informe.vista()).cliente().correo())
+                .isEqualTo("correo1@hospital.co · correo2@hospital.co");
+    }
+
+    @Test
+    @DisplayName("con uno o ninguno, imprime lo que hay (V72)")
+    void menosDeDosCorreos() {
+        UnInforme uno = new UnInforme();
+        uno.correos = List.of("solo@hospital.co");
+        UnInforme ninguno = new UnInforme();
+        ninguno.correos = List.of();
+
+        assertThat(ReportSheetComposer.compose(uno.vista()).cliente().correo()).isEqualTo("solo@hospital.co");
+        assertThat(ReportSheetComposer.compose(ninguno.vista()).cliente().correo()).isEqualTo(SheetFormat.SIN_DATO);
     }
 }

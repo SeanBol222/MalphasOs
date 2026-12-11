@@ -69,6 +69,8 @@ public final class UnInforme {
             "Carrera 1 N.º 2-3", "Ciudad de Ejemplo", "300 000 0000", GARANTIA,
             "Mantenimiento realizado bajo el protocolo de la empresa.", "FT-002 · Versión 1", null);
     public List<String> responsables = List.of("Carla Ruiz");
+    /** Los correos del cliente tal como los congeló el documento: antes de V72 podían ser más de dos. */
+    public List<String> correos = List.of("compras@hospital.co");
     public String ingeniero = "Ana Ruiz";
     /** El voltaje del modelo, que desde V57 admite decimales. */
     public BigDecimal voltaje = new BigDecimal("110");
@@ -113,7 +115,7 @@ public final class UnInforme {
                 new ReportDocument.Orden("4F2A9C", tipoServicio, garantiaDeLaOrden, periodicidad,
                         LocalDate.of(2026, 10, 15)),
                 new ReportDocument.Cliente("Hospital Central", "900123456", "Sede Norte", "Calle 10 # 20 - 30",
-                        "Bogotá", "Urgencias", responsables, List.of("3001112233"), List.of("compras@hospital.co")),
+                        "Bogotá", "Urgencias", responsables, List.of("3001112233"), correos),
                 new ReportDocument.Equipo("Tensiómetro", "Welch Allyn", "ProBP 2400", "SN-0001", "HV-HCE-0007",
                         "INV-77", "MON-03", "Electrónica", "Medir la presión arterial", "IIA", "AC", voltaje, null, null,
                         60),
