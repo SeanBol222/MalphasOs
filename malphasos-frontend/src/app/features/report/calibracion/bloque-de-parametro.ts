@@ -336,10 +336,11 @@ export class BloqueDeParametro {
   // --- Las pruebas terminadas, plegadas en una línea ---------------------------
 
   /**
-   * Las pruebas que se veían sin terminar en algún momento desde que se abrió la ficha. Una prueba que se
-   * termina mientras se escribe no se pliega bajo los dedos: solo las que ya llegaron terminadas.
+   * Las pruebas que se vieron sin poder plegarse en algún momento desde que se abrió la ficha —sin terminar o
+   * con un punto no conforme—. Una prueba que se termina o se corrige mientras se escribe no se pliega bajo
+   * los dedos: solo las que ya llegaron terminadas y conformes.
    */
-  private readonly vistasSinTerminar = signal<ReadonlySet<string>>(new Set());
+  private readonly vistasDesplegadas = signal<ReadonlySet<string>>(new Set());
   /** Si se pidió ver las pruebas terminadas, con «Ver». */
   protected readonly verTerminadas = signal(false);
 
@@ -348,18 +349,23 @@ export class BloqueDeParametro {
     return prueba.puntos.length > 0 && prueba.puntos.every((punto) => !!punto.punto.resultado);
   }
 
+  /** Terminada y con todos sus puntos conformes: lo único que puede plegarse. */
+  private terminadaYConforme(prueba: PruebaEnPantalla): boolean {
+    return (
+      this.terminada(prueba) && prueba.puntos.every((punto) => punto.punto.resultado?.conforme)
+    );
+  }
+
   /**
    * Las que se pliegan en una línea, como en la maqueta de la báscula: «✓ Exactitud · 5 de 5 conformes». Solo
    * en un borrador —un reporte cerrado se lee entero—, solo las que llegaron terminadas, y nunca una con un
-   * punto no conforme, que es justo lo que hay que mirar.
+   * punto no conforme, que es justo lo que hay que mirar; ni la que se corrige después, mientras se escribe.
    */
   protected readonly plegables = computed(() =>
     this.editable()
       ? this.pruebas().filter(
           (prueba) =>
-            this.terminada(prueba) &&
-            !this.vistasSinTerminar().has(prueba.prueba.id!) &&
-            prueba.puntos.every((punto) => punto.punto.resultado?.conforme),
+            this.terminadaYConforme(prueba) && !this.vistasDesplegadas().has(prueba.prueba.id!),
         )
       : [],
   );
@@ -640,13 +646,13 @@ export class BloqueDeParametro {
     effect(() => this.aplicarEstado(this.editable()));
 
     effect(() => {
-      const sinTerminar = this.pruebas()
-        .filter((prueba) => !this.terminada(prueba))
+      const desplegadas = this.pruebas()
+        .filter((prueba) => !this.terminadaYConforme(prueba))
         .map((prueba) => prueba.prueba.id!);
 
       untracked(() => {
-        if (sinTerminar.some((id) => !this.vistasSinTerminar().has(id))) {
-          this.vistasSinTerminar.update((vistas) => new Set([...vistas, ...sinTerminar]));
+        if (desplegadas.some((id) => !this.vistasDesplegadas().has(id))) {
+          this.vistasDesplegadas.update((vistas) => new Set([...vistas, ...desplegadas]));
         }
       });
     });

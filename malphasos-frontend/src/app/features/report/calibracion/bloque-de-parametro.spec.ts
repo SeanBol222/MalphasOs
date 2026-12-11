@@ -526,6 +526,29 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       expect(raiz().querySelector('[data-terminadas]')).toBeNull();
       expect(exactitud()).not.toBeNull();
     });
+
+    it('una prueba que llega con un punto no conforme y se corrige no se pliega bajo los dedos', async () => {
+      const [x1] = MASA.pruebas![0].puntos!;
+      await montar({
+        ...MASA,
+        pruebas: [
+          {
+            ...MASA.pruebas![0],
+            puntos: [{ ...x1, resultado: { ...x1.resultado!, conforme: false } }],
+          },
+          MASA.pruebas![1],
+        ],
+      });
+      expect(exactitud()).not.toBeNull();
+
+      // Se corrige la lectura y el servidor la juzga conforme: la prueba sigue a la vista.
+      fixture.componentRef.setInput('parametro', MASA);
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-terminadas]')).toBeNull();
+      expect(exactitud()).not.toBeNull();
+    });
+
     it('una prueba a medio juzgar se cuenta como sin terminar: al completarse no se pliega bajo los dedos', async () => {
       // Las posiciones de MASA llegan con una juzgada y conforme y otra sin lecturas: no está terminada,
       // aunque todo lo juzgado sea conforme. Si se completa mientras se escribe, sigue a la vista.
