@@ -437,8 +437,9 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       );
     });
 
-    it('borrar todas las lecturas de un parámetro no manda un parámetro vacío, y dice por qué', async () => {
-      // El servidor exige al menos un punto (@NotEmpty): mandarlo vacío sería un 400.
+    it('borrar todas las lecturas de un parámetro manda la tabla vacía, con su resolución', async () => {
+      // Decidido el 2026-12-11: el servidor admite la tabla vacía y borra con ella las lecturas del parámetro,
+      // también las del patrón; lo que no admite es que falte además la resolución.
       const [x1, x2] = HUMEDAD.pruebas![0].puntos!;
       await montar({
         ...HUMEDAD,
@@ -453,9 +454,54 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
 
       await escribir(casilla('Lectura del equipo en el punto X1 de Humedad relativa'), '');
 
+      const peticion = http.expectOne({
+        method: 'PATCH',
+        url: urlParametro(ID_REPORTE, ID_HUMEDAD_CAL),
+      });
+      expect(peticion.request.body).toEqual({ resolucion: 1, puntos: [] });
+      peticion.flush(calibracion());
+      await asentar(fixture);
+    });
+
+    it('la resolución sola también se guarda, sin esperar a la primera lectura', async () => {
+      await montar({ ...HUMEDAD, resolucionAnterior: undefined });
+
+      await escribir(
+        raiz().querySelector<HTMLInputElement>(`#parametro-${ID_HUMEDAD_CAL}-resolucion`)!,
+        '0,5',
+      );
+
+      const peticion = http.expectOne({
+        method: 'PATCH',
+        url: urlParametro(ID_REPORTE, ID_HUMEDAD_CAL),
+      });
+      expect(peticion.request.body).toEqual({ resolucion: 0.5, puntos: [] });
+      peticion.flush(calibracion());
+      await asentar(fixture);
+    });
+
+    it('sin la resolución no se pueden borrar las lecturas: no manda nada y dice por qué', async () => {
+      const [x1, x2] = HUMEDAD.pruebas![0].puntos!;
+      await montar({
+        ...HUMEDAD,
+        resolucion: 1,
+        pruebas: [
+          {
+            ...HUMEDAD.pruebas![0],
+            puntos: [{ ...x1, lecturas: [{ secuencia: 1, valor: 31 }] }, x2],
+          },
+        ],
+      });
+
+      await escribir(
+        raiz().querySelector<HTMLInputElement>(`#parametro-${ID_HUMEDAD_CAL}-resolucion`)!,
+        '',
+      );
+      await escribir(casilla('Lectura del equipo en el punto X1 de Humedad relativa'), '');
+
       http.expectNone(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL));
       expect(raiz().querySelector('[data-aviso]')?.textContent).toContain(
-        'Un parámetro no se puede dejar sin ninguna lectura',
+        'Para borrar las lecturas hace falta la resolución del equipo.',
       );
     });
 

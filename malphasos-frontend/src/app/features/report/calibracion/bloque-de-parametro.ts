@@ -104,8 +104,9 @@ const LEJOS = 176;
  * decidido por el usuario el 2026-12-11, no se enseña un número distinto del que se firma.
  *
  * <p><b>Se guarda sola</b> al salir de cada casilla, como la tabla de verificación: se manda el parámetro
- * entero, que sustituye al anterior. Ningún dato es obligatorio para guardar, pero el servidor no registra
- * lecturas sin la resolución del equipo, así que sin ella se avisa y no se manda.
+ * entero, que sustituye al anterior: la resolución sola también, y borrar todas las lecturas manda la tabla
+ * vacía. Ningún dato es obligatorio para guardar, pero el servidor no registra nada sin la resolución del
+ * equipo, así que sin ella se avisa y no se manda.
  *
  * <p><b>El formulario se rehace sin crear controles nuevos</b>: tras cada guardado llega la calibración
  * recalculada y las casillas que ya existen cambian de valor; solo se añaden o quitan las que la plantilla
@@ -635,31 +636,33 @@ export class BloqueDeParametro {
 
     const resolucion = leerNumero(this.formulario.controls.resolucion.value).valor;
 
-    if (!puntos.length) {
-      const habiaAlgo = this.pruebas().some((prueba) =>
-        prueba.puntos.some(
-          (punto) =>
-            !!punto.punto.lecturas?.length ||
-            (punto.punto.lecturaPatron !== null && punto.punto.lecturaPatron !== undefined),
-        ),
-      );
-
+    // Sin ningún punto se manda igual: la resolución sola se guarda, y una tabla vacía borra las lecturas
+    // que hubiera —también las del patrón—. Lo que el servidor no admite es que falte también la resolución.
+    if (resolucion === null) {
       return {
-        aviso: habiaAlgo
-          ? 'Un parámetro no se puede dejar sin ninguna lectura: escriba al menos una para guardar el cambio.'
-          : resolucion !== null
-            ? 'La resolución se guarda junto con la primera lectura.'
+        aviso: puntos.length
+          ? 'Para guardar las lecturas hace falta la resolución del equipo.'
+          : this.teniaLecturas()
+            ? 'Para borrar las lecturas hace falta la resolución del equipo.'
             : null,
       };
-    }
-    if (resolucion === null) {
-      return { aviso: 'Para guardar las lecturas hace falta la resolución del equipo.' };
     }
     if (resolucion <= 0) {
       return { aviso: 'La resolución del equipo tiene que ser mayor que cero.' };
     }
 
     return { lecturas: { resolucion, puntos }, aviso: null };
+  }
+
+  /** Si el servidor guarda alguna lectura de este parámetro, del equipo o del patrón. */
+  private teniaLecturas(): boolean {
+    return this.pruebas().some((prueba) =>
+      prueba.puntos.some(
+        (punto) =>
+          !!punto.punto.lecturas?.length ||
+          (punto.punto.lecturaPatron !== null && punto.punto.lecturaPatron !== undefined),
+      ),
+    );
   }
 
   /**
