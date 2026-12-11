@@ -55,7 +55,9 @@
           }
           · {{ servicio() }}
         </p>
-        <h1 class="titulo-pagina mt-0.5">Reporte de {{ tipoDeEquipo() }}</h1>
+        <h1 class="titulo-pagina mt-0.5">
+          {{ esCalibracion() ? 'Calibración de' : 'Reporte de' }} {{ tipoDeEquipo() }}
+        </h1>
         <p class="mt-0.5 text-neutral-700" data-subtitulo>
           Serie {{ equipo() }}
           @if (codigoInterno()) {
@@ -99,7 +101,7 @@
             <path d="M14 3H6v18h12V7z" />
             <path d="M14 3v4h4M9 13h6M9 17h6" />
           </svg>
-          Ver documento
+          {{ esCalibracion() ? 'Ver informe' : 'Ver documento' }}
         </button>
         <!-- El estado como sello: por peso y borde, no por un color nuevo. -->
         <p
@@ -213,279 +215,323 @@
                 >1</span
               >
               Lo que se encontró
+              @if (esCalibracion() && resumenDelIngreso()) {
+                <span class="ml-auto text-sm font-semibold text-neutral-700">✓ completo</span>
+              }
             </h2>
-            <app-recepcion-del-equipo
-              [idReporte]="id()"
-              [ingresoFisico]="datos.ingresoFisico"
-              [ingresoOperativo]="datos.ingresoOperativo"
-              [accesorios]="datos.accesorios ?? []"
-              [editable]="editable()"
-            />
-            <div class="grid gap-2 p-3 md:grid-cols-2">
-              <!--
+            <!--
+              En una calibración se pliega en una línea cuando las dos verificaciones al ingreso están hechas,
+              como en la maqueta de la captura: lo que se mira ahí son las lecturas.
+            -->
+            @if (esCalibracion() && resumenDelIngreso() && !ingresoAbierto()) {
+              <p
+                class="flex flex-wrap items-center gap-1 px-3 py-1.5 text-neutral-700"
+                data-ingreso-plegado
+              >
+                {{ resumenDelIngreso() }}.
+                <button
+                  class="min-h-tactil font-semibold text-accent-700 underline"
+                  type="button"
+                  (click)="ingresoAbierto.set(true)"
+                >
+                  {{ editable() ? 'Editar' : 'Ver todo' }}
+                </button>
+              </p>
+            } @else {
+              <app-recepcion-del-equipo
+                [idReporte]="id()"
+                [ingresoFisico]="datos.ingresoFisico"
+                [ingresoOperativo]="datos.ingresoOperativo"
+                [accesorios]="datos.accesorios ?? []"
+                [editable]="editable()"
+              />
+              <div class="grid gap-2 p-3 md:grid-cols-2">
+                <!--
                 La falla y el diagnóstico fueron obligatorios en un correctivo del 2026-10-14 al
                 2026-10-27: el usuario los quitó. Se piden, pero no impiden cerrar.
               -->
-              <div>
-                <label class="block font-bold" for="fallaReportada"> Falla reportada </label>
-                <p class="text-sm text-neutral-700">
-                  {{
-                    esCorrectivo()
-                      ? 'Lo que el cliente dice que falla'
-                      : 'Lo que dijo el cliente, si dijo algo'
-                  }}
-                </p>
-                <textarea
-                  class="campo mt-1 min-h-tactil w-full p-1"
-                  id="fallaReportada"
-                  rows="3"
-                  maxlength="500"
-                  formControlName="fallaReportada"
-                ></textarea>
-              </div>
-              <div>
-                <label class="block font-bold" for="diagnostico"> Diagnóstico </label>
-                <p class="text-sm text-neutral-700">
-                  {{
-                    esCorrectivo()
-                      ? 'Lo que encontró el ingeniero'
-                      : 'El estado en que se encontró el equipo'
-                  }}
-                </p>
-                <textarea
-                  class="campo mt-1 min-h-tactil w-full p-1"
-                  id="diagnostico"
-                  rows="3"
-                  maxlength="500"
-                  formControlName="diagnostico"
-                ></textarea>
-              </div>
-              @if (esCorrectivo()) {
-                <div class="md:col-span-2">
-                  <label class="block font-bold" for="causa">Causa</label>
-                  <p class="text-sm text-neutral-700">Por qué falló, si se sabe</p>
+                <div>
+                  <label class="block font-bold" for="fallaReportada"> Falla reportada </label>
+                  <p class="text-sm text-neutral-700">
+                    {{
+                      esCorrectivo()
+                        ? 'Lo que el cliente dice que falla'
+                        : 'Lo que dijo el cliente, si dijo algo'
+                    }}
+                  </p>
                   <textarea
                     class="campo mt-1 min-h-tactil w-full p-1"
-                    id="causa"
-                    rows="2"
+                    id="fallaReportada"
+                    rows="3"
                     maxlength="500"
-                    formControlName="causa"
+                    formControlName="fallaReportada"
                   ></textarea>
                 </div>
-              }
-            </div>
+                <div>
+                  <label class="block font-bold" for="diagnostico"> Diagnóstico </label>
+                  <p class="text-sm text-neutral-700">
+                    {{
+                      esCorrectivo()
+                        ? 'Lo que encontró el ingeniero'
+                        : 'El estado en que se encontró el equipo'
+                    }}
+                  </p>
+                  <textarea
+                    class="campo mt-1 min-h-tactil w-full p-1"
+                    id="diagnostico"
+                    rows="3"
+                    maxlength="500"
+                    formControlName="diagnostico"
+                  ></textarea>
+                </div>
+                @if (esCorrectivo()) {
+                  <div class="md:col-span-2">
+                    <label class="block font-bold" for="causa">Causa</label>
+                    <p class="text-sm text-neutral-700">Por qué falló, si se sabe</p>
+                    <textarea
+                      class="campo mt-1 min-h-tactil w-full p-1"
+                      id="causa"
+                      rows="2"
+                      maxlength="500"
+                      formControlName="causa"
+                    ></textarea>
+                  </div>
+                }
+              </div>
+            }
           </section>
 
-          <section class="superficie mt-3 p-0" aria-labelledby="seccion-hecho">
-            <h2
-              id="seccion-hecho"
-              class="titulo-seccion flex items-center gap-1.5 border-b border-neutral-300 px-3 py-2"
-            >
-              <span
-                class="flex h-[1.75rem] w-[1.75rem] items-center justify-center bg-ink text-sm text-white"
-                aria-hidden="true"
-                >2</span
+          @if (!esCalibracion()) {
+            <section class="superficie mt-3 p-0" aria-labelledby="seccion-hecho">
+              <h2
+                id="seccion-hecho"
+                class="titulo-seccion flex items-center gap-1.5 border-b border-neutral-300 px-3 py-2"
               >
-              Lo que se hizo
-            </h2>
-            @if (pasos().length) {
-              <!--
+                <span
+                  class="flex h-[1.75rem] w-[1.75rem] items-center justify-center bg-ink text-sm text-white"
+                  aria-hidden="true"
+                  >2</span
+                >
+                Lo que se hizo
+              </h2>
+              @if (pasos().length) {
+                <!--
                 RF-13: los protocolos del tipo del equipo, copiados al abrir el reporte. Cada casilla se
                 guarda al pulsarla, sin pasar por «Guardar»: es lo que se marca con el equipo delante.
               -->
-              <div
-                class="flex flex-wrap items-center gap-1.5 border-b border-neutral-300 bg-neutral-100 px-3 py-1.5 text-sm text-neutral-700"
-              >
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  aria-hidden="true"
+                <div
+                  class="flex flex-wrap items-center gap-1.5 border-b border-neutral-300 bg-neutral-100 px-3 py-1.5 text-sm text-neutral-700"
                 >
-                  <path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3" />
-                </svg>
-                <span class="min-w-0 flex-1">
-                  Protocolo del preventivo, copiado al abrir el reporte. Cada paso se marca hecho o
-                  «no aplica», con una nota que diga por qué.
-                </span>
-              </div>
-              <ol class="list-none" aria-label="Pasos del protocolo">
-                @for (paso of pasos(); track paso.idProtocolo) {
-                  <!--
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3" />
+                  </svg>
+                  <span class="min-w-0 flex-1">
+                    Protocolo del preventivo, copiado al abrir el reporte. Cada paso se marca hecho
+                    o «no aplica», con una nota que diga por qué.
+                  </span>
+                </div>
+                <ol class="list-none" aria-label="Pasos del protocolo">
+                  @for (paso of pasos(); track paso.idProtocolo) {
+                    <!--
                     Sin casilla (2026-12-03, pedido por el usuario): la fila entera se pulsa para darlo
                     por hecho y se pone oscura, como los patrones de la orden, y «No aplica» se bloquea.
                     Con «No aplica» solo ese boton se pone oscuro y la fila se bloquea. Volver a pulsar
                     lo elegido deja el paso pendiente.
                   -->
-                  @let hecho = paso.estado === 'HECHO';
-                  @let noAplica = paso.estado === 'NO_APLICA';
-                  @let escribiendo = notaEnCurso()?.idProtocolo === paso.idProtocolo;
-                  <li
-                    class="flex flex-wrap items-start gap-2 border-b border-neutral-200 px-3 py-2"
-                    [class.bg-ink]="hecho"
-                    [class.text-white]="hecho"
-                    [attr.data-paso]="paso.orden"
-                    [attr.data-marcado]="hecho ? '' : null"
-                  >
-                    <button
-                      class="-my-1 block min-w-0 flex-[1_1_18rem] py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                      [class.cursor-pointer]="editable() && !noAplica && !escribiendo"
-                      type="button"
-                      role="checkbox"
-                      data-fila
-                      [attr.aria-checked]="hecho"
-                      [attr.aria-label]="paso.nombre + ': hecho'"
-                      [disabled]="!editable() || marca.isPending() || noAplica || escribiendo"
-                      (click)="alternarHecho(paso)"
+                    @let hecho = paso.estado === 'HECHO';
+                    @let noAplica = paso.estado === 'NO_APLICA';
+                    @let escribiendo = notaEnCurso()?.idProtocolo === paso.idProtocolo;
+                    <li
+                      class="flex flex-wrap items-start gap-2 border-b border-neutral-200 px-3 py-2"
+                      [class.bg-ink]="hecho"
+                      [class.text-white]="hecho"
+                      [attr.data-paso]="paso.orden"
+                      [attr.data-marcado]="hecho ? '' : null"
                     >
-                      <span class="flex items-baseline gap-1">
-                        <span
-                          [class]="
-                            hecho ? 'text-sm tabular-nums' : 'text-sm text-neutral-700 tabular-nums'
-                          "
-                          >{{ paso.orden ?? '—' }}</span
-                        >
-                        <span class="font-bold" [class.line-through]="noAplica">
-                          {{ paso.nombre }}
-                        </span>
-                        @if (hecho) {
-                          <span class="flex-none text-sm font-semibold whitespace-nowrap"
-                            >— hecho</span
-                          >
-                        } @else if (noAplica) {
-                          <span class="flex-none text-sm font-semibold whitespace-nowrap"
-                            >— no aplica</span
-                          >
-                        }
-                      </span>
-                      <span [class]="hecho ? 'block text-sm' : 'block text-sm text-neutral-700'">
-                        {{ paso.descripcion }}
-                      </span>
-                      @if (paso.indicacion) {
-                        <span class="mt-0.5 block text-sm">
-                          <span class="font-semibold">Para este tipo:</span> {{ paso.indicacion }}
-                        </span>
-                      }
-                      @if (paso.nota && !escribiendo) {
-                        <span class="mt-0.5 block text-sm">
-                          <span class="font-semibold">Nota:</span> {{ paso.nota }}
-                        </span>
-                      }
-                    </button>
-
-                    @if (editable() && !escribiendo) {
                       <button
-                        [class]="
-                          noAplica
-                            ? 'min-h-tactil cursor-pointer border border-ink bg-ink px-5 font-bold text-white'
-                            : 'boton-secundario min-h-tactil'
-                        "
+                        class="-my-1 block min-w-0 flex-[1_1_18rem] py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                        [class.cursor-pointer]="editable() && !noAplica && !escribiendo"
                         type="button"
-                        [attr.aria-pressed]="noAplica"
-                        [attr.aria-label]="paso.nombre + ': no aplica'"
-                        [disabled]="marca.isPending() || hecho"
-                        (click)="alternarNoAplica(paso)"
+                        role="checkbox"
+                        data-fila
+                        [attr.aria-checked]="hecho"
+                        [attr.aria-label]="paso.nombre + ': hecho'"
+                        [disabled]="!editable() || marca.isPending() || noAplica || escribiendo"
+                        (click)="alternarHecho(paso)"
                       >
-                        No aplica
-                      </button>
-                    }
-
-                    @if (escribiendo) {
-                      <div class="flex basis-full flex-wrap items-end gap-1.5">
-                        <div class="min-w-0 flex-[1_1_14rem]">
-                          <label
-                            class="block text-sm font-semibold"
-                            [for]="'nota-' + paso.idProtocolo"
-                          >
-                            Por qué no aplica
-                            <span class="text-accent-700" aria-hidden="true">*</span>
-                          </label>
-                          <input
-                            class="campo mt-0.5 min-h-tactil w-full"
-                            [id]="'nota-' + paso.idProtocolo"
-                            type="text"
-                            maxlength="300"
-                            aria-required="true"
-                            [value]="notaEnCurso()!.texto"
-                            (input)="
-                              notaEnCurso.set({
-                                idProtocolo: paso.idProtocolo!,
-                                texto: $any($event.target).value,
-                              })
+                        <span class="flex items-baseline gap-1">
+                          <span
+                            [class]="
+                              hecho
+                                ? 'text-sm tabular-nums'
+                                : 'text-sm text-neutral-700 tabular-nums'
                             "
-                            (keydown.enter)="$event.preventDefault(); confirmarNoAplica()"
-                          />
+                            >{{ paso.orden ?? '—' }}</span
+                          >
+                          <span class="font-bold" [class.line-through]="noAplica">
+                            {{ paso.nombre }}
+                          </span>
+                          @if (hecho) {
+                            <span class="flex-none text-sm font-semibold whitespace-nowrap"
+                              >— hecho</span
+                            >
+                          } @else if (noAplica) {
+                            <span class="flex-none text-sm font-semibold whitespace-nowrap"
+                              >— no aplica</span
+                            >
+                          }
+                        </span>
+                        <span [class]="hecho ? 'block text-sm' : 'block text-sm text-neutral-700'">
+                          {{ paso.descripcion }}
+                        </span>
+                        @if (paso.indicacion) {
+                          <span class="mt-0.5 block text-sm">
+                            <span class="font-semibold">Para este tipo:</span> {{ paso.indicacion }}
+                          </span>
+                        }
+                        @if (paso.nota && !escribiendo) {
+                          <span class="mt-0.5 block text-sm">
+                            <span class="font-semibold">Nota:</span> {{ paso.nota }}
+                          </span>
+                        }
+                      </button>
+
+                      @if (editable() && !escribiendo) {
+                        <button
+                          [class]="
+                            noAplica
+                              ? 'min-h-tactil cursor-pointer border border-ink bg-ink px-5 font-bold text-white'
+                              : 'boton-secundario min-h-tactil'
+                          "
+                          type="button"
+                          [attr.aria-pressed]="noAplica"
+                          [attr.aria-label]="paso.nombre + ': no aplica'"
+                          [disabled]="marca.isPending() || hecho"
+                          (click)="alternarNoAplica(paso)"
+                        >
+                          No aplica
+                        </button>
+                      }
+
+                      @if (escribiendo) {
+                        <div class="flex basis-full flex-wrap items-end gap-1.5">
+                          <div class="min-w-0 flex-[1_1_14rem]">
+                            <label
+                              class="block text-sm font-semibold"
+                              [for]="'nota-' + paso.idProtocolo"
+                            >
+                              Por qué no aplica
+                              <span class="text-accent-700" aria-hidden="true">*</span>
+                            </label>
+                            <input
+                              class="campo mt-0.5 min-h-tactil w-full"
+                              [id]="'nota-' + paso.idProtocolo"
+                              type="text"
+                              maxlength="300"
+                              aria-required="true"
+                              [value]="notaEnCurso()!.texto"
+                              (input)="
+                                notaEnCurso.set({
+                                  idProtocolo: paso.idProtocolo!,
+                                  texto: $any($event.target).value,
+                                })
+                              "
+                              (keydown.enter)="$event.preventDefault(); confirmarNoAplica()"
+                            />
+                          </div>
+                          <button
+                            class="boton-primario min-h-tactil"
+                            type="button"
+                            [disabled]="!notaEnCurso()!.texto.trim() || marca.isPending()"
+                            (click)="confirmarNoAplica()"
+                          >
+                            Marcar no aplica
+                          </button>
+                          <button
+                            class="boton-secundario min-h-tactil"
+                            type="button"
+                            (click)="notaEnCurso.set(null)"
+                          >
+                            Cancelar
+                          </button>
                         </div>
-                        <button
-                          class="boton-primario min-h-tactil"
-                          type="button"
-                          [disabled]="!notaEnCurso()!.texto.trim() || marca.isPending()"
-                          (click)="confirmarNoAplica()"
-                        >
-                          Marcar no aplica
-                        </button>
-                        <button
-                          class="boton-secundario min-h-tactil"
-                          type="button"
-                          (click)="notaEnCurso.set(null)"
-                        >
-                          Cancelar
-                        </button>
-                      </div>
-                    }
-                  </li>
-                }
-              </ol>
-            }
-
-            <div class="p-3">
-              @if (pasos().length) {
-                <label class="block font-bold" for="procedimientos">Trabajo adicional</label>
-                <p class="text-sm text-neutral-700">
-                  Lo que se hizo fuera del protocolo, si hubo algo.
-                </p>
-              } @else {
-                <label class="block font-bold" for="procedimientos">
-                  {{ esCorrectivo() ? 'Trabajo realizado' : 'Procedimientos' }}
-                  <span class="text-accent-700" aria-hidden="true">*</span>
-                </label>
+                      }
+                    </li>
+                  }
+                </ol>
               }
-              <textarea
-                class="campo mt-1 min-h-tactil w-full p-1"
-                id="procedimientos"
-                rows="4"
-                maxlength="500"
-                [attr.aria-required]="pasos().length ? null : 'true'"
-                formControlName="procedimientos"
-              ></textarea>
 
-              <!-- En cualquier servicio: un preventivo también cambia a veces una pieza gastada. -->
-              <label class="mt-2 block font-bold" for="repuestos">Repuestos cambiados</label>
-              <p class="text-sm text-neutral-700">
-                Qué se cambió, si se cambió algo. Sale en la hoja de vida del equipo.
-              </p>
-              <textarea
-                class="campo mt-1 min-h-tactil w-full p-1"
-                id="repuestos"
-                rows="2"
-                maxlength="500"
-                formControlName="repuestos"
-              ></textarea>
-            </div>
-          </section>
+              <div class="p-3">
+                @if (pasos().length) {
+                  <label class="block font-bold" for="procedimientos">Trabajo adicional</label>
+                  <p class="text-sm text-neutral-700">
+                    Lo que se hizo fuera del protocolo, si hubo algo.
+                  </p>
+                } @else {
+                  <label class="block font-bold" for="procedimientos">
+                    {{ esCorrectivo() ? 'Trabajo realizado' : 'Procedimientos' }}
+                    <span class="text-accent-700" aria-hidden="true">*</span>
+                  </label>
+                }
+                <textarea
+                  class="campo mt-1 min-h-tactil w-full p-1"
+                  id="procedimientos"
+                  rows="4"
+                  maxlength="500"
+                  [attr.aria-required]="pasos().length ? null : 'true'"
+                  formControlName="procedimientos"
+                ></textarea>
+
+                <!-- En cualquier servicio: un preventivo también cambia a veces una pieza gastada. -->
+                <label class="mt-2 block font-bold" for="repuestos">Repuestos cambiados</label>
+                <p class="text-sm text-neutral-700">
+                  Qué se cambió, si se cambió algo. Sale en la hoja de vida del equipo.
+                </p>
+                <textarea
+                  class="campo mt-1 min-h-tactil w-full p-1"
+                  id="repuestos"
+                  rows="2"
+                  maxlength="500"
+                  formControlName="repuestos"
+                ></textarea>
+              </div>
+            </section>
+          }
         </div>
 
-        <!-- La verificacion tiene su propio formulario: guarda sus lecturas por su cuenta. -->
-        <app-tabla-de-verificacion
-          [idReporte]="id()"
-          [idEquipoCliente]="datos.idEquipoCliente ?? ''"
-          [lecturas]="datos.lecturas ?? []"
-          [patrones]="datos.patrones ?? []"
-          [editable]="editable()"
-        />
+        @if (esCalibracion()) {
+          <!--
+            Un reporte de calibración no tiene tabla de verificación: sus lecturas son las de los parámetros de
+            la plantilla, y el servidor le rechaza las otras (lote 3, 2026-12-11).
+          -->
+          @if (calibracion.data(); as laCalibracion) {
+            <app-captura-de-calibracion
+              [idReporte]="id()"
+              [calibracion]="laCalibracion"
+              [idTipo]="idTipo()"
+              [editable]="editable()"
+            />
+          } @else if (calibracion.isPending()) {
+            <p class="mt-3 text-neutral-700" role="status">Cargando la calibración…</p>
+          }
+        } @else {
+          <!-- La verificacion tiene su propio formulario: guarda sus lecturas por su cuenta. -->
+          <app-tabla-de-verificacion
+            [idReporte]="id()"
+            [idEquipoCliente]="datos.idEquipoCliente ?? ''"
+            [lecturas]="datos.lecturas ?? []"
+            [patrones]="datos.patrones ?? []"
+            [editable]="editable()"
+          />
+        }
 
         <form [formGroup]="formulario" (ngSubmit)="guardar()">
           <section class="superficie mt-3 p-0" aria-labelledby="seccion-resultado">
@@ -496,7 +542,7 @@
               <span
                 class="flex h-[1.75rem] w-[1.75rem] items-center justify-center bg-ink text-sm text-white"
                 aria-hidden="true"
-                >4</span
+                >{{ numeroDelResultado() }}</span
               >
               Cómo queda el equipo
             </h2>
@@ -517,39 +563,125 @@
                   usuario): en una ventana estrecha, en tres columnas no cabia la ayuda de cada una.
                 -->
                 <div class="mt-1 grid gap-1.5 @2xl:grid-cols-3">
-                  @for (resultado of RESULTADOS; track resultado) {
+                  @if (esCalibracion()) {
                     <!--
+                      Los mismos tres recuadros, sin formControlName: «Operativo» se desactiva solo con un
+                      punto fuera del EMP, y la directiva de radio activaría o desactivaría los tres a la vez.
+                    -->
+                    @for (resultado of RESULTADOS; track resultado) {
+                      @let vetado = resultado === 'OPERATIVO' && operativoVetado();
+                      <label
+                        class="flex min-h-tactil cursor-pointer border p-1.5 has-[:checked]:border-2 has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:disabled]:cursor-not-allowed has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+                        [class.border-neutral-700]="resultadoEnPantalla() !== resultado"
+                        [class.border-dashed]="vetado"
+                        [class.text-neutral-700]="vetado && resultadoEnPantalla() !== resultado"
+                        [attr.data-resultado-de-calibracion]="resultado"
+                      >
+                        <input
+                          class="sr-only"
+                          type="radio"
+                          name="resultado"
+                          [value]="resultado"
+                          [attr.value]="resultado"
+                          [checked]="resultadoEnPantalla() === resultado"
+                          [disabled]="!editable() || vetado"
+                          [attr.aria-describedby]="vetado ? 'operativo-vetado' : null"
+                          (change)="elegirResultado(resultado)"
+                        />
+                        <span class="flex flex-col">
+                          <span class="font-extrabold">{{ etiquetaDeResultado[resultado] }}</span>
+                          <span class="text-sm opacity-90">
+                            {{
+                              vetado
+                                ? 'No, con un punto fuera del EMP'
+                                : ayudaDeResultado[resultado]
+                            }}
+                          </span>
+                        </span>
+                      </label>
+                    }
+                  } @else {
+                    @for (resultado of RESULTADOS; track resultado) {
+                      <!--
                       Sin el circulito del radio (2026-11-21, pedido por el usuario): lo dice el
                       recuadro, que se pone en tinta al elegirlo. El radio sigue ahi, oculto, para el
                       teclado y el lector de pantalla, y su foco se dibuja en el recuadro.
                     -->
-                    <label
-                      class="flex min-h-tactil cursor-pointer border p-1.5 has-[:checked]:border-2 has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:disabled]:cursor-not-allowed has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
-                      [class.border-neutral-700]="formulario.value.resultado !== resultado"
-                    >
-                      <input
-                        class="sr-only"
-                        type="radio"
-                        name="resultado"
-                        [value]="resultado"
-                        [attr.value]="resultado"
-                        formControlName="resultado"
-                      />
-                      <span class="flex flex-col">
-                        <span class="font-extrabold">{{ etiquetaDeResultado[resultado] }}</span>
-                        <span class="text-sm opacity-90">{{ ayudaDeResultado[resultado] }}</span>
-                      </span>
-                    </label>
+                      <label
+                        class="flex min-h-tactil cursor-pointer border p-1.5 has-[:checked]:border-2 has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:disabled]:cursor-not-allowed has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+                        [class.border-neutral-700]="formulario.value.resultado !== resultado"
+                      >
+                        <input
+                          class="sr-only"
+                          type="radio"
+                          name="resultado"
+                          [value]="resultado"
+                          [attr.value]="resultado"
+                          formControlName="resultado"
+                        />
+                        <span class="flex flex-col">
+                          <span class="font-extrabold">{{ etiquetaDeResultado[resultado] }}</span>
+                          <span class="text-sm opacity-90">{{ ayudaDeResultado[resultado] }}</span>
+                        </span>
+                      </label>
+                    }
                   }
                 </div>
               </fieldset>
+
+              @if (operativoVetado()) {
+                <!-- D7: un solo punto fuera del EMP impide «Operativo». Se dice antes de pulsar. -->
+                <p
+                  id="operativo-vetado"
+                  class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-1.5 font-semibold"
+                  role="status"
+                  data-aviso-operativo
+                >
+                  {{
+                    conformidad().noConformes === 1
+                      ? 'Un punto quedó'
+                      : conformidad().noConformes + ' puntos quedaron'
+                  }}
+                  fuera del error máximo permitido: el equipo no puede quedar «Operativo». Elija
+                  «Operativo con restricciones» y explique la salvedad en observaciones, o «Fuera de
+                  servicio».
+                </p>
+              }
+              @if (esCalibracion() && resultadoEnPantalla() === 'FUERA_DE_SERVICIO') {
+                <p class="mt-2 text-sm text-neutral-700" data-aviso-fuera-de-servicio>
+                  Fuera de servicio no pide lecturas, ni la del patrón, ni la resolución: a un
+                  equipo que no enciende no se le toman. Sí pide las cuatro condiciones ambientales
+                  y un patrón vigente en cada parámetro.
+                </p>
+              }
+
+              @if (esCalibracion()) {
+                <!-- Sin protocolo, lo que se hizo lo cuenta este texto, y el servidor lo exige para cerrar. -->
+                <label class="mt-2 block font-bold" for="procedimientos">
+                  Procedimientos <span class="text-accent-700" aria-hidden="true">*</span>
+                </label>
+                <p class="text-sm text-neutral-700">
+                  Lo que se hizo además de tomar las lecturas: limpieza, ajuste, revisión de
+                  funciones.
+                </p>
+                <textarea
+                  class="campo mt-1 min-h-tactil w-full p-1"
+                  id="procedimientos"
+                  rows="3"
+                  maxlength="500"
+                  aria-required="true"
+                  formControlName="procedimientos"
+                ></textarea>
+              }
 
               <!--
                 Decidido el 2026-10-14: la conformidad no decide el resultado —un equipo puede quedar
                 operativo con una lectura justo fuera y una salvedad—, pero la pantalla lo advierte.
                 Cuenta lo guardado, que es lo que se va a cerrar.
               -->
-              @if (formulario.value.resultado === 'OPERATIVO' && noConformes() > 0) {
+              @if (
+                !esCalibracion() && formulario.value.resultado === 'OPERATIVO' && noConformes() > 0
+              ) {
                 <p
                   class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-1.5 font-semibold"
                   role="status"
@@ -595,15 +727,22 @@
           }
         </form>
 
-        <app-entrega-del-equipo
-          [idReporte]="id()"
-          [recibe]="datos.recibe"
-          [editable]="editable()"
-          [firmadoRecibe]="datos.firmadoRecibe"
-          [puedeFirmar]="datos.estadoActivo !== false && puedeEscribir()"
-          [supervisores]="supervisoresQueReciben()"
-          [idPersonaRecibe]="datos.idPersonaRecibe"
-        />
+        <!--
+          En una calibración en borrador que se puede cerrar, quién recibe y su firma van en la ventana de
+          cierre, como en la maqueta; cerrada, o para quien solo la lee, aquí, porque se puede firmar después
+          de cerrar.
+        -->
+        @if (!esCalibracion() || datos.estado !== 'BORRADOR' || !editable()) {
+          <app-entrega-del-equipo
+            [idReporte]="id()"
+            [recibe]="datos.recibe"
+            [editable]="editable()"
+            [firmadoRecibe]="datos.firmadoRecibe"
+            [puedeFirmar]="datos.estadoActivo !== false && puedeEscribir()"
+            [supervisores]="supervisoresQueReciben()"
+            [idPersonaRecibe]="datos.idPersonaRecibe"
+          />
+        }
 
         <p class="mt-3">
           <a class="font-semibold underline" [routerLink]="['/ordenes', datos.idOrdenTrabajo]">
@@ -622,6 +761,8 @@
             Reporte cerrado
           } @else if (!datos.estadoActivo) {
             Reporte retirado
+          } @else if (esCalibracion()) {
+            Para cerrar la calibración
           } @else {
             Para cerrar el reporte
           }
@@ -638,7 +779,7 @@
             <div class="h-full bg-accent" [style.width.%]="avance()"></div>
           </div>
           <ul class="mt-2 list-none space-y-1">
-            @for (requisito of requisitos(); track requisito.texto) {
+            @for (requisito of requisitos(); track $index) {
               <li
                 class="flex gap-1"
                 [class.text-neutral-400]="requisito.hecho"
@@ -654,7 +795,10 @@
 
         @if (datos.estado === 'BORRADOR' && !cerrable() && puedeEscribir() && datos.estadoActivo) {
           <p class="mt-2 text-sm text-neutral-300">
-            @if (pasos().length) {
+            @if (esCalibracion()) {
+              Lo que falta es lo que el servidor exige para cerrar: la misma lista con que rechaza
+              el cierre. Fuera de servicio no pide lecturas, pero sí las condiciones y los patrones.
+            } @else if (pasos().length) {
               Para cerrarlo hacen falta las verificaciones al ingreso, todos los pasos del protocolo
               marcados y el resultado, guardados. Si el equipo se verifica, el servidor exige además
               la verificación completa y un patrón vigente.
@@ -711,7 +855,20 @@
               El boton se desactiva sin procedimientos ni resultado, que es lo mismo que el servidor
               exige: ofrecerlo y que responda 409 seria ofrecer algo que no existe.
             -->
-            @if (datos.estado === 'BORRADOR') {
+            @if (datos.estado === 'BORRADOR' && esCalibracion()) {
+              <button
+                class="boton-primario min-h-tactil"
+                type="button"
+                data-cerrar-calibracion
+                [disabled]="!cerrable()"
+                (click)="abrirCierre()"
+              >
+                Cerrar la calibración
+              </button>
+              <p class="text-sm text-neutral-300">
+                Al cerrar se pide la firma de quien recibe y el informe queda congelado.
+              </p>
+            } @else if (datos.estado === 'BORRADOR') {
               @if (confirmandoCierre()) {
                 <p class="border-l-2 border-accent bg-brand-black p-1.5 text-sm">
                   Un reporte cerrado ya no se modifica. Si después hay que corregir algo, se
@@ -818,6 +975,32 @@
         </p>
       </aside>
     </div>
+  }
+
+  @if (confirmandoCierre() && esCalibracion() && reporte.data(); as datos) {
+    <app-ventana-de-cierre
+      [calibracion]="calibracion.data()"
+      [antetitulo]="'Reporte N.º ' + (datos.numero ?? '') + ' · ' + tipoDeEquipo()"
+      [resultado]="datos.resultado"
+      [etiquetaDelResultado]="
+        datos.resultado ? etiquetaDeResultado[datos.resultado] : 'Sin resultado'
+      "
+      [enviando]="cierre.isPending()"
+      [error]="cierre.isError() ? mensajeDeError() : null"
+      [detalles]="detalles()"
+      (cerrar)="cancelarCierre()"
+      (confirmar)="cerrar()"
+    >
+      <app-entrega-del-equipo
+        [idReporte]="id()"
+        [recibe]="datos.recibe"
+        [editable]="editable()"
+        [firmadoRecibe]="datos.firmadoRecibe"
+        [puedeFirmar]="datos.estadoActivo !== false && puedeEscribir()"
+        [supervisores]="supervisoresQueReciben()"
+        [idPersonaRecibe]="datos.idPersonaRecibe"
+      />
+    </app-ventana-de-cierre>
   }
 
   @if (documentoAbierto()) {

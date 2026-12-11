@@ -1,0 +1,84 @@
+<section class="superficie mt-3 p-0" aria-labelledby="seccion-condiciones" data-condiciones>
+  <h2
+    id="seccion-condiciones"
+    class="titulo-seccion flex items-center gap-1.5 border-b border-neutral-300 px-3 py-2"
+  >
+    <span
+      class="flex h-[1.75rem] w-[1.75rem] items-center justify-center bg-ink text-sm text-white"
+      aria-hidden="true"
+      >{{ primerNumero() }}</span
+    >
+    Condiciones ambientales
+  </h2>
+  <form
+    class="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-1.5 px-3 pt-2"
+    [formGroup]="condiciones"
+    (change)="guardarCondiciones()"
+    (submit)="$event.preventDefault()"
+  >
+    @for (condicion of CONDICIONES; track condicion.clave) {
+      <div>
+        <label class="block text-sm font-semibold" [for]="'condicion-' + condicion.clave">
+          {{ condicion.etiqueta }}
+        </label>
+        <input
+          class="campo mt-0.5 min-h-tactil w-full text-right tabular-nums"
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          [id]="'condicion-' + condicion.clave"
+          [formControl]="control(condicion.clave)"
+          [attr.aria-invalid]="errores()[condicion.clave] ? true : null"
+          [attr.aria-describedby]="errores()[condicion.clave] ? 'error-' + condicion.clave : null"
+          [class.border-2]="!!errores()[condicion.clave]"
+          [class.border-accent-700]="!!errores()[condicion.clave]"
+        />
+        @if (errores()[condicion.clave]; as error) {
+          <p class="mt-0.5 text-sm font-semibold text-accent-700" [id]="'error-' + condicion.clave">
+            {{ error }}
+          </p>
+        }
+      </div>
+    }
+  </form>
+  <p class="px-3 pt-1 pb-2 text-sm text-neutral-700">
+    Medidas con el termohigrómetro del laboratorio. Se imprimen como condición del ensayo; no entran
+    en la incertidumbre. Las cuatro primeras hacen falta para cerrar; la presión es opcional.
+    @if (registro.isPending()) {
+      <span role="status">Guardando…</span>
+    } @else if (guardadas()) {
+      <span role="status">Guardadas.</span>
+    }
+  </p>
+  @if (registro.isError()) {
+    <div class="mx-3 mb-2 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">
+      <p class="font-semibold">{{ mensajeDeError() }}</p>
+      @for (detalle of detalles(); track detalle) {
+        <p class="text-sm">{{ detalle }}</p>
+      }
+    </div>
+  }
+</section>
+
+@for (parametro of parametros(); track parametro.id; let indice = $index) {
+  <div class="mt-3">
+    <app-bloque-de-parametro
+      [idReporte]="idReporte()"
+      [parametro]="parametro"
+      [numero]="primerNumero() + 1 + indice"
+      [editable]="editable()"
+      [desplegadoAlEmpezar]="desplegadoAlEmpezar(parametro, indice)"
+      (elegirPatrones)="abrirPatrones(parametro)"
+    />
+  </div>
+}
+
+@if (parametroEnLaVentana(); as parametro) {
+  <app-ventana-de-patrones
+    [idReporte]="idReporte()"
+    [parametro]="parametro"
+    [admitidos]="admitidosEn(parametro.id!)"
+    [catalogo]="patrones()"
+    (cerrar)="cerrarPatrones()"
+  />
+}

@@ -1,0 +1,337 @@
+import { Component } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpTestingController } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { proveerApiSimulado } from '../../../../testing/entorno';
+import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
+import { asentar, responderA } from '../../../../testing/pantalla';
+import {
+  CLIENTES,
+  EQUIPOS,
+  ID_ORDEN,
+  ID_SEDE,
+  orden,
+  PERSONAS,
+  SEDE,
+  URL_CLIENTES,
+  URL_EQUIPOS_DE_CLIENTE,
+  URL_ORDENES,
+  URL_PERSONAS,
+  urlSede,
+} from '../../../../testing/ordenes';
+import {
+  EQUIPOS as EQUIPOS_DE_CATALOGO,
+  MODELOS,
+  TIPOS,
+  URL_EQUIPOS as URL_EQUIPOS_DE_CATALOGO,
+  URL_MODELOS,
+  URL_PATRONES,
+  URL_TIPOS,
+} from '../../../../testing/catalogo';
+import {
+  ADMITIDOS_DE_CALIBRACION,
+  calibracion,
+  PATRONES_DE_CALIBRACION,
+  urlCalibracion,
+  urlCondiciones,
+} from '../../../../testing/calibracion';
+import {
+  ID_REPORTE,
+  INGRESO,
+  reporte,
+  urlCerrarReporte,
+  urlReporte,
+} from '../../../../testing/reportes';
+import { Calibracion, ReporteDeServicio } from '../../../core/api/tipos';
+import { DetalleReporte } from './detalle-reporte';
+
+const TODAS = [
+  'report.read',
+  'report.write',
+  'equipment.read',
+  'work-order.read',
+  'client.read',
+  'person.read',
+];
+
+@Component({ selector: 'app-orden-falsa', template: '' })
+class OrdenFalsa {}
+
+/** Una orden de calibración empezada: es la que hace de su reporte una calibración. */
+const DE_CALIBRACION = orden({ estadoEjecucion: 'EN_EJECUCION', tipoServicio: 'CALIBRACION' });
+
+/** Un reporte de calibración, como lo marca el servidor. */
+const deCalibracion = (cambios: Partial<ReporteDeServicio> = {}) =>
+  reporte({ calibracion: true, ...cambios });
+
+/** Lo que el catálogo admite en cada parámetro de la plantilla del tipo del equipo. */
+const URL_ADMITIDOS = `${URL_TIPOS}/${TIPOS[0].id}/calibration-template/reference-standards`;
+
+/** Una calibración que el servidor da por completa, sin nada fuera del EMP. */
+const COMPLETA = calibracion({ completo: true, faltantes: [], hayNoConforme: false });
+
+/**
+ * La ficha de un reporte de calibración (lote 3, 2026-12-11): la captura ocupa el sitio de la tabla de
+ * verificación, el resultado sabe de la conformidad que da el servidor y el cierre pasa por su ventana.
+ */
+describe('Ficha de un reporte de calibración', () => {
+  let fixture: ComponentFixture<DetalleReporte>;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        ...proveerApiSimulado(),
+        ...proveerSesionFalsa({ autoridades: TODAS }),
+        provideRouter([{ path: 'ordenes/:id', component: OrdenFalsa }]),
+      ],
+    });
+    fixture = TestBed.createComponent(DetalleReporte);
+    http = TestBed.inject(HttpTestingController);
+    fixture.componentRef.setInput('id', ID_REPORTE);
+  });
+
+  const raiz = () => fixture.nativeElement as HTMLElement;
+  const texto = () => raiz().textContent ?? '';
+  const radio = (valor: string) =>
+    raiz().querySelector<HTMLInputElement>(
+      `input[type="radio"][name="resultado"][value="${valor}"]`,
+    )!;
+  const boton = (etiqueta: string) =>
+    [...raiz().querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => (b.textContent ?? '').trim() === etiqueta,
+    );
+
+  let servidos: { reporte: object; calibracion: Calibracion; orden: object };
+
+  /** Responde a todo lo que la ficha pide, en vueltas, hasta que no quede nada abierto. */
+  async function atenderTodo(): Promise<void> {
+    for (let vuelta = 0; vuelta < 5; vuelta += 1) {
+      const cuerpos: [string, object][] = [
+        [urlReporte(ID_REPORTE), servidos.reporte],
+        [urlCalibracion(ID_REPORTE), servidos.calibracion],
+        [URL_EQUIPOS_DE_CLIENTE, EQUIPOS],
+        [URL_MODELOS, MODELOS],
+        [URL_EQUIPOS_DE_CATALOGO, EQUIPOS_DE_CATALOGO],
+        [URL_TIPOS, TIPOS],
+        [URL_PATRONES, PATRONES_DE_CALIBRACION],
+        [URL_ADMITIDOS, ADMITIDOS_DE_CALIBRACION],
+        // La tabla de verificación de un reporte de antes pregunta lo que admite cada verificación (V60).
+        [`${URL_TIPOS}/${TIPOS[0].id}/reference-standards`, []],
+        [`${URL_ORDENES}/${ID_ORDEN}`, servidos.orden],
+        [URL_CLIENTES, CLIENTES],
+        [URL_PERSONAS, PERSONAS],
+        [urlSede(ID_SEDE), SEDE],
+      ];
+      for (const [url, cuerpo] of cuerpos) {
+        http.match(url).forEach((peticion) => peticion.flush(cuerpo));
+      }
+      await asentar(fixture);
+    }
+  }
+
+  async function abrir(
+    datos: object = deCalibracion(),
+    laCalibracion: Calibracion = calibracion(),
+    laOrden: object = DE_CALIBRACION,
+  ): Promise<void> {
+    servidos = { reporte: datos, calibracion: laCalibracion, orden: laOrden };
+    fixture.detectChanges();
+    await responderA(fixture, http, urlReporte(ID_REPORTE), datos);
+    await atenderTodo();
+  }
+
+  it('enseña la captura de la calibración en vez de la tabla de verificación y de los pasos', async () => {
+    await abrir();
+
+    expect(raiz().querySelector('h1')?.textContent).toContain('Calibración de');
+    expect(texto()).toContain('Condiciones ambientales');
+    expect(raiz().querySelector('[data-parametro="par-t"]')).not.toBeNull();
+    expect(raiz().querySelector('[data-parametro="par-h"]')).not.toBeNull();
+    expect(raiz().querySelector('app-tabla-de-verificacion')).toBeNull();
+    expect(raiz().querySelector('#seccion-hecho')).toBeNull();
+    expect(boton('Ver informe')).toBeDefined();
+    // Las condiciones que ya se tomaron, con coma decimal.
+    expect(raiz().querySelector<HTMLInputElement>('#condicion-temperaturaInicial')?.value).toBe(
+      '19,7',
+    );
+  });
+
+  it('un reporte de antes, sin la marca, sigue con su tabla y no pide la calibración', async () => {
+    await abrir(reporte(), calibracion(), orden({ estadoEjecucion: 'EN_EJECUCION' }));
+
+    expect(raiz().querySelector('app-tabla-de-verificacion')).not.toBeNull();
+    expect(texto()).not.toContain('Condiciones ambientales');
+    // Si la hubiera pedido, el verify() del final la encontraría abierta… o respondida aquí: se mira.
+    http.expectNone(urlCalibracion(ID_REPORTE));
+  });
+
+  it('las condiciones se guardan solas y van todas juntas', async () => {
+    await abrir();
+    const final = raiz().querySelector<HTMLInputElement>('#condicion-humedadFinal')!;
+
+    final.value = '57,5';
+    final.dispatchEvent(new Event('input'));
+    final.dispatchEvent(new Event('change', { bubbles: true }));
+    await asentar(fixture);
+
+    const peticion = http.expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) });
+    expect(peticion.request.body).toEqual({
+      temperaturaInicial: 19.7,
+      temperaturaFinal: 19.9,
+      humedadInicial: 55,
+      humedadFinal: 57.5,
+    });
+    peticion.flush(calibracion());
+    await atenderTodo();
+  });
+
+  it('una humedad fuera de 0 a 100 se señala y no se manda', async () => {
+    await abrir();
+    const final = raiz().querySelector<HTMLInputElement>('#condicion-humedadFinal')!;
+
+    final.value = '157';
+    final.dispatchEvent(new Event('input'));
+    final.dispatchEvent(new Event('change', { bubbles: true }));
+    await asentar(fixture);
+
+    http.expectNone(urlCondiciones(ID_REPORTE));
+    expect(final.getAttribute('aria-invalid')).toBe('true');
+    expect(texto()).toContain('La humedad relativa va de 0 a 100');
+  });
+
+  describe('cómo queda el equipo', () => {
+    it('con un punto fuera del EMP, «Operativo» no se puede elegir, y se dice antes de pulsar', async () => {
+      await abrir();
+
+      expect(radio('OPERATIVO').disabled).toBe(true);
+      expect(radio('OPERATIVO_CON_RESTRICCIONES').disabled).toBe(false);
+      expect(radio('FUERA_DE_SERVICIO').disabled).toBe(false);
+      expect(raiz().querySelector('[data-aviso-operativo]')?.textContent).toContain(
+        'Un punto quedó fuera del error máximo permitido',
+      );
+      expect(radio('OPERATIVO').getAttribute('aria-describedby')).toBe('operativo-vetado');
+    });
+
+    it('sin puntos fuera del EMP, «Operativo» se elige como los otros', async () => {
+      await abrir(deCalibracion(), COMPLETA);
+
+      expect(radio('OPERATIVO').disabled).toBe(false);
+      expect(raiz().querySelector('[data-aviso-operativo]')).toBeNull();
+    });
+
+    it('fuera de servicio dice qué deja de pedir y qué sigue pidiendo, y se guarda', async () => {
+      await abrir();
+
+      radio('FUERA_DE_SERVICIO').click();
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-aviso-fuera-de-servicio]')?.textContent).toContain(
+        'Sí pide las cuatro condiciones ambientales y un patrón vigente en cada parámetro.',
+      );
+
+      boton('Guardar')!.click();
+      await asentar(fixture);
+      const peticion = http.expectOne({ method: 'PATCH', url: urlReporte(ID_REPORTE) });
+      expect(peticion.request.body.resultado).toBe('FUERA_DE_SERVICIO');
+      servidos.reporte = deCalibracion({ resultado: 'FUERA_DE_SERVICIO' });
+      peticion.flush(servidos.reporte);
+      await atenderTodo();
+
+      expect(radio('FUERA_DE_SERVICIO').checked).toBe(true);
+    });
+
+    it('los procedimientos se piden aquí: sin protocolo, el servidor los exige para cerrar', async () => {
+      await abrir();
+
+      const procedimientos = raiz().querySelector('#procedimientos');
+      expect(procedimientos?.getAttribute('aria-required')).toBe('true');
+    });
+  });
+
+  describe('para cerrar', () => {
+    it('lo que falta es la lista del servidor, y el botón espera', async () => {
+      await abrir();
+
+      expect(texto()).toContain('Para cerrar la calibración');
+      for (const falta of calibracion().faltantes!) {
+        expect(texto()).toContain(falta);
+      }
+      expect(raiz().querySelector<HTMLButtonElement>('[data-cerrar-calibracion]')?.disabled).toBe(
+        true,
+      );
+    });
+
+    it('con todo, la ventana dice qué se firma y cierra', async () => {
+      const listo = deCalibracion({
+        ...INGRESO,
+        procedimientos: 'Limpieza',
+        resultado: 'OPERATIVO_CON_RESTRICCIONES',
+      });
+      // Completa, pero con un punto marcado y otro no conforme: lo que la ventana tiene que contar.
+      await abrir(listo, { ...COMPLETA, hayNoConforme: true });
+
+      expect(texto()).toContain('Calibración completa');
+      raiz().querySelector<HTMLButtonElement>('[data-cerrar-calibracion]')!.click();
+      await atenderTodo();
+
+      const ventana = raiz().querySelector('[data-ventana-de-cierre]')!;
+      expect(ventana.textContent).toContain('El informe imprime «Apto para el servicio»');
+      expect(ventana.querySelector('[data-conformes]')?.textContent?.trim()).toBe('2 de 3');
+      expect(ventana.querySelector('[data-marcados]')?.textContent).toContain('1');
+      expect(ventana.querySelector('[data-marcados]')?.textContent).toContain('temperatura');
+      expect(ventana.querySelector('[data-aviso-marcados]')).not.toBeNull();
+      // Quien recibe y su firma van dentro de la ventana, no en la página.
+      expect(ventana.querySelector('app-entrega-del-equipo')).not.toBeNull();
+      expect(raiz().querySelectorAll('app-entrega-del-equipo')).toHaveLength(1);
+
+      ventana.querySelector<HTMLButtonElement>('[data-confirmar-cierre]')!.click();
+      await asentar(fixture);
+      const cierre = http.expectOne({ method: 'PATCH', url: urlCerrarReporte(ID_REPORTE) });
+      servidos.reporte = { ...listo, estado: 'FINALIZADO' };
+      cierre.flush(servidos.reporte);
+      await atenderTodo();
+
+      expect(raiz().querySelector('[data-ventana-de-cierre]')).toBeNull();
+    });
+
+    it('«Volver a revisar» cierra la ventana sin cerrar nada', async () => {
+      await abrir(
+        deCalibracion({ ...INGRESO, procedimientos: 'Limpieza', resultado: 'OPERATIVO' }),
+        COMPLETA,
+      );
+      raiz().querySelector<HTMLButtonElement>('[data-cerrar-calibracion]')!.click();
+      await atenderTodo();
+
+      boton('Volver a revisar')!.click();
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-ventana-de-cierre]')).toBeNull();
+      http.expectNone(urlCerrarReporte(ID_REPORTE));
+    });
+  });
+
+  it('cerrado, la captura entera es de solo lectura', async () => {
+    await abrir(
+      deCalibracion({
+        ...INGRESO,
+        estado: 'FINALIZADO',
+        procedimientos: 'Limpieza',
+        resultado: 'OPERATIVO',
+      }),
+      { ...COMPLETA, estado: 'FINALIZADO', congelado: true },
+    );
+
+    const casillas = [
+      ...raiz().querySelectorAll<HTMLInputElement>(
+        '[data-condiciones] input, app-bloque-de-parametro input',
+      ),
+    ];
+    expect(casillas.length).toBeGreaterThan(0);
+    expect(casillas.every((casilla) => casilla.disabled)).toBe(true);
+    expect(raiz().querySelector('[data-cambiar-patron]')).toBeNull();
+    expect(raiz().querySelector('[data-cerrar-calibracion]')).toBeNull();
+  });
+
+  afterEach(() => http.verify());
+});

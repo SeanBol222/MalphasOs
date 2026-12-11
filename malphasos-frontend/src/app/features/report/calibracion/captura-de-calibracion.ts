@@ -1,0 +1,230 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormBuilder, FormControl, ReactiveFormsModule } from '@angular/forms';
+import {
+  Calibracion,
+  CondicionesAmbientales,
+  ParametroDeCalibracion,
+} from '../../../core/api/tipos';
+import { detallesDe, traducirError } from '../../../core/errores/traducir';
+import { CatalogoApi } from '../../equipment/catalogo-api';
+import { BloqueDeParametro } from './bloque-de-parametro';
+import { CalibracionApi } from './calibracion-api';
+import { enCasilla, leerNumero } from './numeros';
+import { VentanaDePatrones } from './ventana-de-patrones';
+
+type Condicion = keyof CondicionesAmbientales;
+
+/** Las cinco condiciones, en el orden de la maqueta, con su etiqueta y su unidad. */
+export const CONDICIONES: readonly { clave: Condicion; etiqueta: string; humedad?: boolean }[] = [
+  { clave: 'temperaturaInicial', etiqueta: 'Temperatura inicial (°C)' },
+  { clave: 'temperaturaFinal', etiqueta: 'Temperatura final (°C)' },
+  { clave: 'humedadInicial', etiqueta: 'Humedad inicial (%HR)', humedad: true },
+  { clave: 'humedadFinal', etiqueta: 'Humedad final (%HR)', humedad: true },
+  { clave: 'presion', etiqueta: 'Presión (hPa)' },
+];
+
+/**
+ * Lo que un reporte de calibración pide entre lo que se encontró y cómo queda el equipo: las condiciones
+ * ambientales y un bloque por parámetro de la plantilla (lote 3, 2026-12-11, maqueta «Captura» aprobada por
+ * el usuario). Ocupa el sitio de la tabla de verificación, que un reporte de calibración no tiene: desde que
+ * nace, el servidor le rechaza las lecturas de verificación (ERR_SERVICE_REPORT_012).
+ *
+ * <p>Recibe la calibración de la ficha, que la consulta para su panel de cierre: una sola consulta para las
+ * dos, porque las dos cuelgan de la misma clave.
+ *
+ * <p><b>Las condiciones se guardan solas</b>, como el resto de la captura, al salir de cada casilla, y van
+ * todas juntas: la que no se manda es la que no se ha tomado. Ninguna es obligatoria para guardar; las cuatro
+ * primeras lo son para cerrar, también fuera de servicio, y lo dice el panel.
+ */
+@Component({
+  selector: 'app-captura-de-calibracion',
+  imports: [BloqueDeParametro, ReactiveFormsModule, VentanaDePatrones],
+  templateUrl: './captura-de-calibracion.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CapturaDeCalibracion {
+  readonly idReporte = input.required<string>();
+  readonly calibracion = input.required<Calibracion>();
+  /** El tipo del equipo: de él dice el catálogo qué patrones admite cada parámetro. */
+  readonly idTipo = input<string>('');
+  readonly editable = input(false);
+  /** El número del bloque de las condiciones; los parámetros siguen. */
+  readonly primerNumero = input(2);
+
+  private readonly fb = inject(FormBuilder);
+  private readonly catalogo = inject(CatalogoApi);
+  protected readonly registro = inject(CalibracionApi).registrarCondiciones();
+
+  protected readonly CONDICIONES = CONDICIONES;
+
+  protected readonly parametros = computed(() => this.calibracion().parametros ?? []);
+
+  /**
+   * Si un parámetro empieza desplegado: el primero, y los que ya tienen algo escrito. Los demás se pliegan,
+   * como la humedad de la maqueta, y se abren con «Abrir».
+   */
+  protected desplegadoAlEmpezar(parametro: ParametroDeCalibracion, indice: number): boolean {
+    return (
+      indice === 0 ||
+      (parametro.resolucion !== null && parametro.resolucion !== undefined) ||
+      (parametro.pruebas ?? []).some((prueba) =>
+        (prueba.puntos ?? []).some(
+          (punto) =>
+            !!punto.lecturas?.length ||
+            (punto.lecturaPatron !== null && punto.lecturaPatron !== undefined),
+        ),
+      )
+    );
+  }
+
+  // --- Los patrones de cada parámetro --------------------------------------------
+
+  /** Solo en un borrador: en uno cerrado no se elige nada y no hace falta preguntar. */
+  private readonly admitidosPorParametro = this.catalogo.patronesDeCalibracion(
+    computed(() => (this.editable() ? this.idTipo() : '')),
+  );
+  private readonly catalogoDePatrones = this.catalogo.listarPatrones(
+    computed(() => this.editable()),
+  );
+
+  protected readonly patrones = computed(() => this.catalogoDePatrones.data() ?? []);
+
+  protected admitidosEn(idParametro: string): readonly string[] {
+    return (
+      (this.admitidosPorParametro.data() ?? []).find((p) => p.idParametro === idParametro)
+        ?.patrones ?? []
+    );
+  }
+
+  /** El parámetro cuya ventana de patrones está abierta, y el botón al que vuelve el foco. */
+  protected readonly eligiendoPara = signal<ParametroDeCalibracion | null>(null);
+  private devolverFocoA: HTMLElement | null = null;
+
+  protected abrirPatrones(parametro: ParametroDeCalibracion): void {
+    this.devolverFocoA = document.activeElement as HTMLElement | null;
+    this.eligiendoPara.set(parametro);
+  }
+
+  protected cerrarPatrones(): void {
+    this.eligiendoPara.set(null);
+    this.devolverFocoA?.focus();
+  }
+
+  /** El parámetro de la ventana, al día: tras elegir, la calibración llega con sus patrones nuevos. */
+  protected readonly parametroEnLaVentana = computed(() => {
+    const abierto = this.eligiendoPara();
+
+    return abierto ? (this.parametros().find((p) => p.id === abierto.id) ?? abierto) : null;
+  });
+
+  // --- Las condiciones ambientales -----------------------------------------------
+
+  protected readonly condiciones = this.fb.nonNullable.group({
+    temperaturaInicial: '',
+    temperaturaFinal: '',
+    humedadInicial: '',
+    humedadFinal: '',
+    presion: '',
+  });
+
+  private readonly escrito = toSignal(this.condiciones.valueChanges);
+  private readonly rehecho = signal(0);
+
+  protected control(clave: Condicion): FormControl<string> {
+    return this.condiciones.controls[clave];
+  }
+
+  /** Lo que está mal escrito en cada condición, en palabras. */
+  protected readonly errores = computed(() => {
+    this.escrito();
+    this.rehecho();
+    const errores: Partial<Record<Condicion, string>> = {};
+
+    for (const { clave, humedad } of CONDICIONES) {
+      const leido = leerNumero(this.condiciones.controls[clave].value);
+      if (leido.error) {
+        errores[clave] = leido.error;
+      } else if (humedad && leido.valor !== null && (leido.valor < 0 || leido.valor > 100)) {
+        errores[clave] = 'La humedad relativa va de 0 a 100';
+      }
+    }
+
+    return errores;
+  });
+
+  protected readonly guardadas = signal(false);
+  protected readonly mensajeDeError = computed(() => traducirError(this.registro.error()));
+  protected readonly detalles = computed(() => detallesDe(this.registro.error()));
+
+  constructor() {
+    effect(() => {
+      const guardadas = this.calibracion().condiciones;
+
+      if (this.condiciones.dirty) {
+        return;
+      }
+
+      untracked(() => {
+        for (const { clave } of CONDICIONES) {
+          const control = this.condiciones.controls[clave];
+          const valor = guardadas?.[clave] ?? null;
+          // El mismo número escrito de otra forma —«19,70»— se deja como se escribió.
+          if (leerNumero(control.value).valor !== valor || leerNumero(control.value).error) {
+            control.setValue(enCasilla(valor), { emitEvent: false });
+          }
+        }
+        this.aplicarEstado(this.editable());
+        this.rehecho.update((n) => n + 1);
+      });
+    });
+
+    effect(() => this.aplicarEstado(this.editable()));
+  }
+
+  /** Las manda todas si se tocaron y están bien escritas. */
+  protected guardarCondiciones(): void {
+    if (!this.editable() || !this.condiciones.dirty || Object.keys(this.errores()).length) {
+      return;
+    }
+
+    const condiciones: CondicionesAmbientales = {};
+    for (const { clave } of CONDICIONES) {
+      const valor = leerNumero(this.condiciones.controls[clave].value).valor;
+      if (valor !== null) {
+        condiciones[clave] = valor;
+      }
+    }
+
+    const enviado = JSON.stringify(this.condiciones.getRawValue());
+    this.guardadas.set(false);
+    this.registro.mutate(
+      { id: this.idReporte(), condiciones },
+      {
+        onSuccess: () => {
+          if (JSON.stringify(this.condiciones.getRawValue()) === enviado) {
+            this.condiciones.markAsPristine();
+            this.guardadas.set(true);
+          }
+        },
+      },
+    );
+  }
+
+  private aplicarEstado(editable: boolean): void {
+    if (editable) {
+      this.condiciones.enable({ emitEvent: false });
+    } else {
+      this.condiciones.disable({ emitEvent: false });
+    }
+  }
+}

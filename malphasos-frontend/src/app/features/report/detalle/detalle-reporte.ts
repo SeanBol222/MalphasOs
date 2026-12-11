@@ -19,9 +19,13 @@ import { VentanaDelInforme } from '../documento/ventana-del-informe';
 import { tipoDelEquipo } from '../tipo-del-equipo';
 import { RecepcionDelEquipo } from '../recepcion/recepcion-del-equipo';
 import { EntregaDelEquipo, SupervisorQueRecibe } from '../entrega/entrega-del-equipo';
+import { CalibracionApi } from '../calibracion/calibracion-api';
+import { CapturaDeCalibracion } from '../calibracion/captura-de-calibracion';
+import { resumenDeConformidad, VentanaDeCierre } from '../calibracion/ventana-de-cierre';
 import { Sesion } from '../../../core/auth/sesion';
 import {
   EstadoDePaso,
+  ETIQUETA_DE_ESTADO_AL_INGRESO,
   ETIQUETA_DE_ESTADO_DE_REPORTE,
   ETIQUETA_DE_PERIODICIDAD,
   ETIQUETA_DE_RESULTADO,
@@ -30,6 +34,7 @@ import {
   algunPatronVencido,
   verificacionesSinPatron,
   RESULTADOS_DE_SERVICIO,
+  ResultadoDeServicio,
   sePuedeCerrar,
   lecturasDeLaVerificacion,
 } from '../../../core/api/tipos';
@@ -67,12 +72,14 @@ import { detallesDe, traducirError } from '../../../core/errores/traducir';
 @Component({
   selector: 'app-detalle-reporte',
   imports: [
+    CapturaDeCalibracion,
     EntregaDelEquipo,
     ReactiveFormsModule,
     RecepcionDelEquipo,
     RouterLink,
     TablaDeVerificacion,
     VentanaDelInforme,
+    VentanaDeCierre,
   ],
   templateUrl: './detalle-reporte.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -86,6 +93,94 @@ export class DetalleReporte {
   private readonly fb = inject(FormBuilder);
 
   protected readonly reporte = this.api.detalle(this.id);
+
+  // --- La calibración (lote 3, 2026-12-11) ------------------------------------------
+
+  /**
+   * Si el reporte es de calibración: lo dice el servidor con la marca {@code calibracion}, con la misma regla
+   * con que rechaza sus lecturas de verificación —un borrador de una orden de calibración cuyo tipo tiene
+   * plantilla lo es desde que nace—. Entonces la ficha enseña la captura de la calibración en el sitio de la
+   * tabla de verificación. Los reportes de antes, con lecturas de verificación, siguen como estaban.
+   */
+  protected readonly esCalibracion = computed(() => !!this.reporte.data()?.calibracion);
+
+  /** La calibración, recalculada por el servidor; la captura y el panel de cierre la leen de aquí. */
+  protected readonly calibracion = inject(CalibracionApi).vista(this.id, this.esCalibracion);
+
+  /** El tipo del equipo: de él dice el catálogo qué patrones admite cada parámetro. */
+  protected readonly idTipo = computed(() => this.tipoDelReporte.tipo()?.id ?? '');
+
+  /** El número del bloque «Cómo queda el equipo»: detrás de las condiciones y de cada parámetro. */
+  protected readonly numeroDelResultado = computed(() =>
+    this.esCalibracion() ? 3 + (this.calibracion.data()?.parametros?.length ?? 0) : 4,
+  );
+
+  /**
+   * El resultado que se ve elegido. En un reporte de calibración los tres recuadros no van atados al
+   * formulario con {@code formControlName}, porque uno de ellos se desactiva solo —«Operativo» con un punto
+   * fuera del EMP— y la directiva de radio activa y desactiva los tres a la vez.
+   */
+  protected readonly resultadoEnPantalla = signal<string>('');
+
+  protected elegirResultado(resultado: ResultadoDeServicio): void {
+    const control = this.formulario.controls.resultado;
+
+    control.setValue(resultado);
+    control.markAsDirty();
+    this.resultadoEnPantalla.set(resultado);
+  }
+
+  /** Los puntos con veredicto, los conformes y los marcados con «*», según el servidor. */
+  protected readonly conformidad = computed(() => resumenDeConformidad(this.calibracion.data()));
+
+  /**
+   * Si «Operativo» se puede elegir: no con un punto fuera del EMP (D7). El servidor no deja cerrar así, y la
+   * pantalla lo dice antes de que se pulse.
+   */
+  protected readonly operativoVetado = computed(
+    () => this.esCalibracion() && !!this.calibracion.data()?.hayNoConforme,
+  );
+
+  /** Lo que se encontró, plegado en una línea cuando las dos verificaciones al ingreso están hechas. */
+  protected readonly ingresoAbierto = signal(false);
+  protected readonly resumenDelIngreso = computed(() => {
+    const datos = this.reporte.data();
+    if (!datos?.ingresoFisico?.estado || !datos.ingresoOperativo?.estado) {
+      return '';
+    }
+    const accesorios = datos.accesorios?.length ?? 0;
+
+    return [
+      `Estructura física: ${ETIQUETA_DE_ESTADO_AL_INGRESO[datos.ingresoFisico.estado].toLowerCase()}`,
+      `Estado operativo: ${ETIQUETA_DE_ESTADO_AL_INGRESO[datos.ingresoOperativo.estado].toLowerCase()}`,
+      accesorios
+        ? `${accesorios} ${accesorios === 1 ? 'accesorio' : 'accesorios'}`
+        : 'Sin accesorios',
+    ].join(' · ');
+  });
+
+  /** Lo que falta para cerrar una calibración: lo del reporte, y lo que el servidor dice de la calibración. */
+  private readonly requisitosDeCalibracion = computed(() => {
+    const datos = this.reporte.data();
+    const calibracion = this.calibracion.data();
+    const delReporte = [
+      this.requisitoDelIngreso(),
+      { texto: 'Procedimientos', hecho: !!datos?.procedimientos?.trim() },
+      { texto: 'Resultado', hecho: !!datos?.resultado },
+    ];
+
+    if (!calibracion) {
+      return [...delReporte, { texto: 'Calibración', hecho: false }];
+    }
+    if (calibracion.completo) {
+      return [...delReporte, { texto: 'Calibración completa', hecho: true }];
+    }
+
+    return [
+      ...delReporte,
+      ...(calibracion.faltantes ?? []).map((falta) => ({ texto: falta, hecho: false })),
+    ];
+  });
 
   /**
    * La ventana del informe en PDF (2026-12-06, pedido por el usuario), como la de la hoja de vida. Se abre
@@ -271,10 +366,11 @@ export class DetalleReporte {
   });
 
   /** Lo que el servidor exige para cerrar, verificación incluida desde el 2026-12-06. */
-  protected readonly cerrable = computed(
-    () =>
-      sePuedeCerrar(this.reporte.data(), this.hoy) &&
-      this.requisitoDeLaVerificacion().every((requisito) => requisito.hecho),
+  protected readonly cerrable = computed(() =>
+    this.esCalibracion()
+      ? this.requisitosDeCalibracion().every((requisito) => requisito.hecho)
+      : sePuedeCerrar(this.reporte.data(), this.hoy) &&
+        this.requisitoDeLaVerificacion().every((requisito) => requisito.hecho),
   );
 
   /** Las lecturas guardadas que se salen de su tolerancia. Las que no tienen tolerancia no cuentan. */
@@ -323,6 +419,10 @@ export class DetalleReporte {
    * {@link lecturasDeLaVerificacion}, gemela de la del servidor.
    */
   protected readonly requisitos = computed(() => {
+    if (this.esCalibracion()) {
+      return this.requisitosDeCalibracion();
+    }
+
     const datos = this.reporte.data();
 
     const pasos = datos?.pasos ?? [];
@@ -368,6 +468,10 @@ export class DetalleReporte {
    * esta completo: con dos de tres pasos marcados el panel decia 0 %, y eso no es lo que se ha hecho.
    */
   protected readonly avance = computed(() => {
+    if (this.esCalibracion()) {
+      return this.avanceDeCalibracion();
+    }
+
     const pasos = this.pasos();
     const resultado = this.reporte.data()?.resultado ? 1 : 0;
 
@@ -392,6 +496,33 @@ export class DetalleReporte {
     const requisitos = this.requisitos();
 
     return Math.round((requisitos.filter((r) => r.hecho).length / requisitos.length) * 100);
+  });
+
+  /**
+   * El avance de una calibración: las verificaciones al ingreso, los procedimientos, el resultado y la
+   * calibración, que cuenta por sus puntos completos —fuera de servicio no se toman lecturas, y cuenta entera
+   * o nada—. No pasa de 99 mientras quede algo, para no decir 100 % de algo que el servidor no deja cerrar.
+   */
+  private readonly avanceDeCalibracion = computed(() => {
+    const datos = this.reporte.data();
+    const calibracion = this.calibracion.data();
+    const puntos = calibracion?.avance?.puntosTotales ?? 0;
+    const deLaCalibracion = calibracion?.completo
+      ? 1
+      : datos?.resultado === 'FUERA_DE_SERVICIO' || !puntos
+        ? 0
+        : (calibracion?.avance?.puntosCompletos ?? 0) / puntos;
+    const partes = [
+      this.requisitoDelIngreso().hecho ? 1 : 0,
+      datos?.procedimientos?.trim() ? 1 : 0,
+      datos?.resultado ? 1 : 0,
+      deLaCalibracion,
+    ];
+    const avance = Math.round(
+      (partes.reduce((suma, parte) => suma + parte, 0) / partes.length) * 100,
+    );
+
+    return this.cerrable() ? 100 : Math.min(avance, 99);
   });
 
   /** Una linea que dice que significa cada resultado, debajo de su nombre. */
@@ -518,7 +649,8 @@ export class DetalleReporte {
       this.cierre.isError() ||
       this.retiro.isError() ||
       this.sustitucion.isError() ||
-      this.marca.isError(),
+      this.marca.isError() ||
+      this.calibracion.isError(),
   );
   protected readonly mensajeDeError = computed(() =>
     traducirError(
@@ -527,7 +659,8 @@ export class DetalleReporte {
         this.cierre.error() ??
         this.retiro.error() ??
         this.sustitucion.error() ??
-        this.marca.error(),
+        this.marca.error() ??
+        this.calibracion.error(),
     ),
   );
   protected readonly detalles = computed(() =>
@@ -561,6 +694,7 @@ export class DetalleReporte {
         },
         { emitEvent: false },
       );
+      this.resultadoEnPantalla.set(datos.resultado ?? '');
     });
 
     // El formulario se desactiva cuando el reporte deja de ser un borrador. Un control desactivado no
@@ -599,7 +733,26 @@ export class DetalleReporte {
   }
 
   protected cerrar(): void {
-    this.cierre.mutate(this.id(), { onSuccess: () => this.confirmandoCierre.set(false) });
+    this.cierre.mutate(this.id(), {
+      onSuccess: () => {
+        this.confirmandoCierre.set(false);
+        this.focoTrasElCierre?.focus();
+      },
+    });
+  }
+
+  /** La ventana de cierre de una calibración, y el botón al que vuelve el foco al cerrarla. */
+  private focoTrasElCierre: HTMLElement | null = null;
+
+  protected abrirCierre(): void {
+    this.focoTrasElCierre = document.activeElement as HTMLElement | null;
+    this.cierre.reset();
+    this.confirmandoCierre.set(true);
+  }
+
+  protected cancelarCierre(): void {
+    this.confirmandoCierre.set(false);
+    this.focoTrasElCierre?.focus();
   }
 
   protected retirar(): void {
