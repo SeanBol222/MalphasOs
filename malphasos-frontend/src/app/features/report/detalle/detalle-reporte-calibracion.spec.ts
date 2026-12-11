@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { QueryClient } from '@tanstack/angular-query-experimental';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
@@ -31,9 +32,14 @@ import {
 import {
   ADMITIDOS_DE_CALIBRACION,
   calibracion,
+  HUMEDAD,
+  ID_HUMEDAD_CAL,
+  ID_TEMPERATURA_CAL,
   PATRONES_DE_CALIBRACION,
+  TEMPERATURA,
   urlCalibracion,
   urlCondiciones,
+  urlParametro,
 } from '../../../../testing/calibracion';
 import {
   ID_REPORTE,
@@ -43,6 +49,8 @@ import {
   urlReporte,
 } from '../../../../testing/reportes';
 import { Calibracion, ReporteDeServicio } from '../../../core/api/tipos';
+import { CalibracionApi } from '../calibracion/calibracion-api';
+import { ReporteApi } from '../reporte-api';
 import { DetalleReporte } from './detalle-reporte';
 
 const TODAS = [
@@ -355,6 +363,257 @@ describe('Ficha de un reporte de calibración', () => {
       await asentar(fixture);
 
       http.expectNone({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) });
+    });
+
+    it('el aviso dice qué pasó y el botón dice qué vuelve a guardar', async () => {
+      await abrir();
+      await cambiarHumedadFinal();
+      http
+        .expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) })
+        .error(new ProgressEvent('error'));
+      await atenderTodo();
+
+      expect(alerta()?.querySelector('p')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        'No se pudo guardar: no hay conexión o el servidor falló. Lo escrito sigue aquí, sin guardar.',
+      );
+      expect(volverAGuardar()?.getAttribute('aria-label')).toBe(
+        'Volver a guardar las condiciones ambientales',
+      );
+    });
+
+    it('un guardado que sale bien quita el botón aunque quede una condición tecleada sin guardar', async () => {
+      await abrir();
+      await cambiarHumedadFinal();
+      http
+        .expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) })
+        .error(new ProgressEvent('error'));
+      await atenderTodo();
+
+      volverAGuardar()!.click();
+      await asentar(fixture);
+      // Se teclea la presión sin salir de la casilla mientras el reintento va.
+      const presion = raiz().querySelector<HTMLInputElement>('#condicion-presion')!;
+      presion.value = '752';
+      presion.dispatchEvent(new Event('input'));
+      await asentar(fixture);
+      http.expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) }).flush(calibracion());
+      await atenderTodo();
+
+      expect(volverAGuardar()).toBeNull();
+      expect(alerta()).toBeNull();
+      expect(presion.value).toBe('752');
+    });
+
+    it('si el reporte se cierra entretanto, no se ofrece', async () => {
+      await abrir();
+      await cambiarHumedadFinal();
+      http
+        .expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) })
+        .error(new ProgressEvent('error'));
+      await atenderTodo();
+      expect(volverAGuardar()).not.toBeNull();
+
+      // Otra pestaña lo cierra, y la ficha lo vuelve a pedir.
+      servidos.reporte = deCalibracion({
+        ...INGRESO,
+        estado: 'FINALIZADO',
+        procedimientos: 'Limpieza',
+        resultado: 'OPERATIVO',
+      });
+      void TestBed.inject(QueryClient).invalidateQueries({
+        queryKey: ReporteApi.claveDetalle(ID_REPORTE),
+      });
+      await atenderTodo();
+
+      expect(raiz().querySelector('[data-condiciones] button[data-volver-a-guardar]')).toBeNull();
+      expect(raiz().querySelector<HTMLInputElement>('#condicion-humedadFinal')!.disabled).toBe(
+        true,
+      );
+    });
+
+    it('un 400 tras un fallo de red: el botón se va y las condiciones vuelven a lo guardado', async () => {
+      await abrir();
+      await cambiarHumedadFinal();
+      http
+        .expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) })
+        .error(new ProgressEvent('error'));
+      await atenderTodo();
+
+      volverAGuardar()!.click();
+      await asentar(fixture);
+      http
+        .expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) })
+        .flush({ codigo: 'ERR_VALIDATION' }, { status: 400, statusText: 'Bad Request' });
+      await atenderTodo();
+
+      expect(volverAGuardar()).toBeNull();
+      expect(alerta()).not.toBeNull();
+      expect(alerta()?.textContent).not.toContain('Lo escrito sigue aquí');
+      expect(raiz().querySelector<HTMLInputElement>('#condicion-humedadFinal')!.value).toBe('');
+    });
+
+    it('un 400 tras un fallo de red, con una condición tecleada entretanto, tampoco lo ofrece', async () => {
+      await abrir();
+      await cambiarHumedadFinal();
+      http
+        .expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) })
+        .error(new ProgressEvent('error'));
+      await atenderTodo();
+
+      volverAGuardar()!.click();
+      await asentar(fixture);
+      const presion = raiz().querySelector<HTMLInputElement>('#condicion-presion')!;
+      presion.value = '752';
+      presion.dispatchEvent(new Event('input'));
+      await asentar(fixture);
+      http
+        .expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) })
+        .flush({ codigo: 'ERR_VALIDATION' }, { status: 400, statusText: 'Bad Request' });
+      await atenderTodo();
+
+      expect(presion.value).toBe('752');
+      expect(volverAGuardar()).toBeNull();
+      expect(alerta()?.textContent).not.toContain('Lo escrito sigue aquí');
+    });
+  });
+
+  describe('los parámetros dentro de la ficha: guardar y volver a guardar', () => {
+    /** La humedad ya con resolución: así empieza desplegada, junto a la temperatura. */
+    const CON_DOS = calibracion({ parametros: [TEMPERATURA, { ...HUMEDAD, resolucion: 1 }] });
+    const boton = (idParametro: string) =>
+      raiz().querySelector<HTMLButtonElement>(
+        `[data-parametro="${idParametro}"] button[data-volver-a-guardar]`,
+      );
+    const lectura = (nombre: string) =>
+      raiz().querySelector<HTMLInputElement>(`input[aria-label="${nombre}"]`)!;
+    async function escribir(casilla: HTMLInputElement, valor: string): Promise<void> {
+      casilla.value = valor;
+      casilla.dispatchEvent(new Event('input'));
+      casilla.dispatchEvent(new Event('change', { bubbles: true }));
+      await asentar(fixture);
+    }
+
+    it('cada uno reintenta solo lo suyo, y el otro sigue ofreciéndolo', async () => {
+      await abrir(deCalibracion(), CON_DOS);
+      await escribir(lectura('Lectura del equipo en el punto X3 de Temperatura'), '20,0');
+      http
+        .expectOne({ method: 'PATCH', url: urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL) })
+        .error(new ProgressEvent('error'));
+      await atenderTodo();
+      await escribir(lectura('Lectura del equipo en el punto X1 de Humedad relativa'), '31');
+      http
+        .expectOne({ method: 'PATCH', url: urlParametro(ID_REPORTE, ID_HUMEDAD_CAL) })
+        .flush(null, { status: 503, statusText: 'Service Unavailable' });
+      await atenderTodo();
+
+      expect(boton(ID_TEMPERATURA_CAL)?.getAttribute('aria-label')).toBe(
+        'Volver a guardar las lecturas de Temperatura',
+      );
+      expect(boton(ID_HUMEDAD_CAL)?.getAttribute('aria-label')).toBe(
+        'Volver a guardar las lecturas de Humedad relativa',
+      );
+
+      boton(ID_HUMEDAD_CAL)!.click();
+      await asentar(fixture);
+      http.expectNone(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL));
+      const humedad = http.expectOne({
+        method: 'PATCH',
+        url: urlParametro(ID_REPORTE, ID_HUMEDAD_CAL),
+      });
+      expect(humedad.request.body).toEqual({
+        resolucion: 1,
+        puntos: [{ idPunto: 'ph-1', lecturas: [{ secuencia: 1, valor: 31 }] }],
+      });
+      // Solo el botón del que va se desactiva.
+      expect(boton(ID_HUMEDAD_CAL)?.disabled).toBe(true);
+      expect(boton(ID_TEMPERATURA_CAL)?.disabled).toBe(false);
+      humedad.flush(CON_DOS);
+      await atenderTodo();
+
+      expect(boton(ID_HUMEDAD_CAL)).toBeNull();
+      expect(boton(ID_TEMPERATURA_CAL)).not.toBeNull();
+      expect(lectura('Lectura del equipo en el punto X3 de Temperatura').value).toBe('20,0');
+
+      boton(ID_TEMPERATURA_CAL)!.click();
+      await asentar(fixture);
+      http.expectNone(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL));
+      http
+        .expectOne({ method: 'PATCH', url: urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL) })
+        .flush(CON_DOS);
+      await atenderTodo();
+      expect(boton(ID_TEMPERATURA_CAL)).toBeNull();
+    });
+
+    it('una recarga vieja en vuelo durante el reintento no devuelve el bloque a lo de antes', async () => {
+      await abrir(deCalibracion(), CON_DOS);
+      const x3 = lectura('Lectura del equipo en el punto X3 de Temperatura');
+      await escribir(x3, '20,0');
+      http
+        .expectOne({ method: 'PATCH', url: urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL) })
+        .error(new ProgressEvent('error'));
+      await atenderTodo();
+
+      // Algo caduca la calibración —volver a la pestaña— y la recarga sale antes que el reintento.
+      void TestBed.inject(QueryClient).invalidateQueries({
+        queryKey: CalibracionApi.clave(ID_REPORTE),
+      });
+      await asentar(fixture);
+      const vieja = http.expectOne({ method: 'GET', url: urlCalibracion(ID_REPORTE) });
+
+      boton(ID_TEMPERATURA_CAL)!.click();
+      await asentar(fixture);
+      const [x1, x2, x3Plantilla] = TEMPERATURA.pruebas![0].puntos!;
+      const conX3 = calibracion({
+        parametros: [
+          {
+            ...TEMPERATURA,
+            pruebas: [
+              {
+                ...TEMPERATURA.pruebas![0],
+                puntos: [x1, x2, { ...x3Plantilla, lecturas: [{ secuencia: 1, valor: 20 }] }],
+              },
+              TEMPERATURA.pruebas![1],
+            ],
+          },
+          { ...HUMEDAD, resolucion: 1 },
+        ],
+      });
+      servidos.calibracion = conX3;
+      http
+        .expectOne({ method: 'PATCH', url: urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL) })
+        .flush(conX3);
+      await asentar(fixture);
+      // La recarga vieja llega después: trae la calibración sin la lectura.
+      vieja.flush(CON_DOS);
+      await atenderTodo();
+
+      expect(x3.value).toBe('20,0');
+      expect(boton(ID_TEMPERATURA_CAL)).toBeNull();
+    });
+
+    it('cambiar la resolución reescribe con sus decimales las lecturas que se ven', async () => {
+      await abrir(deCalibracion(), CON_DOS);
+      const resolucion = raiz().querySelector<HTMLInputElement>(
+        `#parametro-${ID_TEMPERATURA_CAL}-resolucion`,
+      )!;
+      await escribir(resolucion, '0,010');
+      const peticion = http.expectOne({
+        method: 'PATCH',
+        url: urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL),
+      });
+      expect(peticion.request.body.resolucion).toBe(0.01);
+      const conCentesimas = calibracion({
+        parametros: [
+          { ...TEMPERATURA, resolucion: 0.01 },
+          { ...HUMEDAD, resolucion: 1 },
+        ],
+      });
+      servidos.calibracion = conCentesimas;
+      peticion.flush(conCentesimas);
+      await atenderTodo();
+
+      expect(lectura('Lectura 1 del punto R1 de Temperatura').value).toBe('19,00');
+      expect(lectura('Lectura del patrón en el punto X1 de Temperatura').value).toBe('15,20');
     });
   });
 
