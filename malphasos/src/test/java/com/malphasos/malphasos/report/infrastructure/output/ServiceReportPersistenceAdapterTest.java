@@ -1145,6 +1145,63 @@ class ServiceReportPersistenceAdapterTest {
         }
 
         @Test
+        @DisplayName("un reporte cerrado con su seccion y su plantilla congelada vuelve entero de PostgreSQL, en las dos direcciones de Jackson")
+        void cerradoConSeccionYPlantilla() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = unaCalibracion(alcance);
+            reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null),
+                    new IntakeCheck(IntakeState.CONFORME, null), List.of());
+            reporte.fill(null, null, "Calibrado", null, ServiceResult.OPERATIVO_CON_RESTRICCIONES);
+            // Una plantilla con posiciones y un EMP interpolado, que son lo que mas facil se pierde al serializar.
+            var plantilla = com.malphasos.malphasos.report.application.calibration.UnaPlantilla.completa();
+            var foto = com.malphasos.malphasos.report.application.calibration.UnaFotografia.de(plantilla);
+            ReportDocument base = UnDocumento.CUALQUIERA;
+            reporte.finish(new ReportDocument(ReportDocument.VERSION, base.orden(), base.cliente(), base.equipo(),
+                    base.verificaciones(), base.empresa(), base.ingeniero(), base.huellaFirmaIngeniero(), base.pasos(),
+                    base.patrones(), foto));
+            adapter.save(reporte);
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            assertThat(recuperado.getEstado()).isEqualTo(ReportState.FINALIZADO);
+            assertThat(recuperado.getFinalizado()).isNotNull();
+            assertThat(recuperado.getCalibracion()).isEqualTo(reporte.getCalibracion());
+            assertThat(recuperado.getDocumento().calibracion()).isEqualTo(foto);
+            assertThat(recuperado.getDocumento().calibracion().parametros().getFirst().pruebas().stream()
+                    .flatMap(prueba -> prueba.puntos().stream()).count()).isEqualTo(5);
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT jsonb_array_length(t_documento -> 'calibracion' -> 'parametros') FROM reporte_servicio"
+                                    + " WHERE k_id_reporte_servicio = ?", Integer.class, reporte.getId()))
+                    .isEqualTo(1);
+            // Y guardarlo otra vez, ya leido, deja el mismo documento: la serializacion es estable en los dos sentidos.
+            String primero = jdbcTemplate.queryForObject("SELECT t_documento::text FROM reporte_servicio"
+                    + " WHERE k_id_reporte_servicio = ?", String.class, reporte.getId());
+            adapter.save(recuperado);
+            assertThat(jdbcTemplate.queryForObject("SELECT t_documento::text FROM reporte_servicio"
+                            + " WHERE k_id_reporte_servicio = ?", String.class, reporte.getId())).isEqualTo(primero);
+        }
+
+        @Test
+        @DisplayName("uno cerrado fuera de servicio sin seccion, con la plantilla congelada, tambien vuelve con ella")
+        void cerradoSinSeccionConPlantilla() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = cerrable(alcance);
+            reporte.fill(null, null, "No enciende", null, ServiceResult.FUERA_DE_SERVICIO);
+            var foto = com.malphasos.malphasos.report.application.calibration.UnaFotografia.de(
+                    com.malphasos.malphasos.report.application.calibration.UnaPlantilla.completa());
+            ReportDocument base = UnDocumento.CUALQUIERA;
+            reporte.finish(new ReportDocument(ReportDocument.VERSION, base.orden(), base.cliente(), base.equipo(),
+                    base.verificaciones(), base.empresa(), base.ingeniero(), base.huellaFirmaIngeniero(), base.pasos(),
+                    base.patrones(), foto));
+            adapter.save(reporte);
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            assertThat(recuperado.esDeCalibracion()).isFalse();
+            assertThat(recuperado.getDocumento().calibracion()).isEqualTo(foto);
+        }
+
+        @Test
         @DisplayName("un documento sin la clave de calibracion, el de las versiones 1 y 2, vuelve sin ella")
         void unDocumentoViejo() {
             Alcance alcance = unAlcance();
