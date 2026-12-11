@@ -16,7 +16,11 @@ public record ClientResponse(
         @Schema(description = "Encabeza el numero de sus hojas de vida", example = "CDN") String sigla,
         UUID idPais,
         boolean estadoActivo,
+        @Schema(description = "Sus correos en el orden en que se registraron, tambien los retirados (V72)")
         List<ContactResponse> correos,
+        @Schema(description = "Los correos que salen en sus informes y hojas de vida: los dos primeros vigentes de "
+                + "correos, por su identificador; como mucho 2, y nadie los elige (V72)")
+        List<UUID> correosEnDocumentos,
         List<ContactResponse> telefonos,
         @Schema(description = "Quienes lo supervisan: tienen cuenta, ven lo de este cliente y aprueban sus ordenes")
         List<SupervisorResponse> supervisores) {
