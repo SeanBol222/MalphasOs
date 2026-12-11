@@ -4,7 +4,7 @@ description: Todo lo que hace falta para producir en la aplicación la hoja de v
 tags: [malphasos, hoja-de-vida, frontend, impresion, diseno, "describe:malphasos"]
 source: el lienzo de diseño «Hoja de vida de equipos — propuestas», propuesta C2; malphasos/.../equipment/application/services/lifeSheet/LifeSheetService.java
 estado: incompleto
-updated: 2026-12-03
+updated: 2026-12-11
 ---
 
 # La hoja de vida impresa: qué hace falta para producirla
@@ -105,7 +105,7 @@ definición técnica, recomendaciones de cuidado, y del historial la fecha, el t
 | Dato del diseño | De dónde se saca | Coste |
 |---|---|---|
 | Profesional responsable | El **encargado del área** (`Manager` de tipo `SERVICE_AREA`), y si no hay, el de la **sede** (`HEADQUARTER`). Su nombre está en `persona` | Ampliar `LifeSheetService`. **Decisión abierta**: confirmar que «profesional responsable» es el encargado |
-| Teléfono, móvil y correo del cliente | Los contactos del cliente, `EmailClient` y `PhoneClient` | Ampliar. ⚠️ **Un teléfono no dice si es fijo o móvil**: la tabla no tiene tipo. O se añade, o se imprimen los dos primeros sin etiqueta distinta |
+| Teléfono, móvil y correo del cliente | Los contactos del cliente, `EmailClient` y `PhoneClient` | Ampliar. ⚠️ **Un teléfono no dice si es fijo o móvil**: la tabla no tiene tipo. O se añade, o se imprimen los dos primeros sin etiqueta distinta. **Los correos, desde el 2026-12-11 (`V72`): como mucho dos**, los dos primeros vigentes del cliente por su posición de registro; antes salían todos los vigentes |
 | Estado actual | El **resultado de la última intervención vigente** | Se deriva, sin migración. Sin intervenciones: «Sin servicios» |
 | Último servicio | La fecha de la última intervención vigente | Se deriva |
 | Intervenciones | Cuántas intervenciones vigentes hay | Se deriva |
@@ -512,6 +512,16 @@ la pena si cambiaran a menudo o si el sistema sirviera algún día a más de una
 ## Notas relacionadas
 
 [[hoja-de-vida]] · [[congelar-una-referencia-historica]] · [[dominio-equipo-mantenimiento]] · [[dominio-reporte-servicio]] · [[filtrado-por-dueno]] · [[sistema-de-diseno-malphasos]] · [[hoja-de-ruta-producto]] · [[esquema-bd-malphasos]]
+
+## Los correos del cliente: como mucho dos (2026-12-11, `V72`)
+
+Decidido por el usuario el 2026-12-11. La hoja de vida lleva **los mismos dos correos** que el informe y el reporte
+de servicio: los dos primeros que el cliente tiene registrados y siguen vigentes, **sin que nadie los elija**; si
+se retira uno, sube el siguiente. Antes la hoja imprimía todos los vigentes. Lo hace `LifeSheetService` con
+`Client.documentEmails()`, y la regla del número vive en un solo sitio, `DocumentEmails.MAXIMO`. **Los teléfonos no
+se tocan**: nadie pidió limitarlos. La ficha del cliente marca en negrita cuáles son los dos. El porqué, el
+relleno de las filas que ya estaban y lo que se aceptó romper, en [[decisiones-tecnicas-malphasos]] y
+[[esquema-bd-malphasos]].
 
 ## La foto, decidida (2026-11-08)
 

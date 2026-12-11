@@ -2210,6 +2210,10 @@ combinan el patrón y la resolución.
 incertidumbre de la que hay—; la media y el error, con los decimales de la `U`; la desviación a dos cifras. La
 conformidad se decidió antes, con lo sin redondear. Nunca con notación de exponente: redondear 123 a dos cifras
 daba `1.2E+2`, y se lleva a escala cero.
+(**Corregido el 2026-12-11**: «con los decimales de la `U`» valía solo cuando la `U` tiene decimales, y la media y
+el error se redondeaban `HALF_EVEN`. Desde ese día van a **la posición de la última cifra significativa de la
+`U`**, también a la izquierda de la coma, y con la mitad alejándose del cero, como Excel; el número impreso ya no
+viaja como número sino como texto. Ver «Lo que la calibración imprime, como texto», al final.)
 
 **D7 — Un punto no conforme prohíbe `OPERATIVO`.** El resultado tiene que ser con restricciones o fuera de
 servicio, y la vista lo dice entre lo que falta, de modo que «completo» es lo que el cierre acepta.
@@ -2346,3 +2350,116 @@ mutaciones y añadió 8 pruebas; la revisión no encontró ningún error. Aplica
 **sin mergear**: hasta que entre, un punto libre se declara por el API. Tampoco hay pantalla de captura de
 lecturas ni PDF. **Sigue sin haber tag ni despliegue hasta el PDF** (D9). Ver [[hoja-de-ruta-producto]] y
 [[dominio-reporte-servicio]].
+
+## Como mucho dos correos del cliente en los documentos (2026-12-11, V72)
+
+Decidido por el usuario el 2026-12-11: «en los reportes de servicio y en el informe, máximo pueden aparecer 2
+correos electrónicos». Mergeado ese día como `e3ea4bbf` (17 commits, de `754761bd` a `f1588822`, sobre `76e855ed`).
+Migración `V72__client_email_order.sql`; el diseño de la tabla está en [[esquema-bd-malphasos]].
+
+**Las decisiones del usuario, el 2026-12-11:**
+
+1. **Los dos primeros registrados, y nadie los elige.** No hay casilla «sale en los documentos»: son los dos
+   primeros correos **vigentes** por orden de registro, y si se retira uno, sube el siguiente. Un cliente puede
+   seguir teniendo más —en desarrollo hay tres con 4, 7 y 10—; el tope es de lo que se imprime, no de lo que se
+   guarda, y por eso no va en el esquema.
+2. **También el informe ya cerrado se recorta al mostrarse** («También se recortan»). Un informe cerrado antes de
+   `V72` congeló todos los correos que el cliente tenía ese día —en desarrollo, **1496** de **7527** congelaron
+   más de dos, con un máximo de 10—; al imprimirlo de nuevo salen los dos primeros de lo que congeló.
+3. **La hoja de vida lleva los mismos dos.**
+
+**El usuario aceptó a sabiendas romper una idea del informe que se congela al cerrar** (`V37` y `V51`, ver
+[[dominio-reporte-servicio]]): que un informe cerrado imprime exactamente lo que se congeló. Sigue siendo cierto de lo que se **guarda** —`t_documento` no se reescribe—, y deja
+de serlo de lo que se **muestra**. Por eso tiene vuelta atrás: quitar el recorte devuelve los correos de cada
+documento tal como se congelaron, sin migrar nada.
+
+**Cómo está hecho, y por qué así.**
+
+- **Un solo sitio para el número**: `DocumentEmails.MAXIMO = 2`, en `client/domain`. De ahí lo toman los tres
+  usos: `Client.documentEmails()` —los dos primeros vigentes por posición—, que usa `LifeSheetService` y de la que
+  salen **también** el informe que se compone al pedirlo, lo que se congela al cerrarlo y el historial de la carga
+  de datos; y `ReportDocument.Cliente.correosVisibles()`, que recorta lo ya congelado.
+- **Se recorta al exponer, no al leer.** El constructor de `ReportDocument.Cliente` **no** recorta: corre también
+  al leer el documento de la base, y el adaptador de persistencia lo vuelve a escribir en cada guardado —la firma
+  de quien recibe llega después de cerrar—, de modo que recortar al leer **reescribiría en silencio los informes
+  cerrados**. `correosVisibles()` no empieza por `get`, para que Jackson no lo guarde con el documento. Lo usan
+  `ReportSheetComposer` y `ReportDocumentResponse`.
+- **El PDF guardado se regenera solo**: su clave es el hash del HTML, y el HTML cambia al recortar.
+- **El API de cliente trae las dos cosas**: `correos` —**todos**, también los retirados, en orden de registro— y
+  `correosEnDocumentos`, los identificadores de los que salen. Así la ficha no cuenta posiciones por su cuenta y
+  no puede contradecir a los documentos si la regla cambia.
+- **La ficha del cliente**: oculta los correos y teléfonos retirados —el servidor los devolvía y la ficha los
+  pintaba con su «Quitar», de modo que un contacto quitado seguía a la vista y quitarlo otra vez no hacía nada—,
+  pone **en negrita** los dos que salen —por peso y no por color, como manda el manual de marca—, los dice también
+  en palabras para quien no ve la negrita («(sale en los documentos)», oculto salvo para lectores de pantalla), y
+  escribe una frase: «Los dos primeros correos activos salen en los reportes de servicio, los informes y las hojas
+  de vida.»
+- **El formato de carga no cambia de forma** (`malphasos-carga/1`): el cargador ya añadía los correos en el orden
+  del archivo. La descripción del campo y la guía dicen ahora que **el orden importa**: los dos primeros son los
+  que se imprimen, y el que deba salir va primero.
+- **El relleno de las filas que ya estaban** es la parte delicada y está en el esquema: la posición que cada correo
+  ya tenía impresa en el último informe cerrado que congeló alguno. La primera versión usaba solo `ctid` como
+  respaldo y no distinguía un informe con la lista vacía; la corrigieron `be5caeca` —orden por transacción y salto
+  de las listas vacías— y `99046f4f` —la posición nunca se actualiza—. **543** informes de
+  desarrollo congelaron la lista vacía.
+
+**Lo que falta, decidido por el usuario y por hacer.** Qué dos correos deben salir en los **tres clientes que
+tienen más de dos**: lo dirá el usuario y se arregla **en el archivo de carga**, no en el código. Esta nota no
+nombra ni a los clientes ni a los correos.
+
+**Verificado.** Aplicada en la base de desarrollo el 2026-12-11 sin tocar un solo documento congelado (`md5` de los
+7527 idéntico antes y después, y 0 de 99 correos que cambien de sitio con el relleno final), ver
+[[esquema-bd-malphasos]]. **Frontend: 1253** pruebas medidas por el orquestador sobre `f1588822`, la punta
+de la rama, y no recontadas sobre `main` por esta pasada. Las de backend, abajo.
+
+## Lo que la calibración imprime, como texto (2026-12-11, sin migración)
+
+Mergeado el 2026-12-11 como `5cb00645` (11 commits, de `908a5eca` a `1224bae4`, sobre `76e855ed`), **sin
+migración**: la base sigue en `V72` por el otro merge del día. **No lo ve ninguna pantalla todavía**: la de
+captura de lecturas está en `feat/calibration-capture-screen`, sin mergear, y el PDF no existe.
+
+**Decidido por el usuario el 2026-12-11:**
+
+1. **«Como Excel en todo.»** La media y el error se redondean con la mitad **alejándose del cero** (`HALF_UP`),
+   que es como redondeaban las hojas con que la empresa calibraba y con las que el ingeniero compara: 20,485 se
+   imprime 20,49 y −0,025, −0,03. Para una `U` grande, **«como la GUM»**: 7.2.6.
+2. **La posición del redondeo es la de la última cifra significativa de la `U`**, también a la izquierda de la
+   coma: con `U` = 130 la media 1234,5 se imprime **1230** («1230 ± 130»); con una `U` de 99,6 —que a dos cifras
+   hacia arriba es 100, con su última cifra en las decenas— la media va a decenas. La desviación guarda su regla:
+   dos cifras significativas.
+3. **La `s` se muestra siempre con dos cifras significativas**, completadas con ceros: una `s` exacta de 0,1 se
+   imprime 0,10 y una de 0,02, 0,020. Una `s` de cero toma los decimales de la `U` del punto (con `U` = 0,31,
+   0,00) o «0» si la `U` no tiene decimales. La `U` también se completa: 0,3 se imprime 0,30.
+4. **Lo impreso viaja como texto** (`CalibrationResponse.Printed`, cuatro `String` con `toPlainString()`): un
+   número JSON pierde los ceros de la derecha —0,10 llega como 0.1— y la pantalla enseñaría una cifra distinta de
+   la que se firma. **Nunca con exponente**: una `U` de 0,00000058 es `5.8E-7` en `toString()` y 0.00000058 en
+   `toPlainString()`. **El signo**: el texto lleva un «-» ASCII en los negativos y **nada** en los positivos; la
+   pantalla y el PDF futuro cambian el punto por coma y componen «+» en el error, «−» tipográfico (U+2212) en los
+   negativos y «±» antes de la `U`. **La pantalla no calcula ni redondea nada**: pinta lo que el servidor dice. Un
+   error que redondea a cero sale sin signo, porque `BigDecimal` no tiene cero negativo.
+
+**Lo que no cambia**: las cuentas intermedias siguen en `BigDecimal` de 20 cifras con `HALF_EVEN`, y la conformidad
+se decide con lo sin redondear. El redondeo es solo de lo que se imprime. **Es un cambio de contrato**: los cuatro
+campos de `CalibrationPrinted` pasan de número a cadena; ninguna pantalla los usaba, de modo que no rompe nada
+construido.
+
+**Dos arreglos del mismo merge, también del 2026-12-11:**
+
+- **`resolucion` vuelve a ser obligatoria en el `PATCH` de un parámetro** (`@NotNull`, y el agregado la exige), y
+  **`puntos` pasa a opcional**: ausente o vacío, **se borran todas las lecturas del parámetro, también las del
+  patrón, y quedan la resolución y los patrones**. Es como el ingeniero anota la resolución antes de medir y como
+  vacía una tabla que tomó mal. El servicio y el agregado rechazaban antes un parámetro sin lecturas.
+- **Un punto o una lectura nulos dentro de la lista son un 400**, con el nombre del campo: eran un 500.
+
+**Otras decisiones del usuario sobre la calibración, del mismo día:**
+
+- **«Firmar» y «cerrar» siguen separados**, con un aviso cuando el recibido no está firmado. **Decidido; su pantalla
+  está en la rama `feat/calibration-capture-screen`, sin mergear.** No hay nada del aviso en `main`.
+- **Las pesas apiladas, a decidir más adelante.** Un punto de calibración de una balanza ensayado con varias pesas
+  apiladas: hoy la plantilla trae **un** nominal o carga por punto y las `U` de los patrones **no se combinan por
+  pesa apilada**. Se anotó como **deuda abierta** (en la lista de decisiones de ese día se llamó D3; no es la D3 del
+  lote 2, que trata de la mayor `U/k`): ver [[deuda-tecnica-y-riesgos]].
+
+**Verificado.** **2656** `<testcase` en **220** archivos XML de Surefire, cero fallos, medidos por el orquestador
+sobre el merge de las dos ramas **antes** de confirmar `5cb00645`; esta pasada no los recontó (correr la batería
+exige Testcontainers y no se tocó Docker más que para leer). La cifra anterior, **2579**, era de `44e7cb2a`.

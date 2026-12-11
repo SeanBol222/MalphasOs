@@ -3646,3 +3646,34 @@ opcional, siguen en una rama sin mergear. Corregidas por el camino frases de [[d
 que daban por pendiente el cálculo contra el nominal. Deuda recontada con su receta: 106 filas, 57 tachadas, 49
 abiertas (cierra la del error contra el nominal; no abre ninguna). `verificar-esquema.py` no se ejecutó: exige la
 base en marcha y esta pasada no toca Docker, y `V71` no añade ni quita columnas. Notas del wiki: 58, sin cambio.
+
+## [2026-12-11] ingest | Como mucho dos correos del cliente en los documentos (V72)
+
+Decidido por el usuario: los reportes, los informes y las hojas de vida llevan los dos primeros correos vigentes del
+cliente, sin que nadie los elija; el cliente puede tener más, y el informe ya cerrado también se recorta al
+mostrarse —su `t_documento` no se reescribe—. `correo_cliente.i_orden` (`NOT NULL`, `CHK_correo_cliente_orden`, único
+completo `UQ_correo_cliente_orden`, no parcial: la posición de un retirado no se reutiliza), relleno con el orden que
+el cliente ya veía impreso y, de respaldo, `xmin` y `ctid`. El tope vive en `DocumentEmails.MAXIMO`. La ficha del
+cliente oculta lo retirado y marca los dos que salen. Mergeado por `e3ea4bbf` (17 commits); aplicada en desarrollo:
+72 migraciones, 99 correos de 73 clientes numerados sin huecos, tres clientes con 4, 7 y 10 correos, 1496 informes que
+congelaron más de dos y 543 que congelaron la lista vacía. Recontado con `psql` de solo lectura sobre `V72`: 41
+tablas, 57 foráneas (ninguna compuesta), **71** `CHECK` (70 hasta `V71`), 13 índices únicos parciales y 1 exclusión.
+`verificar-esquema.py` en 0 con el diagrama de `correo_cliente` ya dibujado (217 columnas, 41 tablas). Tocadas
+[[esquema-bd-malphasos]], [[decisiones-tecnicas-malphasos]], [[dominio-reporte-servicio]], [[dominio-cliente]],
+[[hoja-de-vida]], [[hoja-de-vida-formato-impreso]] y [[hoja-de-ruta-producto]].
+
+## [2026-12-11] ingest | Lo que la calibración imprime, como texto (sin migración)
+
+La media y el error se redondean a la posición de la última cifra de la `U` —también a la izquierda de la coma— y con
+la mitad alejándose del cero, «como Excel»; la `s` siempre con dos cifras significativas; todo viaja como cadena
+(`CalibrationResponse.Printed`, `toPlainString()`, «-» ASCII en negativos), y la pantalla y el PDF futuro componen
+«+», «−» y «±» sin calcular nada. `resolucion` vuelve a ser obligatoria en el `PATCH` de un parámetro y los puntos
+pasan a opcionales (vacíos borran las lecturas); un punto o una lectura nulos son 400. Decidido también, sin construir
+en `main`: «firmar» y «cerrar» separados con un aviso (pantalla en `feat/calibration-capture-screen`, sin mergear).
+Corregida la decisión D6 del lote 2, que decía «los decimales de la `U`». Abierta en [[deuda-tecnica-y-riesgos]] la
+fila de las pesas apiladas. Mergeado por `5cb00645` (11 commits). **Deuda recontada con su receta: 107 filas, 57
+tachadas, 50 abiertas** (106, 57 y 49 antes de añadir la fila). **Pruebas: 2656 `<testcase` en 220 archivos XML,
+cero fallos, medidas por el orquestador sobre el merge de las dos ramas antes de confirmar `5cb00645`**; esta pasada
+no las recontó, ni las 1253 del frontend, medidas sobre la punta de la rama de los correos. Tocadas
+[[decisiones-tecnicas-malphasos]], [[dominio-reporte-servicio]], [[hoja-de-ruta-producto]] y
+[[deuda-tecnica-y-riesgos]]. Notas del wiki: 58, sin cambio.

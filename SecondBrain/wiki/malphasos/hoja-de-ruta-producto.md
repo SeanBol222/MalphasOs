@@ -747,7 +747,8 @@ porqué de cada regla, en [[decisiones-tecnicas-malphasos]].
 | 1 | **La plantilla y la incertidumbre de los patrones** (`V70`): agregados `CalibrationTemplate` y `CalibrationParameterStandards`, la U dentro de `ReferenceStandard`, persistencia y API | **Hecho el 2026-12-10**, mergeado (27 commits) |
 | 2 | Las lecturas en el JSON del contenido del reporte y el cálculo de la incertidumbre con la GUM (`t_contenido` v2, `t_documento` v3, `GumCalculator`, `CalibrationEligibility`, cinco operaciones REST; **sin migración**) | **Hecho el 2026-12-10**, mergeado por `2869ee15` (33 commits). *(Decía «Pendiente» hasta ese día.)* |
 | 2b | **Puntos libres** (`V71`): un punto puede no tener valor nominal y el error se calcula contra la lectura del patrón anotada en el reporte, para las calibraciones por comparación | **Hecho el 2026-12-11**, mergeado por `ca08e121` (13 commits). Sin tabla ni columna nuevas |
-| 3 | Las pantallas: el editor de la plantilla en el catálogo y la captura de lecturas | Pendiente; hay maquetas. **El editor del catálogo, con el nominal ya opcional, está en la rama `feat/calibration-catalog-screens`, sin mergear** |
+| 2c | **Lo impreso como texto** (sin migración): `CalibrationResponse.Printed` con cadenas, la media y el error a la posición de la última cifra de la `U`, redondeo como Excel; la resolución obligatoria y los puntos opcionales en el `PATCH` del parámetro | **Hecho el 2026-12-11**, mergeado por `5cb00645` (11 commits). Ninguna pantalla lo consume todavía |
+| 3 | Las pantallas: el editor de la plantilla en el catálogo y la captura de lecturas | Pendiente; hay maquetas. **El editor del catálogo, con el nominal ya opcional, está en la rama `feat/calibration-catalog-screens`, y la captura de lecturas en `feat/calibration-capture-screen`: las dos sin mergear** (comprobado con `git branch --no-merged` el 2026-12-11) |
 | 4 | El PDF del informe de calibración | Pendiente |
 | 5 | Sembrar la plantilla de cada tipo | Pendiente |
 
@@ -757,14 +758,28 @@ porqué de cada regla, en [[decisiones-tecnicas-malphasos]].
    contra la lectura del patrón en un punto libre, contra la carga en una posición y contra el nominal en el
    resto. (Decía «hoy el error es `lectura − valor nominal`, falso en una calibración por comparación»: cierto
    hasta ese día.)
-2. **La pantalla de captura de lecturas** (lote 3), con maqueta aprobada antes —tiene que dejar anotar la lectura
+2. **La pantalla de captura de lecturas** (lote 3; su rama existe, sin mergear), con maqueta aprobada antes —tiene que dejar anotar la lectura
    del patrón de cada punto libre y mostrar la `referencia` que el servidor devuelve— y **la pantalla de los
    patrones de la orden**, que use el campo `admitidos` de la respuesta de patrones de la orden, que ya incluye los de calibración (lote 2). El editor de la
    plantilla ya existe en `feat/calibration-catalog-screens`, sin mergear.
 3. **El PDF del informe de calibración** (lote 4).
 
+**Decidido el 2026-12-11, para esa pantalla**: «firmar» y «cerrar» siguen **separados**, con un aviso cuando quien
+recibe no ha firmado; la pantalla pinta los números impresos que el servidor manda como texto, sin calcular ni
+redondear. Y queda por decidir, **registrado como deuda**, cómo se declaran las pesas apiladas de una balanza
+([[deuda-tecnica-y-riesgos]]).
+
 **No hay tag ni despliegue a producción hasta que exista el PDF** (decidido por el usuario el 2026-12-10): una
-calibración cerrada antes guardaría un PDF sin sus datos. El lote 2 y `V71` están en `main` pero **no son publicables**.
+calibración cerrada antes guardaría un PDF sin sus datos. El lote 2, `V71` y los valores impresos están en `main` pero **no son publicables**; y como `main` es uno solo, lo que
+entre antes del PDF —`V72`, la de los correos de los documentos, incluida— espera con ellos.
+
+## Los dos correos de los documentos: queda decidir tres clientes (2026-12-11, `V72`)
+
+`V72` está construida y en `main` (`e3ea4bbf`): los documentos llevan como mucho dos correos del cliente, los dos
+primeros vigentes por posición de registro. **Falta una decisión del usuario y no es de código**: de los **tres
+clientes que tienen más de dos** —con 4, 7 y 10 correos en desarrollo, contados el 2026-12-11— hay que decir cuáles
+dos van primero, y se arregla **en el archivo de carga** que está en `raw/`, no en el código, porque los correos
+entran en el orden del archivo. Ver [[decisiones-tecnicas-malphasos]].
 
 ## El orden propuesto
 

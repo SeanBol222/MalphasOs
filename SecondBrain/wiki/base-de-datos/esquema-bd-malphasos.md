@@ -78,17 +78,17 @@ Devuelve 0 si todo cuadra y 1 nombrando lo que sobra. **Se vio fallar** cambiand
 `encargado` no la habría cazado. Caza la clase de error que de hecho se cometió —nombres de columna— y
 lo demás sigue dependiendo de leer el diagrama contra `\d tabla`.
 
-## Las cifras, medidas el 2026-10-27 y recontadas el 2026-12-10 sobre `V70` —`V71`, el 2026-12-11, no mueve ninguna salvo la de migraciones—
+## Las cifras, medidas el 2026-10-27 y recontadas el 2026-12-11 sobre `V72` —`V71` solo movió la de migraciones; `V72` mueve esa y la de restricciones `CHECK`—
 
 | | |
 |---|---|
-| Migraciones aplicadas | **71** (`V1`…`V71`): `V71` deja que un punto de calibración no tenga valor nominal, el 2026-12-11 —71 archivos en `db/migration` y Flyway en 71 en la base de desarrollo, según el informe de su aplicación; decía **70** hasta entonces—; antes **70** (`V1`…`V70`): `V70` la plantilla de calibración de cada tipo y la incertidumbre de cada patrón, el 2026-12-10 —medido en `flyway_schema_history` de la base de desarrollo—; esta fila decía **65** y se quedó ahí: `V66` a `V69` no la tocaron—; antes **65** (`V1`…`V65`): `V65` quita el valor unitario de mantenimiento del tipo de equipo, el 2026-12-03 —decía **64** unas horas—; `V64` hace del código interno de un equipo el comienzo de su identificador, el 2026-12-03 —decía **63** unas horas—; `V63` pone en la orden su supervisor del cliente, el 2026-12-03 —decía **62** hasta entonces—; `V62` quita la unicidad del registro INVIMA del modelo, el 2026-11-28 —decía **61** hasta entonces—; `V61` lo que otras empresas le hicieron a un equipo, el 2026-11-23 —decía **60** hasta entonces—; `V60` los patrones de cada verificación y de cada orden, el 2026-11-19; `V59` muda lo que el reporte dice a un documento JSON, el 2026-11-19 —decía **58** hasta entonces—; `V58` la foto de cada equipo del cliente, el 2026-11-08 —decía **57** hasta entonces—; la refactorización a 3FN acabó en `V52`, `V53` puso al supervisor del cliente, `V54` la aprobación de la orden, `V55` a quien recibe como persona registrada, `V56` en cascada las foráneas hacia `persona` y `V57` el voltaje decimal del modelo, que rehace su `CHECK` sin cambiar la cuenta. Decía **56** hasta el 2026-11-07 |
-| Tablas de dominio | **41** — `V70` añade seis, el 2026-12-10, contadas con `information_schema` sobre la base de desarrollo: `plantilla_calibracion`, `parametro_calibracion`, `prueba_calibracion`, `punto_calibracion`, `patron_parametro_calibracion` e `incertidumbre_patron`; **35** hasta `V69` — `V61` añade `intervencion_externa`, el 2026-11-23; **34** con `V60`, que añade `patron_verificacion` y `patron_orden_trabajo`; **32** con `V59`; eran **36** hasta `V58`: `V59` quitó las cuatro hijas del reporte; **35** hasta `V57`, **34** hasta `V54`, **36** hasta `V53`, **37** hasta `V52` y **38** hasta `V50` |
-| Llaves foráneas | **57** —`V70` añade nueve, todas simples, medidas con `pg_constraint` el 2026-12-10—; antes **48** —`V63` añade la del supervisor de la orden, el 2026-12-03—; **47** con `V61`, que añade la de `intervencion_externa` al equipo; **46** con `V60`, que añade cinco, todas simples; **41** con `V59`; **50** hasta `V58`, que añadió las dos de la foto; `V59` se llevó nueve con las tablas hijas del reporte—, **ninguna compuesta** desde `V59` —la última, la de la lectura con su punto, salió con `dato_verificacion`—, y **9 con `ON UPDATE CASCADE`** —las que apuntan a `persona`, desde `V56`; ninguna antes; **8** hasta `V63`— — eran **47** hasta `V55`, **43** hasta `V54`, **47** hasta `V53`, **50** hasta `V52`, y **52** y **2** compuestas hasta `V50` |
-| Restricciones `CHECK` propias | **70**, sin cambio con `V71` —la migración quita `CHK_punto_calibracion_valor_o_posicion` y pone `CHK_punto_calibracion_posicion_sin_valor`, una por una; `punto_calibracion` sigue con tres, medidas por el agente que aplicó la migración, y esta pasada no recontó el total—: **70** medidas con `pg_constraint` (`contype = 'c'`) el 2026-12-10 sobre `V70`, que añade ocho —tres en `punto_calibracion`, dos en `parametro_calibracion` y una en cada una de `plantilla_calibracion`, `prueba_calibracion` e `incertidumbre_patron`—; **la cifra de abajo no se movió entre `V61` y `V69`** aunque esas migraciones tocaron `CHECK`, así que no se desglosa: lo medido es el total de hoy. Antes: **61** — `V61` añade cuatro: tipo, resultado y los dos textos no vacíos; **57** con `V60`, y eran **70** hasta `V58`: `V59` quitó las de las tablas hijas y las de los textos del reporte, rehízo dos que mezclaban columna y documento y añadió la de la forma del documento; **69** hasta `V53`, **73** hasta `V52`, **77** hasta `V51` y **76** hasta `V49` |
+| Migraciones aplicadas | **72** (`V1`…`V72`): `V72` da posición a cada correo de un cliente, el 2026-12-11 —72 archivos en `db/migration` y 72 filas con éxito en `flyway_schema_history` de la base de desarrollo, contadas hoy tras aplicarla, última `72`; decía **71** hasta entonces—; antes **71** (`V1`…`V71`): `V71` deja que un punto de calibración no tenga valor nominal, el 2026-12-11 —71 archivos en `db/migration` y Flyway en 71 en la base de desarrollo, según el informe de su aplicación; decía **70** hasta entonces—; antes **70** (`V1`…`V70`): `V70` la plantilla de calibración de cada tipo y la incertidumbre de cada patrón, el 2026-12-10 —medido en `flyway_schema_history` de la base de desarrollo—; esta fila decía **65** y se quedó ahí: `V66` a `V69` no la tocaron—; antes **65** (`V1`…`V65`): `V65` quita el valor unitario de mantenimiento del tipo de equipo, el 2026-12-03 —decía **64** unas horas—; `V64` hace del código interno de un equipo el comienzo de su identificador, el 2026-12-03 —decía **63** unas horas—; `V63` pone en la orden su supervisor del cliente, el 2026-12-03 —decía **62** hasta entonces—; `V62` quita la unicidad del registro INVIMA del modelo, el 2026-11-28 —decía **61** hasta entonces—; `V61` lo que otras empresas le hicieron a un equipo, el 2026-11-23 —decía **60** hasta entonces—; `V60` los patrones de cada verificación y de cada orden, el 2026-11-19; `V59` muda lo que el reporte dice a un documento JSON, el 2026-11-19 —decía **58** hasta entonces—; `V58` la foto de cada equipo del cliente, el 2026-11-08 —decía **57** hasta entonces—; la refactorización a 3FN acabó en `V52`, `V53` puso al supervisor del cliente, `V54` la aprobación de la orden, `V55` a quien recibe como persona registrada, `V56` en cascada las foráneas hacia `persona` y `V57` el voltaje decimal del modelo, que rehace su `CHECK` sin cambiar la cuenta. Decía **56** hasta el 2026-11-07 |
+| Tablas de dominio | **41**, sin cambio con `V72` —recontadas el 2026-12-11 con `information_schema` sobre la base de desarrollo, sin `flyway_schema_history`; contadas en los archivos, 51 `CREATE TABLE` menos 10 `DROP TABLE` dan las mismas— — `V70` añade seis, el 2026-12-10, contadas con `information_schema` sobre la base de desarrollo: `plantilla_calibracion`, `parametro_calibracion`, `prueba_calibracion`, `punto_calibracion`, `patron_parametro_calibracion` e `incertidumbre_patron`; **35** hasta `V69` — `V61` añade `intervencion_externa`, el 2026-11-23; **34** con `V60`, que añade `patron_verificacion` y `patron_orden_trabajo`; **32** con `V59`; eran **36** hasta `V58`: `V59` quitó las cuatro hijas del reporte; **35** hasta `V57`, **34** hasta `V54`, **36** hasta `V53`, **37** hasta `V52` y **38** hasta `V50` |
+| Llaves foráneas | **57** (recontadas con `pg_constraint` el 2026-12-11 sobre `V72`, que no añade ninguna; ninguna es compuesta) —`V70` añade nueve, todas simples, medidas con `pg_constraint` el 2026-12-10—; antes **48** —`V63` añade la del supervisor de la orden, el 2026-12-03—; **47** con `V61`, que añade la de `intervencion_externa` al equipo; **46** con `V60`, que añade cinco, todas simples; **41** con `V59`; **50** hasta `V58`, que añadió las dos de la foto; `V59` se llevó nueve con las tablas hijas del reporte—, **ninguna compuesta** desde `V59` —la última, la de la lectura con su punto, salió con `dato_verificacion`—, y **9 con `ON UPDATE CASCADE`** —las que apuntan a `persona`, desde `V56`; ninguna antes; **8** hasta `V63`— — eran **47** hasta `V55`, **43** hasta `V54`, **47** hasta `V53`, **50** hasta `V52`, y **52** y **2** compuestas hasta `V50` |
+| Restricciones `CHECK` propias | **71** medidas con `pg_constraint` (`contype = 'c'`) el 2026-12-11 sobre `V72`, que añade una: `CHK_correo_cliente_orden` (`i_orden >= 1`) —eran **70** el 2026-12-10, y la cifra no se movió con `V71` ni la recontó la pasada de ese día—; antes: **70**, sin cambio con `V71` —la migración quita `CHK_punto_calibracion_valor_o_posicion` y pone `CHK_punto_calibracion_posicion_sin_valor`, una por una; `punto_calibracion` sigue con tres, medidas por el agente que aplicó la migración, y esta pasada no recontó el total—: **70** medidas con `pg_constraint` (`contype = 'c'`) el 2026-12-10 sobre `V70`, que añade ocho —tres en `punto_calibracion`, dos en `parametro_calibracion` y una en cada una de `plantilla_calibracion`, `prueba_calibracion` e `incertidumbre_patron`—; **la cifra de abajo no se movió entre `V61` y `V69`** aunque esas migraciones tocaron `CHECK`, así que no se desglosa: lo medido es el total de hoy. Antes: **61** — `V61` añade cuatro: tipo, resultado y los dos textos no vacíos; **57** con `V60`, y eran **70** hasta `V58`: `V59` quitó las de las tablas hijas y las de los textos del reporte, rehízo dos que mezclaban columna y documento y añadió la de la forma del documento; **69** hasta `V53`, **73** hasta `V52`, **77** hasta `V51` y **76** hasta `V49` |
 | Restricciones de exclusión | **1** — el correo de la cuenta, de `V40` |
 | Triggers propios | **2** — los primeros del esquema, desde `V19` y `V20` |
-| Índices únicos **parciales** | **13** medidos el 2026-12-10 con `pg_indexes` —`V70` añade cinco: nombre y orden del parámetro, forma de la prueba, orden y posición del punto—; **8** hasta `V69` — eran **11** hasta `V58`: `V59` se llevó los de lecturas, patrones y pasos del reporte; **10** hasta `V54`, **9** hasta `V51` y **10** hasta `V48` |
+| Índices únicos **parciales** | **13**, recontados el 2026-12-11 con `pg_indexes` sobre `V72`, que no añade ninguno: `UQ_correo_cliente_orden` es único **completo**, no parcial (ver `client`); **13** medidos el 2026-12-10 con `pg_indexes` —`V70` añade cinco: nombre y orden del parámetro, forma de la prueba, orden y posición del punto—; **8** hasta `V69` — eran **11** hasta `V58`: `V59` se llevó los de lecturas, patrones y pasos del reporte; **10** hasta `V54`, **9** hasta `V51` y **10** hasta `V48` |
 | Foráneas sin ningún índice que las encabece | **0** desde `V52`, que quitó la última con su tabla, `intervencion` — eran **13** antes de `V42`, **3** después, y `V47` y `V48` quitaron una cada una |
 | Tablas con borrado lógico | **31 de 41** el 2026-12-10 —de las seis de `V70`, `plantilla_calibracion`, `patron_parametro_calibracion` e `incertidumbre_patron` no lo llevan—; **27 de 34** con `V60` — las dos de `V60` no lo llevan, como `foto_equipo_cliente`; las cuatro que `V59` quitó lo llevaban; ya no es universal: `empresa`, `telefono_empresa`, `firma_persona`, `imagen_documento` y, desde `V58`, `foto_equipo_cliente` no lo llevan |
 
@@ -487,6 +487,13 @@ erDiagram
         varchar n_cargo "V53, de la supervision y no de la persona"
         boolean b_estado_activo
     }
+    correo_cliente {
+        uuid k_id_correo_cliente PK
+        varchar n_correo_cliente
+        uuid k_id_cliente FK
+        boolean b_estado_activo
+        integer i_orden "V72, posicion entre los del cliente, no se reutiliza"
+    }
     sede {
         uuid k_id_sede PK
         uuid k_id_cliente FK
@@ -510,6 +517,59 @@ cargo va aquí y no en `persona` porque depende de los dos lados. Ver [[decision
 
 **Lo que el esquema no comprueba, y vive en el servicio**: que la persona nombrada sea de tipo
 `SUPERVISOR`. Una persona puede supervisar a varios clientes, y el esquema lo permite desde siempre.
+
+(El diagrama de arriba dibujaba la relación con `correo_cliente` y no la tabla, ni la de `telefono_cliente`; el
+2026-12-11 se dibuja `correo_cliente` con sus cinco columnas, porque `V72` le añadió una y es la que el guion de
+más abajo puede comprobar. `telefono_cliente` sigue sin dibujarse.)
+
+### `V72` (2026-12-11): cada correo del cliente lleva su posición
+
+**Qué se decidió, por quién.** El usuario decidió el 2026-12-11 que en los reportes de servicio, los informes y
+las hojas de vida salgan **como mucho dos correos del cliente**: los dos primeros registrados que sigan
+vigentes, **sin que nadie los elija**; un cliente puede seguir teniendo más. Para saber cuál es «el primero» hacía
+falta un orden, y `correo_cliente` no lo tenía —ni fecha ni posición—. La migración añade `i_orden integer NOT
+NULL`, `CHK_correo_cliente_orden` (`i_orden >= 1`) y el índice único `UQ_correo_cliente_orden (k_id_cliente,
+i_orden)`. **No hay tabla nueva, y el tope de dos no va en el esquema**: es de lo que se imprime y no de lo que se
+guarda, y vive en un solo sitio, `DocumentEmails.MAXIMO`, en el dominio de `client`.
+
+- **Una posición y no una fecha.** De las filas que ya estaban no se sabe cuándo se registraron, y rellenar una
+  fecha sería escribir un dato que nadie conoce; además, los correos de una carga entran en la misma transacción
+  y tendrían la misma.
+- **Único completo, no parcial** —al revés que los de la plantilla de calibración (`V70`)—: la posición de un
+  correo retirado **no se reutiliza**. Si se reutilizara, volver a registrar un correo podría colarlo delante de
+  otro más antiguo. Por eso no es uno de los 13 parciales. Solo hay altas —nadie intercambia dos posiciones—, de
+  modo que el orden en que Hibernate vacía `INSERT` y `UPDATE` no choca con él.
+- **La pone el agregado, no la base**: `Client.addEmail` toma la mayor posición del cliente **contando los
+  retirados** y le suma uno; `EmailClientEntity.orden` es `updatable = false`, porque una posición se pone al
+  añadir el correo y no cambia ni al retirarlo. Dos altas a la vez sobre el mismo cliente calculan la misma y la
+  segunda choca con el índice: un conflicto, como cualquier otra escritura concurrente. El agregado ordena su
+  lista por posición al construirse; la entidad no lleva `@OrderBy`, para que el orden no dependa de la
+  persistencia.
+- **El relleno** —un `NOT NULL` nuevo se aplica a las filas que ya están— da a cada correo la posición que su
+  cliente **ya veía impresa**: la que tiene en el informe cerrado más reciente de ese cliente que congeló **al
+  menos un correo** (`t_documento #> '{cliente,correos}'`; uno que congeló la lista vacía no dice ningún orden y
+  cede al anterior). Lo que ese informe no trae —un correo añadido después, o un cliente sin informes— va detrás,
+  por `xmin` y, para desempatar, `ctid`. **`xmin` es el respaldo y se dice como tal**: la transacción que escribió
+  la versión vigente de la fila, que para un correo que nunca se retiró es la que lo insertó; para uno retirado es
+  la que lo retiró, así que un retirado puede quedar detrás de otros más nuevos —no se imprime, y su número solo
+  sirve para no reutilizarse—, y no es monótono si el contador de transacciones dio la vuelta. `ctid` no vale por
+  sí solo: una fila nueva puede ocupar el hueco que dejó otra. Los retirados también reciben posición.
+- **Dos trampas de SQL, las dos de la lista de siempre.** La guarda del informe es un `CASE` con `jsonb_typeof`
+  y no un `AND`: `jsonb_array_length` falla con un `null` de JSON y SQL no promete en qué orden evalúa las dos
+  condiciones de un `AND`; y el `CHECK` se añade **después** del relleno, con la columna ya `NOT NULL`, para que
+  no pueda pasar con `NULL`.
+- **Los documentos congelados no se reescriben.** `reporte_servicio.t_documento` sigue diciendo todos los correos
+  que el cliente tenía ese día; el recorte se hace al mostrarlos, y por eso tiene vuelta atrás. Ver
+  [[dominio-reporte-servicio]].
+
+**Medido en la base de desarrollo el 2026-12-11, tras aplicarla** (Flyway `v72` en 0,378 s, según quien la aplicó; el
+recuento de correos, clientes e informes lo hizo esta pasada con `psql`, de solo lectura): **99** correos de **73**
+clientes, todos vigentes, numerados de 1 a *n* sin huecos y **ninguno** sin posición; 62 clientes con uno, 8 con
+dos y **tres con 4, 7 y 10**. De los **7527** informes con documento congelado (de 7552 reportes), **1496**
+congelaron más de dos correos —con un máximo de 10— y **543** congelaron la lista vacía. **El `md5` de los 7527 documentos
+es idéntico antes y después**: lo midió quien aplicó la migración y esta pasada no lo repitió. El comentario de la
+propia migración dice que, con `xmin` delante de `ctid`, el relleno **no se había vuelto a medir**; se midió después, por el orquestador, comparando en
+solo lectura el relleno viejo con el final: **0 de los 99 correos cambian de sitio**.
 
 > **Lo que había antes, para leer el historial.** Entre `V41` y `V53` un encargado respondía por varias
 > sedes y áreas, con una tabla puente por cada una, y `V41` fue la primera migración con una prueba que
@@ -1039,6 +1099,10 @@ Lo que cambió es **lo que dos columnas `jsonb` de `reporte_servicio` pueden con
   opcional: la lectura del patrón en un punto libre. Un punto lleva `lecturaPatron`, `lecturas` o las dos —al
   menos una—; el documento sigue en la versión 2 porque una fila vieja, sin la clave, se lee igual. `t_documento`
   sigue en la 3 y el valor de un punto congelado puede ser nulo.
+- **Desde el 2026-12-11 (sin migración, sin cambiar la versión) un parámetro puede quedarse solo con su
+  resolución**: con la lista de puntos vacía, que es como se anota antes de medir y como se vacía una tabla
+  tomada mal. Antes el servicio y el agregado rechazaban un parámetro sin lecturas; la resolución, en cambio, es
+  obligatoria siempre. Los patrones del parámetro se quedan. Ver [[decisiones-tecnicas-malphasos]].
 - **El patrón de un parámetro copia su ficha, su incertidumbre `U`, su factor `k` y la unidad de la `U`**
   (`idUnidad`) el día que se elige. **Es una excepción a «una sola fuente para cada momento»** de más arriba:
   la regla de `V51` —mientras es borrador, el catálogo; al cerrar, el documento— sigue para todo lo demás, pero
@@ -1086,6 +1150,8 @@ eran diez desde el 2026-10-17, como ya decía la tabla de cifras. Vuelven a ser 
 `UQ_verificacion_magnitud_activa_por_tipo` con la magnitud de la verificación: esa regla vive ahora solo
 en el agregado. Y diez otra vez con `V51`.) **`UQ_reporte_servicio_numero`, de `V28`,
 no está en la lista y no es un olvido**: es único y no parcial, porque un número impreso no se recicla.
+**`UQ_correo_cliente_orden`, de `V72`, tampoco está en la lista y tampoco es un olvido**, por la razón contraria
+a la de los parciales: es único **completo**, porque la posición de un correo retirado no se reutiliza.
 Los ocho llevan `WHERE b_estado_activo`, y la razón es la misma
 en todos: **aquí nada se borra**. Una restricción normal impediría volver a dar de alta algo que se
 retiró, de modo que reconfigurar hacia atrás sería imposible.
