@@ -208,4 +208,35 @@ class DataLoadEndToEndTest {
 
         assertThat(ordenes.findByClient(cliente)).hasSize(antes);
     }
+
+    @Test
+    @DisplayName("un cliente cargado con cuatro correos: los informes de su historial congelan los dos primeros del archivo (V72)")
+    void elHistorialCongelaDosCorreos() throws Exception {
+        String contacto = "\"contacto@clinica-ejemplo.com\"";
+        String cliente = EjemplosDeCarga.texto(EjemplosDeCarga.CLIENTE);
+        assertThat(cliente.split(java.util.regex.Pattern.quote(contacto), -1)).hasSize(2);
+        String conCuatro = cliente.replace(contacto, "\"zeta@clinica-ejemplo.com\", " + contacto
+                + ", \"compras@clinica-ejemplo.com\", \"gerencia@clinica-ejemplo.com\"");
+        UbicacionDelEjemplo.crear(jdbcTemplate);
+        mockMvc.perform(conLos(EjemplosDeCarga.CATALOGO)).andExpect(status().isOk());
+        UUID ingeniero = personas.findAll().stream().filter(p -> p.getCedula().equals("1000000001")).findFirst()
+                .orElseThrow().getIdentificador();
+        firmas.save(ingeniero, new PersonSignature(FIRMA, LocalDateTime.of(2026, 11, 7, 9, 0)));
+
+        mockMvc.perform(multipart(APLICAR).file(archivo(EjemplosDeCarga.CATALOGO))
+                        .file(new MockMultipartFile("archivos", EjemplosDeCarga.CLIENTE, "application/json",
+                                conCuatro.getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+                        .file(archivo(EjemplosDeCarga.HISTORIAL)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valida").value(true));
+
+        List<String> congelados = jdbcTemplate.queryForList(
+                "SELECT (t_documento -> 'cliente' -> 'correos')::text FROM reporte_servicio"
+                        + " WHERE k_id_equipo_cliente = ? AND t_estado_reporte = 'FINALIZADO'",
+                String.class, elTensiometro());
+        assertThat(congelados).hasSize(2)
+                .containsOnly("[\"zeta@clinica-ejemplo.com\", \"contacto@clinica-ejemplo.com\"]");
+        assertThat(hojasDeVida.findByEquipment(elTensiometro(), ReadScope.unrestricted()).identificacion()
+                .correosCliente()).containsExactly("zeta@clinica-ejemplo.com", "contacto@clinica-ejemplo.com");
+    }
 }
