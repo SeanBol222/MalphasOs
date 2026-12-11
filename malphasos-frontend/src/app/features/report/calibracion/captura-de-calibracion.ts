@@ -170,17 +170,17 @@ export class CapturaDeCalibracion {
 
   /**
    * Si hay alguna condición escrita que el servidor todavía no tiene. Una señal, y no
-   * {@code condiciones.dirty}, que no lo es: como en el bloque de un parámetro, tras un rechazo —un 4xx— sin nada
-   * escrito mientras tanto las condiciones vuelven a rehacerse con lo que llega del servidor; sin red o con un
-   * 5xx, no.
+   * {@code condiciones.dirty}, que no lo es: como en el bloque de un parámetro, tras un rechazo —un 400, 404,
+   * 409 o 422— sin nada escrito mientras tanto las condiciones vuelven a rehacerse con lo que llega del
+   * servidor; sin red, con un 5xx o con un 401 o un 429, no.
    */
   private readonly pendientes = signal(false);
   protected readonly mensajeDeError = computed(() => traducirError(this.registro.error()));
   protected readonly detalles = computed(() => detallesDe(this.registro.error()));
 
   /**
-   * Si el último guardado de las condiciones falló sin que el servidor decidiera nada —sin red o con un 5xx—,
-   * hasta que uno salga bien o el servidor lo rechace. Aparte del error de la mutación, que se vacía al mandar
+   * Si el último guardado de las condiciones falló sin que el servidor decidiera nada —sin red, un 5xx, un 401,
+   * un 429—, hasta que uno salga bien o el servidor lo rechace. Aparte del error de la mutación, que se vacía al mandar
    * otra vez: el aviso sigue a la vista, con su botón desactivado, mientras el reintento va.
    */
   private readonly falloSinDecidir = signal(false);
@@ -260,7 +260,7 @@ export class CapturaDeCalibracion {
           }
         },
         // Como en el bloque de un parámetro: se rehacen con lo guardado solo tras un rechazo del servidor y sin
-        // nada escrito mientras tanto. Sin red o con un 5xx lo escrito se queda para volver a mandarlo.
+        // nada escrito mientras tanto. Sin red, con un 5xx o un 429 lo escrito se queda para volver a mandarlo.
         onError: (fallo) => {
           this.falloSinDecidir.set(!rechazadoPorElServidor(fallo));
           if (rechazadoPorElServidor(fallo) && nadaMasEscrito()) {

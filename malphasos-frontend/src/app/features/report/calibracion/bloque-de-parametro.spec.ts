@@ -987,6 +987,12 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
         'un 500',
         (peticion) => peticion.flush(null, { status: 500, statusText: 'Internal Server Error' }),
       ],
+      // Un 401 —la sesión caducó— o un 429 —demasiadas peticiones— no juzgan lo mandado.
+      ['un 401', (peticion) => peticion.flush(null, { status: 401, statusText: 'Unauthorized' })],
+      [
+        'un 429',
+        (peticion) => peticion.flush(null, { status: 429, statusText: 'Too Many Requests' }),
+      ],
     ];
 
     for (const [nombre, fallar] of fallos) {
@@ -1026,6 +1032,12 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       [
         'un 500',
         (peticion) => peticion.flush(null, { status: 500, statusText: 'Internal Server Error' }),
+      ],
+      // Un 401 —la sesión caducó— o un 429 —demasiadas peticiones— no juzgan lo mandado.
+      ['un 401', (peticion) => peticion.flush(null, { status: 401, statusText: 'Unauthorized' })],
+      [
+        'un 429',
+        (peticion) => peticion.flush(null, { status: 429, statusText: 'Too Many Requests' }),
       ],
     ];
 

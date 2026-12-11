@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 import { proveerApiSimulado } from '../../../../testing/entorno';
@@ -13,7 +14,7 @@ import {
 } from '../../../../testing/calibracion';
 import { ID_REPORTE, urlCerrarReporte } from '../../../../testing/reportes';
 import { ReporteApi } from '../reporte-api';
-import { CalibracionApi } from './calibracion-api';
+import { CalibracionApi, rechazadoPorElServidor } from './calibracion-api';
 
 describe('Puerta al API de la calibración de un reporte', () => {
   let http: HttpTestingController;
@@ -229,6 +230,29 @@ describe('Puerta al API de la calibración de un reporte', () => {
 
     expect(cache.getQueryData(CalibracionApi.clave(ID_REPORTE))).toBe(antes);
     expect(caducado(ReporteApi.claveDetalle(ID_REPORTE))).toBe(false);
+  });
+
+  describe('qué fallo es una decisión del servidor sobre lo mandado', () => {
+    const fallo = (status: number) => new HttpErrorResponse({ status });
+
+    it('datos inválidos, algo que no existe o una regla que no se cumple: 400, 404, 409 y 422', () => {
+      for (const status of [400, 404, 409, 422]) {
+        expect(rechazadoPorElServidor(fallo(status)), String(status)).toBe(true);
+      }
+    });
+
+    it('la sesión, el permiso, la espera o la prisa no juzgan lo escrito: 401, 403, 408 y 429', () => {
+      for (const status of [401, 403, 408, 429]) {
+        expect(rechazadoPorElServidor(fallo(status)), String(status)).toBe(false);
+      }
+    });
+
+    it('sin red, con un 5xx o con algo que no es una respuesta, tampoco', () => {
+      for (const status of [0, 500, 502, 503]) {
+        expect(rechazadoPorElServidor(fallo(status)), String(status)).toBe(false);
+      }
+      expect(rechazadoPorElServidor(new Error('se cayó'))).toBe(false);
+    });
   });
 
   describe('una lectura vieja en vuelo no pisa lo que una escritura acaba de dejar', () => {

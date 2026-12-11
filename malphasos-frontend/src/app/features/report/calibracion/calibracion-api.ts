@@ -11,12 +11,20 @@ import { Calibracion, CondicionesAmbientales, LecturasDeParametro } from '../../
 import { ReporteApi } from '../reporte-api';
 
 /**
- * Si el servidor recibió lo mandado y lo rechazó —un 4xx—: entonces lo que tiene es lo que vale, y la
- * captura puede volver a enseñarlo. Sin red o con un 5xx no decidió nada, y lo escrito se queda en pantalla
- * para mandarlo otra vez: rehacer con lo guardado perdería lecturas que quizá ya no se pueden volver a tomar.
+ * Las respuestas con que el servidor dice que no a lo mandado después de leerlo: datos inválidos, algo que no
+ * existe, una regla que no se cumple. No todo 4xx es eso: un 401 —la sesión caducó—, un 403, un 408 o un 429
+ * —demasiadas peticiones— no juzgan lo escrito, y mandarlo otra vez puede salir bien.
+ */
+const DECISIONES_DEL_SERVIDOR: readonly number[] = [400, 404, 409, 422];
+
+/**
+ * Si el servidor recibió lo mandado y lo rechazó por lo que dice: entonces lo que tiene es lo que vale, y la
+ * captura puede volver a enseñarlo. Sin red, con un 5xx o con un 4xx que no juzga lo mandado —401, 403, 408,
+ * 429— no decidió nada, y lo escrito se queda en pantalla para mandarlo otra vez: rehacer con lo guardado
+ * perdería lecturas que quizá ya no se pueden volver a tomar.
  */
 export function rechazadoPorElServidor(fallo: unknown): boolean {
-  return fallo instanceof HttpErrorResponse && fallo.status >= 400 && fallo.status < 500;
+  return fallo instanceof HttpErrorResponse && DECISIONES_DEL_SERVIDOR.includes(fallo.status);
 }
 
 /** Qué patrón, en qué parámetro de qué reporte. */

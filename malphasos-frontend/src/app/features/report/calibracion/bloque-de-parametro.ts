@@ -562,9 +562,9 @@ export class BloqueDeParametro {
    * <p>Es una señal y no {@code formulario.dirty}, que no lo es: el efecto que rehace el bloque no se enteraba de
    * que el formulario volvía a estar limpio, y un bloque que se quedaba sucio —tras un 400— ya no se rehacía con
    * nada de lo que llegara después. Se apaga cuando el servidor confirma lo mandado sin que se haya escrito nada
-   * más, y también cuando lo rechaza —un 4xx— sin que se haya escrito nada más: entonces el bloque vuelve a
-   * enseñar lo que de verdad está guardado, con el error a la vista. Sin red o con un 5xx no se apaga: el
-   * servidor no decidió nada, y lo escrito se queda para volver a mandarlo.
+   * más, y también cuando lo rechaza —un 400, 404, 409 o 422— sin que se haya escrito nada más: entonces el
+   * bloque vuelve a enseñar lo que de verdad está guardado, con el error a la vista. Sin red, con un 5xx o con un
+   * 401 o un 429 no se apaga: el servidor no decidió nada, y lo escrito se queda para volver a mandarlo.
    */
   private readonly pendiente = signal(false);
 
@@ -622,8 +622,8 @@ export class BloqueDeParametro {
   protected readonly hayError = computed(() => this.registro.isError());
 
   /**
-   * Si el último guardado falló sin que el servidor decidiera nada —sin red o con un 5xx—. Se apaga cuando uno
-   * sale bien o el servidor lo rechaza. Es una señal aparte del error de la mutación, que se vacía al mandar
+   * Si el último guardado falló sin que el servidor decidiera nada —sin red, un 5xx, un 401, un 429—. Se apaga
+   * cuando uno sale bien o el servidor lo rechaza. Es una señal aparte del error de la mutación, que se vacía al mandar
    * otra vez: el aviso tiene que seguir a la vista, con su botón desactivado, mientras el reintento va.
    */
   private readonly falloSinDecidir = signal(false);
@@ -631,7 +631,7 @@ export class BloqueDeParametro {
   /**
    * Si se ofrece «Volver a guardar»: en el campo la red se cae, y salir de una casilla sin cambiarla no manda
    * nada, así que sin el botón la única forma de reintentar era tocar una lectura. Solo tras un fallo que el
-   * servidor no decidió —tras un 4xx mandar lo mismo daría lo mismo— y con algo todavía sin guardar.
+   * servidor no decidió —tras un 400 o un 409 mandar lo mismo daría lo mismo— y con algo todavía sin guardar.
    */
   protected readonly puedeVolverAGuardar = computed(
     () => this.editable() && this.falloSinDecidir() && this.pendiente(),
@@ -732,7 +732,8 @@ export class BloqueDeParametro {
           }
         },
         // Rehacerse con lo guardado, solo si el servidor lo rechazó y nadie escribió nada mientras tanto. Sin
-        // red o con un 5xx lo escrito se queda, sucio, y la siguiente salida de una casilla lo vuelve a mandar.
+        // red, con un 5xx o un 429 lo escrito se queda, sucio, y la siguiente salida de una casilla lo vuelve a
+        // mandar.
         onError: (fallo) => {
           this.falloSinDecidir.set(!rechazadoPorElServidor(fallo));
           if (rechazadoPorElServidor(fallo) && nadaMasEscrito()) {
