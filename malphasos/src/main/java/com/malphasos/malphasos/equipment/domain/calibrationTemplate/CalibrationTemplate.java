@@ -393,9 +393,10 @@ public class CalibrationTemplate extends AggregateRoot {
     }
 
     /**
-     * El identificador de un punto de antes idéntico a este, que sale de los disponibles: uno por punto. Dos puntos
-     * libres con el mismo EMP son idénticos e intercambiables, y se reparten en orden (V71): el orden no es parte de
-     * la identidad, como no lo es en un punto con valor.
+     * El identificador de un punto de antes idéntico a este, que sale de los disponibles: uno por punto. La identidad
+     * es valor, posición, EMP y marca de interpolado, también en un punto libre (V71, decidido por el usuario el
+     * 2026-12-10): su orden es cómo se muestra y se distingue en pantalla (X1, X2…), no quién es. Dos libres con el
+     * mismo EMP son intercambiables, y sus identificadores se reparten en el orden en que llegan.
      */
     private static UUID reutilizar(
             List<CalibrationPoint> disponibles, BigDecimal valor, String posicion, BigDecimal emp, boolean interpolado) {
