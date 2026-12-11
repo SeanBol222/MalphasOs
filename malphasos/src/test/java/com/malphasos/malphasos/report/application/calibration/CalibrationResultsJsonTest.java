@@ -115,8 +115,9 @@ class CalibrationResultsJsonTest {
             ServiceResult resultado) {
         UUID id = UUID.randomUUID();
         // Se congela lo medido como vuelve de la base, que es lo que congela el servicio: cierra el reporte que acaba
-        // de leer. Congelarlo en el orden en que se escribió dejaba lo que falta en otro orden que el de la lectura,
-        // según cómo cayeran los identificadores aleatorios de los patrones: la prueba fallaba una de cada dos veces.
+        // de leer. El mapeador ordena los patrones por identificador al escribir, así que congelarlo en el orden en que
+        // se midió dejaba lo que falta en otro orden que el de la lectura, según cómo cayeran los identificadores
+        // aleatorios de los patrones: la prueba fallaba una de cada dos veces.
         CalibrationRecord medido = mapper.toDomain(mapper.toEntity(cerrado(id, null, registro, resultado), null))
                 .getCalibracion();
         ReportDocument congelado = UnDocumento.congeladoAlCerrar(documento(foto),
@@ -129,7 +130,8 @@ class CalibrationResultsJsonTest {
         }, plantilla -> {
             throw new AssertionError("Un reporte cerrado no sugiere resoluciones");
         }, HOY);
-        // Lo medido como vuelve de la base, con los patrones ordenados por identificador: lo que leería el borrador.
+        // Lo medido como vuelve de la base, con los patrones en el orden en que el mapeador los escribe —por
+        // identificador—: lo que leería el borrador.
         CalibrationEvaluation delCierre = CalibrationEvaluator.evaluate(foto,
                 leido.getCalibracion() == null ? CalibrationRecord.empty() : leido.getCalibracion(), Map.of(), CIERRE,
                 resultado);
