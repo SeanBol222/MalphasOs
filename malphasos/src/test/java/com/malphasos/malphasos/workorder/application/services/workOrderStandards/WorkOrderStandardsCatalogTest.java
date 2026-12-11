@@ -35,8 +35,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * El único patrón vigente de un tipo, el que la orden pone sola (V60). En el mismo paquete que la clase para
- * usar su constructor con reloj: la vigencia es de un día, y el día tiene que ser el de la prueba.
+ * El único patrón vigente de un tipo, el que la orden pone sola (V60). Con un reloj fijo en lugar del de la
+ * aplicación: la vigencia es de un día, y el día tiene que ser el de la prueba.
  */
 class WorkOrderStandardsCatalogTest {
 

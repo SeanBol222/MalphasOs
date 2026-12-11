@@ -17,6 +17,7 @@ import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationT
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.TestDraft;
 import com.malphasos.malphasos.report.application.ports.input.ServiceReportServicePort;
 import com.malphasos.malphasos.report.application.ports.output.ServiceReportPersistencePort;
+import com.malphasos.malphasos.report.application.services.serviceReport.WorkOrderStandardsDistributor;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.UseReferenceStandardCommand;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
 import com.malphasos.malphasos.report.domain.serviceReport.VerificationStandard;
@@ -30,9 +31,11 @@ import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderServic
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderStandardsServicePort;
 import com.malphasos.malphasos.workorder.application.services.workOrder.commands.AddEquipmentToWorkOrderCommand;
 import com.malphasos.malphasos.workorder.application.services.workOrder.commands.RemoveEquipmentFromWorkOrderCommand;
+import com.malphasos.malphasos.workorder.application.services.workOrderStandards.WorkOrderStandardsCatalog;
 import com.malphasos.malphasos.workorder.application.services.workOrderStandards.commands.AssignWorkOrderStandardsCommand;
 import com.malphasos.malphasos.workorder.domain.workOrderStandards.WorkOrderStandards;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +49,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /**
  * Los patrones de la orden de extremo a extremo (V60), contra la base real: la orden los elige por tipo, pone
@@ -489,5 +493,17 @@ class WorkOrderStandardsIntegrationTest {
             // La unidad es del catalogo sembrado y la comparten las demas clases: se devuelve como estaba.
             jdbcTemplate.update("UPDATE unidad_medida SET b_estado_activo = true WHERE k_id_unidad_medida = ?", lpm);
         }
+    }
+
+    @Test
+    @DisplayName("el catalogo de patrones de la orden y el reparto a los reportes deciden la vigencia con el reloj de la"
+            + " aplicacion, el mismo bean que el cierre del reporte")
+    void elRelojEsElDeLaAplicacion(
+            @Autowired Clock relojDeLaAplicacion,
+            @Autowired WorkOrderStandardsCatalog catalogo,
+            @Autowired WorkOrderStandardsDistributor reparto) {
+        // Con su propio reloj una prueba de integracion no podria fijar el dia: el bean si se puede sustituir.
+        assertThat(ReflectionTestUtils.getField(catalogo, "reloj")).isSameAs(relojDeLaAplicacion);
+        assertThat(ReflectionTestUtils.getField(reparto, "reloj")).isSameAs(relojDeLaAplicacion);
     }
 }

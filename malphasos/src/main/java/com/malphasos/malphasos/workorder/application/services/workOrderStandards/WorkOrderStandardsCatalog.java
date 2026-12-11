@@ -15,7 +15,6 @@ import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOff
 import com.malphasos.malphasos.workorder.domain.workOrder.ServiceType;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -24,8 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
@@ -48,6 +46,7 @@ import org.springframework.stereotype.Component;
  * patrones al asignarlos y el de órdenes al añadir el primer equipo de un tipo.
  */
 @Component
+@RequiredArgsConstructor
 public class WorkOrderStandardsCatalog {
 
     private final VerificationStandardsServicePort verificationStandardsServicePort;
@@ -55,38 +54,12 @@ public class WorkOrderStandardsCatalog {
     private final CalibrationTemplateServicePort calibrationTemplateServicePort;
     private final MetrologyCatalogServicePort metrologyCatalogServicePort;
     private final ReferenceStandardServicePort referenceStandardServicePort;
-    private final Clock reloj;
 
     /**
-     * El día es el de la zona de la empresa y no el del servidor, como en el documento de la orden: en
-     * Bogotá, desde las siete de la noche, el de Greenwich ya es mañana.
+     * El de la aplicación: el día es el de la zona de la empresa y no el del servidor, como en el documento de la
+     * orden. En Bogotá, desde las siete de la noche, el de Greenwich ya es mañana.
      */
-    @Autowired
-    public WorkOrderStandardsCatalog(
-            VerificationStandardsServicePort verificationStandardsServicePort,
-            CalibrationParameterStandardsServicePort calibrationParameterStandardsServicePort,
-            CalibrationTemplateServicePort calibrationTemplateServicePort,
-            MetrologyCatalogServicePort metrologyCatalogServicePort,
-            ReferenceStandardServicePort referenceStandardServicePort,
-            @Value("${app.time-zone:America/Bogota}") String zona) {
-        this(verificationStandardsServicePort, calibrationParameterStandardsServicePort, calibrationTemplateServicePort,
-                metrologyCatalogServicePort, referenceStandardServicePort, Clock.system(ZoneId.of(zona)));
-    }
-
-    WorkOrderStandardsCatalog(
-            VerificationStandardsServicePort verificationStandardsServicePort,
-            CalibrationParameterStandardsServicePort calibrationParameterStandardsServicePort,
-            CalibrationTemplateServicePort calibrationTemplateServicePort,
-            MetrologyCatalogServicePort metrologyCatalogServicePort,
-            ReferenceStandardServicePort referenceStandardServicePort,
-            Clock reloj) {
-        this.verificationStandardsServicePort = verificationStandardsServicePort;
-        this.calibrationParameterStandardsServicePort = calibrationParameterStandardsServicePort;
-        this.calibrationTemplateServicePort = calibrationTemplateServicePort;
-        this.metrologyCatalogServicePort = metrologyCatalogServicePort;
-        this.referenceStandardServicePort = referenceStandardServicePort;
-        this.reloj = reloj;
-    }
+    private final Clock reloj;
 
     /**
      * Los patrones que el catálogo admite en alguna verificación vigente del tipo y, si la orden es de calibración,
