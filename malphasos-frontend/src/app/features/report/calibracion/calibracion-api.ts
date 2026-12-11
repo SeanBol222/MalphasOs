@@ -146,8 +146,16 @@ export class CalibracionApi {
     return esta;
   }
 
-  /** La respuesta ya es la calibración entera: a la caché, y lo demás del reporte, caducado. */
-  private alDia(id: string, calibracion: Calibracion): void {
+  /**
+   * La respuesta ya es la calibración entera: a la caché, y lo demás del reporte, caducado.
+   *
+   * <p><b>Antes se cancela la lectura que esté en vuelo.</b> Una recarga pedida antes del guardado —al volver a
+   * la pestaña, al caducar el reporte— trae la calibración de antes, y si llegara después de esta respuesta la
+   * pisaría: el bloque se rehace con los valores viejos y el siguiente guardado los devuelve al servidor. La
+   * espera es parte de la mutación, que no termina hasta que la caché tiene lo nuevo.
+   */
+  private async alDia(id: string, calibracion: Calibracion): Promise<void> {
+    await this.queryClient.cancelQueries({ queryKey: CalibracionApi.clave(id) });
     this.queryClient.setQueryData(CalibracionApi.clave(id), calibracion);
     this.caducarElReporte(id);
   }

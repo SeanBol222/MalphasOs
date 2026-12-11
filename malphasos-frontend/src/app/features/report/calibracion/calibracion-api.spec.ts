@@ -231,5 +231,66 @@ describe('Puerta al API de la calibración de un reporte', () => {
     expect(caducado(ReporteApi.claveDetalle(ID_REPORTE))).toBe(false);
   });
 
+  describe('una lectura vieja en vuelo no pisa lo que una escritura acaba de dejar', () => {
+    const escrituras = [
+      {
+        nombre: 'las condiciones',
+        url: urlCondiciones(ID_REPORTE),
+        escribir: () => {
+          const m = TestBed.runInInjectionContext(() => api.registrarCondiciones());
+          m.mutate({ id: ID_REPORTE, condiciones: { temperaturaInicial: 20 } });
+        },
+      },
+      {
+        nombre: 'un parámetro',
+        url: urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL),
+        escribir: () => {
+          const m = TestBed.runInInjectionContext(() => api.registrarParametro());
+          m.mutate({
+            id: ID_REPORTE,
+            idParametro: ID_TEMPERATURA_CAL,
+            lecturas: { resolucion: 0.1, puntos: [] },
+          });
+        },
+      },
+      {
+        nombre: 'un patrón',
+        url: urlPatronesDelParametro(ID_REPORTE, ID_TEMPERATURA_CAL),
+        escribir: () => {
+          const m = TestBed.runInInjectionContext(() => api.usarPatron());
+          m.mutate({ id: ID_REPORTE, idParametro: ID_TEMPERATURA_CAL, idEquipoPatron: 'pat-x' });
+        },
+      },
+    ];
+
+    for (const escritura of escrituras) {
+      it(`al guardar ${escritura.nombre}, se cancela la recarga que estaba en vuelo`, async () => {
+        const vista = TestBed.runInInjectionContext(() =>
+          api.vista(signal(ID_REPORTE), signal(true)),
+        );
+        await asentar();
+        http.expectOne({ method: 'GET', url: urlCalibracion(ID_REPORTE) }).flush(calibracion());
+        await asentar();
+
+        // Una recarga sale antes del guardado y su respuesta, con lo de antes, llega después.
+        void cache.invalidateQueries({ queryKey: CalibracionApi.clave(ID_REPORTE) });
+        await asentar();
+        const vieja = http.expectOne({ method: 'GET', url: urlCalibracion(ID_REPORTE) });
+
+        escritura.escribir();
+        await asentar();
+        http.expectOne(escritura.url).flush(calibracion({ metodo: 'Lo recién guardado' }));
+        await asentar();
+        vieja.flush(calibracion({ metodo: 'Lo de antes' }));
+        await asentar();
+
+        expect(vista.data()?.metodo).toBe('Lo recién guardado');
+        expect(
+          cache.getQueryData<{ metodo: string }>(CalibracionApi.clave(ID_REPORTE))?.metodo,
+        ).toBe('Lo recién guardado');
+      });
+    }
+  });
+
   afterEach(() => http.verify());
 });
