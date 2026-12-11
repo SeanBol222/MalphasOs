@@ -1,0 +1,134 @@
+<div class="fixed inset-0 z-50 flex justify-center bg-ink/75 px-2 pt-6 pb-2 text-ink md:py-4">
+  <div
+    class="flex max-h-full w-full max-w-[40rem] flex-col self-start border-t-4 border-accent-700 bg-white max-md:h-full"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="patrones-titulo"
+    (keydown.escape)="cerrar.emit()"
+    data-ventana-de-patrones
+  >
+    <div class="flex items-start justify-between gap-2 py-2 pr-1 pl-3">
+      <div>
+        <p class="text-xs font-bold tracking-[0.14em] text-accent-700 uppercase">
+          Calibración · {{ parametro().nombre }} · {{ unidad() }}
+        </p>
+        <h2 id="patrones-titulo" class="mt-0.5 text-[1.375rem] leading-tight font-black">
+          Elegir el patrón
+        </h2>
+      </div>
+      <button
+        #cerrarBoton
+        class="flex h-tactil w-tactil shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-accent"
+        type="button"
+        aria-label="Cerrar"
+        data-cerrar
+        (click)="cerrar.emit()"
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+      <p class="text-sm text-neutral-700">
+        Los admitidos para este parámetro en la plantilla del tipo. Solo se puede elegir uno vigente
+        y con U registrada para {{ unidad() }}: es la que entra en el presupuesto de incertidumbre.
+      </p>
+
+      @if (!opciones().length) {
+        <p class="mt-2 font-semibold" role="status" data-sin-admitidos>
+          El catálogo no admite ningún patrón para este parámetro. Se declaran en Catálogo › Tipos,
+          en la calibración del tipo.
+        </p>
+      }
+
+      <fieldset class="mt-1">
+        <legend class="sr-only">Patrones de {{ parametro().nombre }}</legend>
+        @for (opcion of opciones(); track opcion.id) {
+          @let elegido = elegidos().has(opcion.id);
+          <label
+            class="mt-1 grid grid-cols-[1fr_auto] gap-x-2 gap-y-0.5 px-1.5 py-1.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+            [class.cursor-pointer]="sePuedeTocar(opcion)"
+            [class.cursor-not-allowed]="!sePuedeTocar(opcion)"
+            [class.border-2]="elegido"
+            [class.border-ink]="elegido"
+            [class.bg-ink]="elegido"
+            [class.text-white]="elegido"
+            [class.border]="!elegido"
+            [class.border-neutral-600]="!elegido && !opcion.motivo"
+            [class.border-dashed]="!elegido && !!opcion.motivo"
+            [class.bg-neutral-100]="!elegido && !!opcion.motivo"
+            [attr.data-opcion]="opcion.id"
+          >
+            <input
+              class="sr-only"
+              type="checkbox"
+              [checked]="elegido"
+              [disabled]="!sePuedeTocar(opcion) || enviando()"
+              (change)="alternar(opcion.id)"
+            />
+            <span>
+              <b class="block">{{ opcion.nombre }}</b>
+              <span
+                class="text-sm"
+                [class.text-neutral-300]="elegido"
+                [class.text-neutral-700]="!elegido"
+              >
+                {{ opcion.ficha }}
+              </span>
+              @if (opcion.motivo) {
+                <span
+                  class="mt-0.5 block text-sm font-extrabold"
+                  [class.text-accent-700]="!elegido"
+                >
+                  {{ opcion.motivo }}
+                </span>
+              }
+            </span>
+            <span
+              class="text-right text-sm"
+              [class.text-neutral-300]="elegido"
+              [class.text-neutral-700]="!elegido"
+            >
+              <span class="block">U</span>
+              <b class="text-base">{{ opcion.u }}</b>
+            </span>
+          </label>
+        }
+      </fieldset>
+
+      @if (fallo()) {
+        <div class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">
+          <p class="font-semibold">{{ mensajeDeError() }}</p>
+          @for (detalle of detalles(); track detalle) {
+            <p class="text-sm">{{ detalle }}</p>
+          }
+        </div>
+      }
+
+      <div class="mt-2 flex flex-wrap justify-end gap-1">
+        <button class="boton-secundario min-h-tactil" type="button" (click)="cerrar.emit()">
+          Cancelar
+        </button>
+        <button
+          class="boton-primario min-h-tactil"
+          type="button"
+          data-usar
+          [disabled]="!hayCambios() || enviando()"
+          (click)="aplicar()"
+        >
+          {{ enviando() ? 'Guardando…' : textoDelBoton() }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
