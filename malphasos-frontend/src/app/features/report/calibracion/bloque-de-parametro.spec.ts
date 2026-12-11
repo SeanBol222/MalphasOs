@@ -388,5 +388,252 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
     ).toBe(true);
   });
 
+  describe('lo que se manda, en los bordes', () => {
+    it('al volver a enviar un parámetro obsoleto, un punto que dejó de ser libre no lleva la lectura del patrón vieja', async () => {
+      // La plantilla le puso valor nominal a un punto que era libre: el reporte aún guarda lo que marcó el
+      // patrón entonces. Mandarlo otra vez sería un 400: en un punto con nominal el servidor la rechaza.
+      const [x1, x2] = HUMEDAD.pruebas![0].puntos!;
+      await montar({
+        ...HUMEDAD,
+        resolucion: 1,
+        obsoleto: true,
+        pruebas: [
+          {
+            ...HUMEDAD.pruebas![0],
+            puntos: [{ ...x1, lecturaPatron: 29.6, lecturas: [{ secuencia: 1, valor: 31 }] }, x2],
+          },
+        ],
+      });
+
+      [...raiz().querySelectorAll<HTMLButtonElement>('button')]
+        .find((b) => b.textContent?.trim() === 'Volver a enviar')!
+        .click();
+      await asentar(fixture);
+
+      const peticion = http.expectOne({
+        method: 'PATCH',
+        url: urlParametro(ID_REPORTE, ID_HUMEDAD_CAL),
+      });
+      expect(peticion.request.body).toEqual({
+        resolucion: 1,
+        puntos: [{ idPunto: 'ph-1', lecturas: [{ secuencia: 1, valor: 31 }] }],
+      });
+      peticion.flush(calibracion());
+      await asentar(fixture);
+    });
+
+    it('una resolución de cero no se manda: el servidor la exige mayor que cero', async () => {
+      await montar({ ...HUMEDAD, resolucion: 1 });
+
+      await escribir(
+        raiz().querySelector<HTMLInputElement>(`#parametro-${ID_HUMEDAD_CAL}-resolucion`)!,
+        '0',
+      );
+      await escribir(casilla('Lectura del equipo en el punto X1 de Humedad relativa'), '31');
+
+      http.expectNone(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL));
+      expect(raiz().querySelector('[data-aviso]')?.textContent).toContain(
+        'La resolución del equipo tiene que ser mayor que cero.',
+      );
+    });
+
+    it('borrar todas las lecturas de un parámetro no manda un parámetro vacío, y dice por qué', async () => {
+      // El servidor exige al menos un punto (@NotEmpty): mandarlo vacío sería un 400.
+      const [x1, x2] = HUMEDAD.pruebas![0].puntos!;
+      await montar({
+        ...HUMEDAD,
+        resolucion: 1,
+        pruebas: [
+          {
+            ...HUMEDAD.pruebas![0],
+            puntos: [{ ...x1, lecturas: [{ secuencia: 1, valor: 31 }] }, x2],
+          },
+        ],
+      });
+
+      await escribir(casilla('Lectura del equipo en el punto X1 de Humedad relativa'), '');
+
+      http.expectNone(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL));
+      expect(raiz().querySelector('[data-aviso]')?.textContent).toContain(
+        'Un parámetro no se puede dejar sin ninguna lectura',
+      );
+    });
+
+    it('borrar las lecturas de un punto manda los demás sin él: la tabla entera sustituye a la anterior', async () => {
+      await montar(MASA);
+
+      await escribir(casilla('Indicación en la posición 1 de Masa'), '');
+
+      const peticion = http.expectOne({
+        method: 'PATCH',
+        url: urlParametro(ID_REPORTE, ID_MASA_CAL),
+      });
+      expect(peticion.request.body).toEqual({
+        resolucion: 0.1,
+        puntos: [{ idPunto: 'pm-x1', lecturas: [{ secuencia: 1, valor: 5 }] }],
+      });
+      peticion.flush(calibracion());
+      await asentar(fixture);
+    });
+
+    it('pegar desde una casilla del medio llena hacia abajo desde ella, sin el pegado del navegador', async () => {
+      await montar(TEMPERATURA);
+      const segunda = casilla('Lectura 2 del punto R2 de Temperatura');
+      const pegado = new Event('paste', { bubbles: true, cancelable: true });
+      // Tres valores y solo quedan dos casillas: el que sobra no se escribe en ninguna parte.
+      Object.defineProperty(pegado, 'clipboardData', {
+        value: { getData: () => '21,8\r\n21,9\r\n21,7' },
+      });
+
+      segunda.dispatchEvent(pegado);
+      await asentar(fixture);
+
+      // Sin esto el navegador pegaría además las tres líneas, juntas, en la casilla.
+      expect(pegado.defaultPrevented).toBe(true);
+      const peticion = http.expectOne({
+        method: 'PATCH',
+        url: urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL),
+      });
+      expect(peticion.request.body.puntos).toContainEqual({
+        idPunto: 'pt-r2',
+        lecturaPatron: 21,
+        lecturas: [
+          { secuencia: 1, valor: 22.1 },
+          { secuencia: 2, valor: 21.8 },
+          { secuencia: 3, valor: 21.9 },
+        ],
+      });
+      peticion.flush(calibracion());
+      await asentar(fixture);
+    });
+
+    it('un solo valor se pega como siempre: no se intercepta', async () => {
+      await montar(TEMPERATURA);
+      const pegado = new Event('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(pegado, 'clipboardData', { value: { getData: () => '21,8' } });
+
+      casilla('Lectura 3 del punto R2 de Temperatura').dispatchEvent(pegado);
+      await asentar(fixture);
+
+      expect(pegado.defaultPrevented).toBe(false);
+      http.expectNone(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL));
+    });
+  });
+
+  describe('las casillas mal escritas', () => {
+    it('en la exactitud, la lectura del equipo, la del patrón y la resolución también se marcan y se listan', async () => {
+      await montar(TEMPERATURA);
+      const lectura = casilla('Lectura del equipo en el punto X3 de Temperatura');
+      const patron = casilla('Lectura del patrón en el punto X3 de Temperatura');
+      const resolucion = raiz().querySelector<HTMLInputElement>(
+        `#parametro-${ID_TEMPERATURA_CAL}-resolucion`,
+      )!;
+
+      await escribir(lectura, 'abc');
+      await escribir(patron, '1e3');
+      await escribir(resolucion, '0,1,1');
+
+      http.expectNone(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL));
+      for (const mala of [lectura, patron, resolucion]) {
+        expect(mala.getAttribute('aria-invalid')).toBe('true');
+      }
+      // Una bien escrita no lleva la marca.
+      expect(
+        casilla('Lectura del equipo en el punto X1 de Temperatura').hasAttribute('aria-invalid'),
+      ).toBe(false);
+      const lista = raiz().querySelector('[data-mal-escritas]')!;
+      expect(lista.getAttribute('role')).toBe('alert');
+      expect(lista.textContent).toContain('Lectura del equipo en el punto X3 de Temperatura:');
+      expect(lista.textContent).toContain('Lectura del patrón en el punto X3 de Temperatura:');
+      expect(lista.textContent).toContain('Resolución del equipo de Temperatura:');
+      expect(raiz().querySelector('[data-aviso]')?.textContent).toContain(
+        'Hay casillas que no son un número',
+      );
+    });
+
+    it('más de quince cifras no se manda: JSON las redondearía en silencio', async () => {
+      await montar(TEMPERATURA);
+      const lectura = casilla('Lectura del equipo en el punto X3 de Temperatura');
+
+      await escribir(lectura, '25,12345678901234');
+
+      http.expectNone(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL));
+      expect(lectura.getAttribute('aria-invalid')).toBe('true');
+      expect(raiz().querySelector('[data-mal-escritas]')?.textContent).toContain(
+        'Demasiadas cifras: hasta 15',
+      );
+    });
+  });
+
+  it('rehacerse cambia los valores de los mismos controles, no crea otros', async () => {
+    await montar({ ...HUMEDAD, resolucion: 1 });
+    const bloque = fixture.componentInstance;
+    const antes = {
+      lectura: bloque['lecturaDe']('ph-1', 0),
+      patron: bloque['patronDe']('ph-1'),
+      otra: bloque['lecturaDe']('ph-2', 0),
+    };
+
+    const [x1, x2] = HUMEDAD.pruebas![0].puntos!;
+    fixture.componentRef.setInput('parametro', {
+      ...HUMEDAD,
+      resolucion: 1,
+      pruebas: [
+        {
+          ...HUMEDAD.pruebas![0],
+          puntos: [{ ...x1, lecturas: [{ secuencia: 1, valor: 31 }] }, x2],
+        },
+      ],
+    });
+    await asentar(fixture);
+
+    expect(bloque['lecturaDe']('ph-1', 0)).toBe(antes.lectura);
+    expect(bloque['patronDe']('ph-1')).toBe(antes.patron);
+    expect(bloque['lecturaDe']('ph-2', 0)).toBe(antes.otra);
+    expect(antes.lectura.value).toBe('31');
+    expect(casilla('Lectura del equipo en el punto X1 de Humedad relativa').value).toBe('31');
+  });
+
+  it('la desviación se enseña con las dos cifras que el servidor imprime, aunque JSON pierda el cero', async () => {
+    // s = 0,0496 se imprime «0,050» (dos cifras significativas) y llega como 0.05.
+    const r1 = TEMPERATURA.pruebas![1].puntos![0];
+    await montar({
+      ...TEMPERATURA,
+      pruebas: [
+        TEMPERATURA.pruebas![0],
+        {
+          ...TEMPERATURA.pruebas![1],
+          puntos: [
+            {
+              ...r1,
+              resultado: {
+                ...r1.resultado!,
+                desviacion: 0.0496,
+                impreso: { ...r1.resultado!.impreso!, desviacion: 0.05 },
+              },
+            },
+            TEMPERATURA.pruebas![1].puntos![1],
+          ],
+        },
+      ],
+    });
+
+    const repetibilidad = raiz().querySelector('[data-prueba="REPETIBILIDAD"]')!;
+    expect(repetibilidad.querySelector('[data-desviacion]')?.textContent?.trim()).toBe('0,050');
+  });
+
+  it('cerrarse con una casilla a medio escribir también lo desactiva todo, aunque no llegue otra calibración', async () => {
+    await montar(TEMPERATURA);
+    // Una casilla mal escrita deja el formulario sucio: con él sucio, la calibración que llega no lo rehace.
+    await escribir(casilla('Lectura del equipo en el punto X3 de Temperatura'), 'abc');
+    http.expectNone(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL));
+
+    fixture.componentRef.setInput('editable', false);
+    await asentar(fixture);
+
+    expect(casillas().length).toBeGreaterThan(0);
+    expect(casillas().every((c) => c.disabled)).toBe(true);
+  });
+
   afterEach(() => http.verify());
 });
