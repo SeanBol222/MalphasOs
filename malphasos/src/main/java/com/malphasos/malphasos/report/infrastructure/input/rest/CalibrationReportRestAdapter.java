@@ -14,6 +14,7 @@ import com.malphasos.malphasos.shared.application.model.ReadScope;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -88,8 +89,9 @@ public class CalibrationReportRestAdapter {
             description = "La tabla completa del parametro: sustituye a la anterior. Cada punto tiene que ser de la"
                     + " plantilla, y ninguna lectura puede pasar de las que su prueba declara. Un punto libre (sin"
                     + " valor nominal ni posicion) lleva ademas la lectura del patron, que no cabe en los demas; un"
-                    + " punto trae al menos una de las dos. Tambien es como se pone al dia un parametro obsoleto tras"
-                    + " un cambio de la plantilla.")
+                    + " punto trae al menos una de las dos. Sin puntos se borran todas las lecturas del parametro y"
+                    + " queda solo la resolucion; sin resolucion ni puntos responde 400. Tambien es como se pone al"
+                    + " dia un parametro obsoleto tras un cambio de la plantilla.")
     @PreAuthorize("hasAuthority('report.write')")
     @PatchMapping("/parameters/{idParametro}")
     public CalibrationResponse recordParameter(
@@ -99,7 +101,8 @@ public class CalibrationReportRestAdapter {
 
         calibrationReportServicePort.recordParameter(new RecordCalibrationParameterCommand(
                 id, idParametro, request.resolucion(),
-                request.puntos().stream()
+                // Sin puntos viaja vacía: se borran las lecturas y queda la resolución.
+                request.puntos() == null ? List.of() : request.puntos().stream()
                         // Sin lecturas viaja nulo: qué significa que falten lo dice el comando.
                         .map(punto -> new RecordCalibrationParameterCommand.Point(punto.idPunto(),
                                 punto.lecturaPatron(),

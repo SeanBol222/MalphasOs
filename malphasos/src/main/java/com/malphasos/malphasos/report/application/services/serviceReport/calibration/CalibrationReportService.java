@@ -99,6 +99,9 @@ public class CalibrationReportService implements CalibrationReportServicePort {
      * Las lecturas de un parámetro, comprobadas contra la plantilla: que el parámetro sea de ella, que cada
      * punto sea uno de sus puntos, que ninguna lectura pase del número que su prueba declara y que la lectura del
      * patrón venga solo en un punto libre (V71). La unidad no viaja: es la del parámetro.
+     *
+     * <p>Sin puntos se borran las lecturas y queda la resolución (2026-12-11); que venga al menos una de las dos cosas
+     * lo decide el agregado, que es quien guarda la regla.
      */
     @Override
     @Transactional
@@ -106,10 +109,6 @@ public class CalibrationReportService implements CalibrationReportServicePort {
         ServiceReport reporte = paraEscribir(command.id());
         CalibrationTemplate plantilla = plantillaParaCalibrar(reporte);
         CalibrationParameter parametro = parametroDe(plantilla, command.idParametro());
-
-        if (command.puntos() == null || command.puntos().isEmpty()) {
-            throw new IllegalArgumentException("Registrar un parámetro de calibración sin lecturas no es registrar nada");
-        }
 
         // En la forma que lee la evaluación, para que la regla del punto libre sea la misma al escribir y al leer.
         Map<UUID, CalibrationSnapshot.Test> pruebaPorPunto = new HashMap<>();

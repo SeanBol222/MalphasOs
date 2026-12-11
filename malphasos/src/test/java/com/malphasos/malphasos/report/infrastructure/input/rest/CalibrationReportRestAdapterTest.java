@@ -343,15 +343,11 @@ class CalibrationReportRestAdapterTest {
         }
 
         @Test
-        @DisplayName("sin resolucion, sin puntos, un punto sin identificador o una lectura sin valor se rechazan con 400")
+        @DisplayName("un punto sin identificador o una lectura sin valor o fuera de 1..100 se rechazan con 400")
         void parametroInvalido() throws Exception {
             String ruta = "/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO;
-            String punto = "{\"idPunto\": \"" + PUNTO + "\", \"lecturas\": [{\"secuencia\": 1, \"valor\": 1}]}";
 
             for (String cuerpo : List.of(
-                    "{\"puntos\": [" + punto + "]}",
-                    "{\"resolucion\": 0.1}",
-                    "{\"resolucion\": 0.1, \"puntos\": []}",
                     "{\"resolucion\": 0.1, \"puntos\": [{\"lecturas\": [{\"secuencia\": 1, \"valor\": 1}]}]}",
                     "{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + PUNTO
                             + "\", \"lecturas\": [{\"secuencia\": 1}]}]}",
@@ -362,6 +358,64 @@ class CalibrationReportRestAdapterTest {
                 mockMvc.perform(patch(ruta).contentType(MediaType.APPLICATION_JSON).content(cuerpo))
                         .andExpect(status().isBadRequest());
             }
+        }
+
+        @Test
+        @DisplayName("la resolucion sola llega al servicio con la tabla vacia, venga la lista vacia o sin venir"
+                + " (2026-12-11)")
+        void soloLaResolucion() throws Exception {
+            laVistaTrasEscribir();
+            String ruta = "/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO;
+
+            for (String cuerpo : List.of("{\"resolucion\": 0.1}", "{\"resolucion\": 0.1, \"puntos\": []}")) {
+                mockMvc.perform(patch(ruta).contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                        .andExpect(status().isOk());
+            }
+
+            ArgumentCaptor<RecordCalibrationParameterCommand> comando =
+                    ArgumentCaptor.forClass(RecordCalibrationParameterCommand.class);
+            verify(calibrationReportServicePort, org.mockito.Mockito.times(2)).recordParameter(comando.capture());
+            assertThat(comando.getAllValues()).allSatisfy(c -> {
+                assertThat(c.resolucion()).isEqualByComparingTo("0.1");
+                assertThat(c.puntos()).isEmpty();
+            });
+        }
+
+        @Test
+        @DisplayName("puntos sin resolucion pasan la frontera: la resolucion la exige el dominio, no la anotacion")
+        void puntosSinResolucion() throws Exception {
+            laVistaTrasEscribir();
+
+            mockMvc.perform(patch("/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"puntos\": [{\"idPunto\": \"" + PUNTO
+                                    + "\", \"lecturas\": [{\"secuencia\": 1, \"valor\": 1}]}]}"))
+                    .andExpect(status().isOk());
+
+            ArgumentCaptor<RecordCalibrationParameterCommand> comando =
+                    ArgumentCaptor.forClass(RecordCalibrationParameterCommand.class);
+            verify(calibrationReportServicePort).recordParameter(comando.capture());
+            assertThat(comando.getValue().resolucion()).isNull();
+            assertThat(comando.getValue().puntos()).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("sin resolucion ni puntos el servicio lo rechaza: 400 con el codigo de datos invalidos (2026-12-11)")
+        void niResolucionNiPuntos() throws Exception {
+            when(calibrationReportServicePort.recordParameter(any())).thenThrow(new IllegalArgumentException(
+                    "Registrar un parámetro de calibración sin resolución ni lecturas no es registrar nada"));
+
+            mockMvc.perform(patch("/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("ERR_SERVICE_REPORT_002"));
+
+            ArgumentCaptor<RecordCalibrationParameterCommand> comando =
+                    ArgumentCaptor.forClass(RecordCalibrationParameterCommand.class);
+            verify(calibrationReportServicePort).recordParameter(comando.capture());
+            assertThat(comando.getValue().resolucion()).isNull();
+            assertThat(comando.getValue().puntos()).isEmpty();
         }
 
         @Test

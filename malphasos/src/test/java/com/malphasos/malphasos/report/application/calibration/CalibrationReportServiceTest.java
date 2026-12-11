@@ -353,13 +353,36 @@ class CalibrationReportServiceTest {
         }
 
         @Test
-        @DisplayName("un punto sin lecturas o una tabla sin puntos se rechazan")
+        @DisplayName("un punto sin lecturas se rechaza")
         void sinLecturas() {
             assertThatIllegalArgumentException().isThrownBy(() -> service.recordParameter(
                     new RecordCalibrationParameterCommand(reporte.getId(), parametro(), new BigDecimal("0.1"),
                             List.of(new RecordCalibrationParameterCommand.Point(puntoExactitud(0), null, List.of())))));
+        }
+
+        @Test
+        @DisplayName("una tabla sin puntos borra las lecturas del parametro y guarda solo la resolucion (2026-12-11)")
+        void tablaVacia() {
+            service.recordParameter(new RecordCalibrationParameterCommand(reporte.getId(), parametro(),
+                    new BigDecimal("0.1"), List.of(punto(puntoExactitud(0), "20.1"))));
+
+            ServiceReport guardado = service.recordParameter(new RecordCalibrationParameterCommand(reporte.getId(),
+                    parametro(), new BigDecimal("0.05"), null));
+
+            var registro = guardado.getCalibracion().parametro(parametro()).orElseThrow();
+            assertThat(registro.puntos()).isEmpty();
+            assertThat(registro.resolucion()).isEqualByComparingTo("0.05");
+            assertThat(registro.idUnidad()).isEqualTo(UnaPlantilla.UNIDAD);
+        }
+
+        @Test
+        @DisplayName("sin resolucion ni puntos se rechaza y no se guarda nada (2026-12-11)")
+        void sinResolucionNiPuntos() {
             assertThatIllegalArgumentException().isThrownBy(() -> service.recordParameter(
-                    new RecordCalibrationParameterCommand(reporte.getId(), parametro(), new BigDecimal("0.1"), List.of())));
+                    new RecordCalibrationParameterCommand(reporte.getId(), parametro(), null, List.of())));
+
+            verify(serviceReportPersistencePort, never()).save(any(ServiceReport.class));
+            verify(eventDispatcherPort, never()).dispatch(any());
         }
 
         @Test
