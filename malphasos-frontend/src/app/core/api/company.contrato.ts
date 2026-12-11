@@ -81,7 +81,7 @@ export interface components {
              */
             codigoHojaDeVida?: string;
             /**
-             * @description Opcional: el codigo del formato del informe
+             * @description Opcional: el codigo del formato del informe tecnico
              * @example FT-002
              */
             codigoInforme?: string;

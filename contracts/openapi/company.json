@@ -65,7 +65,7 @@
             "type" : "string"
           },
           "codigoInforme" : {
-            "description" : "Opcional: el codigo del formato del informe",
+            "description" : "Opcional: el codigo del formato del informe tecnico",
             "example" : "FT-002",
             "maxLength" : 40,
             "minLength" : 0,
