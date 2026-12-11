@@ -114,9 +114,14 @@ class CalibrationResultsJsonTest {
     private DosRespuestas cerrarGuardarYLeer(CalibrationSnapshot foto, CalibrationRecord registro,
             ServiceResult resultado) {
         UUID id = UUID.randomUUID();
+        // Se congela lo medido como vuelve de la base, que es lo que congela el servicio: cierra el reporte que acaba
+        // de leer. Congelarlo en el orden en que se escribió dejaba lo que falta en otro orden que el de la lectura,
+        // según cómo cayeran los identificadores aleatorios de los patrones: la prueba fallaba una de cada dos veces.
+        CalibrationRecord medido = mapper.toDomain(mapper.toEntity(cerrado(id, null, registro, resultado), null))
+                .getCalibracion();
         ReportDocument congelado = CalibrationSource.freeze(documento(foto),
-                cerrado(id, null, registro, resultado), CIERRE);
-        ServiceReportEntity guardado = mapper.toEntity(cerrado(id, congelado, registro, resultado), null);
+                cerrado(id, null, medido, resultado), CIERRE);
+        ServiceReportEntity guardado = mapper.toEntity(cerrado(id, congelado, medido, resultado), null);
         ServiceReport leido = mapper.toDomain(guardado);
 
         CalibrationSource.Outcome calibracion = CalibrationSource.of(leido, () -> {
