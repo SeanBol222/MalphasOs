@@ -3701,3 +3701,46 @@ pasada**: 2743 `<testcase` en 224 archivos XML de Surefire, cero fallos, sobre e
 `verificar-esquema.py` no se ejecutó: exige la base en marcha y esta pasada no toca Docker, y ninguna columna
 cambió. Tocadas [[hoja-de-ruta-producto]], [[deuda-tecnica-y-riesgos]] y [[arquitectura-frontend-malphasos]]. Notas
 del wiki: 58, sin cambio.
+
+## [2026-12-11] ingest | Calibración, por la tarde: el editor del catálogo, la aclaración propia (V73) y el PDF del informe
+
+Tres merges, de la mañana a la tarde del mismo día, que **cierran los lotes 3 y 4 de la calibración**. **`0723511a`**
+(28 commits, solo frontend): el editor de la plantilla de calibración de un tipo y las incertidumbres de un patrón en el
+catálogo; nombres unificados (`ParametroDePlantilla` con `PlantillaDeCalibracionApi`, contra `ParametroDeCalibracion` con
+`CalibracionApi`), **una sola consulta** de los patrones que admite cada parámetro y guardar una plantilla caduca la
+calibración de todos los reportes abiertos. **`37667802`** (12 commits): **`V73`**, `empresa.t_aclaracion_calibracion`
+—`varchar(2000)`, nula, sin valor por defecto, en blanco prohibido con `CASE`—, la pantalla de la empresa, el documento
+congelado sin subir la versión, el constructor corto de `Empresa` retirado y la primera prueba de seguridad de `/company`
+por rol. **`64841bd5`** (17 commits): el PDF del «Informe de calibración», que sustituye al técnico en un reporte de
+calibración, con la regla del usuario de partir una prueba solo si no cabe en una hoja vacía, un semáforo justo que acota
+toda conversión a Gotenberg (`app.pdf.parallel-conversions`) y `pdf()` convirtiendo fuera de la transacción de lectura;
+`enFrase`, que no baja a minúscula una fórmula y no se rompe con un nombre que empieza en espacio. Decisiones, con su
+porqué, en [[decisiones-tecnicas-malphasos]].
+
+**Corregidas, con rastro, afirmaciones que ya eran falsas**: en `CONVENCIONES.md` de la raíz, «falta el PDF… `V73`,
+propuesta», «las pantallas del catálogo… sin mergear» y la lista de ramas fuera de `main`; en
+[[decisiones-tecnicas-malphasos]], tres frases de «sin mergear» y el título «decidido y en construcción» del informe, cuyo
+texto se conserva debajo; en [[hoja-de-ruta-producto]], las filas 3 y 4 y la condición del tag; en [[dominio-reporte-servicio]],
+«pendiente: el PDF»; en [[deuda-tecnica-y-riesgos]], la frase «solo cuando entre la rama» de la fila del error contra el
+nominal y «sin que nada lo recorra» de la del documento de la versión 3 (la recorre ahora el PDF); en el índice, «falta el
+PDF». **Sobre la cuenta de ramas**: el árbol de trabajo de esta pasada partió de `64841bd5` y `git branch --no-merged`
+daba `fix/existing-records-test-cleanup` y `fix/gotenberg-chromium-network`, ambas esperando al usuario y descritas por su
+contenido, sin hash.
+
+**Recontado esta tarde con `psql` de solo lectura sobre la base de desarrollo en `V73`**: 73 migraciones (versión máxima
+73, 73 filas con éxito en `flyway_schema_history`, 73 archivos en `db/migration`), **41** tablas, **57** foráneas
+(ninguna compuesta), **72** `CHECK` con `pg_constraint` (`contype = 'c'`; la misma cifra con `information_schema` sin las
+de «not null»; eran 71 sobre `V72`), **13** índices únicos parciales y 1 de exclusión; `empresa.t_aclaracion_calibracion`
+`varchar(2000)` anulable sin valor por defecto. **`verificar-esquema.py` en 0**: 218 columnas dibujadas, 41 tablas
+reales, todas existen. Medidas también con la base: 6 de los 15 patrones activos tienen el certificado vencido y
+`plantilla_calibracion` e `incertidumbre_patron` tienen 0 filas. **Deuda recontada con la receta de la nota: 114 filas,
+57 tachadas, 57 abiertas** (110, 57 y 53 antes de añadir cuatro: signos con fuente de reserva, la `U` y la `k` sin los
+ceros de la derecha, hojas bajo el 45 % y CSS copiado entre las dos plantillas del informe; no cerró ninguna). Notas del
+wiki recontadas con `find`: 58, sin cambio; archivos `.spec.ts` del frontend: 88.
+
+**Pruebas, medidas por los constructores de las ramas y no recontadas por esta pasada** (correr las baterías exige Docker
+y no se tocó): backend **2891** y frontend **1592** sobre la punta de la rama del PDF; backend **2777** sobre el árbol
+combinado de la rama de `V73` con el arreglo de la limpieza de pruebas; frontend **1581** sobre la punta de la rama del
+editor del catálogo. Eran **2743** y **1446** unas horas antes. Tocadas `CONVENCIONES.md`, [[decisiones-tecnicas-malphasos]],
+[[esquema-bd-malphasos]], [[dominio-reporte-servicio]], [[hoja-de-ruta-producto]], [[deuda-tecnica-y-riesgos]],
+[[arquitectura-frontend-malphasos]] e `index.md`.

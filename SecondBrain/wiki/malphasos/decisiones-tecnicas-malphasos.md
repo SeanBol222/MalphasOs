@@ -2299,7 +2299,9 @@ fallos, sobre `cde7755c` (`2263` tras el lote 1 el mismo día). Esta pasada de w
   una balanza—, y que «hasta que entre, una calibración por comparación calcula un error sin sentido». **Dejó de
   ser cierto con `V71`** (mergeada como `ca08e121`), pero solo se puede declarar un punto libre por el API: el
   editor del catálogo con el nominal opcional está en `feat/calibration-catalog-screens`, sin mergear.
-- La captura de lecturas en pantalla (lote 3, con su maqueta) —**hecha el 2026-12-11**, ver «La captura de la calibración en el reporte»— y el PDF del informe de calibración (lote 4), que sigue sin construirse.
+  (**Corregido el 2026-12-11 por la tarde**: esa rama entró por `0723511a`; ver «El editor de la plantilla de
+  calibración en el catálogo».)
+- La captura de lecturas en pantalla (lote 3, con su maqueta) —**hecha el 2026-12-11**, ver «La captura de la calibración en el reporte»— y el PDF del informe de calibración (lote 4), que sigue sin construirse. (**Corregido el 2026-12-11 por la tarde**: el PDF se construyó ese día, ver «El informe de calibración (lote 4)».)
   Sembrar la plantilla de cada tipo es el lote 5. Ver [[hoja-de-ruta-producto]].
 
 ## Los puntos libres: una calibración por comparación (2026-12-11, V71)
@@ -2362,7 +2364,7 @@ mutaciones y añadió 8 pruebas; la revisión no encontró ningún error. Aplica
 `punto_calibracion` con 0 filas y sus tres `CHECK` ahora `_emp`, `_orden` y `_posicion_sin_valor`.
 
 **Lo que no está.** Las pantallas del catálogo con el nominal opcional están en `feat/calibration-catalog-screens`,
-**sin mergear**: hasta que entre, un punto libre se declara por el API. Tampoco hay pantalla de captura de
+**sin mergear**: hasta que entre, un punto libre se declara por el API. (**Corregido el 2026-12-11 por la tarde**: entró por `0723511a`.) Tampoco hay pantalla de captura de
 lecturas ni PDF. (**Corregido el 2026-12-11**: la pantalla de captura entró ese mismo día por `ba77c2ca`; el
 editor del catálogo y el PDF siguen sin estar en `main`.) **Sigue sin haber tag ni despliegue hasta el PDF** (D9). Ver [[hoja-de-ruta-producto]] y
 [[dominio-reporte-servicio]].
@@ -2639,8 +2641,8 @@ era de antes de confirmar `5cb00645`.
 
 Mergeado el 2026-12-11 como `ba77c2ca` (50 commits, de `0ccddc30` a `efee5e42`, sobre `75dbc990`), **solo
 frontend** más sus pruebas: ningún archivo del backend ni de `db/migration` entra en el diff. Es el lote 3 de los
-cinco de la calibración, la parte de la captura; **el editor de la plantilla en el catálogo sigue en
-`feat/calibration-catalog-screens`, sin mergear**. Maqueta «Captura» aprobada por el usuario; la ventana de cierre,
+cinco de la calibración, la parte de la captura; **el editor de la plantilla en el catálogo seguía en
+`feat/calibration-catalog-screens`, sin mergear** (entró unas horas después, por `0723511a`). Maqueta «Captura» aprobada por el usuario; la ventana de cierre,
 «Ventana · cerrar y firmar», también el 2026-12-11. Vive en `features/report/calibracion/`
 (`captura-de-calibracion`, `bloque-de-parametro`, `ventana-de-patrones`, `ventana-de-cierre`,
 `estado-de-guardado`, `calibracion-api`, `numeros`) y ocupa en la ficha del reporte el sitio de la tabla de
@@ -2715,7 +2717,236 @@ sobre el árbol combinado del merge `ba77c2ca`; esta pasada de wiki no las recon
 de la punta de la rama de los correos de los documentos. Las pruebas de la captura se escribieron con mutaciones:
 cada regla de la tabla anterior tiene la suya.
 
-## El informe de calibración (lote 4): decidido y en construcción (2026-12-11)
+## El editor de la plantilla de calibración en el catálogo (2026-12-11, lote 3)
+
+Mergeado el 2026-12-11 como `0723511a` (28 commits, **solo frontend** y sus pruebas: ningún archivo del backend, del contrato ni de `db/migration` entra en el diff), rebasado sobre la
+captura, de modo que el editor del catálogo y la captura de un reporte comparten servicio. Maqueta aprobada por el
+usuario. Cierra el lote 3 de los cinco de la calibración. Lo que hay y las decisiones que lo moldearon:
+
+- **Dos páginas, como los patrones de la verificación.** `catalogo/tipos/:id/calibracion` (`calibracion-del-tipo`) edita
+  la plantilla de un tipo —parámetros con su unidad, pruebas de exactitud, posiciones y repetibilidad, puntos con su
+  EMP, y los patrones admitidos de cada parámetro— y `catalogo/patrones/:id/incertidumbres`
+  (`incertidumbres-del-patron`) las `U` y `k` del certificado vigente de un patrón, una por unidad. La plantilla es un
+  agregado aparte que se guarda entero, y por eso no cabe en el formulario del tipo. El enlace desde el tipo solo se
+  ofrece si el tipo está activo —el servidor no asigna patrones a uno retirado—, no depende de que se verifique, y
+  desde la corrección de un patrón se ofrece el de sus incertidumbres, que se apaga con cambios sin guardar para no
+  perderlos.
+- **Dos nombres para dos cosas, y se dejaron escritos** (unificados antes de mergear): lo
+  que se edita en el catálogo es el `ParametroDePlantilla` de `PlantillaDeCalibracionApi`, y lo que se captura en un
+  reporte es el `ParametroDeCalibracion` de `CalibracionApi`. **Por qué**: `CalibracionApi` ya era la calibración *de un
+  reporte*, con sus parámetros y lo medido, y un segundo «parámetro de calibración» en el catálogo se confundía con
+  él. Las claves de caché de la plantilla pasaron de `['calibracion', …]` a `['plantilla-de-calibracion', …]` por lo
+  mismo: la calibración de un reporte cierra las suyas con la palabra `calibracion`, y una invalidación por prefijo o
+  por predicado que la buscara se llevaría las dos.
+- **Una sola consulta para los patrones que admite cada parámetro**, con la clave
+  `['plantilla-de-calibracion', idTipo, 'patrones']`, **dueña `PlantillaDeCalibracionApi`**, y la leen el catálogo y la
+  captura del reporte. Antes eran dos consultas con dos claves sobre la misma ruta, una colgada del catálogo y otra de
+  la plantilla, y asignar patrones o cambiar una unidad en el catálogo caducaba solo la segunda: **una captura abierta
+  seguía ofreciendo lo de antes**. Los cambios de un patrón en el catálogo no la tocan, porque la respuesta lista lo
+  asignado sin mirar si el patrón sigue vigente; la captura cruza eso con el catálogo de patrones.
+- **Guardar una plantilla caduca la calibración de todos los reportes abiertos.** La calibración de un reporte trae
+  dentro los parámetros, las unidades y los puntos de la plantilla de su tipo, y guardar solo caducaba las claves de
+  la plantilla: un borrador abierto dentro de los 30 s de frescura se seguía pintando con los bloques de antes, y el
+  primer guardado fallaba contra un parámetro o un punto que ya no existía, perdiendo lo escrito. La clave de la
+  calibración de un reporte no dice de qué tipo es, así que se caducan todas, y solo se vuelven a pedir las que
+  alguien está mirando; su forma la dice `CalibracionApi.esClaveDeCalibracion`, para no deletrearla fuera del módulo
+  del reporte. Asignar los patrones de un parámetro **no** lo necesita: cambia lo que se ofrece, que ya se recarga, y
+  no lo que el borrador eligió.
+- **El nominal de un punto es opcional** (`V71`): «Nominal (opcional)» sin asterisco, «libre» en el campo vacío y la
+  nota bajo la exactitud; un nominal ilegible se sigue rechazando, porque en blanco es una decisión y «abc» es un
+  error, y el punto libre viaja sin `valor` —ni cero ni nulo—. La constante que había de «nominal obligatorio», para
+  que el paso a `V71` fuera cambiar un valor, se retiró: una rama que nunca se ejecuta es código que confunde.
+- **La columna «Interpolado» no se muestra** (decidido por el usuario el 2026-12-10): el control `empInterpolado`
+  se queda en el formulario porque el servidor reconoce el punto por ese valor al guardar, y lo cargado viaja sin
+  cambios.
+- **Nunca se guarda lo que no llegó.** Guardar enviaba la plantilla entera: si la carga fallaba, el formulario quedaba
+  en blanco y «Guardar» mandaba parámetros vacíos, **que retira la plantilla de verdad**. Ahora guardar exige que el
+  tipo y la plantilla hayan llegado y llenado el formulario; y «Cambiar patrones» no abre si los dos listados no han
+  llegado, por la misma razón: guardar los quitaba sin que nadie lo pidiera, y un error de carga se leía como «Ningún
+  patrón admitido».
+- **Guardar no rehace el formulario**: cerraba los paneles abiertos, perdía el foco y avisaba con `NG0956`. Ahora la
+  respuesta solo le pone a cada parámetro el identificador que el servidor le dio, por posición; el formulario se
+  rehace únicamente si la lista de parámetros no coincide por nombre y orden. **Enter en el buscador de patrones ya no
+  guarda la plantilla** —el buscador vive dentro del formulario y Enter envía el suyo.
+- **Los topes del servidor se reflejan, no se descubren a golpes**: 50 parámetros, 200 puntos, lecturas de 2 a 30, 50
+  incertidumbres por patrón, **como mucho 100 patrones admitidos por parámetro** —la pantalla no deja marcar el 101 y lo
+  dice—, y en la lista salen primero los elegidos y luego los que declaran incertidumbre en la unidad del parámetro,
+  que son los que sirven para calibrar. La página de un patrón pide `GET /reference-standards/{id}` y no lo busca en la
+  lista de cientos, y un error al traer el patrón no se dice además como «no existe»: solo un 404 lo dice.
+- **Accesibilidad**: cada botón de plegar dice su parámetro, el contenedor existe siempre, solo se anuncia cuántas
+  cosas faltan y solo cuando la cuenta cambia, el asterisco de las cabeceras no se lee, y los campos de un punto
+  se llaman como el informe —`X1` en exactitud, `R1` en repetibilidad—.
+
+**Verificado.** **1581** pruebas de frontend sobre la punta de la rama, medidas por el constructor y no recontadas por
+esta pasada; las de las dos páginas se escribieron con mutaciones, que dejaron vivos el tope de 200 puntos, la
+recarga de la caché al guardar, el relleno con la respuesta y el guard del parámetro 51, y se añadieron pruebas para
+cada uno. Ver [[arquitectura-frontend-malphasos]].
+
+## La aclaración propia del informe de calibración (2026-12-11, V73)
+
+Mergeado como `37667802` (12 commits, el mismo día). **Decidido por el usuario el 2026-12-11**: el informe de calibración
+lleva una aclaración de la empresa que es suya. **Por qué**: `t_aclaracion` habla de un mantenimiento —«realizado bajo
+el protocolo de la empresa»— y en un informe de calibración es justo el texto que está mal.
+
+- **`empresa.t_aclaracion_calibracion varchar(2000) NULL`, sin valor por defecto y sin copiar `t_aclaracion`**, con
+  `CHK_empresa_aclaracion_calibracion` escrito con `CASE` —un `CHECK` se satisface con `NULL`— que prohíbe la cadena en
+  blanco, como en los demás textos de la tabla. **Nula es «no se imprime»**: una instalación que no la escriba entrega
+  el informe sin aclaración, que es lo honesto. Un texto por defecto metería en el código las palabras de una empresa
+  (decidido el 2026-10-16: MalphasOS no lleva datos de ninguna), y la fila que ya existía **no** copia la aclaración del
+  técnico, que es precisamente la que no vale aquí. La regla va en un `CHECK` propio y no reescribe `CHK_empresa_textos`,
+  que ya funciona.
+- **Se edita en Administración › Empresa** («Aclaración del informe de calibración»), opcional y sin asterisco, recortada
+  al guardar y que en blanco no viaja; la ayuda de la del técnico dice que es **del informe técnico**, y la nueva que va
+  en lugar de la otra y que ese informe tampoco lleva garantía. **El `PATCH` de la empresa reemplaza y no mezcla**: un
+  comando sin la aclaración la borra de una empresa que ya la tenía, como a la garantía y a la del técnico.
+  El archivo de arranque (`config/empresa.yaml`, ignorado) la siembra y, con la clave en blanco, la deja nula en vez de
+  tropezar con el `CHECK`. La etiqueta «Código del formato del informe» pasó a decir «informe técnico», porque junto a
+  la aclaración nueva hacía pensar que el código salía también en el de calibración, y no sale.
+- **Congelada en el documento, sin subir la versión.** `ReportDocument.Empresa.aclaracionCalibracion` es un componente
+  más al final de la empresa que el documento copia al componerse, en **todo** reporte —copiar la empresa no decide
+  qué se imprime, eso lo decide la plantilla de cada informe—. Un documento congelado antes de `V73` no trae la clave y
+  se lee nula; `t_documento` **no** pasa de versión, y se comprobó que un cerrado de la 1 a la 4 conserva su versión y,
+  al reescribirse en cada guardado, vuelve con `null` y sin inventar un texto, y que **nunca** toma en su lugar la del
+  informe técnico. El informe técnico no la imprime y **la huella de su HTML no cambia**: ningún PDF guardado se vuelve
+  a convertir porque la empresa escriba.
+- **Se quitó el constructor corto de `Empresa`**, el de nueve componentes, que ningún código de producción llamaba
+  —Jackson lee los congelados por el canónico y deja nula la clave que no viene—. Solo lo usaban las pruebas, y **un
+  constructor corto de compatibilidad es lo que ya perdió campos nuevos en silencio una vez**
+  (`HistoryWriter.conCertificadosDelDia`): quien lo llama no se entera de que hay un componente más. Con uno solo, todo
+  el que construye una empresa tiene que decir qué aclaración de calibración lleva; y las dos copias del documento que
+  lo reconstruyen componente a componente —la del cierre de una calibración y la de la carga de datos— se prueban con
+  una empresa que sí la tenga.
+- **El límite de 2000 se cuenta en caracteres y no en bytes**: 2000 letras con tilde pasan por el dominio, el `@Size` y
+  el `varchar`. Con emojis, el dominio y el API cuentan unidades UTF-16 y la base, puntos de código: **la base admite
+  más que el dominio y nunca menos**, y queda escrito para que nadie lo lea como un descuido.
+- **Primera prueba de seguridad de `/company` por rol** (no había ninguna encendida): administradores y SuperUsuario
+  leen y escriben, `company.read` solo lee, ingenieros y cuentas de cliente no entran; el servicio es un doble que acepta
+  el guardado, para que un 403 no pueda salir de un servicio que rechaza.
+- «Certificado de calibración» es el documento de un laboratorio acreditado según ISO 17025, y la empresa no lo es: el
+  documento se llama **«Informe de calibración»** también en el comentario de `V73` y en el de la pantalla. `V73` no
+  estaba aplicada en ninguna base cuando se corrigió su comentario, así que no rompió la suma de comprobación de Flyway.
+
+**Aplicada en la base de desarrollo el 2026-12-11** (informe de quien la aplicó): Flyway en 73. **Recontado por esta
+pasada con `psql` de solo lectura**: `flyway_schema_history` con versión máxima **73** y 73 filas con éxito,
+`empresa.t_aclaracion_calibracion` `varchar(2000)` anulable y sin valor por defecto, `CHK_empresa_aclaracion_calibracion`
+presente, 41 tablas, **72** `CHECK` (eran 71 sobre `V72`), 57 foráneas, ninguna compuesta, **13** índices únicos
+parciales y 1 exclusión. **2777** pruebas del backend, medidas por el constructor sobre el árbol combinado de esta rama
+con el arreglo de la limpieza de las pruebas; esta pasada no las recontó.
+
+## El informe de calibración (lote 4): construido y mergeado el 2026-12-11
+
+Mergeado como `64841bd5` (17 commits, sobre `37667802`; de `templates/informe-calibracion.html` salen 1529 líneas).
+**Cierra el lote 4 de la calibración.** Hasta este merge esta sección se titulaba «decidido y en construcción» y decía
+«no está construido ni mergeado» y que `V73` era «propuesta»: **cierto hasta ese día** (texto de entonces al final).
+La maqueta es la aprobada por el usuario, página «Informe genérico» del lienzo «Informe de calibración».
+
+**Qué hace.** Un reporte cuyo documento lleva la plantilla de calibración se imprime con el **«Informe de
+calibración»** y no con el técnico: un reporte tiene un solo PDF, `informe-calibracion-<número>.pdf`, suelto
+(`/reports/{id}/pdf`) y dentro del ZIP de la orden. **El servicio lo decide en un único sitio** (`imprimible`), y lo que
+la calibración dice sale de `CalibrationSource`: un cerrado imprime lo que congeló su cierre y un borrador se calcula en
+vivo, con el día del reloj de la aplicación. **La hoja no calcula ni redondea**: toma el texto impreso y solo pone la
+coma, el «−» tipográfico, el «±» y el «+». Lo medido —lecturas, referencias, cargas— se escribe con sus cifras
+significativas y **al menos** los decimales de la resolución (primero se quitan los ceros finales que la base guarda y
+después se completa hasta la resolución: 20,50 con d = 0,1 es «20,5»; con d = 0,01, «20,50»).
+
+**Piezas**: `PrintableReport`, interfaz **sellada** con `ReportSheet` (el técnico) y `CalibrationSheet`, para que quien
+convierte despache por el tipo y **el compilador avise si aparece un informe que no sabe pintar**; `CalibrationSheetComposer`,
+aparte del técnico porque no comparte casi nada salvo la tarjeta del cliente, el ingreso, el relato y las firmas —que salen
+de los mismos métodos de `ReportSheetComposer`, para que los dos informes no puedan decir cosas distintas—;
+`CalibrationFormat`; `CalibrationChart`; `CalibrationHtmlRenderer`; y la plantilla con **su propio guion de
+paginación**. El guardado del PDF al cerrar despacha por el tipo y calcula la huella con el HTML de **su** plantilla: la
+del técnico no cambia y **ningún PDF ya guardado se vuelve a convertir**.
+
+**Decisiones del usuario sobre la maqueta (2026-12-11).**
+
+1. **Sin tabla del presupuesto de incertidumbre, sin código de formato y sin garantía** —ni la política de la empresa ni
+   la de la orden—. El informe imprime el resultado y su incertidumbre expandida, no el desglose.
+2. **Descargo propio**, el de `V73`, **rotulado «Aclaración del proceso.»** como en la maqueta; sale como texto y nada
+   si la empresa no lo tenía al congelarse el documento. La condición de la plantilla compara con `null` porque
+   `th:if` sobre un texto lo da por falso si dice «no» u «off».
+3. **«—» en «Próxima calibración»** cuando el equipo queda `FUERA_DE_SERVICIO` (no hay próxima), y **«puntos» para todo
+   equipo**, también una balanza. Las dos quedan escritas en el código.
+4. Como mucho **dos correos**, el rango del modelo en la portada, «Sí \*» y «†» solo donde se usan, la cabecera de la
+   referencia según los puntos de la prueba, y «‡» en el patrón que decide la `U` solo si hay más de uno.
+5. **La regla de partir una prueba** (abajo).
+
+**La regla de partir una prueba, decidida por el usuario el 2026-12-11.** **Una prueba solo se parte cuando no cabe ni
+en una hoja vacía** —el alto útil, 1020 px, menos la banda—; la que cabe **pasa entera** a la hoja siguiente aunque pase
+del llenado (75 %). Cuando se parte, es **entre puntos, nunca dentro de una fila**, y **cada trozo que sigue se titula
+«{Parámetro} · {Prueba} (continuación)»**, con la cabecera de la tabla repetida y llenando hasta el 75 %. **La nota de
+la prueba y su gráfica van con el último trozo**, tras la tabla entera, porque resumen la prueba completa; si las filas
+caben pero no con ellas, **la última fila pasa con ellas**, de modo que la nota nunca queda sola bajo una cabecera.
+**Por qué.** La plantilla la partía en cuanto no cabía bajo el 75 % de una hoja vacía, y partir una prueba que cabe en
+una hoja es peor que dejar una hoja a medias. Además, al partir, la continuación perdía `data-partible`, así que de la
+tercera hoja en adelante Chromium cortaba la tabla solo, sin «(continuación)» y sin respetar el llenado: el defecto que
+QA dejó anotado con una prueba desactivada y que se cerró con esta regla —cada trozo es ahora una copia partible de la
+sección—. La regla está también en la skill de paginación. **Consecuencia aceptada**: una hoja que se queda atrás
+puede caer bajo el 45 % de «poco llena»; ver [[deuda-tecnica-y-riesgos]].
+
+**Un semáforo justo acota toda conversión a Gotenberg.** `app.pdf.parallel-conversions` (por omisión **1**, que es lo
+que un servidor de dos vCPU aguanta: una conversión ya ocupa los dos núcleos) acotaba solo el ZIP de la orden, por su
+ejecutor; el PDF suelto de un informe se convertía en el hilo de la petición y **un borrador se convierte en cada
+petición**, de modo que una ráfaga ponía a Gotenberg a convertirlas todas a la vez; lo mismo el PDF que se guarda al
+cerrar y la hoja de vida. **El límite vive ahora en `GotenbergPdfConverter`**, por donde pasan todas, con el mismo
+número que los hilos del ZIP: un `Semaphore` justo, tomado para **una sola llamada** y devuelto aunque falle, de modo
+que **nadie espera teniendo otro turno** y el oyente del cierre, que corre en el ejecutor del ZIP, no se bloquea.
+**Quien no consigue turno en 120 s** —dos plazos de 60 s— recibe «conversor no disponible» (503) en vez de quedarse
+colgado. La prueba del turno esperaba a la primera petición girando sin límite y se quedaba la batería colgada si nunca
+llegaba; ahora espera un cerrojo con diez segundos.
+
+**`pdf()` convierte fuera de la transacción de lectura.** Desde que cada conversión espera turno —hasta dos
+minutos—, convertir dentro de `@Transactional(readOnly = true)` tenía una conexión del pool ocupada todo ese rato: con
+diez conexiones, **diez descargas lentas dejaban sin base al resto de la aplicación**, y el PDF que se guarda al
+cerrar pasa por el mismo método. Ahora se lee y se compone en una transacción corta y se convierte fuera, como ya
+hacían el ZIP de la orden y la hoja de vida. La prueba sirve el servicio detrás del mismo interceptor que aplica cada
+`@Transactional`, de modo que **volver a anotar `pdf()` la pone en rojo**.
+
+**`CalibrationFormat.enFrase`.** Dentro de una frase el nombre del patrón o del parámetro va con minúscula inicial,
+como en la maqueta —«Patrón: termohigrómetro digital KTJ TA218B», «todos de humedad relativa»—, y el informe lo
+copiaba con la mayúscula del catálogo. Una sigla o una marca al principio («KTJ», «pH-metro», «JUEGO DE PESAS») **se
+queda como se escribió**, porque bajarla la estropea; **y una fórmula, también**: «O2» o «SpO2» tienen una cifra en la
+primera palabra, y la regla primera la bajaba a «o2». **Un nombre que empieza en espacio** dejaba la primera palabra
+vacía y lanzaba `StringIndexOutOfBoundsException` al pintar el informe: ahora un nombre que no empieza por una
+palabra no se toca. Los patrones de la base de desarrollo están todos en mayúsculas y la prueba fija que salen así, y
+la nota del patrón que decide la `U` («‡») pasa por `enFrase` como las demás frases.
+
+**Frontend**: el título de la página del documento y de la ventana sobre el reporte sale de la marca `calibracion` del
+reporte —«Informe de calibración»—, la misma con que la ficha decide enseñar la captura, y mientras el reporte no
+llega dice **«Informe»** a secas, que es lo que un lector de pantalla anuncia con la ventana. El contrato describe qué
+PDF recibe un reporte de calibración y con qué nombre de archivo; no cambia ninguna ruta ni ningún esquema.
+
+**Lo que se probó, además de la maqueta.** Las hojas contra Gotenberg con lo que la plantilla admite y los dos
+ejemplos no dibujan —un parámetro de un solo punto, tres parámetros, una exactitud de veinte puntos que cabe entera,
+tablas que no caben ni en dos hojas (120 puntos de exactitud, 30 de treinta lecturas, dentro de los 200 puntos y las 30
+lecturas del tope) y un cliente de nombre largo con las observaciones más largas que deja escribir el API—, con cada
+punto una sola vez y en orden y las firmas al pie de la última hoja; **que los datos del cliente se escriben como
+texto** (una razón social con `<script>`, unas observaciones con `<img onerror>` y un parámetro con `<i>&</i>` salen
+escritos, también en el atributo del que el guion saca el título de la continuación); las leyendas que la maqueta no
+pinta; y **que un informe cerrado imprime lo que congeló su cierre**: con el texto congelado alterado a mano («1.234»
+con una `U` de «0.5») el compositor y el PDF lo imprimen tal cual, sin recalcular, sin redondear y sin pedir la
+plantilla de hoy. Uno cerrado en la versión 3 se calcula con la plantilla que congeló su documento (ver la fila de la
+versión 3 en [[deuda-tecnica-y-riesgos]]).
+
+**Verificado.** Backend **2891** y frontend **1592** pruebas, medidas por el constructor de la rama sobre su punta el
+2026-12-11; esta pasada de wiki no las recontó, porque correr las baterías exige Docker y no se tocó. (Eran **2743**
+y **1446** unas horas antes.)
+
+**Lo que sigue sin estar, o no es perfecto.** Cuatro filas nuevas en [[deuda-tecnica-y-riesgos]]: signos con una
+fuente de reserva (■ □ ✓ en el técnico, desde antes; → √ ≤ en el de calibración, porque ninguno está en el
+`unicode-range` de Archivo), la `U` y la `k` de un patrón sin los ceros de la derecha (el «2,0» del certificado sale
+«2» porque `d_incertidumbre` es `numeric(14, 6)`), las hojas bajo el 45 %, y el CSS copiado entre las dos plantillas.
+**Falta lo que no es código**: las plantillas y las `U` reales de cada tipo (lote 5) y renovar los patrones con el
+certificado vencido —**6 de los 15 patrones activos de la base de desarrollo** lo tienen vencido, contados el
+2026-12-11—; y la pantalla de los patrones de la orden. **Sobre el tag**: la condición del 2026-12-10 —no etiquetar ni
+desplegar entre las lecturas y el PDF, para no guardar al cerrar un PDF sin sus datos— **se cumplió con este merge**; si
+se etiqueta o se despliega es decisión del usuario, y la rama con la lista de permitidos de Chromium en Gotenberg
+(sin mergear) cambia también el compose de producción y solo surte efecto al desplegar.
+
+### El texto de la decisión, antes de construir (2026-12-11, por la mañana y la tarde)
+
+(Se conserva porque es el registro de lo que se decidió; **lo que decía de «no está construido ni mergeado» y de `V73`
+como «propuesta» dejó de ser cierto con `64841bd5` y `37667802`**.)
+
 
 **No está construido ni mergeado.** El 2026-12-11 el usuario decidió, con la maqueta aprobada:
 

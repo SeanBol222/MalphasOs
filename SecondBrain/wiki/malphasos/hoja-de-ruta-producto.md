@@ -750,9 +750,9 @@ porqué de cada regla, en [[decisiones-tecnicas-malphasos]].
 | 2c | **Lo impreso como texto** (sin migración): `CalibrationResponse.Printed` con cadenas, la media y el error a la posición de la última cifra de la `U`, redondeo como Excel; la resolución obligatoria y los puntos opcionales en el `PATCH` del parámetro | **Hecho el 2026-12-11**, mergeado por `5cb00645` (11 commits). Ninguna pantalla lo consume todavía |
 | 2d | **Congelar los resultados al cerrar** (sin migración): `t_documento` versión 4 con `resultadosCalibracion` y el rango del equipo; `CalibrationSource`; el cierre evalúa una vez | **Hecho el 2026-12-11**, mergeado por `75dbc990` (17 commits). Decidido por el usuario: «congelar al cerrar» |
 | 2e | **Los patrones de una orden de calibración dicen a qué parámetro llegan** (sin migración): `parametros` en la respuesta de los patrones de la orden; la elección sigue siendo por tipo; el automático solo cuenta los que llegan | **Hecho el 2026-12-11**, mergeado por `4eededf8` (16 commits). **Su pantalla, la de la orden, no está construida** (maqueta: página «Orden» del lienzo «Informe de calibración») |
-| 3 | Las pantallas: el editor de la plantilla en el catálogo, la captura de lecturas y la de los patrones de la orden | **La captura de lecturas, hecha el 2026-12-11**, mergeada por `ba77c2ca` (50 commits; maqueta «Captura»). **El editor del catálogo, con el nominal ya opcional, sigue en la rama `feat/calibration-catalog-screens`, sin mergear**, y **la pantalla de los patrones de la orden no está construida** (comprobado con `git branch --no-merged` el 2026-12-11: solo queda la del catálogo) |
-| 4 | El PDF del informe de calibración | **Decidido y en construcción, no construido ni mergeado** (2026-12-11): el «Informe de calibración» sustituye al informe técnico en un reporte de calibración; maqueta genérica aprobada (página «Informe genérico»); sin tabla del presupuesto de incertidumbre, sin código de formato y sin garantía; descargo propio, la migración `V73`, propuesta. Ver [[decisiones-tecnicas-malphasos]] |
-| 5 | Sembrar la plantilla de cada tipo | Pendiente |
+| 3 | Las pantallas: el editor de la plantilla en el catálogo, la captura de lecturas y la de los patrones de la orden | **La captura de lecturas, hecha el 2026-12-11**, mergeada por `ba77c2ca` (50 commits; maqueta «Captura»). **El editor del catálogo, con el nominal ya opcional, entró esa misma tarde por `0723511a`** (28 commits, solo frontend: la plantilla de calibración de un tipo y las incertidumbres de un patrón; maqueta aprobada) —con ello **el lote 3 está completo salvo la pantalla de los patrones de la orden, que no está construida**—. (Decía «sigue en la rama `feat/calibration-catalog-screens`, sin mergear» —comprobado entonces con `git branch --no-merged`—: cierto hasta ese merge. Hoy sin mergear quedan dos ramas de pruebas y configuración, ninguna de la calibración.) |
+| 4 | El PDF del informe de calibración | **Hecho el 2026-12-11 por la tarde**, mergeado por `64841bd5` (17 commits) con `V73` por `37667802` (12 commits) debajo: el «Informe de calibración» sustituye al informe técnico en un reporte de calibración (`informe-calibracion-<número>.pdf`, suelto y en el ZIP), con la maqueta «Informe genérico»; sin tabla del presupuesto de incertidumbre, sin código de formato y sin garantía, con aclaración propia (`V73`) y con la regla de partir una prueba solo si no cabe en una hoja vacía. Un cerrado imprime lo congelado y nada se recalcula ni se redondea. **Toda conversión a Gotenberg espera turno** y `pdf()` convierte fuera de la transacción. (Decía «decidido y en construcción, no construido ni mergeado… `V73`, propuesta»: cierto hasta ese día.) Ver [[decisiones-tecnicas-malphasos]] y [[dominio-reporte-servicio]] |
+| 5 | Sembrar la plantilla de cada tipo, con las `U` reales de los patrones | **Pendiente, y es lo que falta de la calibración que no es código**: hoy `plantilla_calibracion` e `incertidumbre_patron` tienen **0** filas en la base de desarrollo (contadas el 2026-12-11). Con ello, **renovar los patrones con el certificado vencido**: **6 de los 15 activos** de esa base lo tienen (contados el mismo día) |
 
 **Lo que sigue, en este orden, tras `V71` (2026-12-11):**
 
@@ -766,17 +766,19 @@ porqué de cada regla, en [[decisiones-tecnicas-malphasos]].
    `admitidos` de la respuesta de patrones de la orden (`4eededf8`), mostrando también los no elegibles con su
    razón, en mantenimientos también; si un patrón se arregla después en el catálogo, el ingeniero lo vuelve a
    elegir, **sin botón de repartir otra vez** (decidido el 2026-12-11). El editor de la plantilla ya existe en
-   `feat/calibration-catalog-screens`, sin mergear.
-3. **El PDF del informe de calibración** (lote 4), **decidido y en construcción** (ver la fila 4 de la tabla).
+   `feat/calibration-catalog-screens`, sin mergear. (**Corregido el 2026-12-11 por la tarde**: entró por `0723511a`.)
+3. ~~**El PDF del informe de calibración** (lote 4), decidido y en construcción.~~ **Hecho el 2026-12-11 por la tarde** (`64841bd5`; ver la fila 4 de la tabla).
+
+**Lo que queda de la calibración tras el PDF, en este orden:** (a) **el lote 5**, las plantillas y las `U` reales de cada tipo, que son datos y los pone la gente de la empresa con las pantallas del catálogo; (b) **renovar los seis patrones vencidos**, que sin certificado vigente no dejan cerrar una calibración con lecturas; (c) **la pantalla de los patrones de la orden**, que usa `parametros` y `admitidos` y muestra los no elegibles con su razón; y (d) las cuatro filas nuevas de [[deuda-tecnica-y-riesgos]] que dejó el PDF —fuente de reserva, `U` y `k` sin los ceros de la derecha, hojas bajo el 45 %, CSS copiado—.
 
 **Decidido el 2026-12-11, para esa pantalla** (construida ese día): «firmar» y «cerrar» siguen **separados**, con un aviso cuando quien
 recibe no ha firmado; la pantalla pinta los números impresos que el servidor manda como texto, sin calcular ni
 redondear. Y queda por decidir, **registrado como deuda**, cómo se declaran las pesas apiladas de una balanza
 ([[deuda-tecnica-y-riesgos]]).
 
-**No hay tag ni despliegue a producción hasta que exista el PDF** (decidido por el usuario el 2026-12-10): una
-calibración cerrada antes guardaría un PDF sin sus datos. El lote 2, `V71`, los valores impresos, los resultados congelados y la captura están en `main` pero **no son publicables**; y como `main` es uno solo, lo que
-entre antes del PDF —`V72`, la de los correos de los documentos, incluida— espera con ellos.
+**No había tag ni despliegue a producción hasta que existiera el PDF** (decidido por el usuario el 2026-12-10): una
+calibración cerrada antes guardaría un PDF sin sus datos. **Esa condición se cumplió el 2026-12-11 por la tarde**, con `64841bd5`; si se etiqueta o se despliega ahora es decisión del usuario, y falta decir qué hacer con los puntos (a) y (b) de arriba. El lote 2, `V71`, los valores impresos, los resultados congelados y la captura están en `main` pero **no son publicables**; y como `main` es uno solo, lo que
+entre antes del PDF —`V72`, la de los correos de los documentos, incluida— espera con ellos. (**Corregido el 2026-12-11 por la tarde**: con el PDF en `main` la condición que se puso el 2026-12-10, la del PDF que se guarda al cerrar, se cumplió; si lo que hay es publicable lo decide el usuario, porque faltan los datos del lote 5 y los patrones vencidos.)
 
 ## Los dos correos de los documentos: queda decidir tres clientes (2026-12-11, `V72`)
 
