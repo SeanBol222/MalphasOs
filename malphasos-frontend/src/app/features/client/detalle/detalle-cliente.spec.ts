@@ -354,7 +354,7 @@ describe('Ficha de un cliente', () => {
       await abrir(CON_TRES);
 
       expect(raiz().querySelector('[data-regla-correos]')?.textContent?.trim()).toBe(
-        'Los dos primeros correos activos salen en los informes y en las hojas de vida.',
+        'Los dos primeros correos activos salen en los reportes de servicio, los informes y las hojas de vida.',
       );
       const ocultos = [...raiz().querySelectorAll('[data-en-documentos] .sr-only')];
       expect(ocultos.map((o) => o.textContent?.trim())).toEqual([
