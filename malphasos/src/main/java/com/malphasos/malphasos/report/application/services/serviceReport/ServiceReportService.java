@@ -4,7 +4,6 @@ import com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemp
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
 import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationEligibility;
 import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSource;
-import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSnapshots;
 import com.malphasos.malphasos.report.domain.exception.CalibrationNotApplicableException;
 import com.malphasos.malphasos.report.domain.exception.ReceiverNotSupervisorException;
 import com.malphasos.malphasos.client.domain.client.ClientSupervisor;
@@ -43,7 +42,6 @@ import com.malphasos.malphasos.report.application.services.serviceReport.sheet.W
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.WorkOrderSummaryComposer;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluation;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluator;
-import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord;
 import com.malphasos.malphasos.shared.application.ports.output.DocumentImageStorePort;
 import com.malphasos.malphasos.report.application.ports.output.ReportPdfPort;
 import com.malphasos.malphasos.report.application.model.ReportArchive;
@@ -149,7 +147,6 @@ public class ServiceReportService implements ServiceReportServicePort {
     private final ProtocolServicePort protocolServicePort;
     private final ReferenceStandardServicePort referenceStandardServicePort;
     private final CalibrationTemplateServicePort calibrationTemplateServicePort;
-    private final CalibrationSnapshots calibrationSnapshots;
     private final Clock reloj;
     private final VerificationStandardsServicePort verificationStandardsServicePort;
     private final EventDispatcherPort eventDispatcherPort;
@@ -625,8 +622,9 @@ public class ServiceReportService implements ServiceReportServicePort {
         // verificaciones del tipo, que aunque el tipo se verifique el reporte no lleva.
         Optional<CalibrationTemplate> plantilla =
                 plantillaDeCalibracion(reporte, () -> tipoDelEquipo(reporte.getIdEquipoCliente()).getId());
+        // Si una calibracion esta completa se comprueba al congelar, sobre la misma lectura que se congela.
         if (plantilla.isPresent()) {
-            requireCompleteCalibration(reporte, plantilla.get(), ahora.toLocalDate());
+            requireDeclaredTemplate(plantilla.get());
         } else {
             requireCompleteVerification(reporte);
             requireStandardsForReadings(reporte);
@@ -634,7 +632,7 @@ public class ServiceReportService implements ServiceReportServicePort {
 
         // Un correctivo exigia ademas la falla y el diagnostico desde el 2026-10-14; desde el 2026-10-27
         // no, pedido por el usuario, y el cierre es el mismo para los dos tipos de servicio.
-        reporte.finish(congelar(reporte, ahora.toLocalDate()), ahora);
+        reporte.finish(congelar(reporte, ahora.toLocalDate(), plantilla.isPresent()), ahora);
 
         return persistAndPublish(reporte);
     }
@@ -837,7 +835,7 @@ public class ServiceReportService implements ServiceReportServicePort {
         List<ServiceReport> pendientes = serviceReportPersistencePort.findFinishedWithoutDocument();
         for (ServiceReport reporte : pendientes) {
             // El dia del cierre, no el de hoy: es contra el que se juzgaron sus patrones.
-            reporte.freezeLate(congelar(reporte, reporte.diaDelCierre(LocalDate.now(reloj))));
+            reporte.freezeLate(congelar(reporte, reporte.diaDelCierre(LocalDate.now(reloj)), false));
             serviceReportPersistencePort.save(reporte);
         }
 
@@ -848,11 +846,24 @@ public class ServiceReportService implements ServiceReportServicePort {
      * Compone el documento de ahora y guarda las versiones del logo y de la firma que lleva, si lleva. Una calibración
      * congela además lo que calculó ese día (versión 4, 2026-12-11): desde aquí su informe no se vuelve a calcular.
      *
+     * <p>Lo que se comprueba completo y lo que se congela es <b>una sola lectura</b>, la de la plantilla que el propio
+     * documento congela: lo que se comprobó es lo que se firmó, por construcción y no porque dos fotografías de la
+     * misma plantilla coincidan. Y se comprueba antes de guardar ninguna imagen.
+     *
      * @param diaDelCierre el día contra el que se juzgan los certificados de los patrones de la calibración
+     * @param calibracionCompleta si el reporte se cierra como calibración y lo calculado tiene que estar completo; no
+     *     al congelar tarde uno que ya se cerró
      */
-    private ReportDocument congelar(ServiceReport reporte, LocalDate diaDelCierre) {
+    private ReportDocument congelar(ServiceReport reporte, LocalDate diaDelCierre, boolean calibracionCompleta) {
         ReportDocumentComposer.Composed compuesto =
                 reportDocumentComposer.compose(reporte, tipoDelEquipo(reporte.getIdEquipoCliente()));
+        ReportDocument documento = compuesto.documento();
+        Optional<CalibrationEvaluation> calculada = CalibrationSource.atClose(documento, reporte, diaDelCierre);
+        if (calibracionCompleta) {
+            requireCompleteCalibration(calculada.orElseThrow(() -> new IllegalStateException("No se puede cerrar la"
+                    + " calibración: el informe no lleva la plantilla de calibración del tipo de equipo")));
+        }
+
         if (compuesto.logo() != null) {
             documentImageStorePort.store(compuesto.logo());
         }
@@ -860,7 +871,7 @@ public class ServiceReportService implements ServiceReportServicePort {
             documentImageStorePort.store(compuesto.firmaIngeniero());
         }
 
-        return CalibrationSource.freeze(compuesto.documento(), reporte, diaDelCierre);
+        return calculada.map(c -> CalibrationSource.freeze(documento, c)).orElse(documento);
     }
 
     /** Una imagen congelada por su huella; nula sin huella. */
@@ -1116,9 +1127,18 @@ public class ServiceReportService implements ServiceReportServicePort {
         }
     }
 
+    /** Una calibración se cierra contra una plantilla declarada: una vaciada en el catálogo no dice qué medir. */
+    private static void requireDeclaredTemplate(CalibrationTemplate plantilla) {
+        if (!plantilla.declarada()) {
+            throw new IllegalStateException("No se puede cerrar la calibración: el tipo de equipo ya no tiene plantilla"
+                    + " de calibración");
+        }
+    }
+
     /**
      * Una calibración se cierra completa o fuera de servicio, y lo que falta lo dice {@link CalibrationEvaluator}: la
-     * misma lectura que la pantalla enseña, de modo que lo que se muestra completo es lo que se cierra.
+     * misma lectura que la pantalla enseña, de modo que lo que se muestra completo es lo que se cierra, y la misma que
+     * el cierre congela.
      *
      * <p>Completa es: las cuatro condiciones ambientales, y por cada parámetro de la plantilla de hoy su resolución,
      * al menos un patrón copiado en su unidad y con el certificado vigente el día del cierre, y todas las lecturas de
@@ -1128,20 +1148,13 @@ public class ServiceReportService implements ServiceReportServicePort {
      *
      * <p>Solo cuentan los parámetros que la plantilla todavía tiene: los que quedaron huérfanos no se imprimen y sus
      * patrones no impiden cerrar.
+     *
+     * @param calculada la lectura que se va a congelar, de {@link CalibrationSource#atClose}
      */
-    private void requireCompleteCalibration(ServiceReport reporte, CalibrationTemplate plantilla, LocalDate hoy) {
-        if (!plantilla.declarada()) {
-            throw new IllegalStateException("No se puede cerrar la calibración: el tipo de equipo ya no tiene plantilla"
-                    + " de calibración");
-        }
-
-        CalibrationEvaluation lectura = CalibrationEvaluator.evaluate(calibrationSnapshots.of(plantilla),
-                reporte.getCalibracion() == null ? CalibrationRecord.empty() : reporte.getCalibracion(),
-                Map.of(), hoy, reporte.getResultado());
-
-        if (!lectura.completo()) {
+    private static void requireCompleteCalibration(CalibrationEvaluation calculada) {
+        if (!calculada.completo()) {
             throw new IllegalStateException("No se puede cerrar la calibración: falta "
-                    + String.join("; ", lectura.faltantes()));
+                    + String.join("; ", calculada.faltantes()));
         }
     }
 

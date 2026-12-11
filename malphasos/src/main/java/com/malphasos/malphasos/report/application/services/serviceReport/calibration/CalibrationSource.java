@@ -12,6 +12,7 @@ import com.malphasos.malphasos.report.domain.serviceReport.calibration.Calibrati
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -65,19 +66,41 @@ public final class CalibrationSource {
     }
 
     /**
-     * El documento que congela el cierre, con lo que la calibración calculó ese día: contra la plantilla que el propio
-     * documento congela —la de hoy—, con lo medido y el resultado del reporte, y sin sugerencias. Un documento sin
-     * plantilla de calibración se devuelve como está.
+     * Lo que la calibración calcula al cerrar: contra la plantilla que el propio documento congela —la de hoy—, con lo
+     * medido y el resultado del reporte, y sin sugerencias. Es lo que el cierre comprueba completo y lo que congela,
+     * la misma lectura y no dos: {@link #freeze(ReportDocument, CalibrationEvaluation)} la guarda tal cual.
+     *
+     * @param diaDelCierre el día contra el que se juzgan los certificados de los patrones
+     * @return vacío si el documento no lleva plantilla de calibración: no es una calibración
+     */
+    public static Optional<CalibrationEvaluation> atClose(
+            ReportDocument documento, ServiceReport reporte, LocalDate diaDelCierre) {
+        if (documento.calibracion() == null) {
+            return Optional.empty();
+        }
+
+        return Optional.of(CalibrationEvaluator.evaluate(documento.calibracion(), registro(reporte), Map.of(),
+                diaDelCierre, reporte.getResultado()));
+    }
+
+    /**
+     * El documento que congela el cierre, con lo que la calibración calculó ese día: la lectura que dio
+     * {@link #atClose} para ese mismo documento.
+     */
+    public static ReportDocument freeze(ReportDocument documento, CalibrationEvaluation calculada) {
+        return documento.conResultadosCalibracion(CalibrationResults.of(calculada));
+    }
+
+    /**
+     * {@link #atClose} y {@link #freeze(ReportDocument, CalibrationEvaluation)} de una vez, para quien congela sin
+     * comprobar nada —un reporte que ya se cerró—. Un documento sin plantilla de calibración se devuelve como está.
      *
      * @param diaDelCierre el día contra el que se juzgan los certificados de los patrones
      */
     public static ReportDocument freeze(ReportDocument documento, ServiceReport reporte, LocalDate diaDelCierre) {
-        if (documento.calibracion() == null) {
-            return documento;
-        }
-
-        return documento.conResultadosCalibracion(CalibrationResults.of(CalibrationEvaluator.evaluate(
-                documento.calibracion(), registro(reporte), Map.of(), diaDelCierre, reporte.getResultado())));
+        return atClose(documento, reporte, diaDelCierre)
+                .map(calculada -> freeze(documento, calculada))
+                .orElse(documento);
     }
 
     private static Outcome closed(ServiceReport reporte, LocalDate hoy) {
