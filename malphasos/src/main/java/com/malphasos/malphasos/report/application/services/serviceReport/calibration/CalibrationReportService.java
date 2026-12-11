@@ -278,11 +278,15 @@ public class CalibrationReportService implements CalibrationReportServicePort {
                     + " parámetro «" + parametro.nombre() + "»");
         }
         List<RecordCalibrationParameterCommand.Reading> lecturas = punto.lecturas();
+        boolean libre = prueba.admiteLecturaPatron(puntosDeLaPlantilla.get(punto.idPunto()));
         if (lecturas.isEmpty() && punto.lecturaPatron() == null) {
-            throw new IllegalArgumentException("El punto " + punto.idPunto() + " no trae la lectura del patrón ni"
-                    + " ninguna lectura del equipo");
+            // Solo se nombra lo que el punto admite: pedir la lectura del patrón en un nominal o en una posición
+            // invitaría a enviar lo que después se rechaza.
+            throw new IllegalArgumentException("El punto " + punto.idPunto() + (libre
+                    ? " no trae la lectura del patrón ni ninguna lectura del equipo"
+                    : " no trae ninguna lectura del equipo"));
         }
-        if (punto.lecturaPatron() != null && !prueba.admiteLecturaPatron(puntosDeLaPlantilla.get(punto.idPunto()))) {
+        if (punto.lecturaPatron() != null && !libre) {
             // Por qué no la admite, que es lo que el ingeniero necesita para corregirlo.
             throw new IllegalArgumentException("El punto " + punto.idPunto() + " del parámetro «" + parametro.nombre()
                     + (CalibrationSnapshot.Test.POSICIONES.equals(prueba.forma())

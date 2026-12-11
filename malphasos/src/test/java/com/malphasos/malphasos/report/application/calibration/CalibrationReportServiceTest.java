@@ -378,6 +378,21 @@ class CalibrationReportServiceTest {
         }
 
         @Test
+        @DisplayName("un nominal o una posicion vacios se rechazan sin pedir la lectura del patron, que no admiten (V71)")
+        void nominalOPosicionSinLecturas() {
+            UUID centro = UnaPlantilla.punto(plantilla, 0, CalibrationShape.POSICIONES, 0).id();
+
+            for (UUID vacio : List.of(puntoExactitud(0), centro)) {
+                assertThatIllegalArgumentException().isThrownBy(() -> service.recordParameter(
+                                new RecordCalibrationParameterCommand(reporte.getId(), parametro(),
+                                        new BigDecimal("0.1"),
+                                        List.of(new RecordCalibrationParameterCommand.Point(vacio, null, null)))))
+                        .withMessage("El punto " + vacio + " no trae ninguna lectura del equipo");
+            }
+            verify(serviceReportPersistencePort, never()).save(any());
+        }
+
+        @Test
         @DisplayName("la lectura del patron en un punto con valor nominal se rechaza: la referencia es el nominal (V71)")
         void lecturaPatronEnUnNominal() {
             assertThatIllegalArgumentException().isThrownBy(() -> service.recordParameter(
