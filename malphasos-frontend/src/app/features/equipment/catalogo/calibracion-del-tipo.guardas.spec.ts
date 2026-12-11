@@ -1,0 +1,363 @@
+import { Component } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpTestingController } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { proveerApiSimulado } from '../../../../testing/entorno';
+import { asentar } from '../../../../testing/pantalla';
+import { ID_CELSIUS, ID_TIPO, URL_MAGNITUDES } from '../../../../testing/catalogo';
+import {
+  abrirLaPlantilla,
+  ID_KG,
+  ID_PARAMETRO_TEMPERATURA,
+  PLANTILLA,
+  URL_ASIGNAR_A_PARAMETRO,
+  URL_PATRONES_DE_PARAMETROS,
+  URL_PLANTILLA,
+} from '../../../../testing/plantilla-de-calibracion';
+import { URL_PATRONES } from '../../../../testing/catalogo';
+import { CalibracionDelTipo } from './calibracion-del-tipo';
+
+@Component({ selector: 'app-catalogo-falso', template: '' })
+class CatalogoFalso {}
+
+/**
+ * Lo que la bateria de la plantilla de calibracion no ejercia, hallado por mutacion (QA, 2026-12-10): el
+ * tope de puntos, la recarga de la cache al guardar, el rellenado con la respuesta, el envio con el boton
+ * apagado, la coma o el punto en un EMP, un 409 y que todo lo que se pulsa sea un boton.
+ */
+describe('Plantilla de calibracion de un tipo: guardas', () => {
+  let fixture: ComponentFixture<CalibracionDelTipo>;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        ...proveerApiSimulado(),
+        provideRouter([{ path: 'catalogo', component: CatalogoFalso }]),
+      ],
+    });
+    fixture = TestBed.createComponent(CalibracionDelTipo);
+    http = TestBed.inject(HttpTestingController);
+    fixture.componentRef.setInput('id', ID_TIPO);
+  });
+
+  afterEach(() => http.verify());
+
+  const raiz = () => fixture.nativeElement as HTMLElement;
+  const parametro = (i: number) => raiz().querySelector<HTMLElement>(`[data-parametro="${i}"]`)!;
+  const campo = (etiqueta: string, dentro: ParentNode = raiz()) =>
+    dentro.querySelector<HTMLInputElement>(`[aria-label="${etiqueta}"]`)!;
+  const boton = (texto: string, dentro: ParentNode = raiz()) =>
+    [...dentro.querySelectorAll('button')].find(
+      (b) => b.textContent?.replace(/\s+/g, ' ').trim() === texto,
+    ) as HTMLButtonElement;
+  const guardar = () => boton('Guardar plantilla');
+  const problemas = () => raiz().querySelector('[data-problemas]')?.textContent ?? '';
+  // Los metodos protegidos se llaman a traves de este molde: la prueba ejerce la guarda del componente, no
+  // la del boton que ya la repite en el HTML.
+  const interno = () =>
+    fixture.componentInstance as unknown as {
+      anadirParametro(): void;
+      anadirPunto(prueba: unknown): void;
+      guardar(): Promise<void>;
+      unidadNueva: { set(valor: string): void };
+      formulario: {
+        controls: {
+          parametros: {
+            length: number;
+            controls: {
+              controls: { pruebas: { controls: { controls: { puntos: { length: number } } }[] } };
+            }[];
+          };
+        };
+      };
+    };
+
+  async function escribir(el: HTMLInputElement | HTMLTextAreaElement, valor: string) {
+    el.value = valor;
+    el.dispatchEvent(new Event('input'));
+    await asentar(fixture);
+  }
+
+  async function pulsar(el: HTMLElement) {
+    el.click();
+    await asentar(fixture);
+  }
+
+  /** Atiende en rondas lo que una escritura vuelve a pedir, y dice cuantas peticiones salieron por url. */
+  async function recargas(respuestas: Record<string, object>) {
+    const salieron: Record<string, number> = {};
+
+    for (let ronda = 0; ronda < 5; ronda += 1) {
+      await asentar(fixture);
+      for (const [url, cuerpo] of Object.entries(respuestas)) {
+        const pendientes = http.match(url);
+
+        salieron[url] = (salieron[url] ?? 0) + pendientes.length;
+        pendientes.forEach((p) => p.flush(cuerpo));
+      }
+    }
+    await asentar(fixture);
+
+    return salieron;
+  }
+
+  const conPuntos = (cuantos: number) => ({
+    ...PLANTILLA,
+    parametros: [
+      {
+        ...PLANTILLA.parametros[0],
+        pruebas: [
+          {
+            ...PLANTILLA.parametros[0].pruebas[0],
+            puntos: Array.from({ length: cuantos }, (_, i) => ({
+              id: `p${i}`,
+              orden: i + 1,
+              valor: i + 1,
+              emp: 0.5,
+              empInterpolado: false,
+            })),
+          },
+        ],
+      },
+    ],
+  });
+
+  describe('tope de doscientos puntos', () => {
+    it('con doscientos el boton de añadir punto se apaga y el componente no añade otro', async () => {
+      await abrirLaPlantilla(fixture, http, conPuntos(200), []);
+
+      const anadir = parametro(0).querySelector<HTMLButtonElement>('[data-anadir-punto]')!;
+
+      expect(anadir.disabled).toBe(true);
+      interno().anadirPunto(
+        interno().formulario.controls.parametros.controls[0].controls.pruebas.controls[0],
+      );
+      await asentar(fixture);
+      expect(
+        interno().formulario.controls.parametros.controls[0].controls.pruebas.controls[0].controls
+          .puntos.length,
+      ).toBe(200);
+    });
+
+    it('con 199 todavia se puede añadir uno', async () => {
+      await abrirLaPlantilla(fixture, http, conPuntos(199), []);
+
+      const anadir = parametro(0).querySelector<HTMLButtonElement>('[data-anadir-punto]')!;
+
+      expect(anadir.disabled).toBe(false);
+      await pulsar(anadir);
+      expect(parametro(0).querySelector<HTMLButtonElement>('[data-anadir-punto]')!.disabled).toBe(
+        true,
+      );
+    });
+
+    it('una plantilla que ya trae 201 no se puede guardar', async () => {
+      await abrirLaPlantilla(fixture, http, conPuntos(201), []);
+
+      expect(guardar().disabled).toBe(true);
+      expect(problemas()).toContain('tiene como mucho 200 puntos');
+    });
+  });
+
+  it('el componente no añade el parametro 51 aunque se le pida por dentro', async () => {
+    const cincuenta = {
+      ...PLANTILLA,
+      parametros: Array.from({ length: 50 }, (_, i) => ({
+        ...PLANTILLA.parametros[0],
+        id: `par-${i}`,
+        nombre: `Parámetro ${i}`,
+      })),
+    };
+
+    await abrirLaPlantilla(fixture, http, cincuenta, []);
+    interno().unidadNueva.set(ID_CELSIUS);
+    interno().anadirParametro();
+    await asentar(fixture);
+
+    expect(interno().formulario.controls.parametros.length).toBe(50);
+  });
+
+  describe('guardar', () => {
+    it('recarga la plantilla y los patrones, y no las unidades, que viven fuera del catalogo', async () => {
+      await abrirLaPlantilla(fixture, http);
+      await pulsar(guardar());
+      http.expectOne({ method: 'PATCH', url: URL_PLANTILLA }).flush(PLANTILLA);
+
+      const salieron = await recargas({
+        [URL_PLANTILLA]: PLANTILLA,
+        [URL_PATRONES_DE_PARAMETROS]: [],
+        [URL_MAGNITUDES]: [],
+      });
+
+      expect(salieron[URL_PLANTILLA]).toBeGreaterThanOrEqual(1);
+      expect(salieron[URL_PATRONES_DE_PARAMETROS]).toBeGreaterThanOrEqual(1);
+      expect(salieron[URL_MAGNITUDES]).toBe(0);
+    });
+
+    it('asignar patrones a un parametro recarga la plantilla y los patrones admitidos', async () => {
+      await abrirLaPlantilla(fixture, http);
+      await pulsar(parametro(0).querySelector<HTMLElement>('[data-cambiar-patrones]')!);
+      await pulsar(
+        parametro(0).querySelector<HTMLElement>(
+          '[data-panel-patrones] input[type="checkbox"]:not(:checked)',
+        )!,
+      );
+      await pulsar(parametro(0).querySelector<HTMLElement>('[data-guardar-patrones]')!);
+      http
+        .expectOne({ method: 'PATCH', url: URL_ASIGNAR_A_PARAMETRO(ID_PARAMETRO_TEMPERATURA) })
+        .flush({ idParametro: ID_PARAMETRO_TEMPERATURA, patrones: ['pat1', 'pat2'] });
+
+      const salieron = await recargas({
+        [URL_PLANTILLA]: PLANTILLA,
+        [URL_PATRONES_DE_PARAMETROS]: [],
+      });
+
+      expect(salieron[URL_PLANTILLA]).toBeGreaterThanOrEqual(1);
+      expect(salieron[URL_PATRONES_DE_PARAMETROS]).toBeGreaterThanOrEqual(1);
+    });
+
+    it('la respuesta vuelve a llenar el formulario: un parametro nuevo ya tiene identificador', async () => {
+      await abrirLaPlantilla(fixture, http);
+      const selector = raiz().querySelector<HTMLSelectElement>('#unidadNueva')!;
+
+      selector.value = ID_KG;
+      selector.dispatchEvent(new Event('change'));
+      await asentar(fixture);
+      await pulsar(boton('Añadir'));
+      await escribir(raiz().querySelector<HTMLInputElement>('#nombre-2')!, 'Masa 2');
+      await escribir(campo('Valor nominal del punto 1', parametro(2)), '5');
+      await escribir(campo('EMP del punto 1', parametro(2)), '0,1');
+      expect(parametro(2).querySelector('[data-cambiar-patrones]')).toBeNull();
+      await pulsar(guardar());
+
+      const guardada = {
+        ...PLANTILLA,
+        parametros: [
+          ...PLANTILLA.parametros,
+          { ...PLANTILLA.parametros[1], id: 'par-nuevo', nombre: 'Masa 2', orden: 3 },
+        ],
+      };
+
+      http.expectOne({ method: 'PATCH', url: URL_PLANTILLA }).flush(guardada);
+      await recargas({ [URL_PLANTILLA]: guardada, [URL_PATRONES_DE_PARAMETROS]: [] });
+
+      // Al llenarse con la respuesta solo queda desplegado el primero.
+      await pulsar(parametro(2).querySelector<HTMLElement>('[data-desplegar]')!);
+      expect(parametro(2).querySelector('[data-cambiar-patrones]')).not.toBeNull();
+      expect(raiz().querySelector('[data-confirmacion]')!.textContent).toContain(
+        'Plantilla guardada',
+      );
+    });
+
+    it('con el boton apagado, enviar el formulario no manda nada', async () => {
+      await abrirLaPlantilla(fixture, http);
+      await escribir(raiz().querySelector<HTMLTextAreaElement>('#metodo')!, '');
+      expect(guardar().disabled).toBe(true);
+
+      raiz().querySelector('form')!.dispatchEvent(new Event('submit'));
+      await asentar(fixture);
+
+      http.expectNone({ method: 'PATCH', url: URL_PLANTILLA });
+      expect(raiz().querySelector('[data-confirmacion]')).toBeNull();
+    });
+
+    it('un 409 con detalles se dice con el mensaje de respaldo y deja guardar de nuevo', async () => {
+      await abrirLaPlantilla(fixture, http);
+      await escribir(campo('EMP del punto 1', parametro(0)), '0,9');
+      await pulsar(guardar());
+
+      http.expectOne({ method: 'PATCH', url: URL_PLANTILLA }).flush(
+        {
+          code: 'ERR_EQUIPMENT_999',
+          message: 'Conflict',
+          details: ['El tipo cambió mientras editaba'],
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+      await asentar(fixture);
+
+      const fallo = raiz().querySelector('[data-fallo]')!;
+
+      expect(fallo.textContent).toContain('El tipo cambió mientras editaba');
+      expect(campo('EMP del punto 1', parametro(0)).value).toBe('0,9');
+      expect(guardar().disabled).toBe(false);
+
+      // Y el segundo intento sale, y al funcionar borra el aviso.
+      await pulsar(guardar());
+      http.expectOne({ method: 'PATCH', url: URL_PLANTILLA }).flush(PLANTILLA);
+      await recargas({ [URL_PLANTILLA]: PLANTILLA, [URL_PATRONES_DE_PARAMETROS]: [] });
+      expect(raiz().querySelector('[data-fallo]')).toBeNull();
+    });
+
+    it('un fallo de red sin cuerpo tambien deja el formulario editable', async () => {
+      await abrirLaPlantilla(fixture, http);
+      await pulsar(guardar());
+      http.expectOne({ method: 'PATCH', url: URL_PLANTILLA }).error(new ProgressEvent('error'));
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-fallo]')!.textContent?.trim()).not.toBe('');
+      expect(guardar().disabled).toBe(false);
+    });
+
+    it('un EMP con punto decimal tambien se manda como numero, y uno con dos separadores no se acepta', async () => {
+      await abrirLaPlantilla(fixture, http);
+      await escribir(campo('EMP del punto 1', parametro(0)), '1.234,5');
+      expect(guardar().disabled).toBe(true);
+      await escribir(campo('EMP del punto 1', parametro(0)), '0.25');
+      await pulsar(guardar());
+
+      const peticion = http.expectOne({ method: 'PATCH', url: URL_PLANTILLA });
+
+      expect(peticion.request.body.parametros[0].pruebas[0].puntos[0].emp).toBe(0.25);
+      peticion.flush(PLANTILLA);
+      await recargas({ [URL_PLANTILLA]: PLANTILLA, [URL_PATRONES_DE_PARAMETROS]: [] });
+    });
+  });
+
+  describe('teclado', () => {
+    it('todo elemento que se pulsa en las tres plantillas es un boton, no un div con clic', () => {
+      for (const archivo of [
+        'calibracion-del-tipo.html',
+        'patrones-del-parametro.html',
+        'incertidumbres-del-patron.html',
+      ]) {
+        const fuente = readFileSync(
+          resolve(process.cwd(), 'src/app/features/equipment/catalogo', archivo),
+          'utf8',
+        );
+        const etiquetas = fuente.match(/<[a-z-]+\b[^<>]*\(click\)=[^<>]*>/g) ?? [];
+
+        expect(etiquetas.length, archivo).toBeGreaterThan(0);
+        for (const etiqueta of etiquetas) {
+          expect(etiqueta.startsWith('<button'), `${archivo}: ${etiqueta.slice(0, 60)}`).toBe(true);
+        }
+      }
+    });
+
+    it('el plato dice cuantas posiciones tiene y cambia al añadir una', async () => {
+      await abrirLaPlantilla(fixture, http);
+      await pulsar(parametro(1).querySelector<HTMLElement>('[data-desplegar]')!);
+
+      const plato = () => parametro(1).querySelector('[role="img"]')!;
+
+      expect(plato().getAttribute('aria-label')).toBe('Plato visto desde arriba con 2 posiciones');
+      await pulsar(parametro(1).querySelector<HTMLElement>('[data-anadir-punto]')!);
+      expect(plato().getAttribute('aria-label')).toBe('Plato visto desde arriba con 3 posiciones');
+    });
+
+    it('cada boton de quitar dice cual quita, para quien lo oye', async () => {
+      await abrirLaPlantilla(fixture, http);
+
+      for (const quitar of raiz().querySelectorAll(
+        '[data-quitar-parametro], [data-quitar-prueba]',
+      )) {
+        expect((quitar.getAttribute('aria-label') ?? '').length, quitar.outerHTML).toBeGreaterThan(
+          0,
+        );
+      }
+    });
+  });
+});
