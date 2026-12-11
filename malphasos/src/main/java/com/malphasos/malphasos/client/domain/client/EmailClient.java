@@ -17,20 +17,27 @@ public class EmailClient {
 
     private final String correo;
 
+    /**
+     * Su posición entre los correos del cliente, desde 1, en el orden en que se registró (V72). La pone
+     * {@link Client#addEmail} y no cambia: de ella sale cuáles son «los dos primeros» que se imprimen.
+     */
+    private final int orden;
+
     private boolean estadoActivo;
 
-    private EmailClient(UUID id, String correo, boolean estadoActivo) {
+    private EmailClient(UUID id, String correo, int orden, boolean estadoActivo) {
         this.id = id;
         this.correo = correo;
+        this.orden = orden;
         this.estadoActivo = estadoActivo;
     }
 
-    static EmailClient create(String correo) {
-        return new EmailClient(UUID.randomUUID(), validar(correo), true);
+    static EmailClient create(String correo, int orden) {
+        return new EmailClient(UUID.randomUUID(), validar(correo), validarOrden(orden), true);
     }
 
-    public static EmailClient rehydrate(UUID id, String correo, boolean estadoActivo) {
-        return new EmailClient(id, correo, estadoActivo);
+    public static EmailClient rehydrate(UUID id, String correo, int orden, boolean estadoActivo) {
+        return new EmailClient(id, correo, orden, estadoActivo);
     }
 
     void deactivate() {
@@ -46,5 +53,14 @@ public class EmailClient {
         }
 
         return correo.trim();
+    }
+
+    /** La misma regla que {@code CHK_correo_cliente_orden}: la primera posición es la 1. */
+    private static int validarOrden(int orden) {
+        if (orden < 1) {
+            throw new IllegalArgumentException("La posicion de un correo empieza en 1, y se recibio: " + orden);
+        }
+
+        return orden;
     }
 }

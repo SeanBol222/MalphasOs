@@ -480,7 +480,7 @@ class InterventionRecordingIntegrationTest {
                 """,
                 UUID.randomUUID(), contexto.cliente());
         jdbcTemplate.update(
-                "INSERT INTO correo_cliente (k_id_correo_cliente, n_correo_cliente, k_id_cliente) VALUES (?, 'compras@hospital.co', ?)",
+                "INSERT INTO correo_cliente (k_id_correo_cliente, n_correo_cliente, k_id_cliente, i_orden) VALUES (?, 'compras@hospital.co', ?, 1)",
                 UUID.randomUUID(), contexto.cliente());
 
         LifeSheet hoja = lifeSheetServicePort.findByEquipment(contexto.equipo(), ReadScope.unrestricted());

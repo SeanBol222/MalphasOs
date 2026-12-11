@@ -30,7 +30,7 @@ public class ClientPersistenceMapper {
     public Client toDomain(ClientEntity entity) {
         List<EmailClient> correos = entity.getCorreos().stream()
                 .map(correo -> EmailClient.rehydrate(
-                        correo.getId(), correo.getCorreo(), correo.isEstadoActivo()))
+                        correo.getId(), correo.getCorreo(), correo.getOrden(), correo.isEstadoActivo()))
                 .toList();
 
         List<PhoneClient> telefonos = entity.getTelefonos().stream()
@@ -96,6 +96,8 @@ public class ClientPersistenceMapper {
                         EmailClientEntity nueva = new EmailClientEntity();
                         nueva.setId(correo.getId());
                         nueva.setCorreo(correo.getCorreo());
+                        // La posición no cambia una vez puesta (V72): solo se escribe al insertar.
+                        nueva.setOrden(correo.getOrden());
                         nueva.setCliente(entity);
                         entity.getCorreos().add(nueva);
 

@@ -2,6 +2,7 @@ package com.malphasos.malphasos.client.domain.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.malphasos.malphasos.client.domain.client.events.ClientCreatedEvent;
 import com.malphasos.malphasos.client.domain.client.events.ClientDeactivatedEvent;
@@ -118,6 +119,79 @@ class ClientTest {
         assertThatThrownBy(() -> unCliente().removeEmail(UUID.randomUUID()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("no tiene un correo");
+    }
+
+    // ---------------------------------------------------------------------------
+    // El orden de los correos (V72)
+    // ---------------------------------------------------------------------------
+
+    private Client conCorreos(EmailClient... correos) {
+        return Client.rehydrate(UUID.randomUUID(), "900123456", IdentificationType.NIT_JURIDICO, "Hospital",
+                "HOS", null, true, List.of(correos), List.of(), List.of());
+    }
+
+    @Test
+    @DisplayName("cada correo nuevo queda de ultimo: el primero es el 1 y los siguientes 2, 3")
+    void correosNumerados() {
+        Client cliente = unCliente();
+
+        cliente.addEmail("a@hospital.com");
+        cliente.addEmail("b@hospital.com");
+        cliente.addEmail("c@hospital.com");
+
+        assertThat(cliente.getCorreos()).extracting(EmailClient::getOrden).containsExactly(1, 2, 3);
+        assertThat(cliente.getCorreos()).extracting(EmailClient::getCorreo)
+                .containsExactly("a@hospital.com", "b@hospital.com", "c@hospital.com");
+    }
+
+    @Test
+    @DisplayName("la posicion de un correo retirado no se reutiliza: el siguiente cuenta tambien los retirados")
+    void posicionDeRetiradoNoSeReutiliza() {
+        Client cliente = conCorreos(
+                EmailClient.rehydrate(UUID.randomUUID(), "a@hospital.com", 1, true),
+                EmailClient.rehydrate(UUID.randomUUID(), "b@hospital.com", 2, false));
+
+        // La mayor de los vigentes es 1, la de todos es 2: si contara solo los vigentes, chocaria con el
+        // retirado en UQ_correo_cliente_orden.
+        assertThat(cliente.addEmail("c@hospital.com").getOrden()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("un correo retirado que se vuelve a registrar queda de ultimo, no en su sitio de antes")
+    void reRegistradoQuedaDeUltimo() {
+        Client cliente = unCliente();
+        UUID primero = cliente.addEmail("a@hospital.com").getId();
+        cliente.addEmail("b@hospital.com");
+
+        cliente.removeEmail(primero);
+        cliente.addEmail("a@hospital.com");
+
+        assertThat(cliente.getCorreos().stream().filter(EmailClient::isEstadoActivo))
+                .extracting(EmailClient::getCorreo, EmailClient::getOrden)
+                .containsExactly(
+                        tuple("b@hospital.com", 2),
+                        tuple("a@hospital.com", 3));
+    }
+
+    @Test
+    @DisplayName("un cliente rehidratado entrega sus correos por posicion, no en el orden en que llegaron")
+    void rehidratadoOrdenaPorPosicion() {
+        Client cliente = conCorreos(
+                EmailClient.rehydrate(UUID.randomUUID(), "c@hospital.com", 3, true),
+                EmailClient.rehydrate(UUID.randomUUID(), "a@hospital.com", 1, true),
+                EmailClient.rehydrate(UUID.randomUUID(), "b@hospital.com", 2, true));
+
+        assertThat(cliente.getCorreos()).extracting(EmailClient::getCorreo)
+                .containsExactly("a@hospital.com", "b@hospital.com", "c@hospital.com");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    @DisplayName("la posicion de un correo empieza en 1, como CHK_correo_cliente_orden")
+    void posicionDesdeUno(int orden) {
+        assertThatThrownBy(() -> EmailClient.create("a@hospital.com", orden))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("empieza en 1");
     }
 
     @Test
