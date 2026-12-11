@@ -30,7 +30,7 @@ export const NOMBRE_DE_FORMA: Readonly<Record<Forma, string>> = {
 
 /** Qué es cada forma de prueba, en una línea: lo que dicen los botones de «Añadir prueba». */
 export const DESCRIPCION_DE_FORMA: Readonly<Record<Forma, string>> = {
-  EXACTITUD: 'Una lectura en cada punto, contra su valor nominal',
+  EXACTITUD: 'Una lectura en cada punto, contra su valor nominal o la lectura del patrón',
   POSICIONES: 'Una carga en posiciones con nombre, como la excentricidad',
   REPETIBILIDAD: 'Varias lecturas en cada punto: promedio, desviación e incertidumbre',
 };
