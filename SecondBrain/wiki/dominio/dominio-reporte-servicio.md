@@ -669,8 +669,11 @@ reporte de calibración **no lleva lecturas ni patrones de verificación**: escr
 obligatorias, la presión opcional— y, por parámetro de la plantilla, su unidad, la resolución del equipo, los
 patrones elegidos **con su ficha, su U y su k copiados** (la excepción a `V51` que explica
 [[decisiones-tecnicas-malphasos]]) y los puntos con sus lecturas y, en un punto libre, la lectura del patrón
-(`lecturaPatron`, desde el 2026-12-11). Al cerrar, `t_documento` (versión 3) congela
-la plantilla. **Nada calculado se guarda**; la forma está en [[esquema-bd-malphasos]].
+(`lecturaPatron`, desde el 2026-12-11). Al cerrar, `t_documento` congela
+la plantilla y, **desde el 2026-12-11, lo calculado ese día** (versión 4, ver «Congelar al cerrar» más abajo). **Nada
+calculado se guarda mientras el reporte es borrador**; la forma está en [[esquema-bd-malphasos]]. (Decía «`t_documento`
+(versión 3) congela la plantilla. Nada calculado se guarda», cierto hasta el 2026-12-11, cuando el usuario decidió
+«congelar al cerrar».)
 
 **Qué calcula, y dónde.** `GumCalculator` es una función pura (`BigDecimal`, 20 cifras): error, desviación
 estándar de la muestra, incertidumbre en cuadratura con k = 2 y conformidad exacta por aceptación simple
@@ -700,7 +703,7 @@ una de las dos, y la lectura del patrón **solo en un punto libre**: en otro se 
 obsoleto. Un punto es **completo** con todas sus lecturas y una referencia; falta dicho como «falta la lectura
 del patrón en K puntos libres», y `FUERA_DE_SERVICIO` lo exime. `PATCH …/parameters/{idParametro}` gana
 `lecturaPatron` por punto y las `lecturas` se vuelven opcionales; el `GET` devuelve `lecturaPatron` y `referencia`.
-`t_contenido` sigue en la versión 2 y `t_documento` en la 3. Detalle y porqué en [[decisiones-tecnicas-malphasos]].
+`t_contenido` sigue en la versión 2 y `t_documento` en la 3 (**la 4 desde ese mismo día**, ver «Congelar al cerrar»). Detalle y porqué en [[decisiones-tecnicas-malphasos]].
 (Esta sección decía «Pendiente: el error es `lectura − valor nominal`, falso en una calibración por comparación»,
 cierto hasta el 2026-12-11.)
 
@@ -719,8 +722,32 @@ con los decimales de la `U`», con `HALF_EVEN` y como número: cierto hasta el 2
 `puntos` son opcionales —ausentes o vacíos, se borran todas las lecturas del parámetro, también las del patrón, y
 quedan la resolución y los patrones—; un punto o una lectura nulos dentro de la lista son un 400, no un 500.
 
-**Pendiente**: la captura en pantalla —su rama, `feat/calibration-capture-screen`, no está mergeada— y el PDF. Ver
-[[hoja-de-ruta-producto]].
+**Pendiente**: el PDF del informe de calibración. (Decía «la captura en pantalla —su rama,
+`feat/calibration-capture-screen`, no está mergeada— y el PDF»: la captura entró el 2026-12-11 por `ba77c2ca`, ver
+más abajo.) Ver [[hoja-de-ruta-producto]].
+
+### Congelar al cerrar (2026-12-11, sin migración)
+
+**Decidido por el usuario: un informe de calibración cerrado no vuelve a calcular sus resultados.** Al cerrar, el
+servicio evalúa la calibración **una vez**, contra la plantilla que el documento congela, comprueba sobre esa
+lectura que la plantilla sigue declarada y que está completa, y la congela en `t_documento` **versión 4**:
+`resultadosCalibracion` (por parámetro, prueba y punto: referencia, media, error, desviación, incertidumbres,
+conformidad, marca, los cuatro textos impresos y el patrón que decidió la `U`) y `equipo.rango` (`V67`). Lo medido
+sigue en `t_contenido` y la plantilla en `calibracion`. **De dónde sale lo que se lee lo decide `CalibrationSource`**:
+un cerrado de la versión 4 lee lo congelado y no llama al cálculo; uno de la versión 3 se recalcula contra su
+plantilla congelada y el día de su cierre (`ServiceReport.diaDelCierre`), camino que se conserva a sabiendas y está
+anotado como deuda; un borrador se calcula en vivo. Un cierre rechazado no guarda ninguna imagen. Porqué, pruebas y
+la intermitencia que apareció, en [[decisiones-tecnicas-malphasos]]. **Corrige** lo que esta nota decía arriba:
+«nada calculado se guarda» vale solo en un borrador.
+
+### La captura en pantalla (2026-12-11, lote 3)
+
+La ficha de un reporte de calibración ocupa el sitio de la tabla de verificación con las condiciones ambientales y
+un bloque por parámetro, que guardan solos al salir de cada casilla; la pantalla pinta lo impreso que manda el
+servidor, sin calcular. Cerrar abre una ventana que dice qué se congela y avisa si nadie ha firmado. Las reglas de
+los errores de guardado (solo 400, 404, 409 y 422 son una decisión del servidor; 401, 408, 429, 5xx y la red
+conservan lo escrito y ofrecen «Volver a guardar»; 403 dice que falta el permiso, sin reintento) están en
+[[decisiones-tecnicas-malphasos]] y la arquitectura en [[arquitectura-frontend-malphasos]].
 
 ## Los correos del cliente en el informe: como mucho dos (2026-12-11, `V72`)
 

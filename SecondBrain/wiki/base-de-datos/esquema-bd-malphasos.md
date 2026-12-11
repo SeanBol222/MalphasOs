@@ -1111,12 +1111,40 @@ Lo que cambió es **lo que dos columnas `jsonb` de `reporte_servicio` pueden con
 - **`t_documento` pasa de la versión 2 a la 3**, y un informe de calibración cerrado congela además la plantilla
   del tipo tal como estaba el día del cierre: método, parámetros, pruebas y puntos con su EMP, la regla
   `ACEPTACION_SIMPLE` y el cálculo `GUM-1`. Los documentos de la 1 y la 2 se leen igual, con la sección nula.
-- **No se guarda nada calculado** —error, desviación, incertidumbre, conformidad—: se recalcula del contenido y
-  de la plantilla. **Y no hay `CHECK` sobre el bloque**: `CHK_reporte_servicio_contenido` sigue pidiendo solo la
+  **(Desde el 2026-12-11 el cierre escribe la versión 4**, que añade además lo calculado: ver la subsección
+  siguiente. Decía que el documento se quedaba en la 3, cierto hasta ese día.)
+- **No se guarda nada calculado** —error, desviación, incertidumbre, conformidad— **mientras el reporte es
+  borrador**: se recalcula del contenido y de la plantilla. (**Corregido el 2026-12-11**: al cerrar, lo calculado
+  se congela en `t_documento` versión 4. Decía «no se guarda nada calculado» sin más, cierto hasta ese día.)
+  **Y no hay `CHECK` sobre el bloque**: `CHK_reporte_servicio_contenido` sigue pidiendo solo la
   versión numérica y los tres arreglos de `V59`; la forma del bloque la valida el agregado.
 
 *(Esta sección decía, hasta el 2026-12-10, que el documento tenía la versión 1 y no mencionaba la
 calibración: cierto hasta ese día.)*
+
+### `t_documento` versión 4: lo calculado, congelado al cerrar (2026-12-11) — sin cambio de tablas
+
+**Tampoco este cambio añade migración**: la base sigue en `V72` con 41 tablas (comprobado: ningún archivo de
+`db/migration` entra en el diff `53368458..ba77c2ca`; el directorio tiene 72 archivos, el último
+`V72__client_email_order.sql`, contados el 2026-12-11). `ReportDocument.VERSION` pasa a **4** y el cierre de
+cualquier reporte escribe esa versión. **El `CHECK` de la columna no cambia** —solo mira la versión como número y
+los arreglos de `V59`—, así que lo que cambia es lo que el `jsonb` puede contener. La 4 añade dos claves:
+
+- **`resultadosCalibracion`**, nula en un reporte que no calibra, en un borrador y en los documentos de las
+  versiones 1 a 3: `{ puntosTotales, puntosCompletos, obsoletos, huerfanos, hayNoConforme, faltantes,
+  parametros: [{ id, obsoleto, idPatron, patrones: [{ id, uTipica, vigente, otraUnidad }], pruebas: [{ id,
+  puntos: [{ id, referencia, completo, resultado: { media, error, desviacion, lecturas, uRepetibilidad, uPatron,
+  uResolucion, uResolucionEnCero, uCombinada, uExpandida, conforme, marcado, impreso: { media, error,
+  desviacion, uExpandida } } }] }] }] }` (los nombres son los de los records de `CalibrationResults`, leídos el
+  2026-12-11). Los números van como texto —el `toPlainString()` de cada uno—, para no perder los ceros de la
+  derecha. **Solo lo calculado**: lo medido sigue en `t_contenido` y la plantilla en `calibracion`, y los tres
+  juntos componen la lectura.
+- **`equipo.rango`**, el rango del modelo (`V67`), ausente en los documentos de las versiones 1 a 3.
+
+Un documento de la versión 3 con calibración **se sigue leyendo**: se recalcula contra su plantilla congelada y el
+día de su cierre. Ninguno existe en desarrollo, y el camino se conserva como deuda anotada en
+[[deuda-tecnica-y-riesgos]]. El informe técnico no cambia su HTML con la 4, y su PDF guardado sigue valiendo (su
+clave es la huella del HTML). Ver [[decisiones-tecnicas-malphasos]].
 
 ## Las foráneas compuestas: ya no queda ninguna
 
