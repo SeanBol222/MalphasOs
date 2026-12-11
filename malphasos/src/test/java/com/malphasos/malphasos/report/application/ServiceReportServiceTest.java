@@ -32,6 +32,7 @@ import com.malphasos.malphasos.equipment.domain.magnitude.MeasurementUnit;
 import com.malphasos.malphasos.equipment.domain.model.Model;
 import com.malphasos.malphasos.equipment.domain.model.TechnicalSheet;
 import com.malphasos.malphasos.report.UnDocumento;
+import com.malphasos.malphasos.report.application.ports.input.ServiceReportServicePort;
 import com.malphasos.malphasos.report.application.model.ReportDocumentView;
 import com.malphasos.malphasos.report.application.model.WorkOrderSummarySheet;
 import com.malphasos.malphasos.report.application.ports.output.WorkOrderSchedulePdfPort;
@@ -1873,6 +1874,85 @@ class ServiceReportServiceTest {
             when(workOrderServicePort.findById(ORDEN, ReadScope.unrestricted())).thenReturn(orden);
 
             assertThatThrownBy(() -> service.pdf(reporte.getId(), ReadScope.ofClients(List.of(UUID.randomUUID()))))
+                    .isInstanceOf(ServiceReportNotFoundException.class);
+            verify(reportPdfPort, never()).render(any());
+        }
+
+        /** Un gestor de transacciones sin base: abre, marca la transacción activa y la cierra como el de verdad. */
+        private static final class GestorSinBase
+                extends org.springframework.transaction.support.AbstractPlatformTransactionManager {
+
+            @Override
+            protected Object doGetTransaction() {
+                return new Object();
+            }
+
+            @Override
+            protected void doBegin(Object transaccion, org.springframework.transaction.TransactionDefinition definicion) {
+            }
+
+            @Override
+            protected void doCommit(org.springframework.transaction.support.DefaultTransactionStatus estado) {
+            }
+
+            @Override
+            protected void doRollback(org.springframework.transaction.support.DefaultTransactionStatus estado) {
+            }
+        }
+
+        /**
+         * El servicio como lo sirve Spring: detrás del mismo interceptor que aplica cada {@code @Transactional}, y con
+         * su transacción de lectura sobre el mismo gestor. Así un {@code @Transactional} en {@code pdf} abriría una
+         * transacción alrededor de la conversión, como en la aplicación.
+         */
+        private ServiceReportServicePort comoLoSirveSpring() {
+            GestorSinBase gestor = new GestorSinBase();
+            org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "usarTransacciones", gestor);
+            org.springframework.aop.framework.ProxyFactory fabrica = new org.springframework.aop.framework.ProxyFactory(service);
+            fabrica.addAdvice(new org.springframework.transaction.interceptor.TransactionInterceptor(
+                    (org.springframework.transaction.TransactionManager) gestor,
+                    new org.springframework.transaction.annotation.AnnotationTransactionAttributeSource()));
+
+            return (ServiceReportServicePort) fabrica.getProxy();
+        }
+
+        @Test
+        @DisplayName("se lee en una transacción de solo lectura y se convierte fuera de ella: esperar al conversor no ocupa una conexión (2026-12-11)")
+        void fueraDeLaTransaccion() {
+            ServiceReport reporte = ServiceReport.rehydrate(UUID.randomUUID(), ORDEN, EQUIPO, ReportState.FINALIZADO,
+                    null, null, "Limpieza", null, null, null, List.of(), null, null, List.of(), null,
+                    ServiceResult.OPERATIVO, java.time.LocalDateTime.of(2026, 10, 1, 9, 0), List.of(), List.of(), true,
+                    UnDocumento.CUALQUIERA, false);
+            List<Boolean> lecturas = new java.util.ArrayList<>();
+            when(serviceReportPersistencePort.findById(reporte.getId())).thenAnswer(invocacion -> {
+                lecturas.add(org.springframework.transaction.support.TransactionSynchronizationManager
+                        .isActualTransactionActive());
+                lecturas.add(org.springframework.transaction.support.TransactionSynchronizationManager
+                        .isCurrentTransactionReadOnly());
+                return Optional.of(reporte);
+            });
+            List<Boolean> conversiones = new java.util.ArrayList<>();
+            when(reportPdfPort.render(any())).thenAnswer(invocacion -> {
+                conversiones.add(org.springframework.transaction.support.TransactionSynchronizationManager
+                        .isActualTransactionActive());
+                return new byte[] {1};
+            });
+
+            ReportPdf pdf = comoLoSirveSpring().pdf(reporte.getId(), ReadScope.unrestricted());
+
+            assertThat(pdf.nombre()).isEqualTo("informe-" + reporte.numero() + ".pdf");
+            assertThat(lecturas).containsExactly(true, true);
+            assertThat(conversiones).containsExactly(false);
+        }
+
+        @Test
+        @DisplayName("fuera de la transacción, el reporte de otro cliente sigue sin existir y no se convierte (2026-12-11)")
+        void otroClienteFueraDeLaTransaccion() {
+            ServiceReport reporte = unReporte();
+            estubarReporte(reporte);
+
+            assertThatThrownBy(() -> comoLoSirveSpring()
+                    .pdf(reporte.getId(), ReadScope.ofClients(List.of(UUID.randomUUID()))))
                     .isInstanceOf(ServiceReportNotFoundException.class);
             verify(reportPdfPort, never()).render(any());
         }

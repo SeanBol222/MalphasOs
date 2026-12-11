@@ -177,7 +177,7 @@ public class ServiceReportService implements ServiceReportServicePort {
     @Qualifier(CONVERSIONES_DE_PDF)
     private Executor conversiones = Runnable::run;
 
-    /** La transacción de lectura del ZIP, que no abarca las conversiones. Sin gestor, ninguna. */
+    /** La transacción de lectura del PDF y del ZIP, que no abarca las conversiones. Sin gestor, ninguna. */
     private TransactionOperations lectura = TransactionOperations.withoutTransaction();
 
     @Autowired(required = false)
@@ -711,15 +711,20 @@ public class ServiceReportService implements ServiceReportServicePort {
         return reporte.getFirmaRecibe() == null ? null : imagen(reporte.getFirmaRecibe().huella());
     }
 
-    /** El mismo informe que {@link #document}, en PDF: la hoja la compone el servidor y la convierte el puerto. */
+    /**
+     * El mismo informe que {@link #document}, en PDF: la hoja la compone el servidor y la convierte el puerto.
+     *
+     * <p><b>Sin transacción propia, a propósito</b> (2026-12-11), como el ZIP de {@link #pdfsOfWorkOrder} y la hoja
+     * de vida: se lee y se compone en una transacción de solo lectura que se cierra, y se convierte fuera. Desde que
+     * cada conversión espera turno en el conversor —hasta dos minutos—, convertir dentro tenía una conexión de la
+     * base ocupada todo ese rato, y con diez en el pool bastaban diez descargas lentas para dejar sin ninguna al
+     * resto de la aplicación. Lo mismo vale para el PDF que se guarda al cerrar, que pasa por aquí.
+     */
     @Override
-    @Transactional(readOnly = true)
     public ReportPdf pdf(UUID id, ReadScope alcance) {
-        return pdfOf(findById(id, alcance));
-    }
+        Supplier<ReportPdf> porConvertir = lectura.execute(estado -> porConvertir(findById(id, alcance)));
 
-    private ReportPdf pdfOf(ServiceReport reporte) {
-        return porConvertir(reporte).get();
+        return porConvertir.get();
     }
 
     /** Un informe compuesto y con su nombre: el de calibración o el técnico, sin convertir todavía. */
