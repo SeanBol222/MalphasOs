@@ -124,6 +124,26 @@ class CalibrationEvaluationsTest {
         }
 
         @Test
+        @DisplayName("retirado al sustituirlo sigue diciendo lo que congelo su cierre: retirar no toca el documento")
+        void retirado() {
+            CalibrationRecord registro = medido();
+            CalibrationEvaluation delCierre = CalibrationEvaluator.evaluate(congelada, registro, Map.of(), CIERRE,
+                    ServiceResult.FUERA_DE_SERVICIO);
+            ReportDocument documento = documento(congelada, CalibrationResults.of(delCierre));
+            ServiceReport reporte = cerrado(documento, registro);
+
+            reporte.deactivate();
+
+            assertThat(reporte.getDocumento()).isSameAs(documento);
+            CalibrationEvaluations.Reading lectura = CalibrationEvaluations.of(reporte,
+                    CalibrationEvaluationsTest::nadaDeHoy, CalibrationEvaluationsTest::nadaQueSugerir, HOY);
+            assertThat(lectura.congelado()).isTrue();
+            assertThat(lectura.evaluacion()).usingRecursiveComparison()
+                    .withComparatorForType(BigDecimal::compareTo, BigDecimal.class)
+                    .isEqualTo(delCierre);
+        }
+
+        @Test
         @DisplayName("sin resultados, un documento de la version 3, se recalcula contra su plantilla y el dia del cierre")
         void versionTres() {
             CalibrationRecord registro = medido();
