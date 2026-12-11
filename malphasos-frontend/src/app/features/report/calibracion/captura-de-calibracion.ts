@@ -20,6 +20,7 @@ import {
 } from '../../../core/api/tipos';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { CatalogoApi } from '../../equipment/catalogo-api';
+import { PlantillaDeCalibracionApi } from '../../equipment/plantilla-de-calibracion-api';
 import { BloqueDeParametro } from './bloque-de-parametro';
 import { CalibracionApi } from './calibracion-api';
 import { EstadoDeGuardado, injectEstadoDeGuardado } from './estado-de-guardado';
@@ -67,6 +68,7 @@ export class CapturaDeCalibracion {
 
   private readonly fb = inject(FormBuilder);
   private readonly catalogo = inject(CatalogoApi);
+  private readonly plantilla = inject(PlantillaDeCalibracionApi);
   protected readonly registro = inject(CalibracionApi).registrarCondiciones();
 
   protected readonly CONDICIONES = CONDICIONES;
@@ -93,8 +95,11 @@ export class CapturaDeCalibracion {
 
   // --- Los patrones de cada parámetro --------------------------------------------
 
-  /** Solo en un borrador: en uno cerrado no se elige nada y no hace falta preguntar. */
-  private readonly admitidosPorParametro = this.catalogo.patronesDeCalibracion(
+  /**
+   * Solo en un borrador: en uno cerrado no se elige nada y no hace falta preguntar. Es la misma consulta que
+   * la plantilla del tipo en el catálogo, con su clave: lo que allí se asigna caduca lo que aquí se ofrece.
+   */
+  private readonly admitidosPorParametro = this.plantilla.patronesDeParametros(
     computed(() => (this.editable() ? this.idTipo() : '')),
   );
   private readonly catalogoDePatrones = this.catalogo.listarPatrones(

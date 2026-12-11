@@ -32,7 +32,6 @@ import {
   NuevoPatron,
   NuevoProtocolo,
   Patron,
-  PatronesDeParametro,
   PatronesDeVerificacion,
   NuevoTipoDeEquipo,
   Protocolo,
@@ -551,24 +550,6 @@ export class CatalogoApi {
         firstValueFrom(
           this.http.get<PatronesDeVerificacion[]>(
             `${this.api}/equipment-types/${id()}/reference-standards`,
-          ),
-        ),
-      enabled: !!id(),
-    }));
-  }
-
-  /**
-   * Los patrones que el catálogo admite para calibrar cada parámetro de la plantilla de un tipo (V70), una
-   * entrada por parámetro vigente aunque no tenga ninguno. Es lo que la captura de una calibración ofrece al
-   * elegir el patrón de un parámetro: el servidor rechaza los demás.
-   */
-  patronesDeCalibracion(id: Signal<string>) {
-    return injectQuery(() => ({
-      queryKey: [...CatalogoApi.clave('tipos'), id(), 'patrones-de-calibracion'],
-      queryFn: () =>
-        firstValueFrom(
-          this.http.get<PatronesDeParametro[]>(
-            `${this.api}/equipment-types/${id()}/calibration-template/reference-standards`,
           ),
         ),
       enabled: !!id(),

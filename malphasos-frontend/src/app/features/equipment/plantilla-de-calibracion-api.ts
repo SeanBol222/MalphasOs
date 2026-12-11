@@ -24,6 +24,10 @@ import {
  * <p>Los patrones admitidos de cada parametro se piden aparte de la plantilla porque el servidor los
  * guarda aparte: cuelgan del parametro que ya existe. Y al cambiar la unidad de un parametro el servidor
  * los quita, de modo que guardar la plantilla invalida los dos.
+ *
+ * <p><b>La captura de un reporte de calibración lee la misma consulta</b>, {@link patronesDeParametros},
+ * para ofrecer los patrones de cada parámetro: una sola clave para la misma ruta, de modo que asignar los
+ * patrones de un parámetro o cambiar su unidad en el catálogo caduca también lo que la captura ofrece.
  */
 @Injectable({ providedIn: 'root' })
 export class PlantillaDeCalibracionApi {
