@@ -10,9 +10,11 @@ import java.util.UUID;
  * <p>Llega la tabla completa del parámetro y sustituye la anterior, como una verificación: se corrige entera.
  * La unidad no viaja: es la del parámetro en la plantilla.
  *
- * @param resolucion nula si no se dice; entonces tiene que haber puntos y el dominio la exige
- * @param puntos la tabla; vacía si no llega, y entonces se borran las lecturas del parámetro y queda solo la
- *     resolución
+ * <p>La resolución siempre; los puntos, opcionales: sin ellos se vacía la tabla (decidido el 2026-12-11).
+ *
+ * @param resolucion obligatoria —la exige el dominio—, también cuando no llegan puntos
+ * @param puntos la tabla; vacía si no llega, y entonces se borran las lecturas del parámetro, también las del
+ *     patrón, y quedan la resolución y los patrones
  */
 public record RecordCalibrationParameterCommand(
         UUID id, UUID idParametro, BigDecimal resolucion, List<Point> puntos) {

@@ -100,8 +100,8 @@ public class CalibrationReportService implements CalibrationReportServicePort {
      * punto sea uno de sus puntos, que ninguna lectura pase del número que su prueba declara y que la lectura del
      * patrón venga solo en un punto libre (V71). La unidad no viaja: es la del parámetro.
      *
-     * <p>Sin puntos se borran las lecturas y queda la resolución (2026-12-11); que venga al menos una de las dos cosas
-     * lo decide el agregado, que es quien guarda la regla.
+     * <p>Sin puntos se borran las lecturas y queda la resolución (2026-12-11); que la resolución venga siempre lo
+     * exige el agregado, que es quien guarda la regla.
      */
     @Override
     @Transactional

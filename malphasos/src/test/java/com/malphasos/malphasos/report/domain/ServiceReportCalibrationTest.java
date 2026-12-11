@@ -282,13 +282,13 @@ class ServiceReportCalibrationTest {
         }
 
         @Test
-        @DisplayName("sin resolucion ni lecturas no se registra nada, y el reporte no cambia (2026-12-11)")
+        @DisplayName("sin resolucion no se registra nada, tampoco sin lecturas, y el reporte no cambia (2026-12-11)")
         void sinResolucionNiLecturas() {
             ServiceReport reporte = unReporte();
 
             assertThatIllegalArgumentException()
                     .isThrownBy(() -> reporte.recordCalibration(PARAMETRO, UNIDAD, null, List.of()))
-                    .withMessageContaining("sin resolución ni lecturas");
+                    .withMessageContaining("resolución del equipo es obligatoria");
             assertThatIllegalArgumentException()
                     .isThrownBy(() -> reporte.recordCalibration(PARAMETRO, UNIDAD, null, null));
             assertThat(reporte.getCalibracion()).isNull();

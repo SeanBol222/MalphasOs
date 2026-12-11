@@ -843,20 +843,19 @@ public class ServiceReport extends AggregateRoot {
      * parámetro no se tocan, salvo los que se copiaron en otra unidad: si la unidad del parámetro cambió, esos se
      * sueltan y hay que elegirlos otra vez. Dejar lo mismo no emite evento.
      *
-     * <p>Sin puntos se borran todas las lecturas del parámetro, también las del patrón, y se guarda solo la
-     * resolución (decidido el 2026-12-11): es como se anota antes de medir y como se vacía una tabla tomada mal. Sin
-     * resolución ni puntos no se registra nada, y con puntos la resolución es obligatoria —lo exige
-     * {@link ParameterRecord}—.
+     * <p>La resolución siempre; los puntos, opcionales (decidido el 2026-12-11): sin ellos se vacía la tabla —se
+     * borran todas las lecturas del parámetro, también las del patrón, y se guarda solo la resolución—, que es como
+     * se anota antes de medir y como se vacía una tabla tomada mal. Sin resolución no se registra nada, ni con
+     * puntos ni sin ellos.
      *
      * <p>Que el parámetro, sus puntos y el número de lecturas sean los de la plantilla lo comprueba el
      * servicio, que es quien la tiene delante.
      */
-    public void recordCalibration(UUID idParametro, UUID idUnidad, BigDecimal resolucion, Collection<PointRecord> puntos) {
+    public void recordCalibration(UUID idParametro, UUID idUnidad, BigDecimal resolucion, List<PointRecord> puntos) {
         exigirModificable("registrar las lecturas de calibración");
-        List<PointRecord> medidos = puntos == null ? List.of() : List.copyOf(puntos);
-        if (resolucion == null && medidos.isEmpty()) {
+        if (resolucion == null) {
             throw new IllegalArgumentException(
-                    "Registrar un parámetro de calibración sin resolución ni lecturas no es registrar nada");
+                    "La resolución del equipo es obligatoria para registrar un parámetro de calibración");
         }
         CalibrationRecord actual = seccionDeCalibracion();
         ParameterRecord anterior = actual.parametro(idParametro)
@@ -867,7 +866,8 @@ public class ServiceReport extends AggregateRoot {
         List<CalibrationStandardCopy> patrones = anterior.patrones().stream()
                 .filter(copia -> copia.idUnidad().equals(idUnidad))
                 .toList();
-        ParameterRecord nuevo = new ParameterRecord(idParametro, idUnidad, resolucion, patrones, medidos);
+        // Sin puntos la tabla queda vacía: ParameterRecord lleva una lista nula a una vacía.
+        ParameterRecord nuevo = new ParameterRecord(idParametro, idUnidad, resolucion, patrones, puntos);
         if (nuevo.diceLoMismoQue(anterior)) {
             return;
         }

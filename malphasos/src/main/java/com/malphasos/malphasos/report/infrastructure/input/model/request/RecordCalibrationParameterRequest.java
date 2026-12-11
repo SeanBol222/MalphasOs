@@ -19,24 +19,26 @@ import java.util.UUID;
  * punto: el error se calcula contra ella. Un punto puede llevar solo esa lectura mientras se toman las del equipo,
  * y en un punto con nominal o en una posición se rechaza.
  *
- * <p>Los dos campos son opcionales, pero no a la vez (decidido el 2026-12-11): sin puntos —o con la lista vacía— se
- * borran todas las lecturas del parámetro, también las del patrón, y se guarda solo la resolución, que es como el
- * ingeniero la anota antes de medir o vacía una tabla que tomó mal. Sin resolución no hay lecturas que guardar, y
- * sin ninguno de los dos la petición no dice nada: 400. Que falte la resolución con puntos lo rechaza el dominio.
+ * <p>La resolución siempre; los puntos, opcionales: sin ellos se vacía la tabla (decidido el 2026-12-11). Sin
+ * puntos —o con la lista vacía— se borran todas las lecturas del parámetro, también las del patrón, y se guarda
+ * solo la resolución, que es como el ingeniero la anota antes de medir o vacía una tabla que tomó mal; los patrones
+ * se quedan. Sin resolución la petición se rechaza aquí, con un 400 que nombra el campo, venga con puntos o sin
+ * ellos.
  *
  * <p>Los topes de tamaño —200 puntos, 100 lecturas por punto— son los de la plantilla con holgura: sin ellos una
  * petición puede pedir miles de filas antes de que nadie mire contra qué plantilla va.
  */
 @Schema(name = "RecordCalibrationParameterRequest")
 public record RecordCalibrationParameterRequest(
+        @NotNull(message = "La resolución del equipo es obligatoria")
         @SaneScale
-        @Schema(description = "La resolucion del equipo, en la unidad del parametro; mayor que cero. Obligatoria si"
-                + " vienen puntos; sola, guarda la resolucion y deja el parametro sin lecturas")
+        @Schema(description = "La resolucion del equipo, en la unidad del parametro; mayor que cero. Siempre: sola,"
+                + " guarda la resolucion y deja el parametro sin lecturas")
         BigDecimal resolucion,
 
         @Size(max = 200, message = "Un parámetro no tiene más de 200 puntos")
         @Schema(description = "La tabla completa del parametro. Vacia o ausente borra todas sus lecturas, tambien las"
-                + " del patron; entonces tiene que venir la resolucion")
+                + " del patron, y deja la resolucion y los patrones")
         @Valid
         List<Point> puntos) {
 

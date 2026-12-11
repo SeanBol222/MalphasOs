@@ -438,40 +438,36 @@ class CalibrationReportRestAdapterTest {
         }
 
         @Test
-        @DisplayName("puntos sin resolucion pasan la frontera: la resolucion la exige el dominio, no la anotacion")
+        @DisplayName("puntos sin resolucion se rechazan en la frontera: 400 que nombra el campo, y el servicio no se"
+                + " llama (2026-12-11)")
         void puntosSinResolucion() throws Exception {
+            // Con el servicio respondiendo, lo unico que puede dar el 400 es la anotacion del campo.
             laVistaTrasEscribir();
 
             mockMvc.perform(patch("/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"puntos\": [{\"idPunto\": \"" + PUNTO
                                     + "\", \"lecturas\": [{\"secuencia\": 1, \"valor\": 1}]}]}"))
-                    .andExpect(status().isOk());
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("ERR_INVALID_DATA_002"))
+                    .andExpect(jsonPath("$.details[0]").value("La resolución del equipo es obligatoria"));
 
-            ArgumentCaptor<RecordCalibrationParameterCommand> comando =
-                    ArgumentCaptor.forClass(RecordCalibrationParameterCommand.class);
-            verify(calibrationReportServicePort).recordParameter(comando.capture());
-            assertThat(comando.getValue().resolucion()).isNull();
-            assertThat(comando.getValue().puntos()).hasSize(1);
+            verify(calibrationReportServicePort, never()).recordParameter(any());
         }
 
         @Test
-        @DisplayName("sin resolucion ni puntos el servicio lo rechaza: 400 con el codigo de datos invalidos (2026-12-11)")
+        @DisplayName("sin resolucion ni puntos tambien se rechaza en la frontera, con el mismo 400 (2026-12-11)")
         void niResolucionNiPuntos() throws Exception {
-            when(calibrationReportServicePort.recordParameter(any())).thenThrow(new IllegalArgumentException(
-                    "Registrar un parámetro de calibración sin resolución ni lecturas no es registrar nada"));
+            laVistaTrasEscribir();
 
             mockMvc.perform(patch("/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{}"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("ERR_SERVICE_REPORT_002"));
+                    .andExpect(jsonPath("$.code").value("ERR_INVALID_DATA_002"))
+                    .andExpect(jsonPath("$.details[0]").value("La resolución del equipo es obligatoria"));
 
-            ArgumentCaptor<RecordCalibrationParameterCommand> comando =
-                    ArgumentCaptor.forClass(RecordCalibrationParameterCommand.class);
-            verify(calibrationReportServicePort).recordParameter(comando.capture());
-            assertThat(comando.getValue().resolucion()).isNull();
-            assertThat(comando.getValue().puntos()).isEmpty();
+            verify(calibrationReportServicePort, never()).recordParameter(any());
         }
 
         @Test
