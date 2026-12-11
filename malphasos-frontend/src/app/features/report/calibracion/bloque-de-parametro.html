@@ -536,11 +536,19 @@
                 type="button"
                 data-volver-a-guardar
                 [attr.aria-label]="'Volver a guardar las lecturas de ' + nombre()"
-                [disabled]="registro.isPending()"
+                [attr.aria-disabled]="registro.isPending() || null"
                 (click)="volverAGuardar()"
               >
                 Volver a guardar
               </button>
+              <p
+                class="text-sm font-semibold"
+                [class.mt-1]="estado.estadoDelReintento()"
+                role="status"
+                data-estado-del-reintento
+              >
+                {{ estado.estadoDelReintento() }}
+              </p>
             </div>
           } @else if (hayError()) {
             <div class="mt-1 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">

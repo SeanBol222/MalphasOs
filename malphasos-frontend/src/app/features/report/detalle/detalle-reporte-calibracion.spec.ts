@@ -370,7 +370,7 @@ describe('Ficha de un reporte de calibración', () => {
         const reintento = http.expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) });
         expect(reintento.request.body).toEqual(mandado);
         // Mientras va, el aviso sigue y el botón no se puede volver a pulsar.
-        expect(volverAGuardar()?.disabled).toBe(true);
+        expect(volverAGuardar()?.getAttribute('aria-disabled')).toBe('true');
 
         reintento.flush(calibracion());
         await atenderTodo();
@@ -378,6 +378,50 @@ describe('Ficha de un reporte de calibración', () => {
         expect(volverAGuardar()).toBeNull();
       });
     }
+
+    it('el botón no suelta el foco mientras va, y lo que se dice en cada intento se anuncia', async () => {
+      const estadoDelReintento = () =>
+        alerta()?.querySelector('[role="status"][data-estado-del-reintento]')?.textContent?.trim();
+      await abrir();
+      await cambiarHumedadFinal();
+      http
+        .expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) })
+        .error(new ProgressEvent('error'));
+      await atenderTodo();
+      expect(estadoDelReintento()).toBe('');
+
+      const boton = volverAGuardar()!;
+      boton.focus();
+      boton.click();
+      await asentar(fixture);
+      expect(boton.disabled).toBe(false);
+      expect(document.activeElement).toBe(boton);
+      expect(estadoDelReintento()).toBe('Guardando…');
+      // El «Guardando…» de debajo de las condiciones calla: lo dice el aviso, una sola vez.
+      expect(
+        [...raiz().querySelectorAll('[data-condiciones] [role="status"]')].filter(
+          (estado) => estado.textContent?.trim() === 'Guardando…',
+        ).length,
+      ).toBe(1);
+
+      // Un segundo clic mientras va no manda nada; el fallo sí se dice.
+      boton.click();
+      await asentar(fixture);
+      http
+        .expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) })
+        .error(new ProgressEvent('error'));
+      await atenderTodo();
+      expect(estadoDelReintento()).toBe('Sigue sin guardarse.');
+      expect(document.activeElement).toBe(boton);
+
+      // Y al guardarse el aviso se va con el botón: el foco va al título de las condiciones.
+      boton.click();
+      await asentar(fixture);
+      http.expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) }).flush(calibracion());
+      await atenderTodo();
+      expect(alerta()).toBeNull();
+      expect(document.activeElement).toBe(raiz().querySelector('#seccion-condiciones'));
+    });
 
     it('tras un rechazo del servidor —un 400— no se ofrece, aunque quede algo sin guardar', async () => {
       await abrir();
@@ -575,8 +619,8 @@ describe('Ficha de un reporte de calibración', () => {
         puntos: [{ idPunto: 'ph-1', lecturas: [{ secuencia: 1, valor: 31 }] }],
       });
       // Solo el botón del que va se desactiva.
-      expect(boton(ID_HUMEDAD_CAL)?.disabled).toBe(true);
-      expect(boton(ID_TEMPERATURA_CAL)?.disabled).toBe(false);
+      expect(boton(ID_HUMEDAD_CAL)?.getAttribute('aria-disabled')).toBe('true');
+      expect(boton(ID_TEMPERATURA_CAL)?.hasAttribute('aria-disabled')).toBe(false);
       humedad.flush(CON_DOS);
       await atenderTodo();
 

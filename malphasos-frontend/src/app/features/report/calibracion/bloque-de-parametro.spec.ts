@@ -1068,7 +1068,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
         expect(reintento.request.method).toBe('PATCH');
         expect(reintento.request.body).toEqual(mandado);
         // Mientras va, el aviso sigue y el botón no se puede volver a pulsar.
-        expect(volverAGuardar()?.disabled).toBe(true);
+        expect(volverAGuardar()?.getAttribute('aria-disabled')).toBe('true');
 
         reintento.flush(calibracion());
         await asentar(fixture);
@@ -1076,6 +1076,93 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
         expect(volverAGuardar()).toBeNull();
       });
     }
+
+    describe('el foco y lo que se dice en cada intento', () => {
+      const titulo = () => raiz().querySelector<HTMLElement>(`#parametro-${ID_HUMEDAD_CAL}`);
+      const estadoDelReintento = () =>
+        raiz()
+          .querySelector('[role="alert"] [role="status"][data-estado-del-reintento]')
+          ?.textContent?.trim();
+
+      /** Un primer guardado que no llega, y el botón pulsado desde el teclado: con el foco en él. */
+      async function pulsarTrasUnFallo(): Promise<HTMLButtonElement> {
+        await montar({ ...HUMEDAD, resolucion: 1 });
+        await escribir(casilla('Lectura del equipo en el punto X1 de Humedad relativa'), '31');
+        http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).error(new ProgressEvent('error'));
+        await asentar(fixture);
+        expect(estadoDelReintento()).toBe('');
+        const boton = volverAGuardar()!;
+        boton.focus();
+        boton.click();
+        await asentar(fixture);
+
+        return boton;
+      }
+
+      it('mientras va, el botón no suelta el foco ni manda otra vez, y dice «Guardando…»', async () => {
+        const boton = await pulsarTrasUnFallo();
+
+        // aria-disabled y no disabled: un botón desactivado pierde el foco y el teclado se queda en el vacío.
+        expect(boton.disabled).toBe(false);
+        expect(boton.getAttribute('aria-disabled')).toBe('true');
+        expect(document.activeElement).toBe(boton);
+        expect(estadoDelReintento()).toBe('Guardando…');
+
+        boton.click();
+        await asentar(fixture);
+        // Uno solo en vuelo: el segundo clic no mandó nada.
+        http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).flush(calibracion());
+        await asentar(fixture);
+      });
+
+      it('si sale bien, el aviso se va y el foco va al título del parámetro', async () => {
+        await pulsarTrasUnFallo();
+        http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).flush(calibracion());
+        await asentar(fixture);
+
+        expect(volverAGuardar()).toBeNull();
+        expect(document.activeElement).toBe(titulo());
+      });
+
+      it('si el servidor lo rechaza, el botón se va y el foco va al título', async () => {
+        await pulsarTrasUnFallo();
+        http
+          .expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL))
+          .flush({ codigo: 'ERR_VALIDATION' }, { status: 400, statusText: 'Bad Request' });
+        await asentar(fixture);
+
+        expect(volverAGuardar()).toBeNull();
+        expect(document.activeElement).toBe(titulo());
+      });
+
+      it('si vuelve a fallar, dice «Sigue sin guardarse.» y el foco se queda en el botón', async () => {
+        const boton = await pulsarTrasUnFallo();
+        http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).error(new ProgressEvent('error'));
+        await asentar(fixture);
+
+        expect(estadoDelReintento()).toBe('Sigue sin guardarse.');
+        expect(volverAGuardar()).toBe(boton);
+        expect(boton.hasAttribute('aria-disabled')).toBe(false);
+        expect(document.activeElement).toBe(boton);
+
+        // Y el siguiente intento vuelve a decirse.
+        boton.click();
+        await asentar(fixture);
+        expect(estadoDelReintento()).toBe('Guardando…');
+        http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).flush(calibracion());
+        await asentar(fixture);
+      });
+
+      it('si quien lo pulsó ya está en otra casilla, el foco no se le quita', async () => {
+        await pulsarTrasUnFallo();
+        const x2 = casilla('Lectura del equipo en el punto X2 de Humedad relativa');
+        x2.focus();
+        http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).flush(calibracion());
+        await asentar(fixture);
+
+        expect(document.activeElement).toBe(x2);
+      });
+    });
 
     it('tras un rechazo del servidor —un 400— no se ofrece, aunque quede algo sin guardar', async () => {
       await montar({ ...HUMEDAD, resolucion: 1 });

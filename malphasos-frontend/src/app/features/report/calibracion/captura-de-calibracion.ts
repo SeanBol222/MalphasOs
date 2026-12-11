@@ -3,11 +3,13 @@ import {
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
   input,
   linkedSignal,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -174,7 +176,14 @@ export class CapturaDeCalibracion {
    * Si hay alguna condición escrita sin guardar, si el último guardado no llegó y si se ofrece «Volver a
    * guardar»: las mismas reglas que en el bloque de un parámetro, en {@link EstadoDeGuardado}.
    */
-  protected readonly estado = new EstadoDeGuardado(this.editable);
+  protected readonly estado = new EstadoDeGuardado({
+    editable: this.editable,
+    enVuelo: this.registro.isPending,
+    titulo: () => this.tituloDeCondiciones()?.nativeElement,
+  });
+
+  /** El título de las condiciones: adonde va el foco si el botón de volver a guardar desaparece. */
+  private readonly tituloDeCondiciones = viewChild<ElementRef<HTMLElement>>('tituloDeCondiciones');
 
   /**
    * Las condiciones que el servidor tiene: las de la ficha y, antes, las de la respuesta de cada guardado. Como
@@ -187,8 +196,10 @@ export class CapturaDeCalibracion {
 
   /** Las vuelve a mandar como al salir de una casilla: con la misma revisión, que no manda nada mal escrito. */
   protected volverAGuardar(): void {
-    this.condiciones.markAsDirty();
-    this.guardarCondiciones();
+    this.estado.volverAGuardar(() => {
+      this.condiciones.markAsDirty();
+      this.guardarCondiciones();
+    });
   }
 
   constructor() {

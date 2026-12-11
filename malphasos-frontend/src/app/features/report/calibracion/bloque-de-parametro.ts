@@ -575,7 +575,11 @@ export class BloqueDeParametro {
    * Si hay algo escrito sin guardar —también una casilla mal escrita o sin la resolución—, si el último guardado
    * no llegó y si se ofrece «Volver a guardar». Las reglas, en {@link EstadoDeGuardado}.
    */
-  protected readonly estado = new EstadoDeGuardado(this.editable);
+  protected readonly estado = new EstadoDeGuardado({
+    editable: this.editable,
+    enVuelo: this.registro.isPending,
+    titulo: () => this.tituloDelBloque().nativeElement,
+  });
 
   /**
    * Las casillas que no son un número, por su nombre accesible: se listan debajo de la tabla. Se revisan al
@@ -632,8 +636,10 @@ export class BloqueDeParametro {
 
   /** Lo vuelve a mandar como al salir de una casilla: con la misma revisión, que sin resolución no manda nada. */
   protected volverAGuardar(): void {
-    this.formulario.markAsDirty();
-    this.guardar();
+    this.estado.volverAGuardar(() => {
+      this.formulario.markAsDirty();
+      this.guardar();
+    });
   }
   protected readonly mensajeDeError = computed(() => traducirError(this.registro.error()));
   protected readonly detalles = computed(() => detallesDe(this.registro.error()));

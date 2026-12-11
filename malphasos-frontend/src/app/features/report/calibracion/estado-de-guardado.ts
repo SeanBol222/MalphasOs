@@ -1,5 +1,15 @@
-import { computed, Signal, signal } from '@angular/core';
+import { afterNextRender, computed, inject, Injector, Signal, signal } from '@angular/core';
 import { rechazadoPorElServidor } from './calibracion-api';
+
+/** Lo que el estado necesita saber de quien lo usa. */
+export interface OpcionesDelGuardado {
+  /** Si se puede escribir: en un reporte cerrado no se ofrece nada. */
+  readonly editable: Signal<boolean>;
+  /** Si hay un guardado en vuelo: el de la mutación del trozo. */
+  readonly enVuelo: Signal<boolean>;
+  /** Adonde va el foco si el botón pulsado desaparece: el título del trozo, con {@code tabindex="-1"}. */
+  readonly titulo: () => HTMLElement | undefined;
+}
 
 /** Lo que una mutación hace con la respuesta de un guardado, en la forma que espera {@code mutate}. */
 export interface AlResponder<T> {
@@ -25,16 +35,49 @@ export interface AlResponder<T> {
  * lectura. Solo tras un fallo que el servidor no decidió —tras un 400 o un 409 mandar lo mismo daría lo mismo—
  * y con algo todavía sin guardar. El fallo se guarda aparte del error de la mutación, que se vacía al mandar
  * otra vez: el aviso tiene que seguir a la vista mientras el reintento va.
+ *
+ * <p><b>El botón no se desactiva mientras el reintento va: se marca {@code aria-disabled} y no hace nada.</b> Un
+ * botón {@code disabled} pierde el foco, y el teclado se quedaba en el vacío. Y si el botón pulsado desaparece
+ * —el guardado salió bien, o el servidor lo rechazó—, el foco va al título del trozo, como al desplegar un
+ * parámetro: sin eso caía en {@code body}. Dentro del aviso, {@link estadoDelReintento} dice cada intento al
+ * lector de pantalla —«Guardando…», y «Sigue sin guardarse.» si vuelve a fallar—: un aviso que no cambia no se
+ * vuelve a leer, y un reintento fallido era mudo.
  */
 export class EstadoDeGuardado {
   readonly pendiente = signal(false);
   private readonly falloSinDecidir = signal(false);
+  /** Si el último guardado volvió a fallar sin decidir nada, cuando ya se ofrecía volver a guardar. */
+  private readonly sigueSinGuardarse = signal(false);
 
   readonly puedeVolverAGuardar = computed(
-    () => this.editable() && this.falloSinDecidir() && this.pendiente(),
+    () => this.opciones.editable() && this.falloSinDecidir() && this.pendiente(),
   );
 
-  constructor(private readonly editable: Signal<boolean>) {}
+  /** Lo que dice la línea de estado del aviso: vacía si no hay nada que decir. */
+  readonly estadoDelReintento = computed(() =>
+    this.opciones.enVuelo() ? 'Guardando…' : this.sigueSinGuardarse() ? 'Sigue sin guardarse.' : '',
+  );
+
+  /** El botón con que se pidió volver a guardar, mientras ese guardado no termina. */
+  private pulsado: HTMLElement | null = null;
+  private readonly injector = inject(Injector);
+
+  /** Se crea en el inicializador de un componente: necesita su inyector para devolver el foco. */
+  constructor(private readonly opciones: OpcionesDelGuardado) {}
+
+  /**
+   * «Volver a guardar», o «Volver a enviar»: manda con {@code guardar} lo que hay escrito. Mientras otro
+   * guardado va no hace nada —el botón está marcado {@code aria-disabled}—, y guarda qué botón tenía el foco
+   * para devolverlo al título si desaparece.
+   */
+  volverAGuardar(guardar: () => void): void {
+    if (this.opciones.enVuelo()) {
+      return;
+    }
+    const activo = document.activeElement;
+    this.pulsado = activo instanceof HTMLElement && activo !== document.body ? activo : null;
+    guardar();
+  }
 
   /** Se escribió algo que el servidor no tiene: lo que se teclea, se pega o se va a mandar. */
   escrito(): void {
@@ -61,19 +104,48 @@ export class EstadoDeGuardado {
     return {
       onSuccess: (respuesta) => {
         this.falloSinDecidir.set(false);
+        this.sigueSinGuardarse.set(false);
         alResponder(respuesta);
         if (nadaMasEscrito()) {
           alGuardarse();
           this.pendiente.set(false);
         }
+        this.cuidarElFoco();
       },
       onError: (fallo) => {
         const decidido = rechazadoPorElServidor(fallo);
+        this.sigueSinGuardarse.set(!decidido && this.falloSinDecidir());
         this.falloSinDecidir.set(!decidido);
         if (decidido && nadaMasEscrito()) {
           this.pendiente.set(false);
         }
+        this.cuidarElFoco();
       },
     };
+  }
+
+  /**
+   * Si el botón pulsado ya no está en la pantalla cuando esta se pinta, y el foco se quedó en el vacío —en él o
+   * en {@code body}—, lo lleva al título. Si quien lo pulsó ya está en otra casilla, no se lo quita.
+   */
+  private cuidarElFoco(): void {
+    const pulsado = this.pulsado;
+    this.pulsado = null;
+    if (!pulsado) {
+      return;
+    }
+
+    afterNextRender(
+      () => {
+        const activo = document.activeElement;
+        if (
+          !pulsado.isConnected &&
+          (activo === null || activo === document.body || activo === pulsado)
+        ) {
+          this.opciones.titulo()?.focus();
+        }
+      },
+      { injector: this.injector },
+    );
   }
 }

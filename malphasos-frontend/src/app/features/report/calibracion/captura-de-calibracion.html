@@ -1,7 +1,9 @@
 <section class="superficie mt-3 p-0" aria-labelledby="seccion-condiciones" data-condiciones>
   <h2
+    #tituloDeCondiciones
     id="seccion-condiciones"
-    class="titulo-seccion flex items-center gap-1.5 border-b border-neutral-300 px-3 py-2"
+    class="titulo-seccion flex items-center gap-1.5 border-b border-neutral-300 px-3 py-2 focus:outline-none"
+    tabindex="-1"
   >
     <span
       class="flex h-[1.75rem] w-[1.75rem] items-center justify-center bg-ink text-sm text-white"
@@ -44,7 +46,7 @@
   <p class="px-3 pt-1 pb-2 text-sm text-neutral-700">
     Medidas con el termohigrómetro del laboratorio. Se imprimen como condición del ensayo; no entran
     en la incertidumbre. Las cuatro primeras hacen falta para cerrar; la presión es opcional.
-    @if (registro.isPending()) {
+    @if (registro.isPending() && !estado.puedeVolverAGuardar()) {
       <span role="status">Guardando…</span>
     } @else if (guardadas()) {
       <span role="status">Guardadas.</span>
@@ -60,11 +62,19 @@
         type="button"
         data-volver-a-guardar
         aria-label="Volver a guardar las condiciones ambientales"
-        [disabled]="registro.isPending()"
+        [attr.aria-disabled]="registro.isPending() || null"
         (click)="volverAGuardar()"
       >
         Volver a guardar
       </button>
+      <p
+        class="text-sm font-semibold"
+        [class.mt-1]="estado.estadoDelReintento()"
+        role="status"
+        data-estado-del-reintento
+      >
+        {{ estado.estadoDelReintento() }}
+      </p>
     </div>
   } @else if (registro.isError()) {
     <div class="mx-3 mb-2 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">
