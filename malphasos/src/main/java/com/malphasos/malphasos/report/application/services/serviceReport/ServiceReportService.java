@@ -410,7 +410,8 @@ public class ServiceReportService implements ServiceReportServicePort {
             exigirSupervisorDelCliente(idPersona, pedido);
         }
         DocumentImage firma = DocumentImage.firma(command.firma());
-        LocalDateTime ahora = LocalDateTime.now();
+        // La hora de la firma es la de la empresa, como la del cierre: el informe la imprime.
+        LocalDateTime ahora = LocalDateTime.now(reloj);
 
         List<ServiceReport> aFirmar = new ArrayList<>();
         aFirmar.add(pedido);

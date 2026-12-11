@@ -36,7 +36,7 @@ class ServiceReportReceiptSignatureTest {
 
     private static ServiceReport cerrado() {
         ServiceReport reporte = borrador();
-        reporte.finish(UnDocumento.CUALQUIERA);
+        reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
         reporte.pullEvents();
         return reporte;
     }

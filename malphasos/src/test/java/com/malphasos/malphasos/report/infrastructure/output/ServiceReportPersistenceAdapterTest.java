@@ -44,6 +44,7 @@ import com.malphasos.malphasos.workorder.domain.workOrder.WorkOrder;
 import com.malphasos.malphasos.workorder.infrastructure.output.WorkOrderPersistenceAdapter;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -285,7 +286,7 @@ class ServiceReportPersistenceAdapterTest {
             reporte.fill(null, null, "Limpieza", null, ServiceResult.OPERATIVO);
             reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null),
                     new IntakeCheck(IntakeState.CONFORME, null), List.of());
-            reporte.finish(documento);
+            reporte.finish(documento, LocalDateTime.now());
             return reporte;
         }
 
@@ -401,7 +402,7 @@ class ServiceReportPersistenceAdapterTest {
             reporte.fill(null, null, "Limpieza", null, ServiceResult.OPERATIVO);
             reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null),
                     new IntakeCheck(IntakeState.CONFORME, null), List.of());
-            reporte.finish(UnDocumento.CUALQUIERA);
+            reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
             return reporte;
         }
 
@@ -480,7 +481,7 @@ class ServiceReportPersistenceAdapterTest {
                     "Sobretension", "Fuente 12 V", ServiceResult.OPERATIVO_CON_RESTRICCIONES);
             reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null),
                     new IntakeCheck(IntakeState.CONFORME, null), List.of());
-            reporte.finish(UnDocumento.CUALQUIERA);
+            reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
             adapter.save(reporte);
 
             ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
@@ -690,7 +691,7 @@ class ServiceReportPersistenceAdapterTest {
             reporte.fill(null, null, "Limpieza", null, ServiceResult.OPERATIVO);
             reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null),
                     new IntakeCheck(IntakeState.CONFORME, null), List.of());
-            reporte.finish(UnDocumento.CUALQUIERA);
+            reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
 
             return reporte;
         }
@@ -811,7 +812,7 @@ class ServiceReportPersistenceAdapterTest {
             reporte.fill(null, null, "Limpieza", null, ServiceResult.OPERATIVO);
             reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null),
                     new IntakeCheck(IntakeState.CONFORME, null), List.of());
-            reporte.finish(UnDocumento.CUALQUIERA);
+            reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
             adapter.save(reporte);
 
             Integer filas = jdbcTemplate.queryForObject(
@@ -1131,7 +1132,7 @@ class ServiceReportPersistenceAdapterTest {
             ReportDocument base = UnDocumento.CUALQUIERA;
             reporte.finish(new ReportDocument(ReportDocument.VERSION, base.orden(), base.cliente(), base.equipo(),
                     base.verificaciones(), base.empresa(), base.ingeniero(), base.huellaFirmaIngeniero(), base.pasos(),
-                    base.patrones(), foto));
+                    base.patrones(), foto), LocalDateTime.now());
             adapter.save(reporte);
 
             ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
@@ -1158,7 +1159,7 @@ class ServiceReportPersistenceAdapterTest {
             ReportDocument base = UnDocumento.CUALQUIERA;
             reporte.finish(new ReportDocument(ReportDocument.VERSION, base.orden(), base.cliente(), base.equipo(),
                     base.verificaciones(), base.empresa(), base.ingeniero(), base.huellaFirmaIngeniero(), base.pasos(),
-                    base.patrones(), foto));
+                    base.patrones(), foto), LocalDateTime.now());
             adapter.save(reporte);
 
             ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
@@ -1192,7 +1193,7 @@ class ServiceReportPersistenceAdapterTest {
             ReportDocument base = UnDocumento.CUALQUIERA;
             reporte.finish(new ReportDocument(ReportDocument.VERSION, base.orden(), base.cliente(), base.equipo(),
                     base.verificaciones(), base.empresa(), base.ingeniero(), base.huellaFirmaIngeniero(), base.pasos(),
-                    base.patrones(), foto));
+                    base.patrones(), foto), LocalDateTime.now());
             adapter.save(reporte);
 
             ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
@@ -1206,7 +1207,7 @@ class ServiceReportPersistenceAdapterTest {
         void unDocumentoViejo() {
             Alcance alcance = unAlcance();
             ServiceReport reporte = cerrable(alcance);
-            reporte.finish(UnDocumento.CUALQUIERA);
+            reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
             adapter.save(reporte);
             jdbcTemplate.update("UPDATE reporte_servicio SET t_documento = t_documento - 'calibracion'"
                     + " WHERE k_id_reporte_servicio = ?", reporte.getId());

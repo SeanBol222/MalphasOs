@@ -1116,18 +1116,12 @@ public class ServiceReport extends AggregateRoot {
      *
      * <p><b>Lo que no se comprueba aquí:</b> que un equipo verificable traiga sus lecturas. Saber si el
      * tipo de ese equipo se verifica exige consultar el módulo de equipos, y eso es del servicio.
-     */
-    public void finish(ReportDocument documento) {
-        finish(documento, LocalDateTime.now());
-    }
-
-    /**
-     * Cierra el reporte en un instante dado: el del reloj de la aplicación, que es de la zona de la empresa y no de la
+     *
+     * <p><b>El instante lo pone quien llama</b>, con el reloj de la aplicación: la zona es la de la empresa y no la
      * del servidor. De ahí salen el día contra el que se comprueban los certificados de los patrones y la fecha de
-     * cierre.
+     * cierre. No hay una variante sin él, para que ningún cierre vuelva a tomar la hora del servidor.
      *
      * @param ahora el momento del cierre
-     * @see #finish(ReportDocument)
      */
     public void finish(ReportDocument documento, LocalDateTime ahora) {
         Objects.requireNonNull(ahora, "Cerrar exige el momento del cierre");

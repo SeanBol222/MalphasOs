@@ -55,6 +55,7 @@ import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardNotFo
 import com.malphasos.malphasos.shared.application.model.ReadScope;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
@@ -778,7 +779,7 @@ class ServiceReportRestAdapterTest {
         reporte.fill(null, null, "Limpieza", null, ServiceResult.OPERATIVO);
         reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null),
                 new IntakeCheck(IntakeState.CONFORME, null), List.of());
-        reporte.finish(UnDocumento.CUALQUIERA);
+        reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
         when(serviceReportServicePort.finish(any())).thenReturn(reporte);
 
         mockMvc.perform(patch("/v1/api/reports/" + reporte.getId() + "/finish"))

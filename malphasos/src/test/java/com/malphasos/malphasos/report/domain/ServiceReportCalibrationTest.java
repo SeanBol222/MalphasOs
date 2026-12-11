@@ -22,6 +22,7 @@ import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportS
 import com.malphasos.malphasos.shared.domain.events.DomainEvent;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -186,7 +187,7 @@ class ServiceReportCalibrationTest {
             reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null), new IntakeCheck(IntakeState.CONFORME, null),
                     List.of());
             reporte.fill(null, null, "Hecho", null, ServiceResult.OPERATIVO);
-            reporte.finish(UnDocumento.CUALQUIERA);
+            reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
 
             assertThatIllegalStateException().isThrownBy(() -> reporte.recordConditions(condiciones()))
                     .withMessageContaining("cerrado");
