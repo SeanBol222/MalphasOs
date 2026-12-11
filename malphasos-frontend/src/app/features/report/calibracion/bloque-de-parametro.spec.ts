@@ -1071,21 +1071,39 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
   describe('«Volver a guardar», tras un fallo que el servidor no decidió', () => {
     const volverAGuardar = () =>
       raiz().querySelector<HTMLButtonElement>('[role="alert"] button[data-volver-a-guardar]');
-    const fallos: [string, (peticion: ReturnType<HttpTestingController['expectOne']>) => void][] = [
-      ['sin red', (peticion) => peticion.error(new ProgressEvent('error'))],
+    const SIN_RED =
+      'No se pudo guardar: no hay conexión o el servidor falló. Lo escrito sigue aquí, sin guardar.';
+    const fallos: [
+      string,
+      (peticion: ReturnType<HttpTestingController['expectOne']>) => void,
+      string,
+    ][] = [
+      ['sin red', (peticion) => peticion.error(new ProgressEvent('error')), SIN_RED],
       [
         'un 500',
         (peticion) => peticion.flush(null, { status: 500, statusText: 'Internal Server Error' }),
+        SIN_RED,
       ],
-      // Un 401 —la sesión caducó— o un 429 —demasiadas peticiones— no juzgan lo mandado.
-      ['un 401', (peticion) => peticion.flush(null, { status: 401, statusText: 'Unauthorized' })],
+      // Un 401 —la sesión caducó—, un 408 o un 429 —demasiadas peticiones— no juzgan lo mandado. El 401 se
+      // dice aparte: reintentar sirve si la sesión ya se renovó, y si no hay que volver a entrar.
+      [
+        'un 401',
+        (peticion) => peticion.flush(null, { status: 401, statusText: 'Unauthorized' }),
+        'Tu sesión expiró: vuelve a iniciar sesión; lo escrito sigue aquí, sin guardar.',
+      ],
+      [
+        'un 408',
+        (peticion) => peticion.flush(null, { status: 408, statusText: 'Request Timeout' }),
+        SIN_RED,
+      ],
       [
         'un 429',
         (peticion) => peticion.flush(null, { status: 429, statusText: 'Too Many Requests' }),
+        SIN_RED,
       ],
     ];
 
-    for (const [nombre, fallar] of fallos) {
+    for (const [nombre, fallar, aviso] of fallos) {
       it(`${nombre}: el aviso lo ofrece, manda lo mismo sin salir de ninguna casilla y al guardarse desaparece`, async () => {
         await montar({ ...HUMEDAD, resolucion: 1 });
         await escribir(casilla('Lectura del equipo en el punto X1 de Humedad relativa'), '31');
@@ -1094,9 +1112,9 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
         fallar(primero);
         await asentar(fixture);
 
-        expect(raiz().querySelector('[role="alert"]')?.textContent).toContain(
-          'Lo escrito sigue aquí, sin guardar.',
-        );
+        expect(
+          raiz().querySelector('[role="alert"] p')?.textContent?.replace(/\s+/g, ' ').trim(),
+        ).toBe(aviso);
         expect(volverAGuardar()?.textContent?.trim()).toBe('Volver a guardar');
 
         volverAGuardar()!.click();
@@ -1235,6 +1253,24 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
 
         expect(document.activeElement).toBe(x2);
       });
+    });
+
+    it('un 403 dice que no hay permiso, sin ofrecer volver a guardar ni volver a enviar: lo escrito se queda', async () => {
+      await montar({ ...HUMEDAD, resolucion: 1, obsoleto: true });
+      const x1 = casilla('Lectura del equipo en el punto X1 de Humedad relativa');
+      await escribir(x1, '31');
+      http
+        .expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL))
+        .flush(null, { status: 403, statusText: 'Forbidden' });
+      await asentar(fixture);
+
+      expect(
+        raiz().querySelector('[role="alert"] p')?.textContent?.replace(/\s+/g, ' ').trim(),
+      ).toBe('No tienes permiso para guardar estas lecturas.');
+      // Sin permiso, mandar otra vez daría otro 403.
+      expect(raiz().querySelector('button[data-volver-a-guardar]')).toBeNull();
+      expect(raiz().querySelector('button[data-volver-a-enviar]')).toBeNull();
+      expect(x1.value).toBe('31');
     });
 
     it('tras un rechazo del servidor —un 400— no se ofrece, aunque quede algo sin guardar', async () => {

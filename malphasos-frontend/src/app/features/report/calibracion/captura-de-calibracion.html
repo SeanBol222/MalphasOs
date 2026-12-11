@@ -46,28 +46,41 @@
   <p class="px-3 pt-1 pb-2 text-sm text-neutral-700">
     Medidas con el termohigrómetro del laboratorio. Se imprimen como condición del ensayo; no entran
     en la incertidumbre. Las cuatro primeras hacen falta para cerrar; la presión es opcional.
-    @if (registro.isPending() && !estado.puedeVolverAGuardar()) {
+    @if (registro.isPending() && !estado.fallo()) {
       <span role="status">Guardando…</span>
     } @else if (guardadas()) {
       <span role="status">Guardadas.</span>
     }
   </p>
-  @if (estado.puedeVolverAGuardar()) {
+  @if (estado.fallo(); as fallo) {
     <div class="mx-3 mb-2 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">
       <p class="font-semibold">
-        No se pudo guardar: no hay conexión o el servidor falló. Lo escrito sigue aquí, sin guardar.
+        @switch (fallo) {
+          @case ('sesion') {
+            Tu sesión expiró: vuelve a iniciar sesión; lo escrito sigue aquí, sin guardar.
+          }
+          @case ('permiso') {
+            No tienes permiso para guardar estas condiciones.
+          }
+          @default {
+            No se pudo guardar: no hay conexión o el servidor falló. Lo escrito sigue aquí, sin
+            guardar.
+          }
+        }
       </p>
-      <button
-        class="boton-secundario mt-1 min-h-tactil"
-        type="button"
-        #botonVolverAGuardar
-        data-volver-a-guardar
-        aria-label="Volver a guardar las condiciones ambientales"
-        [attr.aria-disabled]="registro.isPending() || null"
-        (click)="volverAGuardar()"
-      >
-        Volver a guardar
-      </button>
+      @if (estado.puedeVolverAGuardar()) {
+        <button
+          class="boton-secundario mt-1 min-h-tactil"
+          type="button"
+          #botonVolverAGuardar
+          data-volver-a-guardar
+          aria-label="Volver a guardar las condiciones ambientales"
+          [attr.aria-disabled]="registro.isPending() || null"
+          (click)="volverAGuardar()"
+        >
+          Volver a guardar
+        </button>
+      }
     </div>
     <!-- Al lado del aviso y no dentro: un estado dentro de un aviso atómico hacía releerlo entero. -->
     <p

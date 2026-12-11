@@ -131,7 +131,7 @@
           La plantilla de este parámetro cambió después de tomar sus lecturas. Revíselas y vuelva a
           enviarlas para poder cerrar.
           <!-- Tras un fallo sin decidir lo ofrece el aviso de abajo: dos botones que hacen lo mismo, nunca. -->
-          @if (editable() && !estado.puedeVolverAGuardar()) {
+          @if (editable() && !estado.fallo()) {
             <button
               class="boton-secundario ml-1 min-h-tactil"
               type="button"
@@ -504,13 +504,7 @@
         }
       }
 
-      @if (
-        casillasMalEscritas().length ||
-        aviso() ||
-        hayError() ||
-        estado.puedeVolverAGuardar() ||
-        guardado()
-      ) {
+      @if (casillasMalEscritas().length || aviso() || hayError() || estado.fallo() || guardado()) {
         <div class="px-3 pb-2">
           @if (casillasMalEscritas().length) {
             <ul
@@ -528,23 +522,35 @@
           @if (aviso()) {
             <p class="mt-1 font-semibold" role="status" data-aviso>{{ aviso() }}</p>
           }
-          @if (estado.puedeVolverAGuardar()) {
+          @if (estado.fallo(); as fallo) {
             <div class="mt-1 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">
               <p class="font-semibold">
-                No se pudo guardar: no hay conexión o el servidor falló. Lo escrito sigue aquí, sin
-                guardar.
+                @switch (fallo) {
+                  @case ('sesion') {
+                    Tu sesión expiró: vuelve a iniciar sesión; lo escrito sigue aquí, sin guardar.
+                  }
+                  @case ('permiso') {
+                    No tienes permiso para guardar estas lecturas.
+                  }
+                  @default {
+                    No se pudo guardar: no hay conexión o el servidor falló. Lo escrito sigue aquí,
+                    sin guardar.
+                  }
+                }
               </p>
-              <button
-                class="boton-secundario mt-1 min-h-tactil"
-                type="button"
-                #botonVolverAGuardar
-                data-volver-a-guardar
-                [attr.aria-label]="'Volver a guardar las lecturas de ' + nombre()"
-                [attr.aria-disabled]="registro.isPending() || null"
-                (click)="volverAGuardar()"
-              >
-                Volver a guardar
-              </button>
+              @if (estado.puedeVolverAGuardar()) {
+                <button
+                  class="boton-secundario mt-1 min-h-tactil"
+                  type="button"
+                  #botonVolverAGuardar
+                  data-volver-a-guardar
+                  [attr.aria-label]="'Volver a guardar las lecturas de ' + nombre()"
+                  [attr.aria-disabled]="registro.isPending() || null"
+                  (click)="volverAGuardar()"
+                >
+                  Volver a guardar
+                </button>
+              }
             </div>
             <!-- Al lado del aviso y no dentro: un estado dentro de un aviso atómico hacía releerlo entero. -->
             <p

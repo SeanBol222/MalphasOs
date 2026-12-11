@@ -7,7 +7,27 @@ import {
   Signal,
   signal,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { rechazadoPorElServidor } from './calibracion-api';
+
+/**
+ * Qué fallo, de los que el servidor no decidió, dejó lo escrito sin guardar: la sesión caducó (401), no hay
+ * permiso (403) o cualquier otro —sin red, un 5xx, un 408 o un 429—. Cada uno se dice de otra forma.
+ */
+export type FalloSinDecidir = 'sesion' | 'permiso' | 'red';
+
+function queFallo(fallo: unknown): FalloSinDecidir {
+  if (fallo instanceof HttpErrorResponse) {
+    if (fallo.status === 401) {
+      return 'sesion';
+    }
+    if (fallo.status === 403) {
+      return 'permiso';
+    }
+  }
+
+  return 'red';
+}
 
 /** Lo que el estado necesita saber de quien lo usa. */
 export interface OpcionesDelGuardado {
@@ -40,16 +60,22 @@ export interface AlResponder<T> {
  * con un 5xx o con un 401 o un 429 no se apaga: el servidor no decidió nada, y lo escrito se queda para
  * mandarlo otra vez.
  *
+ * <p><b>{@link fallo}: qué fallo que el servidor no decidió dejó algo sin guardar</b>, para que el aviso lo
+ * diga: sin red o con un 5xx, que lo escrito sigue aquí; con un 401, que la sesión expiró; con un 403, que no
+ * hay permiso. Se guarda aparte del error de la mutación, que se vacía al mandar otra vez: el aviso tiene que
+ * seguir a la vista mientras el reintento va.
+ *
  * <p><b>{@link puedeVolverAGuardar}: si se ofrece «Volver a guardar».</b> En el campo la red se cae, y salir de
  * una casilla sin cambiarla no manda nada, así que sin el botón la única forma de reintentar era tocar una
  * lectura. Solo tras un fallo que el servidor no decidió —tras un 400 o un 409 mandar lo mismo daría lo mismo—
- * y con algo todavía sin guardar. El fallo se guarda aparte del error de la mutación, que se vacía al mandar
- * otra vez: el aviso tiene que seguir a la vista mientras el reintento va.
+ * y con algo todavía sin guardar. Tampoco tras un 403: sin permiso, mandar otra vez da otro 403. Tras un 401
+ * sí: la sesión se renueva sola, y si ya se renovó el reintento sale bien; volver a entrar no se ofrece,
+ * porque lleva a Keycloak y lo escrito se perdería.
  *
  * <p><b>El botón no se desactiva mientras el reintento va: se marca {@code aria-disabled} y no hace nada.</b> Un
  * botón {@code disabled} pierde el foco, y el teclado se quedaba en el vacío. Y si el botón pulsado desaparece
  * —el guardado salió bien, o el servidor lo rechazó—, el foco va al título del trozo, como al desplegar un
- * parámetro: sin eso caía en {@code body}. Dentro del aviso, {@link estadoDelReintento} dice cada intento al
+ * parámetro: sin eso caía en {@code body}. Al lado del aviso, {@link estadoDelReintento} dice cada intento al
  * lector de pantalla —«Guardando…», y «Sigue sin guardarse.» si vuelve a fallar—: un aviso que no cambia no se
  * vuelve a leer, y un reintento fallido era mudo.
  *
@@ -57,13 +83,20 @@ export interface AlResponder<T> {
  */
 export class EstadoDeGuardado {
   readonly pendiente = signal(false);
-  private readonly falloSinDecidir = signal(false);
+  private readonly falloSinDecidir = signal<FalloSinDecidir | null>(null);
   /** Si el último guardado volvió a fallar sin decidir nada, cuando ya se ofrecía volver a guardar. */
   private readonly sigueSinGuardarse = signal(false);
 
-  readonly puedeVolverAGuardar = computed(
-    () => this.opciones.editable() && this.falloSinDecidir() && this.pendiente(),
+  /** El fallo que el aviso dice, mientras quede algo sin guardar en un trozo que se puede escribir. */
+  readonly fallo = computed(() =>
+    this.opciones.editable() && this.pendiente() ? this.falloSinDecidir() : null,
   );
+
+  readonly puedeVolverAGuardar = computed(() => {
+    const fallo = this.fallo();
+
+    return fallo === 'red' || fallo === 'sesion';
+  });
 
   /** Lo que dice la línea de estado del aviso: vacía si no hay nada que decir. */
   readonly estadoDelReintento = computed(() =>
@@ -113,7 +146,7 @@ export class EstadoDeGuardado {
    * vuelo: su respuesta decide, como siempre.
    */
   nadaQueMandar(): void {
-    this.falloSinDecidir.set(false);
+    this.falloSinDecidir.set(null);
     this.sigueSinGuardarse.set(false);
     if (!this.opciones.enVuelo()) {
       this.pendiente.set(false);
@@ -145,7 +178,7 @@ export class EstadoDeGuardado {
 
     return {
       onSuccess: (respuesta) => {
-        this.falloSinDecidir.set(false);
+        this.falloSinDecidir.set(null);
         this.sigueSinGuardarse.set(false);
         alResponder(respuesta);
         if (nadaMasEscrito()) {
@@ -156,8 +189,8 @@ export class EstadoDeGuardado {
       },
       onError: (fallo) => {
         const decidido = rechazadoPorElServidor(fallo);
-        this.sigueSinGuardarse.set(!decidido && this.falloSinDecidir());
-        this.falloSinDecidir.set(!decidido);
+        this.sigueSinGuardarse.set(!decidido && this.falloSinDecidir() !== null);
+        this.falloSinDecidir.set(decidido ? null : queFallo(fallo));
         if (decidido && nadaMasEscrito()) {
           this.pendiente.set(false);
         }
