@@ -278,7 +278,7 @@ public class CalibrationReportService implements CalibrationReportServicePort {
             }
         }
 
-        return new PointRecord(punto.idPunto(),
+        return new PointRecord(punto.idPunto(), null,
                 punto.lecturas().stream().map(l -> new PointReading(l.secuencia(), l.valor())).toList());
     }
 

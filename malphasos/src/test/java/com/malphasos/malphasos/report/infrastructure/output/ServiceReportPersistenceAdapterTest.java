@@ -978,7 +978,7 @@ class ServiceReportPersistenceAdapterTest {
                             new java.math.BigDecimal("55"), new java.math.BigDecimal("56"), new java.math.BigDecimal("1013")));
             reporte.useCalibrationStandard(parametro, unidad, unaCopia(patron, false));
             reporte.recordCalibration(parametro, unidad, new java.math.BigDecimal("0.1"), List.of(
-                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(punto, List.of(
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(punto, null, List.of(
                             new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading(
                                     2, new java.math.BigDecimal("20.2")),
                             new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading(
@@ -1007,6 +1007,66 @@ class ServiceReportPersistenceAdapterTest {
                     "SELECT t_contenido::text FROM reporte_servicio WHERE k_id_reporte_servicio = ?", String.class,
                     reporte.getId());
             assertThat(json).doesNotContain("conforme").doesNotContain("desviacion").doesNotContain("error");
+        }
+
+        @Test
+        @DisplayName("la lectura del patron de un punto libre vuelve igual, tambien sin lecturas y negativa (V71)")
+        void laLecturaDelPatron() {
+            Alcance alcance = unAlcance();
+            UUID soloPatron = UUID.randomUUID();
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            reporte.recordCalibration(parametro, unidad, new java.math.BigDecimal("0.1"), List.of(
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(punto,
+                            new java.math.BigDecimal("19.4"), List.of(
+                                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading(
+                                            1, new java.math.BigDecimal("20.4")))),
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(soloPatron,
+                            new java.math.BigDecimal("-18.25"), List.of())));
+            adapter.save(reporte);
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            // El contenido escribe los puntos por su identificador como texto: se compara lo que dicen, no su orden.
+            assertThat(recuperado.getCalibracion().diceLoMismoQue(reporte.getCalibracion())).isTrue();
+            var parametroRecuperado = recuperado.getCalibracion().parametro(parametro).orElseThrow();
+            assertThat(parametroRecuperado.punto(punto).orElseThrow().lecturaPatron()).isEqualByComparingTo("19.4");
+            assertThat(parametroRecuperado.punto(soloPatron).orElseThrow().lecturaPatron())
+                    .isEqualByComparingTo("-18.25");
+            assertThat(parametroRecuperado.punto(soloPatron).orElseThrow().lecturas()).isEmpty();
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT t_contenido ->> 'version' FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                            String.class, reporte.getId()))
+                    .describedAs("la clave nueva es opcional: la version no cambia")
+                    .isEqualTo("2");
+            assertThat(jdbcTemplate.queryForList(
+                            "SELECT (p ->> 'lecturaPatron')::numeric FROM reporte_servicio,"
+                                    + " jsonb_array_elements(t_contenido -> 'calibracion' -> 'parametros' -> 0 -> 'puntos') p"
+                                    + " WHERE k_id_reporte_servicio = ?",
+                            java.math.BigDecimal.class, reporte.getId()))
+                    .usingElementComparator(java.math.BigDecimal::compareTo)
+                    .containsExactlyInAnyOrder(new java.math.BigDecimal("19.4"), new java.math.BigDecimal("-18.25"));
+        }
+
+        @Test
+        @DisplayName("un punto escrito antes de V71, sin la clave de la lectura del patron, se lee sin ella")
+        void sinLaClaveDeLaLecturaDelPatron() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = unaCalibracion(alcance);
+            adapter.save(reporte);
+            jdbcTemplate.update("UPDATE reporte_servicio SET t_contenido = t_contenido"
+                    + " #- '{calibracion,parametros,0,puntos,0,lecturaPatron}' WHERE k_id_reporte_servicio = ?",
+                    reporte.getId());
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT jsonb_exists(t_contenido -> 'calibracion' -> 'parametros' -> 0 -> 'puntos' -> 0, 'lecturaPatron')"
+                                    + " FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                            Boolean.class, reporte.getId()))
+                    .isFalse();
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            assertThat(recuperado.getCalibracion()).isEqualTo(reporte.getCalibracion());
+            assertThat(recuperado.getCalibracion().parametro(parametro).orElseThrow().punto(punto).orElseThrow()
+                    .lecturaPatron()).isNull();
         }
 
         @Test

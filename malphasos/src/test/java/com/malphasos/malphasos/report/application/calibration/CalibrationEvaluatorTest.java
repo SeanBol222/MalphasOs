@@ -55,7 +55,7 @@ class CalibrationEvaluatorTest {
             lecturas.add(new PointReading(i + 1, d(valores[i])));
         }
 
-        return new PointRecord(UnaPlantilla.punto(plantilla, 0, forma, posicion).id(), lecturas);
+        return new PointRecord(UnaPlantilla.punto(plantilla, 0, forma, posicion).id(), null, lecturas);
     }
 
     /** Todos los puntos de la plantilla con lecturas, y un patron. */
@@ -255,12 +255,14 @@ class CalibrationEvaluatorTest {
         }
 
         @Test
-        @DisplayName("el patron no se elige por punto: ni lo registrado ni lo calculado de un punto lo nombran")
+        @DisplayName("el patron no se elige por punto: ni lo registrado ni lo calculado de un punto lo nombran; un"
+                + " punto libre lleva lo que el patron marco, no cual fue (V71)")
         void noSeEligePorPunto() {
             assertThat(java.util.Arrays.stream(PointRecord.class.getRecordComponents()).map(c -> c.getName()))
-                    .containsExactly("idPunto", "lecturas");
-            assertThat(java.util.Arrays.stream(PointEvaluation.class.getRecordComponents()).map(c -> c.getName()))
-                    .noneMatch(nombre -> nombre.toLowerCase().contains("patron"));
+                    .containsExactly("idPunto", "lecturaPatron", "lecturas");
+            assertThat(java.util.Arrays.stream(PointEvaluation.class.getRecordComponents()))
+                    .noneMatch(c -> c.getName().toLowerCase().contains("patron") && !c.getName().equals("lecturaPatron"))
+                    .noneMatch(c -> c.getType().equals(UUID.class) && !c.getName().equals("id"));
         }
 
         @Test
@@ -335,7 +337,7 @@ class CalibrationEvaluatorTest {
         @DisplayName("un punto que la plantilla ya no tiene vuelve obsoleto al parametro y se deja de calcular")
         void puntoDesaparecido() {
             List<PointRecord> puntos = new ArrayList<>(todosLosPuntos());
-            puntos.set(0, new PointRecord(UUID.randomUUID(), List.of(new PointReading(1, d("20.1")))));
+            puntos.set(0, new PointRecord(UUID.randomUUID(), null, List.of(new PointReading(1, d("20.1")))));
 
             CalibrationEvaluation evaluacion = conLecturas(UnaPlantilla.UNIDAD, puntos);
 

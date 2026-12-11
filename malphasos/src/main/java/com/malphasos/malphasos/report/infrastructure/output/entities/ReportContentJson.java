@@ -13,11 +13,15 @@ import java.util.UUID;
  * documento —V59 los de antes, el mapper los de ahora— y los dos los lee el mismo código.
  *
  * <p>Solo lo vigente: una lectura corregida o un accesorio quitado no se guardan (decidido por el usuario
- * con V59). Y nada del catálogo: el nombre de un paso, la unidad, la tolerancia, el valor de un punto o la
- * ficha de un patrón se leen del catálogo en un borrador y de {@code t_documento} en un cerrado.
+ * con V59). Y nada del catálogo: el nombre de un paso, la unidad, la tolerancia, el valor nominal de un punto o
+ * la ficha de un patrón se leen del catálogo en un borrador y de {@code t_documento} en un cerrado. La lectura
+ * del patrón en un punto libre de calibración (V71) sí va aquí: no es del catálogo, la toma el ingeniero en cada
+ * servicio.
  *
  * @param version la forma del documento; hoy {@value #VERSION}. La 2 añadió {@code calibracion}; una fila de la 1
- *     se lee igual, sin esa sección, y no se rellena: se escribe como 2 la próxima vez que se guarde
+ *     se lee igual, sin esa sección, y no se rellena: se escribe como 2 la próxima vez que se guarde. La lectura
+ *     del patrón de un punto (V71) no cambió la versión: es una clave opcional, y un documento sin ella se lee
+ *     igual
  * @param calibracion la sección de calibración (lote 2, 2026-12-10); nula en un reporte que no es de calibración
  */
 public record ReportContentJson(
@@ -148,8 +152,13 @@ public record ReportContentJson(
             BigDecimal factorCobertura) {
     }
 
-    /** Un punto de la plantilla con lo que se leyó. */
-    public record PuntoCalibracion(UUID id, List<LecturaCalibracion> lecturas) {
+    /**
+     * Un punto de la plantilla con lo que se leyó.
+     *
+     * @param lecturaPatron lo que marcó el patrón en un punto libre (V71); nula en un punto con nominal o posición,
+     *     mientras no se anote, y en todo documento escrito antes de V71
+     */
+    public record PuntoCalibracion(UUID id, BigDecimal lecturaPatron, List<LecturaCalibracion> lecturas) {
 
         public PuntoCalibracion {
             lecturas = lecturas == null ? List.of() : List.copyOf(lecturas);

@@ -158,7 +158,7 @@ class ServiceReportCalibrationCloseTest {
             lecturas.add(new PointReading(i + 1, new BigDecimal(valores[i])));
         }
 
-        return new PointRecord(UnaPlantilla.punto(plantilla, 0, forma, posicion).id(), lecturas);
+        return new PointRecord(UnaPlantilla.punto(plantilla, 0, forma, posicion).id(), null, lecturas);
     }
 
     /** Un reporte con todo lo necesario para cerrar, y el exactitud del primer punto leyendo lo que se pide. */

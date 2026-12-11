@@ -72,7 +72,7 @@ class ServiceReportCalibrationTest {
             lecturas.add(new PointReading(i + 1, new BigDecimal(valores[i])));
         }
 
-        return new PointRecord(punto, lecturas);
+        return new PointRecord(punto, null, lecturas);
     }
 
     private static List<String> tiposDe(ServiceReport reporte) {
@@ -310,7 +310,7 @@ class ServiceReportCalibrationTest {
 
             assertThatIllegalArgumentException().isThrownBy(() -> reporte.recordCalibration(PARAMETRO, UNIDAD,
                     new BigDecimal("0.1"), List.of(unPunto(PUNTO, "1"), unPunto(PUNTO, "2"))));
-            assertThatIllegalArgumentException().isThrownBy(() -> new PointRecord(PUNTO,
+            assertThatIllegalArgumentException().isThrownBy(() -> new PointRecord(PUNTO, null,
                     List.of(new PointReading(1, BigDecimal.ONE), new PointReading(1, BigDecimal.TEN))));
         }
 
@@ -322,6 +322,71 @@ class ServiceReportCalibrationTest {
             assertThatIllegalArgumentException().isThrownBy(() -> new PointReading(1, null));
             assertThatIllegalArgumentException()
                     .isThrownBy(() -> new PointReading(1, new BigDecimal("1000000000")));
+        }
+
+        @Test
+        @DisplayName("un punto libre puede llevar solo la lectura del patron: se anota antes que las del equipo (V71)")
+        void soloLaLecturaDelPatron() {
+            ServiceReport reporte = unReporte();
+
+            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"),
+                    List.of(new PointRecord(PUNTO, new BigDecimal("19.4"), List.of())));
+
+            PointRecord punto = reporte.getCalibracion().parametro(PARAMETRO).orElseThrow().punto(PUNTO).orElseThrow();
+            assertThat(punto.lecturaPatron()).isEqualByComparingTo("19.4");
+            assertThat(punto.lecturas()).isEmpty();
+            assertThat(tiposDe(reporte)).containsExactly(ServiceReportParameterCalibratedEvent.TYPE);
+        }
+
+        @Test
+        @DisplayName("un punto sin la lectura del patron ni lecturas del equipo no es un punto registrado (V71)")
+        void niPatronNiLecturas() {
+            assertThatIllegalArgumentException().isThrownBy(() -> new PointRecord(PUNTO, null, List.of()))
+                    .withMessageContaining("lectura del patrón");
+            assertThatIllegalArgumentException().isThrownBy(() -> new PointRecord(PUNTO, null, null));
+        }
+
+        @Test
+        @DisplayName("la lectura del patron se guarda como una lectura: puede ser negativa y tiene ocho cifras enteras")
+        void laLecturaDelPatronSeNormaliza() {
+            PointRecord punto = new PointRecord(PUNTO, new BigDecimal("-18.5"), List.of());
+
+            assertThat(punto.lecturaPatron()).isEqualTo(new BigDecimal("-18.500000"));
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> new PointRecord(PUNTO, new BigDecimal("1000000000"), List.of()))
+                    .withMessageContaining("lectura del patrón");
+        }
+
+        @Test
+        @DisplayName("cambiar solo la lectura del patron es un cambio, y quitarla tambien (V71)")
+        void laLecturaDelPatronCuenta() {
+            ServiceReport reporte = unReporte();
+            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"),
+                    List.of(new PointRecord(PUNTO, new BigDecimal("19.4"), unPunto(PUNTO, "20.4").lecturas())));
+            reporte.pullEvents();
+
+            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"),
+                    List.of(new PointRecord(PUNTO, new BigDecimal("19.5"), unPunto(PUNTO, "20.4").lecturas())));
+            assertThat(tiposDe(reporte)).containsExactly(ServiceReportParameterCalibratedEvent.TYPE);
+
+            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"), List.of(unPunto(PUNTO, "20.4")));
+            assertThat(tiposDe(reporte)).containsExactly(ServiceReportParameterCalibratedEvent.TYPE);
+            assertThat(reporte.getCalibracion().parametro(PARAMETRO).orElseThrow().punto(PUNTO).orElseThrow()
+                    .lecturaPatron()).isNull();
+        }
+
+        @Test
+        @DisplayName("la misma lectura del patron con otra escala no es un cambio")
+        void laLecturaDelPatronConOtraEscala() {
+            ServiceReport reporte = unReporte();
+            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"),
+                    List.of(new PointRecord(PUNTO, new BigDecimal("19.4"), List.of())));
+            reporte.pullEvents();
+
+            reporte.recordCalibration(PARAMETRO, UNIDAD, new BigDecimal("0.1"),
+                    List.of(new PointRecord(PUNTO, new BigDecimal("19.40"), List.of())));
+
+            assertThat(reporte.pullEvents()).isEmpty();
         }
 
         @Test

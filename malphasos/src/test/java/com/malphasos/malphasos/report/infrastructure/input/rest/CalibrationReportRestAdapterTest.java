@@ -100,7 +100,7 @@ class CalibrationReportRestAdapterTest {
                 new AmbientConditions(new BigDecimal("20"), new BigDecimal("21"), new BigDecimal("55"),
                         new BigDecimal("56"), new BigDecimal("1013")),
                 List.of(new ParameterRecord(parametro, UnaPlantilla.UNIDAD, new BigDecimal("0.1"), List.of(copia),
-                        List.of(new PointRecord(punto, List.of(new PointReading(1, new BigDecimal("100.4"))))))));
+                        List.of(new PointRecord(punto, null, List.of(new PointReading(1, new BigDecimal("100.4"))))))));
 
         return new CalibrationView(REPORTE, ReportState.BORRADOR, false, foto.metodo(), foto.reglaDecision(),
                 foto.calculo(), CalibrationEvaluator.evaluate(foto, registro,

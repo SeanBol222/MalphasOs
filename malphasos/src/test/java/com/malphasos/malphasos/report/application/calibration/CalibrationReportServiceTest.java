@@ -741,7 +741,7 @@ class CalibrationReportServiceTest {
             ServiceReport reporte = borrador();
             UUID punto = UnaPlantilla.punto(plantilla, 0, CalibrationShape.EXACTITUD, 0).id();
             reporte.recordCalibration(parametro, UnaPlantilla.UNIDAD, new BigDecimal("0.7"), List.of(
-                    new PointRecord(punto, List.of(new PointReading(1, new BigDecimal("20"))))));
+                    new PointRecord(punto, null, List.of(new PointReading(1, new BigDecimal("20"))))));
             when(serviceReportPersistencePort.findByEquipment(EQUIPO)).thenReturn(List.of(reporte));
 
             CalibrationView vista = service.view(reporte.getId(), ReadScope.unrestricted());
@@ -889,7 +889,7 @@ class CalibrationReportServiceTest {
                 lecturas.add(new PointReading(i + 1, new BigDecimal(valores[i])));
             }
 
-            return new PointRecord(UnaPlantilla.punto(plantilla, 0, forma, posicion).id(), lecturas);
+            return new PointRecord(UnaPlantilla.punto(plantilla, 0, forma, posicion).id(), null, lecturas);
         }
 
         @Test
