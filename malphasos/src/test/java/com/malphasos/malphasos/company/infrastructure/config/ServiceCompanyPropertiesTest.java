@@ -43,6 +43,21 @@ class ServiceCompanyPropertiesTest {
                     ServiceCompanyProperties empresa = arrancado.getBean(ServiceCompanyProperties.class);
                     assertThat(empresa.getCodigoHojaDeVida()).isEqualTo("FT-001");
                     assertThat(empresa.getGarantia()).isNull();
+                    assertThat(empresa.getAclaracionCalibracion()).isNull();
+                });
+    }
+
+    @Test
+    @DisplayName("la aclaración del informe de calibración se lee de su clave en kebab-case (V73)")
+    void aclaracionCalibracion() {
+        contexto.withPropertyValues("app.empresa.nombre=Servicios de Ejemplo",
+                        "app.empresa.aclaracion=La del informe técnico",
+                        "app.empresa.aclaracion-calibracion=La del informe de calibración")
+                .run(arrancado -> {
+                    assertThat(arrancado).hasNotFailed();
+                    ServiceCompanyProperties empresa = arrancado.getBean(ServiceCompanyProperties.class);
+                    assertThat(empresa.getAclaracion()).isEqualTo("La del informe técnico");
+                    assertThat(empresa.getAclaracionCalibracion()).isEqualTo("La del informe de calibración");
                 });
     }
 }

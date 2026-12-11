@@ -50,6 +50,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -269,7 +271,7 @@ class ServiceReportPersistenceAdapterTest {
                     List.of(new ReportDocument.Verificacion(VERIFICACION, "Masa", "kg", 3, new BigDecimal("0.0500"),
                             List.of(new ReportDocument.Punto(PUNTO, new BigDecimal("10.5000"))))),
                     new ReportDocument.Empresa("Ejemplo S.A.S.", null, null, null, null, "Garantía", null, "FT-2",
-                            "a".repeat(64)),
+                            "a".repeat(64), null),
                     "Ana Pérez",
                     "b".repeat(64),
                     List.of(new ReportDocument.Paso(UUID.fromString("0e0e0e0e-0000-4000-8000-0000000000aa"), 1,
@@ -300,6 +302,67 @@ class ServiceReportPersistenceAdapterTest {
 
             assertThat(recuperado.getDocumento()).isEqualTo(completo());
             assertThat(recuperado.isDocumentoTardio()).isFalse();
+        }
+
+        @Test
+        @DisplayName("la aclaración del informe de calibración de la empresa va y vuelve en el documento; uno anterior a"
+                + " V73, sin la clave, se lee con ella nula y la misma versión")
+        void laAclaracionDeCalibracion() {
+            ReportDocument base = completo();
+            ReportDocument.Empresa e = base.empresa();
+            ReportDocument conAclaracion = new ReportDocument(base.version(), base.orden(), base.cliente(),
+                    base.equipo(), base.verificaciones(),
+                    new ReportDocument.Empresa(e.nombre(), e.nit(), e.direccion(), e.ciudad(), e.movil(), e.garantia(),
+                            e.aclaracion(), e.codigoInforme(), e.huellaDelLogo(), "Calibración por comparación."),
+                    base.ingeniero(), base.huellaFirmaIngeniero(), base.pasos(), base.patrones());
+            ServiceReport reporte = cerrado(conAclaracion);
+            adapter.save(reporte);
+
+            assertThat(adapter.findById(reporte.getId()).orElseThrow().getDocumento()).isEqualTo(conAclaracion);
+            assertThat(jdbcTemplate.queryForObject("SELECT t_documento #>> '{empresa,aclaracionCalibracion}'"
+                    + " FROM reporte_servicio WHERE k_id_reporte_servicio = ?", String.class, reporte.getId()))
+                    .isEqualTo("Calibración por comparación.");
+
+            jdbcTemplate.update("UPDATE reporte_servicio SET t_documento = t_documento #- '{empresa,aclaracionCalibracion}'"
+                    + " WHERE k_id_reporte_servicio = ?", reporte.getId());
+            ReportDocument anterior = adapter.findById(reporte.getId()).orElseThrow().getDocumento();
+
+            assertThat(anterior.empresa().aclaracionCalibracion()).isNull();
+            assertThat(anterior.empresa().aclaracion()).isEqualTo(e.aclaracion());
+            assertThat(anterior.version()).isEqualTo(ReportDocument.VERSION);
+        }
+
+        /**
+         * Un cerrado congelado antes de V73, de cualquier versión, no trae la clave. Se lee con ella nula, conserva su
+         * versión y lo demás, y al volver a guardarse —cada guardado reescribe {@code t_documento}— no se inventa un
+         * texto: la clave vuelve con {@code null}, como cualquier otro componente nulo del registro.
+         */
+        @ParameterizedTest(name = "versión {0}")
+        @ValueSource(ints = {1, 2, 3, 4})
+        @DisplayName("un cerrado anterior a V73 se lee y se vuelve a guardar sin aclaración del informe de calibración"
+                + " y con su versión (V73)")
+        void anteriorAV73SeVuelveAGuardarIgual(int version) {
+            ServiceReport reporte = cerrado(completo());
+            adapter.save(reporte);
+            jdbcTemplate.update("UPDATE reporte_servicio SET t_documento = jsonb_set(t_documento"
+                    + " #- '{empresa,aclaracionCalibracion}', '{version}', to_jsonb(?::int))"
+                    + " WHERE k_id_reporte_servicio = ?", version, reporte.getId());
+
+            ServiceReport leido = adapter.findById(reporte.getId()).orElseThrow();
+            adapter.save(leido);
+            ServiceReport releido = adapter.findById(reporte.getId()).orElseThrow();
+
+            assertThat(leido.getDocumento().version()).isEqualTo(version);
+            assertThat(leido.getDocumento().empresa().aclaracionCalibracion()).isNull();
+            assertThat(releido.getDocumento()).isEqualTo(leido.getDocumento());
+            assertThat(releido.getDocumento().empresa()).isEqualTo(new ReportDocument.Empresa("Ejemplo S.A.S.", null,
+                    null, null, null, "Garantía", null, "FT-2", "a".repeat(64), null));
+            // Medido el 2026-12-11: el mapper escribe los componentes nulos, así que la clave vuelve, pero con null.
+            assertThat(jdbcTemplate.queryForObject("SELECT coalesce(jsonb_typeof(t_documento -> 'empresa'"
+                    + " -> 'aclaracionCalibracion'), 'ausente') FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                    String.class, reporte.getId())).isEqualTo("null");
+            assertThat(jdbcTemplate.queryForObject("SELECT (t_documento ->> 'version')::int FROM reporte_servicio"
+                    + " WHERE k_id_reporte_servicio = ?", Integer.class, reporte.getId())).isEqualTo(version);
         }
 
         @Test

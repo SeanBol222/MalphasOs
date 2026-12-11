@@ -50,7 +50,8 @@ public class ServiceCompanyPersistenceAdapter implements ServiceCompanyPersisten
         return toDomain(serviceCompanyRepository.save(new ServiceCompanyEntity(
                 empresa.getId(), true, datos.nombre(), datos.nit(), datos.direccion(), datos.idCiudad(),
                 new ArrayList<>(datos.telefonos()), datos.movil(), datos.correo(), datos.garantia(),
-                datos.aclaracion(), datos.codigoHojaDeVida(), datos.codigoInforme(), huellaLogo)));
+                datos.aclaracion(), datos.aclaracionCalibracion(), datos.codigoHojaDeVida(), datos.codigoInforme(),
+                huellaLogo)));
     }
 
     private ServiceCompany toDomain(ServiceCompanyEntity entity) {
@@ -58,7 +59,8 @@ public class ServiceCompanyPersistenceAdapter implements ServiceCompanyPersisten
                 entity.getId(),
                 new CompanyDetails(entity.getNombre(), entity.getNit(), entity.getDireccion(), entity.getIdCiudad(),
                         entity.getTelefonos(), entity.getMovil(), entity.getCorreo(), entity.getGarantia(),
-                        entity.getAclaracion(), entity.getCodigoHojaDeVida(), entity.getCodigoInforme()),
+                        entity.getAclaracion(), entity.getAclaracionCalibracion(), entity.getCodigoHojaDeVida(),
+                        entity.getCodigoInforme()),
                 entity.getHuellaLogo() == null ? null : logo(entity.getHuellaLogo()));
     }
 

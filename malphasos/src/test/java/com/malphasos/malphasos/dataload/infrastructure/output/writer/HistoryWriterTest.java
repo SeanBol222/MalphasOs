@@ -128,6 +128,29 @@ class HistoryWriterTest {
                 .usingRecursiveComparison().ignoringFields("patrones").isEqualTo(hoy);
     }
 
+    /**
+     * La carga sella el documento con la versión de hoy, y la versión 4 lleva desde V73 la aclaración del informe de
+     * calibración de la empresa: un documento cargado tiene que salir con ella, no con la empresa de nueve componentes
+     * de las versiones 1 a 3.
+     */
+    @Test
+    @DisplayName("el documento de un reporte cargado conserva la aclaracion del informe de calibracion de la empresa"
+            + " (V73)")
+    void elDocumentoConservaLaAclaracionDeCalibracion() {
+        LoadRefs refs = conCertificados(cert("C-2024", "2024-01-15", "2025-01-15"));
+        ReportDocument base = UnDocumento.CUALQUIERA;
+        ReportDocument.Empresa empresa = new ReportDocument.Empresa("Ejemplo S.A.S.", "900", "Carrera 1", "Ciudad",
+                "300", "La garantia", "La del tecnico", "FT-2", "a".repeat(64), "La de la calibracion");
+        ReportDocument hoy = new ReportDocument(ReportDocument.VERSION, base.orden(), base.cliente(), base.equipo(),
+                base.verificaciones(), empresa, "Ingeniero", "huella", base.pasos(),
+                List.of(new ReportDocument.Patron(UUID.randomUUID(), HOY)));
+
+        ReportDocument cargado = HistoryWriter.conCertificadosDelDia(hoy, LocalDate.of(2024, 6, 1), refs);
+
+        assertThat(cargado.empresa()).isEqualTo(empresa);
+        assertThat(cargado.empresa().aclaracionCalibracion()).isEqualTo("La de la calibracion");
+    }
+
     @Test
     @DisplayName("un patron que no es de la carga se queda con la ficha de hoy")
     void unoQueNoEsDeLaCarga() {

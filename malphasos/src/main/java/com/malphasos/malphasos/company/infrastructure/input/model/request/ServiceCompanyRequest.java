@@ -33,13 +33,17 @@ public record ServiceCompanyRequest(
         @Schema(description = "Opcional: el texto de garantia que cierra el informe")
         @Size(max = 2000, message = "La garantia no puede pasar de 2000 caracteres")
         String garantia,
-        @Schema(description = "Opcional: la aclaracion del proceso del informe")
+        @Schema(description = "Opcional: la aclaracion del proceso del informe tecnico")
         @Size(max = 2000, message = "La aclaracion no puede pasar de 2000 caracteres")
         String aclaracion,
+        @Schema(description = "Opcional: la aclaracion propia del informe de calibracion (V73); el informe tecnico"
+                + " no la imprime")
+        @Size(max = 2000, message = "La aclaracion del informe de calibracion no puede pasar de 2000 caracteres")
+        String aclaracionCalibracion,
         @Schema(description = "Opcional: el codigo del formato de la hoja de vida", example = "FT-001")
         @Size(max = 40, message = "El codigo de la hoja de vida no puede pasar de 40 caracteres")
         String codigoHojaDeVida,
-        @Schema(description = "Opcional: el codigo del formato del informe", example = "FT-002")
+        @Schema(description = "Opcional: el codigo del formato del informe tecnico", example = "FT-002")
         @Size(max = 40, message = "El codigo del informe no puede pasar de 40 caracteres")
         String codigoInforme) {
 }

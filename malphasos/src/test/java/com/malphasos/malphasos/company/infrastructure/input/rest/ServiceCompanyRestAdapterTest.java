@@ -53,7 +53,7 @@ class ServiceCompanyRestAdapterTest {
     private static ServiceCompany unaEmpresa(CompanyLogo logo) {
         return ServiceCompany.rehydrate(UUID.randomUUID(),
                 new CompanyDetails("Ejemplo S.A.S.", "900", null, null, List.of("601 1"), null, null,
-                        "La garantía", null, "FT-1", null),
+                        "La garantía", null, null, "FT-1", null),
                 logo);
     }
 
@@ -98,6 +98,97 @@ class ServiceCompanyRestAdapterTest {
         assertThat(comando.getValue().garantia()).isEqualTo("La garantía");
         assertThat(comando.getValue().telefonos()).containsExactly("601 1");
         assertThat(comando.getValue().codigoInforme()).isEqualTo("FT-2");
+    }
+
+    @Test
+    @DisplayName("PATCH lleva la aclaración del informe de calibración a su campo, aparte de la del técnico (V73)")
+    void guardarAclaracionCalibracion() throws Exception {
+        when(servicio.save(any())).thenReturn(conAclaraciones());
+
+        mockMvc.perform(patch(RUTA).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"nombre": "Ejemplo S.A.S.", "aclaracion": "La del técnico",
+                         "aclaracionCalibracion": "La de la calibración"}
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aclaracion").value("La del técnico"))
+                .andExpect(jsonPath("$.aclaracionCalibracion").value("La de la calibración"));
+
+        ArgumentCaptor<SaveServiceCompanyCommand> comando = ArgumentCaptor.forClass(SaveServiceCompanyCommand.class);
+        verify(servicio).save(comando.capture());
+        assertThat(comando.getValue().aclaracion()).isEqualTo("La del técnico");
+        assertThat(comando.getValue().aclaracionCalibracion()).isEqualTo("La de la calibración");
+    }
+
+    @Test
+    @DisplayName("PATCH sin la aclaración del informe de calibración la manda nula: lo que no viene queda vacío (V73)")
+    void sinAclaracionCalibracion() throws Exception {
+        when(servicio.save(any())).thenReturn(unaEmpresa(null));
+
+        mockMvc.perform(patch(RUTA).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"nombre": "Ejemplo S.A.S.", "aclaracion": "La del técnico"}
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aclaracionCalibracion").doesNotExist());
+
+        ArgumentCaptor<SaveServiceCompanyCommand> comando = ArgumentCaptor.forClass(SaveServiceCompanyCommand.class);
+        verify(servicio).save(comando.capture());
+        assertThat(comando.getValue().aclaracionCalibracion()).isNull();
+    }
+
+    @Test
+    @DisplayName("PATCH con la aclaración del informe de calibración de 2001 caracteres responde 400 sin llegar al"
+            + " servicio (V73)")
+    void aclaracionCalibracionLarga() throws Exception {
+        mockMvc.perform(patch(RUTA).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"nombre": "Ejemplo S.A.S.", "aclaracionCalibracion": "%s"}
+                        """.formatted("x".repeat(2001))))
+                .andExpect(status().isBadRequest());
+
+        verify(servicio, never()).save(any());
+    }
+
+    /**
+     * {@code @Size} cuenta caracteres del texto ya leído del JSON, no bytes del cuerpo: 2000 letras con tilde llegan
+     * al servicio enteras. Con emojis cuenta unidades UTF-16, como el dominio.
+     */
+    @Test
+    @DisplayName("PATCH con 2000 caracteres con tilde en la aclaración del informe de calibración llega al servicio;"
+            + " con 1001 emojis, 400 (V73)")
+    void aclaracionCalibracionConTildesYEmojis() throws Exception {
+        when(servicio.save(any())).thenReturn(unaEmpresa(null));
+
+        mockMvc.perform(patch(RUTA).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"nombre": "Ejemplo S.A.S.", "aclaracionCalibracion": "%s"}
+                        """.formatted("é".repeat(2000))))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<SaveServiceCompanyCommand> comando = ArgumentCaptor.forClass(SaveServiceCompanyCommand.class);
+        verify(servicio).save(comando.capture());
+        assertThat(comando.getValue().aclaracionCalibracion()).isEqualTo("é".repeat(2000));
+
+        mockMvc.perform(patch(RUTA).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"nombre": "Ejemplo S.A.S.", "aclaracionCalibracion": "%s"}
+                        """.formatted("\uD83D\uDD2C".repeat(1001))))
+                .andExpect(status().isBadRequest());
+        verify(servicio).save(any());
+    }
+
+    @Test
+    @DisplayName("GET trae la aclaración del informe de calibración (V73)")
+    void obtenerAclaracionCalibracion() throws Exception {
+        when(servicio.find()).thenReturn(Optional.of(conAclaraciones()));
+
+        mockMvc.perform(get(RUTA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aclaracion").value("La del técnico"))
+                .andExpect(jsonPath("$.aclaracionCalibracion").value("La de la calibración"));
+    }
+
+    private static ServiceCompany conAclaraciones() {
+        return ServiceCompany.rehydrate(UUID.randomUUID(),
+                new CompanyDetails("Ejemplo S.A.S.", null, null, null, List.of(), null, null, null, "La del técnico",
+                        "La de la calibración", null, null),
+                null);
     }
 
     @Test

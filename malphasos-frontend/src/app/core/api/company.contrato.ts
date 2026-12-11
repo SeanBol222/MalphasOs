@@ -71,15 +71,17 @@ export interface components {
             timestamp?: string;
         };
         ServiceCompanyRequest: {
-            /** @description Opcional: la aclaracion del proceso del informe */
+            /** @description Opcional: la aclaracion del proceso del informe tecnico */
             aclaracion?: string;
+            /** @description Opcional: la aclaracion propia del informe de calibracion (V73); el informe tecnico no la imprime */
+            aclaracionCalibracion?: string;
             /**
              * @description Opcional: el codigo del formato de la hoja de vida
              * @example FT-001
              */
             codigoHojaDeVida?: string;
             /**
-             * @description Opcional: el codigo del formato del informe
+             * @description Opcional: el codigo del formato del informe tecnico
              * @example FT-002
              */
             codigoInforme?: string;
@@ -110,7 +112,10 @@ export interface components {
             telefonos?: string[];
         };
         ServiceCompanyResponse: {
+            /** @description La aclaracion del proceso del informe tecnico; nula si no tiene */
             aclaracion?: string;
+            /** @description La aclaracion propia del informe de calibracion (V73); nula si no tiene */
+            aclaracionCalibracion?: string;
             codigoHojaDeVida?: string;
             codigoInforme?: string;
             correo?: string;

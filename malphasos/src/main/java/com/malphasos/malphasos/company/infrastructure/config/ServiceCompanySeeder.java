@@ -51,7 +51,8 @@ public class ServiceCompanySeeder implements ApplicationRunner {
                 new SaveServiceCompanyCommand(archivo.getNombre(), archivo.getNit(), archivo.getDireccion(),
                         ciudadDelArchivo(), List.copyOf(archivo.getTelefonos()), archivo.getMovil(),
                         archivo.getCorreo(), archivo.getGarantia(), archivo.getAclaracion(),
-                        archivo.getCodigoHojaDeVida(), archivo.getCodigoInforme()),
+                        archivo.getAclaracionCalibracion(), archivo.getCodigoHojaDeVida(),
+                        archivo.getCodigoInforme()),
                 ServiceCompanyLogo.leer(archivo.getDirectorio(), archivo.getLogo())));
 
         if (sembrada) {

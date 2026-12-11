@@ -16,7 +16,8 @@ import org.junit.jupiter.api.Test;
 class ServiceCompanyTest {
 
     private static final CompanyDetails DATOS =
-            new CompanyDetails("Ejemplo S.A.S.", "900", null, null, List.of(), null, null, "Garantía", null, null, null);
+            new CompanyDetails("Ejemplo S.A.S.", "900", null, null, List.of(), null, null, "Garantía", null, null, null,
+                    null);
 
     private static List<String> tipos(ServiceCompany empresa) {
         return empresa.pullEvents().stream().map(evento -> evento.metadata().eventType()).toList();
@@ -40,13 +41,28 @@ class ServiceCompanyTest {
         ServiceCompany empresa = ServiceCompany.rehydrate(UUID.randomUUID(), DATOS, null);
 
         empresa.update(new CompanyDetails(" Ejemplo S.A.S. ", "900", "", null, null, null, null, "Garantía", null,
-                null, null));
+                null, null, null));
         assertThat(tipos(empresa)).isEmpty();
 
         empresa.update(new CompanyDetails("Ejemplo S.A.S.", "900", null, null, List.of(), null, null,
-                "Otra garantía", null, null, null));
+                "Otra garantía", null, null, null, null));
         assertThat(tipos(empresa)).containsExactly("service-company.updated");
         assertThat(empresa.getDatos().garantia()).isEqualTo("Otra garantía");
+    }
+
+    @Test
+    @DisplayName("cambiar solo la aclaración del informe de calibración lo anuncia; la misma, recortada, no (V73)")
+    void corregirAclaracionCalibracion() {
+        ServiceCompany empresa = ServiceCompany.rehydrate(UUID.randomUUID(), DATOS, null);
+
+        empresa.update(new CompanyDetails("Ejemplo S.A.S.", "900", null, null, List.of(), null, null, "Garantía",
+                null, "Calibración por comparación.", null, null));
+        assertThat(tipos(empresa)).containsExactly("service-company.updated");
+        assertThat(empresa.getDatos().aclaracionCalibracion()).isEqualTo("Calibración por comparación.");
+
+        empresa.update(new CompanyDetails("Ejemplo S.A.S.", "900", null, null, List.of(), null, null, "Garantía",
+                null, " Calibración por comparación. ", null, null));
+        assertThat(tipos(empresa)).isEmpty();
     }
 
     @Test

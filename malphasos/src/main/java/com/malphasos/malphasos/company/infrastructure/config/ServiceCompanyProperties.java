@@ -51,8 +51,14 @@ public class ServiceCompanyProperties {
     /** El texto de garantía que cierra el informe de mantenimiento. Sin él, el informe no lo lleva. */
     private String garantia;
 
-    /** La aclaración del proceso del informe. Sin ella, el informe no la lleva. */
+    /** La aclaración del proceso del informe técnico. Sin ella, el informe no la lleva. */
     private String aclaracion;
+
+    /**
+     * La aclaración del informe de calibración, que va en lugar de la anterior (V73), con la clave
+     * {@code aclaracion-calibracion}. Sin ella, ese informe no lleva aclaración.
+     */
+    private String aclaracionCalibracion;
 
     /** El código con que la empresa controla el formato de la hoja de vida en su sistema de calidad. */
     private String codigoHojaDeVida;

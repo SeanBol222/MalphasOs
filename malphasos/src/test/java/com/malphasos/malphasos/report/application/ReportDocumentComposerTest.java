@@ -135,7 +135,7 @@ class ReportDocumentComposerTest {
         CompanyLogo logo = CompanyLogo.of(PNG);
         ServiceCompany empresa = ServiceCompany.rehydrate(UUID.randomUUID(),
                 new CompanyDetails("Ejemplo S.A.S.", "900", "Carrera 1", UUID.randomUUID(), List.of(), "300", null,
-                        "La garantía", "La aclaración", "FT-1", "FT-2"),
+                        "La garantía", "La aclaración", "La de calibración", "FT-1", "FT-2"),
                 logo);
         when(serviceCompanyServicePort.find()).thenReturn(Optional.of(empresa));
         // La empresa guarda su ciudad por identificador desde V44, y el documento lleva el nombre.
@@ -160,8 +160,11 @@ class ReportDocumentComposerTest {
         assertThat(documento.verificaciones()).containsExactly(new ReportDocument.Verificacion(
                 declarada.id(), "Masa", "kg", 3, declarada.tolerancia(),
                 List.of(new ReportDocument.Punto(declarada.puntos().getFirst().id(), new BigDecimal("10.5")))));
+        // La aclaración del informe de calibración (V73) va en todo documento, también en este, que no calibra: el
+        // documento copia la empresa entera, y es la plantilla de cada informe la que elige qué imprime.
         assertThat(documento.empresa()).isEqualTo(new ReportDocument.Empresa("Ejemplo S.A.S.", "900", "Carrera 1",
-                "Ciudad", "300", "La garantía", "La aclaración", "FT-2", new DocumentImage(PNG, "image/png").huella()));
+                "Ciudad", "300", "La garantía", "La aclaración", "FT-2", new DocumentImage(PNG, "image/png").huella(),
+                "La de calibración"));
         assertThat(documento.ingeniero()).isEqualTo("Ana Pérez Gómez");
         // Componer no congela resultados de calibracion: eso lo hace el cierre, y este reporte no calibra.
         assertThat(documento.resultadosCalibracion()).isNull();

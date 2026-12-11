@@ -46,7 +46,13 @@
       "ServiceCompanyRequest" : {
         "properties" : {
           "aclaracion" : {
-            "description" : "Opcional: la aclaracion del proceso del informe",
+            "description" : "Opcional: la aclaracion del proceso del informe tecnico",
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "aclaracionCalibracion" : {
+            "description" : "Opcional: la aclaracion propia del informe de calibracion (V73); el informe tecnico no la imprime",
             "maxLength" : 2000,
             "minLength" : 0,
             "type" : "string"
@@ -59,7 +65,7 @@
             "type" : "string"
           },
           "codigoInforme" : {
-            "description" : "Opcional: el codigo del formato del informe",
+            "description" : "Opcional: el codigo del formato del informe tecnico",
             "example" : "FT-002",
             "maxLength" : 40,
             "minLength" : 0,
@@ -126,6 +132,11 @@
       "ServiceCompanyResponse" : {
         "properties" : {
           "aclaracion" : {
+            "description" : "La aclaracion del proceso del informe tecnico; nula si no tiene",
+            "type" : "string"
+          },
+          "aclaracionCalibracion" : {
+            "description" : "La aclaracion propia del informe de calibracion (V73); nula si no tiene",
             "type" : "string"
           },
           "codigoHojaDeVida" : {

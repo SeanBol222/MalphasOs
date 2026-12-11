@@ -676,7 +676,7 @@ class ServiceReportRestAdapterTest {
         ReportDocument base = UnDocumento.CUALQUIERA;
         ReportDocument documento = new ReportDocument(base.version(), base.orden(), base.cliente(), base.equipo(),
                 List.of(), new ReportDocument.Empresa("Ejemplo S.A.S.", null, null, null, null, "La garantía",
-                        null, "FT-2", logo.huella()),
+                        null, "FT-2", logo.huella(), null),
                 "Ana Pérez", firma.huella(), List.of(), List.of());
         DocumentImage firmaRecibe =
                 new DocumentImage(new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 3}, "image/png");

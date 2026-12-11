@@ -71,7 +71,7 @@ class LifeSheetRestAdapterTest {
     private static ServiceCompany unaEmpresa(CompanyLogo logo) {
         return ServiceCompany.rehydrate(UUID.randomUUID(),
                 new CompanyDetails("Servicios Biomédicos de Ejemplo S.A.S.", "900.000.000-0", null, null,
-                        List.of(), "300 000 0000", null, null, null, null, null),
+                        List.of(), "300 000 0000", null, null, null, null, null, null),
                 logo);
     }
 

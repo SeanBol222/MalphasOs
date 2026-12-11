@@ -454,7 +454,7 @@ class ReportHtmlRendererTest {
             UnInforme informe = new UnInforme();
             // En blanco cuenta como sin configurar: un rótulo «Garantía.» sin texto no dice nada.
             informe.empresa = new ReportDocument.Empresa("Servicios de Ejemplo S.A.S.", null, null, null, null,
-                    "  ", " ", null, null);
+                    "  ", " ", null, null, null);
             Document hoja = pintar(informe);
 
             assertThat(hoja.select("[data-aclaracion], [data-garantia], img")).isEmpty();

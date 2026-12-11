@@ -132,7 +132,24 @@
               [formControl]="formulario.controls.aclaracion"
             ></textarea>
             <p id="empresa-aclaracion-ayuda" class="mt-0.5 text-sm text-neutral-700">
-              Va en el informe, antes de las observaciones. Sin texto, no se imprime.
+              Va en el informe técnico, antes de las observaciones. Sin texto, no se imprime.
+            </p>
+          </div>
+          <div class="md:col-span-2">
+            <label class="block font-semibold" for="empresa-aclaracionCalibracion"
+              >Aclaración del informe de calibración</label
+            >
+            <textarea
+              id="empresa-aclaracionCalibracion"
+              class="campo mt-1 w-full"
+              rows="4"
+              maxlength="2000"
+              aria-describedby="empresa-aclaracionCalibracion-ayuda"
+              [formControl]="formulario.controls.aclaracionCalibracion"
+            ></textarea>
+            <p id="empresa-aclaracionCalibracion-ayuda" class="mt-0.5 text-sm text-neutral-700">
+              Va en el informe de calibración, en lugar de la aclaración del proceso; ese informe
+              tampoco lleva la garantía. Sin texto, no se imprime.
             </p>
           </div>
           <div>
@@ -148,7 +165,7 @@
           </div>
           <div>
             <label class="block font-semibold" for="empresa-codigoInforme"
-              >Código del formato del informe</label
+              >Código del formato del informe técnico</label
             >
             <input
               id="empresa-codigoInforme"

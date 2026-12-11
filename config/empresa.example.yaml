@@ -28,7 +28,13 @@ app:
     garantia: >-
       La garantía cubre las eventualidades generadas durante el servicio que se reporten en los cinco
       días calendario siguientes. No aplica a fallas propias del equipo ni a su mal manejo.
+    # La aclaración del informe técnico.
     aclaracion: Mantenimiento realizado bajo el protocolo de la empresa.
+    # La del informe de calibración, que va en lugar de la anterior: la de arriba habla de un mantenimiento.
+    # Sin ella, el informe de calibración no lleva aclaración.
+    aclaracion-calibracion: >-
+      Los resultados corresponden al equipo y a las condiciones del día de la calibración. Recalibrar es
+      decisión del usuario del equipo.
     # Los códigos con que el sistema de calidad de la empresa controla cada formato, si tiene.
     codigo-hoja-de-vida: FT-001
     codigo-informe: FT-002
