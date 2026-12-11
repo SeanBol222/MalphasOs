@@ -17,8 +17,9 @@ import java.util.UUID;
  * congeló al cerrar.
  *
  * <p>De un borrador, lo calculado se recalcula con cada lectura, con las mismas lecturas y las mismas copias de los
- * patrones, y da lo mismo. De uno cerrado sale de lo que su cierre congeló (2026-12-11): un cambio del cálculo no
- * cambia lo que responde.
+ * patrones, y da lo mismo. De uno cerrado en versión 4 sale de lo que su cierre congeló (2026-12-11), sin volver a
+ * calcular: un cambio del cálculo no cambia lo que responde. Uno en versión 3 se recalcula contra su plantilla
+ * congelada y el día de su cierre.
  */
 @Schema(name = "CalibrationResponse")
 public record CalibrationResponse(

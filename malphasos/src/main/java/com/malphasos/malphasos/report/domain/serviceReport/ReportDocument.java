@@ -107,8 +107,9 @@ public record ReportDocument(
     }
 
     /**
-     * El mismo documento con los resultados de la calibración congelados: lo que hace el cierre (versión 4). No
-     * empieza por {@code with} ni por {@code get}: no es parte del documento.
+     * El mismo documento con los resultados de la calibración congelados: lo que hace el cierre (versión 4). Recibe
+     * un argumento, así que Jackson no lo toma por una propiedad y no se escribe en {@code t_documento}: lo que se
+     * guarda son los componentes del registro.
      */
     public ReportDocument conResultadosCalibracion(CalibrationResults resultados) {
         return new ReportDocument(version, orden, cliente, equipo, verificaciones, empresa, ingeniero,

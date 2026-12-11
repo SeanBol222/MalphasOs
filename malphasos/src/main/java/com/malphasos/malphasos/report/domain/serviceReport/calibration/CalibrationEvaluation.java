@@ -9,8 +9,9 @@ import java.util.UUID;
 /**
  * Lo que una calibración dice una vez leída contra su plantilla: cada parámetro con sus pruebas y puntos, lo
  * medido, los resultados que ya se pueden calcular y lo que falta para cerrar. La produce
- * {@link CalibrationEvaluator} mientras el reporte es borrador; de uno cerrado sale de lo que el cierre congeló,
- * {@link CalibrationResults}, sin volver a calcular nada (2026-12-11).
+ * {@link CalibrationEvaluator} mientras el reporte es borrador y al cerrarlo; de uno cerrado en versión 4 sale de lo
+ * que el cierre congeló, {@link CalibrationResults}, sin volver a calcular nada (2026-12-11). Uno en versión 3 se
+ * recalcula contra su plantilla congelada y el día de su cierre.
  *
  * @param puntosTotales cuántos puntos tiene la plantilla, de todos sus parámetros
  * @param puntosCompletos cuántos de ellos tienen todas sus lecturas y su referencia —en un punto libre, la lectura

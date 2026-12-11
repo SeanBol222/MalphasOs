@@ -14,8 +14,9 @@ import java.util.Objects;
  * <p><b>Es una función pura de lo que se midió y de lo que dicen la plantilla y el patrón.</b> Mientras el reporte
  * es borrador nada de lo que calcula se guarda: el reporte guarda las lecturas y la copia del patrón, y cada vez que
  * se pide se recalcula con el mismo resultado. <b>Al cerrar se congela</b> (2026-12-11, decidido por el usuario): lo
- * calculado ese día va al documento del informe, {@link CalibrationResults}, y un cerrado no vuelve a llamar aquí.
- * Por eso este cálculo puede cambiar sin cambiar un informe firmado.
+ * calculado ese día va al documento del informe, {@link CalibrationResults}, y un cerrado en versión 4 no vuelve a
+ * llamar aquí; uno en versión 3 se recalcula contra su plantilla congelada y el día de su cierre. Por eso este
+ * cálculo puede cambiar sin cambiar un informe firmado desde la versión 4.
  *
  * <p>Las cuentas se hacen en {@link BigDecimal} con 20 cifras significativas y {@code HALF_EVEN}, y la raíz
  * es la de {@link BigDecimal#sqrt}: el doble de las hojas de cálculo viejas daba 0,5 de más en el borde de

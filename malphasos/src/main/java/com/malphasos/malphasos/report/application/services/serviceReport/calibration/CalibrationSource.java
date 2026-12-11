@@ -20,12 +20,15 @@ import java.util.function.Supplier;
 /**
  * La regla única de <b>de dónde sale lo que una calibración dice</b> (2026-12-11, decidido por el usuario: «congelar
  * al cerrar»): un reporte cerrado lee los resultados que congeló su cierre, y un borrador se calcula con la plantilla
- * de hoy y contra el día de hoy. La usan la vista de la calibración y, con el informe de calibración, el PDF, de
- * modo que ninguno la decide por su cuenta; y el cierre congela con {@link #freeze} lo mismo que un borrador enseña.
+ * de hoy y contra el día de hoy. Hoy la usa la vista de la calibración, y la usará el PDF del informe de calibración
+ * cuando exista, de modo que ninguno la decide por su cuenta; y el cierre calcula con {@link #atClose} la lectura que
+ * comprueba completa y congela.
  *
- * <p>Un cerrado no llama a {@link CalibrationEvaluator} ni al cálculo: el cálculo va a cambiar, y un informe firmado
- * no. La única excepción es un documento de la versión 3, cerrado antes de que hubiera resultados que congelar, que se
- * recalcula contra su plantilla congelada y el día de su cierre, como hasta entonces.
+ * <p><b>Un cerrado en versión 4 no vuelve a llamar a {@link CalibrationEvaluator} ni al cálculo</b>: el cálculo va a
+ * cambiar, y un informe firmado no. <b>Uno en versión 3</b>, cerrado antes de que hubiera resultados que congelar, se
+ * recalcula contra su plantilla congelada y el día de su cierre, como hasta entonces. Se conserva a sabiendas aunque
+ * hoy no haya ninguno —en desarrollo no hay ninguno, y producción no recibió el lote 2—: es lo que leería uno si
+ * apareciera, y no cuesta más que estas líneas.
  */
 public final class CalibrationSource {
 
