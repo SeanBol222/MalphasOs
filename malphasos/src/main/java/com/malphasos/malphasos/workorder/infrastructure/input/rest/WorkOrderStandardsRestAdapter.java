@@ -43,11 +43,9 @@ public class WorkOrderStandardsRestAdapter {
     @PreAuthorize("hasAuthority('work-order.read')")
     @GetMapping("/{id}/reference-standards")
     public List<WorkOrderStandardsResponse> standardsOf(@PathVariable UUID id, Authentication autenticacion) {
-        ReadScope alcance = readScopeResolver.scopeFor(autenticacion);
-
-        return workOrderStandardsServicePort.standardsOf(id, alcance).stream()
-                .map(patrones -> responder(patrones,
-                        workOrderStandardsServicePort.admittedFor(id, patrones.getIdTipoEquipo(), alcance)))
+        return workOrderStandardsServicePort.standardsWithAdmittedOf(id, readScopeResolver.scopeFor(autenticacion))
+                .stream()
+                .map(oferta -> responder(oferta.patrones(), oferta.admitidos()))
                 .toList();
     }
 

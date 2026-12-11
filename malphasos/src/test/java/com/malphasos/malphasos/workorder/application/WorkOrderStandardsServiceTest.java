@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -248,6 +249,48 @@ class WorkOrderStandardsServiceTest {
         org.assertj.core.api.Assertions.assertThatIllegalArgumentException().isThrownBy(() -> service.assign(
                 new AssignWorkOrderStandardsCommand(ORDEN, TIPO, List.of(deLaPlantilla.getId()))));
         verify(workOrderStandardsPersistencePort, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("la lista con lo admitido lee la orden una vez y pide al catalogo lo admitido de cada tipo con su tipo de servicio")
+    void listaConLosAdmitidos() {
+        UUID otroEquipo = UUID.randomUUID();
+        UUID otroTipo = UUID.randomUUID();
+        UUID puesto = UUID.randomUUID();
+        UUID soloDeCalibracion = UUID.randomUUID();
+        ReadScope alcance = ReadScope.ofClients(Set.of(UUID.randomUUID()));
+        when(workOrderServicePort.findById(ORDEN, alcance)).thenReturn(unaOrdenDe(ServiceType.CALIBRACION));
+        when(workOrderReportsPort.activeReports(ORDEN)).thenReturn(List.of(
+                new WorkOrderReportsPort.ActiveReport(UUID.randomUUID(), EQUIPO, "ABC123", false),
+                new WorkOrderReportsPort.ActiveReport(UUID.randomUUID(), otroEquipo, "DEF456", false)));
+        when(clientEquipmentServicePort.equipmentTypesOf(List.of(EQUIPO, otroEquipo)))
+                .thenReturn(Map.of(EQUIPO, TIPO, otroEquipo, otroTipo));
+        when(workOrderStandardsPersistencePort.findByWorkOrder(ORDEN))
+                .thenReturn(List.of(WorkOrderStandards.rehydrate(ORDEN, TIPO, List.of(puesto))));
+        when(workOrderStandardsCatalog.admitted(TIPO, ServiceType.CALIBRACION))
+                .thenReturn(Set.of(puesto, soloDeCalibracion));
+        when(workOrderStandardsCatalog.admitted(otroTipo, ServiceType.CALIBRACION)).thenReturn(Set.of());
+
+        assertThat(service.standardsWithAdmittedOf(ORDEN, alcance))
+                .extracting(oferta -> oferta.patrones().getIdTipoEquipo(), oferta -> oferta.patrones().getPatrones(),
+                        oferta -> oferta.admitidos())
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple(TIPO, Set.of(puesto), Set.of(puesto, soloDeCalibracion)),
+                        org.assertj.core.groups.Tuple.tuple(otroTipo, Set.of(), Set.of()));
+        // La orden se lee una vez, con el alcance pedido, y no una por tipo.
+        verify(workOrderServicePort, times(1)).findById(ORDEN, alcance);
+    }
+
+    @Test
+    @DisplayName("la lista con lo admitido de una orden fuera del alcance falla como la orden, sin consultar el catalogo")
+    void listaFueraDelAlcance() {
+        ReadScope alcance = ReadScope.ofClients(Set.of(UUID.randomUUID()));
+        when(workOrderServicePort.findById(ORDEN, alcance))
+                .thenThrow(new com.malphasos.malphasos.workorder.domain.exception.WorkOrderNotFoundException(ORDEN));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.standardsWithAdmittedOf(ORDEN, alcance))
+                .isInstanceOf(com.malphasos.malphasos.workorder.domain.exception.WorkOrderNotFoundException.class);
+        verify(workOrderStandardsCatalog, never()).admitted(any(), any());
     }
 
     @Test

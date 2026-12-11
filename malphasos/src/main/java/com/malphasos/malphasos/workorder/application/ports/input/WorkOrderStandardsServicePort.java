@@ -1,6 +1,7 @@
 package com.malphasos.malphasos.workorder.application.ports.input;
 
 import com.malphasos.malphasos.shared.application.model.ReadScope;
+import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer;
 import com.malphasos.malphasos.workorder.application.services.workOrderStandards.commands.AssignWorkOrderStandardsCommand;
 import com.malphasos.malphasos.workorder.domain.workOrderStandards.WorkOrderStandards;
 import java.util.List;
@@ -12,6 +13,12 @@ public interface WorkOrderStandardsServicePort {
 
     /** Los de cada tipo con equipos en la orden, vacíos si no lleva ninguno, si la orden cae en el alcance. */
     List<WorkOrderStandards> standardsOf(UUID idOrdenTrabajo, ReadScope alcance);
+
+    /**
+     * Lo mismo, con los patrones entre los que se elige para cada tipo, en una sola consulta y una sola transacción:
+     * la orden se lee una vez y su tipo de servicio decide lo admitido de todos los tipos (lote 2, 2026-12-10).
+     */
+    List<WorkOrderStandardsOffer> standardsWithAdmittedOf(UUID idOrdenTrabajo, ReadScope alcance);
 
     /**
      * Los patrones que el catálogo admite para ese tipo en esta orden, que son entre los que se elige: los de sus

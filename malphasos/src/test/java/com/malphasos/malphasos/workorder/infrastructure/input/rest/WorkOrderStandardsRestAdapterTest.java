@@ -15,6 +15,7 @@ import com.malphasos.malphasos.TestcontainersConfiguration;
 import com.malphasos.malphasos.client.infrastructure.input.security.ReadScopeResolver;
 import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardNotFoundException;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
+import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderStandardsServicePort;
 import com.malphasos.malphasos.workorder.application.services.workOrderStandards.commands.AssignWorkOrderStandardsCommand;
 import com.malphasos.malphasos.workorder.domain.workOrderStandards.WorkOrderStandards;
@@ -56,10 +57,9 @@ class WorkOrderStandardsRestAdapterTest {
     @DisplayName("GET da una entrada por tipo con los identificadores de sus patrones, con el alcance de quien pide")
     void listar() throws Exception {
         when(readScopeResolver.scopeFor(any())).thenReturn(ReadScope.unrestricted());
-        when(workOrderStandardsServicePort.standardsOf(orden, ReadScope.unrestricted()))
-                .thenReturn(List.of(WorkOrderStandards.rehydrate(orden, tipo, List.of(simulador))));
-        when(workOrderStandardsServicePort.admittedFor(orden, tipo, ReadScope.unrestricted()))
-                .thenReturn(Set.of(simulador, deCalibracion));
+        when(workOrderStandardsServicePort.standardsWithAdmittedOf(orden, ReadScope.unrestricted()))
+                .thenReturn(List.of(new WorkOrderStandardsOffer(
+                        WorkOrderStandards.rehydrate(orden, tipo, List.of(simulador)), Set.of(simulador, deCalibracion))));
 
         mockMvc.perform(get("/v1/api/work-orders/" + orden + "/reference-standards"))
                 .andExpect(status().isOk())
@@ -71,21 +71,24 @@ class WorkOrderStandardsRestAdapterTest {
     }
 
     @Test
-    @DisplayName("GET ordena lo admitido por identificador, y pide los admitidos de cada tipo con el alcance de quien pide")
+    @DisplayName("GET ordena lo admitido por identificador, y lo pide todo en una sola llamada con el alcance de quien pide")
     void admitidosOrdenadosYAcotados() throws Exception {
         ReadScope alcance = ReadScope.ofClients(Set.of(UUID.randomUUID()));
         UUID menor = UUID.fromString("00000000-0000-0000-0000-000000000001");
         UUID mayor = UUID.fromString("ffffffff-0000-0000-0000-000000000001");
         when(readScopeResolver.scopeFor(any())).thenReturn(alcance);
-        when(workOrderStandardsServicePort.standardsOf(orden, alcance))
-                .thenReturn(List.of(WorkOrderStandards.empty(orden, tipo)));
-        when(workOrderStandardsServicePort.admittedFor(orden, tipo, alcance)).thenReturn(Set.of(mayor, menor));
+        when(workOrderStandardsServicePort.standardsWithAdmittedOf(orden, alcance))
+                .thenReturn(List.of(new WorkOrderStandardsOffer(WorkOrderStandards.empty(orden, tipo),
+                        Set.of(mayor, menor))));
 
         mockMvc.perform(get("/v1/api/work-orders/" + orden + "/reference-standards"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].admitidos[0]").value(menor.toString()))
                 .andExpect(jsonPath("$[0].admitidos[1]").value(mayor.toString()));
-        verify(workOrderStandardsServicePort).admittedFor(orden, tipo, alcance);
+        // Una llamada para todos los tipos: ni la lista por una parte ni lo admitido de cada tipo por otra.
+        verify(workOrderStandardsServicePort).standardsWithAdmittedOf(orden, alcance);
+        verify(workOrderStandardsServicePort, never()).standardsOf(any(), any());
+        verify(workOrderStandardsServicePort, never()).admittedFor(any(), any(), any());
     }
 
     @Test

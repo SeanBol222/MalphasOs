@@ -5,6 +5,7 @@ import com.malphasos.malphasos.equipment.application.ports.input.ReferenceStanda
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
 import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPort;
+import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderServicePort;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderStandardsServicePort;
 import com.malphasos.malphasos.workorder.application.ports.output.WorkOrderReportsPort;
@@ -54,7 +55,22 @@ public class WorkOrderStandardsService implements WorkOrderStandardsServicePort 
     @Override
     @Transactional(readOnly = true)
     public List<WorkOrderStandards> standardsOf(UUID idOrdenTrabajo, ReadScope alcance) {
+        return porTipo(workOrderServicePort.findById(idOrdenTrabajo, alcance));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<WorkOrderStandardsOffer> standardsWithAdmittedOf(UUID idOrdenTrabajo, ReadScope alcance) {
         WorkOrder orden = workOrderServicePort.findById(idOrdenTrabajo, alcance);
+
+        return porTipo(orden).stream()
+                .map(patrones -> new WorkOrderStandardsOffer(patrones,
+                        workOrderStandardsCatalog.admitted(patrones.getIdTipoEquipo(), orden.getTipoServicio())))
+                .toList();
+    }
+
+    /** Los de cada tipo con equipos en la orden, por identificador de tipo; vacíos si no lleva ninguno. */
+    private List<WorkOrderStandards> porTipo(WorkOrder orden) {
         Map<UUID, WorkOrderStandards> guardados = workOrderStandardsPersistencePort.findByWorkOrder(orden.getId())
                 .stream()
                 .collect(Collectors.toMap(WorkOrderStandards::getIdTipoEquipo, Function.identity()));
@@ -134,7 +150,7 @@ public class WorkOrderStandardsService implements WorkOrderStandardsServicePort 
             if (!admitidos.contains(idPatron)) {
                 throw new IllegalArgumentException("El patron " + patron.getNombre() + " (" + patron.getSerie()
                         + ") no es de los que el catalogo admite para ninguna verificacion de este tipo"
-                        + (tipoServicio == ServiceType.CALIBRACION ? " ni para ningun parametro de su plantilla de calibracion" : ""));
+                        + (tipoServicio == ServiceType.CALIBRACION ? " ni para ningún parámetro de su plantilla de calibración" : ""));
             }
         }
     }
