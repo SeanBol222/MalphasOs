@@ -43,7 +43,7 @@ export function telefonosDe(texto: string): string[] {
  * libre, y «Bogota» y «Bogotá D.C.» eran dos ciudades que nada comprobaba.
  *
  * <p>Desde el 2026-12-11 (V73) el informe de calibración tiene su propia aclaración: la del proceso habla de
- * un mantenimiento, y en un certificado de calibración es justo el texto que está mal.
+ * un mantenimiento, y en un informe de calibración es justo el texto que está mal.
  */
 @Component({
   selector: 'app-empresa',

@@ -2,7 +2,7 @@
 --
 -- Decidido por el usuario el 2026-12-11: el informe de calibración lleva una aclaración de la empresa que es
 -- suya y no la del informe técnico. t_aclaracion dice cómo se hizo un mantenimiento —«realizado bajo el
--- protocolo de la empresa»— y en un certificado de calibración ese texto es justo el que está mal. La edita un
+-- protocolo de la empresa»— y en un informe de calibración ese texto es justo el que está mal. La edita un
 -- administrador en la pantalla de la empresa, como los demás textos de los documentos.
 --
 -- NULA Y SIN VALOR POR DEFECTO, A PROPÓSITO:
