@@ -287,7 +287,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       expect(columna('data-media')).toEqual(['19,03', '—']);
       expect(columna('data-error')).toEqual(['+1,03', '—']);
       expect(columna('data-desviacion')).toEqual(['0,058', '—']);
-      // «0,30» llega como 0.3: se vuelve a poner el cero que el informe imprime.
+      // El servidor manda «0.30» con su cero: la pantalla solo cambia el punto por la coma.
       expect(columna('data-u')).toEqual(['±0,30', '—']);
       expect(columna('data-resultado')).toEqual(['Conforme *', 'Faltan 1']);
     });
@@ -594,8 +594,8 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
     expect(casilla('Lectura del equipo en el punto X1 de Humedad relativa').value).toBe('31');
   });
 
-  it('la desviación se enseña con las dos cifras que el servidor imprime, aunque JSON pierda el cero', async () => {
-    // s = 0,0496 se imprime «0,050» (dos cifras significativas) y llega como 0.05.
+  it('la desviación se enseña con las dos cifras que el servidor imprime, con su cero', async () => {
+    // s = 0,0496 se imprime «0,050» (dos cifras significativas), y el servidor lo manda así: «0.050».
     const r1 = TEMPERATURA.pruebas![1].puntos![0];
     await montar({
       ...TEMPERATURA,
@@ -609,7 +609,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
               resultado: {
                 ...r1.resultado!,
                 desviacion: 0.0496,
-                impreso: { ...r1.resultado!.impreso!, desviacion: 0.05 },
+                impreso: { ...r1.resultado!.impreso!, desviacion: '0.050' },
               },
             },
             TEMPERATURA.pruebas![1].puntos![1],

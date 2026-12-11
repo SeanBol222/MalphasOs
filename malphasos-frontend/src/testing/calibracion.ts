@@ -7,8 +7,8 @@ import { URL_REPORTES } from './reportes';
  * conforme con «*». Un doble más pobre que el contrato esconde justo lo que falta, y es la lección que este
  * proyecto ya pagó con el nombre del modelo.
  *
- * <p>Los valores impresos llevan los decimales que el servidor imprime y que JSON pierde: «0,30» llega como
- * 0.3, y la pantalla tiene que volver a enseñar «±0,30».
+ * <p>Los valores impresos son el texto exacto que el servidor imprime, con sus ceros: «0.30», y la pantalla
+ * enseña «±0,30» sin hacer ninguna cuenta.
  */
 
 export const urlCalibracion = (id: string) => `${URL_REPORTES}/${id}/calibration`;
@@ -39,23 +39,23 @@ export const PATRON_TA218B: PatronDeCalibracion = {
   otraUnidad: false,
 };
 
-/** Un resultado del servidor; lo impreso, con los decimales del informe. */
+/** Un resultado del servidor; lo impreso, como el texto exacto del informe. */
 function resultado(
   conforme: boolean,
   marcado: boolean,
-  impreso: { media: number; error: number; desviacion?: number; uExpandida: number },
+  impreso: { media: string; error: string; desviacion?: string; uExpandida: string },
 ) {
   return {
-    media: impreso.media,
-    error: impreso.error,
-    desviacion: impreso.desviacion,
+    media: Number(impreso.media),
+    error: Number(impreso.error),
+    desviacion: impreso.desviacion === undefined ? undefined : Number(impreso.desviacion),
     lecturas: 1,
     uRepetibilidad: 0,
     uPatron: 0.15,
     uResolucion: 0.0289,
     uResolucionEnCero: 0,
     uCombinada: 0.153,
-    uExpandida: impreso.uExpandida,
+    uExpandida: Number(impreso.uExpandida),
     conforme,
     marcado,
     impreso,
@@ -88,7 +88,7 @@ export const TEMPERATURA: ParametroDeCalibracion = {
           referencia: 15.2,
           lecturas: [{ secuencia: 1, valor: 16.1 }],
           completo: true,
-          resultado: resultado(true, false, { media: 16.1, error: 0.9, uExpandida: 0.31 }),
+          resultado: resultado(true, false, { media: '16.10', error: '0.90', uExpandida: '0.31' }),
         },
         {
           id: 'pt-x2',
@@ -99,7 +99,7 @@ export const TEMPERATURA: ParametroDeCalibracion = {
           referencia: 21.4,
           lecturas: [{ secuencia: 1, valor: 25.5 }],
           completo: true,
-          resultado: resultado(false, false, { media: 25.5, error: 4.1, uExpandida: 0.31 }),
+          resultado: resultado(false, false, { media: '25.50', error: '4.10', uExpandida: '0.31' }),
         },
         {
           id: 'pt-x3',
@@ -129,12 +129,12 @@ export const TEMPERATURA: ParametroDeCalibracion = {
             { secuencia: 3, valor: 19 },
           ],
           completo: true,
-          // «Conforme *»: |E| ≤ EMP, pero |E| + U lo pasa. La U es «0,30», que JSON trae como 0.3.
+          // «Conforme *»: |E| ≤ EMP, pero |E| + U lo pasa. La U se imprime «0.30», con su cero.
           resultado: resultado(true, true, {
-            media: 19.03,
-            error: 1.03,
-            desviacion: 0.058,
-            uExpandida: 0.3,
+            media: '19.03',
+            error: '1.03',
+            desviacion: '0.058',
+            uExpandida: '0.30',
           }),
         },
         {
@@ -221,7 +221,7 @@ export const MASA: ParametroDeCalibracion = {
           referencia: 5,
           lecturas: [{ secuencia: 1, valor: 5 }],
           completo: true,
-          resultado: resultado(true, false, { media: 5, error: 0, uExpandida: 0.12 }),
+          resultado: resultado(true, false, { media: '5.00', error: '0.00', uExpandida: '0.12' }),
         },
       ],
     },
@@ -240,7 +240,7 @@ export const MASA: ParametroDeCalibracion = {
           referencia: 60,
           lecturas: [{ secuencia: 1, valor: 60.5 }],
           completo: true,
-          resultado: resultado(true, false, { media: 60.5, error: 0.5, uExpandida: 0.12 }),
+          resultado: resultado(true, false, { media: '60.50', error: '0.50', uExpandida: '0.12' }),
         },
         {
           id: 'pm-p2',

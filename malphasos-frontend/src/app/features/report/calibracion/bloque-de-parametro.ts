@@ -30,7 +30,7 @@ import { traducirError, detallesDe } from '../../../core/errores/traducir';
 import { fechaCorta } from '../../../core/fechas';
 import { normalizar } from '../../../core/texto';
 import { CalibracionApi } from './calibracion-api';
-import { conComa, conSigno, decimalesDe, enCasilla, leerNumero } from './numeros';
+import { conComa, conSigno, enCasilla, impreso as textoImpreso, leerNumero } from './numeros';
 
 /** Lo que se escribe de un punto: la lectura del patrón, solo si es libre, y las del equipo. */
 type GrupoDePunto = FormGroup<{
@@ -369,24 +369,20 @@ export class BloqueDeParametro {
   }
 
   /**
-   * Lo que el informe imprime de un punto, con los decimales con que lo imprime: la U a dos cifras, la media
-   * y el error al último decimal de la U, y la desviación a dos cifras. «—» mientras no hay resultado.
+   * Lo que el informe imprime de un punto: el texto exacto que manda el servidor —la U a dos cifras, la media y
+   * el error al último decimal de la U, la desviación a dos cifras—, con coma. «—» mientras no hay resultado.
    */
   protected impreso(punto: PuntoEnPantalla) {
     const impreso = punto.punto.resultado?.impreso;
     if (!impreso) {
       return { media: '—', error: '—', desviacion: '—', u: '—' };
     }
-    const decimales = decimalesDe(impreso.uExpandida);
 
     return {
-      media: conComa(impreso.media, decimales),
-      error: conSigno(impreso.error, decimales),
-      desviacion:
-        impreso.desviacion === null || impreso.desviacion === undefined
-          ? '—'
-          : conComa(impreso.desviacion, decimalesDe(impreso.desviacion)),
-      u: `±${conComa(impreso.uExpandida, decimales)}`,
+      media: textoImpreso(impreso.media),
+      error: conSigno(impreso.error),
+      desviacion: textoImpreso(impreso.desviacion),
+      u: impreso.uExpandida ? `±${textoImpreso(impreso.uExpandida)}` : '—',
     };
   }
 

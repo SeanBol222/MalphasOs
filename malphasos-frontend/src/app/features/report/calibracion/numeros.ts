@@ -71,28 +71,27 @@ export function conComa(valor: number | null | undefined, decimales?: number): s
   return (valor < 0 && Number(texto.replace(',', '.')) !== 0 ? '−' : '') + texto;
 }
 
-/** Un error, con su signo siempre a la vista: «+0,9», «−0,4», «0,0». */
-export function conSigno(valor: number | null | undefined, decimales?: number): string {
-  const texto = conComa(valor, decimales);
-
-  return valor !== null && valor !== undefined && valor > 0 && Number(texto.replace(',', '.')) > 0
-    ? `+${texto}`
-    : texto;
+/**
+ * Un número que el servidor manda ya impreso —la U, la media, el error, la desviación del informe—: su texto
+ * exacto, con la coma en lugar del punto y nada más. Sus cifras son las que se firman, y aquí no se redondea ni
+ * se rellena nada (decidido por el usuario el 2026-12-11). «—» si no hay.
+ */
+export function impreso(texto: string | null | undefined): string {
+  return texto === null || texto === undefined || texto === '' ? '—' : texto.replace('.', ',');
 }
 
 /**
- * Cuántos decimales tiene un número escrito con {@code cifras} cifras significativas: 0,31 con dos son
- * dos, 1,2 son uno y 12 ninguno.
- *
- * <p>Hace falta por cómo viaja el número, no por ninguna cuenta: el servidor imprime la U con dos cifras
- * significativas y la media y el error al último decimal de la U, pero en JSON «0,30» llega como 0.3 y
- * los ceros de la derecha se pierden. Con esto se vuelven a poner, y lo que se ve es lo que el informe
- * imprime.
+ * Un error impreso, con su signo siempre a la vista: «+0,9», «−0,4», «0,0». Solo se pone delante el signo —el
+ * más que JSON no trae, y el menos tipográfico en vez del guion—; las cifras son las del servidor.
  */
-export function decimalesDe(valor: number | null | undefined, cifras = 2): number {
-  if (valor === null || valor === undefined || valor === 0 || !Number.isFinite(valor)) {
-    return 0;
+export function conSigno(texto: string | null | undefined): string {
+  const conComa = impreso(texto);
+  if (conComa === '—') {
+    return conComa;
+  }
+  if (conComa.startsWith('-')) {
+    return `−${conComa.slice(1)}`;
   }
 
-  return Math.max(0, cifras - 1 - Math.floor(Math.log10(Math.abs(valor))));
+  return /[1-9]/.test(conComa) ? `+${conComa}` : conComa;
 }
