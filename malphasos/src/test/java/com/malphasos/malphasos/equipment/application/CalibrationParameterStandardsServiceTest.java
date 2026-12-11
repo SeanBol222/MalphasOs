@@ -57,10 +57,11 @@ class CalibrationParameterStandardsServiceTest {
 
     private final UUID idTipo = UUID.randomUUID();
     private UUID idParametro;
+    private CalibrationTemplate plantilla;
 
     @BeforeEach
     void unaPlantilla() {
-        CalibrationTemplate plantilla = CalibrationTemplate.empty(idTipo);
+        plantilla = CalibrationTemplate.empty(idTipo);
         plantilla.declare("Método", List.of(new ParameterDraft(null, "Masa", UUID.randomUUID(), false,
                 List.of(new TestDraft(CalibrationShape.EXACTITUD, null, null,
                         List.of(new PointDraft(new BigDecimal("1"), null, new BigDecimal("1"), false)))))));
@@ -189,5 +190,17 @@ class CalibrationParameterStandardsServiceTest {
 
         assertThat(service.standardsOf(idTipo)).singleElement()
                 .satisfies(p -> assertThat(p.getIdParametro()).isEqualTo(idParametro));
+    }
+
+    @Test
+    @DisplayName("con la plantilla ya leída pide las de sus parámetros sin volver a leer el tipo ni la plantilla")
+    void lecturaConLaPlantilla() {
+        when(standardsPort.findByParameters(List.of(idParametro)))
+                .thenReturn(List.of(CalibrationParameterStandards.empty(idParametro)));
+
+        assertThat(service.standardsOfTemplate(plantilla)).singleElement()
+                .satisfies(p -> assertThat(p.getIdParametro()).isEqualTo(idParametro));
+        verify(typePort, never()).findById(any());
+        verify(templatePort, never()).findByType(any());
     }
 }

@@ -41,8 +41,13 @@ public class CalibrationParameterStandardsService implements CalibrationParamete
     @Transactional(readOnly = true)
     public List<CalibrationParameterStandards> standardsOf(UUID idTipoEquipo) {
         exigirTipo(idTipoEquipo);
-        CalibrationTemplate plantilla = calibrationTemplatePersistencePort.findByType(idTipoEquipo);
 
+        return standardsOfTemplate(calibrationTemplatePersistencePort.findByType(idTipoEquipo));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CalibrationParameterStandards> standardsOfTemplate(CalibrationTemplate plantilla) {
         return standardsPersistencePort.findByParameters(
                 plantilla.getParametros().stream().map(CalibrationParameter::id).toList());
     }
