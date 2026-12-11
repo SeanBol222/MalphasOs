@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable, Signal } from '@angular/core';
 import {
   injectMutation,
@@ -9,6 +9,15 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { Calibracion, CondicionesAmbientales, LecturasDeParametro } from '../../../core/api/tipos';
 import { ReporteApi } from '../reporte-api';
+
+/**
+ * Si el servidor recibió lo mandado y lo rechazó —un 4xx—: entonces lo que tiene es lo que vale, y la
+ * captura puede volver a enseñarlo. Sin red o con un 5xx no decidió nada, y lo escrito se queda en pantalla
+ * para mandarlo otra vez: rehacer con lo guardado perdería lecturas que quizá ya no se pueden volver a tomar.
+ */
+export function rechazadoPorElServidor(fallo: unknown): boolean {
+  return fallo instanceof HttpErrorResponse && fallo.status >= 400 && fallo.status < 500;
+}
 
 /** Qué patrón, en qué parámetro de qué reporte. */
 export interface PatronDeParametro {

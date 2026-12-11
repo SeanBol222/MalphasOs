@@ -31,7 +31,7 @@ import {
 import { traducirError, detallesDe } from '../../../core/errores/traducir';
 import { fechaCorta } from '../../../core/fechas';
 import { normalizar } from '../../../core/texto';
-import { CalibracionApi } from './calibracion-api';
+import { CalibracionApi, rechazadoPorElServidor } from './calibracion-api';
 import {
   conComa,
   conResolucion,
@@ -565,8 +565,9 @@ export class BloqueDeParametro {
    * <p>Es una señal y no {@code formulario.dirty}, que no lo es: el efecto que rehace el bloque no se enteraba de
    * que el formulario volvía a estar limpio, y un bloque que se quedaba sucio —tras un 400— ya no se rehacía con
    * nada de lo que llegara después. Se apaga cuando el servidor confirma lo mandado sin que se haya escrito nada
-   * más, y también cuando lo rechaza: entonces el bloque vuelve a enseñar lo que de verdad está guardado, con el
-   * error a la vista.
+   * más, y también cuando lo rechaza —un 4xx— sin que se haya escrito nada más: entonces el bloque vuelve a
+   * enseñar lo que de verdad está guardado, con el error a la vista. Sin red o con un 5xx no se apaga: el
+   * servidor no decidió nada, y lo escrito se queda para volver a mandarlo.
    */
   private readonly pendiente = signal(false);
 
@@ -697,19 +698,26 @@ export class BloqueDeParametro {
     }
 
     const enviado = JSON.stringify(this.formulario.getRawValue());
+    const nadaMasEscrito = () => JSON.stringify(this.formulario.getRawValue()) === enviado;
     this.guardado.set(false);
     this.registro.mutate(
       { id: this.idReporte(), idParametro: this.parametro().id!, lecturas: armado.lecturas },
       {
         onSuccess: () => {
           // Solo se da por guardado si nadie cambió nada mientras tanto: si no, eso sigue pendiente.
-          if (JSON.stringify(this.formulario.getRawValue()) === enviado) {
+          if (nadaMasEscrito()) {
             this.formulario.markAsPristine();
             this.guardado.set(true);
             this.pendiente.set(false);
           }
         },
-        onError: () => this.pendiente.set(false),
+        // Rehacerse con lo guardado, solo si el servidor lo rechazó y nadie escribió nada mientras tanto. Sin
+        // red o con un 5xx lo escrito se queda, sucio, y la siguiente salida de una casilla lo vuelve a mandar.
+        onError: (fallo) => {
+          if (rechazadoPorElServidor(fallo) && nadaMasEscrito()) {
+            this.pendiente.set(false);
+          }
+        },
       },
     );
   }

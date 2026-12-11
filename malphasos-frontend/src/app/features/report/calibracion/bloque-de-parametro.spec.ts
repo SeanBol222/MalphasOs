@@ -894,6 +894,62 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
     expect(casilla('Lectura del equipo en el punto X1 de Humedad relativa').value).toBe('29');
   });
 
+  it('un rechazo del servidor no borra lo que se está tecleando en otra casilla', async () => {
+    await montar({ ...HUMEDAD, resolucion: 1 });
+    const x2 = casilla('Lectura del equipo en el punto X2 de Humedad relativa');
+    await escribir(casilla('Lectura del equipo en el punto X1 de Humedad relativa'), '31');
+    // Se teclea en la casilla siguiente sin salir de ella, mientras el primer guardado está en vuelo.
+    x2.value = '61';
+    x2.dispatchEvent(new Event('input'));
+    await asentar(fixture);
+
+    http
+      .expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL))
+      .flush({ codigo: 'ERR_VALIDATION' }, { status: 400, statusText: 'Bad Request' });
+    await asentar(fixture);
+
+    expect(x2.value).toBe('61');
+    expect(raiz().querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  describe('si el guardado no llega al servidor —la red, un 500—, lo escrito se queda', () => {
+    const fallos: [string, (peticion: ReturnType<HttpTestingController['expectOne']>) => void][] = [
+      ['sin red', (peticion) => peticion.error(new ProgressEvent('error'))],
+      [
+        'un 500',
+        (peticion) => peticion.flush(null, { status: 500, statusText: 'Internal Server Error' }),
+      ],
+    ];
+
+    for (const [nombre, fallar] of fallos) {
+      it(`${nombre}: no vuelve a lo guardado, dice el error y la siguiente salida lo manda`, async () => {
+        await montar({ ...HUMEDAD, resolucion: 1 });
+        const x1 = casilla('Lectura del equipo en el punto X1 de Humedad relativa');
+        await escribir(x1, '31');
+        fallar(http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)));
+        await asentar(fixture);
+
+        // El servidor no decidió nada: lo tecleado no se cambia por lo que tenía.
+        expect(x1.value).toBe('31');
+        expect(raiz().querySelector('[role="alert"]')).not.toBeNull();
+
+        // Y la calibración que llegue entretanto —otro parámetro, otra pestaña— tampoco lo pisa.
+        fixture.componentRef.setInput('parametro', { ...HUMEDAD, resolucion: 1 });
+        await asentar(fixture);
+        expect(x1.value).toBe('31');
+
+        await escribir(casilla('Lectura del equipo en el punto X2 de Humedad relativa'), '61');
+        const reintento = http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL));
+        expect(reintento.request.body.puntos).toEqual([
+          { idPunto: 'ph-1', lecturas: [{ secuencia: 1, valor: 31 }] },
+          { idPunto: 'ph-2', lecturas: [{ secuencia: 1, valor: 61 }] },
+        ]);
+        reintento.flush(calibracion());
+        await asentar(fixture);
+      });
+    }
+  });
+
   it('mientras hay algo escrito sin confirmar, lo que llega del servidor no lo pisa', async () => {
     await montar({ ...HUMEDAD, resolucion: 1 });
     const x2 = casilla('Lectura del equipo en el punto X2 de Humedad relativa');
