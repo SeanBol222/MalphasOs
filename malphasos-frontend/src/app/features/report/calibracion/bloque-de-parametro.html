@@ -502,7 +502,11 @@
       }
 
       @if (
-        casillasMalEscritas().length || aviso() || hayError() || puedeVolverAGuardar() || guardado()
+        casillasMalEscritas().length ||
+        aviso() ||
+        hayError() ||
+        estado.puedeVolverAGuardar() ||
+        guardado()
       ) {
         <div class="px-3 pb-2">
           @if (casillasMalEscritas().length) {
@@ -521,7 +525,7 @@
           @if (aviso()) {
             <p class="mt-1 font-semibold" role="status" data-aviso>{{ aviso() }}</p>
           }
-          @if (puedeVolverAGuardar()) {
+          @if (estado.puedeVolverAGuardar()) {
             <div class="mt-1 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">
               <p class="font-semibold">
                 No se pudo guardar: no hay conexión o el servidor falló. Lo escrito sigue aquí, sin

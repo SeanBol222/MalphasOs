@@ -19,7 +19,8 @@ import {
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { CatalogoApi } from '../../equipment/catalogo-api';
 import { BloqueDeParametro } from './bloque-de-parametro';
-import { CalibracionApi, rechazadoPorElServidor } from './calibracion-api';
+import { CalibracionApi } from './calibracion-api';
+import { EstadoDeGuardado } from './estado-de-guardado';
 import { enCasilla, leerNumero } from './numeros';
 import { VentanaDePatrones } from './ventana-de-patrones';
 
@@ -170,12 +171,10 @@ export class CapturaDeCalibracion {
   protected readonly guardadas = signal(false);
 
   /**
-   * Si hay alguna condición escrita que el servidor todavía no tiene. Una señal, y no
-   * {@code condiciones.dirty}, que no lo es: como en el bloque de un parámetro, tras un rechazo —un 400, 404,
-   * 409 o 422— sin nada escrito mientras tanto las condiciones vuelven a rehacerse con lo que llega del
-   * servidor; sin red, con un 5xx o con un 401 o un 429, no.
+   * Si hay alguna condición escrita sin guardar, si el último guardado no llegó y si se ofrece «Volver a
+   * guardar»: las mismas reglas que en el bloque de un parámetro, en {@link EstadoDeGuardado}.
    */
-  private readonly pendientes = signal(false);
+  protected readonly estado = new EstadoDeGuardado(this.editable);
 
   /**
    * Las condiciones que el servidor tiene: las de la ficha y, antes, las de la respuesta de cada guardado. Como
@@ -185,22 +184,6 @@ export class CapturaDeCalibracion {
   private readonly condicionesGuardadas = linkedSignal(() => this.calibracion().condiciones);
   protected readonly mensajeDeError = computed(() => traducirError(this.registro.error()));
   protected readonly detalles = computed(() => detallesDe(this.registro.error()));
-
-  /**
-   * Si el último guardado de las condiciones falló sin que el servidor decidiera nada —sin red, un 5xx, un 401,
-   * un 429—, hasta que uno salga bien o el servidor lo rechace. Aparte del error de la mutación, que se vacía al mandar
-   * otra vez: el aviso sigue a la vista, con su botón desactivado, mientras el reintento va.
-   */
-  private readonly falloSinDecidir = signal(false);
-
-  /**
-   * Si se ofrece «Volver a guardar», como en el bloque de un parámetro: salir de una casilla sin cambiarla no
-   * manda nada, y en una red que se cae hace falta una forma explícita de reintentar. Solo tras un fallo que el
-   * servidor no decidió y con algo todavía sin guardar.
-   */
-  protected readonly puedeVolverAGuardar = computed(
-    () => this.editable() && this.falloSinDecidir() && this.pendientes(),
-  );
 
   /** Las vuelve a mandar como al salir de una casilla: con la misma revisión, que no manda nada mal escrito. */
   protected volverAGuardar(): void {
@@ -212,7 +195,7 @@ export class CapturaDeCalibracion {
     effect(() => {
       const guardadas = this.condicionesGuardadas();
 
-      if (this.pendientes()) {
+      if (this.estado.pendiente()) {
         return;
       }
 
@@ -233,9 +216,7 @@ export class CapturaDeCalibracion {
 
     effect(() => this.aplicarEstado(this.editable()));
 
-    this.condiciones.valueChanges
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => this.pendientes.set(true));
+    this.condiciones.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.estado.escrito());
   }
 
   /** Las manda todas si se tocaron y están bien escritas. */
@@ -253,30 +234,17 @@ export class CapturaDeCalibracion {
       }
     }
 
-    const enviado = JSON.stringify(this.condiciones.getRawValue());
-    const nadaMasEscrito = () => JSON.stringify(this.condiciones.getRawValue()) === enviado;
     this.guardadas.set(false);
     this.registro.mutate(
       { id: this.idReporte(), condiciones },
-      {
-        onSuccess: (calibracion: Calibracion) => {
-          this.falloSinDecidir.set(false);
-          this.condicionesGuardadas.set(calibracion.condiciones);
-          if (nadaMasEscrito()) {
-            this.condiciones.markAsPristine();
-            this.guardadas.set(true);
-            this.pendientes.set(false);
-          }
+      this.estado.alMandar(
+        () => JSON.stringify(this.condiciones.getRawValue()),
+        (calibracion: Calibracion) => this.condicionesGuardadas.set(calibracion.condiciones),
+        () => {
+          this.condiciones.markAsPristine();
+          this.guardadas.set(true);
         },
-        // Como en el bloque de un parámetro: se rehacen con lo guardado solo tras un rechazo del servidor y sin
-        // nada escrito mientras tanto. Sin red, con un 5xx o un 429 lo escrito se queda para volver a mandarlo.
-        onError: (fallo) => {
-          this.falloSinDecidir.set(!rechazadoPorElServidor(fallo));
-          if (rechazadoPorElServidor(fallo) && nadaMasEscrito()) {
-            this.pendientes.set(false);
-          }
-        },
-      },
+      ),
     );
   }
 

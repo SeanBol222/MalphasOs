@@ -50,7 +50,7 @@
       <span role="status">Guardadas.</span>
     }
   </p>
-  @if (puedeVolverAGuardar()) {
+  @if (estado.puedeVolverAGuardar()) {
     <div class="mx-3 mb-2 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">
       <p class="font-semibold">
         No se pudo guardar: no hay conexión o el servidor falló. Lo escrito sigue aquí, sin guardar.

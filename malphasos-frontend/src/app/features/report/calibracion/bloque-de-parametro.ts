@@ -33,7 +33,8 @@ import {
 import { traducirError, detallesDe } from '../../../core/errores/traducir';
 import { fechaCorta } from '../../../core/fechas';
 import { normalizar } from '../../../core/texto';
-import { CalibracionApi, rechazadoPorElServidor } from './calibracion-api';
+import { CalibracionApi } from './calibracion-api';
+import { EstadoDeGuardado } from './estado-de-guardado';
 import {
   conComa,
   conResolucion,
@@ -156,9 +157,9 @@ export class BloqueDeParametro {
    * guardado. Es de lo que el bloque se pinta y se rehace.
    *
    * <p>No basta con la entrada. La respuesta del guardado entra en la caché antes de que la mutación avise, pero
-   * la consulta se entera un tic después, y al apagar {@link pendiente} el bloque se rehacía en ese tic con la
-   * calibración de antes: «31,0» pasaba a vacía y luego a «31», y «0,010» acababa en «0,01». Con la respuesta
-   * aquí, se rehace con lo guardado, y lo escrito que vale lo mismo se queda como se escribió.
+   * la consulta se entera un tic después, y al apagarse {@link EstadoDeGuardado.pendiente} el bloque se rehacía
+   * en ese tic con la calibración de antes: «31,0» pasaba a vacía y luego a «31», y «0,010» acababa en «0,01».
+   * Con la respuesta aquí, se rehace con lo guardado, y lo escrito que vale lo mismo se queda como se escribió.
    */
   protected readonly enElServidor = linkedSignal(() => this.parametro());
 
@@ -571,17 +572,10 @@ export class BloqueDeParametro {
   protected readonly guardado = signal(false);
 
   /**
-   * Si hay algo escrito que el servidor todavía no tiene: tecleado, mandándose o sin poder mandarse —una casilla
-   * mal escrita, falta la resolución—. Mientras lo haya, lo que llega del servidor no rehace el bloque.
-   *
-   * <p>Es una señal y no {@code formulario.dirty}, que no lo es: el efecto que rehace el bloque no se enteraba de
-   * que el formulario volvía a estar limpio, y un bloque que se quedaba sucio —tras un 400— ya no se rehacía con
-   * nada de lo que llegara después. Se apaga cuando el servidor confirma lo mandado sin que se haya escrito nada
-   * más, y también cuando lo rechaza —un 400, 404, 409 o 422— sin que se haya escrito nada más: entonces el
-   * bloque vuelve a enseñar lo que de verdad está guardado, con el error a la vista. Sin red, con un 5xx o con un
-   * 401 o un 429 no se apaga: el servidor no decidió nada, y lo escrito se queda para volver a mandarlo.
+   * Si hay algo escrito sin guardar —también una casilla mal escrita o sin la resolución—, si el último guardado
+   * no llegó y si se ofrece «Volver a guardar». Las reglas, en {@link EstadoDeGuardado}.
    */
-  private readonly pendiente = signal(false);
+  protected readonly estado = new EstadoDeGuardado(this.editable);
 
   /**
    * Las casillas que no son un número, por su nombre accesible: se listan debajo de la tabla. Se revisan al
@@ -636,22 +630,6 @@ export class BloqueDeParametro {
 
   protected readonly hayError = computed(() => this.registro.isError());
 
-  /**
-   * Si el último guardado falló sin que el servidor decidiera nada —sin red, un 5xx, un 401, un 429—. Se apaga
-   * cuando uno sale bien o el servidor lo rechaza. Es una señal aparte del error de la mutación, que se vacía al mandar
-   * otra vez: el aviso tiene que seguir a la vista, con su botón desactivado, mientras el reintento va.
-   */
-  private readonly falloSinDecidir = signal(false);
-
-  /**
-   * Si se ofrece «Volver a guardar»: en el campo la red se cae, y salir de una casilla sin cambiarla no manda
-   * nada, así que sin el botón la única forma de reintentar era tocar una lectura. Solo tras un fallo que el
-   * servidor no decidió —tras un 400 o un 409 mandar lo mismo daría lo mismo— y con algo todavía sin guardar.
-   */
-  protected readonly puedeVolverAGuardar = computed(
-    () => this.editable() && this.falloSinDecidir() && this.pendiente(),
-  );
-
   /** Lo vuelve a mandar como al salir de una casilla: con la misma revisión, que sin resolución no manda nada. */
   protected volverAGuardar(): void {
     this.formulario.markAsDirty();
@@ -666,7 +644,7 @@ export class BloqueDeParametro {
     effect(() => {
       const parametro = this.enElServidor();
 
-      if (this.pendiente()) {
+      if (this.estado.pendiente()) {
         return;
       }
 
@@ -674,9 +652,7 @@ export class BloqueDeParametro {
     });
 
     // Lo que se teclea o se pega; rehacer y cambiar de estado no emiten.
-    this.formulario.valueChanges
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => this.pendiente.set(true));
+    this.formulario.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.estado.escrito());
 
     effect(() => this.aplicarEstado(this.editable()));
 
@@ -723,7 +699,7 @@ export class BloqueDeParametro {
     if (!this.editable() || !this.formulario.dirty) {
       return;
     }
-    this.pendiente.set(true);
+    this.estado.escrito();
 
     const armado = this.armar();
     this.aviso.set(armado.aviso);
@@ -731,35 +707,25 @@ export class BloqueDeParametro {
       return;
     }
 
-    const enviado = JSON.stringify(this.formulario.getRawValue());
-    const nadaMasEscrito = () => JSON.stringify(this.formulario.getRawValue()) === enviado;
     this.guardado.set(false);
     this.registro.mutate(
       { id: this.idReporte(), idParametro: this.parametro().id!, lecturas: armado.lecturas },
-      {
-        onSuccess: (calibracion: Calibracion) => {
-          this.falloSinDecidir.set(false);
+      // Lo escrito se queda sucio tras un fallo que el servidor no decidió: lo vuelve a mandar la siguiente
+      // salida de una casilla cambiada o «Volver a guardar».
+      this.estado.alMandar(
+        () => JSON.stringify(this.formulario.getRawValue()),
+        (calibracion: Calibracion) => {
           const delServidor = calibracion.parametros?.find((p) => p.id === this.parametro().id);
           if (delServidor) {
             this.enElServidor.set(delServidor);
           }
-          // Solo se da por guardado si nadie cambió nada mientras tanto: si no, eso sigue pendiente.
-          if (nadaMasEscrito()) {
-            this.formulario.markAsPristine();
-            this.guardado.set(true);
-            this.pendiente.set(false);
-          }
         },
-        // Rehacerse con lo guardado, solo si el servidor lo rechazó y nadie escribió nada mientras tanto. Sin
-        // red, con un 5xx o un 429 lo escrito se queda, sucio, y la siguiente salida de una casilla lo vuelve a
-        // mandar.
-        onError: (fallo) => {
-          this.falloSinDecidir.set(!rechazadoPorElServidor(fallo));
-          if (rechazadoPorElServidor(fallo) && nadaMasEscrito()) {
-            this.pendiente.set(false);
-          }
+        // Solo se da por guardado si nadie cambió nada mientras tanto: si no, eso sigue pendiente.
+        () => {
+          this.formulario.markAsPristine();
+          this.guardado.set(true);
         },
-      },
+      ),
     );
   }
 
