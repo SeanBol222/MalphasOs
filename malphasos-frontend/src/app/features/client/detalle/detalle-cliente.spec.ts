@@ -262,6 +262,49 @@ describe('Ficha de un cliente', () => {
     expect(texto()).toContain('6011234567');
   });
 
+  describe('Los contactos retirados', () => {
+    // El servidor los devuelve con estadoActivo en falso; hasta el 2026-12-11 la ficha los pintaba con
+    // su «Quitar», como si siguieran vigentes.
+    const CON_RETIRADOS = {
+      ...CLIENTE,
+      correos: [
+        { id: 'c0', valor: 'viejo@hospital.co', estadoActivo: false },
+        { id: 'c1', valor: 'contacto@hospital.co', estadoActivo: true },
+      ],
+      telefonos: [
+        { id: 't0', valor: '6019999999', estadoActivo: false },
+        { id: 't1', valor: '6011234567', estadoActivo: true },
+      ],
+    };
+
+    const quitar = () =>
+      [...raiz().querySelectorAll('button')]
+        .map((b) => b.getAttribute('aria-label') ?? '')
+        .filter((etiqueta) => etiqueta.startsWith('Quitar '));
+
+    it('no se ven ni se ofrecen para quitar: ni correos ni teléfonos', async () => {
+      await abrir(CON_RETIRADOS);
+
+      expect(texto()).not.toContain('viejo@hospital.co');
+      expect(texto()).not.toContain('6019999999');
+      expect(texto()).toContain('contacto@hospital.co');
+      expect(texto()).toContain('6011234567');
+      expect(quitar()).toEqual(['Quitar contacto@hospital.co', 'Quitar 6011234567']);
+    });
+
+    it('si todos están retirados, la ficha dice que no hay ninguno', async () => {
+      await abrir({
+        ...CLIENTE,
+        correos: [{ id: 'c0', valor: 'viejo@hospital.co', estadoActivo: false }],
+        telefonos: [{ id: 't0', valor: '6019999999', estadoActivo: false }],
+      });
+
+      expect(texto()).toContain('Sin correos registrados.');
+      expect(texto()).toContain('Sin teléfonos registrados.');
+      expect(quitar()).toEqual([]);
+    });
+  });
+
   it('anadir un correo manda el cuerpo que el contrato declara y refresca la ficha', async () => {
     await abrir();
 
