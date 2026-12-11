@@ -164,6 +164,17 @@ export class CalibracionDelTipo {
     () => !this.llenado() && (this.tipo.isError() || this.plantilla.isError()),
   );
 
+  /** Los patrones del catálogo y los admitidos de cada parámetro llegaron: sin ellos no se eligen patrones. */
+  protected readonly patronesListos = computed(
+    () => this.patronesAdmitidos.isSuccess() && this.patrones.isSuccess(),
+  );
+
+  protected readonly errorDePatrones = computed(() => {
+    const error = this.patronesAdmitidos.error() ?? this.patrones.error();
+
+    return error ? traducirError(error) : '';
+  });
+
   protected readonly mensajeDeError = computed(() => {
     const error = this.tipo.error() ?? this.plantilla.error() ?? this.unidades.error();
 

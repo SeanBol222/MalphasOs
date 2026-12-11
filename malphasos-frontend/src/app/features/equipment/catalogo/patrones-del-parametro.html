@@ -9,6 +9,12 @@
       >Cambió la unidad: al guardar la plantilla se quitan los patrones, que eran de la unidad
       anterior.</span
     >
+  } @else if (errorDeCarga()) {
+    <span class="font-extrabold text-accent-700" data-error-patrones>{{
+      errorDeCarga()
+    }}</span>
+  } @else if (!listos()) {
+    <span class="text-neutral-700" role="status" data-cargando-patrones>Cargando los patrones…</span>
   } @else {
     @for (fila of resumen(); track fila.patron.id) {
       <span data-admitido>
@@ -25,16 +31,17 @@
     } @empty {
       <span class="font-extrabold text-accent-700" data-sin-patrones>Ningún patrón admitido</span>
     }
-    @if (!cambiando()) {
-      <button
-        type="button"
-        class="min-h-tactil px-1 font-semibold text-accent-700 underline"
-        data-cambiar-patrones
-        (click)="abrir()"
-      >
-        Cambiar patrones
-      </button>
-    }
+  }
+  @if (idParametro() && !unidadCambiada() && !cambiando()) {
+    <button
+      type="button"
+      class="min-h-tactil px-1 font-semibold text-accent-700 underline disabled:text-neutral-700 disabled:no-underline"
+      data-cambiar-patrones
+      [disabled]="!listos()"
+      (click)="abrir()"
+    >
+      Cambiar patrones
+    </button>
   }
 </div>
 

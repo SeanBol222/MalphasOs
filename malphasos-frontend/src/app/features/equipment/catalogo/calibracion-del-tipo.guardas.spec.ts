@@ -163,6 +163,63 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
     });
   });
 
+  describe('los patrones admitidos que no llegaron', () => {
+    const FALLO = { status: 500, statusText: 'Server Error' };
+
+    async function abrirCon(admitidos: { cuerpo: object; opciones?: typeof FALLO }) {
+      fixture.detectChanges();
+      await responderA(fixture, http, `${URL_TIPOS}/${ID_TIPO}`, TIPOS[0]);
+      await responderA(fixture, http, URL_PLANTILLA, PLANTILLA);
+      await responderA(
+        fixture,
+        http,
+        URL_PATRONES_DE_PARAMETROS,
+        admitidos.cuerpo,
+        admitidos.opciones,
+      );
+      await responderA(fixture, http, URL_PATRONES, []);
+      await responderA(fixture, http, URL_MAGNITUDES, []);
+    }
+
+    it('un error no se lee como «ningun patron admitido» ni deja cambiarlos', async () => {
+      await abrirCon({ cuerpo: { code: 'x' }, opciones: FALLO });
+
+      const bloque = parametro(0).querySelector('[data-patrones-admitidos]')!;
+
+      expect(bloque.querySelector('[data-sin-patrones]')).toBeNull();
+      expect(bloque.querySelector('[data-error-patrones]')).not.toBeNull();
+      expect(bloque.querySelector<HTMLButtonElement>('[data-cambiar-patrones]')!.disabled).toBe(
+        true,
+      );
+    });
+
+    it('mientras llegan se dice que cargan y el boton espera', async () => {
+      fixture.detectChanges();
+      await responderA(fixture, http, `${URL_TIPOS}/${ID_TIPO}`, TIPOS[0]);
+      await responderA(fixture, http, URL_PLANTILLA, PLANTILLA);
+      await responderA(fixture, http, URL_PATRONES, []);
+      await responderA(fixture, http, URL_MAGNITUDES, []);
+
+      const bloque = parametro(0).querySelector('[data-patrones-admitidos]')!;
+
+      expect(bloque.querySelector('[data-cargando-patrones]')).not.toBeNull();
+      expect(bloque.querySelector('[data-sin-patrones]')).toBeNull();
+      expect(bloque.querySelector<HTMLButtonElement>('[data-cambiar-patrones]')!.disabled).toBe(
+        true,
+      );
+      http.match(URL_PATRONES_DE_PARAMETROS).forEach((p) => p.flush([]));
+      await asentar(fixture);
+    });
+
+    it('con los dos listados el boton se enciende', async () => {
+      await abrirCon({ cuerpo: [] });
+
+      expect(
+        parametro(0).querySelector<HTMLButtonElement>('[data-cambiar-patrones]')!.disabled,
+      ).toBe(false);
+    });
+  });
+
   describe('tope de doscientos puntos', () => {
     it('con doscientos el boton de añadir punto se apaga y el componente no añade otro', async () => {
       await abrirLaPlantilla(fixture, http, conPuntos(200), []);

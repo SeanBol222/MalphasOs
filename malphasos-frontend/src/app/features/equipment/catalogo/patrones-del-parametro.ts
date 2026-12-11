@@ -35,6 +35,13 @@ export class PatronesDelParametro {
   readonly patrones = input.required<readonly Patron[]>();
   /** Los identificadores admitidos hoy, vigentes y retirados. */
   readonly admitidos = input.required<readonly string[]>();
+  /**
+   * Los dos listados —los patrones del catálogo y los admitidos hoy— llegaron. Sin ellos no se puede elegir:
+   * la lista que se envía es la entera, y una admitida que no llegó se quitaría sin que nadie lo pidiera.
+   */
+  readonly listos = input(true);
+  /** Por qué no llegaron, ya dicho en español; vacío si no falló nada. «No tiene» no es «no se pudo consultar». */
+  readonly errorDeCarga = input('');
 
   private readonly api = inject(PlantillaDeCalibracionApi);
   protected readonly asignacion = this.api.asignarPatrones();
@@ -75,6 +82,9 @@ export class PatronesDelParametro {
   });
 
   protected abrir(): void {
+    if (!this.listos()) {
+      return;
+    }
     this.elegidos.set([...this.admitidos()]);
     this.filtro.set('');
     this.fallo.set('');
