@@ -18,8 +18,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * Comprueba el relleno de `V72` (2026-12-11): cada correo de un cliente recibe la posición que tiene en el
- * informe cerrado más reciente de ese cliente, que es el orden en que ya se imprime; lo que ese informe no trae
- * va detrás, por el orden físico de la fila. Y los documentos congelados no se tocan.
+ * informe cerrado más reciente de ese cliente que congeló algún correo, que es el orden en que ya se imprime; lo
+ * que ese informe no trae va detrás, por la transacción que escribió la fila (xmin) y, para desempatar, por su
+ * sitio físico (ctid). Y los documentos congelados no se tocan.
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -159,6 +160,48 @@ class ClientEmailOrderMigrationTest {
         assertThat(correosPorPosicion(cliente[0]))
                 .containsExactly("z@hospital.co", "retirado@hospital.co", "m@hospital.co");
         assertThat(posiciones(cliente[0])).containsExactly(1, 2, 3);
+    }
+
+    @Test
+    @DisplayName("un correo nuevo que ocupa el hueco de una fila vieja no se adelanta a los anteriores (V72)")
+    void unaFilaNuevaEnUnHuecoViejoNoSeAdelanta() {
+        UUID[] cliente = unCliente();
+        UUID relleno = unCorreo(cliente[0], "relleno@hospital.co", true);
+        unCorreo(cliente[0], "antiguo@hospital.co", true);
+        // El hueco se abre con un DELETE y no retirando un correo, aunque la aplicación nunca borra: retirar es un
+        // UPDATE de una columna sin índice, que PostgreSQL hace HOT en una página con sitio, y el sitio de la fila
+        // vieja se queda como redirección a la nueva, no libre. En producción el hueco aparece cuando la página
+        // está llena y la versión nueva va a otra; aquí basta con que exista. Cada sentencia es su propia
+        // transacción —el JdbcTemplate no abre ninguna—, que es lo que deja correr el VACUUM.
+        jdbcTemplate.update("DELETE FROM " + S + "correo_cliente WHERE k_id_correo_cliente = ?", relleno);
+        jdbcTemplate.execute("VACUUM (INDEX_CLEANUP ON) " + S + "correo_cliente");
+        unCorreo(cliente[0], "nuevo@hospital.co", true);
+        // Sin esto la prueba no prueba nada: si el nuevo no hubiera quedado delante por sitio físico, ctid y xmin
+        // darían el mismo orden.
+        assertThat(jdbcTemplate.queryForObject("SELECT (SELECT ctid FROM " + S + "correo_cliente"
+                + " WHERE n_correo_cliente = 'nuevo@hospital.co') < (SELECT ctid FROM " + S + "correo_cliente"
+                + " WHERE n_correo_cliente = 'antiguo@hospital.co')", Boolean.class))
+                .as("el correo nuevo ocupa un sitio físico anterior al del antiguo")
+                .isTrue();
+
+        migrarHasta("72");
+
+        assertThat(correosPorPosicion(cliente[0])).containsExactly("antiguo@hospital.co", "nuevo@hospital.co");
+    }
+
+    @Test
+    @DisplayName("un informe que congeló la lista de correos vacía no decide el orden, y cede al anterior (V72)")
+    void unaListaVaciaNoDecide() {
+        UUID[] cliente = unCliente();
+        unCorreo(cliente[0], "a@hospital.co", true);
+        unCorreo(cliente[0], "b@hospital.co", true);
+        unInformeCerrado(cliente, "2026-01-05 09:00", clienteCongelado("b@hospital.co", "a@hospital.co"));
+        // El más reciente se cerró cuando el cliente no tenía correos: no dice ningún orden.
+        unInformeCerrado(cliente, "2026-03-05 09:00", clienteCongelado());
+
+        migrarHasta("72");
+
+        assertThat(correosPorPosicion(cliente[0])).containsExactly("b@hospital.co", "a@hospital.co");
     }
 
     @Test
