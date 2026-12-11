@@ -456,16 +456,6 @@ export interface components {
             empInterpolado?: boolean;
             /** Format: uuid */
             id?: string;
-            /**
-             * Format: uuid
-             * @description El patron que se dijo para este punto; nulo si no se dijo
-             */
-            idPatron?: string;
-            /**
-             * Format: uuid
-             * @description El patron de cuya incertidumbre se calculo: el dicho, o el de mayor U/k
-             */
-            idPatronUsado?: string;
             lecturas?: components["schemas"]["CalibrationReading"][];
             /** Format: int32 */
             orden?: number;
@@ -582,6 +572,8 @@ export interface components {
             marca?: string;
             modelo?: string;
             nombre?: string;
+            /** @description Si se copio en otra unidad que la del parametro de hoy: no entra al presupuesto y hay que elegirlo otra vez */
+            obsoleto?: boolean;
             rango?: string;
             resolucion?: string;
             serie?: string;
@@ -589,7 +581,7 @@ export interface components {
             uTipica?: number;
             /** Format: date */
             vencimiento?: string;
-            /** @description Si su certificado vale hoy */
+            /** @description Si su certificado vale el dia de la lectura: hoy, o el del cierre en un reporte cerrado */
             vigente?: boolean;
         };
         CalibrationTest: {
@@ -648,11 +640,6 @@ export interface components {
             temperaturaInicial?: number;
         };
         RecordCalibrationParameterPoint: {
-            /**
-             * Format: uuid
-             * @description Con cual de los patrones del parametro se tomaron. Nulo: cuenta el de mayor incertidumbre tipica
-             */
-            idPatron?: string;
             /**
              * Format: uuid
              * @description Un punto de este parametro en la plantilla del tipo
@@ -846,7 +833,7 @@ export interface components {
         ServiceReportResponse: {
             /** @description Los accesorios con que llego, en su orden; desde V31 */
             accesorios?: components["schemas"]["ReportAccessoryResponse"][];
-            /** @description Si es un reporte de calibracion: tiene su seccion de calibracion, que se lee en /calibration, y no lleva lecturas ni patrones de verificacion */
+            /** @description Si es un reporte de calibracion: lo es desde que existe en una orden de calibracion cuyo tipo tiene plantilla, tenga ya su seccion o no. Se lee en /calibration y no lleva lecturas ni patrones de verificacion */
             calibracion?: boolean;
             /** @description Por que fallo el equipo. De un correctivo; desde V24 */
             causa?: string;

@@ -93,16 +93,6 @@
             "format" : "uuid",
             "type" : "string"
           },
-          "idPatron" : {
-            "description" : "El patron que se dijo para este punto; nulo si no se dijo",
-            "format" : "uuid",
-            "type" : "string"
-          },
-          "idPatronUsado" : {
-            "description" : "El patron de cuya incertidumbre se calculo: el dicho, o el de mayor U/k",
-            "format" : "uuid",
-            "type" : "string"
-          },
           "lecturas" : {
             "items" : {
               "$ref" : "#/components/schemas/CalibrationReading"
@@ -340,6 +330,10 @@
           "nombre" : {
             "type" : "string"
           },
+          "obsoleto" : {
+            "description" : "Si se copio en otra unidad que la del parametro de hoy: no entra al presupuesto y hay que elegirlo otra vez",
+            "type" : "boolean"
+          },
           "rango" : {
             "type" : "string"
           },
@@ -358,7 +352,7 @@
             "type" : "string"
           },
           "vigente" : {
-            "description" : "Si su certificado vale hoy",
+            "description" : "Si su certificado vale el dia de la lectura: hoy, o el del cierre en un reporte cerrado",
             "type" : "boolean"
           }
         },
@@ -504,11 +498,6 @@
       },
       "RecordCalibrationParameterPoint" : {
         "properties" : {
-          "idPatron" : {
-            "description" : "Con cual de los patrones del parametro se tomaron. Nulo: cuenta el de mayor incertidumbre tipica",
-            "format" : "uuid",
-            "type" : "string"
-          },
           "idPunto" : {
             "description" : "Un punto de este parametro en la plantilla del tipo",
             "format" : "uuid",
@@ -991,7 +980,7 @@
             "type" : "array"
           },
           "calibracion" : {
-            "description" : "Si es un reporte de calibracion: tiene su seccion de calibracion, que se lee en /calibration, y no lleva lecturas ni patrones de verificacion",
+            "description" : "Si es un reporte de calibracion: lo es desde que existe en una orden de calibracion cuyo tipo tiene plantilla, tenga ya su seccion o no. Se lee en /calibration y no lleva lecturas ni patrones de verificacion",
             "type" : "boolean"
           },
           "causa" : {
