@@ -1262,5 +1262,31 @@ describe('Ficha de un reporte de calibración', () => {
     expect(pedidas.get(URL_ADMITIDOS)).toBe(2);
   });
 
+  it('guardar en el catálogo la plantilla del tipo vuelve a pedir la calibración del borrador abierto', async () => {
+    await abrir();
+    expect(pedidas.get(urlCalibracion(ID_REPORTE))).toBe(1);
+    expect(raiz().querySelector('[data-parametro="par-h"]')).not.toBeNull();
+
+    // El catálogo quita la humedad de la plantilla: la calibración que el servidor da ya no la trae.
+    servidos = { ...servidos, calibracion: calibracion({ parametros: [TEMPERATURA] }) };
+    const declarar = TestBed.runInInjectionContext(() =>
+      TestBed.inject(PlantillaDeCalibracionApi).declarar(),
+    );
+    const hecho = declarar.mutateAsync({
+      id: TIPOS[0].id,
+      plantilla: { metodo: 'Comparación directa', parametros: [] },
+    });
+    await asentar(fixture);
+    http
+      .expectOne({ method: 'PATCH', url: `${URL_TIPOS}/${TIPOS[0].id}/calibration-template` })
+      .flush({ idTipoEquipo: TIPOS[0].id, parametros: [] });
+    await hecho;
+    await atenderTodo();
+
+    expect(pedidas.get(urlCalibracion(ID_REPORTE))).toBe(2);
+    expect(raiz().querySelector('[data-parametro="par-h"]')).toBeNull();
+    expect(raiz().querySelector('[data-parametro="par-t"]')).not.toBeNull();
+  });
+
   afterEach(() => http.verify());
 });

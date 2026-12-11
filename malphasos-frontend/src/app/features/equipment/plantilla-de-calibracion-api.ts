@@ -13,6 +13,7 @@ import {
   PatronesDeParametro,
   PlantillaDeCalibracion,
 } from '../../core/api/tipos';
+import { CalibracionApi } from '../report/calibracion/calibracion-api';
 
 /**
  * La unica puerta al servidor para la plantilla de calibracion de un tipo de equipo (V70).
@@ -62,7 +63,10 @@ export class PlantillaDeCalibracionApi {
             plantilla,
           ),
         ),
-      onSuccess: (_respuesta, { id }) => this.invalidar(id),
+      onSuccess: (_respuesta, { id }) => {
+        this.invalidar(id);
+        this.caducarLasCalibraciones();
+      },
     }));
   }
 
@@ -100,6 +104,21 @@ export class PlantillaDeCalibracionApi {
         ),
       onSuccess: (_respuesta, { id }) => this.invalidar(id),
     }));
+  }
+
+  /**
+   * La calibración de cada reporte trae dentro los parámetros, las unidades y los puntos de la plantilla de su
+   * tipo, y un borrador abierto en los 30 s de frescura se pintaría con los de antes: el primer guardado
+   * fallaría contra un parámetro o un punto que ya no existe y se perdería lo escrito. La clave no dice de qué
+   * tipo es el reporte, así que caducan todas; solo se vuelven a pedir las que alguien está mirando.
+   *
+   * <p>Asignar los patrones de un parámetro no lo necesita: cambia lo que se ofrece, que es
+   * {@link patronesDeParametros}, y no lo que el borrador ya eligió, que el servidor copió al elegirlo.
+   */
+  private caducarLasCalibraciones(): void {
+    void this.queryClient.invalidateQueries({
+      predicate: (consulta) => CalibracionApi.esClaveDeCalibracion(consulta.queryKey),
+    });
   }
 
   /** Solo lo de ese tipo: guardar la plantilla de uno no recarga las de los demas. */
