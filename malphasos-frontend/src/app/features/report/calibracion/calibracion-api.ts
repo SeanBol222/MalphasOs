@@ -27,6 +27,12 @@ export function rechazadoPorElServidor(fallo: unknown): boolean {
   return fallo instanceof HttpErrorResponse && DECISIONES_DEL_SERVIDOR.includes(fallo.status);
 }
 
+/**
+ * Las decisiones del servidor que dicen que lo que la pantalla tiene del reporte ya no es lo que es: no existe
+ * —se retiró, o la plantilla quitó el parámetro— o su estado no deja escribir —otra pestaña lo cerró—.
+ */
+const LA_PANTALLA_CADUCO: readonly number[] = [404, 409];
+
 /** Qué patrón, en qué parámetro de qué reporte. */
 export interface PatronDeParametro {
   readonly id: string;
@@ -58,6 +64,11 @@ export interface LecturasDeReporte {
  * <p><b>Cada escritura devuelve la calibración recalculada, y se pone en la caché tal cual</b>: es lo que la
  * pantalla necesita para enseñar el resultado del punto que se acaba de guardar, y pedirla otra vez sería
  * una vuelta de más. El resto del reporte —su informe, su PDF— sí se caduca, porque imprime lo que cambió.
+ *
+ * <p><b>Un 404 o un 409 caducan el reporte entero, con su calibración.</b> El servidor dice que lo que la
+ * pantalla tiene ya no vale —el reporte se cerró en otra pestaña, la plantilla quitó un parámetro—, y la
+ * captura se rehace con lo que tiene en la caché: sin caducarlo, se rehacía con lo mismo que acaba de ser
+ * rechazado, editable y con el parámetro que ya no existe.
  *
  * <p><b>Las escrituras van en fila, una detrás de otra.</b> La captura se guarda sola al salir de cada
  * casilla, y las condiciones y dos parámetros pueden salir casi a la vez; si la respuesta de la primera
@@ -101,6 +112,7 @@ export class CalibracionApi {
         ),
       onSuccess: (calibracion: Calibracion, { id }: CondicionesDeReporte) =>
         this.alDia(id, calibracion),
+      onError: (fallo: unknown, { id }: CondicionesDeReporte) => this.alFallar(id, fallo),
     }));
   }
 
@@ -118,6 +130,7 @@ export class CalibracionApi {
         ),
       onSuccess: (calibracion: Calibracion, { id }: LecturasDeReporte) =>
         this.alDia(id, calibracion),
+      onError: (fallo: unknown, { id }: LecturasDeReporte) => this.alFallar(id, fallo),
     }));
   }
 
@@ -135,6 +148,7 @@ export class CalibracionApi {
         ),
       onSuccess: (calibracion: Calibracion, { id }: PatronDeParametro) =>
         this.alDia(id, calibracion),
+      onError: (fallo: unknown, { id }: PatronDeParametro) => this.alFallar(id, fallo),
     }));
   }
 
@@ -153,6 +167,7 @@ export class CalibracionApi {
         void this.queryClient.invalidateQueries({ queryKey: CalibracionApi.clave(id) });
         this.caducarElReporte(id);
       },
+      onError: (fallo: unknown, { id }: PatronDeParametro) => this.alFallar(id, fallo),
     }));
   }
 
@@ -175,6 +190,17 @@ export class CalibracionApi {
     await this.queryClient.cancelQueries({ queryKey: CalibracionApi.clave(id) });
     this.queryClient.setQueryData(CalibracionApi.clave(id), calibracion);
     this.caducarElReporte(id);
+  }
+
+  /**
+   * Tras un 404 o un 409, el reporte entero —su calibración cuelga de su clave— se vuelve a pedir, sin
+   * esperar: lo que la pantalla tiene es justo lo que el servidor acaba de rechazar. Con cualquier otro fallo
+   * no se toca nada: o el servidor no decidió, o lo rechazado es lo escrito y no lo que se tiene.
+   */
+  private alFallar(id: string, fallo: unknown): void {
+    if (fallo instanceof HttpErrorResponse && LA_PANTALLA_CADUCO.includes(fallo.status)) {
+      void this.queryClient.invalidateQueries({ queryKey: ReporteApi.claveDetalle(id) });
+    }
   }
 
   /**

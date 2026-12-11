@@ -678,6 +678,48 @@ describe('Ficha de un reporte de calibración', () => {
       expect(boton(ID_TEMPERATURA_CAL)).toBeNull();
     });
 
+    it('un 409 —otra pestaña cerró el reporte— vuelve a pedirlo, y la captura pasa a ser de solo lectura', async () => {
+      await abrir(deCalibracion(), CON_DOS);
+      await escribir(lectura('Lectura del equipo en el punto X1 de Humedad relativa'), '31');
+      // Lo que el servidor tiene ya: el reporte cerrado, con su calibración congelada.
+      servidos.reporte = deCalibracion({
+        ...INGRESO,
+        estado: 'FINALIZADO',
+        procedimientos: 'Limpieza',
+        resultado: 'OPERATIVO',
+      });
+      servidos.calibracion = { ...CON_DOS, estado: 'FINALIZADO', congelado: true };
+      pedidas = new Map();
+      http
+        .expectOne({ method: 'PATCH', url: urlParametro(ID_REPORTE, ID_HUMEDAD_CAL) })
+        .flush({ codigo: 'ERR_SERVICE_REPORT_003' }, { status: 409, statusText: 'Conflict' });
+      await atenderTodo();
+
+      expect(pedidas.get(urlReporte(ID_REPORTE))).toBe(1);
+      const casillas = [
+        ...raiz().querySelectorAll<HTMLInputElement>(
+          '[data-condiciones] input, app-bloque-de-parametro input',
+        ),
+      ];
+      expect(casillas.length).toBeGreaterThan(0);
+      expect(casillas.every((casilla) => casilla.disabled)).toBe(true);
+    });
+
+    it('un 404 —la plantilla quitó el parámetro— vuelve a pedir la calibración, y el bloque se va', async () => {
+      await abrir(deCalibracion(), CON_DOS);
+      await escribir(lectura('Lectura del equipo en el punto X1 de Humedad relativa'), '31');
+      servidos.calibracion = calibracion({ parametros: [TEMPERATURA] });
+      pedidas = new Map();
+      http
+        .expectOne({ method: 'PATCH', url: urlParametro(ID_REPORTE, ID_HUMEDAD_CAL) })
+        .flush({ codigo: 'ERR_SERVICE_REPORT_001' }, { status: 404, statusText: 'Not Found' });
+      await atenderTodo();
+
+      expect(pedidas.get(urlCalibracion(ID_REPORTE))).toBe(1);
+      expect(raiz().querySelector(`[data-parametro="${ID_HUMEDAD_CAL}"]`)).toBeNull();
+      expect(raiz().querySelector(`[data-parametro="${ID_TEMPERATURA_CAL}"]`)).not.toBeNull();
+    });
+
     it('una recarga vieja en vuelo durante el reintento no devuelve el bloque a lo de antes', async () => {
       await abrir(deCalibracion(), CON_DOS);
       const x3 = lectura('Lectura del equipo en el punto X3 de Temperatura');

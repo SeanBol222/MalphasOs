@@ -232,6 +232,86 @@ describe('Puerta al API de la calibración de un reporte', () => {
     expect(caducado(ReporteApi.claveDetalle(ID_REPORTE))).toBe(false);
   });
 
+  describe('un 404 o un 409 dicen que lo que la pantalla tiene ya no vale', () => {
+    const escrituras: { nombre: string; url: string; escribir: () => void }[] = [
+      {
+        nombre: 'las condiciones',
+        url: urlCondiciones(ID_REPORTE),
+        escribir: () =>
+          TestBed.runInInjectionContext(() => api.registrarCondiciones()).mutate({
+            id: ID_REPORTE,
+            condiciones: { temperaturaInicial: 20 },
+          }),
+      },
+      {
+        nombre: 'un parámetro',
+        url: urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL),
+        escribir: () =>
+          TestBed.runInInjectionContext(() => api.registrarParametro()).mutate({
+            id: ID_REPORTE,
+            idParametro: ID_TEMPERATURA_CAL,
+            lecturas: { resolucion: 0.1, puntos: [] },
+          }),
+      },
+      {
+        nombre: 'un patrón elegido',
+        url: urlPatronesDelParametro(ID_REPORTE, ID_TEMPERATURA_CAL),
+        escribir: () =>
+          TestBed.runInInjectionContext(() => api.usarPatron()).mutate({
+            id: ID_REPORTE,
+            idParametro: ID_TEMPERATURA_CAL,
+            idEquipoPatron: 'pat-x',
+          }),
+      },
+      {
+        nombre: 'un patrón quitado',
+        url: `${urlPatronesDelParametro(ID_REPORTE, ID_TEMPERATURA_CAL)}/pat-x`,
+        escribir: () =>
+          TestBed.runInInjectionContext(() => api.quitarPatron()).mutate({
+            id: ID_REPORTE,
+            idParametro: ID_TEMPERATURA_CAL,
+            idEquipoPatron: 'pat-x',
+          }),
+      },
+    ];
+
+    for (const escritura of escrituras) {
+      for (const [status, statusText] of [
+        [404, 'Not Found'],
+        [409, 'Conflict'],
+      ] as const) {
+        it(`un ${status} al guardar ${escritura.nombre} caduca el reporte entero, con su calibración`, async () => {
+          sembrar();
+          escritura.escribir();
+          await asentar();
+          http
+            .expectOne(escritura.url)
+            .flush({ codigo: 'ERR_SERVICE_REPORT_003' }, { status, statusText });
+          await asentar();
+
+          expect(caducado(ReporteApi.claveDetalle(ID_REPORTE))).toBe(true);
+          expect(caducado(CalibracionApi.clave(ID_REPORTE))).toBe(true);
+        });
+      }
+    }
+
+    it('un 403 o un 500 no: el servidor no dijo nada de lo que la pantalla tiene', async () => {
+      for (const [status, statusText] of [
+        [403, 'Forbidden'],
+        [500, 'Internal Server Error'],
+      ] as const) {
+        sembrar();
+        escrituras[1].escribir();
+        await asentar();
+        http.expectOne(escrituras[1].url).flush(null, { status, statusText });
+        await asentar();
+
+        expect(caducado(ReporteApi.claveDetalle(ID_REPORTE)), String(status)).toBe(false);
+        expect(caducado(CalibracionApi.clave(ID_REPORTE)), String(status)).toBe(false);
+      }
+    });
+  });
+
   describe('qué fallo es una decisión del servidor sobre lo mandado', () => {
     const fallo = (status: number) => new HttpErrorResponse({ status });
 
