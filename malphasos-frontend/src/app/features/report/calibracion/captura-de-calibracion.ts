@@ -18,7 +18,7 @@ import {
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { CatalogoApi } from '../../equipment/catalogo-api';
 import { BloqueDeParametro } from './bloque-de-parametro';
-import { CalibracionApi } from './calibracion-api';
+import { CalibracionApi, rechazadoPorElServidor } from './calibracion-api';
 import { enCasilla, leerNumero } from './numeros';
 import { VentanaDePatrones } from './ventana-de-patrones';
 
@@ -170,8 +170,9 @@ export class CapturaDeCalibracion {
 
   /**
    * Si hay alguna condición escrita que el servidor todavía no tiene. Una señal, y no
-   * {@code condiciones.dirty}, que no lo es: como en el bloque de un parámetro, tras un rechazo las condiciones
-   * vuelven a rehacerse con lo que llega del servidor.
+   * {@code condiciones.dirty}, que no lo es: como en el bloque de un parámetro, tras un rechazo —un 4xx— sin nada
+   * escrito mientras tanto las condiciones vuelven a rehacerse con lo que llega del servidor; sin red o con un
+   * 5xx, no.
    */
   private readonly pendientes = signal(false);
   protected readonly mensajeDeError = computed(() => traducirError(this.registro.error()));
@@ -223,18 +224,25 @@ export class CapturaDeCalibracion {
     }
 
     const enviado = JSON.stringify(this.condiciones.getRawValue());
+    const nadaMasEscrito = () => JSON.stringify(this.condiciones.getRawValue()) === enviado;
     this.guardadas.set(false);
     this.registro.mutate(
       { id: this.idReporte(), condiciones },
       {
         onSuccess: () => {
-          if (JSON.stringify(this.condiciones.getRawValue()) === enviado) {
+          if (nadaMasEscrito()) {
             this.condiciones.markAsPristine();
             this.guardadas.set(true);
             this.pendientes.set(false);
           }
         },
-        onError: () => this.pendientes.set(false),
+        // Como en el bloque de un parámetro: se rehacen con lo guardado solo tras un rechazo del servidor y sin
+        // nada escrito mientras tanto. Sin red o con un 5xx lo escrito se queda para volver a mandarlo.
+        onError: (fallo) => {
+          if (rechazadoPorElServidor(fallo) && nadaMasEscrito()) {
+            this.pendientes.set(false);
+          }
+        },
       },
     );
   }

@@ -209,6 +209,71 @@ describe('Ficha de un reporte de calibración', () => {
     expect(raiz().querySelector('[data-condiciones] [role="alert"]')).not.toBeNull();
   });
 
+  it('un rechazo de las condiciones no borra la que se está tecleando', async () => {
+    await abrir();
+    const final = raiz().querySelector<HTMLInputElement>('#condicion-humedadFinal')!;
+    const presion = raiz().querySelector<HTMLInputElement>('#condicion-presion')!;
+
+    final.value = '57,5';
+    final.dispatchEvent(new Event('input'));
+    final.dispatchEvent(new Event('change', { bubbles: true }));
+    await asentar(fixture);
+    // Se teclea la presión sin salir de la casilla, mientras el guardado está en vuelo.
+    presion.value = '752';
+    presion.dispatchEvent(new Event('input'));
+    await asentar(fixture);
+    http
+      .expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) })
+      .flush({ codigo: 'ERR_VALIDATION' }, { status: 400, statusText: 'Bad Request' });
+    await atenderTodo();
+
+    expect(presion.value).toBe('752');
+    expect(raiz().querySelector('[data-condiciones] [role="alert"]')).not.toBeNull();
+  });
+
+  describe('si las condiciones no llegan al servidor —la red, un 500—, lo escrito se queda', () => {
+    const fallos: [string, (peticion: ReturnType<HttpTestingController['expectOne']>) => void][] = [
+      ['sin red', (peticion) => peticion.error(new ProgressEvent('error'))],
+      [
+        'un 500',
+        (peticion) => peticion.flush(null, { status: 500, statusText: 'Internal Server Error' }),
+      ],
+    ];
+
+    for (const [nombre, fallar] of fallos) {
+      it(`${nombre}: no vuelven a lo guardado, dicen el error y la siguiente salida las manda`, async () => {
+        await abrir();
+        const final = raiz().querySelector<HTMLInputElement>('#condicion-humedadFinal')!;
+        const presion = raiz().querySelector<HTMLInputElement>('#condicion-presion')!;
+
+        final.value = '57,5';
+        final.dispatchEvent(new Event('input'));
+        final.dispatchEvent(new Event('change', { bubbles: true }));
+        await asentar(fixture);
+        fallar(http.expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) }));
+        await atenderTodo();
+
+        expect(final.value).toBe('57,5');
+        expect(raiz().querySelector('[data-condiciones] [role="alert"]')).not.toBeNull();
+
+        presion.value = '752';
+        presion.dispatchEvent(new Event('input'));
+        presion.dispatchEvent(new Event('change', { bubbles: true }));
+        await asentar(fixture);
+        const reintento = http.expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) });
+        expect(reintento.request.body).toEqual({
+          temperaturaInicial: 19.7,
+          temperaturaFinal: 19.9,
+          humedadInicial: 55,
+          humedadFinal: 57.5,
+          presion: 752,
+        });
+        reintento.flush(calibracion());
+        await atenderTodo();
+      });
+    }
+  });
+
   it('una humedad fuera de 0 a 100 se señala y no se manda', async () => {
     await abrir();
     const final = raiz().querySelector<HTMLInputElement>('#condicion-humedadFinal')!;
