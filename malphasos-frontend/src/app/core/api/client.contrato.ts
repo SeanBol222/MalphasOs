@@ -457,7 +457,10 @@ export interface components {
             sedes?: number;
         };
         ClientResponse: {
+            /** @description Sus correos en el orden en que se registraron, tambien los retirados (V72) */
             correos?: components["schemas"]["ContactResponse"][];
+            /** @description Los correos que salen en sus informes y hojas de vida: los dos primeros vigentes de correos, por su identificador; como mucho 2, y nadie los elige (V72) */
+            correosEnDocumentos?: string[];
             documento?: string;
             estadoActivo?: boolean;
             /** Format: uuid */

@@ -270,8 +270,17 @@
       "ClientResponse" : {
         "properties" : {
           "correos" : {
+            "description" : "Sus correos en el orden en que se registraron, tambien los retirados (V72)",
             "items" : {
               "$ref" : "#/components/schemas/ContactResponse"
+            },
+            "type" : "array"
+          },
+          "correosEnDocumentos" : {
+            "description" : "Los correos que salen en sus informes y hojas de vida: los dos primeros vigentes de correos, por su identificador; como mucho 2, y nadie los elige (V72)",
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
             },
             "type" : "array"
           },

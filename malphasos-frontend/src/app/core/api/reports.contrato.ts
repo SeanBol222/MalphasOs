@@ -709,6 +709,7 @@ export interface components {
         ReportDocumentCliente: {
             area?: string;
             ciudadSede?: string;
+            /** @description Los correos del cliente que salen en el informe: como mucho 2, los dos primeros. En un informe cerrado antes de V72, los dos primeros de lo que congelo */
             correos?: string[];
             direccionSede?: string;
             documento?: string;
