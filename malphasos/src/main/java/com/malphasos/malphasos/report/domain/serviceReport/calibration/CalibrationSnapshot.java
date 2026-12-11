@@ -83,7 +83,11 @@ public record CalibrationSnapshot(
         }
     }
 
-    /** Un punto: su valor nominal o el nombre de su posición, y su error máximo permitido. */
+    /**
+     * Un punto: su valor nominal, el nombre de su posición o ninguno de los dos —un punto libre, que se compara
+     * contra la lectura del patrón (V71)—, y su error máximo permitido. En un documento congelado, {@code valor} es
+     * nulo en un punto libre.
+     */
     public record Point(UUID id, int orden, BigDecimal valor, String posicion, BigDecimal emp, boolean empInterpolado) {
     }
 }

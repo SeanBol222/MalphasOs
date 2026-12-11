@@ -1,5 +1,6 @@
 package com.malphasos.malphasos.report.application.calibration;
 
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameter;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationPoint;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
@@ -66,6 +67,21 @@ public final class UnaPlantilla {
         plantilla.pullEvents();
 
         return plantilla;
+    }
+
+    /**
+     * Un termohigrómetro por comparación (V71): «Temperatura» con una exactitud de un punto libre X1 (EMP 1) y uno
+     * con nominal de 37 (EMP 0,5), y una repetibilidad de tres lecturas en un punto libre R1 (EMP 1). Leída como la
+     * guardaría la base, sin pasar por la declaración.
+     */
+    public static CalibrationTemplate conPuntosLibres() {
+        return CalibrationTemplate.rehydrate(TIPO, "Comparacion directa contra el patron", List.of(
+                new CalibrationParameter(UUID.randomUUID(), "Temperatura", UNIDAD, 1, false, List.of(
+                        new CalibrationTest(UUID.randomUUID(), CalibrationShape.EXACTITUD, 1, null, List.of(
+                                new CalibrationPoint(UUID.randomUUID(), 1, null, null, d("1.000000"), false),
+                                new CalibrationPoint(UUID.randomUUID(), 2, d("37.000000"), null, d("0.500000"), false))),
+                        new CalibrationTest(UUID.randomUUID(), CalibrationShape.REPETIBILIDAD, 3, null, List.of(
+                                new CalibrationPoint(UUID.randomUUID(), 1, null, null, d("1.000000"), false)))))));
     }
 
     /** Una plantilla sin parámetros: el tipo no se calibra. */

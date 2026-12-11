@@ -669,4 +669,86 @@ class ServiceReportCalibrationCloseTest {
             verify(serviceReportPersistencePort, never()).save(any());
         }
     }
+
+    @Nested
+    @DisplayName("Con puntos libres, contra la lectura del patron (V71)")
+    class PuntosLibres {
+
+        @BeforeEach
+        void unTermohigrometro() {
+            plantilla = UnaPlantilla.conPuntosLibres();
+            parametro = plantilla.getParametros().getFirst().id();
+        }
+
+        private PointRecord en(CalibrationShape forma, int posicion, String patron, String... valores) {
+            List<PointReading> lecturas = new ArrayList<>();
+            for (int i = 0; i < valores.length; i++) {
+                lecturas.add(new PointReading(i + 1, new BigDecimal(valores[i])));
+            }
+
+            return new PointRecord(UnaPlantilla.punto(plantilla, 0, forma, posicion).id(),
+                    patron == null ? null : new BigDecimal(patron), lecturas);
+        }
+
+        private ServiceReport conLibres(String patronDeX1, String lecturaDeX1, ServiceResult resultado) {
+            ServiceReport reporte = ServiceReport.open(ORDEN, EQUIPO);
+            reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null),
+                    new IntakeCheck(IntakeState.CONFORME, null), List.of());
+            reporte.recordConditions(new AmbientConditions(
+                    new BigDecimal("20"), new BigDecimal("20.5"), new BigDecimal("55"), new BigDecimal("56"), null));
+            reporte.useCalibrationStandard(parametro, UnaPlantilla.UNIDAD, patron(LocalDate.now().plusYears(1)));
+            reporte.recordCalibration(parametro, UnaPlantilla.UNIDAD, new BigDecimal("0.1"), List.of(
+                    en(CalibrationShape.EXACTITUD, 0, patronDeX1, lecturaDeX1),
+                    en(CalibrationShape.EXACTITUD, 1, null, "37.2"),
+                    en(CalibrationShape.REPETIBILIDAD, 0, "19.4", "20.4", "20.4", "20.4")));
+            reporte.fill(null, null, "Calibracion por comparacion", null, resultado);
+            reporte.pullEvents();
+            guardado(reporte);
+
+            return reporte;
+        }
+
+        @Test
+        @DisplayName("con la lectura del patron en cada punto libre se cierra, y el punto congelado no tiene valor")
+        void cierra() {
+            ServiceReport reporte = conLibres("4.2", "4.6", ServiceResult.OPERATIVO);
+
+            cerrar(reporte);
+
+            assertThat(reporte.getEstado()).isEqualTo(ReportState.FINALIZADO);
+            assertThat(reporte.getDocumento().calibracion().parametros().getFirst().pruebas().getFirst().puntos()
+                    .getFirst().valor()).isNull();
+        }
+
+        @Test
+        @DisplayName("sin la lectura del patron de un punto libre no se cierra, y no se guarda")
+        void sinLaLecturaDelPatron() {
+            ServiceReport reporte = conLibres(null, "4.6", ServiceResult.OPERATIVO);
+
+            assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte))
+                    .withMessageContaining("falta la lectura del patrón en 1 punto libre");
+            assertThat(reporte.getEstado()).isEqualTo(ReportState.BORRADOR);
+            verify(serviceReportPersistencePort, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("fuera de servicio no la pide: a un equipo que no enciende no se le compara con nada")
+        void fueraDeServicio() {
+            ServiceReport reporte = conLibres(null, "4.6", ServiceResult.FUERA_DE_SERVICIO);
+
+            cerrar(reporte);
+
+            assertThat(reporte.getEstado()).isEqualTo(ReportState.FINALIZADO);
+        }
+
+        @Test
+        @DisplayName("un punto libre fuera del EMP contra su patron no deja el equipo operativo")
+        void fueraDelEmp() {
+            // X1: 5,3 contra un patron de 4,2 es un error de 1,1, y su EMP es 1.
+            ServiceReport reporte = conLibres("4.2", "5.3", ServiceResult.OPERATIVO);
+
+            assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte))
+                    .withMessageContaining("no puede quedar operativo");
+        }
+    }
 }

@@ -556,4 +556,217 @@ class CalibrationEvaluatorTest {
             assertThat(CalibrationEvaluator.evaluate(snapshot, registro, Map.of(), HOY).completo()).isTrue();
         }
     }
+
+    @Nested
+    @DisplayName("Los puntos libres, contra la lectura del patron (V71)")
+    class PuntosLibres {
+
+        private final UUID idParametro = UUID.randomUUID();
+        private final UUID libre = UUID.randomUUID();
+        private final UUID otroLibre = UUID.randomUUID();
+        private final UUID nominal = UUID.randomUUID();
+        private final UUID centro = UUID.randomUUID();
+        private final UUID borde = UUID.randomUUID();
+        private final UUID repetido = UUID.randomUUID();
+        private final UUID idPatron = UUID.randomUUID();
+
+        /**
+         * Exactitud con dos puntos libres —X1 y X2, EMP 1— y uno con nominal de 37 (EMP 0,5); posiciones con una
+         * carga de 100; y repetibilidad de {@code repeticiones} lecturas en un punto libre R1 con EMP 1.
+         */
+        private CalibrationSnapshot plantilla(int repeticiones) {
+            return new CalibrationSnapshot("Comparacion directa", List.of(new CalibrationSnapshot.Parameter(
+                    idParametro, "Temperatura", UnaPlantilla.UNIDAD, "°C", false, List.of(
+                            new CalibrationSnapshot.Test(UUID.randomUUID(), CalibrationSnapshot.Test.EXACTITUD, 1, null,
+                                    List.of(new CalibrationSnapshot.Point(libre, 1, null, null, d("1"), false),
+                                            new CalibrationSnapshot.Point(otroLibre, 2, null, null, d("1"), false),
+                                            new CalibrationSnapshot.Point(nominal, 3, d("37"), null, d("0.5"), false))),
+                            new CalibrationSnapshot.Test(UUID.randomUUID(), CalibrationSnapshot.Test.POSICIONES, 1,
+                                    d("100"), List.of(
+                                            new CalibrationSnapshot.Point(centro, 1, null, "Centro", d("0.2"), false),
+                                            new CalibrationSnapshot.Point(borde, 2, null, "Borde", d("0.2"), false))),
+                            new CalibrationSnapshot.Test(UUID.randomUUID(), CalibrationSnapshot.Test.REPETIBILIDAD,
+                                    repeticiones, null, List.of(
+                                            new CalibrationSnapshot.Point(repetido, 1, null, null, d("1"), false)))))));
+        }
+
+        private static PointRecord en(UUID punto, String patron, String... valores) {
+            List<PointReading> lecturas = new ArrayList<>();
+            for (int i = 0; i < valores.length; i++) {
+                lecturas.add(new PointReading(i + 1, d(valores[i])));
+            }
+
+            return new PointRecord(punto, patron == null ? null : d(patron), lecturas);
+        }
+
+        private CalibrationEvaluation evaluarCon(int repeticiones, String incertidumbre, ServiceResult resultado,
+                PointRecord... puntos) {
+            return CalibrationEvaluator.evaluate(plantilla(repeticiones), registro(CONDICIONES, new ParameterRecord(
+                            idParametro, UnaPlantilla.UNIDAD, d("0.1"), List.of(patron(idPatron, incertidumbre)),
+                            List.of(puntos))),
+                    Map.of(), HOY, resultado);
+        }
+
+        /** Los puntos de la plantilla con todo, salvo los que se sustituyen. */
+        private PointRecord[] todos(PointRecord... sustitutos) {
+            List<PointRecord> puntos = new ArrayList<>(List.of(
+                    en(libre, "19.4", "19.6"),
+                    en(otroLibre, "30", "30.2"),
+                    en(nominal, null, "37.1"),
+                    en(centro, null, "100.1"),
+                    en(borde, null, "100.0"),
+                    en(repetido, "19.4", "20.4", "20.4", "20.4")));
+            for (PointRecord sustituto : sustitutos) {
+                puntos.replaceAll(p -> p.idPunto().equals(sustituto.idPunto()) ? sustituto : p);
+            }
+
+            return puntos.toArray(PointRecord[]::new);
+        }
+
+        private static PointEvaluation de(CalibrationEvaluation evaluacion, UUID id) {
+            return evaluacion.parametros().getFirst().pruebas().stream()
+                    .flatMap(prueba -> prueba.puntos().stream())
+                    .filter(p -> p.id().equals(id))
+                    .findFirst()
+                    .orElseThrow();
+        }
+
+        @Test
+        @DisplayName("con todo registrado no falta nada, y cada punto dice contra que se calculo")
+        void completo() {
+            CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null, todos());
+
+            assertThat(evaluacion.faltantes()).isEmpty();
+            assertThat(evaluacion.puntosCompletos()).isEqualTo(6);
+            assertThat(de(evaluacion, libre).referencia()).isEqualByComparingTo("19.4");
+            assertThat(de(evaluacion, libre).lecturaPatron()).isEqualByComparingTo("19.4");
+            assertThat(de(evaluacion, libre).valor()).isNull();
+            assertThat(de(evaluacion, libre).resultado().error()).isEqualByComparingTo("0.2");
+        }
+
+        @Test
+        @DisplayName("el nominal sigue mandando en su punto, y la carga en las posiciones")
+        void nominalYCarga() {
+            CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null, todos());
+
+            assertThat(de(evaluacion, nominal).referencia()).isEqualByComparingTo("37");
+            assertThat(de(evaluacion, nominal).lecturaPatron()).isNull();
+            assertThat(de(evaluacion, nominal).resultado().error()).isEqualByComparingTo("0.1");
+            assertThat(de(evaluacion, centro).referencia()).isEqualByComparingTo("100");
+            assertThat(de(evaluacion, centro).resultado().error()).isEqualByComparingTo("0.1");
+        }
+
+        @Test
+        @DisplayName("p = 19,4 y EMP 1: 20,4 tres veces es conforme en el borde exacto, |61,2 - 58,2| = 3,0")
+        void enElBorde() {
+            PointEvaluation punto = de(evaluarCon(3, "0.3", null, todos()), repetido);
+
+            assertThat(punto.resultado().error()).isEqualByComparingTo("1.0");
+            assertThat(punto.resultado().conforme()).isTrue();
+        }
+
+        @Test
+        @DisplayName("p = 19,4 y EMP 1: 20,5, 20,4 y 20,4 ya no lo es")
+        void pasadoElBorde() {
+            CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null,
+                    todos(en(repetido, "19.4", "20.5", "20.4", "20.4")));
+
+            assertThat(de(evaluacion, repetido).resultado().conforme()).isFalse();
+            assertThat(evaluacion.hayNoConforme()).isTrue();
+        }
+
+        @Test
+        @DisplayName("la R1 de la maqueta: patron 19,4 y diez lecturas que promedian 20,48 dan E = +1,08, s = 0,042 y"
+                + " U = 0,31")
+        void laMaqueta() {
+            PointEvaluation punto = de(evaluarCon(10, "0.3", null, todos(en(repetido, "19.4",
+                    "20.5", "20.5", "20.4", "20.5", "20.5", "20.5", "20.4", "20.5", "20.5", "20.5"))), repetido);
+
+            assertThat(punto.impreso().media()).isEqualByComparingTo("20.48");
+            assertThat(punto.impreso().error()).isEqualByComparingTo("1.08");
+            assertThat(punto.impreso().desviacion()).isEqualByComparingTo("0.042");
+            assertThat(punto.impreso().uExpandida()).isEqualByComparingTo("0.31");
+        }
+
+        @Test
+        @DisplayName("un punto libre sin la lectura del patron esta incompleto, sin resultado, y lo dice aparte de las"
+                + " lecturas")
+        void sinLaLecturaDelPatron() {
+            CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null, todos(en(libre, null, "19.6")));
+
+            PointEvaluation punto = de(evaluacion, libre);
+            assertThat(punto.completo()).isFalse();
+            assertThat(punto.referencia()).isNull();
+            assertThat(punto.resultado()).isNull();
+            assertThat(punto.lecturas()).hasSize(1);
+            assertThat(evaluacion.puntosCompletos()).isEqualTo(5);
+            assertThat(evaluacion.faltantes())
+                    .containsExactly("«Temperatura»: falta la lectura del patrón en 1 punto libre");
+        }
+
+        @Test
+        @DisplayName("dos puntos libres sin la lectura del patron se cuentan juntos")
+        void dosSinLaLecturaDelPatron() {
+            CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null,
+                    todos(en(libre, null, "19.6"), en(repetido, null, "20.4", "20.4", "20.4")));
+
+            assertThat(evaluacion.faltantes())
+                    .containsExactly("«Temperatura»: falta la lectura del patrón en 2 puntos libres");
+        }
+
+        @Test
+        @DisplayName("un punto libre con solo la lectura del patron la enseña, y le faltan las lecturas del equipo")
+        void soloLaLecturaDelPatron() {
+            CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null, todos(en(libre, "19.4")));
+
+            PointEvaluation punto = de(evaluacion, libre);
+            assertThat(punto.lecturaPatron()).isEqualByComparingTo("19.4");
+            assertThat(punto.referencia()).isEqualByComparingTo("19.4");
+            assertThat(punto.completo()).isFalse();
+            assertThat(punto.resultado()).isNull();
+            assertThat(evaluacion.faltantes()).containsExactly("«Temperatura»: faltan lecturas en 1 de 6 puntos");
+        }
+
+        @Test
+        @DisplayName("sin registrar nada faltan las lecturas de todos y la del patron de los tres libres")
+        void sinNada() {
+            CalibrationEvaluation evaluacion = CalibrationEvaluator.evaluate(plantilla(3), registro(CONDICIONES,
+                    new ParameterRecord(idParametro, UnaPlantilla.UNIDAD, null, List.of(patron(idPatron, "0.3")),
+                            List.of())), Map.of(), HOY);
+
+            assertThat(evaluacion.faltantes())
+                    .contains("«Temperatura»: faltan lecturas en 6 de 6 puntos",
+                            "«Temperatura»: falta la lectura del patrón en 3 puntos libres");
+        }
+
+        @Test
+        @DisplayName("fuera de servicio exime de la lectura del patron, como de las del equipo")
+        void fueraDeServicio() {
+            CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", ServiceResult.FUERA_DE_SERVICIO,
+                    todos(en(libre, null, "19.6")));
+
+            assertThat(evaluacion.faltantes()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("una lectura del patron en un punto con nominal vuelve obsoleto al parametro")
+        void enUnPuntoConNominal() {
+            CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null, todos(en(nominal, "36.9", "37.1")));
+
+            assertThat(evaluacion.obsoletos()).isEqualTo(1);
+            assertThat(evaluacion.parametros().getFirst().obsoleto()).isTrue();
+            assertThat(de(evaluacion, nominal).resultado()).isNull();
+            assertThat(de(evaluacion, libre).resultado()).isNull();
+            assertThat(evaluacion.faltantes()).anyMatch(f -> f.contains("hay que volver a enviar el parámetro"));
+        }
+
+        @Test
+        @DisplayName("una lectura del patron en una posicion tambien")
+        void enUnaPosicion() {
+            CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null, todos(en(centro, "99.9", "100.1")));
+
+            assertThat(evaluacion.parametros().getFirst().obsoleto()).isTrue();
+            assertThat(de(evaluacion, centro).resultado()).isNull();
+        }
+    }
 }

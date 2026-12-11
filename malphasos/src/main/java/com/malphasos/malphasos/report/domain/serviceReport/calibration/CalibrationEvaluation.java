@@ -12,7 +12,8 @@ import java.util.UUID;
  * y la produce {@link CalibrationEvaluator}.
  *
  * @param puntosTotales cuántos puntos tiene la plantilla, de todos sus parámetros
- * @param puntosCompletos cuántos de ellos tienen todas sus lecturas, en un parámetro al día
+ * @param puntosCompletos cuántos de ellos tienen todas sus lecturas y su referencia —en un punto libre, la lectura
+ *     del patrón—, en un parámetro al día
  * @param obsoletos cuántos parámetros de la plantilla tienen lecturas hechas contra una versión que ya no existe
  * @param huerfanos cuántos parámetros guarda el reporte que la plantilla ya no tiene; no impiden cerrar
  * @param faltantes lo que falta para poder cerrar, dicho para una persona; vacía si está completo
@@ -45,7 +46,8 @@ public record CalibrationEvaluation(
      * @param resolucionAnterior la del último reporte cerrado de este equipo, solo una sugerencia: no se guarda
      *     hasta que el ingeniero la registre; nula si no hay
      * @param obsoleto si lo registrado en el reporte es de una versión de la plantilla que ya no existe: su unidad
-     *     cambió, o cita un punto que ya no está o una lectura que la prueba ya no declara
+     *     cambió, o cita un punto que ya no está, una lectura que la prueba ya no declara o una lectura del patrón en
+     *     un punto que no la admite
      */
     public record ParameterEvaluation(
             UUID id,
@@ -87,6 +89,11 @@ public record CalibrationEvaluation(
     /**
      * Un punto con lo que se leyó en él.
      *
+     * @param valor el nominal; nulo en una posición y en un punto libre (V71)
+     * @param lecturaPatron lo que marcó el patrón, solo en un punto libre; nula mientras no se anote
+     * @param referencia {@code p}, contra lo que se calcula el error: el nominal, la carga en una posición o la lectura
+     *     del patrón en un punto libre; nula en un punto libre sin esa lectura
+     * @param completo con todas sus lecturas y con referencia
      * @param resultado nulo mientras el punto no esté completo o falte la resolución o un patrón
      * @param impreso lo mismo, redondeado como se imprime
      */
@@ -97,6 +104,8 @@ public record CalibrationEvaluation(
             String posicion,
             BigDecimal emp,
             boolean empInterpolado,
+            BigDecimal lecturaPatron,
+            BigDecimal referencia,
             List<PointReading> lecturas,
             boolean completo,
             PointResult resultado,
