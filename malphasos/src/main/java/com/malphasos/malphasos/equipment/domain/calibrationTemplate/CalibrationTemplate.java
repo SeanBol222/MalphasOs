@@ -66,7 +66,10 @@ public class CalibrationTemplate extends AggregateRoot {
     public record TestDraft(CalibrationShape forma, Integer repeticiones, BigDecimal carga, List<PointDraft> puntos) {
     }
 
-    /** Lo que se pide para un punto: su valor o su posición, y su error máximo permitido. */
+    /**
+     * Lo que se pide para un punto: su valor nominal, su posición o ninguno de los dos —un punto libre, V71—, y su
+     * error máximo permitido.
+     */
     public record PointDraft(BigDecimal valor, String posicion, BigDecimal emp, boolean empInterpolado) {
     }
 
@@ -363,12 +366,11 @@ public class CalibrationTemplate extends AggregateRoot {
                             + "» está dos veces");
                 }
             } else {
+                // Sin valor es un punto libre (V71): en una calibración por comparación nadie fija el valor, y el
+                // equipo se compara contra lo que marca el patrón en ese momento. Libres y con nominal caben juntos.
                 if (posicion != null) {
                     throw new IllegalArgumentException(
                             "Una posición solo cabe en la prueba de posiciones: «" + parametro + "»");
-                }
-                if (valor == null) {
-                    throw new IllegalArgumentException("Cada punto de «" + parametro + "» necesita su valor");
                 }
             }
             if (emp == null || emp.signum() <= 0) {
@@ -390,7 +392,11 @@ public class CalibrationTemplate extends AggregateRoot {
         return nuevos;
     }
 
-    /** El identificador de un punto de antes idéntico a este, que sale de los disponibles: uno por punto. */
+    /**
+     * El identificador de un punto de antes idéntico a este, que sale de los disponibles: uno por punto. Dos puntos
+     * libres con el mismo EMP son idénticos e intercambiables, y se reparten en orden (V71): el orden no es parte de
+     * la identidad, como no lo es en un punto con valor.
+     */
     private static UUID reutilizar(
             List<CalibrationPoint> disponibles, BigDecimal valor, String posicion, BigDecimal emp, boolean interpolado) {
         for (int i = 0; i < disponibles.size(); i++) {

@@ -53,7 +53,9 @@ public record DeclareCalibrationTemplateRequest(
 
     @Schema(name = "CalibrationPointRequest")
     public record PointRequest(
-            @Schema(description = "El valor nominal; en la prueba de posiciones no va") BigDecimal valor,
+            @Schema(description = "El valor nominal; nulo en una posición y en un punto libre, que se compara contra"
+                    + " la lectura del patrón (V71)")
+            BigDecimal valor,
             @Schema(description = "El nombre de la posición; solo en la prueba de posiciones")
             @Size(max = 60, message = "El nombre de una posición tiene como mucho 60 caracteres") String posicion,
             @Schema(description = "Error máximo permitido, absoluto y en la unidad del parámetro") BigDecimal emp,

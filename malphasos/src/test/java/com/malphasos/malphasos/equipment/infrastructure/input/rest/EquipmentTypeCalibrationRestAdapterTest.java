@@ -150,6 +150,36 @@ class EquipmentTypeCalibrationRestAdapterTest {
     }
 
     @Test
+    @DisplayName("PATCH de un punto sin valor ni posición llega al servicio como un punto libre, y GET lo da con el valor"
+            + " nulo (V71)")
+    void puntoLibre() throws Exception {
+        CalibrationTemplate conLibre = CalibrationTemplate.rehydrate(tipo, "Comparación directa", List.of(
+                new CalibrationParameter(parametro, "Temperatura", unidad, 1, false, List.of(new CalibrationTest(
+                        UUID.randomUUID(), CalibrationShape.EXACTITUD, 1, null, List.of(new CalibrationPoint(
+                                UUID.randomUUID(), 1, null, null, new BigDecimal("1.000000"), false)))))));
+        when(calibrationTemplateServicePort.declare(any())).thenReturn(conLibre);
+
+        mockMvc.perform(patch(ruta()).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"metodo": "Comparación directa", "parametros": [{"nombre": "Temperatura", "idUnidad": "%s",
+                          "pruebas": [{"forma": "EXACTITUD", "puntos": [{"emp": 1}]}]}]}
+                        """.formatted(unidad)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].valor").value(
+                        org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].posicion").value(
+                        org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].emp").value(1));
+
+        ArgumentCaptor<DeclareCalibrationTemplateCommand> comando =
+                ArgumentCaptor.forClass(DeclareCalibrationTemplateCommand.class);
+        verify(calibrationTemplateServicePort).declare(comando.capture());
+        PointDraft punto = comando.getValue().parametros().getFirst().pruebas().getFirst().puntos().getFirst();
+        assertThat(punto.valor()).isNull();
+        assertThat(punto.posicion()).isNull();
+        assertThat(punto.emp()).isEqualByComparingTo("1");
+    }
+
+    @Test
     @DisplayName("PATCH con la lista vacía llega al servicio como retirar")
     void retirar() throws Exception {
         when(calibrationTemplateServicePort.declare(any())).thenReturn(CalibrationTemplate.empty(tipo));

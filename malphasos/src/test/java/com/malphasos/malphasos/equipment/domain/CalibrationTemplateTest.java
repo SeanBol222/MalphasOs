@@ -36,6 +36,11 @@ class CalibrationTemplateTest {
         return new PointDraft(n(valor), null, n(emp), false);
     }
 
+    /** Un punto libre (V71): sin valor nominal ni posición. */
+    private static PointDraft libre(String emp) {
+        return new PointDraft(null, null, n(emp), false);
+    }
+
     private static PointDraft posicion(String nombre, String emp) {
         return new PointDraft(null, nombre, n(emp), false);
     }
@@ -435,9 +440,44 @@ class CalibrationTemplateTest {
         }
 
         @Test
-        @DisplayName("un punto sin valor ni posición se rechaza")
-        void sinNada() {
-            rechaza(new PointDraft(null, null, n("1"), false), "necesita su valor");
+        @DisplayName("un punto sin valor ni posición es un punto libre, en exactitud y en repetibilidad, y conserva su EMP"
+                + " (V71)")
+        void puntoLibre() {
+            CalibrationTemplate plantilla = declarada(parametro("Temperatura",
+                    exactitud(libre("1"), libre("1")), repetibilidad(10, libre("0.5"))));
+
+            List<CalibrationPoint> exactitud = plantilla.getParametros().getFirst().pruebas().getFirst().puntos();
+            assertThat(exactitud).extracting(CalibrationPoint::valor).containsOnlyNulls();
+            assertThat(exactitud).extracting(CalibrationPoint::posicion).containsOnlyNulls();
+            assertThat(exactitud).extracting(CalibrationPoint::orden).containsExactly(1, 2);
+            assertThat(exactitud.getFirst().emp()).isEqualByComparingTo("1");
+            assertThat(plantilla.getParametros().getFirst().pruebas().get(1).puntos().getFirst().valor()).isNull();
+        }
+
+        @Test
+        @DisplayName("una prueba puede mezclar puntos libres y con valor nominal (V71)")
+        void libresYConValor() {
+            CalibrationTemplate plantilla = declarada(parametro("Temperatura",
+                    exactitud(libre("1"), valor("37", "0.5"))));
+
+            assertThat(plantilla.getParametros().getFirst().pruebas().getFirst().puntos())
+                    .extracting(CalibrationPoint::valor)
+                    .containsExactly(null, n("37.000000"));
+        }
+
+        @Test
+        @DisplayName("un punto libre no cabe en la prueba de posiciones: allí todo punto es una posición con nombre")
+        void libreNoEsPosicion() {
+            assertThatThrownBy(() -> CalibrationTemplate.empty(tipo).declare(METODO, List.of(parametro("Masa",
+                            posiciones("1", libre("1"), posicion("Borde", "1"))))))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("son posiciones");
+        }
+
+        @Test
+        @DisplayName("un punto libre también necesita su error máximo permitido, mayor que cero")
+        void libreConEmp() {
+            rechaza(new PointDraft(null, null, null, false), "mayor que cero");
+            rechaza(libre("0"), "mayor que cero");
         }
 
         @Test
@@ -601,6 +641,37 @@ class CalibrationTemplateTest {
 
             assertThat(plantilla.getParametros().getFirst().pruebas().getFirst().puntos()).isEqualTo(antes);
             assertThat(antes.get(0).id()).isNotEqualTo(antes.get(1).id());
+        }
+
+        @Test
+        @DisplayName("dos puntos libres con el mismo EMP son intercambiables: al volver a declarar conservan los suyos en"
+                + " orden, y uno que cambia de EMP nace de nuevo (V71)")
+        void puntosLibresIntercambiables() {
+            CalibrationTemplate plantilla = declarada(parametro("Temperatura", exactitud(libre("1"), libre("1"))));
+            UUID id = plantilla.getParametros().getFirst().id();
+            List<CalibrationPoint> antes = plantilla.getParametros().getFirst().pruebas().getFirst().puntos();
+
+            plantilla.declare(METODO, List.of(comoEstaba(plantilla.getParametros().getFirst())));
+            assertThat(plantilla.getParametros().getFirst().pruebas().getFirst().puntos()).isEqualTo(antes);
+
+            plantilla.declare(METODO, List.of(conId(id, "Temperatura", exactitud(libre("1"), libre("2")))));
+            List<CalibrationPoint> despues = plantilla.getParametros().getFirst().pruebas().getFirst().puntos();
+            assertThat(despues.get(0).id()).isEqualTo(antes.get(0).id());
+            assertThat(despues.get(1).id()).isNotIn(antes.get(0).id(), antes.get(1).id());
+        }
+
+        @Test
+        @DisplayName("ponerle o quitarle el nominal a un punto lo retira y nace otro (V71)")
+        void libreANominal() {
+            CalibrationTemplate plantilla = declarada(parametro("Temperatura", exactitud(libre("1"))));
+            UUID id = plantilla.getParametros().getFirst().id();
+            UUID libreAntes = primerPunto(plantilla).id();
+
+            plantilla.declare(METODO, List.of(conId(id, "Temperatura", exactitud(valor("20", "1")))));
+            UUID conNominal = primerPunto(plantilla).id();
+            plantilla.declare(METODO, List.of(conId(id, "Temperatura", exactitud(libre("1")))));
+
+            assertThat(List.of(libreAntes, conNominal, primerPunto(plantilla).id())).doesNotHaveDuplicates();
         }
 
         @Test

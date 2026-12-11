@@ -167,6 +167,39 @@ class CalibrationTemplatePersistenceTest {
     }
 
     @Test
+    @DisplayName("ida y vuelta de puntos libres junto a uno con nominal; volver a declararlos igual no toca sus filas"
+            + " (V71)")
+    void puntosLibres() {
+        PointDraft libre = new PointDraft(null, null, n("1"), false);
+        CalibrationTemplate guardada = declarar(tipo, METODO, parametro(null, "Temperatura",
+                exactitud(libre, libre, valor("37", "0.5")),
+                new TestDraft(CalibrationShape.REPETIBILIDAD, 10, null, List.of(libre))));
+
+        CalibrationTemplate leida = adapter.findByType(tipo);
+
+        assertThat(leida.getParametros()).isEqualTo(guardada.getParametros());
+        List<CalibrationPoint> exactitud = leida.getParametros().getFirst().pruebas().getFirst().puntos();
+        assertThat(exactitud).extracting(CalibrationPoint::orden).containsExactly(1, 2, 3);
+        assertThat(exactitud.get(0).valor()).isNull();
+        assertThat(exactitud.get(1).valor()).isNull();
+        assertThat(exactitud.get(2).valor()).isEqualByComparingTo("37");
+        assertThat(jdbcTemplate.queryForObject(
+                        """
+                        SELECT count(*) FROM punto_calibracion pu
+                        JOIN prueba_calibracion pr ON pr.k_id_prueba_calibracion = pu.k_id_prueba_calibracion
+                        JOIN parametro_calibracion pa ON pa.k_id_parametro_calibracion = pr.k_id_parametro_calibracion
+                        WHERE pa.k_id_tipo_equipo = ? AND pu.d_valor IS NULL AND pu.n_posicion IS NULL
+                        """, Integer.class, tipo))
+                .isEqualTo(3);
+
+        declarar(tipo, METODO, comoEstaba(leida.getParametros().getFirst()));
+
+        assertThat(adapter.findByType(tipo).getParametros()).isEqualTo(guardada.getParametros());
+        assertThat(puntosDelTipo(true)).isEqualTo(4);
+        assertThat(puntosDelTipo(false)).isZero();
+    }
+
+    @Test
     @DisplayName("lo que se conserva conserva su fila: las mismas llaves, sin filas nuevas ni retiradas")
     void conservaLasFilas() {
         CalibrationTemplate guardada = declarar(tipo, METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
