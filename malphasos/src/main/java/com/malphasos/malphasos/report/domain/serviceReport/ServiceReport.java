@@ -1103,6 +1103,19 @@ public class ServiceReport extends AggregateRoot {
      * tipo de ese equipo se verifica exige consultar el módulo de equipos, y eso es del servicio.
      */
     public void finish(ReportDocument documento) {
+        finish(documento, LocalDateTime.now());
+    }
+
+    /**
+     * Cierra el reporte en un instante dado: el del reloj de la aplicación, que es de la zona de la empresa y no de la
+     * del servidor. De ahí salen el día contra el que se comprueban los certificados de los patrones y la fecha de
+     * cierre.
+     *
+     * @param ahora el momento del cierre
+     * @see #finish(ReportDocument)
+     */
+    public void finish(ReportDocument documento, LocalDateTime ahora) {
+        Objects.requireNonNull(ahora, "Cerrar exige el momento del cierre");
         exigirModificable("cerrar el reporte");
         Objects.requireNonNull(documento, "Cerrar congela el informe: hace falta su documento");
 
@@ -1129,7 +1142,6 @@ public class ServiceReport extends AggregateRoot {
                             + " equipo, y sin ellas el informe no dice de donde se partio");
         }
 
-        LocalDateTime ahora = LocalDateTime.now();
         exigirPatrones(ahora.toLocalDate(), documento);
         exigirPatronesDeCalibracion(ahora.toLocalDate());
 

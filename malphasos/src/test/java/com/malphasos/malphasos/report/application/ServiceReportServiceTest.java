@@ -106,6 +106,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Spy;
+import java.time.Clock;
+import java.time.ZoneId;
 
 /**
  * Las reglas cruzadas del reporte: las que exigen preguntar a la orden de trabajo o al catálogo de
@@ -147,6 +150,9 @@ class ServiceReportServiceTest {
     @Mock private ServiceReportDrafts serviceReportDrafts;
     @Mock private com.malphasos.malphasos.person.application.ports.input.PersonCommunicationPort personCommunicationPort;
     @Mock private com.malphasos.malphasos.client.application.ports.input.ClientServicePort clientServicePort;
+
+    /** El reloj de la aplicacion: Bogota, como en produccion. */
+    @Spy Clock reloj = Clock.system(ZoneId.of("America/Bogota"));
 
     @InjectMocks private ServiceReportService service;
 

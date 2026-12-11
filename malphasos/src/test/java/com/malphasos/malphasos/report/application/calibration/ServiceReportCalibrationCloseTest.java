@@ -65,6 +65,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Spy;
+import java.time.Clock;
+import java.time.ZoneId;
+import java.time.Instant;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /**
  * Cerrar un reporte de calibración: completo o fuera de servicio, y un punto fuera del EMP no deja el equipo
@@ -90,6 +95,9 @@ class ServiceReportCalibrationCloseTest {
     @Mock CalibrationSnapshots calibrationSnapshots;
     @Mock ReportDocumentComposer reportDocumentComposer;
     @Mock EventDispatcherPort eventDispatcherPort;
+
+    /** El reloj de la aplicacion: Bogota, como en produccion. */
+    @Spy Clock reloj = Clock.system(ZoneId.of("America/Bogota"));
 
     @InjectMocks ServiceReportService service;
 
@@ -216,6 +224,30 @@ class ServiceReportCalibrationCloseTest {
             assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte)).withMessageContaining("vencio");
             assertThat(reporte.getEstado()).isEqualTo(ReportState.BORRADOR);
             verify(serviceReportPersistencePort, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("el dia del cierre es el del reloj de la aplicacion: a las diez de la noche en Bogota todavia es hoy")
+        void elDiaEsElDeLaZonaDeLaEmpresa() {
+            // 2026-01-02 03:00 UTC es el 1 de enero a las 22:00 en Bogota: el certificado que vence el 1 vale todavia.
+            ReflectionTestUtils.setField(service, "reloj",
+                    Clock.fixed(Instant.parse("2026-01-02T03:00:00Z"), ZoneId.of("America/Bogota")));
+            ServiceReport reporte = listo("20.1", ServiceResult.OPERATIVO, LocalDate.of(2026, 1, 1));
+
+            cerrar(reporte);
+
+            assertThat(reporte.getEstado()).isEqualTo(ReportState.FINALIZADO);
+            assertThat(reporte.getFinalizado().toLocalDate()).isEqualTo(LocalDate.of(2026, 1, 1));
+        }
+
+        @Test
+        @DisplayName("y un dia despues del vencimiento, en esa zona, ya no vale")
+        void alDiaSiguienteYaNoVale() {
+            ReflectionTestUtils.setField(service, "reloj",
+                    Clock.fixed(Instant.parse("2026-01-02T05:30:00Z"), ZoneId.of("America/Bogota")));
+            ServiceReport reporte = listo("20.1", ServiceResult.OPERATIVO, LocalDate.of(2026, 1, 1));
+
+            assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte)).withMessageContaining("vencio");
         }
 
         @Test

@@ -81,6 +81,7 @@ import com.malphasos.malphasos.workorder.application.services.workOrder.commands
 import com.malphasos.malphasos.workorder.domain.workOrder.ExecutionState;
 import com.malphasos.malphasos.workorder.domain.workOrder.WorkOrder;
 import com.malphasos.malphasos.workorder.domain.workOrder.WorkOrderDocument;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -145,6 +146,7 @@ public class ServiceReportService implements ServiceReportServicePort {
     private final ReferenceStandardServicePort referenceStandardServicePort;
     private final CalibrationTemplateServicePort calibrationTemplateServicePort;
     private final CalibrationSnapshots calibrationSnapshots;
+    private final Clock reloj;
     private final VerificationStandardsServicePort verificationStandardsServicePort;
     private final EventDispatcherPort eventDispatcherPort;
     private final ReportDocumentComposer reportDocumentComposer;
@@ -606,10 +608,14 @@ public class ServiceReportService implements ServiceReportServicePort {
     public ServiceReport finish(FinishServiceReportCommand command) {
         ServiceReport reporte = paraEscribir(command.id());
 
+        // El momento del cierre es el del reloj de la aplicacion: el dia contra el que se juzgan los certificados es el
+        // de la zona de la empresa, el mismo en la comprobacion de lo que falta y en la del agregado.
+        LocalDateTime ahora = LocalDateTime.now(reloj);
+
         // Una calibracion se cierra por sus propias reglas: sus lecturas son las de la plantilla, no las de las
         // verificaciones del tipo, que aunque el tipo se verifique el reporte no lleva.
         if (esDeCalibracion(reporte)) {
-            requireCompleteCalibration(reporte);
+            requireCompleteCalibration(reporte, ahora.toLocalDate());
         } else {
             requireCompleteVerification(reporte);
             requireStandardsForReadings(reporte);
@@ -617,7 +623,7 @@ public class ServiceReportService implements ServiceReportServicePort {
 
         // Un correctivo exigia ademas la falla y el diagnostico desde el 2026-10-14; desde el 2026-10-27
         // no, pedido por el usuario, y el cierre es el mismo para los dos tipos de servicio.
-        reporte.finish(congelar(reporte));
+        reporte.finish(congelar(reporte), ahora);
 
         return persistAndPublish(reporte);
     }
@@ -1078,7 +1084,7 @@ public class ServiceReportService implements ServiceReportServicePort {
      * servicio sí, pero no operativo sin más. Se comprueba aquí y no al llenar el reporte, porque las lecturas
      * llegan después del resultado y una corrección puede devolver el punto a su EMP.
      */
-    private void requireCompleteCalibration(ServiceReport reporte) {
+    private void requireCompleteCalibration(ServiceReport reporte, LocalDate hoy) {
         CalibrationTemplate plantilla =
                 calibrationTemplateServicePort.templateOf(tipoDelEquipo(reporte.getIdEquipoCliente()).getId());
         if (!plantilla.declarada()) {
@@ -1088,7 +1094,7 @@ public class ServiceReportService implements ServiceReportServicePort {
 
         CalibrationEvaluation lectura = CalibrationEvaluator.evaluate(calibrationSnapshots.of(plantilla),
                 reporte.getCalibracion() == null ? CalibrationRecord.empty() : reporte.getCalibracion(), java.util.Map.of(),
-                LocalDate.now());
+                hoy);
 
         if (reporte.getResultado() != ServiceResult.FUERA_DE_SERVICIO && !lectura.completo()) {
             throw new IllegalStateException("No se puede cerrar la calibracion: falta " + String.join("; ",

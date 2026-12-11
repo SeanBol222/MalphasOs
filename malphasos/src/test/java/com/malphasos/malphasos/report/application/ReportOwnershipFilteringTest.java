@@ -34,6 +34,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Spy;
+import java.time.Clock;
+import java.time.ZoneId;
 
 /**
  * Las tres lecturas de reportes acotan por dueño, y la del identificador tiene el único caso donde
@@ -63,6 +66,9 @@ class ReportOwnershipFilteringTest {
     @Mock private EquipmentServicePort equipmentServicePort;
     @Mock private EquipmentTypeServicePort equipmentTypeServicePort;
     @Mock private EventDispatcherPort eventDispatcherPort;
+
+    /** El reloj de la aplicacion: Bogota, como en produccion. */
+    @Spy Clock reloj = Clock.system(ZoneId.of("America/Bogota"));
 
     @InjectMocks private ServiceReportService service;
 
