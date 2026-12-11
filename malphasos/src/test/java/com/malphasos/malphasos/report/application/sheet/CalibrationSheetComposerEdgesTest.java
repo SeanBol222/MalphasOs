@@ -201,7 +201,7 @@ class CalibrationSheetComposerEdgesTest {
             assertThat(hoja.trazabilidad()).extracting(CalibrationSheet.Patron::nombre, CalibrationSheet.Patron::decide)
                     .containsExactly(org.assertj.core.groups.Tuple.tuple("Pesa 5 kg", false));
             assertThat(hoja.notasTrazabilidad()).isEmpty();
-            assertThat(hoja.parametros().get(0).meta()).endsWith("· Patrón: Pesa 5 kg SIGMA Clase M1");
+            assertThat(hoja.parametros().get(0).meta()).endsWith("· Patrón: pesa 5 kg SIGMA Clase M1");
             assertThat(hoja.incertidumbre().filas()).singleElement()
                     .satisfies(fila -> assertThat(fila.patron()).isEqualTo("Pesa 5 kg SIGMA Clase M1 · CAP-1642-26"));
         }

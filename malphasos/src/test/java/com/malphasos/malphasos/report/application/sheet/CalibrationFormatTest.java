@@ -81,4 +81,20 @@ class CalibrationFormatTest {
         assertThat(CalibrationFormat.conUnidad("0,1", "°C")).isEqualTo("0,1 °C");
         assertThat(CalibrationFormat.conUnidad("—", "°C")).isEqualTo("—");
     }
+
+    @ParameterizedTest(name = "«{0}» → «{1}»")
+    @CsvSource(delimiter = '|', value = {
+            "Termohigrómetro digital KTJ TA218B | termohigrómetro digital KTJ TA218B",
+            "Humedad relativa | humedad relativa",
+            "Pesa 5 kg | pesa 5 kg",
+            "Élite | élite",
+            // Una sigla o una marca al principio se queda como se escribió.
+            "KTJ TA218B | KTJ TA218B",
+            "SpO2 | SpO2",
+            "ECG de doce derivaciones | ECG de doce derivaciones",
+            "masa | masa"})
+    @DisplayName("un nombre dentro de una frase va con minúscula inicial, salvo si empieza por una sigla o una marca")
+    void enFrase(String nombre, String enFrase) {
+        assertThat(CalibrationFormat.enFrase(nombre)).isEqualTo(enFrase);
+    }
 }

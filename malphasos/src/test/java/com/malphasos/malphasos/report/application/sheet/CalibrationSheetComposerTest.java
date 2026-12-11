@@ -88,7 +88,7 @@ class CalibrationSheetComposerTest {
             CalibrationSheet.Parametro temperatura = hoja.parametros().get(0);
             assertThat(temperatura.numero()).isEqualTo(1);
             assertThat(temperatura.meta())
-                    .isEqualTo("Unidad °C · Resolución d = 0,1 °C · Patrón: Termohigrómetro digital KTJ TA218B");
+                    .isEqualTo("Unidad °C · Resolución d = 0,1 °C · Patrón: termohigrómetro digital KTJ TA218B");
 
             Prueba exactitud = temperatura.pruebas().get(0);
             assertThat(exactitud.nombre()).isEqualTo("Exactitud");
@@ -153,7 +153,7 @@ class CalibrationSheetComposerTest {
             assertThat(hoja.incertidumbre().nota()).isNull();
 
             assertThat(hoja.conformidad().texto()).endsWith("Con esta regla, los 16 puntos calibrados son conformes.");
-            assertThat(hoja.conformidad().leyenda()).endsWith("Le pasa a 7 puntos, todos de Humedad relativa.");
+            assertThat(hoja.conformidad().leyenda()).endsWith("Le pasa a 7 puntos, todos de humedad relativa.");
         }
 
         @Test
@@ -236,7 +236,7 @@ class CalibrationSheetComposerTest {
             assertThat(hoja.notasTrazabilidad()).containsExactly(
                     "‡ El patrón que decide la incertidumbre de Masa: el de mayor U / k de los tres.");
             assertThat(hoja.parametros().get(0).meta()).isEqualTo("Unidad kg · Resolución d = 0,1 kg, también en cero"
-                    + " · Patrones: Pesa 5 kg, Pesa 10 kg y Pesa 20 kg");
+                    + " · Patrones: pesa 5 kg, pesa 10 kg y pesa 20 kg");
 
             assertThat(hoja.incertidumbre().filas()).containsExactly(new CalibrationSheet.FilaIncertidumbre("Masa",
                     "Pesa 5 kg ‡ SIGMA Clase M1 · CAP-1642-26", "0,012 kg", "2", "0,1 kg, dos veces"));

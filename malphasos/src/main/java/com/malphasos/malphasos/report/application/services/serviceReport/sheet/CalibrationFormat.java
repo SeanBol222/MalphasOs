@@ -3,6 +3,7 @@ package com.malphasos.malphasos.report.application.services.serviceReport.sheet;
 import static com.malphasos.malphasos.report.application.services.serviceReport.sheet.SheetFormat.SIN_DATO;
 
 import java.math.BigDecimal;
+import java.util.Locale;
 
 /**
  * Cómo escribe el informe de calibración sus números (decidido por el usuario el 2026-12-11): coma decimal, «+» o «−»
@@ -73,6 +74,24 @@ public final class CalibrationFormat {
     /** El texto y su unidad con un espacio: «0,1 °C». Sin unidad, el texto. */
     public static String conUnidad(String texto, String unidad) {
         return unidad == null || unidad.isBlank() || SIN_DATO.equals(texto) ? texto : texto + " " + unidad;
+    }
+
+    /**
+     * Un nombre dentro de una frase, con minúscula inicial como en la maqueta: «Patrón: termohigrómetro digital KTJ
+     * TA218B», «todos de humedad relativa». Si su primera palabra lleva otra mayúscula —una sigla o una marca: «KTJ»,
+     * «SpO2»— se queda como se escribió.
+     */
+    public static String enFrase(String nombre) {
+        if (nombre == null || nombre.isEmpty()) {
+            return nombre;
+        }
+        int fin = nombre.indexOf(' ');
+        String primera = fin < 0 ? nombre : nombre.substring(0, fin);
+        if (primera.substring(1).chars().anyMatch(Character::isUpperCase)) {
+            return nombre;
+        }
+
+        return nombre.substring(0, 1).toLowerCase(Locale.forLanguageTag("es")) + nombre.substring(1);
     }
 
     /** Sin ceros a la derecha y sin escala negativa: 100 sigue siendo 100 y no 1E+2. */

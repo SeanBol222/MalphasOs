@@ -1,6 +1,7 @@
 package com.malphasos.malphasos.report.application.services.serviceReport.sheet;
 
 import static com.malphasos.malphasos.report.application.services.serviceReport.sheet.CalibrationFormat.conUnidad;
+import static com.malphasos.malphasos.report.application.services.serviceReport.sheet.CalibrationFormat.enFrase;
 import static com.malphasos.malphasos.report.application.services.serviceReport.sheet.CalibrationFormat.limpio;
 import static com.malphasos.malphasos.report.application.services.serviceReport.sheet.CalibrationFormat.medido;
 import static com.malphasos.malphasos.report.application.services.serviceReport.sheet.SheetFormat.SIN_DATO;
@@ -102,7 +103,7 @@ public final class CalibrationSheetComposer {
         CalibrationSheet.Estado estado = new CalibrationSheet.Estado(
                 ReportSheetComposer.resultado(reporte),
                 fechaCorta(fecha),
-                // Un equipo fuera de servicio no tiene próxima calibración: primero hay que repararlo.
+                // Fuera de servicio, «—» en la próxima calibración: antes hay que repararlo (decidido el 2026-12-11).
                 reporte.getResultado() == ServiceResult.FUERA_DE_SERVICIO ? SIN_DATO
                         : fechaCorta(ReportSheetComposer.proximoServicio(fecha, orden.periodicidad())),
                 total.conformes(),
@@ -259,7 +260,7 @@ public final class CalibrationSheetComposer {
                 parametro.pruebas().stream().map(prueba -> prueba(parametro, prueba)).toList());
     }
 
-    /** «Patrón: Termohigrómetro digital KTJ TA218B», o «Patrones: Pesa 5 kg, Pesa 10 kg y Pesa 20 kg». */
+    /** «Patrón: termohigrómetro digital KTJ TA218B», o «Patrones: pesa 5 kg, pesa 10 kg y pesa 20 kg». */
     private static String patronesDelParametro(ParameterEvaluation parametro) {
         List<StandardEvaluation> suyos = patrones(parametro);
         if (suyos.isEmpty()) {
@@ -268,10 +269,10 @@ public final class CalibrationSheetComposer {
         if (suyos.size() == 1) {
             CalibrationStandardCopy copia = suyos.get(0).copia();
 
-            return "Patrón: " + ReportSheetComposer.unir(" ", copia.nombre(), copia.marca(), copia.modelo());
+            return "Patrón: " + enFrase(ReportSheetComposer.unir(" ", copia.nombre(), copia.marca(), copia.modelo()));
         }
 
-        return "Patrones: " + enumerar(suyos.stream().map(patron -> patron.copia().nombre()).toList());
+        return "Patrones: " + enumerar(suyos.stream().map(patron -> enFrase(patron.copia().nombre())).toList());
     }
 
     private static CalibrationSheet.Prueba prueba(ParameterEvaluation parametro, TestEvaluation prueba) {
@@ -505,6 +506,7 @@ public final class CalibrationSheetComposer {
         String regla = CalibrationSnapshot.ACEPTACION_SIMPLE.equals(plantilla.reglaDecision()) ? ACEPTACION_SIMPLE
                 : "Regla de decisión: " + plantilla.reglaDecision() + ".";
         String conclusion;
+        // «Puntos» para todo equipo, también las cargas de una balanza: decidido por el usuario el 2026-12-11.
         if (total.calculados == 0) {
             conclusion = "no se calculó ningún punto.";
         } else if (total.conformes == total.calculados) {
@@ -523,8 +525,8 @@ public final class CalibrationSheetComposer {
             for (ParameterEvaluation parametro : parametros) {
                 int suyos = Cuenta.de(List.of(parametro)).marcados;
                 if (suyos > 0) {
-                    donde.add(suyos + " de " + parametro.nombre());
-                    nombres.add(parametro.nombre());
+                    donde.add(suyos + " de " + enFrase(parametro.nombre()));
+                    nombres.add(enFrase(parametro.nombre()));
                 }
             }
             String puntos = total.marcados == 1 ? "1 punto" : total.marcados + " puntos";
