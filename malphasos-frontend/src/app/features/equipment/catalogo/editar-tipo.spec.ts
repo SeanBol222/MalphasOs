@@ -175,6 +175,32 @@ describe('Edicion de un tipo de equipo', () => {
     );
   });
 
+  describe('la calibración del tipo (V70, 2026-12-10)', () => {
+    it('se ofrece junto a «Patrones», con su propia página', async () => {
+      await abrir();
+      await abrirVerificacion();
+
+      expect(raiz().querySelector('[data-calibracion]')!.getAttribute('href')).toBe(
+        `/catalogo/tipos/${ID_TIPO}/calibracion`,
+      );
+    });
+
+    it('un tipo sin verificación se calibra igual: la plantilla no depende de ella', async () => {
+      await abrir({ ...TIPOS[0], verificaciones: [] });
+      await abrirVerificacion();
+
+      expect(raiz().querySelector('[data-patrones]')).toBeNull();
+      expect(raiz().querySelector('[data-calibracion]')).not.toBeNull();
+    });
+
+    it('un tipo retirado no se calibra: el servidor no le asigna patrones', async () => {
+      await abrir({ ...TIPOS[0], estadoActivo: false });
+      await abrirVerificacion();
+
+      expect(raiz().querySelector('[data-calibracion]')).toBeNull();
+    });
+  });
+
   describe('retirar pregunta antes, en el pie (2026-12-06)', () => {
     // Se pidio tras retirar uno por accidente (2026-11-20): ninguna pantalla devuelve un tipo retirado.
     it('«Retirar» no retira: la pregunta sustituye al pie, y «No, volver» lo deja como estaba', async () => {
