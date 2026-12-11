@@ -165,6 +165,41 @@ class CalibrationReportRestAdapterTest {
         }
 
         @Test
+        @DisplayName("una U por debajo de una millonesima viaja como 0.00000058 y un error cero como 0.00000000, sin"
+                + " exponente: el texto es el toPlainString() del valor impreso (2026-12-11)")
+        void loImpresoNuncaLlevaExponente() throws Exception {
+            // Resolucion de una millonesima —la menor que el parametro guarda— y un patron con U = 0: U = 2 · d/(2√3)
+            // = 5,77·10⁻⁷, que a dos cifras hacia arriba es 5,8·10⁻⁷. toString() la escribiria 5.8E-7, y el error cero
+            // a ocho decimales, 0E-8.
+            CalibrationTemplate plantilla = UnaPlantilla.soloExactitud();
+            CalibrationSnapshot foto = UnaFotografia.de(plantilla);
+            UUID parametro = plantilla.getParametros().getFirst().id();
+            UUID punto = UnaPlantilla.punto(plantilla, 0, CalibrationShape.EXACTITUD, 0).id();
+            CalibrationStandardCopy copia = new CalibrationStandardCopy(PATRON, UnaPlantilla.UNIDAD, true,
+                    LocalDate.of(2026, 12, 1), "Manometro patron", "Fluke", "S-1", "CAL-9", LocalDate.of(2099, 1, 1),
+                    null, null, null, null, null, null, BigDecimal.ZERO, new BigDecimal("2"));
+            CalibrationRecord registro = new CalibrationRecord(
+                    new AmbientConditions(new BigDecimal("20"), new BigDecimal("21"), new BigDecimal("55"),
+                            new BigDecimal("56"), new BigDecimal("1013")),
+                    List.of(new ParameterRecord(parametro, UnaPlantilla.UNIDAD, new BigDecimal("0.000001"),
+                            List.of(copia),
+                            List.of(new PointRecord(punto, null, List.of(new PointReading(1, new BigDecimal("100"))))))));
+            CalibrationView vista = new CalibrationView(REPORTE, ReportState.BORRADOR, false, foto.metodo(),
+                    foto.reglaDecision(), foto.calculo(),
+                    CalibrationEvaluator.evaluate(foto, registro, Map.of(), LocalDate.of(2026, 12, 10)));
+            when(calibrationReportServicePort.view(eq(REPORTE), any(ReadScope.class))).thenReturn(vista);
+
+            String impreso = "$.parametros[0].pruebas[0].puntos[0].resultado.impreso.";
+            mockMvc.perform(get("/v1/api/reports/" + REPORTE + "/calibration"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath(impreso + "uExpandida").value("0.00000058"))
+                    .andExpect(jsonPath(impreso + "media").value("100.00000000"))
+                    .andExpect(jsonPath(impreso + "error").value("0.00000000"))
+                    // Una sola lectura: no hay desviacion que imprimir.
+                    .andExpect(jsonPath(impreso + "desviacion").doesNotExist());
+        }
+
+        @Test
         @DisplayName("un punto libre trae la lectura del patron y la referencia, que es ella; sin ella, sin referencia"
                 + " y sin completar (V71)")
         void puntoLibre() throws Exception {
