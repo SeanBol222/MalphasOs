@@ -1,0 +1,511 @@
+<nav class="text-sm text-neutral-700" aria-label="Ruta">
+  <a class="font-semibold text-accent-700 underline" routerLink="/catalogo">Catálogo</a> ›
+  <a class="font-semibold text-accent-700 underline" routerLink="/catalogo">Tipos</a> ›
+  {{ tipo.data()?.nombre ?? 'Tipo de equipo' }}
+</nav>
+<h1 class="titulo-pagina mt-1">Calibración de {{ tipo.data()?.nombre ?? 'tipo de equipo' }}</h1>
+<p class="mt-1 max-w-[760px] text-neutral-700">
+  Qué parámetros mide la calibración de un equipo de este tipo, qué pruebas lleva cada uno, en qué
+  puntos, con qué error máximo permitido y con qué patrones. El ingeniero toma las lecturas con esta
+  plantilla y el informe de calibración se arma con ella.
+</p>
+
+@if (mensajeDeError()) {
+  <div class="mt-2 max-w-[760px] border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
+    <p class="font-semibold">{{ mensajeDeError() }}</p>
+  </div>
+}
+
+@if (cargando()) {
+  <p class="mt-2 text-neutral-700" role="status">Cargando la plantilla…</p>
+} @else {
+  <p class="mt-2 text-sm text-neutral-700">
+    Los campos marcados con <span class="text-accent-700" aria-hidden="true">*</span> son
+    obligatorios.
+  </p>
+
+  <form class="mt-2 max-w-[1100px]" [formGroup]="formulario" (ngSubmit)="guardar()" novalidate>
+    <section class="superficie">
+      <label class="block text-sm font-extrabold uppercase tracking-widest" for="metodo"
+        >Método de calibración <span class="text-accent-700" aria-hidden="true">*</span></label
+      >
+      <textarea
+        id="metodo"
+        class="campo mt-1 min-h-[88px] w-full py-1"
+        formControlName="metodo"
+        rows="3"
+        [attr.aria-required]="cuantos() > 0"
+        [attr.maxlength]="LARGO_DEL_METODO"
+      ></textarea>
+      <p class="mt-1 text-sm text-neutral-700">
+        El informe lo imprime tal cual en su portada. Es obligatorio en cuanto hay un parámetro.
+      </p>
+    </section>
+
+    <div formArrayName="parametros">
+      @for (parametro of parametros(); track parametro; let i = $index) {
+        <section
+          class="superficie mt-2 border-t-4 border-t-ink"
+          [formGroupName]="i"
+          [attr.data-parametro]="i"
+        >
+          <div class="flex flex-wrap items-baseline justify-between gap-1">
+            <h2 class="titulo-seccion">
+              Parámetro {{ i + 1 }} · {{ escrito().parametros[i]?.nombre || 'sin nombre' }}
+              <span class="font-semibold text-neutral-700"
+                >· {{ simboloDe(parametro.controls.idUnidad.value) }}</span
+              >
+            </h2>
+            <div class="flex items-center gap-1">
+              <button
+                type="button"
+                class="min-h-tactil px-1 font-semibold text-accent-700 underline"
+                [attr.aria-expanded]="abierto(parametro)"
+                [attr.aria-controls]="'parametro-' + i"
+                data-desplegar
+                (click)="alternarParametro(parametro)"
+              >
+                {{ abierto(parametro) ? 'Plegar' : 'Desplegar' }}
+              </button>
+              <button
+                type="button"
+                class="min-h-tactil min-w-tactil px-1 font-semibold text-neutral-700 underline"
+                data-quitar-parametro
+                [attr.aria-label]="'Quitar el parámetro ' + (i + 1)"
+                (click)="quitarParametro(i)"
+              >
+                Quitar parámetro
+              </button>
+            </div>
+          </div>
+
+          @if (!abierto(parametro)) {
+            <div class="mt-1 flex flex-wrap gap-x-3 gap-y-1" data-resumen>
+              @for (linea of resumenDe(i); track $index) {
+                <span>{{ linea }}</span>
+              }
+            </div>
+          } @else {
+            <div [id]="'parametro-' + i">
+              <div class="mt-2 grid items-end gap-2 md:grid-cols-[2fr_2fr_auto]">
+                <div>
+                  <label class="block text-sm font-semibold" [attr.for]="'nombre-' + i"
+                    >Nombre del parámetro
+                    <span class="text-accent-700" aria-hidden="true">*</span></label
+                  >
+                  <input
+                    class="campo mt-0.5 min-h-tactil w-full"
+                    [id]="'nombre-' + i"
+                    formControlName="nombre"
+                    aria-required="true"
+                    [attr.maxlength]="LARGO_DEL_NOMBRE"
+                  />
+                </div>
+                <div>
+                  <label class="block text-sm font-semibold" [attr.for]="'unidad-' + i"
+                    >Unidad <span class="text-accent-700" aria-hidden="true">*</span></label
+                  >
+                  <select
+                    class="campo mt-0.5 min-h-tactil w-full"
+                    [id]="'unidad-' + i"
+                    formControlName="idUnidad"
+                    aria-required="true"
+                  >
+                    @for (unidad of unidadesOfrecidas(); track unidad.id) {
+                      <option [value]="unidad.id">{{ etiquetaDeUnidad(unidad) }}</option>
+                    }
+                  </select>
+                </div>
+                <label class="flex min-h-tactil items-center gap-1 font-semibold">
+                  <input type="checkbox" formControlName="resolucionEnCero" />
+                  Resolución también en cero
+                </label>
+              </div>
+              @if (unidadCambiada(parametro)) {
+                <p
+                  class="mt-1 border-l-2 border-accent-700 bg-accent-100 p-1.5"
+                  role="status"
+                  data-aviso-unidad
+                >
+                  <b>Cambió la unidad.</b> Al guardar, las pruebas de este parámetro se rehacen —los
+                  puntos y las lecturas de antes ya no valen— y se quitan sus patrones admitidos.
+                </p>
+              }
+              @if (parametro.controls.resolucionEnCero.value) {
+                <p class="mt-1 text-sm text-neutral-700">
+                  En la incertidumbre, la resolución del equipo entra dos veces: al leer y al poner
+                  en cero.
+                </p>
+              }
+
+              <div class="mt-2">
+                <app-patrones-del-parametro
+                  [idTipo]="id()"
+                  [idParametro]="parametro.controls.id.value"
+                  [idUnidad]="parametro.controls.idUnidad.value"
+                  [simbolo]="simboloDe(parametro.controls.idUnidad.value)"
+                  [unidadCambiada]="unidadCambiada(parametro)"
+                  [patrones]="patrones.data() ?? []"
+                  [admitidos]="admitidosDe(parametro)"
+                />
+              </div>
+
+              <div class="mt-3 grid items-start gap-3 md:grid-cols-2" formArrayName="pruebas">
+                @for (prueba of parametro.controls.pruebas.controls; track prueba; let j = $index) {
+                  <div
+                    [formGroupName]="j"
+                    [class]="prueba.controls.forma.value === 'POSICIONES' ? 'md:col-span-2' : ''"
+                    [attr.data-prueba]="prueba.controls.forma.value"
+                  >
+                    <div class="flex flex-wrap items-baseline justify-between gap-1">
+                      <h3 class="text-sm font-extrabold uppercase tracking-widest">
+                        {{ NOMBRE_DE_FORMA[prueba.controls.forma.value] }}
+                      </h3>
+                      @if (prueba.controls.forma.value === 'REPETIBILIDAD') {
+                        <label class="flex items-center gap-1 text-sm font-semibold"
+                          >Lecturas por punto
+                          <span class="text-accent-700" aria-hidden="true">*</span>
+                          <input
+                            class="campo min-h-tactil w-[72px] text-right tabular-nums"
+                            formControlName="repeticiones"
+                            inputmode="numeric"
+                            aria-required="true"
+                            aria-label="Lecturas por punto"
+                            [attr.aria-invalid]="marcado(prueba.controls.repeticiones.value)"
+                          />
+                          <span class="text-neutral-700 font-normal"
+                            >de {{ REPETICIONES_MINIMAS }} a {{ REPETICIONES_MAXIMAS }}</span
+                          >
+                        </label>
+                      } @else if (prueba.controls.forma.value === 'EXACTITUD') {
+                        <span class="text-sm text-neutral-700">1 lectura por punto</span>
+                      } @else {
+                        <span class="text-sm text-neutral-700"
+                          >Una carga en cada posición, 1 lectura</span
+                        >
+                      }
+                    </div>
+
+                    @if (prueba.controls.forma.value === 'POSICIONES') {
+                      <div class="mt-1 flex flex-wrap items-start gap-3">
+                        <div>
+                          <div
+                            class="relative size-[200px] border-2 border-ink bg-neutral-100"
+                            role="img"
+                            [attr.aria-label]="
+                              'Plato visto desde arriba con ' +
+                              prueba.controls.puntos.length +
+                              ' posiciones'
+                            "
+                          >
+                            @for (
+                              punto of prueba.controls.puntos.controls;
+                              track punto;
+                              let k = $index
+                            ) {
+                              @if (k < POSICIONES_DEL_PLATO.length) {
+                                <span
+                                  class="absolute flex size-[30px] items-center justify-center rounded-full bg-ink font-extrabold text-white"
+                                  [style.left.px]="POSICIONES_DEL_PLATO[k].izquierda"
+                                  [style.top.px]="POSICIONES_DEL_PLATO[k].arriba"
+                                  >{{ k + 1 }}</span
+                                >
+                              }
+                            }
+                          </div>
+                          <p class="mt-0.5 text-center text-sm text-neutral-700">Frente abajo</p>
+                        </div>
+                        <div class="min-w-[260px] flex-1">
+                          <label class="flex flex-wrap items-center gap-1 font-semibold"
+                            >Carga en todas las posiciones
+                            <span class="text-accent-700" aria-hidden="true">*</span>
+                            <input
+                              class="campo min-h-tactil w-[96px] text-right tabular-nums"
+                              formControlName="carga"
+                              inputmode="decimal"
+                              aria-required="true"
+                              [attr.aria-label]="
+                                'Carga en ' + simboloDe(parametro.controls.idUnidad.value)
+                              "
+                              [attr.aria-invalid]="marcado(prueba.controls.carga.value)"
+                            />
+                            {{ simboloDe(parametro.controls.idUnidad.value) }}
+                          </label>
+                          <table class="mt-1 w-full border-collapse text-sm">
+                            <thead>
+                              <tr class="border-b-2 border-ink text-left text-xs text-neutral-700">
+                                <th class="py-0.5 pr-1">N.º</th>
+                                <th class="py-0.5 pr-1">Posición *</th>
+                                <th class="py-0.5 pr-1 text-right">
+                                  EMP ± ({{ simboloDe(parametro.controls.idUnidad.value) }}) *
+                                </th>
+                                <th class="py-0.5"><span class="sr-only">Quitar</span></th>
+                              </tr>
+                            </thead>
+                            <tbody formArrayName="puntos">
+                              @for (
+                                punto of prueba.controls.puntos.controls;
+                                track punto;
+                                let k = $index
+                              ) {
+                                <tr class="border-b border-neutral-300" [formGroupName]="k">
+                                  <td class="py-0.5 pr-1">{{ k + 1 }}</td>
+                                  <td class="py-0.5 pr-1">
+                                    <input
+                                      class="campo min-h-tactil w-full"
+                                      formControlName="posicion"
+                                      aria-required="true"
+                                      [attr.aria-label]="'Nombre de la posición ' + (k + 1)"
+                                      [attr.maxlength]="LARGO_DE_LA_POSICION"
+                                    />
+                                  </td>
+                                  <td class="py-0.5 pr-1 text-right">
+                                    <input
+                                      class="campo min-h-tactil w-[88px] text-right tabular-nums"
+                                      formControlName="emp"
+                                      inputmode="decimal"
+                                      aria-required="true"
+                                      [attr.aria-label]="'EMP de la posición ' + (k + 1)"
+                                      [attr.aria-invalid]="marcado(punto.controls.emp.value)"
+                                    />
+                                  </td>
+                                  <td class="py-0.5">
+                                    <button
+                                      type="button"
+                                      class="min-h-tactil min-w-tactil font-semibold text-neutral-700 underline"
+                                      [attr.aria-label]="'Quitar la posición ' + (k + 1)"
+                                      (click)="quitarPunto(prueba, k)"
+                                    >
+                                      Quitar
+                                    </button>
+                                  </td>
+                                </tr>
+                              }
+                            </tbody>
+                          </table>
+                          <button
+                            class="boton-secundario mt-1 min-h-tactil"
+                            type="button"
+                            data-anadir-punto
+                            [disabled]="prueba.controls.puntos.length >= MAXIMO_DE_PUNTOS"
+                            (click)="anadirPunto(prueba)"
+                          >
+                            + Añadir posición
+                          </button>
+                        </div>
+                      </div>
+                    } @else {
+                      <table class="mt-1 w-full border-collapse text-sm">
+                        <thead>
+                          <tr class="border-b-2 border-ink text-left text-xs text-neutral-700">
+                            <th class="py-0.5 pr-1">Punto</th>
+                            <th class="py-0.5 pr-1 text-right">
+                              Nominal
+                              @if (NOMINAL_OBLIGATORIO) {
+                                *
+                              } @else {
+                                (opcional)
+                              }
+                            </th>
+                            <th class="py-0.5 pr-1 text-right">
+                              EMP ± ({{ simboloDe(parametro.controls.idUnidad.value) }}) *
+                            </th>
+                            <th class="py-0.5 pr-1">Interpolado</th>
+                            <th class="py-0.5"><span class="sr-only">Quitar</span></th>
+                          </tr>
+                        </thead>
+                        <tbody formArrayName="puntos">
+                          @for (
+                            punto of prueba.controls.puntos.controls;
+                            track punto;
+                            let k = $index
+                          ) {
+                            <tr class="border-b border-neutral-300" [formGroupName]="k">
+                              <td class="py-0.5 pr-1">
+                                {{ nombreDelPunto(prueba.controls.forma.value, k) }}
+                              </td>
+                              <td class="py-0.5 pr-1 text-right">
+                                <input
+                                  class="campo min-h-tactil w-[88px] text-right tabular-nums"
+                                  formControlName="valor"
+                                  inputmode="decimal"
+                                  [placeholder]="NOMINAL_OBLIGATORIO ? '' : 'libre'"
+                                  [attr.aria-required]="NOMINAL_OBLIGATORIO"
+                                  [attr.aria-label]="
+                                    'Valor nominal del punto ' +
+                                    (k + 1) +
+                                    (NOMINAL_OBLIGATORIO ? '' : ' (opcional)')
+                                  "
+                                  [attr.aria-invalid]="marcado(punto.controls.valor.value, true)"
+                                />
+                              </td>
+                              <td class="py-0.5 pr-1 text-right">
+                                <input
+                                  class="campo min-h-tactil w-[88px] text-right tabular-nums"
+                                  formControlName="emp"
+                                  inputmode="decimal"
+                                  aria-required="true"
+                                  [attr.aria-label]="'EMP del punto ' + (k + 1)"
+                                  [attr.aria-invalid]="marcado(punto.controls.emp.value)"
+                                />
+                              </td>
+                              <td class="py-0.5 pr-1">
+                                <input
+                                  type="checkbox"
+                                  formControlName="empInterpolado"
+                                  [attr.aria-label]="'EMP interpolado del punto ' + (k + 1)"
+                                />
+                              </td>
+                              <td class="py-0.5">
+                                <button
+                                  type="button"
+                                  class="min-h-tactil min-w-tactil font-semibold text-neutral-700 underline"
+                                  [attr.aria-label]="'Quitar el punto ' + (k + 1)"
+                                  (click)="quitarPunto(prueba, k)"
+                                >
+                                  Quitar
+                                </button>
+                              </td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                      <button
+                        class="boton-secundario mt-1 min-h-tactil"
+                        type="button"
+                        data-anadir-punto
+                        [disabled]="prueba.controls.puntos.length >= MAXIMO_DE_PUNTOS"
+                        (click)="anadirPunto(prueba)"
+                      >
+                        + Añadir punto
+                      </button>
+                      @if (!NOMINAL_OBLIGATORIO) {
+                        <p class="mt-1 text-sm text-neutral-700">
+                          Sin nominal, el punto es libre: se toma con el valor del momento.
+                        </p>
+                      }
+                    }
+                    @if (parametro.controls.pruebas.length > 1) {
+                      <button
+                        type="button"
+                        class="mt-1 min-h-tactil px-1 font-semibold text-neutral-700 underline"
+                        data-quitar-prueba
+                        [attr.aria-label]="
+                          'Quitar la prueba de ' +
+                          NOMBRE_DE_FORMA[prueba.controls.forma.value].toLowerCase()
+                        "
+                        (click)="quitarPrueba(parametro, j)"
+                      >
+                        Quitar prueba
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+
+              <div class="mt-3 border-t border-neutral-300 pt-2" data-anadir-prueba>
+                <p class="font-semibold">Añadir prueba a este parámetro</p>
+                <div class="mt-1 flex flex-wrap gap-1">
+                  @for (forma of FORMAS; track forma) {
+                    @if (formasQueFaltan(parametro).includes(forma)) {
+                      <button
+                        class="boton-secundario min-h-tactil"
+                        type="button"
+                        [attr.data-forma]="forma"
+                        (click)="anadirPrueba(parametro, forma)"
+                      >
+                        + {{ NOMBRE_DE_FORMA[forma] }}
+                      </button>
+                    } @else {
+                      <span
+                        class="flex min-h-tactil items-center border border-neutral-300 bg-neutral-100 px-1.5 text-sm text-neutral-700"
+                      >
+                        <b>{{ NOMBRE_DE_FORMA[forma] }}</b
+                        >&nbsp;· ya la tiene: una por parámetro
+                      </span>
+                    }
+                  }
+                </div>
+              </div>
+            </div>
+          }
+        </section>
+      }
+    </div>
+
+    <div class="superficie mt-2 flex flex-wrap items-end gap-2">
+      <div>
+        <label class="block font-semibold" for="unidadNueva">Añadir parámetro</label>
+        <select
+          id="unidadNueva"
+          class="campo mt-0.5 min-h-tactil"
+          aria-label="Unidad del parámetro nuevo"
+          [value]="unidadNueva()"
+          (change)="unidadNueva.set($any($event.target).value)"
+        >
+          <option value="">Elige la unidad…</option>
+          @for (unidad of unidadesOfrecidas(); track unidad.id) {
+            <option [value]="unidad.id">{{ etiquetaDeUnidad(unidad) }}</option>
+          }
+        </select>
+      </div>
+      <button
+        class="boton-secundario min-h-tactil"
+        type="button"
+        data-anadir-parametro
+        [disabled]="!unidadNueva() || cuantos() >= MAXIMO_DE_PARAMETROS"
+        (click)="anadirParametro()"
+      >
+        Añadir
+      </button>
+      @if (cuantos() >= MAXIMO_DE_PARAMETROS) {
+        <span class="text-sm text-neutral-700"
+          >Una plantilla tiene como mucho {{ MAXIMO_DE_PARAMETROS }} parámetros.</span
+        >
+      }
+    </div>
+
+    @if (cuantos() === 0) {
+      <p class="mt-2 text-neutral-700" data-sin-parametros>
+        Este tipo no se calibra todavía: añada un parámetro para empezar. Guardar sin parámetros
+        retira la plantilla.
+      </p>
+    }
+
+    @if (problemas().length) {
+      <div class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-2" role="status" data-problemas>
+        <p class="font-semibold">Para guardar falta:</p>
+        <ul class="mt-0.5 list-disc pl-3">
+          @for (problema of problemas(); track $index) {
+            <li>{{ problema }}</li>
+          }
+        </ul>
+      </div>
+    }
+
+    @if (fallo()) {
+      <div class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert" data-fallo>
+        <p class="font-semibold">{{ fallo() }}</p>
+        @for (detalle of detalles(); track detalle) {
+          <p class="text-sm">{{ detalle }}</p>
+        }
+      </div>
+    }
+    @if (confirmacion()) {
+      <p class="mt-2 font-semibold" role="status" data-confirmacion>{{ confirmacion() }}</p>
+    }
+
+    <div class="mt-3 flex flex-wrap items-center gap-2">
+      <button class="boton-primario min-h-tactil" type="submit" [disabled]="!puedeGuardar()">
+        {{ guardado.isPending() ? 'Guardando…' : 'Guardar plantilla' }}
+      </button>
+      <button class="boton-secundario min-h-tactil" type="button" (click)="cancelar()">
+        Cancelar
+      </button>
+      <span class="text-sm text-neutral-700"
+        >Cambiarla no toca las calibraciones ya cerradas: cada informe guarda la plantilla con la
+        que se hizo.</span
+      >
+    </div>
+  </form>
+}

@@ -1,0 +1,344 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
+import { PlantillaDeCalibracionApi } from '../plantilla-de-calibracion-api';
+import { CatalogoApi } from '../catalogo-api';
+import { detallesDe, traducirError } from '../../../core/errores/traducir';
+import { PlantillaDeCalibracion } from '../../../core/api/tipos';
+import { PatronesDelParametro } from './patrones-del-parametro';
+import {
+  aPeticion,
+  escritoPeroInvalido,
+  Forma,
+  FORMAS,
+  GrupoDeParametro,
+  GrupoDePlantilla,
+  GrupoDePrueba,
+  grupoDeParametro,
+  grupoDePrueba,
+  grupoDePunto,
+  LARGO_DE_LA_POSICION,
+  LARGO_DEL_METODO,
+  LARGO_DEL_NOMBRE,
+  llenar,
+  MAXIMO_DE_PARAMETROS,
+  MAXIMO_DE_PUNTOS,
+  NOMBRE_DE_FORMA,
+  NOMINAL_OBLIGATORIO,
+  PlantillaEnEdicion,
+  problemasDe,
+  REPETICIONES_MAXIMAS,
+  REPETICIONES_MINIMAS,
+  resumenDePrueba,
+} from './plantilla-de-calibracion';
+
+/** Las posiciones del plato que dibuja el recuadro, en el orden en que se numeran. */
+const POSICIONES_DEL_PLATO: readonly { izquierda: number; arriba: number }[] = [
+  { izquierda: 83, arriba: 83 },
+  { izquierda: 16, arriba: 150 },
+  { izquierda: 16, arriba: 16 },
+  { izquierda: 150, arriba: 16 },
+  { izquierda: 150, arriba: 150 },
+];
+
+/**
+ * La plantilla de calibración de un tipo de equipo (V70, 2026-12-10): qué parámetros mide la calibración,
+ * qué pruebas lleva cada uno, en qué puntos, con qué error máximo permitido y con qué patrones.
+ *
+ * <p>Página propia y no un bloque de la edición del tipo, como los patrones de la verificación: la plantilla
+ * es un agregado aparte, con su ruta, y se guarda entera. Lo que se envía es lo que queda, de modo que un
+ * parámetro quitado de la lista se retira, y una lista vacía retira la plantilla.
+ *
+ * <p><b>El servidor es la autoridad y la pantalla refleja sus reglas</b> —los topes, una prueba de cada forma
+ * por parámetro, las lecturas de la repetibilidad entre 2 y 30— para que lo inválido no se pueda ni
+ * escribir, y dice qué falta antes de guardar. Dos efectos de cambiar la <b>unidad</b> de un parámetro ya
+ * guardado se avisan, porque el servidor los aplica en silencio: rehace sus pruebas y quita sus patrones.
+ *
+ * <p>Guardar no sale de la página: los patrones admitidos de un parámetro nuevo solo se pueden elegir cuando
+ * el servidor le ha dado identificador, y la respuesta vuelve a llenar el formulario con ellos.
+ */
+@Component({
+  selector: 'app-calibracion-del-tipo',
+  imports: [ReactiveFormsModule, RouterLink, PatronesDelParametro],
+  templateUrl: './calibracion-del-tipo.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CalibracionDelTipo {
+  readonly id = input.required<string>();
+
+  private readonly fb = inject(NonNullableFormBuilder);
+  private readonly router = inject(Router);
+  private readonly api = inject(PlantillaDeCalibracionApi);
+  private readonly catalogo = inject(CatalogoApi);
+
+  protected readonly tipo = this.catalogo.detalleTipo(this.id);
+  protected readonly plantilla = this.api.plantilla(this.id);
+  protected readonly patronesAdmitidos = this.api.patronesDeParametros(this.id);
+  protected readonly patrones = this.catalogo.listarPatrones();
+  protected readonly unidades = this.api.unidades();
+  protected readonly guardado = this.api.declarar();
+
+  protected readonly formulario: GrupoDePlantilla = this.fb.group({
+    metodo: this.fb.control(''),
+    parametros: this.fb.array<GrupoDeParametro>([]),
+  });
+
+  /** Lo escrito, como datos: de aquí salen lo que falta, los resúmenes y lo que se envía. */
+  protected readonly escrito = toSignal(
+    this.formulario.valueChanges.pipe(
+      map(() => this.formulario.getRawValue() as PlantillaEnEdicion),
+    ),
+    { initialValue: this.formulario.getRawValue() as PlantillaEnEdicion },
+  );
+
+  protected readonly problemas = computed(() => problemasDe(this.escrito()));
+
+  /** El mensaje del servidor, con su causa cuando la trae, o la confirmación de que se guardó. */
+  protected readonly fallo = signal('');
+  protected readonly detalles = signal<readonly string[]>([]);
+  protected readonly confirmacion = signal('');
+
+  /** Los parámetros desplegados. Al llegar, solo el primero. */
+  protected readonly desplegados = signal<ReadonlySet<GrupoDeParametro>>(new Set());
+
+  /** Lo último que el servidor dijo de la plantilla: contra esto se compara la unidad de cada parámetro. */
+  private readonly vigente = signal<PlantillaDeCalibracion | undefined>(undefined);
+
+  /** La unidad elegida en «Añadir parámetro». */
+  protected readonly unidadNueva = signal('');
+
+  /** Lo guardado ya está en el formulario. Se llena una vez; guardar vuelve a llenarlo con la respuesta. */
+  private llenado = false;
+
+  protected readonly NOMINAL_OBLIGATORIO = NOMINAL_OBLIGATORIO;
+  protected readonly FORMAS = FORMAS;
+  protected readonly NOMBRE_DE_FORMA = NOMBRE_DE_FORMA;
+  protected readonly MAXIMO_DE_PARAMETROS = MAXIMO_DE_PARAMETROS;
+  protected readonly MAXIMO_DE_PUNTOS = MAXIMO_DE_PUNTOS;
+  protected readonly REPETICIONES_MINIMAS = REPETICIONES_MINIMAS;
+  protected readonly REPETICIONES_MAXIMAS = REPETICIONES_MAXIMAS;
+  protected readonly LARGO_DEL_METODO = LARGO_DEL_METODO;
+  protected readonly LARGO_DEL_NOMBRE = LARGO_DEL_NOMBRE;
+  protected readonly LARGO_DE_LA_POSICION = LARGO_DE_LA_POSICION;
+  protected readonly POSICIONES_DEL_PLATO = POSICIONES_DEL_PLATO;
+  protected readonly escritoPeroInvalido = escritoPeroInvalido;
+
+  constructor() {
+    effect(() => {
+      const guardada = this.plantilla.data();
+
+      if (guardada && !this.llenado) {
+        this.llenado = true;
+        this.rellenar(guardada);
+      }
+    });
+  }
+
+  protected readonly cargando = computed(
+    () => this.tipo.isPending() || this.plantilla.isPending() || this.unidades.isPending(),
+  );
+
+  protected readonly mensajeDeError = computed(() => {
+    const error = this.tipo.error() ?? this.plantilla.error() ?? this.unidades.error();
+
+    return error ? traducirError(error) : '';
+  });
+
+  protected readonly parametros = computed(() => this.formulario.controls.parametros.controls);
+
+  /** Cuántos parámetros hay: lo que lee el tope. Depende de lo escrito para recalcularse al añadir. */
+  protected readonly cuantos = computed(() => this.escrito().parametros.length);
+
+  protected readonly puedeGuardar = computed(
+    () => !this.guardado.isPending() && !this.problemas().length && !this.cargando(),
+  );
+
+  /** Las unidades por magnitud, para el desplegable: «°C · Temperatura». */
+  protected readonly unidadesOfrecidas = computed(() => this.unidades.data() ?? []);
+
+  /** Los patrones admitidos de cada parámetro guardado, por su identificador. */
+  protected readonly admitidosPorParametro = computed(
+    () =>
+      new Map(
+        (this.patronesAdmitidos.data() ?? []).map(
+          (a) => [a.idParametro!, a.patrones ?? []] as const,
+        ),
+      ),
+  );
+
+  protected admitidosDe(parametro: GrupoDeParametro): readonly string[] {
+    const id = parametro.controls.id.value;
+
+    return (id && this.admitidosPorParametro().get(id)) || [];
+  }
+
+  /** La unidad que el servidor tiene guardada para un parámetro, o nulo si es nuevo. */
+  private unidadGuardada(parametro: GrupoDeParametro): string | null {
+    const id = parametro.controls.id.value;
+
+    return this.vigente()?.parametros?.find((guardado) => guardado.id === id)?.idUnidad ?? null;
+  }
+
+  protected unidadCambiada(parametro: GrupoDeParametro): boolean {
+    const guardada = this.unidadGuardada(parametro);
+
+    return !!guardada && guardada !== parametro.controls.idUnidad.value;
+  }
+
+  protected simboloDe(idUnidad: string): string {
+    return this.unidadesOfrecidas().find((u) => u.id === idUnidad)?.simbolo ?? '';
+  }
+
+  protected etiquetaDeUnidad(unidad: { simbolo?: string; magnitud: string }): string {
+    return `${unidad.simbolo} · ${unidad.magnitud}`;
+  }
+
+  /** Si lo escrito para este punto pide un número y no lo es, el campo se marca. */
+  protected marcado(texto: string, conSigno = false): boolean {
+    return escritoPeroInvalido(texto, conSigno);
+  }
+
+  /** Qué lleva cada prueba, para un parámetro plegado. Lee lo escrito: se recalcula al teclear. */
+  protected resumenDe(indice: number): string[] {
+    const parametro = this.escrito().parametros[indice];
+
+    if (!parametro) {
+      return [];
+    }
+    const simbolo = this.simboloDe(parametro.idUnidad);
+
+    return parametro.pruebas.map((prueba) => resumenDePrueba(prueba, simbolo));
+  }
+
+  // --- Desplegar -----------------------------------------------------------------------------
+
+  protected abierto(parametro: GrupoDeParametro): boolean {
+    return this.desplegados().has(parametro);
+  }
+
+  protected alternarParametro(parametro: GrupoDeParametro): void {
+    this.desplegados.update((actual) => {
+      const nuevo = new Set(actual);
+
+      if (!nuevo.delete(parametro)) {
+        nuevo.add(parametro);
+      }
+
+      return nuevo;
+    });
+  }
+
+  // --- Parámetros ----------------------------------------------------------------------------
+
+  protected anadirParametro(): void {
+    const unidad = this.unidadesOfrecidas().find((u) => u.id === this.unidadNueva());
+
+    if (!unidad || this.parametros().length >= MAXIMO_DE_PARAMETROS) {
+      return;
+    }
+
+    const nuevo = grupoDeParametro(this.fb, {
+      nombre: unidad.magnitud.slice(0, LARGO_DEL_NOMBRE),
+      idUnidad: unidad.id!,
+    });
+
+    this.formulario.controls.parametros.push(nuevo);
+    this.desplegados.update((actual) => new Set(actual).add(nuevo));
+    this.unidadNueva.set('');
+  }
+
+  protected quitarParametro(indice: number): void {
+    this.formulario.controls.parametros.removeAt(indice);
+  }
+
+  // --- Pruebas -------------------------------------------------------------------------------
+
+  protected formasQueFaltan(parametro: GrupoDeParametro): Forma[] {
+    const tiene = new Set(parametro.controls.pruebas.controls.map((p) => p.controls.forma.value));
+
+    return FORMAS.filter((forma) => !tiene.has(forma));
+  }
+
+  protected anadirPrueba(parametro: GrupoDeParametro, forma: Forma): void {
+    const prueba =
+      forma === 'POSICIONES'
+        ? grupoDePrueba(this.fb, forma, { puntos: [{}, {}] })
+        : grupoDePrueba(this.fb, forma);
+    const pruebas = parametro.controls.pruebas;
+    // En el orden en que se imprimen, sea cual sea el orden en que se añadieron.
+    const despues = pruebas.controls.filter(
+      (otra) => FORMAS.indexOf(otra.controls.forma.value) < FORMAS.indexOf(forma),
+    ).length;
+
+    pruebas.insert(despues, prueba);
+  }
+
+  protected quitarPrueba(parametro: GrupoDeParametro, indice: number): void {
+    parametro.controls.pruebas.removeAt(indice);
+  }
+
+  // --- Puntos --------------------------------------------------------------------------------
+
+  protected anadirPunto(prueba: GrupoDePrueba): void {
+    if (prueba.controls.puntos.length >= MAXIMO_DE_PUNTOS) {
+      return;
+    }
+    prueba.controls.puntos.push(grupoDePunto(this.fb));
+  }
+
+  protected quitarPunto(prueba: GrupoDePrueba, indice: number): void {
+    prueba.controls.puntos.removeAt(indice);
+  }
+
+  /** «X1», «R1»: como el informe nombra los puntos de cada prueba. */
+  protected nombreDelPunto(forma: Forma, indice: number): string {
+    return `${forma === 'REPETIBILIDAD' ? 'R' : 'X'}${indice + 1}`;
+  }
+
+  // --- Guardar -------------------------------------------------------------------------------
+
+  protected async guardar(): Promise<void> {
+    if (!this.puedeGuardar()) {
+      return;
+    }
+
+    this.fallo.set('');
+    this.detalles.set([]);
+    this.confirmacion.set('');
+    try {
+      const respuesta = await this.guardado.mutateAsync({
+        id: this.id(),
+        plantilla: aPeticion(this.formulario.getRawValue() as PlantillaEnEdicion),
+      });
+
+      this.rellenar(respuesta);
+      this.confirmacion.set('Plantilla guardada.');
+    } catch (error) {
+      this.fallo.set(traducirError(error));
+      this.detalles.set(detallesDe(error));
+    }
+  }
+
+  protected cancelar(): void {
+    void this.router.navigate(['/catalogo']);
+  }
+
+  /** El formulario desde lo guardado; el primer parámetro desplegado, los demás plegados. */
+  private rellenar(guardada: PlantillaDeCalibracion | undefined): void {
+    this.vigente.set(guardada);
+    llenar(this.fb, this.formulario, guardada);
+    const primero = this.formulario.controls.parametros.controls[0];
+
+    this.desplegados.set(new Set(primero ? [primero] : []));
+  }
+}

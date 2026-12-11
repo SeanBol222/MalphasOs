@@ -71,6 +71,16 @@ export const routes: Routes = [
         canActivate: [requiereAutoridad('equipment.write')],
       },
       {
+        // La plantilla de calibracion del tipo (V70, 2026-12-10): parametros, pruebas, puntos con su EMP y
+        // los patrones de cada parametro. Pagina propia, como los patrones de la verificacion.
+        path: 'catalogo/tipos/:id/calibracion',
+        loadComponent: () =>
+          import('./features/equipment/catalogo/calibracion-del-tipo').then(
+            (m) => m.CalibracionDelTipo,
+          ),
+        canActivate: [requiereAutoridad('equipment.write')],
+      },
+      {
         // La ficha tecnica de un modelo, con pagina propia como la edicion de un tipo: siete datos que
         // se leen de la placa del equipo. Entro el 2026-10-05 para la hoja de vida impresa.
         path: 'catalogo/modelos/:id/ficha',
