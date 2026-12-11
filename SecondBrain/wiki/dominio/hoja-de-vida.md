@@ -4,7 +4,7 @@ description: Que es la hoja de vida de un equipo en MalphasOS -un compilado de s
 tags: [dominio, equipos, reportes, hoja-de-vida, "describe:malphasos"]
 source: malphasos/src/main/java/com/malphasos/malphasos/equipment/application/services/lifeSheet/LifeSheetService.java
 estado: estable
-updated: 2026-12-05
+updated: 2026-12-11
 ---
 
 # La hoja de vida de un equipo
@@ -15,6 +15,11 @@ updated: 2026-12-05
 > encima del mantenimiento de la semana pasada. Cuenta para el último servicio; el estado, solo si se anotó
 > el resultado. La línea de un reporte dice ahora su número delante del ingeniero —«N.º 5C9C83 · Ana
 > Pérez»— y la externa, «Externo · empresa · certificado». Ver [[decisiones-tecnicas-malphasos]].
+
+> **Al día el 2026-12-11 (`V72`)**: el bloque del cliente de la hoja lleva **como mucho dos correos**, los dos
+> primeros vigentes por su posición de registro (`Client.documentEmails()`); antes llevaba todos los vigentes. El
+> cliente conserva todos. Los toman de ahí también el informe que se compone y lo que se congela al cerrarlo. Ver
+> [[decisiones-tecnicas-malphasos]] y [[esquema-bd-malphasos]].
 
 **Construida el 2026-10-04, en cuatro tandas, y cierra RF-22, RF-24, RF-26 y RF-27.** Antes de empezar
 se construyó lo que no era: un historial de reportes presentado como hoja de vida. La aclaración del

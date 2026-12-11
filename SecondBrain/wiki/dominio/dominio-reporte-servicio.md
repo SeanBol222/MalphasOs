@@ -704,4 +704,42 @@ del patrón en K puntos libres», y `FUERA_DE_SERVICIO` lo exime. `PATCH …/par
 (Esta sección decía «Pendiente: el error es `lectura − valor nominal`, falso en una calibración por comparación»,
 cierto hasta el 2026-12-11.)
 
-**Pendiente**: la captura en pantalla y el PDF. Ver [[hoja-de-ruta-producto]].
+**Lo que se imprime y cómo viaja (desde el 2026-12-11, sin migración).** `CalibrationResponse.Printed` lleva
+**texto** y no números, uno por campo: la `U` a dos cifras significativas **hacia arriba** y completada con ceros;
+la media y el error a **la posición de la última cifra significativa de la `U`** —también a la izquierda de la
+coma: con `U` = 130 la media 1234,5 se imprime 1230— y con la mitad **alejándose del cero**, como Excel; la
+desviación a dos cifras significativas con sus ceros, y si es cero, con los decimales de la `U`. Cada cadena es un
+`toPlainString()`: punto decimal, sin exponente, un «-» ASCII en los negativos y nada en los positivos; la pantalla
+y el futuro PDF cambian el punto por coma y componen «+», «−» y «±». **Quien pinta no calcula ni redondea.** Las
+cuentas intermedias no cambian (20 cifras, `HALF_EVEN`) y la conformidad se decide antes con lo sin redondear. El
+porqué y las decisiones del usuario, en [[decisiones-tecnicas-malphasos]]. (La sección decía «la media y el error,
+con los decimales de la `U`», con `HALF_EVEN` y como número: cierto hasta el 2026-12-11.)
+
+**`PATCH …/parameters/{idParametro}`, desde el 2026-12-11**: la resolución es **obligatoria siempre**, y los
+`puntos` son opcionales —ausentes o vacíos, se borran todas las lecturas del parámetro, también las del patrón, y
+quedan la resolución y los patrones—; un punto o una lectura nulos dentro de la lista son un 400, no un 500.
+
+**Pendiente**: la captura en pantalla —su rama, `feat/calibration-capture-screen`, no está mergeada— y el PDF. Ver
+[[hoja-de-ruta-producto]].
+
+## Los correos del cliente en el informe: como mucho dos (2026-12-11, `V72`)
+
+Decidido por el usuario el 2026-12-11: **en los reportes de servicio, los informes y las hojas de vida salen
+como mucho dos correos del cliente**, los dos primeros registrados que sigan vigentes, sin que nadie los elija. Un
+cliente puede tener más; el tope es de lo que se imprime. El orden lo da `correo_cliente.i_orden` (ver
+[[esquema-bd-malphasos]]) y el número vive en un solo sitio, `DocumentEmails.MAXIMO`, en `client`.
+
+- **Al componer.** `ReportSheetComposer` toma `Cliente.correosVisibles()`; el informe que se compone al pedirlo y
+  lo que se congela al cerrarlo traen `Client.documentEmails()` a través de `LifeSheetService`.
+- **Un informe ya cerrado también se recorta al mostrarse**, decidido por el usuario («También se recortan»).
+  `ReportDocument.Cliente.correosVisibles()` devuelve los dos primeros de lo que se congeló, y de ahí lo toman la
+  hoja del informe y `ReportDocumentResponse`. **`t_documento` no se reescribe**: el constructor del bloque no
+  recorta porque corre también al leer, y el adaptador reescribe el documento en cada guardado —la firma de quien
+  recibe llega después de cerrar—; recortar ahí habría borrado en silencio los correos congelados. Se recorta al
+  exponer, no al leer.
+- **El PDF guardado se regenera solo**, porque su clave es el hash del HTML.
+- **Lo que esto rompe, a sabiendas**: la idea de que un informe cerrado imprime exactamente lo que se congeló
+  (`V37`, y `V51` en «El reporte cerrado vive en su documento») deja de ser cierta de **lo que se muestra** de
+  este campo. Sigue siendo cierta de lo que se guarda, así que
+  retirar el recorte devuelve cada documento tal como se congeló. En desarrollo, **1496** de los **7527** informes
+  con documento congelaron más de dos correos (máximo 10), medido el 2026-12-11.

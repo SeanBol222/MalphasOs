@@ -4,12 +4,16 @@ description: client_hexagon — Client, Headquarter, ServiceArea, Manager. Patr�
 tags: [dominio, backend, gestion-clientes, "reusable:media", "describe:ambos"]
 source: Backend/sigma-bb/src/main/java/.../client_hexagon/
 estado: incompleto
-updated: 2026-11-01
+updated: 2026-12-11
 ---
 
 # Dominio Cliente (`client_hexagon`)
 
 > **MalphasOS, desde el 2026-11-01 (`V53`)**: el cliente no tiene encargados ni representante legal.
+>
+> **Y desde el 2026-12-11 (`V72`) cada correo del cliente lleva su posición**: el agregado la pone al añadirlo (la
+> mayor más uno, contando los retirados) y no se reutiliza. Los dos primeros vigentes son los únicos que salen en
+> sus informes, reportes y hojas de vida; el cliente puede tener más. Ver [[decisiones-tecnicas-malphasos]].
 > Tiene **supervisores** —`supervisor_cliente`, con su cargo—, que son su única gente con cuenta: ven lo
 > de ese cliente y aprueban sus órdenes en todas sus sedes. Lo que sigue describe el original y cómo se
 > migró. Ver [[esquema-bd-malphasos]] y [[decisiones-tecnicas-malphasos]].
