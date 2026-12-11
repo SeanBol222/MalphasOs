@@ -94,8 +94,19 @@ class CalibrationFormatTest {
             "KTJ TA218B | KTJ TA218B",
             "SpO2 | SpO2",
             "ECG de doce derivaciones | ECG de doce derivaciones",
-            "masa | masa"})
-    @DisplayName("un nombre dentro de una frase va con minúscula inicial, salvo si empieza por una sigla o una marca")
+            "ECG | ECG",
+            "pH-metro | pH-metro",
+            "Termómetro | termómetro",
+            // Los nombres de los patrones en la base de desarrollo están todos en mayúsculas.
+            "JUEGO DE PESAS | JUEGO DE PESAS",
+            // Una fórmula: con una cifra, aunque no lleve otra mayúscula.
+            "O2 | O2",
+            "CO2 | CO2",
+            "masa | masa",
+            // Sin una palabra al principio: como se escribió, sin lanzar.
+            "'' | ''",
+            "' x' | ' x'"})
+    @DisplayName("un nombre dentro de una frase va con minúscula inicial, salvo si empieza por una sigla, una marca o una fórmula")
     void enFrase(String nombre, String enFrase) {
         assertThat(CalibrationFormat.enFrase(nombre)).isEqualTo(enFrase);
     }

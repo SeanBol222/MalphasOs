@@ -81,7 +81,8 @@ public final class CalibrationFormat {
     /**
      * Un nombre dentro de una frase, con minúscula inicial como en la maqueta: «Patrón: termohigrómetro digital KTJ
      * TA218B», «todos de humedad relativa». Si su primera palabra lleva otra mayúscula —una sigla o una marca: «KTJ»,
-     * «SpO2»— se queda como se escribió.
+     * «pH-metro», «JUEGO DE PESAS»— o una cifra —una fórmula: «O2», «CO2», «SpO2»— se queda como se escribió, y
+     * también si no empieza por una palabra.
      */
     public static String enFrase(String nombre) {
         if (nombre == null || nombre.isEmpty()) {
@@ -89,7 +90,9 @@ public final class CalibrationFormat {
         }
         int fin = nombre.indexOf(' ');
         String primera = fin < 0 ? nombre : nombre.substring(0, fin);
-        if (primera.substring(1).chars().anyMatch(Character::isUpperCase)) {
+        if (primera.isEmpty()
+                || primera.substring(1).chars().anyMatch(Character::isUpperCase)
+                || primera.chars().anyMatch(Character::isDigit)) {
             return nombre;
         }
 
