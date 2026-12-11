@@ -768,5 +768,58 @@ class CalibrationEvaluatorTest {
             assertThat(evaluacion.parametros().getFirst().obsoleto()).isTrue();
             assertThat(de(evaluacion, centro).resultado()).isNull();
         }
+
+        @Test
+        @DisplayName("una lectura del patron que sobra no desplaza la referencia: el nominal y la carga siguen siendo p")
+        void laLecturaQueSobraNoEsLaReferencia() {
+            CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null,
+                    todos(en(nominal, "36.9", "37.1"), en(centro, "99.9", "100.1")));
+
+            assertThat(de(evaluacion, nominal).lecturaPatron()).isEqualByComparingTo("36.9");
+            assertThat(de(evaluacion, nominal).referencia()).isEqualByComparingTo("37");
+            assertThat(de(evaluacion, centro).lecturaPatron()).isEqualByComparingTo("99.9");
+            assertThat(de(evaluacion, centro).referencia()).isEqualByComparingTo("100");
+        }
+
+        @Test
+        @DisplayName("con todas sus lecturas y sin la del patron un punto libre no esta completo, aunque no haya calculo"
+                + " que lo delate")
+        void sinReferenciaNoEstaCompleto() {
+            // Sin patron elegido el calculador no se llama: lo unico que puede decir que el punto esta incompleto es
+            // la falta de referencia, no un fallo al calcular sin ella.
+            CalibrationEvaluation evaluacion = CalibrationEvaluator.evaluate(plantilla(3), registro(CONDICIONES,
+                    new ParameterRecord(idParametro, UnaPlantilla.UNIDAD, d("0.1"), List.of(),
+                            List.of(todos(en(libre, null, "19.6"))))), Map.of(), HOY);
+
+            PointEvaluation punto = de(evaluacion, libre);
+            assertThat(punto.lecturas()).hasSize(1);
+            assertThat(punto.referencia()).isNull();
+            assertThat(punto.completo()).isFalse();
+            assertThat(evaluacion.puntosCompletos()).isEqualTo(5);
+            assertThat(evaluacion.faltantes()).containsExactly(
+                    "«Temperatura»: falta la lectura del patrón en 1 punto libre",
+                    "«Temperatura»: falta elegir un patrón");
+        }
+
+        @Test
+        @DisplayName("un punto libre leido contra un patron negativo calcula E = x̄ − p con el signo de cada uno")
+        void patronNegativo() {
+            // Una nevera: el patron marca -18,4 y el equipo -18,1; E = +0,3, dentro del EMP de 1.
+            PointEvaluation punto = de(evaluarCon(3, "0.3", null, todos(en(libre, "-18.4", "-18.1"))), libre);
+
+            assertThat(punto.referencia()).isEqualByComparingTo("-18.4");
+            assertThat(punto.resultado().error()).isEqualByComparingTo("0.3");
+            assertThat(punto.resultado().conforme()).isTrue();
+        }
+
+        @Test
+        @DisplayName("una lectura del patron en cero es una referencia, no su ausencia")
+        void patronEnCero() {
+            CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null, todos(en(libre, "0", "0.4")));
+
+            assertThat(de(evaluacion, libre).completo()).isTrue();
+            assertThat(de(evaluacion, libre).resultado().error()).isEqualByComparingTo("0.4");
+            assertThat(evaluacion.faltantes()).isEmpty();
+        }
     }
 }
