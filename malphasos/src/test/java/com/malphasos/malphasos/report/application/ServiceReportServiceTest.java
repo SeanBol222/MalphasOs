@@ -32,6 +32,7 @@ import com.malphasos.malphasos.equipment.domain.magnitude.MeasurementUnit;
 import com.malphasos.malphasos.equipment.domain.model.Model;
 import com.malphasos.malphasos.equipment.domain.model.TechnicalSheet;
 import com.malphasos.malphasos.report.UnDocumento;
+import com.malphasos.malphasos.report.application.ports.input.ServiceReportServicePort;
 import com.malphasos.malphasos.report.application.model.ReportDocumentView;
 import com.malphasos.malphasos.report.application.model.WorkOrderSummarySheet;
 import com.malphasos.malphasos.report.application.ports.output.WorkOrderSchedulePdfPort;
@@ -108,6 +109,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.Spy;
+import com.malphasos.malphasos.report.application.model.CalibrationSheet;
+import com.malphasos.malphasos.report.application.model.PrintableReport;
+import com.malphasos.malphasos.report.application.sheet.UnaCalibracion;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -1759,6 +1763,109 @@ class ServiceReportServiceTest {
         }
 
         @Test
+        @DisplayName("un cerrado de calibración se imprime con el informe de calibración, con lo que congeló su cierre (2026-12-11)")
+        void calibracionCerrada() {
+            ServiceReport reporte = UnaCalibracion.termohigrometro().ejemplo().vista().reporte();
+            estubarReporte(reporte);
+            when(reportPdfPort.render(any())).thenReturn(new byte[] {1});
+
+            ReportPdf pdf = service.pdf(reporte.getId(), ReadScope.unrestricted());
+
+            // Un PDF por reporte: el de calibración reemplaza al técnico, con su nombre.
+            assertThat(pdf.nombre()).isEqualTo("informe-calibracion-8C42F1.pdf");
+            ArgumentCaptor<PrintableReport> hoja = ArgumentCaptor.forClass(PrintableReport.class);
+            verify(reportPdfPort).render(hoja.capture());
+            assertThat(hoja.getValue()).isInstanceOfSatisfying(CalibrationSheet.class, calibracion -> {
+                assertThat(calibracion.borrador()).isFalse();
+                assertThat(calibracion.estado().conformes()).isEqualTo("16 de 16");
+                assertThat(calibracion.parametros().get(0).pruebas().get(0).filas().get(0).incertidumbre())
+                        .isEqualTo("±0,31");
+            });
+            verify(reportDocumentComposer, never()).compose(any(), any());
+        }
+
+        @Test
+        @DisplayName("un cerrado de calibración imprime el texto que congeló su cierre, sin recalcular ni redondear (2026-12-11)")
+        void calibracionCerradaImprimeLoCongelado() {
+            // Años después, con el texto congelado del primer punto alterado: calcular daría +1,00 y ±0,31.
+            org.springframework.test.util.ReflectionTestUtils.setField(service, "reloj",
+                    Clock.fixed(java.time.Instant.parse("2030-01-01T15:00:00Z"), ZoneId.of("America/Bogota")));
+            UnaCalibracion calibracion = UnaCalibracion.termohigrometro();
+            ServiceReport reporte = calibracion.cerradoCon(
+                    UnaCalibracion.conPrimerPuntoAlterado(calibracion.ejemplo().vista().documento()));
+            estubarReporte(reporte);
+            when(reportPdfPort.render(any())).thenReturn(new byte[] {1});
+
+            service.pdf(reporte.getId(), ReadScope.unrestricted());
+
+            ArgumentCaptor<PrintableReport> hoja = ArgumentCaptor.forClass(PrintableReport.class);
+            verify(reportPdfPort).render(hoja.capture());
+            assertThat(hoja.getValue()).isInstanceOfSatisfying(CalibrationSheet.class, cerrada -> {
+                var filas = cerrada.parametros().get(0).pruebas().get(0).filas();
+                assertThat(filas.get(0).error()).isEqualTo("+1,234");
+                assertThat(filas.get(0).incertidumbre()).isEqualTo("±0,5");
+                assertThat(filas.get(0).marcado()).isTrue();
+                assertThat(filas.get(1).incertidumbre()).isEqualTo("±0,31");
+                assertThat(cerrada.estado().marcados()).isEqualTo("8 con *");
+            });
+            verify(reportDocumentComposer, never()).compose(any(), any());
+        }
+
+        @Test
+        @DisplayName("un cerrado de calibración de la versión 3 se calcula con la plantilla que congeló, sin componer en vivo (2026-12-11)")
+        void calibracionCerradaVersion3() {
+            org.springframework.test.util.ReflectionTestUtils.setField(service, "reloj",
+                    Clock.fixed(java.time.Instant.parse("2030-01-01T15:00:00Z"), ZoneId.of("America/Bogota")));
+            UnaCalibracion calibracion = UnaCalibracion.termohigrometro();
+            // La plantilla congelada y ningún resultado: lo que escribía el cierre antes de la versión 4.
+            ServiceReport reporte = calibracion.cerradoCon(calibracion.documento());
+            estubarReporte(reporte);
+            when(reportPdfPort.render(any())).thenReturn(new byte[] {1});
+
+            ReportPdf pdf = service.pdf(reporte.getId(), ReadScope.unrestricted());
+
+            assertThat(pdf.nombre()).isEqualTo("informe-calibracion-8C42F1.pdf");
+            ArgumentCaptor<PrintableReport> hoja = ArgumentCaptor.forClass(PrintableReport.class);
+            verify(reportPdfPort).render(hoja.capture());
+            assertThat(hoja.getValue()).isInstanceOfSatisfying(CalibrationSheet.class, cerrada -> {
+                assertThat(cerrada.parametros().get(0).pruebas().get(0).filas())
+                        .extracting(CalibrationSheet.Fila::incertidumbre).containsOnly("±0,31");
+                assertThat(cerrada.estado().conformes()).isEqualTo("16 de 16");
+            });
+            verify(reportDocumentComposer, never()).compose(any(), any());
+        }
+
+        @Test
+        @DisplayName("un borrador de calibración se imprime con la plantilla de hoy, calculado contra el día del reloj")
+        void calibracionBorrador() {
+            // El reloj en el día del servicio, para calcular contra un día fijo. Un certificado vencido daría la
+            // misma U —su U es la copiada—: solo añadiría lo que falta para cerrar.
+            org.springframework.test.util.ReflectionTestUtils.setField(service, "reloj",
+                    Clock.fixed(java.time.Instant.parse("2026-08-25T15:00:00Z"), ZoneId.of("America/Bogota")));
+            UnaCalibracion calibracion = UnaCalibracion.termohigrometro().borrador();
+            ServiceReport reporte = ServiceReport.rehydrate(UUID.randomUUID(), ORDEN, EQUIPO, ReportState.BORRADOR,
+                    null, null, null, null, null, null, List.of(), null, null, List.of(), null, null, null, List.of(),
+                    List.of(), true, null, false, null, null, calibracion.registro());
+            estubarReporte(reporte);
+            EquipmentType tipo = unTipo(null, null, List.of());
+            estubarCadenaDelCatalogo(tipo);
+            when(reportDocumentComposer.compose(reporte, tipo))
+                    .thenReturn(new ReportDocumentComposer.Composed(calibracion.documento(), null, null));
+            when(reportPdfPort.render(any())).thenReturn(new byte[] {1});
+
+            ReportPdf pdf = service.pdf(reporte.getId(), ReadScope.unrestricted());
+
+            assertThat(pdf.nombre()).isEqualTo("informe-calibracion-" + reporte.numero() + ".pdf");
+            ArgumentCaptor<PrintableReport> hoja = ArgumentCaptor.forClass(PrintableReport.class);
+            verify(reportPdfPort).render(hoja.capture());
+            assertThat(hoja.getValue()).isInstanceOfSatisfying(CalibrationSheet.class, borrador -> {
+                assertThat(borrador.borrador()).isTrue();
+                assertThat(borrador.parametros().get(0).pruebas().get(0).filas().get(0).incertidumbre())
+                        .isEqualTo("±0,31");
+            });
+        }
+
+        @Test
         @DisplayName("con alcance acotado, el reporte de otro cliente no existe y no se convierte")
         void otroCliente() {
             ServiceReport reporte = unReporte();
@@ -1767,6 +1874,85 @@ class ServiceReportServiceTest {
             when(workOrderServicePort.findById(ORDEN, ReadScope.unrestricted())).thenReturn(orden);
 
             assertThatThrownBy(() -> service.pdf(reporte.getId(), ReadScope.ofClients(List.of(UUID.randomUUID()))))
+                    .isInstanceOf(ServiceReportNotFoundException.class);
+            verify(reportPdfPort, never()).render(any());
+        }
+
+        /** Un gestor de transacciones sin base: abre, marca la transacción activa y la cierra como el de verdad. */
+        private static final class GestorSinBase
+                extends org.springframework.transaction.support.AbstractPlatformTransactionManager {
+
+            @Override
+            protected Object doGetTransaction() {
+                return new Object();
+            }
+
+            @Override
+            protected void doBegin(Object transaccion, org.springframework.transaction.TransactionDefinition definicion) {
+            }
+
+            @Override
+            protected void doCommit(org.springframework.transaction.support.DefaultTransactionStatus estado) {
+            }
+
+            @Override
+            protected void doRollback(org.springframework.transaction.support.DefaultTransactionStatus estado) {
+            }
+        }
+
+        /**
+         * El servicio como lo sirve Spring: detrás del mismo interceptor que aplica cada {@code @Transactional}, y con
+         * su transacción de lectura sobre el mismo gestor. Así un {@code @Transactional} en {@code pdf} abriría una
+         * transacción alrededor de la conversión, como en la aplicación.
+         */
+        private ServiceReportServicePort comoLoSirveSpring() {
+            GestorSinBase gestor = new GestorSinBase();
+            org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "usarTransacciones", gestor);
+            org.springframework.aop.framework.ProxyFactory fabrica = new org.springframework.aop.framework.ProxyFactory(service);
+            fabrica.addAdvice(new org.springframework.transaction.interceptor.TransactionInterceptor(
+                    (org.springframework.transaction.TransactionManager) gestor,
+                    new org.springframework.transaction.annotation.AnnotationTransactionAttributeSource()));
+
+            return (ServiceReportServicePort) fabrica.getProxy();
+        }
+
+        @Test
+        @DisplayName("se lee en una transacción de solo lectura y se convierte fuera de ella: esperar al conversor no ocupa una conexión (2026-12-11)")
+        void fueraDeLaTransaccion() {
+            ServiceReport reporte = ServiceReport.rehydrate(UUID.randomUUID(), ORDEN, EQUIPO, ReportState.FINALIZADO,
+                    null, null, "Limpieza", null, null, null, List.of(), null, null, List.of(), null,
+                    ServiceResult.OPERATIVO, java.time.LocalDateTime.of(2026, 10, 1, 9, 0), List.of(), List.of(), true,
+                    UnDocumento.CUALQUIERA, false);
+            List<Boolean> lecturas = new java.util.ArrayList<>();
+            when(serviceReportPersistencePort.findById(reporte.getId())).thenAnswer(invocacion -> {
+                lecturas.add(org.springframework.transaction.support.TransactionSynchronizationManager
+                        .isActualTransactionActive());
+                lecturas.add(org.springframework.transaction.support.TransactionSynchronizationManager
+                        .isCurrentTransactionReadOnly());
+                return Optional.of(reporte);
+            });
+            List<Boolean> conversiones = new java.util.ArrayList<>();
+            when(reportPdfPort.render(any())).thenAnswer(invocacion -> {
+                conversiones.add(org.springframework.transaction.support.TransactionSynchronizationManager
+                        .isActualTransactionActive());
+                return new byte[] {1};
+            });
+
+            ReportPdf pdf = comoLoSirveSpring().pdf(reporte.getId(), ReadScope.unrestricted());
+
+            assertThat(pdf.nombre()).isEqualTo("informe-" + reporte.numero() + ".pdf");
+            assertThat(lecturas).containsExactly(true, true);
+            assertThat(conversiones).containsExactly(false);
+        }
+
+        @Test
+        @DisplayName("fuera de la transacción, el reporte de otro cliente sigue sin existir y no se convierte (2026-12-11)")
+        void otroClienteFueraDeLaTransaccion() {
+            ServiceReport reporte = unReporte();
+            estubarReporte(reporte);
+
+            assertThatThrownBy(() -> comoLoSirveSpring()
+                    .pdf(reporte.getId(), ReadScope.ofClients(List.of(UUID.randomUUID()))))
                     .isInstanceOf(ServiceReportNotFoundException.class);
             verify(reportPdfPort, never()).render(any());
         }
@@ -1810,6 +1996,24 @@ class ServiceReportServiceTest {
             assertThat(archivo.informes().get(1).contenido()).isEqualTo(CRONOGRAMA);
             // Un retirado borrador no impide descargar ni entra: no es de la orden.
             verify(reportPdfPort, org.mockito.Mockito.times(2)).render(any());
+        }
+
+        @Test
+        @DisplayName("en el ZIP, un reporte de calibración lleva su informe de calibración y el resto el técnico (2026-12-11)")
+        void conUnaCalibracion() {
+            ServiceReport calibracion = UnaCalibracion.termohigrometro().ejemplo().vista().reporte();
+            ServiceReport tecnico = cerrado(UUID.fromString("aaaaaa00-0000-0000-0000-000000000000"), UUID.randomUUID());
+            when(serviceReportPersistencePort.findByWorkOrder(ORDEN)).thenReturn(List.of(tecnico, calibracion));
+            when(reportPdfPort.render(any())).thenReturn(new byte[] {1});
+            estubarResumen(sinPeriodicidad());
+
+            ReportArchive archivo = service.pdfsOfWorkOrder(ORDEN, ReadScope.unrestricted());
+
+            assertThat(archivo.informes()).extracting(ReportPdf::nombre).endsWith(
+                    "informe-calibracion-8C42F1.pdf", "informe-AAAAAA.pdf");
+            ArgumentCaptor<PrintableReport> hojas = ArgumentCaptor.forClass(PrintableReport.class);
+            verify(reportPdfPort, org.mockito.Mockito.times(2)).render(hojas.capture());
+            assertThat(hojas.getAllValues()).hasExactlyElementsOfTypes(CalibrationSheet.class, ReportSheet.class);
         }
 
         @Test

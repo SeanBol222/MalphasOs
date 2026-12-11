@@ -4,7 +4,10 @@ import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Locale;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.function.DoubleFunction;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
@@ -23,21 +26,51 @@ import org.springframework.web.client.RestClientException;
  *
  * <p>La hoja carta la pone cada plantilla con {@code @page}; aquí solo se pide que la respete y que
  * imprima los fondos, sin los cuales las bandas saldrían en blanco.
+ *
+ * <p><b>Cuántas conversiones a la vez lo decide este, para todas</b> (2026-12-11): {@code
+ * app.pdf.parallel-conversions}, las mismas que hilos tiene el ZIP de una orden. El ZIP ya estaba acotado por su
+ * ejecutor, pero el PDF suelto de un informe —un borrador se convierte en cada petición—, el que se guarda al cerrar
+ * y la hoja de vida se convertían en el hilo de quien los pedía, sin límite: una ráfaga de peticiones ponía a
+ * Gotenberg a convertir todas a la vez en un servidor de dos vCPU. Ahora cada conversión espera turno aquí, venga de
+ * donde venga; cada turno es una sola llamada, así que nadie espera teniendo otro y no hay bloqueo mutuo.
  */
 @Component
 public class GotenbergPdfConverter {
 
+    /** Lo más que una conversión espera su turno antes de darse por no atendida: dos de 60 s, las del plazo. */
+    static final Duration ESPERA = Duration.ofSeconds(120);
+
     private final RestClient gotenberg;
+    private final Semaphore turnos;
+    private final Duration espera;
+
+    /** Una conversión a la vez: la de las pruebas que lo construyen a mano. */
+    public GotenbergPdfConverter(String url) {
+        this(url, 1);
+    }
 
     /**
      * Con cliente propio: Spring Boot 4 sacó el {@code RestClient.Builder} autoconfigurado a un módulo que
      * este proyecto no usa. Y con plazos: sin ellos, un Gotenberg colgado deja colgada la petición del PDF.
+     *
+     * @param simultaneas cuántas conversiones a la vez, como mucho
      */
-    public GotenbergPdfConverter(@Value("${app.gotenberg.url}") String url) {
+    @Autowired
+    public GotenbergPdfConverter(@Value("${app.gotenberg.url}") String url,
+            @Value("${app.pdf.parallel-conversions:1}") int simultaneas) {
+        this(url, simultaneas, ESPERA);
+    }
+
+    GotenbergPdfConverter(String url, int simultaneas, Duration espera) {
+        if (simultaneas < 1) {
+            throw new IllegalArgumentException("Hace falta al menos una conversión a la vez");
+        }
         JdkClientHttpRequestFactory conexion = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
         conexion.setReadTimeout(Duration.ofSeconds(60));
         this.gotenberg = RestClient.builder().baseUrl(url).requestFactory(conexion).build();
+        this.turnos = new Semaphore(simultaneas, true);
+        this.espera = espera;
     }
 
     /**
@@ -111,7 +144,25 @@ public class GotenbergPdfConverter {
         };
     }
 
+    /** Una llamada a Gotenberg, con su turno: ver la clase. */
     private byte[] enviar(MultiValueMap<String, Object> partes) {
+        try {
+            if (!turnos.tryAcquire(espera.toMillis(), TimeUnit.MILLISECONDS)) {
+                throw new PdfConverterUnavailableException(
+                        new IllegalStateException("Sin turno para convertir en " + espera.toSeconds() + " s"));
+            }
+        } catch (InterruptedException interrumpido) {
+            Thread.currentThread().interrupt();
+            throw new PdfConverterUnavailableException(interrumpido);
+        }
+        try {
+            return llamar(partes);
+        } finally {
+            turnos.release();
+        }
+    }
+
+    private byte[] llamar(MultiValueMap<String, Object> partes) {
         try {
             return gotenberg.post()
                     .uri("/forms/chromium/convert/html")

@@ -1,0 +1,104 @@
+package com.malphasos.malphasos.report.application.services.serviceReport.sheet;
+
+import static com.malphasos.malphasos.report.application.model.CalibrationSheet.Grafica.ABAJO;
+import static com.malphasos.malphasos.report.application.model.CalibrationSheet.Grafica.ARRIBA;
+import static com.malphasos.malphasos.report.application.model.CalibrationSheet.Grafica.DERECHA;
+import static com.malphasos.malphasos.report.application.model.CalibrationSheet.Grafica.IZQUIERDA;
+
+import com.malphasos.malphasos.report.application.model.CalibrationSheet.Banda;
+import com.malphasos.malphasos.report.application.model.CalibrationSheet.Grafica;
+import com.malphasos.malphasos.report.application.model.CalibrationSheet.Marca;
+import com.malphasos.malphasos.report.application.model.CalibrationSheet.Punto;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.TreeSet;
+import java.util.function.DoubleUnaryOperator;
+
+/**
+ * La gráfica de una prueba del informe de calibración (maqueta aprobada el 2026-12-11): el error de cada punto como
+ * un punto, su ±U como un bigote, y detrás la banda de ±EMP <b>de ese punto</b>, porque el EMP puede cambiar de un
+ * punto a otro —una micropipeta tiene uno por volumen—. Se dibuja con los valores impresos, los mismos de la tabla:
+ * lo que se ve en la gráfica es lo que se lee al lado.
+ */
+public final class CalibrationChart {
+
+    /** El aire sobre el mayor de los EMP y de |E| + U, para que nada toque el borde. */
+    static final double AIRE = 1.15;
+
+    /** El ancho de la banda de un punto como parte de su hueco, y el máximo en unidades del lienzo. */
+    static final double BANDA = 0.62;
+
+    static final double BANDA_MAXIMA = 40;
+
+    public static final String LEYENDA = "E ± U de cada punto · banda gris: ±EMP del punto";
+
+    private CalibrationChart() {
+    }
+
+    /**
+     * Un punto de la gráfica.
+     *
+     * @param error el E impreso; nulo si el punto no tiene resultado
+     * @param incertidumbre la U impresa; nula como el error
+     */
+    public record Entrada(String etiqueta, BigDecimal error, BigDecimal incertidumbre, BigDecimal emp, boolean conforme) {
+    }
+
+    /** La gráfica, o vacía si ningún punto tiene resultado: una gráfica sin puntos no dice nada. */
+    public static Optional<Grafica> of(List<Entrada> entradas) {
+        if (entradas.stream().noneMatch(entrada -> entrada.error() != null)) {
+            return Optional.empty();
+        }
+
+        double tope = entradas.stream()
+                .mapToDouble(entrada -> Math.max(valor(entrada.emp()),
+                        entrada.error() == null ? 0 : Math.abs(valor(entrada.error())) + valor(entrada.incertidumbre())))
+                .max()
+                .orElse(0);
+        double escala = tope == 0 ? 1 : tope * AIRE;
+        double alto = ABAJO - ARRIBA;
+        DoubleUnaryOperator y = v -> ARRIBA + alto / 2 - v / escala * alto / 2;
+        double hueco = (double) (DERECHA - IZQUIERDA) / entradas.size();
+        double ancho = Math.min(hueco * BANDA, BANDA_MAXIMA);
+
+        List<Banda> bandas = new ArrayList<>();
+        List<Punto> puntos = new ArrayList<>();
+        for (int i = 0; i < entradas.size(); i++) {
+            Entrada entrada = entradas.get(i);
+            double x = IZQUIERDA + hueco * (i + 0.5);
+            if (entrada.emp() != null) {
+                double emp = valor(entrada.emp());
+                bandas.add(new Banda(x - ancho / 2, y.applyAsDouble(emp), ancho,
+                        y.applyAsDouble(-emp) - y.applyAsDouble(emp)));
+            }
+            if (entrada.error() == null) {
+                puntos.add(new Punto(x, null, null, null, entrada.etiqueta(), false));
+            } else {
+                double e = valor(entrada.error());
+                double u = valor(entrada.incertidumbre());
+                puntos.add(new Punto(x, y.applyAsDouble(e), y.applyAsDouble(e + u), y.applyAsDouble(e - u),
+                        entrada.etiqueta(), !entrada.conforme()));
+            }
+        }
+
+        // El cero y cada EMP distinto, a los dos lados: son las líneas contra las que se lee cada punto.
+        List<Marca> marcas = new ArrayList<>();
+        marcas.add(new Marca(y.applyAsDouble(0), "0"));
+        TreeSet<BigDecimal> emps = new TreeSet<>();
+        entradas.stream().map(Entrada::emp).filter(emp -> emp != null && emp.signum() > 0)
+                .forEach(emp -> emps.add(emp.stripTrailingZeros()));
+        for (BigDecimal emp : emps) {
+            String texto = CalibrationFormat.limpio(emp);
+            marcas.add(new Marca(y.applyAsDouble(emp.doubleValue()), "+" + texto));
+            marcas.add(new Marca(y.applyAsDouble(-emp.doubleValue()), "−" + texto));
+        }
+
+        return Optional.of(new Grafica(y.applyAsDouble(0), bandas, marcas, puntos, LEYENDA));
+    }
+
+    private static double valor(BigDecimal numero) {
+        return numero == null ? 0 : numero.doubleValue();
+    }
+}

@@ -1,0 +1,240 @@
+package com.malphasos.malphasos.report.application.model;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * El informe de calibración de un reporte listo para imprimirse (2026-12-11, maqueta aprobada por el usuario ese día):
+ * cada dato ya dicho como lo dice el papel. Lo compone {@code CalibrationSheetComposer} desde el documento del
+ * reporte y lo que la calibración dice —congelado en uno cerrado, en vivo en un borrador— y lo pinta la plantilla
+ * {@code informe-calibracion.html}. <b>Reemplaza al informe técnico</b> en todo reporte cuyo documento lleva la
+ * plantilla de calibración.
+ *
+ * <p>Tres partes, cada una en hoja nueva: la portada, una por parámetro y el cierre con las firmas. Ningún número de
+ * aquí se calculó al componer: los resultados son el texto impreso que dio la calibración, con la coma y el signo
+ * puestos.
+ *
+ * @param aclaracion la aclaración de calibración de la empresa; nula mientras no la haya, y entonces no sale
+ * @param reproduccion la frase contra la reproducción parcial, con el nombre de la empresa
+ */
+public record CalibrationSheet(
+        boolean borrador,
+        String numero,
+        String numeroOrden,
+        String empresa,
+        String logo,
+        ReportSheet.LineaDelEquipo lineaDelEquipo,
+        UUID idReporte,
+        Estado estado,
+        ReportSheet.Cliente cliente,
+        Equipo equipo,
+        List<ReportSheet.FilaDeIngreso> ingreso,
+        String metodo,
+        Condiciones condiciones,
+        List<Patron> trazabilidad,
+        List<String> notasTrazabilidad,
+        List<Parametro> parametros,
+        Resumen resumen,
+        Incertidumbre incertidumbre,
+        Conformidad conformidad,
+        List<ReportSheet.Parte> relato,
+        String observaciones,
+        String aclaracion,
+        String reproduccion,
+        ReportSheet.Firmas firmas,
+        String pie,
+        String hojaDeVida) implements PrintableReport {
+
+    public CalibrationSheet {
+        ingreso = List.copyOf(ingreso);
+        trazabilidad = List.copyOf(trazabilidad);
+        notasTrazabilidad = List.copyOf(notasTrazabilidad);
+        parametros = List.copyOf(parametros);
+        relato = List.copyOf(relato);
+    }
+
+    /**
+     * La fila de estado de la portada, y la del cierre.
+     *
+     * @param conformes «16 de 16», o «Sin lecturas» si no hay ningún punto calculado
+     * @param marcados «7 con *», o nulo si ninguno lleva asterisco
+     */
+    public record Estado(String resultado, String fecha, String proxima, String conformes, String marcados) {
+    }
+
+    /** El equipo como lo dice la portada: sin tecnología ni uso, con la serie y el rango del modelo. */
+    public record Equipo(
+            String marcaModelo, String placa, String uuid, String area, String serie, String riesgo,
+            String alimentacion, String rango) {
+    }
+
+    /** Las condiciones ambientales, ya escritas: «19,7 °C → 19,9 °C». */
+    public record Condiciones(String temperatura, String humedad, String presion) {
+    }
+
+    /**
+     * Un patrón de la trazabilidad, una vez aunque se usara en dos parámetros: en qué parámetros y con qué U.
+     *
+     * @param decide si es el que decide la incertidumbre de un parámetro con más de un patrón: va con ‡
+     */
+    public record Patron(
+            String nombre, boolean decide, String detalle, String certificado, String calibrado, String vence,
+            String calibrador, List<String> parametros, List<String> incertidumbres) {
+
+        public Patron {
+            parametros = List.copyOf(parametros);
+            incertidumbres = List.copyOf(incertidumbres);
+        }
+    }
+
+    /**
+     * Una parte por parámetro: su título, lo que se sabe de él y sus pruebas.
+     *
+     * @param aviso nulo salvo en un borrador con lecturas de una plantilla que ya no existe
+     */
+    public record Parametro(int numero, String nombre, String meta, String aviso, List<Prueba> pruebas) {
+
+        public Parametro {
+            pruebas = List.copyOf(pruebas);
+        }
+    }
+
+    /**
+     * Una prueba: su tabla, su nota y su gráfica.
+     *
+     * @param repetibilidad si sus puntos llevan varias lecturas: la tabla las pone en una rejilla
+     * @param columnaPunto «Punto», o «Posición» en la prueba de posiciones
+     * @param columnaReferencia «Nominal», «Patrón», «Referencia» si se mezclan, o «Carga» en las posiciones
+     * @param columnaLecturas «Lecturas del equipo, de la 1 a la 10»; nula fuera de la repetibilidad
+     * @param columnasLectura cuántas lecturas por línea de la rejilla, diez como mucho
+     * @param grafica nula si ningún punto tiene resultado
+     */
+    public record Prueba(
+            String nombre,
+            String descripcion,
+            boolean repetibilidad,
+            String columnaPunto,
+            String columnaReferencia,
+            String columnaLecturas,
+            int columnasLectura,
+            List<Fila> filas,
+            Nota nota,
+            Grafica grafica) {
+
+        public Prueba {
+            filas = List.copyOf(filas);
+        }
+    }
+
+    /**
+     * Un punto en su fila. Lo que no tiene resultado —un borrador a medias, un equipo fuera de servicio— lleva la raya.
+     *
+     * @param tipoReferencia «nominal» o «patrón» bajo la referencia cuando la prueba los mezcla; nulo si no
+     * @param lectura la única lectura, fuera de la repetibilidad
+     * @param lecturas las lecturas de la repetibilidad en líneas de diez como mucho
+     * @param marcado si es conforme pero |E| + U supera el EMP: va con *
+     * @param fuera si no es conforme
+     */
+    public record Fila(
+            String punto,
+            String referencia,
+            String tipoReferencia,
+            String lectura,
+            List<List<String>> lecturas,
+            String media,
+            String error,
+            String desviacion,
+            String incertidumbre,
+            String emp,
+            String conforme,
+            boolean marcado,
+            boolean fuera) {
+
+        public Fila {
+            lecturas = lecturas.stream().map(List::copyOf).toList();
+        }
+    }
+
+    /**
+     * La nota bajo la tabla de una prueba.
+     *
+     * @param texto «5 de 5 conformes, ninguno con *.»
+     * @param asterisco si la prueba tiene algún punto con *: lleva su leyenda
+     * @param daga si tiene algún EMP interpolado: lleva su leyenda
+     */
+    public record Nota(String texto, boolean asterisco, boolean daga) {
+    }
+
+    /**
+     * La gráfica de una prueba, en unidades de un lienzo de {@link #ANCHO} × {@link #ALTO}: el error de cada punto con
+     * su ±U sobre la banda de su EMP. Ya calculada: la plantilla solo pinta.
+     */
+    public record Grafica(
+            double ceroY, List<Banda> bandas, List<Marca> marcas, List<Punto> puntos, String leyenda) {
+
+        public static final int ANCHO = 300;
+        public static final int ALTO = 150;
+        public static final int IZQUIERDA = 34;
+        public static final int DERECHA = 294;
+        public static final int ARRIBA = 8;
+        public static final int ABAJO = 128;
+
+        public Grafica {
+            bandas = List.copyOf(bandas);
+            marcas = List.copyOf(marcas);
+            puntos = List.copyOf(puntos);
+        }
+    }
+
+    public record Banda(double x, double y, double ancho, double alto) {
+    }
+
+    public record Marca(double y, String texto) {
+    }
+
+    /**
+     * Un punto de la gráfica.
+     *
+     * @param y nulo si el punto no tiene resultado: solo lleva su banda y su etiqueta
+     * @param arriba el extremo E + U del bigote; nulo como {@code y}
+     * @param abajo el extremo E − U; nulo como {@code y}
+     */
+    public record Punto(double x, Double y, Double arriba, Double abajo, String etiqueta, boolean fuera) {
+    }
+
+    /** El resumen de resultados, con la fila del total si hay más de un parámetro. */
+    public record Resumen(List<FilaResumen> filas, FilaResumen total) {
+
+        public Resumen {
+            filas = List.copyOf(filas);
+        }
+    }
+
+    public record FilaResumen(
+            String parametro, String conformes, String marcados, String errorMayor, String donde, String uMayor) {
+    }
+
+    /**
+     * La declaración de la incertidumbre: el texto de cómo se calculó, el patrón que la decide en cada parámetro con
+     * su U y su k, y la resolución.
+     *
+     * @param nota «La resolución cuenta dos veces…» cuando algún parámetro la cuenta en cero; nula si no
+     */
+    public record Incertidumbre(String texto, List<FilaIncertidumbre> filas, String nota) {
+
+        public Incertidumbre {
+            filas = List.copyOf(filas);
+        }
+    }
+
+    public record FilaIncertidumbre(String parametro, String patron, String u, String k, String resolucion) {
+    }
+
+    /**
+     * La declaración de conformidad.
+     *
+     * @param leyenda la del * si algún punto lo lleva; nula si no
+     */
+    public record Conformidad(String texto, String leyenda) {
+    }
+}

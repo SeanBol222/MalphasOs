@@ -72,6 +72,47 @@ describe('Ventana del informe técnico', () => {
     expect(document.activeElement).toBe(raiz().querySelector('[data-cerrar]'));
   });
 
+  it('en un reporte de calibración es el informe de calibración, en el título y en el visor', async () => {
+    await abrir({ calibracion: true });
+
+    expect(texto(raiz().querySelector('h2'))).toBe('Informe de calibración en PDF');
+    expect(raiz().querySelector('[data-visor]')!.getAttribute('title')).toBe(
+      'Informe de calibración en PDF',
+    );
+    expect(texto(raiz())).not.toContain('técnico');
+  });
+
+  it('en uno técnico, el visor se titula como la ventana', async () => {
+    await abrir();
+
+    expect(raiz().querySelector('[data-visor]')!.getAttribute('title')).toBe(
+      'Informe técnico en PDF',
+    );
+  });
+
+  it('mientras el reporte no llega, la ventana se llama «Informe en PDF», sin adelantar si es técnico', async () => {
+    fixture.detectChanges();
+    await asentar(fixture);
+
+    const ventana = raiz().querySelector('[role="dialog"]')!;
+    const nombre = () => texto(raiz().querySelector(`#${ventana.getAttribute('aria-labelledby')}`));
+    expect(nombre()).toBe('Informe en PDF');
+
+    // El PDF puede llegar antes que el reporte: el visor tampoco adelanta nada.
+    http.expectOne(URL_PDF).flush(PDF);
+    await asentar(fixture);
+    expect(nombre()).toBe('Informe en PDF');
+    expect(raiz().querySelector('iframe[data-visor]')!.getAttribute('title')).toBe(
+      'Informe en PDF',
+    );
+    expect(texto(raiz())).not.toContain('técnico');
+
+    http.expectOne(urlReporte(ID_REPORTE)).flush(reporte({ calibracion: true }));
+    http.expectOne(`${urlReporte(ID_REPORTE)}/document`).flush({ tardio: false });
+    await asentar(fixture);
+    expect(nombre()).toBe('Informe de calibración en PDF');
+  });
+
   it('pide el PDF al abrirse y lo muestra en el visor, que llena la ventana', async () => {
     await abrir();
 

@@ -59,7 +59,8 @@ describe('Documento del reporte', () => {
   });
 
   const raiz = () => fixture.nativeElement as HTMLElement;
-  const texto = () => (raiz().textContent ?? '').replace(/\s+/g, ' ').trim();
+  const texto = (el: Element | null = raiz()) =>
+    (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
   /** Responde a las tres peticiones: el PDF, el reporte y su informe, que dice si es tardío. */
   async function abrir(
@@ -77,6 +78,46 @@ describe('Documento del reporte', () => {
     http.expectOne(`${urlReporte(ID_REPORTE)}/document`).flush({ tardio: false, ...informe });
     await asentar(fixture);
   }
+
+  it('un reporte técnico se titula «Informe técnico», también en el visor', async () => {
+    await abrir();
+
+    expect(texto(raiz().querySelector('h2'))).toBe('Informe técnico');
+    expect(raiz().querySelector('iframe[data-visor]')!.getAttribute('title')).toBe(
+      'Informe técnico en PDF',
+    );
+  });
+
+  it('uno de calibración se titula «Informe de calibración», que reemplaza al técnico', async () => {
+    await abrir({ calibracion: true });
+
+    expect(texto(raiz().querySelector('h2'))).toBe('Informe de calibración');
+    expect(raiz().querySelector('iframe[data-visor]')!.getAttribute('title')).toBe(
+      'Informe de calibración en PDF',
+    );
+    expect(texto()).not.toContain('técnico');
+  });
+
+  it('mientras el reporte no llega se titula «Informe», sin adelantar si es técnico o de calibración', async () => {
+    fixture.detectChanges();
+    await asentar(fixture);
+
+    expect(texto(raiz().querySelector('h2'))).toBe('Informe');
+
+    // El PDF puede llegar antes que el reporte: el visor tampoco adelanta nada.
+    http.expectOne(URL_PDF).flush(PDF);
+    await asentar(fixture);
+    expect(texto(raiz().querySelector('h2'))).toBe('Informe');
+    expect(raiz().querySelector('iframe[data-visor]')!.getAttribute('title')).toBe(
+      'Informe en PDF',
+    );
+    expect(texto()).not.toContain('técnico');
+
+    http.expectOne(urlReporte(ID_REPORTE)).flush(reporte({ calibracion: true }));
+    http.expectOne(`${urlReporte(ID_REPORTE)}/document`).flush({ tardio: false });
+    await asentar(fixture);
+    expect(texto(raiz().querySelector('h2'))).toBe('Informe de calibración');
+  });
 
   it('muestra el PDF del servidor en el visor', async () => {
     await abrir();

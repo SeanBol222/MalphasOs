@@ -174,7 +174,10 @@ public class ServiceReportRestAdapter {
 
     @Operation(summary = "El informe de un reporte en PDF",
             description = "RF-17: el mismo informe, compuesto en el servidor y convertido por Gotenberg. Un"
-                    + " borrador sale marcado como tal. Con el mismo alcance que el reporte.")
+                    + " reporte cuyo informe lleva la plantilla de calibración sale con el informe de calibración, que"
+                    + " reemplaza al técnico, y se llama informe-calibracion-<número>.pdf; el resto, con el informe"
+                    + " técnico, informe-<número>.pdf. Un borrador sale marcado como tal. Con el mismo alcance que el"
+                    + " reporte.")
     @ApiResponse(responseCode = "200", description = "El PDF",
             content = @Content(mediaType = "application/pdf", schema = @Schema(type = "string", format = "binary")))
     @PreAuthorize("hasAuthority('report.read')")
@@ -192,7 +195,8 @@ public class ServiceReportRestAdapter {
 
     @Operation(summary = "Los informes de una orden en un ZIP",
             description = "El resumen de la orden, su cronograma si tiene periodicidad, y un PDF por reporte"
-                    + " activo, el mismo de /{id}/pdf. Solo cuando todos estan"
+                    + " activo, el mismo de /{id}/pdf: el informe de calibración en un reporte de calibración y el"
+                    + " técnico en los demás. Solo cuando todos estan"
                     + " cerrados: si alguno sigue en borrador, o la orden no tiene reportes, responde 409. Con el"
                     + " alcance de la orden.")
     @ApiResponse(responseCode = "200", description = "El ZIP",

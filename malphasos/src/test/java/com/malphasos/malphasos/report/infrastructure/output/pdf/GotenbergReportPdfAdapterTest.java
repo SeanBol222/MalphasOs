@@ -56,9 +56,14 @@ class GotenbergReportPdfAdapterTest {
         return motor;
     }
 
+    static PrintableReportRenderer renderizador() {
+        return new PrintableReportRenderer(new ReportHtmlRenderer(motor(), "http://localhost:5173"),
+                new CalibrationHtmlRenderer(motor(), "http://localhost:5173"));
+    }
+
     @BeforeAll
     static void conectar() {
-        adaptador = new GotenbergReportPdfAdapter(new ReportHtmlRenderer(motor(), "http://localhost:5173"),
+        adaptador = new GotenbergReportPdfAdapter(renderizador(),
                 new GotenbergPdfConverter("http://" + GOTENBERG.getHost() + ":" + GOTENBERG.getMappedPort(3000)) {
                     @Override
                     public byte[] convert(String html) {
@@ -250,7 +255,7 @@ class GotenbergReportPdfAdapterTest {
     @DisplayName("si el conversor no responde, lo dice con su excepción y no con la del cliente HTTP")
     void sinConversor() {
         GotenbergReportPdfAdapter caido = new GotenbergReportPdfAdapter(
-                new ReportHtmlRenderer(motor(), "http://localhost:5173"), new GotenbergPdfConverter("http://localhost:1"));
+                renderizador(), new GotenbergPdfConverter("http://localhost:1"));
 
         assertThatThrownBy(() -> caido.render(ReportSheetComposer.compose(new UnInforme().vista())))
                 .isInstanceOf(ReportPdfUnavailableException.class);
