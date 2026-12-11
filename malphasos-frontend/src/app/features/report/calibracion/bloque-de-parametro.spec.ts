@@ -72,7 +72,8 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       expect(casilla('Lectura del patrón en el punto X1 de Temperatura').value).toBe('15,2');
       expect(casilla('Lectura del patrón en el punto X3 de Temperatura').value).toBe('');
       // En la repetibilidad, una fila encima de las lecturas: una casilla por punto, no por lectura.
-      expect(casilla('Lectura del patrón en el punto R1 de Temperatura').value).toBe('18');
+      // Con los decimales de la resolución, 0,1 °C (decidido el 2026-12-11): «18,0», no «18».
+      expect(casilla('Lectura del patrón en el punto R1 de Temperatura').value).toBe('18,0');
       expect(raiz().querySelectorAll('[data-lectura-patron]')).toHaveLength(5);
     });
 
@@ -88,16 +89,83 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
     it('en las posiciones, la carga de la prueba, fija en cada una', async () => {
       await montar(MASA);
 
-      expect(texto()).toContain('Carga en todas las posiciones: 60 kg');
+      // Con los decimales de la resolución, 0,1 kg, como en la maqueta de la báscula.
+      expect(texto()).toContain('Carga en todas las posiciones: 60,0 kg');
       const posiciones = raiz().querySelector('[data-prueba="POSICIONES"]')!;
       expect(posiciones.querySelectorAll('[data-lectura-patron]')).toHaveLength(0);
       expect(
         [...posiciones.querySelectorAll('[data-referencia-fija]')].map((c) =>
           c.textContent?.trim(),
         ),
-      ).toEqual(['60', '60']);
+      ).toEqual(['60,0', '60,0']);
       expect(casilla('Indicación en la posición 2 de Masa').value).toBe('');
     });
+  });
+
+  describe('con los decimales de la resolución', () => {
+    it('una lectura de 19 con resolución 0,1 se lee «19,0», editable y cerrado', async () => {
+      await montar(TEMPERATURA);
+      expect(casilla('Lectura 1 del punto R1 de Temperatura').value).toBe('19,0');
+      expect(casilla('Lectura 2 del punto R1 de Temperatura').value).toBe('19,1');
+
+      fixture.componentRef.setInput('editable', false);
+      fixture.componentRef.setInput('parametro', { ...TEMPERATURA });
+      await asentar(fixture);
+      expect(casilla('Lectura 1 del punto R1 de Temperatura').value).toBe('19,0');
+    });
+
+    it('una lectura con más decimales que la resolución no pierde ninguno', async () => {
+      const [x1, ...resto] = TEMPERATURA.pruebas![0].puntos!;
+      await montar({
+        ...TEMPERATURA,
+        pruebas: [
+          {
+            ...TEMPERATURA.pruebas![0],
+            puntos: [{ ...x1, lecturas: [{ secuencia: 1, valor: 16.05 }] }, ...resto],
+          },
+          TEMPERATURA.pruebas![1],
+        ],
+      });
+
+      expect(casilla('Lectura del equipo en el punto X1 de Temperatura').value).toBe('16,05');
+    });
+
+    it('la referencia fija es la que da el servidor, no el nominal de la plantilla', async () => {
+      const [h1, h2] = HUMEDAD.pruebas![0].puntos!;
+      await montar({
+        ...HUMEDAD,
+        resolucion: 0.1,
+        pruebas: [{ ...HUMEDAD.pruebas![0], puntos: [{ ...h1, referencia: 29.5 }, h2] }],
+      });
+
+      expect(fila('X1').querySelector('[data-referencia-fija]')?.textContent?.trim()).toBe('29,5');
+      expect(fila('X2').querySelector('[data-referencia-fija]')?.textContent?.trim()).toBe('60,0');
+    });
+  });
+
+  it('una exactitud con puntos libres y nominales llama «Referencia» a la columna y dice cuál es nominal', async () => {
+    const [h1, h2] = HUMEDAD.pruebas![0].puntos!;
+    await montar({
+      ...HUMEDAD,
+      resolucion: 1,
+      pruebas: [
+        {
+          ...HUMEDAD.pruebas![0],
+          puntos: [{ ...h1, valor: undefined, referencia: undefined }, h2],
+        },
+      ],
+    });
+    const cabecera = [...raiz().querySelectorAll('[data-prueba="EXACTITUD"] th[scope="col"]')].map(
+      (th) => th.textContent?.trim(),
+    );
+
+    expect(cabecera).toContain('Referencia');
+    expect(cabecera).not.toContain('Valor nominal');
+    expect(cabecera).not.toContain('Lectura del patrón');
+    expect(casilla('Lectura del patrón en el punto X1 de Humedad relativa')).toBeDefined();
+    expect(
+      fila('X2').querySelector('[data-referencia-fija]')?.textContent?.replace(/\s+/g, ' ').trim(),
+    ).toBe('nominal 60');
   });
 
   describe('lo que se manda', () => {

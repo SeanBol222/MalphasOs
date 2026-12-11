@@ -332,7 +332,8 @@
                 @if (prueba.forma === 'POSICIONES') {
                   <p class="mb-1">
                     <b
-                      >Carga en todas las posiciones: {{ conComa(prueba.prueba.carga) }}
+                      >Carga en todas las posiciones:
+                      {{ conResolucion(prueba.prueba.carga, decimales()) }}
                       {{ unidad() }}</b
                     >
                     <span class="text-neutral-700"> (de la plantilla)</span>
@@ -351,7 +352,13 @@
                         </th>
                       } @else {
                         <th class="border-b-2 border-ink px-0.5 py-0.5 text-right" scope="col">
-                          {{ prueba.hayLibres ? 'Lectura del patrón' : 'Valor nominal' }}
+                          {{
+                            prueba.todosLibres
+                              ? 'Lectura del patrón'
+                              : prueba.hayLibres
+                                ? 'Referencia'
+                                : 'Valor nominal'
+                          }}
                         </th>
                       }
                       @if (!empUniforme()) {
@@ -398,7 +405,11 @@
                             />
                           </td>
                         } @else {
+                          <!-- Con puntos libres en la misma prueba, la columna es «Referencia»: se dice qué es. -->
                           <td class="px-0.5 py-0.5 text-right tabular-nums" data-referencia-fija>
+                            @if (prueba.hayLibres) {
+                              <span class="text-neutral-700">nominal</span>
+                            }
                             {{ punto.referenciaFija }}
                           </td>
                         }

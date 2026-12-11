@@ -32,7 +32,15 @@ import { traducirError, detallesDe } from '../../../core/errores/traducir';
 import { fechaCorta } from '../../../core/fechas';
 import { normalizar } from '../../../core/texto';
 import { CalibracionApi } from './calibracion-api';
-import { conComa, conSigno, enCasilla, impreso as textoImpreso, leerNumero } from './numeros';
+import {
+  conComa,
+  conResolucion,
+  conSigno,
+  decimalesDeLaResolucion,
+  enCasilla,
+  impreso as textoImpreso,
+  leerNumero,
+} from './numeros';
 
 /** Lo que se escribe de un punto: la lectura del patrón, solo si es libre, y las del equipo. */
 type GrupoDePunto = FormGroup<{
@@ -51,7 +59,10 @@ export interface PuntoEnPantalla {
    * rechaza con un 400 una lectura del patrón que se le mande.
    */
   readonly libre: boolean;
-  /** Lo que se compara, en texto, cuando no se escribe: el nominal o la carga. */
+  /**
+   * Lo que se compara, en texto, cuando no se escribe: la referencia que da el servidor —el nominal o la
+   * carga—, con los decimales de la resolución.
+   */
   readonly referenciaFija: string;
   readonly emp: string;
 }
@@ -63,6 +74,8 @@ export interface PruebaEnPantalla {
   readonly repeticiones: number;
   readonly puntos: readonly PuntoEnPantalla[];
   readonly hayLibres: boolean;
+  /** Si todos sus puntos son libres; con libres y nominales mezclados la columna se llama «Referencia». */
+  readonly todosLibres: boolean;
 }
 
 /** Lo que dice la columna «Resultado» de un punto, y con qué peso se pinta. */
@@ -189,6 +202,16 @@ export class BloqueDeParametro {
   protected readonly unidad = computed(() => this.parametro().unidad ?? '');
   protected readonly idDelBloque = computed(() => `parametro-${this.parametro().id}`);
 
+  /**
+   * Con cuántos decimales se escriben las lecturas, el nominal y la carga: los de la resolución del equipo
+   * (decidido el 2026-12-11). Con 0,1 una lectura de 19 se lee «19,0», como la escribió quien la tomó.
+   */
+  protected readonly decimales = computed(() =>
+    decimalesDeLaResolucion(this.parametro().resolucion ?? this.parametro().resolucionAnterior),
+  );
+
+  protected readonly conResolucion = conResolucion;
+
   protected readonly pruebas = computed<readonly PruebaEnPantalla[]>(() =>
     (this.parametro().pruebas ?? []).map((prueba) => {
       const forma = (prueba.forma ?? 'EXACTITUD') as PruebaEnPantalla['forma'];
@@ -204,6 +227,7 @@ export class BloqueDeParametro {
         repeticiones,
         puntos,
         hayLibres: puntos.some((punto) => punto.libre),
+        todosLibres: puntos.length > 0 && puntos.every((punto) => punto.libre),
       };
     }),
   );
@@ -216,7 +240,6 @@ export class BloqueDeParametro {
   ): PuntoEnPantalla {
     const posiciones = forma === 'POSICIONES';
     const libre = !posiciones && (punto.valor === null || punto.valor === undefined);
-    const fija = posiciones ? prueba.carga : punto.valor;
 
     return {
       punto,
@@ -224,7 +247,7 @@ export class BloqueDeParametro {
         ? String(indice + 1)
         : `${forma === 'REPETIBILIDAD' ? 'R' : 'X'}${indice + 1}`,
       libre,
-      referenciaFija: libre ? '' : conComa(fija),
+      referenciaFija: libre ? '' : conResolucion(punto.referencia, this.decimales()),
       emp: `±${conComa(punto.emp)}${punto.empInterpolado ? ' †' : ''}`,
     };
   }
@@ -684,13 +707,15 @@ export class BloqueDeParametro {
   /**
    * Pone en el formulario lo que el servidor tiene. Reutiliza los controles que ya existen y solo cambia sus
    * valores; y si el número escrito es el mismo que el guardado, deja el texto como se escribió —«19,0» no se
-   * vuelve «19» al guardarse—.
+   * vuelve «19» al guardarse—. Lo que llega del servidor se escribe con los decimales de la resolución, así que
+   * «19,0» se sigue leyendo «19,0» al recargar y en un reporte cerrado.
    */
   private rehacer(parametro: ParametroDeCalibracion): void {
-    const poner = (control: FormControl<string>, valor: number | null | undefined) => {
+    const decimales = untracked(() => this.decimales());
+    const poner = (control: FormControl<string>, valor: number | null | undefined, minimo = 0) => {
       const guardado = valor ?? null;
       if (leerNumero(control.value).valor !== guardado || leerNumero(control.value).error) {
-        control.setValue(enCasilla(guardado), { emitEvent: false });
+        control.setValue(enCasilla(guardado, minimo), { emitEvent: false });
       }
     };
 
@@ -716,7 +741,7 @@ export class BloqueDeParametro {
           this.grupos.addControl(id, grupo, { emitEvent: false });
         }
 
-        poner(grupo.controls.patron, punto.lecturaPatron);
+        poner(grupo.controls.patron, punto.lecturaPatron, decimales);
 
         const lecturas = grupo.controls.lecturas;
         while (lecturas.length > repeticiones) {
@@ -726,7 +751,7 @@ export class BloqueDeParametro {
           lecturas.push(this.fb.nonNullable.control(''), { emitEvent: false });
         }
         lecturas.controls.forEach((control, indice) =>
-          poner(control, punto.lecturas?.find((l) => l.secuencia === indice + 1)?.valor),
+          poner(control, punto.lecturas?.find((l) => l.secuencia === indice + 1)?.valor, decimales),
         );
       }
     }

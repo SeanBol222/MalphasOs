@@ -48,9 +48,37 @@ const PARA_CASILLA = new Intl.NumberFormat('es-CO', {
   maximumFractionDigits: 20,
 });
 
-/** Un número del servidor para ponerlo en una casilla: «19,7». Vacío si no hay. */
-export function enCasilla(valor: number | null | undefined): string {
-  return valor === null || valor === undefined ? '' : PARA_CASILLA.format(valor);
+/**
+ * Un número del servidor para ponerlo en una casilla: «19,7». Vacío si no hay. Con {@code minimo}, al menos
+ * esos decimales —los de la resolución del equipo—, sin quitarle ninguno de los que tenga.
+ */
+export function enCasilla(valor: number | null | undefined, minimo = 0): string {
+  if (valor === null || valor === undefined) {
+    return '';
+  }
+
+  return minimo
+    ? new Intl.NumberFormat('es-CO', {
+        useGrouping: false,
+        minimumFractionDigits: Math.min(minimo, 20),
+        maximumFractionDigits: 20,
+      }).format(valor)
+    : PARA_CASILLA.format(valor);
+}
+
+/**
+ * Cuántos decimales tiene la resolución del equipo: 0,1 tiene uno, 0,05 dos, 1 ninguno. Es con cuántos se
+ * escriben sus lecturas —una báscula de 0,1 kg marca «60,0», no «60»—, y se cuentan en el número que dice la
+ * resolución, no se deducen de ningún resultado. Cero si no hay resolución.
+ */
+export function decimalesDeLaResolucion(resolucion: number | null | undefined): number {
+  if (!resolucion || !Number.isFinite(resolucion) || resolucion <= 0) {
+    return 0;
+  }
+  const [mantisa, exponente] = resolucion.toString().split('e-');
+  const decimales = (mantisa.split('.')[1] ?? '').length;
+
+  return exponente ? decimales + Number(exponente) : decimales;
 }
 
 /**
@@ -69,6 +97,14 @@ export function conComa(valor: number | null | undefined, decimales?: number): s
   }).format(Math.abs(valor));
 
   return (valor < 0 && Number(texto.replace(',', '.')) !== 0 ? '−' : '') + texto;
+}
+
+/**
+ * Un valor de la plantilla o una referencia para leerlo —el nominal, la carga—, con al menos los decimales de la
+ * resolución y el menos tipográfico: «60,0», «−20,0». «—» si no hay.
+ */
+export function conResolucion(valor: number | null | undefined, minimo: number): string {
+  return valor === null || valor === undefined ? '—' : enCasilla(valor, minimo).replace('-', '−');
 }
 
 /**
