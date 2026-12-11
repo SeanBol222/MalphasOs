@@ -59,7 +59,7 @@ public final class ReportSheetComposer {
      * El resultado como lo dice un informe entregado: apto o no apto. Se guardan tres valores y se imprimen
      * dos; la restricción va en las observaciones, que es donde el reporte la pide.
      */
-    private static final Map<ServiceResult, String> APTITUD = Map.of(
+    static final Map<ServiceResult, String> APTITUD = Map.of(
             ServiceResult.OPERATIVO, "Apto para el servicio",
             ServiceResult.OPERATIVO_CON_RESTRICCIONES, "Apto para el servicio",
             ServiceResult.FUERA_DE_SERVICIO, "No apto para el servicio");
@@ -67,7 +67,7 @@ public final class ReportSheetComposer {
     /** Desde el 2026-12-05 la regla es de equipment, para que la hoja de vida diga lo mismo. */
     static final Map<String, Integer> MESES = ServiceInterval.MESES;
 
-    private static final Map<String, String> RIESGO = Map.of(
+    static final Map<String, String> RIESGO = Map.of(
             "I", "Clase I", "IIA", "Clase IIa", "IIB", "Clase IIb", "III", "Clase III");
 
     private ReportSheetComposer() {
@@ -83,15 +83,9 @@ public final class ReportSheetComposer {
         List<VerificationReading> lecturas = reporte.lecturasActivas();
         int paginas = lecturas.isEmpty() ? 1 : 2;
 
-        LocalDate fechaDelServicio = reporte.getFinalizado() != null
-                ? reporte.getFinalizado().toLocalDate()
-                : orden.fechaProgramada();
-        String resultado = reporte.getResultado() == null ? "Sin registrar" : APTITUD.get(reporte.getResultado());
+        LocalDate fechaDelServicio = fechaDelServicio(vista);
+        String resultado = resultado(reporte);
         String verificacion = verificacion(lecturas, documento);
-        String supervisor = unidos(cliente.responsables());
-        Handover recibe = vista.recibe();
-        // La línea de firma es de quien aprobó (V54); la ficha del cliente sigue diciendo quién supervisa.
-        ApprovalLine aprobacion = lineaDeAprobacion(vista.aprobacion());
 
         return new ReportSheet(
                 reporte.getEstado() != ReportState.FINALIZADO,
@@ -103,14 +97,7 @@ public final class ReportSheetComposer {
                 reporte.getId(),
                 new ReportSheet.Estado(resultado, fechaCorta(fechaDelServicio),
                         fechaCorta(proximoServicio(fechaDelServicio, orden.periodicidad())), verificacion),
-                new ReportSheet.Cliente(
-                        cliente.nombre() + " · " + oRaya(cliente.documento()),
-                        cliente.sede() + " · " + oRaya(cliente.ciudadSede()),
-                        oRaya(cliente.direccionSede()),
-                        supervisor,
-                        unidos(cliente.telefonos()),
-                        // Como mucho dos, también en un informe cerrado con más (V72).
-                        unidos(cliente.correosVisibles())),
+                cliente(cliente),
                 new ReportSheet.Equipo(
                         oRaya(equipo.marca()) + " · " + oRaya(equipo.modelo()),
                         // El código interno es el identificador corto del equipo (V64), también en los
@@ -128,22 +115,58 @@ public final class ReportSheetComposer {
                 empresa == null ? null : vacioANulo(empresa.aclaracion()),
                 reporte.getObservaciones() == null ? "Ninguna." : reporte.getObservaciones(),
                 empresa == null ? null : vacioANulo(empresa.garantia()),
-                new ReportSheet.Firmas(
-                        oRaya(documento.ingeniero()),
-                        dataUri(vista.firmaIngeniero()),
-                        aprobacion == null ? supervisor : aprobacion.nombre(),
-                        recibe == null ? SIN_DATO : oRaya(unir(" · ", recibe.nombre(),
-                                recibe.cedula() == null ? null : "C.C. " + recibe.cedula())),
-                        recibe == null || recibe.cargo() == null ? "Recibe" : "Recibe · " + recibe.cargo(),
-                        dataUri(vista.firmaRecibe()),
-                        aprobacion == null ? "Supervisor responsable" : aprobacion.detalle(),
-                        aprobacion == null ? null : aprobacion.firma()),
+                firmas(vista),
                 empresa == null ? "" : unir(" · ", empresa.codigoInforme(),
                         unir(", ", empresa.direccion(), empresa.ciudad()), empresa.movil()),
                 paginas,
                 trazabilidad(reporte, documento),
                 medidas(reporte, documento),
                 equipo.numeroHojaVida());
+    }
+
+    /** El día del servicio: el del cierre, o el programado mientras es borrador. */
+    static LocalDate fechaDelServicio(ReportDocumentView vista) {
+        ServiceReport reporte = vista.reporte();
+
+        return reporte.getFinalizado() != null
+                ? reporte.getFinalizado().toLocalDate()
+                : vista.documento().orden().fechaProgramada();
+    }
+
+    /** Apto o no apto, o «Sin registrar» mientras no se diga. */
+    static String resultado(ServiceReport reporte) {
+        return reporte.getResultado() == null ? "Sin registrar" : APTITUD.get(reporte.getResultado());
+    }
+
+    /** La tarjeta del cliente, la misma en los dos informes. */
+    static ReportSheet.Cliente cliente(ReportDocument.Cliente cliente) {
+        return new ReportSheet.Cliente(
+                cliente.nombre() + " · " + oRaya(cliente.documento()),
+                cliente.sede() + " · " + oRaya(cliente.ciudadSede()),
+                oRaya(cliente.direccionSede()),
+                unidos(cliente.responsables()),
+                unidos(cliente.telefonos()),
+                // Como mucho dos, también en un informe cerrado con más (V72).
+                unidos(cliente.correosVisibles()));
+    }
+
+    /** Las tres firmas, las mismas en los dos informes. */
+    static ReportSheet.Firmas firmas(ReportDocumentView vista) {
+        String supervisor = unidos(vista.documento().cliente().responsables());
+        Handover recibe = vista.recibe();
+        // La línea de firma es de quien aprobó (V54); la ficha del cliente sigue diciendo quién supervisa.
+        ApprovalLine aprobacion = lineaDeAprobacion(vista.aprobacion());
+
+        return new ReportSheet.Firmas(
+                oRaya(vista.documento().ingeniero()),
+                dataUri(vista.firmaIngeniero()),
+                aprobacion == null ? supervisor : aprobacion.nombre(),
+                recibe == null ? SIN_DATO : oRaya(unir(" · ", recibe.nombre(),
+                        recibe.cedula() == null ? null : "C.C. " + recibe.cedula())),
+                recibe == null || recibe.cargo() == null ? "Recibe" : "Recibe · " + recibe.cargo(),
+                dataUri(vista.firmaRecibe()),
+                aprobacion == null ? "Supervisor responsable" : aprobacion.detalle(),
+                aprobacion == null ? null : aprobacion.firma());
     }
 
     /**
@@ -185,7 +208,7 @@ public final class ReportSheetComposer {
      * la hoja de vida desde el 2026-12-09, también pedido por el usuario: ya sale en la fila de estado del
      * cierre.
      */
-    private static ReportSheet.LineaDelEquipo lineaDelEquipo(ReportDocument.Equipo equipo) {
+    static ReportSheet.LineaDelEquipo lineaDelEquipo(ReportDocument.Equipo equipo) {
         return new ReportSheet.LineaDelEquipo(vacioANulo(equipo.tipo()),
                 vacioANulo(unir(" · ", equipo.marca(), equipo.modelo(),
                         equipo.serie() == null ? null : "Serie " + equipo.serie())),
@@ -193,7 +216,7 @@ public final class ReportSheetComposer {
     }
 
     /** «AC · 110 V · 60 Hz»: lo que la ficha técnica del modelo diga, en ese orden. */
-    private static String alimentacion(ReportDocument.Equipo equipo) {
+    static String alimentacion(ReportDocument.Equipo equipo) {
         String linea = unir(" · ",
                 equipo.alimentacion(),
                 equipo.voltaje() == null ? null : numero(equipo.voltaje()) + " V",
@@ -220,7 +243,7 @@ public final class ReportSheetComposer {
     }
 
     /** Las dos filas fijas y los accesorios, con las palabras del informe impreso. */
-    private static List<ReportSheet.FilaDeIngreso> ingreso(ServiceReport reporte) {
+    static List<ReportSheet.FilaDeIngreso> ingreso(ServiceReport reporte) {
         List<ReportSheet.FilaDeIngreso> filas = new ArrayList<>();
         filas.add(filaDeIngreso("Estado de la estructura física del equipo", reporte.getIngresoFisico()));
         filas.add(filaDeIngreso("Estado operativo del equipo", reporte.getIngresoOperativo()));
@@ -272,7 +295,7 @@ public final class ReportSheetComposer {
     }
 
     /** Lo que se escribió a mano, en el orden en que pasó. Solo lo que tiene texto. */
-    private static List<ReportSheet.Parte> relato(ServiceReport reporte) {
+    static List<ReportSheet.Parte> relato(ServiceReport reporte) {
         return Stream.of(
                         new ReportSheet.Parte("Falla reportada", reporte.getFallaReportada()),
                         new ReportSheet.Parte("Diagnóstico", reporte.getDiagnostico()),
@@ -420,21 +443,21 @@ public final class ReportSheetComposer {
         return Integer.MAX_VALUE;
     }
 
-    private static String unidos(List<String> valores) {
+    static String unidos(List<String> valores) {
         return valores == null || valores.isEmpty() ? SIN_DATO : String.join(" · ", valores);
     }
 
     /** Las partes que tienen texto, unidas con el separador. */
-    private static String unir(String separador, String... partes) {
+    static String unir(String separador, String... partes) {
         return Stream.of(partes).filter(parte -> parte != null && !parte.isBlank())
                 .collect(Collectors.joining(separador));
     }
 
-    private static String vacioANulo(String texto) {
+    static String vacioANulo(String texto) {
         return texto == null || texto.isBlank() ? null : texto;
     }
 
-    private static String dataUri(DocumentImage imagen) {
+    static String dataUri(DocumentImage imagen) {
         return imagen == null ? null : imagen.dataUri();
     }
 }

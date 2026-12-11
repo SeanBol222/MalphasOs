@@ -37,7 +37,7 @@ public record ReportSheet(
         int paginas,
         List<Patron> trazabilidad,
         List<Medida> medidas,
-        String hojaDeVida) {
+        String hojaDeVida) implements PrintableReport {
 
     public ReportSheet {
         casillas = List.copyOf(casillas);

@@ -1,0 +1,609 @@
+package com.malphasos.malphasos.report.application.services.serviceReport.sheet;
+
+import static com.malphasos.malphasos.report.application.services.serviceReport.sheet.CalibrationFormat.conUnidad;
+import static com.malphasos.malphasos.report.application.services.serviceReport.sheet.CalibrationFormat.limpio;
+import static com.malphasos.malphasos.report.application.services.serviceReport.sheet.CalibrationFormat.medido;
+import static com.malphasos.malphasos.report.application.services.serviceReport.sheet.SheetFormat.SIN_DATO;
+import static com.malphasos.malphasos.report.application.services.serviceReport.sheet.SheetFormat.fechaCorta;
+import static com.malphasos.malphasos.report.application.services.serviceReport.sheet.SheetFormat.oRaya;
+
+import com.malphasos.malphasos.report.application.model.CalibrationSheet;
+import com.malphasos.malphasos.report.application.model.ReportDocumentView;
+import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSource;
+import com.malphasos.malphasos.report.domain.serviceReport.ReportDocument;
+import com.malphasos.malphasos.report.domain.serviceReport.ReportState;
+import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
+import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.AmbientConditions;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluation;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluation.ParameterEvaluation;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluation.PointEvaluation;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluation.StandardEvaluation;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluation.TestEvaluation;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.GumCalculator.PrintedPoint;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
+/**
+ * Compone el informe de calibración de un reporte tal como se imprime (2026-12-11), sobre la maqueta que el usuario
+ * aprobó ese día: «Informe genérico» del lienzo «Informe de calibración». Reemplaza al informe técnico en todo
+ * reporte cuyo documento lleva la plantilla de calibración.
+ *
+ * <p><b>No calcula ni redondea ningún resultado.</b> Lo que la calibración dice llega de {@link CalibrationSource}:
+ * lo congelado al cerrar en un reporte cerrado, lo calculado en vivo en un borrador; de cada punto se toma el texto
+ * impreso y aquí solo se le pone la coma y el signo ({@link CalibrationFormat}). Contar cuántos puntos son conformes y
+ * cuál tiene el mayor error es leer, no calcular.
+ *
+ * <p>Lo que decidió el usuario y vive aquí: sin garantía de ninguna clase —ni la de la orden ni la de la empresa: una
+ * calibración dice cómo midió el equipo ese día—, sin código de formato en el pie, como mucho dos correos del
+ * cliente, el rango del modelo en la portada, «Sí *» con su leyenda solo donde se usa, «†» tras un EMP interpolado,
+ * la cabecera de la referencia según los puntos de la prueba y «‡» en el patrón que decide la U solo cuando el
+ * parámetro tiene más de uno.
+ *
+ * <p>Sin estado y sin dependencias, como {@link ReportSheetComposer}, del que comparte la tarjeta del cliente, el
+ * ingreso, el relato y las firmas.
+ */
+public final class CalibrationSheetComposer {
+
+    static final String GUM = "La incertidumbre expandida U de cada resultado se evaluó según la Guía para la"
+            + " expresión de la incertidumbre de medida (GUM, JCGM 100:2008). Se combinan en cuadratura la"
+            + " incertidumbre típica del patrón —la U de su certificado dividida por su k—, la de la resolución del"
+            + " equipo, como distribución rectangular (d / 2√3), y en la repetibilidad la de la media de las lecturas"
+            + " (s / √n). El resultado se multiplica por el factor de cobertura k = 2, que corresponde a un nivel de"
+            + " confianza de aproximadamente 95 % para una distribución normal.";
+
+    static final String ACEPTACION_SIMPLE = "Regla de decisión: aceptación simple (ILAC-G8). Un punto es conforme si"
+            + " el valor absoluto de su error no supera el error máximo permitido, |E| ≤ EMP; la incertidumbre se"
+            + " informa junto a cada resultado y no se resta del EMP.";
+
+    static final String LEYENDA_ASTERISCO = "Conforme, pero |E| + U supera el EMP: con la incertidumbre de la medición"
+            + " no se puede asegurar con un 95 % de confianza que el error esté dentro del EMP.";
+
+    static final String RESOLUCION_EN_CERO = "la resolución cuenta dos veces: al poner el equipo en cero y al leer la"
+            + " carga.";
+
+    static final String OBSOLETO = "Las lecturas de este parámetro se registraron con una versión de la plantilla"
+            + " que ya no existe: hay que volver a enviarlas, y hasta entonces no se calcula nada sobre ellas.";
+
+    private static final Map<String, String> PRUEBAS = Map.of(
+            CalibrationSnapshot.Test.EXACTITUD, "Exactitud",
+            CalibrationSnapshot.Test.POSICIONES, "Posiciones",
+            CalibrationSnapshot.Test.REPETIBILIDAD, "Repetibilidad");
+
+    private static final List<String> NUMEROS = List.of(
+            "cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez");
+
+    /** Cuántas lecturas por línea en la rejilla de la repetibilidad, como mucho. */
+    static final int LECTURAS_POR_LINEA = 10;
+
+    private CalibrationSheetComposer() {
+    }
+
+    public static CalibrationSheet compose(ReportDocumentView vista, CalibrationSource.Outcome calibracion) {
+        ServiceReport reporte = vista.reporte();
+        ReportDocument documento = vista.documento();
+        ReportDocument.Orden orden = documento.orden();
+        ReportDocument.Equipo equipo = documento.equipo();
+        ReportDocument.Empresa empresa = documento.empresa();
+        CalibrationSnapshot plantilla = calibracion.plantilla();
+        CalibrationEvaluation evaluacion = calibracion.evaluacion();
+
+        LocalDate fecha = ReportSheetComposer.fechaDelServicio(vista);
+        Cuenta total = Cuenta.de(evaluacion.parametros());
+        CalibrationSheet.Estado estado = new CalibrationSheet.Estado(
+                ReportSheetComposer.resultado(reporte),
+                fechaCorta(fecha),
+                // Un equipo fuera de servicio no tiene próxima calibración: primero hay que repararlo.
+                reporte.getResultado() == ServiceResult.FUERA_DE_SERVICIO ? SIN_DATO
+                        : fechaCorta(ReportSheetComposer.proximoServicio(fecha, orden.periodicidad())),
+                total.conformes(),
+                total.marcados == 0 ? null : total.marcados + " con *");
+
+        List<CalibrationSheet.Parametro> parametros = new ArrayList<>();
+        for (int i = 0; i < evaluacion.parametros().size(); i++) {
+            parametros.add(parametro(i + 1, evaluacion.parametros().get(i)));
+        }
+
+        return new CalibrationSheet(
+                reporte.getEstado() != ReportState.FINALIZADO,
+                reporte.numero(),
+                orden.numero(),
+                empresa == null ? null : empresa.nombre(),
+                ReportSheetComposer.dataUri(vista.logo()),
+                ReportSheetComposer.lineaDelEquipo(equipo),
+                reporte.getId(),
+                estado,
+                ReportSheetComposer.cliente(documento.cliente()),
+                new CalibrationSheet.Equipo(
+                        oRaya(equipo.marca()) + " · " + oRaya(equipo.modelo()),
+                        oRaya(equipo.numeroInventario()),
+                        ServiceReport.numeroDe(reporte.getIdEquipoCliente()),
+                        documento.cliente().area(),
+                        oRaya(equipo.serie()),
+                        equipo.riesgo() == null ? SIN_DATO
+                                : ReportSheetComposer.RIESGO.getOrDefault(equipo.riesgo(), equipo.riesgo()),
+                        ReportSheetComposer.alimentacion(equipo),
+                        oRaya(equipo.rango())),
+                ReportSheetComposer.ingreso(reporte),
+                oRaya(plantilla.metodo()),
+                condiciones(evaluacion.condiciones()),
+                trazabilidad(evaluacion.parametros()),
+                notasTrazabilidad(evaluacion.parametros()),
+                parametros,
+                resumen(evaluacion.parametros()),
+                incertidumbre(plantilla, evaluacion.parametros()),
+                conformidad(plantilla, evaluacion.parametros(), total),
+                ReportSheetComposer.relato(reporte),
+                reporte.getObservaciones() == null ? "Ninguna." : reporte.getObservaciones(),
+                aclaracion(empresa),
+                reproduccion(empresa),
+                ReportSheetComposer.firmas(vista),
+                // Sin el código de formato, decidido por el usuario: solo la dirección y el teléfono.
+                empresa == null ? "" : ReportSheetComposer.unir(" · ",
+                        ReportSheetComposer.unir(", ", empresa.direccion(), empresa.ciudad()), empresa.movil()),
+                equipo.numeroHojaVida());
+    }
+
+    /**
+     * La aclaración de calibración de la empresa. Nula por ahora: {@code ReportDocument.Empresa.aclaracionCalibracion}
+     * llega con {@code V73}, y entonces se lee de aquí y de ningún otro sitio. Nunca la aclaración del informe técnico,
+     * que habla de mantenimiento.
+     */
+    static String aclaracion(ReportDocument.Empresa empresa) {
+        return null;
+    }
+
+    /** La frase contra la reproducción parcial, con el nombre de la empresa como lo congeló el documento. */
+    static String reproduccion(ReportDocument.Empresa empresa) {
+        String quien = empresa == null || empresa.nombre() == null || empresa.nombre().isBlank()
+                ? "quien lo emite" : empresa.nombre();
+
+        return "Este informe solo puede reproducirse completo; su reproducción parcial requiere la autorización"
+                + " escrita de " + quien + (quien.endsWith(".") ? "" : ".");
+    }
+
+    private static CalibrationSheet.Condiciones condiciones(AmbientConditions condiciones) {
+        return new CalibrationSheet.Condiciones(
+                conUnidad(limpio(condiciones.temperaturaInicial()), "°C") + " → "
+                        + conUnidad(limpio(condiciones.temperaturaFinal()), "°C"),
+                conUnidad(limpio(condiciones.humedadInicial()), "%HR") + " → "
+                        + conUnidad(limpio(condiciones.humedadFinal()), "%HR"),
+                condiciones.presion() == null ? "No registrada" : conUnidad(limpio(condiciones.presion()), "hPa"));
+    }
+
+    // ---------------------------------------------------------------------------------------------- trazabilidad
+
+    /** Los patrones de cada parámetro en su unidad: lo copiado en otra no entra al presupuesto y no se imprime. */
+    private static List<StandardEvaluation> patrones(ParameterEvaluation parametro) {
+        return parametro.patrones().stream().filter(patron -> !patron.otraUnidad()).toList();
+    }
+
+    /** Si el patrón decide la U de un parámetro que tiene más de uno: es el que va con ‡. */
+    private static boolean decide(ParameterEvaluation parametro, CalibrationStandardCopy copia) {
+        return patrones(parametro).size() > 1 && copia.id().equals(parametro.idPatron());
+    }
+
+    /**
+     * Cada patrón una vez, aunque se usara en dos parámetros, con la U de cada uno en su unidad. Uno renovado entre dos
+     * copias —otro certificado— sale dos veces, porque son dos certificados.
+     */
+    private static List<CalibrationSheet.Patron> trazabilidad(List<ParameterEvaluation> parametros) {
+        Map<String, CalibrationStandardCopy> fichas = new LinkedHashMap<>();
+        Map<String, List<String>> usos = new LinkedHashMap<>();
+        Map<String, List<String>> incertidumbres = new LinkedHashMap<>();
+        Map<String, Boolean> deciden = new LinkedHashMap<>();
+
+        for (ParameterEvaluation parametro : parametros) {
+            for (StandardEvaluation patron : patrones(parametro)) {
+                CalibrationStandardCopy copia = patron.copia();
+                String clave = copia.id() + "|" + copia.certificado();
+                fichas.putIfAbsent(clave, copia);
+                usos.computeIfAbsent(clave, c -> new ArrayList<>()).add(parametro.nombre());
+                incertidumbres.computeIfAbsent(clave, c -> new ArrayList<>())
+                        .add("±" + conUnidad(limpio(copia.incertidumbre()), parametro.unidad()) + " · k = "
+                                + limpio(copia.factorCobertura()));
+                deciden.merge(clave, decide(parametro, copia), Boolean::logicalOr);
+            }
+        }
+
+        return fichas.entrySet().stream()
+                .map(entrada -> {
+                    CalibrationStandardCopy copia = entrada.getValue();
+                    String clave = entrada.getKey();
+
+                    return new CalibrationSheet.Patron(
+                            copia.nombre(),
+                            deciden.get(clave),
+                            ReportSheetComposer.unir(" · ", ReportSheetComposer.unir(" ", copia.marca(), copia.modelo()),
+                                    "Serie " + copia.serie(),
+                                    copia.codigoInterno() == null ? null : "Código " + copia.codigoInterno()),
+                            copia.certificado(),
+                            fechaCorta(copia.fechaCalibracion()),
+                            "vence " + fechaCorta(copia.vencimiento()),
+                            oRaya(copia.empresaCalibradora()),
+                            usos.get(clave),
+                            incertidumbres.get(clave));
+                })
+                .toList();
+    }
+
+    /** «‡ El patrón que decide la incertidumbre de Masa: el de mayor U / k de los tres.», por parámetro. */
+    private static List<String> notasTrazabilidad(List<ParameterEvaluation> parametros) {
+        return parametros.stream()
+                .filter(parametro -> patrones(parametro).size() > 1 && parametro.idPatron() != null)
+                .map(parametro -> "‡ El patrón que decide la incertidumbre de " + parametro.nombre()
+                        + ": el de mayor U / k de los " + enLetras(patrones(parametro).size()) + ".")
+                .toList();
+    }
+
+    // ---------------------------------------------------------------------------------------------- parámetros
+
+    private static CalibrationSheet.Parametro parametro(int numero, ParameterEvaluation parametro) {
+        String meta = ReportSheetComposer.unir(" · ",
+                "Unidad " + parametro.unidad(),
+                parametro.resolucion() == null ? "Resolución sin registrar"
+                        : "Resolución d = " + conUnidad(limpio(parametro.resolucion()), parametro.unidad())
+                                + (parametro.resolucionEnCero() ? ", también en cero" : ""),
+                patronesDelParametro(parametro));
+
+        return new CalibrationSheet.Parametro(numero, parametro.nombre(), meta, parametro.obsoleto() ? OBSOLETO : null,
+                parametro.pruebas().stream().map(prueba -> prueba(parametro, prueba)).toList());
+    }
+
+    /** «Patrón: Termohigrómetro digital KTJ TA218B», o «Patrones: Pesa 5 kg, Pesa 10 kg y Pesa 20 kg». */
+    private static String patronesDelParametro(ParameterEvaluation parametro) {
+        List<StandardEvaluation> suyos = patrones(parametro);
+        if (suyos.isEmpty()) {
+            return "Sin patrón";
+        }
+        if (suyos.size() == 1) {
+            CalibrationStandardCopy copia = suyos.get(0).copia();
+
+            return "Patrón: " + ReportSheetComposer.unir(" ", copia.nombre(), copia.marca(), copia.modelo());
+        }
+
+        return "Patrones: " + enumerar(suyos.stream().map(patron -> patron.copia().nombre()).toList());
+    }
+
+    private static CalibrationSheet.Prueba prueba(ParameterEvaluation parametro, TestEvaluation prueba) {
+        boolean posiciones = CalibrationSnapshot.Test.POSICIONES.equals(prueba.forma());
+        boolean repetibilidad = CalibrationSnapshot.Test.REPETIBILIDAD.equals(prueba.forma());
+        BigDecimal d = parametro.resolucion();
+        List<PointEvaluation> puntos = prueba.puntos();
+        boolean conNominal = puntos.stream().anyMatch(punto -> punto.valor() != null);
+        boolean libres = puntos.stream().anyMatch(punto -> punto.valor() == null);
+        boolean mezcla = !posiciones && conNominal && libres;
+
+        List<CalibrationSheet.Fila> filas = new ArrayList<>();
+        List<CalibrationChart.Entrada> entradas = new ArrayList<>();
+        for (int i = 0; i < puntos.size(); i++) {
+            PointEvaluation punto = puntos.get(i);
+            PrintedPoint impreso = punto.impreso();
+            List<String> lecturas = punto.lecturas().stream().map(PointReading::valor)
+                    .map(valor -> medido(valor, d)).toList();
+
+            filas.add(new CalibrationSheet.Fila(
+                    etiqueta(posiciones, i, punto),
+                    medido(referencia(prueba, punto), d),
+                    mezcla ? (punto.valor() != null ? "nominal" : "patrón") : null,
+                    lecturas.isEmpty() ? SIN_DATO : lecturas.get(0),
+                    repetibilidad ? enLineas(lecturas) : List.of(),
+                    impreso == null ? SIN_DATO : CalibrationFormat.numero(plano(impreso.media())),
+                    impreso == null ? SIN_DATO : CalibrationFormat.error(plano(impreso.error())),
+                    impreso == null ? SIN_DATO : CalibrationFormat.numero(plano(impreso.desviacion())),
+                    impreso == null ? SIN_DATO : CalibrationFormat.incertidumbre(plano(impreso.uExpandida())),
+                    CalibrationFormat.emp(punto.emp(), punto.empInterpolado()),
+                    impreso == null ? SIN_DATO : impreso.conforme() ? "Sí" : "No",
+                    impreso != null && impreso.marcado(),
+                    impreso != null && !impreso.conforme()));
+            entradas.add(new CalibrationChart.Entrada(
+                    posiciones ? String.valueOf(i + 1) : "X" + (i + 1),
+                    impreso == null ? null : impreso.error(),
+                    impreso == null ? null : impreso.uExpandida(),
+                    punto.emp(),
+                    impreso != null && impreso.conforme()));
+        }
+
+        return new CalibrationSheet.Prueba(
+                PRUEBAS.getOrDefault(prueba.forma(), prueba.forma()),
+                descripcion(prueba, d, parametro.unidad()),
+                repetibilidad,
+                posiciones ? "Posición" : "Punto",
+                posiciones ? "Carga" : mezcla ? "Referencia" : conNominal ? "Nominal" : "Patrón",
+                repetibilidad ? "Lecturas del equipo, de la 1 a la " + prueba.repeticiones() : null,
+                Math.max(1, Math.min(LECTURAS_POR_LINEA, prueba.repeticiones())),
+                filas,
+                nota(puntos),
+                CalibrationChart.of(entradas).orElse(null));
+    }
+
+    /** «X1», o «1 · Centro» en una prueba de posiciones. */
+    private static String etiqueta(boolean posiciones, int indice, PointEvaluation punto) {
+        if (!posiciones) {
+            return "X" + (indice + 1);
+        }
+
+        return punto.posicion() == null ? String.valueOf(indice + 1) : (indice + 1) + " · " + punto.posicion();
+    }
+
+    /**
+     * Contra qué se leyó el punto, tal como se anotó: la carga en una posición, el nominal si lo tiene, y en un punto
+     * libre la lectura del patrón (V71). Es el dato, no lo que se calculó con él.
+     */
+    private static BigDecimal referencia(TestEvaluation prueba, PointEvaluation punto) {
+        if (CalibrationSnapshot.Test.POSICIONES.equals(prueba.forma())) {
+            return prueba.carga();
+        }
+
+        return punto.valor() != null ? punto.valor() : punto.lecturaPatron();
+    }
+
+    /** «5 puntos · una lectura por punto», «3 puntos · 10 lecturas por punto», «una carga de 60,0 kg en 5 posiciones». */
+    private static String descripcion(TestEvaluation prueba, BigDecimal d, String unidad) {
+        int puntos = prueba.puntos().size();
+        if (CalibrationSnapshot.Test.POSICIONES.equals(prueba.forma())) {
+            return "una carga de " + conUnidad(medido(prueba.carga(), d), unidad) + " en " + puntos
+                    + (puntos == 1 ? " posición" : " posiciones");
+        }
+
+        return puntos + (puntos == 1 ? " punto · " : " puntos · ")
+                + (prueba.repeticiones() == 1 ? "una lectura por punto" : prueba.repeticiones() + " lecturas por punto");
+    }
+
+    /** Las lecturas en líneas de diez como mucho, en su orden. */
+    static List<List<String>> enLineas(List<String> lecturas) {
+        List<List<String>> lineas = new ArrayList<>();
+        for (int desde = 0; desde < lecturas.size(); desde += LECTURAS_POR_LINEA) {
+            lineas.add(lecturas.subList(desde, Math.min(desde + LECTURAS_POR_LINEA, lecturas.size())));
+        }
+
+        return lineas;
+    }
+
+    /** «5 de 5 conformes, ninguno con *.», con lo que falta por calcular si falta algo. */
+    private static CalibrationSheet.Nota nota(List<PointEvaluation> puntos) {
+        Cuenta cuenta = Cuenta.de(puntos.stream());
+        boolean daga = puntos.stream().anyMatch(PointEvaluation::empInterpolado);
+        if (cuenta.calculados == 0) {
+            return new CalibrationSheet.Nota("Sin resultados.", false, daga);
+        }
+        String texto = cuenta.conformes + " de " + cuenta.calculados + " conformes, "
+                + (cuenta.marcados == 0 ? "ninguno con *." : cuenta.marcados + " con *.")
+                + (cuenta.faltan() == 0 ? "" : " " + cuenta.faltan() + " sin resultado.");
+
+        return new CalibrationSheet.Nota(texto, cuenta.marcados > 0, daga);
+    }
+
+    // ---------------------------------------------------------------------------------------------- cierre
+
+    private static CalibrationSheet.Resumen resumen(List<ParameterEvaluation> parametros) {
+        List<CalibrationSheet.FilaResumen> filas = new ArrayList<>();
+        for (ParameterEvaluation parametro : parametros) {
+            Cuenta cuenta = Cuenta.de(List.of(parametro));
+            if (cuenta.calculados == 0) {
+                filas.add(new CalibrationSheet.FilaResumen(parametro.nombre(), SIN_DATO, SIN_DATO, SIN_DATO, SIN_DATO,
+                        SIN_DATO));
+                continue;
+            }
+
+            List<Ubicado> calculados = ubicados(parametro).stream().filter(u -> u.punto.impreso() != null).toList();
+            BigDecimal mayor = calculados.stream().map(u -> u.punto.impreso().error().abs())
+                    .max(BigDecimal::compareTo).orElseThrow();
+            List<Ubicado> donde = calculados.stream()
+                    .filter(u -> u.punto.impreso().error().abs().compareTo(mayor) == 0).toList();
+            BigDecimal uMayor = calculados.stream().map(u -> u.punto.impreso().uExpandida())
+                    .max(BigDecimal::compareTo).orElseThrow();
+
+            filas.add(new CalibrationSheet.FilaResumen(
+                    parametro.nombre(),
+                    cuenta.conformes + " de " + cuenta.calculados,
+                    String.valueOf(cuenta.marcados),
+                    conUnidad(CalibrationFormat.error(plano(donde.get(0).punto.impreso().error())), parametro.unidad()),
+                    donde(donde, parametro),
+                    conUnidad(CalibrationFormat.incertidumbre(plano(uMayor)), parametro.unidad())));
+        }
+
+        CalibrationSheet.FilaResumen total = null;
+        if (parametros.size() > 1) {
+            Cuenta cuenta = Cuenta.de(parametros);
+            total = new CalibrationSheet.FilaResumen("Total",
+                    cuenta.calculados == 0 ? SIN_DATO : cuenta.conformes + " de " + cuenta.calculados,
+                    String.valueOf(cuenta.marcados), "", "", "");
+        }
+
+        return new CalibrationSheet.Resumen(filas, total);
+    }
+
+    /** Un punto con su prueba y su lugar en ella. */
+    private record Ubicado(TestEvaluation prueba, int indice, PointEvaluation punto) {
+    }
+
+    private static List<Ubicado> ubicados(ParameterEvaluation parametro) {
+        List<Ubicado> todos = new ArrayList<>();
+        for (TestEvaluation prueba : parametro.pruebas()) {
+            for (int i = 0; i < prueba.puntos().size(); i++) {
+                todos.add(new Ubicado(prueba, i, prueba.puntos().get(i)));
+            }
+        }
+
+        return todos;
+    }
+
+    /**
+     * Dónde está el mayor error: «Exactitud · X4, patrón 24,1 °C» en puntos libres, «Exactitud · X2» con nominal y
+     * «Posiciones · Adelante der.» en las posiciones. Varios empatados se nombran juntos, por prueba.
+     */
+    private static String donde(List<Ubicado> donde, ParameterEvaluation parametro) {
+        Map<TestEvaluation, List<Ubicado>> porPrueba = new LinkedHashMap<>();
+        donde.forEach(u -> porPrueba.computeIfAbsent(u.prueba, p -> new ArrayList<>()).add(u));
+
+        return porPrueba.entrySet().stream().map(entrada -> {
+            TestEvaluation prueba = entrada.getKey();
+            List<Ubicado> suyos = entrada.getValue();
+            String nombre = PRUEBAS.getOrDefault(prueba.forma(), prueba.forma());
+            if (CalibrationSnapshot.Test.POSICIONES.equals(prueba.forma())) {
+                return nombre + " · " + enumerar(suyos.stream()
+                        .map(u -> u.punto.posicion() == null ? "Posición " + (u.indice + 1) : u.punto.posicion())
+                        .toList());
+            }
+            String puntos = nombre + " · " + enumerar(suyos.stream().map(u -> "X" + (u.indice + 1)).toList());
+            if (suyos.stream().allMatch(u -> u.punto.valor() == null)) {
+                return puntos + ", patrón " + conUnidad(enumerar(suyos.stream()
+                        .map(u -> medido(u.punto.lecturaPatron(), parametro.resolucion())).toList()), parametro.unidad());
+            }
+
+            return puntos;
+        }).collect(Collectors.joining("; "));
+    }
+
+    private static CalibrationSheet.Incertidumbre incertidumbre(
+            CalibrationSnapshot plantilla, List<ParameterEvaluation> parametros) {
+        List<CalibrationSheet.FilaIncertidumbre> filas = parametros.stream().map(parametro -> {
+            CalibrationStandardCopy decide = patrones(parametro).stream().map(StandardEvaluation::copia)
+                    .filter(copia -> copia.id().equals(parametro.idPatron())).findFirst().orElse(null);
+            String resolucion = parametro.resolucion() == null ? SIN_DATO
+                    : conUnidad(limpio(parametro.resolucion()), parametro.unidad())
+                            + (parametro.resolucionEnCero() ? ", dos veces" : "");
+            if (decide == null) {
+                return new CalibrationSheet.FilaIncertidumbre(parametro.nombre(), SIN_DATO, SIN_DATO, SIN_DATO,
+                        resolucion);
+            }
+
+            return new CalibrationSheet.FilaIncertidumbre(
+                    parametro.nombre(),
+                    ReportSheetComposer.unir(" · ", ReportSheetComposer.unir(" ",
+                                    decide.nombre() + (patrones(parametro).size() > 1 ? " ‡" : ""), decide.marca(),
+                                    decide.modelo()),
+                            decide.certificado()),
+                    conUnidad(limpio(decide.incertidumbre()), parametro.unidad()),
+                    limpio(decide.factorCobertura()),
+                    resolucion);
+        }).toList();
+
+        List<String> enCero = parametros.stream().filter(ParameterEvaluation::resolucionEnCero)
+                .map(ParameterEvaluation::nombre).toList();
+        String nota = enCero.isEmpty() ? null
+                : enCero.size() == parametros.size() ? mayuscula(RESOLUCION_EN_CERO)
+                        : "En " + enumerar(enCero) + ", " + RESOLUCION_EN_CERO;
+        String texto = CalibrationSnapshot.GUM_1.equals(plantilla.calculo()) ? GUM
+                : "La incertidumbre expandida U de cada resultado se calculó con " + plantilla.calculo() + ".";
+
+        return new CalibrationSheet.Incertidumbre(texto, filas, nota);
+    }
+
+    private static CalibrationSheet.Conformidad conformidad(
+            CalibrationSnapshot plantilla, List<ParameterEvaluation> parametros, Cuenta total) {
+        String regla = CalibrationSnapshot.ACEPTACION_SIMPLE.equals(plantilla.reglaDecision()) ? ACEPTACION_SIMPLE
+                : "Regla de decisión: " + plantilla.reglaDecision() + ".";
+        String conclusion;
+        if (total.calculados == 0) {
+            conclusion = "no se calculó ningún punto.";
+        } else if (total.conformes == total.calculados) {
+            conclusion = total.calculados == 1 ? "el punto calibrado es conforme."
+                    : "los " + total.calculados + " puntos calibrados son conformes.";
+        } else {
+            int fuera = total.calculados - total.conformes;
+            conclusion = total.conformes + " de los " + total.calculados + " puntos calibrados son conformes y "
+                    + fuera + (fuera == 1 ? " no lo es." : " no lo son.");
+        }
+
+        String leyenda = null;
+        if (total.marcados > 0) {
+            List<String> donde = new ArrayList<>();
+            List<String> nombres = new ArrayList<>();
+            for (ParameterEvaluation parametro : parametros) {
+                int suyos = Cuenta.de(List.of(parametro)).marcados;
+                if (suyos > 0) {
+                    donde.add(suyos + " de " + parametro.nombre());
+                    nombres.add(parametro.nombre());
+                }
+            }
+            String puntos = total.marcados == 1 ? "1 punto" : total.marcados + " puntos";
+            leyenda = LEYENDA_ASTERISCO + " Le pasa a " + puntos
+                    + (nombres.size() == 1
+                            ? (total.marcados == 1 ? ", de " : ", todos de ") + nombres.get(0) + "."
+                            : ": " + enumerar(donde) + ".");
+        }
+
+        return new CalibrationSheet.Conformidad(regla + " Con esta regla, " + conclusion, leyenda);
+    }
+
+    // ---------------------------------------------------------------------------------------------- cuentas
+
+    /**
+     * Cuántos puntos tienen resultado, cuántos son conformes y cuántos van con *. Leer lo que la calibración dijo, no
+     * calcularlo.
+     */
+    private static final class Cuenta {
+
+        private int total;
+        private int calculados;
+        private int conformes;
+        private int marcados;
+
+        static Cuenta de(List<ParameterEvaluation> parametros) {
+            return de(parametros.stream().flatMap(p -> p.pruebas().stream()).flatMap(t -> t.puntos().stream()));
+        }
+
+        static Cuenta de(java.util.stream.Stream<PointEvaluation> puntos) {
+            Cuenta cuenta = new Cuenta();
+            puntos.forEach(punto -> {
+                cuenta.total++;
+                PrintedPoint impreso = punto.impreso();
+                if (impreso != null) {
+                    cuenta.calculados++;
+                    cuenta.conformes += impreso.conforme() ? 1 : 0;
+                    cuenta.marcados += impreso.marcado() ? 1 : 0;
+                }
+            });
+
+            return cuenta;
+        }
+
+        int faltan() {
+            return total - calculados;
+        }
+
+        /** «16 de 16», con lo que falta si falta algo, o «Sin lecturas». */
+        String conformes() {
+            if (calculados == 0) {
+                return "Sin lecturas";
+            }
+
+            return conformes + " de " + calculados + (faltan() == 0 ? "" : " · " + faltan() + " sin resultado");
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------- texto
+
+    private static String plano(BigDecimal valor) {
+        return valor == null ? null : valor.toPlainString();
+    }
+
+    /** «a», «a y b», «a, b y c». */
+    static String enumerar(List<String> partes) {
+        List<String> todas = partes.stream().filter(Objects::nonNull).toList();
+        if (todas.size() <= 1) {
+            return todas.isEmpty() ? "" : todas.get(0);
+        }
+
+        return String.join(", ", todas.subList(0, todas.size() - 1)) + " y " + todas.get(todas.size() - 1);
+    }
+
+    private static String enLetras(int numero) {
+        return numero < NUMEROS.size() ? NUMEROS.get(numero) : String.valueOf(numero);
+    }
+
+    private static String mayuscula(String texto) {
+        return Character.toUpperCase(texto.charAt(0)) + texto.substring(1);
+    }
+}
