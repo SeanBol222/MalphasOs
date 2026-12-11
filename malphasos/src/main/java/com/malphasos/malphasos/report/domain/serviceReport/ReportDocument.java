@@ -116,6 +116,17 @@ public record ReportDocument(
                 huellaFirmaIngeniero, pasos, patrones, calibracion, resultados);
     }
 
+    /**
+     * El mismo documento con otras fichas de sus patrones de verificación, y todo lo demás igual: la carga de datos
+     * pone a cada patrón el certificado que estaba vigente el día del servicio (2026-11-07). Una copia componente a
+     * componente, para que quien cambia una parte no pierda en silencio las que no nombra. Recibe un argumento, así
+     * que tampoco es una propiedad para Jackson.
+     */
+    public ReportDocument conPatrones(List<Patron> otros) {
+        return new ReportDocument(version, orden, cliente, equipo, verificaciones, empresa, ingeniero,
+                huellaFirmaIngeniero, pasos, otros, calibracion, resultadosCalibracion);
+    }
+
     /** La ficha de un patrón elegido en una verificación, por los dos identificadores. Vacía si no está. */
     public java.util.Optional<UsedReferenceStandard> patron(UUID idVerificacion, UUID idEquipoPatron) {
         return patrones.stream()
