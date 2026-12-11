@@ -40,6 +40,21 @@ describe('Los números de una calibración', () => {
     expect(decimalesDe(12)).toBe(0);
   });
 
+  it('los decimales de la U son los que el servidor imprime en cualquier magnitud (GumCalculator.printed)', () => {
+    // La U se redondea hacia arriba a dos cifras y sin exponente: 9,96 da 10 y 123 da 130, sin decimales;
+    // 0,0996 da «0,10», que JSON trae como 0.1; 0,996 da «1,0», que llega como 1.
+    expect(decimalesDe(10)).toBe(0);
+    expect(decimalesDe(130)).toBe(0);
+    expect(decimalesDe(0.1)).toBe(2);
+    expect(decimalesDe(1)).toBe(1);
+    expect(decimalesDe(0.0012)).toBe(4);
+    expect(conComa(0.1, decimalesDe(0.1))).toBe('0,10');
+    expect(conComa(1, decimalesDe(1))).toBe('1,0');
+    // La media y el error van al último decimal de la U: con U «1,0», un error de 0 es «0,0».
+    expect(conSigno(0, decimalesDe(1))).toBe('0,0');
+    expect(conSigno(-0.04, 1)).toBe('0,0');
+  });
+
   it('un error lleva su signo a la vista, y el menos es el tipográfico', () => {
     expect(conSigno(0.9, 1)).toBe('+0,9');
     expect(conSigno(-0.4, 1)).toBe('−0,4');
