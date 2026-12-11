@@ -5,8 +5,6 @@ import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStand
 import com.malphasos.malphasos.equipment.domain.referenceStandard.StandardUncertainty;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy;
 import java.time.LocalDate;
-import java.util.Optional;
-import java.util.UUID;
 
 /**
  * Cómo se copia un equipo patrón del catálogo a un parámetro de calibración (D1, 2026-12-10): su ficha, y la
@@ -20,15 +18,11 @@ public final class CalibrationStandardCopies {
     private CalibrationStandardCopies() {
     }
 
-    /** La incertidumbre que el certificado del patrón declara para esa unidad, si la declara. */
-    public static Optional<StandardUncertainty> uncertaintyFor(ReferenceStandard patron, UUID idUnidad) {
-        return patron.incertidumbreEn(idUnidad);
-    }
-
     /**
      * La copia del patrón, con su incertidumbre y k de esa unidad, tomada hoy.
      *
-     * @param incertidumbre la declarada para la unidad del parámetro; ver {@link #uncertaintyFor}
+     * @param incertidumbre la que el certificado declara para la unidad del parámetro; ver
+     *     {@link ReferenceStandard#incertidumbreEn}
      */
     public static CalibrationStandardCopy copyOf(
             ReferenceStandard patron, StandardUncertainty incertidumbre, LocalDate hoy, boolean desdeOrden) {
