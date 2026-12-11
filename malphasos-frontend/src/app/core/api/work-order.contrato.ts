@@ -168,7 +168,7 @@ export interface paths {
         head?: never;
         /**
          * Fijar los patrones que la orden lleva para un tipo
-         * @description La lista entera, que sustituye la anterior. El tipo debe tener equipos en la orden, y cada patron estar activo y admitido por el catalogo en alguna verificacion del tipo. Los que se anaden llegan a los reportes abiertos de ese tipo y los que se quitan salen de ellos, sin tocar los que el ingeniero puso a mano. No se cambian en una orden ejecutada.
+         * @description La lista entera, que sustituye la anterior. El tipo debe tener equipos en la orden, y cada patron ser de los admitidos para el tipo: los que el catalogo admite en sus verificaciones y, en una orden de calibracion, en los parametros de su plantilla. Uno retirado no se anade, pero el que la orden ya llevaba puede quedarse. Los que se anaden llegan a los reportes abiertos de ese tipo y los que se quitan salen de ellos, sin tocar los que el ingeniero puso a mano. No se cambian en una orden ejecutada. Responde como cada entrada de la lista: en una orden de calibracion, si el tipo tiene plantilla declarada, trae ademas sus parametros con los patrones que admite cada uno.
          */
         patch: operations["assign"];
         trace?: never;
