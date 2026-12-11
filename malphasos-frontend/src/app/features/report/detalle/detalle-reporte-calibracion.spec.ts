@@ -459,6 +459,40 @@ describe('Ficha de un reporte de calibración', () => {
       http.expectNone({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) });
     });
 
+    it('un «Volver a guardar» que no manda nada no se recuerda: el guardado siguiente no mueve el foco', async () => {
+      await abrir();
+      await cambiarHumedadFinal();
+      http
+        .expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) })
+        .error(new ProgressEvent('error'));
+      await atenderTodo();
+      const presion = raiz().querySelector<HTMLInputElement>('#condicion-presion')!;
+      presion.value = 'abc';
+      presion.dispatchEvent(new Event('input'));
+      await asentar(fixture);
+
+      // Con la presión mal escrita, el botón pulsado desde el teclado no manda nada.
+      const boton = volverAGuardar()!;
+      boton.focus();
+      boton.click();
+      await asentar(fixture);
+      http.expectNone({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) });
+
+      // Se corrige, se sale de la casilla y el foco queda fuera de todo: el guardado sale bien.
+      presion.focus();
+      presion.value = '752';
+      presion.dispatchEvent(new Event('input'));
+      presion.dispatchEvent(new Event('change', { bubbles: true }));
+      presion.blur();
+      await asentar(fixture);
+      http.expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) }).flush(calibracion());
+      await atenderTodo();
+
+      // El botón se fue, pero no lo pulsó este guardado: el foco no se lleva a ningún sitio.
+      expect(volverAGuardar()).toBeNull();
+      expect(document.activeElement).toBe(document.body);
+    });
+
     it('el aviso dice qué pasó y el botón dice qué vuelve a guardar', async () => {
       await abrir();
       await cambiarHumedadFinal();

@@ -1241,6 +1241,37 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       expect(volverAGuardar()).not.toBeNull();
     });
 
+    it('un «Volver a guardar» que no manda nada no se recuerda: el guardado siguiente no mueve el foco', async () => {
+      await montar({ ...HUMEDAD, resolucion: 1 });
+      await escribir(casilla('Lectura del equipo en el punto X1 de Humedad relativa'), '31');
+      http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).error(new ProgressEvent('error'));
+      await asentar(fixture);
+      const resolucion = raiz().querySelector<HTMLInputElement>(
+        `#parametro-${ID_HUMEDAD_CAL}-resolucion`,
+      )!;
+      resolucion.value = '';
+      resolucion.dispatchEvent(new Event('input'));
+      await asentar(fixture);
+
+      // Sin la resolución, el botón pulsado desde el teclado no manda nada.
+      const boton = volverAGuardar()!;
+      boton.focus();
+      boton.click();
+      await asentar(fixture);
+      http.expectNone(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL));
+
+      // Se escribe la resolución, se sale de la casilla y el foco queda fuera de todo: el guardado sale bien.
+      resolucion.focus();
+      await escribir(resolucion, '1');
+      resolucion.blur();
+      http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).flush(calibracion());
+      await asentar(fixture);
+
+      // El botón se fue, pero no lo pulsó este guardado: el foco no se lleva a ningún sitio.
+      expect(volverAGuardar()).toBeNull();
+      expect(document.activeElement).toBe(document.body);
+    });
+
     it('con todo borrado —la resolución y las lecturas— no hay nada que mandar: el aviso se va', async () => {
       await montar({ ...HUMEDAD, resolucion: 1 });
       const x1 = casilla('Lectura del equipo en el punto X1 de Humedad relativa');

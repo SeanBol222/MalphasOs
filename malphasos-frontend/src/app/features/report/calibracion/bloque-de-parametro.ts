@@ -638,7 +638,8 @@ export class BloqueDeParametro {
   protected volverAGuardar(): void {
     this.estado.volverAGuardar(() => {
       this.formulario.markAsDirty();
-      this.guardar();
+
+      return this.mandar();
     });
   }
   protected readonly mensajeDeError = computed(() => traducirError(this.registro.error()));
@@ -701,9 +702,14 @@ export class BloqueDeParametro {
    * el servidor lo rechazaría igual, pero con un 400.
    */
   guardar(): void {
+    this.mandar();
+  }
+
+  /** {@link guardar}, diciendo si mandó algo. */
+  private mandar(): boolean {
     this.revisado.update((n) => n + 1);
     if (!this.editable() || !this.formulario.dirty) {
-      return;
+      return false;
     }
     this.estado.escrito();
 
@@ -715,7 +721,7 @@ export class BloqueDeParametro {
       if (!armado.aviso) {
         this.nadaQueMandar();
       }
-      return;
+      return false;
     }
 
     this.guardado.set(false);
@@ -738,6 +744,8 @@ export class BloqueDeParametro {
         },
       ),
     );
+
+    return true;
   }
 
   /**

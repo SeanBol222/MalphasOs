@@ -82,14 +82,20 @@ export class EstadoDeGuardado {
    * «Volver a guardar», o «Volver a enviar»: manda con {@code guardar} lo que hay escrito. Mientras otro
    * guardado va no hace nada —el botón está marcado {@code aria-disabled}—, y guarda qué botón tenía el foco
    * para devolverlo al título si desaparece.
+   *
+   * <p>{@code guardar} dice si mandó algo. Si no —una casilla mal escrita, falta la resolución—, no hay
+   * respuesta que esperar y el botón se olvida: recordado, el siguiente guardado de una casilla movía al
+   * título el foco que quien escribe había dejado en otro sitio.
    */
-  volverAGuardar(guardar: () => void): void {
+  volverAGuardar(guardar: () => boolean): void {
     if (this.opciones.enVuelo()) {
       return;
     }
     const activo = this.documento.activeElement;
     this.pulsado = activo instanceof HTMLElement && activo !== this.documento.body ? activo : null;
-    guardar();
+    if (!guardar()) {
+      this.pulsado = null;
+    }
   }
 
   /**

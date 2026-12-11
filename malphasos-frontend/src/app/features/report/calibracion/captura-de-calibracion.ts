@@ -198,7 +198,8 @@ export class CapturaDeCalibracion {
   protected volverAGuardar(): void {
     this.estado.volverAGuardar(() => {
       this.condiciones.markAsDirty();
-      this.guardarCondiciones();
+
+      return this.mandarCondiciones();
     });
   }
 
@@ -232,9 +233,14 @@ export class CapturaDeCalibracion {
 
   /** Las manda todas si se tocaron y están bien escritas. */
   protected guardarCondiciones(): void {
+    this.mandarCondiciones();
+  }
+
+  /** {@link guardarCondiciones}, diciendo si mandó algo. */
+  private mandarCondiciones(): boolean {
     this.revisadas.update((n) => n + 1);
     if (!this.editable() || !this.condiciones.dirty || Object.keys(this.errores()).length) {
-      return;
+      return false;
     }
 
     const condiciones: CondicionesAmbientales = {};
@@ -257,6 +263,8 @@ export class CapturaDeCalibracion {
         },
       ),
     );
+
+    return true;
   }
 
   private aplicarEstado(editable: boolean): void {
