@@ -1,6 +1,7 @@
 package com.malphasos.malphasos.workorder.application.services.workOrderStandards;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -85,7 +86,7 @@ class WorkOrderStandardsCatalogTest {
         // Rehidratar la ordena por el orden de cada parametro, como la base.
         when(plantillas.templateOf(TIPO)).thenReturn(CalibrationTemplate.rehydrate(TIPO, "Comparacion directa",
                 List.copyOf(admitidos.keySet())));
-        when(calibracion.standardsOf(TIPO)).thenReturn(admitidos.entrySet().stream()
+        losParametrosAdmiten(admitidos.entrySet().stream()
                 .map(entrada -> CalibrationParameterStandards.rehydrate(entrada.getKey().id(),
                         entrada.getValue().stream().map(ReferenceStandard::getId).toList()))
                 .toList());
@@ -93,6 +94,15 @@ class WorkOrderStandardsCatalogTest {
                 "milimetro de mercurio", true));
         lenient().when(metrologia.findUnitById(LPM)).thenReturn(new MeasurementUnit(LPM, UUID.randomUUID(), "L/min",
                 "litro por minuto", true));
+    }
+
+    /**
+     * Los patrones que el catalogo admite en cada parametro de la plantilla del tipo, por las dos lecturas: la que
+     * parte del tipo y la que parte de la plantilla ya leida.
+     */
+    private void losParametrosAdmiten(List<CalibrationParameterStandards> deLosParametros) {
+        lenient().when(calibracion.standardsOf(TIPO)).thenReturn(deLosParametros);
+        lenient().when(calibracion.standardsOfTemplate(any(CalibrationTemplate.class))).thenReturn(deLosParametros);
     }
 
     private void plantillaDeclarada(CalibrationParameter parametro, ReferenceStandard... admitidos) {
@@ -204,7 +214,7 @@ class WorkOrderStandardsCatalogTest {
         admitidos.put(PRESION, List.of(simulador));
         plantillaDeclarada(admitidos);
 
-        assertThat(catalogo.parameters(TIPO, ServiceType.CALIBRACION))
+        assertThat(catalogo.offer(TIPO, ServiceType.CALIBRACION).parametros())
                 .extracting(ParameterOffer::idParametro, ParameterOffer::nombre, ParameterOffer::idUnidad,
                         ParameterOffer::unidad)
                 .containsExactly(
@@ -223,16 +233,16 @@ class WorkOrderStandardsCatalogTest {
         admitidos.put(FLUJO, List.of(analizador));
         plantillaDeclarada(admitidos);
 
-        assertThat(catalogo.parameters(TIPO, ServiceType.CALIBRACION))
+        assertThat(catalogo.offer(TIPO, ServiceType.CALIBRACION).parametros())
                 .extracting(ParameterOffer::idParametro, ParameterOffer::admitidos)
                 .containsExactly(
                         org.assertj.core.groups.Tuple.tuple(PRESION.id(), Set.of(simulador.getId(), manometro.getId())),
                         org.assertj.core.groups.Tuple.tuple(FLUJO.id(), Set.of(analizador.getId())));
 
         // Un parametro sin patrones declarados sale igual, con la lista vacia.
-        when(calibracion.standardsOf(TIPO)).thenReturn(List.of(
+        losParametrosAdmiten(List.of(
                 CalibrationParameterStandards.rehydrate(PRESION.id(), List.of(simulador.getId()))));
-        assertThat(catalogo.parameters(TIPO, ServiceType.CALIBRACION))
+        assertThat(catalogo.offer(TIPO, ServiceType.CALIBRACION).parametros())
                 .extracting(ParameterOffer::idParametro, ParameterOffer::admitidos)
                 .containsExactly(
                         org.assertj.core.groups.Tuple.tuple(PRESION.id(), Set.of(simulador.getId())),
@@ -245,22 +255,53 @@ class WorkOrderStandardsCatalogTest {
         // Estubado a proposito: sin la regla del tipo de servicio, esto es lo que saldria.
         lenient().when(plantillas.templateOf(TIPO)).thenReturn(
                 CalibrationTemplate.rehydrate(TIPO, "Comparacion directa", List.of(PRESION)));
-        lenient().when(calibracion.standardsOf(TIPO)).thenReturn(List.of(
+        losParametrosAdmiten(List.of(
                 CalibrationParameterStandards.rehydrate(PRESION.id(), List.of(UUID.randomUUID()))));
         lenient().when(metrologia.findUnitById(MMHG)).thenReturn(new MeasurementUnit(MMHG, UUID.randomUUID(), "mmHg",
                 "milimetro de mercurio", true));
 
-        assertThat(catalogo.parameters(TIPO, ServiceType.PREVENTIVO)).isEmpty();
-        assertThat(catalogo.parameters(TIPO, ServiceType.CORRECTIVO)).isEmpty();
+        assertThat(catalogo.offer(TIPO, ServiceType.PREVENTIVO).parametros()).isEmpty();
+        assertThat(catalogo.offer(TIPO, ServiceType.CORRECTIVO).parametros()).isEmpty();
+        // Ni siquiera se pregunta por la plantilla ni por los patrones de sus parametros fuera de una calibracion.
+        verify(plantillas, never()).templateOf(TIPO);
+        verify(calibracion, never()).standardsOfTemplate(any());
+    }
+
+    @Test
+    @DisplayName("la oferta admite lo mismo que se acepta al asignar: los de las verificaciones y, en una orden de"
+            + " calibracion, los de los parametros")
+    void laOfertaAdmiteLoQueSeAcepta() {
+        ReferenceStandard deVerificacion = unPatron(HOY, true);
+        ReferenceStandard simulador = unPatron(HOY, true, MMHG);
+        elTipoAdmite(deVerificacion);
+        plantillaDeclarada(PRESION, simulador);
+
+        assertThat(catalogo.offer(TIPO, ServiceType.CALIBRACION).admitidos())
+                .containsExactlyInAnyOrder(deVerificacion.getId(), simulador.getId())
+                .isEqualTo(catalogo.admitted(TIPO, ServiceType.CALIBRACION));
+        assertThat(catalogo.offer(TIPO, ServiceType.PREVENTIVO).admitidos())
+                .containsExactly(deVerificacion.getId())
+                .isEqualTo(catalogo.admitted(TIPO, ServiceType.PREVENTIVO));
+    }
+
+    @Test
+    @DisplayName("en una orden de calibracion sin la plantilla declarada la oferta admite los de las verificaciones")
+    void laOfertaSinPlantilla() {
+        ReferenceStandard deVerificacion = unPatron(HOY, true);
+        elTipoAdmite(deVerificacion);
+        when(plantillas.templateOf(TIPO)).thenReturn(CalibrationTemplate.empty(TIPO));
+        losParametrosAdmiten(List.of());
+
+        assertThat(catalogo.offer(TIPO, ServiceType.CALIBRACION).admitidos()).containsExactly(deVerificacion.getId());
     }
 
     @Test
     @DisplayName("en una orden de calibracion sin la plantilla declarada no hay parametros")
     void sinParametrosSinPlantilla() {
         when(plantillas.templateOf(TIPO)).thenReturn(CalibrationTemplate.empty(TIPO));
-        lenient().when(calibracion.standardsOf(TIPO)).thenReturn(List.of());
+        losParametrosAdmiten(List.of());
 
-        assertThat(catalogo.parameters(TIPO, ServiceType.CALIBRACION)).isEmpty();
+        assertThat(catalogo.offer(TIPO, ServiceType.CALIBRACION).parametros()).isEmpty();
     }
 
     // --- El unico que la orden pone sola, en un tipo que se calibra (2026-12-11) ---
@@ -372,7 +413,7 @@ class WorkOrderStandardsCatalogTest {
         // doble sin estubar.
         lenient().when(plantillas.templateOf(TIPO)).thenReturn(
                 CalibrationTemplate.rehydrate(TIPO, "Comparacion directa", List.of(PRESION)));
-        lenient().when(calibracion.standardsOf(TIPO)).thenReturn(List.of(
+        losParametrosAdmiten(List.of(
                 CalibrationParameterStandards.rehydrate(PRESION.id(), List.of(simulador.getId()))));
 
         assertThat(catalogo.onlyCurrent(TIPO, ServiceType.PREVENTIVO)).contains(deVerificacion.getId());
@@ -404,14 +445,14 @@ class WorkOrderStandardsCatalogTest {
         CalibrationParameter retirado = parametro("Presion invasiva", MMHG, 2);
         when(plantillas.templateOf(TIPO)).thenReturn(
                 CalibrationTemplate.rehydrate(TIPO, "Comparacion directa", List.of(PRESION)));
-        when(calibracion.standardsOf(TIPO)).thenReturn(List.of(
+        losParametrosAdmiten(List.of(
                 CalibrationParameterStandards.rehydrate(PRESION.id(), List.of(simulador.getId())),
                 CalibrationParameterStandards.rehydrate(retirado.id(), List.of(delRetirado.getId()))));
         lenient().when(metrologia.findUnitById(MMHG)).thenReturn(new MeasurementUnit(MMHG, UUID.randomUUID(), "mmHg",
                 "milimetro de mercurio", true));
 
         assertThat(catalogo.onlyCurrent(TIPO, ServiceType.CALIBRACION)).contains(simulador.getId());
-        assertThat(catalogo.parameters(TIPO, ServiceType.CALIBRACION))
+        assertThat(catalogo.offer(TIPO, ServiceType.CALIBRACION).parametros())
                 .extracting(ParameterOffer::idParametro, ParameterOffer::admitidos)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple(PRESION.id(), Set.of(simulador.getId())));
     }
@@ -423,7 +464,7 @@ class WorkOrderStandardsCatalogTest {
         when(metrologia.findUnitById(MMHG)).thenReturn(new MeasurementUnit(MMHG, UUID.randomUUID(), "mmHg",
                 "milimetro de mercurio", false));
 
-        assertThat(catalogo.parameters(TIPO, ServiceType.CALIBRACION))
+        assertThat(catalogo.offer(TIPO, ServiceType.CALIBRACION).parametros())
                 .extracting(ParameterOffer::idParametro, ParameterOffer::unidad, ParameterOffer::admitidos)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple(PRESION.id(), "mmHg", Set.of()));
     }
@@ -438,7 +479,7 @@ class WorkOrderStandardsCatalogTest {
         admitidos.put(diastolica, List.of());
         plantillaDeclarada(admitidos);
 
-        assertThat(catalogo.parameters(TIPO, ServiceType.CALIBRACION))
+        assertThat(catalogo.offer(TIPO, ServiceType.CALIBRACION).parametros())
                 .extracting(ParameterOffer::nombre, ParameterOffer::unidad)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple("Sistolica", "mmHg"),
                         org.assertj.core.groups.Tuple.tuple("Diastolica", "mmHg"));

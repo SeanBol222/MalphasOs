@@ -19,6 +19,7 @@ import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStand
 import com.malphasos.malphasos.shared.application.model.ReadScope;
 import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPort;
 import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer;
+import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer.CatalogOffer;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderServicePort;
 import com.malphasos.malphasos.workorder.application.ports.output.WorkOrderReportsPort;
 import com.malphasos.malphasos.workorder.application.ports.output.WorkOrderStandardsPersistencePort;
@@ -268,9 +269,10 @@ class WorkOrderStandardsServiceTest {
                 .thenReturn(Map.of(EQUIPO, TIPO, otroEquipo, otroTipo));
         when(workOrderStandardsPersistencePort.findByWorkOrder(ORDEN))
                 .thenReturn(List.of(WorkOrderStandards.rehydrate(ORDEN, TIPO, List.of(puesto))));
-        when(workOrderStandardsCatalog.admitted(TIPO, ServiceType.CALIBRACION))
-                .thenReturn(Set.of(puesto, soloDeCalibracion));
-        when(workOrderStandardsCatalog.admitted(otroTipo, ServiceType.CALIBRACION)).thenReturn(Set.of());
+        when(workOrderStandardsCatalog.offer(TIPO, ServiceType.CALIBRACION))
+                .thenReturn(new CatalogOffer(Set.of(puesto, soloDeCalibracion), List.of()));
+        when(workOrderStandardsCatalog.offer(otroTipo, ServiceType.CALIBRACION))
+                .thenReturn(new CatalogOffer(Set.of(), List.of()));
 
         assertThat(service.standardsWithAdmittedOf(ORDEN, alcance))
                 .extracting(oferta -> oferta.patrones().getIdTipoEquipo(), oferta -> oferta.patrones().getPatrones(),
@@ -293,7 +295,7 @@ class WorkOrderStandardsServiceTest {
                 .isInstanceOf(com.malphasos.malphasos.workorder.domain.exception.WorkOrderNotFoundException.class);
         verify(workOrderStandardsCatalog, never()).admitted(any(), any());
         // Ni los parametros de la plantilla: fuera del alcance no se cuenta que la orden calibra.
-        verify(workOrderStandardsCatalog, never()).parameters(any(), any());
+        verify(workOrderStandardsCatalog, never()).offer(any(), any());
     }
 
     @Test
@@ -307,8 +309,8 @@ class WorkOrderStandardsServiceTest {
         when(workOrderServicePort.findById(ORDEN, alcance)).thenReturn(unaOrdenDe(ServiceType.CALIBRACION));
         when(workOrderStandardsPersistencePort.find(ORDEN, TIPO))
                 .thenReturn(WorkOrderStandards.rehydrate(ORDEN, TIPO, List.of(patron)));
-        when(workOrderStandardsCatalog.admitted(TIPO, ServiceType.CALIBRACION)).thenReturn(Set.of(patron));
-        when(workOrderStandardsCatalog.parameters(TIPO, ServiceType.CALIBRACION)).thenReturn(List.of(presion));
+        when(workOrderStandardsCatalog.offer(TIPO, ServiceType.CALIBRACION))
+                .thenReturn(new CatalogOffer(Set.of(patron), List.of(presion)));
 
         WorkOrderStandardsOffer oferta = service.offerFor(ORDEN, TIPO, alcance);
 
@@ -327,7 +329,7 @@ class WorkOrderStandardsServiceTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.offerFor(ORDEN, TIPO, alcance))
                 .isInstanceOf(com.malphasos.malphasos.workorder.domain.exception.WorkOrderNotFoundException.class);
         verify(workOrderStandardsCatalog, never()).admitted(any(), any());
-        verify(workOrderStandardsCatalog, never()).parameters(any(), any());
+        verify(workOrderStandardsCatalog, never()).offer(any(), any());
     }
 
     @Test
@@ -345,8 +347,10 @@ class WorkOrderStandardsServiceTest {
         when(clientEquipmentServicePort.equipmentTypesOf(List.of(EQUIPO, otroEquipo)))
                 .thenReturn(Map.of(EQUIPO, TIPO, otroEquipo, otroTipo));
         when(workOrderStandardsPersistencePort.findByWorkOrder(ORDEN)).thenReturn(List.of());
-        when(workOrderStandardsCatalog.parameters(TIPO, ServiceType.CALIBRACION)).thenReturn(List.of(presion));
-        when(workOrderStandardsCatalog.parameters(otroTipo, ServiceType.CALIBRACION)).thenReturn(List.of());
+        when(workOrderStandardsCatalog.offer(TIPO, ServiceType.CALIBRACION))
+                .thenReturn(new CatalogOffer(Set.of(), List.of(presion)));
+        when(workOrderStandardsCatalog.offer(otroTipo, ServiceType.CALIBRACION))
+                .thenReturn(new CatalogOffer(Set.of(), List.of()));
 
         assertThat(service.standardsWithAdmittedOf(ORDEN, alcance))
                 .extracting(oferta -> oferta.patrones().getIdTipoEquipo(), WorkOrderStandardsOffer::parametros)

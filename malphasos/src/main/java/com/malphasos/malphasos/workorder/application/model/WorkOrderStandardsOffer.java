@@ -24,6 +24,22 @@ public record WorkOrderStandardsOffer(WorkOrderStandards patrones, Set<UUID> adm
     }
 
     /**
+     * Lo que el catálogo ofrece para un tipo en una orden de un servicio: entre qué patrones se elige y, si el tipo se
+     * calibra en ella, sus parámetros con lo que admite cada uno. Sale de leer una sola vez el tipo, su plantilla y los
+     * patrones de sus parámetros (2026-12-11).
+     *
+     * @param admitidos los que el catálogo admite para el tipo en esa orden
+     * @param parametros los de la plantilla, en su orden, si el tipo se calibra en esa orden; vacía en otro caso
+     */
+    public record CatalogOffer(Set<UUID> admitidos, List<ParameterOffer> parametros) {
+
+        public CatalogOffer {
+            admitidos = Set.copyOf(admitidos);
+            parametros = List.copyOf(parametros);
+        }
+    }
+
+    /**
      * Un parámetro de la plantilla de calibración del tipo y los patrones que el catálogo admite para él.
      *
      * @param unidad el símbolo de su unidad

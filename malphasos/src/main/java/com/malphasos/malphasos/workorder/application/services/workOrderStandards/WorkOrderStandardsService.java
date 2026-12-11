@@ -68,9 +68,10 @@ public class WorkOrderStandardsService implements WorkOrderStandardsServicePort 
 
     /** Lo que la orden lleva para un tipo, con lo que el catálogo ofrece para él en una orden de ese servicio. */
     private WorkOrderStandardsOffer ofrecer(WorkOrderStandards patrones, ServiceType tipoServicio) {
-        return new WorkOrderStandardsOffer(patrones,
-                workOrderStandardsCatalog.admitted(patrones.getIdTipoEquipo(), tipoServicio),
-                workOrderStandardsCatalog.parameters(patrones.getIdTipoEquipo(), tipoServicio));
+        WorkOrderStandardsOffer.CatalogOffer oferta =
+                workOrderStandardsCatalog.offer(patrones.getIdTipoEquipo(), tipoServicio);
+
+        return new WorkOrderStandardsOffer(patrones, oferta.admitidos(), oferta.parametros());
     }
 
     /** Los de cada tipo con equipos en la orden, por identificador de tipo; vacíos si no lleva ninguno. */

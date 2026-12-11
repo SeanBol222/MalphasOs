@@ -10,6 +10,7 @@ import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationP
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
 import com.malphasos.malphasos.equipment.domain.verificationStandards.VerificationStandards;
+import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer.CatalogOffer;
 import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer.ParameterOffer;
 import com.malphasos.malphasos.workorder.domain.workOrder.ServiceType;
 import java.time.Clock;
@@ -92,10 +93,7 @@ public class WorkOrderStandardsCatalog {
      * en algún parámetro vigente de su plantilla de calibración.
      */
     public Set<UUID> admitted(UUID idTipoEquipo, ServiceType tipoServicio) {
-        Set<UUID> admitidos = new LinkedHashSet<>();
-        verificationStandardsServicePort.standardsOf(idTipoEquipo).stream()
-                .map(VerificationStandards::getPatrones)
-                .forEach(admitidos::addAll);
+        Set<UUID> admitidos = deLasVerificaciones(idTipoEquipo);
         if (tipoServicio == ServiceType.CALIBRACION) {
             calibrationParameterStandardsServicePort.standardsOf(idTipoEquipo).stream()
                     .map(CalibrationParameterStandards::getPatrones)
@@ -105,23 +103,49 @@ public class WorkOrderStandardsCatalog {
         return admitidos;
     }
 
+    /** Los que el catálogo admite en alguna verificación vigente del tipo, sin repetidos. */
+    private Set<UUID> deLasVerificaciones(UUID idTipoEquipo) {
+        Set<UUID> admitidos = new LinkedHashSet<>();
+        verificationStandardsServicePort.standardsOf(idTipoEquipo).stream()
+                .map(VerificationStandards::getPatrones)
+                .forEach(admitidos::addAll);
+
+        return admitidos;
+    }
+
     /**
-     * Los parámetros de la plantilla del tipo, en su orden, con su unidad y los patrones que el catálogo admite para
-     * cada uno, si el tipo se calibra en esta orden; vacía si no. Es lo que la pantalla de la orden pinta por
-     * parámetro: los patrones se siguen eligiendo por tipo.
+     * Lo que el catálogo ofrece para el tipo en una orden de ese servicio: lo que {@link #admitted} admite y, si el tipo
+     * se calibra en ella, los parámetros de su plantilla, en su orden, con su unidad y los patrones que admite cada uno.
+     * Es lo que la pantalla de la orden pinta; los patrones se siguen eligiendo por tipo.
+     *
+     * <p>El tipo, su plantilla y los patrones de sus parámetros se leen <b>una vez</b>, y de ahí salen las dos partes
+     * (2026-12-11): antes cada una los pedía por su lado, y la plantilla se leía tres veces por tipo. Fuera de una
+     * calibración no se pregunta por la plantilla, y el símbolo de cada unidad se pide una vez aunque la usen varios.
      */
-    public List<ParameterOffer> parameters(UUID idTipoEquipo, ServiceType tipoServicio) {
-        Optional<CalibrationTemplate> plantilla = plantillaQueCalibra(idTipoEquipo, tipoServicio);
-        if (plantilla.isEmpty()) {
-            return List.of();
+    public CatalogOffer offer(UUID idTipoEquipo, ServiceType tipoServicio) {
+        Set<UUID> admitidos = deLasVerificaciones(idTipoEquipo);
+        if (tipoServicio != ServiceType.CALIBRACION) {
+            return new CatalogOffer(admitidos, List.of());
         }
 
-        Map<UUID, Set<UUID>> porParametro = calibrationParameterStandardsServicePort.standardsOf(idTipoEquipo).stream()
+        CalibrationTemplate plantilla = calibrationTemplateServicePort.templateOf(idTipoEquipo);
+        List<CalibrationParameterStandards> deLosParametros =
+                calibrationParameterStandardsServicePort.standardsOfTemplate(plantilla);
+        deLosParametros.stream().map(CalibrationParameterStandards::getPatrones).forEach(admitidos::addAll);
+
+        return new CatalogOffer(admitidos,
+                plantilla.declarada() ? parametros(plantilla, deLosParametros) : List.of());
+    }
+
+    /** Los parámetros de la plantilla, en su orden, con los patrones que el catálogo admite para cada uno. */
+    private List<ParameterOffer> parametros(
+            CalibrationTemplate plantilla, List<CalibrationParameterStandards> deLosParametros) {
+        Map<UUID, Set<UUID>> porParametro = deLosParametros.stream()
                 .collect(Collectors.toMap(CalibrationParameterStandards::getIdParametro,
                         CalibrationParameterStandards::getPatrones));
         Map<UUID, String> simbolos = new HashMap<>();
 
-        return plantilla.get().getParametros().stream()
+        return plantilla.getParametros().stream()
                 .map(parametro -> new ParameterOffer(parametro.id(), parametro.nombre(), parametro.idUnidad(),
                         simbolos.computeIfAbsent(parametro.idUnidad(),
                                 idUnidad -> metrologyCatalogServicePort.findUnitById(idUnidad).simbolo()),
@@ -158,7 +182,7 @@ public class WorkOrderStandardsCatalog {
         Set<UUID> llegan = new LinkedHashSet<>();
 
         for (CalibrationParameterStandards delParametro :
-                calibrationParameterStandardsServicePort.standardsOf(plantilla.getIdTipoEquipo())) {
+                calibrationParameterStandardsServicePort.standardsOfTemplate(plantilla)) {
             Optional<CalibrationParameter> parametro = plantilla.parametroPorId(delParametro.getIdParametro());
             if (parametro.isEmpty()) {
                 continue;
