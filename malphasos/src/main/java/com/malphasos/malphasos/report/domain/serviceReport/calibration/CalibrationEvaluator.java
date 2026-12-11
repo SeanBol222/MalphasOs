@@ -27,9 +27,9 @@ import java.util.UUID;
  *
  * <p><b>Un parámetro es obsoleto</b> si lo registrado en el borrador es de una versión de la plantilla que ya no
  * existe: otra unidad, un punto que ya no está —un punto que cambia se retira y nace otro, V70—, una lectura
- * más allá de las que su prueba declara o una lectura del patrón en un punto que no la admite (V71). Decidido el 2026-12-10 (D2): no se calcula nada sobre él y no se puede
- * cerrar hasta que el ingeniero vuelva a enviar el parámetro, porque calcular sobre un punto ajeno diría algo
- * falso en un informe firmado.
+ * más allá de las que su prueba declara o una lectura del patrón en un punto que no la admite (V71). Decidido el
+ * 2026-12-10 (D2): no se calcula nada sobre él y no se puede cerrar hasta que el ingeniero vuelva a enviar el
+ * parámetro, porque calcular sobre un punto ajeno diría algo falso en un informe firmado.
  *
  * <p><b>Qué patrón decide la incertidumbre</b> (D3, decidido otra vez el 2026-12-10): el de mayor incertidumbre
  * típica {@code U/k} de los del parámetro, para todos sus puntos; con empate, el de identificador más bajo. El
@@ -61,10 +61,10 @@ public final class CalibrationEvaluator {
      * Lo mismo, diciendo con qué resultado se cierra, porque de él depende lo que falta (decidido el 2026-12-10):
      *
      * <ul>
-     *   <li>{@code FUERA_DE_SERVICIO} exime de las lecturas y de la resolución —a un equipo que no enciende no se le
-     *       puede tomar una lectura, y sin lecturas no hay resolución que hace falta—, pero no de las cuatro
-     *       condiciones ambientales ni de un patrón por parámetro, con el certificado vigente y en la unidad del
-     *       parámetro;
+     *   <li>{@code FUERA_DE_SERVICIO} exime de las lecturas del equipo, de la lectura del patrón en los puntos
+     *       libres y de la resolución —a un equipo que no enciende no se le puede tomar una lectura ni comparar con
+     *       nada, y sin lecturas no hay resolución que hace falta—, pero no de las cuatro condiciones ambientales ni
+     *       de un patrón por parámetro, con el certificado vigente y en la unidad del parámetro;
      *   <li>{@code OPERATIVO} no se admite con un punto fuera del EMP.
      * </ul>
      *
@@ -120,7 +120,7 @@ public final class CalibrationEvaluator {
                     if (!lecturasCompletas(prueba, evaluado.lecturas())) {
                         conLecturasQueFaltan++;
                     }
-                    if (admiteLecturaPatron(prueba, punto) && evaluado.lecturaPatron() == null) {
+                    if (prueba.admiteLecturaPatron(punto) && evaluado.lecturaPatron() == null) {
                         libresSinPatron++;
                     }
                     if (evaluado.resultado() != null && !evaluado.resultado().conforme()) {
@@ -140,6 +140,8 @@ public final class CalibrationEvaluator {
                             + " hay que volver a enviar el parámetro");
                 }
             } else if (!sinLecturas) {
+                // Fuera de servicio no se toma ninguna lectura, ni del equipo ni del patrón: a un equipo que no
+                // enciende no se le compara con nada, y sin lecturas no hace falta su resolución.
                 if (resolucion == null) {
                     faltantes.add("«" + parametro.nombre() + "»: falta la resolución del equipo");
                 }
@@ -147,7 +149,6 @@ public final class CalibrationEvaluator {
                     faltantes.add("«" + parametro.nombre() + "»: faltan lecturas en "
                             + conLecturasQueFaltan + " de " + totalDelParametro + " puntos");
                 }
-                // Fuera de servicio tampoco se lee el patrón: a un equipo que no enciende no se le compara con nada.
                 if (libresSinPatron > 0) {
                     faltantes.add("«" + parametro.nombre() + "»: falta la lectura del patrón en " + libresSinPatron
                             + (libresSinPatron == 1 ? " punto libre" : " puntos libres"));
@@ -201,7 +202,7 @@ public final class CalibrationEvaluator {
             // Una lectura del patrón en un punto con nominal o en una posición no es de esta plantilla: allí la
             // referencia es el nominal o la carga, y calcular ignorándola callaría lo que el ingeniero anotó.
             Point dePlantilla = parametro.punto(punto.idPunto()).orElseThrow();
-            if (punto.lecturaPatron() != null && !admiteLecturaPatron(prueba.get(), dePlantilla)) {
+            if (punto.lecturaPatron() != null && !prueba.get().admiteLecturaPatron(dePlantilla)) {
                 return true;
             }
         }
@@ -222,9 +223,10 @@ public final class CalibrationEvaluator {
         List<PointReading> lecturas = registrado.map(PointRecord::lecturas).orElse(List.of());
         BigDecimal lecturaPatron = registrado.map(PointRecord::lecturaPatron).orElse(null);
 
-        // p: la carga en una posición, el nominal si lo hay, y en un punto libre lo que marcó el patrón (V71).
-        BigDecimal referencia = CalibrationSnapshot.Test.POSICIONES.equals(prueba.forma()) ? prueba.carga()
-                : punto.valor() != null ? punto.valor() : lecturaPatron;
+        // p: en un punto libre lo que marcó el patrón (V71), la carga en una posición, y si no el nominal.
+        BigDecimal referencia = prueba.admiteLecturaPatron(punto) ? lecturaPatron
+                : Test.POSICIONES.equals(prueba.forma()) ? prueba.carga()
+                : punto.valor();
 
         // Completo: las lecturas 1..n de la prueba, ni una menos, y contra qué compararlas. Las obsoletas no cuentan,
         // pero se enseñan.
@@ -248,11 +250,6 @@ public final class CalibrationEvaluator {
         return lecturas.size() == prueba.repeticiones()
                 && lecturas.stream().map(PointReading::secuencia).distinct().count() == prueba.repeticiones()
                 && lecturas.stream().allMatch(l -> l.secuencia() >= 1 && l.secuencia() <= prueba.repeticiones());
-    }
-
-    /** Si el punto es libre (V71): sin nominal y fuera de una prueba de posiciones. Solo ese lleva lectura del patrón. */
-    static boolean admiteLecturaPatron(Test prueba, Point punto) {
-        return !CalibrationSnapshot.Test.POSICIONES.equals(prueba.forma()) && punto.valor() == null;
     }
 
     /**

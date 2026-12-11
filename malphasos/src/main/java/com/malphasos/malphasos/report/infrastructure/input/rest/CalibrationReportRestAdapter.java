@@ -14,7 +14,6 @@ import com.malphasos.malphasos.shared.application.model.ReadScope;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -101,9 +100,10 @@ public class CalibrationReportRestAdapter {
         calibrationReportServicePort.recordParameter(new RecordCalibrationParameterCommand(
                 id, idParametro, request.resolucion(),
                 request.puntos().stream()
+                        // Sin lecturas viaja nulo: qué significa que falten lo dice el comando.
                         .map(punto -> new RecordCalibrationParameterCommand.Point(punto.idPunto(),
                                 punto.lecturaPatron(),
-                                punto.lecturas() == null ? List.of() : punto.lecturas().stream()
+                                punto.lecturas() == null ? null : punto.lecturas().stream()
                                         .map(l -> new RecordCalibrationParameterCommand.Reading(l.secuencia(), l.valor()))
                                         .toList()))
                         .toList()));
