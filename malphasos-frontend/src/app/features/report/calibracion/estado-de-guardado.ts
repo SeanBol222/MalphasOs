@@ -1,4 +1,12 @@
-import { afterNextRender, computed, inject, Injector, Signal, signal } from '@angular/core';
+import {
+  afterNextRender,
+  computed,
+  DOCUMENT,
+  inject,
+  Injector,
+  Signal,
+  signal,
+} from '@angular/core';
 import { rechazadoPorElServidor } from './calibracion-api';
 
 /** Lo que el estado necesita saber de quien lo usa. */
@@ -42,6 +50,8 @@ export interface AlResponder<T> {
  * parámetro: sin eso caía en {@code body}. Dentro del aviso, {@link estadoDelReintento} dice cada intento al
  * lector de pantalla —«Guardando…», y «Sigue sin guardarse.» si vuelve a fallar—: un aviso que no cambia no se
  * vuelve a leer, y un reintento fallido era mudo.
+ *
+ * <p>Se crea con {@link injectEstadoDeGuardado}, en el inicializador de un componente.
  */
 export class EstadoDeGuardado {
   readonly pendiente = signal(false);
@@ -60,10 +70,13 @@ export class EstadoDeGuardado {
 
   /** El botón con que se pidió volver a guardar, mientras ese guardado no termina. */
   private pulsado: HTMLElement | null = null;
-  private readonly injector = inject(Injector);
 
-  /** Se crea en el inicializador de un componente: necesita su inyector para devolver el foco. */
-  constructor(private readonly opciones: OpcionesDelGuardado) {}
+  /** No se llama a mano: lo crea {@link injectEstadoDeGuardado} con el inyector del componente. */
+  constructor(
+    private readonly opciones: OpcionesDelGuardado,
+    private readonly injector: Injector,
+    private readonly documento: Document,
+  ) {}
 
   /**
    * «Volver a guardar», o «Volver a enviar»: manda con {@code guardar} lo que hay escrito. Mientras otro
@@ -74,8 +87,8 @@ export class EstadoDeGuardado {
     if (this.opciones.enVuelo()) {
       return;
     }
-    const activo = document.activeElement;
-    this.pulsado = activo instanceof HTMLElement && activo !== document.body ? activo : null;
+    const activo = this.documento.activeElement;
+    this.pulsado = activo instanceof HTMLElement && activo !== this.documento.body ? activo : null;
     guardar();
   }
 
@@ -149,10 +162,10 @@ export class EstadoDeGuardado {
 
     afterNextRender(
       () => {
-        const activo = document.activeElement;
+        const activo = this.documento.activeElement;
         if (
           !pulsado.isConnected &&
-          (activo === null || activo === document.body || activo === pulsado)
+          (activo === null || activo === this.documento.body || activo === pulsado)
         ) {
           this.opciones.titulo()?.focus();
         }
@@ -160,4 +173,14 @@ export class EstadoDeGuardado {
       { injector: this.injector },
     );
   }
+}
+
+/**
+ * El estado del guardado de un trozo de la captura, creado en el inicializador de un componente, como
+ * {@code injectQuery}: toma de él el inyector con que devuelve el foco tras pintarse y el documento en que lo
+ * busca. Con {@code new} y un {@code inject} dentro, el contexto de inyección era una dependencia que el tipo
+ * no declaraba.
+ */
+export function injectEstadoDeGuardado(opciones: OpcionesDelGuardado): EstadoDeGuardado {
+  return new EstadoDeGuardado(opciones, inject(Injector), inject(DOCUMENT));
 }

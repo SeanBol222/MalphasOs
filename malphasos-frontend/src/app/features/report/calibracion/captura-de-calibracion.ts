@@ -22,7 +22,7 @@ import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { CatalogoApi } from '../../equipment/catalogo-api';
 import { BloqueDeParametro } from './bloque-de-parametro';
 import { CalibracionApi } from './calibracion-api';
-import { EstadoDeGuardado } from './estado-de-guardado';
+import { EstadoDeGuardado, injectEstadoDeGuardado } from './estado-de-guardado';
 import { enCasilla, leerNumero } from './numeros';
 import { VentanaDePatrones } from './ventana-de-patrones';
 
@@ -176,7 +176,7 @@ export class CapturaDeCalibracion {
    * Si hay alguna condición escrita sin guardar, si el último guardado no llegó y si se ofrece «Volver a
    * guardar»: las mismas reglas que en el bloque de un parámetro, en {@link EstadoDeGuardado}.
    */
-  protected readonly estado = new EstadoDeGuardado({
+  protected readonly estado = injectEstadoDeGuardado({
     editable: this.editable,
     enVuelo: this.registro.isPending,
     titulo: () => this.tituloDeCondiciones()?.nativeElement,

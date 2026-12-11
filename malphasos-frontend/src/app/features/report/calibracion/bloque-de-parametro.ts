@@ -34,7 +34,7 @@ import { traducirError, detallesDe } from '../../../core/errores/traducir';
 import { fechaCorta } from '../../../core/fechas';
 import { normalizar } from '../../../core/texto';
 import { CalibracionApi } from './calibracion-api';
-import { EstadoDeGuardado } from './estado-de-guardado';
+import { EstadoDeGuardado, injectEstadoDeGuardado } from './estado-de-guardado';
 import {
   conComa,
   conResolucion,
@@ -575,7 +575,7 @@ export class BloqueDeParametro {
    * Si hay algo escrito sin guardar —también una casilla mal escrita o sin la resolución—, si el último guardado
    * no llegó y si se ofrece «Volver a guardar». Las reglas, en {@link EstadoDeGuardado}.
    */
-  protected readonly estado = new EstadoDeGuardado({
+  protected readonly estado = injectEstadoDeGuardado({
     editable: this.editable,
     enVuelo: this.registro.isPending,
     titulo: () => this.tituloDelBloque().nativeElement,
