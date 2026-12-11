@@ -731,6 +731,43 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       await asentar(fixture);
     });
 
+    it('«Volver a enviar» y «Volver a guardar» nunca a la vez: tras un fallo de red, solo el del aviso', async () => {
+      await montar({ ...HUMEDAD, resolucion: 1, obsoleto: true });
+      const volverAEnviar = () =>
+        raiz().querySelector<HTMLButtonElement>('button[data-volver-a-enviar]');
+      const volverAGuardar = () =>
+        raiz().querySelector<HTMLButtonElement>('[role="alert"] button[data-volver-a-guardar]');
+      const botones = () =>
+        [...raiz().querySelectorAll<HTMLButtonElement>('button')].filter((b) =>
+          ['Volver a enviar', 'Volver a guardar'].includes(b.textContent?.trim() ?? ''),
+        );
+
+      const enviar = volverAEnviar()!;
+      enviar.focus();
+      enviar.click();
+      await asentar(fixture);
+      // Manda lo mismo que «Volver a guardar»: con la misma guarda, un segundo clic en vuelo no manda nada.
+      expect(enviar.getAttribute('aria-disabled')).toBe('true');
+      enviar.click();
+      await asentar(fixture);
+      http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).error(new ProgressEvent('error'));
+      await asentar(fixture);
+
+      expect(botones().map((b) => b.textContent?.trim())).toEqual(['Volver a guardar']);
+      expect(volverAEnviar()).toBeNull();
+      // El botón pulsado se fue: el foco no se queda en el vacío.
+      expect(document.activeElement).toBe(raiz().querySelector(`#parametro-${ID_HUMEDAD_CAL}`));
+
+      volverAGuardar()!.click();
+      await asentar(fixture);
+      http
+        .expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL))
+        .flush(calibracion({ parametros: [TEMPERATURA, { ...HUMEDAD, resolucion: 1 }] }));
+      await asentar(fixture);
+      expect(botones()).toEqual([]);
+      expect(texto()).not.toContain('La plantilla de este parámetro cambió');
+    });
+
     it('una resolución de cero no se manda: el servidor la exige mayor que cero', async () => {
       await montar({ ...HUMEDAD, resolucion: 1 });
 

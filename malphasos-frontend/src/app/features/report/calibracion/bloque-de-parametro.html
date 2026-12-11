@@ -130,11 +130,14 @@
         >
           La plantilla de este parámetro cambió después de tomar sus lecturas. Revíselas y vuelva a
           enviarlas para poder cerrar.
-          @if (editable()) {
+          <!-- Tras un fallo sin decidir lo ofrece el aviso de abajo: dos botones que hacen lo mismo, nunca. -->
+          @if (editable() && !estado.puedeVolverAGuardar()) {
             <button
               class="boton-secundario ml-1 min-h-tactil"
               type="button"
-              (click)="formulario.markAsDirty(); guardar()"
+              data-volver-a-enviar
+              [attr.aria-disabled]="registro.isPending() || null"
+              (click)="volverAGuardar()"
             >
               Volver a enviar
             </button>
