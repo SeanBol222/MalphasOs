@@ -11,6 +11,7 @@ import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.AmbientConditions;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationResults;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot.Parameter;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot.Point;
@@ -55,6 +56,8 @@ public final class UnaCalibracion {
     public ReportState estado = ReportState.FINALIZADO;
     public ServiceResult resultado = ServiceResult.OPERATIVO;
     public List<String> correos = List.of("consultorio@ejemplo.co");
+    public String razonSocial = "Consultorio de Ejemplo";
+    public String observaciones;
 
     private UnaCalibracion(UUID id, UUID equipo, ReportDocument.Equipo ficha, CalibrationSnapshot plantilla,
             CalibrationRecord registro, String procedimientos) {
@@ -267,6 +270,81 @@ public final class UnaCalibracion {
                 plantilla, registro, "Diez lecturas por punto, de menor a mayor.");
     }
 
+    /**
+     * Tantos parámetros de temperatura, cada uno con una exactitud de tantos puntos con nominal: 20 °C, 21 °C… y la
+     * lectura una décima arriba. Es lo que llena —o no— las hojas de cada parámetro.
+     */
+    public static UnaCalibracion exactitud(int parametros, int puntos) {
+        CalibrationStandardCopy patron = patron(uuid("0000d0d0", 30), GRADOS, "Termómetro patrón", "KTJ", "T-1",
+                "78", null, "CC 2", LocalDate.of(2026, 1, 1), LocalDate.of(2027, 1, 1), "Laboratorio de Ejemplo", "0.3");
+        List<Parameter> lista = new ArrayList<>();
+        List<ParameterRecord> registros = new ArrayList<>();
+        for (int p = 0; p < parametros; p++) {
+            UUID id = uuid("0000b0b1", p + 1);
+            List<Point> suyos = new ArrayList<>();
+            List<PointRecord> leidos = new ArrayList<>();
+            for (int i = 0; i < puntos; i++) {
+                Point punto = new Point(uuid("0000a0a1", (p + 1) * 1000 + i), i + 1, d(String.valueOf(20 + i)), null,
+                        d("1"), false);
+                suyos.add(punto);
+                leidos.add(lectura(punto, null, punto.valor().add(d("0.1")).toPlainString()));
+            }
+            lista.add(new Parameter(id, "Temperatura " + (p + 1), GRADOS, "°C", false,
+                    List.of(new Test(uuid("0000c0c1", p + 1), Test.EXACTITUD, 1, null, suyos))));
+            registros.add(new ParameterRecord(id, GRADOS, d("0.1"), List.of(patron), leidos));
+        }
+        CalibrationSnapshot plantilla = new CalibrationSnapshot("Método comparativo.", lista,
+                CalibrationSnapshot.ACEPTACION_SIMPLE, CalibrationSnapshot.GUM_1);
+        CalibrationRecord registro = new CalibrationRecord(
+                new AmbientConditions(d("20"), d("20.5"), d("50"), d("51"), null), registros);
+
+        return new UnaCalibracion(UUID.fromString("e1e1e100-0000-4000-8000-000000000001"),
+                UUID.fromString("a3f9c200-0000-4000-8000-000000000003"),
+                new ReportDocument.Equipo("Termómetro digital", "EQ&MD", "T-9", "SN-9", "HV-CDE-A3F9C2", "NT",
+                        "A3F9C2", "Digital", "Medir temperatura", "I", "DC", d("1.5"), null, null, null, "0 °C a 50 °C"),
+                plantilla, registro, "Una lectura por punto, de menor a mayor.");
+    }
+
+    /**
+     * Una balanza en gramos con cargas grandes y un patrón de U grande: una exactitud con los nominales dados y una
+     * lectura por punto, y una carga en dos posiciones. Lo que no lleva separador de miles.
+     *
+     * @param lecturas una por nominal, en su orden
+     */
+    public static UnaCalibracion gramos(String resolucion, String uPatron, String emp, String carga,
+            List<String> nominales, List<String> lecturas) {
+        UUID gramos = uuid("00000c00", 4);
+        UUID masa = uuid("0000b0b0", 40);
+        List<Point> exactitud = nominales(201, emp, nominales.toArray(String[]::new));
+        List<Point> enPosiciones = List.of(
+                new Point(uuid("0000a0a0", 251), 1, null, "Centro", d(emp), false),
+                new Point(uuid("0000a0a0", 252), 2, null, "Esquina", d(emp), false));
+        CalibrationSnapshot plantilla = new CalibrationSnapshot("Método comparativo con masas.",
+                List.of(new Parameter(masa, "Masa", gramos, "g", false, List.of(
+                        new Test(uuid("0000c0c0", 40), Test.EXACTITUD, 1, null, exactitud),
+                        new Test(uuid("0000c0c0", 41), Test.POSICIONES, 1, d(carga), enPosiciones)))),
+                CalibrationSnapshot.ACEPTACION_SIMPLE, CalibrationSnapshot.GUM_1);
+        CalibrationStandardCopy pesa = patron(uuid("0000d0d0", 40), gramos, "Juego de pesas", "SIGMA", "Clase M1",
+                "01-09", null, "CAP-9", LocalDate.of(2026, 3, 6), LocalDate.of(2027, 3, 6), "Laboratorio de Ejemplo",
+                uPatron);
+        List<PointRecord> puntos = new ArrayList<>();
+        for (int i = 0; i < exactitud.size(); i++) {
+            puntos.add(lectura(exactitud.get(i), null, lecturas.get(i)));
+        }
+        puntos.add(lectura(enPosiciones.get(0), null, carga));
+        puntos.add(lectura(enPosiciones.get(1), null, carga));
+        CalibrationRecord registro = new CalibrationRecord(
+                new AmbientConditions(d("19.5"), d("19.8"), d("53"), d("55"), d("1013.2")),
+                List.of(new ParameterRecord(masa, gramos, d(resolucion), List.of(pesa), puntos)));
+
+        return new UnaCalibracion(UUID.fromString("f2f2f200-0000-4000-8000-000000000001"),
+                UUID.fromString("5b07e100-0000-4000-8000-000000000002"),
+                new ReportDocument.Equipo("Balanza de laboratorio", "SCANMED", "LAB-20", "SN-20", "HV-CDE-5B07E1",
+                        "NT", "5B07E1", "Digital", "Pesar muestras", "I", "DC", d("3"), null, null, null,
+                        "0 g a 20000 g"),
+                plantilla, registro, "Cargas ascendentes y una carga en dos posiciones.");
+    }
+
     // ---------------------------------------------------------------------------------------------- variantes
 
     /** Como borrador: se calcula en vivo, el día del servicio. */
@@ -282,6 +360,8 @@ public final class UnaCalibracion {
         otra.estado = estado;
         otra.resultado = resultado;
         otra.correos = correos;
+        otra.razonSocial = razonSocial;
+        otra.observaciones = observaciones;
         return otra;
     }
 
@@ -291,6 +371,8 @@ public final class UnaCalibracion {
         otra.estado = estado;
         otra.resultado = resultado;
         otra.correos = correos;
+        otra.razonSocial = razonSocial;
+        otra.observaciones = observaciones;
         return otra;
     }
 
@@ -307,7 +389,7 @@ public final class UnaCalibracion {
     private ServiceReport reporte(ReportDocument documento) {
         boolean cerrado = estado == ReportState.FINALIZADO;
         return ServiceReport.rehydrate(id, UUID.fromString("51f0b800-0000-4000-8000-000000000001"), equipo, estado,
-                null, null, procedimientos, null, null, null, List.of(),
+                null, null, procedimientos, observaciones, null, null, List.of(),
                 new IntakeCheck(IntakeState.CONFORME, null), new IntakeCheck(IntakeState.CONFORME, null), List.of(),
                 null, resultado, cerrado ? DIA.atTime(LocalDateTime.of(2026, 8, 25, 16, 0).toLocalTime()) : null,
                 List.of(), List.of(), true, cerrado ? documento : null, false, null, null, registro);
@@ -317,7 +399,7 @@ public final class UnaCalibracion {
     public ReportDocument documento() {
         return new ReportDocument(ReportDocument.VERSION,
                 new ReportDocument.Orden("51F0B8", "CALIBRACION", false, "ANUAL", DIA),
-                new ReportDocument.Cliente("Consultorio de Ejemplo", "900.111.222-3", "Sede Principal",
+                new ReportDocument.Cliente(razonSocial, "900.111.222-3", "Sede Principal",
                         "Calle 1 # 2-3, consultorio 4", "Ciudad de Ejemplo", "Consultorio", List.of("Carla Ruiz"),
                         List.of("300 000 0000"), correos),
                 ficha,
@@ -326,6 +408,42 @@ public final class UnaCalibracion {
                         "Ciudad de Ejemplo", "300 000 0000", UnInforme.GARANTIA,
                         "Mantenimiento realizado bajo el protocolo de la empresa.", "FT-002 · Versión 1", null, null),
                 "Ana Ruiz", null, List.of(), List.of(), plantilla, null);
+    }
+
+    /**
+     * Cerrado con este documento tal cual, sin congelar nada más: para leer uno en versión 3 —con la plantilla y sin
+     * resultados— o uno cuyos resultados congelados no son los que daría calcular hoy.
+     */
+    public ServiceReport cerradoCon(ReportDocument documento) {
+        estado = ReportState.FINALIZADO;
+        return reporte(documento);
+    }
+
+    /**
+     * Los resultados congelados con el primer punto de la primera prueba cambiado: E «1.234», U «0.5» y con *, un
+     * texto que ningún cálculo daría con esas lecturas. Para probar que lo cerrado se imprime tal cual se congeló.
+     */
+    public static ReportDocument conPrimerPuntoAlterado(ReportDocument documento) {
+        CalibrationResults congelados = documento.resultadosCalibracion();
+        CalibrationResults.Parametro primero = congelados.parametros().get(0);
+        CalibrationResults.Prueba exactitud = primero.pruebas().get(0);
+        CalibrationResults.Punto punto = exactitud.puntos().get(0);
+        CalibrationResults.Resultado r = punto.resultado();
+        CalibrationResults.Resultado alterado = new CalibrationResults.Resultado(r.media(), r.error(),
+                r.desviacion(), r.lecturas(), r.uRepetibilidad(), r.uPatron(), r.uResolucion(),
+                r.uResolucionEnCero(), r.uCombinada(), r.uExpandida(), r.conforme(), true,
+                new CalibrationResults.Impreso(r.impreso().media(), "1.234", r.impreso().desviacion(), "0.5"));
+        List<CalibrationResults.Punto> puntos = new java.util.ArrayList<>(exactitud.puntos());
+        puntos.set(0, new CalibrationResults.Punto(punto.id(), punto.referencia(), punto.completo(), alterado));
+        List<CalibrationResults.Prueba> pruebas = new java.util.ArrayList<>(primero.pruebas());
+        pruebas.set(0, new CalibrationResults.Prueba(exactitud.id(), puntos));
+        List<CalibrationResults.Parametro> parametros = new java.util.ArrayList<>(congelados.parametros());
+        parametros.set(0, new CalibrationResults.Parametro(primero.id(), primero.obsoleto(), primero.idPatron(),
+                primero.patrones(), pruebas));
+
+        return documento.conResultadosCalibracion(new CalibrationResults(congelados.puntosTotales(),
+                congelados.puntosCompletos(), congelados.obsoletos(), congelados.huerfanos(),
+                congelados.hayNoConforme(), congelados.faltantes(), parametros));
     }
 
     public Ejemplo ejemplo() {

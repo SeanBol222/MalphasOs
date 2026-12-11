@@ -1784,6 +1784,57 @@ class ServiceReportServiceTest {
         }
 
         @Test
+        @DisplayName("un cerrado de calibración imprime el texto que congeló su cierre, sin recalcular ni redondear (2026-12-11)")
+        void calibracionCerradaImprimeLoCongelado() {
+            // Años después, con el texto congelado del primer punto alterado: calcular daría +1,00 y ±0,31.
+            org.springframework.test.util.ReflectionTestUtils.setField(service, "reloj",
+                    Clock.fixed(java.time.Instant.parse("2030-01-01T15:00:00Z"), ZoneId.of("America/Bogota")));
+            UnaCalibracion calibracion = UnaCalibracion.termohigrometro();
+            ServiceReport reporte = calibracion.cerradoCon(
+                    UnaCalibracion.conPrimerPuntoAlterado(calibracion.ejemplo().vista().documento()));
+            estubarReporte(reporte);
+            when(reportPdfPort.render(any())).thenReturn(new byte[] {1});
+
+            service.pdf(reporte.getId(), ReadScope.unrestricted());
+
+            ArgumentCaptor<PrintableReport> hoja = ArgumentCaptor.forClass(PrintableReport.class);
+            verify(reportPdfPort).render(hoja.capture());
+            assertThat(hoja.getValue()).isInstanceOfSatisfying(CalibrationSheet.class, cerrada -> {
+                var filas = cerrada.parametros().get(0).pruebas().get(0).filas();
+                assertThat(filas.get(0).error()).isEqualTo("+1,234");
+                assertThat(filas.get(0).incertidumbre()).isEqualTo("±0,5");
+                assertThat(filas.get(0).marcado()).isTrue();
+                assertThat(filas.get(1).incertidumbre()).isEqualTo("±0,31");
+                assertThat(cerrada.estado().marcados()).isEqualTo("8 con *");
+            });
+            verify(reportDocumentComposer, never()).compose(any(), any());
+        }
+
+        @Test
+        @DisplayName("un cerrado de calibración de la versión 3 se calcula con la plantilla que congeló, sin componer en vivo (2026-12-11)")
+        void calibracionCerradaVersion3() {
+            org.springframework.test.util.ReflectionTestUtils.setField(service, "reloj",
+                    Clock.fixed(java.time.Instant.parse("2030-01-01T15:00:00Z"), ZoneId.of("America/Bogota")));
+            UnaCalibracion calibracion = UnaCalibracion.termohigrometro();
+            // La plantilla congelada y ningún resultado: lo que escribía el cierre antes de la versión 4.
+            ServiceReport reporte = calibracion.cerradoCon(calibracion.documento());
+            estubarReporte(reporte);
+            when(reportPdfPort.render(any())).thenReturn(new byte[] {1});
+
+            ReportPdf pdf = service.pdf(reporte.getId(), ReadScope.unrestricted());
+
+            assertThat(pdf.nombre()).isEqualTo("informe-calibracion-8C42F1.pdf");
+            ArgumentCaptor<PrintableReport> hoja = ArgumentCaptor.forClass(PrintableReport.class);
+            verify(reportPdfPort).render(hoja.capture());
+            assertThat(hoja.getValue()).isInstanceOfSatisfying(CalibrationSheet.class, cerrada -> {
+                assertThat(cerrada.parametros().get(0).pruebas().get(0).filas())
+                        .extracting(CalibrationSheet.Fila::incertidumbre).containsOnly("±0,31");
+                assertThat(cerrada.estado().conformes()).isEqualTo("16 de 16");
+            });
+            verify(reportDocumentComposer, never()).compose(any(), any());
+        }
+
+        @Test
         @DisplayName("un borrador de calibración se imprime con la plantilla de hoy, calculado contra el día del reloj")
         void calibracionBorrador() {
             // El día del servicio, con el certificado del patrón vigente; hoy ya venció y no daría U.
