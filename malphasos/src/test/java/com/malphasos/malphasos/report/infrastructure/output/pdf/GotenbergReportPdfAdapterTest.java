@@ -96,10 +96,11 @@ class GotenbergReportPdfAdapterTest {
     }
 
     @Test
-    @DisplayName("el logo, la firma y la letra, que la página lleva dentro como data:, salen en el PDF (2026-12-11)")
+    @DisplayName("con la lista de lo que Chromium carga, el logo, la firma y la letra, que van dentro de la página como data:, salen en el PDF (2026-12-11)")
     void loQueLaPaginaLlevaDentro() {
-        // Chromium solo carga la página y lo que va en ella como data: (ver GotenbergComposeTest). Si eso
-        // dejara fuera algo de lo que el informe necesita, el PDF saldría igual, sin ello y sin error.
+        // Chromium solo carga la página que se le manda (ver GotenbergComposeTest). Lo que el informe necesita
+        // va dentro de ella como data:, que Gotenberg 8.38.1 no filtra; si una versión que sí lo filtrara, o una
+        // lista mal escrita, lo dejara fuera, el PDF saldría igual, sin ello y sin error.
         UnInforme informe = new UnInforme();
         informe.logo = new DocumentImage(PdfContenido.png(40, 20, java.awt.Color.RED), "image/png");
         informe.firmaIngeniero = new DocumentImage(PdfContenido.png(60, 12, java.awt.Color.BLUE), "image/png");

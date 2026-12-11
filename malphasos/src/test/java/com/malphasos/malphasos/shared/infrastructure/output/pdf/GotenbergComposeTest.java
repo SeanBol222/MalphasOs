@@ -23,12 +23,14 @@ class GotenbergComposeTest {
     }
 
     @Test
-    @DisplayName("Chromium solo puede cargar la página, en /tmp, y lo que va dentro de ella como data:, con JavaScript")
+    @DisplayName("la lista de lo que Chromium carga es la página en /tmp y data:, sin ninguna dirección de red, con JavaScript")
     void soloLaPagina() {
         List<String> orden = GotenbergDelCompose.servicio(GotenbergDelCompose.PRODUCCION).orden();
 
         // Lo que alcanza de verdad lo prueba GotenbergNetworkIsolationTest; esto impide que alguien añada a
-        // la lista una dirección de red sin que una prueba se entere.
+        // la lista una dirección de red sin que una prueba se entere. ^data: no abre nada en Gotenberg 8.38.1,
+        // que no filtra data: —la letra y las imágenes cargan sin ella—: dice que es lo único más que la página
+        // necesita, y la mantiene cargando si una versión futura empieza a filtrarlo.
         assertThat(orden.stream()
                         .filter(argumento -> argumento.startsWith(LISTA))
                         .map(argumento -> argumento.substring(LISTA.length())))

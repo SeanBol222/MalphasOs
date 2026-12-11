@@ -26,7 +26,8 @@ import org.apache.pdfbox.text.TextPosition;
 /**
  * Lo que trae un PDF por dentro, para las pruebas que convierten con Gotenberg (2026-12-11): las imágenes
  * que se dibujan y las letras con que se escribe. Todo lo que una plantilla carga —la fuente, el logo, las
- * firmas, la foto— va dentro de la página como {@code data:}, y si Chromium dejara de cargarlo el PDF
+ * firmas, la foto— va dentro de la página como {@code data:}, que Gotenberg 8.38.1 no filtra con la lista
+ * de lo que Chromium puede cargar; si una versión futura lo filtrara y Chromium dejara de cargarlo, el PDF
  * saldría igual, sin ello y sin error: esto es lo que lo ve.
  */
 public final class PdfContenido {

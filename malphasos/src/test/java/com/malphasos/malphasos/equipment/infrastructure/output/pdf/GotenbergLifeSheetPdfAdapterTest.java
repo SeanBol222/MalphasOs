@@ -80,11 +80,12 @@ class GotenbergLifeSheetPdfAdapterTest {
     }
 
     @Test
-    @DisplayName("el logo, la foto y la letra, que la página lleva dentro como data:, salen en el PDF (2026-12-11)")
+    @DisplayName("con la lista de lo que Chromium carga, el logo, la foto y la letra, que van dentro de la página como data:, salen en el PDF (2026-12-11)")
     void loQueLaPaginaLlevaDentro() {
-        // Chromium solo carga la página y lo que va en ella como data: (ver GotenbergComposeTest). Si eso
-        // dejara fuera algo de lo que la hoja necesita, el PDF saldría igual, sin ello y sin error. La letra
-        // del pie, que Chromium pinta aparte, también.
+        // Chromium solo carga la página que se le manda (ver GotenbergComposeTest). Lo que la hoja necesita va
+        // dentro de ella como data:, que Gotenberg 8.38.1 no filtra; si una versión que sí lo filtrara, o una
+        // lista mal escrita, lo dejara fuera, el PDF saldría igual, sin ello y sin error. La letra del pie, que
+        // Chromium pinta aparte, también.
         String foto = "data:image/png;base64,"
                 + java.util.Base64.getEncoder().encodeToString(PdfContenido.png(50, 30, java.awt.Color.GREEN));
         byte[] pdf = adaptador.render(new UnaHojaDeVida()
