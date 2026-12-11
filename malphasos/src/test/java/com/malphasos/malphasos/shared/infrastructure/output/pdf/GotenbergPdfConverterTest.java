@@ -35,6 +35,8 @@ class GotenbergPdfConverterTest {
     private final AtomicInteger abiertas = new AtomicInteger();
     private final AtomicInteger maximo = new AtomicInteger();
     private final AtomicInteger atendidas = new AtomicInteger();
+    /** Se abre con la primera petición que llega al servidor. */
+    private final CountDownLatch primeraAbierta = new CountDownLatch(1);
     private volatile long tarda = 150;
 
     @BeforeEach
@@ -44,6 +46,7 @@ class GotenbergPdfConverterTest {
         servidor.createContext("/forms/chromium/convert/html", intercambio -> {
             int ahora = abiertas.incrementAndGet();
             maximo.accumulateAndGet(ahora, Math::max);
+            primeraAbierta.countDown();
             try (InputStream cuerpo = intercambio.getRequestBody()) {
                 cuerpo.readAllBytes();
                 Thread.sleep(tarda);
@@ -121,9 +124,8 @@ class GotenbergPdfConverterTest {
         ExecutorService otro = Executors.newSingleThreadExecutor();
         try {
             Future<byte[]> ocupada = otro.submit(() -> conversor.convert("<p>larga</p>"));
-            while (abiertas.get() == 0) {
-                Thread.onSpinWait();
-            }
+            // Con un límite: si la primera nunca llega a Gotenberg, la prueba falla en vez de quedarse colgada.
+            assertThat(primeraAbierta.await(10, TimeUnit.SECONDS)).as("la primera conversión llegó a Gotenberg").isTrue();
 
             assertThatThrownBy(() -> conversor.convert("<p>otra</p>"))
                     .isInstanceOf(PdfConverterUnavailableException.class);

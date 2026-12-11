@@ -325,13 +325,19 @@ class GotenbergCalibrationPaginationTest {
             + " nunca va sola tras la cabecera")
     void laNotaNoVaSola() {
         // Medidos en Gotenberg el 2026-12-11: el último trozo de estas dos cabe sin su nota y su gráfica, no con ellas.
+        // Y la penúltima fila se queda en la hoja anterior: si no, la última no habría tenido que pasar con la nota, y
+        // la prueba pasaría sin recorrer ese camino.
         List<String> repetibilidad = paginas(pdf(UnaCalibracion.repetibilidad(18, 30)));
-        int ultima = hojaDeCadaPunto(repetibilidad, 18, GotenbergCalibrationPaginationTest::filaDeRepetibilidad).get(17);
+        List<Integer> hojas = hojaDeCadaPunto(repetibilidad, 18, GotenbergCalibrationPaginationTest::filaDeRepetibilidad);
+        int ultima = hojas.get(17);
+        assertThat(hojas.get(16)).as("la hoja de la penúltima fila").isEqualTo(ultima - 1);
         assertThat(donde(repetibilidad, "18 de 18 conformes")).containsExactly(ultima);
         assertThat(donde(repetibilidad, "banda gris: ±EMP del punto")).containsExactly(ultima);
 
         List<String> exactitud = paginas(pdf(UnaCalibracion.exactitud(1, 48)));
-        ultima = hojaDeCadaPunto(exactitud, 48, GotenbergCalibrationPaginationTest::fila).get(47);
+        hojas = hojaDeCadaPunto(exactitud, 48, GotenbergCalibrationPaginationTest::fila);
+        ultima = hojas.get(47);
+        assertThat(hojas.get(46)).as("la hoja de la penúltima fila").isEqualTo(ultima - 1);
         assertThat(donde(exactitud, "48 de 48 conformes")).containsExactly(ultima);
     }
 
