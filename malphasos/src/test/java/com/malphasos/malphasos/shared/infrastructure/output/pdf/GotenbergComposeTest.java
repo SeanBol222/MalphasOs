@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Cómo arrancan Gotenberg los dos compose (2026-12-11). Las pruebas de los PDF usan la orden de producción
@@ -37,5 +39,17 @@ class GotenbergComposeTest {
                 .containsExactlyInAnyOrder("^file:///tmp/", "^data:");
         // El informe técnico se pagina con JavaScript: apagarlo lo rompería sin que el PDF fallara.
         assertThat(orden).noneMatch(argumento -> argumento.startsWith("--chromium-disable-javascript"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {GotenbergDelCompose.DESARROLLO, GotenbergDelCompose.PRODUCCION})
+    @DisplayName("Gotenberg no recibe variables de entorno: CHROMIUM_ALLOW_LIST y las demás se saltarían la orden (2026-12-11)")
+    void sinVariablesDeEntorno(String compose) {
+        // Gotenberg lee cada opción también de una variable —CHROMIUM_ALLOW_LIST, CHROMIUM_DENY_LIST…—, y las
+        // pruebas arrancan su contenedor con la imagen y la orden, no con el entorno. Una variable en el compose
+        // cambiaría lo que el servidor carga sin que ninguna prueba lo viera: no se pone, y si hiciera falta,
+        // GotenbergDelCompose tendría que copiarla antes de quitar esta prueba.
+        assertThat(GotenbergDelCompose.claves(compose)).contains("image", "command")
+                .doesNotContain("environment", "env_file");
     }
 }

@@ -117,7 +117,9 @@ services:
     # y la foto, que van dentro de la pagina como data:, cargan con ella o sin ella. Esta para decir que es
     # lo unico mas que la pagina necesita, y para que siga cargando si una version futura empieza a filtrarlo.
     # Las pruebas de los PDF arrancan Gotenberg con esta misma orden, leida de docker-compose.prod.yaml, y
-    # otra exige que los dos compose digan lo mismo.
+    # otra exige que los dos compose digan lo mismo. Gotenberg tambien lee cada opcion de una variable de
+    # entorno (CHROMIUM_ALLOW_LIST, CHROMIUM_DENY_LIST...), y las pruebas no copian el entorno: este servicio
+    # no lleva environment ni env_file, y una prueba lo exige.
     command:
       - gotenberg
       - --chromium-auto-start=true

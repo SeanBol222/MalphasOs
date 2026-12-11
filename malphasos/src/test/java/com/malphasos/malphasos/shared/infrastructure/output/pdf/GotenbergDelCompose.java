@@ -50,6 +50,15 @@ public final class GotenbergDelCompose {
         return servicio(encontrar(compose));
     }
 
+    /**
+     * Las claves del servicio {@code gotenberg} de uno de los dos compose —{@code image}, {@code command}…—,
+     * para lo que el contenedor de las pruebas no copia: Gotenberg lee sus opciones también de variables de
+     * entorno, y un {@code environment:} cambiaría el servidor sin cambiar la orden que se prueba.
+     */
+    public static java.util.Set<String> claves(String compose) {
+        return java.util.Set.copyOf(gotenberg(encontrar(compose)).keySet());
+    }
+
     /** El servicio {@code gotenberg} del compose que está en ese archivo. */
     static Servicio servicio(Path archivo) {
         String compose = archivo.getFileName().toString();
