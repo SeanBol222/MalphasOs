@@ -85,8 +85,9 @@ app:
   # convertir solo si cambia lo que dicen: ver StoredReportPdfAdapter. En el contenedor, un volumen.
   pdf:
     store-dir: ${APP_PDF_STORE_DIR:${java.io.tmpdir}/malphasos-informes}
-    # Cuantos PDF del ZIP de una orden se convierten a la vez: uno en un servidor de dos vCPU, donde una
-    # conversion ya ocupa los dos nucleos. Ver PdfConversionsConfig.
+    # Cuantos PDF se convierten a la vez, de cualquier documento y en el ZIP de una orden: uno en un
+    # servidor de dos vCPU, donde una conversion ya ocupa los dos nucleos. Ver PdfConversionsConfig y
+    # GotenbergPdfConverter.
     parallel-conversions: ${APP_PDF_PARALLEL_CONVERSIONS:1}
     # Al cerrar un informe, su PDF se guarda en segundo plano. Ver ReportPdfOnFinishListener.
     generate-on-finish: true

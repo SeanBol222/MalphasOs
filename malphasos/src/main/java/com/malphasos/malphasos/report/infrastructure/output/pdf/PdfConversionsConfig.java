@@ -15,6 +15,9 @@ import org.springframework.context.annotation.Configuration;
  * <p>Uno solo para todas las descargas, a propósito: dos ZIP a la vez se reparten los mismos hilos y no le
  * piden a Gotenberg más conversiones simultáneas que estas.
  *
+ * <p>Desde el 2026-12-11 el mismo número acota además toda conversión, también las que no pasan por aquí —el
+ * PDF suelto de un informe, la hoja de vida—: ver {@code GotenbergPdfConverter}.
+ *
  * <p><b>Por qué uno, y no los cuatro que se pensaron.</b> Una conversión ya ocupa unos dos núcleos, y el
  * servidor en línea tiene dos vCPU, compartidas con PostgreSQL, Keycloak y el backend. Medido con 24
  * conversiones del mismo informe y Gotenberg limitado a dos CPU: una a una, 4,4 s; de dos en dos, 5,0, y de
