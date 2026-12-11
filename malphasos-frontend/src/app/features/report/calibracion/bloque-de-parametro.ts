@@ -713,7 +713,7 @@ export class BloqueDeParametro {
       // Con un aviso, lo escrito se puede mandar en cuanto se corrija, y el de volver a guardar sigue valiendo.
       // Sin él, no hay nada que mandar.
       if (!armado.aviso) {
-        this.estado.nadaQueMandar();
+        this.nadaQueMandar();
       }
       return;
     }
@@ -738,6 +738,20 @@ export class BloqueDeParametro {
         },
       ),
     );
+  }
+
+  /**
+   * No hay nada que mandar, y nada que decir de lo que se mandó antes: lo escrito deja de estar pendiente y el
+   * error del último guardado se olvida —sin eso el aviso de abajo pasaba a «No se pudo completar la
+   * operación», sin nada que reintentar—. El bloque se rehace con lo que el servidor tiene. Con un guardado
+   * en vuelo no se toca nada: olvidar la mutación dejaría su respuesta sin nadie que la atienda.
+   */
+  private nadaQueMandar(): void {
+    if (!this.registro.isPending()) {
+      this.formulario.markAsPristine();
+      this.registro.reset();
+    }
+    this.estado.nadaQueMandar();
   }
 
   /** Lo que se manda, o por qué no. */

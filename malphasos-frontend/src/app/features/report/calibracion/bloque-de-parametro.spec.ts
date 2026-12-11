@@ -1267,6 +1267,26 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       expect(volverAGuardar()).toBeNull();
       expect(texto()).not.toContain('Lo escrito sigue aquí');
       expect(document.activeElement).toBe(raiz().querySelector(`#parametro-${ID_HUMEDAD_CAL}`));
+
+      // Nada queda pendiente: ni el error de antes —sin nada que reintentar— ni la casilla vacía de una
+      // resolución que el servidor sigue guardando.
+      expect(raiz().querySelector('[role="alert"]')).toBeNull();
+      expect(resolucion.value).toBe('1');
+
+      // Y el bloque vuelve a seguir al servidor: lo que otra pestaña guarde se enseña.
+      const [puntoX1, puntoX2] = HUMEDAD.pruebas![0].puntos!;
+      fixture.componentRef.setInput('parametro', {
+        ...HUMEDAD,
+        resolucion: 1,
+        pruebas: [
+          {
+            ...HUMEDAD.pruebas![0],
+            puntos: [{ ...puntoX1, lecturas: [{ secuencia: 1, valor: 31 }] }, puntoX2],
+          },
+        ],
+      });
+      await asentar(fixture);
+      expect(x1.value).toBe('31');
     });
 
     it('el aviso dice qué pasó y el botón nombra el parámetro para el lector de pantalla', async () => {

@@ -97,10 +97,19 @@ export class EstadoDeGuardado {
    * tiene sin lecturas. El fallo de antes deja de importar —volver a guardar no mandaría nada— y el aviso se
    * va: decir «Lo escrito sigue aquí, sin guardar» de una tabla vacía, con un botón que no hace nada, era
    * falso. Si lo pidió el botón, el foco va al título, como cuando se guarda.
+   *
+   * <p><b>Y no queda nada pendiente</b>, así que el trozo vuelve a seguir al servidor: se rehace con lo que
+   * tiene —la resolución que se borró de la casilla vuelve, porque el servidor la sigue guardando— y lo que
+   * llegue de otra pestaña se enseña. Pendiente para siempre, el trozo se quedaba en la tabla vacía, y la
+   * siguiente tecla mandaba una tabla sin las lecturas que otro había guardado. Salvo con un guardado en
+   * vuelo: su respuesta decide, como siempre.
    */
   nadaQueMandar(): void {
     this.falloSinDecidir.set(false);
     this.sigueSinGuardarse.set(false);
+    if (!this.opciones.enVuelo()) {
+      this.pendiente.set(false);
+    }
     this.cuidarElFoco();
   }
 
