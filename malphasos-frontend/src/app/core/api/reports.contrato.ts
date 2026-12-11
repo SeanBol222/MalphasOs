@@ -144,7 +144,7 @@ export interface paths {
         head?: never;
         /**
          * Registrar la resolucion y las lecturas de un parametro
-         * @description La tabla completa del parametro: sustituye a la anterior. Cada punto tiene que ser de la plantilla, y ninguna lectura puede pasar de las que su prueba declara. Un punto libre (sin valor nominal ni posicion) lleva ademas la lectura del patron, que no cabe en los demas; un punto trae al menos una de las dos. Tambien es como se pone al dia un parametro obsoleto tras un cambio de la plantilla.
+         * @description La tabla completa del parametro: sustituye a la anterior. Cada punto tiene que ser de la plantilla, y ninguna lectura puede pasar de las que su prueba declara. Un punto libre (sin valor nominal ni posicion) lleva ademas la lectura del patron, que no cabe en los demas; un punto trae al menos una de las dos. Sin puntos se borran todas las lecturas del parametro y queda solo la resolucion; sin resolucion ni puntos responde 400. Tambien es como se pone al dia un parametro obsoleto tras un cambio de la plantilla.
          */
         patch: operations["recordParameter"];
         trace?: never;
@@ -471,10 +471,26 @@ export interface components {
             valor?: number;
         };
         CalibrationPrinted: {
-            desviacion?: number;
-            error?: number;
-            media?: number;
-            uExpandida?: number;
+            /**
+             * @description s como la imprime el informe: dos cifras significativas con sus ceros (0.10, 0.020), y si es cero, con los decimales de U (0.00). Nula con una sola lectura. Texto exacto con punto decimal y sin exponente: la pantalla solo cambia el punto por una coma
+             * @example 0.042
+             */
+            desviacion?: string;
+            /**
+             * @description E como lo imprime el informe, al ultimo decimal de U. Texto exacto con punto decimal y sin exponente: la pantalla solo cambia el punto por una coma
+             * @example -0.02
+             */
+            error?: string;
+            /**
+             * @description x̄ como lo imprime el informe, al ultimo decimal de U. Texto exacto con punto decimal y sin exponente: la pantalla solo cambia el punto por una coma
+             * @example 20.48
+             */
+            media?: string;
+            /**
+             * @description U como la imprime el informe: dos cifras significativas hacia arriba, con sus ceros. Texto exacto con punto decimal y sin exponente: la pantalla solo cambia el punto por una coma
+             * @example 0.31
+             */
+            uExpandida?: string;
         };
         CalibrationProgress: {
             /** Format: int32 */
@@ -534,7 +550,7 @@ export interface components {
             desviacion?: number;
             /** @description E = x̄ − p, sin redondear */
             error?: number;
-            /** @description Lo que se imprime: U a dos cifras significativas hacia arriba, x̄ y E al ultimo decimal de U, y s a dos cifras */
+            /** @description Lo que se imprime: U a dos cifras significativas hacia arriba, x̄ y E al ultimo decimal de U, y s a dos cifras; cada uno como el texto exacto del informe */
             impreso?: components["schemas"]["CalibrationPrinted"];
             /** Format: int32 */
             lecturas?: number;
@@ -663,9 +679,10 @@ export interface components {
             valor: number;
         };
         RecordCalibrationParameterRequest: {
-            puntos: components["schemas"]["RecordCalibrationParameterPoint"][];
-            /** @description La resolucion del equipo, en la unidad del parametro; mayor que cero */
-            resolucion: number;
+            /** @description La tabla completa del parametro. Vacia o ausente borra todas sus lecturas, tambien las del patron; entonces tiene que venir la resolucion */
+            puntos?: components["schemas"]["RecordCalibrationParameterPoint"][];
+            /** @description La resolucion del equipo, en la unidad del parametro; mayor que cero. Obligatoria si vienen puntos; sola, guarda la resolucion y deja el parametro sin lecturas */
+            resolucion?: number;
         };
         RecordHandoverRequest: {
             /** @example Jefe de enfermeria */
