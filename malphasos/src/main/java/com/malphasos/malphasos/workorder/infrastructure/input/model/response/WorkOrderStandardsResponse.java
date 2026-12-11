@@ -13,5 +13,21 @@ public record WorkOrderStandardsResponse(
         @Schema(description = "Los patrones entre los que se elige para este tipo: los que el catalogo admite en sus"
                 + " verificaciones y, en una orden de calibracion, en los parametros de su plantilla. Ordenados por"
                 + " identificador")
-        List<UUID> admitidos) {
+        List<UUID> admitidos,
+        @Schema(description = "Los parametros de la plantilla de calibracion del tipo, en el orden de la plantilla, con"
+                + " los patrones que admite cada uno. Vacia salvo en una orden de calibracion cuyo tipo tiene la"
+                + " plantilla declarada. Es una lectura: los patrones se eligen por tipo, en patrones")
+        List<Parametro> parametros) {
+
+    /** Un parametro de la plantilla de calibracion del tipo, con los patrones que el catalogo admite para el. */
+    @Schema(name = "WorkOrderStandardsParameterResponse")
+    public record Parametro(
+            @Schema(description = "El parametro de la plantilla") UUID idParametro,
+            @Schema(description = "Su nombre, como en la plantilla") String nombre,
+            @Schema(description = "La unidad en que se calibra") UUID idUnidad,
+            @Schema(description = "El simbolo de esa unidad") String unidad,
+            @Schema(description = "Los patrones que el catalogo admite para este parametro, ordenados por"
+                    + " identificador; vacia si ninguno")
+            List<UUID> admitidos) {
+    }
 }

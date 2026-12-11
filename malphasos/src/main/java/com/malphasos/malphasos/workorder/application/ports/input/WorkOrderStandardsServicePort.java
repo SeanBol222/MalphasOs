@@ -2,6 +2,7 @@ package com.malphasos.malphasos.workorder.application.ports.input;
 
 import com.malphasos.malphasos.shared.application.model.ReadScope;
 import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer;
+import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer.CatalogOffer;
 import com.malphasos.malphasos.workorder.application.services.workOrderStandards.commands.AssignWorkOrderStandardsCommand;
 import com.malphasos.malphasos.workorder.domain.workOrderStandards.WorkOrderStandards;
 import java.util.List;
@@ -21,11 +22,12 @@ public interface WorkOrderStandardsServicePort {
     List<WorkOrderStandardsOffer> standardsWithAdmittedOf(UUID idOrdenTrabajo, ReadScope alcance);
 
     /**
-     * Los patrones que el catálogo admite para ese tipo en esta orden, que son entre los que se elige: los de sus
-     * verificaciones y, en una orden de calibración, también los de los parámetros de su plantilla (lote 2,
-     * 2026-12-10). Si la orden cae en el alcance.
+     * Lo que el catálogo ofrece para ese tipo en esta orden: entre cuáles se elige —los que admite en sus
+     * verificaciones y, en una orden de calibración, también en los parámetros de su plantilla (lote 2, 2026-12-10)—
+     * y, si el tipo se calibra en ella, sus parámetros con lo que admite cada uno (2026-12-11). Si la orden cae en el
+     * alcance. No trae lo que la orden lleva: quien lo pide acaba de asignarlo y ya lo tiene.
      */
-    Set<UUID> admittedFor(UUID idOrdenTrabajo, UUID idTipoEquipo, ReadScope alcance);
+    CatalogOffer offerFor(UUID idOrdenTrabajo, UUID idTipoEquipo, ReadScope alcance);
 
     /**
      * Los que la orden lleva para el tipo de este equipo: los que su reporte recibe al abrirse. Sin

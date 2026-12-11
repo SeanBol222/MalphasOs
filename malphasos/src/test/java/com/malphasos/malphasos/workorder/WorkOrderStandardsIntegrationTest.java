@@ -5,19 +5,37 @@ import static org.assertj.core.groups.Tuple.tuple;
 
 import com.malphasos.malphasos.CodigoIsoLibre;
 import com.malphasos.malphasos.TestcontainersConfiguration;
+import com.malphasos.malphasos.equipment.application.ports.input.CalibrationParameterStandardsServicePort;
+import com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemplateServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.ClientEquipmentServicePort;
+import com.malphasos.malphasos.equipment.application.services.calibrationTemplate.commands.AssignCalibrationParameterStandardsCommand;
+import com.malphasos.malphasos.equipment.application.services.calibrationTemplate.commands.DeclareCalibrationTemplateCommand;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameter;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.ParameterDraft;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.PointDraft;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.TestDraft;
 import com.malphasos.malphasos.report.application.ports.input.ServiceReportServicePort;
 import com.malphasos.malphasos.report.application.ports.output.ServiceReportPersistencePort;
+import com.malphasos.malphasos.report.application.services.serviceReport.WorkOrderStandardsDistributor;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.UseReferenceStandardCommand;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
 import com.malphasos.malphasos.report.domain.serviceReport.VerificationStandard;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.ParameterRecord;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
+import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer;
+import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer.CatalogOffer;
+import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer.ParameterOffer;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderServicePort;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderStandardsServicePort;
 import com.malphasos.malphasos.workorder.application.services.workOrder.commands.AddEquipmentToWorkOrderCommand;
 import com.malphasos.malphasos.workorder.application.services.workOrder.commands.RemoveEquipmentFromWorkOrderCommand;
+import com.malphasos.malphasos.workorder.application.services.workOrderStandards.WorkOrderStandardsCatalog;
 import com.malphasos.malphasos.workorder.application.services.workOrderStandards.commands.AssignWorkOrderStandardsCommand;
 import com.malphasos.malphasos.workorder.domain.workOrderStandards.WorkOrderStandards;
+import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +49,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /**
  * Los patrones de la orden de extremo a extremo (V60), contra la base real: la orden los elige por tipo, pone
@@ -43,6 +62,12 @@ import org.springframework.test.context.jdbc.Sql;
         statements = {
             "DELETE FROM patron_orden_trabajo",
             "DELETE FROM patron_verificacion",
+            "DELETE FROM patron_parametro_calibracion",
+            "DELETE FROM incertidumbre_patron",
+            "DELETE FROM punto_calibracion",
+            "DELETE FROM prueba_calibracion",
+            "DELETE FROM parametro_calibracion",
+            "DELETE FROM plantilla_calibracion",
             "DELETE FROM reporte_servicio",
             "DELETE FROM orden_trabajo",
             "DELETE FROM equipo_cliente",
@@ -66,6 +91,8 @@ class WorkOrderStandardsIntegrationTest {
     @Autowired private ServiceReportServicePort reportes;
     @Autowired private ServiceReportPersistencePort almacenDeReportes;
     @Autowired private ClientEquipmentServicePort equipos;
+    @Autowired private CalibrationTemplateServicePort plantillas;
+    @Autowired private CalibrationParameterStandardsServicePort patronesDeParametro;
     @Autowired private JdbcTemplate jdbcTemplate;
 
     private UUID area;
@@ -306,5 +333,179 @@ class WorkOrderStandardsIntegrationTest {
         assertThat(patronesEnLaOrden(balanza)).isEmpty();
         assertThat(patronesDeLaOrden.standardsOf(orden, ReadScope.unrestricted()))
                 .extracting(WorkOrderStandards::getIdTipoEquipo).containsExactly(monitor);
+    }
+
+    // --- Una orden de calibracion (2026-12-11) ---
+
+    private UUID unidad(String simbolo) {
+        return jdbcTemplate.queryForObject(
+                "SELECT k_id_unidad_medida FROM unidad_medida WHERE n_simbolo_unidad = ?", UUID.class, simbolo);
+    }
+
+    private ParameterDraft parametro(String nombre, UUID unidad) {
+        return new ParameterDraft(null, nombre, unidad, false, List.of(new TestDraft(CalibrationShape.EXACTITUD, 1,
+                null, List.of(new PointDraft(new BigDecimal("100"), null, new BigDecimal("3"), false)))));
+    }
+
+    /**
+     * La orden pasa a ser de calibracion, y el monitor declara su plantilla: la presion en mmHg admite el simulador
+     * —con U en mmHg— y el manometro —sin U—; la frecuencia, en lpm, no admite ninguno. Los dos patrones siguen
+     * admitidos en las verificaciones del monitor y vigentes, de modo que con la regla de antes eran dos y no se
+     * ponia ninguno.
+     */
+    private List<CalibrationParameter> unaOrdenDeCalibracionConPlantilla() {
+        jdbcTemplate.update(
+                "UPDATE orden_trabajo SET t_tipo_servicio = 'CALIBRACION', n_periodicidad = 'ANUAL' WHERE k_id_orden_trabajo = ?",
+                orden);
+        UUID mmHg = unidad("mmHg");
+        List<CalibrationParameter> parametros = plantillas.declare(new DeclareCalibrationTemplateCommand(monitor,
+                "Comparacion directa", List.of(parametro("Presion no invasiva", mmHg),
+                        parametro("Frecuencia cardiaca", unidad("lpm"))))).getParametros();
+        patronesDeParametro.assign(new AssignCalibrationParameterStandardsCommand(
+                monitor, parametros.getFirst().id(), List.of(simulador, manometro)));
+        jdbcTemplate.update("INSERT INTO incertidumbre_patron (k_id_equipo_patron, k_id_unidad_medida,"
+                + " d_incertidumbre, d_factor_cobertura) VALUES (?, ?, 0.5, 2)", simulador, mmHg);
+
+        return parametros;
+    }
+
+    @Test
+    @DisplayName("en una orden de calibracion la orden pone sola el unico patron que llega a un parametro, y llega")
+    void elUnicoQueLlegaEnUnaCalibracion() {
+        List<CalibrationParameter> parametros = unaOrdenDeCalibracionConPlantilla();
+
+        anadir(monitorUno);
+
+        assertThat(patronesEnLaOrden(monitor)).containsExactly(simulador);
+        ParameterRecord presion = borradorDe(monitorUno).getCalibracion().parametros().stream()
+                .filter(registro -> registro.idParametro().equals(parametros.getFirst().id()))
+                .findFirst().orElseThrow();
+        assertThat(presion.patrones())
+                .extracting(CalibrationStandardCopy::id, CalibrationStandardCopy::desdeOrden)
+                .containsExactly(tuple(simulador, true));
+    }
+
+    @Test
+    @DisplayName("en una orden de calibracion cada tipo con plantilla trae sus parametros, y el que no la tiene ninguno")
+    void losParametrosDeCadaTipo() {
+        List<CalibrationParameter> parametros = unaOrdenDeCalibracionConPlantilla();
+        anadir(monitorUno);
+        anadir(balanzaUno);
+
+        List<WorkOrderStandardsOffer> ofertas = patronesDeLaOrden.standardsWithAdmittedOf(orden, ReadScope.unrestricted());
+
+        assertThat(ofertas).filteredOn(oferta -> oferta.patrones().getIdTipoEquipo().equals(monitor)).singleElement()
+                .satisfies(oferta -> assertThat(oferta.catalogo().parametros())
+                        .extracting(ParameterOffer::idParametro, ParameterOffer::nombre, ParameterOffer::unidad,
+                                ParameterOffer::admitidos)
+                        .containsExactly(
+                                tuple(parametros.get(0).id(), "Presion no invasiva", "mmHg", Set.of(simulador, manometro)),
+                                tuple(parametros.get(1).id(), "Frecuencia cardiaca", "lpm", Set.of())));
+        assertThat(ofertas).filteredOn(oferta -> oferta.patrones().getIdTipoEquipo().equals(balanza)).singleElement()
+                .satisfies(oferta -> assertThat(oferta.catalogo().parametros()).isEmpty());
+        // La misma lectura para un solo tipo, la que responde el PATCH.
+        assertThat(patronesDeLaOrden.offerFor(orden, monitor, ReadScope.unrestricted()).parametros())
+                .extracting(ParameterOffer::idParametro)
+                .containsExactly(parametros.get(0).id(), parametros.get(1).id());
+    }
+
+    private UUID clienteDeLaOrden() {
+        return jdbcTemplate.queryForObject(
+                "SELECT s.k_id_cliente FROM orden_trabajo o JOIN sede s USING (k_id_sede) WHERE o.k_id_orden_trabajo = ?",
+                UUID.class, orden);
+    }
+
+    @Test
+    @DisplayName("los parametros de una orden de calibracion los ve su cliente, y la de otro cliente no existe para el")
+    void losParametrosBajoElAlcanceDelCliente() {
+        unaOrdenDeCalibracionConPlantilla();
+        anadir(monitorUno);
+
+        assertThat(patronesDeLaOrden.standardsWithAdmittedOf(orden, ReadScope.ofClients(Set.of(clienteDeLaOrden()))))
+                .singleElement()
+                .satisfies(oferta -> assertThat(oferta.catalogo().parametros()).hasSize(2));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> patronesDeLaOrden.standardsWithAdmittedOf(
+                        orden, ReadScope.ofClients(Set.of(UUID.randomUUID()))))
+                .isInstanceOf(com.malphasos.malphasos.workorder.domain.exception.WorkOrderNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("quitar todos los patrones de un tipo que se calibra deja sus parametros en la respuesta")
+    void quitarlosTodosDejaLosParametros() {
+        List<CalibrationParameter> parametros = unaOrdenDeCalibracionConPlantilla();
+        anadir(monitorUno);
+        assertThat(patronesEnLaOrden(monitor)).containsExactly(simulador);
+
+        WorkOrderStandards asignados =
+                patronesDeLaOrden.assign(new AssignWorkOrderStandardsCommand(orden, monitor, List.of()));
+        CatalogOffer oferta = patronesDeLaOrden.offerFor(orden, monitor, ReadScope.unrestricted());
+
+        assertThat(asignados.getPatrones()).isEmpty();
+        assertThat(patronesEnLaOrden(monitor)).isEmpty();
+        assertThat(oferta.parametros())
+                .extracting(ParameterOffer::idParametro, ParameterOffer::admitidos)
+                .containsExactly(tuple(parametros.get(0).id(), Set.of(simulador, manometro)),
+                        tuple(parametros.get(1).id(), Set.of()));
+    }
+
+    @Test
+    @DisplayName("un parametro retirado de la plantilla conserva sus patrones en la base, pero ni sale ni cuenta para"
+            + " poner solo el unico que llega")
+    void unParametroRetiradoNoCuenta() {
+        List<CalibrationParameter> parametros = unaOrdenDeCalibracionConPlantilla();
+        UUID lpm = unidad("lpm");
+        // El manometro llega a la frecuencia: con U en lpm y admitido en ella. Con la frecuencia viva serian dos.
+        patronesDeParametro.assign(new AssignCalibrationParameterStandardsCommand(
+                monitor, parametros.get(1).id(), List.of(manometro)));
+        jdbcTemplate.update("INSERT INTO incertidumbre_patron (k_id_equipo_patron, k_id_unidad_medida,"
+                + " d_incertidumbre, d_factor_cobertura) VALUES (?, ?, 0.5, 2)", manometro, lpm);
+        // Se redeclara solo con la presion: la frecuencia queda retirada, y su enlace con el manometro se queda.
+        CalibrationParameter presionDeLaPlantilla = parametros.getFirst();
+        plantillas.declare(new DeclareCalibrationTemplateCommand(monitor, "Comparacion directa", List.of(
+                new ParameterDraft(presionDeLaPlantilla.id(), presionDeLaPlantilla.nombre(),
+                        presionDeLaPlantilla.idUnidad(), false, parametro("x", unidad("mmHg")).pruebas()))));
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM patron_parametro_calibracion WHERE k_id_parametro_calibracion = ?",
+                        Integer.class, parametros.get(1).id()))
+                .describedAs("el enlace del parametro retirado sigue en la base")
+                .isEqualTo(1);
+
+        anadir(monitorUno);
+
+        assertThat(patronesEnLaOrden(monitor)).containsExactly(simulador);
+        assertThat(patronesDeLaOrden.offerFor(orden, monitor, ReadScope.unrestricted()).parametros())
+                .extracting(ParameterOffer::idParametro)
+                .containsExactly(presionDeLaPlantilla.id());
+    }
+
+    @Test
+    @DisplayName("un parametro cuya unidad se retiro del catalogo sale igual, con el simbolo de esa unidad")
+    void unaUnidadRetiradaSaleConSuSimbolo() {
+        unaOrdenDeCalibracionConPlantilla();
+        anadir(monitorUno);
+        UUID lpm = unidad("lpm");
+
+        jdbcTemplate.update("UPDATE unidad_medida SET b_estado_activo = false WHERE k_id_unidad_medida = ?", lpm);
+        try {
+            assertThat(patronesDeLaOrden.offerFor(orden, monitor, ReadScope.unrestricted()).parametros())
+                    .extracting(ParameterOffer::nombre, ParameterOffer::idUnidad, ParameterOffer::unidad)
+                    .containsExactly(tuple("Presion no invasiva", unidad("mmHg"), "mmHg"),
+                            tuple("Frecuencia cardiaca", lpm, "lpm"));
+        } finally {
+            // La unidad es del catalogo sembrado y la comparten las demas clases: se devuelve como estaba.
+            jdbcTemplate.update("UPDATE unidad_medida SET b_estado_activo = true WHERE k_id_unidad_medida = ?", lpm);
+        }
+    }
+
+    @Test
+    @DisplayName("el catalogo de patrones de la orden y el reparto a los reportes deciden la vigencia con el reloj"
+            + " de la aplicacion, el mismo bean que el cierre del reporte")
+    void elRelojEsElDeLaAplicacion(
+            @Autowired Clock relojDeLaAplicacion,
+            @Autowired WorkOrderStandardsCatalog catalogo,
+            @Autowired WorkOrderStandardsDistributor reparto) {
+        // Con su propio reloj una prueba de integracion no podria fijar el dia: el bean si se puede sustituir.
+        assertThat(ReflectionTestUtils.getField(catalogo, "reloj")).isSameAs(relojDeLaAplicacion);
+        assertThat(ReflectionTestUtils.getField(reparto, "reloj")).isSameAs(relojDeLaAplicacion);
     }
 }

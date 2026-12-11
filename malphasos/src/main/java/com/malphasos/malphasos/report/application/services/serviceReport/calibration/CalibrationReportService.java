@@ -161,7 +161,7 @@ public class CalibrationReportService implements CalibrationReportServicePort {
                     + "»: hay que declararlo antes en los patrones del parámetro, en el catálogo");
         }
 
-        StandardUncertainty incertidumbre = CalibrationStandardCopies.uncertaintyFor(patron, parametro.idUnidad())
+        StandardUncertainty incertidumbre = patron.incertidumbreEn(parametro.idUnidad())
                 .orElseThrow(() -> new IllegalArgumentException("El patrón " + patron.getNombre() + " ("
                         + patron.getSerie() + ") no declara incertidumbre en la unidad del parámetro «"
                         + parametro.nombre() + "»: sin ella no se puede calcular la incertidumbre. Se declara en el"

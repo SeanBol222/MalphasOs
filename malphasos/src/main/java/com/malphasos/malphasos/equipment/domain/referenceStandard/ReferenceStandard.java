@@ -18,6 +18,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import lombok.EqualsAndHashCode;
@@ -236,6 +237,28 @@ public class ReferenceStandard extends AggregateRoot {
      */
     public boolean vigenteEl(LocalDate dia) {
         return !dia.isAfter(vencimientoCertificado);
+    }
+
+    /** La incertidumbre que su certificado declara para esa unidad, si la declara: MalphasOS no convierte unidades. */
+    public Optional<StandardUncertainty> incertidumbreEn(UUID idUnidad) {
+        return incertidumbres.stream().filter(declarada -> declarada.idUnidad().equals(idUnidad)).findFirst();
+    }
+
+    /**
+     * La incertidumbre con la que este patrón calibra ese día un parámetro en esa unidad, si puede: <b>activo, con el
+     * certificado vigente y con su incertidumbre declarada en la unidad</b>.
+     *
+     * <p>Es la regla con la que la orden reparte sus patrones a los parámetros de un reporte de calibración, y con la
+     * que decide si pone sola el único que tiene para un tipo (2026-12-11): una sola, en el patrón, porque la usan dos
+     * módulos y {@code work-order} no puede leer la de {@code report}. Así lo que la orden pone sola es lo que de
+     * verdad llega a los reportes.
+     */
+    public Optional<StandardUncertainty> incertidumbreParaCalibrarEl(LocalDate dia, UUID idUnidad) {
+        if (!estadoActivo || !vigenteEl(dia)) {
+            return Optional.empty();
+        }
+
+        return incertidumbreEn(idUnidad);
     }
 
     @Override

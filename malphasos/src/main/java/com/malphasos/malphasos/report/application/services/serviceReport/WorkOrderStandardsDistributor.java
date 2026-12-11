@@ -18,13 +18,11 @@ import com.malphasos.malphasos.report.domain.serviceReport.calibration.Parameter
 import com.malphasos.malphasos.workorder.domain.workOrder.ServiceType;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
@@ -48,38 +46,19 @@ import org.springframework.stereotype.Component;
  * cambiar los patrones de la orden, con lo que cambió.
  */
 @Component
+@RequiredArgsConstructor
 public class WorkOrderStandardsDistributor {
 
     private final VerificationStandardsServicePort verificationStandardsServicePort;
     private final CalibrationParameterStandardsServicePort calibrationParameterStandardsServicePort;
     private final CalibrationTemplateServicePort calibrationTemplateServicePort;
     private final ReferenceStandardServicePort referenceStandardServicePort;
+
+    /**
+     * El de la aplicación, en la zona de la empresa y no en la del servidor, como en el catálogo de patrones de la
+     * orden: en Bogotá, desde las siete de la noche, el de Greenwich ya es mañana.
+     */
     private final Clock reloj;
-
-    /** El día es el de la zona de la empresa y no el del servidor, como en el catálogo de patrones de la orden. */
-    @Autowired
-    public WorkOrderStandardsDistributor(
-            VerificationStandardsServicePort verificationStandardsServicePort,
-            CalibrationParameterStandardsServicePort calibrationParameterStandardsServicePort,
-            CalibrationTemplateServicePort calibrationTemplateServicePort,
-            ReferenceStandardServicePort referenceStandardServicePort,
-            @Value("${app.time-zone:America/Bogota}") String zona) {
-        this(verificationStandardsServicePort, calibrationParameterStandardsServicePort,
-                calibrationTemplateServicePort, referenceStandardServicePort, Clock.system(ZoneId.of(zona)));
-    }
-
-    public WorkOrderStandardsDistributor(
-            VerificationStandardsServicePort verificationStandardsServicePort,
-            CalibrationParameterStandardsServicePort calibrationParameterStandardsServicePort,
-            CalibrationTemplateServicePort calibrationTemplateServicePort,
-            ReferenceStandardServicePort referenceStandardServicePort,
-            Clock reloj) {
-        this.verificationStandardsServicePort = verificationStandardsServicePort;
-        this.calibrationParameterStandardsServicePort = calibrationParameterStandardsServicePort;
-        this.calibrationTemplateServicePort = calibrationTemplateServicePort;
-        this.referenceStandardServicePort = referenceStandardServicePort;
-        this.reloj = reloj;
-    }
 
     /**
      * Pone los puestos y quita los quitados. No guarda: lo hace quien llama, con los eventos del reporte.
@@ -143,10 +122,6 @@ public class WorkOrderStandardsDistributor {
         for (UUID idPatron : puestos.stream().sorted().toList()) {
             ReferenceStandard patron = referenceStandardServicePort.findById(idPatron);
 
-            if (!patron.isEstadoActivo() || !patron.vigenteEl(hoy)) {
-                continue;
-            }
-
             for (CalibrationParameterStandards delParametro : admitidos) {
                 if (!delParametro.admite(idPatron)) {
                     continue;
@@ -155,8 +130,10 @@ public class WorkOrderStandardsDistributor {
                 if (parametro.isEmpty()) {
                     continue;
                 }
+                // Activo, vigente hoy y con U en la unidad del parametro: la misma regla con la que la orden decide si
+                // pone sola el unico patron de un tipo, para que lo que pone sola sea lo que llega.
                 Optional<StandardUncertainty> incertidumbre =
-                        CalibrationStandardCopies.uncertaintyFor(patron, parametro.get().idUnidad());
+                        patron.incertidumbreParaCalibrarEl(hoy, parametro.get().idUnidad());
                 if (incertidumbre.isEmpty()) {
                     continue;
                 }

@@ -6,6 +6,7 @@ import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStand
 import com.malphasos.malphasos.shared.application.model.ReadScope;
 import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPort;
 import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer;
+import com.malphasos.malphasos.workorder.application.model.WorkOrderStandardsOffer.CatalogOffer;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderServicePort;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderStandardsServicePort;
 import com.malphasos.malphasos.workorder.application.ports.output.WorkOrderReportsPort;
@@ -31,8 +32,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Los patrones que una orden lleva a su visita, por tipo de equipo (V60, 2026-11-19).
  *
  * <p><b>Lo que el esquema no expresa vive aquí</b>: que el tipo tenga equipos en la orden, que cada patrón
- * exista, esté activo y el catálogo lo admita en alguna verificación vigente del tipo, y que una orden
- * ejecutada o retirada no los cambie. Un patrón retirado no se añade, pero el que ya llevaba puede
+ * exista, esté activo y el catálogo lo admita en alguna verificación vigente del tipo —o, en una orden de
+ * calibración, en algún parámetro de su plantilla—, y que una orden ejecutada o retirada no los cambie. Un patrón retirado no se añade, pero el que ya llevaba puede
  * quedarse, como en el catálogo.
  *
  * <p><b>Cambiarlos llega a los reportes</b>: los que se añaden se ponen en los borradores de ese tipo,
@@ -65,7 +66,7 @@ public class WorkOrderStandardsService implements WorkOrderStandardsServicePort 
 
         return porTipo(orden).stream()
                 .map(patrones -> new WorkOrderStandardsOffer(patrones,
-                        workOrderStandardsCatalog.admitted(patrones.getIdTipoEquipo(), orden.getTipoServicio())))
+                        workOrderStandardsCatalog.offer(patrones.getIdTipoEquipo(), orden.getTipoServicio())))
                 .toList();
     }
 
@@ -83,10 +84,10 @@ public class WorkOrderStandardsService implements WorkOrderStandardsServicePort 
 
     @Override
     @Transactional(readOnly = true)
-    public Set<UUID> admittedFor(UUID idOrdenTrabajo, UUID idTipoEquipo, ReadScope alcance) {
+    public CatalogOffer offerFor(UUID idOrdenTrabajo, UUID idTipoEquipo, ReadScope alcance) {
         WorkOrder orden = workOrderServicePort.findById(idOrdenTrabajo, alcance);
 
-        return workOrderStandardsCatalog.admitted(idTipoEquipo, orden.getTipoServicio());
+        return workOrderStandardsCatalog.offer(idTipoEquipo, orden.getTipoServicio());
     }
 
     @Override
@@ -130,7 +131,8 @@ public class WorkOrderStandardsService implements WorkOrderStandardsServicePort 
 
     /**
      * Cada patrón pedido existe, está activo —o ya lo llevaba la orden— y el catálogo lo admite en alguna
-     * verificación vigente del tipo. Los nulos y repetidos los rechaza el agregado.
+     * verificación vigente del tipo o, en una orden de calibración, en algún parámetro de su plantilla. Los nulos y
+     * repetidos los rechaza el agregado.
      */
     private void exigirAdmitidos(
             WorkOrderStandards actuales, AssignWorkOrderStandardsCommand command, ServiceType tipoServicio) {

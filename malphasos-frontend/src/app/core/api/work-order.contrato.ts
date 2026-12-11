@@ -168,7 +168,7 @@ export interface paths {
         head?: never;
         /**
          * Fijar los patrones que la orden lleva para un tipo
-         * @description La lista entera, que sustituye la anterior. El tipo debe tener equipos en la orden, y cada patron estar activo y admitido por el catalogo en alguna verificacion del tipo. Los que se anaden llegan a los reportes abiertos de ese tipo y los que se quitan salen de ellos, sin tocar los que el ingeniero puso a mano. No se cambian en una orden ejecutada.
+         * @description La lista entera, que sustituye la anterior. El tipo debe tener equipos en la orden, y cada patron ser de los admitidos para el tipo: los que el catalogo admite en sus verificaciones y, en una orden de calibracion, en los parametros de su plantilla. Uno retirado no se anade, pero el que la orden ya llevaba puede quedarse. Los que se anaden llegan a los reportes abiertos de ese tipo y los que se quitan salen de ellos, sin tocar los que el ingeniero puso a mano. No se cambian en una orden ejecutada. Responde como cada entrada de la lista: en una orden de calibracion, si el tipo tiene plantilla declarada, trae ademas sus parametros con los patrones que admite cada uno.
          */
         patch: operations["assign"];
         trace?: never;
@@ -242,7 +242,7 @@ export interface paths {
         };
         /**
          * Los patrones de la orden por tipo de equipo
-         * @description Uno por cada tipo con equipos en la orden, con la lista vacia si no lleva ninguno.
+         * @description Uno por cada tipo con equipos en la orden, con la lista vacia si no lleva ninguno. En una orden de calibracion, cada tipo con plantilla declarada trae ademas sus parametros con los patrones que admite cada uno.
          */
         get: operations["standardsOf"];
         put?: never;
@@ -481,6 +481,24 @@ export interface components {
             /** @enum {string} */
             tipoServicio: "PREVENTIVO" | "CORRECTIVO" | "CALIBRACION";
         };
+        WorkOrderStandardsParameterResponse: {
+            /** @description Los patrones que el catalogo admite para este parametro, ordenados por identificador; vacia si ninguno */
+            admitidos?: string[];
+            /**
+             * Format: uuid
+             * @description El parametro de la plantilla
+             */
+            idParametro?: string;
+            /**
+             * Format: uuid
+             * @description La unidad en que se calibra
+             */
+            idUnidad?: string;
+            /** @description Su nombre, como en la plantilla */
+            nombre?: string;
+            /** @description El simbolo de esa unidad */
+            unidad?: string;
+        };
         WorkOrderStandardsResponse: {
             /** @description Los patrones entre los que se elige para este tipo: los que el catalogo admite en sus verificaciones y, en una orden de calibracion, en los parametros de su plantilla. Ordenados por identificador */
             admitidos?: string[];
@@ -489,6 +507,8 @@ export interface components {
              * @description Un tipo de equipo con equipos en la orden
              */
             idTipoEquipo?: string;
+            /** @description Los parametros de la plantilla de calibracion del tipo, en el orden de la plantilla, con los patrones que admite cada uno. Vacia salvo en una orden de calibracion cuyo tipo tiene la plantilla declarada. Es una lectura: los patrones se eligen por tipo, en patrones */
+            parametros?: components["schemas"]["WorkOrderStandardsParameterResponse"][];
             /** @description Los patrones que lleva para el, ordenados por identificador; vacia si ninguno */
             patrones?: string[];
         };
