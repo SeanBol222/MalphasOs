@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, responderA } from '../../../../testing/pantalla';
@@ -41,6 +42,7 @@ describe('Equipos patrón', () => {
       providers: [
         ...proveerApiSimulado(),
         ...proveerSesionFalsa({ autoridades }),
+        provideRouter([]),
         { provide: HOY, useValue: () => new Date(2026, 9, 14, 9, 0) },
       ],
     });
@@ -395,6 +397,17 @@ describe('Equipos patrón', () => {
     escribir('patronVence', '');
     await asentar(fixture);
     expect(estado()).toBeUndefined();
+  });
+
+  it('al corregir un patrón se ofrece su página de incertidumbres; en el alta no (V70, 2026-12-10)', async () => {
+    montar();
+    await abrir();
+    await abrirFicha('Termómetro patrón');
+
+    const enlace = raiz().querySelector('[data-incertidumbres]')!;
+
+    expect(enlace.getAttribute('href')).toBe('/catalogo/patrones/p1/incertidumbres');
+    expect(enlace.textContent).toContain('Incertidumbres del certificado');
   });
 
   it('«Renovar el certificado» vacía el certificado y sus fechas, y deja la empresa', async () => {

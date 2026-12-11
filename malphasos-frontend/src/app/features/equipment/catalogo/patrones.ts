@@ -7,6 +7,7 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { CatalogoApi } from '../catalogo-api';
 import { Sesion } from '../../../core/auth/sesion';
 import { traducirError } from '../../../core/errores/traducir';
@@ -74,6 +75,7 @@ const opcional = (valor: string) => valor.trim() || undefined;
     CabeceraDePieza,
     ColumnaOrdenable,
     OrdenMovil,
+    RouterLink,
     Segmentos,
     VentanaDeAlta,
   ],
