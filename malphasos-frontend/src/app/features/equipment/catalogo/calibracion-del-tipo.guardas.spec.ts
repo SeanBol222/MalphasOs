@@ -5,8 +5,8 @@ import { provideRouter } from '@angular/router';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { proveerApiSimulado } from '../../../../testing/entorno';
-import { asentar } from '../../../../testing/pantalla';
-import { ID_CELSIUS, ID_TIPO, URL_MAGNITUDES } from '../../../../testing/catalogo';
+import { asentar, responderA } from '../../../../testing/pantalla';
+import { ID_CELSIUS, ID_TIPO, TIPOS, URL_MAGNITUDES, URL_TIPOS } from '../../../../testing/catalogo';
 import {
   abrirLaPlantilla,
   ID_KG,
@@ -123,6 +123,44 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
         ],
       },
     ],
+  });
+
+  describe('una carga que falla no deja guardar', () => {
+    const FALLO = { status: 500, statusText: 'Server Error' };
+    const responderElResto = async () => {
+      for (let ronda = 0; ronda < 3; ronda += 1) {
+        await asentar(fixture);
+        http.match(() => true).forEach((p) => p.flush([]));
+      }
+      await asentar(fixture);
+    };
+
+    it('si la plantilla no llega no se pinta un formulario vacio ni se puede enviar', async () => {
+      fixture.detectChanges();
+      await responderA(fixture, http, `${URL_TIPOS}/${ID_TIPO}`, TIPOS[0]);
+      await responderA(fixture, http, URL_PLANTILLA, { code: 'x' }, FALLO);
+
+      await responderElResto();
+
+      expect(raiz().querySelector('form')).toBeNull();
+      expect(raiz().querySelector('[data-sin-cargar]')).not.toBeNull();
+      expect(raiz().querySelector('[role="alert"]')).not.toBeNull();
+
+      // Ni por dentro: la guarda es del componente, no solo del boton que ya no esta.
+      await interno().guardar();
+      http.expectNone({ method: 'PATCH', url: URL_PLANTILLA });
+    });
+
+    it('si el tipo no llega, aunque la plantilla si, guardar sigue apagado y no envia', async () => {
+      fixture.detectChanges();
+      await responderA(fixture, http, `${URL_TIPOS}/${ID_TIPO}`, { code: 'x' }, FALLO);
+      await responderA(fixture, http, URL_PLANTILLA, PLANTILLA);
+      await responderElResto();
+
+      expect(guardar().disabled).toBe(true);
+      await interno().guardar();
+      http.expectNone({ method: 'PATCH', url: URL_PLANTILLA });
+    });
   });
 
   describe('tope de doscientos puntos', () => {

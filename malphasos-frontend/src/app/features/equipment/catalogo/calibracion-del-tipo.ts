@@ -117,8 +117,11 @@ export class CalibracionDelTipo {
   /** La unidad elegida en «Añadir parámetro». */
   protected readonly unidadNueva = signal('');
 
-  /** Lo guardado ya está en el formulario. Se llena una vez; guardar vuelve a llenarlo con la respuesta. */
-  private llenado = false;
+  /**
+   * Lo guardado ya está en el formulario. Se llena una vez, con lo que el servidor dijo; guardar no lo
+   * rehace, solo le pone los identificadores que el servidor dio.
+   */
+  private readonly llenado = signal(false);
 
   protected readonly NOMINAL_OBLIGATORIO = NOMINAL_OBLIGATORIO;
   protected readonly FORMAS = FORMAS;
@@ -137,8 +140,8 @@ export class CalibracionDelTipo {
     effect(() => {
       const guardada = this.plantilla.data();
 
-      if (guardada && !this.llenado) {
-        this.llenado = true;
+      if (guardada && !this.llenado()) {
+        this.llenado.set(true);
         this.rellenar(guardada);
       }
     });
@@ -146,6 +149,19 @@ export class CalibracionDelTipo {
 
   protected readonly cargando = computed(
     () => this.tipo.isPending() || this.plantilla.isPending() || this.unidades.isPending(),
+  );
+
+  /**
+   * Lo guardado llegó y está en el formulario. Guardar exige esto: la plantilla se envía entera, y un
+   * formulario en blanco porque la carga falló retiraría la plantilla de verdad.
+   */
+  protected readonly listo = computed(
+    () => this.tipo.isSuccess() && this.plantilla.isSuccess() && this.llenado(),
+  );
+
+  /** La plantilla no se pudo traer y nunca llegó al formulario: se dice, y no se enseña uno vacío. */
+  protected readonly fallaLaCarga = computed(
+    () => !this.llenado() && (this.tipo.isError() || this.plantilla.isError()),
   );
 
   protected readonly mensajeDeError = computed(() => {
@@ -160,7 +176,8 @@ export class CalibracionDelTipo {
   protected readonly cuantos = computed(() => this.escrito().parametros.length);
 
   protected readonly puedeGuardar = computed(
-    () => !this.guardado.isPending() && !this.problemas().length && !this.cargando(),
+    () =>
+      this.listo() && !this.guardado.isPending() && !this.problemas().length && !this.cargando(),
   );
 
   /** Las unidades por magnitud, para el desplegable: «°C · Temperatura». */

@@ -16,7 +16,13 @@
   </div>
 }
 
-@if (cargando()) {
+@if (fallaLaCarga()) {
+  <!-- Sin formulario: uno en blanco, guardado, retiraría la plantilla que no se pudo traer. -->
+  <p class="mt-2 text-neutral-700" data-sin-cargar>
+    No se pudo traer la plantilla de este tipo, así que no se muestra para no guardar una vacía.
+    Recargue la página para intentarlo de nuevo.
+  </p>
+} @else if (cargando()) {
   <p class="mt-2 text-neutral-700" role="status">Cargando la plantilla…</p>
 } @else {
   <p class="mt-2 text-sm text-neutral-700">
