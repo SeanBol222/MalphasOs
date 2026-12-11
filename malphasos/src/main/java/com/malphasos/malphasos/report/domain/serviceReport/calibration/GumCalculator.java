@@ -31,6 +31,9 @@ public final class GumCalculator {
     /** El factor de cobertura de la incertidumbre expandida: ≈ 95 % para una distribución normal. */
     public static final BigDecimal K = BigDecimal.valueOf(2);
 
+    /** Cifras significativas con que se imprimen la {@code U} y la desviación. */
+    static final int CIFRAS_IMPRESAS = 2;
+
     private static final BigDecimal DOS_RAIZ_DE_TRES = BigDecimal.valueOf(12).sqrt(PRECISION);
 
     private GumCalculator() {
@@ -74,6 +77,12 @@ public final class GumCalculator {
      * significativas <b>hacia arriba</b> —nunca se promete menos incertidumbre de la que hay—, la media y el
      * error al último decimal de la {@code U}, y la desviación a dos cifras. La conformidad se decidió antes,
      * con lo sin redondear.
+     *
+     * <p><b>La escala de cada número es la que se imprime</b> (decidido por el usuario el 2026-12-11): las dos
+     * cifras de la {@code U} y de la desviación se completan con ceros —una {@code s} exacta de 0,1 se imprime
+     * 0,10 y una de 0,02, 0,020—, y una {@code s} de cero se imprime con los decimales de la {@code U} del punto:
+     * con U = 0,31, s = 0,00. Así la pantalla escribe el {@code toPlainString()} de cada uno y nunca enseña un
+     * número distinto del que se firma. Ninguno lleva exponente.
      */
     public record PrintedPoint(
             BigDecimal media, BigDecimal error, BigDecimal desviacion, BigDecimal uExpandida, boolean conforme,
@@ -170,18 +179,53 @@ public final class GumCalculator {
 
     /** Lo que se imprime de un punto: ver {@link PrintedPoint}. */
     public static PrintedPoint printed(PointResult punto) {
-        BigDecimal u = sinExponente(redondearArriba(punto.uExpandida(), 2));
+        BigDecimal u = uImpresa(punto.uExpandida());
         int decimales = Math.max(0, u.scale());
 
         return new PrintedPoint(
                 punto.media().setScale(decimales, RoundingMode.HALF_EVEN),
                 punto.error().setScale(decimales, RoundingMode.HALF_EVEN),
-                punto.desviacion() == null
-                        ? null
-                        : sinExponente(punto.desviacion().round(new MathContext(2, RoundingMode.HALF_UP))),
+                desviacionImpresa(punto.desviacion(), decimales),
                 u,
                 punto.conforme(),
                 punto.marcado());
+    }
+
+    /**
+     * La {@code U} como se imprime: dos cifras significativas hacia arriba, completadas con ceros si la cuenta
+     * diera una exacta de una cifra —0,3 se imprime 0,30—. Con la resolución en el presupuesto la {@code U} nunca
+     * es exacta, pero el relleno no se deja a eso.
+     */
+    static BigDecimal uImpresa(BigDecimal uExpandida) {
+        return conCifras(redondearArriba(uExpandida, CIFRAS_IMPRESAS));
+    }
+
+    /**
+     * La desviación como se imprime: dos cifras significativas, completadas con ceros —0,1 se imprime 0,10—, y
+     * cero con los decimales de la {@code U} del punto, porque un cero no tiene cifras significativas que contar.
+     * Nula con una sola lectura.
+     */
+    static BigDecimal desviacionImpresa(BigDecimal desviacion, int decimalesDeU) {
+        if (desviacion == null) {
+            return null;
+        }
+        if (desviacion.signum() == 0) {
+            return BigDecimal.ZERO.setScale(Math.max(0, decimalesDeU));
+        }
+
+        return conCifras(desviacion.round(new MathContext(CIFRAS_IMPRESAS, RoundingMode.HALF_UP)));
+    }
+
+    /**
+     * Completa con ceros a la derecha hasta {@link #CIFRAS_IMPRESAS} cifras significativas un número ya redondeado a
+     * ellas, sin cambiar su valor, y lo deja sin exponente. Cero se queda como está.
+     */
+    private static BigDecimal conCifras(BigDecimal redondeado) {
+        if (redondeado.signum() != 0 && redondeado.precision() < CIFRAS_IMPRESAS) {
+            redondeado = redondeado.setScale(redondeado.scale() + CIFRAS_IMPRESAS - redondeado.precision());
+        }
+
+        return sinExponente(redondeado);
     }
 
     /**

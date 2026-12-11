@@ -149,8 +149,12 @@ class CalibrationReportRestAdapterTest {
                     .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].completo").value(true))
                     .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].referencia").value(100))
                     .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.conforme").value(true))
-                    .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.impreso.uExpandida").exists())
-                    .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.impreso.media").value(100.4));
+                    // Lo impreso viaja como texto, con sus ceros: 100.40 y no 100.4 (2026-12-11).
+                    .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.impreso.uExpandida").value("0.31"))
+                    .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.impreso.media").value("100.40"))
+                    .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.impreso.error").value("0.40"))
+                    // Lo sin redondear sigue siendo un numero.
+                    .andExpect(jsonPath("$.parametros[0].pruebas[0].puntos[0].resultado.media").value(100.4));
 
             // El alcance que llega al servicio es el que decide el resolutor para quien llama, no uno libre: con
             // unrestricted() todo lo de arriba pasaria igual y el filtro por dueno no existiria.

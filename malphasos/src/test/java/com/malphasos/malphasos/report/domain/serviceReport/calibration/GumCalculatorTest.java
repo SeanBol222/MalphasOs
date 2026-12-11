@@ -287,6 +287,99 @@ class GumCalculatorTest {
     }
 
     @Nested
+    @DisplayName("Lo impreso lleva sus ceros: la pantalla escribe el mismo texto que se firma (2026-12-11)")
+    class ConSusCeros {
+
+        /** U del patron 0,30 con k = 2 y resolucion 0,1: U = 0,31 en los tres casos de la revision. */
+        private PrintedPoint impreso(List<BigDecimal> lecturas) {
+            return GumCalculator.printed(GumCalculator.point(
+                    d("20.5"), lecturas, d("0.5"), d("0.1"), false, GumCalculator.uStandard(d("0.30"), d("2"))));
+        }
+
+        /** Un resultado escrito a mano, para tener una U exacta que la cuenta de verdad no da nunca. */
+        private static PointResult conU(String media, String error, String desviacion, String uExpandida) {
+            return new PointResult(d(media), d(error), desviacion == null ? null : d(desviacion), 5, BigDecimal.ZERO,
+                    BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, d(uExpandida), true, false);
+        }
+
+        @Test
+        @DisplayName("diez lecturas de 20,5: s = 0 se imprime con los decimales de la U, 0.00, y no 0.0")
+        void desviacionCeroConLosDecimalesDeLaU() {
+            PrintedPoint impreso = impreso(repetido("20.5", 10));
+
+            assertThat(impreso.uExpandida().toPlainString()).isEqualTo("0.31");
+            assertThat(impreso.desviacion().toPlainString()).isEqualTo("0.00");
+            assertThat(impreso.media().toPlainString()).isEqualTo("20.50");
+            assertThat(impreso.error().toPlainString()).isEqualTo("0.00");
+        }
+
+        @Test
+        @DisplayName("20,4 20,4 20,5 20,6 20,6: s exacta de 0,1 se imprime 0.10, con dos cifras")
+        void desviacionExactaDeUnaCifra() {
+            PrintedPoint impreso = impreso(List.of(d("20.4"), d("20.4"), d("20.5"), d("20.6"), d("20.6")));
+
+            assertThat(impreso.desviacion().toPlainString()).isEqualTo("0.10");
+            assertThat(impreso.uExpandida().toPlainString()).isEqualTo("0.32");
+            assertThat(impreso.media().toPlainString()).isEqualTo("20.50");
+        }
+
+        @Test
+        @DisplayName("20,48 20,5 20,52: s exacta de 0,02 se imprime 0.020")
+        void desviacionExactaPequena() {
+            PrintedPoint impreso = impreso(List.of(d("20.48"), d("20.5"), d("20.52")));
+
+            assertThat(impreso.desviacion().toPlainString()).isEqualTo("0.020");
+            assertThat(impreso.uExpandida().toPlainString()).isEqualTo("0.31");
+        }
+
+        @Test
+        @DisplayName("una U exacta de una cifra se completa: 0,3 se imprime 0.30, y la media y el error a dos decimales")
+        void uExactaSeCompleta() {
+            PrintedPoint impreso = GumCalculator.printed(conU("20.5", "0", "0.1", "0.3"));
+
+            assertThat(impreso.uExpandida().toPlainString()).isEqualTo("0.30");
+            assertThat(impreso.media().toPlainString()).isEqualTo("20.50");
+            assertThat(impreso.error().toPlainString()).isEqualTo("0.00");
+            assertThat(impreso.desviacion().toPlainString()).isEqualTo("0.10");
+        }
+
+        @Test
+        @DisplayName("la U se completa a dos cifras sea cual sea su escala, y sin exponente")
+        void uImpresa() {
+            assertThat(GumCalculator.uImpresa(d("0.3")).toPlainString()).isEqualTo("0.30");
+            assertThat(GumCalculator.uImpresa(d("2")).toPlainString()).isEqualTo("2.0");
+            assertThat(GumCalculator.uImpresa(d("0.25")).toPlainString()).isEqualTo("0.25");
+            assertThat(GumCalculator.uImpresa(d("0.2501")).toPlainString()).isEqualTo("0.26");
+            assertThat(GumCalculator.uImpresa(d("1E+2")).toString()).isEqualTo("100");
+            assertThat(GumCalculator.uImpresa(d("123.4")).toString()).isEqualTo("130");
+        }
+
+        @Test
+        @DisplayName("la desviacion se completa a dos cifras, y la de cero toma los decimales que le digan")
+        void desviacionImpresa() {
+            assertThat(GumCalculator.desviacionImpresa(d("0.1"), 2).toPlainString()).isEqualTo("0.10");
+            assertThat(GumCalculator.desviacionImpresa(d("0.02"), 2).toPlainString()).isEqualTo("0.020");
+            assertThat(GumCalculator.desviacionImpresa(d("0.041633"), 2).toPlainString()).isEqualTo("0.042");
+            assertThat(GumCalculator.desviacionImpresa(d("3"), 0).toPlainString()).isEqualTo("3.0");
+            assertThat(GumCalculator.desviacionImpresa(d("0"), 2).toPlainString()).isEqualTo("0.00");
+            assertThat(GumCalculator.desviacionImpresa(d("0.000"), 0).toPlainString()).isEqualTo("0");
+            assertThat(GumCalculator.desviacionImpresa(d("0"), 3).toPlainString()).isEqualTo("0.000");
+            assertThat(GumCalculator.desviacionImpresa(d("1234"), 0).toString()).isEqualTo("1200");
+            assertThat(GumCalculator.desviacionImpresa(null, 2)).isNull();
+        }
+
+        @Test
+        @DisplayName("un error que redondea a cero se imprime sin signo")
+        void errorCeroSinSigno() {
+            PrintedPoint impreso = GumCalculator.printed(conU("20.496", "-0.004", null, "0.31"));
+
+            assertThat(impreso.error().toPlainString()).isEqualTo("0.00");
+            assertThat(impreso.media().toPlainString()).isEqualTo("20.50");
+            assertThat(impreso.desviacion()).isNull();
+        }
+    }
+
+    @Nested
     @DisplayName("Los datos invalidos")
     class Invalidos {
 
