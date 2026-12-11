@@ -292,6 +292,8 @@ class WorkOrderStandardsServiceTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.standardsWithAdmittedOf(ORDEN, alcance))
                 .isInstanceOf(com.malphasos.malphasos.workorder.domain.exception.WorkOrderNotFoundException.class);
         verify(workOrderStandardsCatalog, never()).admitted(any(), any());
+        // Ni los parametros de la plantilla: fuera del alcance no se cuenta que la orden calibra.
+        verify(workOrderStandardsCatalog, never()).parameters(any(), any());
     }
 
     @Test

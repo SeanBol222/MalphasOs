@@ -186,6 +186,24 @@ class WorkOrderStandardsRestAdapterTest {
     }
 
     @Test
+    @DisplayName("GET de una orden fuera del alcance de quien pide responde 404, como la orden: no cuenta que calibra")
+    void listarFueraDelAlcance() throws Exception {
+        ReadScope deOtroCliente = ReadScope.ofClients(Set.of(UUID.randomUUID()));
+        when(readScopeResolver.scopeFor(any())).thenReturn(deOtroCliente);
+        // Sin restriccion la orden si existiria y traeria sus parametros: lo que da el 404 es el alcance.
+        when(workOrderStandardsServicePort.standardsWithAdmittedOf(orden, ReadScope.unrestricted()))
+                .thenReturn(List.of(new WorkOrderStandardsOffer(WorkOrderStandards.empty(orden, tipo), Set.of(),
+                        List.of(new WorkOrderStandardsOffer.ParameterOffer(UUID.randomUUID(), "Presion",
+                                UUID.randomUUID(), "mmHg", Set.of())))));
+        when(workOrderStandardsServicePort.standardsWithAdmittedOf(orden, deOtroCliente))
+                .thenThrow(new com.malphasos.malphasos.workorder.domain.exception.WorkOrderNotFoundException(orden));
+
+        mockMvc.perform(get("/v1/api/work-orders/" + orden + "/reference-standards"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.parametros").doesNotExist());
+    }
+
+    @Test
     @DisplayName("un patron que no existe responde 404 con su propio codigo, y una orden ejecutada 409")
     void errores() throws Exception {
         when(workOrderStandardsServicePort.assign(any()))
