@@ -461,6 +461,20 @@ export class CatalogoApi {
     return this.listar<Patron>('patrones', 'reference-standards', habilitada);
   }
 
+  /**
+   * Un equipo patron por su identificador, con lo que declara su certificado. Se pide uno y no la lista:
+   * la lista de cientos de patrones solo se pide para elegir, y la pagina de las incertidumbres lee el que
+   * va a editar, fresco.
+   */
+  detallePatron(id: Signal<string>) {
+    return injectQuery(() => ({
+      queryKey: [...CatalogoApi.clave('patrones'), id()],
+      queryFn: () =>
+        firstValueFrom(this.http.get<Patron>(`${this.api}/reference-standards/${id()}`)),
+      enabled: !!id(),
+    }));
+  }
+
   crearPatron() {
     return this.crear<Patron, NuevoPatron>('reference-standards');
   }

@@ -23,7 +23,7 @@
     routerLink="/catalogo/patrones"
     >Volver</a
   >
-} @else {
+} @else if (patron()) {
   <form class="mt-2 max-w-[900px]" (submit)="$event.preventDefault(); guardar()" novalidate>
     <section class="superficie">
       <h2 class="text-sm font-extrabold uppercase tracking-widest">

@@ -61,7 +61,12 @@ describe('Incertidumbres de un equipo patron: guardas', () => {
   async function abrir(id: string, patrones: object[] = PATRONES_CON_INCERTIDUMBRE) {
     fixture.componentRef.setInput('id', id);
     fixture.detectChanges();
-    await responderA(fixture, http, URL_PATRONES, patrones);
+    await responderA(
+      fixture,
+      http,
+      `${URL_PATRONES}/${id}`,
+      patrones.find((p) => (p as { id: string }).id === id)!,
+    );
     await responderALasUnidades(fixture, http);
   }
 
@@ -80,7 +85,9 @@ describe('Incertidumbres de un equipo patron: guardas', () => {
         const pendientes = http.match(url);
 
         salieron[url] = (salieron[url] ?? 0) + pendientes.length;
-        pendientes.forEach((p) => p.flush(PATRONES_CON_INCERTIDUMBRE));
+        pendientes.forEach((p) =>
+          p.flush(PATRONES_CON_INCERTIDUMBRE.find((q) => url.endsWith(`/${q.id}`)) ?? []),
+        );
       }
     }
     await asentar(fixture);
@@ -88,7 +95,7 @@ describe('Incertidumbres de un equipo patron: guardas', () => {
     return salieron;
   }
 
-  it('al guardar se recarga el catalogo de patrones y no las unidades', async () => {
+  it('al guardar se recarga el patron y no las unidades', async () => {
     await abrir('pat1');
     guardar().click();
     await asentar(fixture);
@@ -96,9 +103,9 @@ describe('Incertidumbres de un equipo patron: guardas', () => {
       .expectOne({ method: 'PATCH', url: URL_INCERTIDUMBRES('pat1') })
       .flush(PATRONES_CON_INCERTIDUMBRE[0]);
 
-    const salieron = await recargas([URL_PATRONES, URL_MAGNITUDES]);
+    const salieron = await recargas([`${URL_PATRONES}/pat1`, URL_MAGNITUDES]);
 
-    expect(salieron[URL_PATRONES]).toBeGreaterThanOrEqual(1);
+    expect(salieron[`${URL_PATRONES}/pat1`]).toBeGreaterThanOrEqual(1);
     expect(salieron[URL_MAGNITUDES]).toBe(0);
     expect(TestBed.inject(Router).url).toBe('/catalogo/patrones');
   });
@@ -116,7 +123,7 @@ describe('Incertidumbres de un equipo patron: guardas', () => {
       incertidumbres: [{ idUnidad: ID_KG, incertidumbre: 0.004, factorCobertura: 2.5 }],
     });
     peticion.flush(PATRONES_CON_INCERTIDUMBRE[0]);
-    await recargas([URL_PATRONES]);
+    await recargas([`${URL_PATRONES}/pat1`]);
   });
 
   it('un k de 99,99 vale, uno de 1 vale y uno de 100 no', async () => {
@@ -168,7 +175,7 @@ describe('Incertidumbres de un equipo patron: guardas', () => {
     async function abrirConMuchas(cuantas: number) {
       fixture.componentRef.setInput('id', 'pat1');
       fixture.detectChanges();
-      await responderA(fixture, http, URL_PATRONES, [patron(cuantas)]);
+      await responderA(fixture, http, `${URL_PATRONES}/pat1`, patron(cuantas));
       await responderA(fixture, http, URL_MAGNITUDES, [{ id: 'm', codigo: 'm', nombre: 'Mag' }]);
       await responderA(fixture, http, URL_UNIDADES_DE('m'), unidades);
     }

@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
+import { QueryClient } from '@tanstack/angular-query-experimental';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { proveerApiSimulado } from '../../../../testing/entorno';
@@ -53,7 +54,16 @@ describe('Incertidumbres de un equipo patron', () => {
   async function abrir(id: string, patrones: object[] = PATRONES_CON_INCERTIDUMBRE) {
     fixture.componentRef.setInput('id', id);
     fixture.detectChanges();
-    await responderA(fixture, http, URL_PATRONES, patrones);
+    const patron = patrones.find((p) => (p as { id: string }).id === id);
+
+    // El servidor responde por ese patron, no por toda la lista; si no existe, 404.
+    await responderA(
+      fixture,
+      http,
+      `${URL_PATRONES}/${id}`,
+      patron ?? { code: 'ERR_EQUIPMENT_017' },
+      patron ? undefined : { status: 404, statusText: 'Not Found' },
+    );
     await responderALasUnidades(fixture, http);
   }
 
@@ -75,7 +85,7 @@ describe('Incertidumbres de un equipo patron', () => {
   async function atenderRecargas() {
     for (let ronda = 0; ronda < 3; ronda += 1) {
       await asentar(fixture);
-      http.match(URL_PATRONES).forEach((p) => p.flush(PATRONES_CON_INCERTIDUMBRE));
+      http.match(`${URL_PATRONES}/pat1`).forEach((p) => p.flush(PATRONES_CON_INCERTIDUMBRE[0]));
     }
     await asentar(fixture);
   }
@@ -232,6 +242,61 @@ describe('Incertidumbres de un equipo patron', () => {
     await abrir('no-existe');
 
     expect(raiz().querySelector('[data-no-existe]')).not.toBeNull();
+  });
+
+  it('un fallo al traer el patron se dice como fallo, no como «no existe»', async () => {
+    fixture.componentRef.setInput('id', 'pat1');
+    fixture.detectChanges();
+    await responderA(
+      fixture,
+      http,
+      `${URL_PATRONES}/pat1`,
+      { code: 'x' },
+      { status: 500, statusText: 'Server Error' },
+    );
+    await responderALasUnidades(fixture, http);
+
+    expect(raiz().querySelector('[role="alert"]')).not.toBeNull();
+    expect(raiz().querySelector('[data-no-existe]')).toBeNull();
+    expect(raiz().querySelector('form')).toBeNull();
+  });
+
+  it('un 404 dice que no existe y no repite el error', async () => {
+    await abrir('no-existe');
+
+    expect(raiz().querySelector('[data-no-existe]')).not.toBeNull();
+    expect(raiz().querySelector('[role="alert"]')).toBeNull();
+  });
+
+  describe('lo que dice el servidor cuando la consulta se repite', () => {
+    const otraU = { ...PATRONES_CON_INCERTIDUMBRE[0] };
+
+    beforeEach(() => {
+      otraU.incertidumbres = [{ idUnidad: ID_KG, incertidumbre: 0.009, factorCobertura: 2 }];
+    });
+
+    async function repetir() {
+      void TestBed.inject(QueryClient).invalidateQueries({ queryKey: ['catalogo'] });
+      await asentar(fixture);
+      http.match(`${URL_PATRONES}/pat1`).forEach((p) => p.flush(otraU));
+      await asentar(fixture);
+    }
+
+    it('si nadie ha escrito, las filas se rellenan con lo nuevo', async () => {
+      await abrir('pat1');
+      expect(campo('U en kg').value).toBe('0,002');
+
+      await repetir();
+      expect(campo('U en kg').value).toBe('0,009');
+    });
+
+    it('si ya se escribio, lo escrito manda', async () => {
+      await abrir('pat1');
+      await escribir(campo('U en kg'), '0,5');
+
+      await repetir();
+      expect(campo('U en kg').value).toBe('0,5');
+    });
   });
 
   it('un rechazo del servidor se dice, con su causa, y deja lo escrito', async () => {

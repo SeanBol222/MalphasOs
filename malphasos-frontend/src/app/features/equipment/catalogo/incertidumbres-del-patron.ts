@@ -15,6 +15,7 @@ import {
   NonNullableFormBuilder,
   ReactiveFormsModule,
 } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { CatalogoApi } from '../catalogo-api';
@@ -72,7 +73,7 @@ export class IncertidumbresDelPatron {
   private readonly router = inject(Router);
   private readonly catalogo = inject(CatalogoApi);
 
-  protected readonly patrones = this.catalogo.listarPatrones();
+  protected readonly detalle = this.catalogo.detallePatron(this.id);
   protected readonly unidades = this.catalogo.unidadesConMagnitud();
   protected readonly guardado = this.catalogo.declararIncertidumbres();
 
@@ -87,23 +88,28 @@ export class IncertidumbresDelPatron {
   protected readonly fallo = signal('');
   protected readonly detalles = signal<readonly string[]>([]);
 
+  /** Ya se llenó una vez desde el servidor. */
   private llenado = false;
 
-  protected readonly patron = computed<Patron | undefined>(() =>
-    (this.patrones.data() ?? []).find((p) => p.id === this.id()),
-  );
+  protected readonly patron = computed<Patron | undefined>(() => this.detalle.data());
 
   protected readonly cargando = computed(
-    () => this.patrones.isPending() || this.unidades.isPending(),
+    () => this.detalle.isPending() || this.unidades.isPending(),
   );
 
-  protected readonly noExiste = computed(() => !this.cargando() && !this.patron());
+  /** El servidor dice que ese patrón no existe: 404. Cualquier otro fallo es «no se pudo consultar». */
+  protected readonly noExiste = computed(() => {
+    const error = this.detalle.error();
+
+    return error instanceof HttpErrorResponse && error.status === 404;
+  });
 
   /** Un patrón retirado no declara incertidumbres. */
   protected readonly bloqueado = computed(() => this.patron()?.estadoActivo === false);
 
+  /** Por qué no se pudo traer, salvo que el patrón no exista: eso lo dice su propio aviso, no los dos. */
   protected readonly mensajeDeError = computed(() => {
-    const error = this.patrones.error() ?? this.unidades.error();
+    const error = (this.noExiste() ? null : this.detalle.error()) ?? this.unidades.error();
 
     return error ? traducirError(error) : '';
   });
@@ -169,16 +175,23 @@ export class IncertidumbresDelPatron {
   );
 
   constructor() {
+    // Lo que el servidor tiene, no lo que quedó en la caché: con el patrón ya visto, la caché responde al
+    // instante y la consulta vuelve a salir. Mientras sale no se llena, y al llegar se rellena si nadie ha
+    // tocado todavía las filas; una vez que se escribe, lo escrito manda.
     effect(() => {
       const patron = this.patron();
 
-      if (patron && !this.llenado) {
-        this.llenado = true;
-        this.llenar(patron);
-        // Un patron retirado no declara incertidumbres: se ven, y no se tocan.
-        if (patron.estadoActivo === false) {
-          this.filas.disable();
-        }
+      if (!patron || this.detalle.isFetching()) {
+        return;
+      }
+      if (this.llenado && this.filas.dirty) {
+        return;
+      }
+      this.llenado = true;
+      this.llenar(patron);
+      // Un patron retirado no declara incertidumbres: se ven, y no se tocan.
+      if (patron.estadoActivo === false) {
+        this.filas.disable();
       }
     });
   }
@@ -197,11 +210,13 @@ export class IncertidumbresDelPatron {
     if (!id || this.lleno() || this.bloqueado()) {
       return;
     }
+    this.filas.markAsDirty();
     this.filas.push(this.fila({ idUnidad: id, incertidumbre: '', factorCobertura: FACTOR_USUAL }));
     this.unidadNueva.set('');
   }
 
   protected quitar(indice: number): void {
+    this.filas.markAsDirty();
     this.filas.removeAt(indice);
   }
 
@@ -235,6 +250,7 @@ export class IncertidumbresDelPatron {
   }
 
   private llenar(patron: Patron): void {
+    this.filas.clear();
     for (const incertidumbre of patron.incertidumbres ?? []) {
       this.filas.push(
         this.fila({
