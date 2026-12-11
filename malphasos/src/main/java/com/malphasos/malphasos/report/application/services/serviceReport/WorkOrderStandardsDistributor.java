@@ -143,10 +143,6 @@ public class WorkOrderStandardsDistributor {
         for (UUID idPatron : puestos.stream().sorted().toList()) {
             ReferenceStandard patron = referenceStandardServicePort.findById(idPatron);
 
-            if (!patron.isEstadoActivo() || !patron.vigenteEl(hoy)) {
-                continue;
-            }
-
             for (CalibrationParameterStandards delParametro : admitidos) {
                 if (!delParametro.admite(idPatron)) {
                     continue;
@@ -155,8 +151,10 @@ public class WorkOrderStandardsDistributor {
                 if (parametro.isEmpty()) {
                     continue;
                 }
+                // Activo, vigente hoy y con U en la unidad del parametro: la misma regla con la que la orden decide si
+                // pone sola el unico patron de un tipo, para que lo que pone sola sea lo que llega.
                 Optional<StandardUncertainty> incertidumbre =
-                        CalibrationStandardCopies.uncertaintyFor(patron, parametro.get().idUnidad());
+                        patron.incertidumbreParaCalibrarEl(hoy, parametro.get().idUnidad());
                 if (incertidumbre.isEmpty()) {
                     continue;
                 }

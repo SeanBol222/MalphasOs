@@ -282,4 +282,41 @@ class ReferenceStandardUncertaintiesTest {
 
         assertThat(patron.getIncertidumbres()).isEmpty();
     }
+
+    /** Un patrón rehidratado con una incertidumbre en gramos. */
+    private ReferenceStandard conU(boolean activo) {
+        return ReferenceStandard.rehydrate(UUID.randomUUID(), "Juego de pesas", "Kern", "SN-1", "CAL-1", VENCE,
+                ReferenceStandardSheet.VACIA, activo, List.of(u(gramo, "0.5", "2")));
+    }
+
+    @Test
+    @DisplayName("la incertidumbre en una unidad es la que el certificado declara para esa unidad, y ninguna en otra")
+    void incertidumbreEnUnaUnidad() {
+        assertThat(conU(true).incertidumbreEn(gramo)).contains(u(gramo, "0.5", "2"));
+        assertThat(conU(true).incertidumbreEn(kilo)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("calibra en una unidad un día si está activo, vigente ese día —el del vencimiento vale— y declara U en ella")
+    void calibraEnUnaUnidad() {
+        assertThat(conU(true).incertidumbreParaCalibrarEl(VENCE, gramo)).contains(u(gramo, "0.5", "2"));
+    }
+
+    @Test
+    @DisplayName("no calibra en una unidad en la que no declara U")
+    void noCalibraSinUEnLaUnidad() {
+        assertThat(conU(true).incertidumbreParaCalibrarEl(VENCE, kilo)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("no calibra con el certificado vencido, aunque declare U en la unidad")
+    void noCalibraVencido() {
+        assertThat(conU(true).incertidumbreParaCalibrarEl(VENCE.plusDays(1), gramo)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("no calibra retirado, aunque esté vigente y declare U en la unidad")
+    void noCalibraRetirado() {
+        assertThat(conU(false).incertidumbreParaCalibrarEl(VENCE, gramo)).isEmpty();
+    }
 }

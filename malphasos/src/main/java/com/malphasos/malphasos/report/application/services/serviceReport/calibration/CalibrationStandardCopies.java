@@ -22,7 +22,7 @@ public final class CalibrationStandardCopies {
 
     /** La incertidumbre que el certificado del patrón declara para esa unidad, si la declara. */
     public static Optional<StandardUncertainty> uncertaintyFor(ReferenceStandard patron, UUID idUnidad) {
-        return patron.getIncertidumbres().stream().filter(u -> u.idUnidad().equals(idUnidad)).findFirst();
+        return patron.incertidumbreEn(idUnidad);
     }
 
     /**
