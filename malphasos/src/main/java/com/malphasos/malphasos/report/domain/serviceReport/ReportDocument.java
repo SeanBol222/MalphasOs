@@ -1,6 +1,7 @@
 package com.malphasos.malphasos.report.domain.serviceReport;
 
 import com.malphasos.malphasos.client.domain.client.DocumentEmails;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationResults;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -38,6 +39,10 @@ import java.util.UUID;
  *     en el contenido del reporte
  * @param huellaFirmaIngeniero la firma que el ingeniero tenía guardada (V38), por su huella; nula si no
  *     tenía ninguna, y entonces la línea se firma a mano
+ * @param resultadosCalibracion lo que la calibración calculó el día del cierre, desde la versión 4 (2026-12-11,
+ *     decidido por el usuario: «congelar al cerrar»): un informe cerrado no vuelve a calcular nada, y un cambio del
+ *     cálculo no cambia uno ya firmado. Nulo en un reporte que no es de calibración, en un borrador —que se compone
+ *     en vivo y se calcula— y en los documentos de las versiones 1 a 3; uno de la 3 con calibración se recalcula
  */
 public record ReportDocument(
         int version,
@@ -50,9 +55,27 @@ public record ReportDocument(
         String huellaFirmaIngeniero,
         List<Paso> pasos,
         List<Patron> patrones,
-        CalibrationSnapshot calibracion) {
+        CalibrationSnapshot calibracion,
+        CalibrationResults resultadosCalibracion) {
 
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
+
+    /** Sin resultados congelados: un borrador, o un documento de la versión 3. */
+    public ReportDocument(
+            int version,
+            Orden orden,
+            Cliente cliente,
+            Equipo equipo,
+            List<Verificacion> verificaciones,
+            Empresa empresa,
+            String ingeniero,
+            String huellaFirmaIngeniero,
+            List<Paso> pasos,
+            List<Patron> patrones,
+            CalibrationSnapshot calibracion) {
+        this(version, orden, cliente, equipo, verificaciones, empresa, ingeniero, huellaFirmaIngeniero, pasos,
+                patrones, calibracion, null);
+    }
 
     /** Sin calibración: la forma de las versiones 1 y 2, y la de todo reporte que no es de calibración. */
     public ReportDocument(
@@ -67,7 +90,7 @@ public record ReportDocument(
             List<Paso> pasos,
             List<Patron> patrones) {
         this(version, orden, cliente, equipo, verificaciones, empresa, ingeniero, huellaFirmaIngeniero, pasos,
-                patrones, null);
+                patrones, null, null);
     }
 
     public ReportDocument {
@@ -77,6 +100,19 @@ public record ReportDocument(
         verificaciones = verificaciones == null ? List.of() : List.copyOf(verificaciones);
         pasos = copia(pasos);
         patrones = copia(patrones);
+        if (resultadosCalibracion != null && calibracion == null) {
+            throw new IllegalArgumentException("Los resultados de una calibración se leen con su plantilla: un"
+                    + " documento sin la plantilla congelada no lleva resultados");
+        }
+    }
+
+    /**
+     * El mismo documento con los resultados de la calibración congelados: lo que hace el cierre (versión 4). No
+     * empieza por {@code with} ni por {@code get}: no es parte del documento.
+     */
+    public ReportDocument conResultadosCalibracion(CalibrationResults resultados) {
+        return new ReportDocument(version, orden, cliente, equipo, verificaciones, empresa, ingeniero,
+                huellaFirmaIngeniero, pasos, patrones, calibracion, resultados);
     }
 
     /** La ficha de un patrón elegido en una verificación, por los dos identificadores. Vacía si no está. */
@@ -134,7 +170,12 @@ public record ReportDocument(
         }
     }
 
-    /** Qué equipo es, con lo que su modelo y su tipo dicen de él. */
+    /**
+     * Qué equipo es, con lo que su modelo y su tipo dicen de él.
+     *
+     * @param rango en qué rango mide, de la ficha técnica del modelo (V67): «0 a 200 kg». Desde la versión 4, porque lo
+     *     imprime el informe de calibración; nulo si el modelo no lo dice y en los documentos anteriores
+     */
     public record Equipo(
             String tipo,
             String marca,
@@ -150,7 +191,29 @@ public record ReportDocument(
             BigDecimal voltaje,
             Integer potencia,
             BigDecimal amperaje,
-            Integer frecuencia) {
+            Integer frecuencia,
+            String rango) {
+
+        /** Sin rango: la forma de las versiones 1 a 3. */
+        public Equipo(
+                String tipo,
+                String marca,
+                String modelo,
+                String serie,
+                String numeroHojaVida,
+                String numeroInventario,
+                String codigoInterno,
+                String tecnologia,
+                String uso,
+                String riesgo,
+                String alimentacion,
+                BigDecimal voltaje,
+                Integer potencia,
+                BigDecimal amperaje,
+                Integer frecuencia) {
+            this(tipo, marca, modelo, serie, numeroHojaVida, numeroInventario, codigoInterno, tecnologia, uso, riesgo,
+                    alimentacion, voltaje, potencia, amperaje, frecuencia, null);
+        }
     }
 
     /**

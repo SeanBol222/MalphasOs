@@ -345,8 +345,12 @@ class ClosedReportDocumentTest {
                 d.reporte());
         Boolean iguales = enElEsquema.queryForObject(
                 // V51 escribe la version 2; desde el lote 2 de calibracion el compositor escribe la 3, que añade la
-                // plantilla de calibracion, nula en un reporte que no es de calibracion. Es lo unico que las separa.
-                "SELECT (t_documento || '{\"version\": 3, \"calibracion\": null}'::jsonb) = ?::jsonb"
+                // plantilla de calibracion, nula en un reporte que no es de calibracion, y desde el 2026-12-11 la 4,
+                // que añade los resultados congelados de la calibracion —nulos tambien— y el rango del modelo, que
+                // este no tiene. Es lo unico que las separa.
+                "SELECT (jsonb_set(t_documento, '{equipo,rango}', 'null')"
+                        + " || '{\"version\": 4, \"calibracion\": null, \"resultadosCalibracion\": null}'::jsonb)"
+                        + " = ?::jsonb"
                         + " FROM reporte_servicio WHERE k_id_reporte_servicio = ?", Boolean.class,
                 deJava, d.reporte());
 

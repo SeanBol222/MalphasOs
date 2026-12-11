@@ -249,7 +249,7 @@ public class ReportDocumentComposer {
                 identificacion.serie(), identificacion.numeroHojaVida(), identificacion.numeroInventario(),
                 identificacion.codigoInterno(), tecnica.tecnologiaPredominante(), tecnica.uso(),
                 ficha.riesgo() == null ? null : ficha.riesgo().name(), ficha.alimentacion(), ficha.voltaje(),
-                ficha.potencia(), ficha.amperaje(), ficha.frecuencia());
+                ficha.potencia(), ficha.amperaje(), ficha.frecuencia(), ficha.rango());
     }
 
     private static ReportDocument.Verificacion verificacion(TypeVerification verificacion) {

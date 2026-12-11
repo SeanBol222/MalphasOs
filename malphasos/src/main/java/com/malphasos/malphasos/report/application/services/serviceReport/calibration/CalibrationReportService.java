@@ -25,8 +25,6 @@ import com.malphasos.malphasos.report.domain.exception.ServiceReportNotFoundExce
 import com.malphasos.malphasos.report.domain.serviceReport.ReportState;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.AmbientConditions;
-import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluator;
-import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.ParameterRecord;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading;
@@ -190,37 +188,24 @@ public class CalibrationReportService implements CalibrationReportServicePort {
     /**
      * Compone la calibración. Un borrador que todavía no tiene sección pero que la admitiría se enseña vacío:
      * la pantalla pinta la plantilla antes de que el ingeniero escriba nada.
+     *
+     * <p>De dónde sale lo dice {@link CalibrationEvaluations}: un reporte cerrado responde con lo que congeló su
+     * cierre —la plantilla y, desde la versión 4 del documento, los resultados (2026-12-11)— sin consultar la
+     * plantilla de hoy ni volver a calcular; un borrador, con la plantilla de hoy y contra el día de hoy.
      */
     @Override
     @Transactional(readOnly = true)
     public CalibrationView view(UUID id, ReadScope alcance) {
         ServiceReport reporte = serviceReportServicePort.findById(id, alcance);
 
-        // Un reporte cerrado se lee de lo que el cierre congeló, y los certificados se juzgan contra el dia en que se
-        // cerro: la plantilla de hoy pudo cambiar desde entonces, y un certificado que venció despues no estaba
-        // vencido el dia del servicio.
-        if (reporte.getEstado() == ReportState.FINALIZADO) {
-            CalibrationSnapshot congelada = reporte.getDocumento() == null ? null : reporte.getDocumento().calibracion();
-            if (congelada == null) {
-                throw new CalibrationNotApplicableException("Este reporte se cerró sin calibración: su informe no"
-                        + " lleva plantilla de calibración");
-            }
-            LocalDate diaDelCierre = reporte.getFinalizado() == null ? LocalDate.now(reloj)
-                    : reporte.getFinalizado().toLocalDate();
+        CalibrationEvaluations.Reading lectura = CalibrationEvaluations.of(reporte,
+                () -> calibrationSnapshots.of(plantillaParaCalibrar(reporte)),
+                plantilla -> resolucionesAnteriores(reporte, plantilla),
+                LocalDate.now(reloj));
+        CalibrationSnapshot plantilla = lectura.plantilla();
 
-            return vista(reporte, true, congelada, diaDelCierre);
-        }
-
-        return vista(reporte, false, calibrationSnapshots.of(plantillaParaCalibrar(reporte)), LocalDate.now(reloj));
-    }
-
-    private CalibrationView vista(ServiceReport reporte, boolean congelado, CalibrationSnapshot plantilla, LocalDate hoy) {
-        CalibrationRecord registro = reporte.getCalibracion() == null ? CalibrationRecord.empty() : reporte.getCalibracion();
-
-        return new CalibrationView(reporte.getId(), reporte.getEstado(), congelado, plantilla.metodo(),
-                plantilla.reglaDecision(), plantilla.calculo(),
-                CalibrationEvaluator.evaluate(plantilla, registro, resolucionesAnteriores(reporte, plantilla), hoy,
-                        reporte.getResultado()));
+        return new CalibrationView(reporte.getId(), reporte.getEstado(), lectura.congelado(), plantilla.metodo(),
+                plantilla.reglaDecision(), plantilla.calculo(), lectura.evaluacion());
     }
 
     /**

@@ -87,7 +87,8 @@ class ReportDocumentComposerTest {
                         List.of("Ana Encargada", "Beatriz Supervisora"), List.of("601 1"), List.of("c@n.example"), null),
                 new LifeSheet.Tecnica("Báscula", null, "Electrónica", null, "Pesar pacientes", null, "Kern",
                         "MS-200", null,
-                        new TechnicalSheet(RiskClass.IIA, null, "AC", new BigDecimal("110"), 20, new BigDecimal("0.5"), 60, null, null),
+                        new TechnicalSheet(RiskClass.IIA, null, "AC", new BigDecimal("110"), 20, new BigDecimal("0.5"), 60,
+                                "0 a 200 kg", null),
                         List.of()),
                 new LifeSheet.Fabricante("Kern", null),
                 List.of());
@@ -153,7 +154,8 @@ class ReportDocumentComposerTest {
                 List.of("c@n.example")));
         assertThat(documento.equipo()).isEqualTo(new ReportDocument.Equipo("Báscula", "Kern", "MS-200", "SN-77",
                 "HV-CDN-0007", "INV-1", "BAS-3", "Electrónica", "Pesar pacientes", "IIA", "AC", new BigDecimal("110"), 20,
-                new BigDecimal("0.5"), 60));
+                // El rango del modelo (V67), desde la version 4: lo imprime el informe de calibracion.
+                new BigDecimal("0.5"), 60, "0 a 200 kg"));
         TypeVerification declarada = tipo.getVerificaciones().getFirst();
         assertThat(documento.verificaciones()).containsExactly(new ReportDocument.Verificacion(
                 declarada.id(), "Masa", "kg", 3, declarada.tolerancia(),
@@ -161,6 +163,8 @@ class ReportDocumentComposerTest {
         assertThat(documento.empresa()).isEqualTo(new ReportDocument.Empresa("Ejemplo S.A.S.", "900", "Carrera 1",
                 "Ciudad", "300", "La garantía", "La aclaración", "FT-2", new DocumentImage(PNG, "image/png").huella()));
         assertThat(documento.ingeniero()).isEqualTo("Ana Pérez Gómez");
+        // Componer no congela resultados de calibracion: eso lo hace el cierre, y este reporte no calibra.
+        assertThat(documento.resultadosCalibracion()).isNull();
         assertThat(compuesto.logo()).isEqualTo(new DocumentImage(PNG, "image/png"));
         // Sin firma guardada, la línea del profesional se firma a mano.
         assertThat(documento.huellaFirmaIngeniero()).isNull();

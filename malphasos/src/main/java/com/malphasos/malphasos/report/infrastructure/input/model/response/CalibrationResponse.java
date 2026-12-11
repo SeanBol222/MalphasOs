@@ -16,8 +16,9 @@ import java.util.UUID;
  * y lo que de eso se calcula. De un borrador sale en vivo de la plantilla de hoy; de uno cerrado, de la que se
  * congeló al cerrar.
  *
- * <p>Nada de lo calculado se guarda: se recalcula con cada lectura, con las mismas lecturas y las mismas copias de
- * los patrones, y da lo mismo.
+ * <p>De un borrador, lo calculado se recalcula con cada lectura, con las mismas lecturas y las mismas copias de los
+ * patrones, y da lo mismo. De uno cerrado sale de lo que su cierre congeló (2026-12-11): un cambio del cálculo no
+ * cambia lo que responde.
  */
 @Schema(name = "CalibrationResponse")
 public record CalibrationResponse(

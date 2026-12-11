@@ -1043,6 +1043,83 @@ class CalibrationReportServiceTest {
             return new PointRecord(UnaPlantilla.punto(plantilla, 0, forma, posicion).id(), null, lecturas);
         }
 
+        /** Un borrador con toda la calibración hecha, conforme, listo para cerrar. */
+        private ServiceReport borradorCompleto() {
+            ServiceReport reporte = borrador();
+            reporte.recordIntake(new com.malphasos.malphasos.report.domain.serviceReport.IntakeCheck(
+                    com.malphasos.malphasos.report.domain.serviceReport.IntakeState.CONFORME, null),
+                    new com.malphasos.malphasos.report.domain.serviceReport.IntakeCheck(
+                            com.malphasos.malphasos.report.domain.serviceReport.IntakeState.CONFORME, null),
+                    List.of());
+            reporte.recordConditions(new AmbientConditions(
+                    new BigDecimal("20"), new BigDecimal("20.5"), new BigDecimal("55"), new BigDecimal("56"), null));
+            reporte.useCalibrationStandard(parametro, UnaPlantilla.UNIDAD, new CalibrationStandardCopy(
+                    UUID.fromString("00000000-0000-0000-0000-0000000000aa"), UnaPlantilla.UNIDAD, false,
+                    LocalDate.now(reloj), "Patron", null, "S-1", "CAL-1", LocalDate.now(reloj).plusYears(1), null, null,
+                    null, null, null, null, new BigDecimal("0.3"), new BigDecimal("2")));
+            reporte.recordCalibration(parametro, UnaPlantilla.UNIDAD, new BigDecimal("0.1"), List.of(
+                    puntoConLecturas(CalibrationShape.EXACTITUD, 0, "20.1"),
+                    puntoConLecturas(CalibrationShape.EXACTITUD, 1, "37.0"),
+                    puntoConLecturas(CalibrationShape.POSICIONES, 0, "100.0"),
+                    puntoConLecturas(CalibrationShape.POSICIONES, 1, "100.0"),
+                    puntoConLecturas(CalibrationShape.REPETIBILIDAD, 0, "37.0", "37.1", "37.2")));
+            reporte.fill(null, null, "Calibrado", null, ServiceResult.OPERATIVO);
+
+            return reporte;
+        }
+
+        /** Lo impreso del primer punto de exactitud, como lo responde la vista. */
+        private com.malphasos.malphasos.report.domain.serviceReport.calibration.GumCalculator.PrintedPoint
+                primerImpreso(CalibrationView vista) {
+            return vista.evaluacion().parametros().getFirst().pruebas().getFirst().puntos().getFirst().impreso();
+        }
+
+        @Test
+        @DisplayName("uno cerrado responde con lo que congelo su cierre aunque el calculo cambie despues, y un borrador"
+                + " cambia con el (2026-12-11: congelar al cerrar)")
+        void cerradoNoSeRecalcula() {
+            ServiceReport abierto = borradorCompleto();
+            ServiceReport cerrado = borradorCompleto();
+            var base = com.malphasos.malphasos.report.UnDocumento.CUALQUIERA;
+            var documento = new com.malphasos.malphasos.report.domain.serviceReport.ReportDocument(base.version(),
+                    base.orden(), base.cliente(), base.equipo(), base.verificaciones(), base.empresa(),
+                    base.ingeniero(), base.huellaFirmaIngeniero(), base.pasos(), base.patrones(),
+                    fotografiador.of(plantilla));
+            // Se cierra con el calculo de hoy: U = 2·√(0,15² + (0,1/√12)²) = 0,3055… → 0,31.
+            cerrado.finish(com.malphasos.malphasos.report.application.services.serviceReport.calibration
+                    .CalibrationEvaluations.freeze(documento, cerrado, LocalDate.now(reloj)), LocalDateTime.now(reloj));
+            assertThat(primerImpreso(service.view(cerrado.getId(), ReadScope.unrestricted())).uExpandida())
+                    .hasToString("0.31");
+
+            // Y el calculo cambia: k = 3 en vez de 2. Lo que se firmo no.
+            try (org.mockito.MockedStatic<com.malphasos.malphasos.report.domain.serviceReport.calibration.GumCalculator>
+                    otroCalculo = org.mockito.Mockito.mockStatic(
+                            com.malphasos.malphasos.report.domain.serviceReport.calibration.GumCalculator.class,
+                            invocacion -> {
+                                Object real = invocacion.callRealMethod();
+                                if (real instanceof com.malphasos.malphasos.report.domain.serviceReport.calibration
+                                        .GumCalculator.PointResult r) {
+                                    return new com.malphasos.malphasos.report.domain.serviceReport.calibration
+                                            .GumCalculator.PointResult(r.media(), r.error(), r.desviacion(),
+                                            r.lecturas(), r.uRepetibilidad(), r.uPatron(), r.uResolucion(),
+                                            r.uResolucionEnCero(), r.uCombinada(),
+                                            r.uCombinada().multiply(BigDecimal.valueOf(3)), r.conforme(), r.marcado());
+                                }
+                                return real;
+                            })) {
+
+                CalibrationView deCerrado = service.view(cerrado.getId(), ReadScope.unrestricted());
+                CalibrationView deBorrador = service.view(abierto.getId(), ReadScope.unrestricted());
+
+                assertThat(deCerrado.congelado()).isTrue();
+                assertThat(primerImpreso(deCerrado).uExpandida()).hasToString("0.31");
+                assertThat(primerImpreso(deCerrado).media()).hasToString("20.10");
+                // 3·0,15275… = 0,4583… → 0,46: el borrador si se calcula con lo de hoy.
+                assertThat(deBorrador.congelado()).isFalse();
+                assertThat(primerImpreso(deBorrador).uExpandida()).hasToString("0.46");
+            }
+        }
+
         @Test
         @DisplayName("un reporte que no existe o queda fuera del alcance lo dice el servicio de reportes")
         void fueraDelAlcance() {

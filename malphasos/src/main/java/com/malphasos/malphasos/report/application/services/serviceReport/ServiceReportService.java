@@ -3,6 +3,7 @@ package com.malphasos.malphasos.report.application.services.serviceReport;
 import com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemplateServicePort;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
 import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationEligibility;
+import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationEvaluations;
 import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSnapshots;
 import com.malphasos.malphasos.report.domain.exception.CalibrationNotApplicableException;
 import com.malphasos.malphasos.report.domain.exception.ReceiverNotSupervisorException;
@@ -633,7 +634,7 @@ public class ServiceReportService implements ServiceReportServicePort {
 
         // Un correctivo exigia ademas la falla y el diagnostico desde el 2026-10-14; desde el 2026-10-27
         // no, pedido por el usuario, y el cierre es el mismo para los dos tipos de servicio.
-        reporte.finish(congelar(reporte), ahora);
+        reporte.finish(congelar(reporte, ahora.toLocalDate()), ahora);
 
         return persistAndPublish(reporte);
     }
@@ -835,15 +836,22 @@ public class ServiceReportService implements ServiceReportServicePort {
     public int freezeClosedWithoutDocument() {
         List<ServiceReport> pendientes = serviceReportPersistencePort.findFinishedWithoutDocument();
         for (ServiceReport reporte : pendientes) {
-            reporte.freezeLate(congelar(reporte));
+            // El dia del cierre, no el de hoy: es contra el que se juzgaron sus patrones.
+            reporte.freezeLate(congelar(reporte, reporte.getFinalizado() == null ? LocalDate.now(reloj)
+                    : reporte.getFinalizado().toLocalDate()));
             serviceReportPersistencePort.save(reporte);
         }
 
         return pendientes.size();
     }
 
-    /** Compone el documento de ahora y guarda las versiones del logo y de la firma que lleva, si lleva. */
-    private ReportDocument congelar(ServiceReport reporte) {
+    /**
+     * Compone el documento de ahora y guarda las versiones del logo y de la firma que lleva, si lleva. Una calibración
+     * congela además lo que calculó ese día (versión 4, 2026-12-11): desde aquí su informe no se vuelve a calcular.
+     *
+     * @param diaDelCierre el día contra el que se juzgan los certificados de los patrones de la calibración
+     */
+    private ReportDocument congelar(ServiceReport reporte, LocalDate diaDelCierre) {
         ReportDocumentComposer.Composed compuesto =
                 reportDocumentComposer.compose(reporte, tipoDelEquipo(reporte.getIdEquipoCliente()));
         if (compuesto.logo() != null) {
@@ -853,7 +861,7 @@ public class ServiceReportService implements ServiceReportServicePort {
             documentImageStorePort.store(compuesto.firmaIngeniero());
         }
 
-        return compuesto.documento();
+        return CalibrationEvaluations.freeze(compuesto.documento(), reporte, diaDelCierre);
     }
 
     /** Una imagen congelada por su huella; nula sin huella. */

@@ -11,9 +11,11 @@ import java.util.Objects;
  * la muestra, incertidumbre combinada en cuadratura y expandida con k = 2, y la decisión de conformidad por
  * aceptación simple (2026-12-10).
  *
- * <p><b>Es una función pura de lo que se midió y de lo que dicen la plantilla y el patrón.</b> Nada de lo que
- * calcula se guarda: el reporte guarda las lecturas y la copia del patrón, y cada vez que se pide el informe
- * se recalcula con el mismo resultado. Por eso no hay un valor calculado que pueda quedar viejo.
+ * <p><b>Es una función pura de lo que se midió y de lo que dicen la plantilla y el patrón.</b> Mientras el reporte
+ * es borrador nada de lo que calcula se guarda: el reporte guarda las lecturas y la copia del patrón, y cada vez que
+ * se pide se recalcula con el mismo resultado. <b>Al cerrar se congela</b> (2026-12-11, decidido por el usuario): lo
+ * calculado ese día va al documento del informe, {@link CalibrationResults}, y un cerrado no vuelve a llamar aquí.
+ * Por eso este cálculo puede cambiar sin cambiar un informe firmado.
  *
  * <p>Las cuentas se hacen en {@link BigDecimal} con 20 cifras significativas y {@code HALF_EVEN}, y la raíz
  * es la de {@link BigDecimal#sqrt}: el doble de las hojas de cálculo viejas daba 0,5 de más en el borde de

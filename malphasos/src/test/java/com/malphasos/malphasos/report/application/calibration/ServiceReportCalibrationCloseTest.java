@@ -195,7 +195,7 @@ class ServiceReportCalibrationCloseTest {
     class Completa {
 
         @Test
-        @DisplayName("se cierra y congela la plantilla del dia en el documento, version 3")
+        @DisplayName("se cierra y congela la plantilla del dia en el documento, version 4")
         void cierraYCongela() {
             ServiceReport reporte = listo("20.1", ServiceResult.OPERATIVO, LocalDate.now().plusYears(1));
 
@@ -206,8 +206,56 @@ class ServiceReportCalibrationCloseTest {
             assertThat(reporte.getDocumento().calibracion().parametros()).hasSize(1);
             assertThat(reporte.getDocumento().calibracion().reglaDecision()).isEqualTo("ACEPTACION_SIMPLE");
             assertThat(reporte.getDocumento().calibracion().calculo()).isEqualTo("GUM-1");
-            assertThat(ReportDocument.VERSION).isEqualTo(3);
+            assertThat(ReportDocument.VERSION).isEqualTo(4);
             verify(serviceReportPersistencePort).save(reporte);
+        }
+
+        @Test
+        @DisplayName("congela lo que la calibracion calculo ese dia, con su texto impreso: el informe firmado no se"
+                + " recalcula (2026-12-11)")
+        void congelaLosResultados() {
+            ServiceReport reporte = listo("20.1", ServiceResult.OPERATIVO, LocalDate.now().plusYears(1));
+
+            cerrar(reporte);
+
+            com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationResults resultados =
+                    reporte.getDocumento().resultadosCalibracion();
+            assertThat(reporte.getDocumento().version()).isEqualTo(4);
+            assertThat(resultados).isNotNull();
+            assertThat(resultados.faltantes()).isEmpty();
+            assertThat(resultados.puntosCompletos()).isEqualTo(5);
+            assertThat(resultados.hayNoConforme()).isFalse();
+            assertThat(resultados.parametros().getFirst().idPatron()).isEqualTo(PATRON);
+            // Patron de U = 0,3 con k = 2 y resolucion 0,1: con una lectura U = 0,3055… → 0,31; la repetibilidad
+            // de 37,0 37,1 37,2 suma s/√3 y da U = 0,3266… → 0,33, con s = 0,10.
+            assertThat(resultados.parametros().getFirst().pruebas().stream()
+                    .flatMap(prueba -> prueba.puntos().stream())
+                    .map(punto -> punto.resultado().impreso())
+                    .map(i -> i.media() + " " + i.error() + " " + i.desviacion() + " " + i.uExpandida()))
+                    .containsExactly(
+                            "20.10 0.10 null 0.31",
+                            "37.20 0.20 null 0.31",
+                            "100.10 0.10 null 0.31",
+                            "100.00 0.00 null 0.31",
+                            "37.10 0.10 0.10 0.33");
+        }
+
+        @Test
+        @DisplayName("un reporte que no calibra se cierra sin resultados de calibracion")
+        void sinCalibracionNoCongelaResultados() {
+            plantilla = UnaPlantilla.vacia();
+            ServiceReport reporte = ServiceReport.open(ORDEN, EQUIPO);
+            reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null), new IntakeCheck(IntakeState.CONFORME, null),
+                    List.of());
+            reporte.fill(null, null, "Limpieza", null, ServiceResult.OPERATIVO);
+            reporte.pullEvents();
+            guardado(reporte);
+
+            cerrar(reporte);
+
+            assertThat(reporte.getEstado()).isEqualTo(ReportState.FINALIZADO);
+            assertThat(reporte.getDocumento().calibracion()).isNull();
+            assertThat(reporte.getDocumento().resultadosCalibracion()).isNull();
         }
 
         @Test
@@ -292,6 +340,34 @@ class ServiceReportCalibrationCloseTest {
             cerrar(reporte);
 
             assertThat(reporte.getEstado()).isEqualTo(ReportState.FINALIZADO);
+        }
+    }
+
+    @Nested
+    @DisplayName("Un reporte cerrado antes de que el informe se congelara")
+    class CongeladoTarde {
+
+        @Test
+        @DisplayName("si calibra, congela lo calculado contra el dia en que se cerro, no contra hoy")
+        void contraElDiaDelCierre() {
+            // Se cerro el 1 de junio con un certificado vigente hasta el 15: hoy ya vencio.
+            CalibrationStandardCopy copia = patron(LocalDate.of(2026, 6, 15));
+            ServiceReport cerrado = ServiceReport.rehydrate(UUID.randomUUID(), ORDEN, EQUIPO, ReportState.FINALIZADO,
+                    null, null, "Calibrado", null, null, null, List.of(), new IntakeCheck(IntakeState.CONFORME, null),
+                    new IntakeCheck(IntakeState.CONFORME, null), List.of(), null, ServiceResult.FUERA_DE_SERVICIO,
+                    LocalDate.of(2026, 6, 1).atTime(9, 0), List.of(), List.of(), true, null, false, null, null,
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord(
+                            new AmbientConditions(new BigDecimal("20"), new BigDecimal("20.5"), new BigDecimal("55"),
+                                    new BigDecimal("56"), null),
+                            List.of(new com.malphasos.malphasos.report.domain.serviceReport.calibration.ParameterRecord(
+                                    parametro, UnaPlantilla.UNIDAD, null, List.of(copia), List.of()))));
+            when(serviceReportPersistencePort.findFinishedWithoutDocument()).thenReturn(List.of(cerrado));
+
+            service.freezeClosedWithoutDocument();
+
+            assertThat(cerrado.isDocumentoTardio()).isTrue();
+            assertThat(cerrado.getDocumento().resultadosCalibracion().parametros().getFirst().patrones())
+                    .singleElement().satisfies(p -> assertThat(p.vigente()).isTrue());
         }
     }
 
