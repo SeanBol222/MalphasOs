@@ -781,17 +781,35 @@ export class BloqueDeParametro {
     );
   }
 
+  /** Los decimales con que se rehízo el bloque la última vez: si la resolución los cambia, se reescriben. */
+  private decimalesPuestos: number | null = null;
+
   /**
    * Pone en el formulario lo que el servidor tiene. Reutiliza los controles que ya existen y solo cambia sus
    * valores; y si el número escrito es el mismo que el guardado, deja el texto como se escribió —«19,0» no se
    * vuelve «19» al guardarse—. Lo que llega del servidor se escribe con los decimales de la resolución, así que
    * «19,0» se sigue leyendo «19,0» al recargar y en un reporte cerrado.
+   *
+   * <p>Salvo si la resolución cambió de decimales —de 0,1 a 0,01—: entonces las lecturas que se ven se reescriben
+   * con los nuevos, «19,0» pasa a «19,00». Nunca la que se está tecleando: mientras haya algo escrito sin
+   * confirmar, el bloque no se rehace.
    */
   private rehacer(parametro: ParametroDeCalibracion): void {
     const decimales = untracked(() => this.decimales());
-    const poner = (control: FormControl<string>, valor: number | null | undefined, minimo = 0) => {
+    const otrosDecimales = this.decimalesPuestos !== null && this.decimalesPuestos !== decimales;
+    this.decimalesPuestos = decimales;
+    const poner = (
+      control: FormControl<string>,
+      valor: number | null | undefined,
+      minimo = 0,
+      reescribir = false,
+    ) => {
       const guardado = valor ?? null;
-      if (leerNumero(control.value).valor !== guardado || leerNumero(control.value).error) {
+      if (
+        reescribir ||
+        leerNumero(control.value).valor !== guardado ||
+        leerNumero(control.value).error
+      ) {
         control.setValue(enCasilla(guardado, minimo), { emitEvent: false });
       }
     };
@@ -818,7 +836,7 @@ export class BloqueDeParametro {
           this.grupos.addControl(id, grupo, { emitEvent: false });
         }
 
-        poner(grupo.controls.patron, punto.lecturaPatron, decimales);
+        poner(grupo.controls.patron, punto.lecturaPatron, decimales, otrosDecimales);
 
         const lecturas = grupo.controls.lecturas;
         while (lecturas.length > repeticiones) {
@@ -828,7 +846,12 @@ export class BloqueDeParametro {
           lecturas.push(this.fb.nonNullable.control(''), { emitEvent: false });
         }
         lecturas.controls.forEach((control, indice) =>
-          poner(control, punto.lecturas?.find((l) => l.secuencia === indice + 1)?.valor, decimales),
+          poner(
+            control,
+            punto.lecturas?.find((l) => l.secuencia === indice + 1)?.valor,
+            decimales,
+            otrosDecimales,
+          ),
         );
       }
     }

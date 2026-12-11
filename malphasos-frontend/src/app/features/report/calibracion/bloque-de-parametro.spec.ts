@@ -114,6 +114,43 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       expect(casilla('Lectura 1 del punto R1 de Temperatura').value).toBe('19,0');
     });
 
+    it('al cambiar la resolución, las lecturas que se ven toman sus decimales', async () => {
+      await montar(TEMPERATURA);
+      const resolucion = raiz().querySelector<HTMLInputElement>(
+        `#parametro-${ID_TEMPERATURA_CAL}-resolucion`,
+      )!;
+      await escribir(resolucion, '0,01');
+      http.expectOne(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL)).flush(calibracion());
+      await asentar(fixture);
+
+      // Llega la calibración con la resolución nueva, como la pasa la captura tras guardar.
+      fixture.componentRef.setInput('parametro', { ...TEMPERATURA, resolucion: 0.01 });
+      await asentar(fixture);
+
+      expect(casilla('Lectura 1 del punto R1 de Temperatura').value).toBe('19,00');
+      expect(casilla('Lectura del patrón en el punto R1 de Temperatura').value).toBe('18,00');
+      expect(casilla('Lectura del patrón en el punto X1 de Temperatura').value).toBe('15,20');
+      expect(resolucion.value).toBe('0,01');
+
+      // Y de vuelta a 0,1, sin perder ninguno de los decimales que se escribieron.
+      fixture.componentRef.setInput('parametro', { ...TEMPERATURA });
+      await asentar(fixture);
+      expect(casilla('Lectura 1 del punto R1 de Temperatura').value).toBe('19,0');
+    });
+
+    it('al cambiar la resolución, la casilla que se está tecleando se queda como se escribe', async () => {
+      await montar(TEMPERATURA);
+      const lectura = casilla('Lectura 1 del punto R1 de Temperatura');
+      lectura.value = '19';
+      lectura.dispatchEvent(new Event('input'));
+      await asentar(fixture);
+
+      fixture.componentRef.setInput('parametro', { ...TEMPERATURA, resolucion: 0.01 });
+      await asentar(fixture);
+
+      expect(lectura.value).toBe('19');
+    });
+
     it('una lectura con más decimales que la resolución no pierde ninguno', async () => {
       const [x1, ...resto] = TEMPERATURA.pruebas![0].puntos!;
       await montar({
