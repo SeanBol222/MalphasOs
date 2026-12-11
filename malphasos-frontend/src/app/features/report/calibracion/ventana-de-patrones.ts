@@ -25,6 +25,11 @@ export interface OpcionDePatron {
   readonly u: string;
   /** Por qué no se puede elegir; nulo si se puede. */
   readonly motivo: string | null;
+  /**
+   * Por qué la copia que tiene el reporte ya no es la del catálogo —vencida, otro certificado, otra U—; nulo si
+   * está al día o si no hay copia. Elegirlo otra vez la renueva.
+   */
+  readonly actualizar: string | null;
 }
 
 /**
@@ -38,6 +43,11 @@ export interface OpcionDePatron {
  * <p><b>Se pueden elegir varios</b>, aunque la maqueta dibuje uno: la báscula se calibra con un juego de pesas,
  * y el servidor admite varios por parámetro y decide la incertidumbre con el de mayor U/k. Cada uno es una
  * casilla entera que se pone en tinta, como en el resto de la aplicación.
+ *
+ * <p><b>Una copia que ya no es la del catálogo se actualiza</b> (decidido el 2026-12-11): el reporte guarda la
+ * ficha, la U y la k del patrón del día en que se eligió, y si después su copia venció o el catálogo tiene otro
+ * certificado u otra U, dejarlo marcado cuenta como ponerlo otra vez —«Actualizar»—: el servidor vuelve a
+ * copiarlo. Sin eso la ventana decía «nada que cambiar» con una copia vencida dentro.
  */
 @Component({
   selector: 'app-ventana-de-patrones',
@@ -107,6 +117,7 @@ export class VentanaDePatrones {
           .join(' · ');
 
         let motivo: string | null = null;
+        let actualizar: string | null = null;
         if (!patron) {
           motivo = 'Ya no está en el catálogo';
         } else if (!this.admitidos().includes(id)) {
@@ -119,6 +130,22 @@ export class VentanaDePatrones {
           motivo = `Sin U registrada para ${this.unidad()} · Registrarla en Catálogo › Patrones`;
         }
 
+        if (!motivo && copia && patron && declarada) {
+          if (!copia.vigente) {
+            actualizar = 'La copia del reporte está vencida';
+          } else if (
+            copia.certificado !== patron.certificado ||
+            copia.vencimiento !== patron.vencimientoCertificado
+          ) {
+            actualizar = 'El catálogo tiene otro certificado';
+          } else if (
+            copia.incertidumbre !== declarada.incertidumbre ||
+            (copia.factorCobertura ?? 2) !== (declarada.factorCobertura ?? 2)
+          ) {
+            actualizar = 'El catálogo tiene otra U';
+          }
+        }
+
         return {
           id,
           nombre: patron?.nombre ?? copia?.nombre ?? 'Patrón',
@@ -127,6 +154,7 @@ export class VentanaDePatrones {
             ? `${conComa(declarada.incertidumbre)} ${this.unidad()} (k = ${conComa(declarada.factorCobertura ?? 2)})`
             : '—',
           motivo,
+          actualizar,
         };
       })
       .sort(
@@ -152,13 +180,26 @@ export class VentanaDePatrones {
     this.elegidosAMano.set(siguiente);
   }
 
-  /** Lo que hay que poner y lo que hay que quitar para llegar a lo elegido. */
+  /** Los elegidos cuya copia hay que renovar: ponerlos otra vez es lo que la actualiza. */
+  private readonly porActualizar = computed(
+    () =>
+      new Set(
+        this.opciones()
+          .filter((opcion) => opcion.actualizar && this.puestos().has(opcion.id))
+          .map((opcion) => opcion.id),
+      ),
+  );
+
+  /**
+   * Lo que hay que poner y lo que hay que quitar para llegar a lo elegido. Se pone lo elegido que el reporte no
+   * tiene y lo elegido cuya copia ya no es la del catálogo.
+   */
   private readonly cambios = computed(() => {
     const elegidos = this.elegidos();
     const todos = (this.parametro().patrones ?? []).map((patron) => patron.id!);
 
     return {
-      poner: [...elegidos].filter((id) => !this.puestos().has(id)),
+      poner: [...elegidos].filter((id) => !this.puestos().has(id) || this.porActualizar().has(id)),
       quitar: todos.filter((id) => !elegidos.has(id)),
     };
   });
@@ -167,11 +208,22 @@ export class VentanaDePatrones {
     () => this.cambios().poner.length > 0 || this.cambios().quitar.length > 0,
   );
 
+  /** Si el elegido está en el reporte con una copia vieja: se dice junto a él, «Actualizar». */
+  protected seActualiza(opcion: OpcionDePatron): boolean {
+    return this.porActualizar().has(opcion.id) && this.elegidos().has(opcion.id);
+  }
+
   protected readonly textoDelBoton = computed(() => {
     const cuantos = this.elegidos().size;
+    const { poner, quitar } = this.cambios();
 
     if (!cuantos) {
       return 'Quitar los patrones';
+    }
+    if (!quitar.length && poner.length && poner.every((id) => this.porActualizar().has(id))) {
+      return poner.length === 1
+        ? 'Actualizar el patrón'
+        : `Actualizar los ${poner.length} patrones`;
     }
 
     return cuantos === 1 ? 'Usar este patrón' : `Usar estos ${cuantos} patrones`;

@@ -120,6 +120,85 @@ describe('La ventana para elegir el patrón de un parámetro', () => {
     await asentar(fixture);
   });
 
+  describe('una copia que ya no es la del catálogo se actualiza al volver a elegirla', () => {
+    it.each([
+      ['vencida en el reporte', { vigente: false }, 'La copia del reporte está vencida'],
+      ['con otro certificado', { certificado: 'CC 400001' }, 'El catálogo tiene otro certificado'],
+      ['con otra U', { incertidumbre: 0.5 }, 'El catálogo tiene otra U'],
+      ['con otra k', { factorCobertura: 3 }, 'El catálogo tiene otra U'],
+    ] as const)('%s: cuenta como por poner y lo dice', async (_, cambio, motivo) => {
+      fixture.componentRef.setInput('parametro', {
+        ...TEMPERATURA,
+        patrones: [{ ...TEMPERATURA.patrones![0], ...cambio }],
+      });
+      await asentar(fixture);
+
+      expect(casillaDe('pat-ta218b').checked).toBe(true);
+      expect(opcion('pat-ta218b').querySelector('[data-actualizar]')?.textContent).toContain(
+        `Actualizar · ${motivo}`,
+      );
+      expect(usar().disabled).toBe(false);
+      expect(usar().textContent?.trim()).toBe('Actualizar el patrón');
+
+      usar().click();
+      await asentar(fixture);
+      const peticion = http.expectOne({
+        method: 'POST',
+        url: urlPatronesDelParametro(ID_REPORTE, ID_TEMPERATURA_CAL),
+      });
+      expect(peticion.request.body).toEqual({ idEquipoPatron: 'pat-ta218b' });
+      peticion.flush(calibracion());
+      await asentar(fixture);
+      expect(cerrada).toBe(1);
+    });
+
+    it('desmarcada, no se actualiza: se quita', async () => {
+      fixture.componentRef.setInput('parametro', {
+        ...TEMPERATURA,
+        patrones: [{ ...TEMPERATURA.patrones![0], vigente: false }],
+      });
+      await asentar(fixture);
+
+      await alternar('pat-ta218b');
+
+      expect(opcion('pat-ta218b').querySelector('[data-actualizar]')).toBeNull();
+      expect(usar().textContent?.trim()).toBe('Quitar los patrones');
+      usar().click();
+      await asentar(fixture);
+      http
+        .expectOne({
+          method: 'DELETE',
+          url: `${urlPatronesDelParametro(ID_REPORTE, ID_TEMPERATURA_CAL)}/pat-ta218b`,
+        })
+        .flush(null, { status: 204, statusText: 'No Content' });
+      await asentar(fixture);
+    });
+
+    it('si el catálogo tampoco lo deja elegir, no se ofrece actualizarlo', async () => {
+      fixture.componentRef.setInput('parametro', {
+        ...TEMPERATURA,
+        patrones: [{ ...TEMPERATURA.patrones![0], vigente: false }],
+      });
+      fixture.componentRef.setInput(
+        'catalogo',
+        PATRONES_DE_CALIBRACION.map((patron) =>
+          patron.id === 'pat-ta218b' ? { ...patron, vencimientoCertificado: '2000-01-01' } : patron,
+        ),
+      );
+      await asentar(fixture);
+
+      expect(opcion('pat-ta218b').textContent).toContain('Certificado vencido');
+      expect(opcion('pat-ta218b').querySelector('[data-actualizar]')).toBeNull();
+      expect(usar().disabled).toBe(true);
+    });
+  });
+
+  it('dice que con varios patrones la incertidumbre usa el de mayor U/k', () => {
+    expect(raiz().textContent).toContain(
+      'Con varios patrones, la incertidumbre del parámetro se calcula con el de mayor U/k.',
+    );
+  });
+
   it('Escape y «Cancelar» cierran sin mandar nada', async () => {
     raiz()
       .querySelector('[role="dialog"]')!

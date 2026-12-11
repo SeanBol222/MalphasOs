@@ -42,6 +42,7 @@
       <p class="text-sm text-neutral-700">
         Los admitidos para este parámetro en la plantilla del tipo. Solo se puede elegir uno vigente
         y con U registrada para {{ unidad() }}: es la que entra en el presupuesto de incertidumbre.
+        Con varios patrones, la incertidumbre del parámetro se calcula con el de mayor U/k.
       </p>
 
       @if (!opciones().length) {
@@ -91,6 +92,10 @@
                   [class.text-accent-700]="!elegido"
                 >
                   {{ opcion.motivo }}
+                </span>
+              } @else if (seActualiza(opcion)) {
+                <span class="mt-0.5 block text-sm font-extrabold" data-actualizar>
+                  Actualizar · {{ opcion.actualizar }}: se vuelve a copiar del catálogo
                 </span>
               }
             </span>
