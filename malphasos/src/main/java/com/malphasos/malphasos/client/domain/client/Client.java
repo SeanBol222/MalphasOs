@@ -301,6 +301,14 @@ public class Client extends AggregateRoot {
                 .deactivate();
     }
 
+    /**
+     * Los correos que salen en sus documentos —informes y hojas de vida—: los dos primeros vigentes por su
+     * posición (V72). Nadie los elige: si se retira uno, sube el siguiente. Ver {@link DocumentEmails}.
+     */
+    public List<EmailClient> documentEmails() {
+        return DocumentEmails.primeros(correos.stream().filter(EmailClient::isEstadoActivo).toList());
+    }
+
     /** Los correos y teléfonos se entregan sin posibilidad de alterarlos desde fuera. */
     public List<EmailClient> getCorreos() {
         return List.copyOf(correos);

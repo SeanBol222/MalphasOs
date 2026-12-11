@@ -112,8 +112,9 @@ public class LifeSheetService implements LifeSheetServicePort {
                                 .filter(PhoneClient::isEstadoActivo)
                                 .map(PhoneClient::getTelefono)
                                 .toList(),
-                        cliente.getCorreos().stream()
-                                .filter(EmailClient::isEstadoActivo)
+                        // Como mucho dos, los primeros vigentes (V72): de aquí los toman también el informe
+                        // que se compone, lo que se congela al cerrarlo y el historial de la carga de datos.
+                        cliente.documentEmails().stream()
                                 .map(EmailClient::getCorreo)
                                 .toList(),
                         equipmentPhotoPersistencePort.find(unidad.getId()).map(EquipmentPhoto::dataUri).orElse(null)),

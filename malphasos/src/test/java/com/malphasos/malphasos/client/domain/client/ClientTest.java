@@ -195,6 +195,47 @@ class ClientTest {
     }
 
     @Test
+    @DisplayName("en sus documentos salen los dos primeros correos vigentes por posicion (V72)")
+    void correosDeLosDocumentos() {
+        Client cliente = conCorreos(
+                EmailClient.rehydrate(UUID.randomUUID(), "c@hospital.com", 3, true),
+                EmailClient.rehydrate(UUID.randomUUID(), "a@hospital.com", 1, true),
+                EmailClient.rehydrate(UUID.randomUUID(), "b@hospital.com", 2, true));
+
+        assertThat(cliente.documentEmails()).extracting(EmailClient::getCorreo)
+                .containsExactly("a@hospital.com", "b@hospital.com");
+        // Los demas siguen siendo suyos: el tope es de lo que se imprime, no de lo que se guarda.
+        assertThat(cliente.getCorreos()).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("si se retira el primero, sube el siguiente: salen el segundo y el tercero (V72)")
+    void retiradoElPrimeroSubeElSiguiente() {
+        Client cliente = unCliente();
+        UUID primero = cliente.addEmail("a@hospital.com").getId();
+        cliente.addEmail("b@hospital.com");
+        cliente.addEmail("c@hospital.com");
+
+        cliente.removeEmail(primero);
+
+        assertThat(cliente.documentEmails()).extracting(EmailClient::getCorreo)
+                .containsExactly("b@hospital.com", "c@hospital.com");
+    }
+
+    @Test
+    @DisplayName("con uno vigente sale uno, y sin ninguno, ninguno (V72)")
+    void menosDeDos() {
+        Client cliente = unCliente();
+        assertThat(cliente.documentEmails()).isEmpty();
+
+        UUID unico = cliente.addEmail("a@hospital.com").getId();
+        assertThat(cliente.documentEmails()).extracting(EmailClient::getCorreo).containsExactly("a@hospital.com");
+
+        cliente.removeEmail(unico);
+        assertThat(cliente.documentEmails()).isEmpty();
+    }
+
+    @Test
     @DisplayName("retirar un telefono que no existe tambien falla")
     void retirarTelefonoInexistente() {
         assertThatThrownBy(() -> unCliente().removePhone(UUID.randomUUID()))
