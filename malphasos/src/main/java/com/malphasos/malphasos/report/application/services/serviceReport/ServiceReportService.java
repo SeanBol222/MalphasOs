@@ -3,7 +3,7 @@ package com.malphasos.malphasos.report.application.services.serviceReport;
 import com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemplateServicePort;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
 import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationEligibility;
-import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSnapshots;
+import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSource;
 import com.malphasos.malphasos.report.domain.exception.CalibrationNotApplicableException;
 import com.malphasos.malphasos.report.domain.exception.ReceiverNotSupervisorException;
 import com.malphasos.malphasos.client.domain.client.ClientSupervisor;
@@ -42,7 +42,7 @@ import com.malphasos.malphasos.report.application.services.serviceReport.sheet.W
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.WorkOrderSummaryComposer;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluation;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluator;
-import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import com.malphasos.malphasos.shared.application.ports.output.DocumentImageStorePort;
 import com.malphasos.malphasos.report.application.ports.output.ReportPdfPort;
 import com.malphasos.malphasos.report.application.model.ReportArchive;
@@ -148,7 +148,6 @@ public class ServiceReportService implements ServiceReportServicePort {
     private final ProtocolServicePort protocolServicePort;
     private final ReferenceStandardServicePort referenceStandardServicePort;
     private final CalibrationTemplateServicePort calibrationTemplateServicePort;
-    private final CalibrationSnapshots calibrationSnapshots;
     private final Clock reloj;
     private final VerificationStandardsServicePort verificationStandardsServicePort;
     private final EventDispatcherPort eventDispatcherPort;
@@ -622,18 +621,23 @@ public class ServiceReportService implements ServiceReportServicePort {
 
         // Una calibracion se cierra por sus propias reglas: sus lecturas son las de la plantilla, no las de las
         // verificaciones del tipo, que aunque el tipo se verifique el reporte no lleva.
-        Optional<CalibrationTemplate> plantilla =
-                plantillaDeCalibracion(reporte, () -> tipoDelEquipo(reporte.getIdEquipoCliente()).getId());
-        if (plantilla.isPresent()) {
-            requireCompleteCalibration(reporte, plantilla.get(), ahora.toLocalDate());
-        } else {
+        boolean deCalibracion =
+                plantillaDeCalibracion(reporte, () -> tipoDelEquipo(reporte.getIdEquipoCliente()).getId()).isPresent();
+        if (!deCalibracion) {
             requireCompleteVerification(reporte);
             requireStandardsForReadings(reporte);
         }
 
+        // La de una calibracion se comprueba sobre el documento que se congela y su lectura, antes de guardar ninguna
+        // imagen: lo que se comprobo es lo que se firma.
+        ACongelar aCongelar = componer(reporte, ahora.toLocalDate());
+        if (deCalibracion) {
+            requireCompleteCalibration(aCongelar);
+        }
+
         // Un correctivo exigia ademas la falla y el diagnostico desde el 2026-10-14; desde el 2026-10-27
         // no, pedido por el usuario, y el cierre es el mismo para los dos tipos de servicio.
-        reporte.finish(congelar(reporte), ahora);
+        reporte.finish(congelar(aCongelar), ahora);
 
         return persistAndPublish(reporte);
     }
@@ -835,17 +839,46 @@ public class ServiceReportService implements ServiceReportServicePort {
     public int freezeClosedWithoutDocument() {
         List<ServiceReport> pendientes = serviceReportPersistencePort.findFinishedWithoutDocument();
         for (ServiceReport reporte : pendientes) {
-            reporte.freezeLate(congelar(reporte));
+            // El dia del cierre, no el de hoy: es contra el que se juzgaron sus patrones.
+            reporte.freezeLate(congelar(componer(reporte, reporte.diaDelCierre(LocalDate.now(reloj)))));
             serviceReportPersistencePort.save(reporte);
         }
 
         return pendientes.size();
     }
 
-    /** Compone el documento de ahora y guarda las versiones del logo y de la firma que lleva, si lleva. */
-    private ReportDocument congelar(ServiceReport reporte) {
+    /**
+     * Lo que un cierre va a congelar: el documento compuesto ahora, con sus imágenes, y lo que la calibración calcula
+     * contra la plantilla que ese mismo documento congela, si la lleva.
+     */
+    private record ACongelar(ReportDocumentComposer.Composed compuesto, Optional<CalibrationEvaluation> calculada) {
+
+        ReportDocument documento() {
+            return compuesto.documento();
+        }
+    }
+
+    /**
+     * Compone el documento de ahora y calcula su calibración, sin guardar nada. Lo que se comprueba completo y lo que
+     * se congela es <b>una sola lectura</b>, la de la plantilla que el propio documento congela: lo que se comprobó es
+     * lo que se firmó, por construcción y no porque dos fotografías de la misma plantilla coincidan.
+     *
+     * @param diaDelCierre el día contra el que se juzgan los certificados de los patrones de la calibración
+     */
+    private ACongelar componer(ServiceReport reporte, LocalDate diaDelCierre) {
         ReportDocumentComposer.Composed compuesto =
                 reportDocumentComposer.compose(reporte, tipoDelEquipo(reporte.getIdEquipoCliente()));
+
+        return new ACongelar(compuesto, CalibrationSource.atClose(compuesto.documento(), reporte, diaDelCierre));
+    }
+
+    /**
+     * Guarda las versiones del logo y de la firma que el documento lleva, si lleva, y lo devuelve como se congela. Una
+     * calibración congela además lo que calculó ese día (versión 4, 2026-12-11): desde aquí su informe no se vuelve a
+     * calcular.
+     */
+    private ReportDocument congelar(ACongelar aCongelar) {
+        ReportDocumentComposer.Composed compuesto = aCongelar.compuesto();
         if (compuesto.logo() != null) {
             documentImageStorePort.store(compuesto.logo());
         }
@@ -853,7 +886,9 @@ public class ServiceReportService implements ServiceReportServicePort {
             documentImageStorePort.store(compuesto.firmaIngeniero());
         }
 
-        return compuesto.documento();
+        return aCongelar.calculada()
+                .map(calculada -> CalibrationSource.freeze(aCongelar.documento(), calculada))
+                .orElse(aCongelar.documento());
     }
 
     /** Una imagen congelada por su huella; nula sin huella. */
@@ -1111,7 +1146,8 @@ public class ServiceReportService implements ServiceReportServicePort {
 
     /**
      * Una calibración se cierra completa o fuera de servicio, y lo que falta lo dice {@link CalibrationEvaluator}: la
-     * misma lectura que la pantalla enseña, de modo que lo que se muestra completo es lo que se cierra.
+     * misma lectura que la pantalla enseña, de modo que lo que se muestra completo es lo que se cierra, y la misma que
+     * el cierre congela.
      *
      * <p>Completa es: las cuatro condiciones ambientales, y por cada parámetro de la plantilla de hoy su resolución,
      * al menos un patrón copiado en su unidad y con el certificado vigente el día del cierre, y todas las lecturas de
@@ -1120,21 +1156,25 @@ public class ServiceReportService implements ServiceReportServicePort {
      * EMP impide el resultado {@code OPERATIVO}</b> (D7): con restricciones o fuera de servicio sí.
      *
      * <p>Solo cuentan los parámetros que la plantilla todavía tiene: los que quedaron huérfanos no se imprimen y sus
-     * patrones no impiden cerrar.
+     * patrones no impiden cerrar. Y se cierra contra una plantilla declarada: una vaciada en el catálogo no dice qué
+     * medir. Las dos cosas se leen del documento que se congela, la misma fotografía, y no de otra lectura del
+     * catálogo.
      */
-    private void requireCompleteCalibration(ServiceReport reporte, CalibrationTemplate plantilla, LocalDate hoy) {
-        if (!plantilla.declarada()) {
+    private static void requireCompleteCalibration(ACongelar aCongelar) {
+        CalibrationSnapshot congelada = aCongelar.documento().calibracion();
+        if (congelada == null) {
+            throw new IllegalStateException("No se puede cerrar la calibración: el informe no lleva la plantilla de"
+                    + " calibración del tipo de equipo");
+        }
+        if (congelada.parametros().isEmpty()) {
             throw new IllegalStateException("No se puede cerrar la calibración: el tipo de equipo ya no tiene plantilla"
                     + " de calibración");
         }
 
-        CalibrationEvaluation lectura = CalibrationEvaluator.evaluate(calibrationSnapshots.of(plantilla),
-                reporte.getCalibracion() == null ? CalibrationRecord.empty() : reporte.getCalibracion(),
-                Map.of(), hoy, reporte.getResultado());
-
-        if (!lectura.completo()) {
+        CalibrationEvaluation calculada = aCongelar.calculada().orElseThrow();
+        if (!calculada.completo()) {
             throw new IllegalStateException("No se puede cerrar la calibración: falta "
-                    + String.join("; ", lectura.faltantes()));
+                    + String.join("; ", calculada.faltantes()));
         }
     }
 

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -25,6 +26,7 @@ import com.malphasos.malphasos.report.UnDocumento;
 import com.malphasos.malphasos.report.application.ports.output.ServiceReportPersistencePort;
 import com.malphasos.malphasos.report.application.services.serviceReport.ReportDocumentComposer;
 import com.malphasos.malphasos.report.application.services.serviceReport.ServiceReportService;
+import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationEligibility;
 import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSnapshots;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.FinishServiceReportCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordVerificationCommand;
@@ -42,12 +44,17 @@ import com.malphasos.malphasos.report.domain.serviceReport.ReportState;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.AmbientConditions;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationResults;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.ParameterRecord;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
+import com.malphasos.malphasos.shared.application.ports.output.DocumentImageStorePort;
 import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPort;
+import com.malphasos.malphasos.shared.domain.image.DocumentImage;
 import com.malphasos.malphasos.workorder.application.ports.input.WorkOrderServicePort;
 import com.malphasos.malphasos.workorder.domain.workOrder.ExecutionState;
 import com.malphasos.malphasos.workorder.domain.workOrder.Periodicity;
@@ -88,6 +95,8 @@ class ServiceReportCalibrationCloseTest {
     private static final UUID MODELO = UUID.randomUUID();
     private static final UUID EQUIPO_CATALOGO = UUID.randomUUID();
     private static final UUID PATRON = UUID.randomUUID();
+    private static final DocumentImage LOGO = new DocumentImage(new byte[] {1, 2, 3}, "image/png");
+    private static final DocumentImage FIRMA = new DocumentImage(new byte[] {4, 5, 6}, "image/png");
 
     @Mock ServiceReportPersistencePort serviceReportPersistencePort;
     @Mock WorkOrderServicePort workOrderServicePort;
@@ -96,9 +105,9 @@ class ServiceReportCalibrationCloseTest {
     @Mock EquipmentServicePort equipmentServicePort;
     @Mock EquipmentTypeServicePort equipmentTypeServicePort;
     @Mock CalibrationTemplateServicePort calibrationTemplateServicePort;
-    @Mock CalibrationSnapshots calibrationSnapshots;
     @Mock ReportDocumentComposer reportDocumentComposer;
     @Mock EventDispatcherPort eventDispatcherPort;
+    @Mock DocumentImageStorePort documentImageStorePort;
 
     /** El reloj de la aplicacion: Bogota, como en produccion. */
     @Spy Clock reloj = Clock.system(ZoneId.of("America/Bogota"));
@@ -135,21 +144,34 @@ class ServiceReportCalibrationCloseTest {
         lenient().when(equipmentTypeServicePort.findById(UnaPlantilla.TIPO)).thenReturn(EquipmentType.rehydrate(
                 UnaPlantilla.TIPO, "Termometro", "Definicion", "Cuidados", "Electronica", null, null, List.of(), true));
         lenient().when(calibrationTemplateServicePort.templateOf(UnaPlantilla.TIPO)).thenAnswer(i -> plantilla);
-        lenient().when(calibrationSnapshots.of(any(CalibrationTemplate.class)))
-                .thenAnswer(i -> fotografiador.of(i.getArgument(0)));
         lenient().when(serviceReportPersistencePort.save(any(ServiceReport.class)))
                 .thenAnswer(i -> i.getArgument(0));
-        // Cerrar congela el informe: el compositor devuelve el documento con la plantilla fotografiada, que es lo
-        // que hace el de verdad con un reporte que tiene su seccion.
-        lenient().when(reportDocumentComposer.compose(any(), any())).thenAnswer(llamada -> {
-            ServiceReport aCerrar = llamada.getArgument(0);
-            ReportDocument base = UnDocumento.CUALQUIERA;
-            CalibrationSnapshot foto = aCerrar.esDeCalibracion() ? fotografiador.of(plantilla) : null;
+        // Cerrar congela el informe: el compositor devuelve el documento con la plantilla fotografiada si el reporte
+        // es de calibracion, por la misma regla que el de verdad. Desde el 2026-12-11 el cierre comprueba lo completo
+        // sobre esa fotografia y no sobre una suya, de modo que el doble tiene que decidirlo como el real: con la
+        // seccion o, sin ella, en una orden de calibracion con plantilla declarada.
+        lenient().when(reportDocumentComposer.compose(any(), any())).thenAnswer(llamada ->
+                compuesto(llamada.getArgument(0), plantilla));
+    }
 
-            return new ReportDocumentComposer.Composed(new ReportDocument(base.version(), base.orden(), base.cliente(),
-                    base.equipo(), base.verificaciones(), base.empresa(), base.ingeniero(), base.huellaFirmaIngeniero(),
-                    base.pasos(), base.patrones(), foto), null, null);
-        });
+    /** El documento que compondria el compositor de verdad, fotografiando esa plantilla si el reporte calibra. */
+    private ReportDocumentComposer.Composed compuesto(ServiceReport aCerrar, CalibrationTemplate fotografiada) {
+        return compuesto(aCerrar, fotografiada, null, null);
+    }
+
+    /** El mismo, con el logo de la empresa y la firma del ingeniero que el informe llevaria. */
+    private ReportDocumentComposer.Composed compuesto(ServiceReport aCerrar, CalibrationTemplate fotografiada,
+            DocumentImage logo, DocumentImage firma) {
+        ReportDocument base = UnDocumento.CUALQUIERA;
+        CalibrationSnapshot foto = CalibrationEligibility.templateFor(aCerrar,
+                        () -> workOrderServicePort.findById(ORDEN, ReadScope.unrestricted()).getTipoServicio(),
+                        () -> fotografiada)
+                .map(fotografiador::of)
+                .orElse(null);
+
+        return new ReportDocumentComposer.Composed(new ReportDocument(base.version(), base.orden(), base.cliente(),
+                base.equipo(), base.verificaciones(), base.empresa(), base.ingeniero(), base.huellaFirmaIngeniero(),
+                base.pasos(), base.patrones(), foto), logo, firma);
     }
 
     private PointRecord lecturas(CalibrationShape forma, int posicion, String... valores) {
@@ -195,7 +217,7 @@ class ServiceReportCalibrationCloseTest {
     class Completa {
 
         @Test
-        @DisplayName("se cierra y congela la plantilla del dia en el documento, version 3")
+        @DisplayName("se cierra y congela la plantilla del dia en el documento, version 4")
         void cierraYCongela() {
             ServiceReport reporte = listo("20.1", ServiceResult.OPERATIVO, LocalDate.now().plusYears(1));
 
@@ -206,8 +228,55 @@ class ServiceReportCalibrationCloseTest {
             assertThat(reporte.getDocumento().calibracion().parametros()).hasSize(1);
             assertThat(reporte.getDocumento().calibracion().reglaDecision()).isEqualTo("ACEPTACION_SIMPLE");
             assertThat(reporte.getDocumento().calibracion().calculo()).isEqualTo("GUM-1");
-            assertThat(ReportDocument.VERSION).isEqualTo(3);
+            assertThat(ReportDocument.VERSION).isEqualTo(4);
             verify(serviceReportPersistencePort).save(reporte);
+        }
+
+        @Test
+        @DisplayName("congela lo que la calibracion calculo ese dia, con su texto impreso: el informe firmado no se"
+                + " recalcula (2026-12-11)")
+        void congelaLosResultados() {
+            ServiceReport reporte = listo("20.1", ServiceResult.OPERATIVO, LocalDate.now().plusYears(1));
+
+            cerrar(reporte);
+
+            CalibrationResults resultados = reporte.getDocumento().resultadosCalibracion();
+            assertThat(reporte.getDocumento().version()).isEqualTo(4);
+            assertThat(resultados).isNotNull();
+            assertThat(resultados.faltantes()).isEmpty();
+            assertThat(resultados.puntosCompletos()).isEqualTo(5);
+            assertThat(resultados.hayNoConforme()).isFalse();
+            assertThat(resultados.parametros().getFirst().idPatron()).isEqualTo(PATRON);
+            // Patron de U = 0,3 con k = 2 y resolucion 0,1: con una lectura U = 0,3055… → 0,31; la repetibilidad
+            // de 37,0 37,1 37,2 suma s/√3 y da U = 0,3266… → 0,33, con s = 0,10.
+            assertThat(resultados.parametros().getFirst().pruebas().stream()
+                    .flatMap(prueba -> prueba.puntos().stream())
+                    .map(punto -> punto.resultado().impreso())
+                    .map(i -> i.media() + " " + i.error() + " " + i.desviacion() + " " + i.uExpandida()))
+                    .containsExactly(
+                            "20.10 0.10 null 0.31",
+                            "37.20 0.20 null 0.31",
+                            "100.10 0.10 null 0.31",
+                            "100.00 0.00 null 0.31",
+                            "37.10 0.10 0.10 0.33");
+        }
+
+        @Test
+        @DisplayName("un reporte que no calibra se cierra sin resultados de calibracion")
+        void sinCalibracionNoCongelaResultados() {
+            plantilla = UnaPlantilla.vacia();
+            ServiceReport reporte = ServiceReport.open(ORDEN, EQUIPO);
+            reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null), new IntakeCheck(IntakeState.CONFORME, null),
+                    List.of());
+            reporte.fill(null, null, "Limpieza", null, ServiceResult.OPERATIVO);
+            reporte.pullEvents();
+            guardado(reporte);
+
+            cerrar(reporte);
+
+            assertThat(reporte.getEstado()).isEqualTo(ReportState.FINALIZADO);
+            assertThat(reporte.getDocumento().calibracion()).isNull();
+            assertThat(reporte.getDocumento().resultadosCalibracion()).isNull();
         }
 
         @Test
@@ -292,6 +361,32 @@ class ServiceReportCalibrationCloseTest {
             cerrar(reporte);
 
             assertThat(reporte.getEstado()).isEqualTo(ReportState.FINALIZADO);
+        }
+    }
+
+    @Nested
+    @DisplayName("Un reporte cerrado antes de que el informe se congelara")
+    class CongeladoTarde {
+
+        @Test
+        @DisplayName("si calibra, congela lo calculado contra el dia en que se cerro, no contra hoy")
+        void contraElDiaDelCierre() {
+            // Se cerro el 1 de junio con un certificado vigente hasta el 15: hoy ya vencio.
+            CalibrationStandardCopy copia = patron(LocalDate.of(2026, 6, 15));
+            ServiceReport cerrado = ServiceReport.rehydrate(UUID.randomUUID(), ORDEN, EQUIPO, ReportState.FINALIZADO,
+                    null, null, "Calibrado", null, null, null, List.of(), new IntakeCheck(IntakeState.CONFORME, null),
+                    new IntakeCheck(IntakeState.CONFORME, null), List.of(), null, ServiceResult.FUERA_DE_SERVICIO,
+                    LocalDate.of(2026, 6, 1).atTime(9, 0), List.of(), List.of(), true, null, false, null, null,
+                    new CalibrationRecord(new AmbientConditions(new BigDecimal("20"), new BigDecimal("20.5"),
+                            new BigDecimal("55"), new BigDecimal("56"), null),
+                            List.of(new ParameterRecord(parametro, UnaPlantilla.UNIDAD, null, List.of(copia), List.of()))));
+            when(serviceReportPersistencePort.findFinishedWithoutDocument()).thenReturn(List.of(cerrado));
+
+            service.freezeClosedWithoutDocument();
+
+            assertThat(cerrado.isDocumentoTardio()).isTrue();
+            assertThat(cerrado.getDocumento().resultadosCalibracion().parametros().getFirst().patrones())
+                    .singleElement().satisfies(p -> assertThat(p.vigente()).isTrue());
         }
     }
 
@@ -388,6 +483,51 @@ class ServiceReportCalibrationCloseTest {
         }
 
         @Test
+        @DisplayName("lo completo se comprueba sobre la plantilla que el informe congela, no sobre otra fotografia de la"
+                + " de hoy: lo que se comprobo es lo que se congela (2026-12-11)")
+        void loComprobadoEsLoCongelado() {
+            // Lo medido esta completo contra la plantilla que el catalogo da hoy, y el documento congela otra: la
+            // que de verdad se imprimiria. Comprobar contra la primera cerraria un informe con la segunda a medias.
+            ServiceReport reporte = listo("20.1", ServiceResult.OPERATIVO, LocalDate.now().plusYears(1));
+            CalibrationTemplate otra = UnaPlantilla.dosParametros();
+            doAnswer(llamada -> compuesto(llamada.getArgument(0), otra))
+                    .when(reportDocumentComposer).compose(any(), any());
+
+            assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte))
+                    .withMessageStartingWith("No se puede cerrar la calibración: falta");
+            assertThat(reporte.getEstado()).isEqualTo(ReportState.BORRADOR);
+            assertThat(reporte.getDocumento()).isNull();
+            verify(serviceReportPersistencePort, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("lo que falta se comprueba antes de guardar el logo y la firma que el informe lleva: un cierre"
+                + " rechazado no deja imagenes en el almacen")
+        void rechazadaNoGuardaImagenes() {
+            ServiceReport reporte = sinCondiciones();
+            doAnswer(llamada -> compuesto(llamada.getArgument(0), plantilla, LOGO, FIRMA))
+                    .when(reportDocumentComposer).compose(any(), any());
+
+            assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte))
+                    .withMessageStartingWith("No se puede cerrar la calibración: falta");
+            verify(documentImageStorePort, never()).store(any());
+        }
+
+        @Test
+        @DisplayName("y una que se cierra guarda los dos: el doble los entrega de verdad")
+        void cerradaGuardaImagenes() {
+            ServiceReport reporte = listo("20.1", ServiceResult.OPERATIVO, LocalDate.now().plusYears(1));
+            doAnswer(llamada -> compuesto(llamada.getArgument(0), plantilla, LOGO, FIRMA))
+                    .when(reportDocumentComposer).compose(any(), any());
+
+            cerrar(reporte);
+
+            assertThat(reporte.getEstado()).isEqualTo(ReportState.FINALIZADO);
+            verify(documentImageStorePort).store(LOGO);
+            verify(documentImageStorePort).store(FIRMA);
+        }
+
+        @Test
         @DisplayName("si la plantilla ya no existe no se cierra: no hay contra que cerrar")
         void plantillaRetirada() {
             ServiceReport reporte = listo("20.1", ServiceResult.OPERATIVO, LocalDate.now().plusYears(1));
@@ -395,6 +535,25 @@ class ServiceReportCalibrationCloseTest {
 
             assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte))
                     .withMessageContaining("ya no tiene plantilla");
+        }
+
+        @Test
+        @DisplayName("que la plantilla siga declarada se lee del documento que se congela, no de otra lectura del"
+                + " catalogo: la misma fotografia que se comprueba completa (2026-12-11)")
+        void plantillaRetiradaEnElDocumento() {
+            // El catalogo todavia da la plantilla cuando el cierre decide que es una calibracion, y el documento
+            // fotografia una ya vaciada: sin parametros, lo calculado no echa nada en falta y se cerraria un informe
+            // de calibracion que no calibra nada.
+            ServiceReport reporte = listo("20.1", ServiceResult.OPERATIVO, LocalDate.now().plusYears(1));
+            doAnswer(llamada -> compuesto(llamada.getArgument(0), UnaPlantilla.vacia(), LOGO, FIRMA))
+                    .when(reportDocumentComposer).compose(any(), any());
+
+            assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte))
+                    .withMessage("No se puede cerrar la calibración: el tipo de equipo ya no tiene plantilla de"
+                            + " calibración");
+            assertThat(reporte.getEstado()).isEqualTo(ReportState.BORRADOR);
+            verify(serviceReportPersistencePort, never()).save(any());
+            verify(documentImageStorePort, never()).store(any());
         }
 
         @Test

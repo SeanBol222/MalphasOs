@@ -1363,7 +1363,8 @@ class ServiceReportPersistenceAdapterTest {
                             new java.math.BigDecimal("19.4"),
                             List.of(lectura(1, "20.4"), lectura(2, "20.4"), lectura(3, "20.4")))));
             ReportDocument base = UnDocumento.CUALQUIERA;
-            reporte.finish(new ReportDocument(ReportDocument.VERSION, base.orden(), base.cliente(), base.equipo(),
+            // Un documento de la version 3, sin resultados congelados: los de antes de la version 4, que se recalculan.
+            reporte.finish(new ReportDocument(3, base.orden(), base.cliente(), base.equipo(),
                     base.verificaciones(), base.empresa(), base.ingeniero(), base.huellaFirmaIngeniero(), base.pasos(),
                     base.patrones(), foto), LocalDateTime.now());
             adapter.save(reporte);
@@ -1408,6 +1409,143 @@ class ServiceReportPersistenceAdapterTest {
                 int secuencia, String valor) {
             return new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading(
                     secuencia, new java.math.BigDecimal(valor));
+        }
+
+        /**
+         * Una calibración de la plantilla completa, cerrada con lo que calculó ese día congelado (versión 4) y con el
+         * rango del modelo en el equipo.
+         */
+        private ServiceReport cerradaConResultados(Alcance alcance) {
+            var plantilla = com.malphasos.malphasos.report.application.calibration.UnaPlantilla.completa();
+            var foto = com.malphasos.malphasos.report.application.calibration.UnaFotografia.de(plantilla);
+            UUID idParametro = plantilla.getParametros().getFirst().id();
+            UUID enUnidad = com.malphasos.malphasos.report.application.calibration.UnaPlantilla.UNIDAD;
+            ServiceReport reporte = cerrable(alcance);
+            reporte.recordConditions(new com.malphasos.malphasos.report.domain.serviceReport.calibration
+                    .AmbientConditions(new java.math.BigDecimal("20"), new java.math.BigDecimal("20.5"),
+                            new java.math.BigDecimal("55"), new java.math.BigDecimal("56"), null));
+            var copia = unaCopia(patron, false);
+            reporte.useCalibrationStandard(idParametro, enUnidad,
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy(
+                            copia.id(), enUnidad, false, copia.copiado(), copia.nombre(), copia.marca(), copia.serie(),
+                            copia.certificado(), copia.vencimiento(), copia.modelo(), copia.codigoInterno(),
+                            copia.rango(), copia.resolucion(), copia.fechaCalibracion(), copia.empresaCalibradora(),
+                            copia.incertidumbre(), copia.factorCobertura()));
+            java.util.function.BiFunction<com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape,
+                    Integer, UUID> punto = (forma, posicion) -> com.malphasos.malphasos.report.application.calibration
+                            .UnaPlantilla.punto(plantilla, 0, forma, posicion).id();
+            var exactitud = com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape.EXACTITUD;
+            var posiciones = com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape.POSICIONES;
+            var repetibilidad =
+                    com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape.REPETIBILIDAD;
+            reporte.recordCalibration(idParametro, enUnidad, new java.math.BigDecimal("0.1"), List.of(
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(
+                            punto.apply(exactitud, 0), null, List.of(lectura(1, "20.1"))),
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(
+                            punto.apply(exactitud, 1), null, List.of(lectura(1, "37.2"))),
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(
+                            punto.apply(posiciones, 0), null, List.of(lectura(1, "100.1"))),
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(
+                            punto.apply(posiciones, 1), null, List.of(lectura(1, "100.0"))),
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(
+                            punto.apply(repetibilidad, 0), null,
+                            List.of(lectura(1, "37.0"), lectura(2, "37.1"), lectura(3, "37.2")))));
+            ReportDocument base = UnDocumento.CUALQUIERA;
+            ReportDocument.Equipo e = base.equipo();
+            ReportDocument documento = new ReportDocument(ReportDocument.VERSION, base.orden(), base.cliente(),
+                    new ReportDocument.Equipo(e.tipo(), e.marca(), e.modelo(), e.serie(), e.numeroHojaVida(),
+                            e.numeroInventario(), e.codigoInterno(), e.tecnologia(), e.uso(), e.riesgo(),
+                            e.alimentacion(), e.voltaje(), e.potencia(), e.amperaje(), e.frecuencia(), "0 a 200 kg"),
+                    base.verificaciones(), base.empresa(), base.ingeniero(), base.huellaFirmaIngeniero(), base.pasos(),
+                    base.patrones(), foto);
+            LocalDateTime cierre = LocalDateTime.of(2026, 12, 11, 10, 0);
+            reporte.finish(UnDocumento.congeladoAlCerrar(documento, reporte, cierre.toLocalDate()), cierre);
+
+            return reporte;
+        }
+
+        private String delDocumento(String camino, UUID id) {
+            return jdbcTemplate.queryForObject("SELECT t_documento #>> '{" + camino + "}' FROM reporte_servicio"
+                    + " WHERE k_id_reporte_servicio = ?", String.class, id);
+        }
+
+        private String tipoEnElDocumento(String camino, UUID id) {
+            return jdbcTemplate.queryForObject("SELECT jsonb_typeof(t_documento #> '{" + camino + "}') FROM"
+                    + " reporte_servicio WHERE k_id_reporte_servicio = ?", String.class, id);
+        }
+
+        @Test
+        @DisplayName("el documento version 4 lleva los resultados congelados y el rango del modelo, y vuelve igual;"
+                + " los numeros, como texto con sus ceros (2026-12-11)")
+        void losResultadosCongelados() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = cerradaConResultados(alcance);
+            adapter.save(reporte);
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            assertThat(recuperado.getDocumento()).isEqualTo(reporte.getDocumento());
+            assertThat(recuperado.getDocumento().resultadosCalibracion()).isNotNull()
+                    .isEqualTo(reporte.getDocumento().resultadosCalibracion());
+            assertThat(recuperado.getDocumento().equipo().rango()).isEqualTo("0 a 200 kg");
+            assertThat(delDocumento("version", reporte.getId())).isEqualTo("4");
+            String primerPunto = "resultadosCalibracion,parametros,0,pruebas,0,puntos,0";
+            // Un numero JSON perderia el cero de 0.10 y de 20.10: van como texto, y PostgreSQL no los toca.
+            assertThat(tipoEnElDocumento(primerPunto + ",resultado,impreso,error", reporte.getId())).isEqualTo("string");
+            assertThat(delDocumento(primerPunto + ",resultado,impreso,error", reporte.getId())).isEqualTo("0.10");
+            assertThat(delDocumento(primerPunto + ",resultado,impreso,media", reporte.getId())).isEqualTo("20.10");
+            assertThat(delDocumento(primerPunto + ",resultado,impreso,uExpandida", reporte.getId())).isEqualTo("0.31");
+            assertThat(tipoEnElDocumento(primerPunto + ",resultado,uCombinada", reporte.getId())).isEqualTo("string");
+            assertThat(tipoEnElDocumento(primerPunto + ",resultado,impreso,desviacion", reporte.getId()))
+                    .isEqualTo("null");
+            // Y guardarlo otra vez, ya leido —la firma de quien recibe llega despues del cierre—, deja el mismo documento.
+            String primero = jdbcTemplate.queryForObject("SELECT t_documento::text FROM reporte_servicio"
+                    + " WHERE k_id_reporte_servicio = ?", String.class, reporte.getId());
+            adapter.save(recuperado);
+            assertThat(jdbcTemplate.queryForObject("SELECT t_documento::text FROM reporte_servicio"
+                    + " WHERE k_id_reporte_servicio = ?", String.class, reporte.getId())).isEqualTo(primero);
+        }
+
+        @Test
+        @DisplayName("un documento de la version 3, sin resultados ni rango, se sigue leyendo, y lo cerrado se recalcula"
+                + " igual que lo congelado")
+        void unDocumentoDeLaVersionTres() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = cerradaConResultados(alcance);
+            adapter.save(reporte);
+            var congelada = com.malphasos.malphasos.report.application.services.serviceReport.calibration
+                    .CalibrationSource.of(adapter.findById(reporte.getId()).orElseThrow(),
+                            () -> { throw new AssertionError("un cerrado no lee la plantilla de hoy"); },
+                            plantilla -> java.util.Map.of(), java.time.LocalDate.of(2027, 1, 1));
+            jdbcTemplate.update("UPDATE reporte_servicio SET t_documento = jsonb_set(t_documento"
+                    + " - 'resultadosCalibracion' #- '{equipo,rango}', '{version}', '3')"
+                    + " WHERE k_id_reporte_servicio = ?", reporte.getId());
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+            var recalculada = com.malphasos.malphasos.report.application.services.serviceReport.calibration
+                    .CalibrationSource.of(recuperado,
+                            () -> { throw new AssertionError("un cerrado no lee la plantilla de hoy"); },
+                            plantilla -> java.util.Map.of(), java.time.LocalDate.of(2027, 1, 1));
+
+            assertThat(recuperado.getDocumento().version()).isEqualTo(3);
+            assertThat(recuperado.getDocumento().resultadosCalibracion()).isNull();
+            assertThat(recuperado.getDocumento().equipo().rango()).isNull();
+            assertThat(recalculada.congelado()).isTrue();
+            assertThat(recalculada.evaluacion()).usingRecursiveComparison()
+                    .withComparatorForType(java.math.BigDecimal::compareTo, java.math.BigDecimal.class)
+                    .isEqualTo(congelada.evaluacion());
+        }
+
+        @Test
+        @DisplayName("un informe que no calibra se guarda sin resultados de calibracion")
+        void sinCalibracionSinResultados() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = cerrable(alcance);
+            reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.now());
+            adapter.save(reporte);
+
+            assertThat(adapter.findById(reporte.getId()).orElseThrow().getDocumento().resultadosCalibracion()).isNull();
+            assertThat(tipoEnElDocumento("resultadosCalibracion", reporte.getId())).isEqualTo("null");
         }
 
         @Test

@@ -243,6 +243,17 @@ class CalibrationEvaluatorTest {
         }
 
         @Test
+        @DisplayName("el parametro dice que patron decide: el de mayor U/k, con empate el de identificador mas bajo, y"
+                + " ninguno sin patron en su unidad (2026-12-11, lo congela el cierre)")
+        void dicePatronQueDecide() {
+            assertThat(evaluar(registro(CONDICIONES, con(patron(grande, "0.8"), patron(chico, "0.1"))))
+                    .parametros().getFirst().idPatron()).isEqualTo(grande);
+            assertThat(evaluar(registro(CONDICIONES, con(patron(grande, "0.5"), patron(chico, "0.5"))))
+                    .parametros().getFirst().idPatron()).isEqualTo(chico);
+            assertThat(evaluar(registro(CONDICIONES, con())).parametros().getFirst().idPatron()).isNull();
+        }
+
+        @Test
         @DisplayName("el mismo resultado sin importar en que orden se eligieron los patrones")
         void sinImportarElOrden() {
             CalibrationEvaluation uno = evaluar(registro(CONDICIONES,

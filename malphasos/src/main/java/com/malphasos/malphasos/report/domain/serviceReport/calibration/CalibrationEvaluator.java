@@ -25,6 +25,10 @@ import java.util.UUID;
  * completos, cuáles quedaron obsoletos porque la plantilla cambió, qué resultados se pueden calcular y qué falta
  * para cerrar. Pura: la plantilla —viva o congelada— y el registro entran, la lectura sale.
  *
+ * <p><b>Se llama con un borrador y al cerrar, no con un cerrado</b> (2026-12-11): el cierre congela lo que dice,
+ * {@link CalibrationResults}, y un informe cerrado se lee de ahí. Solo un documento de la versión 3, cerrado antes de
+ * eso, se recalcula aquí contra su plantilla congelada.
+ *
  * <p><b>Un parámetro es obsoleto</b> si lo registrado en el borrador es de una versión de la plantilla que ya no
  * existe: otra unidad, un punto que ya no está —un punto que cambia se retira y nace otro, V70—, una lectura
  * más allá de las que su prueba declara o una lectura del patrón en un punto que no la admite (V71). Decidido el
@@ -99,6 +103,7 @@ public final class CalibrationEvaluator {
                     .orElse(List.of());
             // Solo lo copiado en la unidad de hoy entra al presupuesto: una U en kPa no es una U en mmHg.
             List<StandardEvaluation> patrones = copiados.stream().filter(p -> !p.otraUnidad()).toList();
+            StandardEvaluation elegido = patrones.isEmpty() ? null : patronDelParametro(patrones);
             BigDecimal resolucion = guardado.map(ParameterRecord::resolucion).orElse(null);
 
             List<TestEvaluation> pruebas = new ArrayList<>();
@@ -111,7 +116,7 @@ public final class CalibrationEvaluator {
                 List<PointEvaluation> puntos = new ArrayList<>();
                 for (Point punto : prueba.puntos()) {
                     PointEvaluation evaluado = punto(parametro, prueba, punto, guardado.orElse(null), obsoleto,
-                            resolucion, patrones);
+                            resolucion, elegido);
                     puntos.add(evaluado);
                     totalDelParametro++;
                     if (evaluado.completo() && !obsoleto) {
@@ -169,7 +174,8 @@ public final class CalibrationEvaluator {
 
             parametros.add(new ParameterEvaluation(parametro.id(), parametro.nombre(), parametro.idUnidad(),
                     parametro.unidad(), parametro.resolucionEnCero(), resolucion,
-                    anteriores.get(parametro.id()), obsoleto, copiados, pruebas));
+                    anteriores.get(parametro.id()), obsoleto, copiados, pruebas,
+                    elegido == null ? null : elegido.copia().id()));
         }
 
         Set<UUID> deLaPlantilla = new TreeSet<>(Comparator.comparing(UUID::toString));
@@ -217,7 +223,7 @@ public final class CalibrationEvaluator {
             ParameterRecord guardado,
             boolean obsoleto,
             BigDecimal resolucion,
-            List<StandardEvaluation> patrones) {
+            StandardEvaluation elegido) {
 
         Optional<PointRecord> registrado = guardado == null ? Optional.empty() : guardado.punto(punto.id());
         List<PointReading> lecturas = registrado.map(PointRecord::lecturas).orElse(List.of());
@@ -233,8 +239,7 @@ public final class CalibrationEvaluator {
         boolean completo = lecturasCompletas(prueba, lecturas) && referencia != null;
 
         PointResult resultado = null;
-        if (completo && !obsoleto && resolucion != null && !patrones.isEmpty()) {
-            StandardEvaluation elegido = patronDelParametro(patrones);
+        if (completo && !obsoleto && resolucion != null && elegido != null) {
             resultado = GumCalculator.point(referencia,
                     lecturas.stream().map(PointReading::valor).toList(), punto.emp(), resolucion,
                     parametro.resolucionEnCero(), elegido.uTipica());

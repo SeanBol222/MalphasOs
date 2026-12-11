@@ -775,6 +775,23 @@ class ServiceReportTest {
         }
 
         @Test
+        @DisplayName("el dia del cierre es el de su fecha de cierre, no el que se ofrece por si falta")
+        void elDiaDelCierre() {
+            ServiceReport reporte = unReporteCerrable();
+            reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.of(2026, 6, 1, 23, 30));
+
+            assertThat(reporte.diaDelCierre(LocalDate.of(2026, 12, 11))).isEqualTo(LocalDate.of(2026, 6, 1));
+        }
+
+        @Test
+        @DisplayName("sin fecha de cierre, el dia del cierre es el que se ofrece")
+        void elDiaDelCierreSinFecha() {
+            ServiceReport borrador = unReporteCerrable();
+
+            assertThat(borrador.diaDelCierre(LocalDate.of(2026, 12, 11))).isEqualTo(LocalDate.of(2026, 12, 11));
+        }
+
+        @Test
         @DisplayName("un reporte cerrado no se vuelve a cerrar")
         void noSeCierraDosVeces() {
             ServiceReport cerrado = unReporteCerrado();

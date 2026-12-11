@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -75,6 +77,15 @@ import java.time.Clock;
 import java.time.ZoneId;
 import java.time.Instant;
 import org.springframework.test.util.ReflectionTestUtils;
+import com.malphasos.malphasos.report.UnDocumento;
+import com.malphasos.malphasos.report.domain.serviceReport.IntakeCheck;
+import com.malphasos.malphasos.report.domain.serviceReport.IntakeState;
+import com.malphasos.malphasos.report.domain.serviceReport.ReportDocument;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.GumCalculator;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.GumCalculator.PointResult;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.GumCalculator.PrintedPoint;
+import java.util.ArrayList;
+import org.mockito.MockedStatic;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 
 /**
@@ -272,7 +283,7 @@ class CalibrationReportServiceTest {
         }
 
         private RecordCalibrationParameterCommand.Point punto(UUID idPunto, String... valores) {
-            java.util.ArrayList<RecordCalibrationParameterCommand.Reading> lecturas = new java.util.ArrayList<>();
+            ArrayList<RecordCalibrationParameterCommand.Reading> lecturas = new ArrayList<>();
             for (int i = 0; i < valores.length; i++) {
                 lecturas.add(new RecordCalibrationParameterCommand.Reading(i + 1, new BigDecimal(valores[i])));
             }
@@ -417,7 +428,7 @@ class CalibrationReportServiceTest {
             service.recordParameter(new RecordCalibrationParameterCommand(reporte.getId(), parametro(),
                     new BigDecimal("0.10"), null));
 
-            verify(eventDispatcherPort, org.mockito.Mockito.times(1)).dispatch(any());
+            verify(eventDispatcherPort, times(1)).dispatch(any());
         }
 
         @Test
@@ -907,12 +918,10 @@ class CalibrationReportServiceTest {
             var congelada = fotografiador.of(plantilla);
             // La plantilla de hoy es otra: si la vista la consultara, diria otra cosa.
             conPlantilla(UnaPlantilla.soloExactitud());
-            com.malphasos.malphasos.report.domain.serviceReport.ReportDocument base =
-                    com.malphasos.malphasos.report.UnDocumento.CUALQUIERA;
-            com.malphasos.malphasos.report.domain.serviceReport.ReportDocument documento =
-                    new com.malphasos.malphasos.report.domain.serviceReport.ReportDocument(base.version(), base.orden(),
-                            base.cliente(), base.equipo(), base.verificaciones(), base.empresa(), base.ingeniero(),
-                            base.huellaFirmaIngeniero(), base.pasos(), base.patrones(), congelada);
+            ReportDocument base = UnDocumento.CUALQUIERA;
+            ReportDocument documento = new ReportDocument(base.version(), base.orden(), base.cliente(), base.equipo(),
+                    base.verificaciones(), base.empresa(), base.ingeniero(), base.huellaFirmaIngeniero(), base.pasos(),
+                    base.patrones(), congelada);
             ServiceReport cerrado = ServiceReport.rehydrate(UUID.randomUUID(), ORDEN, EQUIPO, ReportState.FINALIZADO,
                     null, null, "Hecho", null, null, null, List.of(), null, null, List.of(), null, null,
                     LocalDateTime.of(2026, 12, 1, 8, 0), List.of(), List.of(), true, documento, false, null, null,
@@ -931,8 +940,8 @@ class CalibrationReportServiceTest {
         /** Un reporte cerrado en ese instante, con el documento que congelo la plantilla y el patron copiado. */
         private ServiceReport cerradoCon(
                 LocalDateTime finalizado, ServiceResult resultado, LocalDate vencimientoDelPatron, boolean conDocumento) {
-            var base = com.malphasos.malphasos.report.UnDocumento.CUALQUIERA;
-            var documento = new com.malphasos.malphasos.report.domain.serviceReport.ReportDocument(base.version(),
+            var base = UnDocumento.CUALQUIERA;
+            var documento = new ReportDocument(base.version(),
                     base.orden(), base.cliente(), base.equipo(), base.verificaciones(), base.empresa(),
                     base.ingeniero(), base.huellaFirmaIngeniero(), base.pasos(), base.patrones(),
                     conDocumento ? fotografiador.of(plantilla) : null);
@@ -1035,12 +1044,78 @@ class CalibrationReportServiceTest {
         }
 
         private PointRecord puntoConLecturas(CalibrationShape forma, int posicion, String... valores) {
-            List<PointReading> lecturas = new java.util.ArrayList<>();
+            List<PointReading> lecturas = new ArrayList<>();
             for (int i = 0; i < valores.length; i++) {
                 lecturas.add(new PointReading(i + 1, new BigDecimal(valores[i])));
             }
 
             return new PointRecord(UnaPlantilla.punto(plantilla, 0, forma, posicion).id(), null, lecturas);
+        }
+
+        /** Un borrador con toda la calibración hecha, conforme, listo para cerrar. */
+        private ServiceReport borradorCompleto() {
+            ServiceReport reporte = borrador();
+            IntakeCheck conforme = new IntakeCheck(IntakeState.CONFORME, null);
+            reporte.recordIntake(conforme, conforme, List.of());
+            reporte.recordConditions(new AmbientConditions(
+                    new BigDecimal("20"), new BigDecimal("20.5"), new BigDecimal("55"), new BigDecimal("56"), null));
+            reporte.useCalibrationStandard(parametro, UnaPlantilla.UNIDAD, new CalibrationStandardCopy(
+                    UUID.fromString("00000000-0000-0000-0000-0000000000aa"), UnaPlantilla.UNIDAD, false,
+                    LocalDate.now(reloj), "Patron", null, "S-1", "CAL-1", LocalDate.now(reloj).plusYears(1), null, null,
+                    null, null, null, null, new BigDecimal("0.3"), new BigDecimal("2")));
+            reporte.recordCalibration(parametro, UnaPlantilla.UNIDAD, new BigDecimal("0.1"), List.of(
+                    puntoConLecturas(CalibrationShape.EXACTITUD, 0, "20.1"),
+                    puntoConLecturas(CalibrationShape.EXACTITUD, 1, "37.0"),
+                    puntoConLecturas(CalibrationShape.POSICIONES, 0, "100.0"),
+                    puntoConLecturas(CalibrationShape.POSICIONES, 1, "100.0"),
+                    puntoConLecturas(CalibrationShape.REPETIBILIDAD, 0, "37.0", "37.1", "37.2")));
+            reporte.fill(null, null, "Calibrado", null, ServiceResult.OPERATIVO);
+
+            return reporte;
+        }
+
+        /** Lo impreso del primer punto de exactitud, como lo responde la vista. */
+        private PrintedPoint primerImpreso(CalibrationView vista) {
+            return vista.evaluacion().parametros().getFirst().pruebas().getFirst().puntos().getFirst().impreso();
+        }
+
+        @Test
+        @DisplayName("uno cerrado responde con lo que congelo su cierre aunque el calculo cambie despues, y un borrador"
+                + " cambia con el (2026-12-11: congelar al cerrar)")
+        void cerradoNoSeRecalcula() {
+            ServiceReport abierto = borradorCompleto();
+            ServiceReport cerrado = borradorCompleto();
+            var base = UnDocumento.CUALQUIERA;
+            var documento = new ReportDocument(base.version(), base.orden(), base.cliente(), base.equipo(),
+                    base.verificaciones(), base.empresa(), base.ingeniero(), base.huellaFirmaIngeniero(), base.pasos(),
+                    base.patrones(), fotografiador.of(plantilla));
+            // Se cierra con el calculo de hoy: U = 2·√(0,15² + (0,1/√12)²) = 0,3055… → 0,31.
+            cerrado.finish(UnDocumento.congeladoAlCerrar(documento, cerrado, LocalDate.now(reloj)),
+                    LocalDateTime.now(reloj));
+            assertThat(primerImpreso(service.view(cerrado.getId(), ReadScope.unrestricted())).uExpandida())
+                    .hasToString("0.31");
+
+            // Y el calculo cambia: k = 3 en vez de 2. Lo que se firmo no.
+            try (MockedStatic<GumCalculator> otroCalculo = mockStatic(GumCalculator.class, invocacion -> {
+                Object real = invocacion.callRealMethod();
+                if (real instanceof PointResult r) {
+                    return new PointResult(r.media(), r.error(), r.desviacion(), r.lecturas(), r.uRepetibilidad(),
+                            r.uPatron(), r.uResolucion(), r.uResolucionEnCero(), r.uCombinada(),
+                            r.uCombinada().multiply(BigDecimal.valueOf(3)), r.conforme(), r.marcado());
+                }
+                return real;
+            })) {
+
+                CalibrationView deCerrado = service.view(cerrado.getId(), ReadScope.unrestricted());
+                CalibrationView deBorrador = service.view(abierto.getId(), ReadScope.unrestricted());
+
+                assertThat(deCerrado.congelado()).isTrue();
+                assertThat(primerImpreso(deCerrado).uExpandida()).hasToString("0.31");
+                assertThat(primerImpreso(deCerrado).media()).hasToString("20.10");
+                // 3·0,15275… = 0,4583… → 0,46: el borrador si se calcula con lo de hoy.
+                assertThat(deBorrador.congelado()).isFalse();
+                assertThat(primerImpreso(deBorrador).uExpandida()).hasToString("0.46");
+            }
         }
 
         @Test

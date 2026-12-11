@@ -315,13 +315,19 @@ class HistoryWriter {
             imagenes.store(compuesto.firmaIngeniero());
         }
 
-        LocalDate dia = reporte.getFinalizado().toLocalDate();
-        ReportDocument hoy = compuesto.documento();
-        List<ReportDocument.Patron> patrones = hoy.patrones().stream()
+        return conCertificadosDelDia(compuesto.documento(), reporte.getFinalizado().toLocalDate(), refs);
+    }
+
+    /**
+     * El documento de hoy con el certificado de cada patrón que estaba vigente ese día, y <b>todo lo demás como lo
+     * compuso el compositor</b>. Hasta el 2026-12-11 lo reconstruía con el constructor de diez componentes, que
+     * dejaba fuera los que el documento fue ganando —la plantilla y los resultados de una calibración— mientras lo
+     * sellaba con la versión de hoy: un documento de la versión 4 sin lo que la versión 4 lleva.
+     */
+    static ReportDocument conCertificadosDelDia(ReportDocument hoy, LocalDate dia, LoadRefs refs) {
+        return hoy.conPatrones(hoy.patrones().stream()
                 .map(p -> new ReportDocument.Patron(p.idVerificacion(), vigenteEl(dia, p.ficha(), refs)))
-                .toList();
-        return new ReportDocument(hoy.version(), hoy.orden(), hoy.cliente(), hoy.equipo(), hoy.verificaciones(),
-                hoy.empresa(), hoy.ingeniero(), hoy.huellaFirmaIngeniero(), hoy.pasos(), patrones);
+                .toList());
     }
 
     /**

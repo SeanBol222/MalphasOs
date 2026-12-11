@@ -3,11 +3,21 @@ package com.malphasos.malphasos.dataload.infrastructure.output.writer;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.malphasos.malphasos.dataload.application.model.LoadDocument;
+import com.malphasos.malphasos.report.UnDocumento;
+import com.malphasos.malphasos.report.application.calibration.UnaFotografia;
+import com.malphasos.malphasos.report.application.calibration.UnaPlantilla;
+import com.malphasos.malphasos.report.domain.serviceReport.ReportDocument;
+import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluator;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationResults;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import com.malphasos.malphasos.report.domain.serviceReport.UsedReferenceStandard;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -83,6 +93,39 @@ class HistoryWriterTest {
 
         assertThat(id).isEqualTo(libre);
         assertThat(enLaCarga).describedAs("y queda tomado para el siguiente").contains("CCCCCC");
+    }
+
+    @Test
+    @DisplayName("el documento de un reporte cargado cambia solo los certificados de sus patrones: conserva la"
+            + " plantilla y los resultados de una calibracion y el rango del equipo (2026-12-11)")
+    void elDocumentoConservaLoQueNoCambia() {
+        // El formato de carga no trae calibraciones —ni lecturas de calibracion ni su seccion—, de modo que hoy el
+        // compositor nunca le da plantilla a un reporte cargado. Pero el documento se sella con la version de hoy, y
+        // lo que esta escritura no quiere cambiar tiene que salir como entro, lo traiga o no el formato.
+        LoadRefs refs = conCertificados(cert("C-2024", "2024-01-15", "2025-01-15"),
+                cert("C-2025", "2025-01-01", "2026-01-01"));
+        LocalDate dia = LocalDate.of(2024, 6, 1);
+        CalibrationSnapshot plantilla = UnaFotografia.de(UnaPlantilla.completa());
+        CalibrationResults resultados = CalibrationResults.of(CalibrationEvaluator.evaluate(plantilla,
+                CalibrationRecord.empty(), Map.of(), dia, ServiceResult.FUERA_DE_SERVICIO));
+        ReportDocument.Equipo e = UnDocumento.CUALQUIERA.equipo();
+        ReportDocument base = UnDocumento.CUALQUIERA;
+        ReportDocument hoy = new ReportDocument(ReportDocument.VERSION, base.orden(), base.cliente(),
+                new ReportDocument.Equipo(e.tipo(), e.marca(), e.modelo(), e.serie(), e.numeroHojaVida(),
+                        e.numeroInventario(), e.codigoInterno(), e.tecnologia(), e.uso(), e.riesgo(), e.alimentacion(),
+                        e.voltaje(), e.potencia(), e.amperaje(), e.frecuencia(), "0 a 200 kg"),
+                base.verificaciones(), base.empresa(), "Ingeniero", "huella", base.pasos(),
+                List.of(new ReportDocument.Patron(UUID.randomUUID(), HOY)), plantilla, resultados);
+
+        ReportDocument cargado = HistoryWriter.conCertificadosDelDia(hoy, dia, refs);
+
+        assertThat(cargado.patrones()).singleElement()
+                .satisfies(p -> assertThat(p.ficha().certificado()).isEqualTo("C-2024"));
+        assertThat(cargado.calibracion()).isEqualTo(plantilla);
+        assertThat(cargado.resultadosCalibracion()).isEqualTo(resultados);
+        assertThat(cargado.equipo().rango()).isEqualTo("0 a 200 kg");
+        assertThat(cargado).describedAs("todo lo demas, componente a componente")
+                .usingRecursiveComparison().ignoringFields("patrones").isEqualTo(hoy);
     }
 
     @Test
