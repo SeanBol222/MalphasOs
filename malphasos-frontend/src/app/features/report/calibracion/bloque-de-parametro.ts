@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
@@ -21,6 +22,7 @@ import {
   ReactiveFormsModule,
 } from '@angular/forms';
 import {
+  Calibracion,
   LecturasDeParametro,
   ParametroDeCalibracion,
   PatronDeCalibracion,
@@ -149,6 +151,17 @@ export class BloqueDeParametro {
   /** Pide la ventana para elegir los patrones de este parámetro. */
   readonly elegirPatrones = output<void>();
 
+  /**
+   * Lo que el servidor tiene de este parámetro: lo que llega de la ficha y, antes, la respuesta de cada
+   * guardado. Es de lo que el bloque se pinta y se rehace.
+   *
+   * <p>No basta con la entrada. La respuesta del guardado entra en la caché antes de que la mutación avise, pero
+   * la consulta se entera un tic después, y al apagar {@link pendiente} el bloque se rehacía en ese tic con la
+   * calibración de antes: «31,0» pasaba a vacía y luego a «31», y «0,010» acababa en «0,01». Con la respuesta
+   * aquí, se rehace con lo guardado, y lo escrito que vale lo mismo se queda como se escribió.
+   */
+  protected readonly enElServidor = linkedSignal(() => this.parametro());
+
   private readonly fb = inject(FormBuilder);
   protected readonly registro = inject(CalibracionApi).registrarParametro();
 
@@ -198,22 +211,24 @@ export class BloqueDeParametro {
 
   // --- Lo que se pinta -----------------------------------------------------------
 
-  protected readonly nombre = computed(() => this.parametro().nombre ?? '');
-  protected readonly unidad = computed(() => this.parametro().unidad ?? '');
-  protected readonly idDelBloque = computed(() => `parametro-${this.parametro().id}`);
+  protected readonly nombre = computed(() => this.enElServidor().nombre ?? '');
+  protected readonly unidad = computed(() => this.enElServidor().unidad ?? '');
+  protected readonly idDelBloque = computed(() => `parametro-${this.enElServidor().id}`);
 
   /**
    * Con cuántos decimales se escriben las lecturas, el nominal y la carga: los de la resolución del equipo
    * (decidido el 2026-12-11). Con 0,1 una lectura de 19 se lee «19,0», como la escribió quien la tomó.
    */
   protected readonly decimales = computed(() =>
-    decimalesDeLaResolucion(this.parametro().resolucion ?? this.parametro().resolucionAnterior),
+    decimalesDeLaResolucion(
+      this.enElServidor().resolucion ?? this.enElServidor().resolucionAnterior,
+    ),
   );
 
   protected readonly conResolucion = conResolucion;
 
   protected readonly pruebas = computed<readonly PruebaEnPantalla[]>(() =>
-    (this.parametro().pruebas ?? []).map((prueba) => {
+    (this.enElServidor().pruebas ?? []).map((prueba) => {
       const forma = (prueba.forma ?? 'EXACTITUD') as PruebaEnPantalla['forma'];
       const repeticiones = Math.max(1, prueba.repeticiones ?? 1);
       const puntos = (prueba.puntos ?? []).map((punto, indice) =>
@@ -269,7 +284,7 @@ export class BloqueDeParametro {
     const emps = new Set(
       this.pruebas().flatMap((prueba) => prueba.puntos.map((punto) => punto.emp)),
     );
-    const enCero = this.parametro().resolucionEnCero ? ' · resolución también en cero' : '';
+    const enCero = this.enElServidor().resolucionEnCero ? ' · resolución también en cero' : '';
 
     if (emps.size === 1) {
       return `EMP ${[...emps][0]} ${this.unidad()} en todos los puntos${enCero}`;
@@ -389,7 +404,7 @@ export class BloqueDeParametro {
 
   // --- Los patrones -----------------------------------------------------------
 
-  protected readonly patrones = computed(() => this.parametro().patrones ?? []);
+  protected readonly patrones = computed(() => this.enElServidor().patrones ?? []);
 
   /** «Cert. CC 485407 · vence 10 nov 2026 · U 0,3 °C (k = 2)». */
   protected fichaDe(patron: PatronDeCalibracion): string {
@@ -410,7 +425,7 @@ export class BloqueDeParametro {
   protected readonly resolucionSugerida = computed(() => {
     this.escrito();
     this.rehecho();
-    const anterior = this.parametro().resolucionAnterior;
+    const anterior = this.enElServidor().resolucionAnterior;
 
     return (
       anterior !== null &&
@@ -427,7 +442,7 @@ export class BloqueDeParametro {
    */
   protected veredicto(prueba: PruebaEnPantalla, punto: PuntoEnPantalla): VeredictoDePunto {
     const resultado = punto.punto.resultado;
-    const parametro = this.parametro();
+    const parametro = this.enElServidor();
 
     if (resultado) {
       if (!resultado.conforme) {
@@ -649,7 +664,7 @@ export class BloqueDeParametro {
     // Se rehace con lo que el servidor tiene, mientras nadie esté escribiendo: sin la guarda, la respuesta de
     // un guardado pisaría lo que se teclea en la casilla siguiente.
     effect(() => {
-      const parametro = this.parametro();
+      const parametro = this.enElServidor();
 
       if (this.pendiente()) {
         return;
@@ -722,8 +737,12 @@ export class BloqueDeParametro {
     this.registro.mutate(
       { id: this.idReporte(), idParametro: this.parametro().id!, lecturas: armado.lecturas },
       {
-        onSuccess: () => {
+        onSuccess: (calibracion: Calibracion) => {
           this.falloSinDecidir.set(false);
+          const delServidor = calibracion.parametros?.find((p) => p.id === this.parametro().id);
+          if (delServidor) {
+            this.enElServidor.set(delServidor);
+          }
           // Solo se da por guardado si nadie cambió nada mientras tanto: si no, eso sigue pendiente.
           if (nadaMasEscrito()) {
             this.formulario.markAsPristine();

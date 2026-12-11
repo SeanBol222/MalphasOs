@@ -110,6 +110,23 @@ describe('Ficha de un reporte de calibración', () => {
       (b) => (b.textContent ?? '').trim() === etiqueta,
     );
 
+  /**
+   * Lo que va diciendo una casilla, tic a tic, mientras la respuesta de un guardado llega a la pantalla con los
+   * tiempos de verdad de TanStack: la caché avisa a la consulta en un tic posterior al de la mutación.
+   */
+  async function valoresTicATic(casilla: HTMLInputElement): Promise<string[]> {
+    const vistos: string[] = [];
+    for (let vuelta = 0; vuelta < 20; vuelta += 1) {
+      fixture.detectChanges();
+      vistos.push(casilla.value);
+      await new Promise((seguir) => setTimeout(seguir, 0));
+    }
+    fixture.detectChanges();
+    vistos.push(casilla.value);
+
+    return vistos;
+  }
+
   let servidos: { reporte: object; calibracion: Calibracion; orden: object };
   /** Cuántas veces se pidió cada dirección: responder lo que no se debió pedir no basta para verlo. */
   let pedidas: Map<string, number>;
@@ -198,6 +215,27 @@ describe('Ficha de un reporte de calibración', () => {
     });
     peticion.flush(calibracion());
     await atenderTodo();
+  });
+
+  it('una condición guardada se queda como se escribió, sin pasar por lo que había antes', async () => {
+    await abrir();
+    const final = raiz().querySelector<HTMLInputElement>('#condicion-humedadFinal')!;
+
+    final.value = '57,50';
+    final.dispatchEvent(new Event('input'));
+    final.dispatchEvent(new Event('change', { bubbles: true }));
+    await asentar(fixture);
+    const guardada = calibracion({
+      condiciones: { ...calibracion().condiciones, humedadFinal: 57.5 },
+    });
+    servidos.calibracion = guardada;
+    http.expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) }).flush(guardada);
+
+    // Ni un tic con la humedad vacía de antes, ni «57,5» después: el mismo número, como se escribió.
+    const vistos = await valoresTicATic(final);
+    await atenderTodo();
+    expect(new Set(vistos)).toEqual(new Set(['57,50']));
+    expect(final.value).toBe('57,50');
   });
 
   it('las condiciones que el servidor rechaza vuelven a enseñar lo guardado, con el error', async () => {
@@ -603,6 +641,44 @@ describe('Ficha de un reporte de calibración', () => {
       expect(boton(ID_TEMPERATURA_CAL)).toBeNull();
     });
 
+    it('una lectura guardada se queda como se escribió, sin pasar por lo que había antes', async () => {
+      await abrir(deCalibracion(), CON_DOS);
+      const x1 = lectura('Lectura del equipo en el punto X1 de Humedad relativa');
+      await escribir(x1, '31,0');
+      const peticion = http.expectOne({
+        method: 'PATCH',
+        url: urlParametro(ID_REPORTE, ID_HUMEDAD_CAL),
+      });
+      expect(peticion.request.body.puntos).toEqual([
+        { idPunto: 'ph-1', lecturas: [{ secuencia: 1, valor: 31 }] },
+      ]);
+      const [ph1, ph2] = HUMEDAD.pruebas![0].puntos!;
+      const con31 = calibracion({
+        parametros: [
+          TEMPERATURA,
+          {
+            ...HUMEDAD,
+            resolucion: 1,
+            pruebas: [
+              {
+                ...HUMEDAD.pruebas![0],
+                puntos: [{ ...ph1, lecturas: [{ secuencia: 1, valor: 31 }] }, ph2],
+              },
+            ],
+          },
+        ],
+      });
+      servidos.calibracion = con31;
+      peticion.flush(con31);
+
+      // El servidor guardó 31, que es lo escrito: «31,0» se queda, como «19,0» no se vuelve «19» al guardarse.
+      // Nunca la casilla vacía de la calibración de antes, ni un «31» que la reescribe.
+      const vistos = await valoresTicATic(x1);
+      await atenderTodo();
+      expect(new Set(vistos)).toEqual(new Set(['31,0']));
+      expect(x1.value).toBe('31,0');
+    });
+
     it('cambiar la resolución reescribe con sus decimales las lecturas que se ven', async () => {
       await abrir(deCalibracion(), CON_DOS);
       const resolucion = raiz().querySelector<HTMLInputElement>(
@@ -626,6 +702,8 @@ describe('Ficha de un reporte de calibración', () => {
 
       expect(lectura('Lectura 1 del punto R1 de Temperatura').value).toBe('19,00');
       expect(lectura('Lectura del patrón en el punto X1 de Temperatura').value).toBe('15,20');
+      // Y la resolución, el mismo número que se escribió, se queda como se escribió.
+      expect(resolucion.value).toBe('0,010');
     });
   });
 

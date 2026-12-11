@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
   untracked,
 } from '@angular/core';
@@ -175,6 +176,13 @@ export class CapturaDeCalibracion {
    * servidor; sin red, con un 5xx o con un 401 o un 429, no.
    */
   private readonly pendientes = signal(false);
+
+  /**
+   * Las condiciones que el servidor tiene: las de la ficha y, antes, las de la respuesta de cada guardado. Como
+   * en el bloque de un parámetro, la consulta se entera de la respuesta un tic después de que la mutación avise,
+   * y rehacerse en ese tic con las de antes vaciaba la casilla recién guardada y la volvía a escribir.
+   */
+  private readonly condicionesGuardadas = linkedSignal(() => this.calibracion().condiciones);
   protected readonly mensajeDeError = computed(() => traducirError(this.registro.error()));
   protected readonly detalles = computed(() => detallesDe(this.registro.error()));
 
@@ -202,7 +210,7 @@ export class CapturaDeCalibracion {
 
   constructor() {
     effect(() => {
-      const guardadas = this.calibracion().condiciones;
+      const guardadas = this.condicionesGuardadas();
 
       if (this.pendientes()) {
         return;
@@ -251,8 +259,9 @@ export class CapturaDeCalibracion {
     this.registro.mutate(
       { id: this.idReporte(), condiciones },
       {
-        onSuccess: () => {
+        onSuccess: (calibracion: Calibracion) => {
           this.falloSinDecidir.set(false);
+          this.condicionesGuardadas.set(calibracion.condiciones);
           if (nadaMasEscrito()) {
             this.condiciones.markAsPristine();
             this.guardadas.set(true);

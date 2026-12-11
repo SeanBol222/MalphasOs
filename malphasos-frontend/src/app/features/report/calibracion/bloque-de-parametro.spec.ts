@@ -120,7 +120,10 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
         `#parametro-${ID_TEMPERATURA_CAL}-resolucion`,
       )!;
       await escribir(resolucion, '0,01');
-      http.expectOne(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL)).flush(calibracion());
+      // El servidor responde con lo que guardó: la resolución nueva.
+      http
+        .expectOne(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL))
+        .flush(calibracion({ parametros: [{ ...TEMPERATURA, resolucion: 0.01 }, HUMEDAD] }));
       await asentar(fixture);
 
       // Llega la calibración con la resolución nueva, como la pasa la captura tras guardar.
@@ -157,9 +160,13 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
         `#parametro-${ID_HUMEDAD_CAL}-resolucion`,
       )!;
       await escribir(resolucion, '0,10');
-      // La calibración nueva entra antes de que el guardado termine: así el bloque se rehace una sola vez, ya
-      // con ella, y lo que se mira es solo la reescritura por los decimales.
-      http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).flush(calibracion());
+      // El servidor responde con lo que guardó, y el bloque se rehace con eso; después llega lo mismo por la
+      // captura, como tras cada guardado.
+      http
+        .expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL))
+        .flush(calibracion({ parametros: [TEMPERATURA, { ...HUMEDAD, resolucion: 0.1 }] }));
+      await asentar(fixture);
+      expect(resolucion.value).toBe('0,10');
       fixture.componentRef.setInput('parametro', { ...HUMEDAD, resolucion: 0.1 });
       await asentar(fixture);
 
