@@ -314,7 +314,7 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
       expect(salieron[URL_PATRONES_DE_PARAMETROS]).toBeGreaterThanOrEqual(1);
     });
 
-    it('la respuesta vuelve a llenar el formulario: un parametro nuevo ya tiene identificador', async () => {
+    it('la respuesta le da su identificador a un parametro nuevo sin rehacer el formulario', async () => {
       await abrirLaPlantilla(fixture, http);
       const selector = raiz().querySelector<HTMLSelectElement>('#unidadNueva')!;
 
@@ -339,12 +339,39 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
       http.expectOne({ method: 'PATCH', url: URL_PLANTILLA }).flush(guardada);
       await recargas({ [URL_PLANTILLA]: guardada, [URL_PATRONES_DE_PARAMETROS]: [] });
 
-      // Al llenarse con la respuesta solo queda desplegado el primero.
-      await pulsar(parametro(2).querySelector<HTMLElement>('[data-desplegar]')!);
+      // Sigue desplegado, como lo dejo quien escribia: la respuesta solo le puso su identificador.
       expect(parametro(2).querySelector('[data-cambiar-patrones]')).not.toBeNull();
       expect(raiz().querySelector('[data-confirmacion]')!.textContent).toContain(
         'Plantilla guardada',
       );
+    });
+
+    it('guardar no rehace el formulario: los campos, los paneles abiertos y lo plegado siguen donde estaban', async () => {
+      await abrirLaPlantilla(fixture, http);
+      const emp = campo('EMP del punto 1', parametro(0));
+
+      await escribir(emp, '0,6');
+      await pulsar(guardar());
+      http.expectOne({ method: 'PATCH', url: URL_PLANTILLA }).flush(PLANTILLA);
+      await recargas({ [URL_PLANTILLA]: PLANTILLA, [URL_PATRONES_DE_PARAMETROS]: [] });
+
+      // El mismo nodo, no uno nuevo con el mismo valor: el foco y la seleccion no se pierden.
+      expect(campo('EMP del punto 1', parametro(0))).toBe(emp);
+      expect(emp.value).toBe('0,6');
+      expect(parametro(0).querySelector('[data-resumen]')).toBeNull();
+      expect(parametro(1).querySelector('[data-resumen]')).not.toBeNull();
+    });
+
+    it('si la respuesta no es la misma lista de parametros, el formulario se rehace', async () => {
+      await abrirLaPlantilla(fixture, http);
+      await pulsar(guardar());
+
+      const otra = { ...PLANTILLA, parametros: [PLANTILLA.parametros[0]] };
+
+      http.expectOne({ method: 'PATCH', url: URL_PLANTILLA }).flush(otra);
+      await recargas({ [URL_PLANTILLA]: otra, [URL_PATRONES_DE_PARAMETROS]: [] });
+
+      expect(raiz().querySelectorAll('[data-parametro]').length).toBe(1);
     });
 
     it('con el boton apagado, enviar el formulario no manda nada', async () => {

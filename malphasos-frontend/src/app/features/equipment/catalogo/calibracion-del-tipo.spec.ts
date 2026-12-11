@@ -345,8 +345,17 @@ describe('Plantilla de calibracion de un tipo', () => {
           puntos: [{ valor: 5, posicion: undefined, emp: 0.1, empInterpolado: false }],
         },
       ]);
-      peticion.flush(PLANTILLA);
-      await atenderRecargas();
+      // El servidor devuelve lo que se le mando: tres parametros, el nuevo ya con su identificador.
+      const guardada = {
+        ...PLANTILLA,
+        parametros: [
+          ...PLANTILLA.parametros,
+          { ...PLANTILLA.parametros[1], id: 'par-nuevo', nombre: 'Masa 2', orden: 3 },
+        ],
+      };
+
+      peticion.flush(guardada);
+      await atenderRecargas(guardada);
     });
 
     it('quitar el ultimo parametro y guardar manda la lista vacia, que retira la plantilla', async () => {

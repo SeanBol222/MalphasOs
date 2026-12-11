@@ -181,7 +181,16 @@ export class CalibracionDelTipo {
     return error ? traducirError(error) : '';
   });
 
-  protected readonly parametros = computed(() => this.formulario.controls.parametros.controls);
+  /**
+   * Los grupos de los parámetros. Una función y no un `computed`: los controles de un `FormArray` no son una
+   * señal, y un `computed` sobre ellos no se recalcularía nunca. Lee `escrito()` para que la vista se
+   * repinte al añadir o quitar uno.
+   */
+  protected parametros(): GrupoDeParametro[] {
+    this.escrito();
+
+    return this.formulario.controls.parametros.controls;
+  }
 
   /** Cuántos parámetros hay: lo que lee el tope. Depende de lo escrito para recalcularse al añadir. */
   protected readonly cuantos = computed(() => this.escrito().parametros.length);
@@ -349,7 +358,7 @@ export class CalibracionDelTipo {
         plantilla: aPeticion(this.formulario.getRawValue() as PlantillaEnEdicion),
       });
 
-      this.rellenar(respuesta);
+      this.aplicarRespuesta(respuesta);
       this.confirmacion.set('Plantilla guardada.');
     } catch (error) {
       this.fallo.set(traducirError(error));
@@ -359,6 +368,31 @@ export class CalibracionDelTipo {
 
   protected cancelar(): void {
     void this.router.navigate(['/catalogo']);
+  }
+
+  /**
+   * Lo que el servidor devolvió al guardar, sin rehacer el formulario: quien escribe sigue donde estaba, con
+   * sus paneles abiertos y su foco. Solo cambia lo que el servidor decide —el identificador de cada
+   * parámetro, que es lo que abre la elección de sus patrones— y lo vigente contra lo que se compara la
+   * unidad. Si la respuesta no es la misma lista de parámetros, por nombre y en orden, el formulario se rehace.
+   */
+  private aplicarRespuesta(respuesta: PlantillaDeCalibracion): void {
+    const grupos = this.formulario.controls.parametros.controls;
+    const guardados = respuesta.parametros ?? [];
+    const coincide =
+      guardados.length > 0 &&
+      guardados.length === grupos.length &&
+      guardados.every(
+        (guardado, i) => (guardado.nombre ?? '') === grupos[i].controls.nombre.value.trim(),
+      );
+
+    if (!coincide) {
+      this.rellenar(respuesta);
+
+      return;
+    }
+    guardados.forEach((guardado, i) => grupos[i].controls.id.setValue(guardado.id ?? null));
+    this.vigente.set(respuesta);
   }
 
   /** El formulario desde lo guardado; el primer parámetro desplegado, los demás plegados. */
