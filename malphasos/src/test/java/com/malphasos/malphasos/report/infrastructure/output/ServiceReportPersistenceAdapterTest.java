@@ -1048,6 +1048,47 @@ class ServiceReportPersistenceAdapterTest {
         }
 
         @Test
+        @DisplayName("al escribir, la lectura del patron queda en el contenido del punto, sin leer el reporte de vuelta"
+                + " (V71)")
+        void laLecturaDelPatronSeEscribe() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            reporte.recordCalibration(parametro, unidad, new java.math.BigDecimal("0.1"), List.of(
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(punto,
+                            new java.math.BigDecimal("-18.25"), List.of(
+                                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading(
+                                            1, new java.math.BigDecimal("-18.1"))))));
+
+            adapter.save(reporte);
+
+            // Solo SQL: si la escritura la perdiera, leerla de vuelta no podria distinguirlo de una lectura que la pierde.
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT (t_contenido -> 'calibracion' -> 'parametros' -> 0 -> 'puntos' -> 0 ->> 'lecturaPatron')"
+                                    + "::numeric FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                            java.math.BigDecimal.class, reporte.getId()))
+                    .isEqualByComparingTo("-18.25");
+        }
+
+        @Test
+        @DisplayName("al leer, la lectura del patron que el contenido trae llega al punto, aunque no la escribiera este"
+                + " codigo (V71)")
+        void laLecturaDelPatronSeLee() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = unaCalibracion(alcance);
+            adapter.save(reporte);
+            // El contenido se escribe a mano: si la lectura la perdiera, la escritura no podria taparlo.
+            jdbcTemplate.update("UPDATE reporte_servicio SET t_contenido = jsonb_set(t_contenido,"
+                    + " '{calibracion,parametros,0,puntos,0,lecturaPatron}', '19.4'::jsonb) WHERE k_id_reporte_servicio = ?",
+                    reporte.getId());
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            var leido = recuperado.getCalibracion().parametro(parametro).orElseThrow().punto(punto).orElseThrow();
+            assertThat(leido.lecturaPatron()).isEqualByComparingTo("19.4");
+            assertThat(leido.lecturas()).hasSize(2);
+        }
+
+        @Test
         @DisplayName("un punto escrito antes de V71, sin la clave de la lectura del patron, se lee sin ella")
         void sinLaClaveDeLaLecturaDelPatron() {
             Alcance alcance = unAlcance();
