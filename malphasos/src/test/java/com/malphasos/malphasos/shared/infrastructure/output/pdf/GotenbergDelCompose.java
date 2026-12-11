@@ -46,14 +46,14 @@ public final class GotenbergDelCompose {
     }
 
     /** El servicio {@code gotenberg} de uno de los dos compose. */
-    @SuppressWarnings("unchecked")
     public static Servicio servicio(String compose) {
-        Map<String, Object> raiz = leer(compose);
-        Map<String, Object> servicios = (Map<String, Object>) raiz.get("services");
-        Map<String, Object> gotenberg = (Map<String, Object>) servicios.get("gotenberg");
-        if (gotenberg == null) {
-            throw new IllegalStateException(compose + " no declara el servicio gotenberg");
-        }
+        return servicio(encontrar(compose));
+    }
+
+    /** El servicio {@code gotenberg} del compose que está en ese archivo. */
+    static Servicio servicio(Path archivo) {
+        String compose = archivo.getFileName().toString();
+        Map<String, Object> gotenberg = gotenberg(archivo);
         Object orden = gotenberg.get("command");
         if (!(orden instanceof List<?> lista)) {
             // En forma de texto, el compose la partiría con su propio intérprete: aquí no se adivina.
@@ -70,24 +70,51 @@ public final class GotenbergDelCompose {
             }
         }
 
-        return new Servicio((String) gotenberg.get("image"), lista.stream().map(String.class::cast).toList());
+        if (!(gotenberg.get("image") instanceof String imagen)) {
+            throw new IllegalStateException(
+                    "El servicio gotenberg de " + compose + " no dice su imagen, y es " + gotenberg.get("image"));
+        }
+
+        return new Servicio(imagen, lista.stream().map(String.class::cast).toList());
     }
 
-    private static Map<String, Object> leer(String compose) {
+    /**
+     * Lo que el compose dice del servicio {@code gotenberg}, tal cual. Un compose vacío, sin {@code services:}
+     * o sin el servicio no es un {@code NullPointerException}: se dice qué le falta.
+     */
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> gotenberg(Path archivo) {
+        String compose = archivo.getFileName().toString();
+        Object leido;
+        try (Reader texto = Files.newBufferedReader(archivo)) {
+            leido = new Yaml(new SafeConstructor(new LoaderOptions())).load(texto);
+        } catch (IOException ilegible) {
+            throw new UncheckedIOException(ilegible);
+        }
+        if (!(leido instanceof Map<?, ?> raiz)) {
+            throw new IllegalStateException(compose + " no es un compose: está vacío o no es un mapa");
+        }
+        if (!(raiz.get("services") instanceof Map<?, ?> servicios)) {
+            throw new IllegalStateException(compose + " no declara services:");
+        }
+        if (!(servicios.get("gotenberg") instanceof Map<?, ?> gotenberg)) {
+            throw new IllegalStateException(compose + " no declara el servicio gotenberg");
+        }
+
+        return (Map<String, Object>) gotenberg;
+    }
+
+    private static Path encontrar(String compose) {
         Path directorio = Path.of("").toAbsolutePath();
         while (directorio != null) {
             Path candidato = directorio.resolve(compose);
             if (Files.isRegularFile(candidato)) {
-                try (Reader texto = Files.newBufferedReader(candidato)) {
-                    return new Yaml(new SafeConstructor(new LoaderOptions())).load(texto);
-                } catch (IOException ilegible) {
-                    throw new UncheckedIOException(ilegible);
-                }
+                return candidato;
             }
             directorio = directorio.getParent();
         }
 
         throw new IllegalStateException(
-                "No se encontro " + compose + " subiendo desde " + Path.of("").toAbsolutePath());
+                "No se encontró " + compose + " subiendo desde " + Path.of("").toAbsolutePath());
     }
 }
