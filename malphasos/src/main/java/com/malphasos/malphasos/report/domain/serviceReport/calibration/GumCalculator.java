@@ -100,7 +100,8 @@ public final class GumCalculator {
     /**
      * Calcula un punto.
      *
-     * @param referencia {@code p}: el valor nominal del punto, o la carga en una prueba de posiciones
+     * @param referencia {@code p}: el valor nominal del punto, la carga en una prueba de posiciones, o lo que marcó
+     *     el patrón en un punto libre (V71). Uno solo por punto, y por eso la conformidad sigue siendo exacta
      * @param lecturas lo que marcó el equipo; al menos una
      * @param emp error máximo permitido, mayor que cero
      * @param resolucion {@code d} del equipo, mayor que cero

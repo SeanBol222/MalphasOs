@@ -5,8 +5,8 @@ import java.math.BigDecimal;
 /**
  * Una lectura de un punto de calibración: el número que marcó el equipo, y su orden dentro del punto.
  *
- * <p>Solo la del equipo: en una calibración el valor del patrón es el del punto de la plantilla, que ya es
- * una constante del tipo. (En una verificación, en cambio, el patrón también se lee.)
+ * <p>Solo la del equipo. El patrón se lee una vez por punto, y solo en un punto libre ({@link PointRecord}, V71); en
+ * un punto con nominal el valor del patrón es el de la plantilla, y en una posición, la carga de la prueba.
  */
 public record PointReading(int secuencia, BigDecimal valor) {
 

@@ -98,7 +98,7 @@ public record ParameterRecord(
                 .orElse(false));
 
         return mismosPatrones && puntos.stream().allMatch(punto -> otro.punto(punto.idPunto())
-                .map(p -> p.lecturas().equals(punto.lecturas()))
+                .map(punto::diceLoMismoQue)
                 .orElse(false));
     }
 }

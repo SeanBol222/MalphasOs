@@ -81,9 +81,22 @@ public record CalibrationSnapshot(
         public Test {
             puntos = puntos == null ? List.of() : List.copyOf(puntos);
         }
+
+        /**
+         * Si ese punto de esta prueba es libre (V71): sin nominal y fuera de una prueba de posiciones. Solo un punto
+         * libre lleva la lectura del patrón, y el error se calcula contra ella; en los demás la referencia es el
+         * nominal o la carga. Es la única definición de la regla: la usan la evaluación y el registro de lecturas.
+         */
+        public boolean admiteLecturaPatron(Point punto) {
+            return !POSICIONES.equals(forma) && punto.valor() == null;
+        }
     }
 
-    /** Un punto: su valor nominal o el nombre de su posición, y su error máximo permitido. */
+    /**
+     * Un punto: su valor nominal, el nombre de su posición o ninguno de los dos —un punto libre, que se compara
+     * contra la lectura del patrón (V71)—, y su error máximo permitido. En un documento congelado, {@code valor} es
+     * nulo en un punto libre.
+     */
     public record Point(UUID id, int orden, BigDecimal valor, String posicion, BigDecimal emp, boolean empInterpolado) {
     }
 }

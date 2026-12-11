@@ -86,8 +86,10 @@ public class CalibrationReportRestAdapter {
 
     @Operation(summary = "Registrar la resolucion y las lecturas de un parametro",
             description = "La tabla completa del parametro: sustituye a la anterior. Cada punto tiene que ser de la"
-                    + " plantilla, y ninguna lectura puede pasar de las que su prueba declara. Tambien es como se"
-                    + " pone al dia un parametro obsoleto tras un cambio de la plantilla.")
+                    + " plantilla, y ninguna lectura puede pasar de las que su prueba declara. Un punto libre (sin"
+                    + " valor nominal ni posicion) lleva ademas la lectura del patron, que no cabe en los demas; un"
+                    + " punto trae al menos una de las dos. Tambien es como se pone al dia un parametro obsoleto tras"
+                    + " un cambio de la plantilla.")
     @PreAuthorize("hasAuthority('report.write')")
     @PatchMapping("/parameters/{idParametro}")
     public CalibrationResponse recordParameter(
@@ -98,8 +100,10 @@ public class CalibrationReportRestAdapter {
         calibrationReportServicePort.recordParameter(new RecordCalibrationParameterCommand(
                 id, idParametro, request.resolucion(),
                 request.puntos().stream()
+                        // Sin lecturas viaja nulo: qué significa que falten lo dice el comando.
                         .map(punto -> new RecordCalibrationParameterCommand.Point(punto.idPunto(),
-                                punto.lecturas().stream()
+                                punto.lecturaPatron(),
+                                punto.lecturas() == null ? null : punto.lecturas().stream()
                                         .map(l -> new RecordCalibrationParameterCommand.Reading(l.secuencia(), l.valor()))
                                         .toList()))
                         .toList()));

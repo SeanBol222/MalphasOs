@@ -211,6 +211,7 @@ public class ServiceReportPersistenceMapper {
                                 p.puntos().stream()
                                         .sorted(Comparator.comparing(PointRecord::idPunto, COMO_TEXTO))
                                         .map(punto -> new ReportContentJson.PuntoCalibracion(punto.idPunto(),
+                                                punto.lecturaPatron(),
                                                 punto.lecturas().stream()
                                                         .sorted(Comparator.comparingInt(PointReading::secuencia))
                                                         .map(l -> new ReportContentJson.LecturaCalibracion(
@@ -244,7 +245,7 @@ public class ServiceReportPersistenceMapper {
                                                 patron.incertidumbre(), patron.factorCobertura()))
                                         .toList(),
                                 p.puntos().stream()
-                                        .map(punto -> new PointRecord(punto.id(),
+                                        .map(punto -> new PointRecord(punto.id(), punto.lecturaPatron(),
                                                 punto.lecturas().stream()
                                                         .map(l -> new PointReading(l.secuencia(), l.valor()))
                                                         .toList()))

@@ -36,7 +36,14 @@ public record CalibrationTemplateResponse(
 
     @Schema(name = "CalibrationPointResponse")
     public record PointResponse(
-            UUID id, int orden, BigDecimal valor, String posicion, BigDecimal emp, boolean empInterpolado) {
+            UUID id,
+            int orden,
+            @Schema(description = "El valor nominal; nulo en una posición y en un punto libre, que se compara contra la"
+                    + " lectura del patrón (V71)")
+            BigDecimal valor,
+            @Schema(description = "El nombre de la posición, solo en la prueba de posiciones") String posicion,
+            BigDecimal emp,
+            boolean empInterpolado) {
     }
 
     public static CalibrationTemplateResponse from(CalibrationTemplate plantilla) {

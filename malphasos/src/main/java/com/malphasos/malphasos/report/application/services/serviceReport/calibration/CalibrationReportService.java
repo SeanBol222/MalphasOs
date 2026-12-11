@@ -97,8 +97,8 @@ public class CalibrationReportService implements CalibrationReportServicePort {
 
     /**
      * Las lecturas de un parámetro, comprobadas contra la plantilla: que el parámetro sea de ella, que cada
-     * punto sea uno de sus puntos y que ninguna lectura pase del número que su prueba declara. La unidad no
-     * viaja: es la del parámetro.
+     * punto sea uno de sus puntos, que ninguna lectura pase del número que su prueba declara y que la lectura del
+     * patrón venga solo en un punto libre (V71). La unidad no viaja: es la del parámetro.
      */
     @Override
     @Transactional
@@ -111,12 +111,17 @@ public class CalibrationReportService implements CalibrationReportServicePort {
             throw new IllegalArgumentException("Registrar un parámetro de calibración sin lecturas no es registrar nada");
         }
 
-        Map<UUID, Integer> repeticionesPorPunto = new HashMap<>();
-        parametro.pruebas().forEach(prueba -> prueba.puntos()
-                .forEach(punto -> repeticionesPorPunto.put(punto.id(), prueba.repeticiones())));
+        // En la forma que lee la evaluación, para que la regla del punto libre sea la misma al escribir y al leer.
+        Map<UUID, CalibrationSnapshot.Test> pruebaPorPunto = new HashMap<>();
+        Map<UUID, CalibrationSnapshot.Point> puntosDeLaPlantilla = new HashMap<>();
+        parametro.pruebas().stream().map(CalibrationSnapshots::prueba).forEach(prueba -> prueba.puntos()
+                .forEach(punto -> {
+                    pruebaPorPunto.put(punto.id(), prueba);
+                    puntosDeLaPlantilla.put(punto.id(), punto);
+                }));
 
         List<PointRecord> puntos = command.puntos().stream()
-                .map(punto -> traducir(parametro, repeticionesPorPunto, punto))
+                .map(punto -> traducir(parametro, pruebaPorPunto, puntosDeLaPlantilla, punto))
                 .toList();
 
         reporte.recordCalibration(parametro.id(), parametro.idUnidad(), command.resolucion(), puntos);
@@ -256,21 +261,41 @@ public class CalibrationReportService implements CalibrationReportServicePort {
                 () -> new CalibrationParameterNotFoundException(plantilla.getIdTipoEquipo(), idParametro));
     }
 
+    /**
+     * Un punto enviado, comprobado contra el de la plantilla. Trae la lectura del patrón, las del equipo o las dos:
+     * un punto libre con lecturas y sin la del patrón se admite, porque es un borrador a medias, y lo que falta lo
+     * dice la evaluación.
+     */
     private static PointRecord traducir(
             CalibrationParameter parametro,
-            Map<UUID, Integer> repeticionesPorPunto,
+            Map<UUID, CalibrationSnapshot.Test> pruebaPorPunto,
+            Map<UUID, CalibrationSnapshot.Point> puntosDeLaPlantilla,
             RecordCalibrationParameterCommand.Point punto) {
 
-        Integer repeticiones = punto.idPunto() == null ? null : repeticionesPorPunto.get(punto.idPunto());
-        if (repeticiones == null) {
+        CalibrationSnapshot.Test prueba = punto.idPunto() == null ? null : pruebaPorPunto.get(punto.idPunto());
+        if (prueba == null) {
             throw new IllegalArgumentException("El punto " + punto.idPunto() + " no es un punto de la plantilla del"
                     + " parámetro «" + parametro.nombre() + "»");
         }
-        if (punto.lecturas() == null || punto.lecturas().isEmpty()) {
-            throw new IllegalArgumentException("El punto " + punto.idPunto() + " no trae ninguna lectura");
+        List<RecordCalibrationParameterCommand.Reading> lecturas = punto.lecturas();
+        boolean libre = prueba.admiteLecturaPatron(puntosDeLaPlantilla.get(punto.idPunto()));
+        if (lecturas.isEmpty() && punto.lecturaPatron() == null) {
+            // Solo se nombra lo que el punto admite: pedir la lectura del patrón en un nominal o en una posición
+            // invitaría a enviar lo que después se rechaza.
+            throw new IllegalArgumentException("El punto " + punto.idPunto() + (libre
+                    ? " no trae la lectura del patrón ni ninguna lectura del equipo"
+                    : " no trae ninguna lectura del equipo"));
+        }
+        if (punto.lecturaPatron() != null && !libre) {
+            // Por qué no la admite, que es lo que el ingeniero necesita para corregirlo.
+            throw new IllegalArgumentException("El punto " + punto.idPunto() + " del parámetro «" + parametro.nombre()
+                    + (CalibrationSnapshot.Test.POSICIONES.equals(prueba.forma())
+                            ? "» es una posición: se compara contra la carga de la prueba y no lleva lectura del patrón"
+                            : "» tiene valor nominal: se compara contra él y no lleva lectura del patrón"));
         }
 
-        for (RecordCalibrationParameterCommand.Reading lectura : punto.lecturas()) {
+        int repeticiones = prueba.repeticiones();
+        for (RecordCalibrationParameterCommand.Reading lectura : lecturas) {
             if (lectura.secuencia() > repeticiones) {
                 throw new IllegalArgumentException("El punto " + punto.idPunto() + " del parámetro «"
                         + parametro.nombre() + "» declara " + repeticiones + " lecturas, y se recibió la número "
@@ -278,8 +303,8 @@ public class CalibrationReportService implements CalibrationReportServicePort {
             }
         }
 
-        return new PointRecord(punto.idPunto(),
-                punto.lecturas().stream().map(l -> new PointReading(l.secuencia(), l.valor())).toList());
+        return new PointRecord(punto.idPunto(), punto.lecturaPatron(),
+                lecturas.stream().map(l -> new PointReading(l.secuencia(), l.valor())).toList());
     }
 
     // ---------------------------------------------------------------------------

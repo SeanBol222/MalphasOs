@@ -978,7 +978,7 @@ class ServiceReportPersistenceAdapterTest {
                             new java.math.BigDecimal("55"), new java.math.BigDecimal("56"), new java.math.BigDecimal("1013")));
             reporte.useCalibrationStandard(parametro, unidad, unaCopia(patron, false));
             reporte.recordCalibration(parametro, unidad, new java.math.BigDecimal("0.1"), List.of(
-                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(punto, List.of(
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(punto, null, List.of(
                             new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading(
                                     2, new java.math.BigDecimal("20.2")),
                             new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading(
@@ -1007,6 +1007,107 @@ class ServiceReportPersistenceAdapterTest {
                     "SELECT t_contenido::text FROM reporte_servicio WHERE k_id_reporte_servicio = ?", String.class,
                     reporte.getId());
             assertThat(json).doesNotContain("conforme").doesNotContain("desviacion").doesNotContain("error");
+        }
+
+        @Test
+        @DisplayName("la lectura del patron de un punto libre vuelve igual, tambien sin lecturas y negativa (V71)")
+        void laLecturaDelPatron() {
+            Alcance alcance = unAlcance();
+            UUID soloPatron = UUID.randomUUID();
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            reporte.recordCalibration(parametro, unidad, new java.math.BigDecimal("0.1"), List.of(
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(punto,
+                            new java.math.BigDecimal("19.4"), List.of(
+                                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading(
+                                            1, new java.math.BigDecimal("20.4")))),
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(soloPatron,
+                            new java.math.BigDecimal("-18.25"), List.of())));
+            adapter.save(reporte);
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            // El contenido escribe los puntos por su identificador como texto: se compara lo que dicen, no su orden.
+            assertThat(recuperado.getCalibracion().diceLoMismoQue(reporte.getCalibracion())).isTrue();
+            var parametroRecuperado = recuperado.getCalibracion().parametro(parametro).orElseThrow();
+            assertThat(parametroRecuperado.punto(punto).orElseThrow().lecturaPatron()).isEqualByComparingTo("19.4");
+            assertThat(parametroRecuperado.punto(soloPatron).orElseThrow().lecturaPatron())
+                    .isEqualByComparingTo("-18.25");
+            assertThat(parametroRecuperado.punto(soloPatron).orElseThrow().lecturas()).isEmpty();
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT t_contenido ->> 'version' FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                            String.class, reporte.getId()))
+                    .describedAs("la clave nueva es opcional: la version no cambia")
+                    .isEqualTo("2");
+            assertThat(jdbcTemplate.queryForList(
+                            "SELECT (p ->> 'lecturaPatron')::numeric FROM reporte_servicio,"
+                                    + " jsonb_array_elements(t_contenido -> 'calibracion' -> 'parametros' -> 0 -> 'puntos') p"
+                                    + " WHERE k_id_reporte_servicio = ?",
+                            java.math.BigDecimal.class, reporte.getId()))
+                    .usingElementComparator(java.math.BigDecimal::compareTo)
+                    .containsExactlyInAnyOrder(new java.math.BigDecimal("19.4"), new java.math.BigDecimal("-18.25"));
+        }
+
+        @Test
+        @DisplayName("al escribir, la lectura del patron queda en el contenido del punto, sin leer el reporte de vuelta"
+                + " (V71)")
+        void laLecturaDelPatronSeEscribe() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            reporte.recordCalibration(parametro, unidad, new java.math.BigDecimal("0.1"), List.of(
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(punto,
+                            new java.math.BigDecimal("-18.25"), List.of(
+                                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading(
+                                            1, new java.math.BigDecimal("-18.1"))))));
+
+            adapter.save(reporte);
+
+            // Solo SQL: si la escritura la perdiera, leerla de vuelta no podria distinguirlo de una lectura que la pierde.
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT (t_contenido -> 'calibracion' -> 'parametros' -> 0 -> 'puntos' -> 0 ->> 'lecturaPatron')"
+                                    + "::numeric FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                            java.math.BigDecimal.class, reporte.getId()))
+                    .isEqualByComparingTo("-18.25");
+        }
+
+        @Test
+        @DisplayName("al leer, la lectura del patron que el contenido trae llega al punto, aunque no la escribiera este"
+                + " codigo (V71)")
+        void laLecturaDelPatronSeLee() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = unaCalibracion(alcance);
+            adapter.save(reporte);
+            // El contenido se escribe a mano: si la lectura la perdiera, la escritura no podria taparlo.
+            jdbcTemplate.update("UPDATE reporte_servicio SET t_contenido = jsonb_set(t_contenido,"
+                    + " '{calibracion,parametros,0,puntos,0,lecturaPatron}', '19.4'::jsonb) WHERE k_id_reporte_servicio = ?",
+                    reporte.getId());
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            var leido = recuperado.getCalibracion().parametro(parametro).orElseThrow().punto(punto).orElseThrow();
+            assertThat(leido.lecturaPatron()).isEqualByComparingTo("19.4");
+            assertThat(leido.lecturas()).hasSize(2);
+        }
+
+        @Test
+        @DisplayName("un punto escrito antes de V71, sin la clave de la lectura del patron, se lee sin ella")
+        void sinLaClaveDeLaLecturaDelPatron() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = unaCalibracion(alcance);
+            adapter.save(reporte);
+            jdbcTemplate.update("UPDATE reporte_servicio SET t_contenido = t_contenido"
+                    + " #- '{calibracion,parametros,0,puntos,0,lecturaPatron}' WHERE k_id_reporte_servicio = ?",
+                    reporte.getId());
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT jsonb_exists(t_contenido -> 'calibracion' -> 'parametros' -> 0 -> 'puntos' -> 0, 'lecturaPatron')"
+                                    + " FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                            Boolean.class, reporte.getId()))
+                    .isFalse();
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            assertThat(recuperado.getCalibracion()).isEqualTo(reporte.getCalibracion());
+            assertThat(recuperado.getCalibracion().parametro(parametro).orElseThrow().punto(punto).orElseThrow()
+                    .lecturaPatron()).isNull();
         }
 
         @Test
@@ -1180,6 +1281,88 @@ class ServiceReportPersistenceAdapterTest {
             adapter.save(recuperado);
             assertThat(jdbcTemplate.queryForObject("SELECT t_documento::text FROM reporte_servicio"
                             + " WHERE k_id_reporte_servicio = ?", String.class, reporte.getId())).isEqualTo(primero);
+        }
+
+        @Test
+        @DisplayName("un cerrado con puntos libres vuelve con el valor nulo en la plantilla congelada (version 3) y,"
+                + " leido de ella, calcula lo mismo contra la lectura del patron (V71)")
+        void cerradoConPuntosLibres() {
+            Alcance alcance = unAlcance();
+            var plantilla = com.malphasos.malphasos.report.application.calibration.UnaPlantilla.conPuntosLibres();
+            var foto = com.malphasos.malphasos.report.application.calibration.UnaFotografia.de(plantilla);
+            UUID idParametro = plantilla.getParametros().getFirst().id();
+            UUID x1 = com.malphasos.malphasos.report.application.calibration.UnaPlantilla.punto(plantilla, 0,
+                    com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape.EXACTITUD, 0).id();
+            UUID nominal = com.malphasos.malphasos.report.application.calibration.UnaPlantilla.punto(plantilla, 0,
+                    com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape.EXACTITUD, 1).id();
+            UUID r1 = com.malphasos.malphasos.report.application.calibration.UnaPlantilla.punto(plantilla, 0,
+                    com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape.REPETIBILIDAD, 0).id();
+            UUID enUnidad = com.malphasos.malphasos.report.application.calibration.UnaPlantilla.UNIDAD;
+            ServiceReport reporte = cerrable(alcance);
+            reporte.recordConditions(new com.malphasos.malphasos.report.domain.serviceReport.calibration
+                    .AmbientConditions(new java.math.BigDecimal("20"), new java.math.BigDecimal("20.5"),
+                            new java.math.BigDecimal("55"), new java.math.BigDecimal("56"), null));
+            var copia = unaCopia(patron, false);
+            reporte.useCalibrationStandard(idParametro, enUnidad,
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy(
+                            copia.id(), enUnidad, false, copia.copiado(), copia.nombre(), copia.marca(), copia.serie(),
+                            copia.certificado(), copia.vencimiento(), copia.modelo(), copia.codigoInterno(),
+                            copia.rango(), copia.resolucion(), copia.fechaCalibracion(), copia.empresaCalibradora(),
+                            copia.incertidumbre(), copia.factorCobertura()));
+            reporte.recordCalibration(idParametro, enUnidad, new java.math.BigDecimal("0.1"), List.of(
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(x1,
+                            new java.math.BigDecimal("4.2"), List.of(lectura(1, "4.6"))),
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(nominal, null,
+                            List.of(lectura(1, "37.1"))),
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(r1,
+                            new java.math.BigDecimal("19.4"),
+                            List.of(lectura(1, "20.4"), lectura(2, "20.4"), lectura(3, "20.4")))));
+            ReportDocument base = UnDocumento.CUALQUIERA;
+            reporte.finish(new ReportDocument(ReportDocument.VERSION, base.orden(), base.cliente(), base.equipo(),
+                    base.verificaciones(), base.empresa(), base.ingeniero(), base.huellaFirmaIngeniero(), base.pasos(),
+                    base.patrones(), foto), LocalDateTime.now());
+            adapter.save(reporte);
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            assertThat(recuperado.getDocumento().calibracion()).isEqualTo(foto);
+            // El contenido escribe los puntos por su identificador como texto: se compara lo que dicen, no su orden.
+            assertThat(recuperado.getCalibracion().diceLoMismoQue(reporte.getCalibracion())).isTrue();
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT t_documento ->> 'version' FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                            String.class, reporte.getId()))
+                    .isEqualTo("3");
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT jsonb_typeof(t_documento -> 'calibracion' -> 'parametros' -> 0 -> 'pruebas' -> 0"
+                                    + " -> 'puntos' -> 0 -> 'valor') FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                            String.class, reporte.getId()))
+                    .describedAs("el punto libre se congela con el valor nulo")
+                    .isEqualTo("null");
+
+            var desdeLaBase = com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluator
+                    .evaluate(recuperado.getDocumento().calibracion(), recuperado.getCalibracion(),
+                            java.util.Map.of(), recuperado.getFinalizado().toLocalDate(), recuperado.getResultado());
+            var antesDeGuardar = com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluator
+                    .evaluate(foto, reporte.getCalibracion(), java.util.Map.of(),
+                            reporte.getFinalizado().toLocalDate(), reporte.getResultado());
+            assertThat(desdeLaBase).isEqualTo(antesDeGuardar);
+            assertThat(desdeLaBase.faltantes()).isEmpty();
+            var puntos = desdeLaBase.parametros().getFirst().pruebas().stream()
+                    .flatMap(prueba -> prueba.puntos().stream()).toList();
+            assertThat(puntos).hasSize(3);
+            assertThat(puntos.get(0).valor()).isNull();
+            assertThat(puntos.get(0).referencia()).isEqualByComparingTo("4.2");
+            assertThat(puntos.get(0).resultado().error()).isEqualByComparingTo("0.4");
+            assertThat(puntos.get(1).referencia()).isEqualByComparingTo("37");
+            assertThat(puntos.get(2).referencia()).isEqualByComparingTo("19.4");
+            assertThat(puntos.get(2).resultado().error()).isEqualByComparingTo("1.0");
+            assertThat(puntos.get(2).resultado().conforme()).isTrue();
+        }
+
+        private com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading lectura(
+                int secuencia, String valor) {
+            return new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading(
+                    secuencia, new java.math.BigDecimal(valor));
         }
 
         @Test

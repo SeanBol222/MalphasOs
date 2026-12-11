@@ -19,8 +19,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * V70, la plantilla de calibración de cada tipo y la incertidumbre de cada patrón (2026-12-10): lo que las
- * seis tablas rechazan, contra un PostgreSQL real. Cada prueba falla contra un esquema sin su regla. Un
+ * V70, la plantilla de calibración de cada tipo y la incertidumbre de cada patrón (2026-12-10), y V71, el punto
+ * libre: lo que las seis tablas rechazan, contra un PostgreSQL real. Cada prueba falla contra un esquema sin su regla. Un
  * rechazo aborta la transacción de PostgreSQL, así que cada prueba lleva uno solo, al final.
  */
 @SpringBootTest
@@ -297,27 +297,54 @@ class CalibrationTemplateSchemaTest {
     }
 
     @Test
-    @DisplayName("un punto con valor y posición a la vez se rechaza")
+    @DisplayName("un punto con valor y posición a la vez se rechaza (V71)")
     void puntoConLosDos() {
         assertThatThrownBy(() -> punto(prueba, 1, n("1"), "Centro", n("0.1")))
                 .isInstanceOf(DataIntegrityViolationException.class)
-                .hasMessageContaining("CHK_punto_calibracion_valor_o_posicion");
+                .hasMessageContaining("CHK_punto_calibracion_posicion_sin_valor");
     }
 
     @Test
-    @DisplayName("un punto sin valor ni posición se rechaza")
-    void puntoSinNinguno() {
-        assertThatThrownBy(() -> punto(prueba, 1, null, null, n("0.1")))
+    @DisplayName("un punto sin valor ni posición entra: es un punto libre, y conserva su EMP (V71)")
+    void puntoLibre() {
+        UUID id = punto(prueba, 1, null, null, n("0.5"));
+
+        assertThat(jdbcTemplate.queryForMap(
+                        "SELECT d_valor, n_posicion, d_emp FROM punto_calibracion WHERE k_id_punto_calibracion = ?",
+                        id))
+                .containsEntry("d_valor", null)
+                .containsEntry("n_posicion", null);
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT d_emp FROM punto_calibracion WHERE k_id_punto_calibracion = ?", BigDecimal.class, id))
+                .isEqualByComparingTo("0.5");
+    }
+
+    @Test
+    @DisplayName("dos puntos libres de una prueba se distinguen por su orden, y no lo comparten (V71)")
+    void puntosLibresPorOrden() {
+        punto(prueba, 1, null, null, n("0.5"));
+        punto(prueba, 2, null, null, n("0.5"));
+
+        assertThatThrownBy(() -> punto(prueba, 2, null, null, n("0.5")))
                 .isInstanceOf(DataIntegrityViolationException.class)
-                .hasMessageContaining("CHK_punto_calibracion_valor_o_posicion");
+                .hasMessageContaining("UQ_punto_calibracion_orden");
     }
 
     @Test
-    @DisplayName("la posición de un punto no puede quedar en blanco")
+    @DisplayName("la posición de un punto no puede quedar en blanco (V71)")
     void posicionNoEnBlanco() {
         assertThatThrownBy(() -> punto(prueba, 1, null, "   ", n("0.1")))
                 .isInstanceOf(DataIntegrityViolationException.class)
-                .hasMessageContaining("CHK_punto_calibracion_valor_o_posicion");
+                .hasMessageContaining("CHK_punto_calibracion_posicion_sin_valor");
+    }
+
+    @Test
+    @DisplayName("la restricción de V70 ya no existe: su nombre decía que el valor o la posición era obligatorio")
+    void restriccionAnteriorRetirada() {
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM pg_constraint WHERE conname = 'CHK_punto_calibracion_valor_o_posicion'",
+                        Integer.class))
+                .isZero();
     }
 
     @Test

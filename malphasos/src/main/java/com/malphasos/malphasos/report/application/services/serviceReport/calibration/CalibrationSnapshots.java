@@ -40,7 +40,8 @@ public class CalibrationSnapshots {
         return new CalibrationSnapshot(plantilla.getMetodo(), parametros);
     }
 
-    private static CalibrationSnapshot.Test prueba(CalibrationTest prueba) {
+    /** Una prueba de la plantilla, sin el símbolo de la unidad, que es del parámetro. */
+    static CalibrationSnapshot.Test prueba(CalibrationTest prueba) {
         return new CalibrationSnapshot.Test(prueba.id(), prueba.forma().name(), prueba.repeticiones(), prueba.carga(),
                 prueba.puntos().stream().map(CalibrationSnapshots::punto).toList());
     }

@@ -26,14 +26,19 @@ import java.util.UUID;
  * para cerrar. Pura: la plantilla —viva o congelada— y el registro entran, la lectura sale.
  *
  * <p><b>Un parámetro es obsoleto</b> si lo registrado en el borrador es de una versión de la plantilla que ya no
- * existe: otra unidad, un punto que ya no está —un punto que cambia se retira y nace otro, V70— o una lectura
- * más allá de las que su prueba declara. Decidido el 2026-12-10 (D2): no se calcula nada sobre él y no se puede
- * cerrar hasta que el ingeniero vuelva a enviar el parámetro, porque calcular sobre un punto ajeno diría algo
- * falso en un informe firmado.
+ * existe: otra unidad, un punto que ya no está —un punto que cambia se retira y nace otro, V70—, una lectura
+ * más allá de las que su prueba declara o una lectura del patrón en un punto que no la admite (V71). Decidido el
+ * 2026-12-10 (D2): no se calcula nada sobre él y no se puede cerrar hasta que el ingeniero vuelva a enviar el
+ * parámetro, porque calcular sobre un punto ajeno diría algo falso en un informe firmado.
  *
  * <p><b>Qué patrón decide la incertidumbre</b> (D3, decidido otra vez el 2026-12-10): el de mayor incertidumbre
  * típica {@code U/k} de los del parámetro, para todos sus puntos; con empate, el de identificador más bajo. El
  * ingeniero no escoge un patrón por punto, y nunca decide el más favorable.
+ *
+ * <p><b>Contra qué se calcula el error de un punto</b> (V71, decidido por el usuario el 2026-12-10): contra su
+ * valor nominal si lo tiene —el patrón lo genera: simulador, pesas, volumen—, contra la carga en una prueba de
+ * posiciones, y contra la lectura del patrón en un punto libre, que se toma con la condición del momento. Un punto
+ * libre sin esa lectura está incompleto, como uno sin todas sus lecturas.
  */
 public final class CalibrationEvaluator {
 
@@ -56,10 +61,10 @@ public final class CalibrationEvaluator {
      * Lo mismo, diciendo con qué resultado se cierra, porque de él depende lo que falta (decidido el 2026-12-10):
      *
      * <ul>
-     *   <li>{@code FUERA_DE_SERVICIO} exime de las lecturas y de la resolución —a un equipo que no enciende no se le
-     *       puede tomar una lectura, y sin lecturas no hay resolución que hace falta—, pero no de las cuatro
-     *       condiciones ambientales ni de un patrón por parámetro, con el certificado vigente y en la unidad del
-     *       parámetro;
+     *   <li>{@code FUERA_DE_SERVICIO} exime de las lecturas del equipo, de la lectura del patrón en los puntos
+     *       libres y de la resolución —a un equipo que no enciende no se le puede tomar una lectura ni comparar con
+     *       nada, y sin lecturas no hay resolución que hace falta—, pero no de las cuatro condiciones ambientales ni
+     *       de un patrón por parámetro, con el certificado vigente y en la unidad del parámetro;
      *   <li>{@code OPERATIVO} no se admite con un punto fuera del EMP.
      * </ul>
      *
@@ -99,6 +104,8 @@ public final class CalibrationEvaluator {
             List<TestEvaluation> pruebas = new ArrayList<>();
             int completosDelParametro = 0;
             int totalDelParametro = 0;
+            int conLecturasQueFaltan = 0;
+            int libresSinPatron = 0;
 
             for (Test prueba : parametro.pruebas()) {
                 List<PointEvaluation> puntos = new ArrayList<>();
@@ -109,6 +116,12 @@ public final class CalibrationEvaluator {
                     totalDelParametro++;
                     if (evaluado.completo() && !obsoleto) {
                         completosDelParametro++;
+                    }
+                    if (!lecturasCompletas(prueba, evaluado.lecturas())) {
+                        conLecturasQueFaltan++;
+                    }
+                    if (prueba.admiteLecturaPatron(punto) && evaluado.lecturaPatron() == null) {
+                        libresSinPatron++;
                     }
                     if (evaluado.resultado() != null && !evaluado.resultado().conforme()) {
                         hayNoConforme = true;
@@ -127,12 +140,18 @@ public final class CalibrationEvaluator {
                             + " hay que volver a enviar el parámetro");
                 }
             } else if (!sinLecturas) {
+                // Fuera de servicio no se toma ninguna lectura, ni del equipo ni del patrón: a un equipo que no
+                // enciende no se le compara con nada, y sin lecturas no hace falta su resolución.
                 if (resolucion == null) {
                     faltantes.add("«" + parametro.nombre() + "»: falta la resolución del equipo");
                 }
-                if (completosDelParametro < totalDelParametro) {
+                if (conLecturasQueFaltan > 0) {
                     faltantes.add("«" + parametro.nombre() + "»: faltan lecturas en "
-                            + (totalDelParametro - completosDelParametro) + " de " + totalDelParametro + " puntos");
+                            + conLecturasQueFaltan + " de " + totalDelParametro + " puntos");
+                }
+                if (libresSinPatron > 0) {
+                    faltantes.add("«" + parametro.nombre() + "»: falta la lectura del patrón en " + libresSinPatron
+                            + (libresSinPatron == 1 ? " punto libre" : " puntos libres"));
                 }
             }
             if (patrones.isEmpty()) {
@@ -180,6 +199,12 @@ public final class CalibrationEvaluator {
             if (punto.lecturas().stream().anyMatch(lectura -> lectura.secuencia() > prueba.get().repeticiones())) {
                 return true;
             }
+            // Una lectura del patrón en un punto con nominal o en una posición no es de esta plantilla: allí la
+            // referencia es el nominal o la carga, y calcular ignorándola callaría lo que el ingeniero anotó.
+            Point dePlantilla = parametro.punto(punto.idPunto()).orElseThrow();
+            if (punto.lecturaPatron() != null && !prueba.get().admiteLecturaPatron(dePlantilla)) {
+                return true;
+            }
         }
 
         return false;
@@ -196,24 +221,35 @@ public final class CalibrationEvaluator {
 
         Optional<PointRecord> registrado = guardado == null ? Optional.empty() : guardado.punto(punto.id());
         List<PointReading> lecturas = registrado.map(PointRecord::lecturas).orElse(List.of());
+        BigDecimal lecturaPatron = registrado.map(PointRecord::lecturaPatron).orElse(null);
 
-        // Completo: las lecturas 1..n de la prueba, ni una menos. Las obsoletas no cuentan, pero se enseñan.
-        boolean completo = lecturas.size() == prueba.repeticiones()
-                && lecturas.stream().map(PointReading::secuencia).distinct().count() == prueba.repeticiones()
-                && lecturas.stream().allMatch(l -> l.secuencia() >= 1 && l.secuencia() <= prueba.repeticiones());
+        // p: en un punto libre lo que marcó el patrón (V71), la carga en una posición, y si no el nominal.
+        BigDecimal referencia = prueba.admiteLecturaPatron(punto) ? lecturaPatron
+                : Test.POSICIONES.equals(prueba.forma()) ? prueba.carga()
+                : punto.valor();
+
+        // Completo: las lecturas 1..n de la prueba, ni una menos, y contra qué compararlas. Las obsoletas no cuentan,
+        // pero se enseñan.
+        boolean completo = lecturasCompletas(prueba, lecturas) && referencia != null;
 
         PointResult resultado = null;
         if (completo && !obsoleto && resolucion != null && !patrones.isEmpty()) {
             StandardEvaluation elegido = patronDelParametro(patrones);
-            BigDecimal referencia = CalibrationSnapshot.Test.POSICIONES.equals(prueba.forma()) ? prueba.carga() : punto.valor();
             resultado = GumCalculator.point(referencia,
                     lecturas.stream().map(PointReading::valor).toList(), punto.emp(), resolucion,
                     parametro.resolucionEnCero(), elegido.uTipica());
         }
 
         return new PointEvaluation(punto.id(), punto.orden(), punto.valor(), punto.posicion(), punto.emp(),
-                punto.empInterpolado(), lecturas, completo, resultado,
+                punto.empInterpolado(), lecturaPatron, referencia, lecturas, completo, resultado,
                 resultado == null ? null : GumCalculator.printed(resultado));
+    }
+
+    /** Las lecturas 1..n que la prueba declara, ni una menos ni una de más. */
+    private static boolean lecturasCompletas(Test prueba, List<PointReading> lecturas) {
+        return lecturas.size() == prueba.repeticiones()
+                && lecturas.stream().map(PointReading::secuencia).distinct().count() == prueba.repeticiones()
+                && lecturas.stream().allMatch(l -> l.secuencia() >= 1 && l.secuencia() <= prueba.repeticiones());
     }
 
     /**
