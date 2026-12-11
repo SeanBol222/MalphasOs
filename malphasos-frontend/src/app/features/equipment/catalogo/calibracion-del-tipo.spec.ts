@@ -98,8 +98,8 @@ describe('Plantilla de calibracion de un tipo', () => {
       expect(parametro(0).textContent).toContain('· °C');
       expect(parametro(1).textContent).toContain('Parámetro 2 · Masa');
       // El primero va desplegado: sus puntos se pueden editar; el segundo, plegado, solo se resume.
-      expect(campo('Valor nominal del punto 2', parametro(0)).value).toBe('20');
-      expect(campo('EMP del punto 3', parametro(0)).value).toBe('0,75');
+      expect(campo('Valor nominal del punto X2', parametro(0)).value).toBe('20');
+      expect(campo('EMP del punto X3', parametro(0)).value).toBe('0,75');
       expect(campo('Lecturas por punto', parametro(0)).value).toBe('10');
       expect(parametro(1).querySelector('[data-resumen]')!.textContent).toContain(
         'Posiciones · 2 posiciones · carga 60 kg · EMP ±1 kg',
@@ -124,6 +124,18 @@ describe('Plantilla de calibracion de un tipo', () => {
       ]);
       peticion.flush(PLANTILLA);
       await atenderRecargas();
+    });
+
+    it('cada campo de un punto dice cual es con el nombre que el informe le da: X1 en exactitud, R1 en repetibilidad', async () => {
+      await abrirLaPlantilla(fixture, http);
+
+      // Con el numero solo, «punto 1» seria dos campos distintos en la misma parametro.
+      expect(campo('EMP del punto X1', parametro(0))).not.toBeNull();
+      expect(campo('EMP del punto R1', parametro(0))).not.toBeNull();
+      expect(campo('Valor nominal del punto R1', parametro(0)).value).toBe('25');
+      expect(campo('Quitar el punto X3', parametro(0))).not.toBeNull();
+      expect(campo('Quitar el punto R1', parametro(0))).not.toBeNull();
+      expect(campo('EMP del punto 1', parametro(0))).toBeNull();
     });
 
     it('los puntos de cada prueba llevan el nombre que el informe les da', async () => {
@@ -157,8 +169,8 @@ describe('Plantilla de calibracion de un tipo', () => {
       expect(raiz().querySelector('#metodo')!.getAttribute('aria-required')).toBe('true');
       expect(raiz().querySelector('#nombre-0')!.getAttribute('aria-required')).toBe('true');
       expect(raiz().querySelector('#unidad-0')!.getAttribute('aria-required')).toBe('true');
-      expect(campo('EMP del punto 1', parametro(0)).getAttribute('aria-required')).toBe('true');
-      expect(campo('Valor nominal del punto 1', parametro(0)).getAttribute('aria-required')).toBe(
+      expect(campo('EMP del punto X1', parametro(0)).getAttribute('aria-required')).toBe('true');
+      expect(campo('Valor nominal del punto X1', parametro(0)).getAttribute('aria-required')).toBe(
         'true',
       );
       expect(raiz().textContent).toContain('son obligatorios');
@@ -208,7 +220,7 @@ describe('Plantilla de calibracion de un tipo', () => {
 
     it('un EMP en cero, uno con mas de seis decimales o uno que no es numero no se aceptan', async () => {
       await abrirLaPlantilla(fixture, http);
-      const emp = campo('EMP del punto 1', parametro(0));
+      const emp = campo('EMP del punto X1', parametro(0));
 
       for (const malo of ['0', 'abc', '0,1234567', '-1']) {
         await escribir(emp, malo);
@@ -271,7 +283,7 @@ describe('Plantilla de calibracion de un tipo', () => {
   describe('guardar', () => {
     it('manda la plantilla entera: lo que se envia es lo que queda', async () => {
       await abrirLaPlantilla(fixture, http);
-      await escribir(campo('EMP del punto 1', parametro(0)), '0,6');
+      await escribir(campo('EMP del punto X1', parametro(0)), '0,6');
       await pulsar(guardar());
 
       const peticion = http.expectOne({ method: 'PATCH', url: URL_PLANTILLA });
@@ -325,7 +337,7 @@ describe('Plantilla de calibracion de un tipo', () => {
 
     it('acepta la coma decimal y manda el numero', async () => {
       await abrirLaPlantilla(fixture, http);
-      await escribir(campo('Valor nominal del punto 1', parametro(0)), '-0,5');
+      await escribir(campo('Valor nominal del punto X1', parametro(0)), '-0,5');
       await pulsar(guardar());
 
       const peticion = http.expectOne({ method: 'PATCH', url: URL_PLANTILLA });
@@ -346,8 +358,8 @@ describe('Plantilla de calibracion de un tipo', () => {
       expect(problemas()).toContain('«Masa»');
 
       await escribir(raiz().querySelector<HTMLInputElement>('#nombre-2')!, 'Masa 2');
-      await escribir(campo('Valor nominal del punto 1', parametro(2)), '5');
-      await escribir(campo('EMP del punto 1', parametro(2)), '0,1');
+      await escribir(campo('Valor nominal del punto X1', parametro(2)), '5');
+      await escribir(campo('EMP del punto X1', parametro(2)), '0,1');
       await pulsar(guardar());
 
       const peticion = http.expectOne({ method: 'PATCH', url: URL_PLANTILLA });
@@ -393,7 +405,7 @@ describe('Plantilla de calibracion de un tipo', () => {
 
     it('un error del servidor se dice, con su causa, y el formulario conserva lo escrito', async () => {
       await abrirLaPlantilla(fixture, http);
-      await escribir(campo('EMP del punto 1', parametro(0)), '0,9');
+      await escribir(campo('EMP del punto X1', parametro(0)), '0,9');
       await pulsar(guardar());
 
       http.expectOne({ method: 'PATCH', url: URL_PLANTILLA }).flush(
@@ -411,7 +423,7 @@ describe('Plantilla de calibracion de un tipo', () => {
       expect(fallo.getAttribute('role')).toBe('alert');
       expect(fallo.textContent).toContain('Revise los datos del equipo.');
       expect(fallo.textContent).toContain('lee entre 2 y 30 veces por punto');
-      expect(campo('EMP del punto 1', parametro(0)).value).toBe('0,9');
+      expect(campo('EMP del punto X1', parametro(0)).value).toBe('0,9');
       expect(guardar().disabled).toBe(false);
     });
 

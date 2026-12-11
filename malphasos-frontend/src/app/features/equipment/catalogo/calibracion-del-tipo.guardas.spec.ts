@@ -6,7 +6,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { asentar, responderA } from '../../../../testing/pantalla';
-import { ID_CELSIUS, ID_TIPO, TIPOS, URL_MAGNITUDES, URL_TIPOS } from '../../../../testing/catalogo';
+import {
+  ID_CELSIUS,
+  ID_TIPO,
+  TIPOS,
+  URL_MAGNITUDES,
+  URL_TIPOS,
+} from '../../../../testing/catalogo';
 import {
   abrirLaPlantilla,
   ID_KG,
@@ -323,8 +329,8 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
       await asentar(fixture);
       await pulsar(boton('Añadir'));
       await escribir(raiz().querySelector<HTMLInputElement>('#nombre-2')!, 'Masa 2');
-      await escribir(campo('Valor nominal del punto 1', parametro(2)), '5');
-      await escribir(campo('EMP del punto 1', parametro(2)), '0,1');
+      await escribir(campo('Valor nominal del punto X1', parametro(2)), '5');
+      await escribir(campo('EMP del punto X1', parametro(2)), '0,1');
       expect(parametro(2).querySelector('[data-cambiar-patrones]')).toBeNull();
       await pulsar(guardar());
 
@@ -348,7 +354,7 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
 
     it('guardar no rehace el formulario: los campos, los paneles abiertos y lo plegado siguen donde estaban', async () => {
       await abrirLaPlantilla(fixture, http);
-      const emp = campo('EMP del punto 1', parametro(0));
+      const emp = campo('EMP del punto X1', parametro(0));
 
       await escribir(emp, '0,6');
       await pulsar(guardar());
@@ -356,7 +362,7 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
       await recargas({ [URL_PLANTILLA]: PLANTILLA, [URL_PATRONES_DE_PARAMETROS]: [] });
 
       // El mismo nodo, no uno nuevo con el mismo valor: el foco y la seleccion no se pierden.
-      expect(campo('EMP del punto 1', parametro(0))).toBe(emp);
+      expect(campo('EMP del punto X1', parametro(0))).toBe(emp);
       expect(emp.value).toBe('0,6');
       expect(parametro(0).querySelector('[data-resumen]')).toBeNull();
       expect(parametro(1).querySelector('[data-resumen]')).not.toBeNull();
@@ -388,7 +394,7 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
 
     it('un 409 con detalles se dice con el mensaje de respaldo y deja guardar de nuevo', async () => {
       await abrirLaPlantilla(fixture, http);
-      await escribir(campo('EMP del punto 1', parametro(0)), '0,9');
+      await escribir(campo('EMP del punto X1', parametro(0)), '0,9');
       await pulsar(guardar());
 
       http.expectOne({ method: 'PATCH', url: URL_PLANTILLA }).flush(
@@ -404,7 +410,7 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
       const fallo = raiz().querySelector('[data-fallo]')!;
 
       expect(fallo.textContent).toContain('El tipo cambió mientras editaba');
-      expect(campo('EMP del punto 1', parametro(0)).value).toBe('0,9');
+      expect(campo('EMP del punto X1', parametro(0)).value).toBe('0,9');
       expect(guardar().disabled).toBe(false);
 
       // Y el segundo intento sale, y al funcionar borra el aviso.
@@ -426,9 +432,9 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
 
     it('un EMP con punto decimal tambien se manda como numero, y uno con dos separadores no se acepta', async () => {
       await abrirLaPlantilla(fixture, http);
-      await escribir(campo('EMP del punto 1', parametro(0)), '1.234,5');
+      await escribir(campo('EMP del punto X1', parametro(0)), '1.234,5');
       expect(guardar().disabled).toBe(true);
-      await escribir(campo('EMP del punto 1', parametro(0)), '0.25');
+      await escribir(campo('EMP del punto X1', parametro(0)), '0.25');
       await pulsar(guardar());
 
       const peticion = http.expectOne({ method: 'PATCH', url: URL_PLANTILLA });

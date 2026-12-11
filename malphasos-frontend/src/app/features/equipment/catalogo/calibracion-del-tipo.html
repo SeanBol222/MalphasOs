@@ -327,10 +327,9 @@
                             track punto;
                             let k = $index
                           ) {
+                            @let nombre = nombreDelPunto(prueba.controls.forma.value, k);
                             <tr class="border-b border-neutral-300" [formGroupName]="k">
-                              <td class="py-0.5 pr-1">
-                                {{ nombreDelPunto(prueba.controls.forma.value, k) }}
-                              </td>
+                              <td class="py-0.5 pr-1">{{ nombre }}</td>
                               <td class="py-0.5 pr-1 text-right">
                                 <input
                                   class="campo min-h-tactil w-[88px] text-right tabular-nums"
@@ -340,7 +339,7 @@
                                   [attr.aria-required]="NOMINAL_OBLIGATORIO"
                                   [attr.aria-label]="
                                     'Valor nominal del punto ' +
-                                    (k + 1) +
+                                    nombre +
                                     (NOMINAL_OBLIGATORIO ? '' : ' (opcional)')
                                   "
                                   [attr.aria-invalid]="marcado(punto.controls.valor.value, true)"
@@ -352,7 +351,7 @@
                                   formControlName="emp"
                                   inputmode="decimal"
                                   aria-required="true"
-                                  [attr.aria-label]="'EMP del punto ' + (k + 1)"
+                                  [attr.aria-label]="'EMP del punto ' + nombre"
                                   [attr.aria-invalid]="marcado(punto.controls.emp.value)"
                                 />
                               </td>
@@ -360,7 +359,7 @@
                                 <button
                                   type="button"
                                   class="min-h-tactil min-w-tactil font-semibold text-neutral-700 underline"
-                                  [attr.aria-label]="'Quitar el punto ' + (k + 1)"
+                                  [attr.aria-label]="'Quitar el punto ' + nombre"
                                   (click)="quitarPunto(prueba, k)"
                                 >
                                   Quitar
