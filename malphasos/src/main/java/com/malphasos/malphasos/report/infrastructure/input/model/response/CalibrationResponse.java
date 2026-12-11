@@ -153,8 +153,8 @@ public record CalibrationResponse(
             @Schema(description = "U = 2·u_c, sin redondear") BigDecimal uExpandida,
             @Schema(description = "|E| ≤ EMP, decidido con lo sin redondear") boolean conforme,
             @Schema(description = "|E| + U > EMP: el punto que se imprime con *") boolean marcado,
-            @Schema(description = "Lo que se imprime: U a dos cifras significativas hacia arriba, x̄ y E al ultimo"
-                    + " decimal de U, y s a dos cifras; cada uno como el texto exacto del informe")
+            @Schema(description = "Lo que se imprime: U a dos cifras significativas hacia arriba, x̄ y E a la posicion"
+                    + " de la ultima cifra de U, y s a dos cifras; cada uno como el texto exacto del informe")
             Printed impreso) {
     }
 
@@ -162,23 +162,33 @@ public record CalibrationResponse(
      * Lo que el informe imprime de un punto, <b>como texto</b> (decidido por el usuario el 2026-12-11): un número JSON
      * pierde los ceros de la derecha —0,10 llega como 0.1—, y la pantalla enseñaría otra cifra que la que se firma.
      * Cada campo es el {@code toPlainString()} del valor impreso: con punto decimal, sin exponente y con sus ceros.
+     *
+     * <p><b>El signo</b> (2026-12-11): el texto lleva un «-» ASCII en los negativos y nada en los positivos, y es
+     * quien lo pinta —la pantalla y el informe en PDF, los dos igual— el que compone «+», «−» (U+2212) y «±». El
+     * contrato lo dice en cada campo para que el informe siga la misma convención que la pantalla.
      */
     @Schema(name = "CalibrationPrinted")
     public record Printed(
-            @Schema(description = "x̄ como lo imprime el informe, al ultimo decimal de U. Texto exacto con punto"
-                    + " decimal y sin exponente: la pantalla solo cambia el punto por una coma", example = "20.48")
+            @Schema(description = "x̄ como la imprime el informe: a la posicion de la ultima cifra de U, tambien decenas"
+                    + " o centenas si U no tiene decimales (GUM 7.2.6), con la mitad alejandose del cero." + FORMA,
+                    example = "20.48")
             String media,
-            @Schema(description = "E como lo imprime el informe, al ultimo decimal de U. Texto exacto con punto"
-                    + " decimal y sin exponente: la pantalla solo cambia el punto por una coma", example = "-0.02")
+            @Schema(description = "E como lo imprime el informe: a la posicion de la ultima cifra de U, tambien"
+                    + " decenas o centenas si U no tiene decimales (GUM 7.2.6), con la mitad alejandose del cero; si"
+                    + " redondea a cero, sin signo." + FORMA, example = "-0.02")
             String error,
             @Schema(description = "s como la imprime el informe: dos cifras significativas con sus ceros (0.10,"
-                    + " 0.020), y si es cero, con los decimales de U (0.00). Nula con una sola lectura. Texto exacto con"
-                    + " punto decimal y sin exponente: la pantalla solo cambia el punto por una coma", example = "0.042")
+                    + " 0.020), y si es cero, con los decimales de U (0.00; 0 si U no tiene decimales). Nula con una"
+                    + " sola lectura." + FORMA, example = "0.042")
             String desviacion,
-            @Schema(description = "U como la imprime el informe: dos cifras significativas hacia arriba, con sus ceros."
-                    + " Texto exacto con punto decimal y sin exponente: la pantalla solo cambia el punto por una coma",
-                    example = "0.31")
+            @Schema(description = "U como la imprime el informe: dos cifras significativas hacia arriba, con sus"
+                    + " ceros." + FORMA, example = "0.31")
             String uExpandida) {
+
+        /** Cómo se escribe cada campo y qué hace con él quien lo pinta: lo mismo en los cuatro. */
+        private static final String FORMA = " Texto exacto con punto decimal y sin exponente, con un - ASCII si es"
+                + " negativo y nada si es positivo; la pantalla y el informe cambian el punto por coma y componen el"
+                + " signo: + en positivos, − tipográfico en negativos, ± antes de U";
     }
 
     public static CalibrationResponse from(CalibrationView vista) {

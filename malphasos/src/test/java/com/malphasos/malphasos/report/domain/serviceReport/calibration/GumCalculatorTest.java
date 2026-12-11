@@ -390,15 +390,62 @@ class GumCalculatorTest {
         }
 
         @Test
-        @DisplayName("una U de 123,4 se imprime 130, y la media, el error y la s se imprimen en unidades")
+        @DisplayName("una U de 123,4 se imprime 130, y la media y el error van a decenas, la posicion de su ultima"
+                + " cifra (GUM 7.2.6); la s guarda sus dos cifras (2026-12-11)")
         void uMayorQueCien() {
             PrintedPoint impreso = GumCalculator.printed(resultado("1234.4", "34.6", "12.34", "123.4"));
 
             assertThat(impreso.uExpandida().toPlainString()).isEqualTo("130");
-            // «Al ultimo decimal de la U»: una U sin decimales deja la media y el error en unidades, no en decenas.
-            assertThat(impreso.media().toPlainString()).isEqualTo("1234");
-            assertThat(impreso.error().toPlainString()).isEqualTo("35");
+            // Decia 1234 y 35, «al ultimo decimal de la U»: el usuario decidio el 2026-12-11 la posicion de la ultima
+            // cifra, tambien a la izquierda de la coma.
+            assertThat(impreso.media().toPlainString()).isEqualTo("1230");
+            assertThat(impreso.error().toPlainString()).isEqualTo("30");
             assertThat(impreso.desviacion().toPlainString()).isEqualTo("12");
+            assertThat(impreso.media().scale()).isZero();
+            assertThat(impreso.error().scale()).isZero();
+        }
+
+        @Test
+        @DisplayName("con U = 130, una media de 1234,5 se imprime 1230 y un error de 35,2, 40 (2026-12-11)")
+        void mediaYErrorADecenas() {
+            PrintedPoint impreso = GumCalculator.printed(resultado("1234.5", "35.2", null, "130"));
+
+            assertThat(impreso.uExpandida().toPlainString()).isEqualTo("130");
+            assertThat(impreso.media().toPlainString()).isEqualTo("1230");
+            assertThat(impreso.error().toPlainString()).isEqualTo("40");
+            // La mitad se aleja del cero tambien en las decenas: 1235 sube a 1240 y −25 baja a −30.
+            assertThat(GumCalculator.printed(resultado("1235", "-25", null, "130")).media().toPlainString())
+                    .isEqualTo("1240");
+            assertThat(GumCalculator.printed(resultado("1235", "-25", null, "130")).error().toPlainString())
+                    .isEqualTo("-30");
+            // Un error que a decenas es cero sale sin signo.
+            assertThat(GumCalculator.printed(resultado("1230", "-4.9", null, "130")).error().toPlainString())
+                    .isEqualTo("0");
+        }
+
+        @Test
+        @DisplayName("una U de 99,6 se imprime 100, con su ultima cifra en las decenas, y la media va a decenas: 1234,5"
+                + " se imprime 1230 (2026-12-11)")
+        void uQueSubeACienLlevaLaMediaADecenas() {
+            PrintedPoint impreso = GumCalculator.printed(resultado("1234.5", "35.2", "0", "99.6"));
+
+            assertThat(impreso.uExpandida().toPlainString()).isEqualTo("100");
+            assertThat(impreso.media().toPlainString()).isEqualTo("1230");
+            assertThat(impreso.error().toPlainString()).isEqualTo("40");
+            // Una s de cero con una U sin decimales se imprime 0, sin decimales ni exponente.
+            assertThat(impreso.desviacion().toPlainString()).isEqualTo("0");
+            assertThat(impreso.desviacion().toString()).isEqualTo("0");
+        }
+
+        @Test
+        @DisplayName("una U de 9,96 se imprime 10, con su ultima cifra en las unidades: la media va a unidades")
+        void uQueSubeADiez() {
+            PrintedPoint impreso = GumCalculator.printed(resultado("1234.5", "35.5", "0", "9.96"));
+
+            assertThat(impreso.uExpandida().toPlainString()).isEqualTo("10");
+            assertThat(impreso.media().toPlainString()).isEqualTo("1235");
+            assertThat(impreso.error().toPlainString()).isEqualTo("36");
+            assertThat(impreso.desviacion().toPlainString()).isEqualTo("0");
         }
 
         @Test
@@ -440,20 +487,35 @@ class GumCalculatorTest {
         }
 
         @Test
-        @DisplayName("un error de exactamente -0,005 con U = 0,31 se imprime 0.00, sin signo: la media y el error se"
-                + " redondean al par (HALF_EVEN)")
+        @DisplayName("un error de exactamente -0,005 con U = 0,31 se imprime -0.01: la media y el error redondean la"
+                + " mitad alejandose del cero, como Excel (2026-12-11)")
         void errorEnElBordeDelMedioCentesimo() {
-            // HALF_UP imprimiria -0.01 en el primero y -0.03 en el cuarto: el modo es el que el wiki declara.
+            // Decia 0.00, -0.02 y 0.00 en el primero, el cuarto y el ultimo: redondeaban al par (HALF_EVEN) hasta que el
+            // usuario decidio el 2026-12-11 redondear como Excel.
             assertThat(GumCalculator.printed(resultado("20.495", "-0.005", null, "0.31")).error().toPlainString())
-                    .isEqualTo("0.00");
+                    .isEqualTo("-0.01");
             assertThat(GumCalculator.printed(resultado("20.495", "-0.0050001", null, "0.31")).error().toPlainString())
                     .isEqualTo("-0.01");
+            assertThat(GumCalculator.printed(resultado("20.495", "-0.0049999", null, "0.31")).error().toPlainString())
+                    .isEqualTo("0.00");
             assertThat(GumCalculator.printed(resultado("20.495", "-0.015", null, "0.31")).error().toPlainString())
                     .isEqualTo("-0.02");
             assertThat(GumCalculator.printed(resultado("20.495", "-0.025", null, "0.31")).error().toPlainString())
-                    .isEqualTo("-0.02");
+                    .isEqualTo("-0.03");
             assertThat(GumCalculator.printed(resultado("20.505", "0.005", null, "0.31")).error().toPlainString())
-                    .isEqualTo("0.00");
+                    .isEqualTo("0.01");
+        }
+
+        @Test
+        @DisplayName("una media de 20,485 con U = 0,31 se imprime 20.49, y 20,475, 20.48: la mitad sube, no va al par"
+                + " (2026-12-11)")
+        void mediaEnElBordeDelMedioCentesimo() {
+            assertThat(GumCalculator.printed(resultado("20.485", "-0.015", null, "0.31")).media().toPlainString())
+                    .isEqualTo("20.49");
+            assertThat(GumCalculator.printed(resultado("20.475", "-0.025", null, "0.31")).media().toPlainString())
+                    .isEqualTo("20.48");
+            assertThat(GumCalculator.printed(resultado("-20.485", "0", null, "0.31")).media().toPlainString())
+                    .isEqualTo("-20.49");
         }
 
         @Test
