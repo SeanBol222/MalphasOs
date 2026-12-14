@@ -464,4 +464,23 @@ class VerificationPointsInOrderMigrationTest {
 
         assertThat(lecturas(borrador, 0)).containsExactly(primero98 + ":1:98", segundo98 + ":1:97");
     }
+
+    @Test
+    @DisplayName("una toma con una secuencia de texto no deja entera su verificacion: las lecturas en un punto se"
+            + " recortan igual")
+    void tomaRaraJuntoAPuntos() {
+        // QA, 2026-12-14. Lo que deja entera una verificación es una lectura en un punto con una secuencia que
+        // no es un número; una toma así no, porque nunca se compara con otra: la igualdad de puntos la descarta antes.
+        UUID p98 = UUID.randomUUID();
+        UUID borrador = unReporte("BORRADOR", contenidoCon("""
+                [{"id": "%s", "patrones": [], "lecturas": [
+                   {"punto": "%s", "secuencia": 1, "patron": 98, "equipo": 99},
+                   {"punto": null, "secuencia": "x", "patron": 70, "equipo": 71},
+                   {"punto": "%s", "secuencia": 2, "patron": 98, "equipo": 97}]}]
+                """.formatted(UUID.randomUUID(), p98, p98)));
+
+        migrarHasta("74");
+
+        assertThat(lecturas(borrador, 0)).containsExactly(p98 + ":1:99", "-:x:71");
+    }
 }
