@@ -3,7 +3,7 @@ name: dominio-equipo-mantenimiento
 description: equipment_hexagon — Equipment, EquipmentType, Brand, Manufacturer, Model, TechnicalVerification, MetrologicalData. El corazón del negocio de mantenimiento preventivo y la referencia arquitectónica principal
 tags: [dominio, backend, mantenimiento-preventivo, nucleo-malphasos, "reusable:alta", "describe:ambos"]
 source: Backend/sigma-bb/src/main/java/.../equipment_hexagon/
-updated: 2026-12-11
+updated: 2026-12-14
 ---
 
 # Dominio Equipo y Mantenimiento Preventivo (`equipment_hexagon`)
@@ -125,10 +125,10 @@ El javadoc de `EquipmentType` lo tenía anunciado desde el 2026-09-02 —«los d
 
 | Dato | Dónde (hasta `V10`) | Regla |
 |---|---|---|
-| **Cuántas lecturas** | `tipo_equipo.i_cantidad_datos` | 1 a 100, y **solo** con modalidad constante |
+| **Cuántas lecturas** | `tipo_equipo.i_cantidad_datos` | 1 a 100, y **solo** con modalidad constante. **Salió del todo con `V74` (2026-12-14)**: en cada punto se toma una lectura; ver «Una lectura por punto», más abajo |
 | **En qué valores** | tabla `punto_verificacion`, colgando del tipo | al menos uno con modalidad constante; ninguno sin ella |
 
-**Las lecturas son por punto, no en total.** Se verifica a 50, a 100 y a 150 mmHg, y en cada valor se toman las lecturas declaradas: con 3 lecturas y 2 puntos, el reporte lleva **6** datos. Confundirlo daría un reporte con un tercio de lo que hacía falta, y por eso lo dice la pantalla y lo dice la columna. **Esto sigue valiendo igual**; lo único que cambió es de quién es la cifra.
+**Las lecturas son por punto, no en total.** Se verifica a 50, a 100 y a 150 mmHg, y en cada valor se toman las lecturas declaradas: con 3 lecturas y 2 puntos, el reporte lleva **6** datos. Confundirlo daría un reporte con un tercio de lo que hacía falta, y por eso lo dice la pantalla y lo dice la columna. **Esto sigue valiendo igual**; lo único que cambió es de quién es la cifra. (**Falso desde el 2026-12-14, `V74`**: ya no hay «lecturas declaradas» ni cuenta de «3 × 2 = 6 datos»; en cada punto se toma **una** lectura, y un valor que se mide dos veces es **dos puntos**. Se deja el párrafo porque explica de dónde venía la cifra.)
 
 **Viven en el tipo y no en cada equipo**, por decisión del usuario: todos los tensiómetros de un tipo se verifican igual, y configurarlo una vez sirve para mil equipos. **Eso también sigue valiendo.**
 
@@ -168,7 +168,7 @@ unidad. Al punto le queda lo único que es suyo, el valor. El diagrama completo,
 | Dato | Antes | Ahora |
 |---|---|---|
 | Modalidad | `tipo_equipo.n_tipo_verificacion`, una por aparato | una **por verificación** |
-| Lecturas por punto | `tipo_equipo.i_cantidad_datos`, una por aparato | una **por verificación** |
+| Lecturas por punto | `tipo_equipo.i_cantidad_datos`, una por aparato | una **por verificación** hasta `V74`; **ninguna desde el 2026-12-14**: una lectura en cada punto |
 | Unidad | `punto_verificacion.n_unidad`, **repetida en cada punto** | una **por verificación**, y el punto la hereda |
 | «Se verifica» | `tipo_equipo.b_verificable` | **derivado**: tiene al menos una verificación activa |
 
@@ -240,9 +240,11 @@ Dos cosas de este módulo se ejercen desde fuera y conviene saberlo antes de toc
   —siguen apuntando a la fila retirada, que no se borra— pero **impide tomar lecturas nuevas en él**.
   Y retirar una verificación **arrastra sus puntos**: dejarlos activos los habría seguido ofreciendo
   desde algo que ya no se verifica.
-- **`i_cantidad_datos` es el tope por punto de su verificación**, y el servicio de reportes lo usa para
+- ~~**`i_cantidad_datos` es el tope por punto de su verificación**, y el servicio de reportes lo usa para
   dos cosas: rechazar la lectura número N+1 y **exigir las N al cerrar**. Bajarlo en un tipo con
-  reportes abiertos dejaría reportes que no se pueden cerrar sin volver a registrar su verificación.
+  reportes abiertos dejaría reportes que no se pueden cerrar sin volver a registrar su verificación.~~
+  **Cierto hasta el 2026-12-14**: con `V74` la columna no existe; el servicio rechaza la segunda lectura
+  de un punto y exige **una por punto vigente** al cerrar.
 
 ## Un modelo tiene nombre (2026-10-04)
 
@@ -445,6 +447,28 @@ punto se toma con la condición del momento contra la lectura del patrón, que s
 **Identidad al volver a declarar la plantilla**: valor, posición, EMP y marca de interpolado, también en un punto
 libre: dos libres con el mismo EMP son intercambiables y se distinguen en pantalla por su orden (X1, X2…).
 (Esta nota decía, por implicación, que cada punto necesitaba valor o posición: cierto hasta el 2026-12-11.)
+
+## Una lectura por punto, y los puntos en orden (2026-12-14, `V74`)
+
+**Pedido del usuario el 2026-12-14**: quitar «lecturas por punto». Una verificación **por puntos**
+(`PATRON_CONSTANTE`, `EQUIPO_CONSTANTE`) toma **una lectura en cada punto**, y sus puntos son una **lista ordenada
+que admite valores repetidos**; por tomas (`PATRON_EQUIPO_VARIABLE`) nada cambia. El caso que lo provocó es el
+oxímetro de pulso, cuyo simulador recorre 85, 95, 98 y 98 %SpO2 y 80, 40, 80 y 140 lpm: como un valor no podía
+repetirse, la carga metió el segundo 98 como «segunda lectura del punto 98».
+
+- **`TypeVerification` pierde `cantidadDatos`** (campo, constructores, `MAXIMO_DATOS` y su validación) y
+  **`VerificationPoint` gana `orden`** (≥ 1). `TypeVerification.of(...)` numera los puntos 1..n **en el orden recibido**;
+  `validar` ya no rechaza valores repetidos y topa en **100 puntos vigentes** (y el tipo en **20 verificaciones**);
+  `lecturasEsperadas()` es la cuenta de puntos vigentes; `declaraLoMismoQue` compara la secuencia de valores **en
+  orden**: los mismos valores en otro orden son una declaración nueva.
+- **En el API el orden es la posición en `puntos`**: la respuesta trae los vigentes en el orden declarado (antes, por
+  valor) con un `id` cada uno, de modo que 85, 95, 98, 98 son cuatro puntos distintos.
+- **Un reporte cerrado de antes no se reescribe.** Lo que lo hace posible es que `ReportDocument.Verificacion.cantidadDatos`
+  sobrevive como **campo heredado y anulable**: no nulo → se imprime como antes; nulo → filas en el orden de los puntos del
+  documento. Detalle y cifras en [[decisiones-tecnicas-malphasos]] y [[esquema-bd-malphasos]].
+- **Pantallas**: el catálogo pierde el control «Lecturas por punto» y su ayuda, los puntos se escriben en orden y pueden
+  repetirse, y el panel dice «Los puntos se recorren en este orden y en cada uno se toma una lectura». El alta y la edición del
+  tipo ya no ordenan los puntos por valor.
 
 ## Reutilizable en MalphasOS
 
