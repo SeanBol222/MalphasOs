@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   inject,
   input,
   linkedSignal,
@@ -93,20 +92,19 @@ export class PatronesDeUnTipoCalibrado {
   /** Lo último que el servidor dio por guardado: la entrada, o la respuesta del guardado. */
   private readonly base = linkedSignal(() => this.guardados());
 
-  /** Lo marcado en pantalla. Nulo hasta que llega lo guardado; se rehace al guardar. */
-  protected readonly elegidos = signal<readonly string[] | null>(null);
+  /**
+   * Lo marcado en pantalla. Sigue a lo guardado mientras no haya nada sin guardar: si otra pestaña u otra
+   * persona cambia la orden, o el servidor pone solo el único patrón válido, la casilla se marca sola y no
+   * queda un cambio que nadie hizo —guardarlo lo quitaría de la orden y de los reportes abiertos—. Lo
+   * marcado a mano y sin guardar no se pisa.
+   */
+  protected readonly elegidos = linkedSignal<readonly string[], readonly string[]>({
+    source: this.base,
+    computation: (base, previo) =>
+      previo && distintos(previo.source, previo.value) ? previo.value : [...base],
+  });
   protected readonly fallo = signal('');
   protected readonly guardadoAhora = signal(false);
-
-  constructor() {
-    effect(() => {
-      const guardados = this.guardados();
-
-      if (this.elegidos() === null) {
-        this.elegidos.set([...guardados]);
-      }
-    });
-  }
 
   /** «1D560D · Kern EOB 150K · Serie B-0042», o «3 equipos en la orden». */
   protected readonly cabecera = computed(() => {
@@ -133,14 +131,14 @@ export class PatronesDeUnTipoCalibrado {
 
   private readonly porId = computed(() => new Map(this.patrones().map((p) => [p.id!, p])));
 
-  protected readonly marcados = computed(() => new Set(this.elegidos() ?? []));
+  protected readonly marcados = computed(() => new Set(this.elegidos()));
 
   protected readonly candidatos = computed<readonly Candidato[]>(() => {
     const parametros = this.parametros();
     const ids = new Set([
       ...parametros.flatMap((p) => p.admitidos ?? []),
       ...this.guardados(),
-      ...(this.elegidos() ?? []),
+      ...this.elegidos(),
     ]);
 
     return [...ids]
@@ -237,19 +235,12 @@ export class PatronesDeUnTipoCalibrado {
     });
   });
 
-  protected readonly hayCambios = computed(() => {
-    const antes = new Set(this.base());
-    const ahora = this.elegidos() ?? [];
-
-    return antes.size !== ahora.length || ahora.some((id) => !antes.has(id));
-  });
+  protected readonly hayCambios = computed(() => distintos(this.base(), this.elegidos()));
 
   protected alternar(idPatron: string): void {
     this.guardadoAhora.set(false);
     this.elegidos.update((suyos) =>
-      (suyos ?? []).includes(idPatron)
-        ? (suyos ?? []).filter((id) => id !== idPatron)
-        : [...(suyos ?? []), idPatron],
+      suyos.includes(idPatron) ? suyos.filter((id) => id !== idPatron) : [...suyos, idPatron],
     );
   }
 
@@ -260,15 +251,23 @@ export class PatronesDeUnTipoCalibrado {
       const fijados = await this.asignacion.mutateAsync({
         id: this.idOrden(),
         idTipoEquipo: this.idTipo(),
-        asignacion: { patrones: [...(this.elegidos() ?? [])] },
+        asignacion: { patrones: [...this.elegidos()] },
       });
-      this.elegidos.set([...(fijados.patrones ?? [])]);
+      // Primero lo guardado y después lo marcado: lo marcado ya no difiere de su base y vuelve a seguirla.
       this.base.set([...(fijados.patrones ?? [])]);
+      this.elegidos.set([...(fijados.patrones ?? [])]);
       this.guardadoAhora.set(true);
     } catch (error) {
       this.fallo.set(traducirError(error));
     }
   }
+}
+
+/** Si dos listas de identificadores no tienen los mismos, sin mirar el orden. */
+function distintos(antes: readonly string[], ahora: readonly string[]): boolean {
+  const conjunto = new Set(antes);
+
+  return conjunto.size !== ahora.length || ahora.some((id) => !conjunto.has(id));
 }
 
 /** «°C», «°C y %HR», «°C, %HR y hPa». */

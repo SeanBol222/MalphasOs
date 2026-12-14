@@ -258,6 +258,28 @@ describe('Patrones de un tipo que se calibra en la orden', () => {
     expect(estado()).toBe('');
   });
 
+  it('si el servidor cambia lo guardado y no hay nada sin guardar, lo marcado lo sigue', async () => {
+    await abrir({ guardados: [] });
+
+    fixture.componentRef.setInput('guardados', ['pat-sdl200']);
+    await asentar(fixture);
+
+    expect(casilla('pat-sdl200').checked).toBe(true);
+    expect(guardar()!.disabled).toBe(true);
+  });
+
+  it('si el servidor cambia lo guardado, no pisa lo marcado sin guardar', async () => {
+    await abrir({ guardados: [] });
+    await alternar('pat-ta218b');
+
+    fixture.componentRef.setInput('guardados', ['pat-sdl200']);
+    await asentar(fixture);
+
+    expect(casilla('pat-ta218b').checked).toBe(true);
+    expect(casilla('pat-sdl200').checked).toBe(false);
+    expect(guardar()!.disabled).toBe(false);
+  });
+
   it('si el servidor rechaza la lista, lo dice y conserva lo marcado', async () => {
     await abrir();
 
