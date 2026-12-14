@@ -168,7 +168,7 @@ export class DetalleOrden {
 
   protected cerrarAgregarEquipos(): void {
     this.agregandoEquipos.set(false);
-    this.devolverFocoA?.focus();
+    this.devolverFoco();
   }
 
   /**
@@ -184,13 +184,30 @@ export class DetalleOrden {
 
   protected cerrarPatrones(): void {
     this.eligiendoPatrones.set(false);
-    this.devolverFocoA?.focus();
+    this.devolverFoco();
   }
 
   /** Lo que tiene el foco al abrir una ventana, para devolvérselo al cerrarla. */
   private recordarFoco(): void {
     const activo = document.activeElement;
     this.devolverFocoA = activo instanceof HTMLElement && activo !== document.body ? activo : null;
+  }
+
+  /** El título de la ficha: adonde vuelve el foco si quien abrió la ventana ya no está. */
+  private readonly titulo = viewChild<ElementRef<HTMLHeadingElement>>('titulo');
+
+  /**
+   * Devuelve el foco a quien abrió la ventana, si sigue en la página; si no, al título de la ficha
+   * (2026-12-14). El botón desaparece si la orden se ejecuta o se anula con la ventana abierta, y hay
+   * navegadores —Safari y Firefox en macOS— que no enfocan un botón al pulsarlo, de modo que no queda nadie
+   * guardado: en los dos casos el foco caería en el cuerpo de la página.
+   */
+  private devolverFoco(): void {
+    const destino = this.devolverFocoA?.isConnected
+      ? this.devolverFocoA
+      : this.titulo()?.nativeElement;
+    this.devolverFocoA = null;
+    destino?.focus();
   }
 
   /** Una orden de calibración: sus bloques de patrones piden la ventana más ancha. */

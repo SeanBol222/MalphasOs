@@ -1445,6 +1445,42 @@ describe('Ficha de una orden de trabajo', () => {
       expect(document.activeElement).toBe(boton);
     });
 
+    it('si la orden se ejecuta con la ventana abierta y el botón desaparece, el foco va al título de la ficha', async () => {
+      await abrirConPatrones();
+      const boton = await abrirLaVentana(orden({ estadoEjecucion: 'EJECUTADA' }));
+      http
+        .match(`${URL}/approval`)
+        .forEach((p) => p.flush(null, { status: 204, statusText: 'No Content' }));
+      await asentar(fixture);
+
+      expect(boton.isConnected).toBe(false);
+      expect(botonElegir()).toBeNull();
+
+      ventana()!.querySelector<HTMLButtonElement>('[data-cerrar]')!.click();
+      fixture.detectChanges();
+
+      const titulo = raiz().querySelector('h1')!;
+      expect(ventana()).toBeNull();
+      expect(titulo.getAttribute('tabindex')).toBe('-1');
+      expect(document.activeElement).toBe(titulo);
+      expect(document.activeElement).not.toBe(document.body);
+    });
+
+    it('si al abrirla nadie tenía el foco, al cerrarla va al título de la ficha', async () => {
+      await abrirConPatrones();
+      (document.activeElement as HTMLElement | null)?.blur();
+      // Sin enfocarlo antes: Safari y Firefox en macOS no enfocan un botón al pulsarlo.
+      botonElegir()!.click();
+      fixture.detectChanges();
+      await responderALaVentana();
+
+      ventana()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(raiz().querySelector('h1'));
+    });
+
     it('es más ancha en una orden de calibración, por sus bloques', async () => {
       await abrirConPatrones();
       await abrirLaVentana();
