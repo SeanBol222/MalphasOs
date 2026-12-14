@@ -71,6 +71,56 @@ class JsonSchemaLoadFormatAdapterTest {
     }
 
     @Test
+    @DisplayName("cantidadDatos ya no es del formato: un archivo que lo trae no pasa (V74)")
+    void sinCantidadDatos() {
+        String catalogo = EjemplosDeCarga.texto(EjemplosDeCarga.CATALOGO)
+                .replaceFirst("\"tolerancia\": 3,", "\"cantidadDatos\": 1, \"tolerancia\": 3,");
+        assertThat(catalogo).describedAs("El ejemplo tiene que traer esa tolerancia").contains("cantidadDatos");
+
+        FormatCheck revision = adaptador.check(EjemplosDeCarga.archivo("catalogo.json", catalogo));
+
+        assertThat(revision.documento()).isNull();
+        assertThat(revision.errores()).isNotEmpty()
+                .allSatisfy(e -> assertThat(e.ruta()).startsWith("/catalogo/tiposEquipo/0/verificaciones/0"))
+                .anySatisfy(e -> assertThat(e.mensaje()).contains("cantidadDatos"));
+    }
+
+    @Test
+    @DisplayName("un valor repetido en puntos cumple el esquema: el orden cuenta y un punto puede repetirse (V74)")
+    void puntosRepetidos() {
+        String catalogo = EjemplosDeCarga.texto(EjemplosDeCarga.CATALOGO)
+                .replaceFirst("\"puntos\": \\[\\s*50,", "\"puntos\": [50, 50, 50,");
+        assertThat(catalogo).describedAs("El ejemplo tiene que traer esos puntos").contains("[50, 50, 50,");
+
+        FormatCheck revision = adaptador.check(EjemplosDeCarga.archivo("catalogo.json", catalogo));
+
+        assertThat(revision.errores()).isEmpty();
+        assertThat(revision.documento().catalogo().tiposEquipo().getFirst().verificaciones().getFirst().puntos())
+                .usingElementComparator(java.math.BigDecimal::compareTo)
+                .startsWith(new java.math.BigDecimal("50"), new java.math.BigDecimal("50"), new java.math.BigDecimal("50"),
+                        new java.math.BigDecimal("100"));
+    }
+
+    @Test
+    @DisplayName("101 puntos no pasan, y 198 puntos anteriores si: los retirados no tienen tope (2026-12-14)")
+    void topeDePuntos() {
+        String texto = EjemplosDeCarga.texto(EjemplosDeCarga.CATALOGO);
+        String cientoUno = texto.replaceFirst("\"puntos\": \\[\\s*50,", "\"puntos\": [" + "50, ".repeat(101));
+        assertThat(cientoUno).describedAs("El ejemplo tiene que traer esos puntos").contains("50, ".repeat(101));
+
+        FormatCheck demasiados = adaptador.check(EjemplosDeCarga.archivo("catalogo.json", cientoUno));
+
+        assertThat(demasiados.documento()).isNull();
+        assertThat(demasiados.errores()).extracting(DataLoadProblem::ruta)
+                .containsExactly("/catalogo/tiposEquipo/0/verificaciones/0/puntos");
+
+        String anteriores = texto.replaceFirst("\"puntosAnteriores\": \\[", "\"puntosAnteriores\": [" + "300, ".repeat(198));
+        assertThat(anteriores).describedAs("El ejemplo tiene que traer puntos anteriores").contains("300, ".repeat(198));
+
+        assertThat(adaptador.check(EjemplosDeCarga.archivo("catalogo.json", anteriores)).errores()).isEmpty();
+    }
+
+    @Test
     @DisplayName("una fecha imposible no pasa: los formatos son reglas, no anotaciones")
     void unaFechaImposible() {
         String historial = EjemplosDeCarga.texto(EjemplosDeCarga.HISTORIAL).replaceFirst("\"fecha\": \"[0-9-]+\"", "\"fecha\": \"2025-02-30\"");

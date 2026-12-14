@@ -97,9 +97,9 @@ class ReportDocumentComposerTest {
     private static EquipmentType tipo() {
         Magnitude masa = new Magnitude(UUID.randomUUID(), "masa", "Masa", true);
         MeasurementUnit kg = new MeasurementUnit(UUID.randomUUID(), masa.id(), "kg", "kilogramo", true);
-        VerificationPoint punto = new VerificationPoint(UUID.randomUUID(), new BigDecimal("10.5"), true);
+        VerificationPoint punto = new VerificationPoint(UUID.randomUUID(), 1, new BigDecimal("10.5"), true);
         TypeVerification verificacion = TypeVerification.of(
-                masa, kg, VerificationMode.PATRON_CONSTANTE, 3, List.of(punto));
+                masa, kg, VerificationMode.PATRON_CONSTANTE, List.of(punto));
 
         return EquipmentType.rehydrate(UUID.randomUUID(), "Báscula", null, null, null, null, null,
                 List.of(verificacion), true);
@@ -157,8 +157,10 @@ class ReportDocumentComposerTest {
                 // El rango del modelo (V67), desde la version 4: lo imprime el informe de calibracion.
                 new BigDecimal("0.5"), 60, "0 a 200 kg"));
         TypeVerification declarada = tipo.getVerificaciones().getFirst();
+        // Sin cantidadDatos desde V74: lo traen solo los documentos congelados antes, y la hoja los distingue
+        // por eso.
         assertThat(documento.verificaciones()).containsExactly(new ReportDocument.Verificacion(
-                declarada.id(), "Masa", "kg", 3, declarada.tolerancia(),
+                declarada.id(), "Masa", "kg", null, declarada.tolerancia(),
                 List.of(new ReportDocument.Punto(declarada.puntos().getFirst().id(), new BigDecimal("10.5")))));
         // La aclaración del informe de calibración (V73) va en todo documento, también en este, que no calibra: el
         // documento copia la empresa entera, y es la plantilla de cada informe la que elige qué imprime.
@@ -172,6 +174,32 @@ class ReportDocumentComposerTest {
         // Sin firma guardada, la línea del profesional se firma a mano.
         assertThat(documento.huellaFirmaIngeniero()).isNull();
         assertThat(compuesto.firmaIngeniero()).isNull();
+    }
+
+    @Test
+    @DisplayName("congela los puntos en su orden, con los repetidos, y los retirados detras (V74)")
+    void puntosEnSuOrden() {
+        when(workOrderServicePort.findById(ORDEN, ReadScope.unrestricted())).thenReturn(orden(null, null));
+        when(serviceCompanyServicePort.find()).thenReturn(Optional.empty());
+        Magnitude pulso = new Magnitude(UUID.randomUUID(), "frecuencia_cardiaca", "Pulso", true);
+        MeasurementUnit lpm = new MeasurementUnit(UUID.randomUUID(), pulso.id(), "lpm", "latido por minuto", true);
+        // Como vuelven de la base: en cualquier orden, con un anterior retirado (los de la carga, V74).
+        VerificationPoint ochenta = VerificationPoint.rehydrate(UUID.randomUUID(), 1, new BigDecimal("80"), true);
+        VerificationPoint cuarenta = VerificationPoint.rehydrate(UUID.randomUUID(), 2, new BigDecimal("40"), true);
+        VerificationPoint otroOchenta = VerificationPoint.rehydrate(UUID.randomUUID(), 3, new BigDecimal("80"), true);
+        VerificationPoint cientoCuarenta = VerificationPoint.rehydrate(UUID.randomUUID(), 4, new BigDecimal("140"), true);
+        VerificationPoint anterior = VerificationPoint.rehydrate(UUID.randomUUID(), 5, new BigDecimal("60"), false);
+        TypeVerification verificacion = TypeVerification.rehydrate(UUID.randomUUID(), pulso, lpm,
+                VerificationMode.PATRON_CONSTANTE, List.of(anterior, cientoCuarenta, otroOchenta, ochenta, cuarenta),
+                true);
+        EquipmentType tipo = EquipmentType.rehydrate(UUID.randomUUID(), "Oxímetro", null, null, null, null, null,
+                List.of(verificacion), true);
+
+        ReportDocument.Verificacion congelada = composer.compose(reporte, tipo).documento().verificaciones().getFirst();
+
+        assertThat(congelada.cantidadDatos()).isNull();
+        assertThat(congelada.puntos().stream().map(ReportDocument.Punto::id)).containsExactly(
+                ochenta.id(), cuarenta.id(), otroOchenta.id(), cientoCuarenta.id(), anterior.id());
     }
 
     @Test

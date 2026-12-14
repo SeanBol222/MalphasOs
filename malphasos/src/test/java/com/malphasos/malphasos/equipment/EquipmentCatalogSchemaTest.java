@@ -92,37 +92,47 @@ class EquipmentCatalogSchemaTest {
                 UUID.class, codigoMagnitud, simbolo);
     }
 
-    private UUID insertVerification(
-            UUID tipo, String codigoMagnitud, String simbolo, String modalidad, Integer cantidad) {
-
+    /** Una verificación. Sin cantidad de lecturas por punto desde {@code V74}. */
+    private UUID insertVerification(UUID tipo, String codigoMagnitud, String simbolo, String modalidad) {
         UUID id = UUID.randomUUID();
         jdbcTemplate.update(
                 """
                 INSERT INTO verificacion_tipo_equipo (k_id_verificacion, k_id_tipo_equipo,
-                                                      k_id_unidad_medida, n_modalidad_verificacion,
-                                                      i_cantidad_datos)
-                VALUES (?, ?, ?, ?, ?)
+                                                      k_id_unidad_medida, n_modalidad_verificacion)
+                VALUES (?, ?, ?, ?)
                 """,
-                id, tipo, unidad(codigoMagnitud, simbolo), modalidad, cantidad);
+                id, tipo, unidad(codigoMagnitud, simbolo), modalidad);
 
         return id;
     }
 
-    /** Una verificación constante con lo que su modalidad exige, para colgarle puntos. */
+    /** Una verificación constante, para colgarle puntos. */
     private UUID unaVerificacionConstante(UUID tipo) {
-        return insertVerification(tipo, "presion", "mmHg", "patron_constante", 3);
+        return insertVerification(tipo, "presion", "mmHg", "patron_constante");
     }
 
-    /** Un punto. <b>Ya no lleva unidad</b>: la declara su verificación. */
+    /**
+     * Un punto, en la siguiente posición libre de su verificación. <b>Ya no lleva unidad</b>: la declara su
+     * verificación.
+     */
     private UUID insertPoint(UUID verificacion, String valor, boolean activo) {
+        Integer siguiente = jdbcTemplate.queryForObject(
+                "SELECT coalesce(max(i_orden), 0) + 1 FROM punto_verificacion WHERE k_id_verificacion = ?",
+                Integer.class, verificacion);
+
+        return insertPointAt(verificacion, siguiente, valor, activo);
+    }
+
+    /** Un punto en una posición dada (V74), que puede ser nula para probar que no se admite. */
+    private UUID insertPointAt(UUID verificacion, Integer orden, String valor, boolean activo) {
         UUID id = UUID.randomUUID();
         jdbcTemplate.update(
                 """
-                INSERT INTO punto_verificacion (k_id_punto_verificacion, k_id_verificacion, d_valor,
+                INSERT INTO punto_verificacion (k_id_punto_verificacion, k_id_verificacion, i_orden, d_valor,
                                                 b_estado_activo)
-                VALUES (?, ?, CAST(? AS numeric), ?)
+                VALUES (?, ?, ?, CAST(? AS numeric), ?)
                 """,
-                id, verificacion, valor, activo);
+                id, verificacion, orden, valor, activo);
 
         return id;
     }
@@ -197,7 +207,7 @@ class EquipmentCatalogSchemaTest {
                 .isZero();
 
         UUID tipo = insertType();
-        UUID verificacion = insertVerification(tipo, "humedad_relativa", "%HR", "patron_constante", 3);
+        UUID verificacion = insertVerification(tipo, "humedad_relativa", "%HR", "patron_constante");
 
         assertThat(jdbcTemplate.queryForObject(
                         """
@@ -220,9 +230,8 @@ class EquipmentCatalogSchemaTest {
                         """
                         INSERT INTO verificacion_tipo_equipo (k_id_verificacion, k_id_tipo_equipo,
                                                               k_id_unidad_medida,
-                                                              n_modalidad_verificacion,
-                                                              i_cantidad_datos)
-                        VALUES (?, ?, ?, 'patron_constante', 3)
+                                                              n_modalidad_verificacion)
+                        VALUES (?, ?, ?, 'patron_constante')
                         """,
                         UUID.randomUUID(), tipo, UUID.randomUUID()))
                 .isInstanceOf(DataIntegrityViolationException.class);
@@ -235,9 +244,9 @@ class EquipmentCatalogSchemaTest {
         // EquipmentType, y la prueba de que se cumple esta en CatalogAggregatesTest. Esta fija que el
         // esquema ya no la duplica, para que nadie crea que tiene dos defensas.
         UUID tipo = insertType();
-        insertVerification(tipo, "presion", "mmHg", "patron_constante", 3);
+        insertVerification(tipo, "presion", "mmHg", "patron_constante");
 
-        assertThatCode(() -> insertVerification(tipo, "presion", "kPa", "equipo_constante", 1))
+        assertThatCode(() -> insertVerification(tipo, "presion", "kPa", "equipo_constante"))
                 .doesNotThrowAnyException();
     }
 
@@ -245,10 +254,10 @@ class EquipmentCatalogSchemaTest {
     @DisplayName("dos magnitudes distintas en el mismo tipo si valen: es el termohigrometro")
     void dosMagnitudesEnElMismoTipo() {
         UUID tipo = insertType();
-        insertVerification(tipo, "temperatura", "°C", "patron_constante", 3);
+        insertVerification(tipo, "temperatura", "°C", "patron_constante");
 
         assertThatCode(() -> insertVerification(
-                        tipo, "humedad_relativa", "%HR", "patron_equipo_variable", null))
+                        tipo, "humedad_relativa", "%HR", "patron_equipo_variable"))
                 .doesNotThrowAnyException();
     }
 
@@ -288,10 +297,10 @@ class EquipmentCatalogSchemaTest {
         // con la ausencia de filas, y una verificacion sin modalidad no tiene sentido.
         UUID tipo = insertType();
 
-        assertThatThrownBy(() -> insertVerification(tipo, "presion", "mmHg", null, 3))
+        assertThatThrownBy(() -> insertVerification(tipo, "presion", "mmHg", null))
                 .describedAs("sin modalidad")
                 .isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> insertVerification(tipo, "presion", "mmHg", "a_ojo", 3))
+        assertThatThrownBy(() -> insertVerification(tipo, "presion", "mmHg", "a_ojo"))
                 .describedAs("una modalidad inventada")
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
@@ -419,37 +428,31 @@ class EquipmentCatalogSchemaTest {
     }
 
     @Test
-    @DisplayName("una modalidad constante exige decir cuantos datos se toman")
-    void modalidadConstanteExigeCantidad() {
-        // Sin esto cabe una verificacion que dice comparar contra un patron constante sin decir
-        // cuantas lecturas se toman, y el reporte no se puede llenar.
+    @DisplayName("la cantidad de lecturas por punto ya no existe, ni su restriccion (V74)")
+    void sinCantidadDeLecturas() {
+        // Hasta V74 i_cantidad_datos decia cuantas lecturas se tomaban en cada punto, entre 1 y 100 con
+        // modalidad constante y nula por tomas (CHK_verificacion_cantidad_datos). En cada punto se toma
+        // una, y lo que se repetia era el punto.
+        assertThat(jdbcTemplate.queryForObject(
+                        """
+                        SELECT count(*) FROM information_schema.columns
+                        WHERE table_schema = current_schema()
+                          AND table_name = 'verificacion_tipo_equipo' AND column_name = 'i_cantidad_datos'
+                        """,
+                        Integer.class))
+                .isZero();
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace"
+                                + " WHERE n.nspname = current_schema() AND c.conname = 'CHK_verificacion_cantidad_datos'",
+                        Integer.class))
+                .isZero();
+
+        // Y las dos modalidades se declaran sin ella.
         UUID tipo = insertType();
-
-        assertThatThrownBy(() -> insertVerification(tipo, "presion", "mmHg", "patron_constante", null))
-                .isInstanceOf(DataIntegrityViolationException.class);
-    }
-
-    @Test
-    @DisplayName("la modalidad variable no admite cantidad: la decide el ingeniero en campo")
-    void modalidadVariableProhibeCantidad() {
-        UUID tipo = insertType();
-
-        assertThatThrownBy(() -> insertVerification(
-                        tipo, "presion", "mmHg", "patron_equipo_variable", 5))
-                .isInstanceOf(DataIntegrityViolationException.class);
-    }
-
-    @Test
-    @DisplayName("la cantidad de datos va de 1 a 100")
-    void cantidadAcotada() {
-        UUID tipo = insertType();
-
-        for (int cantidad : new int[] {0, 101}) {
-            assertThatThrownBy(() -> insertVerification(
-                            tipo, "presion", "mmHg", "equipo_constante", cantidad))
-                    .describedAs("cantidad " + cantidad)
-                    .isInstanceOf(DataIntegrityViolationException.class);
-        }
+        assertThatCode(() -> insertVerification(tipo, "presion", "mmHg", "patron_constante"))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> insertVerification(tipo, "temperatura", "°C", "patron_equipo_variable"))
+                .doesNotThrowAnyException();
     }
 
     @Test
@@ -486,18 +489,66 @@ class EquipmentCatalogSchemaTest {
     }
 
     @Test
-    @DisplayName("dos puntos activos iguales son el mismo dos veces, pero uno retirado no estorba")
-    void puntoActivoUnico() {
+    @DisplayName("dos puntos vigentes con el mismo valor caben en una verificacion (V74)")
+    void puntosVigentesConElMismoValor() {
+        // 85, 95, 98, 98 %SpO2. Hasta V74 UQ_punto_verificacion_activo los rechazaba: el segundo 98 era
+        // «el mismo dos veces», y la carga lo metio como segunda lectura del primero.
         UUID verificacion = unaVerificacionConstante(insertType());
-        insertPoint(verificacion, "100.0000", true);
+        insertPointAt(verificacion, 1, "98.0000", true);
 
-        assertThatThrownBy(() -> insertPoint(verificacion, "100.0000", true))
+        assertThatCode(() -> insertPointAt(verificacion, 2, "98.0000", true)).doesNotThrowAnyException();
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM punto_verificacion WHERE k_id_verificacion = ? AND b_estado_activo",
+                        Integer.class, verificacion))
+                .isEqualTo(2);
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM pg_indexes WHERE schemaname = current_schema()"
+                                + " AND indexname = 'UQ_punto_verificacion_activo'",
+                        Integer.class))
+                .isZero();
+    }
+
+    @Test
+    @DisplayName("dos puntos no comparten posicion en su verificacion, ni con uno retirado (V74)")
+    void posicionUnicaPorVerificacion() {
+        // El indice es COMPLETO: un punto retirado conserva su posicion, la de los reportes que se
+        // firmaron con el. Los puntos solo se insertan con una verificacion nueva, asi que nada retira y
+        // vuelve a ocupar la misma posicion en un mismo flush.
+        UUID verificacion = unaVerificacionConstante(insertType());
+        insertPointAt(verificacion, 1, "80.0000", true);
+        insertPointAt(verificacion, 2, "40.0000", false);
+
+        assertThatThrownBy(() -> insertPointAt(verificacion, 1, "140.0000", true))
+                .describedAs("la posicion de un vigente")
                 .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> insertPointAt(verificacion, 2, "140.0000", true))
+                .describedAs("la posicion de un retirado")
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatCode(() -> insertPointAt(verificacion, 3, "140.0000", true)).doesNotThrowAnyException();
+    }
 
-        // El indice es parcial: con uno retirado se puede volver a dar de alta el mismo valor, que es
-        // lo que permite reconfigurar sin borrar nada.
-        insertPoint(verificacion, "50.0000", false);
-        assertThatCode(() -> insertPoint(verificacion, "50.0000", true)).doesNotThrowAnyException();
+    @Test
+    @DisplayName("la misma posicion en otra verificacion es otro punto (V74)")
+    void posicionPorVerificacion() {
+        UUID tipo = insertType();
+        UUID dePresion = insertVerification(tipo, "presion", "mmHg", "patron_constante");
+        UUID deTemperatura = insertVerification(tipo, "temperatura", "°C", "equipo_constante");
+        insertPointAt(dePresion, 1, "100.0000", true);
+
+        assertThatCode(() -> insertPointAt(deTemperatura, 1, "37.0000", true)).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("la posicion de un punto empieza en 1 y no puede faltar (V74)")
+    void posicionDesdeUnoYObligatoria() {
+        UUID verificacion = unaVerificacionConstante(insertType());
+
+        for (Integer orden : new Integer[] {0, -1, null}) {
+            assertThatThrownBy(() -> insertPointAt(verificacion, orden, "100.0000", true))
+                    .describedAs("posicion " + orden)
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+        assertThatCode(() -> insertPointAt(verificacion, 1, "100.0000", true)).doesNotThrowAnyException();
     }
 
     @Test
@@ -506,8 +557,8 @@ class EquipmentCatalogSchemaTest {
         // Antes se distinguian por la unidad escrita a mano en el punto; ahora por su verificacion,
         // que es lo que hace que 40 grados y 40 por ciento no choquen.
         UUID tipo = insertType();
-        UUID dePresion = insertVerification(tipo, "presion", "mmHg", "patron_constante", 3);
-        UUID deTemperatura = insertVerification(tipo, "temperatura", "°C", "equipo_constante", 1);
+        UUID dePresion = insertVerification(tipo, "presion", "mmHg", "patron_constante");
+        UUID deTemperatura = insertVerification(tipo, "temperatura", "°C", "equipo_constante");
         insertPoint(dePresion, "100.0000", true);
 
         assertThatCode(() -> insertPoint(deTemperatura, "100.0000", true))

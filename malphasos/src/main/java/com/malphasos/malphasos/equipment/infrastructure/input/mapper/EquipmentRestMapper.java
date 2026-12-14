@@ -85,7 +85,7 @@ public class EquipmentRestMapper {
                 verificacion.unidad().simbolo(),
                 verificacion.unidad().nombre(),
                 verificacion.modalidad(),
-                verificacion.cantidadDatos(),
+                // En su orden, no por valor (V74): es el recorrido que el catalogo declaro.
                 verificacion.puntosActivos().stream()
                         .map(punto -> new VerificationPointResponse(punto.id(), punto.valor()))
                         .toList(),

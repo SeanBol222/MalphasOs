@@ -85,10 +85,9 @@ public class EquipmentCatalogPersistenceMapper {
                 toDomain(entity.getUnidad().getMagnitud()),
                 toDomain(entity.getUnidad()),
                 VerificationMode.desdeEsquema(entity.getModalidad()),
-                entity.getCantidadDatos(),
                 entity.getPuntos().stream()
                         .map(punto -> VerificationPoint.rehydrate(
-                                punto.getId(), punto.getValor(), punto.isEstadoActivo()))
+                                punto.getId(), punto.getOrden(), punto.getValor(), punto.isEstadoActivo()))
                         .toList(),
                 entity.isEstadoActivo(),
                 entity.getTolerancia());
@@ -148,10 +147,9 @@ public class EquipmentCatalogPersistenceMapper {
             }
 
             // Lo que cambia aqui es sobre todo el estado: una verificacion pasa de activa a retirada
-            // cuando el tipo se reconfigura. La modalidad y la cantidad se ponen al dia igual, porque
-            // nada impide que un dia se corrijan en sitio.
+            // cuando el tipo se reconfigura. La modalidad se pone al dia igual, porque nada impide que un
+            // dia se corrija en sitio. (Tambien la cantidad de lecturas por punto, hasta V74.)
             fila.setModalidad(verificacion.modalidad().valorEnEsquema());
-            fila.setCantidadDatos(verificacion.cantidadDatos());
             fila.setTolerancia(verificacion.tolerancia());
             fila.setEstadoActivo(verificacion.estadoActivo());
 
@@ -199,20 +197,25 @@ public class EquipmentCatalogPersistenceMapper {
                 tipoEquipo,
                 toEntity(verificacion.unidad()),
                 verificacion.modalidad().valorEnEsquema(),
-                verificacion.cantidadDatos(),
                 new java.util.ArrayList<>(),
                 verificacion.estadoActivo(),
                 verificacion.tolerancia());
 
         for (VerificationPoint punto : verificacion.puntos()) {
             entity.getPuntos().add(new VerificationPointEntity(
-                    punto.id(), entity, punto.valor(), punto.estadoActivo()));
+                    punto.id(), entity, punto.orden(), punto.valor(), punto.estadoActivo()));
         }
 
         return entity;
     }
 
-    /** Pone al día los puntos que ya tienen fila. En la práctica, los retira. */
+    /**
+     * Pone al día los puntos que ya tienen fila. En la práctica, los retira.
+     *
+     * <p>La posición no se toca (V74): un punto nace en la suya con su verificación y no se mueve.
+     * Reordenar en sitio chocaría con {@code UQ_punto_verificacion_orden}, que es completo y no diferido,
+     * a mitad de un {@code flush}; redeclarar en otro orden crea una verificación nueva.
+     */
     private void volcarPuntos(TypeVerification verificacion, TypeVerificationEntity fila) {
         Map<UUID, VerificationPointEntity> puntos = fila.getPuntos().stream()
                 .collect(Collectors.toMap(VerificationPointEntity::getId, punto -> punto));

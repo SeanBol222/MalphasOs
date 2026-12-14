@@ -15,6 +15,7 @@ import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStand
 import com.malphasos.malphasos.equipment.application.ports.input.LifeSheetServicePort;
 import com.malphasos.malphasos.equipment.domain.equipmentType.EquipmentType;
 import com.malphasos.malphasos.equipment.domain.equipmentType.TypeVerification;
+import com.malphasos.malphasos.equipment.domain.equipmentType.VerificationPoint;
 import com.malphasos.malphasos.equipment.domain.model.TechnicalSheet;
 import com.malphasos.malphasos.person.application.ports.input.PersonCommunicationPort;
 import com.malphasos.malphasos.person.application.ports.input.PersonSignatureServicePort;
@@ -252,10 +253,17 @@ public class ReportDocumentComposer {
                 ficha.potencia(), ficha.amperaje(), ficha.frecuencia(), ficha.rango());
     }
 
+    /**
+     * Una verificación congelada. Sin {@code cantidadDatos} desde {@code V74} (2026-12-14): la escribe nula,
+     * y es lo que le dice a la hoja impresa que es un documento nuevo, con una lectura por punto y los puntos
+     * en el orden del catálogo —la posición en esta lista—. Los retirados que la verificación conserve van
+     * detrás, porque su posición es mayor.
+     */
     private static ReportDocument.Verificacion verificacion(TypeVerification verificacion) {
         return new ReportDocument.Verificacion(verificacion.id(), verificacion.magnitud().nombre(),
-                verificacion.unidad().simbolo(), verificacion.cantidadDatos(), verificacion.tolerancia(),
+                verificacion.unidad().simbolo(), null, verificacion.tolerancia(),
                 verificacion.puntos().stream()
+                        .sorted(Comparator.comparingInt(VerificationPoint::orden))
                         .map(punto -> new ReportDocument.Punto(punto.id(), punto.valor()))
                         .toList());
     }

@@ -37,6 +37,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -91,7 +92,7 @@ class EquipmentRestAdapterTest {
                 "Monitoreo", "Paño seco", verificaciones, true);
     }
 
-    /** Las modalidades constantes traen su cantidad y un punto; la variable, ninguno de los dos. */
+    /** Las modalidades constantes traen un punto; la variable, ninguno. */
     private TypeVerification unaVerificacion(
             Magnitude magnitud, MeasurementUnit unidad, VerificationMode modalidad) {
 
@@ -102,8 +103,7 @@ class EquipmentRestAdapterTest {
                 magnitud,
                 unidad,
                 modalidad,
-                constante ? 3 : null,
-                constante ? List.of(VerificationPoint.of(new BigDecimal("100"))) : List.of());
+                constante ? List.of(VerificationPoint.of(1, new BigDecimal("100"))) : List.of());
     }
 
     @Test
@@ -168,20 +168,22 @@ class EquipmentRestAdapterTest {
                 .andExpect(jsonPath("$[0].verificaciones.length()").value(2))
                 .andExpect(jsonPath("$[0].verificaciones[0].magnitud").value("Temperatura"))
                 .andExpect(jsonPath("$[0].verificaciones[0].unidad").value("°C"))
-                .andExpect(jsonPath("$[0].verificaciones[0].cantidadDatos").value(3))
+                // Sin cantidadDatos desde V74: en cada punto se toma una lectura.
+                .andExpect(jsonPath("$[0].verificaciones[0].cantidadDatos").doesNotExist())
                 .andExpect(jsonPath("$[0].verificaciones[0].puntos.length()").value(1))
                 .andExpect(jsonPath("$[0].verificaciones[1].magnitud").value("Humedad relativa"))
                 .andExpect(jsonPath("$[0].verificaciones[1].unidad").value("%HR"))
-                // Con patron y equipo variables no hay cantidad ni puntos, y la respuesta lo refleja.
+                // Con patron y equipo variables no hay puntos, y la respuesta lo refleja.
                 .andExpect(jsonPath("$[0].verificaciones[1].cantidadDatos").doesNotExist())
                 .andExpect(jsonPath("$[0].verificaciones[1].puntos").isEmpty());
     }
 
     @Test
-    @DisplayName("la ruta de las verificaciones lleva magnitud, unidad, cantidad y puntos")
+    @DisplayName("la ruta de las verificaciones lleva magnitud, unidad y puntos, en su orden")
     void declararVerificaciones() throws Exception {
-        // Los cuatro datos viajan juntos a proposito: por separado existiria el instante en que un tipo
-        // dice verificar temperatura contra un patron constante sin decir contra que valor.
+        // Los datos viajan juntos a proposito: por separado existiria el instante en que un tipo dice
+        // verificar temperatura contra un patron constante sin decir contra que valor. Los puntos van en
+        // el orden de la lista y un valor puede repetirse (V74).
         UUID id = UUID.randomUUID();
         ArgumentCaptor<DeclareVerificationsCommand> comando =
                 ArgumentCaptor.forClass(DeclareVerificationsCommand.class);
@@ -195,18 +197,37 @@ class EquipmentRestAdapterTest {
                                         ID_TEMPERATURA,
                                         ID_GRADOS,
                                         VerificationMode.PATRON_CONSTANTE,
-                                        5,
-                                        List.of(new VerificationPointRequest(new BigDecimal("100")),
-                                                new VerificationPointRequest(new BigDecimal("-20")))))))))
+                                        List.of(new VerificationPointRequest(new BigDecimal("80")),
+                                                new VerificationPointRequest(new BigDecimal("-20")),
+                                                new VerificationPointRequest(new BigDecimal("80")))))))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.verificaciones[0].cantidadDatos").value(3));
+                .andExpect(jsonPath("$.verificaciones[0].cantidadDatos").doesNotExist());
 
         verify(equipmentTypeServicePort).declareVerifications(comando.capture());
         assertThat(comando.getValue().verificaciones()).hasSize(1);
-        assertThat(comando.getValue().verificaciones().getFirst().cantidadDatos()).isEqualTo(5);
+        assertThat(comando.getValue().verificaciones().getFirst().puntos().stream()
+                        .map(punto -> punto.valor().intValue()))
+                .containsExactly(80, -20, 80);
         assertThat(comando.getValue().verificaciones().getFirst().magnitudId()).isEqualTo(ID_TEMPERATURA);
         assertThat(comando.getValue().verificaciones().getFirst().unidadId()).isEqualTo(ID_GRADOS);
-        assertThat(comando.getValue().verificaciones().getFirst().puntos()).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("la respuesta trae los puntos en el orden declarado, repetidos incluidos, cada uno con su id")
+    void puntosEnOrdenEnLaRespuesta() throws Exception {
+        when(equipmentTypeServicePort.findAll()).thenReturn(List.of(tipoCon(List.of(TypeVerification.of(
+                TEMPERATURA, GRADOS, VerificationMode.PATRON_CONSTANTE,
+                Stream.of("85", "95", "98", "98").map(v -> VerificationPoint.of(1, new BigDecimal(v))).toList())))));
+
+        mockMvc.perform(get("/v1/api/equipment-types"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].verificaciones[0].puntos.length()").value(4))
+                .andExpect(jsonPath("$[0].verificaciones[0].puntos[0].valor").value(85))
+                .andExpect(jsonPath("$[0].verificaciones[0].puntos[1].valor").value(95))
+                .andExpect(jsonPath("$[0].verificaciones[0].puntos[2].valor").value(98))
+                .andExpect(jsonPath("$[0].verificaciones[0].puntos[3].valor").value(98))
+                // La posicion no viaja: es la de la lista (D4).
+                .andExpect(jsonPath("$[0].verificaciones[0].puntos[0].orden").doesNotExist());
     }
 
     @Test
@@ -215,8 +236,8 @@ class EquipmentRestAdapterTest {
         ArgumentCaptor<DeclareVerificationsCommand> comando =
                 ArgumentCaptor.forClass(DeclareVerificationsCommand.class);
         when(equipmentTypeServicePort.declareVerifications(any())).thenReturn(tipoCon(List.of(
-                TypeVerification.of(TEMPERATURA, GRADOS, VerificationMode.PATRON_CONSTANTE, 3,
-                        List.of(VerificationPoint.of(new BigDecimal("100"))), new BigDecimal("0.5")))));
+                TypeVerification.of(TEMPERATURA, GRADOS, VerificationMode.PATRON_CONSTANTE,
+                        List.of(VerificationPoint.of(1, new BigDecimal("100"))), new BigDecimal("0.5")))));
 
         mockMvc.perform(patch("/v1/api/equipment-types/" + UUID.randomUUID() + "/verifications")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -225,7 +246,6 @@ class EquipmentRestAdapterTest {
                                         ID_TEMPERATURA,
                                         ID_GRADOS,
                                         VerificationMode.PATRON_CONSTANTE,
-                                        3,
                                         List.of(new VerificationPointRequest(new BigDecimal("100"))),
                                         new BigDecimal("0.5")))))))
                 .andExpect(status().isOk())
@@ -248,7 +268,6 @@ class EquipmentRestAdapterTest {
                                                     ID_TEMPERATURA,
                                                     ID_GRADOS,
                                                     VerificationMode.PATRON_CONSTANTE,
-                                                    3,
                                                     List.of(new VerificationPointRequest(
                                                             new BigDecimal("100"))),
                                                     new BigDecimal(tolerancia)))))))
@@ -273,7 +292,6 @@ class EquipmentRestAdapterTest {
                                                 null,
                                                 ID_GRADOS,
                                                 VerificationMode.PATRON_CONSTANTE,
-                                                3,
                                                 List.of(new VerificationPointRequest(
                                                         new BigDecimal("100")))))))))
                         .andExpect(status().isBadRequest()))
@@ -282,23 +300,70 @@ class EquipmentRestAdapterTest {
         verify(equipmentTypeServicePort, never()).declareVerifications(any());
     }
 
+    /** Una verificación de temperatura con tantos puntos como se pidan, todos en 100. */
+    private static TypeVerificationRequest conPuntos(int cuantos) {
+        return new TypeVerificationRequest(ID_TEMPERATURA, ID_GRADOS, VerificationMode.PATRON_CONSTANTE,
+                Stream.generate(() -> new VerificationPointRequest(new BigDecimal("100"))).limit(cuantos).toList());
+    }
+
     @Test
-    @DisplayName("una cantidad de lecturas fuera de rango se rechaza sin llegar al servicio")
-    void cantidadFueraDeRango() {
-        assertThatCode(() -> mockMvc.perform(patch("/v1/api/equipment-types/" + UUID.randomUUID()
-                                + "/verifications")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content(jsonMapper.writeValueAsString(new DeclareVerificationsRequest(
-                                        List.of(new TypeVerificationRequest(
-                                                ID_TEMPERATURA,
-                                                ID_GRADOS,
-                                                VerificationMode.PATRON_CONSTANTE,
-                                                0,
-                                                List.of()))))))
-                        .andExpect(status().isBadRequest()))
-                .doesNotThrowAnyException();
+    @DisplayName("101 puntos en una verificacion son un 400 que no llega al servicio, y 100 se admiten (2026-12-14)")
+    void topeDePuntos() throws Exception {
+        // Hallazgo de la revision de seguridad: sin tope, una peticion podia declarar millones de puntos, y cada
+        // reporte nuevo los copiaria. Que no llegue al servicio es que no se escribe ninguna fila.
+        mockMvc.perform(patch("/v1/api/equipment-types/" + UUID.randomUUID() + "/verifications")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(new DeclareVerificationsRequest(List.of(conPuntos(101))))))
+                .andExpect(status().isBadRequest());
+        verify(equipmentTypeServicePort, never()).declareVerifications(any());
+
+        when(equipmentTypeServicePort.declareVerifications(any())).thenReturn(unTipo(VerificationMode.PATRON_CONSTANTE));
+        mockMvc.perform(patch("/v1/api/equipment-types/" + UUID.randomUUID() + "/verifications")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(new DeclareVerificationsRequest(List.of(conPuntos(100))))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("21 verificaciones en un tipo son un 400 que no llega al servicio, al declararlas y al crearlo")
+    void topeDeVerificaciones() throws Exception {
+        List<TypeVerificationRequest> veintiuna = Stream.generate(() -> conPuntos(1)).limit(21).toList();
+
+        mockMvc.perform(patch("/v1/api/equipment-types/" + UUID.randomUUID() + "/verifications")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(new DeclareVerificationsRequest(veintiuna))))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/v1/api/equipment-types")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(new EquipmentTypeCreateRequest("Monitor", "Def", "Cuid",
+                                "Electronica", null, null, veintiuna))))
+                .andExpect(status().isBadRequest());
 
         verify(equipmentTypeServicePort, never()).declareVerifications(any());
+        verify(equipmentTypeServicePort, never()).create(any());
+    }
+
+    @Test
+    @DisplayName("una peticion antigua con cantidadDatos no falla: la propiedad se ignora (V74)")
+    void cantidadDatosSeIgnora() throws Exception {
+        // Hasta V74 se validaba entre 1 y 100 y un 0 era un 400. Ahora no existe, y un cliente que aun la
+        // mande no se rompe: ni siquiera un valor que antes se rechazaba llega a importar.
+        ArgumentCaptor<DeclareVerificationsCommand> comando =
+                ArgumentCaptor.forClass(DeclareVerificationsCommand.class);
+        when(equipmentTypeServicePort.declareVerifications(any()))
+                .thenReturn(unTipo(VerificationMode.PATRON_CONSTANTE));
+
+        mockMvc.perform(patch("/v1/api/equipment-types/" + UUID.randomUUID() + "/verifications")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"verificaciones": [{"magnitudId": "%s", "unidadId": "%s",
+                                  "modalidad": "PATRON_CONSTANTE", "cantidadDatos": 0,
+                                  "puntos": [{"valor": 100}]}]}
+                                """.formatted(ID_TEMPERATURA, ID_GRADOS)))
+                .andExpect(status().isOk());
+
+        verify(equipmentTypeServicePort).declareVerifications(comando.capture());
+        assertThat(comando.getValue().verificaciones().getFirst().puntos()).hasSize(1);
     }
 
     @Test

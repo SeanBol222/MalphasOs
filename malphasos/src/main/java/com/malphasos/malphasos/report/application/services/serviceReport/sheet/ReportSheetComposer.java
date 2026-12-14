@@ -27,6 +27,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -374,13 +375,27 @@ public final class ReportSheetComposer {
             ReportDocument.Verificacion declarada, UUID id) {
 
         Map<UUID, BigDecimal> puntos = new LinkedHashMap<>();
+        Map<UUID, Integer> posiciones = new HashMap<>();
         if (declarada != null) {
-            declarada.puntos().forEach(punto -> puntos.put(punto.id(), punto.valor()));
+            declarada.puntos().forEach(punto -> {
+                puntos.put(punto.id(), punto.valor());
+                posiciones.putIfAbsent(punto.id(), posiciones.size());
+            });
         }
-        Comparator<VerificationReading> porPunto = Comparator.comparing(
-                lectura -> lectura.idPuntoVerificacion() == null
+        // Dos órdenes, según de cuándo es el documento (V74, 2026-12-14). Uno congelado antes trae la cantidad
+        // de lecturas por punto, y se imprime EXACTAMENTE como se firmó: por el valor del punto y, dentro de
+        // él, por secuencia, con la «· n» de abajo. Uno nuevo la trae nula y sus puntos vienen en el orden que
+        // el catálogo declara —80, 40, 80, 140 lpm—, que el valor no puede dar: dos puntos con el mismo valor
+        // se distinguen por su posición en la lista. Las lecturas sin punto (por tomas) van por secuencia en
+        // los dos. La gráfica de error recorre las filas en este mismo orden.
+        boolean legado = declarada != null && declarada.cantidadDatos() != null;
+        Comparator<VerificationReading> porPunto = legado
+                ? Comparator.comparing(lectura -> lectura.idPuntoVerificacion() == null
                         ? BigDecimal.ZERO
-                        : puntos.getOrDefault(lectura.idPuntoVerificacion(), BigDecimal.ZERO));
+                        : puntos.getOrDefault(lectura.idPuntoVerificacion(), BigDecimal.ZERO))
+                : Comparator.comparingInt(lectura -> lectura.idPuntoVerificacion() == null
+                        ? -1
+                        : posiciones.getOrDefault(lectura.idPuntoVerificacion(), Integer.MAX_VALUE));
         List<VerificationReading> suyas = todas.stream()
                 .filter(lectura -> lectura.idVerificacion().equals(id))
                 .sorted(porPunto.thenComparingInt(VerificationReading::secuencia))
@@ -390,8 +405,8 @@ public final class ReportSheetComposer {
         // copiadas en cada lectura.
         String unidad = declarada != null && declarada.unidad() != null ? declarada.unidad() : "";
         BigDecimal tolerancia = declarada == null ? null : declarada.tolerancia();
-        boolean variasPorPunto = declarada != null && declarada.cantidadDatos() != null
-                && declarada.cantidadDatos() > 1;
+        // Solo un documento de antes de V74 puede tener varias lecturas en un punto.
+        boolean variasPorPunto = legado && declarada.cantidadDatos() > 1;
         List<VerificationReading> juzgadas = suyas.stream()
                 .filter(lectura -> lectura.conforme(tolerancia) != null)
                 .toList();

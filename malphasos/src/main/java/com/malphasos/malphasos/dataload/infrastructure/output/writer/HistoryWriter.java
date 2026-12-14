@@ -8,6 +8,7 @@ import com.malphasos.malphasos.equipment.application.ports.output.EquipmentTypeP
 import com.malphasos.malphasos.equipment.application.ports.output.VerificationStandardsPersistencePort;
 import com.malphasos.malphasos.equipment.domain.verificationStandards.VerificationStandards;
 import com.malphasos.malphasos.equipment.domain.equipmentType.EquipmentType;
+import com.malphasos.malphasos.equipment.domain.equipmentType.TypeVerification;
 import com.malphasos.malphasos.equipment.domain.equipmentType.VerificationPoint;
 import com.malphasos.malphasos.report.application.ports.output.ServiceReportPersistencePort;
 import com.malphasos.malphasos.report.application.services.serviceReport.ReportDocumentComposer;
@@ -40,7 +41,6 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -242,20 +242,29 @@ class HistoryWriter {
             verificacion.patrones().forEach(p -> patrones.add(
                     new VerificationStandard(UUID.randomUUID(), idVerificacion, refs.id(p), true)));
 
-            // El número de cada lectura cuenta dentro de su punto: tres lecturas en el punto 50 son la 1, la 2 y la 3.
-            Map<UUID, Integer> secuencia = new HashMap<>();
+            // Desde V74 (2026-12-14, decidido por el usuario) en un punto se toma una lectura: la que antes era
+            // «la segunda lectura del punto 98» es otro punto con el valor 98. Cada lectura va al siguiente punto
+            // todavía libre con su valor —primero los de hoy en su orden, después los anteriores en el suyo— y
+            // todas van con la secuencia 1. Las tomas, sin punto, se numeran 1, 2, 3… como antes.
+            List<VerificationPoint> libres = new ArrayList<>(suya.verificacion().puntos().stream()
+                    .sorted(Comparator.comparing((VerificationPoint p) -> !p.estadoActivo())
+                            .thenComparingInt(VerificationPoint::orden))
+                    .toList());
+            int tomas = 0;
             for (int l = 0; l < verificacion.lecturas().size(); l++) {
                 LoadDocument.Reading lectura = verificacion.lecturas().get(l);
                 String rutaLectura = ruta + "/verificaciones/" + v + "/lecturas/" + l + "/punto";
-                UUID idPunto = lectura.punto() == null ? null : suya.verificacion().puntos().stream()
+                if (lectura.punto() == null) {
+                    lecturas.add(VerificationReading.rehydrate(UUID.randomUUID(), idVerificacion, null, ++tomas,
+                            lectura.patron(), lectura.equipo(), true));
+                    continue;
+                }
+                VerificationPoint punto = libres.stream()
                         .filter(p -> p.valor().compareTo(lectura.punto()) == 0)
-                        .map(VerificationPoint::id)
                         .findFirst()
-                        .orElseThrow(() -> Steps.rechazo(archivo, rutaLectura,
-                                "La lectura en el punto " + lectura.punto().toPlainString() + " no está entre los puntos de"
-                                        + " hoy ni los anteriores de su verificación: se declara en puntosAnteriores"));
-                int numero = secuencia.merge(idPunto == null ? idVerificacion : idPunto, 1, Integer::sum);
-                lecturas.add(VerificationReading.rehydrate(UUID.randomUUID(), idVerificacion, idPunto, numero,
+                        .orElseThrow(() -> Steps.rechazo(archivo, rutaLectura, sinPunto(suya, lectura)));
+                libres.remove(punto);
+                lecturas.add(VerificationReading.rehydrate(UUID.randomUUID(), idVerificacion, punto.id(), 1,
                         lectura.patron(), lectura.equipo(), true));
             }
         }
@@ -271,6 +280,36 @@ class HistoryWriter {
                 .toList();
 
         return new Parts(id, idOrden, reporte, patrones, lecturas, pasos, accesorios, ruta);
+    }
+
+    /**
+     * Por qué una lectura no tiene punto: su valor no está en la verificación, o ya se usaron todos los puntos
+     * con ese valor. En un punto se toma una lectura (V74), así que la segunda lectura en 98 pide otro 98.
+     *
+     * <p>Lo que se puede hacer depende de dónde salen los puntos. Si el tipo viene en el paquete, se declaran en
+     * {@code puntosAnteriores}. Si ya existía en MalphasOS, el paquete no lo cambia —sus puntos son los de la
+     * base— y ese punto hay que declararlo antes en la verificación del tipo, en el catálogo (2026-12-14, tras la
+     * revisión de código: decir {@code puntosAnteriores} ahí no servía de nada).
+     */
+    private static String sinPunto(LoadRefs.VerificationRef suya, LoadDocument.Reading lectura) {
+        TypeVerification verificacion = suya.verificacion();
+        String valor = lectura.punto().toPlainString();
+        boolean loTiene = verificacion.puntos().stream().anyMatch(p -> p.valor().compareTo(lectura.punto()) == 0);
+        if (suya.yaEstaba()) {
+            String que = loTiene
+                    ? "Hay más lecturas en el punto " + valor + " que puntos con ese valor"
+                    : "La lectura en el punto " + valor + " no está entre los puntos de su verificación";
+            return que + ", y su tipo ya está en MalphasOS: la carga no cambia un tipo que ya existe, así que se"
+                    + " declara antes otro punto " + valor + " en la verificación de " + verificacion.magnitud().nombre()
+                    + " del tipo, en el catálogo, y se vuelve a cargar";
+        }
+        if (!loTiene) {
+            return "La lectura en el punto " + valor + " no está entre los puntos de hoy ni los anteriores de su"
+                    + " verificación: se declara en puntosAnteriores";
+        }
+        return "Hay más lecturas en el punto " + valor + " que puntos con ese valor: en cada punto se toma una"
+                + " lectura, así que se declara otro punto " + valor + " en puntosAnteriores, o en puntos si se"
+                + " sigue usando";
     }
 
     /**

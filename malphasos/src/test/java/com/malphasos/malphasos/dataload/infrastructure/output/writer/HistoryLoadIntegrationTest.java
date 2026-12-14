@@ -133,7 +133,8 @@ class HistoryLoadIntegrationTest {
         assertThat(primeros.getFirst().getPasos()).hasSize(3);
         assertThat(primeros.getFirst().getDocumento().patrones()).extracting(p -> p.ficha().certificado())
                 .describedAs("el 10 de marzo de 2025 el manómetro ya tenía su certificado de 2025").containsExactly("CAL-2025-014");
-        assertThat(primeros.getFirst().getLecturas()).hasSize(5).extracting(VerificationReading::secuencia).containsOnly(1);
+        // Siete: los cinco puntos de hoy y dos en los dos 300 anteriores (V74).
+        assertThat(primeros.getFirst().getLecturas()).hasSize(7).extracting(VerificationReading::secuencia).containsOnly(1);
         assertThat(primeros.get(1).getLecturas()).hasSize(6).extracting(VerificationReading::secuencia)
                 .containsExactlyInAnyOrder(1, 2, 3, 1, 2, 3);
 
@@ -173,31 +174,148 @@ class HistoryLoadIntegrationTest {
         });
     }
 
-    @Test
-    @DisplayName("una lectura en un punto anterior apunta al punto retirado")
-    void enUnPuntoAnterior() {
-        DataLoadFile en300 = historial("\"punto\": 50,", "\"punto\": 300,");
-
-        assertThat(carga.apply(List.of(CATALOGO, CLIENTE, en300)).errores()).isEmpty();
-
-        EquipmentType tensiometro = tipos.findAll().stream().filter(t -> t.getNombre().equals("Tensiómetro análogo"))
+    /** El tensiometro de los puntos de hoy y de antes, sus dos 300 en su orden. */
+    private List<VerificationPoint> losTrescientos(String nombreDelTipo) {
+        EquipmentType tensiometro = tipos.findAll().stream().filter(t -> t.getNombre().equals(nombreDelTipo))
                 .findFirst().orElseThrow();
-        VerificationPoint retirado = tensiometro.getVerificaciones().getFirst().puntos().stream()
-                .filter(p -> p.valor().compareTo(new BigDecimal("300")) == 0).findFirst().orElseThrow();
-        assertThat(retirado.estadoActivo()).isFalse();
-        assertThat(deLaOrden(susOrdenes().getFirst()).getFirst().getLecturas())
-                .extracting(VerificationReading::idPuntoVerificacion).contains(retirado.id());
+        return tensiometro.getVerificaciones().getFirst().puntos().stream()
+                .filter(p -> p.valor().compareTo(new BigDecimal("300")) == 0)
+                .sorted(java.util.Comparator.comparingInt(VerificationPoint::orden)).toList();
+    }
+
+    /**
+     * El catalogo del ejemplo con el tensiometro renombrado: en el {@code @BeforeEach} ya se cargo el del ejemplo, y
+     * con otro nombre este tipo viene en el paquete y no estaba antes en MalphasOS.
+     */
+    private static DataLoadFile catalogoConElTipoNuevo() {
+        String texto = EjemplosDeCarga.texto(EjemplosDeCarga.CATALOGO);
+        String cambiado = texto.replaceFirst(Pattern.quote("\"nombre\": \"Tensiómetro análogo\""),
+                "\"nombre\": \"Tensiómetro de esta carga\"");
+        assertThat(cambiado).describedAs("El ejemplo tiene que traer el tensiometro").isNotEqualTo(texto);
+        return new DataLoadFile("catalogo.json", cambiado.getBytes(StandardCharsets.UTF_8));
     }
 
     @Test
-    @DisplayName("una lectura en un punto que la verificacion no tiene rechaza la carga, en su campo")
+    @DisplayName("las dos lecturas del ejemplo en 300 van a los dos puntos 300 anteriores, en su orden, las dos la"
+            + " numero 1 (V74)")
+    void dosLecturasEnElMismoValor() {
+        assertThat(carga.apply(List.of(CATALOGO, CLIENTE, HISTORIAL)).errores()).isEmpty();
+
+        List<VerificationPoint> trescientos = losTrescientos("Tensiómetro análogo");
+        assertThat(trescientos).hasSize(2).noneMatch(VerificationPoint::estadoActivo);
+        List<VerificationReading> lecturas = deLaOrden(susOrdenes().getFirst()).getFirst().getLecturas();
+        assertThat(lecturas).extracting(VerificationReading::secuencia).containsOnly(1);
+        // El reporte no guarda sus lecturas en el orden del archivo: se reconocen por lo que marco el equipo, 302 en
+        // la primera lectura en 300 del ejemplo y 301 en la segunda.
+        assertThat(lecturas).filteredOn(l -> l.valorEquipo().compareTo(new BigDecimal("302")) == 0)
+                .extracting(VerificationReading::idPuntoVerificacion)
+                .describedAs("la primera lectura en 300 va al primer punto 300").containsExactly(trescientos.get(0).id());
+        assertThat(lecturas).filteredOn(l -> l.valorEquipo().compareTo(new BigDecimal("301")) == 0)
+                .extracting(VerificationReading::idPuntoVerificacion)
+                .describedAs("la segunda, al segundo").containsExactly(trescientos.get(1).id());
+    }
+
+    @Test
+    @DisplayName("un valor que esta en puntos y en puntosAnteriores: la primera lectura va al punto de hoy, la"
+            + " segunda al primero de antes (V74)")
+    void primeroLosDeHoy() {
+        // QA, 2026-12-14. El diseño dice que cada lectura busca primero en los puntos de hoy, en su orden, y luego en
+        // los anteriores. Con valores distintos en las dos listas el orden de la búsqueda no se ve; aquí el 300 está
+        // en las dos: el tensiómetro del paquete recorre hoy 300, 50, …, y conserva sus dos 300 de antes.
+        String texto = new String(catalogoConElTipoNuevo().contenido(), StandardCharsets.UTF_8);
+        String cambiado = texto.replaceFirst("\"puntos\": \\[\\s*50,", "\"puntos\": [300, 50,");
+        assertThat(cambiado).describedAs("El ejemplo tiene que traer esos puntos").isNotEqualTo(texto);
+
+        assertThat(carga.apply(List.of(new DataLoadFile("catalogo.json", cambiado.getBytes(StandardCharsets.UTF_8)),
+                CLIENTE, HISTORIAL)).errores()).isEmpty();
+
+        List<VerificationPoint> trescientos = losTrescientos("Tensiómetro de esta carga");
+        assertThat(trescientos).extracting(VerificationPoint::estadoActivo).containsExactly(true, false, false);
+        List<VerificationReading> lecturas = deLaOrden(susOrdenes().getFirst()).getFirst().getLecturas();
+        assertThat(lecturas).filteredOn(l -> l.valorEquipo().compareTo(new BigDecimal("302")) == 0)
+                .extracting(VerificationReading::idPuntoVerificacion)
+                .describedAs("la primera lectura en 300 va al 300 de hoy").containsExactly(trescientos.get(0).id());
+        assertThat(lecturas).filteredOn(l -> l.valorEquipo().compareTo(new BigDecimal("301")) == 0)
+                .extracting(VerificationReading::idPuntoVerificacion)
+                .describedAs("la segunda, al primero de antes").containsExactly(trescientos.get(1).id());
+    }
+
+    @Test
+    @DisplayName("el tope de 100 puntos cuenta los de hoy, no los anteriores: 100 y dos de antes entran (V74)")
+    void elTopeNoCuentaLosAnteriores() {
+        // QA, 2026-12-14. El esquema pone maxItems 100 en puntos y ninguno en puntosAnteriores, y el dominio cuenta los
+        // que se declaran; ninguna prueba cargaba un tipo con 100 de hoy más los de antes.
+        String texto = new String(catalogoConElTipoNuevo().contenido(), StandardCharsets.UTF_8);
+        String cien = java.util.stream.IntStream.rangeClosed(1, 100).mapToObj(String::valueOf)
+                .collect(java.util.stream.Collectors.joining(", "));
+        String cambiado = texto.replaceFirst("\"puntos\": \\[\\s*50,\\s*100,\\s*150,\\s*200,\\s*250\\s*\\]",
+                "\"puntos\": [" + cien + "]");
+        assertThat(cambiado).describedAs("El ejemplo tiene que traer esos puntos").isNotEqualTo(texto);
+
+        assertThat(carga.apply(List.of(new DataLoadFile("catalogo.json", cambiado.getBytes(StandardCharsets.UTF_8))))
+                .errores()).isEmpty();
+
+        List<VerificationPoint> puntos = tipos.findAll().stream()
+                .filter(t -> t.getNombre().equals("Tensiómetro de esta carga")).findFirst().orElseThrow()
+                .getVerificaciones().getFirst().puntos();
+        assertThat(puntos).hasSize(102);
+        assertThat(puntos).filteredOn(VerificationPoint::estadoActivo).hasSize(100);
+    }
+
+    @Test
+    @DisplayName("una lectura de mas en un valor de un tipo que ya estaba en MalphasOS manda a declarar el punto en"
+            + " el catalogo (2026-12-14)")
+    void unaLecturaDeMasEnUnTipoQueYaEstaba() {
+        // El @BeforeEach ya cargo el catalogo: el tensiometro es de antes, y el paquete no cambia sus puntos.
+        DataLoadFile dosEn50 = historial("\"punto\": 100,", "\"punto\": 50,");
+
+        assertThatThrownBy(() -> carga.apply(List.of(CATALOGO, CLIENTE, dosEn50)))
+                .isInstanceOfSatisfying(DataLoadRejectedException.class, e -> {
+                    assertThat(e.problema().ruta()).isEqualTo("/ordenes/0/reportes/0/verificaciones/0/lecturas/1/punto");
+                    assertThat(e.problema().mensaje()).contains("más lecturas en el punto 50")
+                            .contains("ya está en MalphasOS").contains("en el catálogo")
+                            .doesNotContain("puntosAnteriores");
+                });
+    }
+
+    @Test
+    @DisplayName("una lectura de mas en un valor de un tipo que viene en el paquete manda a puntosAnteriores (V74)")
+    void unaLecturaDeMasEnUnTipoDelPaquete() {
+        // Una tercera lectura en 300: el ejemplo trae dos puntos 300 y dos lecturas en ellos.
+        DataLoadFile tresEn300 = historial("\"punto\": 250,", "\"punto\": 300,");
+
+        assertThatThrownBy(() -> carga.apply(List.of(catalogoConElTipoNuevo(), CLIENTE, tresEn300)))
+                .isInstanceOfSatisfying(DataLoadRejectedException.class, e -> {
+                    assertThat(e.problema().ruta()).isEqualTo("/ordenes/0/reportes/0/verificaciones/0/lecturas/6/punto");
+                    assertThat(e.problema().mensaje()).contains("más lecturas en el punto 300")
+                            .contains("puntosAnteriores").doesNotContain("ya está en MalphasOS");
+                });
+    }
+
+    @Test
+    @DisplayName("una lectura en un punto que la verificacion de un tipo que ya estaba no tiene rechaza la carga, en su"
+            + " campo, y manda al catalogo")
     void enUnPuntoQueNoEsta() {
         DataLoadFile en999 = historial("\"punto\": 50,", "\"punto\": 999,");
 
         assertThatThrownBy(() -> carga.apply(List.of(CATALOGO, CLIENTE, en999)))
                 .isInstanceOfSatisfying(DataLoadRejectedException.class, e -> {
                     assertThat(e.problema().ruta()).isEqualTo("/ordenes/0/reportes/0/verificaciones/0/lecturas/0/punto");
-                    assertThat(e.problema().mensaje()).contains("999").contains("puntosAnteriores");
+                    assertThat(e.problema().mensaje()).contains("999").contains("ya está en MalphasOS")
+                            .contains("en el catálogo");
+                });
+    }
+
+    @Test
+    @DisplayName("una lectura en un punto que la verificacion de un tipo del paquete no tiene manda a puntosAnteriores")
+    void enUnPuntoQueNoEstaEnUnTipoDelPaquete() {
+        DataLoadFile en999 = historial("\"punto\": 50,", "\"punto\": 999,");
+
+        assertThatThrownBy(() -> carga.apply(List.of(catalogoConElTipoNuevo(), CLIENTE, en999)))
+                .isInstanceOfSatisfying(DataLoadRejectedException.class, e -> {
+                    assertThat(e.problema().ruta()).isEqualTo("/ordenes/0/reportes/0/verificaciones/0/lecturas/0/punto");
+                    assertThat(e.problema().mensaje()).contains("999").contains("puntosAnteriores")
+                            .doesNotContain("ya está en MalphasOS");
                 });
     }
 

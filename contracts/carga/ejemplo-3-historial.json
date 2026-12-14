@@ -78,6 +78,16 @@
                   "punto": 250,
                   "patron": 250,
                   "equipo": 252
+                },
+                {
+                  "punto": 300,
+                  "patron": 300,
+                  "equipo": 302
+                },
+                {
+                  "punto": 300,
+                  "patron": 300,
+                  "equipo": 301
                 }
               ]
             }

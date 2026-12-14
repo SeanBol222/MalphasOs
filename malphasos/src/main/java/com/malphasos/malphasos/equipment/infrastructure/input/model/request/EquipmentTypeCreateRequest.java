@@ -42,6 +42,14 @@ public record EquipmentTypeCreateRequest(
         String limpiezaCotidiana,
 
         @Valid
-        @Schema(description = "Que se le verifica. Vacia o ausente significa que este tipo no se verifica")
+        @Schema(description = "Que se le verifica. Vacia o ausente significa que este tipo no se verifica. Como"
+                + " mucho " + MAXIMO_VERIFICACIONES)
+        @Size(max = MAXIMO_VERIFICACIONES, message = "Un tipo verifica como mucho 20 magnitudes")
         List<TypeVerificationRequest> verificaciones) {
+
+    /**
+     * Cuántas magnitudes puede verificar un tipo (2026-12-14, hallazgo de la revisión de seguridad): un
+     * termohigrómetro verifica dos, y ninguno real pasa de unas pocas. Lo comparte {@link DeclareVerificationsRequest}.
+     */
+    public static final int MAXIMO_VERIFICACIONES = 20;
 }

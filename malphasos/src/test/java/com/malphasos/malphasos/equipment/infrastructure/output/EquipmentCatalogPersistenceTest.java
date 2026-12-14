@@ -96,13 +96,13 @@ class EquipmentCatalogPersistenceTest {
                 "Pesaje de pacientes", "Paño con alcohol al 70 %", verificaciones);
     }
 
-    private TypeVerification enTemperatura(Integer cantidad, String... valores) {
+    /** Con puntos, contra un patron constante; sin ninguno, con patron y equipo variables. */
+    private TypeVerification enTemperatura(String... valores) {
         return TypeVerification.of(temperatura, grados,
-                cantidad == null ? VerificationMode.PATRON_EQUIPO_VARIABLE
+                valores.length == 0 ? VerificationMode.PATRON_EQUIPO_VARIABLE
                         : VerificationMode.PATRON_CONSTANTE,
-                cantidad,
                 java.util.Arrays.stream(valores)
-                        .map(valor -> VerificationPoint.of(new BigDecimal(valor)))
+                        .map(valor -> VerificationPoint.of(1, new BigDecimal(valor)))
                         .toList());
     }
 
@@ -133,7 +133,7 @@ class EquipmentCatalogPersistenceTest {
     @DisplayName("un tipo verificable guarda su verificacion, y el no verificable ninguna")
     void verificableEsDerivado() {
         // Ya no hay booleano ni columna de modalidad en tipo_equipo: 'se verifica' es 'tiene filas'.
-        EquipmentType conUna = equipmentTypeAdapter.save(unTipo(List.of(enTemperatura(3, "100"))));
+        EquipmentType conUna = equipmentTypeAdapter.save(unTipo(List.of(enTemperatura("100"))));
         EquipmentType sinNinguna = equipmentTypeAdapter.save(unTipo(List.of()));
 
         assertThat(jdbcTemplate.queryForObject(
@@ -156,9 +156,9 @@ class EquipmentCatalogPersistenceTest {
     void dosMagnitudesPersisten() {
         // El termohigrometro, que es el caso que forzo el cambio del 2026-10-03.
         EquipmentType tipo = equipmentTypeAdapter.save(unTipo(List.of(
-                enTemperatura(3, "-20.5", "37"),
-                TypeVerification.of(humedad, porciento, VerificationMode.EQUIPO_CONSTANTE, 1,
-                        List.of(VerificationPoint.of(new BigDecimal("40")))))));
+                enTemperatura("-20.5", "37"),
+                TypeVerification.of(humedad, porciento, VerificationMode.EQUIPO_CONSTANTE,
+                        List.of(VerificationPoint.of(1, new BigDecimal("40")))))));
 
         EquipmentType recuperado = equipmentTypeAdapter.findById(tipo.getId()).orElseThrow();
 
@@ -172,21 +172,21 @@ class EquipmentCatalogPersistenceTest {
                 .orElseThrow();
 
         assertThat(deTemperatura.unidad().simbolo()).isEqualTo("°C");
-        assertThat(deTemperatura.cantidadDatos()).isEqualTo(3);
-        // Ordenados por valor, y el negativo primero: un congelador se verifica bajo cero.
+        // En el orden declarado, y el negativo primero porque se declaro primero: un congelador se
+        // verifica bajo cero.
         assertThat(deTemperatura.puntosActivos().getFirst().valor()).isEqualByComparingTo("-20.5");
-        // 2 puntos x 3 lecturas + 1 punto x 1 lectura.
-        assertThat(recuperado.lecturasEsperadas()).isEqualTo(7);
+        // Una lectura por punto (V74): 2 + 1.
+        assertThat(recuperado.lecturasEsperadas()).isEqualTo(3);
     }
 
     @Test
     @DisplayName("la tolerancia va y vuelve, y una verificacion sin ella vuelve sin ella")
     void toleranciaPersiste() {
         EquipmentType tipo = equipmentTypeAdapter.save(unTipo(List.of(
-                TypeVerification.of(temperatura, grados, VerificationMode.PATRON_CONSTANTE, 3,
-                        List.of(VerificationPoint.of(new BigDecimal("37"))), new BigDecimal("0.25")),
-                TypeVerification.of(humedad, porciento, VerificationMode.EQUIPO_CONSTANTE, 1,
-                        List.of(VerificationPoint.of(new BigDecimal("40")))))));
+                TypeVerification.of(temperatura, grados, VerificationMode.PATRON_CONSTANTE,
+                        List.of(VerificationPoint.of(1, new BigDecimal("37"))), new BigDecimal("0.25")),
+                TypeVerification.of(humedad, porciento, VerificationMode.EQUIPO_CONSTANTE,
+                        List.of(VerificationPoint.of(1, new BigDecimal("40")))))));
 
         EquipmentType recuperado = equipmentTypeAdapter.findById(tipo.getId()).orElseThrow();
 
@@ -213,7 +213,7 @@ class EquipmentCatalogPersistenceTest {
     @Test
     @DisplayName("el esquema rechaza una tolerancia cero aunque el dominio no deje construirla")
     void toleranciaCeroEnElEsquema() {
-        EquipmentType tipo = equipmentTypeAdapter.save(unTipo(List.of(enTemperatura(3, "100"))));
+        EquipmentType tipo = equipmentTypeAdapter.save(unTipo(List.of(enTemperatura("100"))));
 
         assertThatThrownBy(() -> jdbcTemplate.update(
                         "UPDATE verificacion_tipo_equipo SET d_tolerancia = 0 WHERE k_id_tipo_equipo = ?",
@@ -222,40 +222,63 @@ class EquipmentCatalogPersistenceTest {
     }
 
     @Test
-    @DisplayName("una modalidad variable persiste sin cantidad y sin puntos")
+    @DisplayName("una modalidad variable persiste sin puntos")
     void variablePersiste() {
-        EquipmentType tipo = equipmentTypeAdapter.save(unTipo(List.of(enTemperatura(null))));
+        EquipmentType tipo = equipmentTypeAdapter.save(unTipo(List.of(enTemperatura())));
 
         TypeVerification recuperada = equipmentTypeAdapter.findById(tipo.getId()).orElseThrow()
                 .verificacionesActivas()
                 .getFirst();
 
         assertThat(recuperada.modalidad()).isEqualTo(VerificationMode.PATRON_EQUIPO_VARIABLE);
-        assertThat(recuperada.cantidadDatos()).isNull();
         assertThat(recuperada.puntosActivos()).isEmpty();
     }
 
     @Test
-    @DisplayName("cambiar SOLO la cantidad de lecturas, dejando la misma magnitud y el mismo punto")
-    void cambiarSoloLaCantidad() {
-        // ESTA ES LA QUE DESTAPA LA TRAMPA, y no existia ninguna igual. Las reconfiguraciones de la
-        // bateria cambiaban siempre el valor del punto, de modo que la fila nueva no chocaba con la
-        // vieja: el indice es parcial y la retirada deja de contar. Aqui la magnitud sigue siendo
-        // temperatura y el punto sigue siendo 100, asi que la fila retirada y la nueva compiten por la
-        // misma clave del indice parcial -- y Hibernate vacia los INSERT antes que los UPDATE.
-        EquipmentType tipo = equipmentTypeAdapter.save(unTipo(List.of(enTemperatura(3, "100"))));
+    @DisplayName("redeclarar los MISMOS valores en otro orden, con la misma magnitud")
+    void mismosValoresEnOtroOrden() {
+        // ESTA ES LA QUE DESTAPA LA TRAMPA. Hasta V74 cambiaba solo la cantidad de lecturas, dejando la
+        // misma magnitud y el mismo punto, para que la fila retirada y la nueva compitieran por la misma
+        // clave de un indice parcial -- Hibernate vacia los INSERT antes que los UPDATE. Desde V74 la
+        // cantidad no existe y los mismos valores en otro orden son otra declaracion: la verificacion
+        // vieja se retira con sus puntos y la nueva nace con los suyos en las mismas posiciones 1 y 2, que
+        // no chocan con UQ_punto_verificacion_orden porque son de otra verificacion.
+        EquipmentType tipo = equipmentTypeAdapter.save(unTipo(List.of(enTemperatura("100", "200"))));
 
         EquipmentType recuperado = equipmentTypeAdapter.findById(tipo.getId()).orElseThrow();
-        recuperado.declareVerifications(List.of(enTemperatura(5, "100")));
+        recuperado.declareVerifications(List.of(enTemperatura("200", "100")));
 
         assertThatCode(() -> equipmentTypeAdapter.save(recuperado)).doesNotThrowAnyException();
 
         EquipmentType despues = equipmentTypeAdapter.findById(tipo.getId()).orElseThrow();
 
         assertThat(despues.verificacionesActivas()).hasSize(1);
-        assertThat(despues.verificacionesActivas().getFirst().cantidadDatos()).isEqualTo(5);
+        assertThat(despues.verificacionesActivas().getFirst().puntosActivos().stream()
+                        .map(punto -> punto.valor().intValue()))
+                .containsExactly(200, 100);
         // La anterior se queda, retirada: con ella se firmaron los reportes de antes.
         assertThat(despues.getVerificaciones()).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("el orden declarado y los valores repetidos van y vuelven, y la base guarda la posicion (V74)")
+    void ordenYRepetidosPersisten() {
+        EquipmentType tipo = equipmentTypeAdapter.save(unTipo(List.of(enTemperatura("80", "40", "80", "140"))));
+
+        TypeVerification recuperada = equipmentTypeAdapter.findById(tipo.getId()).orElseThrow()
+                .verificacionesActivas().getFirst();
+
+        assertThat(recuperada.puntosActivos().stream().map(punto -> punto.valor().intValue()))
+                .containsExactly(80, 40, 80, 140);
+        assertThat(recuperada.puntosActivos().stream().map(VerificationPoint::orden))
+                .containsExactly(1, 2, 3, 4);
+        assertThat(recuperada.puntosActivos().stream().map(VerificationPoint::id).distinct()).hasSize(4);
+        assertThat(jdbcTemplate.queryForList(
+                        "SELECT p.d_valor::int FROM punto_verificacion p"
+                                + " JOIN verificacion_tipo_equipo v USING (k_id_verificacion)"
+                                + " WHERE v.k_id_tipo_equipo = ? ORDER BY p.i_orden",
+                        Integer.class, tipo.getId()))
+                .containsExactly(80, 40, 80, 140);
     }
 
     @Test
@@ -264,10 +287,10 @@ class EquipmentCatalogPersistenceTest {
         // La segunda mitad justifica que los dos indices sean PARCIALES: volver a 100 cuando ya hay una
         // fila retirada con ese valor. Con una restriccion normal, reconfigurar hacia atras seria
         // imposible.
-        EquipmentType tipo = equipmentTypeAdapter.save(unTipo(List.of(enTemperatura(3, "100"))));
+        EquipmentType tipo = equipmentTypeAdapter.save(unTipo(List.of(enTemperatura("100"))));
 
         EquipmentType aDoscientos = equipmentTypeAdapter.findById(tipo.getId()).orElseThrow();
-        aDoscientos.declareVerifications(List.of(enTemperatura(3, "200")));
+        aDoscientos.declareVerifications(List.of(enTemperatura("200")));
         equipmentTypeAdapter.save(aDoscientos);
 
         EquipmentType conDoscientos = equipmentTypeAdapter.findById(tipo.getId()).orElseThrow();
@@ -276,7 +299,7 @@ class EquipmentCatalogPersistenceTest {
                 .isEqualByComparingTo("200");
         assertThat(conDoscientos.getVerificaciones()).hasSize(2);
 
-        conDoscientos.declareVerifications(List.of(enTemperatura(3, "100")));
+        conDoscientos.declareVerifications(List.of(enTemperatura("100")));
         equipmentTypeAdapter.save(conDoscientos);
 
         EquipmentType deVuelta = equipmentTypeAdapter.findById(tipo.getId()).orElseThrow();
@@ -289,7 +312,7 @@ class EquipmentCatalogPersistenceTest {
     @Test
     @DisplayName("retirar una verificacion retira sus puntos en la base, no solo en memoria")
     void retirarArrastraLosPuntos() {
-        EquipmentType tipo = equipmentTypeAdapter.save(unTipo(List.of(enTemperatura(3, "100", "200"))));
+        EquipmentType tipo = equipmentTypeAdapter.save(unTipo(List.of(enTemperatura("100", "200"))));
 
         EquipmentType recuperado = equipmentTypeAdapter.findById(tipo.getId()).orElseThrow();
         recuperado.declareVerifications(List.of());
@@ -318,7 +341,7 @@ class EquipmentCatalogPersistenceTest {
         EquipmentType tipo = equipmentTypeAdapter.save(unTipo(List.of()));
 
         EquipmentType recuperado = equipmentTypeAdapter.findById(tipo.getId()).orElseThrow();
-        recuperado.declareVerifications(List.of(enTemperatura(null)));
+        recuperado.declareVerifications(List.of(enTemperatura()));
         equipmentTypeAdapter.save(recuperado);
 
         EquipmentType conVerificacion = equipmentTypeAdapter.findById(tipo.getId()).orElseThrow();

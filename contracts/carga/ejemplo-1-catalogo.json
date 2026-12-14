@@ -71,7 +71,6 @@
             "magnitud": "presion",
             "unidad": "mmHg",
             "modalidad": "patron_constante",
-            "cantidadDatos": 1,
             "tolerancia": 3,
             "puntos": [
               50,
@@ -81,6 +80,7 @@
               250
             ],
             "puntosAnteriores": [
+              300,
               300
             ]
           }

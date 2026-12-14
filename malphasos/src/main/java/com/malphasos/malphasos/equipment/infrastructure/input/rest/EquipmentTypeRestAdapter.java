@@ -116,7 +116,6 @@ public class EquipmentTypeRestAdapter {
                                 peticion.magnitudId(),
                                 peticion.unidadId(),
                                 peticion.modalidad(),
-                                peticion.cantidadDatos(),
                                 puntosDe(peticion.puntos()),
                                 peticion.tolerancia()))
                         .toList();
