@@ -1747,6 +1747,34 @@ describe('Ficha de una orden de trabajo', () => {
       expect(ventana()).toBeNull();
       expect(document.activeElement).toBe(boton);
     });
+
+    it('«Añadir equipos» también devuelve el foco al título si al abrirla nadie lo tenía (C1)', async () => {
+      await abrirLaFicha();
+      (document.activeElement as HTMLElement | null)?.blur();
+      // Sin enfocarlo antes: Safari y Firefox en macOS no enfocan un botón al pulsarlo.
+      raiz().querySelector<HTMLButtonElement>('[data-anadir-equipos]')!.click();
+      fixture.detectChanges();
+      await responder(tabla());
+
+      raiz()
+        .querySelector<HTMLElement>('[data-agregar-equipos]')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(raiz().querySelector('[data-agregar-equipos]')).toBeNull();
+      expect(document.activeElement).toBe(raiz().querySelector('h1'));
+    });
+
+    it('lo que se desplaza es una columna flexible, para que el pie llegue al fondo (C3)', async () => {
+      await abrirLaFicha();
+      await pulsarYResponder(botonElegir()!);
+
+      const desplazable = ventana()!.querySelector<HTMLElement>('[data-desplazable]')!;
+      expect(desplazable.parentElement).toBe(ventana());
+      expect(desplazable.className.split(' ')).toEqual(
+        expect.arrayContaining(['flex', 'flex-col', 'flex-1', 'min-h-0']),
+      );
+    });
   });
 
   afterEach(() => {
