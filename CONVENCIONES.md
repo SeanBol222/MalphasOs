@@ -241,6 +241,20 @@ que es la declaración «esto está aquí para que no sea esto lo que falle».
 
 ## Quién hace el trabajo
 
+> **Corregido el 2026-12-11, por decisión del usuario.** La nota de abajo hablaba de **siete** subagentes,
+> con `architect` diseñando cada lote: **`architect` se eliminó** y **la sesión principal es la arquitecta**.
+> Tras cada análisis escribe `raw/docs/<fecha>-<tema>/design.md` —decisiones, rutas de archivos, el contrato
+> exacto del API, el modelo de datos, las reglas con sus casos límite y los lotes—, **fuera de git** como todo
+> `raw/`, y cada subagente lo lee primero y no explora el repositorio más allá de lo que nombra. Con el
+> contrato fijado en el diseño, **`backend-builder` y `frontend-builder` trabajan en paralelo**: el frontend
+> contra ese contrato con el HTTP simulado, y al terminar el backend regenera sus tipos del contrato que
+> este vuelca en `contracts/openapi/`. **`qa-tester` es el único que corre las suites**, construye cada
+> commit y muta —en cada rama y en el árbol combinado antes del merge—; los constructores solo corren las
+> pruebas de lo que tocan, y `code-reviewer` y `security-reviewer` son **de solo lectura**: no compilan ni
+> corren nada, para no frenarse entre sí. **`wiki-keeper` va después del merge**, con el diff, un resumen,
+> el diseño y las cifras de QA, sin explorar el código. Quedan **seis** subagentes. Lo que sigue es el
+> texto de antes, que se conserva.
+
 > **Corregido el 2026-12-10.** El texto de abajo decía «una sola sesión, sin subagentes», y era cierto desde el 2026-09-12. **Desde el 2026-12-10 el proyecto usa siete subagentes de proyecto** —`architect`, `backend-builder`, `frontend-builder`, `qa-tester`, `code-reviewer`, `security-reviewer` y `wiki-keeper`—, definidos en `.claude/agents/`, que **git ignora**; la sesión principal los orquesta y verifica. El primer lote que los usó fue la plantilla de calibración (`V70`); **el segundo, las lecturas y el cálculo de la calibración, lo construyeron `architect`, `backend-builder`, `qa-tester`, `code-reviewer` y `security-reviewer`, con tres rondas de revisión** (ver [[decisiones-tecnicas-malphasos]]). **Modelos y esfuerzo desde el 2026-12-10**: `architect` con Fable 5.2 (Opus 5.5 si no está), los constructores y `qa-tester` con Opus 5.5, los revisores con Opus, `wiki-keeper` con Sonnet; todos con esfuerzo alto. Lo que sigue es el texto de antes, que se conserva.
 
 **Una sola sesión, sin subagentes.** Hubo cuatro —`documentador`, `desarrollador`, `tester` y `wikista`— retirados el 2026-09-12. El ciclo que imponían sigue valiendo como **disciplina de trabajo**, aunque ya no lo reparta nadie:
