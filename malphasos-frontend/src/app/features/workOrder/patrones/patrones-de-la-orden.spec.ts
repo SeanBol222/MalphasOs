@@ -13,6 +13,7 @@ import {
 } from '../../../../testing/catalogo';
 import { ID_ORDEN, orden, URL_EQUIPOS_DE_CLIENTE, URL_ORDENES } from '../../../../testing/ordenes';
 import { HOY } from '../../../core/fechas';
+import { routes } from '../../../app.routes';
 import { PatronesDeLaOrden } from './patrones-de-la-orden';
 
 const URL_ORDEN = `${URL_ORDENES}/${ID_ORDEN}`;
@@ -635,5 +636,21 @@ describe('Patrones de la orden', () => {
       expect(casillaCalibrada.disabled).toBe(true);
       expect(guardar()).toBeUndefined();
     });
+  });
+});
+
+/**
+ * La ventana de la ficha no sustituye a la página (2026-12-14, D3): sigue en su ruta, para un enlace
+ * guardado, con la misma guarda.
+ */
+describe('La página suelta de los patrones de la orden', () => {
+  it('sigue en /ordenes/:id/patrones para un enlace guardado', async () => {
+    const ruta = routes
+      .find((r) => r.path === '')
+      ?.children?.find((r) => r.path === 'ordenes/:id/patrones');
+
+    expect(ruta).toBeDefined();
+    expect(ruta!.canActivate?.length).toBe(1);
+    expect(await ruta!.loadComponent!()).toBe(PatronesDeLaOrden);
   });
 });
