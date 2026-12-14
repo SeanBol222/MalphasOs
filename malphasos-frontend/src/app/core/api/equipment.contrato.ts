@@ -1241,7 +1241,7 @@ export interface components {
             incertidumbres: components["schemas"]["StandardUncertaintyRequest"][];
         };
         DeclareVerificationsRequest: {
-            /** @description Una lista vacia o ausente significa que el tipo deja de verificarse */
+            /** @description Una lista vacia o ausente significa que el tipo deja de verificarse. Como mucho 20 */
             verificaciones?: components["schemas"]["TypeVerificationRequest"][];
         };
         /** @description Los equipos en servicio de un area, contados */
@@ -1355,7 +1355,7 @@ export interface components {
              * @example Pesaje de pacientes
              */
             uso?: string;
-            /** @description Que se le verifica. Vacia o ausente significa que este tipo no se verifica */
+            /** @description Que se le verifica. Vacia o ausente significa que este tipo no se verifica. Como mucho 20 */
             verificaciones?: components["schemas"]["TypeVerificationRequest"][];
         };
         /** @description Una pagina del listado de tipos de equipo */
@@ -1927,7 +1927,7 @@ export interface components {
              * @enum {string}
              */
             modalidad: "PATRON_CONSTANTE" | "EQUIPO_CONSTANTE" | "PATRON_EQUIPO_VARIABLE";
-            /** @description Valores constantes en los que se verifica, EN ORDEN: es el orden en que se recorren y en cada uno se toma una lectura. Un valor puede repetirse (V74). Al menos uno con modalidad constante; vacio o ausente con patron y equipo variables */
+            /** @description Valores constantes en los que se verifica, EN ORDEN: es el orden en que se recorren y en cada uno se toma una lectura. Un valor puede repetirse (V74). Al menos uno con modalidad constante; vacio o ausente con patron y equipo variables. Como mucho 100 */
             puntos?: components["schemas"]["VerificationPointRequest"][];
             /**
              * @description Error admitido, en la unidad de la verificacion. Opcional: sin ella no se dice si una lectura es conforme
