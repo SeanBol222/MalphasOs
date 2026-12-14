@@ -23,8 +23,17 @@ import {
   urlSede,
 } from '../../../../testing/ordenes';
 import { ID_REPORTE, reporte, urlReporte, urlReportesDeOrden } from '../../../../testing/reportes';
+import {
+  ID_PATRON,
+  ID_TIPO,
+  PATRONES,
+  TIPOS,
+  URL_PATRONES,
+  URL_TIPOS,
+} from '../../../../testing/catalogo';
 import { LienzoDeFirma } from '../../../shared/lienzo-de-firma/lienzo-de-firma';
 import { DetalleOrden } from './detalle-orden';
+import { VentanaPatronesDeLaOrden } from '../patrones/ventana-patrones-de-la-orden';
 
 const URL = `${URL_ORDENES}/${ID_ORDEN}`;
 const API = 'http://localhost:8081/v1/api';
@@ -1542,6 +1551,201 @@ describe('Ficha de una orden de trabajo', () => {
 
       expect(raiz().querySelector('[data-patrones-visita]')).not.toBeNull();
       expect(botonElegir()).toBeNull();
+    });
+  });
+
+  /**
+   * Bordes de la ventana de «Elegir patrones» que la prueba del constructor no recorre (QA, 2026-12-14):
+   * guardar dentro y ver el resumen de la ficha al cerrar, cerrarla mientras carga o con un error, y las
+   * dos ventanas de la ficha devolviendo el foco cada una a su botón, ahora que comparten el ayudante.
+   */
+  describe('La ventana de «Elegir patrones», de punta a punta', () => {
+    const URL_PATRONES_DE_LA_ORDEN = `${URL}/reference-standards`;
+    const URL_CATALOGO_DEL_TIPO = `${URL_TIPOS}/${ID_TIPO}/reference-standards`;
+    const URL_ASIGNAR = `${URL}/equipment-types/${ID_TIPO}/reference-standards`;
+    const PESAS = `${PATRONES[0].nombre} · serie ${PATRONES[0].serie}`;
+
+    const ventana = () => raiz().querySelector<HTMLElement>('[data-patrones-de-la-orden]');
+    const botonElegir = () =>
+      raiz().querySelector<HTMLButtonElement>('button[data-elegir-patrones]');
+    const resumen = () => raiz().querySelector<HTMLElement>('[data-patrones-visita]')!;
+    const resumenDelTipo = () =>
+      (resumen().querySelector(`[data-tipo="${ID_TIPO}"] dd`)?.textContent ?? '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    /** Responde por dirección; lo que no está en la tabla, con una lista vacía. */
+    async function responder(tabla: Readonly<Record<string, object>>): Promise<void> {
+      for (let vuelta = 0; vuelta < 4; vuelta++) {
+        http.match(() => true).forEach((p) => p.flush(tabla[p.request.url] ?? []));
+        await asentar(fixture);
+      }
+    }
+
+    /** La orden con un tensiómetro sin patrones elegidos, con el resumen pintado. */
+    function tabla(elegidos: string[] = []): Record<string, object> {
+      return {
+        [URL]: orden(),
+        [URL_PATRONES_DE_LA_ORDEN]: [{ idTipoEquipo: ID_TIPO, patrones: elegidos }],
+        [URL_TIPOS]: TIPOS,
+        [URL_PATRONES]: PATRONES,
+        [URL_CATALOGO_DEL_TIPO]: [{ idVerificacion: 'v1', patrones: [ID_PATRON] }],
+      };
+    }
+
+    async function abrirLaFicha(): Promise<void> {
+      TestBed.resetTestingModule();
+      montar([...TODAS, 'equipment.read']);
+      await abrir();
+      await responder(tabla());
+    }
+
+    async function pulsarYResponder(boton: HTMLButtonElement, datos = tabla()): Promise<void> {
+      boton.focus();
+      boton.click();
+      fixture.detectChanges();
+      await responder(datos);
+    }
+
+    it('guardar un tipo no cierra la ventana, y al cerrarla el resumen de la ficha ya dice lo guardado', async () => {
+      await abrirLaFicha();
+      expect(resumenDelTipo()).toBe('Ninguno elegido');
+
+      const boton = botonElegir()!;
+      await pulsarYResponder(boton);
+      const casilla = ventana()!.querySelector<HTMLInputElement>(
+        `li[data-patron="${ID_PATRON}"] input[type=checkbox]`,
+      )!;
+      casilla.click();
+      await asentar(fixture);
+      const guardar = [...ventana()!.querySelectorAll('button')].find((b) =>
+        b.textContent?.includes('Guardar'),
+      )!;
+      guardar.click();
+      await asentar(fixture);
+
+      const peticion = http.expectOne({ method: 'PATCH', url: URL_ASIGNAR });
+      expect(peticion.request.body).toEqual({ patrones: [ID_PATRON] });
+      peticion.flush({ idTipoEquipo: ID_TIPO, patrones: [ID_PATRON] });
+      await asentar(fixture);
+      // Lo que la invalidación vuelve a pedir, con lo que el servidor ya tiene guardado.
+      await responder(tabla([ID_PATRON]));
+
+      expect(ventana()).not.toBeNull();
+
+      ventana()!.querySelector<HTMLButtonElement>('[data-cerrar-ventana]')!.click();
+      fixture.detectChanges();
+      await asentar(fixture);
+
+      expect(ventana()).toBeNull();
+      expect(resumenDelTipo()).toBe(PESAS);
+      expect(document.activeElement).toBe(boton);
+    });
+
+    it('mientras carga se puede cerrar desde el pie, y el foco vuelve al botón', async () => {
+      TestBed.resetTestingModule();
+      montar([...TODAS, 'equipment.read']);
+      await abrir();
+      // El resumen sigue pidiendo sus patrones: la ventana, que lee la misma consulta, está cargando.
+      const boton = botonElegir()!;
+      boton.focus();
+      boton.click();
+      await asentar(fixture);
+
+      expect(ventana()!.querySelector('[role=status]')?.textContent).toContain('Cargando patrones');
+      ventana()!.querySelector<HTMLButtonElement>('[data-cerrar-ventana]')!.click();
+      fixture.detectChanges();
+
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(boton);
+      await responder(tabla());
+    });
+
+    it('si no se pudieron leer los patrones, la ventana lo dice y se puede cerrar desde el pie', async () => {
+      TestBed.resetTestingModule();
+      montar([...TODAS, 'equipment.read']);
+      await abrir();
+      http
+        .match(URL_PATRONES_DE_LA_ORDEN)
+        .forEach((p) => p.flush(null, { status: 500, statusText: 'Server Error' }));
+      await responder(tabla());
+
+      // Al montarse, la ventana vuelve a pedir la consulta que falló, y vuelve a fallar.
+      const boton = botonElegir()!;
+      boton.focus();
+      boton.click();
+      await asentar(fixture);
+      http
+        .match(URL_PATRONES_DE_LA_ORDEN)
+        .forEach((p) => p.flush(null, { status: 500, statusText: 'Server Error' }));
+      await responder(tabla());
+
+      expect(ventana()!.querySelector('[role=alert]')).not.toBeNull();
+      ventana()!.querySelector<HTMLButtonElement>('[data-cerrar-ventana]')!.click();
+      fixture.detectChanges();
+
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(boton);
+    });
+
+    it('«Añadir equipos» y después «Elegir patrones»: cada ventana devuelve el foco a su propio botón', async () => {
+      await abrirLaFicha();
+      const anadir = raiz().querySelector<HTMLButtonElement>('[data-anadir-equipos]')!;
+      const elegir = botonElegir()!;
+
+      await pulsarYResponder(anadir);
+      const equipos = raiz().querySelector<HTMLElement>('[data-agregar-equipos]')!;
+      equipos.querySelector<HTMLButtonElement>('[data-cerrar]')!.click();
+      fixture.detectChanges();
+      expect(raiz().querySelector('[data-agregar-equipos]')).toBeNull();
+      expect(document.activeElement).toBe(anadir);
+
+      await pulsarYResponder(elegir);
+      ventana()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(elegir);
+
+      // Y al revés, para que ninguna de las dos se quede con el botón de la otra.
+      await pulsarYResponder(anadir);
+      raiz()
+        .querySelector<HTMLElement>('[data-agregar-equipos]')!
+        .querySelector<HTMLButtonElement>('[data-cerrar]')!
+        .click();
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(anadir);
+    });
+
+    it('la ventana es modal y su título es el que la nombra', async () => {
+      await abrirLaFicha();
+      await pulsarYResponder(botonElegir()!);
+
+      const titulo = document.getElementById(ventana()!.getAttribute('aria-labelledby')!);
+      expect(titulo).not.toBeNull();
+      expect(ventana()!.contains(titulo)).toBe(true);
+      expect(titulo!.tagName).toBe('H2');
+      expect(titulo!.textContent?.trim()).toBe('Patrones de la orden');
+    });
+
+    it('Escape desde una casilla de un bloque cierra la ventana una sola vez', async () => {
+      await abrirLaFicha();
+      const boton = botonElegir()!;
+      await pulsarYResponder(boton);
+      let cierres = 0;
+      fixture.debugElement
+        .query(By.directive(VentanaPatronesDeLaOrden))
+        .componentInstance.cerrar.subscribe(() => cierres++);
+
+      const casilla = ventana()!.querySelector<HTMLInputElement>(
+        `li[data-patron="${ID_PATRON}"] input[type=checkbox]`,
+      )!;
+      casilla.focus();
+      casilla.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(cierres).toBe(1);
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(boton);
     });
   });
 
