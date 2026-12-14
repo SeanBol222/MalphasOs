@@ -3,7 +3,7 @@ name: stack-spring-boot-4-particularidades
 description: Diferencias reales de Spring Boot 4 / Flyway 12 / Testcontainers 2 frente a lo que documenta el proyecto original — descubiertas al construir MalphasOS
 tags: [malphasos, stack, backend, hallazgo, "describe:malphasos"]
 source: malphasos/pom.xml (MalphasOS)
-updated: 2026-11-08
+updated: 2026-12-11
 ---
 
 # Particularidades de Spring Boot 4 y el stack moderno
@@ -246,6 +246,22 @@ Esta nota registraba que el conteo **no era estable entre corridas** (337, 338 y
 Lo que sí se comprobó ese día es un mecanismo suficiente para producirla: **`mvn test` no borra `target/surefire-reports`**. Se plantó a mano un `TEST-com.fake.StaleTest.xml` con `tests="7"`, se ejecutó otra prueba, y el archivo falso seguía ahí y seguía sumando. Los informes de una corrida anterior —o de **otra rama**, que es lo que pasa al cambiar de rama sin reconstruir— se quedan y se suman a los de la nueva.
 
 **Al citar un conteo, borrar el directorio primero.** Sin eso, el número no mide una ejecución sino la unión de todas las que hayan pasado por ahí.
+
+## Una prueba que escribe en la base compartida borra lo que inserta (2026-12-11)
+
+Las pruebas de persistencia y de esquema comparten **una sola base de Testcontainers** por ejecución, y varias clases
+**vacían** tablas enteras para empezar limpias (`ClientSchemaTest`, `ClientPersistenceAdapterTest`,
+`HeadquarterSummaryIntegrationTest`, `HeadquarterLocationIntegrationTest`). Eso las hace vulnerables a cualquier otra clase
+que deje filas: `ExistingRecordsAdapterTest` (carga de datos) insertaba cliente, país, ciudad, sede, área y dos órdenes y solo
+borraba el equipo, el modelo y las personas; las órdenes que quedaban impedían borrar la sede (`FK_orden_trabajo_sede`) y la
+sede a su cliente (`FK_sede_cliente`), y las cuatro clases fallaban con **36 errores** cuando Surefire las corría
+**después** de ella. Con el orden por defecto corren antes y no se veía.
+
+**La regla**: una prueba que escribe en la base compartida borra lo que inserta, **por identificador y en orden inverso al
+de las foráneas** (un `@AfterEach`), y no por nombre, para no tocar nada ajeno —en particular los países y ciudades que
+siembra `V7`—. **El fallo por orden cae sobre otras clases, no sobre la que ensució**, y por eso nadie lo ve mirando la
+suya. Se comprueba corriendo la batería también en orden alfabético inverso, no solo en el de por defecto. Cerrado por
+`85b5a009`; la fila de la intermitencia en [[deuda-tecnica-y-riesgos]] lo cuenta como cuarta causa.
 
 ## Notas relacionadas
 

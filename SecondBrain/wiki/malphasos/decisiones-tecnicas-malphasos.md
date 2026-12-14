@@ -2929,7 +2929,8 @@ versión 3 en [[deuda-tecnica-y-riesgos]]).
 
 **Verificado.** Backend **2891** y frontend **1592** pruebas, medidas por el constructor de la rama sobre su punta el
 2026-12-11; esta pasada de wiki no las recontó, porque correr las baterías exige Docker y no se tocó. (Eran **2743**
-y **1446** unas horas antes.)
+y **1446** unas horas antes.) (**El backend pasó a 2911** esa noche con los dos merges de más abajo, medido por el
+orquestador; el frontend sigue en **1592**.)
 
 **Lo que sigue sin estar, o no es perfecto.** Cuatro filas nuevas en [[deuda-tecnica-y-riesgos]]: signos con una
 fuente de reserva (■ □ ✓ en el técnico, desde antes; → √ ≤ en el de calibración, porque ninguno está en el
@@ -2940,7 +2941,9 @@ certificado vencido —**6 de los 15 patrones activos de la base de desarrollo**
 2026-12-11—; y la pantalla de los patrones de la orden. **Sobre el tag**: la condición del 2026-12-10 —no etiquetar ni
 desplegar entre las lecturas y el PDF, para no guardar al cerrar un PDF sin sus datos— **se cumplió con este merge**; si
 se etiqueta o se despliega es decisión del usuario, y la rama con la lista de permitidos de Chromium en Gotenberg
-(sin mergear) cambia también el compose de producción y solo surte efecto al desplegar.
+(sin mergear) cambia también el compose de producción y solo surte efecto al desplegar. (**Corregido el 2026-12-11 por la
+noche**: esa rama entró por `6b9595b0`, junto con la limpieza de una prueba de la carga, `85b5a009`; lo del compose de
+producción sigue en pie. Ver «Chromium en Gotenberg solo carga la página que convierte», más abajo.)
 
 ### El texto de la decisión, antes de construir (2026-12-11, por la mañana y la tarde)
 
@@ -2961,3 +2964,70 @@ como «propuesta» dejó de ser cierto con `64841bd5` y `37667802`**.)
    archivo `V73` en `db/migration`, y esta nota no describe su forma hasta que se mergee.
 
 Hasta que exista, **sigue sin haber tag ni despliegue** (decisión del 2026-12-10). Ver [[hoja-de-ruta-producto]].
+
+## Chromium en Gotenberg solo carga la página que convierte (2026-12-11, por la noche)
+
+**Origen**: la revisión de seguridad del 2026-12-11 sobre el PDF de la calibración, severidad **baja**, defensa en
+profundidad; mergeada ese día por `6b9595b0` (nueve commits, `6de00daa` el arreglo y el resto pruebas y comentarios). Es
+el cierre de un hallazgo y no una decisión de diseño; la rama esperó la revisión del usuario antes de mergearse.
+
+**Por qué.** Las plantillas llevan JavaScript —el informe técnico pagina con él— y Chromium lo ejecuta al convertir. La
+lista por defecto de Gotenberg solo cierra `file:` fuera de `/tmp`: una página podía pedir a la red interna lo que quisiera
+(el backend, Keycloak, el propio Gotenberg en `localhost:3000`) y un marco pintaba en el PDF lo que respondieran. **Hoy no
+había por dónde entrar**, porque todo texto del usuario va escapado; esto cierra la puerta por si una plantilla futura lo
+dejara de hacer, que es lo que se llama defensa en profundidad.
+
+**Qué se hizo.** El servicio `gotenberg` de **los dos** compose pasa de `command: ["gotenberg", …]` a una lista con
+`--chromium-allow-list=^file:///tmp/` y `--chromium-allow-list=^data:`. Con la primera solo carga la página y el pie que
+Gotenberg deja en `/tmp`; nada más sale de Chromium, tampoco por WebSocket, `fetch`, imagen o XHR. **El compose de
+producción cambia pero solo surte efecto al desplegar**; el de desarrollo se recreó el 2026-12-11 y se comprobó: una página
+convierte, y un marco hacia `localhost` no pinta nada.
+
+**Lo que se descubrió por el camino, y no era lo que se creía.**
+
+- **La entrada `^data:` no abre nada.** Gotenberg 8.38.1 no filtra `data:`: con solo `^file:///tmp/` un marco, una imagen o
+  una letra en `data:` cargan igual (comprobado con un Gotenberg desechable). La letra, el logo, las firmas y la foto
+  van dentro de la página como `data:` y cargan con la lista o sin ella. Se **conserva para decir la intención** y para
+  que siga cargando si una versión futura empieza a filtrarlo; los comentarios de los compose y los nombres de dos pruebas
+  decían al principio lo contrario («`^data:` es lo que deja cargar la letra») y se corrigieron (`c8fcde98`).
+- **Gotenberg lee cada opción también de una variable de entorno** (`CHROMIUM_ALLOW_LIST`, `CHROMIUM_DENY_LIST`…). Las
+  pruebas arrancan el conversor con la imagen y la orden del compose, no con su entorno, así que un `environment:` o un
+  `env_file:` en el servicio cambiaría lo que Chromium carga en el servidor sin que ninguna prueba lo viera. **Una prueba
+  los prohíbe** (`279a8a54`): hoy no hace falta ninguna variable, y el día que haga falta, quitarla obliga a pensar en las
+  pruebas de los PDF.
+- **Las pruebas de los PDF arrancan Gotenberg como el servidor.** `GotenbergDelCompose.contenedor()` lee imagen y orden de
+  `docker-compose.prod.yaml`, buscándolo subiendo desde el directorio de trabajo, y todas las pruebas de los PDF lo
+  usan, **incluidas las dos del informe de calibración** (`4cb30b00`, que entraron con su propio Gotenberg y la imagen
+  fijada a mano porque se escribieron antes). **Ninguna prueba fija ya la imagen**: un cambio en el compose alcanza a las
+  pruebas sin tocarlas, y un compose mal escrito dice qué le falta en vez de un `NullPointerException`. Otra prueba exige
+  que los dos compose digan lo mismo.
+- **`GotenbergNetworkIsolationTest`** comprueba contra un vecino de red la XHR, la imagen, el WebSocket, `fetch` y los dos
+  marcos (el propio Gotenberg y el vecino), **cada canal con su aserción y su nombre**: encadenados, un fallo decía el primer
+  canal por el que salía la página y callaba los demás (`49f9c976`).
+- **El texto del usuario no abre elementos en el informe impreso**: una prueba mete `<script>`, `'</style>` y comillas en el
+  cliente, una observación y el código de formato —este va en el pie, dentro del CSS de `@page`— y exige que salgan como
+  texto. Nada fijaba hoy el `th:text` y el `[[…]]`: cambiar uno por `th:utext` o `[(…)]` dejaba la batería en verde.
+- **La hoja de vida se escribe solo en Archivo, pie incluido; el informe técnico no.** La prueba de la hoja de vida decía
+  comprobar la letra del pie y solo exigía que hubiera alguna de tipo 3; ahora exige ese conjunto exacto y quitar Archivo
+  del pie la tumba. El técnico no puede exigir lo mismo: `■` y `□` salen con Liberation Sans y `✓` con otra de reserva que
+  Chromium también escribe como tipo 3, porque ninguno está en el `unicode-range` de Archivo. **Es de antes de la lista**,
+  medido glifo a glifo; es la fila de los signos con fuente de reserva de [[deuda-tecnica-y-riesgos]], precisada.
+
+**Deuda.** La revisión no había registrado el hallazgo en [[deuda-tecnica-y-riesgos]]: se añadió esa noche **ya cerrada**.
+La cuenta de deuda pasó de 114 filas, 57 tachadas y 57 abiertas a **115, 58 y 57**, recontada con la receta de la nota.
+
+## La limpieza de una prueba que escribe en la base compartida (2026-12-11, por la noche)
+
+Mergeada por `85b5a009` (`ca177a7a`). `ExistingRecordsAdapterTest`, de la carga de datos, insertaba un cliente, un país, una
+ciudad, una sede, un área y dos órdenes de trabajo, y su limpieza solo borraba el equipo, el modelo y las personas. Las
+órdenes que quedaban impedían borrar su sede (`FK_orden_trabajo_sede`) y la sede a su cliente (`FK_sede_cliente`), de modo
+que las clases que **vacían** esas tablas —`ClientSchemaTest`, `ClientPersistenceAdapterTest`,
+`HeadquarterSummaryIntegrationTest` y `HeadquarterLocationIntegrationTest`— fallaban con **36 errores** cuando Surefire las
+corría después de ella. Con el orden por defecto no se veía, porque corren antes. Ahora un `@AfterEach` borra, **por
+identificador y de la última fila a la primera** —el orden de las foráneas—, todo lo que la prueba insertó; por
+identificador y no por nombre para no tocar nada ajeno, en particular los países y ciudades que siembra `V7` (el país que se
+borra es el que la prueba creó con un código libre). Se comprobó en el orden por defecto y en el alfabético inverso.
+
+**La regla que queda, y por qué**: una prueba que escribe en la base compartida de Testcontainers borra lo que inserta,
+porque el fallo por orden no cae sobre su clase sino sobre **otras**, y de otra familia que las tres causas conocidas de
+intermitencia —es determinista una vez fijado el orden—. Ver [[stack-spring-boot-4-particularidades]].

@@ -3,7 +3,7 @@ name: dockerfile-y-contenedores
 description: Cómo se contenedorizan el backend y, desde el 2026-10-04, el frontend — build en dos etapas, usuario sin privilegios, healthcheck real vía Actuator y nginx sin proxy — y, desde el 2026-10-17, Gotenberg, que convierte el informe en PDF
 tags: [infraestructura, docker, "reusable:media", "describe:ambos"]
 source: Backend/sigma-bb/Dockerfile (original), malphasos/Dockerfile y malphasos-frontend/Dockerfile (MalphasOS)
-updated: 2026-10-17
+updated: 2026-12-11
 ---
 
 # Dockerfile y contenedores
@@ -67,8 +67,10 @@ RF-17 pide el informe en PDF, y se decidió generarlo **en el servidor** con la 
 compone el informe en una plantilla HTML —`templates/informe.html`, con Thymeleaf— y se lo manda a
 **Gotenberg**, que es Chromium sin pantalla detrás de un API. Va en el compose como `gotenberg`:
 
-- **Versión fijada**, `gotenberg/gotenberg:8.38.1`, la misma que usa su prueba con Testcontainers: el PDF
-  depende del Chromium que trae, y una imagen que cambia sola cambiaría los informes.
+- **Versión fijada**, `gotenberg/gotenberg:8.38.1`: el PDF depende del Chromium que trae, y una imagen que cambia sola
+  cambiaría los informes. (Decía «la misma que usa su prueba con Testcontainers», **cierto hasta el 2026-12-11**: desde esa
+  noche las pruebas de los PDF **no fijan la imagen**, la leen de `docker-compose.prod.yaml` junto con la orden —ver más
+  abajo—, de modo que el compose es el único sitio donde está.)
 - **Sin puertos publicados**: solo lo llama el backend, por la red interna, en `GOTENBERG_URL`.
   Convertir HTML arbitrario con un navegador no es algo que deba poder hacer nadie de fuera.
 - **Healthcheck con `curl`**, que la imagen trae, y el backend espera a que esté sano para arrancar.
@@ -79,6 +81,31 @@ El cliente HTTP lo construye el propio adaptador, con plazos —5 s para conecta
 Boot 4 sacó el `RestClient.Builder` autoconfigurado a un módulo que este proyecto no usa, y sin plazos un
 Gotenberg colgado deja colgada la petición. Si no responde, el API contesta **503** con
 `ERR_SERVICE_REPORT_010`, que la pantalla traduce.
+
+### La orden del servicio y lo que Chromium puede cargar (2026-12-11, por la noche)
+
+El `command:` del servicio, en **los dos** compose, dejó de ser `["gotenberg", "--chromium-auto-start=true",
+"--chromium-restart-after=1000"]` y es una lista (decía la forma corta hasta `6b9595b0`):
+
+```yaml
+command:
+  - gotenberg
+  - --chromium-auto-start=true
+  - --chromium-restart-after=1000
+  - "--chromium-allow-list=^file:///tmp/"
+  - "--chromium-allow-list=^data:"
+```
+
+- **Qué hace.** Chromium solo carga la página que se le manda y su pie, que Gotenberg deja en `/tmp`; una página no puede
+  pedir nada a la red interna ni pintar un marco hacia el backend, Keycloak o el propio Gotenberg. Es defensa en
+  profundidad —hoy ningún texto del usuario entra sin escapar—, de la revisión de seguridad del 2026-12-11.
+- **`^data:` no abre nada**: Gotenberg 8.38.1 no filtra `data:`. La letra, el logo, las firmas y la foto van dentro de la
+  página como `data:` y cargan con la lista o sin ella; la entrada solo dice la intención.
+- **El servicio no lleva `environment` ni `env_file`**, y una prueba lo exige: Gotenberg lee cada opción también de una
+  variable de entorno, y las pruebas arrancan el conversor con la imagen y la orden del compose, no con su entorno.
+- **El compose de producción solo cambia al desplegar.** El de desarrollo se recreó el 2026-12-11 y se comprobó.
+- **Las pruebas de los PDF arrancan Gotenberg con esa misma orden**, leída de `docker-compose.prod.yaml`
+  (`GotenbergDelCompose`), y otra prueba exige que los dos compose coincidan. Ver [[decisiones-tecnicas-malphasos]].
 
 ## Reutilizable en MalphasOS
 
