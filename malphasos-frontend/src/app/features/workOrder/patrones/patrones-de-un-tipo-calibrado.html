@@ -1,0 +1,200 @@
+<section
+  class="border-t-4 border-ink bg-white px-3 pt-2.5 pb-3"
+  [attr.aria-label]="nombre()"
+  [attr.data-tipo]="idTipo()"
+  data-calibrado
+>
+  <div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+    <h2 class="titulo-seccion">{{ nombre() }}</h2>
+    @if (cabecera(); as cabecera) {
+      <span class="text-sm text-neutral-700" data-cabecera>
+        @if (cabecera.varios) {
+          {{ cabecera.varios }}
+        } @else {
+          <span class="font-extrabold text-accent-700 tabular-nums">{{ cabecera.uid }}</span>
+          @if (cabecera.resto) {
+            · {{ cabecera.resto }}
+          }
+        }
+      </span>
+    }
+  </div>
+
+  <h3 class="mt-2 text-xs font-extrabold tracking-[0.12em] text-neutral-700 uppercase">
+    Parámetros de la plantilla
+  </h3>
+  <div class="mt-1">
+    @for (parametro of resumen(); track parametro.id; let primero = $first) {
+      <div
+        class="grid gap-x-2 gap-y-0.5 bg-paper px-1.5 py-1 text-sm md:grid-cols-[14rem_1fr] md:items-baseline"
+        [class.border-t]="!primero"
+        [class.border-neutral-300]="!primero"
+        [attr.data-parametro]="parametro.id"
+      >
+        <b class="font-extrabold">{{ parametro.nombre }} · {{ parametro.unidad }}</b>
+        <span>
+          @if (parametro.llegan.length > 1) {
+            {{ parametro.llegan.join(', ') }}. Con varios patrones, la incertidumbre del parámetro
+            se calcula con el de mayor U/k.
+          } @else if (parametro.llegan.length) {
+            {{ parametro.llegan[0] }}
+          } @else if (parametro.alguienLlegaria) {
+            <b class="font-extrabold">Sin patrón elegido</b>
+          } @else {
+            <b class="font-extrabold text-accent-700" data-no-se-podra-cerrar
+              >Ningún patrón vigente y con U en {{ parametro.unidad }}: el reporte no se podrá
+              cerrar.</b
+            >
+          }
+        </span>
+      </div>
+    }
+  </div>
+
+  <fieldset class="mt-2">
+    <legend class="text-xs font-extrabold tracking-[0.12em] text-neutral-700 uppercase">
+      Patrones que admite
+    </legend>
+    @if (!candidatos().length) {
+      <p class="mt-1 font-semibold" data-sin-admitidos>
+        El catálogo no admite ningún patrón para los parámetros de este tipo. Se declaran en
+        Catálogo › Tipos, en la calibración del tipo.
+      </p>
+    }
+    @for (candidato of candidatos(); track candidato.id) {
+      @let elegido = marcados().has(candidato.id);
+      @let tocable = sePuedeTocar(candidato);
+      <!--
+        La fila entera es la casilla, y elegida se pone en tinta. La casilla sigue ahi, fuera de la vista,
+        para el teclado y el lector de pantalla: el foco se pinta en la fila.
+      -->
+      <label
+        class="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 border px-2 py-1.5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-accent md:grid-cols-[auto_1fr_16rem]"
+        [class.cursor-pointer]="tocable && editable()"
+        [class.cursor-not-allowed]="!tocable"
+        [class.border-ink]="elegido"
+        [class.bg-ink]="elegido"
+        [class.text-white]="elegido"
+        [class.border-neutral-600]="!elegido && tocable"
+        [class.border-dashed]="!elegido && !tocable"
+        [class.border-neutral-500]="!elegido && !tocable"
+        [class.bg-neutral-100]="!elegido && !tocable"
+        [class.text-neutral-700]="!elegido && !tocable"
+        [attr.data-patron]="candidato.id"
+        [attr.data-marcado]="elegido ? '' : null"
+      >
+        <input
+          class="sr-only"
+          type="checkbox"
+          [checked]="elegido"
+          [disabled]="!tocable || !editable() || asignacion.isPending()"
+          [attr.aria-describedby]="'u-' + idTipo() + '-' + candidato.id"
+          (change)="alternar(candidato.id)"
+        />
+        <span
+          class="mt-0.5 flex h-2 w-2 items-center justify-center border-2"
+          [class.border-ink]="!elegido && tocable"
+          [class.border-neutral-400]="!elegido && !tocable"
+          [class.border-white]="elegido"
+          [class.bg-white]="elegido"
+          aria-hidden="true"
+        >
+          @if (elegido) {
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 12 12"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.4"
+              class="text-ink"
+            >
+              <path d="M2 6.5l2.6 2.6L10 3.4" />
+            </svg>
+          }
+        </span>
+        <span class="min-w-0">
+          <b class="block">{{ candidato.nombre }}</b>
+          @if (candidato.ficha) {
+            <span
+              class="block text-sm"
+              [class.text-neutral-300]="elegido"
+              [class.text-neutral-700]="!elegido"
+              >{{ candidato.ficha }}</span
+            >
+          }
+          @if (candidato.motivo) {
+            <span
+              class="mt-0.5 block text-sm font-extrabold"
+              [class.text-accent-700]="!elegido"
+              data-motivo
+            >
+              {{ candidato.motivo }}
+              @if (candidato.faltaLaU) {
+                ·
+                <a
+                  class="underline"
+                  [class.text-white]="elegido"
+                  [routerLink]="['/catalogo/patrones', candidato.id, 'incertidumbres']"
+                  >Registrarla en Catálogo › Patrones</a
+                >
+              }
+            </span>
+          }
+        </span>
+        <span
+          class="col-start-2 text-sm tabular-nums md:col-start-auto md:text-right"
+          [class.text-neutral-300]="elegido"
+          [class.text-neutral-700]="!elegido"
+          [id]="'u-' + idTipo() + '-' + candidato.id"
+          data-u
+        >
+          @for (linea of candidato.lineas; track $index) {
+            <span class="block">
+              @if (linea.u) {
+                {{ linea.parametro }} · U
+                <b class="text-base" [class.text-ink]="!elegido"
+                  >{{ linea.u }} {{ linea.unidad }}</b
+                >
+                (k = {{ linea.k }})
+              } @else {
+                {{ linea.parametro }} ·
+                <b [class.text-ink]="!elegido">sin U registrada para {{ linea.unidad }}</b>
+              }
+            </span>
+          }
+        </span>
+      </label>
+    }
+  </fieldset>
+
+  @if (editable()) {
+    <p class="text-sm font-extrabold" [class.mt-1.5]="guardadoAhora()" role="status">
+      @if (guardadoAhora()) {
+        Guardado. Los añadidos ya llegaron a los parámetros de los reportes abiertos.
+      }
+    </p>
+    @if (fallo()) {
+      <div class="mt-1.5 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">
+        <p class="font-semibold">{{ fallo() }}</p>
+      </div>
+    }
+  }
+
+  <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+    <p class="max-w-[40rem] text-sm text-neutral-700">
+      Si el certificado o la U cambian en el catálogo, cada reporte abierto lo actualiza en su
+      ventana de patrones.
+    </p>
+    @if (editable()) {
+      <button
+        class="boton-primario min-h-tactil"
+        type="button"
+        [disabled]="asignacion.isPending() || !hayCambios()"
+        (click)="guardar()"
+      >
+        {{ asignacion.isPending() ? 'Guardando…' : 'Guardar los patrones' }}
+      </button>
+    }
+  </div>
+</section>
