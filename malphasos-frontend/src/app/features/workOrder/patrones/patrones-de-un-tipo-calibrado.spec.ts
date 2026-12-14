@@ -121,13 +121,14 @@ describe('Patrones de un tipo que se calibra en la orden', () => {
     parametros = [TEMPERATURA, HUMEDAD],
     equipos = [] as object[],
     editable = true,
+    patrones = PATRONES,
   } = {}): Promise<void> {
     fixture.componentRef.setInput('idOrden', ID_ORDEN);
     fixture.componentRef.setInput('idTipo', ID_TIPO);
     fixture.componentRef.setInput('nombre', 'Termohigrómetro digital');
     fixture.componentRef.setInput('guardados', guardados);
     fixture.componentRef.setInput('parametros', parametros);
-    fixture.componentRef.setInput('patrones', PATRONES);
+    fixture.componentRef.setInput('patrones', patrones);
     fixture.componentRef.setInput('equipos', equipos);
     fixture.componentRef.setInput('editable', editable);
     await asentar(fixture);
@@ -358,5 +359,214 @@ describe('Patrones de un tipo que se calibra en la orden', () => {
     fixture.componentRef.setInput('equipos', []);
     await asentar(fixture);
     expect(cabecera()).toBeNull();
+  });
+  /**
+   * Casos límite que añadió QA (2026-12-14): retirado, vencido ya elegido, varias unidades sin U, y el
+   * resumen con un patrón que tiene U en un parámetro y no en el otro.
+   */
+  describe('casos límite', () => {
+    /** Retirado, con U en °C y %HR y certificado vigente: lo único que le falta es estar activo. */
+    const RETIRADO = {
+      id: 'pat-retirado',
+      nombre: 'HIGROMETRO RETIRADO',
+      serie: 'R-1',
+      vencimientoCertificado: '2027-05-01',
+      estadoActivo: false,
+      incertidumbres: [
+        { idUnidad: 'u-c', incertidumbre: 0.2 },
+        { idUnidad: 'u-hr', incertidumbre: 1.2 },
+      ],
+    } satisfies Patron;
+    /** Retirado y además vencido: el motivo es el primero, «Retirado». */
+    const RETIRADO_Y_VENCIDO = {
+      id: 'pat-retirado-vencido',
+      nombre: 'PSICROMETRO',
+      vencimientoCertificado: '2024-01-01',
+      estadoActivo: false,
+      incertidumbres: [{ idUnidad: 'u-c', incertidumbre: 0.4 }],
+    } satisfies Patron;
+    /** Retirado y que ningún parámetro admite: el motivo es «No llega a ningún parámetro». */
+    const RETIRADO_SIN_PARAMETRO = {
+      id: 'pat-retirado-sin-parametro',
+      nombre: 'BAROMETRO RETIRADO',
+      vencimientoCertificado: '2027-05-01',
+      estadoActivo: false,
+    } satisfies Patron;
+    /** Vigente, admitido en los dos parámetros, sin ninguna U. */
+    const SIN_NINGUNA_U = {
+      id: 'pat-sin-u',
+      nombre: 'DATALOGGER',
+      vencimientoCertificado: '2027-05-01',
+      estadoActivo: true,
+      incertidumbres: [],
+    } satisfies Patron;
+    const TODOS = [
+      ...PATRONES,
+      RETIRADO,
+      RETIRADO_Y_VENCIDO,
+      RETIRADO_SIN_PARAMETRO,
+      SIN_NINGUNA_U,
+    ];
+    const CON_LOS_NUEVOS = [
+      {
+        ...TEMPERATURA,
+        admitidos: [
+          ...TEMPERATURA.admitidos!,
+          RETIRADO.id,
+          RETIRADO_Y_VENCIDO.id,
+          SIN_NINGUNA_U.id,
+        ],
+      },
+      { ...HUMEDAD, admitidos: [...HUMEDAD.admitidos!, RETIRADO.id, SIN_NINGUNA_U.id] },
+    ];
+
+    it('un retirado se enseña con su motivo y no se puede marcar', async () => {
+      await abrir({ parametros: CON_LOS_NUEVOS, patrones: TODOS });
+
+      expect(texto(fila(RETIRADO.id).querySelector('[data-motivo]')).trim()).toBe('Retirado');
+      expect(casilla(RETIRADO.id).disabled).toBe(true);
+      expect(fila(RETIRADO.id).classList).toContain('border-dashed');
+      expect(fila(RETIRADO.id).classList).toContain('cursor-not-allowed');
+      // Retirado va antes que vencido.
+      expect(texto(fila(RETIRADO_Y_VENCIDO.id).querySelector('[data-motivo]')).trim()).toBe(
+        'Retirado',
+      );
+      // Va con los que no se pueden marcar, al final.
+      expect(nombres().indexOf('HIGROMETRO RETIRADO')).toBeGreaterThan(
+        nombres().indexOf('TERMOMETRO DIGITAL CUATRO CANALES'),
+      );
+    });
+
+    it('un retirado ya elegido se puede quitar, y una vez quitado no vuelve a marcarse', async () => {
+      await abrir({ guardados: [RETIRADO.id], parametros: CON_LOS_NUEVOS, patrones: TODOS });
+
+      expect(casilla(RETIRADO.id).checked).toBe(true);
+      expect(casilla(RETIRADO.id).disabled).toBe(false);
+      expect(texto(fila(RETIRADO.id))).toContain('Retirado');
+      // Marcado y con U en las dos unidades, no llega a ninguna: el resumen no lo cuenta.
+      expect(parametro('par-t')).not.toContain('HIGROMETRO RETIRADO');
+      expect(parametro('par-t')).toContain('Sin patrón elegido');
+      expect(parametro('par-h')).not.toContain('HIGROMETRO RETIRADO');
+
+      await alternar(RETIRADO.id);
+      expect(casilla(RETIRADO.id).checked).toBe(false);
+      expect(casilla(RETIRADO.id).disabled).toBe(true);
+      expect(desactivado()).toBe(false);
+    });
+
+    it('un vencido ya elegido se puede quitar, y una vez quitado no vuelve a marcarse', async () => {
+      await abrir({ guardados: ['pat-ea25'] });
+
+      expect(casilla('pat-ea25').checked).toBe(true);
+      expect(casilla('pat-ea25').disabled).toBe(false);
+      expect(texto(fila('pat-ea25'))).toContain('Certificado vencido');
+
+      await alternar('pat-ea25');
+      expect(casilla('pat-ea25').checked).toBe(false);
+      expect(casilla('pat-ea25').disabled).toBe(true);
+      expect(fila('pat-ea25').classList).toContain('border-dashed');
+    });
+
+    it('uno elegido que ya no está en el catálogo se puede quitar, y no vuelve', async () => {
+      await abrir({ guardados: ['pat-borrado'] });
+
+      expect(casilla('pat-borrado').disabled).toBe(false);
+      await alternar('pat-borrado');
+      expect(casilla('pat-borrado').checked).toBe(false);
+      expect(casilla('pat-borrado').disabled).toBe(true);
+    });
+
+    it('uno elegido que ya no está en el catálogo aunque un parámetro aún lo admita no se vuelve a marcar', async () => {
+      await abrir({
+        guardados: ['pat-borrado'],
+        parametros: [{ ...TEMPERATURA, admitidos: [...TEMPERATURA.admitidos!, 'pat-borrado'] }],
+      });
+
+      expect(texto(fila('pat-borrado').querySelector('[data-motivo]')).trim()).toBe(
+        'Ya no está en el catálogo',
+      );
+      expect(casilla('pat-borrado').checked).toBe(true);
+      await alternar('pat-borrado');
+      expect(casilla('pat-borrado').disabled).toBe(true);
+    });
+
+    it('con dos equipos del tipo, la cabecera dice cuántos', async () => {
+      await abrir({ equipos: [{ id: 'e1' }, { id: 'e2' }] });
+
+      expect(texto(raiz().querySelector('[data-cabecera]')).trim()).toBe('2 equipos en la orden');
+    });
+
+    it('elegido, retirado y sin parámetro que lo admita: dice que no llega a ningún parámetro', async () => {
+      await abrir({
+        guardados: [RETIRADO_SIN_PARAMETRO.id],
+        parametros: CON_LOS_NUEVOS,
+        patrones: TODOS,
+      });
+
+      expect(texto(fila(RETIRADO_SIN_PARAMETRO.id).querySelector('[data-motivo]')).trim()).toBe(
+        'No llega a ningún parámetro de la plantilla',
+      );
+    });
+
+    it('sin U en ninguna de sus dos unidades, el motivo las nombra a las dos', async () => {
+      await abrir({ parametros: CON_LOS_NUEVOS, patrones: TODOS });
+
+      const motivo = texto(fila(SIN_NINGUNA_U.id).querySelector('[data-motivo]'));
+      expect(motivo).toContain('No llega a los reportes: sin U registrada para °C y %HR');
+      expect(casilla(SIN_NINGUNA_U.id).disabled).toBe(false);
+      const u = texto(fila(SIN_NINGUNA_U.id).querySelector('[data-u]'));
+      expect(u).toContain('Temperatura · sin U registrada para °C');
+      expect(u).toContain('Humedad relativa · sin U registrada para %HR');
+    });
+
+    it('con U en un parámetro y no en el otro, el resumen lo cuenta solo donde llega', async () => {
+      await abrir();
+
+      await alternar('pat-ta218b');
+      expect(parametro('par-t')).toContain('TERMOHIGROMETRO');
+      expect(parametro('par-t')).not.toContain('Sin patrón elegido');
+      expect(parametro('par-h')).not.toContain('TERMOHIGROMETRO');
+      expect(parametro('par-h')).toContain(
+        'Ningún patrón vigente y con U en %HR: el reporte no se podrá cerrar.',
+      );
+      expect(
+        raiz().querySelector('[data-parametro="par-h"] [data-no-se-podra-cerrar]'),
+      ).not.toBeNull();
+    });
+
+    it('tras un fallo al guardar, lo marcado sigue ahí y se puede volver a intentar', async () => {
+      await abrir({ guardados: ['pat-sdl200'] });
+
+      await alternar('pat-sdl200');
+      await alternar('pat-ta218b');
+      guardar()!.click();
+      await asentar(fixture);
+      http
+        .expectOne(URL_ASIGNAR)
+        .flush({ code: 'ERR', message: 'x', details: [] }, { status: 500, statusText: 'Error' });
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[role=alert]')).not.toBeNull();
+      expect(casilla('pat-sdl200').checked).toBe(false);
+      expect(casilla('pat-ta218b').checked).toBe(true);
+      expect(parametro('par-t')).toContain('TERMOHIGROMETRO');
+      expect(desactivado()).toBe(false);
+    });
+
+    it('marcar y volver a desmarcar no deja cambios por guardar', async () => {
+      await abrir({ guardados: ['pat-sdl200'] });
+
+      await alternar('pat-ta218b');
+      expect(desactivado()).toBe(false);
+      await alternar('pat-ta218b');
+      expect(desactivado()).toBe(true);
+    });
+
+    it('en una orden que no se edita, un elegido que no se puede marcar tampoco se puede quitar', async () => {
+      await abrir({ guardados: ['pat-ea25'], editable: false });
+
+      expect(casilla('pat-ea25').checked).toBe(true);
+      expect(casilla('pat-ea25').disabled).toBe(true);
+    });
   });
 });
