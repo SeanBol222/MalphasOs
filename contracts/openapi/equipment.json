@@ -1953,14 +1953,6 @@
       },
       "TypeVerificationRequest" : {
         "properties" : {
-          "cantidadDatos" : {
-            "description" : "Lecturas que se toman EN CADA PUNTO. Solo con modalidad constante",
-            "example" : 3,
-            "format" : "int32",
-            "maximum" : 100,
-            "minimum" : 1,
-            "type" : "integer"
-          },
           "magnitudId" : {
             "description" : "Que se mide. Del catalogo de magnitudes",
             "format" : "uuid",
@@ -1972,7 +1964,7 @@
             "type" : "string"
           },
           "puntos" : {
-            "description" : "Valores constantes en los que se verifica. Solo con modalidad constante",
+            "description" : "Valores constantes en los que se verifica, EN ORDEN: es el orden en que se recorren y en cada uno se toma una lectura. Un valor puede repetirse (V74). Al menos uno con modalidad constante; vacio o ausente con patron y equipo variables",
             "items" : {
               "$ref" : "#/components/schemas/VerificationPointRequest"
             },
@@ -1994,12 +1986,6 @@
       },
       "TypeVerificationResponse" : {
         "properties" : {
-          "cantidadDatos" : {
-            "description" : "Lecturas por punto. Solo con modalidad constante",
-            "example" : 3,
-            "format" : "int32",
-            "type" : "integer"
-          },
           "id" : {
             "format" : "uuid",
             "type" : "string"
@@ -2017,6 +2003,7 @@
             "type" : "string"
           },
           "puntos" : {
+            "description" : "Los puntos vigentes, en el orden declarado: es el orden en que se recorren y en cada uno se toma una lectura. Un valor puede repetirse (V74)",
             "items" : {
               "$ref" : "#/components/schemas/VerificationPointResponse"
             },
