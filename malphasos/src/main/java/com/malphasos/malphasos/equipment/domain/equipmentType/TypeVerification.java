@@ -64,6 +64,13 @@ public record TypeVerification(
     /** Los decimales que la columna guarda, los mismos que los puntos y las lecturas. */
     public static final int DECIMALES_TOLERANCIA = 4;
 
+    /**
+     * Cuántos puntos vigentes admite una verificación (2026-12-14, hallazgo de la revisión de seguridad): sin tope,
+     * una petición podía declarar millones y cada reporte nuevo los copiaría. Ninguna verificación real pasa de
+     * unas decenas. Los retirados no cuentan: una real de la carga tiene 198, con los que se firmaron sus reportes.
+     */
+    public static final int MAXIMO_PUNTOS = 100;
+
     /** Sin tolerancia: la forma de antes de V26, que siguen usando quienes no la declaran. */
     public TypeVerification(
             UUID id,
@@ -293,6 +300,10 @@ public record TypeVerification(
             throw new IllegalArgumentException(
                     "La modalidad " + modalidad + " necesita al menos un punto de verificacion:"
                             + " es el valor en el que se mantiene lo constante");
+        }
+        if (pedidos.size() > MAXIMO_PUNTOS) {
+            throw new IllegalArgumentException("Una verificacion admite como mucho " + MAXIMO_PUNTOS
+                    + " puntos, y se recibieron " + pedidos.size());
         }
 
         return pedidos;

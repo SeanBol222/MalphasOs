@@ -330,6 +330,29 @@ class CatalogAggregatesTest {
             }
 
             @Test
+            @DisplayName("como mucho 100 puntos al declarar, y los retirados no cuentan (2026-12-14)")
+            void topeDePuntos() {
+                // El tope tambien vale en la carga de datos, que declara con of(...) y no pasa por el API.
+                List<VerificationPoint> cien = java.util.stream.Stream.generate(() -> punto("100")).limit(100).toList();
+                assertThat(temperatura(VerificationMode.PATRON_CONSTANTE, cien).puntosActivos()).hasSize(100);
+
+                List<VerificationPoint> cientoUno = java.util.stream.Stream.generate(() -> punto("100")).limit(101)
+                        .toList();
+                assertThatThrownBy(() -> temperatura(VerificationMode.PATRON_CONSTANTE, cientoUno))
+                        .isInstanceOf(IllegalArgumentException.class)
+                        .hasMessageContaining("como mucho 100").hasMessageContaining("101");
+
+                // Una verificacion de la carga con 198 puntos anteriores, retirados, ademas de sus 100 de hoy.
+                List<VerificationPoint> conRetirados = new java.util.ArrayList<>(
+                        temperatura(VerificationMode.PATRON_CONSTANTE, cien).puntos());
+                for (int i = 0; i < 198; i++) {
+                    conRetirados.add(VerificationPoint.rehydrate(UUID.randomUUID(), 101 + i, new BigDecimal("300"), false));
+                }
+                assertThat(TypeVerification.rehydrate(UUID.randomUUID(), TEMPERATURA, GRADOS,
+                        VerificationMode.PATRON_CONSTANTE, conRetirados, true).puntosActivos()).hasSize(100);
+            }
+
+            @Test
             @DisplayName("la posicion es la de la lista, traiga el punto la que traiga")
             void numeraEnElOrdenDeLaLista() {
                 TypeVerification verificacion = temperatura(VerificationMode.PATRON_CONSTANTE,

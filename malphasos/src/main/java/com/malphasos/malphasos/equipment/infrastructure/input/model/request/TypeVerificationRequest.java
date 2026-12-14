@@ -1,11 +1,13 @@
 package com.malphasos.malphasos.equipment.infrastructure.input.model.request;
 
+import com.malphasos.malphasos.equipment.domain.equipmentType.TypeVerification;
 import com.malphasos.malphasos.equipment.domain.equipmentType.VerificationMode;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
@@ -42,7 +44,8 @@ public record TypeVerificationRequest(
         @Valid
         @Schema(description = "Valores constantes en los que se verifica, EN ORDEN: es el orden en que se"
                 + " recorren y en cada uno se toma una lectura. Un valor puede repetirse (V74). Al menos uno"
-                + " con modalidad constante; vacio o ausente con patron y equipo variables")
+                + " con modalidad constante; vacio o ausente con patron y equipo variables. Como mucho 100")
+        @Size(max = TypeVerification.MAXIMO_PUNTOS, message = "Una verificacion admite como mucho 100 puntos")
         List<VerificationPointRequest> puntos,
 
         @Positive(message = "La tolerancia tiene que ser mayor que cero")

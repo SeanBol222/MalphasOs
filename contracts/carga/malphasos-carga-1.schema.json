@@ -304,16 +304,17 @@
         },
         "puntos": {
           "type": "array",
-          "description": "Los valores en los que se verifica, en el orden en que se recorren: en cada uno se toma una lectura. El orden cuenta y un valor puede repetirse —85, 95, 98, 98—. Solo en las modalidades constantes. Con cuatro decimales como mucho.",
+          "description": "Los valores en los que se verifica, en el orden en que se recorren: en cada uno se toma una lectura. El orden cuenta y un valor puede repetirse —85, 95, 98, 98—. Solo en las modalidades constantes. Como mucho 100. Con cuatro decimales como mucho.",
           "items": {
             "type": "number",
             "exclusiveMinimum": -100000000,
             "exclusiveMaximum": 100000000
-          }
+          },
+          "maxItems": 100
         },
         "puntosAnteriores": {
           "type": "array",
-          "description": "Los puntos que se usaron antes y ya no se usan: entran retirados, detrás de los de hoy y en su orden, para que las lecturas de los reportes viejos tengan dónde apuntar. Como en puntos, un valor puede repetirse: en cada punto se toma una lectura, y un reporte viejo con dos lecturas en 98 necesita dos puntos 98. Solo en las modalidades constantes. Con cuatro decimales como mucho.",
+          "description": "Los puntos que se usaron antes y ya no se usan: entran retirados, detrás de los de hoy y en su orden, para que las lecturas de los reportes viejos tengan dónde apuntar. Como en puntos, un valor puede repetirse: en cada punto se toma una lectura, y un reporte viejo con dos lecturas en 98 necesita dos puntos 98. Sin tope: no cuentan para los 100 de puntos. Solo en las modalidades constantes. Con cuatro decimales como mucho.",
           "items": {
             "type": "number",
             "exclusiveMinimum": -100000000,

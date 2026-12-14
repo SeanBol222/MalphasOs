@@ -102,6 +102,25 @@ class JsonSchemaLoadFormatAdapterTest {
     }
 
     @Test
+    @DisplayName("101 puntos no pasan, y 198 puntos anteriores si: los retirados no tienen tope (2026-12-14)")
+    void topeDePuntos() {
+        String texto = EjemplosDeCarga.texto(EjemplosDeCarga.CATALOGO);
+        String cientoUno = texto.replaceFirst("\"puntos\": \\[\\s*50,", "\"puntos\": [" + "50, ".repeat(101));
+        assertThat(cientoUno).describedAs("El ejemplo tiene que traer esos puntos").contains("50, ".repeat(101));
+
+        FormatCheck demasiados = adaptador.check(EjemplosDeCarga.archivo("catalogo.json", cientoUno));
+
+        assertThat(demasiados.documento()).isNull();
+        assertThat(demasiados.errores()).extracting(DataLoadProblem::ruta)
+                .containsExactly("/catalogo/tiposEquipo/0/verificaciones/0/puntos");
+
+        String anteriores = texto.replaceFirst("\"puntosAnteriores\": \\[", "\"puntosAnteriores\": [" + "300, ".repeat(198));
+        assertThat(anteriores).describedAs("El ejemplo tiene que traer puntos anteriores").contains("300, ".repeat(198));
+
+        assertThat(adaptador.check(EjemplosDeCarga.archivo("catalogo.json", anteriores)).errores()).isEmpty();
+    }
+
+    @Test
     @DisplayName("una fecha imposible no pasa: los formatos son reglas, no anotaciones")
     void unaFechaImposible() {
         String historial = EjemplosDeCarga.texto(EjemplosDeCarga.HISTORIAL).replaceFirst("\"fecha\": \"[0-9-]+\"", "\"fecha\": \"2025-02-30\"");

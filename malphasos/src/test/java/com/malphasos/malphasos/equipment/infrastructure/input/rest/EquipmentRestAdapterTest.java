@@ -300,6 +300,49 @@ class EquipmentRestAdapterTest {
         verify(equipmentTypeServicePort, never()).declareVerifications(any());
     }
 
+    /** Una verificación de temperatura con tantos puntos como se pidan, todos en 100. */
+    private static TypeVerificationRequest conPuntos(int cuantos) {
+        return new TypeVerificationRequest(ID_TEMPERATURA, ID_GRADOS, VerificationMode.PATRON_CONSTANTE,
+                Stream.generate(() -> new VerificationPointRequest(new BigDecimal("100"))).limit(cuantos).toList());
+    }
+
+    @Test
+    @DisplayName("101 puntos en una verificacion son un 400 que no llega al servicio, y 100 se admiten (2026-12-14)")
+    void topeDePuntos() throws Exception {
+        // Hallazgo de la revision de seguridad: sin tope, una peticion podia declarar millones de puntos, y cada
+        // reporte nuevo los copiaria. Que no llegue al servicio es que no se escribe ninguna fila.
+        mockMvc.perform(patch("/v1/api/equipment-types/" + UUID.randomUUID() + "/verifications")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(new DeclareVerificationsRequest(List.of(conPuntos(101))))))
+                .andExpect(status().isBadRequest());
+        verify(equipmentTypeServicePort, never()).declareVerifications(any());
+
+        when(equipmentTypeServicePort.declareVerifications(any())).thenReturn(unTipo(VerificationMode.PATRON_CONSTANTE));
+        mockMvc.perform(patch("/v1/api/equipment-types/" + UUID.randomUUID() + "/verifications")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(new DeclareVerificationsRequest(List.of(conPuntos(100))))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("21 verificaciones en un tipo son un 400 que no llega al servicio, al declararlas y al crearlo")
+    void topeDeVerificaciones() throws Exception {
+        List<TypeVerificationRequest> veintiuna = Stream.generate(() -> conPuntos(1)).limit(21).toList();
+
+        mockMvc.perform(patch("/v1/api/equipment-types/" + UUID.randomUUID() + "/verifications")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(new DeclareVerificationsRequest(veintiuna))))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/v1/api/equipment-types")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(new EquipmentTypeCreateRequest("Monitor", "Def", "Cuid",
+                                "Electronica", null, null, veintiuna))))
+                .andExpect(status().isBadRequest());
+
+        verify(equipmentTypeServicePort, never()).declareVerifications(any());
+        verify(equipmentTypeServicePort, never()).create(any());
+    }
+
     @Test
     @DisplayName("una peticion antigua con cantidadDatos no falla: la propiedad se ignora (V74)")
     void cantidadDatosSeIgnora() throws Exception {

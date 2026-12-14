@@ -2,6 +2,7 @@ package com.malphasos.malphasos.equipment.infrastructure.input.model.request;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /**
@@ -18,6 +19,9 @@ import java.util.List;
 @Schema(name = "DeclareVerificationsRequest")
 public record DeclareVerificationsRequest(
         @Valid
-        @Schema(description = "Una lista vacia o ausente significa que el tipo deja de verificarse")
+        @Schema(description = "Una lista vacia o ausente significa que el tipo deja de verificarse. Como mucho"
+                + " " + EquipmentTypeCreateRequest.MAXIMO_VERIFICACIONES)
+        @Size(max = EquipmentTypeCreateRequest.MAXIMO_VERIFICACIONES,
+                message = "Un tipo verifica como mucho 20 magnitudes")
         List<TypeVerificationRequest> verificaciones) {
 }
