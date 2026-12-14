@@ -84,7 +84,9 @@ export type Ciudad = ubicacion['schemas']['CityResponse'];
 export type Marca = equipos['schemas']['BrandResponse'];
 export type NuevoNombre = equipos['schemas']['NamedRequest'];
 
-export type TipoDeEquipo = equipos['schemas']['EquipmentTypeResponse'];
+export type TipoDeEquipo = Omit<equipos['schemas']['EquipmentTypeResponse'], 'verificaciones'> & {
+  verificaciones?: VerificacionDeTipo[];
+};
 
 /** Una página del listado de tipos, con lo contado de cada uno (2026-12-04). */
 export type ResumenDeTipos = equipos['schemas']['EquipmentTypeOverviewResponse'];
@@ -171,7 +173,12 @@ export type AsignacionDePatronesDeParametro =
 export type NuevasIncertidumbres = equipos['schemas']['DeclareStandardUncertaintiesRequest'];
 export type NuevaIncertidumbre = equipos['schemas']['StandardUncertaintyRequest'];
 export type Incertidumbre = equipos['schemas']['StandardUncertaintyResponse'];
-export type NuevoTipoDeEquipo = equipos['schemas']['EquipmentTypeCreateRequest'];
+export type NuevoTipoDeEquipo = Omit<
+  equipos['schemas']['EquipmentTypeCreateRequest'],
+  'verificaciones'
+> & {
+  verificaciones?: NuevaVerificacionDeTipo[];
+};
 export type CambioDeTipoDeEquipo = equipos['schemas']['EquipmentTypeUpdateRequest'];
 
 /**
@@ -199,14 +206,32 @@ export type UnidadDeMedida = equipos['schemas']['MeasurementUnitResponse'];
  * «Temperatura (°C)», y obligar a la pantalla a cruzar dos catalogos para pintar un encabezado es la
  * friccion que el resto del modulo ya padece.
  */
-export type VerificacionDeTipo = equipos['schemas']['TypeVerificationResponse'];
-export type NuevaVerificacionDeTipo = equipos['schemas']['TypeVerificationRequest'];
+// --- CONTRATO A MANO: una lectura por punto (2026-12-14) ------------------------------------------
+// Escrito a mano con la forma de «Contrato del API» de raw/docs/2026-12-14-una-lectura-por-punto,
+// mientras el backend no vuelca contracts/openapi/equipment.json: sale `cantidadDatos` de la petición y
+// de la respuesta, y `puntos` va en el orden declarado y admite valores repetidos. Se sustituye por los
+// tipos generados con `npm run contrato:equipment` en cuanto exista el volcado. También `TipoDeEquipo`,
+// `NuevoTipoDeEquipo` y `CambioDeVerificaciones`, que los contienen.
+export type VerificacionDeTipo = Omit<
+  equipos['schemas']['TypeVerificationResponse'],
+  'cantidadDatos'
+>;
+export type NuevaVerificacionDeTipo = Omit<
+  equipos['schemas']['TypeVerificationRequest'],
+  'cantidadDatos'
+>;
+// --- Fin del contrato a mano ------------------------------------------------------------------------
 export type ModalidadDeVerificacion = NonNullable<NuevaVerificacionDeTipo['modalidad']>;
 
 /**
- * Los puntos en los que se verifica, y cuantas lecturas se toman en cada uno.
+ * Los puntos en los que se verifica: una lista en orden, y en cada punto se toma una lectura.
  *
- * <p>Las dos cosas solo existen con una modalidad <b>constante</b>: con patron y equipo variables,
+ * <p><b>Desde el 2026-12-14 no hay «lecturas por punto»</b>, y un valor puede repetirse: el simulador
+ * de un oximetro pasa por 85, 95, 98 y 98 %SpO2, y el segundo 98 es otro punto, no otra lectura del
+ * primero. El orden es la posicion en la lista, la que se declara y la que devuelve el servidor; nunca
+ * se ordenan por valor.
+ *
+ * <p>Los puntos solo existen con una modalidad <b>constante</b>: con patron y equipo variables,
  * cuantas lecturas tomar lo decide el ingeniero en campo y no hay nada constante que declarar. El
  * backend lo impone en el esquema y en el dominio; aqui el formulario lo refleja para no ofrecer lo que
  * sera rechazado.
@@ -216,15 +241,15 @@ export type ModalidadDeVerificacion = NonNullable<NuevaVerificacionDeTipo['modal
  */
 export type PuntoDeVerificacion = equipos['schemas']['VerificationPointResponse'];
 export type NuevoPuntoDeVerificacion = equipos['schemas']['VerificationPointRequest'];
-export type CambioDeVerificaciones = equipos['schemas']['DeclareVerificationsRequest'];
+export type CambioDeVerificaciones = { verificaciones?: NuevaVerificacionDeTipo[] };
 
-/** Las dos modalidades que mantienen algo constante, que son las que piden cantidad y puntos. */
+/** Las dos modalidades que mantienen algo constante, que son las que piden puntos. */
 export const MODALIDADES_CONSTANTES: readonly ModalidadDeVerificacion[] = [
   'PATRON_CONSTANTE',
   'EQUIPO_CONSTANTE',
 ] as const;
 
-/** Si una modalidad exige cantidad de lecturas y al menos un punto. */
+/** Si una modalidad exige al menos un punto. */
 export function mantieneAlgoConstante(
   modalidad: ModalidadDeVerificacion | '' | undefined,
 ): boolean {
