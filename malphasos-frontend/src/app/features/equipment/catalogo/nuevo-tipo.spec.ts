@@ -523,38 +523,46 @@ describe('Alta de un tipo de equipo', () => {
       await responderAUnidades();
     });
 
-    it('una modalidad constante pide cuantas lecturas y en que valores', async () => {
+    it('una modalidad constante pide en que valores, y no cuantas lecturas (2026-12-14)', async () => {
       await abrirPanel(ID_PRESION, ID_MMHG);
 
       // Con patron y equipo variables no hay nada constante que declarar, asi que los campos no estan.
-      expect(raiz().querySelector('#cantidad-1')).toBeNull();
+      expect(raiz().querySelector('#cuantos-1')).toBeNull();
 
       escribirEn('#modalidad-1', 'PATRON_EQUIPO_VARIABLE');
 
-      expect(raiz().querySelector('#cantidad-1')).toBeNull();
+      expect(raiz().querySelector('#cuantos-1')).toBeNull();
 
       escribirEn('#modalidad-1', 'PATRON_CONSTANTE');
 
-      expect(raiz().querySelector('#cantidad-1')).toBeTruthy();
+      // En cada punto se toma una lectura: «Lecturas por punto» ya no existe.
+      expect(raiz().querySelector('#cantidad-1')).toBeNull();
       expect(raiz().querySelector('#cuantos-1')).toBeTruthy();
       // Y abre con un punto en blanco, porque hace falta al menos uno.
       expect(raiz().querySelector('#valor-1-0')).toBeTruthy();
     });
 
-    it('dice que las lecturas son por punto, no en total', async () => {
-      // Confundirlo daria un reporte con un tercio de los datos que hacian falta.
+    it('dice que los puntos van en orden, con una lectura cada uno, y que un valor se repite', async () => {
       await abrirPanel(ID_PRESION, ID_MMHG);
       escribirEn('#modalidad-1', 'PATRON_CONSTANTE');
 
-      expect(texto()).toContain('En cada punto se toman estas lecturas');
+      expect(texto()).toContain(
+        'Los puntos se recorren en este orden y en cada uno se toma una lectura.',
+      );
+      expect(texto()).toContain('Un valor puede repetirse: 85, 95, 98, 98.');
+      expect(texto()).not.toContain('En cada punto se toman estas lecturas');
     });
 
-    it('manda la verificacion entera: magnitud, unidad, modalidad, cantidad y puntos', async () => {
+    it('manda la verificacion entera: magnitud, unidad, modalidad y puntos en su orden', async () => {
       rellenarObligatorios();
       await abrirPanel(ID_PRESION, ID_MMHG);
       escribirEn('#modalidad-1', 'PATRON_CONSTANTE');
-      escribirEn('#cantidad-1', '5');
-      escribirEn('#valor-1-0', '100');
+      // Un valor repetido es otro punto, y el orden es el escrito: no se ordena por valor.
+      escribirEn('#cuantos-1', '4');
+      escribirEn('#valor-1-0', '80');
+      escribirEn('#valor-1-1', '40');
+      escribirEn('#valor-1-2', '80');
+      escribirEn('#valor-1-3', '140');
       await enviar();
 
       const alta = http.expectOne({ method: 'POST', url: URL_TIPOS });
@@ -564,9 +572,8 @@ describe('Alta de un tipo de equipo', () => {
           magnitudId: ID_PRESION,
           unidadId: ID_MMHG,
           modalidad: 'PATRON_CONSTANTE',
-          cantidadDatos: 5,
           // Solo el valor: la unidad la declara la verificacion, una sola vez.
-          puntos: [{ valor: 100 }],
+          puntos: [{ valor: 80 }, { valor: 40 }, { valor: 80 }, { valor: 140 }],
         },
       ]);
       alta.flush({ id: 't9' });
@@ -579,7 +586,6 @@ describe('Alta de un tipo de equipo', () => {
       rellenarObligatorios();
       await abrirPanel(ID_TEMPERATURA, ID_CELSIUS);
       escribirEn('#modalidad-1', 'EQUIPO_CONSTANTE');
-      escribirEn('#cantidad-1', '3');
       escribirEn('#valor-1-0', '-20');
       await enviar();
 
@@ -596,7 +602,6 @@ describe('Alta de un tipo de equipo', () => {
       rellenarObligatorios();
       await abrirPanel(ID_PRESION, ID_MMHG);
       escribirEn('#modalidad-1', 'PATRON_CONSTANTE');
-      escribirEn('#cantidad-1', '3');
       // El punto que abre en blanco se queda sin rellenar.
       await enviar();
 
@@ -608,7 +613,6 @@ describe('Alta de un tipo de equipo', () => {
       rellenarObligatorios();
       await abrirPanel(ID_PRESION, ID_MMHG);
       escribirEn('#modalidad-1', 'PATRON_CONSTANTE');
-      escribirEn('#cantidad-1', '3');
       expect(raiz().querySelector<HTMLElement>('#seccionVerificacion')!.hidden).toBe(true);
 
       await enviar();
@@ -625,7 +629,6 @@ describe('Alta de un tipo de equipo', () => {
 
       await abrirPanel(ID_PRESION, ID_MMHG);
       escribirEn('#modalidad-1', 'PATRON_CONSTANTE');
-      escribirEn('#cantidad-1', '3');
       await asentar(fixture);
       // A medias no cuenta: solo se cuentan las que se guardarian.
       expect(cabecera()).toContain('Sin verificación');
@@ -648,27 +651,24 @@ describe('Alta de un tipo de equipo', () => {
       await responderAUnidades();
     });
 
-    it('el mismo punto dos veces se avisa sin esperar a guardar', async () => {
+    it('el mismo valor dos veces ya no se avisa: es otro punto (2026-12-14)', async () => {
       await abrirPanel(ID_PRESION, ID_MMHG);
       escribirEn('#modalidad-1', 'PATRON_CONSTANTE');
-      escribirEn('#cantidad-1', '3');
       escribirEn('#cuantos-1', '2');
       escribirEn('#valor-1-0', '100');
       escribirEn('#valor-1-1', '100');
 
-      expect(texto()).toContain('declarado dos veces');
+      expect(texto()).not.toContain('declarado dos veces');
     });
 
     it('cambiar a la modalidad variable borra lo que ya no significa nada', async () => {
       await abrirPanel(ID_PRESION, ID_MMHG);
       escribirEn('#modalidad-1', 'PATRON_CONSTANTE');
-      escribirEn('#cantidad-1', '3');
       escribirEn('#valor-1-0', '100');
 
       escribirEn('#modalidad-1', 'PATRON_EQUIPO_VARIABLE');
       escribirEn('#modalidad-1', 'PATRON_CONSTANTE');
 
-      expect(raiz().querySelector<HTMLInputElement>('#cantidad-1')!.value).toBe('');
       expect(raiz().querySelector<HTMLInputElement>('#valor-1-0')!.value).toBe('');
     });
 

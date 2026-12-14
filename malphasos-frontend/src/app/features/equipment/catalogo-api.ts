@@ -176,8 +176,9 @@ export class CatalogoApi {
   }
 
   /**
-   * Declara que se verifica en un tipo: una magnitud por verificacion, con su unidad, su modalidad,
-   * cuantas lecturas por punto y en que valores.
+   * Declara que se verifica en un tipo: una magnitud por verificacion, con su unidad, su modalidad y
+   * en que valores, en orden y con repetidos si hace falta. (Decia tambien «cuantas lecturas por
+   * punto»: salio el 2026-12-14, y desde entonces en cada punto se toma una.)
    *
    * <p>Tiene ruta propia y no entra en la edicion general porque no es un dato mas: decide como se
    * verifica el equipo, y el backend la separo para que cambiarla sea una decision explicita.

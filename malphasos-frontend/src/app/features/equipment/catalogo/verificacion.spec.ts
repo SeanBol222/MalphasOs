@@ -72,12 +72,11 @@ describe('Qué se verifica en un tipo de equipo', () => {
     fixture.detectChanges();
   }
 
-  /** Una verificación de presión en mmHg, patrón constante, 3 lecturas, un punto a 100. */
+  /** Una verificación de presión en mmHg, patrón constante, un punto a 100. */
   const presion: VerificacionEnCurso = {
     magnitudId: ID_PRESION,
     unidadId: ID_MMHG,
     modalidad: 'PATRON_CONSTANTE',
-    cantidadDatos: 3,
     puntos: [100],
     tolerancia: null,
     valida: true,
@@ -122,7 +121,6 @@ describe('Qué se verifica en un tipo de equipo', () => {
     expect(raiz().querySelector<HTMLSelectElement>('#magnitud-1')!.value).toBe(ID_PRESION);
     expect(raiz().querySelector<HTMLSelectElement>('#unidad-1')!.value).toBe(ID_MMHG);
     expect(raiz().querySelector<HTMLSelectElement>('#modalidad-1')!.value).toBe('PATRON_CONSTANTE');
-    expect(raiz().querySelector<HTMLInputElement>('#cantidad-1')!.value).toBe('3');
     expect(raiz().querySelector<HTMLInputElement>('#cuantos-1')!.value).toBe('1');
     expect(raiz().querySelector<HTMLInputElement>('#valor-1-0')!.value).toBe('100');
   });
@@ -189,7 +187,6 @@ describe('Qué se verifica en un tipo de equipo', () => {
         magnitudId: ID_TEMPERATURA,
         unidadId: ID_CELSIUS,
         modalidad: 'PATRON_EQUIPO_VARIABLE',
-        cantidadDatos: null,
         puntos: [],
         tolerancia: null,
         valida: true,
@@ -199,9 +196,10 @@ describe('Qué se verifica en un tipo de equipo', () => {
     expect(ultima()?.verificaciones.length).toBe(2);
     expect(ultima()?.verificaciones[0].unidadId).toBe(ID_MMHG);
     expect(ultima()?.verificaciones[0].puntos).toEqual([{ valor: 100 }]);
-    // Con patron y equipo variables no viajan ni cantidad ni puntos: el servidor los rechaza.
-    expect(ultima()?.verificaciones[1].cantidadDatos).toBeUndefined();
+    // Con patron y equipo variables no viajan puntos: el servidor los rechaza.
     expect(ultima()?.verificaciones[1].puntos).toEqual([]);
+    // Y ninguna lleva ya «lecturas por punto»: salio del contrato el 2026-12-14.
+    expect(ultima()?.verificaciones.some((v) => 'cantidadDatos' in v)).toBe(false);
     expect(ultima()?.valida).toBe(true);
   });
 
@@ -213,14 +211,12 @@ describe('Qué se verifica en un tipo de equipo', () => {
         magnitudId: ID_TEMPERATURA,
         unidadId: ID_CELSIUS,
         modalidad: 'PATRON_EQUIPO_VARIABLE',
-        cantidadDatos: 7,
         puntos: [100],
         tolerancia: null,
         valida: true,
       },
     ]);
 
-    expect(ultima()?.verificaciones[0].cantidadDatos).toBeUndefined();
     expect(ultima()?.verificaciones[0].puntos).toEqual([]);
     expect(ultima()?.valida).toBe(true);
   });
@@ -240,15 +236,59 @@ describe('Qué se verifica en un tipo de equipo', () => {
     expect(ultima()?.valida).toBe(false);
   });
 
-  it('el mismo valor dos veces en la misma verificación se avisa', async () => {
-    await abrirCon([presion]);
-    escribir('#cuantos-1', '2');
-    await asentar(fixture);
-    escribir('#valor-1-1', '100');
-    await asentar(fixture);
+  describe('Una lectura por punto, y los puntos en orden (2026-12-14)', () => {
+    it('no hay «Lecturas por punto»: en cada punto se toma una, y la ayuda lo dice', async () => {
+      await abrirCon([presion]);
 
-    expect(texto()).toContain('declarado dos veces');
-    expect(ultima()?.valida).toBe(false);
+      expect(raiz().querySelector('#cantidad-1')).toBeNull();
+      expect(texto()).not.toContain('Lecturas por punto');
+      expect(texto()).not.toContain('Con 3 lecturas y 2 puntos');
+      // La ayuda va bajo «Cuántos puntos» y el campo la anuncia.
+      const ayuda = raiz().querySelector('#ayuda-puntos-1')!;
+      expect(ayuda.textContent).toContain(
+        'Los puntos se recorren en este orden y en cada uno se toma una lectura.',
+      );
+      expect(ayuda.textContent).toContain('Un valor puede repetirse: 85, 95, 98, 98.');
+      expect(raiz().querySelector('#cuantos-1')!.getAttribute('aria-describedby')).toBe(
+        'ayuda-puntos-1',
+      );
+    });
+
+    it('85, 95, 98 y 98 se guardan como cuatro puntos, en ese orden', async () => {
+      // El simulador de un oximetro pasa dos veces por 98 %SpO2. Hasta este dia la pantalla lo
+      // rechazaba como «declarado dos veces», y la carga metia el segundo 98 como otra lectura.
+      await abrirCon([presion]);
+      escribir('#cuantos-1', '4');
+      await asentar(fixture);
+      ['85', '95', '98', '98'].forEach((valor, i) => escribir(`#valor-1-${i}`, valor));
+      await asentar(fixture);
+
+      expect(texto()).not.toContain('declarado dos veces');
+      expect(ultima()?.valida).toBe(true);
+      expect(ultima()?.verificaciones[0].puntos).toEqual([
+        { valor: 85 },
+        { valor: 95 },
+        { valor: 98 },
+        { valor: 98 },
+      ]);
+    });
+
+    it('80, 40, 80 y 140 no se reordenan: ni al abrir ni al enviar', async () => {
+      // El orden es el que declara el catalogo, y el reporte recorre los puntos en ese orden.
+      await abrirCon([{ ...presion, puntos: [80, 40, 80, 140] }]);
+
+      const escritos = [0, 1, 2, 3].map(
+        (i) => raiz().querySelector<HTMLInputElement>(`#valor-1-${i}`)!.value,
+      );
+      expect(escritos).toEqual(['80', '40', '80', '140']);
+      expect(ultima()?.valida).toBe(true);
+      expect(ultima()?.verificaciones[0].puntos).toEqual([
+        { valor: 80 },
+        { valor: 40 },
+        { valor: 80 },
+        { valor: 140 },
+      ]);
+    });
   });
 
   it('el mismo valor en dos magnitudes distintas no es un repetido', async () => {
@@ -260,7 +300,6 @@ describe('Qué se verifica en un tipo de equipo', () => {
         magnitudId: ID_TEMPERATURA,
         unidadId: ID_CELSIUS,
         modalidad: 'EQUIPO_CONSTANTE',
-        cantidadDatos: 1,
         puntos: [100],
         tolerancia: null,
         valida: true,
@@ -329,7 +368,6 @@ describe('Qué se verifica en un tipo de equipo', () => {
           magnitudId: ID_TEMPERATURA,
           unidadId: ID_CELSIUS,
           modalidad: 'PATRON_EQUIPO_VARIABLE',
-          cantidadDatos: null,
           puntos: [],
           tolerancia: 0.3,
           valida: true,
@@ -349,7 +387,6 @@ describe('Qué se verifica en un tipo de equipo', () => {
         'magnitud-1',
         'unidad-1',
         'modalidad-1',
-        'cantidad-1',
         'cuantos-1',
         'valor-1-0',
         'tolerancia-1',

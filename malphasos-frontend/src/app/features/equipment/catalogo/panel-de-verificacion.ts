@@ -23,7 +23,7 @@ export interface VerificacionEnCurso {
   readonly magnitudId: string | null;
   readonly unidadId: string | null;
   readonly modalidad: ModalidadDeVerificacion | null;
-  readonly cantidadDatos: number | null;
+  /** En el orden en que se escribieron, que es el orden en que se recorren. Pueden repetirse. */
   readonly puntos: readonly number[];
   /** El error admitido, en la unidad. Nulo si no se declara: es opcional (2026-10-14). */
   readonly tolerancia: number | null;
@@ -50,6 +50,12 @@ export interface VerificacionEnCurso {
  * <p><b>Cuántos puntos es un contador, no una lista con botones.</b> Se escribe «3» y aparecen tres
  * casillas de valor. Bajar el número quita las últimas, y se avisa en pantalla: nada se ha guardado
  * todavía, así que el coste de equivocarse es volver a teclear.
+ *
+ * <p><b>En cada punto se toma una lectura, y los puntos son una lista en orden</b> (2026-12-14, pedido
+ * por el usuario). Hasta ese día el panel pedía también «Lecturas por punto» y rechazaba dos puntos con
+ * el mismo valor. Las dos cosas salieron juntas: un oxímetro se verifica con el simulador en 85, 95, 98
+ * y 98 %SpO2, y como el segundo 98 no cabía se cargaba como «segunda lectura del punto 98». Ahora es
+ * otro punto, el cuarto, y el reporte los recorre en el orden en que se escriben aquí.
  *
  * <p><b>La tolerancia, desde el 2026-10-14</b>, se escribe en la unidad del panel y es opcional: con
  * ella el reporte dice si cada lectura es conforme —|equipo − patrón| ≤ tolerancia—, y sin ella no lo
@@ -85,7 +91,6 @@ export class PanelDeVerificacion {
   protected readonly magnitudId = signal<string>('');
   protected readonly unidadId = signal<string>('');
   protected readonly modalidad = signal<ModalidadDeVerificacion | ''>('');
-  protected readonly cantidad = signal<number | null>(null);
   protected readonly valores = signal<string[]>([]);
   protected readonly tolerancia = signal<string>('');
 
@@ -105,7 +110,6 @@ export class PanelDeVerificacion {
         this.magnitudId.set(inicial.magnitudId ?? '');
         this.unidadId.set(inicial.unidadId ?? '');
         this.modalidad.set(inicial.modalidad ?? '');
-        this.cantidad.set(inicial.cantidadDatos);
         this.valores.set(inicial.puntos.map((valor) => String(valor)));
         this.tolerancia.set(inicial.tolerancia === null ? '' : String(inicial.tolerancia));
       }
@@ -125,18 +129,6 @@ export class PanelDeVerificacion {
   protected readonly hayVacios = computed(
     () => this.valores().length > this.valoresLimpios().length,
   );
-
-  /** Dos puntos con el mismo valor son el mismo punto dos veces. Ya no entra la unidad: es común. */
-  protected readonly hayRepetidos = computed(() => {
-    const vistos = new Set<number>();
-
-    return this.valoresLimpios().some((valor) => {
-      const repetido = vistos.has(valor);
-      vistos.add(valor);
-
-      return repetido;
-    });
-  });
 
   /** El símbolo de la unidad elegida, para que la tolerancia diga en qué se escribe. */
   protected readonly simbolo = computed(
@@ -164,12 +156,6 @@ export class PanelDeVerificacion {
   protected readonly faltaUnidad = computed(() => this.unidadId() === '');
   protected readonly faltaModalidad = computed(() => this.modalidad() === '');
 
-  protected readonly cantidadFueraDeRango = computed(() => {
-    const cantidad = this.cantidad();
-
-    return this.constante() && (cantidad === null || cantidad < 1 || cantidad > 100);
-  });
-
   protected readonly faltanPuntos = computed(
     () => this.constante() && this.valoresLimpios().length === 0,
   );
@@ -181,8 +167,8 @@ export class PanelDeVerificacion {
       magnitudId: this.magnitudId() || null,
       unidadId: this.unidadId() || null,
       modalidad: this.modalidad() === '' ? null : (this.modalidad() as ModalidadDeVerificacion),
-      // Fuera de las modalidades constantes los dos campos viajan vacíos: el servidor los rechaza.
-      cantidadDatos: constante ? this.cantidad() : null,
+      // Fuera de las modalidades constantes los puntos viajan vacíos: el servidor los rechaza. Dentro,
+      // en el orden escrito y sin ordenar por valor: 80, 40, 80, 140 se recorre así.
       puntos: constante ? this.valoresLimpios() : [],
       tolerancia:
         this.tolerancia().trim() === '' || this.toleranciaInvalida()
@@ -193,11 +179,7 @@ export class PanelDeVerificacion {
         !this.faltaMagnitud() &&
         !this.faltaUnidad() &&
         !this.faltaModalidad() &&
-        (!constante ||
-          (!this.cantidadFueraDeRango() &&
-            !this.faltanPuntos() &&
-            !this.hayRepetidos() &&
-            !this.hayVacios())),
+        (!constante || (!this.faltanPuntos() && !this.hayVacios())),
     };
   });
 
@@ -221,7 +203,6 @@ export class PanelDeVerificacion {
 
     if (!mantieneAlgoConstante(this.modalidad())) {
       // Al dejar de ser constante, lo que se había escrito ya no significa nada.
-      this.cantidad.set(null);
       this.valores.set([]);
     } else if (this.valores().length === 0) {
       this.valores.set(['']);
@@ -230,10 +211,6 @@ export class PanelDeVerificacion {
 
   protected escribirTolerancia(valor: string): void {
     this.tolerancia.set(valor);
-  }
-
-  protected escribirCantidad(valor: string): void {
-    this.cantidad.set(valor === '' ? null : Number(valor));
   }
 
   /** Cuántos puntos hay. Subirlo añade casillas vacías al final; bajarlo quita las últimas. */
@@ -264,7 +241,6 @@ export class PanelDeVerificacion {
       magnitudId: estado.magnitudId!,
       unidadId: estado.unidadId!,
       modalidad: estado.modalidad!,
-      cantidadDatos: estado.cantidadDatos ?? undefined,
       puntos: estado.puntos.map((valor) => ({ valor })),
       tolerancia: estado.tolerancia ?? undefined,
     };
