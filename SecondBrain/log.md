@@ -3744,3 +3744,42 @@ combinado de la rama de `V73` con el arreglo de la limpieza de pruebas; frontend
 editor del catálogo. Eran **2743** y **1446** unas horas antes. Tocadas `CONVENCIONES.md`, [[decisiones-tecnicas-malphasos]],
 [[esquema-bd-malphasos]], [[dominio-reporte-servicio]], [[hoja-de-ruta-producto]], [[deuda-tecnica-y-riesgos]],
 [[arquitectura-frontend-malphasos]] e `index.md`.
+
+## [2026-12-11] ingest | los dos merges de la noche: limpieza de una prueba de la carga y lista de lo que Chromium carga en Gotenberg
+
+Pasada sobre `85b5a009` (`fix/existing-records-test-cleanup`, commit `ca177a7a`) y `6b9595b0`
+(`fix/gotenberg-chromium-network`, nueve commits). Las dos eran las ramas que `git branch --no-merged` daba esa tarde, esperando
+al usuario. Sin migración: la base de desarrollo sigue en `V73` (73 filas con éxito en `flyway_schema_history`, 73 archivos en
+`db/migration`, comprobado con `psql` de solo lectura).
+
+**Lo que entró.** (1) `ExistingRecordsAdapterTest`, de la carga de datos, dejaba filas que insertaba —cliente, país, ciudad,
+sede, área y dos órdenes—; las cuatro clases que vacían esas tablas fallaban con 36 errores si Surefire las corría después
+(`FK_orden_trabajo_sede`, `FK_sede_cliente`). Ahora un `@AfterEach` borra por identificador y en orden inverso, comprobado en
+el orden por defecto y en el alfabético inverso. (2) El servicio `gotenberg` de los **dos** compose arranca con
+`--chromium-allow-list=^file:///tmp/` y `^data:`: Chromium solo carga la página que convierte. La entrada `^data:` no abre
+nada en Gotenberg 8.38.1 (no filtra `data:`) y se conserva por la intención; Gotenberg también lee las opciones de variables
+de entorno, así que una prueba prohíbe `environment` y `env_file` en el servicio; todas las pruebas de los PDF, también las
+dos de la calibración, arrancan Gotenberg con la imagen y la orden de `docker-compose.prod.yaml` (`GotenbergDelCompose`) y
+ninguna prueba fija ya la imagen; `GotenbergNetworkIsolationTest` comprueba cada canal por su cuenta; el texto del usuario no
+abre elementos en el informe técnico impreso; la hoja de vida se escribe solo en Archivo, el informe técnico no. El compose de
+producción cambia pero solo surte efecto al desplegar; el de desarrollo se recreó y se comprobó.
+
+**Escrito.** [[decisiones-tecnicas-malphasos]]: dos secciones nuevas al final, y la frase «la rama con la lista de permitidos…
+(sin mergear)» y el «Verificado» de la calibración quedan corregidos con rastro. [[dockerfile-y-contenedores]]: la orden del
+servicio con su lista y, corregida con rastro, la frase de que la imagen era «la misma que usa su prueba con Testcontainers»
+—falsa desde esta noche—. [[stack-spring-boot-4-particularidades]]: sección nueva con la regla de que una prueba que escribe
+en la base compartida borra lo que inserta, porque el fallo por orden cae sobre otras clases. [[deuda-tecnica-y-riesgos]]: fila
+**nueva y ya cerrada** del acceso de Chromium a la red interna (hallazgo de la revisión de seguridad que ninguna fila
+registraba), cuarta causa añadida a la fila de la intermitencia, y la de los signos con fuente de reserva corregida: decía
+«en la rama sin mergear». `CONVENCIONES.md` de la raíz: la lista de ramas fuera de `main` (ya no hay ninguna, comprobado con
+`git branch --no-merged`), la cuenta de pruebas, el resumen de la deuda, la fila de `main` y la intermitencia.
+
+**Recontado.** Deuda propia con la receta de la nota: **antes de tocarla 114 filas, 57 tachadas, 57 abiertas** (la cifra de
+la tarde era cierta); **después, 115, 58 y 57**. Notas del wiki con `find wiki -name '*.md'`: **58**, sin cambio (no entró
+ninguna). Archivos `.spec.ts` del frontend: **88**, sin cambio. Archivos `.sql` de `db/migration`: **73**. Archivos `.java` bajo
+`src/test` del backend: **253** (contados con `find`; no es el número de pruebas). **Pruebas, medidas por el orquestador y no
+recontadas por esta pasada** (correr la batería exige Docker y no se tocó): backend **2911** elementos `<testcase` en **239**
+archivos XML de Surefire, cero fallos, sobre el árbol combinado de `main` antes de las dos ramas (`159d019f`) más ambas,
+borrando `target/surefire-reports` y `target/test-classes` antes; eran **2891** sobre la punta de la rama del PDF de la
+calibración. Frontend sin cambio, **1592**. Tocadas `CONVENCIONES.md`, [[decisiones-tecnicas-malphasos]],
+[[dockerfile-y-contenedores]], [[stack-spring-boot-4-particularidades]], [[deuda-tecnica-y-riesgos]] e `index.md`.

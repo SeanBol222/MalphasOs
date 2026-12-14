@@ -12,7 +12,7 @@ Reorganizado el 2026-09-09: hasta entonces estaba ordenado por las categorías t
 
 - [[hoja-de-ruta-producto]] ⭐ — **Empieza aquí si vas a construir algo nuevo.** Lo que queda del producto, backend y frontend, ordenado por dependencias reales y no por numeración de requisitos.
 - [[hoja-de-vida-formato-impreso]] ⭐ — **El siguiente trabajo decidido: la hoja de vida impresa.** El diseño que aprobó el usuario el **2026-10-05** —el «tablero con escudo», con la marca de Bolívar—, campo por campo de dónde sale cada dato, las migraciones que pide, cómo se imprime, siete tandas y **todas sus decisiones tomadas** ese mismo día. **Construida entera el 2026-10-05**, salvo la foto y el protocolo, que esperan a otras decisiones.
-- [[deuda-tecnica-y-riesgos]] ⭐ — Todo lo detectado como defecto, en dos secciones que no se mezclan: lo heredado del original y lo que hemos introducido nosotros. Consultar antes de tocar cualquier pieza.
+- [[deuda-tecnica-y-riesgos]] ⭐ — Todo lo detectado como defecto, en dos secciones que no se mezclan: lo heredado del original y lo que hemos introducido nosotros. Consultar antes de tocar cualquier pieza. Contada el 2026-12-11 por la noche con la receta de la nota: **115 filas de deuda propia, 58 tachadas, 57 abiertas**.
 - [[checklist-reutilizacion]] — **Registro cerrado** de la migración desde `bolivarbioingenieria-app`, con el progreso real marcado. No es una lista de tareas pendientes.
 - [[alcance-malphasos]] — Qué entró y qué se quedó fuera, módulo por módulo. Escrita antes de empezar.
 
@@ -20,9 +20,9 @@ Reorganizado el 2026-09-09: hasta entonces estaba ordenado por las categorías t
 
 ### Antes de decidir nada
 
-- [[decisiones-tecnicas-malphasos]] ⭐ — Toda decisión ya tomada, con su justificación y su coste. Consultar antes de re-decidir algo.
+- [[decisiones-tecnicas-malphasos]] ⭐ — Toda decisión ya tomada, con su justificación y su coste. Consultar antes de re-decidir algo. Última entrada, el 2026-12-11 por la noche: **Chromium en Gotenberg solo carga la página que convierte** (`--chromium-allow-list` en los dos compose) y la limpieza de una prueba que dejaba filas en la base compartida.
 - [[piezas-provisionales]] — Lo que está en MalphasOS sabiendo que se va a ir —hoy, el resumen de la orden en .xlsx— y la receta exacta para retirar cada pieza. Entró el 2026-11-22.
-- [[stack-spring-boot-4-particularidades]] — Spring Boot 4, Flyway 12, Testcontainers 2 y las trampas de conteo de Surefire. Nada de esto se deduce del proyecto original.
+- [[stack-spring-boot-4-particularidades]] — Spring Boot 4, Flyway 12, Testcontainers 2 y las trampas de conteo de Surefire. Nada de esto se deduce del proyecto original. Desde el 2026-12-11, **una prueba que escribe en la base compartida borra lo que inserta**.
 
 ### Arquitectura y convenciones transversales
 
@@ -71,7 +71,7 @@ Reorganizado el 2026-09-09: hasta entonces estaba ordenado por las categorías t
 
 - [[tema-de-keycloak]] ⭐ — **Cómo MalphasOS pone su marca en Keycloak**: Keycloakify para el login, tema clásico para la consola, y las cuatro trampas que costó descubrirlo —incluida la que copia 692 archivos de Keycloak dentro del proyecto y la que hace que editar el realm versionado no cambie nada—. Desde el **2026-10-04**, el login con el diseño del manual y en español, y por qué la consola que se daba por terminada era ilegible en modo oscuro.
 - [[docker-compose]] — Postgres, Keycloak, RabbitMQ, pgAdmin y el backend.
-- [[dockerfile-y-contenedores]] — Build en dos etapas, usuario sin privilegios, healthcheck real. Desde el **2026-10-04** también el frontend: nginx sin proxy, en el 5173.
+- [[dockerfile-y-contenedores]] — Build en dos etapas, usuario sin privilegios, healthcheck real. Desde el **2026-10-04** también el frontend: nginx sin proxy, en el 5173. Desde el **2026-12-11** también la orden de Gotenberg con la lista de lo que Chromium puede cargar, en los dos compose.
 
 ## 3. Cómo se llegó hasta aquí
 
@@ -114,4 +114,4 @@ Enlaces sin destino, a propósito: marcan lo que merece una nota y todavía no l
 
 ---
 
-**58 notas** —recontadas con `find wiki -name '*.md'` el 2026-12-11 por la tarde: sin cambio— · reorganizado el 2026-09-09 · última nota el 2026-11-22, [[piezas-provisionales]] · ver [[log.md]] para el historial.
+**58 notas** —recontadas con `find wiki -name '*.md'` el 2026-12-11 por la noche, sobre el árbol del último merge: sin cambio— · reorganizado el 2026-09-09 · última nota el 2026-11-22, [[piezas-provisionales]] · ver [[log.md]] para el historial.
