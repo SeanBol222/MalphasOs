@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CatalogoApi } from '../../equipment/catalogo-api';
 import { EquipoApi } from '../../equipment/equipo-api';
@@ -31,6 +31,11 @@ interface Bloque {
  * los parámetros de su plantilla usa su propio bloque: lo que cuenta son los patrones de esos parámetros, y
  * el bloque dice a cuál llega cada uno. Lo decide el servidor —orden de calibración y plantilla declarada—,
  * y aquí no se recalcula. Los demás tipos conservan el bloque de hoy.
+ *
+ * <p><b>En una ventana sobre la ficha de la orden</b> desde el 2026-12-14 (pedido por el usuario), con
+ * {@code enVentana}, como «Añadir equipos»: sin el título ni el subtítulo, que la ventana ya dice, y con un
+ * pie que la cierra en lugar del enlace de vuelta. Guardar un bloque no la cierra, porque puede haber varios
+ * tipos. La página sigue existiendo en {@code /ordenes/:id/patrones}, para un enlace guardado.
  */
 @Component({
   selector: 'app-patrones-de-la-orden',
@@ -40,6 +45,9 @@ interface Bloque {
 })
 export class PatronesDeLaOrden {
   readonly id = input.required<string>();
+  /** Dentro de la ventana de la ficha: sin título propio y con «Cerrar» al pie. */
+  readonly enVentana = input(false);
+  readonly cerrado = output<void>();
 
   private readonly ordenes = inject(OrdenApi);
   private readonly catalogo = inject(CatalogoApi);
