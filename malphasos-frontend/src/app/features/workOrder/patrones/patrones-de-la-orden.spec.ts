@@ -368,6 +368,125 @@ describe('Patrones de la orden', () => {
       expect(raiz().querySelector('[role=alert]')).toBeNull();
     });
 
+    it('si el resumen de los equipos no trae ninguno del tipo, su cabecera sale sin equipo y sin error', async () => {
+      await abrirCalibracion({
+        equipos: {
+          status: 200,
+          cuerpo: { filas: [{ id: 'c41d5400-0000', idTipoEquipo: ID_TIPO, marca: 'Riester' }] },
+        },
+      });
+
+      expect(bloqueCalibrado()).not.toBeNull();
+      expect(bloqueCalibrado()!.querySelector('[data-cabecera]')).toBeNull();
+      expect(raiz().querySelector('[role=alert]')).toBeNull();
+    });
+
+    it('con varios equipos del tipo, la cabecera dice cuántos', async () => {
+      await abrirCalibracion({
+        equipos: {
+          status: 200,
+          cuerpo: {
+            filas: [
+              { id: '1d560d2c-0000', idTipoEquipo: BASCULA.id, marca: 'Kern' },
+              { id: '2e670e3d-0000', idTipoEquipo: BASCULA.id, marca: 'Kern' },
+            ],
+          },
+        },
+      });
+
+      expect(
+        bloqueCalibrado()!
+          .querySelector('[data-cabecera]')
+          ?.textContent?.replace(/\s+/g, ' ')
+          .trim(),
+      ).toBe('2 equipos en la orden');
+    });
+
+    it('si ningún tipo tiene bloque, no dice lo de la verificación y nombra los tipos al final', async () => {
+      await abrirCalibracion({
+        // Llegan en desorden: la línea los nombra por nombre.
+        tipos: [
+          { idTipoEquipo: FONENDOSCOPIO.id, patrones: [], parametros: [] },
+          { idTipoEquipo: VORTEX.id, patrones: [], parametros: [] },
+        ],
+      });
+
+      expect(bloqueCalibrado()).toBeNull();
+      expect(raiz().querySelector('[data-sin-verificables]')).toBeNull();
+      expect(texto()).not.toContain('La orden no tiene equipos todavía');
+      expect(raiz().querySelector('[data-sin-bloque]')?.textContent?.trim()).toBe(
+        'No se calibran ni se verifican: Agitador vórtex, Fonendoscopio.',
+      );
+    });
+
+    it('anulada, se ve sin poder cambiarse', async () => {
+      await abrirCalibracion({
+        laOrden: { ...CALIBRACION, estadoActivo: false },
+        tipos: [{ idTipoEquipo: BASCULA.id, patrones: [PESA_CON_U.id], parametros: [MASA] }],
+      });
+
+      expect(raiz().querySelector('[data-no-editable]')).not.toBeNull();
+      expect(
+        bloqueCalibrado()!.querySelector<HTMLInputElement>('label[data-patron="pat-kg"] input')!
+          .disabled,
+      ).toBe(true);
+      expect(guardar()).toBeUndefined();
+    });
+
+    it('un tipo sin plantilla ni verificaciones pero con patrones elegidos sale en el bloque de hoy, para quitarlos', async () => {
+      await abrirCalibracion({
+        // Llegan con la báscula primero: los bloques van por nombre del tipo.
+        tipos: [
+          { idTipoEquipo: BASCULA.id, patrones: [], parametros: [MASA] },
+          { idTipoEquipo: VORTEX.id, patrones: [ID_PATRON], parametros: [] },
+        ],
+      });
+      http
+        .match(`${URL_TIPOS}/${VORTEX.id}/reference-standards`)
+        .forEach((p) => p.flush([{ idVerificacion: 'v1', patrones: [ID_PATRON] }]));
+      await asentar(fixture);
+
+      const sinPlantilla = raiz().querySelector('[data-sin-plantilla]')!;
+      expect(sinPlantilla.textContent).toContain('Agitador vórtex');
+      expect(raiz().querySelector('[data-sin-bloque]')).toBeNull();
+      expect(
+        sinPlantilla.compareDocumentPosition(bloqueCalibrado()!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('guardar en el bloque de un tipo que se calibra va a la ruta de ese tipo', async () => {
+      await abrirCalibracion({
+        tipos: [{ idTipoEquipo: BASCULA.id, patrones: [], parametros: [MASA] }],
+      });
+
+      bloqueCalibrado()!
+        .querySelector<HTMLInputElement>('label[data-patron="pat-kg"] input')!
+        .click();
+      await asentar(fixture);
+      [...bloqueCalibrado()!.querySelectorAll('button')]
+        .find((b) => b.textContent?.includes('Guardar'))!
+        .click();
+      await asentar(fixture);
+
+      const peticion = http.expectOne(
+        `${URL_ORDEN}/equipment-types/${BASCULA.id}/reference-standards`,
+      );
+      expect(peticion.request.body).toEqual({ patrones: ['pat-kg'] });
+      peticion.flush({ idTipoEquipo: BASCULA.id, patrones: ['pat-kg'], parametros: [MASA] });
+      await asentar(fixture);
+      http
+        .match(URL_PATRONES_DE_LA_ORDEN)
+        .forEach((p) =>
+          p.flush([{ idTipoEquipo: BASCULA.id, patrones: ['pat-kg'], parametros: [MASA] }]),
+        );
+      http.match(URL_ORDEN).forEach((p) => p.flush(CALIBRACION));
+      await asentar(fixture);
+
+      expect(
+        bloqueCalibrado()!.querySelector('[data-parametro="par-masa"]')?.textContent,
+      ).toContain('Juego de pesas de 10 kg');
+    });
+
     it('ejecutada, se ve sin poder cambiarse', async () => {
       await abrirCalibracion({
         laOrden: { ...CALIBRACION, estadoEjecucion: 'EJECUTADA' },
