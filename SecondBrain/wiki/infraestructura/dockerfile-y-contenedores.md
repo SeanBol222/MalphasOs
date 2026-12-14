@@ -3,7 +3,7 @@ name: dockerfile-y-contenedores
 description: Cómo se contenedorizan el backend y, desde el 2026-10-04, el frontend — build en dos etapas, usuario sin privilegios, healthcheck real vía Actuator y nginx sin proxy — y, desde el 2026-10-17, Gotenberg, que convierte el informe en PDF
 tags: [infraestructura, docker, "reusable:media", "describe:ambos"]
 source: Backend/sigma-bb/Dockerfile (original), malphasos/Dockerfile y malphasos-frontend/Dockerfile (MalphasOS)
-updated: 2026-12-11
+updated: 2026-12-14
 ---
 
 # Dockerfile y contenedores
@@ -68,8 +68,8 @@ compone el informe en una plantilla HTML —`templates/informe.html`, con Thymel
 **Gotenberg**, que es Chromium sin pantalla detrás de un API. Va en el compose como `gotenberg`:
 
 - **Versión fijada**, `gotenberg/gotenberg:8.38.1`: el PDF depende del Chromium que trae, y una imagen que cambia sola
-  cambiaría los informes. (Decía «la misma que usa su prueba con Testcontainers», **cierto hasta el 2026-12-11**: desde esa
-  noche las pruebas de los PDF **no fijan la imagen**, la leen de `docker-compose.prod.yaml` junto con la orden —ver más
+  cambiaría los informes. (Decía «la misma que usa su prueba con Testcontainers», **cierto hasta el 2026-12-14**: desde ese
+  día (decía «2026-12-11 … esa noche»: el merge fue el 2026-12-14) las pruebas de los PDF **no fijan la imagen**, la leen de `docker-compose.prod.yaml` junto con la orden —ver más
   abajo—, de modo que el compose es el único sitio donde está.)
 - **Sin puertos publicados**: solo lo llama el backend, por la red interna, en `GOTENBERG_URL`.
   Convertir HTML arbitrario con un navegador no es algo que deba poder hacer nadie de fuera.
@@ -82,7 +82,9 @@ Boot 4 sacó el `RestClient.Builder` autoconfigurado a un módulo que este proye
 Gotenberg colgado deja colgada la petición. Si no responde, el API contesta **503** con
 `ERR_SERVICE_REPORT_010`, que la pantalla traduce.
 
-### La orden del servicio y lo que Chromium puede cargar (2026-12-11, por la noche)
+### La orden del servicio y lo que Chromium puede cargar (2026-12-11, mergeada el 2026-12-14)
+
+(Decía «2026-12-11, por la noche»: los commits son del 11, pero el merge `6b9595b0` y la recreación del servicio de desarrollo fueron el **2026-12-14**.)
 
 El `command:` del servicio, en **los dos** compose, dejó de ser `["gotenberg", "--chromium-auto-start=true",
 "--chromium-restart-after=1000"]` y es una lista (decía la forma corta hasta `6b9595b0`):
@@ -103,7 +105,7 @@ command:
   página como `data:` y cargan con la lista o sin ella; la entrada solo dice la intención.
 - **El servicio no lleva `environment` ni `env_file`**, y una prueba lo exige: Gotenberg lee cada opción también de una
   variable de entorno, y las pruebas arrancan el conversor con la imagen y la orden del compose, no con su entorno.
-- **El compose de producción solo cambia al desplegar.** El de desarrollo se recreó el 2026-12-11 y se comprobó.
+- **El compose de producción solo cambia al desplegar.** El de desarrollo se recreó el 2026-12-14 (decía 2026-12-11) y se comprobó.
 - **Las pruebas de los PDF arrancan Gotenberg con esa misma orden**, leída de `docker-compose.prod.yaml`
   (`GotenbergDelCompose`), y otra prueba exige que los dos compose coincidan. Ver [[decisiones-tecnicas-malphasos]].
 

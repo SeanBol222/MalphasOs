@@ -3,7 +3,7 @@ name: stack-spring-boot-4-particularidades
 description: Diferencias reales de Spring Boot 4 / Flyway 12 / Testcontainers 2 frente a lo que documenta el proyecto original — descubiertas al construir MalphasOS
 tags: [malphasos, stack, backend, hallazgo, "describe:malphasos"]
 source: malphasos/pom.xml (MalphasOS)
-updated: 2026-12-11
+updated: 2026-12-14
 ---
 
 # Particularidades de Spring Boot 4 y el stack moderno
@@ -248,6 +248,8 @@ Lo que sí se comprobó ese día es un mecanismo suficiente para producirla: **`
 **Al citar un conteo, borrar el directorio primero.** Sin eso, el número no mide una ejecución sino la unión de todas las que hayan pasado por ahí.
 
 ## Una prueba que escribe en la base compartida borra lo que inserta (2026-12-11)
+
+> **Corregido el 2026-12-14**: la regla se escribió con el commit del arreglo (`ca177a7a`, del 2026-12-11), pero el merge que la cerró, `85b5a009`, fue el **2026-12-14** (decía «cerrado» sin fecha, y la pasada de wiki lo situó el 2026-12-11).
 
 Las pruebas de persistencia y de esquema comparten **una sola base de Testcontainers** por ejecución, y varias clases
 **vacían** tablas enteras para empezar limpias (`ClientSchemaTest`, `ClientPersistenceAdapterTest`,
