@@ -315,6 +315,19 @@ describe('Patrones de la orden', () => {
       expect(cerrarVentana()).not.toBeNull();
     });
 
+    it('el contenido arranca con su relleno, y la explicación sin margen propio (2026-12-14)', async () => {
+      await abrir();
+
+      const explicacion = [...raiz().querySelectorAll('p')].find((p) =>
+        p.textContent?.includes('Los patrones que el ingeniero lleva a la visita'),
+      )!;
+      expect(explicacion.classList).toContain('max-w-[720px]');
+      expect(explicacion.classList).not.toContain('mt-1');
+      expect([...explicacion.parentElement!.classList].sort()).toEqual(
+        ['flex-1', 'px-3', 'pt-1.5', 'pb-3'].sort(),
+      );
+    });
+
     it('se puede cerrar mientras carga', async () => {
       fixture.detectChanges();
       await asentar(fixture);
@@ -404,6 +417,29 @@ describe('Patrones de la orden', () => {
         );
       await asentar(fixture);
     }
+
+    /** La explicación de una calibración, con las clases que tenga. */
+    const explicacionDeCalibracion = () =>
+      [...raiz().querySelectorAll('p')].find((p) =>
+        p.textContent?.includes('Con qué patrones va el ingeniero a esta visita'),
+      )!;
+
+    it('como página, la explicación conserva su ancho y su margen (2026-12-14)', async () => {
+      await abrirCalibracion();
+
+      expect([...explicacionDeCalibracion().classList].sort()).toEqual(
+        ['max-w-[820px]', 'mt-1.5', 'text-neutral-700'].sort(),
+      );
+    });
+
+    it('en la ventana, la explicación conserva su ancho y pierde el margen (2026-12-14)', async () => {
+      fixture.componentRef.setInput('enVentana', true);
+      await abrirCalibracion();
+
+      expect([...explicacionDeCalibracion().classList].sort()).toEqual(
+        ['max-w-[820px]', 'text-neutral-700'].sort(),
+      );
+    });
 
     it('explica la calibración y da a un tipo con plantilla su propio bloque, con su equipo y sus parámetros', async () => {
       await abrirCalibracion();

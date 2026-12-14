@@ -1,10 +1,5 @@
-<!--
-  En una ventana sobre la ficha de la orden desde el 2026-12-14 (pedido por el usuario), como «Añadir
-  equipos»: sin el título ni el subtítulo, que los dice la ventana; lo de dentro se desplaza y el pie, fijo
-  abajo, la cierra. Fuera de la ventana, la página de siempre.
--->
-<div [class]="enVentana() ? 'flex min-h-full flex-col' : ''">
-  <div [class]="enVentana() ? 'flex-1 px-3 pb-3' : ''">
+<div [class]="enVentana() ? 'flex flex-1 flex-col' : ''">
+  <div [class]="enVentana() ? 'flex-1 px-3 pt-1.5 pb-3' : ''">
     @if (!enVentana()) {
       <h1 class="titulo-pagina">
         Patrones de la orden
@@ -17,14 +12,14 @@
       }
     }
     @if (deCalibracion()) {
-      <p class="mt-1.5 max-w-[820px] text-neutral-700">
+      <p class="max-w-[820px] text-neutral-700" [class]="enVentana() ? '' : 'mt-1.5'">
         Con qué patrones va el ingeniero a esta visita, por tipo de equipo. En una calibración cada
         reporte los recibe en los parámetros de su plantilla donde el catálogo los admite, con la U
         de su certificado en la unidad del parámetro. Lo que el ingeniero ponga a mano en un reporte
         no cambia al guardar aquí.
       </p>
     } @else {
-      <p class="mt-1 max-w-[720px] text-neutral-700">
+      <p class="max-w-[720px] text-neutral-700" [class.mt-1]="!enVentana()">
         Los patrones que el ingeniero lleva a la visita, por tipo de equipo. Cada reporte de ese
         tipo los recibe en las verificaciones que el catálogo les permite, y el ingeniero quita los
         que no use. Lo que ponga a mano en un reporte no cambia al guardar aquí.

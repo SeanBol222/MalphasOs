@@ -19,6 +19,13 @@ import { PatronesDeLaOrden } from './patrones-de-la-orden';
  * <p>Lo de dentro es la página, {@link PatronesDeLaOrden} con {@code enVentana}. Guardar un tipo no la
  * cierra. Es más ancha en una orden de calibración, porque sus bloques miden hasta 64rem; el ancho va por
  * {@code [class]} con la cadena entera, porque Angular parte {@code [class.max-w-[68rem]]} en los corchetes.
+ *
+ * <p>Mide lo que su contenido, como la de la captura de la calibración, y en un teléfono ocupa el alto
+ * entero. El pie de «Cerrar» queda al fondo por construcción: del diálogo a la raíz de la página hay una
+ * cadena de {@code flex-col} con {@code flex-1}, sin un {@code min-h-full} contra un padre sin alto. Lo que
+ * se desplaza lleva el fondo de papel de la página, para que los bloques blancos se distingan, y un relleno
+ * de desplazamiento del alto del pie (unos 5rem: dos de relleno, el botón y el borde), para que el pie fijo
+ * no tape lo que tiene el foco.
  */
 @Component({
   selector: 'app-ventana-patrones-de-la-orden',
@@ -28,7 +35,7 @@ import { PatronesDeLaOrden } from './patrones-de-la-orden';
     <div class="fixed inset-0 z-50 flex justify-center bg-ink/75 px-2 pt-6 pb-2 text-ink md:py-4">
       <div
         [class]="
-          'flex h-full w-full flex-col border-t-4 border-accent-700 bg-white ' +
+          'flex max-h-full w-full flex-col self-start border-t-4 border-accent-700 bg-white max-md:h-full ' +
           (ancha() ? 'max-w-[68rem]' : 'max-w-[52rem]')
         "
         role="dialog"
@@ -77,9 +84,12 @@ import { PatronesDeLaOrden } from './patrones-de-la-orden';
           </button>
         </div>
 
-        <div class="min-h-0 flex-1 overflow-y-auto">
+        <div
+          class="flex min-h-0 flex-1 scroll-pb-[5rem] flex-col overflow-y-auto bg-paper"
+          data-desplazable
+        >
           <app-patrones-de-la-orden
-            class="block min-h-full"
+            class="flex flex-1 flex-col"
             [id]="id()"
             [enVentana]="true"
             (cerrado)="cerrar.emit()"

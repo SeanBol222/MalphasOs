@@ -1481,6 +1481,36 @@ describe('Ficha de una orden de trabajo', () => {
       expect(document.activeElement).toBe(raiz().querySelector('h1'));
     });
 
+    it('mide lo que su contenido, con lo desplazable sobre papel y el pie al fondo (2026-12-14)', async () => {
+      await abrirConPatrones();
+      await abrirLaVentana();
+
+      const clases = ventana()!.className.split(' ');
+      expect(clases).toEqual(expect.arrayContaining(['max-h-full', 'self-start', 'max-md:h-full']));
+      expect(clases).not.toContain('h-full');
+
+      // Lo desplazable lleva el fondo de la página y un relleno del alto del pie, que no tapa el foco.
+      const desplazable = ventana()!.querySelector<HTMLElement>('[data-desplazable]')!;
+      expect(desplazable.className.split(' ')).toEqual(
+        expect.arrayContaining(['overflow-y-auto', 'bg-paper', 'scroll-pb-[5rem]']),
+      );
+
+      // Del diálogo a la raíz de la página, una cadena de flex-col con flex-1: el pie queda al fondo.
+      const pagina = desplazable.querySelector('app-patrones-de-la-orden')!;
+      expect(pagina.className.split(' ')).toEqual(
+        expect.arrayContaining(['flex', 'flex-1', 'flex-col']),
+      );
+      const raizDeLaPagina = pagina.firstElementChild!;
+      expect(raizDeLaPagina.className.split(' ')).toEqual(
+        expect.arrayContaining(['flex', 'flex-1', 'flex-col']),
+      );
+      const pie = ventana()!.querySelector('[data-cerrar-ventana]')!.parentElement!;
+      expect(pie.parentElement).toBe(raizDeLaPagina);
+      expect(pie.className.split(' ')).toEqual(
+        expect.arrayContaining(['sticky', 'bottom-0', 'bg-white']),
+      );
+    });
+
     it('es más ancha en una orden de calibración, por sus bloques', async () => {
       await abrirConPatrones();
       await abrirLaVentana();
