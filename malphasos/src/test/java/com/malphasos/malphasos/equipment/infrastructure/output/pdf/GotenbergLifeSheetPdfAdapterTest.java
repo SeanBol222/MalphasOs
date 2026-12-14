@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.malphasos.malphasos.equipment.application.ports.output.LifeSheetPdfUnavailableException;
 import com.malphasos.malphasos.equipment.application.services.lifeSheet.UnaHojaDeVida;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.ClosingAtBottom;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergDelCompose;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergPdfConverter;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PdfContenido;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -19,7 +21,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.thymeleaf.spring6.SpringTemplateEngine;
@@ -28,16 +29,15 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
 /**
  * La hoja de vida en PDF contra un Gotenberg de verdad (2026-10-18): la misma imagen que corre en el
- * compose. Lo que se imprime lo fija {@link LifeSheetHtmlRendererTest}; aquí, que una hoja sea una página.
- * Es lo que falló al imprimir desde el navegador: la hoja 1 no cabía en una carta.
+ * compose, y desde el 2026-12-11 con su misma orden, leída de él —ver {@link GotenbergDelCompose}—. Lo
+ * que se imprime lo fija {@link LifeSheetHtmlRendererTest}; aquí, que una hoja sea una página. Es lo que
+ * falló al imprimir desde el navegador: la hoja 1 no cabía en una carta.
  */
 @Testcontainers
 class GotenbergLifeSheetPdfAdapterTest {
 
     @Container
-    private static final GenericContainer<?> GOTENBERG = new GenericContainer<>("gotenberg/gotenberg:8.38.1")
-            .withExposedPorts(3000)
-            .waitingFor(Wait.forHttp("/health").forStatusCode(200));
+    private static final GenericContainer<?> GOTENBERG = GotenbergDelCompose.contenedor();
 
     private static GotenbergLifeSheetPdfAdapter adaptador;
 
@@ -77,6 +77,28 @@ class GotenbergLifeSheetPdfAdapterTest {
 
         assertThat(new String(pdf, 0, 5, StandardCharsets.ISO_8859_1)).isEqualTo("%PDF-");
         assertThat(paginas(pdf)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("con la lista de lo que Chromium carga, el logo, la foto y la letra, que van dentro de la página como data:, salen en el PDF (2026-12-11)")
+    void loQueLaPaginaLlevaDentro() {
+        // Chromium solo carga la página que se le manda (ver GotenbergComposeTest). Lo que la hoja necesita va
+        // dentro de ella como data:, que Gotenberg 8.38.1 no filtra; si una versión que sí lo filtrara, o una
+        // lista mal escrita, lo dejara fuera, el PDF saldría igual, sin ello y sin error. La letra del pie, que
+        // Chromium pinta aparte, también.
+        String foto = "data:image/png;base64,"
+                + java.util.Base64.getEncoder().encodeToString(PdfContenido.png(50, 30, java.awt.Color.GREEN));
+        byte[] pdf = adaptador.render(new UnaHojaDeVida()
+                .conLogo(com.malphasos.malphasos.company.domain.serviceCompany.CompanyLogo.of(
+                        PdfContenido.png(40, 20, java.awt.Color.RED)))
+                .conFoto(foto)
+                .conPasos(3).conServicios(2).impresa());
+
+        assertThat(PdfContenido.imagenes(pdf, 1)).contains("#FF0000", "#00FF00");
+        // Toda en Archivo, también el pie: si una parte cayera en la letra de reserva, Liberation Sans, saldría
+        // aquí con su nombre. El informe técnico no puede exigir tanto (ver PdfContenido.fuentes).
+        assertThat(PdfContenido.fuentes(pdf)).isEqualTo(java.util.Set.of(PdfContenido.ARCHIVO));
+        assertThat(textoDe(pdf, 1)).contains("Página 1 de 2");
     }
 
     @Test

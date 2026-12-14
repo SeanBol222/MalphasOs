@@ -6,7 +6,10 @@ import static org.assertj.core.api.Assertions.within;
 
 import com.malphasos.malphasos.report.application.ports.output.ReportPdfUnavailableException;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.ClosingAtBottom;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergDelCompose;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergPdfConverter;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.PdfContenido;
+import com.malphasos.malphasos.shared.domain.image.DocumentImage;
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.ReportSheetComposer;
 import com.malphasos.malphasos.report.application.sheet.UnInforme;
 import java.nio.charset.StandardCharsets;
@@ -19,7 +22,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.thymeleaf.spring6.SpringTemplateEngine;
@@ -28,16 +30,15 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
 /**
  * El informe en PDF contra un Gotenberg de verdad (2026-10-17, RF-17): la misma imagen que corre en el
- * compose. Lo que se imprime lo fija {@link ReportHtmlRendererTest}; aquí, que la conversión funcione y
- * que una hoja carta sea una hoja: una página sin lecturas y dos con ellas.
+ * compose, y desde el 2026-12-11 con su misma orden, leída de él —ver {@link GotenbergDelCompose}—. Lo
+ * que se imprime lo fija {@link ReportHtmlRendererTest}; aquí, que la conversión funcione y que una hoja
+ * carta sea una hoja: una página sin lecturas y dos con ellas.
  */
 @Testcontainers
 class GotenbergReportPdfAdapterTest {
 
     @Container
-    private static final GenericContainer<?> GOTENBERG = new GenericContainer<>("gotenberg/gotenberg:8.38.1")
-            .withExposedPorts(3000)
-            .waitingFor(Wait.forHttp("/health").forStatusCode(200));
+    private static final GenericContainer<?> GOTENBERG = GotenbergDelCompose.contenedor();
 
     private static GotenbergReportPdfAdapter adaptador;
 
@@ -92,6 +93,22 @@ class GotenbergReportPdfAdapterTest {
 
         assertThat(new String(pdf, 0, 5, StandardCharsets.ISO_8859_1)).isEqualTo("%PDF-");
         assertThat(paginas(pdf)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("con la lista de lo que Chromium carga, el logo, la firma y la letra, que van dentro de la página como data:, salen en el PDF (2026-12-11)")
+    void loQueLaPaginaLlevaDentro() {
+        // Chromium solo carga la página que se le manda (ver GotenbergComposeTest). Lo que el informe necesita
+        // va dentro de ella como data:, que Gotenberg 8.38.1 no filtra; si una versión que sí lo filtrara, o una
+        // lista mal escrita, lo dejara fuera, el PDF saldría igual, sin ello y sin error.
+        UnInforme informe = new UnInforme();
+        informe.logo = new DocumentImage(PdfContenido.png(40, 20, java.awt.Color.RED), "image/png");
+        informe.firmaIngeniero = new DocumentImage(PdfContenido.png(60, 12, java.awt.Color.BLUE), "image/png");
+
+        byte[] pdf = adaptador.render(ReportSheetComposer.compose(informe.vista()));
+
+        assertThat(PdfContenido.imagenes(pdf, 1)).contains("#FF0000", "#0000FF");
+        assertThat(PdfContenido.fuentes(pdf)).contains(PdfContenido.ARCHIVO);
     }
 
     @Test
