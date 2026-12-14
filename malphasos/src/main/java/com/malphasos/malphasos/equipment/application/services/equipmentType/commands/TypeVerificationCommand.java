@@ -15,12 +15,14 @@ import java.util.UUID;
  *
  * <p>Sin identificador propio, por lo mismo que {@link VerificationPointCommand}: se manda la lista
  * entera y las anteriores se retiran.
+ *
+ * <p>Sin {@code cantidadDatos} desde el 2026-12-14 ({@code V74}, decidido por el usuario): en cada punto se
+ * toma una lectura, y los puntos van en el orden de la lista, con valores repetidos si hacen falta.
  */
 public record TypeVerificationCommand(
         UUID magnitudId,
         UUID unidadId,
         VerificationMode modalidad,
-        Integer cantidadDatos,
         List<VerificationPointCommand> puntos,
         BigDecimal tolerancia) {
 
@@ -29,8 +31,7 @@ public record TypeVerificationCommand(
             UUID magnitudId,
             UUID unidadId,
             VerificationMode modalidad,
-            Integer cantidadDatos,
             List<VerificationPointCommand> puntos) {
-        this(magnitudId, unidadId, modalidad, cantidadDatos, puntos, null);
+        this(magnitudId, unidadId, modalidad, puntos, null);
     }
 }

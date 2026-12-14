@@ -234,11 +234,20 @@ public record ReportDocument(
     }
 
     /**
-     * Cómo se verificaba el tipo del equipo: el nombre de la magnitud, su unidad, cuántas lecturas por
-     * punto, su tolerancia y sus puntos, en orden.
+     * Cómo se verificaba el tipo del equipo: el nombre de la magnitud, su unidad, su tolerancia y sus puntos,
+     * en orden.
      *
+     * @param cantidadDatos <b>heredado</b>: las lecturas por punto que la verificación declaraba. Solo lo traen
+     *     los documentos congelados antes de {@code V74} (2026-12-14), que lo escribían —1 o 2, nulo por
+     *     tomas—, y la hoja impresa lo usa para imprimirlos exactamente como se firmaron, con la «· 2» de la
+     *     segunda lectura de un punto. Desde {@code V74} en cada punto se toma una lectura y los documentos
+     *     nuevos lo escriben nulo. Se queda para leer los de antes sin subir la versión del documento:
+     *     decidido el 2026-12-14, y corregir esos reportes es un arreglo de datos aparte
      * @param tolerancia la que decide si una lectura es conforme, desde la versión 2; nula si la
      *     verificación no tenía
+     * @param puntos en los documentos de antes de {@code V74}, en el orden en que salían de la base, que no
+     *     significaba nada: la hoja los ordena por valor. En los nuevos, en el orden que el catálogo declara,
+     *     con los valores repetidos que tenga, y la hoja sigue ese orden
      */
     public record Verificacion(
             UUID id, String magnitud, String unidad, Integer cantidadDatos, BigDecimal tolerancia, List<Punto> puntos) {

@@ -1084,10 +1084,12 @@ public class ServiceReportService implements ServiceReportServicePort {
                         + lectura.idPuntoVerificacion() + " no es un punto activo de la verificacion de "
                         + verificacion.magnitud().nombre() + " del tipo " + tipo.getNombre()));
 
-        if (lectura.secuencia() > verificacion.cantidadDatos()) {
-            throw new IllegalArgumentException("La verificacion de "
-                    + verificacion.magnitud().nombre() + " declara " + verificacion.cantidadDatos()
-                    + " lecturas por punto, y se recibio la numero " + lectura.secuencia());
+        // Una lectura por punto desde V74 (2026-12-14, decidido por el usuario). Hasta ese dia la
+        // verificacion declaraba cuantas (cantidadDatos) y esto rechazaba la que pasara de ahi; lo que se
+        // repetia era el punto, y dos puntos con el mismo valor son ahora dos puntos, cada uno con la suya.
+        if (lectura.secuencia() != 1) {
+            throw new IllegalArgumentException("En un punto se toma una sola lectura, y se recibio la numero "
+                    + lectura.secuencia());
         }
 
         // La unidad no viaja en el comando ni en la lectura: es la de la verificacion, desde V51 leida del
@@ -1104,7 +1106,8 @@ public class ServiceReportService implements ServiceReportServicePort {
      * cerrar el reporte que precisamente dice que está fuera de servicio.
      *
      * <p><b>Se exige por verificación, y eso es más estricto que antes.</b> Con una modalidad constante
-     * se piden todas las lecturas de todos los puntos activos de esa verificación; con patrón y equipo
+     * se pide la lectura de cada punto activo de esa verificación —una, desde {@code V74}; hasta el
+     * 2026-12-14 eran las {@code cantidadDatos} que la verificación declaraba—; con patrón y equipo
      * variables, al menos una <b>de esa verificación</b>, porque cuántas tomar lo decide el ingeniero.
      * Con el modelo anterior, un termohigrómetro con las dos magnitudes variables se habría podido
      * cerrar con una sola lectura de temperatura y ninguna de humedad.
@@ -1133,18 +1136,16 @@ public class ServiceReportService implements ServiceReportServicePort {
                 continue;
             }
 
+            // Por identificador y no por valor: dos puntos con el mismo valor (98 y 98) son dos puntos, y
+            // la lectura de uno no cubre al otro. La posicion va en el mensaje por lo mismo.
             for (VerificationPoint punto : verificacion.puntosActivos()) {
-                long enEsePunto = suyas.stream()
-                        .filter(lectura ->
-                                Objects.equals(lectura.idPuntoVerificacion(), punto.id()))
-                        .count();
+                boolean tieneLectura = suyas.stream()
+                        .anyMatch(lectura -> Objects.equals(lectura.idPuntoVerificacion(), punto.id()));
 
-                if (enEsePunto < verificacion.cantidadDatos()) {
-                    throw new IllegalStateException("El punto " + punto.valor() + " "
-                            + verificacion.unidad().simbolo() + " de "
-                            + verificacion.magnitud().nombre() + " tiene " + enEsePunto + " de las "
-                            + verificacion.cantidadDatos() + " lecturas que el tipo "
-                            + tipo.getNombre() + " declara");
+                if (!tieneLectura) {
+                    throw new IllegalStateException("El punto " + punto.valor().stripTrailingZeros().toPlainString()
+                            + " " + verificacion.unidad().simbolo() + " (posicion " + punto.orden() + ") de "
+                            + verificacion.magnitud().nombre() + " no tiene lectura");
                 }
             }
         }

@@ -74,8 +74,10 @@ public record ReportDocumentResponse(
             UUID id,
             String magnitud,
             String unidad,
-            @Schema(description = "Lecturas por punto; nula si la modalidad no las fija") Integer cantidadDatos,
-            List<Punto> puntos) {
+            @Schema(description = "Heredado: las lecturas por punto. Solo en documentos congelados antes de V74;"
+                    + " nulo en los demas") Integer cantidadDatos,
+            @Schema(description = "Los puntos, en el orden del documento: en los nuevos, el que declara el"
+                    + " catalogo, con valores repetidos (V74)") List<Punto> puntos) {
     }
 
     @Schema(name = "ReportDocumentPunto")

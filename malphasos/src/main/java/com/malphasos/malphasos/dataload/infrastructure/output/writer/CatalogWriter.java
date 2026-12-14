@@ -33,6 +33,7 @@ import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStand
 import com.malphasos.malphasos.location.application.ports.output.CountryPersistencePort;
 import com.malphasos.malphasos.location.domain.country.Country;
 import jakarta.persistence.EntityManager;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -40,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -188,7 +190,12 @@ class CatalogWriter {
         return nuevo;
     }
 
-    /** Con sus puntos de hoy, validados, y los anteriores ya retirados. */
+    /**
+     * Con sus puntos de hoy, validados, y los anteriores ya retirados.
+     *
+     * <p>Desde {@code V74} (2026-12-14) los puntos tienen posición y un valor puede repetirse: los de hoy van
+     * 1, 2, 3… en el orden del paquete, y los anteriores a continuación, también en su orden.
+     */
     private TypeVerification verificacion(LoadDocument.Verification v) {
         Magnitude magnitud = metrologia.findAllMagnitudes().stream()
                 .filter(m -> m.codigo().equals(v.magnitud())).findFirst()
@@ -198,14 +205,20 @@ class CatalogWriter {
                 .orElseThrow(() -> new IllegalArgumentException("La unidad «" + v.unidad() + "» no es de " + v.magnitud()));
 
         TypeVerification hoy = TypeVerification.of(magnitud, unidad, VerificationMode.desdeEsquema(v.modalidad()),
-                v.cantidadDatos(), v.puntos().stream().map(VerificationPoint::of).toList(), v.tolerancia());
+                IntStream.range(0, v.puntos().size())
+                        .mapToObj(i -> VerificationPoint.of(i + 1, v.puntos().get(i)))
+                        .toList(),
+                v.tolerancia());
         if (v.puntosAnteriores().isEmpty()) {
             return hoy;
         }
         List<VerificationPoint> puntos = new ArrayList<>(hoy.puntos());
-        v.puntosAnteriores().forEach(p -> puntos.add(VerificationPoint.rehydrate(UUID.randomUUID(), p, false)));
-        return TypeVerification.rehydrate(hoy.id(), magnitud, unidad, hoy.modalidad(), hoy.cantidadDatos(), puntos,
-                true, hoy.tolerancia());
+        int siguiente = hoy.puntos().size() + 1;
+        for (BigDecimal anterior : v.puntosAnteriores()) {
+            puntos.add(VerificationPoint.rehydrate(UUID.randomUUID(), siguiente++, anterior, false));
+        }
+        return TypeVerification.rehydrate(hoy.id(), magnitud, unidad, hoy.modalidad(), puntos, true,
+                hoy.tolerancia());
     }
 
     private static TechnicalSheet ficha(LoadDocument.TechnicalSheet ficha) {

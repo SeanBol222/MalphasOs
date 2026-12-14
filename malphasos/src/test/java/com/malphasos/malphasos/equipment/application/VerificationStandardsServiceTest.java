@@ -65,9 +65,9 @@ class VerificationStandardsServiceTest {
     @BeforeEach
     void unTensiometro() {
         presion = TypeVerification.rehydrate(UUID.randomUUID(), PRESION, MMHG,
-                VerificationMode.PATRON_EQUIPO_VARIABLE, null, List.of(), true);
+                VerificationMode.PATRON_EQUIPO_VARIABLE, List.of(), true);
         retirada = TypeVerification.rehydrate(UUID.randomUUID(), PRESION, MMHG,
-                VerificationMode.PATRON_EQUIPO_VARIABLE, null, List.of(), false);
+                VerificationMode.PATRON_EQUIPO_VARIABLE, List.of(), false);
         lenient().when(typePort.findById(idTipo)).thenReturn(Optional.of(tipo(true)));
         lenient().when(standardsPort.findByVerification(any()))
                 .thenAnswer(i -> VerificationStandards.empty(i.getArgument(0)));

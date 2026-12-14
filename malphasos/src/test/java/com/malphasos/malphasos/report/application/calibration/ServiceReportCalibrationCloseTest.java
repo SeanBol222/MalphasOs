@@ -354,7 +354,7 @@ class ServiceReportCalibrationCloseTest {
                     UnaPlantilla.TIPO, "Tensiometro", "Definicion", "Cuidados", "Electronica", null, null,
                     List.of(com.malphasos.malphasos.equipment.domain.equipmentType.TypeVerification.of(presion, mmhg,
                             com.malphasos.malphasos.equipment.domain.equipmentType.VerificationMode.PATRON_CONSTANTE,
-                            2, List.of(com.malphasos.malphasos.equipment.domain.equipmentType.VerificationPoint.of(
+                            List.of(com.malphasos.malphasos.equipment.domain.equipmentType.VerificationPoint.of(1,
                                     new BigDecimal("50"))))),
                     true));
 
@@ -812,9 +812,9 @@ class ServiceReportCalibrationCloseTest {
             ServiceReport reporte = listo("20.1", ServiceResult.OPERATIVO, LocalDate.now().plusYears(1));
             Magnitude presion = new Magnitude(UUID.randomUUID(), "presion", "Presion", true);
             MeasurementUnit mmhg = new MeasurementUnit(UUID.randomUUID(), presion.id(), "mmHg", "milimetro", true);
-            VerificationPoint punto = VerificationPoint.of(new BigDecimal("50"));
+            VerificationPoint punto = VerificationPoint.of(1, new BigDecimal("50"));
             TypeVerification verificacion =
-                    TypeVerification.of(presion, mmhg, VerificationMode.PATRON_CONSTANTE, 1, List.of(punto));
+                    TypeVerification.of(presion, mmhg, VerificationMode.PATRON_CONSTANTE, List.of(punto));
             // El tipo se verifica y la lectura es valida contra el: lo unico que la rechaza es la calibracion.
             when(equipmentTypeServicePort.findById(UnaPlantilla.TIPO)).thenReturn(EquipmentType.rehydrate(
                     UnaPlantilla.TIPO, "Tensiometro", "Definicion", "Cuidados", "Electronica", null, null,

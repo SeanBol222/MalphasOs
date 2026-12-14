@@ -11,8 +11,9 @@ import java.util.UUID;
  *
  * <p>No es un agregado: no tiene vida fuera del reporte que la registra, de modo que se entra y se
  * sale por {@link ServiceReport}. Es la contraparte de {@code VerificationPoint}, que vive en el tipo
- * de equipo: aquél declara <b>dónde</b> se mide y <b>cuántas veces</b>, y ésta guarda <b>lo que
- * salió</b>.
+ * de equipo: aquél declara <b>dónde</b> se mide, y ésta guarda <b>lo que salió</b>. Hasta el 2026-12-14 el
+ * punto decía también <b>cuántas veces</b>; desde {@code V74} en un punto se toma una lectura, la número 1, y
+ * la secuencia solo numera las tomas de una verificación con patrón y equipo variables.
  *
  * <p><b>El punto es opcional a propósito, pero la verificación no.</b> Con la modalidad
  * {@code PATRON_EQUIPO_VARIABLE} no hay puntos declarados y las lecturas existen igual: patrón y equipo
@@ -47,7 +48,10 @@ public record VerificationReading(
     /** Cuántos decimales guarda la columna. Más allá, dos lecturas distintas serían la misma en la base. */
     private static final int DECIMALES = 4;
 
-    /** El tope de lecturas por punto que declara {@code verificacion_tipo_equipo.i_cantidad_datos}. */
+    /**
+     * El tope de la numeración. Era el de {@code verificacion_tipo_equipo.i_cantidad_datos}, las lecturas por
+     * punto, que salió con {@code V74}; se queda como tope de las tomas de una verificación por tomas.
+     */
     public static final int MAXIMA_SECUENCIA = 100;
 
     /**

@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -153,7 +154,6 @@ public class EquipmentTypeService implements EquipmentTypeServicePort {
                 magnitud,
                 unidad,
                 comando.modalidad(),
-                comando.cantidadDatos(),
                 puntosDe(comando.puntos()),
                 comando.tolerancia());
     }
@@ -192,12 +192,15 @@ public class EquipmentTypeService implements EquipmentTypeServicePort {
     /**
      * Traduce los puntos que llegan de fuera a los del dominio.
      *
-     * <p>{@code VerificationPoint.of} normaliza el valor a la escala de la columna; esto solo recorre.
+     * <p>{@code VerificationPoint.of} normaliza el valor a la escala de la columna; esto solo recorre,
+     * <b>en el orden recibido</b>: desde {@code V74} la posición de un punto es la de la lista.
      */
     private List<VerificationPoint> puntosDe(List<VerificationPointCommand> puntos) {
         return puntos == null
                 ? List.of()
-                : puntos.stream().map(punto -> VerificationPoint.of(punto.valor())).toList();
+                : IntStream.range(0, puntos.size())
+                        .mapToObj(i -> VerificationPoint.of(i + 1, puntos.get(i).valor()))
+                        .toList();
     }
 
     @Override

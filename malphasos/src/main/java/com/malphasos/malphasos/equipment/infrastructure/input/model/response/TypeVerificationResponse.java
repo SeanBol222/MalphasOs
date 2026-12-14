@@ -16,8 +16,9 @@ import java.util.UUID;
  * exactamente el problema que esa fricción describe. No cuesta una consulta extra: la verificación lleva
  * las dos piezas dentro.
  *
- * <p>{@code cantidadDatos} son las lecturas <b>por punto</b>, no en total, y viene vacío con patrón y
- * equipo variables, igual que {@code puntos}.
+ * <p>{@code puntos} viene vacío con patrón y equipo variables. Hasta el 2026-12-14 traía también
+ * {@code cantidadDatos}, las lecturas por punto; {@code V74} lo quitó: en cada punto se toma una, y los
+ * puntos vienen <b>en el orden declarado</b>, no por valor, con los valores repetidos que tengan.
  */
 @Schema(name = "TypeVerificationResponse")
 public record TypeVerificationResponse(
@@ -28,8 +29,8 @@ public record TypeVerificationResponse(
         @Schema(description = "Lo que se imprime junto al numero", example = "°C") String unidad,
         @Schema(example = "grado Celsius") String unidadNombre,
         VerificationMode modalidad,
-        @Schema(description = "Lecturas por punto. Solo con modalidad constante", example = "3")
-        Integer cantidadDatos,
+        @Schema(description = "Los puntos vigentes, en el orden declarado: es el orden en que se recorren y"
+                + " en cada uno se toma una lectura. Un valor puede repetirse (V74)")
         List<VerificationPointResponse> puntos,
         @Schema(description = "Error admitido, en la unidad. Nulo si no se declaro", example = "0.5")
         BigDecimal tolerancia) {

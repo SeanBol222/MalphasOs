@@ -53,15 +53,14 @@ class CatalogAggregatesTest {
 
     /** Un tipo con la modalidad indicada en temperatura, o sin verificaciones si llega nula. */
     private EquipmentType unTipo(VerificationMode modalidad) {
-        // Las modalidades constantes exigen cantidad y al menos un punto; la variable no los admite.
+        // Las modalidades constantes exigen al menos un punto; la variable no los admite.
         boolean constante = modalidad == VerificationMode.PATRON_CONSTANTE
                 || modalidad == VerificationMode.EQUIPO_CONSTANTE;
 
         List<TypeVerification> verificaciones = modalidad == null
                 ? List.of()
                 : List.of(TypeVerification.of(TEMPERATURA, GRADOS, modalidad,
-                        constante ? 3 : null,
-                        constante ? List.of(VerificationPoint.of(new BigDecimal("100"))) : List.of()));
+                        constante ? List.of(VerificationPoint.of(1, new BigDecimal("100"))) : List.of()));
 
         return EquipmentType.create("Monitor", "Definicion", "Cuidados", "Electronica",
                 "Pesaje de pacientes", "Paño con alcohol al 70 %", verificaciones);
@@ -130,8 +129,8 @@ class CatalogAggregatesTest {
             tipo.pullEvents();
 
             tipo.declareVerifications(List.of(TypeVerification.of(TEMPERATURA, GRADOS,
-                    VerificationMode.EQUIPO_CONSTANTE, 3,
-                    List.of(VerificationPoint.of(new BigDecimal("100"))))));
+                    VerificationMode.EQUIPO_CONSTANTE,
+                    List.of(VerificationPoint.of(1, new BigDecimal("100"))))));
             assertThat(tipo.isVerificable()).isTrue();
             assertThat(tipo.pullEvents()).hasSize(1);
 
@@ -147,8 +146,8 @@ class CatalogAggregatesTest {
             tipo.pullEvents();
 
             tipo.declareVerifications(List.of(TypeVerification.of(TEMPERATURA, GRADOS,
-                    VerificationMode.PATRON_CONSTANTE, 3,
-                    List.of(VerificationPoint.of(new BigDecimal("100"))))));
+                    VerificationMode.PATRON_CONSTANTE,
+                    List.of(VerificationPoint.of(1, new BigDecimal("100"))))));
 
             assertThat(tipo.pullEvents()).isEmpty();
         }
@@ -199,14 +198,17 @@ class CatalogAggregatesTest {
                         verificaciones);
             }
 
-            private TypeVerification temperatura(
-                    VerificationMode modalidad, Integer cantidad, List<VerificationPoint> puntos) {
-
-                return TypeVerification.of(TEMPERATURA, GRADOS, modalidad, cantidad, puntos);
+            private TypeVerification temperatura(VerificationMode modalidad, List<VerificationPoint> puntos) {
+                return TypeVerification.of(TEMPERATURA, GRADOS, modalidad, puntos);
             }
 
+            /** Un punto que todavia no sabe su posicion: la pone la verificacion al declararlo. */
             private VerificationPoint punto(String valor) {
-                return VerificationPoint.of(new BigDecimal(valor));
+                return VerificationPoint.of(1, new BigDecimal(valor));
+            }
+
+            private List<BigDecimal> valores(TypeVerification verificacion) {
+                return verificacion.puntosActivos().stream().map(VerificationPoint::valor).toList();
             }
 
             @Test
@@ -215,9 +217,9 @@ class CatalogAggregatesTest {
                 // Es el caso que forzo el cambio del 2026-10-03: un termohigrometro mide temperatura y
                 // humedad, y con el modelo anterior habia que registrarlo como dos tipos de equipo.
                 EquipmentType tipo = conVerificaciones(List.of(
-                        temperatura(VerificationMode.PATRON_CONSTANTE, 3, List.of(punto("-20"))),
+                        temperatura(VerificationMode.PATRON_CONSTANTE, List.of(punto("-20"))),
                         TypeVerification.of(HUMEDAD, PORCIENTO,
-                                VerificationMode.PATRON_EQUIPO_VARIABLE, null, List.of())));
+                                VerificationMode.PATRON_EQUIPO_VARIABLE, List.of())));
 
                 assertThat(tipo.verificacionesActivas()).hasSize(2);
                 assertThat(tipo.verificacionesActivas().stream()
@@ -235,8 +237,8 @@ class CatalogAggregatesTest {
                 // Dos verificaciones de temperatura en el mismo aparato son la misma escrita dos veces:
                 // la segunda contradice a la primera sin que nada diga cual vale.
                 assertThatThrownBy(() -> conVerificaciones(List.of(
-                                temperatura(VerificationMode.PATRON_CONSTANTE, 3, List.of(punto("100"))),
-                                temperatura(VerificationMode.EQUIPO_CONSTANTE, 1, List.of(punto("200"))))))
+                                temperatura(VerificationMode.PATRON_CONSTANTE, List.of(punto("100"))),
+                                temperatura(VerificationMode.EQUIPO_CONSTANTE, List.of(punto("200"))))))
                         .isInstanceOf(IllegalArgumentException.class)
                         .hasMessageContaining("dos veces");
             }
@@ -248,7 +250,7 @@ class CatalogAggregatesTest {
                 // el esquema solo guarda la unidad. Aqui es para que el objeto no exista ni en una
                 // prueba.
                 assertThatThrownBy(() -> TypeVerification.of(TEMPERATURA, PORCIENTO,
-                                VerificationMode.PATRON_CONSTANTE, 3, List.of(punto("100"))))
+                                VerificationMode.PATRON_CONSTANTE, List.of(punto("100"))))
                         .isInstanceOf(IllegalArgumentException.class)
                         .hasMessageContaining("no es de la magnitud");
             }
@@ -259,53 +261,42 @@ class CatalogAggregatesTest {
                 // Al contrario que antes: la modalidad del TIPO podia ser nula y significaba "no se
                 // verifica". Ahora eso se dice con la lista vacia, y una verificacion sin modalidad no
                 // tiene sentido.
-                assertThatThrownBy(() -> TypeVerification.of(TEMPERATURA, GRADOS, null, 3,
+                assertThatThrownBy(() -> TypeVerification.of(TEMPERATURA, GRADOS, null,
                                 List.of(punto("100"))))
                         .isInstanceOf(IllegalArgumentException.class)
                         .hasMessageContaining("modalidad");
             }
 
             @Test
-            @DisplayName("una modalidad constante exige cuantas lecturas y al menos un punto")
-            void constanteExigeAmbos() {
-                // Son los dos datos que hacen falta para llenar el reporte: sin ellos, la verificacion
-                // dice como se hace y no con que.
-                assertThatThrownBy(() -> temperatura(
-                                VerificationMode.PATRON_CONSTANTE, null, List.of(punto("100"))))
-                        .isInstanceOf(IllegalArgumentException.class)
-                        .hasMessageContaining("lecturas por punto");
-
-                assertThatThrownBy(() -> temperatura(
-                                VerificationMode.EQUIPO_CONSTANTE, 3, List.of()))
-                        .isInstanceOf(IllegalArgumentException.class)
-                        .hasMessageContaining("al menos un punto");
-            }
-
-            @Test
-            @DisplayName("la cantidad de lecturas va de 1 a 100")
-            void cantidadAcotada() {
-                for (Integer cantidad : new Integer[] {0, 101}) {
-                    assertThatThrownBy(() -> temperatura(
-                                    VerificationMode.PATRON_CONSTANTE, cantidad, List.of(punto("100"))))
-                            .describedAs("cantidad " + cantidad)
-                            .isInstanceOf(IllegalArgumentException.class);
+            @DisplayName("una modalidad constante exige al menos un punto, las dos")
+            void constanteExigeUnPunto() {
+                // Es el dato que hace falta para llenar el reporte: sin el, la verificacion dice como se
+                // hace y no con que. (Hasta V74 exigia tambien cuantas lecturas por punto.)
+                for (VerificationMode modalidad : new VerificationMode[] {
+                        VerificationMode.PATRON_CONSTANTE, VerificationMode.EQUIPO_CONSTANTE}) {
+                    assertThatThrownBy(() -> temperatura(modalidad, List.of()))
+                            .describedAs(modalidad.name())
+                            .isInstanceOf(IllegalArgumentException.class)
+                            .hasMessageContaining("al menos un punto");
+                    assertThatThrownBy(() -> temperatura(modalidad, null))
+                            .describedAs(modalidad.name() + " con la lista nula")
+                            .isInstanceOf(IllegalArgumentException.class)
+                            .hasMessageContaining("al menos un punto");
                 }
             }
 
             @Test
-            @DisplayName("la modalidad variable no admite ni cantidad ni puntos")
-            void variableNoAdmiteNinguno() {
-                // Cuantas lecturas tomar lo decide el ingeniero en campo, y no hay nada constante que
-                // declarar: los dos campos serian un dato que nadie puede cumplir.
+            @DisplayName("la modalidad variable no admite puntos, y sin ellos vale")
+            void variableNoAdmitePuntos() {
+                // No hay nada constante que declarar: cuantas tomas hacer lo decide el ingeniero.
                 assertThatThrownBy(() -> temperatura(
-                                VerificationMode.PATRON_EQUIPO_VARIABLE, 3, List.of()))
-                        .isInstanceOf(IllegalArgumentException.class)
-                        .hasMessageContaining("lo decide el ingeniero");
-
-                assertThatThrownBy(() -> temperatura(
-                                VerificationMode.PATRON_EQUIPO_VARIABLE, null, List.of(punto("100"))))
+                                VerificationMode.PATRON_EQUIPO_VARIABLE, List.of(punto("100"))))
                         .isInstanceOf(IllegalArgumentException.class)
                         .hasMessageContaining("no hay puntos");
+
+                TypeVerification porTomas = temperatura(VerificationMode.PATRON_EQUIPO_VARIABLE, List.of());
+                assertThat(porTomas.puntos()).isEmpty();
+                assertThat(porTomas.lecturasEsperadas()).isZero();
             }
 
             @Test
@@ -320,14 +311,46 @@ class CatalogAggregatesTest {
             }
 
             @Test
-            @DisplayName("el mismo punto escrito distinto sigue siendo el mismo")
-            void puntoRepetido() {
-                // 100 y 100.0000 son el mismo punto, y equals de BigDecimal diria que no. Sin esto, el
-                // reporte tendria dos veces la misma medicion.
-                assertThatThrownBy(() -> temperatura(VerificationMode.PATRON_CONSTANTE, 3,
-                                List.of(punto("100"), punto("100.0000"))))
-                        .isInstanceOf(IllegalArgumentException.class)
-                        .hasMessageContaining("dos veces");
+            @DisplayName("un valor repetido es un punto mas, con su posicion (V74)")
+            void valorRepetido() {
+                // El simulador de un oximetro recorre 85, 95, 98 y 98 %SpO2. Hasta V74 el segundo 98 se
+                // rechazaba ("declarado dos veces") y la carga lo metio como segunda lectura del primero.
+                TypeVerification saturacion = temperatura(VerificationMode.PATRON_CONSTANTE,
+                        List.of(punto("85"), punto("95"), punto("98"), punto("98.0000")));
+
+                assertThat(saturacion.puntosActivos()).hasSize(4);
+                assertThat(saturacion.puntosActivos().stream().map(VerificationPoint::orden))
+                        .containsExactly(1, 2, 3, 4);
+                assertThat(valores(saturacion)).containsExactly(new BigDecimal("85.0000"),
+                        new BigDecimal("95.0000"), new BigDecimal("98.0000"), new BigDecimal("98.0000"));
+                // Dos puntos, no uno escrito dos veces: cada uno con su identificador.
+                assertThat(saturacion.puntosActivos().get(2).id())
+                        .isNotEqualTo(saturacion.puntosActivos().get(3).id());
+                assertThat(saturacion.lecturasEsperadas()).isEqualTo(4);
+            }
+
+            @Test
+            @DisplayName("la posicion es la de la lista, traiga el punto la que traiga")
+            void numeraEnElOrdenDeLaLista() {
+                TypeVerification verificacion = temperatura(VerificationMode.PATRON_CONSTANTE,
+                        List.of(VerificationPoint.of(7, new BigDecimal("50")),
+                                VerificationPoint.of(7, new BigDecimal("10")),
+                                VerificationPoint.of(1, new BigDecimal("30"))));
+
+                assertThat(verificacion.puntos().stream().map(VerificationPoint::orden)).containsExactly(1, 2, 3);
+                assertThat(valores(verificacion)).containsExactly(
+                        new BigDecimal("50.0000"), new BigDecimal("10.0000"), new BigDecimal("30.0000"));
+            }
+
+            @Test
+            @DisplayName("un punto no existe sin una posicion desde 1")
+            void posicionDesdeUno() {
+                for (int orden : new int[] {0, -1}) {
+                    assertThatThrownBy(() -> VerificationPoint.of(orden, BigDecimal.TEN))
+                            .describedAs("posicion " + orden)
+                            .isInstanceOf(IllegalArgumentException.class)
+                            .hasMessageContaining("empieza en 1");
+                }
             }
 
             @Test
@@ -336,8 +359,8 @@ class CatalogAggregatesTest {
                 // 40 grados y 40 por ciento no son el mismo punto. Con el modelo anterior los puntos
                 // colgaban del aparato entero y solo se distinguian por la unidad escrita a mano.
                 EquipmentType tipo = conVerificaciones(List.of(
-                        temperatura(VerificationMode.PATRON_CONSTANTE, 1, List.of(punto("40"))),
-                        TypeVerification.of(HUMEDAD, PORCIENTO, VerificationMode.EQUIPO_CONSTANTE, 1,
+                        temperatura(VerificationMode.PATRON_CONSTANTE, List.of(punto("40"))),
+                        TypeVerification.of(HUMEDAD, PORCIENTO, VerificationMode.EQUIPO_CONSTANTE,
                                 List.of(punto("40")))));
 
                 assertThat(tipo.verificacionesActivas()).hasSize(2);
@@ -348,7 +371,7 @@ class CatalogAggregatesTest {
             @DisplayName("un punto negativo vale: un congelador se verifica a -20 grados")
             void puntoNegativo() {
                 EquipmentType tipo = conVerificaciones(List.of(
-                        temperatura(VerificationMode.EQUIPO_CONSTANTE, 5, List.of(punto("-20")))));
+                        temperatura(VerificationMode.EQUIPO_CONSTANTE, List.of(punto("-20")))));
 
                 assertThat(tipo.verificacionesActivas().getFirst().puntosActivos()).hasSize(1);
                 assertThat(tipo.verificacionesActivas().getFirst().puntosActivos().getFirst().valor())
@@ -356,32 +379,48 @@ class CatalogAggregatesTest {
             }
 
             @Test
-            @DisplayName("los puntos se recorren ordenados por valor")
-            void puntosOrdenados() {
+            @DisplayName("los puntos se recorren en el orden declarado, no por valor (V74)")
+            void puntosEnOrden() {
+                // 80, 40, 80, 140 lpm: hasta V74 salian por valor, y dos 80 no cabian.
                 EquipmentType tipo = conVerificaciones(List.of(temperatura(
-                        VerificationMode.PATRON_CONSTANTE, 3,
-                        List.of(punto("150"), punto("50"), punto("100")))));
+                        VerificationMode.PATRON_CONSTANTE,
+                        List.of(punto("80"), punto("40"), punto("80"), punto("140")))));
 
-                assertThat(tipo.verificacionesActivas().getFirst().puntosActivos().stream()
-                                .map(VerificationPoint::valor))
+                assertThat(valores(tipo.verificacionesActivas().getFirst()))
                         .containsExactly(
-                                new BigDecimal("50.0000"),
-                                new BigDecimal("100.0000"),
-                                new BigDecimal("150.0000"));
+                                new BigDecimal("80.0000"),
+                                new BigDecimal("40.0000"),
+                                new BigDecimal("80.0000"),
+                                new BigDecimal("140.0000"));
             }
 
             @Test
-            @DisplayName("cuantas lecturas pide un reporte completo: puntos por cantidad, sumado")
+            @DisplayName("los puntos que vuelven de la base se recorren por su posicion, no por como llegan")
+            void rehidratadosPorPosicion() {
+                TypeVerification verificacion = TypeVerification.rehydrate(UUID.randomUUID(), TEMPERATURA, GRADOS,
+                        VerificationMode.PATRON_CONSTANTE,
+                        List.of(VerificationPoint.rehydrate(UUID.randomUUID(), 3, new BigDecimal("10"), true),
+                                VerificationPoint.rehydrate(UUID.randomUUID(), 1, new BigDecimal("30"), true),
+                                VerificationPoint.rehydrate(UUID.randomUUID(), 4, new BigDecimal("99"), false),
+                                VerificationPoint.rehydrate(UUID.randomUUID(), 2, new BigDecimal("20"), true)),
+                        true);
+
+                assertThat(valores(verificacion)).containsExactly(
+                        new BigDecimal("30.0000"), new BigDecimal("20.0000"), new BigDecimal("10.0000"));
+            }
+
+            @Test
+            @DisplayName("cuantas lecturas pide un reporte completo: una por punto, sumado (V74)")
             void lecturasEsperadas() {
                 EquipmentType tipo = conVerificaciones(List.of(
-                        temperatura(VerificationMode.PATRON_CONSTANTE, 3,
+                        temperatura(VerificationMode.PATRON_CONSTANTE,
                                 List.of(punto("-20"), punto("0"), punto("37"))),
-                        TypeVerification.of(HUMEDAD, PORCIENTO, VerificationMode.EQUIPO_CONSTANTE, 1,
+                        TypeVerification.of(HUMEDAD, PORCIENTO, VerificationMode.EQUIPO_CONSTANTE,
                                 List.of(punto("40"), punto("80")))));
 
-                // 3 puntos x 3 lecturas + 2 puntos x 1 lectura. Con el modelo anterior, una sola
-                // cantidad para todo el aparato habria dado 15 o 6, nunca 11.
-                assertThat(tipo.lecturasEsperadas()).isEqualTo(11);
+                // 3 puntos + 2 puntos. Hasta V74 se multiplicaba por la cantidad de lecturas por punto de
+                // cada verificacion.
+                assertThat(tipo.lecturasEsperadas()).isEqualTo(5);
             }
 
             @Test
@@ -389,13 +428,14 @@ class CatalogAggregatesTest {
             void reconfigurarRetira() {
                 // Con lo de antes se firmaron los reportes anteriores: tiene que seguir existiendo.
                 EquipmentType tipo = conVerificaciones(List.of(
-                        temperatura(VerificationMode.PATRON_CONSTANTE, 3, List.of(punto("100")))));
+                        temperatura(VerificationMode.PATRON_CONSTANTE, List.of(punto("100")))));
 
                 tipo.declareVerifications(List.of(
-                        temperatura(VerificationMode.EQUIPO_CONSTANTE, 5, List.of(punto("200")))));
+                        temperatura(VerificationMode.EQUIPO_CONSTANTE, List.of(punto("200")))));
 
                 assertThat(tipo.verificacionesActivas()).hasSize(1);
-                assertThat(tipo.verificacionesActivas().getFirst().cantidadDatos()).isEqualTo(5);
+                assertThat(tipo.verificacionesActivas().getFirst().modalidad())
+                        .isEqualTo(VerificationMode.EQUIPO_CONSTANTE);
                 assertThat(tipo.getVerificaciones()).hasSize(2);
 
                 TypeVerification retirada = tipo.getVerificaciones().stream()
@@ -413,7 +453,7 @@ class CatalogAggregatesTest {
             @DisplayName("dejar de verificarse retira todo y no borra nada")
             void dejarDeVerificarse() {
                 EquipmentType tipo = conVerificaciones(List.of(
-                        temperatura(VerificationMode.PATRON_CONSTANTE, 3, List.of(punto("100")))));
+                        temperatura(VerificationMode.PATRON_CONSTANTE, List.of(punto("100")))));
 
                 tipo.declareVerifications(List.of());
 
@@ -432,28 +472,56 @@ class CatalogAggregatesTest {
             void configuracionIdentica() {
                 // La convencion del proyecto: un cambio que no cambia nada no es un hecho del dominio.
                 EquipmentType tipo = conVerificaciones(List.of(
-                        temperatura(VerificationMode.PATRON_CONSTANTE, 3, List.of(punto("100")))));
+                        temperatura(VerificationMode.PATRON_CONSTANTE, List.of(punto("100")))));
                 tipo.pullEvents();
 
                 tipo.declareVerifications(List.of(
-                        temperatura(VerificationMode.PATRON_CONSTANTE, 3, List.of(punto("100.0000")))));
+                        temperatura(VerificationMode.PATRON_CONSTANTE, List.of(punto("100.0000")))));
 
                 assertThat(tipo.pullEvents()).isEmpty();
             }
 
             @Test
+            @DisplayName("los mismos valores en el mismo orden no emiten, y en otro orden si (V74)")
+            void mismoOrdenYOtroOrden() {
+                EquipmentType tipo = conVerificaciones(List.of(temperatura(VerificationMode.PATRON_CONSTANTE,
+                        List.of(punto("85"), punto("95"), punto("98"), punto("98")))));
+                tipo.pullEvents();
+
+                tipo.declareVerifications(List.of(temperatura(VerificationMode.PATRON_CONSTANTE,
+                        List.of(punto("85.0"), punto("95"), punto("98"), punto("98")))));
+                assertThat(tipo.pullEvents()).isEmpty();
+                assertThat(tipo.getVerificaciones()).hasSize(1);
+
+                // El orden es el recorrido: los mismos valores en otro orden son otra declaracion, que
+                // retira la anterior y crea otra. Hasta V74 bastaba con el mismo conjunto de valores.
+                tipo.declareVerifications(List.of(temperatura(VerificationMode.PATRON_CONSTANTE,
+                        List.of(punto("98"), punto("98"), punto("95"), punto("85")))));
+                assertThat(tipo.pullEvents()).hasSize(1);
+                assertThat(tipo.getVerificaciones()).hasSize(2);
+                assertThat(valores(tipo.verificacionesActivas().getFirst())).containsExactly(
+                        new BigDecimal("98.0000"), new BigDecimal("98.0000"),
+                        new BigDecimal("95.0000"), new BigDecimal("85.0000"));
+
+                // Y un punto de mas tambien, aunque repita un valor que ya estaba.
+                tipo.declareVerifications(List.of(temperatura(VerificationMode.PATRON_CONSTANTE,
+                        List.of(punto("98"), punto("98"), punto("95"), punto("85"), punto("85")))));
+                assertThat(tipo.pullEvents()).hasSize(1);
+            }
+
+            @Test
             @DisplayName("cambiar solo la unidad si cuenta como cambio")
             void cambiarSoloLaUnidad() {
-                // Pasar de grados Celsius a kelvin no cambia ni la magnitud ni los puntos ni la
-                // cantidad, pero cambia lo que el reporte imprime.
+                // Pasar de grados Celsius a kelvin no cambia ni la magnitud ni los puntos, pero cambia lo
+                // que el reporte imprime.
                 MeasurementUnit kelvin =
                         new MeasurementUnit(UUID.randomUUID(), ID_TEMPERATURA, "K", "kelvin", true);
                 EquipmentType tipo = conVerificaciones(List.of(
-                        temperatura(VerificationMode.PATRON_CONSTANTE, 3, List.of(punto("100")))));
+                        temperatura(VerificationMode.PATRON_CONSTANTE, List.of(punto("100")))));
                 tipo.pullEvents();
 
                 tipo.declareVerifications(List.of(TypeVerification.of(TEMPERATURA, kelvin,
-                        VerificationMode.PATRON_CONSTANTE, 3, List.of(punto("100")))));
+                        VerificationMode.PATRON_CONSTANTE, List.of(punto("100")))));
 
                 assertThat(tipo.pullEvents()).hasSize(1);
                 assertThat(tipo.verificacionesActivas().getFirst().unidad().simbolo()).isEqualTo("K");
@@ -463,7 +531,7 @@ class CatalogAggregatesTest {
             @DisplayName("las verificaciones se entregan como copia inmutable")
             void copiaInmutable() {
                 EquipmentType tipo = conVerificaciones(List.of(
-                        temperatura(VerificationMode.PATRON_CONSTANTE, 3, List.of(punto("100")))));
+                        temperatura(VerificationMode.PATRON_CONSTANTE, List.of(punto("100")))));
 
                 assertThatThrownBy(() -> tipo.getVerificaciones().clear())
                         .isInstanceOf(UnsupportedOperationException.class);
@@ -473,7 +541,7 @@ class CatalogAggregatesTest {
             }
 
             private TypeVerification conTolerancia(String tolerancia) {
-                return TypeVerification.of(TEMPERATURA, GRADOS, VerificationMode.PATRON_CONSTANTE, 3,
+                return TypeVerification.of(TEMPERATURA, GRADOS, VerificationMode.PATRON_CONSTANTE,
                         List.of(punto("100")), tolerancia == null ? null : new BigDecimal(tolerancia));
             }
 
@@ -517,7 +585,7 @@ class CatalogAggregatesTest {
                 tipo.declareVerifications(List.of(conTolerancia("0.50")));
                 assertThat(tipo.pullEvents()).isEmpty();
 
-                // Ni los puntos ni la cantidad cambian, pero cambia que lectura es conforme.
+                // Los puntos no cambian, pero cambia que lectura es conforme.
                 tipo.declareVerifications(List.of(conTolerancia("0.2")));
                 assertThat(tipo.pullEvents()).hasSize(1);
                 assertThat(tipo.verificacionesActivas().getFirst().tolerancia()).isEqualByComparingTo("0.2");

@@ -113,9 +113,9 @@ class SaneDecimalTest {
             MeasurementUnit unidad = new MeasurementUnit(UUID.randomUUID(), magnitud.id(), "mmHg", "milimetro", true);
 
             for (BigDecimal valor : List.of(DIMINUTO, ENORME)) {
-                rechazaRapido(() -> VerificationPoint.of(valor));
-                rechazaRapido(() -> TypeVerification.of(magnitud, unidad, VerificationMode.PATRON_CONSTANTE, 1,
-                        List.of(VerificationPoint.of(BigDecimal.TEN)), valor));
+                rechazaRapido(() -> VerificationPoint.of(1, valor));
+                rechazaRapido(() -> TypeVerification.of(magnitud, unidad, VerificationMode.PATRON_CONSTANTE,
+                        List.of(VerificationPoint.of(1, BigDecimal.TEN)), valor));
             }
         }
 

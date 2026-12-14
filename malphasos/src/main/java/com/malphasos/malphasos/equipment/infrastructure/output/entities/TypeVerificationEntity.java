@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -51,12 +52,12 @@ public class TypeVerificationEntity {
     @Column(name = "n_modalidad_verificacion", nullable = false, length = 50)
     private String modalidad;
 
-    @Column(name = "i_cantidad_datos")
-    private Integer cantidadDatos;
+    // i_cantidad_datos salio con V74 (2026-12-14): en cada punto se toma una lectura.
 
     // orphanRemoval queda fuera a proposito: un punto retirado no se borra, se marca inactivo y sigue en
-    // la lista, porque con el se hicieron los reportes anteriores.
+    // la lista, porque con el se hicieron los reportes anteriores. Se leen en su orden (V74).
     @BatchSize(size = 50)
+    @OrderBy("orden ASC")
     @OneToMany(mappedBy = "verificacion", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<VerificationPointEntity> puntos = new ArrayList<>();
 

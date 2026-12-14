@@ -22,7 +22,8 @@ import lombok.Setter;
  * (2026-10-03): las tres bajaron a {@link TypeVerificationEntity}, porque un tipo se verifica en varias
  * magnitudes y cada una tiene su modalidad y su cantidad. El booleano no se sustituyó por nada: era
  * exactamente «hay modalidad», redundante por construcción, y ahora «se verifica» es «tiene alguna
- * verificación activa», que se cuenta.
+ * verificación activa», que se cuenta. La cantidad salió también de la verificación con {@code V74}
+ * (2026-12-14): en cada punto se toma una lectura.
  */
 @Getter
 @Setter

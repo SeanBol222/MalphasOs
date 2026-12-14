@@ -20,6 +20,10 @@ import lombok.Setter;
  * <p><b>Cuelga de su verificación y no del tipo de equipo</b> desde el 2026-10-03, y ya no guarda la
  * unidad: la declara la verificación. Un punto de 50 no significa nada suelto en un aparato que mide
  * presión y temperatura.
+ *
+ * <p><b>Tiene posición desde {@code V74}</b> (2026-12-14): {@code i_orden}, única por verificación. El
+ * valor puede repetirse entre los puntos vigentes —85, 95, 98, 98 %SpO2—; lo que no se repite es el
+ * sitio.
  */
 @Getter
 @Setter
@@ -36,6 +40,9 @@ public class VerificationPointEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "k_id_verificacion", nullable = false)
     private TypeVerificationEntity verificacion;
+
+    @Column(name = "i_orden", nullable = false)
+    private int orden;
 
     @Column(name = "d_valor", nullable = false, precision = 12, scale = 4)
     private BigDecimal valor;

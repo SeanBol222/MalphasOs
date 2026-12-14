@@ -99,6 +99,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -208,12 +209,10 @@ class ServiceReportServiceTest {
             UUID.randomUUID(), ID_TEMPERATURA, "°C", "grado Celsius", true);
 
     /** Un tipo con una sola verificación, de presión, o sin ninguna si la modalidad llega nula. */
-    private static EquipmentType unTipo(
-            VerificationMode modalidad, Integer cantidadDatos, List<VerificationPoint> puntos) {
-
+    private static EquipmentType unTipo(VerificationMode modalidad, List<VerificationPoint> puntos) {
         return tipoCon(modalidad == null
                 ? List.of()
-                : List.of(TypeVerification.of(PRESION, MMHG, modalidad, cantidadDatos, puntos)));
+                : List.of(TypeVerification.of(PRESION, MMHG, modalidad, puntos)));
     }
 
     private static EquipmentType tipoCon(List<TypeVerification> verificaciones) {
@@ -231,7 +230,7 @@ class ServiceReportServiceTest {
             "Juego de pesas", "Kern", "KF1-1", "CAL-1", LocalDate.now().plusYears(1));
 
     private static VerificationPoint unPunto(String valor) {
-        return VerificationPoint.of(new BigDecimal(valor));
+        return VerificationPoint.of(1, new BigDecimal(valor));
     }
 
     private static ServiceReport unReporte() {
@@ -272,7 +271,7 @@ class ServiceReportServiceTest {
 
     /** Los protocolos del tipo del equipo, con la cadena del catálogo estubada hasta llegar a él. */
     private void estubarProtocolos(AssignedProtocolDetail... protocolos) {
-        estubarCadenaDelCatalogo(unTipo(null, null, List.of()));
+        estubarCadenaDelCatalogo(unTipo(null, List.of()));
         when(protocolServicePort.protocolsOf(TIPO)).thenReturn(List.of(protocolos));
     }
 
@@ -494,7 +493,7 @@ class ServiceReportServiceTest {
             // Desde V51 la lectura no copia la unidad ni la tolerancia: un borrador las lee del tipo, por el
             // compositor, que es el mismo que las congela al cerrar.
             ServiceReport reporte = unReporte();
-            EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, null, List.of());
+            EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, List.of());
             estubarCadenaDelCatalogo(tipo);
             com.malphasos.malphasos.report.application.model.ReportCatalog vivo =
                     new com.malphasos.malphasos.report.application.model.ReportCatalog(List.of(), List.of(), List.of());
@@ -524,21 +523,23 @@ class ServiceReportServiceTest {
         }
 
         @Test
-        @DisplayName("acepta las lecturas de un punto de su verificacion")
+        @DisplayName("acepta la lectura de cada punto, tambien de dos puntos con el mismo valor (V74)")
         void aceptaLasLecturasDelPunto() {
             ServiceReport reporte = unReporte();
             VerificationPoint punto = unPunto("50");
-            EquipmentType tipo = unTipo(VerificationMode.PATRON_CONSTANTE, 2, List.of(punto));
+            VerificationPoint otroCincuenta = unPunto("50");
+            EquipmentType tipo = unTipo(VerificationMode.PATRON_CONSTANTE, List.of(punto, otroCincuenta));
             UUID verificacion = laVerificacionDe(tipo).id();
             estubarReporte(reporte);
             estubarCadenaDelCatalogo(tipo);
             estubarGuardado();
 
+            // Hasta V74 esto eran dos lecturas en el mismo punto, secuencia 1 y 2. Ahora son dos puntos.
             service.recordVerification(new RecordVerificationCommand(reporte.getId(), List.of(
                     new VerificationReadingCommand(
                             verificacion, punto.id(), 1, new BigDecimal("50"), new BigDecimal("50.2")),
                     new VerificationReadingCommand(
-                            verificacion, punto.id(), 2, new BigDecimal("50"), new BigDecimal("49.8")))));
+                            verificacion, otroCincuenta.id(), 1, new BigDecimal("50"), new BigDecimal("49.8")))));
 
             assertThat(reporte.lecturasActivas()).hasSize(2);
             // La unidad no viaja en el comando ni en la lectura (V51): es la de la verificacion.
@@ -555,9 +556,9 @@ class ServiceReportServiceTest {
             VerificationPoint mmhg = unPunto("50");
             VerificationPoint celsius = unPunto("37");
             EquipmentType tipo = tipoCon(List.of(
-                    TypeVerification.of(PRESION, MMHG, VerificationMode.PATRON_CONSTANTE, 1,
+                    TypeVerification.of(PRESION, MMHG, VerificationMode.PATRON_CONSTANTE,
                             List.of(mmhg)),
-                    TypeVerification.of(TEMPERATURA, GRADOS, VerificationMode.EQUIPO_CONSTANTE, 1,
+                    TypeVerification.of(TEMPERATURA, GRADOS, VerificationMode.EQUIPO_CONSTANTE,
                             List.of(celsius))));
             UUID dePresion = tipo.verificacionesActivas().getFirst().id();
             UUID deTemperatura = tipo.verificacionesActivas().get(1).id();
@@ -580,7 +581,7 @@ class ServiceReportServiceTest {
         void rechazaUnTipoQueNoSeVerifica() {
             ServiceReport reporte = unReporte();
             estubarReporte(reporte);
-            estubarCadenaDelCatalogo(unTipo(null, null, List.of()));
+            estubarCadenaDelCatalogo(unTipo(null, List.of()));
 
             assertThatIllegalArgumentException().isThrownBy(() -> service.recordVerification(
                             new RecordVerificationCommand(reporte.getId(), List.of(
@@ -598,7 +599,7 @@ class ServiceReportServiceTest {
             ServiceReport reporte = unReporte();
             estubarReporte(reporte);
             estubarCadenaDelCatalogo(
-                    unTipo(VerificationMode.PATRON_CONSTANTE, 1, List.of(unPunto("50"))));
+                    unTipo(VerificationMode.PATRON_CONSTANTE, List.of(unPunto("50"))));
 
             assertThatIllegalArgumentException().isThrownBy(() -> service.recordVerification(
                             new RecordVerificationCommand(reporte.getId(), List.of(
@@ -613,7 +614,7 @@ class ServiceReportServiceTest {
             ServiceReport reporte = unReporte();
             estubarReporte(reporte);
             estubarCadenaDelCatalogo(
-                    unTipo(VerificationMode.PATRON_CONSTANTE, 1, List.of(unPunto("50"))));
+                    unTipo(VerificationMode.PATRON_CONSTANTE, List.of(unPunto("50"))));
 
             assertThatIllegalArgumentException().isThrownBy(() -> service.recordVerification(
                             new RecordVerificationCommand(reporte.getId(), List.of(
@@ -626,7 +627,7 @@ class ServiceReportServiceTest {
         @DisplayName("un punto que no es de esa verificacion se rechaza")
         void rechazaUnPuntoAjeno() {
             ServiceReport reporte = unReporte();
-            EquipmentType tipo = unTipo(VerificationMode.PATRON_CONSTANTE, 1, List.of(unPunto("50")));
+            EquipmentType tipo = unTipo(VerificationMode.PATRON_CONSTANTE, List.of(unPunto("50")));
             estubarReporte(reporte);
             estubarCadenaDelCatalogo(tipo);
 
@@ -647,9 +648,9 @@ class ServiceReportServiceTest {
             VerificationPoint mmhg = unPunto("50");
             VerificationPoint celsius = unPunto("37");
             EquipmentType tipo = tipoCon(List.of(
-                    TypeVerification.of(PRESION, MMHG, VerificationMode.PATRON_CONSTANTE, 1,
+                    TypeVerification.of(PRESION, MMHG, VerificationMode.PATRON_CONSTANTE,
                             List.of(mmhg)),
-                    TypeVerification.of(TEMPERATURA, GRADOS, VerificationMode.EQUIPO_CONSTANTE, 1,
+                    TypeVerification.of(TEMPERATURA, GRADOS, VerificationMode.EQUIPO_CONSTANTE,
                             List.of(celsius))));
             estubarReporte(reporte);
             estubarCadenaDelCatalogo(tipo);
@@ -671,7 +672,7 @@ class ServiceReportServiceTest {
             // justamente la regla que impide construir este estado por la puerta principal. Leer de la
             // base no valida, y es lo que permite montar la fila que ya existe y hay que rechazar.
             EquipmentType tipo = tipoCon(List.of(TypeVerification.rehydrate(UUID.randomUUID(),
-                    PRESION, MMHG, VerificationMode.PATRON_CONSTANTE, 1, List.of(retirado), true)));
+                    PRESION, MMHG, VerificationMode.PATRON_CONSTANTE, List.of(retirado), true)));
             estubarReporte(reporte);
             estubarCadenaDelCatalogo(tipo);
 
@@ -688,9 +689,9 @@ class ServiceReportServiceTest {
             // no se llena contra una configuracion que ya no esta vigente.
             ServiceReport reporte = unReporte();
             TypeVerification retirada = TypeVerification.rehydrate(UUID.randomUUID(), PRESION, MMHG,
-                    VerificationMode.PATRON_CONSTANTE, 1, List.of(unPunto("50")), false);
+                    VerificationMode.PATRON_CONSTANTE, List.of(unPunto("50")), false);
             EquipmentType tipo = tipoCon(List.of(retirada,
-                    TypeVerification.of(TEMPERATURA, GRADOS, VerificationMode.EQUIPO_CONSTANTE, 1,
+                    TypeVerification.of(TEMPERATURA, GRADOS, VerificationMode.EQUIPO_CONSTANTE,
                             List.of(unPunto("37")))));
             estubarReporte(reporte);
             estubarCadenaDelCatalogo(tipo);
@@ -707,7 +708,7 @@ class ServiceReportServiceTest {
         @DisplayName("con modalidad constante toda lectura declara su punto")
         void exigeElPuntoConModalidadConstante() {
             ServiceReport reporte = unReporte();
-            EquipmentType tipo = unTipo(VerificationMode.EQUIPO_CONSTANTE, 1, List.of(unPunto("50")));
+            EquipmentType tipo = unTipo(VerificationMode.EQUIPO_CONSTANTE, List.of(unPunto("50")));
             estubarReporte(reporte);
             estubarCadenaDelCatalogo(tipo);
 
@@ -719,26 +720,52 @@ class ServiceReportServiceTest {
         }
 
         @Test
-        @DisplayName("mas lecturas por punto de las que esa verificacion declara se rechazan")
-        void rechazaMasLecturasDeLasDeclaradas() {
+        @DisplayName("en un punto se toma una sola lectura: la numero 2 se rechaza (V74)")
+        void rechazaUnaSegundaLecturaEnElPunto() {
+            // Hasta V74 la verificacion declaraba cuantas (cantidadDatos) y se rechazaba la que pasara.
+            // El oximetro tenia 2, y la secuencia 2 era el segundo 98, que ahora es otro punto.
             ServiceReport reporte = unReporte();
             VerificationPoint punto = unPunto("50");
-            EquipmentType tipo = unTipo(VerificationMode.PATRON_CONSTANTE, 2, List.of(punto));
+            EquipmentType tipo = unTipo(VerificationMode.PATRON_CONSTANTE, List.of(punto));
             estubarReporte(reporte);
             estubarCadenaDelCatalogo(tipo);
 
-            assertThatIllegalArgumentException().isThrownBy(() -> service.recordVerification(
-                            new RecordVerificationCommand(reporte.getId(), List.of(
-                                    new VerificationReadingCommand(laVerificacionDe(tipo).id(),
-                                            punto.id(), 3, BigDecimal.ONE, BigDecimal.TWO)))))
-                    .withMessageContaining("declara 2 lecturas por punto");
+            for (int secuencia : new int[] {2, 3}) {
+                assertThatIllegalArgumentException().isThrownBy(() -> service.recordVerification(
+                                new RecordVerificationCommand(reporte.getId(), List.of(
+                                        new VerificationReadingCommand(laVerificacionDe(tipo).id(),
+                                                punto.id(), secuencia, BigDecimal.ONE, BigDecimal.TWO)))))
+                        .withMessageContaining("una sola lectura")
+                        .withMessageContaining("la numero " + secuencia);
+            }
+            assertThat(reporte.lecturasActivas()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("por tomas la secuencia sigue numerando las que se hicieron")
+        void porTomasLaSecuenciaSigueLibre() {
+            // La regla de una lectura es de los puntos: una verificacion por tomas no tiene ninguno.
+            ServiceReport reporte = unReporte();
+            EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, List.of());
+            UUID verificacion = laVerificacionDe(tipo).id();
+            estubarReporte(reporte);
+            estubarCadenaDelCatalogo(tipo);
+            estubarGuardado();
+
+            service.recordVerification(new RecordVerificationCommand(reporte.getId(), List.of(
+                    new VerificationReadingCommand(verificacion, null, 1, BigDecimal.ONE, BigDecimal.ONE),
+                    new VerificationReadingCommand(verificacion, null, 2, BigDecimal.TWO, BigDecimal.TWO),
+                    new VerificationReadingCommand(verificacion, null, 3, BigDecimal.TEN, BigDecimal.TEN))));
+
+            assertThat(reporte.lecturasActivas()).extracting(VerificationReading::secuencia)
+                    .containsExactlyInAnyOrder(1, 2, 3);
         }
 
         @Test
         @DisplayName("con patron y equipo variables no hay punto, y la unidad sale igualmente del tipo")
         void conModalidadVariableNoHayPunto() {
             ServiceReport reporte = unReporte();
-            EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, null, List.of());
+            EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, List.of());
             estubarReporte(reporte);
             estubarCadenaDelCatalogo(tipo);
             estubarGuardado();
@@ -755,7 +782,7 @@ class ServiceReportServiceTest {
         @DisplayName("con patron y equipo variables, declarar un punto es un error")
         void conModalidadVariableElPuntoSobra() {
             ServiceReport reporte = unReporte();
-            EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, null, List.of());
+            EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, List.of());
             estubarReporte(reporte);
             estubarCadenaDelCatalogo(tipo);
 
@@ -807,7 +834,7 @@ class ServiceReportServiceTest {
         }
 
         private ServiceReport unReporteSinVerificacion() {
-            EquipmentType tipo = unTipo(null, null, List.of());
+            EquipmentType tipo = unTipo(null, List.of());
             ServiceReport reporte = unReporte();
             reporte.fill(null, null, "Cambio de fusible", null, ServiceResult.OPERATIVO);
             reporte.pullEvents();
@@ -856,18 +883,16 @@ class ServiceReportServiceTest {
         }
 
         @Test
-        @DisplayName("cierra cuando estan todas las lecturas de todos los puntos")
+        @DisplayName("cierra cuando cada punto tiene su lectura: 85, 95, 98 y 98 piden cuatro (V74)")
         void cierraConLaVerificacionCompleta() {
-            VerificationPoint punto = unPunto("50");
-            EquipmentType tipo = unTipo(VerificationMode.PATRON_CONSTANTE, 2, List.of(punto));
+            List<VerificationPoint> puntos = Stream.of("85", "95", "98", "98").map(v -> unPunto(v)).toList();
+            EquipmentType tipo = unTipo(VerificationMode.PATRON_CONSTANTE, puntos);
             UUID verificacion = laVerificacionDe(tipo).id();
             ServiceReport reporte = unReporte();
             reporte.fill(null, null, "Limpieza", null, ServiceResult.OPERATIVO);
-            reporte.recordVerification(List.of(
-                    VerificationReading.of(verificacion, punto.id(), 1,
-                            new BigDecimal("50"), new BigDecimal("50.2")),
-                    VerificationReading.of(verificacion, punto.id(), 2,
-                            new BigDecimal("50"), new BigDecimal("49.9"))));
+            reporte.recordVerification(puntos.stream()
+                    .map(punto -> VerificationReading.of(verificacion, punto.id(), 1, punto.valor(), punto.valor()))
+                    .toList());
             reporte.useReferenceStandard(verificacion, PATRON_VIGENTE.id());
             reporte.pullEvents();
             estubarReporte(reporte);
@@ -880,22 +905,27 @@ class ServiceReportServiceTest {
         }
 
         @Test
-        @DisplayName("no cierra con la tabla a medias: dos de tres lecturas no valen")
+        @DisplayName("no cierra si al segundo 98 le falta su lectura: la del primero no lo cubre (V74)")
         void noCierraConLaVerificacionIncompleta() {
-            VerificationPoint punto = unPunto("50");
-            EquipmentType tipo = unTipo(VerificationMode.PATRON_CONSTANTE, 3, List.of(punto));
+            // Por identificador y no por valor: con el valor, la lectura del primer 98 contaria por los dos.
+            // Hasta V74 esta prueba era «dos de tres lecturas en el punto no valen».
+            List<VerificationPoint> puntos = Stream.of("85", "95", "98", "98").map(v -> unPunto(v)).toList();
+            EquipmentType tipo = unTipo(VerificationMode.PATRON_CONSTANTE, puntos);
+            UUID verificacion = laVerificacionDe(tipo).id();
             ServiceReport reporte = unReporte();
             reporte.fill(null, null, "Limpieza", null, ServiceResult.OPERATIVO);
-            reporte.recordVerification(List.of(
-                    VerificationReading.of(laVerificacionDe(tipo).id(), punto.id(), 1,
-                            new BigDecimal("50"), new BigDecimal("50.2"))));
+            reporte.recordVerification(puntos.subList(0, 3).stream()
+                    .map(punto -> VerificationReading.of(verificacion, punto.id(), 1, punto.valor(), punto.valor()))
+                    .toList());
+            reporte.useReferenceStandard(verificacion, PATRON_VIGENTE.id());
             reporte.pullEvents();
             estubarReporte(reporte);
             estubarCadenaDelCatalogo(tipo);
 
             assertThatIllegalStateException()
                     .isThrownBy(() -> service.finish(new FinishServiceReportCommand(reporte.getId())))
-                    .withMessageContaining("1 de las 3 lecturas");
+                    .withMessageContaining("El punto 98 mmHg (posicion 4)")
+                    .withMessageContaining("no tiene lectura");
             assertThat(reporte.getEstado()).isEqualTo(ReportState.BORRADOR);
         }
 
@@ -904,7 +934,7 @@ class ServiceReportServiceTest {
         void noCierraSiFaltaUnPunto() {
             VerificationPoint uno = unPunto("50");
             VerificationPoint otro = unPunto("150");
-            EquipmentType tipo = unTipo(VerificationMode.PATRON_CONSTANTE, 1, List.of(uno, otro));
+            EquipmentType tipo = unTipo(VerificationMode.PATRON_CONSTANTE, List.of(uno, otro));
             ServiceReport reporte = unReporte();
             reporte.fill(null, null, "Limpieza", null, ServiceResult.OPERATIVO);
             reporte.recordVerification(List.of(
@@ -934,9 +964,9 @@ class ServiceReportServiceTest {
             VerificationPoint dePresion = unPunto("50");
             VerificationPoint deTemperatura = unPunto("37");
             EquipmentType tipo = tipoCon(List.of(
-                    TypeVerification.of(PRESION, MMHG, VerificationMode.PATRON_CONSTANTE, 1,
+                    TypeVerification.of(PRESION, MMHG, VerificationMode.PATRON_CONSTANTE,
                             List.of(dePresion)),
-                    TypeVerification.of(TEMPERATURA, GRADOS, VerificationMode.EQUIPO_CONSTANTE, 1,
+                    TypeVerification.of(TEMPERATURA, GRADOS, VerificationMode.EQUIPO_CONSTANTE,
                             List.of(deTemperatura))));
             ServiceReport reporte = unReporte();
             reporte.fill(null, null, "Limpieza", null, ServiceResult.OPERATIVO);
@@ -967,10 +997,8 @@ class ServiceReportServiceTest {
             // tambien a la de temperatura. El reporte se cerraria afirmando que se verifico una
             // magnitud que nadie midio.
             EquipmentType tipo = tipoCon(List.of(
-                    TypeVerification.of(PRESION, MMHG, VerificationMode.PATRON_EQUIPO_VARIABLE,
-                            null, List.of()),
-                    TypeVerification.of(TEMPERATURA, GRADOS, VerificationMode.PATRON_EQUIPO_VARIABLE,
-                            null, List.of())));
+                    TypeVerification.of(PRESION, MMHG, VerificationMode.PATRON_EQUIPO_VARIABLE, List.of()),
+                    TypeVerification.of(TEMPERATURA, GRADOS, VerificationMode.PATRON_EQUIPO_VARIABLE, List.of())));
             ServiceReport reporte = unReporte();
             reporte.fill(null, null, "Barrido", null, ServiceResult.OPERATIVO);
             // Solo la de presion.
@@ -993,10 +1021,8 @@ class ServiceReportServiceTest {
             // La contraparte: con patron y equipo variables basta una lectura POR VERIFICACION, no una
             // en total. Sin esta, la prueba de arriba se podria satisfacer exigiendo demasiado.
             EquipmentType tipo = tipoCon(List.of(
-                    TypeVerification.of(PRESION, MMHG, VerificationMode.PATRON_EQUIPO_VARIABLE,
-                            null, List.of()),
-                    TypeVerification.of(TEMPERATURA, GRADOS, VerificationMode.PATRON_EQUIPO_VARIABLE,
-                            null, List.of())));
+                    TypeVerification.of(PRESION, MMHG, VerificationMode.PATRON_EQUIPO_VARIABLE, List.of()),
+                    TypeVerification.of(TEMPERATURA, GRADOS, VerificationMode.PATRON_EQUIPO_VARIABLE, List.of())));
             ServiceReport reporte = unReporte();
             reporte.fill(null, null, "Barrido", null, ServiceResult.OPERATIVO);
             reporte.recordVerification(List.of(
@@ -1027,7 +1053,7 @@ class ServiceReportServiceTest {
             reporte.pullEvents();
             estubarReporte(reporte);
             estubarCadenaDelCatalogo(
-                    unTipo(VerificationMode.PATRON_CONSTANTE, 3, List.of(unPunto("50"))));
+                    unTipo(VerificationMode.PATRON_CONSTANTE, List.of(unPunto("50"))));
             estubarGuardado();
 
             service.finish(new FinishServiceReportCommand(reporte.getId()));
@@ -1043,7 +1069,7 @@ class ServiceReportServiceTest {
             reporte.fill(null, null, "Limpieza", null, ServiceResult.OPERATIVO);
             reporte.pullEvents();
             estubarReporte(reporte);
-            estubarCadenaDelCatalogo(unTipo(null, null, List.of()));
+            estubarCadenaDelCatalogo(unTipo(null, List.of()));
             estubarGuardado();
 
             assertThatCode(() -> service.finish(new FinishServiceReportCommand(reporte.getId())))
@@ -1053,7 +1079,7 @@ class ServiceReportServiceTest {
         @Test
         @DisplayName("con patron y equipo variables basta una lectura, porque no hay cuantas fijadas")
         void conModalidadVariableBastaUnaLectura() {
-            EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, null, List.of());
+            EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, List.of());
             ServiceReport reporte = unReporte();
             reporte.fill(null, null, "Barrido completo", null, ServiceResult.OPERATIVO);
             reporte.recordVerification(List.of(VerificationReading.of(
@@ -1077,7 +1103,7 @@ class ServiceReportServiceTest {
             reporte.pullEvents();
             estubarReporte(reporte);
             estubarCadenaDelCatalogo(
-                    unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, null, List.of()));
+                    unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, List.of()));
 
             assertThatIllegalStateException()
                     .isThrownBy(() -> service.finish(new FinishServiceReportCommand(reporte.getId())))
@@ -1118,7 +1144,7 @@ class ServiceReportServiceTest {
         @Test
         @DisplayName("poner un patron lo pone en su verificacion, por su identificador: la ficha no se copia (V51)")
         void poneElPatron() {
-            EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, null, List.of());
+            EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, List.of());
             UUID verificacion = laVerificacionDe(tipo).id();
             ServiceReport reporte = unReporte();
             ReferenceStandardSheet ficha = new ReferenceStandardSheet("MS-F1", "BB-PAT-003", "1 mg a 2 kg",
@@ -1144,7 +1170,7 @@ class ServiceReportServiceTest {
         @Test
         @DisplayName("en una verificacion que no es del tipo del equipo no se pone, y no se guarda nada")
         void verificacionAjena() {
-            EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, null, List.of());
+            EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, List.of());
             ServiceReport reporte = unReporte();
             ReferenceStandard patron = ReferenceStandard.rehydrate(UUID.randomUUID(), "Termometro", null,
                     "T-9", "CAL-9", LocalDate.now().plusYears(1), ReferenceStandardSheet.VACIA, true, List.of());
@@ -1164,7 +1190,7 @@ class ServiceReportServiceTest {
         @Test
         @DisplayName("un patron retirado no se puede poner, y no se guarda nada")
         void patronRetirado() {
-            EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, null, List.of());
+            EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, List.of());
             ServiceReport reporte = unReporte();
             ReferenceStandard patron = ReferenceStandard.rehydrate(UUID.randomUUID(), "Termometro", null,
                     "T-9", "CAL-9", LocalDate.now().plusYears(1), ReferenceStandardSheet.VACIA, false, List.of());
@@ -1183,7 +1209,7 @@ class ServiceReportServiceTest {
         @Test
         @DisplayName("un patron que el catalogo no admite para esa verificacion no se pone, y no se guarda nada")
         void patronFueraDelCatalogo() {
-            EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, null, List.of());
+            EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, List.of());
             UUID verificacion = laVerificacionDe(tipo).id();
             ServiceReport reporte = unReporte();
             ReferenceStandard patron = ReferenceStandard.rehydrate(UUID.randomUUID(), "Simulador de SpO2", null,
@@ -1206,8 +1232,8 @@ class ServiceReportServiceTest {
         @DisplayName("el catalogo admite por verificacion: el de otra verificacion del mismo tipo no se pone")
         void patronDeOtraVerificacion() {
             EquipmentType tipo = tipoCon(List.of(
-                    TypeVerification.of(PRESION, MMHG, VerificationMode.PATRON_EQUIPO_VARIABLE, null, List.of()),
-                    TypeVerification.of(TEMPERATURA, GRADOS, VerificationMode.PATRON_EQUIPO_VARIABLE, null,
+                    TypeVerification.of(PRESION, MMHG, VerificationMode.PATRON_EQUIPO_VARIABLE, List.of()),
+                    TypeVerification.of(TEMPERATURA, GRADOS, VerificationMode.PATRON_EQUIPO_VARIABLE,
                             List.of())));
             UUID primera = tipo.verificacionesActivas().getFirst().id();
             UUID segunda = tipo.verificacionesActivas().get(1).id();
@@ -1230,7 +1256,7 @@ class ServiceReportServiceTest {
         @DisplayName("uno vencido si se puede poner: lo que no deja es cerrar")
         void patronVencidoSePone() {
             // Decision tomada a proposito: la vigencia se juzga el dia del cierre, que es el del servicio.
-            EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, null, List.of());
+            EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, List.of());
             ServiceReport reporte = unReporte();
             ReferenceStandard patron = ReferenceStandard.rehydrate(UUID.randomUUID(), "Termometro", null,
                     "T-9", "CAL-9", LocalDate.now().minusDays(1), ReferenceStandardSheet.VACIA, true, List.of());
@@ -1268,7 +1294,7 @@ class ServiceReportServiceTest {
         @Test
         @DisplayName("al cerrar, una verificacion con lecturas y sin patron se nombra por su magnitud")
         void cierreSinPatronDiceLaMagnitud() {
-            EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, null, List.of());
+            EquipmentType tipo = unTipo(VerificationMode.PATRON_EQUIPO_VARIABLE, List.of());
             ServiceReport reporte = unReporte();
             reporte.fill(null, null, "Barrido", null, ServiceResult.OPERATIVO);
             reporte.recordVerification(List.of(VerificationReading.of(laVerificacionDe(tipo).id(), null, 1,
@@ -1413,7 +1439,7 @@ class ServiceReportServiceTest {
         void borradorEnVivo() {
             ServiceReport reporte = unReporte();
             estubarReporte(reporte);
-            EquipmentType tipo = unTipo(null, null, List.of());
+            EquipmentType tipo = unTipo(null, List.of());
             estubarCadenaDelCatalogo(tipo);
             DocumentImage logo = new DocumentImage(PNG, "image/png");
             when(reportDocumentComposer.compose(reporte, tipo))
@@ -1433,7 +1459,7 @@ class ServiceReportServiceTest {
             ServiceReport reporte = unReporte();
             reporte.fill(null, null, "Limpieza", null, ServiceResult.OPERATIVO);
             estubarReporte(reporte);
-            EquipmentType tipo = unTipo(null, null, List.of());
+            EquipmentType tipo = unTipo(null, List.of());
             estubarCadenaDelCatalogo(tipo);
             estubarGuardado();
             DocumentImage logo = new DocumentImage(PNG, "image/png");
@@ -1452,7 +1478,7 @@ class ServiceReportServiceTest {
             ServiceReport reporte = unReporte();
             reporte.fill(null, null, "Limpieza", null, ServiceResult.OPERATIVO);
             estubarReporte(reporte);
-            EquipmentType tipo = unTipo(null, null, List.of());
+            EquipmentType tipo = unTipo(null, List.of());
             estubarCadenaDelCatalogo(tipo);
             estubarGuardado();
             DocumentImage firma = new DocumentImage(PNG, "image/png");
@@ -1476,7 +1502,7 @@ class ServiceReportServiceTest {
         void congelarTarde() {
             ServiceReport viejo = cerradoCon(null);
             when(serviceReportPersistencePort.findFinishedWithoutDocument()).thenReturn(List.of(viejo));
-            EquipmentType tipo = unTipo(null, null, List.of());
+            EquipmentType tipo = unTipo(null, List.of());
             estubarCadenaDelCatalogo(tipo);
             when(reportDocumentComposer.compose(viejo, tipo))
                     .thenReturn(new ReportDocumentComposer.Composed(UnDocumento.CUALQUIERA, null, null));
@@ -1689,7 +1715,7 @@ class ServiceReportServiceTest {
             ServiceReport reporte = unReporte();
             reporte.signReceipt(ANA, FIRMA.huella(), java.time.LocalDateTime.of(2026, 10, 3, 10, 0));
             estubarReporte(reporte);
-            EquipmentType tipo = unTipo(null, null, List.of());
+            EquipmentType tipo = unTipo(null, List.of());
             estubarCadenaDelCatalogo(tipo);
             when(reportDocumentComposer.compose(reporte, tipo))
                     .thenReturn(new ReportDocumentComposer.Composed(UnDocumento.CUALQUIERA, null, null));
@@ -1749,7 +1775,7 @@ class ServiceReportServiceTest {
         void borrador() {
             ServiceReport reporte = unReporte();
             estubarReporte(reporte);
-            EquipmentType tipo = unTipo(null, null, List.of());
+            EquipmentType tipo = unTipo(null, List.of());
             estubarCadenaDelCatalogo(tipo);
             when(reportDocumentComposer.compose(reporte, tipo))
                     .thenReturn(new ReportDocumentComposer.Composed(UnDocumento.CUALQUIERA, null, null));
@@ -1847,7 +1873,7 @@ class ServiceReportServiceTest {
                     null, null, null, null, null, null, List.of(), null, null, List.of(), null, null, null, List.of(),
                     List.of(), true, null, false, null, null, calibracion.registro());
             estubarReporte(reporte);
-            EquipmentType tipo = unTipo(null, null, List.of());
+            EquipmentType tipo = unTipo(null, List.of());
             estubarCadenaDelCatalogo(tipo);
             when(reportDocumentComposer.compose(reporte, tipo))
                     .thenReturn(new ReportDocumentComposer.Composed(calibracion.documento(), null, null));

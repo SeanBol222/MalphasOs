@@ -30,6 +30,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -94,7 +95,7 @@ class EquipmentTypeServiceTest {
 
     private TypeVerificationCommand enPresion(UUID magnitud, UUID unidad) {
         return new TypeVerificationCommand(
-                magnitud, unidad, VerificationMode.PATRON_CONSTANTE, 3,
+                magnitud, unidad, VerificationMode.PATRON_CONSTANTE,
                 List.of(new VerificationPointCommand(new BigDecimal("100"))));
     }
 
@@ -157,11 +158,26 @@ class EquipmentTypeServiceTest {
         assertThat(guardado.verificacionesActivas()).singleElement().satisfies(verificacion -> {
             assertThat(verificacion.magnitud().nombre()).isEqualTo("Presión");
             assertThat(verificacion.unidad().simbolo()).isEqualTo("mmHg");
-            assertThat(verificacion.cantidadDatos()).isEqualTo(3);
             assertThat(verificacion.puntosActivos()).hasSize(1);
         });
         verify(catalogPort).findMagnitudeById(ID_PRESION);
         verify(catalogPort).findUnitById(MMHG.id());
+    }
+
+    @Test
+    @DisplayName("los puntos del comando llegan en su orden, con valores repetidos (V74)")
+    void puntosEnOrdenYRepetidos() {
+        when(catalogPort.findMagnitudeById(ID_PRESION)).thenReturn(Optional.of(PRESION));
+        when(catalogPort.findUnitById(MMHG.id())).thenReturn(Optional.of(MMHG));
+        when(typePort.save(any(EquipmentType.class))).thenAnswer(i -> i.getArgument(0));
+
+        EquipmentType guardado = service().create(alta(new TypeVerificationCommand(
+                ID_PRESION, MMHG.id(), VerificationMode.PATRON_CONSTANTE,
+                Stream.of("80", "40", "80", "140").map(v -> new VerificationPointCommand(new BigDecimal(v))).toList())));
+
+        List<VerificationPoint> puntos = guardado.verificacionesActivas().getFirst().puntosActivos();
+        assertThat(puntos.stream().map(VerificationPoint::orden)).containsExactly(1, 2, 3, 4);
+        assertThat(puntos.stream().map(p -> p.valor().intValue())).containsExactly(80, 40, 80, 140);
     }
 
     @Test
@@ -172,7 +188,7 @@ class EquipmentTypeServiceTest {
         when(typePort.save(any(EquipmentType.class))).thenAnswer(i -> i.getArgument(0));
 
         EquipmentType guardado = service().create(alta(new TypeVerificationCommand(
-                ID_PRESION, MMHG.id(), VerificationMode.PATRON_CONSTANTE, 3,
+                ID_PRESION, MMHG.id(), VerificationMode.PATRON_CONSTANTE,
                 List.of(new VerificationPointCommand(new BigDecimal("100"))), new BigDecimal("2"))));
 
         assertThat(guardado.verificacionesActivas().getFirst().tolerancia()).isEqualByComparingTo("2");
@@ -228,7 +244,7 @@ class EquipmentTypeServiceTest {
         // cada edicion del tipo dejaria sus verificaciones sin patrones (V60).
         UUID id = UUID.randomUUID();
         TypeVerification vieja = TypeVerification.rehydrate(UUID.randomUUID(), PRESION, MMHG,
-                VerificationMode.PATRON_CONSTANTE, 3, List.of(VerificationPoint.of(new BigDecimal("100"))), true,
+                VerificationMode.PATRON_CONSTANTE, List.of(VerificationPoint.of(1, new BigDecimal("100"))), true,
                 new BigDecimal("2"));
         UUID simulador = UUID.randomUUID();
         when(typePort.findById(id)).thenReturn(Optional.of(tensiometroConPresion(id, vieja)));
@@ -241,7 +257,7 @@ class EquipmentTypeServiceTest {
                 .thenReturn(VerificationStandards.rehydrate(vieja.id(), List.of(simulador)));
 
         EquipmentType guardado = service().declareVerifications(new DeclareVerificationsCommand(id, List.of(
-                new TypeVerificationCommand(ID_PRESION, MMHG.id(), VerificationMode.PATRON_CONSTANTE, 3,
+                new TypeVerificationCommand(ID_PRESION, MMHG.id(), VerificationMode.PATRON_CONSTANTE,
                         List.of(new VerificationPointCommand(new BigDecimal("100"))), new BigDecimal("3")),
                 enPresion(ID_TEMPERATURA, CELSIUS.id()))));
 
@@ -261,7 +277,7 @@ class EquipmentTypeServiceTest {
     void declararLoMismoNoHereda() {
         UUID id = UUID.randomUUID();
         TypeVerification actual = TypeVerification.rehydrate(UUID.randomUUID(), PRESION, MMHG,
-                VerificationMode.PATRON_CONSTANTE, 3, List.of(VerificationPoint.of(new BigDecimal("100"))), true);
+                VerificationMode.PATRON_CONSTANTE, List.of(VerificationPoint.of(1, new BigDecimal("100"))), true);
         when(typePort.findById(id)).thenReturn(Optional.of(tensiometroConPresion(id, actual)));
         when(catalogPort.findMagnitudeById(ID_PRESION)).thenReturn(Optional.of(PRESION));
         when(catalogPort.findUnitById(MMHG.id())).thenReturn(Optional.of(MMHG));
