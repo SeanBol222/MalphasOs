@@ -193,10 +193,15 @@
       ventana de patrones.
     </p>
     @if (editable()) {
+      <!--
+        aria-disabled y no disabled: un botón desactivado suelta el foco al guardar y el teclado se queda en
+        el vacío. Se ve igual que uno desactivado, y el clic se ignora en guardar().
+      -->
       <button
-        class="boton-primario min-h-tactil"
+        class="boton-primario min-h-tactil aria-disabled:cursor-not-allowed aria-disabled:bg-neutral-300 aria-disabled:text-neutral-800 aria-disabled:hover:bg-neutral-300"
         type="button"
-        [disabled]="asignacion.isPending() || !hayCambios()"
+        data-guardar
+        [attr.aria-disabled]="asignacion.isPending() || !hayCambios() || null"
         (click)="guardar()"
       >
         {{ asignacion.isPending() ? 'Guardando…' : 'Guardar los patrones' }}

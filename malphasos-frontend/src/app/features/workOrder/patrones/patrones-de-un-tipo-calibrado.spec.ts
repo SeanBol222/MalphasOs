@@ -113,6 +113,8 @@ describe('Patrones de un tipo que se calibra en la orden', () => {
   const guardar = () =>
     [...raiz().querySelectorAll('button')].find((b) => b.textContent?.includes('Guard'));
   const estado = () => texto(raiz().querySelector('[role=status]')).trim();
+  /** El botón no se desactiva —perdería el foco—: lo dice con aria-disabled. */
+  const desactivado = () => guardar()!.getAttribute('aria-disabled') === 'true';
 
   async function abrir({
     guardados = [] as string[],
@@ -232,14 +234,24 @@ describe('Patrones de un tipo que se calibra en la orden', () => {
   it('guarda la lista entera del tipo, rehace lo marcado con la respuesta y lo dice hasta tocar otra casilla', async () => {
     await abrir({ guardados: ['pat-sdl200'] });
 
-    expect(guardar()!.disabled).toBe(true);
+    expect(desactivado()).toBe(true);
+    // Sin cambios, pulsarlo no manda nada.
+    guardar()!.click();
+    await asentar(fixture);
+    http.expectNone(URL_ASIGNAR);
+
     await alternar('pat-ta218b');
-    expect(guardar()!.disabled).toBe(false);
+    expect(desactivado()).toBe(false);
     expect(guardar()!.textContent?.trim()).toBe('Guardar los patrones');
+    guardar()!.focus();
     guardar()!.click();
     await asentar(fixture);
 
     expect(guardar()!.textContent?.trim()).toBe('Guardando…');
+    expect(desactivado()).toBe(true);
+    // Mientras va, no se manda otra vez.
+    guardar()!.click();
+    await asentar(fixture);
     const peticion = http.expectOne(URL_ASIGNAR);
     expect(peticion.request.method).toBe('PATCH');
     expect(peticion.request.body).toEqual({ patrones: ['pat-sdl200', 'pat-ta218b'] });
@@ -253,7 +265,10 @@ describe('Patrones de un tipo que se calibra en la orden', () => {
     expect(raiz().querySelector('[data-estado]')!.classList).toContain('mt-1.5');
     expect(casilla('pat-sdl200').checked).toBe(false);
     expect(casilla('pat-ta218b').checked).toBe(true);
-    expect(guardar()!.disabled).toBe(true);
+    expect(desactivado()).toBe(true);
+    // aria-disabled y no disabled: el botón conserva el foco tras guardar (WCAG 2.4.3).
+    expect(guardar()!.disabled).toBe(false);
+    expect(document.activeElement).toBe(guardar());
 
     await alternar('pat-hoy');
     expect(estado()).toBe('');
@@ -267,7 +282,7 @@ describe('Patrones de un tipo que se calibra en la orden', () => {
     await asentar(fixture);
 
     expect(casilla('pat-sdl200').checked).toBe(true);
-    expect(guardar()!.disabled).toBe(true);
+    expect(desactivado()).toBe(true);
   });
 
   it('si el servidor cambia lo guardado, no pisa lo marcado sin guardar', async () => {
@@ -279,7 +294,7 @@ describe('Patrones de un tipo que se calibra en la orden', () => {
 
     expect(casilla('pat-ta218b').checked).toBe(true);
     expect(casilla('pat-sdl200').checked).toBe(false);
-    expect(guardar()!.disabled).toBe(false);
+    expect(desactivado()).toBe(false);
   });
 
   it('la columna de U describe la casilla y no entra en su nombre', async () => {

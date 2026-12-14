@@ -245,6 +245,10 @@ export class PatronesDeUnTipoCalibrado {
   }
 
   protected async guardar(): Promise<void> {
+    // El botón no se desactiva —perdería el foco—: dice aria-disabled, y aquí se ignora el clic.
+    if (this.asignacion.isPending() || !this.hayCambios()) {
+      return;
+    }
     this.fallo.set('');
     this.guardadoAhora.set(false);
     try {
