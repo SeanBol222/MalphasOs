@@ -7,20 +7,22 @@ import {
   output,
   viewChild,
 } from '@angular/core';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { AgregarEquipos } from './agregar-equipos';
 
 /**
  * «Añadir equipos» en una ventana sobre la ficha de la orden (2026-12-09, diseño aprobado por el usuario),
  * como «Programar orden», «Nuevo cliente» y «Registrar equipo»: el fondo oscurecido, Escape o la equis la
  * cierran y el foco vuelve a quien la abrió —eso lo hace la ficha—. Arriba dice de qué orden, cliente y
- * sede son los equipos, porque la ficha queda tapada.
+ * sede son los equipos, porque la ficha queda tapada. Con Tab el foco no sale de ella (2026-12-14): sin
+ * eso se llegaba a la ficha de debajo y se podía abrir otra ventana encima.
  *
  * <p>Lo de dentro es la página, {@link AgregarEquipos} con {@code enVentana}. La página sigue existiendo en
  * {@code /ordenes/:id/equipos}, para un enlace guardado.
  */
 @Component({
   selector: 'app-ventana-agregar-equipos',
-  imports: [AgregarEquipos],
+  imports: [CdkTrapFocus, AgregarEquipos],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fixed inset-0 z-50 flex justify-center bg-ink/75 px-2 pt-6 pb-2 text-ink md:py-4">
@@ -29,6 +31,7 @@ import { AgregarEquipos } from './agregar-equipos';
         role="dialog"
         aria-modal="true"
         aria-labelledby="agregar-equipos-titulo"
+        cdkTrapFocus
         (keydown.escape)="cerrar.emit()"
         data-agregar-equipos
       >

@@ -195,6 +195,16 @@ describe('Ficha de una orden de trabajo', () => {
       expect(TestBed.inject(Router).url).not.toContain('/equipos');
     });
 
+    it('el foco no sale de la ventana con Tab (2026-12-14)', async () => {
+      await abrir();
+      pulsar('Añadir equipos');
+      await responderALaVentana();
+
+      // cdkTrapFocus rodea la ventana con sus dos anclas, que devuelven el foco dentro.
+      expect(ventana()!.previousElementSibling?.classList).toContain('cdk-focus-trap-anchor');
+      expect(ventana()!.nextElementSibling?.classList).toContain('cdk-focus-trap-anchor');
+    });
+
     it('la equis la cierra y el foco vuelve al botón que la abrió', async () => {
       await abrir();
       const boton = raiz().querySelector<HTMLButtonElement>('[data-anadir-equipos]')!;
