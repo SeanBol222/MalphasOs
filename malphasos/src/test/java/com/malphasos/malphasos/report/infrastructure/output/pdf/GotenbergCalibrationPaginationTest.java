@@ -7,6 +7,7 @@ import com.malphasos.malphasos.report.application.model.CalibrationSheet;
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.CalibrationSheetComposer;
 import com.malphasos.malphasos.report.application.sheet.UnaCalibracion;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.ClosingAtBottom;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergDelCompose;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergPdfConverter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -21,7 +22,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.thymeleaf.spring6.SpringTemplateEngine;
@@ -35,14 +35,13 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
  * son las del informe técnico: una parte que cabe no se parte, cada punto entero en una sola hoja, y las firmas al
  * pie de la última hoja junto al resumen del servicio, nunca solas. Y las de partir una prueba, del 2026-12-11: solo
  * la que no cabe ni en una hoja vacía, con «(continuación)» en cada hoja que sigue y la nota y la gráfica al final.
+ * Gotenberg arranca con la orden de producción, leída del compose —ver {@link GotenbergDelCompose}—.
  */
 @Testcontainers
 class GotenbergCalibrationPaginationTest {
 
     @Container
-    private static final GenericContainer<?> GOTENBERG = new GenericContainer<>("gotenberg/gotenberg:8.38.1")
-            .withExposedPorts(3000)
-            .waitingFor(Wait.forHttp("/health").forStatusCode(200));
+    private static final GenericContainer<?> GOTENBERG = GotenbergDelCompose.contenedor();
 
     private static GotenbergReportPdfAdapter adaptador;
 

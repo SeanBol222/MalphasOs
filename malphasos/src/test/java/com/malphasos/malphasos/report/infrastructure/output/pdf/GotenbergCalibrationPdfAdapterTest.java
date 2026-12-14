@@ -7,6 +7,7 @@ import com.malphasos.malphasos.report.application.model.CalibrationSheet;
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.CalibrationSheetComposer;
 import com.malphasos.malphasos.report.application.sheet.UnaCalibracion;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.ClosingAtBottom;
+import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergDelCompose;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergPdfConverter;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,7 +18,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.thymeleaf.spring6.SpringTemplateEngine;
@@ -28,15 +28,14 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
  * El informe de calibración en PDF contra un Gotenberg de verdad (2026-12-11): que se reparta en hojas como la maqueta
  * aprobada —el termohigrómetro en cuatro, la balanza en tres—, que una parte que cabe no se parta, que una prueba
  * demasiado larga se parta entre puntos con su cabecera, y que las firmas queden al pie y nunca solas. Lo que se
- * imprime lo fija {@link CalibrationHtmlRendererTest}.
+ * imprime lo fija {@link CalibrationHtmlRendererTest}. Gotenberg arranca con la orden de producción, leída del compose
+ * —ver {@link GotenbergDelCompose}—.
  */
 @Testcontainers
 class GotenbergCalibrationPdfAdapterTest {
 
     @Container
-    private static final GenericContainer<?> GOTENBERG = new GenericContainer<>("gotenberg/gotenberg:8.38.1")
-            .withExposedPorts(3000)
-            .waitingFor(Wait.forHttp("/health").forStatusCode(200));
+    private static final GenericContainer<?> GOTENBERG = GotenbergDelCompose.contenedor();
 
     private static GotenbergReportPdfAdapter adaptador;
 
