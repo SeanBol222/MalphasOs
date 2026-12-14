@@ -199,8 +199,12 @@ aparatos, a uno se le quita la serie en el archivo y recibe la provisional.
   se rechaza al validar. Cada lectura con `punto` ocupa **el siguiente punto libre con ese valor**,
   primero en `puntos` y después en `puntosAnteriores`, cada uno en su orden. Si un reporte viejo tomó dos
   lecturas en 300 mmHg, la verificación necesita dos puntos 300 —en `puntos` si se siguen usando, en
-  `puntosAnteriores` si no—, como en el ejemplo del tensiómetro. Si no queda ningún punto libre con ese
-  valor, la carga se rechaza en esa lectura. Las tomas, sin punto, siguen libres.
+  `puntosAnteriores` si no—. Es lo que hacen los ejemplos: el tensiómetro de `ejemplo-1-catalogo.json`
+  declara dos 300 en `puntosAnteriores`, y su reporte de `ejemplo-3-historial.json` toma una lectura en
+  cada uno. Si no queda ningún punto libre con ese valor, la carga se rechaza en esa lectura: si el tipo
+  viene en el paquete, se declara otro punto con ese valor en `puntosAnteriores`; si **ya existía en
+  MalphasOS**, el paquete no lo cambia, y ese punto se declara antes en la verificación del tipo, desde el
+  catálogo. Las tomas, sin punto, siguen libres.
 - **Pasos de un reporte histórico**: entran los que trae, hechos o no aplica, aunque el tipo tenga hoy
   otros. Un reporte nuevo copiará los del tipo; uno cargado no los recibe.
 - **Lecturas de un reporte histórico**: un reporte puede entrar **sin lecturas** aunque su tipo se

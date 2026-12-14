@@ -13,8 +13,12 @@ import java.util.UUID;
  */
 final class LoadRefs {
 
-    /** Una verificación de la carga: la del tipo, con sus puntos, nueva o la que el tipo ya tenía. */
-    record VerificationRef(UUID idTipo, TypeVerification verificacion) {}
+    /**
+     * Una verificación de la carga: la del tipo, con sus puntos, nueva o la que el tipo ya tenía. {@code yaEstaba}
+     * dice si el tipo existía en MalphasOS antes de esta carga: entonces sus puntos son los de la base y el paquete
+     * no los cambia, y el rechazo de una lectura sin punto tiene que mandar al catálogo, no a puntosAnteriores.
+     */
+    record VerificationRef(UUID idTipo, TypeVerification verificacion, boolean yaEstaba) {}
 
     /** Un patrón, con los certificados de la carga: cada reporte usa el vigente el día del servicio. */
     record StandardRef(UUID id, List<LoadDocument.Certificate> certificados) {}

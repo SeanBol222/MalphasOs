@@ -262,7 +262,7 @@ class HistoryWriter {
                 VerificationPoint punto = libres.stream()
                         .filter(p -> p.valor().compareTo(lectura.punto()) == 0)
                         .findFirst()
-                        .orElseThrow(() -> Steps.rechazo(archivo, rutaLectura, sinPunto(suya.verificacion(), lectura)));
+                        .orElseThrow(() -> Steps.rechazo(archivo, rutaLectura, sinPunto(suya, lectura)));
                 libres.remove(punto);
                 lecturas.add(VerificationReading.rehydrate(UUID.randomUUID(), idVerificacion, punto.id(), 1,
                         lectura.patron(), lectura.equipo(), true));
@@ -285,10 +285,24 @@ class HistoryWriter {
     /**
      * Por qué una lectura no tiene punto: su valor no está en la verificación, o ya se usaron todos los puntos
      * con ese valor. En un punto se toma una lectura (V74), así que la segunda lectura en 98 pide otro 98.
+     *
+     * <p>Lo que se puede hacer depende de dónde salen los puntos. Si el tipo viene en el paquete, se declaran en
+     * {@code puntosAnteriores}. Si ya existía en MalphasOS, el paquete no lo cambia —sus puntos son los de la
+     * base— y ese punto hay que declararlo antes en la verificación del tipo, en el catálogo (2026-12-14, tras la
+     * revisión de código: decir {@code puntosAnteriores} ahí no servía de nada).
      */
-    private static String sinPunto(TypeVerification verificacion, LoadDocument.Reading lectura) {
+    private static String sinPunto(LoadRefs.VerificationRef suya, LoadDocument.Reading lectura) {
+        TypeVerification verificacion = suya.verificacion();
         String valor = lectura.punto().toPlainString();
         boolean loTiene = verificacion.puntos().stream().anyMatch(p -> p.valor().compareTo(lectura.punto()) == 0);
+        if (suya.yaEstaba()) {
+            String que = loTiene
+                    ? "Hay más lecturas en el punto " + valor + " que puntos con ese valor"
+                    : "La lectura en el punto " + valor + " no está entre los puntos de su verificación";
+            return que + ", y su tipo ya está en MalphasOS: la carga no cambia un tipo que ya existe, así que se"
+                    + " declara antes otro punto " + valor + " en la verificación de " + verificacion.magnitud().nombre()
+                    + " del tipo, en el catálogo, y se vuelve a cargar";
+        }
         if (!loTiene) {
             return "La lectura en el punto " + valor + " no está entre los puntos de hoy ni los anteriores de su"
                     + " verificación: se declara en puntosAnteriores";

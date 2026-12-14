@@ -39,6 +39,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -115,6 +116,8 @@ class CatalogWriter {
         Map<String, EquipmentType> tiposQueEstan = new HashMap<>();
         tipos.findAll().stream().filter(EquipmentType::isEstadoActivo)
                 .forEach(t -> tiposQueEstan.putIfAbsent(Names.plano(t.getNombre()), t));
+        // Los de antes de esta carga: un tipo que el paquete declara dos veces no pasa a ser de antes la segunda.
+        Set<UUID> tiposDeAntes = tiposQueEstan.values().stream().map(EquipmentType::getId).collect(Collectors.toSet());
         for (int i = 0; i < catalogo.tiposEquipo().size(); i++) {
             LoadDocument.EquipmentType tipo = catalogo.tiposEquipo().get(i);
             int n = i;
@@ -133,7 +136,8 @@ class CatalogWriter {
                                 "El tipo «" + tipo.nombre()
                                 + "» ya está en MalphasOS y no verifica " + verificacion.magnitud()
                                 + ": la carga no cambia un tipo que ya existe. Se añade desde el catálogo antes de cargar"));
-                refs.putVerification(verificacion.ref(), new LoadRefs.VerificationRef(escrito.getId(), suya));
+                refs.putVerification(verificacion.ref(),
+                        new LoadRefs.VerificationRef(escrito.getId(), suya, tiposDeAntes.contains(escrito.getId())));
             }
         }
 
