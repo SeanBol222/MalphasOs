@@ -4,7 +4,7 @@ description: Como se construye el frontend de MalphasOS -Angular, por modulo de 
 tags: [frontend, arquitectura, angular, "describe:malphasos"]
 source: Documentation/FrontendDesign/DeclaracionDeDisenoFrontend.tex
 estado: estable
-updated: 2026-12-11
+updated: 2026-12-14
 ---
 
 # Arquitectura del frontend de MalphasOS
@@ -428,6 +428,29 @@ El editor del catálogo (`features/equipment/catalogo/calibracion-del-tipo` e `i
 - **Un formulario que se guarda entero no se guarda si no llegó entero**, y **guardar no lo rehace**: la respuesta solo
   pone a cada parámetro el identificador que el servidor le dio, por posición, y el formulario se rehace únicamente si
   la lista no coincide por nombre y orden; Enter en un campo de búsqueda **dentro** del formulario no lo envía.
+
+## La pantalla de los patrones de una orden de calibración: lo que se aprendió (2026-12-14)
+
+La pantalla `ordenes/:id/patrones` con su bloque para un tipo que se calibra (`features/workOrder/patrones/`, mergeada
+por `bbd131ea`, solo frontend) dejó tres reglas que valen para cualquier pantalla que edite una lista a partir de lo que
+el servidor guardó. El porqué de la pantalla, en [[decisiones-tecnicas-malphasos]].
+
+- **`linkedSignal` para lo que el usuario marca sobre lo que el servidor guardó, y la edición sin guardar no se pisa.**
+  Lo marcado se llenaba una sola vez con lo guardado: si la orden cambiaba después —otra pestaña, otra persona, el
+  servidor poniendo solo el único patrón válido—, la casilla seguía sin marcar y «Guardar» quedaba activo con un cambio que
+  nadie hizo, y guardarlo quitaba el patrón de la orden y de cada reporte abierto. Una `linkedSignal` sobre la entrada
+  `guardados` sigue al servidor **mientras no haya nada sin guardar**; si el usuario ya tocó una casilla, lo marcado a
+  mano se conserva. Es la misma herramienta de la captura de la calibración, aplicada a una lista y no a un número.
+- **Un nombre de clase con punto no se enlaza con `[class.x]`.** Angular parte el nombre del enlace por los puntos:
+  `[class.mt-1.5]` pone la clase `mt-1` y la `.5` se pierde, sin error ni aviso, de modo que el margen sale distinto del
+  dibujado. Una clase de Tailwind con punto (`mt-1.5`, `gap-0.5`) condicional se escribe con `[class]="cond ? 'mt-1.5' :
+  ''"`, que es lo que hizo la rama, y una prueba que mira la clase puesta lo caza.
+- **Un nodo que describe a un control no puede entrar también en su nombre.** El nombre accesible de cada casilla era la
+  fila entera, con la columna de `U` incluida, y esa misma columna la describía (`aria-describedby`): el lector la leía
+  dos veces. Se le puso `aria-hidden="true"`, que la saca del nombre calculado desde el contenido; **el nodo sigue siendo el
+  destino de `aria-describedby`**, y una referencia oculta se lee igual como descripción, de modo que la columna se lee una
+  sola vez y el nombre queda en la ficha. Y un botón que no debe perder el foco mientras
+  trabaja lleva `aria-disabled` y no `disabled` (WCAG 2.4.3), con el clic ignorado.
 
 Ver [[decisiones-tecnicas-malphasos]].
 

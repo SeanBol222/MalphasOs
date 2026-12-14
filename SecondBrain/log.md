@@ -3793,3 +3793,63 @@ del diseño; solo `qa-tester` corre suites, construye commits y muta; `code-revi
 pasan a solo lectura; `wiki-keeper` sigue después del merge, alimentado con el diff, un resumen, el diseño y
 las cifras de QA. Tocado `CONVENCIONES.md` («Quién hace el trabajo»). Las definiciones de los agentes viven
 en `.claude/agents/`, que git ignora.
+
+## [2026-12-14] ingest | la pantalla de los patrones de una orden de calibración, y la corrección de las fechas del 11 al 14
+
+Pasada sobre `bbd131ea` (merge de `feat/work-order-calibration-standards-screen`: **9 commits, solo frontend**, 13 archivos
+bajo `malphasos-frontend/src/app/`, ningún endpoint, autoridad, migración ni contrato). Fuente: el diff, `git log` y el
+`design.md` de la sesión principal (`raw/docs/2026-12-14-patrones-de-la-orden-de-calibracion/`, fuera de git). **Primer lote
+con el flujo nuevo** —la sesión principal arquitecta, el diseño leído primero por cada agente, QA el único que corre
+suites, el revisor en solo lectura, la pasada de wiki después del merge—; el constructor encontró **un hueco del diseño**
+(el resumen «Patrones de la visita» de la ficha de la orden, regla 17) y se escribió de vuelta.
+
+**Lo que entró.** El bloque de un tipo que se calibra en `ordenes/:id/patrones`: resumen en vivo por parámetro de qué
+patrones marcados llegan, la `U` de cada patrón por parámetro o el único motivo por el que no llega (retirado, certificado
+vencido, sin `U` en la unidad, con enlace a registrarla), un vencido o retirado se ve y no se marca pero sí se desmarca; los
+tipos que solo se verifican conservan su bloque. El resumen de la orden usa la misma regla (`pidePatrones`, tercer
+argumento) y la regla vive una vez, en la función pura `llegadaDelPatron`, que usa también la ventana de patrones de la
+captura sin cambiar su comportamiento. La revisión encontró y la rama arregló: lo marcado que no seguía a lo que el servidor
+guardó (ahora un `linkedSignal` que no pisa lo marcado a mano), `[class.mt-1.5]` que enlaza `mt-1`, la columna de `U` leída
+dos veces por un lector de pantalla y el botón de guardar que perdía el foco. Con ella **el lote 3 de la calibración está
+completo**; lo que queda no es código (plantillas y `U` reales, lote 5; renovar los seis patrones vencidos).
+
+**Escrito.** [[decisiones-tecnicas-malphasos]]: sección nueva al final (decisiones D1 a D8, reglas, hueco del diseño, lo que
+arregló la revisión, números de QA, datos de ejemplo, el flujo nuevo), y tres frases corregidas con rastro («La pantalla de la
+orden NO está construida», «y la pantalla de los patrones de la orden» entre lo que falta, y «El backend pasó a 2911 esa
+noche»). [[arquitectura-frontend-malphasos]]: sección con las tres lecciones (`linkedSignal` sobre lo guardado sin pisar lo
+sin guardar; un nombre de clase con punto en `[class.x]`; un nodo que describe un control fuera de su nombre accesible).
+[[hoja-de-ruta-producto]]: fila 2e y fila 3 de la calibración, la lista de lo que queda, y la fila 5 con los datos de ejemplo.
+[[deuda-tecnica-y-riesgos]]: fila nueva de los dos huecos de prueba de la ventana de patrones, matiz en la del patrón de
+verificación que el servidor aún acepta, y las dos filas con fecha corregida. `CONVENCIONES.md` de la raíz: la fila de
+`work-order` («La pantalla de la orden no está construida» era falso desde este merge), la fila de `main`, las pruebas del
+frontend y la cuenta de la deuda. `index.md`.
+
+**Una pantalla probada con datos inventados.** El 2026-12-14 se sembró en la base de **desarrollo** una calibración de
+ejemplo —una plantilla inventada para un tipo de equipo y un patrón de ejemplo con dos incertidumbres— para probar el
+recorrido de punta a punta, y la aplicación produjo con ella el PDF del informe de calibración. **Sin el paso de cerrar el
+reporte, y con valores que no son reales**: el lote 5 sigue pendiente. Recontado en solo lectura con `psql` sobre la base de
+desarrollo: `plantilla_calibracion` **1** fila (eran 0), `incertidumbre_patron` **2** (eran 0), **16** patrones activos de
+los que **6** tienen el certificado vencido (eran 15 y 6).
+
+**Corrección de fechas, con rastro.** Las dos entradas anteriores de este registro —«los dos merges de la noche» y «La
+sesión principal pasa a ser la arquitecta», ambas con encabezado del 2026-12-11— y el commit `e87ee7fb` situaron en el
+**2026-12-11** cosas que ocurrieron el **2026-12-14**: las fechas de git lo prueban (`git log -8 --format='%h %ad %s'
+--date=short`: `85b5a009` y `6b9595b0` a las 07:25 del 2026-12-14, `bb4639e7` y `e87ee7fb` con sus merges, ese día). Los
+**commits dentro de las ramas** de los dos merges sí son del 2026-12-11; lo equivocado es la fecha **de los merges
+`85b5a009` y `6b9595b0`, de la recreación del Gotenberg de desarrollo, de la medición de los 2911 y de la decisión de que la
+sesión principal sea la arquitecta**. Los encabezados de ese registro no se reescriben (es de solo añadir); la corrección
+está aquí y, con su «decía», en `CONVENCIONES.md` de la raíz, [[decisiones-tecnicas-malphasos]],
+[[dockerfile-y-contenedores]], [[stack-spring-boot-4-particularidades]], [[deuda-tecnica-y-riesgos]] e `index.md`.
+
+**Recontado por esta pasada.** Deuda propia con la receta de la nota: **antes de tocarla 115 filas, 58 tachadas, 57
+abiertas; después, 116, 58 y 58** (una fila nueva, abierta). Notas del wiki con `find wiki -name '*.md'`: **58**, sin cambio.
+Archivos `.spec.ts` del frontend con `find`: **90** (eran 88).
+
+**Citado, no recontado** (correr las baterías exige Docker y no se tocó): frontend **1637 pruebas en 90 archivos de prueba**,
+cero fallos, y **cada uno de los 9 commits compila**, medidos por `qa-tester` sobre la punta de la rama, cuyo árbol es el del
+merge; eran 1592 en 88. **68 mutaciones: 65 muertas, 1 equivalente y 2 supervivientes**, que son huecos que ya existían en
+`ventana-de-patrones.spec.ts` (ningún patrón retirado; ningún patrón del catálogo sin vencimiento cuya copia en el reporte
+sí lo tiene) y quedan en una fila de deuda. Backend sin tocar, **2911** (medido el 2026-12-14 por el orquestador; no
+recontado). Tocadas `CONVENCIONES.md`, [[decisiones-tecnicas-malphasos]], [[arquitectura-frontend-malphasos]],
+[[hoja-de-ruta-producto]], [[deuda-tecnica-y-riesgos]], [[dockerfile-y-contenedores]],
+[[stack-spring-boot-4-particularidades]] e `index.md`.

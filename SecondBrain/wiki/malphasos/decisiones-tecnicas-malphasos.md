@@ -2,7 +2,7 @@
 name: decisiones-tecnicas-malphasos
 description: Registro cronológico de decisiones técnicas tomadas al construir MalphasOS, con su justificación y en qué se apartan del proyecto original
 tags: [malphasos, decisiones, adr, "describe:malphasos"]
-updated: 2026-12-11
+updated: 2026-12-14
 ---
 
 # Decisiones técnicas de MalphasOS
@@ -2540,7 +2540,8 @@ orden con dos tipos que se calibran, vista fallar con la lectura doble.
    que se descarta es un camino aparte que repartiera sin que el ingeniero tocara la lista.
 
 **La pantalla de la orden NO está construida.** Su maqueta es la página «Orden» del lienzo «Informe de
-calibración»; lo de arriba es el contrato sobre el que se construirá.
+calibración»; lo de arriba es el contrato sobre el que se construirá. (**Corregido el 2026-12-14**: se construyó
+ese día, mergeada por `bbd131ea`; ver «La pantalla de los patrones de una orden de calibración», al final.)
 
 **Verificado.** Dos mutaciones sobrevivían a las pruebas hasta que se añadieron casos: contar los patrones de un
 parámetro que ya no está en la plantilla —una guarda defensiva, porque el puerto real ya filtra los retirados— y
@@ -2929,8 +2930,9 @@ versión 3 en [[deuda-tecnica-y-riesgos]]).
 
 **Verificado.** Backend **2891** y frontend **1592** pruebas, medidas por el constructor de la rama sobre su punta el
 2026-12-11; esta pasada de wiki no las recontó, porque correr las baterías exige Docker y no se tocó. (Eran **2743**
-y **1446** unas horas antes.) (**El backend pasó a 2911** esa noche con los dos merges de más abajo, medido por el
-orquestador; el frontend sigue en **1592**.)
+y **1446** unas horas antes.) (**El backend pasó a 2911** con los dos merges de más abajo, medido por el
+orquestador; el frontend siguió en **1592** hasta el 2026-12-14, que pasó a **1637**. **Corregido el 2026-12-14**:
+aquí decía «esa noche», y esos merges y esa medición fueron del 2026-12-14.)
 
 **Lo que sigue sin estar, o no es perfecto.** Cuatro filas nuevas en [[deuda-tecnica-y-riesgos]]: signos con una
 fuente de reserva (■ □ ✓ en el técnico, desde antes; → √ ≤ en el de calibración, porque ninguno está en el
@@ -2938,11 +2940,13 @@ fuente de reserva (■ □ ✓ en el técnico, desde antes; → √ ≤ en el de
 «2» porque `d_incertidumbre` es `numeric(14, 6)`), las hojas bajo el 45 %, y el CSS copiado entre las dos plantillas.
 **Falta lo que no es código**: las plantillas y las `U` reales de cada tipo (lote 5) y renovar los patrones con el
 certificado vencido —**6 de los 15 patrones activos de la base de desarrollo** lo tienen vencido, contados el
-2026-12-11—; y la pantalla de los patrones de la orden. **Sobre el tag**: la condición del 2026-12-10 —no etiquetar ni
+2026-12-11—; y la pantalla de los patrones de la orden (**corregido el 2026-12-14**: entró ese día por `bbd131ea`; con
+ella 16 de los patrones activos de esa base, no 15, porque se sembró uno de ejemplo, y los vencidos siguen siendo 6).
+**Sobre el tag**: la condición del 2026-12-10 —no etiquetar ni
 desplegar entre las lecturas y el PDF, para no guardar al cerrar un PDF sin sus datos— **se cumplió con este merge**; si
 se etiqueta o se despliega es decisión del usuario, y la rama con la lista de permitidos de Chromium en Gotenberg
 (sin mergear) cambia también el compose de producción y solo surte efecto al desplegar. (**Corregido el 2026-12-11 por la
-noche**: esa rama entró por `6b9595b0`, junto con la limpieza de una prueba de la carga, `85b5a009`; lo del compose de
+noche y otra vez el 2026-12-14**: esa rama entró por `6b9595b0`, junto con la limpieza de una prueba de la carga, `85b5a009`, y los dos merges fueron el **2026-12-14** (decía «el 2026-12-11 por la noche»); lo del compose de
 producción sigue en pie. Ver «Chromium en Gotenberg solo carga la página que convierte», más abajo.)
 
 ### El texto de la decisión, antes de construir (2026-12-11, por la mañana y la tarde)
@@ -2967,8 +2971,14 @@ Hasta que exista, **sigue sin haber tag ni despliegue** (decisión del 2026-12-1
 
 ## Chromium en Gotenberg solo carga la página que convierte (2026-12-11, por la noche)
 
+> **Corregido el 2026-12-14.** El título y lo de abajo dicen «2026-12-11, por la noche» para el merge, la recreación del
+> servicio de desarrollo y la deuda añadida: **los merges `85b5a009` y `6b9595b0` fueron el 2026-12-14** (07:25, según git;
+> la pasada de wiki que los registró escribió la fecha de los commits de las ramas, que sí son del 2026-12-11). La
+> revisión de seguridad y el trabajo de la rama son del 2026-12-11; el merge, la recreación del servicio de desarrollo con
+> su comprobación y la cuenta de la deuda, del 2026-12-14.
+
 **Origen**: la revisión de seguridad del 2026-12-11 sobre el PDF de la calibración, severidad **baja**, defensa en
-profundidad; mergeada ese día por `6b9595b0` (nueve commits, `6de00daa` el arreglo y el resto pruebas y comentarios). Es
+profundidad; mergeada el 2026-12-14 por `6b9595b0` (decía «ese día», el 2026-12-11; nueve commits, `6de00daa` el arreglo y el resto pruebas y comentarios). Es
 el cierre de un hallazgo y no una decisión de diseño; la rama esperó la revisión del usuario antes de mergearse.
 
 **Por qué.** Las plantillas llevan JavaScript —el informe técnico pagina con él— y Chromium lo ejecuta al convertir. La
@@ -2980,7 +2990,7 @@ dejara de hacer, que es lo que se llama defensa en profundidad.
 **Qué se hizo.** El servicio `gotenberg` de **los dos** compose pasa de `command: ["gotenberg", …]` a una lista con
 `--chromium-allow-list=^file:///tmp/` y `--chromium-allow-list=^data:`. Con la primera solo carga la página y el pie que
 Gotenberg deja en `/tmp`; nada más sale de Chromium, tampoco por WebSocket, `fetch`, imagen o XHR. **El compose de
-producción cambia pero solo surte efecto al desplegar**; el de desarrollo se recreó el 2026-12-11 y se comprobó: una página
+producción cambia pero solo surte efecto al desplegar**; el de desarrollo se recreó el 2026-12-14 (decía 2026-12-11) y se comprobó: una página
 convierte, y un marco hacia `localhost` no pinta nada.
 
 **Lo que se descubrió por el camino, y no era lo que se creía.**
@@ -3013,12 +3023,14 @@ convierte, y un marco hacia `localhost` no pinta nada.
   Chromium también escribe como tipo 3, porque ninguno está en el `unicode-range` de Archivo. **Es de antes de la lista**,
   medido glifo a glifo; es la fila de los signos con fuente de reserva de [[deuda-tecnica-y-riesgos]], precisada.
 
-**Deuda.** La revisión no había registrado el hallazgo en [[deuda-tecnica-y-riesgos]]: se añadió esa noche **ya cerrada**.
+**Deuda.** La revisión no había registrado el hallazgo en [[deuda-tecnica-y-riesgos]]: se añadió **ya cerrada** al registrar el merge (el 2026-12-14; decía «esa noche»).
 La cuenta de deuda pasó de 114 filas, 57 tachadas y 57 abiertas a **115, 58 y 57**, recontada con la receta de la nota.
 
 ## La limpieza de una prueba que escribe en la base compartida (2026-12-11, por la noche)
 
-Mergeada por `85b5a009` (`ca177a7a`). `ExistingRecordsAdapterTest`, de la carga de datos, insertaba un cliente, un país, una
+> **Corregido el 2026-12-14**: la fecha del título es la del commit `ca177a7a`; el merge fue el 2026-12-14.
+
+Mergeada el 2026-12-14 por `85b5a009` (`ca177a7a`, del 2026-12-11). `ExistingRecordsAdapterTest`, de la carga de datos, insertaba un cliente, un país, una
 ciudad, una sede, un área y dos órdenes de trabajo, y su limpieza solo borraba el equipo, el modelo y las personas. Las
 órdenes que quedaban impedían borrar su sede (`FK_orden_trabajo_sede`) y la sede a su cliente (`FK_sede_cliente`), de modo
 que las clases que **vacían** esas tablas —`ClientSchemaTest`, `ClientPersistenceAdapterTest`,
@@ -3031,3 +3043,108 @@ borra es el que la prueba creó con un código libre). Se comprobó en el orden 
 **La regla que queda, y por qué**: una prueba que escribe en la base compartida de Testcontainers borra lo que inserta,
 porque el fallo por orden no cae sobre su clase sino sobre **otras**, y de otra familia que las tres causas conocidas de
 intermitencia —es determinista una vez fijado el orden—. Ver [[stack-spring-boot-4-particularidades]].
+
+## La pantalla de los patrones de una orden de calibración (2026-12-14, lote 3)
+
+Mergeada el 2026-12-14 por `bbd131ea` (rama `feat/work-order-calibration-standards-screen`, **9 commits, solo frontend**: 13
+archivos bajo `malphasos-frontend/src/app/`, 1650 líneas añadidas y 23 quitadas; ningún endpoint, autoridad, migración ni
+contrato nuevos). **Con ella el lote 3 de la calibración está completo** —captura de lecturas (`ba77c2ca`), editor del
+catálogo (`0723511a`) y esta pantalla—, y lo que queda de la calibración **ya no es código**: las plantillas y las `U`
+reales de cada tipo (lote 5) y renovar los seis patrones con el certificado vencido. Ver [[hoja-de-ruta-producto]].
+
+**El problema.** `ordenes/:id/patrones` ofrecía, por tipo de equipo, los patrones que el catálogo admite en las
+**verificaciones** del tipo. En una orden de calibración cuyo tipo tiene plantilla eso es falso: los que cuentan son los de
+los **parámetros de la plantilla**, y solo llega a un reporte el patrón activo, con el certificado vigente hoy y con su `U`
+declarada en la unidad del parámetro. El servidor lo decía desde `4eededf8` (2026-12-11, `parametros` en la respuesta de
+los patrones de la orden); faltaba la pantalla, y el ingeniero elegía patrones que no llegaban a ningún parámetro sin
+saberlo.
+
+**Decisiones** (diseño `raw/docs/2026-12-14-patrones-de-la-orden-de-calibracion/design.md`, fuera de git):
+
+1. **La elección sigue siendo por tipo de equipo**; los parámetros son una **lectura**. Decidido por el usuario el
+   2026-12-11: el ingeniero carga una maleta por tipo, no por parámetro.
+2. **Un tipo «se calibra en la orden» si su entrada trae `parametros` con algún elemento**, y el frontend no lo recalcula.
+   Decidido por la sesión principal, como arquitecta, el 2026-12-14: el servidor ya lo decide (orden de calibración con
+   plantilla declarada) y es la misma regla del reporte.
+3. **El bloque de los tipos que solo se verifican no cambia** (`PatronesDeUnTipo`, sin tocarlo): no arriesgar la
+   pantalla que ya funcionaba. En una orden de calibración lleva delante «Este tipo no tiene plantilla de calibración: sus
+   reportes siguen la verificación metrológica.»
+4. **El bloque nuevo ofrece la unión de los `admitidos` de los parámetros y, además, los ya elegidos** aunque no estén ahí,
+   marcados, para poder quitarlos: un patrón admitido solo para verificar no llega a ningún parámetro y ofrecerlo engaña.
+5. **Un patrón vencido o retirado se enseña y no se puede marcar** (sí desmarcar si ya estaba elegido, y una vez
+   desmarcado no vuelve a marcarse); **uno vigente sin `U` en la unidad sí se puede marcar**, con el aviso de que no llega
+   y un enlace a Catálogo › Patrones › Incertidumbres para registrarla. Es lo que el usuario pidió el 2026-12-11 («se
+   muestran los no elegibles con su razón») y lo que acepta el servidor: el vigente sin `U` pasa, y solo rechaza añadir un
+   retirado.
+6. **El resumen «Parámetros de la plantilla» se calcula con lo marcado en pantalla, antes de guardar**, para que el aviso
+   «el reporte no se podrá cerrar» responda en el acto.
+7. **La regla «activo, vigente hoy, con `U` en la unidad» se escribe una vez**, en la función pura `llegadaDelPatron`
+   (`features/equipment/elegibilidad-de-patron.ts`), con los motivos en el orden del servidor (retirado, vencido —sin fecha
+   cuenta como vencido—, sin `U`; es `ReferenceStandard.incertidumbreParaCalibrarEl`). La usan esta pantalla y la ventana de
+   patrones de la captura, **sin cambiar ni un texto ni un comportamiento de la ventana**: copiarla haría que las dos
+   dijeran cosas distintas el día que cambie.
+8. **La maqueta manda**: lienzo «Informe de calibración», página «Orden». Aprobada por el usuario («apruebo todo»).
+   Diferencias aceptadas por la sesión principal: sin migas (la aplicación no las tiene), bloques ordenados por el nombre del
+   tipo, casilla de 16 px (escala de 8) y los colores con los tokens de Tailwind; y donde la maqueta pone un texto de ejemplo
+   para varios equipos se construye «N equipos en la orden».
+
+**Lo que la pantalla hace** (reglas 1 a 17 del diseño, en resumen). Subtítulo «tipo de servicio · cliente · sede · fecha»;
+por cada tipo, bloque de calibración si trae `parametros` y el de hoy si no; en una calibración, una línea final «No se
+calibran ni se verifican: …» con los tipos que no muestran bloque. La cabecera de cada bloque nombra los equipos del tipo
+en la orden (uno: UID, marca, modelo y serie; varios: «N equipos en la orden»), y **si el resumen de equipos falla sale sin
+eso**, sin bloquear. Cada candidato se ficha con marca, modelo, serie, código, certificado y vencimiento; a la derecha, una
+línea **por parámetro que lo admite** con su `U` y su `k` (2 si no están declaradas) o «sin U registrada»; y **un solo
+motivo**, en rojo, por este orden: ya no está en el catálogo, no llega a ningún parámetro, retirado, certificado vencido,
+sin `U` en ninguno de sus parámetros. Con `U` en un parámetro y sin ella en otro **no hay motivo**: lo dicen las líneas.
+El resumen por parámetro nombra los marcados que llegan (con dos o más: «con varios patrones, la incertidumbre se calcula
+con el de mayor U/k»), dice «Sin patrón elegido» si algún candidato llegaría, y en rojo que **el reporte no se podrá
+cerrar** si ninguno llegaría. Guardar rehace lo marcado con la respuesta del servidor, avisa con `role="status"` y, si
+falla, conserva lo marcado con un `role="alert"`; en una orden ejecutada o anulada todo va desactivado.
+
+**Un hueco del diseño, encontrado por el constructor** (2026-12-14, regla 17 del diseño): el resumen «Patrones de la
+visita» de la ficha de la orden (`patrones-de-la-visita.ts`) también llama a `pidePatrones`, y el diseño no lo nombraba. Un
+tipo que solo se calibra, sin verificaciones y sin patrón elegido, quedaba fuera del resumen mientras la página le dibuja un
+bloque. Ahora `pidePatrones(tipo, tipo.patrones, tipo.parametros)` —tercer argumento nuevo— es la misma regla en las dos
+pantallas, y el hueco se escribió de vuelta en el diseño.
+
+**Lo que encontró la revisión y la rama arregló** (cada uno con su prueba):
+
+- **Lo marcado se llenaba una sola vez con lo guardado.** Si la orden cambiaba después —otra pestaña, otra persona, o el
+  servidor poniendo solo el único patrón válido— la casilla seguía sin marcar y «Guardar los patrones» quedaba activo con un
+  cambio que nadie hizo: guardarlo quitaba el patrón de la orden **y de cada reporte abierto**. Ahora lo marcado sigue a lo
+  guardado mientras no haya nada sin guardar, y lo marcado a mano no se pisa (un `linkedSignal`; ver
+  [[arquitectura-frontend-malphasos]]).
+- **`[class.mt-1.5]` ponía `mt-1`**: Angular parte el nombre de un enlace de clase por los puntos, así que el aviso de
+  guardado quedaba con otro margen del dibujado. Una clase con punto no se enlaza con `[class.x]`.
+- **La columna de `U` se leía dos veces**: el nombre accesible de cada casilla era la fila entera, y esa columna, además,
+  la describía (`aria-describedby`). La columna sigue siendo la descripción y deja de entrar en el nombre.
+- **El botón de guardar soltaba el foco al guardar**, porque se desactivaba a sí mismo (WCAG 2.4.3): ahora lleva
+  `aria-disabled` con el mismo aspecto, y el clic se ignora mientras no hay nada que guardar o el guardado va en camino.
+
+**Verificado, y es de QA** (`qa-tester`, sobre la punta de la rama, cuyo árbol es el del merge; esta pasada de wiki no
+corrió nada): frontend **1637 pruebas en 90 archivos**, cero fallos (eran 1592 en 88); **cada uno de los 9 commits
+compila**; **68 mutaciones, 65 muertas, 1 equivalente y 2 supervivientes**, y las dos son huecos que **ya existían** en
+`ventana-de-patrones.spec.ts`, no de esta rama: ninguna prueba tiene un patrón **retirado**, y ninguna tiene un patrón del
+catálogo **sin vencimiento cuya copia en el reporte sí lo tiene**. Se registran como una fila de
+[[deuda-tecnica-y-riesgos]], abierta. Backend sin tocar: sigue en 2911.
+
+**Con datos de ejemplo, no reales.** Para probar el recorrido de punta a punta se sembró en la base de **desarrollo**, el
+2026-12-14, una calibración de ejemplo: una plantilla **inventada** para un tipo de equipo y un patrón de ejemplo, con sus
+dos incertidumbres. Con ella la aplicación produjo el PDF del informe de calibración. **No se probó el cierre** del
+reporte con ese recorrido, y **ninguno de esos valores es real**: la plantilla y las `U` reales siguen siendo el lote 5.
+Contado en solo lectura el 2026-12-14: `plantilla_calibracion` 1 fila (eran 0), `incertidumbre_patron` 2 (eran 0), 16
+patrones activos de los que 6 tienen el certificado vencido (eran 15 y 6).
+
+**Cómo se trabajó: el primer lote con el flujo nuevo.** La sesión principal fue la arquitecta y escribió el `design.md`;
+cada agente lo leyó primero; `qa-tester` fue el único que corrió suites y el revisor trabajó en solo lectura; la pasada de
+wiki llegó después del merge. El único hueco del diseño lo encontró el constructor (la regla 17) y se escribió de vuelta.
+
+**Corregido el 2026-12-14, con rastro: las dos pasadas de wiki anteriores y el commit `e87ee7fb` escribieron «2026-12-11»**
+para cosas que ocurrieron el **2026-12-14** (lo prueban las fechas de git: `85b5a009` y `6b9595b0`, a las 07:25 del
+2026-12-14; `bb4639e7`, `e87ee7fb` y sus merges, ese mismo día). Los **commits dentro de las ramas** sí son del
+2026-12-11; lo equivocado es la fecha **de los merges, de la medición de los 2911, de la recreación del servicio de
+desarrollo y de la decisión de que la sesión principal sea la arquitecta**. Corregido, cada uno con su «decía», en
+`CONVENCIONES.md` de la raíz («Quién hace el trabajo», la rama de `main`, la deuda, las ramas fuera de `main`, las
+pruebas), en las secciones de esta nota que esas pasadas añadieron, en [[dockerfile-y-contenedores]],
+[[stack-spring-boot-4-particularidades]], [[deuda-tecnica-y-riesgos]] e `index.md`; los encabezados de `log.md` no se
+reescriben (es de solo añadir), y su corrección va en la entrada del 2026-12-14.
