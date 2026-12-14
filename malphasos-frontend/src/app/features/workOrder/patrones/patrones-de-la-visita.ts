@@ -34,9 +34,10 @@ export class PatronesDeLaVisita {
       (this.patrones.data() ?? []).map((p) => [p.id, `${p.nombre} · serie ${p.serie}`]),
     );
 
-    // Los tipos que no se verifican no llevan patrones, y no se listan (2026-11-22).
+    // Los tipos que ni se verifican ni se calibran no llevan patrones, y no se listan (2026-11-22). Uno
+    // que solo se calibra sí, como en la página de los patrones (2026-12-14).
     return (this.porTipo.data() ?? [])
-      .filter((tipo) => pidePatrones(tipos.get(tipo.idTipoEquipo), tipo.patrones))
+      .filter((tipo) => pidePatrones(tipos.get(tipo.idTipoEquipo), tipo.patrones, tipo.parametros))
       .map((tipo) => ({
         idTipo: tipo.idTipoEquipo!,
         tipo: tipos.get(tipo.idTipoEquipo)?.nombre ?? 'Tipo de equipo',
