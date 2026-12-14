@@ -81,6 +81,28 @@ describe('Patrones de la visita en la ficha de la orden', () => {
     expect(raiz().querySelector('[data-tipo="centrifuga"]')).not.toBeNull();
   });
 
+  it('lista un tipo que solo se calibra, aunque no lleve patrones (2026-12-14)', async () => {
+    fixture.detectChanges();
+    await asentar(fixture);
+    http.match(URL_PATRONES_DE_LA_ORDEN).forEach((p) =>
+      p.flush([
+        {
+          idTipoEquipo: 'vortex',
+          patrones: [],
+          parametros: [
+            { idParametro: 'par-v', nombre: 'Velocidad', idUnidad: 'u-rpm', unidad: 'rpm' },
+          ],
+        },
+      ]),
+    );
+    http.match(URL_TIPOS).forEach((p) => p.flush(TIPOS_CON_VORTEX));
+    http.match(URL_PATRONES).forEach((p) => p.flush(PATRONES));
+    await asentar(fixture);
+
+    expect(raiz().querySelector('[data-tipo="vortex"]')?.textContent).toContain('Ninguno elegido');
+    expect(raiz().querySelector('[data-sin-verificables]')).toBeNull();
+  });
+
   it('si ningún equipo se verifica, lo dice', async () => {
     fixture.detectChanges();
     await asentar(fixture);

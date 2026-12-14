@@ -14,6 +14,7 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { ParametroDeCalibracion, Patron } from '../../../core/api/tipos';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { fechaCorta, fechaIso, HOY } from '../../../core/fechas';
+import { llegadaDelPatron } from '../../equipment/elegibilidad-de-patron';
 import { CalibracionApi } from './calibracion-api';
 import { conComa } from './numeros';
 
@@ -100,10 +101,17 @@ export class VentanaDePatrones {
       .map((id) => {
         const patron = porId.get(id);
         const copia = copiados.find((c) => c.id === id);
-        const declarada = patron?.incertidumbres?.find(
-          (u) => u.idUnidad === this.parametro().idUnidad,
-        );
         const vence = patron?.vencimientoCertificado ?? copia?.vencimiento;
+        // La regla compartida con los patrones de la orden. El vencimiento es el que enseña la
+        // ficha, que cae a la copia del reporte si el catálogo no trae fecha.
+        const llegada = patron
+          ? llegadaDelPatron(
+              { ...patron, vencimientoCertificado: vence },
+              this.parametro().idUnidad,
+              this.hoy,
+            )
+          : null;
+        const declarada = llegada?.incertidumbre;
         const ficha = [
           patron?.marca ?? copia?.marca,
           (patron?.serie ?? copia?.serie) ? `Serie ${patron?.serie ?? copia?.serie}` : '',
@@ -124,11 +132,11 @@ export class VentanaDePatrones {
           motivo = 'Ya no está en el catálogo';
         } else if (!this.admitidos().includes(id)) {
           motivo = 'El catálogo ya no lo admite para este parámetro';
-        } else if (!patron.estadoActivo) {
+        } else if (llegada?.motivo === 'RETIRADO') {
           motivo = 'Retirado';
-        } else if (!vence || vence < this.hoy) {
+        } else if (llegada?.motivo === 'VENCIDO') {
           motivo = 'Certificado vencido';
-        } else if (!declarada) {
+        } else if (llegada?.motivo === 'SIN_U') {
           motivo = `Sin U registrada para ${this.unidad()} · Registrarla en Catálogo › Patrones`;
         }
 
