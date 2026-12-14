@@ -23,8 +23,17 @@ import {
   urlSede,
 } from '../../../../testing/ordenes';
 import { ID_REPORTE, reporte, urlReporte, urlReportesDeOrden } from '../../../../testing/reportes';
+import {
+  ID_PATRON,
+  ID_TIPO,
+  PATRONES,
+  TIPOS,
+  URL_PATRONES,
+  URL_TIPOS,
+} from '../../../../testing/catalogo';
 import { LienzoDeFirma } from '../../../shared/lienzo-de-firma/lienzo-de-firma';
 import { DetalleOrden } from './detalle-orden';
+import { VentanaPatronesDeLaOrden } from '../patrones/ventana-patrones-de-la-orden';
 
 const URL = `${URL_ORDENES}/${ID_ORDEN}`;
 const API = 'http://localhost:8081/v1/api';
@@ -193,6 +202,16 @@ describe('Ficha de una orden de trabajo', () => {
         /^Orden N\.º 4F2A9C · .+ · .+$/,
       );
       expect(TestBed.inject(Router).url).not.toContain('/equipos');
+    });
+
+    it('el foco no sale de la ventana con Tab (2026-12-14)', async () => {
+      await abrir();
+      pulsar('Añadir equipos');
+      await responderALaVentana();
+
+      // cdkTrapFocus rodea la ventana con sus dos anclas, que devuelven el foco dentro.
+      expect(ventana()!.previousElementSibling?.classList).toContain('cdk-focus-trap-anchor');
+      expect(ventana()!.nextElementSibling?.classList).toContain('cdk-focus-trap-anchor');
     });
 
     it('la equis la cierra y el foco vuelve al botón que la abrió', async () => {
@@ -1340,6 +1359,421 @@ describe('Ficha de una orden de trabajo', () => {
 
       expect(raiz().querySelector('[data-patrones-visita]')).not.toBeNull();
       expect(texto()).toContain('Elegir patrones');
+    });
+  });
+
+  describe('«Elegir patrones» se abre en una ventana sobre la ficha (2026-12-14)', () => {
+    const ventana = () => raiz().querySelector<HTMLElement>('[data-patrones-de-la-orden]');
+    const botonElegir = () =>
+      raiz().querySelector<HTMLButtonElement>('button[data-elegir-patrones]');
+
+    /** Con equipment.read, que es lo que pinta el resumen de los patrones. */
+    async function abrirConPatrones(datos: object = orden()): Promise<void> {
+      TestBed.resetTestingModule();
+      montar([...TODAS, 'equipment.read']);
+      await abrir(datos);
+      http.match(() => true).forEach((p) => p.flush([]));
+      await asentar(fixture);
+    }
+
+    /** Lo que pide lo de dentro de la ventana —la orden, sus patrones y el catálogo—, respondido. */
+    async function responderALaVentana(datos: object = orden()): Promise<void> {
+      for (let vuelta = 0; vuelta < 3; vuelta++) {
+        http.match(URL).forEach((p) => p.flush(datos));
+        http.match(() => true).forEach((p) => p.flush([]));
+        await asentar(fixture);
+      }
+    }
+
+    async function abrirLaVentana(datos: object = orden()): Promise<HTMLButtonElement> {
+      const boton = botonElegir()!;
+      boton.focus();
+      boton.click();
+      fixture.detectChanges();
+      await responderALaVentana(datos);
+      return boton;
+    }
+
+    it('el botón abre la ventana, que dice de qué orden, cliente y sede son los patrones', async () => {
+      await abrirConPatrones();
+
+      expect(ventana()).toBeNull();
+      await abrirLaVentana();
+
+      expect(ventana()).not.toBeNull();
+      expect(ventana()!.getAttribute('role')).toBe('dialog');
+      expect(ventana()!.getAttribute('aria-modal')).toBe('true');
+      expect(ventana()!.querySelector('[data-de-la-orden]')?.textContent?.trim()).toMatch(
+        /^Orden N\.º 4F2A9C · .+ · .+$/,
+      );
+      expect(ventana()!.querySelector('h2')?.textContent?.trim()).toBe('Patrones de la orden');
+      expect(ventana()!.querySelector('h1')).toBeNull();
+      expect(TestBed.inject(Router).url).not.toContain('/patrones');
+    });
+
+    it('al abrirse el foco va a la equis, y no sale de la ventana con Tab', async () => {
+      await abrirConPatrones();
+      await abrirLaVentana();
+
+      expect(document.activeElement).toBe(ventana()!.querySelector('[data-cerrar]'));
+      // cdkTrapFocus rodea la ventana con sus dos anclas, que devuelven el foco dentro.
+      expect(ventana()!.previousElementSibling?.classList).toContain('cdk-focus-trap-anchor');
+      expect(ventana()!.nextElementSibling?.classList).toContain('cdk-focus-trap-anchor');
+    });
+
+    it('la equis la cierra y el foco vuelve al botón que la abrió', async () => {
+      await abrirConPatrones();
+      const boton = await abrirLaVentana();
+
+      ventana()!.querySelector<HTMLButtonElement>('[data-cerrar]')!.click();
+      fixture.detectChanges();
+
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(boton);
+    });
+
+    it('Escape también la cierra, y el foco vuelve al botón', async () => {
+      await abrirConPatrones();
+      const boton = await abrirLaVentana();
+
+      ventana()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(boton);
+    });
+
+    it('«Cerrar» al pie también la cierra, y el foco vuelve al botón', async () => {
+      await abrirConPatrones();
+      const boton = await abrirLaVentana();
+
+      ventana()!.querySelector<HTMLButtonElement>('[data-cerrar-ventana]')!.click();
+      fixture.detectChanges();
+
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(boton);
+    });
+
+    it('si la orden se ejecuta con la ventana abierta y el botón desaparece, el foco va al título de la ficha', async () => {
+      await abrirConPatrones();
+      const boton = await abrirLaVentana(orden({ estadoEjecucion: 'EJECUTADA' }));
+      http
+        .match(`${URL}/approval`)
+        .forEach((p) => p.flush(null, { status: 204, statusText: 'No Content' }));
+      await asentar(fixture);
+
+      expect(boton.isConnected).toBe(false);
+      expect(botonElegir()).toBeNull();
+
+      ventana()!.querySelector<HTMLButtonElement>('[data-cerrar]')!.click();
+      fixture.detectChanges();
+
+      const titulo = raiz().querySelector('h1')!;
+      expect(ventana()).toBeNull();
+      expect(titulo.getAttribute('tabindex')).toBe('-1');
+      expect(document.activeElement).toBe(titulo);
+      expect(document.activeElement).not.toBe(document.body);
+    });
+
+    it('si al abrirla nadie tenía el foco, al cerrarla va al título de la ficha', async () => {
+      await abrirConPatrones();
+      (document.activeElement as HTMLElement | null)?.blur();
+      // Sin enfocarlo antes: Safari y Firefox en macOS no enfocan un botón al pulsarlo.
+      botonElegir()!.click();
+      fixture.detectChanges();
+      await responderALaVentana();
+
+      ventana()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(raiz().querySelector('h1'));
+    });
+
+    it('mide lo que su contenido, con lo desplazable sobre papel y el pie al fondo (2026-12-14)', async () => {
+      await abrirConPatrones();
+      await abrirLaVentana();
+
+      const clases = ventana()!.className.split(' ');
+      expect(clases).toEqual(expect.arrayContaining(['max-h-full', 'self-start', 'max-md:h-full']));
+      expect(clases).not.toContain('h-full');
+
+      // Lo desplazable lleva el fondo de la página y un relleno del alto del pie, que no tapa el foco.
+      const desplazable = ventana()!.querySelector<HTMLElement>('[data-desplazable]')!;
+      expect(desplazable.className.split(' ')).toEqual(
+        expect.arrayContaining(['overflow-y-auto', 'bg-paper', 'scroll-pb-[5rem]']),
+      );
+
+      // Del diálogo a la raíz de la página, una cadena de flex-col con flex-1: el pie queda al fondo.
+      const pagina = desplazable.querySelector('app-patrones-de-la-orden')!;
+      expect(pagina.className.split(' ')).toEqual(
+        expect.arrayContaining(['flex', 'flex-1', 'flex-col']),
+      );
+      const raizDeLaPagina = pagina.firstElementChild!;
+      expect(raizDeLaPagina.className.split(' ')).toEqual(
+        expect.arrayContaining(['flex', 'flex-1', 'flex-col']),
+      );
+      const pie = ventana()!.querySelector('[data-cerrar-ventana]')!.parentElement!;
+      expect(pie.parentElement).toBe(raizDeLaPagina);
+      expect(pie.className.split(' ')).toEqual(
+        expect.arrayContaining(['sticky', 'bottom-0', 'bg-white']),
+      );
+    });
+
+    it('es más ancha en una orden de calibración, por sus bloques', async () => {
+      await abrirConPatrones();
+      await abrirLaVentana();
+
+      expect(ventana()!.className).toContain('max-w-[52rem]');
+      expect(ventana()!.className).not.toContain('max-w-[68rem]');
+
+      const calibracion = orden({ tipoServicio: 'CALIBRACION' });
+      await abrirConPatrones(calibracion);
+      await abrirLaVentana(calibracion);
+
+      expect(ventana()!.className).toContain('max-w-[68rem]');
+      expect(ventana()!.className).not.toContain('max-w-[52rem]');
+    });
+
+    it('sin work-order.write no hay botón', async () => {
+      TestBed.resetTestingModule();
+      montar(['work-order.read', 'person.read', 'equipment.read']);
+      await abrir();
+      http.match(() => true).forEach((p) => p.flush([]));
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-patrones-visita]')).not.toBeNull();
+      expect(botonElegir()).toBeNull();
+    });
+
+    it('con la orden ejecutada no hay botón', async () => {
+      await abrirConPatrones(orden({ estadoEjecucion: 'EJECUTADA' }));
+
+      expect(raiz().querySelector('[data-patrones-visita]')).not.toBeNull();
+      expect(botonElegir()).toBeNull();
+    });
+  });
+
+  /**
+   * Bordes de la ventana de «Elegir patrones» que la prueba del constructor no recorre (QA, 2026-12-14):
+   * guardar dentro y ver el resumen de la ficha al cerrar, cerrarla mientras carga o con un error, y las
+   * dos ventanas de la ficha devolviendo el foco cada una a su botón, ahora que comparten el ayudante.
+   */
+  describe('La ventana de «Elegir patrones», de punta a punta', () => {
+    const URL_PATRONES_DE_LA_ORDEN = `${URL}/reference-standards`;
+    const URL_CATALOGO_DEL_TIPO = `${URL_TIPOS}/${ID_TIPO}/reference-standards`;
+    const URL_ASIGNAR = `${URL}/equipment-types/${ID_TIPO}/reference-standards`;
+    const PESAS = `${PATRONES[0].nombre} · serie ${PATRONES[0].serie}`;
+
+    const ventana = () => raiz().querySelector<HTMLElement>('[data-patrones-de-la-orden]');
+    const botonElegir = () =>
+      raiz().querySelector<HTMLButtonElement>('button[data-elegir-patrones]');
+    const resumen = () => raiz().querySelector<HTMLElement>('[data-patrones-visita]')!;
+    const resumenDelTipo = () =>
+      (resumen().querySelector(`[data-tipo="${ID_TIPO}"] dd`)?.textContent ?? '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    /** Responde por dirección; lo que no está en la tabla, con una lista vacía. */
+    async function responder(tabla: Readonly<Record<string, object>>): Promise<void> {
+      for (let vuelta = 0; vuelta < 4; vuelta++) {
+        http.match(() => true).forEach((p) => p.flush(tabla[p.request.url] ?? []));
+        await asentar(fixture);
+      }
+    }
+
+    /** La orden con un tensiómetro sin patrones elegidos, con el resumen pintado. */
+    function tabla(elegidos: string[] = []): Record<string, object> {
+      return {
+        [URL]: orden(),
+        [URL_PATRONES_DE_LA_ORDEN]: [{ idTipoEquipo: ID_TIPO, patrones: elegidos }],
+        [URL_TIPOS]: TIPOS,
+        [URL_PATRONES]: PATRONES,
+        [URL_CATALOGO_DEL_TIPO]: [{ idVerificacion: 'v1', patrones: [ID_PATRON] }],
+      };
+    }
+
+    async function abrirLaFicha(): Promise<void> {
+      TestBed.resetTestingModule();
+      montar([...TODAS, 'equipment.read']);
+      await abrir();
+      await responder(tabla());
+    }
+
+    async function pulsarYResponder(boton: HTMLButtonElement, datos = tabla()): Promise<void> {
+      boton.focus();
+      boton.click();
+      fixture.detectChanges();
+      await responder(datos);
+    }
+
+    it('guardar un tipo no cierra la ventana, y al cerrarla el resumen de la ficha ya dice lo guardado', async () => {
+      await abrirLaFicha();
+      expect(resumenDelTipo()).toBe('Ninguno elegido');
+
+      const boton = botonElegir()!;
+      await pulsarYResponder(boton);
+      const casilla = ventana()!.querySelector<HTMLInputElement>(
+        `li[data-patron="${ID_PATRON}"] input[type=checkbox]`,
+      )!;
+      casilla.click();
+      await asentar(fixture);
+      const guardar = [...ventana()!.querySelectorAll('button')].find((b) =>
+        b.textContent?.includes('Guardar'),
+      )!;
+      guardar.click();
+      await asentar(fixture);
+
+      const peticion = http.expectOne({ method: 'PATCH', url: URL_ASIGNAR });
+      expect(peticion.request.body).toEqual({ patrones: [ID_PATRON] });
+      peticion.flush({ idTipoEquipo: ID_TIPO, patrones: [ID_PATRON] });
+      await asentar(fixture);
+      // Lo que la invalidación vuelve a pedir, con lo que el servidor ya tiene guardado.
+      await responder(tabla([ID_PATRON]));
+
+      expect(ventana()).not.toBeNull();
+
+      ventana()!.querySelector<HTMLButtonElement>('[data-cerrar-ventana]')!.click();
+      fixture.detectChanges();
+      await asentar(fixture);
+
+      expect(ventana()).toBeNull();
+      expect(resumenDelTipo()).toBe(PESAS);
+      expect(document.activeElement).toBe(boton);
+    });
+
+    it('mientras carga se puede cerrar desde el pie, y el foco vuelve al botón', async () => {
+      TestBed.resetTestingModule();
+      montar([...TODAS, 'equipment.read']);
+      await abrir();
+      // El resumen sigue pidiendo sus patrones: la ventana, que lee la misma consulta, está cargando.
+      const boton = botonElegir()!;
+      boton.focus();
+      boton.click();
+      await asentar(fixture);
+
+      expect(ventana()!.querySelector('[role=status]')?.textContent).toContain('Cargando patrones');
+      ventana()!.querySelector<HTMLButtonElement>('[data-cerrar-ventana]')!.click();
+      fixture.detectChanges();
+
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(boton);
+      await responder(tabla());
+    });
+
+    it('si no se pudieron leer los patrones, la ventana lo dice y se puede cerrar desde el pie', async () => {
+      TestBed.resetTestingModule();
+      montar([...TODAS, 'equipment.read']);
+      await abrir();
+      http
+        .match(URL_PATRONES_DE_LA_ORDEN)
+        .forEach((p) => p.flush(null, { status: 500, statusText: 'Server Error' }));
+      await responder(tabla());
+
+      // Al montarse, la ventana vuelve a pedir la consulta que falló, y vuelve a fallar.
+      const boton = botonElegir()!;
+      boton.focus();
+      boton.click();
+      await asentar(fixture);
+      http
+        .match(URL_PATRONES_DE_LA_ORDEN)
+        .forEach((p) => p.flush(null, { status: 500, statusText: 'Server Error' }));
+      await responder(tabla());
+
+      expect(ventana()!.querySelector('[role=alert]')).not.toBeNull();
+      ventana()!.querySelector<HTMLButtonElement>('[data-cerrar-ventana]')!.click();
+      fixture.detectChanges();
+
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(boton);
+    });
+
+    it('«Añadir equipos» y después «Elegir patrones»: cada ventana devuelve el foco a su propio botón', async () => {
+      await abrirLaFicha();
+      const anadir = raiz().querySelector<HTMLButtonElement>('[data-anadir-equipos]')!;
+      const elegir = botonElegir()!;
+
+      await pulsarYResponder(anadir);
+      const equipos = raiz().querySelector<HTMLElement>('[data-agregar-equipos]')!;
+      equipos.querySelector<HTMLButtonElement>('[data-cerrar]')!.click();
+      fixture.detectChanges();
+      expect(raiz().querySelector('[data-agregar-equipos]')).toBeNull();
+      expect(document.activeElement).toBe(anadir);
+
+      await pulsarYResponder(elegir);
+      ventana()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(elegir);
+
+      // Y al revés, para que ninguna de las dos se quede con el botón de la otra.
+      await pulsarYResponder(anadir);
+      raiz()
+        .querySelector<HTMLElement>('[data-agregar-equipos]')!
+        .querySelector<HTMLButtonElement>('[data-cerrar]')!
+        .click();
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(anadir);
+    });
+
+    it('la ventana es modal y su título es el que la nombra', async () => {
+      await abrirLaFicha();
+      await pulsarYResponder(botonElegir()!);
+
+      const titulo = document.getElementById(ventana()!.getAttribute('aria-labelledby')!);
+      expect(titulo).not.toBeNull();
+      expect(ventana()!.contains(titulo)).toBe(true);
+      expect(titulo!.tagName).toBe('H2');
+      expect(titulo!.textContent?.trim()).toBe('Patrones de la orden');
+    });
+
+    it('Escape desde una casilla de un bloque cierra la ventana una sola vez', async () => {
+      await abrirLaFicha();
+      const boton = botonElegir()!;
+      await pulsarYResponder(boton);
+      let cierres = 0;
+      fixture.debugElement
+        .query(By.directive(VentanaPatronesDeLaOrden))
+        .componentInstance.cerrar.subscribe(() => cierres++);
+
+      const casilla = ventana()!.querySelector<HTMLInputElement>(
+        `li[data-patron="${ID_PATRON}"] input[type=checkbox]`,
+      )!;
+      casilla.focus();
+      casilla.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(cierres).toBe(1);
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(boton);
+    });
+
+    it('«Añadir equipos» también devuelve el foco al título si al abrirla nadie lo tenía (C1)', async () => {
+      await abrirLaFicha();
+      (document.activeElement as HTMLElement | null)?.blur();
+      // Sin enfocarlo antes: Safari y Firefox en macOS no enfocan un botón al pulsarlo.
+      raiz().querySelector<HTMLButtonElement>('[data-anadir-equipos]')!.click();
+      fixture.detectChanges();
+      await responder(tabla());
+
+      raiz()
+        .querySelector<HTMLElement>('[data-agregar-equipos]')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(raiz().querySelector('[data-agregar-equipos]')).toBeNull();
+      expect(document.activeElement).toBe(raiz().querySelector('h1'));
+    });
+
+    it('lo que se desplaza es una columna flexible, para que el pie llegue al fondo (C3)', async () => {
+      await abrirLaFicha();
+      await pulsarYResponder(botonElegir()!);
+
+      const desplazable = ventana()!.querySelector<HTMLElement>('[data-desplazable]')!;
+      expect(desplazable.parentElement).toBe(ventana());
+      expect(desplazable.className.split(' ')).toEqual(
+        expect.arrayContaining(['flex', 'flex-col', 'flex-1', 'min-h-0']),
+      );
     });
   });
 

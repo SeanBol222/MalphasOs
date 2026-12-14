@@ -13,6 +13,7 @@ import {
 } from '../../../../testing/catalogo';
 import { ID_ORDEN, orden, URL_EQUIPOS_DE_CLIENTE, URL_ORDENES } from '../../../../testing/ordenes';
 import { HOY } from '../../../core/fechas';
+import { routes } from '../../../app.routes';
 import { PatronesDeLaOrden } from './patrones-de-la-orden';
 
 const URL_ORDEN = `${URL_ORDENES}/${ID_ORDEN}`;
@@ -252,6 +253,117 @@ describe('Patrones de la orden', () => {
     expect(raiz().querySelector('[data-sin-bloque]')).toBeNull();
   });
 
+  it('como página, lleva su título y vuelve a la orden con un enlace, sin pie de ventana', async () => {
+    await abrir();
+
+    expect(raiz().querySelector('h1')?.textContent).toContain('Patrones de la orden');
+    expect(
+      raiz()
+        .querySelector('a[href="/ordenes/' + ID_ORDEN + '"]')
+        ?.textContent?.trim(),
+    ).toBe('Volver a la orden');
+    expect(raiz().querySelector('[data-cerrar-ventana]')).toBeNull();
+  });
+
+  /** En una ventana sobre la ficha de la orden (2026-12-14, pedido por el usuario), como «Añadir equipos». */
+  describe('en una ventana sobre la ficha', () => {
+    const cerrarVentana = () =>
+      raiz().querySelector<HTMLButtonElement>('button[data-cerrar-ventana]');
+
+    beforeEach(() => fixture.componentRef.setInput('enVentana', true));
+
+    it('no lleva título ni subtítulo, que los dice la ventana, y conserva la explicación', async () => {
+      await abrir();
+
+      expect(raiz().querySelector('h1')).toBeNull();
+      expect(raiz().querySelector('[data-subtitulo]')).toBeNull();
+      expect(texto()).toContain('Los patrones que el ingeniero lleva a la visita');
+      expect(nombres()).toEqual(['Juego de pesas clase F1', 'Pesa de 20 kg']);
+    });
+
+    it('en lugar de volver a la orden, «Cerrar» al pie avisa de que se cierra', async () => {
+      await abrir();
+      let cerrados = 0;
+      fixture.componentInstance.cerrado.subscribe(() => cerrados++);
+
+      expect(texto()).not.toContain('Volver a la orden');
+      expect(raiz().querySelector('a[href="/ordenes/' + ID_ORDEN + '"]')).toBeNull();
+      expect(cerrarVentana()?.textContent?.trim()).toBe('Cerrar');
+      expect(cerrarVentana()?.type).toBe('button');
+
+      cerrarVentana()!.click();
+      expect(cerrados).toBe(1);
+    });
+
+    it('guardar un tipo no la cierra', async () => {
+      await abrir();
+      let cerrados = 0;
+      fixture.componentInstance.cerrado.subscribe(() => cerrados++);
+
+      casilla(ID_PATRON).click();
+      await asentar(fixture);
+      guardar()!.click();
+      await asentar(fixture);
+      http.expectOne(URL_ASIGNAR).flush({ idTipoEquipo: ID_TIPO, patrones: [ID_PATRON] });
+      await asentar(fixture);
+      http
+        .match(URL_PATRONES_DE_LA_ORDEN)
+        .forEach((p) => p.flush([{ idTipoEquipo: ID_TIPO, patrones: [ID_PATRON] }]));
+      http.match(URL_ORDEN).forEach((p) => p.flush(orden({ estadoEjecucion: 'EN_EJECUCION' })));
+      await asentar(fixture);
+
+      expect(cerrados).toBe(0);
+      expect(cerrarVentana()).not.toBeNull();
+    });
+
+    it('el contenido arranca con su relleno, y la explicación sin margen propio (2026-12-14)', async () => {
+      await abrir();
+
+      const explicacion = [...raiz().querySelectorAll('p')].find((p) =>
+        p.textContent?.includes('Los patrones que el ingeniero lleva a la visita'),
+      )!;
+      expect(explicacion.classList).toContain('max-w-[720px]');
+      expect(explicacion.classList).not.toContain('mt-1');
+      expect([...explicacion.parentElement!.classList].sort()).toEqual(
+        ['flex-1', 'px-3', 'pt-1.5', 'pb-3'].sort(),
+      );
+    });
+
+    it('se puede cerrar mientras carga', async () => {
+      fixture.detectChanges();
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[role=status]')?.textContent).toContain('Cargando patrones');
+      expect(cerrarVentana()).not.toBeNull();
+
+      http.match(URL_ORDEN).forEach((p) => p.flush(orden({ estadoEjecucion: 'EN_EJECUCION' })));
+      http.match(URL_PATRONES_DE_LA_ORDEN).forEach((p) => p.flush([]));
+      http.match(URL_TIPOS).forEach((p) => p.flush(TIPOS));
+      http.match(URL_PATRONES).forEach((p) => p.flush(PATRONES));
+      await asentar(fixture);
+    });
+
+    it('se puede cerrar si la orden no se pudo leer', async () => {
+      fixture.detectChanges();
+      await asentar(fixture);
+      http
+        .match(URL_ORDEN)
+        .forEach((p) =>
+          p.flush(
+            { code: 'ERR_WORK_ORDER_001', message: 'x', details: [] },
+            { status: 404, statusText: 'Not Found' },
+          ),
+        );
+      http.match(URL_PATRONES_DE_LA_ORDEN).forEach((p) => p.flush([]));
+      http.match(URL_TIPOS).forEach((p) => p.flush(TIPOS));
+      http.match(URL_PATRONES).forEach((p) => p.flush(PATRONES));
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[role=alert]')).not.toBeNull();
+      expect(cerrarVentana()).not.toBeNull();
+    });
+  });
+
   /** Una orden de calibración (maqueta «Orden», aprobada el 2026-12-14). */
   describe('en una orden de calibración', () => {
     const CALIBRACION = orden({
@@ -306,6 +418,29 @@ describe('Patrones de la orden', () => {
         );
       await asentar(fixture);
     }
+
+    /** La explicación de una calibración, con las clases que tenga. */
+    const explicacionDeCalibracion = () =>
+      [...raiz().querySelectorAll('p')].find((p) =>
+        p.textContent?.includes('Con qué patrones va el ingeniero a esta visita'),
+      )!;
+
+    it('como página, la explicación conserva su ancho y su margen (2026-12-14)', async () => {
+      await abrirCalibracion();
+
+      expect([...explicacionDeCalibracion().classList].sort()).toEqual(
+        ['max-w-[820px]', 'mt-1.5', 'text-neutral-700'].sort(),
+      );
+    });
+
+    it('en la ventana, la explicación conserva su ancho y pierde el margen (2026-12-14)', async () => {
+      fixture.componentRef.setInput('enVentana', true);
+      await abrirCalibracion();
+
+      expect([...explicacionDeCalibracion().classList].sort()).toEqual(
+        ['max-w-[820px]', 'text-neutral-700'].sort(),
+      );
+    });
 
     it('explica la calibración y da a un tipo con plantilla su propio bloque, con su equipo y sus parámetros', async () => {
       await abrirCalibracion();
@@ -501,5 +636,21 @@ describe('Patrones de la orden', () => {
       expect(casillaCalibrada.disabled).toBe(true);
       expect(guardar()).toBeUndefined();
     });
+  });
+});
+
+/**
+ * La ventana de la ficha no sustituye a la página (2026-12-14, D3): sigue en su ruta, para un enlace
+ * guardado, con la misma guarda.
+ */
+describe('La página suelta de los patrones de la orden', () => {
+  it('sigue en /ordenes/:id/patrones para un enlace guardado', async () => {
+    const ruta = routes
+      .find((r) => r.path === '')
+      ?.children?.find((r) => r.path === 'ordenes/:id/patrones');
+
+    expect(ruta).toBeDefined();
+    expect(ruta!.canActivate?.length).toBe(1);
+    expect(await ruta!.loadComponent!()).toBe(PatronesDeLaOrden);
   });
 });

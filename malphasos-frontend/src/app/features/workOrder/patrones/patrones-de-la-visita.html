@@ -25,10 +25,13 @@
     </dl>
   }
   @if (cambiables()) {
-    <a
-      class="boton-secundario mt-2 inline-flex min-h-tactil items-center"
-      [routerLink]="['/ordenes', idOrden(), 'patrones']"
-      >Elegir patrones</a
+    <button
+      class="boton-secundario mt-2 min-h-tactil"
+      type="button"
+      data-elegir-patrones
+      (click)="elegir.emit()"
     >
+      Elegir patrones
+    </button>
   }
 </section>

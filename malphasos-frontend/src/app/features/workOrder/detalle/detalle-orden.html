@@ -15,7 +15,7 @@
           <p class="text-sm font-bold tracking-[0.14em] text-accent-700 uppercase">
             <span data-numero-orden>Orden N.º {{ datos.numero }}</span> · {{ servicio() }}
           </p>
-          <h1 class="titulo-pagina mt-1">{{ cliente() }} — {{ sede() }}</h1>
+          <h1 #titulo class="titulo-pagina mt-1" tabindex="-1">{{ cliente() }} — {{ sede() }}</h1>
           <p class="mt-1 text-neutral-800">
             Ingeniero:
             @if (ingeniero()) {
@@ -426,6 +426,7 @@
           <app-patrones-de-la-visita
             [idOrden]="id()"
             [cambiables]="puedeEscribir() && cambiaDeEquipos()"
+            (elegir)="abrirPatrones()"
           />
         }
 
@@ -673,5 +674,14 @@
     [id]="id()"
     [deLaOrden]="deLaOrden()"
     (cerrar)="cerrarAgregarEquipos()"
+  />
+}
+
+@if (eligiendoPatrones()) {
+  <app-ventana-patrones-de-la-orden
+    [id]="id()"
+    [deLaOrden]="deLaOrden()"
+    [ancha]="deCalibracion()"
+    (cerrar)="cerrarPatrones()"
   />
 }
