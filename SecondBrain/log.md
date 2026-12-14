@@ -3783,3 +3783,13 @@ archivos XML de Surefire, cero fallos, sobre el árbol combinado de `main` antes
 borrando `target/surefire-reports` y `target/test-classes` antes; eran **2891** sobre la punta de la rama del PDF de la
 calibración. Frontend sin cambio, **1592**. Tocadas `CONVENCIONES.md`, [[decisiones-tecnicas-malphasos]],
 [[dockerfile-y-contenedores]], [[stack-spring-boot-4-particularidades]], [[deuda-tecnica-y-riesgos]] e `index.md`.
+
+## [2026-12-11] ingest | La sesión principal pasa a ser la arquitecta
+
+Decidido por el usuario: se elimina el subagente `architect` y la sesión principal asume el diseño. Cada
+análisis deja un `raw/docs/<fecha>-<tema>/design.md` (fuera de git) que los subagentes leen primero, en vez
+de explorar el repositorio cada uno. El backend y el frontend se construyen en paralelo contra el contrato
+del diseño; solo `qa-tester` corre suites, construye commits y muta; `code-reviewer` y `security-reviewer`
+pasan a solo lectura; `wiki-keeper` sigue después del merge, alimentado con el diff, un resumen, el diseño y
+las cifras de QA. Tocado `CONVENCIONES.md` («Quién hace el trabajo»). Las definiciones de los agentes viven
+en `.claude/agents/`, que git ignora.
