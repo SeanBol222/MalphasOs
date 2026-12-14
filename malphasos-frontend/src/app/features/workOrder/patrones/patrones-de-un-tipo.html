@@ -12,6 +12,8 @@
       }}
     </span>
   </legend>
+  <!-- Un aviso de quien lo usa, bajo el nombre: en una orden de calibración, que no tiene plantilla. -->
+  <ng-content />
 
   @if (errorDelCatalogo()) {
     <p class="mt-1 font-semibold" role="alert">{{ errorDelCatalogo() }}</p>
