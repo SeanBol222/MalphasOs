@@ -426,6 +426,7 @@
           <app-patrones-de-la-visita
             [idOrden]="id()"
             [cambiables]="puedeEscribir() && cambiaDeEquipos()"
+            (elegir)="abrirPatrones()"
           />
         }
 
@@ -673,5 +674,14 @@
     [id]="id()"
     [deLaOrden]="deLaOrden()"
     (cerrar)="cerrarAgregarEquipos()"
+  />
+}
+
+@if (eligiendoPatrones()) {
+  <app-ventana-patrones-de-la-orden
+    [id]="id()"
+    [deLaOrden]="deLaOrden()"
+    [ancha]="deCalibracion()"
+    (cerrar)="cerrarPatrones()"
   />
 }

@@ -1343,6 +1343,132 @@ describe('Ficha de una orden de trabajo', () => {
     });
   });
 
+  describe('«Elegir patrones» se abre en una ventana sobre la ficha (2026-12-14)', () => {
+    const ventana = () => raiz().querySelector<HTMLElement>('[data-patrones-de-la-orden]');
+    const botonElegir = () =>
+      raiz().querySelector<HTMLButtonElement>('button[data-elegir-patrones]');
+
+    /** Con equipment.read, que es lo que pinta el resumen de los patrones. */
+    async function abrirConPatrones(datos: object = orden()): Promise<void> {
+      TestBed.resetTestingModule();
+      montar([...TODAS, 'equipment.read']);
+      await abrir(datos);
+      http.match(() => true).forEach((p) => p.flush([]));
+      await asentar(fixture);
+    }
+
+    /** Lo que pide lo de dentro de la ventana —la orden, sus patrones y el catálogo—, respondido. */
+    async function responderALaVentana(datos: object = orden()): Promise<void> {
+      for (let vuelta = 0; vuelta < 3; vuelta++) {
+        http.match(URL).forEach((p) => p.flush(datos));
+        http.match(() => true).forEach((p) => p.flush([]));
+        await asentar(fixture);
+      }
+    }
+
+    async function abrirLaVentana(datos: object = orden()): Promise<HTMLButtonElement> {
+      const boton = botonElegir()!;
+      boton.focus();
+      boton.click();
+      fixture.detectChanges();
+      await responderALaVentana(datos);
+      return boton;
+    }
+
+    it('el botón abre la ventana, que dice de qué orden, cliente y sede son los patrones', async () => {
+      await abrirConPatrones();
+
+      expect(ventana()).toBeNull();
+      await abrirLaVentana();
+
+      expect(ventana()).not.toBeNull();
+      expect(ventana()!.getAttribute('role')).toBe('dialog');
+      expect(ventana()!.getAttribute('aria-modal')).toBe('true');
+      expect(ventana()!.querySelector('[data-de-la-orden]')?.textContent?.trim()).toMatch(
+        /^Orden N\.º 4F2A9C · .+ · .+$/,
+      );
+      expect(ventana()!.querySelector('h2')?.textContent?.trim()).toBe('Patrones de la orden');
+      expect(ventana()!.querySelector('h1')).toBeNull();
+      expect(TestBed.inject(Router).url).not.toContain('/patrones');
+    });
+
+    it('al abrirse el foco va a la equis, y no sale de la ventana con Tab', async () => {
+      await abrirConPatrones();
+      await abrirLaVentana();
+
+      expect(document.activeElement).toBe(ventana()!.querySelector('[data-cerrar]'));
+      // cdkTrapFocus rodea la ventana con sus dos anclas, que devuelven el foco dentro.
+      expect(ventana()!.previousElementSibling?.classList).toContain('cdk-focus-trap-anchor');
+      expect(ventana()!.nextElementSibling?.classList).toContain('cdk-focus-trap-anchor');
+    });
+
+    it('la equis la cierra y el foco vuelve al botón que la abrió', async () => {
+      await abrirConPatrones();
+      const boton = await abrirLaVentana();
+
+      ventana()!.querySelector<HTMLButtonElement>('[data-cerrar]')!.click();
+      fixture.detectChanges();
+
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(boton);
+    });
+
+    it('Escape también la cierra, y el foco vuelve al botón', async () => {
+      await abrirConPatrones();
+      const boton = await abrirLaVentana();
+
+      ventana()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(boton);
+    });
+
+    it('«Cerrar» al pie también la cierra, y el foco vuelve al botón', async () => {
+      await abrirConPatrones();
+      const boton = await abrirLaVentana();
+
+      ventana()!.querySelector<HTMLButtonElement>('[data-cerrar-ventana]')!.click();
+      fixture.detectChanges();
+
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(boton);
+    });
+
+    it('es más ancha en una orden de calibración, por sus bloques', async () => {
+      await abrirConPatrones();
+      await abrirLaVentana();
+
+      expect(ventana()!.className).toContain('max-w-[52rem]');
+      expect(ventana()!.className).not.toContain('max-w-[68rem]');
+
+      const calibracion = orden({ tipoServicio: 'CALIBRACION' });
+      await abrirConPatrones(calibracion);
+      await abrirLaVentana(calibracion);
+
+      expect(ventana()!.className).toContain('max-w-[68rem]');
+      expect(ventana()!.className).not.toContain('max-w-[52rem]');
+    });
+
+    it('sin work-order.write no hay botón', async () => {
+      TestBed.resetTestingModule();
+      montar(['work-order.read', 'person.read', 'equipment.read']);
+      await abrir();
+      http.match(() => true).forEach((p) => p.flush([]));
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-patrones-visita]')).not.toBeNull();
+      expect(botonElegir()).toBeNull();
+    });
+
+    it('con la orden ejecutada no hay botón', async () => {
+      await abrirConPatrones(orden({ estadoEjecucion: 'EJECUTADA' }));
+
+      expect(raiz().querySelector('[data-patrones-visita]')).not.toBeNull();
+      expect(botonElegir()).toBeNull();
+    });
+  });
+
   afterEach(() => {
     // En finally a proposito: si verify() lanza por una peticion abierta, sin esto el doble de
     // localStorage se queda instalado y el fichero SIGUIENTE hereda lo que este guardo. Es la variante

@@ -36,6 +36,7 @@ import { guardarArchivo } from '../../../core/api/pdf';
 import { LienzoDeFirma } from '../../../shared/lienzo-de-firma/lienzo-de-firma';
 import { PatronesDeLaVisita } from '../patrones/patrones-de-la-visita';
 import { VentanaAgregarEquipos } from '../equipos/ventana-agregar-equipos';
+import { VentanaPatronesDeLaOrden } from '../patrones/ventana-patrones-de-la-orden';
 
 /**
  * Una orden de trabajo: sus datos, su alcance y su ciclo de vida.
@@ -67,6 +68,7 @@ import { VentanaAgregarEquipos } from '../equipos/ventana-agregar-equipos';
     LienzoDeFirma,
     PatronesDeLaVisita,
     VentanaAgregarEquipos,
+    VentanaPatronesDeLaOrden,
   ],
   templateUrl: './detalle-orden.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -160,8 +162,7 @@ export class DetalleOrden {
   private devolverFocoA: HTMLElement | null = null;
 
   protected abrirAgregarEquipos(): void {
-    const activo = document.activeElement;
-    this.devolverFocoA = activo instanceof HTMLElement && activo !== document.body ? activo : null;
+    this.recordarFoco();
     this.agregandoEquipos.set(true);
   }
 
@@ -170,7 +171,37 @@ export class DetalleOrden {
     this.devolverFocoA?.focus();
   }
 
-  /** Lo que la ventana dice arriba, porque tapa la ficha: de qué orden, cliente y sede son los equipos. */
+  /**
+   * La ventana de «Elegir patrones» (2026-12-14, pedido por el usuario), con el mismo marco y la misma
+   * vuelta del foco que la de «Añadir equipos». Era la página {@code /ordenes/:id/patrones}, que sigue.
+   */
+  protected readonly eligiendoPatrones = signal(false);
+
+  protected abrirPatrones(): void {
+    this.recordarFoco();
+    this.eligiendoPatrones.set(true);
+  }
+
+  protected cerrarPatrones(): void {
+    this.eligiendoPatrones.set(false);
+    this.devolverFocoA?.focus();
+  }
+
+  /** Lo que tiene el foco al abrir una ventana, para devolvérselo al cerrarla. */
+  private recordarFoco(): void {
+    const activo = document.activeElement;
+    this.devolverFocoA = activo instanceof HTMLElement && activo !== document.body ? activo : null;
+  }
+
+  /** Una orden de calibración: sus bloques de patrones piden la ventana más ancha. */
+  protected readonly deCalibracion = computed(
+    () => this.orden.data()?.tipoServicio === 'CALIBRACION',
+  );
+
+  /**
+   * Lo que las dos ventanas dicen arriba, porque tapan la ficha: de qué orden, cliente y sede son los
+   * equipos o los patrones.
+   */
   protected readonly deLaOrden = computed(
     () => `Orden N.º ${this.orden.data()?.numero ?? ''} · ${this.cliente()} · ${this.sede()}`,
   );
