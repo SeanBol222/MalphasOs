@@ -3148,3 +3148,68 @@ desarrollo y de la decisión de que la sesión principal sea la arquitecta**. Co
 pruebas), en las secciones de esta nota que esas pasadas añadieron, en [[dockerfile-y-contenedores]],
 [[stack-spring-boot-4-particularidades]], [[deuda-tecnica-y-riesgos]] e `index.md`; los encabezados de `log.md` no se
 reescriben (es de solo añadir), y su corrección va en la entrada del 2026-12-14.
+
+## «Elegir patrones», en una ventana sobre la ficha de la orden (2026-12-14)
+
+Mergeada el 2026-12-14 por `e433fefd` (rama `feat/work-order-standards-window`, **8 commits, solo frontend**: 11 archivos
+bajo `malphasos-frontend/src/app/features/workOrder/`, 932 líneas añadidas y 115 quitadas; ningún endpoint, autoridad,
+migración ni contrato nuevos). Diseño: `raw/docs/2026-12-14-ventana-de-patrones-de-la-orden/design.md`, fuera de git.
+
+**Pedido del usuario, el 2026-12-14**, tal cual: «quiero que la ventana de elegir los patrones [sea] una ventana
+sobrepuesta de la orden como veníamos trabajando antes». «Elegir patrones», en el resumen «Patrones de la visita» de la
+ficha de la orden, era un enlace que navegaba a `/ordenes/:id/patrones` y obligaba a volver; ahora es un botón que abre
+una ventana sobre la ficha, con el marco de «Añadir equipos» (2026-12-09). El usuario aprobó el merge ese mismo día.
+
+**Decisiones** (D1 a D7 del diseño, tomadas por la sesión principal como arquitecta sobre ese pedido):
+
+1. **Mismo marco que «Añadir equipos»**: componente nuevo `VentanaPatronesDeLaOrden`, con el antetítulo «Orden N.º … ·
+   cliente · sede» que pone la ficha, la equis que recibe el foco al abrir, Escape y `cdkTrapFocus`.
+2. **Lo de dentro es la misma página**: `PatronesDeLaOrden` gana `enVentana` y la salida `cerrado`, y con `enVentana` no
+   pinta ni el `<h1>` ni el subtítulo —la ventana ya los dice— y en vez del enlace «Volver a la orden» lleva un pie con
+   «Cerrar». Nada de su lógica ni de sus bloques se duplicó. Es la segunda ventana construida así, tras `AgregarEquipos`.
+3. **La ruta `/ordenes/:id/patrones` se queda**, con su guarda, para un enlace guardado; sin `enVentana` la página se
+   pinta como antes (hay una prueba que vigila que la ruta siga, porque quitarla no rompía nada).
+4. **Ancho según la orden**: 68rem en una orden de calibración, cuyos bloques miden hasta 64rem, y 52rem en las demás.
+5. **Guardar un tipo no cierra la ventana**: puede haber varios tipos, y al cerrarla el resumen «Patrones de la visita»
+   ya dice lo guardado, porque `OrdenApi.asignarPatrones` caduca la consulta que el resumen lee.
+6. **Cerrar con casillas sin guardar las descarta, sin preguntar**, como hacen la página y las demás ventanas. **Queda
+   para que el usuario decida** si se añade una confirmación; no se construyó.
+7. **No se dibujó maqueta nueva**, y se le dijo al usuario: el contenido es la pantalla aprobada el 2026-12-14 y el marco es
+   el aprobado el 2026-12-09.
+
+**Lo que mide la ventana, decidido al construir**: lo que su contenido, como la ventana de «Elegir el patrón» de la
+captura de la calibración, y el alto entero en un teléfono; «Añadir equipos» sigue a alto completo. Lo que se desplaza lleva
+el fondo de papel de la página, para que los bloques blancos se distingan como en la maqueta aprobada, y cabecera y pie van
+en blanco.
+
+**Lo que encontró la revisión de código y la rama arregló** (cada uno en su commit, con su prueba):
+
+- **El foco volvía a un botón que podía no estar.** Al cerrar una ventana de la ficha el foco volvía a quien la abrió, pero
+  si la orden se ejecuta o se anula con la ventana abierta «Elegir patrones» y «Añadir equipos» desaparecen, y Safari y
+  Firefox en macOS no enfocan un botón al pulsarlo, así que no queda nadie guardado: el foco caía en el cuerpo de la página
+  y quien usa teclado o lector de pantalla perdía su sitio. Ahora vuelve a quien abrió **solo si sigue en la página**
+  (`isConnected`), y si no al `<h1>` de la ficha, que lleva `tabindex="-1"`. Vale para las dos ventanas, porque el ayudante
+  que recuerda el foco es común.
+- **«Añadir equipos» no atrapaba el foco.** Con Tab se llegaba a la ficha que queda debajo y se podía abrir la ventana de
+  patrones encima de ella, y como las dos guardaban a quién devolver el foco en el mismo sitio, la segunda pisaba a la
+  primera. Ahora lleva `cdkTrapFocus`, como la de patrones.
+- **El pie fijo tapaba el control enfocado**: el área con scroll lleva un `scroll-padding-bottom` del alto del pie.
+
+**Verificado, y es de QA** (`qa-tester`, el 2026-12-14, sobre la punta de la rama, cuyo árbol es el del merge; esta pasada de
+wiki no corrió nada): frontend **1668 pruebas en 90 archivos**, cero fallos (eran 1637 en 90: ningún archivo de prueba
+nuevo); `ng build` en verde; `verify-commits.sh` pasó los **8 commits**; **mutaciones: 32 de 32 muertas sobre la primera
+punta y 48 sobre la final**, con dos supervivientes que se cerraron con pruebas nuevas y dos equivalentes. Backend sin
+tocar: sigue en 2911.
+
+**Lo que no se verificó, y conviene decirlo**: **la pantalla real no se ha mirado en un navegador** —el navegador de la
+sesión no tenía la sesión iniciada—; lo comprobado son aserciones sobre clases y foco en jsdom. El aspecto de la ventana
+(alto que se ajusta, papel de fondo, pie al fondo en un teléfono) lo tiene que ver el usuario.
+
+**Lo que queda abierto, a propósito** (ninguno se construyó): confirmar antes de cerrar con casillas sin guardar (decisión 6);
+**cerrar con un guardado en vuelo pierde su mensaje de error**, porque el componente que lo pintaba ya no está; y **el marco de
+las ventanas está copiado en unas once**, fila de [[deuda-tecnica-y-riesgos]].
+
+**Lecciones para la próxima ventana**, con su porqué en [[arquitectura-frontend-malphasos]]: una ventana que encuadra una
+página lo hace con `enVentana`; el foco vuelve a quien abrió solo si sigue en la página; una cadena de `flex-col` con
+`flex-1` y no un `min-h-full` contra un padre sin alto; y una clase con corchetes se enlaza con `[class]` y la cadena
+entera.
