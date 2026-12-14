@@ -147,6 +147,7 @@
           [class.text-neutral-300]="elegido"
           [class.text-neutral-700]="!elegido"
           [id]="'u-' + idTipo() + '-' + candidato.id"
+          aria-hidden="true"
           data-u
         >
           @for (linea of candidato.lineas; track $index) {
@@ -169,7 +170,12 @@
   </fieldset>
 
   @if (editable()) {
-    <p class="text-sm font-extrabold" [class.mt-1.5]="guardadoAhora()" role="status">
+    <p
+      class="text-sm font-extrabold"
+      [class]="guardadoAhora() ? 'mt-1.5' : ''"
+      role="status"
+      data-estado
+    >
       @if (guardadoAhora()) {
         Guardado. Los añadidos ya llegaron a los parámetros de los reportes abiertos.
       }

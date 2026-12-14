@@ -250,12 +250,14 @@ describe('Patrones de un tipo que se calibra en la orden', () => {
     expect(estado()).toBe(
       'Guardado. Los añadidos ya llegaron a los parámetros de los reportes abiertos.',
     );
+    expect(raiz().querySelector('[data-estado]')!.classList).toContain('mt-1.5');
     expect(casilla('pat-sdl200').checked).toBe(false);
     expect(casilla('pat-ta218b').checked).toBe(true);
     expect(guardar()!.disabled).toBe(true);
 
     await alternar('pat-hoy');
     expect(estado()).toBe('');
+    expect(raiz().querySelector('[data-estado]')!.classList).not.toContain('mt-1.5');
   });
 
   it('si el servidor cambia lo guardado y no hay nada sin guardar, lo marcado lo sigue', async () => {
@@ -278,6 +280,14 @@ describe('Patrones de un tipo que se calibra en la orden', () => {
     expect(casilla('pat-ta218b').checked).toBe(true);
     expect(casilla('pat-sdl200').checked).toBe(false);
     expect(guardar()!.disabled).toBe(false);
+  });
+
+  it('la columna de U describe la casilla y no entra en su nombre', async () => {
+    await abrir();
+
+    const u = fila('pat-sdl200').querySelector('[data-u]')!;
+    expect(u.getAttribute('aria-hidden')).toBe('true');
+    expect(casilla('pat-sdl200').getAttribute('aria-describedby')).toBe(u.id);
   });
 
   it('si el servidor rechaza la lista, lo dice y conserva lo marcado', async () => {
