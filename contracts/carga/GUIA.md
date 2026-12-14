@@ -192,6 +192,15 @@ aparatos, a uno se le quita la serie en el archivo y recibe la provisional.
   cambia los puntos de un tipo desde la pantalla: ningún reporte nuevo los pide, y las lecturas viejas
   siguen apuntándolos. Una lectura histórica se toma en uno u otro, y su reporte entra cerrado aunque
   no cubra los puntos de hoy: **se carga lo que se midió**, no lo que el tipo pediría ahora.
+- **Una lectura en cada punto, y los puntos en orden** (2026-12-14, `V74`): `puntos` es la lista de
+  valores **en el orden en que se recorren**, y un valor puede repetirse. El simulador de un oxímetro
+  recorre 85, 95, 98 y 98 %SpO2, y el pulso 80, 40, 80 y 140 lpm: se escriben así, con el 98 y el 80
+  dos veces, y no ordenados de menor a mayor. **Ya no existe `cantidadDatos`**: un archivo que lo traiga
+  se rechaza al validar. Cada lectura con `punto` ocupa **el siguiente punto libre con ese valor**,
+  primero en `puntos` y después en `puntosAnteriores`, cada uno en su orden. Si un reporte viejo tomó dos
+  lecturas en 300 mmHg, la verificación necesita dos puntos 300 —en `puntos` si se siguen usando, en
+  `puntosAnteriores` si no—, como en el ejemplo del tensiómetro. Si no queda ningún punto libre con ese
+  valor, la carga se rechaza en esa lectura. Las tomas, sin punto, siguen libres.
 - **Pasos de un reporte histórico**: entran los que trae, hechos o no aplica, aunque el tipo tenga hoy
   otros. Un reporte nuevo copiará los del tipo; uno cargado no los recibe.
 - **Lecturas de un reporte histórico**: un reporte puede entrar **sin lecturas** aunque su tipo se
@@ -203,7 +212,7 @@ aparatos, a uno se le quita la serie en el archivo y recibe la provisional.
 
 **Lo que solo se ve al escribir.** La validación no lo puede ver todo, y la carga rechaza entera —422,
 nada escrito— con el sitio del archivo: una sigla que ya es de otro cliente, una lectura en un punto que
-no está ni en `puntos` ni en `puntosAnteriores`, una regla de un agregado —una calibración posterior al
+no está ni en `puntos` ni en `puntosAnteriores` —o que ya no tiene un punto libre con su valor—, una regla de un agregado —una calibración posterior al
 vencimiento de su certificado— o una restricción de la base, que llega con su mensaje.
 
 ## Magnitudes y unidades

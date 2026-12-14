@@ -183,10 +183,52 @@ class HistoryLoadIntegrationTest {
         EquipmentType tensiometro = tipos.findAll().stream().filter(t -> t.getNombre().equals("Tensiómetro análogo"))
                 .findFirst().orElseThrow();
         VerificationPoint retirado = tensiometro.getVerificaciones().getFirst().puntos().stream()
-                .filter(p -> p.valor().compareTo(new BigDecimal("300")) == 0).findFirst().orElseThrow();
+                .filter(p -> p.valor().compareTo(new BigDecimal("300")) == 0)
+                .min(java.util.Comparator.comparingInt(VerificationPoint::orden)).orElseThrow();
         assertThat(retirado.estadoActivo()).isFalse();
         assertThat(deLaOrden(susOrdenes().getFirst()).getFirst().getLecturas())
                 .extracting(VerificationReading::idPuntoVerificacion).contains(retirado.id());
+    }
+
+    @Test
+    @DisplayName("dos lecturas en el mismo valor van a dos puntos con ese valor, en su orden, las dos la numero 1 (V74)")
+    void dosLecturasEnElMismoValor() {
+        DataLoadFile en300 = historial("\"punto\": 50,", "\"punto\": 300,");
+        String texto = new String(en300.contenido(), StandardCharsets.UTF_8)
+                .replaceFirst(Pattern.quote("\"punto\": 100,"), "\"punto\": 300,");
+        DataLoadFile dosEn300 = new DataLoadFile("historial.json", texto.getBytes(StandardCharsets.UTF_8));
+
+        assertThat(carga.apply(List.of(CATALOGO, CLIENTE, dosEn300)).errores()).isEmpty();
+
+        EquipmentType tensiometro = tipos.findAll().stream().filter(t -> t.getNombre().equals("Tensiómetro análogo"))
+                .findFirst().orElseThrow();
+        List<VerificationPoint> trescientos = tensiometro.getVerificaciones().getFirst().puntos().stream()
+                .filter(p -> p.valor().compareTo(new BigDecimal("300")) == 0)
+                .sorted(java.util.Comparator.comparingInt(VerificationPoint::orden)).toList();
+        assertThat(trescientos).hasSize(2);
+        List<VerificationReading> lecturas = deLaOrden(susOrdenes().getFirst()).getFirst().getLecturas();
+        assertThat(lecturas).extracting(VerificationReading::secuencia).containsOnly(1);
+        // El reporte no guarda sus lecturas en el orden del archivo: se reconocen por lo que marco el patron, que en
+        // el ejemplo es 50 en la primera y 100 en la segunda.
+        assertThat(lecturas).filteredOn(l -> l.valorPatron().compareTo(new BigDecimal("50")) == 0)
+                .extracting(VerificationReading::idPuntoVerificacion)
+                .describedAs("la primera lectura en 300 va al primer punto 300").containsExactly(trescientos.get(0).id());
+        assertThat(lecturas).filteredOn(l -> l.valorPatron().compareTo(new BigDecimal("100")) == 0)
+                .extracting(VerificationReading::idPuntoVerificacion)
+                .describedAs("la segunda, al segundo").containsExactly(trescientos.get(1).id());
+    }
+
+    @Test
+    @DisplayName("mas lecturas en un valor que puntos con ese valor rechaza la carga en la lectura que sobra (V74)")
+    void unaLecturaDeMasEnUnValor() {
+        DataLoadFile dosEn50 = historial("\"punto\": 100,", "\"punto\": 50,");
+
+        assertThatThrownBy(() -> carga.apply(List.of(CATALOGO, CLIENTE, dosEn50)))
+                .isInstanceOfSatisfying(DataLoadRejectedException.class, e -> {
+                    assertThat(e.problema().ruta()).isEqualTo("/ordenes/0/reportes/0/verificaciones/0/lecturas/1/punto");
+                    assertThat(e.problema().mensaje()).contains("más lecturas en el punto 50")
+                            .contains("puntosAnteriores");
+                });
     }
 
     @Test

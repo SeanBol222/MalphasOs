@@ -296,12 +296,6 @@
           ],
           "description": "patron_constante: el patrón se fija en cada punto y se lee el equipo. equipo_constante: al revés. patron_equipo_variable: se leen los dos libremente, sin puntos."
         },
-        "cantidadDatos": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 100,
-          "description": "Cuántas lecturas se toman en cada punto. Obligatorio en las dos modalidades constantes, prohibido en la variable."
-        },
         "tolerancia": {
           "type": "number",
           "exclusiveMinimum": 0,
@@ -310,23 +304,21 @@
         },
         "puntos": {
           "type": "array",
-          "description": "Los valores en los que se verifica. Solo en las modalidades constantes. Con cuatro decimales como mucho.",
+          "description": "Los valores en los que se verifica, en el orden en que se recorren: en cada uno se toma una lectura. El orden cuenta y un valor puede repetirse —85, 95, 98, 98—. Solo en las modalidades constantes. Con cuatro decimales como mucho.",
           "items": {
             "type": "number",
             "exclusiveMinimum": -100000000,
             "exclusiveMaximum": 100000000
-          },
-          "uniqueItems": true
+          }
         },
         "puntosAnteriores": {
           "type": "array",
-          "description": "Los puntos que se usaron antes y ya no se usan: entran retirados, para que las lecturas de los reportes viejos tengan dónde apuntar. Ninguno puede estar también en puntos. Solo en las modalidades constantes. Con cuatro decimales como mucho.",
+          "description": "Los puntos que se usaron antes y ya no se usan: entran retirados, detrás de los de hoy y en su orden, para que las lecturas de los reportes viejos tengan dónde apuntar. Como en puntos, un valor puede repetirse: en cada punto se toma una lectura, y un reporte viejo con dos lecturas en 98 necesita dos puntos 98. Solo en las modalidades constantes. Con cuatro decimales como mucho.",
           "items": {
             "type": "number",
             "exclusiveMinimum": -100000000,
             "exclusiveMaximum": 100000000
           },
-          "uniqueItems": true,
           "minItems": 1
         }
       },
@@ -344,11 +336,6 @@
               "anyOf": [
                 {
                   "required": [
-                    "cantidadDatos"
-                  ]
-                },
-                {
-                  "required": [
                     "puntos"
                   ]
                 },
@@ -362,7 +349,6 @@
           },
           "else": {
             "required": [
-              "cantidadDatos",
               "puntos"
             ],
             "properties": {
@@ -1068,7 +1054,7 @@
                   "properties": {
                     "punto": {
                       "type": "number",
-                      "description": "El punto de verificación en que se tomó. Obligatorio en las modalidades constantes: uno de los puntos de la verificación o de sus puntosAnteriores. Con cuatro decimales como mucho.",
+                      "description": "El valor del punto de verificación en que se tomó. Obligatorio en las modalidades constantes: uno de los puntos de la verificación o de sus puntosAnteriores. En cada punto se toma una lectura: cada lectura ocupa el siguiente punto libre con ese valor, primero en puntos y después en puntosAnteriores, y si no queda ninguno la carga se rechaza. Con cuatro decimales como mucho.",
                       "exclusiveMinimum": -100000000,
                       "exclusiveMaximum": 100000000
                     },

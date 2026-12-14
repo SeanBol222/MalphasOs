@@ -71,6 +71,37 @@ class JsonSchemaLoadFormatAdapterTest {
     }
 
     @Test
+    @DisplayName("cantidadDatos ya no es del formato: un archivo que lo trae no pasa (V74)")
+    void sinCantidadDatos() {
+        String catalogo = EjemplosDeCarga.texto(EjemplosDeCarga.CATALOGO)
+                .replaceFirst("\"tolerancia\": 3,", "\"cantidadDatos\": 1, \"tolerancia\": 3,");
+        assertThat(catalogo).describedAs("El ejemplo tiene que traer esa tolerancia").contains("cantidadDatos");
+
+        FormatCheck revision = adaptador.check(EjemplosDeCarga.archivo("catalogo.json", catalogo));
+
+        assertThat(revision.documento()).isNull();
+        assertThat(revision.errores()).isNotEmpty()
+                .allSatisfy(e -> assertThat(e.ruta()).startsWith("/catalogo/tiposEquipo/0/verificaciones/0"))
+                .anySatisfy(e -> assertThat(e.mensaje()).contains("cantidadDatos"));
+    }
+
+    @Test
+    @DisplayName("un valor repetido en puntos cumple el esquema: el orden cuenta y un punto puede repetirse (V74)")
+    void puntosRepetidos() {
+        String catalogo = EjemplosDeCarga.texto(EjemplosDeCarga.CATALOGO)
+                .replaceFirst("\"puntos\": \\[\\s*50,", "\"puntos\": [50, 50, 50,");
+        assertThat(catalogo).describedAs("El ejemplo tiene que traer esos puntos").contains("[50, 50, 50,");
+
+        FormatCheck revision = adaptador.check(EjemplosDeCarga.archivo("catalogo.json", catalogo));
+
+        assertThat(revision.errores()).isEmpty();
+        assertThat(revision.documento().catalogo().tiposEquipo().getFirst().verificaciones().getFirst().puntos())
+                .usingElementComparator(java.math.BigDecimal::compareTo)
+                .startsWith(new java.math.BigDecimal("50"), new java.math.BigDecimal("50"), new java.math.BigDecimal("50"),
+                        new java.math.BigDecimal("100"));
+    }
+
+    @Test
     @DisplayName("una fecha imposible no pasa: los formatos son reglas, no anotaciones")
     void unaFechaImposible() {
         String historial = EjemplosDeCarga.texto(EjemplosDeCarga.HISTORIAL).replaceFirst("\"fecha\": \"[0-9-]+\"", "\"fecha\": \"2025-02-30\"");

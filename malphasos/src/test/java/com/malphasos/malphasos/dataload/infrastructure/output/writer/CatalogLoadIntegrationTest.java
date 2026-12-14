@@ -98,12 +98,20 @@ class CatalogLoadIntegrationTest {
                 .filter(v -> v.magnitud().codigo().equals("presion")).findFirst().orElseThrow();
         assertThat(presion.unidad().simbolo()).isEqualTo("mmHg");
         assertThat(presion.tolerancia()).isEqualByComparingTo("3");
-        Map<Boolean, List<BigDecimal>> puntos = presion.puntos().stream().collect(Collectors.partitioningBy(
-                VerificationPoint::estadoActivo, Collectors.mapping(VerificationPoint::valor, Collectors.toList())));
+        Map<Boolean, List<BigDecimal>> puntos = presion.puntos().stream()
+                .sorted(java.util.Comparator.comparingInt(VerificationPoint::orden))
+                .collect(Collectors.partitioningBy(VerificationPoint::estadoActivo,
+                        Collectors.mapping(VerificationPoint::valor, Collectors.toList())));
         assertThat(puntos.get(true)).usingElementComparator(BigDecimal::compareTo)
-                .containsExactlyInAnyOrder(new BigDecimal("50"), new BigDecimal("100"), new BigDecimal("150"),
+                .containsExactly(new BigDecimal("50"), new BigDecimal("100"), new BigDecimal("150"),
                         new BigDecimal("200"), new BigDecimal("250"));
-        assertThat(puntos.get(false)).usingElementComparator(BigDecimal::compareTo).containsExactly(new BigDecimal("300"));
+        // Dos 300 anteriores: un reporte viejo con dos lecturas en 300 necesita dos puntos (V74).
+        assertThat(puntos.get(false)).usingElementComparator(BigDecimal::compareTo)
+                .containsExactly(new BigDecimal("300"), new BigDecimal("300"));
+        assertThat(presion.puntos()).describedAs("los de hoy 1 a 5 en el orden del archivo, los anteriores detras")
+                .extracting(VerificationPoint::orden).containsExactlyInAnyOrder(1, 2, 3, 4, 5, 6, 7);
+        assertThat(presion.puntos()).filteredOn(p -> !p.estadoActivo()).extracting(VerificationPoint::orden)
+                .containsExactlyInAnyOrder(6, 7);
 
         assertThat(tipo("Termohigrómetro digital").verificacionesActivas())
                 .extracting(v -> v.magnitud().codigo()).containsExactlyInAnyOrder("temperatura", "humedad_relativa");

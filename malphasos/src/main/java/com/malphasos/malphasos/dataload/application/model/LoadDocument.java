@@ -55,7 +55,7 @@ public record LoadDocument(String formato, String contenido, String cliente, Str
 
     public record TypeProtocol(String protocolo, String indicacion) {}
 
-    public record Verification(String ref, String magnitud, String unidad, String modalidad, Integer cantidadDatos,
+    public record Verification(String ref, String magnitud, String unidad, String modalidad,
             BigDecimal tolerancia, List<BigDecimal> puntos, List<BigDecimal> puntosAnteriores) {
         public Verification {
             puntos = lista(puntos);
