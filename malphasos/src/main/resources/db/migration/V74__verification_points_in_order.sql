@@ -13,7 +13,9 @@
 --      hoy—, los vigentes primero y los retirados detrás.
 --   2. Sale UQ_punto_verificacion_activo: un valor puede repetirse entre los puntos vigentes.
 --   3. Sale verificacion_tipo_equipo.i_cantidad_datos con su CHK_verificacion_cantidad_datos.
---   4. Los BORRADORES conservan en cada punto su primera lectura, numerada 1.
+--   4. Los BORRADORES conservan en cada punto su primera lectura, numerada 1. Una verificación que no tenga la
+--      forma de siempre —«lecturas» que no es un arreglo, una lectura en un punto sin secuencia numérica— se
+--      deja entera como está (ver el paso 4).
 --
 -- QUÉ NO TOCA, A PROPÓSITO:
 --   · Los reportes cerrados (t_contenido y t_documento de los FINALIZADO): los que traen dos lecturas en un
@@ -65,17 +67,31 @@ ALTER TABLE verificacion_tipo_equipo DROP COLUMN i_cantidad_datos;
 COMMENT ON TABLE verificacion_tipo_equipo IS
     'Qué magnitud se verifica en un tipo de equipo, con qué unidad y con qué modalidad. En cada punto se toma una lectura (V74; hasta entonces decía cuántas).';
 
--- 4. Los borradores: en cada punto queda su lectura de menor secuencia, numerada 1. Las lecturas sin punto
--- (por tomas) no se tocan, y una verificación sin lecturas tampoco. Los cerrados no se tocan.
+-- 4. Los borradores: en cada punto queda una sola lectura, la de menor secuencia —y entre dos con la misma,
+-- la que va antes en el arreglo—, numerada 1. Las lecturas sin punto (por tomas) no se tocan. Los cerrados no
+-- se tocan.
 --
--- Cada arreglo se lee a través de un CASE que da '[]' si no es un arreglo: jsonb_array_elements falla sobre
--- un escalar, y PostgreSQL no promete en qué orden evalúa las condiciones de un WHERE, así que una guarda
--- aparte no basta. Un contenido que no tuviera la forma de siempre se deja como está en vez de tumbar el
--- arranque.
+-- Lo que no tenga la forma de siempre se deja como está en vez de tumbar el arranque:
+--   · una verificación cuyo «lecturas» no es un arreglo;
+--   · una verificación con alguna lectura en un punto cuya «secuencia» falta o no es un número —un texto, un
+--     booleano—: entera, sin quitar ni renumerar nada, porque sin secuencia no se sabe cuál es la primera, y
+--     dejar dos lecturas del mismo punto con la secuencia 1 sería peor que no tocarla. Una secuencia que es
+--     número pero no entero (2.0) se compara como numeric y no rompe.
+-- Ningún ::numeric se evalúa sin haber comprobado antes, en el mismo CASE, que el valor es un número: un
+-- CASE sí garantiza el orden, y PostgreSQL no promete en qué orden evalúa las condiciones de un WHERE, que
+-- aquí recorre también los cerrados. Por lo mismo, cada arreglo se lee a través de un CASE que da '[]' si no
+-- es un arreglo: jsonb_array_elements falla sobre un escalar.
 UPDATE reporte_servicio r
    SET t_contenido = jsonb_set(r.t_contenido, '{verificaciones}', (
          SELECT coalesce(jsonb_agg(
                   CASE WHEN jsonb_typeof(v.verificacion -> 'lecturas') = 'array'
+                        AND NOT EXISTS (
+                              SELECT 1
+                                FROM jsonb_array_elements(CASE WHEN jsonb_typeof(v.verificacion -> 'lecturas') = 'array'
+                                                               THEN v.verificacion -> 'lecturas'
+                                                               ELSE '[]'::jsonb END) rara
+                               WHERE rara ->> 'punto' IS NOT NULL
+                                 AND jsonb_typeof(rara -> 'secuencia') IS DISTINCT FROM 'number')
                        THEN jsonb_set(v.verificacion, '{lecturas}', (
                               SELECT coalesce(jsonb_agg(
                                        CASE WHEN l.lectura ->> 'punto' IS NULL THEN l.lectura
@@ -88,14 +104,25 @@ UPDATE reporte_servicio r
                                WHERE l.lectura ->> 'punto' IS NULL
                                   OR NOT EXISTS (
                                        SELECT 1
-                                         FROM jsonb_array_elements(v.verificacion -> 'lecturas') otra
-                                        WHERE otra ->> 'punto' = l.lectura ->> 'punto'
-                                          AND (otra ->> 'secuencia')::int < (l.lectura ->> 'secuencia')::int)))
+                                         FROM jsonb_array_elements(CASE WHEN jsonb_typeof(v.verificacion -> 'lecturas') = 'array'
+                                                                        THEN v.verificacion -> 'lecturas'
+                                                                        ELSE '[]'::jsonb END)
+                                              WITH ORDINALITY AS o(otra, posicion)
+                                        WHERE o.otra ->> 'punto' = l.lectura ->> 'punto'
+                                          AND CASE WHEN jsonb_typeof(o.otra -> 'secuencia') = 'number'
+                                                    AND jsonb_typeof(l.lectura -> 'secuencia') = 'number'
+                                                   THEN (o.otra ->> 'secuencia')::numeric < (l.lectura ->> 'secuencia')::numeric
+                                                        OR ((o.otra ->> 'secuencia')::numeric = (l.lectura ->> 'secuencia')::numeric
+                                                            AND o.posicion < l.posicion)
+                                                   ELSE false END)))
                        ELSE v.verificacion END
                   ORDER BY v.posicion), '[]'::jsonb)
-           FROM jsonb_array_elements(r.t_contenido -> 'verificaciones')
+           FROM jsonb_array_elements(CASE WHEN jsonb_typeof(r.t_contenido -> 'verificaciones') = 'array'
+                                          THEN r.t_contenido -> 'verificaciones'
+                                          ELSE '[]'::jsonb END)
                 WITH ORDINALITY AS v(verificacion, posicion)))
  WHERE r.t_estado_reporte = 'BORRADOR'
+   AND jsonb_typeof(r.t_contenido -> 'verificaciones') = 'array'
    AND EXISTS (SELECT 1
                  FROM jsonb_array_elements(CASE WHEN jsonb_typeof(r.t_contenido -> 'verificaciones') = 'array'
                                                 THEN r.t_contenido -> 'verificaciones'
@@ -104,4 +131,6 @@ UPDATE reporte_servicio r
                                                 THEN v -> 'lecturas'
                                                 ELSE '[]'::jsonb END) l
                 WHERE l ->> 'punto' IS NOT NULL
-                  AND (l ->> 'secuencia')::int > 1);
+                  AND CASE WHEN jsonb_typeof(l -> 'secuencia') = 'number'
+                           THEN (l ->> 'secuencia')::numeric > 1
+                           ELSE false END);

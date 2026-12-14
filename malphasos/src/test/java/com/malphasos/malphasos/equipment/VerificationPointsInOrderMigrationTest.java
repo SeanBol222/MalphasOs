@@ -11,6 +11,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -266,5 +268,122 @@ class VerificationPointsInOrderMigrationTest {
 
         assertThat(contenido(conUna)).isEqualTo(conUnaAntes);
         assertThat(contenido(vacio)).isEqualTo(vacioAntes);
+    }
+
+    /*
+     * Lo que no tiene la forma de siempre (B1 del diseño, tras la revisión de código): la migración no puede tumbar
+     * el arranque por una secuencia rara, ni en un borrador ni en un cerrado —el WHERE recorre también los cerrados,
+     * y PostgreSQL no promete en qué orden evalúa sus condiciones—. Cada forma rara va en un borrador y en un cerrado
+     * junto a una verificación normal con dos lecturas en un punto: en el borrador la normal se recorta, para que se
+     * vea que la migración corrió, y la rara queda igual; el cerrado queda igual entero.
+     */
+
+    /** Una verificación normal con dos lecturas en el punto 98: la segunda sobra. */
+    private static String normalCon(UUID punto) {
+        return """
+                {"id": "%s", "patrones": [], "lecturas": [
+                   {"punto": "%s", "secuencia": 1, "patron": 98, "equipo": 99},
+                   {"punto": "%s", "secuencia": 2, "patron": 98, "equipo": 97}]}
+                """.formatted(UUID.randomUUID(), punto, punto);
+    }
+
+    private String verificacion(UUID reporte, int posicion) {
+        return jdbcTemplate.queryForObject("SELECT (t_contenido -> 'verificaciones' -> ?)::text FROM " + S
+                + "reporte_servicio WHERE k_id_reporte_servicio = ?", String.class, posicion, reporte);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {
+            // «lecturas» como texto.
+            "\"lecturas\": \"basura\"",
+            // Una lectura en un punto sin secuencia, junto a una 2 del mismo punto: sin secuencia no se sabe cual es
+            // la primera, y quedarse con las dos numeradas 1 duplicaria el punto.
+            "\"lecturas\": [{\"punto\": \"%1$s\", \"patron\": 98, \"equipo\": 99},"
+                    + " {\"punto\": \"%1$s\", \"secuencia\": 2, \"patron\": 98, \"equipo\": 97}]",
+            // Una secuencia de texto que no es un numero.
+            "\"lecturas\": [{\"punto\": \"%1$s\", \"secuencia\": 1, \"patron\": 98, \"equipo\": 99},"
+                    + " {\"punto\": \"%1$s\", \"secuencia\": \"2a\", \"patron\": 98, \"equipo\": 97}]",
+            // Una secuencia booleana.
+            "\"lecturas\": [{\"punto\": \"%1$s\", \"secuencia\": true, \"patron\": 98, \"equipo\": 99},"
+                    + " {\"punto\": \"%1$s\", \"secuencia\": 2, \"patron\": 98, \"equipo\": 97}]",
+            // Una secuencia nula.
+            "\"lecturas\": [{\"punto\": \"%1$s\", \"secuencia\": null, \"patron\": 98, \"equipo\": 99},"
+                    + " {\"punto\": \"%1$s\", \"secuencia\": 2, \"patron\": 98, \"equipo\": 97}]"})
+    @DisplayName("una verificacion con forma rara queda entera como estaba, en un borrador y en un cerrado, sin tumbar"
+            + " la migracion")
+    void formaRara(String lecturasRaras) {
+        String rara = "{\"id\": \"" + UUID.randomUUID() + "\", \"patrones\": [], "
+                + lecturasRaras.formatted(UUID.randomUUID()) + "}";
+        UUID p98 = UUID.randomUUID();
+        UUID borrador = unReporte("BORRADOR", contenidoCon("[" + rara + ", " + normalCon(p98) + "]"));
+        UUID cerrado = unReporte("FINALIZADO", contenidoCon("[" + rara + ", " + normalCon(p98) + "]"));
+        String raraAntes = verificacion(borrador, 0);
+        String cerradoAntes = contenido(cerrado);
+
+        migrarHasta("74");
+
+        assertThat(verificacion(borrador, 0)).isEqualTo(raraAntes);
+        assertThat(lecturas(borrador, 1)).describedAs("la normal del mismo borrador si se recorta")
+                .containsExactly(p98 + ":1:99");
+        assertThat(contenido(cerrado)).isEqualTo(cerradoAntes);
+    }
+
+    @Test
+    @DisplayName("una secuencia 2.0 es un numero: se compara como numeric, y queda la 1.0 numerada 1")
+    void secuenciaNoEntera() {
+        UUID p98 = UUID.randomUUID();
+        UUID borrador = unReporte("BORRADOR", contenidoCon("""
+                [{"id": "%s", "patrones": [], "lecturas": [
+                   {"punto": "%s", "secuencia": 2.0, "patron": 98, "equipo": 97},
+                   {"punto": "%s", "secuencia": 1.0, "patron": 98, "equipo": 99}]}]
+                """.formatted(UUID.randomUUID(), p98, p98)));
+        UUID cerrado = unReporte("FINALIZADO", contenidoCon("""
+                [{"id": "%s", "patrones": [], "lecturas": [
+                   {"punto": "%s", "secuencia": 2.0, "patron": 98, "equipo": 97},
+                   {"punto": "%s", "secuencia": 1.5, "patron": 98, "equipo": 99}]}]
+                """.formatted(UUID.randomUUID(), p98, p98)));
+        String cerradoAntes = contenido(cerrado);
+
+        migrarHasta("74");
+
+        assertThat(lecturas(borrador, 0)).containsExactly(p98 + ":1:99");
+        assertThat(contenido(cerrado)).isEqualTo(cerradoAntes);
+    }
+
+    @Test
+    @DisplayName("dos lecturas del mismo punto con la misma secuencia: queda la que va antes, y el punto no se duplica")
+    void mismaSecuencia() {
+        UUID p98 = UUID.randomUUID();
+        UUID borrador = unReporte("BORRADOR", contenidoCon("""
+                [{"id": "%s", "patrones": [], "lecturas": [
+                   {"punto": "%s", "secuencia": 2, "patron": 98, "equipo": 96},
+                   {"punto": "%s", "secuencia": 2, "patron": 98, "equipo": 97}]}]
+                """.formatted(UUID.randomUUID(), p98, p98)));
+
+        migrarHasta("74");
+
+        assertThat(lecturas(borrador, 0)).containsExactly(p98 + ":1:96");
+    }
+
+    @Test
+    @DisplayName("un borrador con verificaciones vacio o sin ellas queda igual, y un cerrado sin ellas no tumba la"
+            + " migracion")
+    void sinVerificaciones() {
+        UUID vacio = unReporte("BORRADOR", contenidoCon("[]"));
+        // CHK_reporte_servicio_contenido (V59) exige el arreglo desde entonces; aqui se quita en este esquema para
+        // ver que, si alguno lo hubiera perdido, la migracion lo dejaria como esta en vez de fallar.
+        jdbcTemplate.execute("ALTER TABLE " + S + "reporte_servicio DROP CONSTRAINT \"CHK_reporte_servicio_contenido\"");
+        String sinEllas = "{\"version\": 2, \"pasos\": [], \"accesorios\": []}";
+        UUID borradorSin = unReporte("BORRADOR", sinEllas);
+        UUID cerradoSin = unReporte("FINALIZADO", sinEllas);
+        UUID borradorTexto = unReporte("BORRADOR", "{\"version\": 2, \"pasos\": [], \"accesorios\": [],"
+                + " \"verificaciones\": \"basura\"}");
+        List<String> antes = List.of(contenido(vacio), contenido(borradorSin), contenido(cerradoSin),
+                contenido(borradorTexto));
+
+        migrarHasta("74");
+
+        assertThat(List.of(contenido(vacio), contenido(borradorSin), contenido(cerradoSin), contenido(borradorTexto)))
+                .isEqualTo(antes);
     }
 }
