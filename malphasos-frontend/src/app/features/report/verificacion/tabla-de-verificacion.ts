@@ -121,8 +121,11 @@ interface GrupoDeFilas {
  * <p><b>Una lectura por punto desde el 2026-12-14</b>, decidido por el usuario. Hasta ese día el tipo
  * declaraba también cuántas lecturas se tomaban en cada punto, y dos puntos no podían tener el mismo
  * valor; ahora un valor se repite —un oxímetro se verifica en 85, 95, 98 y 98 %SpO2— y cada 98 es su
- * propio punto, con su fila. Un reporte cerrado antes, con dos lecturas en un punto, las sigue
- * enseñando las dos: la segunda tiene su fila aunque el tipo ya no la pida.
+ * propio punto, con su fila, y la columna «Nº» dice su posición —1, 2, 3, 4— para que dos «98» se
+ * distingan a la vista. Un reporte cerrado antes, con dos lecturas en un punto, las sigue enseñando
+ * las dos: la segunda tiene su fila, bajo su punto, aunque el tipo ya no la pida. <b>Solo cerrado</b>:
+ * en un borrador esa fila ni se pinta ni se envía, porque el servidor rechaza la lectura número 2 de
+ * un punto en cada guardado (y tras V74 ningún borrador la tiene).
  *
  * <p><b>Averiguar cómo se verifica un equipo cuesta cuatro consultas</b>: unidad → modelo → equipo del
  * catálogo → tipo. Así está construida la cadena del catálogo —«equipo» significa categoría y
@@ -227,6 +230,21 @@ export class TablaDeVerificacion {
   }
 
   protected readonly fechaCorta = fechaCorta;
+
+  /**
+   * Lo que dice la columna «Nº»: en una fila de punto, la posición del punto (2026-12-14), porque dos
+   * puntos pueden valer lo mismo y la lectura es siempre la 1; en una toma, el número de la toma. Una
+   * lectura heredada de más en un punto —un reporte cerrado de antes— lleva la posición y su número.
+   */
+  protected numeroVisible(fila: Fila): string {
+    if (fila.posicion === null) {
+      return String(fila.secuencia);
+    }
+
+    return fila.secuencia > 1
+      ? `${fila.posicion} · lectura ${fila.secuencia}`
+      : String(fila.posicion);
+  }
 
   /**
    * Dónde se toma una lectura, para el nombre accesible de sus casillas: «en el punto 4: 98 %SpO2». La
@@ -403,6 +421,7 @@ export class TablaDeVerificacion {
       }
 
       const medidas = this.lecturas();
+      const editable = this.editable();
 
       // Una tabla por verificacion, y en el orden en que el tipo las declara: con dos magnitudes, el
       // termohigrometro tiene dos bloques y no una tabla revuelta.
@@ -421,10 +440,11 @@ export class TablaDeVerificacion {
                 : ('valorEquipo' as const);
 
             // Los puntos en el orden en que llegan, que es el declarado: no se ordenan por valor. Cada
-            // uno con su lectura, la 1, mas las que ya tenga guardadas con otro numero: un reporte
-            // cerrado antes del 2026-12-14 puede traer dos en un punto, y se siguen viendo.
+            // uno con su lectura, la 1, y si el reporte ya no se edita, las que tenga guardadas con
+            // otro numero: uno cerrado antes del 2026-12-14 puede traer dos en un punto, y se siguen
+            // viendo. En un borrador no: el servidor rechazaria la numero 2 en cada guardado.
             return (verificacion.puntos ?? []).flatMap((punto, indice) => {
-              const guardadas = medidas
+              const guardadas = (editable ? [] : medidas)
                 .filter(
                   (lectura) =>
                     lectura.idVerificacion === verificacion.id &&

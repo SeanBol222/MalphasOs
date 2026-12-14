@@ -191,10 +191,19 @@
                   <td class="@max-2xl:border-0 @max-2xl:p-0 @max-2xl:font-bold">
                     {{ par.fila.punto }}
                   </td>
+                  <!--
+                    En una fila de punto, su posicion (2026-12-14): dos puntos pueden valer lo mismo,
+                    y la lectura de un punto es siempre la 1. En una toma, el numero de la toma. En
+                    la tarjeta del telefono lo precede «Punto» o «Lectura».
+                  -->
                   <td
-                    class="@max-2xl:border-0 @max-2xl:p-0 @max-2xl:text-right @max-2xl:text-neutral-700 @max-2xl:before:content-['Lectura_']"
+                    class="@max-2xl:border-0 @max-2xl:p-0 @max-2xl:text-right @max-2xl:text-neutral-700"
+                    data-numero
                   >
-                    {{ par.fila.secuencia }}
+                    <span class="hidden @max-2xl:inline">{{
+                      par.fila.posicion === null ? 'Lectura' : 'Punto'
+                    }}</span>
+                    {{ numeroVisible(par.fila) }}
                   </td>
                   <td
                     class="@max-2xl:border-0 @max-2xl:p-0 @max-2xl:before:block @max-2xl:before:text-xs @max-2xl:before:tracking-[0.06em] @max-2xl:before:text-neutral-700 @max-2xl:before:uppercase @max-2xl:before:content-['Patrón']"

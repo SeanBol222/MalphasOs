@@ -108,6 +108,14 @@ describe('Tabla de verificación de un reporte', () => {
     raiz().querySelectorAll<HTMLInputElement>('input[id^="patron-"]')[i]!;
   const equipo = (i: number) =>
     raiz().querySelectorAll<HTMLInputElement>('input[id^="equipo-"]')[i]!;
+  /**
+   * Lo que dice la columna «Nº» de cada fila, con la palabra que la precede en la tarjeta del
+   * teléfono —«Punto» o «Lectura»—, que en una pantalla ancha se oculta con CSS.
+   */
+  const numeros = () =>
+    [...raiz().querySelectorAll('[data-numero]')].map((celda) =>
+      (celda.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    );
   /** El nombre accesible de una casilla: el texto de la etiqueta que la nombra por su id. */
   const etiquetaDe = (control: HTMLInputElement) =>
     (raiz().querySelector(`label[for="${control.id}"]`)?.textContent ?? '')
@@ -502,6 +510,29 @@ describe('Tabla de verificación de un reporte', () => {
       expect(etiquetaDe(patron(3))).toBe('Valor del patrón de Presión en el punto 4: 98 mmHg');
     });
 
+    it('la columna «Nº» dice la posición del punto, para que dos 98 se distingan a la vista', async () => {
+      // La lectura de un punto es siempre la 1: con el número de lectura, las cuatro filas dirían 1.
+      await abrir([], conPuntos(85, 95, 98, 98));
+
+      expect(numeros()).toEqual(['Punto 1', 'Punto 2', 'Punto 3', 'Punto 4']);
+    });
+
+    it('en las tomas la columna «Nº» sigue diciendo el número de la toma', async () => {
+      const toma = (secuencia: number) => ({
+        id: `d${secuencia}`,
+        idVerificacion: ID_VERIFICACION,
+        secuencia,
+        valorPatron: 1,
+        valorEquipo: 1.1,
+        unidad: 'mmHg',
+      });
+      await abrir([toma(1), toma(2)], [{ ...TIPOS[0], verificaciones: [VARIABLE] }]);
+
+      expect(numeros()).toEqual(['Lectura 1', 'Lectura 2']);
+      pulsar('Añadir lectura');
+      expect(numeros()).toEqual(['Lectura 1', 'Lectura 2', 'Lectura 3']);
+    });
+
     it('cada 98 guarda su lectura en su punto, las dos con el número 1', async () => {
       await abrir([], conPuntos(85, 95, 98, 98));
       escribir(equipo(2), '97.8');
@@ -545,11 +576,47 @@ describe('Tabla de verificación de un reporte', () => {
       // Tres puntos y una lectura de más en el tercero: cuatro filas, la segunda justo después.
       expect(filas()).toHaveLength(4);
       expect([2, 3].map((i) => equipo(i).value)).toEqual(['97.9', '98.2']);
-      expect(filas()[3].querySelectorAll('td')[1].textContent!.trim()).toBe('2');
+      // Bajo su punto, con la posición del punto y su número de lectura.
+      expect(numeros()).toEqual(['Punto 1', 'Punto 2', 'Punto 3', 'Punto 3 · lectura 2']);
       expect(etiquetaDe(equipo(2))).toBe('Valor del equipo de Presión en el punto 3: 98 mmHg');
       expect(etiquetaDe(equipo(3))).toBe(
         'Valor del equipo de Presión en el punto 3: 98 mmHg, lectura 2',
       );
+    });
+
+    it('en un borrador, una segunda lectura en un punto ni se pinta ni se envía', async () => {
+      // El servidor la rechazaría en cada guardado, y tras V74 ningún borrador la tiene: si llegara
+      // una, el punto se queda con su lectura 1 y la tabla se sigue pudiendo guardar.
+      const medida = (secuencia: number, valorEquipo: number) => ({
+        id: `d${secuencia}`,
+        idVerificacion: ID_VERIFICACION,
+        idPuntoVerificacion: 'pv3',
+        secuencia,
+        valorPatron: 98,
+        valorEquipo,
+        unidad: 'mmHg',
+      });
+      await abrir([medida(1, 97.9), medida(2, 98.2)], conPuntos(85, 95, 98));
+
+      expect(filas()).toHaveLength(3);
+      expect(numeros()).toEqual(['Punto 1', 'Punto 2', 'Punto 3']);
+      expect(equipo(2).value).toBe('97.9');
+
+      escribir(equipo(2), '98');
+      await confirmar(equipo(2));
+
+      const peticion = http.expectOne(urlVerificacion(ID_REPORTE));
+      expect(peticion.request.body.lecturas).toEqual([
+        {
+          idVerificacion: ID_VERIFICACION,
+          idPuntoVerificacion: 'pv3',
+          secuencia: 1,
+          valorPatron: 98,
+          valorEquipo: 98,
+        },
+      ]);
+      peticion.flush({ id: ID_REPORTE, lecturas: [] });
+      await asentar(fixture);
     });
 
     it('sin punto fijo la etiqueta dice el número de la lectura', async () => {
