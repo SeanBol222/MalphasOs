@@ -762,16 +762,28 @@ describe('Ficha de un reporte de servicio', () => {
 
   describe('La verificación metrológica cuenta en el panel (2026-12-06)', () => {
     // Pedido por el usuario: el panel decía 100 % sin una sola lectura, y el servidor no dejaba cerrar.
-    // El tensiómetro de prueba se verifica en un punto, 100 mmHg, con tres lecturas.
+    // El tensiómetro de prueba se verifica aquí en tres puntos, 100, 150 y 100 mmHg, con una lectura
+    // en cada uno (2026-12-14: antes era un punto con tres lecturas). Dos valen lo mismo, y son dos.
     const panel = () => (raiz().querySelector('aside')!.textContent ?? '').replace(/\s+/g, ' ');
     const botonDeCierre = () =>
       [...raiz().querySelectorAll('button')].find((b) =>
         (b.textContent ?? '').includes('Cerrar reporte'),
       )!;
-    const lectura = (secuencia: number) => ({
-      id: `l${secuencia}`,
+    const TRES_PUNTOS = TIPOS.map((tipo) => ({
+      ...tipo,
+      verificaciones: tipo.verificaciones.map((v) => ({
+        ...v,
+        puntos: [
+          { id: 'pv1', valor: 100 },
+          { id: 'pv2', valor: 150 },
+          { id: 'pv3', valor: 100 },
+        ],
+      })),
+    }));
+    const lectura = (idPunto: string, secuencia = 1) => ({
+      id: `l-${idPunto}-${secuencia}`,
       idVerificacion: 'ver1',
-      idPuntoVerificacion: 'pv1',
+      idPuntoVerificacion: idPunto,
       secuencia,
       valorPatron: 100,
       valorEquipo: 100,
@@ -786,7 +798,7 @@ describe('Ficha de un reporte de servicio', () => {
       vencimiento: '2099-04-30',
     };
 
-    beforeEach(() => (tiposServidos = TIPOS));
+    beforeEach(() => (tiposServidos = TRES_PUNTOS));
 
     it('sin lecturas no llega al 100 %, dice cuántas faltan y no deja cerrar', async () => {
       await abrir(reporteCerrable());
@@ -797,7 +809,14 @@ describe('Ficha de un reporte de servicio', () => {
     });
 
     it('cuenta las que tiene, y las que sobran en un punto no compensan', async () => {
-      await abrir(reporteCerrable({ lecturas: [lectura(1), lectura(2)], patrones: [patron] }));
+      // Una segunda lectura en pv1 —un reporte cerrado antes del 2026-12-14— no llena pv3, aunque
+      // pv3 valga lo mismo que pv1.
+      await abrir(
+        reporteCerrable({
+          lecturas: [lectura('pv1'), lectura('pv1', 2), lectura('pv2')],
+          patrones: [patron],
+        }),
+      );
 
       expect(panel()).toContain('Verificación metrológica: 2 de 3 lecturas');
       expect(botonDeCierre().disabled).toBe(true);
@@ -805,7 +824,10 @@ describe('Ficha de un reporte de servicio', () => {
 
     it('con todas las lecturas y su patrón llega al 100 % y deja cerrar', async () => {
       await abrir(
-        reporteCerrable({ lecturas: [lectura(1), lectura(2), lectura(3)], patrones: [patron] }),
+        reporteCerrable({
+          lecturas: [lectura('pv1'), lectura('pv2'), lectura('pv3')],
+          patrones: [patron],
+        }),
       );
 
       expect(panel()).toContain('Verificación metrológica: 3 de 3 lecturas');
@@ -831,7 +853,7 @@ describe('Ficha de un reporte de servicio', () => {
       }));
       await abrir(
         reporteCerrable({
-          lecturas: [{ ...lectura(1), idPuntoVerificacion: undefined }],
+          lecturas: [{ ...lectura('pv1'), idPuntoVerificacion: undefined }],
           patrones: [patron],
         }),
       );

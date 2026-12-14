@@ -35,8 +35,24 @@ const todosAdmitidos = (tipos: readonly object[]): PatronesDeVerificacion[] =>
     patrones: PATRONES.map((p) => p.id),
   }));
 
-/** El punto que la verificacion del tipo de ejemplo declara: 100 mmHg, con tres lecturas. */
+/** El punto que la verificacion del tipo de ejemplo declara: 100 mmHg, con su lectura. */
 const ID_PUNTO = 'pv1';
+
+/**
+ * El tipo de ejemplo verificado en estos valores, en este orden: los puntos se llaman pv1, pv2… por
+ * su posición. Desde el 2026-12-14 un valor puede repetirse y en cada punto se toma una lectura.
+ */
+const conPuntos = (...valores: number[]) => [
+  {
+    ...TIPOS[0],
+    verificaciones: [
+      {
+        ...TIPOS[0].verificaciones[0],
+        puntos: valores.map((valor, i) => ({ id: `pv${i + 1}`, valor })),
+      },
+    ],
+  },
+];
 
 /** La misma verificacion con patron y equipo variables: sin cantidad y sin puntos. */
 const VARIABLE = {
@@ -60,8 +76,7 @@ const DE_TEMPERATURA = {
   unidad: '°C',
   unidadNombre: 'grado Celsius',
   modalidad: 'EQUIPO_CONSTANTE',
-  cantidadDatos: 1,
-  puntos: [{ id: 'pv2', valor: 37 }],
+  puntos: [{ id: 'pv-t', valor: 37 }],
 };
 
 describe('Tabla de verificación de un reporte', () => {
@@ -84,8 +99,20 @@ describe('Tabla de verificación de un reporte', () => {
   const raiz = () => fixture.nativeElement as HTMLElement;
   const texto = () => raiz().textContent ?? '';
   const filas = () => [...raiz().querySelectorAll('tbody tr')];
-  const patron = (i: number) => raiz().querySelector<HTMLInputElement>(`#patron-${i}`)!;
-  const equipo = (i: number) => raiz().querySelector<HTMLInputElement>(`#equipo-${i}`)!;
+  /**
+   * La casilla del patrón o del equipo de la fila i, en el orden en que se ven. Por posición y no por
+   * id: desde el 2026-12-14 el id lleva el identificador del punto, porque dos puntos pueden valer lo
+   * mismo y no pueden compartirlo.
+   */
+  const patron = (i: number) =>
+    raiz().querySelectorAll<HTMLInputElement>('input[id^="patron-"]')[i]!;
+  const equipo = (i: number) =>
+    raiz().querySelectorAll<HTMLInputElement>('input[id^="equipo-"]')[i]!;
+  /** El nombre accesible de una casilla: el texto de la etiqueta que la nombra por su id. */
+  const etiquetaDe = (control: HTMLInputElement) =>
+    (raiz().querySelector(`label[for="${control.id}"]`)?.textContent ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
 
   /**
    * Responde a los cuatro eslabones de la cadena del catálogo.
@@ -141,40 +168,45 @@ describe('Tabla de verificación de un reporte', () => {
     fixture.detectChanges();
   }
 
-  it('la tabla la dicta el tipo: un punto por tres lecturas son tres casillas', async () => {
-    // Ni una más ni una menos. Una lectura en un punto que el tipo no declara, o la número cuatro
-    // donde se piden tres, las rechaza el servidor: la pantalla no las ofrece.
-    await abrir();
+  it('la tabla la dicta el tipo: una casilla por punto, una lectura en cada uno', async () => {
+    // Ni una más ni una menos. Una lectura en un punto que el tipo no declara la rechaza el servidor:
+    // la pantalla no la ofrece.
+    await abrir([], conPuntos(50, 100, 150));
 
     expect(filas()).toHaveLength(3);
     // La unidad va en la cabecera del bloque, una sola vez, no repetida en cada fila.
     expect(texto()).toContain('Presión (mmHg)');
-    expect(texto()).toContain('3 lecturas por punto');
+    // Y la cabecera ya no dice cuántas lecturas por punto (2026-12-14): es una.
+    expect(texto()).not.toContain('lecturas por punto');
   });
 
   it('prellena lo que ya se midió', async () => {
-    await abrir([
-      {
-        id: 'd1',
-        idVerificacion: ID_VERIFICACION,
-        idPuntoVerificacion: ID_PUNTO,
-        secuencia: 2,
-        valorPatron: 100,
-        valorEquipo: 99.4,
-        unidad: 'mmHg',
-      },
-    ]);
+    await abrir(
+      [
+        {
+          id: 'd1',
+          idVerificacion: ID_VERIFICACION,
+          idPuntoVerificacion: 'pv2',
+          secuencia: 1,
+          valorPatron: 100,
+          valorEquipo: 99.4,
+          unidad: 'mmHg',
+        },
+      ],
+      conPuntos(50, 100, 150),
+    );
 
     expect(patron(1).value).toBe('100');
     expect(equipo(1).value).toBe('99.4');
     // Las otras dos no tienen lectura del equipo: la tabla no se inventa lo que nadie midió.
     expect(equipo(0).value).toBe('');
+    expect(equipo(2).value).toBe('');
   });
 
   it('con patrón constante, el patrón de cada fila nace con el valor del punto (2026-10-27)', async () => {
     // Lo reportó el usuario: se veía el punto, 100, y la casilla del patrón estaba en blanco. Con
     // patrón constante la pesa patrón ES el punto, y había que copiarlo a mano en cada fila.
-    await abrir();
+    await abrir([], conPuntos(100, 100, 100));
 
     expect([0, 1, 2].map((i) => patron(i).value)).toEqual(['100', '100', '100']);
     expect([0, 1, 2].map((i) => equipo(i).value)).toEqual(['', '', '']);
@@ -252,7 +284,12 @@ describe('Tabla de verificación de un reporte', () => {
     // se quedaban en «—».
     await abrir(
       [],
-      [{ ...TIPOS[0], verificaciones: [{ ...TIPOS[0].verificaciones[0], tolerancia: 0.5 }] }],
+      [
+        {
+          ...TIPOS[0],
+          verificaciones: [{ ...conPuntos(100, 150)[0].verificaciones[0], tolerancia: 0.5 }],
+        },
+      ],
     );
     escribir(equipo(0), '100.2');
     await confirmar(equipo(0));
@@ -273,7 +310,7 @@ describe('Tabla de verificación de un reporte', () => {
     ]);
     await asentar(fixture);
 
-    escribir(equipo(1), '101');
+    escribir(equipo(1), '151');
     await asentar(fixture);
 
     const errores = [...raiz().querySelectorAll('[data-error]')].map((e) => e.textContent?.trim());
@@ -320,7 +357,7 @@ describe('Tabla de verificación de un reporte', () => {
   });
 
   it('un cambio mientras se guarda otro se manda después, y no a la vez', async () => {
-    await abrir();
+    await abrir([], conPuntos(100, 150));
     escribir(equipo(0), '101');
     await confirmar(equipo(0));
     escribir(equipo(1), '99');
@@ -368,8 +405,8 @@ describe('Tabla de verificación de un reporte', () => {
 
     expect(texto()).toContain('Presión (mmHg)');
     expect(texto()).toContain('Temperatura (°C)');
-    // 1 punto x 3 lecturas de presion + 1 punto x 1 lectura de temperatura.
-    expect(filas()).toHaveLength(4);
+    // Un punto de presion y uno de temperatura, con una lectura cada uno.
+    expect(filas()).toHaveLength(2);
     expect(raiz().querySelectorAll('table')).toHaveLength(2);
   });
 
@@ -387,7 +424,7 @@ describe('Tabla de verificación de un reporte', () => {
           unidad: 'mmHg',
         },
       ],
-      [{ ...TIPOS[0], verificaciones: [VARIABLE, { ...DE_TEMPERATURA, modalidad: 'PATRON_EQUIPO_VARIABLE', cantidadDatos: undefined, puntos: [] }] }],
+      [{ ...TIPOS[0], verificaciones: [VARIABLE, { ...DE_TEMPERATURA, modalidad: 'PATRON_EQUIPO_VARIABLE', puntos: [] }] }],
     );
 
     expect(patron(0).value).toBe('1');
@@ -435,6 +472,91 @@ describe('Tabla de verificación de un reporte', () => {
     expect(
       [...raiz().querySelectorAll('button')].map((b) => (b.textContent ?? '').trim()),
     ).toEqual([]);
+  });
+
+  describe('Una lectura por punto, y los puntos en orden (2026-12-14)', () => {
+    it('80, 40, 80 y 140 son cuatro filas, en el orden del tipo y sin reordenar por valor', async () => {
+      await abrir([], conPuntos(80, 40, 80, 140));
+
+      expect(filas().map((fila) => fila.querySelector('td')!.textContent!.trim())).toEqual([
+        '80',
+        '40',
+        '80',
+        '140',
+      ]);
+      // Con patrón constante, cada casilla del patrón nace con el valor de su punto.
+      expect([0, 1, 2, 3].map((i) => patron(i).value)).toEqual(['80', '40', '80', '140']);
+    });
+
+    it('dos puntos con el mismo valor no comparten id y se distinguen por su posición', async () => {
+      await abrir([], conPuntos(85, 95, 98, 98));
+
+      const ids = [...raiz().querySelectorAll('tbody input')].map((control) => control.id);
+      expect(new Set(ids).size).toBe(8);
+      // Cada etiqueta nombra a su casilla y a ninguna otra.
+      for (const id of ids) {
+        expect(raiz().querySelectorAll(`label[for="${id}"]`)).toHaveLength(1);
+      }
+      expect(etiquetaDe(equipo(2))).toBe('Valor del equipo de Presión en el punto 3: 98 mmHg');
+      expect(etiquetaDe(equipo(3))).toBe('Valor del equipo de Presión en el punto 4: 98 mmHg');
+      expect(etiquetaDe(patron(3))).toBe('Valor del patrón de Presión en el punto 4: 98 mmHg');
+    });
+
+    it('cada 98 guarda su lectura en su punto, las dos con el número 1', async () => {
+      await abrir([], conPuntos(85, 95, 98, 98));
+      escribir(equipo(2), '97.8');
+      escribir(equipo(3), '98.1');
+      await confirmar(equipo(3));
+
+      const peticion = http.expectOne(urlVerificacion(ID_REPORTE));
+      expect(peticion.request.body.lecturas).toEqual([
+        {
+          idVerificacion: ID_VERIFICACION,
+          idPuntoVerificacion: 'pv3',
+          secuencia: 1,
+          valorPatron: 98,
+          valorEquipo: 97.8,
+        },
+        {
+          idVerificacion: ID_VERIFICACION,
+          idPuntoVerificacion: 'pv4',
+          secuencia: 1,
+          valorPatron: 98,
+          valorEquipo: 98.1,
+        },
+      ]);
+      peticion.flush({ id: ID_REPORTE, lecturas: [] });
+      await asentar(fixture);
+    });
+
+    it('un reporte cerrado de antes, con dos lecturas en un punto, las sigue enseñando las dos', async () => {
+      fixture.componentRef.setInput('editable', false);
+      const medida = (secuencia: number, valorEquipo: number) => ({
+        id: `d${secuencia}`,
+        idVerificacion: ID_VERIFICACION,
+        idPuntoVerificacion: 'pv3',
+        secuencia,
+        valorPatron: 98,
+        valorEquipo,
+        unidad: 'mmHg',
+      });
+      await abrir([medida(1, 97.9), medida(2, 98.2)], conPuntos(85, 95, 98));
+
+      // Tres puntos y una lectura de más en el tercero: cuatro filas, la segunda justo después.
+      expect(filas()).toHaveLength(4);
+      expect([2, 3].map((i) => equipo(i).value)).toEqual(['97.9', '98.2']);
+      expect(filas()[3].querySelectorAll('td')[1].textContent!.trim()).toBe('2');
+      expect(etiquetaDe(equipo(2))).toBe('Valor del equipo de Presión en el punto 3: 98 mmHg');
+      expect(etiquetaDe(equipo(3))).toBe(
+        'Valor del equipo de Presión en el punto 3: 98 mmHg, lectura 2',
+      );
+    });
+
+    it('sin punto fijo la etiqueta dice el número de la lectura', async () => {
+      await abrir([], [{ ...TIPOS[0], verificaciones: [VARIABLE] }]);
+
+      expect(etiquetaDe(patron(0))).toBe('Valor del patrón de Presión sin punto fijo, lectura 1');
+    });
   });
 
   it('si la cadena del catálogo no llega, lo dice sin confundirlo con «no se verifica»', async () => {

@@ -65,7 +65,7 @@ export function comparar(
 }
 
 /**
- * Una casilla de la tabla: qué se mide, dónde, y cuál de las N lecturas de ese punto es.
+ * Una casilla de la tabla: qué se mide, dónde, y qué lectura es.
  *
  * <p><b>Lleva su verificación desde el 2026-10-03</b>, y es obligatoria: es lo único que dice qué se
  * midió cuando no hay punto, y un termohigrómetro puede medir temperatura y humedad las dos sin
@@ -77,7 +77,17 @@ interface Fila {
   readonly unidad: string;
   readonly idPuntoVerificacion: string | null;
   readonly punto: string;
+  /**
+   * La posición del punto en su verificación, desde 1 (2026-12-14): dos puntos pueden tener el mismo
+   * valor —85, 95, 98, 98— y es lo único que los distingue al leerlos. Nula sin punto fijo.
+   */
+  readonly posicion: number | null;
   readonly secuencia: number;
+  /**
+   * Única en toda la tabla: verificación, punto por su identificador —nunca por su valor, que se
+   * repite— y lectura. Es la clave del {@code @for} y la base de los {@code id} de las casillas.
+   */
+  readonly clave: string;
   /**
    * Qué lado vale lo que dice el punto, en una modalidad constante: con patrón constante la pesa
    * patrón ES el punto —una de 5 kg en el punto 5—, y con equipo constante lo es el equipo. Su casilla
@@ -93,7 +103,6 @@ interface GrupoDeFilas {
   readonly magnitud: string;
   readonly unidad: string;
   readonly modalidad: string;
-  readonly cantidadDatos: number | null;
   /** La tolerancia que el tipo declara hoy, que es la que se copiará al guardar. */
   readonly tolerancia: number | null;
   /** Si esta verificación se hace con patrón y equipo variables: entonces las filas las pone quien mide. */
@@ -105,9 +114,15 @@ interface GrupoDeFilas {
  * La verificación metrológica de un reporte: lo que marcó el patrón y lo que marcó el equipo.
  *
  * <p><b>La tabla no se inventa: la dicta el tipo del equipo.</b> El tipo declara en qué puntos se
- * verifica —a 50, a 100 y a 150 mmHg— y cuántas lecturas se toman en cada uno, así que con tres puntos
- * y dos lecturas hay seis casillas y no más. Eso evita el error que el servidor rechazaría: una lectura
- * en un punto que ese tipo no declara, o la número cuatro donde se piden tres.
+ * verifica —a 50, a 100 y a 150 mmHg—, en ese orden, y en cada punto se toma una lectura: tres puntos
+ * son tres filas, en el orden en que el tipo los declara. Eso evita el error que el servidor
+ * rechazaría: una lectura en un punto que ese tipo no declara.
+ *
+ * <p><b>Una lectura por punto desde el 2026-12-14</b>, decidido por el usuario. Hasta ese día el tipo
+ * declaraba también cuántas lecturas se tomaban en cada punto, y dos puntos no podían tener el mismo
+ * valor; ahora un valor se repite —un oxímetro se verifica en 85, 95, 98 y 98 %SpO2— y cada 98 es su
+ * propio punto, con su fila. Un reporte cerrado antes, con dos lecturas en un punto, las sigue
+ * enseñando las dos: la segunda tiene su fila aunque el tipo ya no la pida.
  *
  * <p><b>Averiguar cómo se verifica un equipo cuesta cuatro consultas</b>: unidad → modelo → equipo del
  * catálogo → tipo. Así está construida la cadena del catálogo —«equipo» significa categoría y
@@ -213,6 +228,22 @@ export class TablaDeVerificacion {
 
   protected readonly fechaCorta = fechaCorta;
 
+  /**
+   * Dónde se toma una lectura, para el nombre accesible de sus casillas: «en el punto 4: 98 %SpO2». La
+   * posición va delante del valor porque dos puntos pueden valer lo mismo (2026-12-14), y un lector de
+   * pantalla que anuncia dos veces «98» no dice cuál es cuál. El número de lectura solo se añade si no
+   * es la primera de un punto —un reporte cerrado de antes— o si no hay punto fijo.
+   */
+  protected dondeSeMide(fila: Fila, unidad: string): string {
+    if (fila.posicion === null) {
+      return `sin punto fijo, lectura ${fila.secuencia}`;
+    }
+
+    const punto = `en el punto ${fila.posicion}: ${fila.punto} ${unidad}`;
+
+    return fila.secuencia > 1 ? `${punto}, lectura ${fila.secuencia}` : punto;
+  }
+
   /** Se guarda al elegirlo, y el desplegable vuelve a su primera opción para poder elegir otro. */
   protected ponerPatron(idVerificacion: string, desplegable: HTMLSelectElement): void {
     const idEquipoPatron = desplegable.value;
@@ -279,7 +310,6 @@ export class TablaDeVerificacion {
       magnitud: verificacion.magnitud ?? '',
       unidad: verificacion.unidad ?? '',
       modalidad: verificacion.modalidad ? ETIQUETA_DE_MODALIDAD[verificacion.modalidad] : '',
-      cantidadDatos: verificacion.cantidadDatos ?? null,
       tolerancia: verificacion.tolerancia ?? null,
       aMano: !mantieneAlgoConstante(verificacion.modalidad),
       filas: filas
@@ -385,22 +415,35 @@ export class TablaDeVerificacion {
           };
 
           if (mantieneAlgoConstante(verificacion.modalidad)) {
-            const cuantas = verificacion.cantidadDatos ?? 1;
             const fijo =
               verificacion.modalidad === 'PATRON_CONSTANTE'
                 ? ('valorPatron' as const)
                 : ('valorEquipo' as const);
 
-            return (verificacion.puntos ?? []).flatMap((punto) =>
-              Array.from({ length: cuantas }, (_, indice) => ({
+            // Los puntos en el orden en que llegan, que es el declarado: no se ordenan por valor. Cada
+            // uno con su lectura, la 1, mas las que ya tenga guardadas con otro numero: un reporte
+            // cerrado antes del 2026-12-14 puede traer dos en un punto, y se siguen viendo.
+            return (verificacion.puntos ?? []).flatMap((punto, indice) => {
+              const guardadas = medidas
+                .filter(
+                  (lectura) =>
+                    lectura.idVerificacion === verificacion.id &&
+                    lectura.idPuntoVerificacion === punto.id,
+                )
+                .map((lectura) => lectura.secuencia ?? 1);
+              const secuencias = [...new Set([1, ...guardadas])].sort((a, b) => a - b);
+
+              return secuencias.map((secuencia) => ({
                 ...comun,
                 idPuntoVerificacion: punto.id!,
                 // El valor solo, sin unidad: la unidad esta en la cabecera del bloque.
                 punto: String(punto.valor ?? ''),
-                secuencia: indice + 1,
+                posicion: indice + 1,
+                secuencia,
+                clave: `${verificacion.id}-${punto.id}-${secuencia}`,
                 fijo,
-              })),
-            );
+              }));
+            });
           }
 
           // Modalidad variable: las filas son las que ya se midieron EN ESTA verificacion, o una en
@@ -415,7 +458,9 @@ export class TablaDeVerificacion {
             ...comun,
             idPuntoVerificacion: null,
             punto: 'Sin punto fijo',
+            posicion: null,
             secuencia: lectura.secuencia ?? 1,
+            clave: `${verificacion.id}-toma-${lectura.secuencia ?? 1}`,
           }));
         }),
         medidas,
@@ -462,7 +507,9 @@ export class TablaDeVerificacion {
         unidad: grupo.unidad,
         idPuntoVerificacion: null,
         punto: 'Sin punto fijo',
+        posicion: null,
         secuencia: siguiente,
+        clave: `${grupo.idVerificacion}-toma-${siguiente}`,
       },
     ]);
     this.casillas.push(this.grupoVacio());

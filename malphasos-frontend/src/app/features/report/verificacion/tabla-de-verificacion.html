@@ -50,12 +50,8 @@
         <div class="mt-3">
           <h3 class="font-bold">{{ grupo.magnitud }} ({{ grupo.unidad }})</h3>
           <p class="text-neutral-700">
-            {{ grupo.modalidad }}
-            @if (!grupo.aMano) {
-              <!-- Por punto, no en total: con 3 lecturas y 2 puntos el bloque lleva 6 datos. -->
-              · {{ grupo.cantidadDatos }} lecturas por punto
-            }
-            ·
+            <!-- Sin «· N lecturas por punto» desde el 2026-12-14: en cada punto se toma una. -->
+            {{ grupo.modalidad }} ·
             @if (grupo.tolerancia !== null) {
               tolerancia {{ textoDeTolerancia(grupo) }}
             } @else {
@@ -183,7 +179,11 @@
               </tr>
             </thead>
             <tbody class="@max-2xl:flex @max-2xl:flex-col @max-2xl:gap-1" formArrayName="casillas">
-              @for (par of grupo.filas; track par.indice) {
+              <!--
+                Por la clave de la fila, que lleva el identificador del punto y no su valor: dos puntos
+                pueden valer lo mismo (85, 95, 98, 98) y no pueden compartir clave ni id.
+              -->
+              @for (par of grupo.filas; track par.fila.clave) {
                 <tr
                   class="@max-2xl:grid @max-2xl:grid-cols-2 @max-2xl:gap-x-1.5 @max-2xl:gap-y-1 @max-2xl:border @max-2xl:border-neutral-300 @max-2xl:bg-white @max-2xl:p-1.5"
                   [formGroupName]="par.indice"
@@ -199,13 +199,13 @@
                   <td
                     class="@max-2xl:border-0 @max-2xl:p-0 @max-2xl:before:block @max-2xl:before:text-xs @max-2xl:before:tracking-[0.06em] @max-2xl:before:text-neutral-700 @max-2xl:before:uppercase @max-2xl:before:content-['Patrón']"
                   >
-                    <label class="sr-only" [for]="'patron-' + par.indice">
-                      Valor del patrón de {{ grupo.magnitud }} en {{ par.fila.punto }}, lectura
-                      {{ par.fila.secuencia }}
+                    <label class="sr-only" [for]="'patron-' + par.fila.clave">
+                      Valor del patrón de {{ grupo.magnitud }}
+                      {{ dondeSeMide(par.fila, grupo.unidad) }}
                     </label>
                     <input
                       class="campo min-h-tactil w-full min-w-[6rem] @max-2xl:min-w-0"
-                      [id]="'patron-' + par.indice"
+                      [id]="'patron-' + par.fila.clave"
                       type="number"
                       step="any"
                       inputmode="decimal"
@@ -215,13 +215,13 @@
                   <td
                     class="@max-2xl:border-0 @max-2xl:p-0 @max-2xl:before:block @max-2xl:before:text-xs @max-2xl:before:tracking-[0.06em] @max-2xl:before:text-neutral-700 @max-2xl:before:uppercase @max-2xl:before:content-['Equipo']"
                   >
-                    <label class="sr-only" [for]="'equipo-' + par.indice">
-                      Valor del equipo de {{ grupo.magnitud }} en {{ par.fila.punto }}, lectura
-                      {{ par.fila.secuencia }}
+                    <label class="sr-only" [for]="'equipo-' + par.fila.clave">
+                      Valor del equipo de {{ grupo.magnitud }}
+                      {{ dondeSeMide(par.fila, grupo.unidad) }}
                     </label>
                     <input
                       class="campo min-h-tactil w-full min-w-[6rem] @max-2xl:min-w-0"
-                      [id]="'equipo-' + par.indice"
+                      [id]="'equipo-' + par.fila.clave"
                       type="number"
                       step="any"
                       inputmode="decimal"
