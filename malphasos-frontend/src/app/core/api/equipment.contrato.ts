@@ -1918,12 +1918,6 @@ export interface components {
         };
         TypeVerificationRequest: {
             /**
-             * Format: int32
-             * @description Lecturas que se toman EN CADA PUNTO. Solo con modalidad constante
-             * @example 3
-             */
-            cantidadDatos?: number;
-            /**
              * Format: uuid
              * @description Que se mide. Del catalogo de magnitudes
              */
@@ -1933,7 +1927,7 @@ export interface components {
              * @enum {string}
              */
             modalidad: "PATRON_CONSTANTE" | "EQUIPO_CONSTANTE" | "PATRON_EQUIPO_VARIABLE";
-            /** @description Valores constantes en los que se verifica. Solo con modalidad constante */
+            /** @description Valores constantes en los que se verifica, EN ORDEN: es el orden en que se recorren y en cada uno se toma una lectura. Un valor puede repetirse (V74). Al menos uno con modalidad constante; vacio o ausente con patron y equipo variables */
             puntos?: components["schemas"]["VerificationPointRequest"][];
             /**
              * @description Error admitido, en la unidad de la verificacion. Opcional: sin ella no se dice si una lectura es conforme
@@ -1947,12 +1941,6 @@ export interface components {
             unidadId: string;
         };
         TypeVerificationResponse: {
-            /**
-             * Format: int32
-             * @description Lecturas por punto. Solo con modalidad constante
-             * @example 3
-             */
-            cantidadDatos?: number;
             /** Format: uuid */
             id?: string;
             /** @example Temperatura */
@@ -1961,6 +1949,7 @@ export interface components {
             magnitudId?: string;
             /** @enum {string} */
             modalidad?: "PATRON_CONSTANTE" | "EQUIPO_CONSTANTE" | "PATRON_EQUIPO_VARIABLE";
+            /** @description Los puntos vigentes, en el orden declarado: es el orden en que se recorren y en cada uno se toma una lectura. Un valor puede repetirse (V74) */
             puntos?: components["schemas"]["VerificationPointResponse"][];
             /**
              * @description Error admitido, en la unidad. Nulo si no se declaro

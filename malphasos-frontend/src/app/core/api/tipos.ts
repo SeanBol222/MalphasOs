@@ -84,9 +84,7 @@ export type Ciudad = ubicacion['schemas']['CityResponse'];
 export type Marca = equipos['schemas']['BrandResponse'];
 export type NuevoNombre = equipos['schemas']['NamedRequest'];
 
-export type TipoDeEquipo = Omit<equipos['schemas']['EquipmentTypeResponse'], 'verificaciones'> & {
-  verificaciones?: VerificacionDeTipo[];
-};
+export type TipoDeEquipo = equipos['schemas']['EquipmentTypeResponse'];
 
 /** Una página del listado de tipos, con lo contado de cada uno (2026-12-04). */
 export type ResumenDeTipos = equipos['schemas']['EquipmentTypeOverviewResponse'];
@@ -173,12 +171,7 @@ export type AsignacionDePatronesDeParametro =
 export type NuevasIncertidumbres = equipos['schemas']['DeclareStandardUncertaintiesRequest'];
 export type NuevaIncertidumbre = equipos['schemas']['StandardUncertaintyRequest'];
 export type Incertidumbre = equipos['schemas']['StandardUncertaintyResponse'];
-export type NuevoTipoDeEquipo = Omit<
-  equipos['schemas']['EquipmentTypeCreateRequest'],
-  'verificaciones'
-> & {
-  verificaciones?: NuevaVerificacionDeTipo[];
-};
+export type NuevoTipoDeEquipo = equipos['schemas']['EquipmentTypeCreateRequest'];
 export type CambioDeTipoDeEquipo = equipos['schemas']['EquipmentTypeUpdateRequest'];
 
 /**
@@ -206,21 +199,8 @@ export type UnidadDeMedida = equipos['schemas']['MeasurementUnitResponse'];
  * «Temperatura (°C)», y obligar a la pantalla a cruzar dos catalogos para pintar un encabezado es la
  * friccion que el resto del modulo ya padece.
  */
-// --- CONTRATO A MANO: una lectura por punto (2026-12-14) ------------------------------------------
-// Escrito a mano con la forma de «Contrato del API» de raw/docs/2026-12-14-una-lectura-por-punto,
-// mientras el backend no vuelca contracts/openapi/equipment.json: sale `cantidadDatos` de la petición y
-// de la respuesta, y `puntos` va en el orden declarado y admite valores repetidos. Se sustituye por los
-// tipos generados con `npm run contrato:equipment` en cuanto exista el volcado. También `TipoDeEquipo`,
-// `NuevoTipoDeEquipo` y `CambioDeVerificaciones`, que los contienen.
-export type VerificacionDeTipo = Omit<
-  equipos['schemas']['TypeVerificationResponse'],
-  'cantidadDatos'
->;
-export type NuevaVerificacionDeTipo = Omit<
-  equipos['schemas']['TypeVerificationRequest'],
-  'cantidadDatos'
->;
-// --- Fin del contrato a mano ------------------------------------------------------------------------
+export type VerificacionDeTipo = equipos['schemas']['TypeVerificationResponse'];
+export type NuevaVerificacionDeTipo = equipos['schemas']['TypeVerificationRequest'];
 export type ModalidadDeVerificacion = NonNullable<NuevaVerificacionDeTipo['modalidad']>;
 
 /**
@@ -241,7 +221,7 @@ export type ModalidadDeVerificacion = NonNullable<NuevaVerificacionDeTipo['modal
  */
 export type PuntoDeVerificacion = equipos['schemas']['VerificationPointResponse'];
 export type NuevoPuntoDeVerificacion = equipos['schemas']['VerificationPointRequest'];
-export type CambioDeVerificaciones = { verificaciones?: NuevaVerificacionDeTipo[] };
+export type CambioDeVerificaciones = equipos['schemas']['DeclareVerificationsRequest'];
 
 /** Las dos modalidades que mantienen algo constante, que son las que piden puntos. */
 export const MODALIDADES_CONSTANTES: readonly ModalidadDeVerificacion[] = [

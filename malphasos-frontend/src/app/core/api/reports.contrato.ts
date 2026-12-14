@@ -802,12 +802,13 @@ export interface components {
         ReportDocumentVerificacion: {
             /**
              * Format: int32
-             * @description Lecturas por punto; nula si la modalidad no las fija
+             * @description Heredado: las lecturas por punto. Solo en documentos congelados antes de V74; nulo en los demas
              */
             cantidadDatos?: number;
             /** Format: uuid */
             id?: string;
             magnitud?: string;
+            /** @description Los puntos, en el orden del documento: en los nuevos, el que declara el catalogo, con valores repetidos (V74) */
             puntos?: components["schemas"]["ReportDocumentPunto"][];
             unidad?: string;
         };
