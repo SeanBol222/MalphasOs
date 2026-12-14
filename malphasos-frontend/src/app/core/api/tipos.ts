@@ -204,9 +204,14 @@ export type NuevaVerificacionDeTipo = equipos['schemas']['TypeVerificationReques
 export type ModalidadDeVerificacion = NonNullable<NuevaVerificacionDeTipo['modalidad']>;
 
 /**
- * Los puntos en los que se verifica, y cuantas lecturas se toman en cada uno.
+ * Los puntos en los que se verifica: una lista en orden, y en cada punto se toma una lectura.
  *
- * <p>Las dos cosas solo existen con una modalidad <b>constante</b>: con patron y equipo variables,
+ * <p><b>Desde el 2026-12-14 no hay «lecturas por punto»</b>, y un valor puede repetirse: el simulador
+ * de un oximetro pasa por 85, 95, 98 y 98 %SpO2, y el segundo 98 es otro punto, no otra lectura del
+ * primero. El orden es la posicion en la lista, la que se declara y la que devuelve el servidor; nunca
+ * se ordenan por valor.
+ *
+ * <p>Los puntos solo existen con una modalidad <b>constante</b>: con patron y equipo variables,
  * cuantas lecturas tomar lo decide el ingeniero en campo y no hay nada constante que declarar. El
  * backend lo impone en el esquema y en el dominio; aqui el formulario lo refleja para no ofrecer lo que
  * sera rechazado.
@@ -218,13 +223,13 @@ export type PuntoDeVerificacion = equipos['schemas']['VerificationPointResponse'
 export type NuevoPuntoDeVerificacion = equipos['schemas']['VerificationPointRequest'];
 export type CambioDeVerificaciones = equipos['schemas']['DeclareVerificationsRequest'];
 
-/** Las dos modalidades que mantienen algo constante, que son las que piden cantidad y puntos. */
+/** Las dos modalidades que mantienen algo constante, que son las que piden puntos. */
 export const MODALIDADES_CONSTANTES: readonly ModalidadDeVerificacion[] = [
   'PATRON_CONSTANTE',
   'EQUIPO_CONSTANTE',
 ] as const;
 
-/** Si una modalidad exige cantidad de lecturas y al menos un punto. */
+/** Si una modalidad exige al menos un punto. */
 export function mantieneAlgoConstante(
   modalidad: ModalidadDeVerificacion | '' | undefined,
 ): boolean {
@@ -236,11 +241,16 @@ export function seVerifica(tipo: TipoDeEquipo | undefined): boolean {
   return !!tipo?.verificaciones?.length;
 }
 
-/** Cuantas lecturas pide un reporte completo de este tipo: puntos por cantidad, sumado. */
+/**
+ * Cuantas lecturas pide un reporte completo de este tipo: una por punto, sumado. Con patron y equipo
+ * variables no hay puntos, y no cuenta: cuantas tomar lo decide el ingeniero. (Hasta el 2026-12-14 eran
+ * los puntos por las lecturas por punto.)
+ */
 export function lecturasEsperadas(tipo: TipoDeEquipo | undefined): number {
   return (tipo?.verificaciones ?? []).reduce(
     (total, verificacion) =>
-      total + (verificacion.puntos?.length ?? 0) * (verificacion.cantidadDatos ?? 0),
+      total +
+      (mantieneAlgoConstante(verificacion.modalidad) ? (verificacion.puntos?.length ?? 0) : 0),
     0,
   );
 }
@@ -621,9 +631,10 @@ export const ETIQUETA_DE_RESULTADO: Readonly<Record<ResultadoDeServicio, string>
 /**
  * Cuántas lecturas de la verificación metrológica tiene un reporte, contra las que exige el tipo de su
  * equipo (2026-12-06, pedido por el usuario: el panel del reporte decía 100 % sin ninguna lectura). Es la
- * regla del servidor, {@code requireCompleteVerification}: con una modalidad constante, todas las lecturas
- * de cada punto; con patrón y equipo variables, al menos una por verificación, porque cuántas tomar lo
- * decide el ingeniero. Las que sobran en un punto no compensan las que faltan en otro.
+ * regla del servidor, {@code requireCompleteVerification}: con una modalidad constante, una lectura en
+ * cada punto —desde el 2026-12-14; antes, las «lecturas por punto» que declaraba el tipo—; con patrón
+ * y equipo variables, al menos una por verificación, porque cuántas tomar lo decide el ingeniero. Una
+ * lectura de más en un punto no compensa la que falta en otro.
  *
  * <p>Nulo si no se exige: el tipo no se verifica, o el equipo quedó fuera de servicio —a uno que no
  * enciende no se le toma una lectura—.
@@ -648,11 +659,11 @@ export function lecturasDeLaVerificacion(
       tomadas += suyas.length ? 1 : 0;
       continue;
     }
-    const porPunto = verificacion.cantidadDatos ?? 1;
+    // Dos puntos con el mismo valor son dos puntos: se cuentan por identificador, no por valor. Una
+    // segunda lectura en un punto (un reporte cerrado antes del 2026-12-14) no compensa otro vacío.
     for (const punto of verificacion.puntos ?? []) {
-      const enEsePunto = suyas.filter((lectura) => lectura.idPuntoVerificacion === punto.id).length;
-      esperadas += porPunto;
-      tomadas += Math.min(enEsePunto, porPunto);
+      esperadas += 1;
+      tomadas += suyas.some((lectura) => lectura.idPuntoVerificacion === punto.id) ? 1 : 0;
     }
   }
 

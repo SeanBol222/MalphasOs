@@ -125,50 +125,32 @@
       declarar y cuantas lecturas tomar lo decide el ingeniero en campo. Ocultarlo es mejor que
       ofrecerlo para que el servidor lo rechace.
     -->
-    <div class="mb-3 flex flex-wrap gap-3">
-      <div>
-        <label class="block font-semibold" [attr.for]="'cantidad-' + posicion()">
-          Lecturas por punto <span class="text-accent-700" aria-hidden="true">*</span>
-        </label>
-        <input
-          [id]="'cantidad-' + posicion()"
-          class="campo mt-1 min-h-tactil w-full max-w-[10rem]"
-          type="number"
-          inputmode="numeric"
-          min="1"
-          max="100"
-          aria-required="true"
-          [value]="cantidad() ?? ''"
-          (input)="escribirCantidad($any($event.target).value)"
-          [attr.aria-invalid]="intentado() && cantidadFueraDeRango() ? 'true' : null"
-        />
-      </div>
-      <div>
-        <label class="block font-semibold" [attr.for]="'cuantos-' + posicion()">
-          Cuántos puntos <span class="text-accent-700" aria-hidden="true">*</span>
-        </label>
-        <input
-          [id]="'cuantos-' + posicion()"
-          class="campo mt-1 min-h-tactil w-full max-w-[10rem]"
-          type="number"
-          inputmode="numeric"
-          min="1"
-          max="100"
-          aria-required="true"
-          [value]="valores().length"
-          (input)="escribirCuantosPuntos($any($event.target).value)"
-          [attr.aria-invalid]="intentado() && faltanPuntos() ? 'true' : null"
-        />
-      </div>
+    <div class="mb-3">
+      <label class="block font-semibold" [attr.for]="'cuantos-' + posicion()">
+        Cuántos puntos <span class="text-accent-700" aria-hidden="true">*</span>
+      </label>
+      <input
+        [id]="'cuantos-' + posicion()"
+        class="campo mt-1 min-h-tactil w-full max-w-[10rem]"
+        type="number"
+        inputmode="numeric"
+        min="1"
+        max="100"
+        aria-required="true"
+        [attr.aria-describedby]="'ayuda-puntos-' + posicion()"
+        [value]="valores().length"
+        (input)="escribirCuantosPuntos($any($event.target).value)"
+        [attr.aria-invalid]="intentado() && faltanPuntos() ? 'true' : null"
+      />
+      <!--
+        Desde el 2026-12-14 no hay «Lecturas por punto»: en cada punto se toma una, y un valor que se
+        repite es otro punto (el simulador de un oximetro pasa dos veces por 98).
+      -->
+      <p class="mt-1 text-neutral-700" [id]="'ayuda-puntos-' + posicion()">
+        Los puntos se recorren en este orden y en cada uno se toma una lectura. Un valor puede
+        repetirse: 85, 95, 98, 98. Bajar el número de puntos quita los últimos.
+      </p>
     </div>
-    <!-- Que sea por punto y no en total no es evidente, y confundirlo da un reporte incompleto. -->
-    <p class="mt-1 text-neutral-700">
-      En cada punto se toman estas lecturas. Con 3 lecturas y 2 puntos, el reporte lleva 6 datos.
-      Bajar el número de puntos quita los últimos.
-    </p>
-    @if (intentado() && cantidadFueraDeRango()) {
-      <p class="mt-1 font-semibold text-accent-700">Indique entre 1 y 100 lecturas por punto.</p>
-    }
 
     @if (valores().length > 0) {
       <div class="mt-2 border border-neutral-300 p-2">
@@ -205,11 +187,6 @@
     @if (intentado() && hayVacios()) {
       <p class="mt-1 font-semibold text-accent-700">
         Hay un punto sin valor. Si sobra, baje el número de puntos.
-      </p>
-    }
-    @if (hayRepetidos()) {
-      <p class="mt-1 font-semibold text-accent-700">
-        Hay un punto declarado dos veces. Con el mismo valor es el mismo punto.
       </p>
     }
   }

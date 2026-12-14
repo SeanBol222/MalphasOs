@@ -92,7 +92,7 @@ export class EditarTipo {
         magnitudId: v.magnitudId!,
         unidadId: v.unidadId!,
         modalidad: v.modalidad ?? null,
-        cantidadDatos: v.cantidadDatos ?? null,
+        // En el orden en que los devuelve el servidor, que es el declarado: no se ordenan por valor.
         puntos: (v.puntos ?? []).filter((p) => p.valor !== undefined).map((p) => p.valor!),
         tolerancia: v.tolerancia ?? null,
         valida: true,

@@ -27,7 +27,8 @@ export interface ConfiguracionDeVerificacion {
  * y unos puntos con la unidad escrita en cada uno — es decir, daba por supuesto que un aparato mide una
  * sola cosa. Un termohigrómetro mide temperatura y humedad relativa, y con aquel formulario había que
  * registrarlo como dos tipos de equipo. Ahora se dice cuántas verificaciones tiene y cada una se
- * configura en su panel: magnitud, unidad, modalidad, lecturas por punto y en qué valores.
+ * configura en su panel: magnitud, unidad, modalidad y en qué valores. (Decía también «lecturas por
+ * punto»: salió el 2026-12-14, y desde entonces en cada punto se toma una lectura.)
  *
  * <p><b>El contador no se guarda.</b> Ni este ni el de los puntos: son controles que despliegan
  * campos, y lo que se envía es la lista. Un número que tiene que coincidir con el número de elementos
@@ -114,7 +115,6 @@ export class Verificacion {
           magnitudId: estado.magnitudId!,
           unidadId: estado.unidadId!,
           modalidad: estado.modalidad!,
-          cantidadDatos: estado.cantidadDatos ?? undefined,
           puntos: estado.puntos.map((valor) => ({ valor })),
           tolerancia: estado.tolerancia ?? undefined,
         })),

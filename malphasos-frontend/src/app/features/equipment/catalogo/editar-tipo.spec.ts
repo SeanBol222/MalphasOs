@@ -119,11 +119,17 @@ describe('Edicion de un tipo de equipo', () => {
     return cuerpo;
   }
 
-  function cambiarLecturas(cuantas: string): void {
-    const cantidad = raiz().querySelector<HTMLInputElement>('#cantidad-1')!;
-    cantidad.value = cuantas;
-    cantidad.dispatchEvent(new Event('input'));
+  function escribirEn(selector: string, valor: string): void {
+    const control = raiz().querySelector<HTMLInputElement>(selector)!;
+    control.value = valor;
+    control.dispatchEvent(new Event('input'));
     fixture.detectChanges();
+  }
+
+  /** Añade un segundo punto con el mismo valor que el primero: desde el 2026-12-14 es otro punto. */
+  function repetirElPunto(): void {
+    escribirEn('#cuantos-1', '2');
+    escribirEn('#valor-1-1', '100');
   }
 
   it('la verificación abre con lo guardado y se manda con «Guardar cambios», por su ruta propia', async () => {
@@ -134,10 +140,11 @@ describe('Edicion de un tipo de equipo', () => {
     expect(raiz().querySelector<HTMLSelectElement>('#magnitud-1')!.value).toBe(ID_PRESION);
     expect(raiz().querySelector<HTMLSelectElement>('#unidad-1')!.value).toBe(ID_MMHG);
     expect(raiz().querySelector<HTMLSelectElement>('#modalidad-1')!.value).toBe('PATRON_CONSTANTE');
-    expect(raiz().querySelector<HTMLInputElement>('#cantidad-1')!.value).toBe('3');
     expect(raiz().querySelector<HTMLInputElement>('#valor-1-0')!.value).toBe('100');
+    // Sin «Lecturas por punto» desde el 2026-12-14: en cada punto se toma una.
+    expect(raiz().querySelector('#cantidad-1')).toBeNull();
 
-    cambiarLecturas('5');
+    repetirElPunto();
 
     expect(await guardar()).toEqual({
       verificaciones: [
@@ -145,8 +152,7 @@ describe('Edicion de un tipo de equipo', () => {
           magnitudId: ID_PRESION,
           unidadId: ID_MMHG,
           modalidad: 'PATRON_CONSTANTE',
-          cantidadDatos: 5,
-          puntos: [{ valor: 100 }],
+          puntos: [{ valor: 100 }, { valor: 100 }],
         },
       ],
     });
@@ -154,16 +160,50 @@ describe('Edicion de un tipo de equipo', () => {
   });
 
   it('la tolerancia sobrevive a reconfigurar otra cosa', async () => {
-    // 2026-10-14. Si el bloque no la recogiera de lo guardado, cambiar las lecturas por punto la
-    // borraria sin que nadie lo pidiera.
+    // 2026-10-14. Si el bloque no la recogiera de lo guardado, cambiar los puntos la borraria sin
+    // que nadie lo pidiera.
     await abrir({
       ...TIPOS[0],
       verificaciones: [{ ...TIPOS[0].verificaciones[0], tolerancia: 0.5 }],
     });
     await abrirVerificacion();
-    cambiarLecturas('5');
+    repetirElPunto();
 
     expect((await guardar()).verificaciones[0].tolerancia).toBe(0.5);
+  });
+
+  it('los puntos abren y se reenvían en el orden del servidor, no por valor (2026-12-14)', async () => {
+    // El orden es el que declara el catalogo: el reporte recorre 80, 40, 80 y 140 en ese orden.
+    await abrir({
+      ...TIPOS[0],
+      verificaciones: [
+        {
+          ...TIPOS[0].verificaciones[0],
+          puntos: [
+            { id: 'p1', valor: 80 },
+            { id: 'p2', valor: 40 },
+            { id: 'p3', valor: 80 },
+            { id: 'p4', valor: 140 },
+          ],
+        },
+      ],
+    });
+    await abrirVerificacion();
+
+    const escritos = [0, 1, 2, 3].map(
+      (i) => raiz().querySelector<HTMLInputElement>(`#valor-1-${i}`)!.value,
+    );
+    expect(escritos).toEqual(['80', '40', '80', '140']);
+
+    // Abrir el bloque basta para que se reenvíe: sin tocar nada, tiene que volver como llegó.
+    const cuerpo = (await guardar()) as { verificaciones: { puntos?: { valor: number }[] }[] };
+
+    expect(cuerpo.verificaciones[0].puntos).toEqual([
+      { valor: 80 },
+      { valor: 40 },
+      { valor: 80 },
+      { valor: 140 },
+    ]);
   });
 
   it('ofrece los patrones del tipo desde su verificación', async () => {

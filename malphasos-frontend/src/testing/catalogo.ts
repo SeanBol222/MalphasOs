@@ -80,7 +80,8 @@ export const TIPOS = [
     definicionTecnica: 'Mide presión arterial',
     recomendacionesCuidado: 'No golpear',
     // Desde el 2026-10-03 lo que se verifica cuelga de un nivel propio: un tipo declara una
-    // verificacion por magnitud, con su unidad, su modalidad, sus lecturas por punto y sus valores.
+    // verificacion por magnitud, con su unidad, su modalidad y sus valores (sin lecturas por punto
+    // desde el 2026-12-14: en cada punto se toma una).
     // Antes eran tres campos sueltos del tipo, y eso daba por supuesto que un aparato mide una cosa.
     verificaciones: [
       {
@@ -91,7 +92,6 @@ export const TIPOS = [
         unidad: 'mmHg',
         unidadNombre: 'milímetro de mercurio',
         modalidad: 'PATRON_CONSTANTE',
-        cantidadDatos: 3,
         puntos: [{ id: 'pv1', valor: 100 }],
       },
     ],
