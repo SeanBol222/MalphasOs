@@ -510,6 +510,19 @@ describe('Tabla de verificación de un reporte', () => {
       expect(etiquetaDe(patron(3))).toBe('Valor del patrón de Presión en el punto 4: 98 mmHg');
     });
 
+    it('las filas de dos 98 no comparten clave en el @for: Angular no avisa de claves repetidas', async () => {
+      // QA, 2026-12-14. Con el valor como clave del @for, las dos filas 98 chocan: Angular lo avisa
+      // (NG0955) y puede reutilizar la fila de un punto para el otro al rehacer la tabla.
+      const avisos = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      try {
+        await abrir([], conPuntos(85, 95, 98, 98));
+
+        expect(avisos.mock.calls.flat().map(String).filter((aviso) => aviso.includes('NG0955'))).toEqual([]);
+      } finally {
+        avisos.mockRestore();
+      }
+    });
+
     it('la columna «Nº» dice la posición del punto, para que dos 98 se distingan a la vista', async () => {
       // La lectura de un punto es siempre la 1: con el número de lectura, las cuatro filas dirían 1.
       await abrir([], conPuntos(85, 95, 98, 98));
