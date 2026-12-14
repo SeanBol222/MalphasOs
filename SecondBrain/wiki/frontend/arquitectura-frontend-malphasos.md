@@ -454,6 +454,34 @@ el servidor guardó. El porqué de la pantalla, en [[decisiones-tecnicas-malphas
 
 Ver [[decisiones-tecnicas-malphasos]].
 
+## Las ventanas sobre una pantalla: lo que se aprendió (2026-12-14)
+
+«Elegir patrones» pasó a ser una ventana sobre la ficha de la orden (`features/workOrder/patrones/ventana-patrones-de-la-orden.ts`,
+mergeada por `e433fefd`, solo frontend). Es la segunda ventana de la ficha, tras «Añadir equipos», y dejó cuatro reglas que
+valen para cualquier ventana que se construya sobre una pantalla. El porqué de la decisión, en [[decisiones-tecnicas-malphasos]].
+
+- **Una ventana que encuadra una pantalla existente la embebe con `enVentana`**, no la copia. La página gana una entrada
+  `enVentana = input(false)` y una salida `cerrado`; con ella no pinta su título —la ventana ya lo dice— y en vez del enlace
+  de vuelta lleva un pie con «Cerrar». La ruta de la página se queda para un enlace guardado y tiene su prueba, porque quitarla
+  no rompía nada. Es el patrón de `AgregarEquipos` y de `PatronesDeLaOrden`.
+- **El foco vuelve a quien abrió la ventana solo si sigue en la página.** Quien abrió puede haber desaparecido (la orden se
+  ejecuta o se anula con la ventana abierta y su botón se va) o no haberse guardado nunca (Safari y Firefox en macOS no
+  enfocan un botón al pulsarlo). Se comprueba `isConnected` y, si no, el foco va al título de la ficha, que lleva
+  `tabindex="-1"` para poder recibirlo desde el código. El ayudante que lo recuerda es **uno solo** para las dos ventanas, y
+  una prueba de cada una vigila que vuelva a su propio botón.
+- **Toda ventana modal atrapa el foco (`cdkTrapFocus`)**, y la de «Añadir equipos» no lo hacía hasta este día: con Tab se
+  llegaba a la ficha de debajo y se podía abrir la otra ventana encima, y como las dos guardan a quién devolver el foco en el
+  mismo sitio, la segunda pisaba a la primera. Un pie fijo, además, necesita un `scroll-padding-bottom` del alto del pie, o
+  tapa el control que tiene el foco.
+- **Una ventana que mide lo que su contenido y lleva un pie al fondo se construye con una cadena de `flex-col` y `flex-1`
+  del diálogo a la raíz de la página**, no con un `min-h-full` contra un padre sin alto definido, que no garantiza nada. Y
+  **una clase de Tailwind con corchetes (`max-w-[68rem]`) no se enlaza con `[class.x]`**: Angular parte el nombre por los
+  puntos y los corchetes, sin error ni aviso. Se enlaza con `[class]` y **la cadena entera** (`'… ' + (ancha ? 'max-w-[68rem]'
+  : 'max-w-[52rem]')`). Es la misma trampa de `[class.mt-1.5]` de la sección anterior, ahora con corchetes.
+
+Lo que no se hizo y queda como deuda: **el marco de las ventanas está copiado** en cada componente en vez de factorizarse —ver
+[[deuda-tecnica-y-riesgos]]— y esta ventana, como las demás, descarta sin preguntar lo que no se guardó.
+
 ## Por dónde se empieza
 
 **Rebanada vertical: arranque de la aplicación, autenticación y el flujo completo de órdenes de trabajo.** Atraviesa sesión, datos, formularios, errores y accesibilidad de una vez, de modo que una decisión equivocada aparece en la primera semana y no en la quinta.

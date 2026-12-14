@@ -3853,3 +3853,48 @@ sí lo tiene) y quedan en una fila de deuda. Backend sin tocar, **2911** (medido
 recontado). Tocadas `CONVENCIONES.md`, [[decisiones-tecnicas-malphasos]], [[arquitectura-frontend-malphasos]],
 [[hoja-de-ruta-producto]], [[deuda-tecnica-y-riesgos]], [[dockerfile-y-contenedores]],
 [[stack-spring-boot-4-particularidades]] e `index.md`.
+
+## [2026-12-14] ingest | «Elegir patrones» en una ventana sobre la ficha de la orden
+
+Pasada sobre `e433fefd` (merge de `feat/work-order-standards-window`: **8 commits, solo frontend**, 11 archivos bajo
+`malphasos-frontend/src/app/features/workOrder/`, ningún endpoint, autoridad, migración ni contrato). Fuente: el diff, `git log`
+y el `design.md` de la sesión principal (`raw/docs/2026-12-14-ventana-de-patrones-de-la-orden/`, fuera de git).
+
+**Lo que entró.** Pedido del usuario el mismo 2026-12-14 («quiero que la ventana de elegir los patrones [sea] una ventana
+sobrepuesta de la orden como veníamos trabajando antes»): «Elegir patrones», en el resumen «Patrones de la visita», dejó de ser un
+enlace a `/ordenes/:id/patrones` y es un botón que abre `VentanaPatronesDeLaOrden` sobre la ficha, con el marco de «Añadir
+equipos» (2026-12-09). Lo de dentro es la misma página, `PatronesDeLaOrden` con `enVentana`; la ruta se queda para un enlace
+guardado. Guardar un tipo no cierra la ventana; cerrar con casillas sin guardar las descarta sin preguntar (queda para que el
+usuario decida si se añade confirmación). Sin maqueta nueva, dicho al usuario. Ancha (68rem) en una calibración, 52rem en las
+demás; mide lo que su contenido y en un teléfono ocupa el alto entero.
+
+**Lo que la revisión de código arregló en la misma rama**: el foco vuelve a quien abrió la ventana solo si sigue en la página y,
+si no, al título de la ficha (`tabindex="-1"`), para las dos ventanas; «Añadir equipos» ganó `cdkTrapFocus` —sin él, con Tab se
+llegaba a la ficha de debajo—; y un `scroll-padding-bottom` para que el pie fijo no tape el control enfocado.
+
+**Notas tocadas.** [[decisiones-tecnicas-malphasos]]: sección nueva con las decisiones, lo que arregló la revisión, lo verificado
+y lo no verificado. [[arquitectura-frontend-malphasos]]: sección nueva con cuatro reglas de ventanas (`enVentana`, el foco que
+vuelve solo si quien abrió sigue en la página, `cdkTrapFocus` y `scroll-padding-bottom`, y la cadena `flex-col` + `flex-1` y
+`[class]` con la cadena entera para una clase con corchetes). [[deuda-tecnica-y-riesgos]]: fila nueva del marco de las ventanas
+copiado en cada componente. [[hoja-de-ruta-producto]]: la fila 4 del plan de patrones y la frase de las ramas sin mergear de la
+fila 3 de la calibración. `CONVENCIONES.md` de la raíz: la fila de `work-order`, la fila de `main`, las pruebas del frontend, la
+cuenta de la deuda y el párrafo de las ramas fuera de `main`. `index.md`.
+
+**Correcciones, con rastro.** (1) El párrafo «No queda ninguna rama de código fuera de `main`» de `CONVENCIONES.md` **dejó de ser
+cierto** con este merge: `git branch --no-merged` da dos ramas de la tanda siguiente, «una lectura por punto» (`V74`), sin
+mergear y en manos de QA; `V74` no está en `main` y la lista de migraciones sigue en `V73`. Se dejó la frase con su «Falso desde»
+y no se borró. (2) La fila 3 de la calibración de la hoja de ruta decía «hoy sin mergear quedan dos ramas de pruebas y
+configuración»: valió hasta los merges de esas dos ramas; se le añadió el rastro.
+
+**Recontado por esta pasada.** Deuda propia con la receta de la nota: **antes de tocarla 116 filas, 58 tachadas, 58 abiertas
+—la cifra anterior era cierta—; después, 117, 58 y 59** (una fila nueva, abierta). Notas del wiki con `find wiki -name '*.md'`:
+**58**, sin cambio. Archivos `.spec.ts` del frontend con `find`: **90**, sin cambio. Archivos con `role="dialog"` bajo
+`malphasos-frontend/src/app`, sin pruebas, con `grep`: **17** (el diseño habla de «unas once» ventanas; no se separaron una a
+una las que no son este marco).
+
+**Citado, no recontado** (correr las baterías exige Docker y no se tocó): frontend **1668 pruebas en 90 archivos de prueba**, cero
+fallos (eran 1637), `ng build` en verde, **cada uno de los 8 commits compila** y **mutaciones: 32 de 32 muertas sobre la primera
+punta y 48 sobre la final**, con dos supervivientes cerrados con pruebas nuevas y dos equivalentes, medidos por `qa-tester` el
+2026-12-14 sobre la punta de la rama, cuyo árbol es el del merge. Backend sin tocar, **2911** (medido el 2026-12-14 por el
+orquestador; no recontado). **No verificado**: la pantalla real no se ha mirado en un navegador (el de la sesión no tenía sesión
+iniciada); solo aserciones de clase y foco en jsdom.
