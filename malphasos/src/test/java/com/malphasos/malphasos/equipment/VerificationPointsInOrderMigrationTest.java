@@ -386,4 +386,82 @@ class VerificationPointsInOrderMigrationTest {
         assertThat(List.of(contenido(vacio), contenido(borradorSin), contenido(cerradoSin), contenido(borradorTexto)))
                 .isEqualTo(antes);
     }
+
+    // ------------------------------------------------ casos añadidos por QA (2026-12-14)
+
+    /** Si el contenido de ese reporte es, como jsonb, exactamente ese. */
+    private boolean contenidoEs(UUID reporte, String esperado) {
+        return jdbcTemplate.queryForObject("SELECT t_contenido = ?::jsonb FROM " + S + "reporte_servicio"
+                + " WHERE k_id_reporte_servicio = ?", Boolean.class, esperado, reporte);
+    }
+
+    @Test
+    @DisplayName("una lectura sola con secuencia 2 en un punto, sin la 1, se queda y pasa a ser la 1")
+    void soloLaSegunda() {
+        // El ingeniero borró la primera y dejó la segunda: es la única de ese punto, y no se pierde.
+        UUID p98 = UUID.randomUUID();
+        UUID p85 = UUID.randomUUID();
+        UUID borrador = unReporte("BORRADOR", contenidoCon("""
+                [{"id": "%s", "patrones": [], "lecturas": [
+                   {"punto": "%s", "secuencia": 1, "patron": 85, "equipo": 86},
+                   {"punto": "%s", "secuencia": 2, "patron": 98, "equipo": 97}]}]
+                """.formatted(UUID.randomUUID(), p85, p98)));
+
+        migrarHasta("74");
+
+        assertThat(lecturas(borrador, 0)).containsExactly(p85 + ":1:86", p98 + ":1:97");
+    }
+
+    @Test
+    @DisplayName("una verificación cuyas lecturas no son un arreglo se deja como está, y el resto se recorta igual")
+    void lecturasQueNoSonArreglo() {
+        // Un contenido que no tiene la forma de siempre no tumba el arranque: esa verificación queda intacta,
+        // la de al lado —con una segunda lectura en un punto— se recorta, y lo que no son verificaciones
+        // (la calibración, la versión) no se toca.
+        UUID p50 = UUID.randomUUID();
+        UUID rara = UUID.randomUUID();
+        UUID nula = UUID.randomUUID();
+        UUID normal = UUID.randomUUID();
+        String antes = """
+                {"version": 2, "pasos": [], "accesorios": [], "calibracion": {"puntos": [{"secuencia": 3}]},
+                 "verificaciones": [
+                  {"id": "%s", "patrones": [], "lecturas": {"punto": "%s", "secuencia": 2}},
+                  {"id": "%s", "patrones": [], "lecturas": null},
+                  {"id": "%s", "patrones": [], "lecturas": [
+                     {"punto": "%s", "secuencia": 1, "patron": 50, "equipo": 51},
+                     {"punto": "%s", "secuencia": 2, "patron": 50, "equipo": 52}]}]}
+                """.formatted(rara, p50, nula, normal, p50, p50);
+        String despues = """
+                {"version": 2, "pasos": [], "accesorios": [], "calibracion": {"puntos": [{"secuencia": 3}]},
+                 "verificaciones": [
+                  {"id": "%s", "patrones": [], "lecturas": {"punto": "%s", "secuencia": 2}},
+                  {"id": "%s", "patrones": [], "lecturas": null},
+                  {"id": "%s", "patrones": [], "lecturas": [
+                     {"punto": "%s", "secuencia": 1, "patron": 50, "equipo": 51}]}]}
+                """.formatted(rara, p50, nula, normal, p50);
+        UUID borrador = unReporte("BORRADOR", antes);
+
+        migrarHasta("74");
+
+        assertThat(contenidoEs(borrador, despues)).isTrue();
+    }
+
+    @Test
+    @DisplayName("dos puntos con el mismo valor en un borrador: cada uno conserva su lectura (no se recorta por valor)")
+    void dosPuntosConElMismoValor() {
+        // La migración agrupa por el identificador del punto, no por su valor: un borrador escrito ya con
+        // dos puntos 98 —imposible antes de V74, pero la regla tiene que ser la del punto— no pierde ninguna.
+        UUID primero98 = UUID.randomUUID();
+        UUID segundo98 = UUID.randomUUID();
+        UUID borrador = unReporte("BORRADOR", contenidoCon("""
+                [{"id": "%s", "patrones": [], "lecturas": [
+                   {"punto": "%s", "secuencia": 1, "patron": 98, "equipo": 98},
+                   {"punto": "%s", "secuencia": 1, "patron": 98, "equipo": 97},
+                   {"punto": "%s", "secuencia": 2, "patron": 98, "equipo": 96}]}]
+                """.formatted(UUID.randomUUID(), primero98, segundo98, segundo98)));
+
+        migrarHasta("74");
+
+        assertThat(lecturas(borrador, 0)).containsExactly(primero98 + ":1:98", segundo98 + ":1:97");
+    }
 }
