@@ -4,7 +4,7 @@ description: El modulo de reportes de servicio de MalphasOS, backend completo el
 tags: [dominio, reportes, esquema, mantenimiento, "describe:malphasos"]
 source: malphasos/src/main/java/com/malphasos/malphasos/report/, malphasos/src/main/resources/db/migration/V9__service_report.sql y malphasos-frontend/src/app/features/report/
 estado: estable
-updated: 2026-12-11
+updated: 2026-12-14
 ---
 
 # Reportes de servicio — el módulo completo
@@ -103,8 +103,9 @@ Es la de la maqueta A del rediseño, dentro del bloque «Lo que se hizo» de la 
 
 ## La verificación: el catálogo configura, el reporte registra
 
-El módulo de equipos dice **qué** se verifica, **en qué valores** y **cuántas lecturas** por valor;
-`dato_verificacion` guarda el resultado, y vive con el reporte porque se mide durante el servicio y se
+El módulo de equipos dice **qué** se verifica, **en qué valores** y **cuántas lecturas** por valor
+(**desde `V74`, el 2026-12-14, una por punto**, y los puntos van en orden y pueden repetirse; ver
+[[dominio-equipo-mantenimiento]]); `dato_verificacion` guarda el resultado, y vive con el reporte porque se mide durante el servicio y se
 imprime en el reporte de ese servicio.
 
 (Este apartado se llamaba «V8 configura, V9 registra» y situaba la cantidad de lecturas en
@@ -599,7 +600,7 @@ El backend estuvo completo un día sin que se pudiera tocar nada desde un navega
 - **Un cerrado se sustituye y un borrador se quita de la orden** (`V50`): son los dos botones del panel, y «Quitar de la orden» no aparece con la orden ya ejecutada.
 - **El reporte que cuenta es el vivo.** El API devuelve el historial de la orden, retirados incluidos; quedarse con el primero dejaría al equipo con reporte para siempre.
 - **Un reporte cerrado desactiva el formulario en vez de esconderlo**: lo escrito es el documento que se entregó.
-- **La tabla de verificación la dicta el tipo**: un punto por tres lecturas son tres casillas, así que la lectura en un punto ajeno o la número cuatro donde se piden tres **no se pueden escribir**.
+- **La tabla de verificación la dicta el tipo**: ~~un punto por tres lecturas son tres casillas, así que la lectura en un punto ajeno o la número cuatro donde se piden tres **no se pueden escribir**~~. **Desde el 2026-12-14 (`V74`) hay una casilla por punto vigente, en el orden del API**, la columna «N.º» dice la posición del punto —dos «98» se distinguen por ella— y una segunda lectura en un punto no se puede escribir. Las filas de un reporte cerrado de antes con dos lecturas en un punto **siguen pintándose, solo si el reporte no es editable**.
 - **La unidad no se manda cuando hay punto**: la pone el servidor desde el punto, por lo mismo que el área de un equipo no viaja en el comando de la orden.
 
 ### Un campo vacío borra, y eso hay que decirlo en los dos lados
@@ -805,3 +806,26 @@ cliente puede tener más; el tope es de lo que se imprime. El orden lo da `corre
   este campo. Sigue siendo cierta de lo que se guarda, así que
   retirar el recorte devuelve cada documento tal como se congeló. En desarrollo, **1496** de los **7527** informes
   con documento congelaron más de dos correos (máximo 10), medido el 2026-12-11.
+
+## Una lectura por punto (2026-12-14, `V74`)
+
+Del lado del reporte, `V74` (ver [[dominio-equipo-mantenimiento]] y [[esquema-bd-malphasos]]) cambia cuatro cosas, sin tocar `t_contenido` ni
+subir la versión de `t_documento`:
+
+- **En un punto, una lectura y la número 1.** `ServiceReportService` rechaza una segunda con 400 `ERR_SERVICE_REPORT_002`;
+  dos lecturas en el mismo punto en una misma petición siguen cayendo en el rechazo de duplicados de siempre. Por tomas no
+  cambia: la `secuencia` numera las tomas.
+- **Cerrar exige una lectura por punto vigente** (antes, `cantidadDatos` por punto). Dos puntos con el mismo valor son dos puntos, cada uno
+  con su lectura; el mensaje dice la posición: «El punto 98 %SpO2 (posición 4) de Saturación no tiene lectura». Con `FUERA_DE_SERVICIO`
+  no se exigen, como siempre.
+- **El documento de los cerrados nuevos escribe `cantidadDatos` nulo** y sus `puntos` en el orden declarado
+  (`ReportDocumentComposer`). **Los congelados antes de `V74` lo traen (1 o 2) y no se reescriben**: `ReportSheetComposer` los ordena
+  **como antes** —por valor del punto, luego secuencia, con «· n» si era mayor que 1— y los nuevos **por la posición del punto en la
+  lista del documento**, luego secuencia. La gráfica de error recorre las filas en ese orden. Lo prueba
+  `LegacyReportSheetGoldenTest`: una hoja de oxímetro anterior a `V74` da el mismo HTML que antes del lote. Un PDF ya guardado no se
+  regenera en este lote.
+- **Los borradores** que tenían dos lecturas en un punto conservaron la de menor `secuencia`, renumerada 1 (lo hizo la migración).
+
+**La pantalla**: una casilla por punto vigente en el orden del API, cabecera de grupo sin «· N lecturas por punto», columna «N.º» con la
+posición del punto, y las filas heredadas de `secuencia > 1` solo en un reporte que no se puede editar. Decisiones y números de QA en
+[[decisiones-tecnicas-malphasos]].

@@ -3898,3 +3898,52 @@ punta y 48 sobre la final**, con dos supervivientes cerrados con pruebas nuevas 
 2026-12-14 sobre la punta de la rama, cuyo árbol es el del merge. Backend sin tocar, **2911** (medido el 2026-12-14 por el
 orquestador; no recontado). **No verificado**: la pantalla real no se ha mirado en un navegador (el de la sesión no tenía sesión
 iniciada); solo aserciones de clase y foco en jsdom.
+
+## [2026-12-14] ingest | Una lectura por punto: los puntos de una verificación, en orden y repetibles (`V74`)
+
+Mergeada el 2026-12-14 por `3882937c` (backend, `feat/one-reading-per-point`) y `a2ffe808` (pantallas,
+`feat/one-reading-per-point-screens`), sobre `7b7f7f02`. Pasada de wiki hecha desde el diff de esos dos merges, el diseño
+(`raw/docs/2026-12-14-una-lectura-por-punto/design.md`, fuera de git) y las cifras que la sesión principal y QA entregaron; no
+se exploró el código más allá del diff.
+
+**Qué cambió.** El usuario vio que «lecturas por punto» valía 1 en casi todas las verificaciones y pidió quitarlo: en cada punto se
+toma una lectura, también en los reportes anteriores y en los datos de la migración. Las cuatro verificaciones que valían 2 (el
+oxímetro de pulso adulto y pediátrico, en %SpO2 y en lpm) eran un artefacto: el simulador recorre 85, 95, 98 y 98 %SpO2 y 80, 40, 80 y
+140 lpm, y como un valor no podía repetirse la carga metió el segundo 98 como «segunda lectura del punto 98». `V74` pone
+`punto_verificacion.i_orden` (`NOT NULL`, `CHK_punto_verificacion_orden`, índice único completo `UQ_punto_verificacion_orden`), quita
+`UQ_punto_verificacion_activo` y quita `verificacion_tipo_equipo.i_cantidad_datos` con su `CHECK`; los borradores conservan la primera
+lectura de cada punto y **los reportes cerrados no se reescriben** (`ReportDocument.Verificacion.cantidadDatos` queda como campo
+heredado anulable). El API pierde `cantidadDatos` y el orden es la posición en `puntos`; el formato de carga también.
+
+**Notas tocadas.** [[decisiones-tecnicas-malphasos]]: sección nueva con las decisiones, lo que arregló la revisión (B1 a B4, F2), lo
+verificado y el rumbo de la calibración por familias (decidido, no construido); y una traza en la decisión de 2026-10-03 que decía que la
+cantidad de lecturas bajaba a cada verificación. [[esquema-bd-malphasos]]: subsección `V74`, los dos diagramas de `equipment`, la tabla de
+cifras (migraciones 74, `CHECK` 72 sin cambio, parciales 12) y la sección de los índices parciales, que decía 13. [[dominio-equipo-mantenimiento]]:
+sección nueva y trazas en cuatro sitios que daban `i_cantidad_datos` por vigente. [[dominio-reporte-servicio]]: sección nueva y trazas
+en la tabla de verificación y en «El catálogo configura, el reporte registra». [[deuda-tecnica-y-riesgos]]: fila nueva abierta, trazas
+en dos filas y el recuento. [[hoja-de-ruta-producto]]: sección nueva con lo pendiente (el arreglo de datos de los oxímetros y el rumbo de
+la calibración) y la traza de las ramas sin mergear de la fila 3 de la calibración. `CONVENCIONES.md` de la raíz y `index.md`.
+
+**Correcciones, con rastro.** (1) El párrafo «No queda ninguna rama de código fuera de `main`» de `CONVENCIONES.md`, que el 2026-12-14
+(`e433fefd`) dejó de ser cierto con dos ramas de `V74` sin mergear, **vuelve a serlo**: `git branch --no-merged main` no da ninguna rama
+tras estos merges (se ignora la de esta misma pasada); se dejó escrito el «falso desde» y se añadió el «y volvió a ser cierto». (2) El
+esquema decía 13 índices únicos parciales y `i_cantidad_datos` en el diagrama de `verificacion_tipo_equipo`; ya no. (3) El apartado de la
+segunda tanda de [[dominio-equipo-mantenimiento]] daba «con 3 lecturas y 2 puntos, el reporte lleva 6 datos» y que `i_cantidad_datos` es
+el tope por punto: ambas, ciertas hasta el 2026-12-14.
+
+**Medido por esta pasada, solo lectura sobre la base de desarrollo (`V74` aplicada).** Flyway: **74** filas con éxito, versión máxima 74, y
+74 archivos en `db/migration`. Tablas: **41**. Llaves foráneas: **57**. `CHECK` (`contype = 'c'`): **72**. Índices únicos con `WHERE`:
+**12**. `punto_verificacion`: 592 filas, 54 vigentes, ninguna con `i_orden` nulo y ningún valor repetido entre los vigentes de una
+verificación (el arreglo de los oxímetros aún no se ha hecho). `verificacion_tipo_equipo` ya no tiene `i_cantidad_datos`.
+`SecondBrain/herramientas/verificar-esquema.py` sobre esa base: **218 columnas dibujadas, 41 tablas reales, todas existen**, salida 0
+(con `i_orden` dibujada y `i_cantidad_datos` retirada del diagrama; sigue siendo 218). Deuda propia con la receta de la nota: **antes de
+tocarla 117 filas, 58 tachadas, 59 abiertas —la cifra anterior era cierta—; después, 118, 58 y 60** (una fila nueva, abierta). Notas del
+wiki con `find wiki -name '*.md'`: **58**, sin cambio. Archivos `.spec.ts` del frontend con `find`: **90**, sin cambio.
+
+**Citado, no recontado** (correr las baterías exige Docker y esta pasada no corrió ninguna): `qa-tester`, el 2026-12-14, sobre el árbol
+combinado `7b7f7f02` + `f991589a` + `0b07f594` (idéntico al de `a2ffe808`): backend **2957** elementos `<testcase` en **242** XML de Surefire,
+cero fallos (eran 2911 en 239); frontend **1683 pruebas en 90 archivos**, cero fallos (eran 1668 en 90); `ng build` correcto; los ocho
+`npm run contrato:*` se regeneran sin diferencias; mutaciones, todas muertas salvo tres equivalentes (M10, M28 y B1b). La sesión principal,
+sobre la base de desarrollo tras reconstruir los contenedores: la huella de los 7527 reportes cerrados (contenido y documento) es idéntica
+antes y después de `V74`, y el único borrador con dos lecturas en un punto quedó con una. **No verificado por esta pasada**: ningún dato real
+de los oxímetros ni el PDF de un oxímetro con dos puntos del mismo valor.

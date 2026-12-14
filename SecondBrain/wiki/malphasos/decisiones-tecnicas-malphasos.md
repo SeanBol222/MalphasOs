@@ -327,7 +327,8 @@ contexto y el modelo están en [[dominio-equipo-mantenimiento]]; aquí van las d
   signo de grado (U+00B0) y con el indicador ordinal masculino (U+00BA) eran dos unidades distintas para
   la base y **la misma a la vista**. Un catálogo lo hace imposible de teclear. Coste: dos tablas
   sembradas que nadie administra.
-- **La modalidad y la cantidad de lecturas bajan a cada verificación.** La alternativa —una por
+- **La modalidad y la cantidad de lecturas bajan a cada verificación.** (**La cantidad de lecturas salió del todo el 2026-12-14
+  con `V74`**: en cada punto se toma una; ver la sección «Una lectura por punto», al final. La modalidad sigue en cada verificación.) La alternativa —una por
   aparato— era menos trabajo hoy y obligaba a remodelar el día que apareciera un equipo mixto; y esta
   era ya la segunda pasada sobre esta pieza.
 - **`b_verificable` se va y no se sustituye.** Era exactamente `n_tipo_verificacion IS NOT NULL`,
@@ -3213,3 +3214,95 @@ las ventanas está copiado en unas once**, fila de [[deuda-tecnica-y-riesgos]].
 página lo hace con `enVentana`; el foco vuelve a quien abrió solo si sigue en la página; una cadena de `flex-col` con
 `flex-1` y no un `min-h-full` contra un padre sin alto; y una clase con corchetes se enlaza con `[class]` y la cadena
 entera.
+
+## Una lectura por punto: los puntos de una verificación, en orden y repetibles (2026-12-14, `V74`)
+
+Mergeada el 2026-12-14 por `3882937c` (backend, rama `feat/one-reading-per-point`) y `a2ffe808` (pantallas, rama
+`feat/one-reading-per-point-screens`), sobre `7b7f7f02`. Diseño: `raw/docs/2026-12-14-una-lectura-por-punto/design.md`, fuera de
+git. Migración `V74__verification_points_in_order.sql`; ningún endpoint, autoridad ni código de error nuevos. Ver
+[[esquema-bd-malphasos]] para el esquema, [[dominio-equipo-mantenimiento]] y [[dominio-reporte-servicio]].
+
+**Pedido del usuario, el 2026-12-14.** Vio que «lecturas por punto» valía 1 en casi todas las verificaciones del catálogo y pidió
+quitarlo: **en cada punto se toma una lectura**, también en los reportes anteriores y en los datos de la migración. Las cuatro
+verificaciones que valían 2 —oxímetro de pulso adulto y pediátrico, en %SpO2 y en lpm— eran un artefacto: el oxímetro se verifica
+con un simulador que recorre **85, 95, 98 y 98 %SpO2** y **80, 40, 80 y 140 lpm**, y como una verificación no admitía dos puntos con
+el mismo valor, la carga metió el segundo 98 como «segunda lectura del punto 98». De ahí que los puntos pasen a ser una **lista
+ordenada que admite valores repetidos**, en el orden que declara el catálogo (80, 40, 80, 140; **no** de menor a mayor).
+
+**Decisiones** (D1 a D3 del usuario; D4 a D8 de la sesión principal como arquitecta):
+
+1. **Sale `cantidadDatos` de todo** (esquema, dominio, API, formato de carga, pantallas). Una petición antigua que la mande se
+   ignora; un paquete de carga que la traiga se rechaza al validar el esquema (`additionalProperties: false`).
+2. **Los puntos son una lista ordenada con repetidos.** El orden **no viaja como campo en el API: es la posición en la lista**
+   `puntos`, en la petición y en la respuesta; el dominio numera 1, 2, 3… al declarar y la base lo guarda en
+   `punto_verificacion.i_orden`. Redeclarar los mismos valores **en otro orden** es una declaración nueva (retira y vuelve a crear).
+3. **Las verificaciones por tomas** (`PATRON_EQUIPO_VARIABLE`: termohigrómetro, termómetro) **siguen libres** como antes.
+4. **La migración no reescribe los reportes cerrados.** Los que traen dos lecturas en un punto se siguen leyendo e imprimiendo
+   como se firmaron, porque `ReportDocument.Verificacion.cantidadDatos` **se queda como campo heredado y anulable**: no nulo → el
+   documento se imprime **exactamente como antes** (lo prueba `LegacyReportSheetGoldenTest` con una hoja de oxímetro anterior a
+   `V74`); nulo, que es lo que escriben los documentos nuevos → las filas van en el orden de los puntos del documento. **No subió
+   la versión de `t_documento`.** Corregir esos reportes es un arreglo de los datos de la empresa, fuera del repositorio.
+5. **Un borrador conserva en cada punto su primera lectura**, renumerada 1 (lo hace la migración).
+6. **`secuencia` se queda** en el API y en el contenido: por tomas numera las tomas, como antes; en un punto vale siempre 1.
+7. **Sin maqueta nueva**: el formulario del catálogo ya era una lista de casillas «Punto 1, Punto 2…» y solo pierde un control y una
+   validación.
+8. **Formato de carga** (`contracts/carga/`, módulo `dataload`): sin `cantidadDatos`; `puntos` y `puntosAnteriores` admiten
+   repetidos; **cada lectura del historial va al siguiente punto todavía libre con su valor** —primero en `puntos`, después en
+   `puntosAnteriores`, cada uno en su orden— y se guarda con `secuencia` 1. Si no queda ninguno libre, la carga se rechaza en esa
+   lectura.
+
+**Reglas nuevas del servicio.** Una segunda lectura en un punto responde 400 `ERR_SERVICE_REPORT_002` («En un punto se toma una sola
+lectura, y se recibió la número M»); cerrar un reporte exige **una lectura por punto vigente**, con el mensaje «El punto 98 %SpO2
+(posición 4) de Saturación no tiene lectura»; fuera de servicio sigue sin exigirlas. En la pantalla del reporte hay una casilla por
+punto y la columna «N.º» dice **la posición del punto**, de modo que dos «98» se distinguen a la vista y no solo para el lector de
+pantalla; las casillas de dos puntos del mismo valor se identifican por el identificador del punto, nunca por el valor.
+
+**Lo que arregló la revisión, en las mismas ramas y en commits aparte** (B1 a B4 y F1, F2 del diseño):
+
+- **B1. La migración no puede fallar por una `secuencia` rara.** Las conversiones `::int` sobre `lectura->>'secuencia'` podían abortar
+  Flyway con una cadena o un booleano; ahora solo se evalúan tras comprobar `jsonb_typeof = 'number'`, se comparan como `numeric`, y una
+  verificación de un borrador con una `secuencia` que falta o no es número **se deja como está**, igual que una cuyo `lecturas` no es
+  un arreglo. Una prueba de migración por forma.
+- **B2. Topes en el servidor**, hallazgo de seguridad anterior al lote: **100 puntos vigentes por verificación y 20 verificaciones por
+  tipo**, en las dos peticiones (`@Size`) y en el dominio (para que valga también en la carga); `maxItems: 100` en `puntos` del
+  formato de carga y **`puntosAnteriores` sin tope** (una verificación real tiene 198 retirados). Los retirados no cuentan.
+- **B3. El rechazo de la carga dice algo que se pueda hacer**: si el tipo ya existía en MalphasOS, el paquete no lo cambia, así que el
+  mensaje manda a declarar el punto antes en el catálogo; si viene en el paquete, a declarar otro en `puntosAnteriores`.
+- **B4. El ejemplo de la guía ejercita el caso**: el tensiómetro de `ejemplo-1-catalogo.json` declara dos 300 en `puntosAnteriores` y
+  su reporte de `ejemplo-3-historial.json` toma una lectura en cada uno.
+- **F2. Las filas heredadas de `secuencia > 1` solo se pintan en un reporte que no se puede editar**: en un borrador el servidor las
+  rechazaría en cada guardado.
+
+**Lo que NO cambia**: las «lecturas por punto» de la **plantilla de calibración** (`V70`, `prueba_calibracion`) son otra cosa y
+este lote no las tocó; la modalidad `EQUIPO_CONSTANTE` se conserva, con una lectura en cada punto (ninguna verificación de los datos la
+usa).
+
+**Verificado, y es de QA** (`qa-tester`, el 2026-12-14, sobre el árbol combinado `7b7f7f02` + `f991589a` + `0b07f594`, idéntico al de
+`a2ffe808`; esta pasada de wiki no corrió ninguna batería): backend **2957** elementos `<testcase` en **242** XML de Surefire, cero
+fallos (eran 2911 en 239); frontend **1683 pruebas en 90 archivos**, cero fallos (eran 1668 en 90); `ng build` correcto; los ocho
+`npm run contrato:*` se regeneran sin diferencias. **Mutaciones: todas muertas salvo tres equivalentes** (M10, M28 y B1b). Medido por
+la sesión principal sobre la base de desarrollo tras reconstruir los contenedores el 2026-12-14: Flyway en 74; 72 `CHECK` y 12 índices
+únicos parciales (ver [[esquema-bd-malphasos]]); 592 puntos, 54 vigentes, todos con `i_orden` y ninguno repetido; el único borrador con dos
+lecturas en un punto quedó con una; **la huella de los 7527 reportes cerrados (contenido y documento) es idéntica antes y después**.
+
+**Hallazgo abierto, preexistente y sin arreglar**: un paquete de carga que nombra **dos veces la misma verificación dentro de un mismo
+informe** pasa la validación y escribe dos lecturas en el mismo punto, porque `HistoryWriter` reinicia sus contadores por entrada. Fila
+nueva en [[deuda-tecnica-y-riesgos]].
+
+**Lo que queda pendiente, y no es de este lote** (decidido, no construido): el arreglo de datos de los oxímetros, fuera del repositorio
+—sus puntos a 85, 95, 98, 98 y 80, 40, 80, 140; reasignar las tablas que cuadran; 99 → 98; regenerar el paquete de carga—. Hasta
+entonces ninguna verificación de la base de desarrollo tiene dos puntos con el mismo valor.
+
+### La calibración, rumbo decidido el 2026-12-14 (sin construir)
+
+Dicho por el usuario el mismo día, al hablar de lo que sigue; **no hay código ni diseño cerrado de esto**, y se anota para que no se
+re-decida:
+
+1. **Un solo motor de calibración con familias fijas en el código**, por ahora «Balanzas, básculas y grameras» y «Termohigrómetros y
+   termómetros». Los demás equipos quedan **sin familia y no se calibran en el sistema**.
+2. **La calibración se define una vez, con sus puntos, y se le asocian tipos de equipo** —hoy es al revés: una plantilla por tipo—.
+   «Duplicar» copia una para cambiarle los puntos.
+3. **El informe de la familia de balanzas lleva el dibujo del plato grande a la izquierda de la tabla de posiciones y la repetibilidad en
+   columnas por carga**; termometría conserva el diseño aprobado. **Esto corrige la decisión del 2026-12-11 «sin dibujo del plato»**,
+   solo para la familia de balanzas.
+4. **Se descarta** la idea de que la plantilla de calibración herede de la verificación.
