@@ -216,6 +216,53 @@ class HistoryLoadIntegrationTest {
     }
 
     @Test
+    @DisplayName("un valor que esta en puntos y en puntosAnteriores: la primera lectura va al punto de hoy, la"
+            + " segunda al primero de antes (V74)")
+    void primeroLosDeHoy() {
+        // QA, 2026-12-14. El diseño dice que cada lectura busca primero en los puntos de hoy, en su orden, y luego en
+        // los anteriores. Con valores distintos en las dos listas el orden de la búsqueda no se ve; aquí el 300 está
+        // en las dos: el tensiómetro del paquete recorre hoy 300, 50, …, y conserva sus dos 300 de antes.
+        String texto = new String(catalogoConElTipoNuevo().contenido(), StandardCharsets.UTF_8);
+        String cambiado = texto.replaceFirst("\"puntos\": \\[\\s*50,", "\"puntos\": [300, 50,");
+        assertThat(cambiado).describedAs("El ejemplo tiene que traer esos puntos").isNotEqualTo(texto);
+
+        assertThat(carga.apply(List.of(new DataLoadFile("catalogo.json", cambiado.getBytes(StandardCharsets.UTF_8)),
+                CLIENTE, HISTORIAL)).errores()).isEmpty();
+
+        List<VerificationPoint> trescientos = losTrescientos("Tensiómetro de esta carga");
+        assertThat(trescientos).extracting(VerificationPoint::estadoActivo).containsExactly(true, false, false);
+        List<VerificationReading> lecturas = deLaOrden(susOrdenes().getFirst()).getFirst().getLecturas();
+        assertThat(lecturas).filteredOn(l -> l.valorEquipo().compareTo(new BigDecimal("302")) == 0)
+                .extracting(VerificationReading::idPuntoVerificacion)
+                .describedAs("la primera lectura en 300 va al 300 de hoy").containsExactly(trescientos.get(0).id());
+        assertThat(lecturas).filteredOn(l -> l.valorEquipo().compareTo(new BigDecimal("301")) == 0)
+                .extracting(VerificationReading::idPuntoVerificacion)
+                .describedAs("la segunda, al primero de antes").containsExactly(trescientos.get(1).id());
+    }
+
+    @Test
+    @DisplayName("el tope de 100 puntos cuenta los de hoy, no los anteriores: 100 y dos de antes entran (V74)")
+    void elTopeNoCuentaLosAnteriores() {
+        // QA, 2026-12-14. El esquema pone maxItems 100 en puntos y ninguno en puntosAnteriores, y el dominio cuenta los
+        // que se declaran; ninguna prueba cargaba un tipo con 100 de hoy más los de antes.
+        String texto = new String(catalogoConElTipoNuevo().contenido(), StandardCharsets.UTF_8);
+        String cien = java.util.stream.IntStream.rangeClosed(1, 100).mapToObj(String::valueOf)
+                .collect(java.util.stream.Collectors.joining(", "));
+        String cambiado = texto.replaceFirst("\"puntos\": \\[\\s*50,\\s*100,\\s*150,\\s*200,\\s*250\\s*\\]",
+                "\"puntos\": [" + cien + "]");
+        assertThat(cambiado).describedAs("El ejemplo tiene que traer esos puntos").isNotEqualTo(texto);
+
+        assertThat(carga.apply(List.of(new DataLoadFile("catalogo.json", cambiado.getBytes(StandardCharsets.UTF_8))))
+                .errores()).isEmpty();
+
+        List<VerificationPoint> puntos = tipos.findAll().stream()
+                .filter(t -> t.getNombre().equals("Tensiómetro de esta carga")).findFirst().orElseThrow()
+                .getVerificaciones().getFirst().puntos();
+        assertThat(puntos).hasSize(102);
+        assertThat(puntos).filteredOn(VerificationPoint::estadoActivo).hasSize(100);
+    }
+
+    @Test
     @DisplayName("una lectura de mas en un valor de un tipo que ya estaba en MalphasOS manda a declarar el punto en"
             + " el catalogo (2026-12-14)")
     void unaLecturaDeMasEnUnTipoQueYaEstaba() {
