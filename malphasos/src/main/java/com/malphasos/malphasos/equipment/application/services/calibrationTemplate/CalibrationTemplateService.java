@@ -496,7 +496,7 @@ public class CalibrationTemplateService implements CalibrationTemplateServicePor
         // Antes de consultar nada: una lista más larga que el tope la rechaza el agregado, y no vale la pena
         // hacer una consulta por parámetro para llegar a ese rechazo.
         if (pedidos.size() > CalibrationTemplate.MAXIMO_DE_PARAMETROS) {
-            throw new IllegalArgumentException("Una plantilla de calibración tiene como mucho "
+            throw new IllegalArgumentException("Una calibración tiene como mucho "
                     + CalibrationTemplate.MAXIMO_DE_PARAMETROS + " parámetros");
         }
 
@@ -522,17 +522,10 @@ public class CalibrationTemplateService implements CalibrationTemplateServicePor
             String codigo = codigoDeMagnitud.computeIfAbsent(unidad.magnitudId(), id -> metrologyCatalogPersistencePort
                     .findMagnitudeById(id).map(Magnitude::codigo).orElse(null));
             if (!familia.admiteMagnitud(codigo)) {
-                throw new IllegalArgumentException("La unidad «" + unidad.simbolo() + "» no es de una magnitud de "
-                        + nombreDe(familia) + ": no se elige para «" + pedido.nombre() + "»");
+                throw new IllegalArgumentException("La unidad «" + unidad.simbolo() + "» no es de una magnitud de «"
+                        + familia.etiqueta() + "»: no se elige para «" + pedido.nombre() + "»");
             }
         }
-    }
-
-    private static String nombreDe(CalibrationFamily familia) {
-        return switch (familia) {
-            case BALANZAS -> "balanzas, básculas y grameras";
-            case TERMOMETRIA -> "termohigrómetros y termómetros";
-        };
     }
 
     /** Sin tildes ni mayúsculas, como se ordena un catálogo en español. */

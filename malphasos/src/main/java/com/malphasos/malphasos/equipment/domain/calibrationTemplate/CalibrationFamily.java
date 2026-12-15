@@ -15,19 +15,26 @@ import java.util.Set;
 public enum CalibrationFamily {
 
     /** Balanzas, básculas y grameras. */
-    BALANZAS(Set.of("masa"), true, "Masa"),
+    BALANZAS("Balanzas, básculas y grameras", Set.of("masa"), true, "Masa"),
 
     /** Termohigrómetros y termómetros, también los infrarrojos. */
-    TERMOMETRIA(Set.of("temperatura", "humedad_relativa"), false, null);
+    TERMOMETRIA("Termohigrómetros y termómetros", Set.of("temperatura", "humedad_relativa"), false, null);
 
+    private final String etiqueta;
     private final Set<String> magnitudes;
     private final boolean admitePosiciones;
     private final String parametroFijo;
 
-    CalibrationFamily(Set<String> magnitudes, boolean admitePosiciones, String parametroFijo) {
+    CalibrationFamily(String etiqueta, Set<String> magnitudes, boolean admitePosiciones, String parametroFijo) {
+        this.etiqueta = etiqueta;
         this.magnitudes = magnitudes;
         this.admitePosiciones = admitePosiciones;
         this.parametroFijo = parametroFijo;
+    }
+
+    /** Como se llama en pantalla y en los mensajes de error, no el nombre de la constante. */
+    public String etiqueta() {
+        return etiqueta;
     }
 
     /** Los códigos de las magnitudes de las que pueden ser las unidades de sus parámetros. */

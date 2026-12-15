@@ -6,6 +6,6 @@ import java.util.UUID;
 public class CalibrationParameterNotFoundException extends RuntimeException {
 
     public CalibrationParameterNotFoundException(UUID idPlantilla, UUID idParametro) {
-        super("La calibracion " + idPlantilla + " no tiene el parametro " + idParametro);
+        super("La calibración " + idPlantilla + " no tiene el parámetro " + idParametro);
     }
 }

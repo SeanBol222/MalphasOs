@@ -271,7 +271,9 @@ class CalibrationTemplateServiceTest {
         @DisplayName("una unidad de otra magnitud que las de la familia es 400 (regla 4)")
         void unidadDeOtraMagnitud() {
             assertThatThrownBy(() -> service.create(crear(CalibrationFamily.BALANZAS, parametro("Masa", celsius))))
-                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("°C");
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("La unidad «°C» no es de una magnitud de «Balanzas, básculas y grameras»: no se elige"
+                            + " para «Masa»");
             assertThatThrownBy(() -> service.create(crear(CalibrationFamily.TERMOMETRIA,
                             parametro("Temperatura", kilogramo))))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("kg");
@@ -322,7 +324,8 @@ class CalibrationTemplateServiceTest {
 
             assertThatThrownBy(() -> service.create(new CreateCalibrationTemplateCommand(NOMBRE,
                             CalibrationFamily.TERMOMETRIA, METODO, cincuentaYUno)))
-                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("50 parámetros");
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Una calibración tiene como mucho 50 parámetros");
             verify(metrologyPort, never()).findUnitById(any());
             verify(templatePort, never()).save(any());
         }

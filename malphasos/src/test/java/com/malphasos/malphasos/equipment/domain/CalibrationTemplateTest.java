@@ -1092,8 +1092,17 @@ class CalibrationTemplateTest {
             CalibrationTemplate termometro = declarada(parametro("Temperatura", exactitud(valor("1", "1"))));
             assertThatThrownBy(() -> termometro.declare(NOMBRE, METODO,
                             List.of(parametro("Temperatura", exactitud(valor("1", "1")), lasPosiciones()))))
-                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("posiciones");
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("La prueba de posiciones no cabe en una calibración de «Termohigrómetros y"
+                            + " termómetros»: «Temperatura»");
             assertThat(termometro.pullEvents()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("cada familia tiene la etiqueta con que se nombra en pantalla y en los mensajes")
+        void etiquetas() {
+            assertThat(CalibrationFamily.BALANZAS.etiqueta()).isEqualTo("Balanzas, básculas y grameras");
+            assertThat(CalibrationFamily.TERMOMETRIA.etiqueta()).isEqualTo("Termohigrómetros y termómetros");
         }
 
         @Test
@@ -1113,7 +1122,9 @@ class CalibrationTemplateTest {
         void balanzaDosParametros() {
             assertThatThrownBy(() -> CalibrationTemplate.create(NOMBRE, CalibrationFamily.BALANZAS, METODO,
                             List.of(parametro("Masa"), parametro("Tara"))))
-                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("un solo parámetro");
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Una calibración de «Balanzas, básculas y grameras» tiene un solo parámetro, llamado"
+                            + " «Masa»");
             CalibrationTemplate balanza = CalibrationTemplate.create(NOMBRE, CalibrationFamily.BALANZAS, METODO,
                     List.of(parametro("Masa")));
             assertThatThrownBy(() -> balanza.declare(NOMBRE, METODO,

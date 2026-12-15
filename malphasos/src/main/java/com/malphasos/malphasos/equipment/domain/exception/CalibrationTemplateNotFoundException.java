@@ -6,6 +6,6 @@ import java.util.UUID;
 public class CalibrationTemplateNotFoundException extends RuntimeException {
 
     public CalibrationTemplateNotFoundException(UUID id) {
-        super("No existe una calibracion con el identificador " + id);
+        super("No existe una calibración con el identificador " + id);
     }
 }

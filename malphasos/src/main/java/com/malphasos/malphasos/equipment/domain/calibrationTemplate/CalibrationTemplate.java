@@ -370,7 +370,7 @@ public class CalibrationTemplate extends AggregateRoot {
         }
         if (pedidos.size() > MAXIMO_DE_PARAMETROS) {
             throw new IllegalArgumentException(
-                    "Una plantilla de calibración tiene como mucho " + MAXIMO_DE_PARAMETROS + " parámetros");
+                    "Una calibración tiene como mucho " + MAXIMO_DE_PARAMETROS + " parámetros");
         }
     }
 
@@ -394,16 +394,16 @@ public class CalibrationTemplate extends AggregateRoot {
     private void exigirLaFamilia(List<CalibrationParameter> nuevos) {
         familia.parametroFijo().ifPresent(fijo -> {
             if (nuevos.size() != 1 || !nuevos.getFirst().nombre().equals(fijo)) {
-                throw new IllegalArgumentException("Una calibración de " + familia.name().toLowerCase(Locale.ROOT)
-                        + " tiene un solo parámetro, llamado «" + fijo + "»");
+                throw new IllegalArgumentException("Una calibración de «" + familia.etiqueta()
+                        + "» tiene un solo parámetro, llamado «" + fijo + "»");
             }
         });
 
         if (!familia.admitePosiciones()) {
             for (CalibrationParameter parametro : nuevos) {
                 if (parametro.pruebas().stream().anyMatch(prueba -> prueba.forma() == CalibrationShape.POSICIONES)) {
-                    throw new IllegalArgumentException("La prueba de posiciones no cabe en una calibración de "
-                            + familia.name().toLowerCase(Locale.ROOT) + ": «" + parametro.nombre() + "»");
+                    throw new IllegalArgumentException("La prueba de posiciones no cabe en una calibración de «"
+                            + familia.etiqueta() + "»: «" + parametro.nombre() + "»");
                 }
             }
         }
@@ -411,7 +411,7 @@ public class CalibrationTemplate extends AggregateRoot {
 
     private static String metodo(String metodo) {
         if (metodo == null || metodo.isBlank()) {
-            throw new IllegalArgumentException("Una plantilla de calibración necesita su método de calibración");
+            throw new IllegalArgumentException("Una calibración necesita su método de calibración");
         }
         if (metodo.trim().length() > LARGO_METODO) {
             throw new IllegalArgumentException(
