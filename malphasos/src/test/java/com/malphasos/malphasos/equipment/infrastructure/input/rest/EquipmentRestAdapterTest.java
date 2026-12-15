@@ -680,6 +680,28 @@ class EquipmentRestAdapterTest {
     }
 
     @Test
+    @DisplayName("el contrato dice qué campos de una calibración pueden ser nulos, como lo lee el generador del frontend")
+    void nulosDeLaCalibracion() throws Exception {
+        // En OpenAPI 3.1 lo nulo es un tipo más. La «sin declarar» llega con id, nombre, familia y método nulos, y un
+        // tipo sin calibración con calibracion nula: si el contrato no lo dice, el frontend los trata como presentes.
+        var esquemas = jsonMapper.readTree(mockMvc.perform(get("/v3/api-docs/equipment"))
+                        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .get("components").get("schemas");
+
+        var calibracion = esquemas.get("CalibrationTemplateResponse").get("properties");
+        for (String campo : List.of("id", "nombre", "familia", "metodo")) {
+            assertThat(calibracion.get(campo).get("type").toString()).describedAs(campo).contains("\"null\"");
+        }
+        assertThat(calibracion.get("activa").get("type").asString()).isEqualTo("boolean");
+
+        var deUnTipo = esquemas.get("EquipmentTypeForCalibrationResponse").get("properties").get("calibracion");
+        assertThat(deUnTipo.has("$ref")).isFalse();
+        assertThat(deUnTipo.get("oneOf").toString())
+                .contains("#/components/schemas/EquipmentTypeCalibrationRefResponse")
+                .contains("{\"type\":\"null\"}");
+    }
+
+    @Test
     @DisplayName("DELETE de una unidad responde 204 y la da de baja sin borrarla")
     void darDeBaja() throws Exception {
         mockMvc.perform(delete("/v1/api/client-equipments/" + UUID.randomUUID()))

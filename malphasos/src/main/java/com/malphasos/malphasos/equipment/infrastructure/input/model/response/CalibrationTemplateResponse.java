@@ -19,12 +19,15 @@ import java.util.UUID;
  */
 @Schema(name = "CalibrationTemplateResponse")
 public record CalibrationTemplateResponse(
-        @Schema(description = "Nulo en la «sin declarar»: el tipo no se calibra") UUID id,
-        @Schema(description = "Nulo en la «sin declarar»") String nombre,
-        @Schema(description = "Nula en la «sin declarar». Se elige al crear la calibración y no cambia")
+        @Schema(description = "Nulo en la «sin declarar»: el tipo no se calibra", types = {"string", "null"},
+                format = "uuid")
+        UUID id,
+        @Schema(description = "Nulo en la «sin declarar»", types = {"string", "null"}) String nombre,
+        @Schema(description = "Nula en la «sin declarar». Se elige al crear la calibración y no cambia",
+                types = {"string", "null"})
         CalibrationFamily familia,
         @Schema(description = "Falsa si está retirada, y en la «sin declarar»") boolean activa,
-        @Schema(description = "Nulo en la «sin declarar»") String metodo,
+        @Schema(description = "Nulo en la «sin declarar»", types = {"string", "null"}) String metodo,
         @Schema(description = "En el orden en que se imprimen; vacía si el tipo no se calibra")
         List<ParameterResponse> parametros,
         @Schema(description = "Los tipos que se calibran con ella, por nombre; vacía si está retirada")

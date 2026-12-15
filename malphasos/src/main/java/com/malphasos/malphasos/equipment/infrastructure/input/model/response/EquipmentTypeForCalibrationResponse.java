@@ -9,7 +9,8 @@ import java.util.UUID;
 public record EquipmentTypeForCalibrationResponse(
         UUID id,
         String nombre,
-        @Schema(description = "La calibración con que se calibra hoy; nula si con ninguna", nullable = true)
+        @Schema(description = "La calibración con que se calibra hoy; nula si con ninguna",
+                types = {"object", "null"})
         CalibrationRefResponse calibracion,
         @Schema(description = "Borradores de calibración abiertos con datos: con alguno, el tipo no se mueve")
         int borradoresAbiertos) {
