@@ -58,8 +58,8 @@ describe('Catálogo de equipos', () => {
     const fila = raiz.querySelector('nav[aria-label="Piezas del catálogo"]')!;
     expect(fila.classList).toContain('overflow-x-auto');
     expect(fila.querySelector('ul')!.classList).toContain('flex-nowrap');
-    // En escritorio, una franja de siete.
-    expect(fila.querySelector('ul')!.classList).toContain('md:grid-cols-7');
+    // En escritorio, una franja de ocho: las calibraciones entraron el 2026-12-14.
+    expect(fila.querySelector('ul')!.classList).toContain('md:grid-cols-8');
   });
 
   it('cada pieza tiene su propia dirección', async () => {
@@ -78,7 +78,7 @@ describe('Catálogo de equipos', () => {
     expect(texto(raiz)).not.toContain('Crear modelo');
   });
 
-  it('la subnavegación ofrece las siete, y marca la actual con aria-current', async () => {
+  it('la subnavegación ofrece las ocho, y marca la actual con aria-current', async () => {
     const raiz = await abrir('/catalogo/modelos');
     const enlaces = [...raiz.querySelectorAll('nav[aria-label="Piezas del catálogo"] a')];
 
@@ -93,6 +93,8 @@ describe('Catálogo de equipos', () => {
       'Protocolos',
       // Los equipos patrón, del 2026-10-14: la séptima.
       'Patrones',
+      // Las calibraciones, del 2026-12-14 (V75): la octava.
+      'Calibraciones',
     ]);
     // El subrayado en acento no le dice nada a quien no ve la pantalla.
     expect(raiz.querySelector('nav a[aria-current="page"] span')?.textContent?.trim()).toBe(
@@ -132,6 +134,10 @@ describe('Catálogo de equipos', () => {
           patrones: 15,
         }),
       );
+    // Las calibraciones no las cuenta el servidor: las cuenta su lista, que es corta (2026-12-14).
+    http
+      .match((r) => r.url.endsWith('/calibration-templates'))
+      .forEach((p) => p.flush([{ id: 'c1' }, { id: 'c2' }, { id: 'c3' }]));
     http.match(() => true).forEach((peticion) => peticion.flush([]));
     await asentar(harness.fixture);
     const raiz = harness.fixture.nativeElement as HTMLElement;
@@ -139,7 +145,19 @@ describe('Catálogo de equipos', () => {
       a.querySelector('span:nth-child(2)')?.textContent?.trim(),
     );
 
-    expect(cifras).toEqual(['247', '534', '530', '880', '1442', '452', '15']);
+    expect(cifras).toEqual(['247', '534', '530', '880', '1442', '452', '15', '3']);
+  });
+
+  it('las calibraciones son una pieza más, con su lista por familia y su alta arriba a la derecha (2026-12-14)', async () => {
+    const raiz = await abrir('/catalogo/calibraciones');
+
+    expect(raiz.querySelector('nav a[aria-current="page"] span')?.textContent?.trim()).toBe(
+      'Calibraciones',
+    );
+    expect(raiz.querySelector<HTMLElement>('[data-alta]')!.textContent?.trim()).toBe(
+      'Nueva calibración',
+    );
+    expect(raiz.querySelector('[data-familia="BALANZAS"]')).not.toBeNull();
   });
 
   it('desde una pieza se salta a otra sin volver al menú', async () => {

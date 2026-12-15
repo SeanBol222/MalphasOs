@@ -53,8 +53,8 @@
 </div>
 
 <!--
-  Las siete piezas como los recuadros de Equipos, Clientes y Órdenes (2026-12-06, diseño aprobado por el
-  usuario): cada una dice cuántas vigentes hay y lleva a su ruta. En el escritorio, una franja de siete; en
+  Las ocho piezas —las calibraciones desde el 2026-12-14— como los recuadros de Equipos, Clientes y Órdenes (2026-12-06, diseño aprobado por el
+  usuario): cada una dice cuántas vigentes hay y lleva a su ruta. En el escritorio, una franja de ocho; en
   un teléfono, una fila que se desliza de lado hasta el borde de la pantalla. aria-current lo pone
   routerLinkActive. Los patrones dicen además cuántos están vencidos, en rojo.
 -->
@@ -63,7 +63,7 @@
   class="mt-3 overflow-x-auto max-md:-mx-2 max-md:snap-x max-md:snap-mandatory max-md:pl-2"
 >
   <ul
-    class="flex list-none flex-nowrap border border-neutral-300 bg-white max-md:w-max md:grid md:grid-cols-7"
+    class="flex list-none flex-nowrap border border-neutral-300 bg-white max-md:w-max md:grid md:grid-cols-8"
   >
     @for (pieza of piezas; track pieza.ruta; let primero = $first) {
       <li class="max-md:w-[10rem] max-md:shrink-0 max-md:snap-start">

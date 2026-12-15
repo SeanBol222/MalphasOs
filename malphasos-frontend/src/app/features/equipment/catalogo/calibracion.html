@@ -867,6 +867,17 @@
             {{ enviando() ? 'Guardando…' : 'Guardar calibración' }}
           </button>
         }
+        @if (idGuardada() && !retirada()) {
+          <!-- Copia lo guardado, no lo escrito sin guardar: la ventana lo dice. -->
+          <button
+            class="boton-secundario min-h-tactil"
+            type="button"
+            data-duplicar
+            (click)="abrirDuplicar()"
+          >
+            Duplicar
+          </button>
+        }
         <button class="boton-secundario min-h-tactil" type="button" (click)="cancelar()">
           {{ yaGuardo() || retirada() ? 'Volver' : 'Cancelar' }}
         </button>
@@ -908,4 +919,12 @@
       }
     </div>
   </form>
+}
+
+@if (duplicando() && idGuardada()) {
+  <app-ventana-duplicar-calibracion
+    [id]="idGuardada()!"
+    [nombre]="calibracion.data()?.nombre ?? ''"
+    (cerrar)="cerrarDuplicar()"
+  />
 }

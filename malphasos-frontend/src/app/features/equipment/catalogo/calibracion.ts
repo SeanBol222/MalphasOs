@@ -17,6 +17,7 @@ import { CatalogoApi } from '../catalogo-api';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { FamiliaDeCalibracion, Patron, PlantillaDeCalibracion } from '../../../core/api/tipos';
 import { PatronesDelParametro } from './patrones-del-parametro';
+import { VentanaDuplicarCalibracion } from './ventana-duplicar-calibracion';
 import {
   aPeticion,
   DESCRIPCION_DE_FORMA,
@@ -100,7 +101,13 @@ export const NUEVA = 'nueva';
  */
 @Component({
   selector: 'app-calibracion',
-  imports: [ReactiveFormsModule, RouterLink, TextFieldModule, PatronesDelParametro],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    TextFieldModule,
+    PatronesDelParametro,
+    VentanaDuplicarCalibracion,
+  ],
   templateUrl: './calibracion.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -132,6 +139,10 @@ export class EditorDeCalibracion {
 
   /** Se pulsó «Retirar calibración» y se espera el «Sí». */
   protected readonly confirmandoRetiro = signal(false);
+
+  /** La ventana «Duplicar», y lo que tenía el foco al abrirla para devolvérselo. */
+  protected readonly duplicando = signal(false);
+  private devolverFocoA: HTMLElement | null = null;
 
   protected readonly formulario: GrupoDePlantilla = this.fb.group({
     nombre: this.fb.control(''),
@@ -186,10 +197,14 @@ export class EditorDeCalibracion {
   protected readonly unidadNueva = signal('');
 
   /**
-   * Lo guardado —o la estructura de su familia— ya está en el formulario. Se llena una vez; guardar no lo
-   * rehace, solo le pone los identificadores que el servidor dio.
+   * Las direcciones cuyo contenido ya está en el formulario. Se llena una vez por calibración; guardar no
+   * lo rehace, solo le pone los identificadores que el servidor dio. Al crear, la nueva y la creada son la
+   * misma: la dirección cambia y lo escrito se queda. Abrir otra —la copia que «Duplicar» acaba de crear,
+   * con el router reutilizando este componente— la llena de nuevo.
    */
-  protected readonly llenado = signal(false);
+  private readonly llenadoPara = signal<ReadonlySet<string>>(new Set());
+
+  protected readonly llenado = computed(() => this.llenadoPara().has(this.id()));
 
   protected readonly FORMAS = FORMAS;
   protected readonly NOMBRE_DE_FORMA = NOMBRE_DE_FORMA;
@@ -217,7 +232,7 @@ export class EditorDeCalibracion {
         const unidades = this.unidades.data();
 
         if (codigo && unidades) {
-          this.llenado.set(true);
+          this.empezarDeNuevo();
           this.rellenar(
             estructuraInicial(codigo, (this.nombre() ?? '').trim(), unidadesDe(codigo, unidades)),
             undefined,
@@ -228,11 +243,23 @@ export class EditorDeCalibracion {
       }
       const guardada = this.calibracion.data();
 
-      if (guardada) {
-        this.llenado.set(true);
+      // La de esta dirección y no la que la consulta tenía de la anterior.
+      if (guardada && guardada.id === this.id()) {
+        this.empezarDeNuevo();
         this.rellenar(plantillaEnEdicion(guardada), guardada);
       }
     });
+  }
+
+  /** Lo que valía para la calibración de antes —sus avisos y su «ya guardó»— no vale para esta. */
+  private empezarDeNuevo(): void {
+    this.llenadoPara.set(new Set([this.id()]));
+    this.fallo.set('');
+    this.detalles.set([]);
+    this.confirmacion.set('');
+    this.yaGuardo.set(false);
+    this.confirmandoRetiro.set(false);
+    this.duplicando.set(false);
   }
 
   protected readonly cargando = computed(
@@ -600,6 +627,8 @@ export class EditorDeCalibracion {
 
         this.aplicarRespuesta(creada);
         this.familiaCreada.set(codigo);
+        // La creada es la misma que se está escribiendo: la dirección nueva no rehace el formulario.
+        this.llenadoPara.update((ids) => new Set([...ids, creada.id!]));
         this.confirmacion.set('Calibración creada.');
         this.yaGuardo.set(true);
         // La dirección pasa a ser la suya: recargar o volver atrás abre esta y no otra nueva.
@@ -635,6 +664,22 @@ export class EditorDeCalibracion {
       this.fallo.set(traducirError(error));
       this.detalles.set(detallesDe(error));
     }
+  }
+
+  protected abrirDuplicar(): void {
+    const activo = document.activeElement;
+
+    this.devolverFocoA = activo instanceof HTMLElement && activo !== document.body ? activo : null;
+    this.duplicando.set(true);
+  }
+
+  /** Cierra «Duplicar» y devuelve el foco a quien la abrió, si sigue en la página. */
+  protected cerrarDuplicar(): void {
+    this.duplicando.set(false);
+    const destino = this.devolverFocoA?.isConnected ? this.devolverFocoA : null;
+
+    this.devolverFocoA = null;
+    destino?.focus();
   }
 
   protected cancelar(): void {

@@ -555,6 +555,49 @@ describe('Editor de una calibración', () => {
     });
   });
 
+  describe('duplicar', () => {
+    it('copia la guardada, la abre y el editor se llena con la copia', async () => {
+      await abrir();
+      const duplicar = raiz().querySelector<HTMLButtonElement>('[data-duplicar]')!;
+
+      duplicar.focus();
+      await pulsar(duplicar);
+      const ventana = raiz().querySelector<HTMLElement>('[data-ventana-duplicar]')!;
+
+      expect(ventana.querySelector('h2')!.textContent!.trim()).toBe('Duplicar «Termohigrómetro»');
+      await escribir(ventana.querySelector<HTMLInputElement>('#nombreDeLaCopia')!, 'Termómetro');
+      await pulsar(boton('Duplicar y abrir la copia'));
+
+      const copia = { ...TERMOHIGROMETRO, id: 'cal-copia', nombre: 'Termómetro', tipos: [] };
+
+      http
+        .expectOne({ method: 'POST', url: `${URL_CALIBRACIONES}/${ID_TERMOHIGROMETRO}/copies` })
+        .flush(copia);
+      await atenderRecargas();
+      expect(TestBed.inject(Router).url).toBe('/catalogo/calibraciones/cal-copia');
+      // El foco vuelve a «Duplicar», que sigue en la página.
+      expect(raiz().querySelector('[data-ventana-duplicar]')).toBeNull();
+      expect(document.activeElement).toBe(duplicar);
+
+      // El router reutiliza el editor y le cambia el identificador: se llena con la copia.
+      fixture.componentRef.setInput('id', 'cal-copia');
+      await responderA(fixture, http, urlCalibracionDelCatalogo('cal-copia'), copia);
+      await responderA(fixture, http, urlPatronesDeLaCalibracion('cal-copia'), []);
+
+      expect(raiz().querySelector<HTMLInputElement>('#nombreCalibracion')!.value).toBe(
+        'Termómetro',
+      );
+      expect(raiz().querySelector('h1')!.textContent).toContain('Termómetro');
+    });
+
+    it('una nueva sin guardar no se duplica: no hay nada en el servidor que copiar', async () => {
+      await abrirNueva('BALANZAS');
+
+      expect(raiz().querySelector('[data-duplicar]')).toBeNull();
+      expect(boton('Retirar calibración')).toBeUndefined();
+    });
+  });
+
   describe('retirar', () => {
     it('pide confirmación, retira con DELETE y vuelve a la lista', async () => {
       await abrir();

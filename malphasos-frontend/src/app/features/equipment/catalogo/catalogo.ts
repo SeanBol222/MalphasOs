@@ -4,6 +4,7 @@ import { NAVEGACION } from '../../../core/navegacion';
 import { CatalogoApi } from '../catalogo-api';
 import { fechaIso, HOY } from '../../../core/fechas';
 import { AccionDelCatalogo } from './accion-del-catalogo';
+import { PlantillaDeCalibracionApi } from '../plantilla-de-calibracion-api';
 
 /**
  * El sitio donde viven las cinco piezas del catalogo, con una a la vista cada vez.
@@ -59,9 +60,20 @@ export class Catalogo {
     ).length;
   });
 
+  /**
+   * Las calibraciones vigentes (V75, 2026-12-14): `/catalog/counts` no las cuenta, y el diseño del lote no
+   * lo cambia; las cuenta su propia lista, que es corta —una por familia de equipos— y que la pieza pide
+   * igual. Si algún día el servidor las cuenta, manda su número.
+   */
+  private readonly calibraciones = inject(PlantillaDeCalibracionApi).lista();
+
   /** Cuántas vigentes hay de cada pieza, por su ruta. Vacío mientras los conteos no han llegado. */
   protected readonly cuantos = computed(() => {
-    const conteos = this.conteos.data() as Record<string, number | undefined> | undefined;
+    const calibraciones = this.calibraciones.data();
+    const conteos = {
+      ...(calibraciones ? { calibraciones: calibraciones.length } : {}),
+      ...(this.conteos.data() as Record<string, number | undefined> | undefined),
+    } as Record<string, number | undefined>;
 
     return Object.fromEntries(
       this.piezas.map((pieza) => [

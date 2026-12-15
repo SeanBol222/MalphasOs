@@ -47,6 +47,14 @@ export const LARGO_DEL_METODO = 2000;
 export const LARGO_DEL_NOMBRE = 80;
 /** El nombre de la calibración, que la distingue de las demás de su familia. */
 export const LARGO_DEL_NOMBRE_DE_LA_CALIBRACION = 120;
+
+/** Dos nombres son el mismo sin distinguir mayúsculas ni tildes ni los espacios de los extremos. */
+export function mismoNombre(a: string | null | undefined, b: string | null | undefined): boolean {
+  const plano = (texto: string | null | undefined) =>
+    (texto ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+
+  return !!plano(a) && plano(a) === plano(b);
+}
 export const LARGO_DE_LA_POSICION = 60;
 
 // --- Las familias (V75, 2026-12-14) -------------------------------------------------------------
