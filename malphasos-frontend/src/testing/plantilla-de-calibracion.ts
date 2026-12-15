@@ -267,6 +267,14 @@ export const TIPOS_PARA_CALIBRAR = [
   },
   { id: 't-plataforma', nombre: 'Báscula de plataforma', calibracion: null, borradoresAbiertos: 0 },
   { id: 't-gancho', nombre: 'Báscula de gancho', calibracion: null, borradoresAbiertos: 0 },
+  // Uno es el nombre entero del otro a medio escribir: escribir «termometro» no puede elegir el primero.
+  { id: 't-termometro', nombre: 'Termómetro', calibracion: null, borradoresAbiertos: 0 },
+  {
+    id: 't-infrarrojo',
+    nombre: 'Termómetro infrarrojo',
+    calibracion: null,
+    borradoresAbiertos: 0,
+  },
   {
     id: 't-analoga',
     nombre: 'Báscula análoga de piso',

@@ -5,6 +5,7 @@ import {
   effect,
   forwardRef,
   input,
+  output,
   signal,
 } from '@angular/core';
 import {
@@ -148,6 +149,14 @@ export class Buscador implements ControlValueAccessor, Validator {
    */
   protected readonly desactivado = signal(false);
 
+  /**
+   * Se eligió una opción con un clic o con Enter, no escribiendo (2026-12-14, los tipos de una
+   * calibración). Un campo que actúa al elegir —añadir a una lista— escucha esto y no el valor del
+   * formulario: el valor ya cambia al escribir el nombre exacto de una opción, y «Termómetro» es el
+   * nombre exacto de una a medio camino de «Termómetro infrarrojo».
+   */
+  readonly elegida = output<Opcion>();
+
   /** El identificador elegido, que es lo que ve el formulario. */
   private readonly valor = signal('');
 
@@ -284,6 +293,7 @@ export class Buscador implements ControlValueAccessor, Validator {
     anotarEnHistorial(this.historial(), opcion.id);
     this.abierto.set(false);
     this.resaltada.set(-1);
+    this.elegida.emit(opcion);
   }
 
   protected abrir(): void {

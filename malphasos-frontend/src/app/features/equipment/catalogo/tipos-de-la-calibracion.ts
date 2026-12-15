@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { PlantillaDeCalibracionApi } from '../plantilla-de-calibracion-api';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
@@ -131,16 +130,6 @@ export class TiposDeLaCalibracion {
       this.paraCalibrar.isSuccess(),
   );
 
-  constructor() {
-    // Elegir en el buscador añade y deja el campo vacío para el siguiente: es una acción, no un estado.
-    this.buscador.valueChanges.pipe(takeUntilDestroyed()).subscribe((id) => {
-      if (id) {
-        this.anadir(id);
-        this.buscador.setValue('', { emitEvent: false });
-      }
-    });
-  }
-
   /** Hay un tipo que no puede salir: se dice por qué, una vez, bajo la tabla. */
   protected readonly algunoSeQueda = computed(
     () => !this.soloLectura() && this.filas().some((fila) => !this.sePuedeQuitar(fila)),
@@ -190,6 +179,16 @@ export class TiposDeLaCalibracion {
       this.fallo.set(traducirError(error));
       this.detalles.set(detallesDe(error));
     }
+  }
+
+  /**
+   * Solo un clic o Enter sobre una opción añade, no el valor del campo: ese cambia al escribir el nombre
+   * exacto de un tipo, y escribir «termometro» camino de «Termómetro infrarrojo» metería «Termómetro».
+   * Añadido, el campo se vacía para el siguiente.
+   */
+  protected elegir(opcion: Opcion): void {
+    this.anadir(opcion.id);
+    this.buscador.setValue('');
   }
 
   private anadir(id: string): void {

@@ -118,11 +118,13 @@ const TIPOS: Opcion[] = [
       [opcional]="true"
       [lupa]="true"
       ayuda="Busca sin tildes y sin mayúsculas entre los 3 tipos de equipo."
+      (elegida)="elegidas.push($event.id)"
     />
   `,
 })
 class AnfitrionConDetalle {
   readonly control = new FormControl('', { nonNullable: true });
+  readonly elegidas: string[] = [];
   protected readonly TIPOS = TIPOS;
 }
 
@@ -460,6 +462,23 @@ describe('Campo de búsqueda', () => {
         'Báscula pesa bebé digital · tiene 2 reportes de calibración abiertos',
       ]);
       expect(opciones()[1].querySelector('span b')!.textContent).toBe('se movería aquí');
+    });
+
+    it('«elegida» sale al elegir con el ratón o con Enter, nunca al escribir un nombre exacto', () => {
+      escribirEn('Báscula de gancho');
+
+      expect(conDetalle.componentInstance.control.value).toBe('gancho');
+      expect(conDetalle.componentInstance.elegidas).toEqual([]);
+
+      opciones()[0].dispatchEvent(new MouseEvent('mousedown'));
+      conDetalle.detectChanges();
+      expect(conDetalle.componentInstance.elegidas).toEqual(['gancho']);
+
+      escribirEn('analoga');
+      campo().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      campo().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      conDetalle.detectChanges();
+      expect(conDetalle.componentInstance.elegidas).toEqual(['gancho', 'analoga']);
     });
 
     it('una opción apagada se ve, se anuncia como apagada y no se elige', () => {

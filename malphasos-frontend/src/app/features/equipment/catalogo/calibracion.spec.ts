@@ -643,6 +643,35 @@ describe('Editor de una calibración', () => {
       expect(estado()).toBe('2 tipos por guardar.');
     });
 
+    it('escribir el nombre entero de uno camino de otro no lo añade: solo elegir añade', async () => {
+      await abrir();
+      await buscar('termometro');
+
+      expect(tipo('t-termometro')).toBeNull();
+      expect(buscador().value).toBe('termometro');
+      expect(estado()).toBe('Sin cambios por guardar.');
+
+      await buscar('termometro infrarrojo');
+      expect(tipo('t-termometro')).toBeNull();
+      await elegirTipo('Termómetro infrarrojo');
+      expect(tipo('t-infrarrojo')!.querySelector('[data-por-guardar]')).not.toBeNull();
+      expect(buscador().value).toBe('');
+    });
+
+    it('Enter sobre la opción resaltada también añade', async () => {
+      await abrir();
+      await buscar('gancho');
+      buscador().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      await asentar(fixture);
+      buscador().dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+      );
+      await asentar(fixture);
+
+      expect(tipo('t-gancho')!.querySelector('[data-por-guardar]')).not.toBeNull();
+      expect(buscador().value).toBe('');
+    });
+
     it('uno con reportes abiertos se ve apagado y no se añade', async () => {
       await abrir();
       await buscar('bebe');
