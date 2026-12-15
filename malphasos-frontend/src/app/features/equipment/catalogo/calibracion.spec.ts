@@ -209,10 +209,13 @@ describe('Editor de una calibración', () => {
       const alternar =
         prueba('REPETIBILIDAD').querySelector<HTMLButtonElement>('[data-emp-por-punto]')!;
 
+      // El rótulo dice lo que hará el botón, y cambia con él: sin aria-pressed, que con un rótulo que
+      // cambia se leería «Mismo EMP en todos los puntos, presionado» y diría lo contrario.
       expect(alternar.textContent!.trim()).toBe('EMP distinto por punto');
-      expect(alternar.getAttribute('aria-pressed')).toBe('false');
+      expect(alternar.hasAttribute('aria-pressed')).toBe(false);
       await pulsar(alternar);
-      expect(alternar.getAttribute('aria-pressed')).toBe('true');
+      expect(alternar.textContent!.trim()).toBe('Mismo EMP en todos los puntos');
+      expect(alternar.hasAttribute('aria-pressed')).toBe(false);
       // El punto tenía 0,5 guardado, el del parámetro de entonces: al abrir enseña el de ahora.
       expect(campo('EMP del punto R1', prueba('REPETIBILIDAD')).value).toBe('0,4');
       await pulsar(boton('+ Añadir punto', prueba('REPETIBILIDAD')));
