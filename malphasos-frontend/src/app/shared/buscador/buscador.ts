@@ -15,6 +15,7 @@ import {
   ValidationErrors,
   Validator,
 } from '@angular/forms';
+import { NgTemplateOutlet } from '@angular/common';
 import { anotarEnHistorial, historialDe } from './historial';
 
 /** Una opcion elegible: lo que se guarda y lo que se lee. */
@@ -70,6 +71,7 @@ export interface Opcion {
  */
 @Component({
   selector: 'app-buscador',
+  imports: [NgTemplateOutlet],
   templateUrl: './buscador.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
@@ -125,6 +127,12 @@ export class Buscador implements ControlValueAccessor, Validator {
    * la de un formulario (2026-12-06): el campo es el mismo, el panel donde va no.
    */
   readonly rotulo = input<boolean>(false);
+
+  /**
+   * Rotula lo usado hace poco, con la lista más alta (2026-12-14, los tipos de una calibración). Apagado
+   * por defecto: las demás pantallas siguen con la lista de siempre.
+   */
+  readonly rotularRecientes = input<boolean>(false);
 
   /** Una lupa dentro del campo, a la derecha, para un campo que busca y no que elige (2026-12-14). */
   readonly lupa = input<boolean>(false);
@@ -216,7 +224,11 @@ export class Buscador implements ControlValueAccessor, Validator {
    * sin titulo justo debajo del campo parece el resultado de una busqueda que nadie hizo.
    */
   protected readonly recientes = computed(
-    () => !this.texto().trim() && !this.todasAlAbrir() && this.sugerencias().length > 0,
+    () =>
+      this.rotularRecientes() &&
+      !this.texto().trim() &&
+      !this.todasAlAbrir() &&
+      this.sugerencias().length > 0,
   );
 
   /** A quien describe el campo: el aviso de que lo escrito no casa, la ayuda, o los dos. */

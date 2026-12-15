@@ -117,6 +117,7 @@ const TIPOS: Opcion[] = [
       [opciones]="TIPOS"
       [opcional]="true"
       [lupa]="true"
+      [rotularRecientes]="true"
       ayuda="Busca sin tildes y sin mayúsculas entre los 3 tipos de equipo."
       (elegida)="elegidas.push($event.id)"
     />
@@ -198,6 +199,21 @@ describe('Campo de búsqueda', () => {
       fixture.componentInstance.control.enable();
       fixture.detectChanges();
       expect(entrada().disabled).toBe(false);
+    });
+  });
+
+  describe('Lo usado hace poco, sin pedir el rótulo (como en main, 2026-12-14)', () => {
+    it('no lleva rótulo ni nombre de lista, y la lista conserva su altura', () => {
+      anotarEnHistorial('pais', 'co');
+      enfocar();
+
+      expect(sugerencias()).toEqual(['Colombia']);
+      expect(raiz().querySelector('[data-recientes]')).toBeNull();
+      const lista = raiz().querySelector('#pais-lista')!;
+      expect(lista.getAttribute('aria-label')).toBeNull();
+      expect(lista.classList).toContain('max-h-32');
+      expect(lista.classList).not.toContain('max-h-64');
+      expect(lista.classList).toContain('absolute');
     });
   });
 

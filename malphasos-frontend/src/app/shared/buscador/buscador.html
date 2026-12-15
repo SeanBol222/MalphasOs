@@ -56,8 +56,12 @@
   }
 
   @if (abierto() && sugerencias().length) {
-    <div class="absolute z-10 w-full border border-neutral-400 bg-paper">
-      @if (recientes()) {
+    @if (recientes()) {
+      <!--
+        Solo con rotularRecientes (2026-12-14, los tipos de una calibración): lo usado hace poco lleva su
+        rótulo y la lista más altura. Sin la entrada, la lista es la de siempre.
+      -->
+      <div class="absolute z-10 w-full border border-neutral-400 bg-paper">
         <p
           class="px-1 pt-1 text-xs font-bold tracking-[0.08em] text-neutral-700 uppercase"
           aria-hidden="true"
@@ -65,45 +69,26 @@
         >
           Usados hace poco
         </p>
-      }
+        <ul
+          class="max-h-64 overflow-y-auto"
+          role="listbox"
+          [id]="campo() + '-lista'"
+          aria-label="Usados hace poco"
+        >
+          <ng-container *ngTemplateOutlet="lasOpciones" />
+        </ul>
+      </div>
+    } @else {
       <ul
-        class="overflow-y-auto"
-        [class.max-h-32]="!todasAlAbrir() && !recientes()"
-        [class.max-h-64]="todasAlAbrir() || recientes()"
+        class="absolute z-10 w-full overflow-y-auto border border-neutral-400 bg-paper"
+        [class.max-h-32]="!todasAlAbrir()"
+        [class.max-h-64]="todasAlAbrir()"
         role="listbox"
         [id]="campo() + '-lista'"
-        [attr.aria-label]="recientes() ? 'Usados hace poco' : null"
       >
-        @for (opcion of sugerencias(); track opcion.id; let indice = $index) {
-          <li
-            class="min-h-tactil px-1 py-1"
-            [class.cursor-pointer]="!opcion.desactivada"
-            [class.text-neutral-700]="opcion.desactivada"
-            [class.border-t]="opcion.detalle && indice > 0"
-            [class.border-neutral-200]="opcion.detalle && indice > 0"
-            [class.bg-neutral-200]="indice === resaltada()"
-            [class.font-semibold]="indice === resaltada() && !opcion.detalle"
-            role="option"
-            [id]="campo() + '-opcion-' + indice"
-            [attr.aria-selected]="indice === resaltada()"
-            [attr.aria-disabled]="opcion.desactivada ? 'true' : null"
-            (mousedown)="elegir(opcion)"
-          >
-            @if (opcion.detalle || opcion.detalleFuerte) {
-              <b>{{ opcion.etiqueta }}</b>
-              <span class="text-sm" [class.text-neutral-700]="!opcion.desactivada">
-                · {{ opcion.detalle }}
-                @if (opcion.detalleFuerte) {
-                  <b class="text-ink">{{ opcion.detalleFuerte }}</b>
-                }
-              </span>
-            } @else {
-              {{ opcion.etiqueta }}
-            }
-          </li>
-        }
+        <ng-container *ngTemplateOutlet="lasOpciones" />
       </ul>
-    </div>
+    }
   }
 </div>
 
@@ -124,3 +109,34 @@
 } @else if (!opciones().length && avisoSinCatalogo()) {
   <p class="mt-1 text-neutral-700">{{ avisoSinCatalogo() }}</p>
 }
+
+<ng-template #lasOpciones>
+  @for (opcion of sugerencias(); track opcion.id; let indice = $index) {
+    <li
+      class="min-h-tactil px-1 py-1"
+      [class.cursor-pointer]="!opcion.desactivada"
+      [class.text-neutral-700]="opcion.desactivada"
+      [class.border-t]="opcion.detalle && indice > 0"
+      [class.border-neutral-200]="opcion.detalle && indice > 0"
+      [class.bg-neutral-200]="indice === resaltada()"
+      [class.font-semibold]="indice === resaltada() && !opcion.detalle"
+      role="option"
+      [id]="campo() + '-opcion-' + indice"
+      [attr.aria-selected]="indice === resaltada()"
+      [attr.aria-disabled]="opcion.desactivada ? 'true' : null"
+      (mousedown)="elegir(opcion)"
+    >
+      @if (opcion.detalle || opcion.detalleFuerte) {
+        <b>{{ opcion.etiqueta }}</b>
+        <span class="text-sm" [class.text-neutral-700]="!opcion.desactivada">
+          · {{ opcion.detalle }}
+          @if (opcion.detalleFuerte) {
+            <b class="text-ink">{{ opcion.detalleFuerte }}</b>
+          }
+        </span>
+      } @else {
+        {{ opcion.etiqueta }}
+      }
+    </li>
+  }
+</ng-template>
