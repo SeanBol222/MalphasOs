@@ -709,6 +709,39 @@ describe('Editor de una calibración', () => {
       expect(estado()).toBe('Tipos guardados.');
     });
 
+    it('tras «Guardar tipos» las filas no parpadean mientras vuelve la consulta', async () => {
+      await abrir();
+      await buscar('gancho');
+      await elegirTipo('Báscula de gancho');
+      await pulsar(tipo('t-analogo')!.querySelector<HTMLElement>('[data-quitar-tipo]')!);
+      await pulsar(guardarTipos());
+      const conGancho = {
+        ...TERMOHIGROMETRO,
+        tipos: [
+          TERMOHIGROMETRO.tipos[0],
+          { id: 't-gancho', nombre: 'Báscula de gancho', activo: true },
+        ],
+      };
+
+      http
+        .expectOne({
+          method: 'PATCH',
+          url: `${urlCalibracionDelCatalogo(ID_TERMOHIGROMETRO)}/equipment-types`,
+        })
+        .flush(conGancho);
+      await asentar(fixture);
+
+      // La recarga de la calibración sigue en vuelo: lo que se ve es la respuesta del PATCH.
+      const recarga = http.match(urlCalibracionDelCatalogo(ID_TERMOHIGROMETRO));
+
+      expect(recarga.length).toBe(1);
+      expect(tipo('t-gancho')).not.toBeNull();
+      expect(tipo('t-gancho')!.querySelector('[data-por-guardar]')).toBeNull();
+      expect(tipo('t-analogo')).toBeNull();
+      recarga[0].flush(conGancho);
+      await atenderRecargas(conGancho);
+    });
+
     it('un tipo con reportes abiertos que el servidor rechaza se dice, y lo añadido sigue por guardar', async () => {
       await abrir();
       await buscar('gancho');

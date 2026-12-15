@@ -156,7 +156,14 @@ export class PlantillaDeCalibracionApi {
             asignacion,
           ),
         ),
-      onSuccess: () => {
+      // La respuesta entra en la caché de la calibración antes de recargar: el bloque de tipos limpia lo
+      // que tenía por guardar al resolverse, y sin esto pintaría los tipos de antes hasta que la consulta
+      // volviera —lo añadido desaparecía y lo quitado reaparecía un momento—.
+      onSuccess: (guardada, { id }) => {
+        this.queryClient.setQueryData(
+          [...PlantillaDeCalibracionApi.CLAVE, 'calibraciones', id],
+          guardada,
+        );
         this.invalidar();
         this.caducarLasCalibraciones();
       },
