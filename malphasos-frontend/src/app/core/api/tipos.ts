@@ -158,102 +158,30 @@ export type AsignacionDePatrones = equipos['schemas']['AssignVerificationStandar
 export type ParametroDePlantilla = equipos['schemas']['CalibrationParameterResponse'];
 export type NuevoParametroDePlantilla = equipos['schemas']['CalibrationParameterRequest'];
 
-// ===================================================================================================
-// ESCRITO A MANO — las calibraciones compartidas (V75, lote A, 2026-12-14).
-//
-// El backend se construye a la vez y aún no ha volcado `contracts/openapi/equipment.json`: estos tipos
-// copian, campo por campo, el «Contrato del API» del diseño (`raw/docs/2026-12-14-familias-de-calibracion`).
-// Cuando llegue el contrato se regenera `equipment.contrato.ts` con `npm run contrato:equipment` y cada
-// tipo de este bloque pasa a ser un alias de `equipos['schemas'][...]`, como los de arriba:
-//   PlantillaDeCalibracion       → CalibrationTemplateResponse
-//   ResumenDeCalibracion         → CalibrationTemplateSummaryResponse
-//   NuevaCalibracion             → la petición del POST /calibration-templates
-//   NuevaPlantillaDeCalibracion  → DeclareCalibrationTemplateRequest (el PATCH)
-//   CopiaDeCalibracion           → la petición del POST /calibration-templates/{id}/copies
-//   AsignacionDeTiposDeCalibracion → la petición del PATCH /calibration-templates/{id}/equipment-types
-//   TipoParaCalibrar             → cada elemento de GET /calibration-templates/equipment-types
-// Los opcionales imitan lo que openapi-typescript genera para una respuesta: todo campo con `?`.
-// ===================================================================================================
-
 /**
- * La familia de una calibración (D1): fija en el código, elegida al crear y sin cambio después, porque
- * decide el diseño del informe. Los demás equipos no tienen familia y no se calibran en el sistema.
+ * Las calibraciones compartidas (V75, 2026-12-14): una calibración tiene nombre y familia y la comparten
+ * varios tipos de equipo; un tipo está en una sola. La familia decide el diseño del informe y no cambia.
  */
-export type FamiliaDeCalibracion = 'BALANZAS' | 'TERMOMETRIA';
-
-/** Un tipo de equipo asociado a una calibración, tal como la respuesta lo nombra. */
-export interface TipoDeLaCalibracion {
-  id?: string;
-  nombre?: string;
-  activo?: boolean;
-}
-
+export type PlantillaDeCalibracion = equipos['schemas']['CalibrationTemplateResponse'];
+export type FamiliaDeCalibracion = NonNullable<PlantillaDeCalibracion['familia']>;
+/** Un tipo que se calibra con una calibración; `activo` en falso si se retiró. */
+export type TipoDeLaCalibracion = equipos['schemas']['CalibrationTemplateTypeResponse'];
+/** Una fila de Catálogo › Calibraciones; `patrones` cuenta los admitidos distintos. */
+export type ResumenDeCalibracion = equipos['schemas']['CalibrationTemplateSummaryResponse'];
+/** Lo que se declara de una calibración que ya existe (el PATCH): la familia no viaja. */
+export type NuevaPlantillaDeCalibracion = equipos['schemas']['DeclareCalibrationTemplateRequest'];
+/** Lo que se crea (el POST): lo mismo y la familia. */
+export type NuevaCalibracion = equipos['schemas']['CreateCalibrationTemplateRequest'];
+export type CopiaDeCalibracion = equipos['schemas']['CopyCalibrationTemplateRequest'];
+/** La lista entera de los tipos de una calibración; uno que estaba en otra se mueve. */
+export type AsignacionDeTiposDeCalibracion =
+  equipos['schemas']['AssignCalibrationTemplateTypesRequest'];
 /**
- * Una calibración (V75): se define una vez —nombre, familia, método, parámetros, pruebas y puntos con su
- * error máximo permitido— y se le asocian los tipos de equipo que se calibran así. En pantalla se llama
- * «Calibración»; dentro sigue llamándose plantilla, para no confundirla con la calibración de un reporte.
- *
- * <p>La de un tipo sin calibración es «sin declarar»: `id`, `nombre`, `familia` y `metodo` nulos,
- * `activa` falso y las listas vacías.
+ * Un tipo vigente con la calibración en la que está (anulable) y sus borradores de calibración abiertos
+ * con datos, que impiden moverlo.
  */
-export interface PlantillaDeCalibracion {
-  id?: string | null;
-  nombre?: string | null;
-  familia?: FamiliaDeCalibracion | null;
-  activa?: boolean;
-  /** Lo que el informe imprime en su portada. */
-  metodo?: string | null;
-  /** En el orden en que se imprimen; vacía si no se calibra. */
-  parametros?: ParametroDePlantilla[];
-  tipos?: TipoDeLaCalibracion[];
-}
+export type TipoParaCalibrar = equipos['schemas']['EquipmentTypeForCalibrationResponse'];
 
-/** Una fila de la lista de calibraciones: vigentes, por familia y nombre. */
-export interface ResumenDeCalibracion {
-  id?: string;
-  nombre?: string;
-  familia?: FamiliaDeCalibracion;
-  /** `unidad` es el símbolo: «kg», «°C». */
-  parametros?: { nombre?: string; unidad?: string }[];
-  tipos?: { id?: string; nombre?: string }[];
-  /** Cuántos patrones admitidos distintos, contando todos sus parámetros. */
-  patrones?: number;
-}
-
-/** El cambio de una calibración: entera, como antes. La familia no viaja: no cambia. */
-export interface NuevaPlantillaDeCalibracion {
-  nombre: string;
-  /** Obligatorio: una calibración tiene siempre al menos un parámetro. */
-  metodo?: string;
-  /** De 1 a 50: una lista vacía ya no retira, es inválida. */
-  parametros: NuevoParametroDePlantilla[];
-}
-
-/** Una calibración nueva: lo mismo que el cambio, más la familia, que se elige aquí y no cambia. */
-export interface NuevaCalibracion extends NuevaPlantillaDeCalibracion {
-  familia: FamiliaDeCalibracion;
-}
-
-export interface CopiaDeCalibracion {
-  nombre: string;
-}
-
-/** La lista entera de los tipos de una calibración, sin repetidos y como mucho 500. */
-export interface AsignacionDeTiposDeCalibracion {
-  tipos: string[];
-}
-
-/**
- * Un tipo vigente, para asociarlo a una calibración: en cuál está hoy y cuántos borradores de calibración
- * abiertos con datos tiene. Con alguno no entra, no sale y no se mueve (E6).
- */
-export interface TipoParaCalibrar {
-  id?: string;
-  nombre?: string;
-  calibracion?: { id?: string; nombre?: string } | null;
-  borradoresAbiertos?: number;
-}
-// ============================== fin de lo escrito a mano ===========================================
 /** Los patrones que el catálogo admite para calibrar cada parámetro de la plantilla de un tipo (V70). */
 export type PatronesDeParametro = equipos['schemas']['CalibrationParameterStandardsResponse'];
 export type AsignacionDePatronesDeParametro =
