@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { asentar, responderA } from '../../../../testing/pantalla';
+import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
 import { ID_CELSIUS, URL_PATRONES } from '../../../../testing/catalogo';
 import {
   abrirLaCalibracion,
@@ -683,6 +684,29 @@ describe('Editor de una calibración', () => {
 
       expect(tipo('t-gancho')!.querySelector('[data-por-guardar]')).not.toBeNull();
       expect(buscador().value).toBe('');
+    });
+
+    it('en reposo ofrece lo usado hace poco en este campo, con su rótulo', async () => {
+      // Solo este campo lo pide (rotularRecientes): sin la entrada, la lista sería la de siempre y nada
+      // diría que son los usados hace poco.
+      const desinstalar = instalarAlmacenamiento();
+
+      try {
+        localStorage.setItem(
+          'malphasos.historial.tipos-de-una-calibracion',
+          JSON.stringify(['t-gancho']),
+        );
+        await abrir();
+        buscador().dispatchEvent(new Event('focus'));
+        await asentar(fixture);
+
+        expect(raiz().querySelector('#anadirTipo-lista')!.getAttribute('aria-label')).toBe(
+          'Usados hace poco',
+        );
+        expect(opcionesDelBuscador()).toEqual(['Báscula de gancho · sin calibración']);
+      } finally {
+        desinstalar();
+      }
     });
 
     it('uno con reportes abiertos se ve apagado y no se añade', async () => {
