@@ -667,7 +667,38 @@ class EquipmentRestAdapterTest {
                 .contains("/v1/api/reference-standards/{id}/uncertainties")
                 // Los patrones de cada parámetro de calibración, de V70.
                 .contains("/v1/api/equipment-types/{id}/calibration-template/reference-standards")
-                .contains("/v1/api/equipment-types/{id}/calibration-parameters/{idParametro}/reference-standards");
+                // Las calibraciones compartidas, de V75: un recurso propio, con su patrón en el grupo.
+                .contains("/v1/api/calibration-templates")
+                .contains("/v1/api/calibration-templates/equipment-types")
+                .contains("/v1/api/calibration-templates/{id}")
+                .contains("/v1/api/calibration-templates/{id}/copies")
+                .contains("/v1/api/calibration-templates/{id}/equipment-types")
+                .contains("/v1/api/calibration-templates/{id}/reference-standards")
+                .contains("/v1/api/calibration-templates/{id}/parameters/{idParametro}/reference-standards")
+                // Las dos escrituras por tipo salieron con V75: que no vuelvan sin que nadie se entere.
+                .doesNotContain("/v1/api/equipment-types/{id}/calibration-parameters/{idParametro}/reference-standards");
+    }
+
+    @Test
+    @DisplayName("el contrato dice qué campos de una calibración pueden ser nulos, como lo lee el generador del frontend")
+    void nulosDeLaCalibracion() throws Exception {
+        // En OpenAPI 3.1 lo nulo es un tipo más. La «sin declarar» llega con id, nombre, familia y método nulos, y un
+        // tipo sin calibración con calibracion nula: si el contrato no lo dice, el frontend los trata como presentes.
+        var esquemas = jsonMapper.readTree(mockMvc.perform(get("/v3/api-docs/equipment"))
+                        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .get("components").get("schemas");
+
+        var calibracion = esquemas.get("CalibrationTemplateResponse").get("properties");
+        for (String campo : List.of("id", "nombre", "familia", "metodo")) {
+            assertThat(calibracion.get(campo).get("type").toString()).describedAs(campo).contains("\"null\"");
+        }
+        assertThat(calibracion.get("activa").get("type").asString()).isEqualTo("boolean");
+
+        var deUnTipo = esquemas.get("EquipmentTypeForCalibrationResponse").get("properties").get("calibracion");
+        assertThat(deUnTipo.has("$ref")).isFalse();
+        assertThat(deUnTipo.get("oneOf").toString())
+                .contains("#/components/schemas/EquipmentTypeCalibrationRefResponse")
+                .contains("{\"type\":\"null\"}");
     }
 
     @Test

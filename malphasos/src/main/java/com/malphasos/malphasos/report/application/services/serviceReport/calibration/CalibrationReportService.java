@@ -150,7 +150,7 @@ public class CalibrationReportService implements CalibrationReportServicePort {
                     + ") está retirado: no se calibra con él");
         }
 
-        boolean admitido = calibrationParameterStandardsServicePort.standardsOf(plantilla.getIdTipoEquipo()).stream()
+        boolean admitido = calibrationParameterStandardsServicePort.standardsOfTemplate(plantilla).stream()
                 .anyMatch(declarados -> declarados.getIdParametro().equals(parametro.id())
                         && declarados.admite(patron.getId()));
         if (!admitido) {
@@ -242,7 +242,7 @@ public class CalibrationReportService implements CalibrationReportServicePort {
 
     private static CalibrationParameter parametroDe(CalibrationTemplate plantilla, UUID idParametro) {
         return plantilla.parametroPorId(idParametro).orElseThrow(
-                () -> new CalibrationParameterNotFoundException(plantilla.getIdTipoEquipo(), idParametro));
+                () -> new CalibrationParameterNotFoundException(plantilla.getId(), idParametro));
     }
 
     /**

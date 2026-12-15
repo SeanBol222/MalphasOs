@@ -556,7 +556,13 @@ class SecurityIntegrationTest {
             // razon de que ninguna escritura con cuerpo este en esta lista.
             "GET, /v1/api/equipment-types/" + ID + "/protocols",
             "GET, /v1/api/equipment-types/" + ID + "/calibration-template",
-            "GET, /v1/api/equipment-types/" + ID + "/calibration-template/reference-standards"
+            "GET, /v1/api/equipment-types/" + ID + "/calibration-template/reference-standards",
+            // Las calibraciones compartidas, de V75.
+            "GET, /v1/api/calibration-templates",
+            "GET, /v1/api/calibration-templates/equipment-types",
+            "GET, /v1/api/calibration-templates/" + ID,
+            "DELETE, /v1/api/calibration-templates/" + ID,
+            "GET, /v1/api/calibration-templates/" + ID + "/reference-standards"
         })
         @DisplayName("responde 403 a un rol que no otorga nada")
         void laRutaExisteYPide(String verbo, String ruta) throws Exception {
@@ -677,53 +683,85 @@ class SecurityIntegrationTest {
     }
 
     /**
-     * La plantilla de calibración de un tipo (V70): leerla es de lectura y declararla, de escritura. El PATCH
-     * lleva cuerpo, y por eso no cabe en la lista de rutas de arriba: aquí se manda uno válido, porque la
-     * validación del cuerpo se resuelve antes que {@code @PreAuthorize} y uno vacío taparía el 403.
+     * Las calibraciones del catálogo (V70; compartidas desde V75): leerlas es de lectura y escribirlas, de escritura,
+     * una autoridad por operación. Las escrituras llevan cuerpo, y por eso no caben en la lista de rutas de arriba:
+     * aquí se manda uno válido, porque la validación del cuerpo se resuelve antes que {@code @PreAuthorize} y uno
+     * inválido taparía el 403. Ninguna escritura llega a guardar nada: la calibración {@code ID} no existe y la
+     * unidad del cuerpo tampoco.
      */
     @Nested
-    @DisplayName("la plantilla de calibracion de un tipo")
+    @DisplayName("las calibraciones del catalogo")
     class PlantillaDeCalibracion {
 
-        private static final String RUTA = "/v1/api/equipment-types/" + ID + "/calibration-template";
-        private static final String RETIRAR = "{\"parametros\": []}";
+        private static final String RAIZ = "/v1/api/calibration-templates";
+        private static final String UNA = RAIZ + "/" + ID;
+        private static final String DEL_TIPO = "/v1/api/equipment-types/" + ID + "/calibration-template";
+        private static final String PARAMETROS = "[{\"nombre\": \"Masa\", \"idUnidad\": \"" + ID + "\","
+                + " \"pruebas\": [{\"forma\": \"EXACTITUD\", \"puntos\": [{\"valor\": 1, \"emp\": 1}]}]}]";
+        private static final String CREAR = "{\"nombre\": \"Bascula\", \"familia\": \"BALANZAS\","
+                + " \"metodo\": \"M\", \"parametros\": " + PARAMETROS + "}";
+        private static final String DECLARAR = "{\"nombre\": \"Bascula\", \"metodo\": \"M\", \"parametros\": "
+                + PARAMETROS + "}";
+
+        /** Las lecturas que exigen {@code equipment.read}. */
+        private List<MockHttpServletRequestBuilder> lecturas() {
+            return List.of(get(RAIZ), get(UNA), get(UNA + "/reference-standards"), get(DEL_TIPO),
+                    get(DEL_TIPO + "/reference-standards"));
+        }
+
+        /** Las escrituras —y la lista de tipos para asociar— que exigen {@code equipment.write}. */
+        private List<MockHttpServletRequestBuilder> escrituras() {
+            return List.of(
+                    post(RAIZ).contentType(MediaType.APPLICATION_JSON).content(CREAR),
+                    patch(UNA).contentType(MediaType.APPLICATION_JSON).content(DECLARAR),
+                    delete(UNA),
+                    post(UNA + "/copies").contentType(MediaType.APPLICATION_JSON).content("{\"nombre\": \"Copia\"}"),
+                    patch(UNA + "/equipment-types").contentType(MediaType.APPLICATION_JSON).content("{\"tipos\": []}"),
+                    patch(UNA + "/parameters/" + ID + "/reference-standards").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"patrones\": []}"),
+                    get(RAIZ + "/equipment-types"));
+        }
 
         @Test
-        @DisplayName("equipment.read la lee pero no la declara")
+        @DisplayName("equipment.read las lee pero no las escribe")
         void lecturaNoEscribe() throws Exception {
-            autorizado(get(RUTA).with(conRoles("equipment.read")));
-            prohibido(patch(RUTA).with(conRoles("equipment.read")).contentType(MediaType.APPLICATION_JSON)
-                    .content(RETIRAR));
+            for (MockHttpServletRequestBuilder peticion : lecturas()) {
+                autorizado(peticion.with(conRoles("equipment.read")));
+            }
+            for (MockHttpServletRequestBuilder peticion : escrituras()) {
+                prohibido(peticion.with(conRoles("equipment.read")));
+            }
         }
 
         @Test
-        @DisplayName("equipment.write la declara pero no la lee")
+        @DisplayName("equipment.write las escribe pero no las lee")
         void escrituraNoLee() throws Exception {
-            autorizado(patch(RUTA).with(conRoles("equipment.write")).contentType(MediaType.APPLICATION_JSON)
-                    .content(RETIRAR));
-            prohibido(get(RUTA).with(conRoles("equipment.write")));
+            for (MockHttpServletRequestBuilder peticion : escrituras()) {
+                autorizado(peticion.with(conRoles("equipment.write")));
+            }
+            for (MockHttpServletRequestBuilder peticion : lecturas()) {
+                prohibido(peticion.with(conRoles("equipment.write")));
+            }
         }
 
         @Test
-        @DisplayName("los patrones de un parametro: equipment.write los asigna y equipment.read no")
-        void patronesPorParametro() throws Exception {
-            String ruta = "/v1/api/equipment-types/" + ID + "/calibration-parameters/" + ID + "/reference-standards";
-            String vacia = "{\"patrones\": []}";
-
-            autorizado(patch(ruta).with(conRoles("equipment.write")).contentType(MediaType.APPLICATION_JSON)
-                    .content(vacia));
-            prohibido(patch(ruta).with(conRoles("equipment.read")).contentType(MediaType.APPLICATION_JSON)
-                    .content(vacia));
-            autorizado(get(RUTA + "/reference-standards").with(conRoles("equipment.read")));
-            prohibido(get(RUTA + "/reference-standards").with(conRoles("equipment.write")));
+        @DisplayName("la lista de tipos para asociar exige equipment.write aunque sea una lectura: cuenta borradores de"
+                + " todos los clientes")
+        void tiposParaAsociar() throws Exception {
+            prohibido(get(RAIZ + "/equipment-types").with(conRoles("equipment.read")));
+            prohibido(get(RAIZ + "/equipment-types").with(comoElGrupo("clients")));
+            autorizado(get(RAIZ + "/equipment-types").with(conRoles("equipment.write")));
         }
 
         @Test
-        @DisplayName("la autoridad de otro modulo no abre ni una ni otra")
+        @DisplayName("la autoridad de otro modulo no abre ninguna")
         void otroModulo() throws Exception {
-            prohibido(get(RUTA).with(conRoles("client.read")));
-            prohibido(patch(RUTA).with(conRoles("client.write")).contentType(MediaType.APPLICATION_JSON)
-                    .content(RETIRAR));
+            for (MockHttpServletRequestBuilder peticion : lecturas()) {
+                prohibido(peticion.with(conRoles("client.read")));
+            }
+            for (MockHttpServletRequestBuilder peticion : escrituras()) {
+                prohibido(peticion.with(conRoles("client.write")));
+            }
         }
     }
 
@@ -753,35 +791,51 @@ class SecurityIntegrationTest {
     }
 
     /**
-     * Las cinco rutas nuevas de la plantilla de calibración (V70), con los roles tal como el realm los
-     * asigna a cada grupo y no con la autoridad suelta: lo que se prueba aquí es quién entra de verdad.
-     * Leer es de lectura —también la cuenta de un cliente— y declarar es de escritura.
+     * Las rutas de calibración (V70; las de las calibraciones compartidas desde V75), con los roles tal como el realm
+     * los asigna a cada grupo y no con la autoridad suelta: lo que se prueba aquí es quién entra de verdad. Leer es de
+     * lectura —también la cuenta de un cliente— y escribir es de escritura, como la lista de tipos para asociar.
      */
     @Nested
     @DisplayName("las rutas de calibracion segun el grupo del realm")
     class CalibracionPorGrupo {
 
-        private static final String TIPO = "/v1/api/equipment-types/" + ID;
-        private static final String PLANTILLA = TIPO + "/calibration-template";
+        private static final String RAIZ = "/v1/api/calibration-templates";
+        private static final String UNA = RAIZ + "/" + ID;
+        private static final String PLANTILLA = "/v1/api/equipment-types/" + ID + "/calibration-template";
         private static final String PATRONES = PLANTILLA + "/reference-standards";
-        private static final String PARAMETRO = TIPO + "/calibration-parameters/" + ID + "/reference-standards";
+        private static final String PARAMETRO = UNA + "/parameters/" + ID + "/reference-standards";
         private static final String INCERTIDUMBRES = "/v1/api/reference-standards/" + ID + "/uncertainties";
+        private static final String DECLARAR = "{\"nombre\": \"Bascula\", \"metodo\": \"M\", \"parametros\":"
+                + " [{\"nombre\": \"Masa\", \"idUnidad\": \"" + ID + "\", \"pruebas\": [{\"forma\": \"EXACTITUD\","
+                + " \"puntos\": [{\"valor\": 1, \"emp\": 1}]}]}]}";
+        /** Crear y duplicar también son escrituras: se mandan con un cuerpo válido para que no tape el 403. */
+        private static final String CREAR = "{\"nombre\": \"Bascula\", \"familia\": \"BALANZAS\", \"metodo\": \"M\","
+                + " \"parametros\": [{\"nombre\": \"Masa\", \"idUnidad\": \"" + ID + "\", \"pruebas\":"
+                + " [{\"forma\": \"EXACTITUD\", \"puntos\": [{\"valor\": 1, \"emp\": 1}]}]}]}";
 
         private List<RequestBuilder> lecturas(RequestPostProcessor quien) {
-            return List.of(get(PLANTILLA).with(quien), get(PATRONES).with(quien));
+            return List.of(get(PLANTILLA).with(quien), get(PATRONES).with(quien), get(RAIZ).with(quien),
+                    get(UNA).with(quien), get(UNA + "/reference-standards").with(quien));
         }
 
         private List<RequestBuilder> escrituras(RequestPostProcessor quien) {
             return List.of(
-                    patch(PLANTILLA).with(quien).contentType(MediaType.APPLICATION_JSON).content("{\"parametros\": []}"),
+                    post(RAIZ).with(quien).contentType(MediaType.APPLICATION_JSON).content(CREAR),
+                    patch(UNA).with(quien).contentType(MediaType.APPLICATION_JSON).content(DECLARAR),
+                    delete(UNA).with(quien),
+                    post(UNA + "/copies").with(quien).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"nombre\": \"Copia\"}"),
+                    patch(UNA + "/equipment-types").with(quien).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"tipos\": []}"),
+                    get(RAIZ + "/equipment-types").with(quien),
                     patch(PARAMETRO).with(quien).contentType(MediaType.APPLICATION_JSON).content("{\"patrones\": []}"),
                     patch(INCERTIDUMBRES).with(quien).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"incertidumbres\": []}"));
         }
 
-        @ParameterizedTest(name = "{0} lee y escribe las cinco")
+        @ParameterizedTest(name = "{0} lee y escribe todas")
         @ValueSource(strings = {"admins", "engineers"})
-        @DisplayName("administradores e ingenieros leen y declaran")
+        @DisplayName("administradores e ingenieros leen y escriben")
         void quienAdministraElCatalogo(String grupo) throws Exception {
             for (RequestBuilder peticion : lecturas(comoElGrupo(grupo))) {
                 autorizado(peticion);
@@ -792,7 +846,8 @@ class SecurityIntegrationTest {
         }
 
         @Test
-        @DisplayName("la cuenta de un cliente lee las dos lecturas y no declara ninguna")
+        @DisplayName("la cuenta de un cliente lee las lecturas y no escribe ninguna, ni ve la lista de tipos para"
+                + " asociar")
         void clienteSoloLee() throws Exception {
             for (RequestBuilder peticion : lecturas(comoElGrupo("clients"))) {
                 autorizado(peticion);
@@ -803,7 +858,7 @@ class SecurityIntegrationTest {
         }
 
         @Test
-        @DisplayName("el super usuario entra en las cinco")
+        @DisplayName("el super usuario entra en todas")
         void superUsuario() throws Exception {
             for (RequestBuilder peticion : lecturas(conRoles(ApiAuthority.SUPER_ADMIN_FULL))) {
                 autorizado(peticion);
@@ -814,11 +869,12 @@ class SecurityIntegrationTest {
         }
 
         @Test
-        @DisplayName("sin token ninguna de las cinco entra")
+        @DisplayName("sin token ninguna entra")
         void sinToken() throws Exception {
             for (RequestBuilder peticion : List.of(
-                    get(PLANTILLA), get(PATRONES),
-                    patch(PLANTILLA).contentType(MediaType.APPLICATION_JSON).content("{\"parametros\": []}"),
+                    get(PLANTILLA), get(PATRONES), get(RAIZ), get(UNA), get(RAIZ + "/equipment-types"),
+                    patch(UNA).contentType(MediaType.APPLICATION_JSON).content(DECLARAR),
+                    delete(UNA),
                     patch(PARAMETRO).contentType(MediaType.APPLICATION_JSON).content("{\"patrones\": []}"),
                     patch(INCERTIDUMBRES).contentType(MediaType.APPLICATION_JSON).content("{\"incertidumbres\": []}"))) {
                 mockMvc.perform(peticion).andExpect(status().isUnauthorized());

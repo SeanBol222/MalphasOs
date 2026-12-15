@@ -70,6 +70,17 @@ class RestAuthorizationCoverageTest {
     private static final Pattern DELEGA_EN_UN_BEAN =
             Pattern.compile("^@(\\w+)\\.\\w+\\((?:[^()]|\\([^()]*\\))*\\)$");
 
+    /**
+     * Las consultas que piden a propósito una autoridad de escritura. <b>Una sola</b>, y otra prueba lo exige.
+     *
+     * <p>{@code GET /calibration-templates/equipment-types} (V75, 2026-12-14) cuenta los borradores de
+     * calibración abiertos con datos de cada tipo, de <b>todos los clientes</b>, y solo sirve para asociar tipos a
+     * una calibración, que es una escritura. Con {@code equipment.read} lo leería la cuenta de un cliente, que no
+     * debe saber cuántos borradores tienen los demás.
+     */
+    private static final Set<String> CONSULTAS_QUE_PIDEN_ESCRITURA =
+            Set.of("CalibrationTemplateRestAdapter#typesForAssignment");
+
     /** Vocabulario real, leído de las constantes de {@link ApiAuthority}. */
     private static final Set<String> VOCABULARIO = vocabularioDeclarado();
 
@@ -382,6 +393,7 @@ class RestAuthorizationCoverageTest {
                 .hasSizeGreaterThanOrEqualTo(27);
 
         List<String> consultasQueNoPidenLectura = consultas.stream()
+                .filter(m -> !CONSULTAS_QUE_PIDEN_ESCRITURA.contains(nombre(m)))
                 .filter(m -> !esDeLectura(autoridadDe(m)))
                 .map(m -> nombre(m) + " -> " + autoridadDe(m))
                 .toList();
@@ -389,6 +401,23 @@ class RestAuthorizationCoverageTest {
         assertThat(consultasQueNoPidenLectura)
                 .describedAs("Un GET tras una autoridad de escritura cierra la consulta a quien solo lee")
                 .isEmpty();
+    }
+
+    @Test
+    @DisplayName("la excepcion de las consultas que piden escritura tiene una sola entrada, y pide equipment.write")
+    void laExcepcionDeLasConsultasEstaAcotada() {
+        // Sin esto el conjunto se volveria la via para colar cualquier GET tras una autoridad de escritura.
+        assertThat(CONSULTAS_QUE_PIDEN_ESCRITURA)
+                .containsExactly("CalibrationTemplateRestAdapter#typesForAssignment");
+
+        List<Method> exceptuadas = todasLasOperaciones().stream()
+                .filter(m -> CONSULTAS_QUE_PIDEN_ESCRITURA.contains(nombre(m)))
+                .toList();
+
+        assertThat(exceptuadas).singleElement().satisfies(m -> {
+            assertThat(verbosDe(m)).containsExactly(RequestMethod.GET);
+            assertThat(autoridadDe(m)).isEqualTo(ApiAuthority.EQUIPMENT_WRITE);
+        });
     }
 
     @Test

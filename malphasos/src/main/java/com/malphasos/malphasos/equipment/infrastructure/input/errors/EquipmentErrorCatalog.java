@@ -69,7 +69,15 @@ public enum EquipmentErrorCatalog {
 
     // V70: la plantilla de calibracion de un tipo. Un parametro que no es de esa plantilla es "no existe", con
     // codigo propio para no confundirlo con el tipo que si existe.
-    CALIBRATION_PARAMETER_NOT_FOUND("ERR_EQUIPMENT_026", "The calibration template has no such parameter");
+    CALIBRATION_PARAMETER_NOT_FOUND("ERR_EQUIPMENT_026", "The calibration template has no such parameter"),
+
+    // V75: las calibraciones compartidas. La primera es "no existe"; las otras dos son conflictos con el estado
+    // actual —otra vigente ya tiene ese nombre, o un tipo tiene borradores de calibracion abiertos con datos—, no
+    // datos mal formados.
+    CALIBRATION_TEMPLATE_NOT_FOUND("ERR_EQUIPMENT_027", "Calibration template not found"),
+    CALIBRATION_TEMPLATE_NAME_TAKEN("ERR_EQUIPMENT_028", "An active calibration template with that name already exists"),
+    CALIBRATION_TEMPLATE_TYPE_IN_OPEN_REPORTS("ERR_EQUIPMENT_029",
+            "The equipment type has open calibration drafts with data");
 
     private final String code;
     private final String message;

@@ -9,8 +9,8 @@ import com.malphasos.malphasos.equipment.application.services.calibrationTemplat
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameter;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameterStandards;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
-import com.malphasos.malphasos.equipment.domain.equipmentType.EquipmentType;
 import com.malphasos.malphasos.equipment.domain.exception.CalibrationParameterNotFoundException;
+import com.malphasos.malphasos.equipment.domain.exception.CalibrationTemplateNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.EquipmentTypeNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardNotFoundException;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
@@ -22,9 +22,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Los patrones de cada parámetro de calibración, como {@code VerificationStandardsService}: que el tipo
- * exista y esté vigente, que el parámetro sea vigente de su plantilla, y que cada patrón exista y —si es
- * nuevo en la lista— esté vigente. Un patrón retirado que ya estaba puede seguir: exigir quitarlo antes de
+ * Los patrones de cada parámetro de calibración, como {@code VerificationStandardsService}: que la calibración
+ * exista y esté vigente (V75: antes era el tipo), que el parámetro sea vigente de ella, y que cada patrón exista y
+ * —si es nuevo en la lista— esté vigente. Un patrón retirado que ya estaba puede seguir: exigir quitarlo antes de
  * guardar cualquier otro cambio haría que la pantalla no pudiera guardar nada.
  */
 @Service
@@ -42,7 +42,14 @@ public class CalibrationParameterStandardsService implements CalibrationParamete
     public List<CalibrationParameterStandards> standardsOf(UUID idTipoEquipo) {
         exigirTipo(idTipoEquipo);
 
-        return standardsOfTemplate(calibrationTemplatePersistencePort.findByType(idTipoEquipo));
+        return calibrationTemplatePersistencePort.findByType(idTipoEquipo).map(this::standardsOfTemplate)
+                .orElseGet(List::of);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CalibrationParameterStandards> standardsOfCalibration(UUID idPlantilla) {
+        return standardsOfTemplate(exigirPlantilla(idPlantilla));
     }
 
     @Override
@@ -55,16 +62,15 @@ public class CalibrationParameterStandardsService implements CalibrationParamete
     @Override
     @Transactional
     public CalibrationParameterStandards assign(AssignCalibrationParameterStandardsCommand command) {
-        EquipmentType tipo = exigirTipo(command.idTipoEquipo());
+        CalibrationTemplate plantilla = exigirPlantilla(command.idPlantilla());
 
-        if (!tipo.isEstadoActivo()) {
+        if (!plantilla.isEstadoActivo()) {
             throw new IllegalArgumentException(
-                    "El tipo de equipo «" + tipo.getNombre() + "» está retirado: no se le asignan patrones");
+                    "La calibración «" + plantilla.getNombre() + "» está retirada: no se le asignan patrones");
         }
 
-        CalibrationTemplate plantilla = calibrationTemplatePersistencePort.findByType(tipo.getId());
-        plantilla.parametroPorId(command.idParametro())
-                .orElseThrow(() -> new CalibrationParameterNotFoundException(tipo.getId(), command.idParametro()));
+        plantilla.parametroPorId(command.idParametro()).orElseThrow(
+                () -> new CalibrationParameterNotFoundException(plantilla.getId(), command.idParametro()));
 
         CalibrationParameterStandards patrones = standardsPersistencePort.findByParameter(command.idParametro());
         exigirPatronesVigentes(command.patrones(), patrones);
@@ -80,9 +86,15 @@ public class CalibrationParameterStandardsService implements CalibrationParamete
         return guardados;
     }
 
-    private EquipmentType exigirTipo(UUID idTipoEquipo) {
-        return equipmentTypePersistencePort.findById(idTipoEquipo)
-                .orElseThrow(() -> new EquipmentTypeNotFoundException(idTipoEquipo));
+    private void exigirTipo(UUID idTipoEquipo) {
+        if (equipmentTypePersistencePort.findById(idTipoEquipo).isEmpty()) {
+            throw new EquipmentTypeNotFoundException(idTipoEquipo);
+        }
+    }
+
+    private CalibrationTemplate exigirPlantilla(UUID idPlantilla) {
+        return calibrationTemplatePersistencePort.findById(idPlantilla)
+                .orElseThrow(() -> new CalibrationTemplateNotFoundException(idPlantilla));
     }
 
     private void exigirPatronesVigentes(List<UUID> pedidos, CalibrationParameterStandards actuales) {

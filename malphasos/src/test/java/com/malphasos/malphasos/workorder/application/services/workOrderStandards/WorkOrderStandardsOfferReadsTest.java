@@ -15,6 +15,7 @@ import com.malphasos.malphasos.equipment.application.ports.input.ClientEquipment
 import com.malphasos.malphasos.equipment.application.ports.input.MetrologyCatalogServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.ReferenceStandardServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.VerificationStandardsServicePort;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationFamily;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameter;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameterStandards;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
@@ -95,8 +96,10 @@ class WorkOrderStandardsOfferReadsTest {
                 .thenReturn(Map.of(EQUIPO_MONITOR, MONITOR, EQUIPO_BALANZA, BALANZA));
         when(guardados.findByWorkOrder(ORDEN)).thenReturn(List.of());
 
-        CalibrationTemplate delMonitor = CalibrationTemplate.rehydrate(MONITOR, "Comparacion directa", List.of(presion));
-        CalibrationTemplate deLaBalanza = CalibrationTemplate.rehydrate(BALANZA, "Pesada directa", List.of(masa));
+        CalibrationTemplate delMonitor = CalibrationTemplate.rehydrate(UUID.randomUUID(), "Monitor",
+                CalibrationFamily.TERMOMETRIA, true, "Comparacion directa", List.of(presion), List.of(MONITOR));
+        CalibrationTemplate deLaBalanza = CalibrationTemplate.rehydrate(UUID.randomUUID(), "Balanza",
+                CalibrationFamily.BALANZAS, true, "Pesada directa", List.of(masa), List.of(BALANZA));
         when(plantillas.templateOf(MONITOR)).thenReturn(delMonitor);
         when(plantillas.templateOf(BALANZA)).thenReturn(deLaBalanza);
         List<CalibrationParameterStandards> delParametroDelMonitor =

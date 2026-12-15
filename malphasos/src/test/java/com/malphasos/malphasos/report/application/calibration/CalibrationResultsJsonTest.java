@@ -96,15 +96,11 @@ class CalibrationResultsJsonTest {
 
     /** Una plantilla de presión con la U a dos cifras en las decenas: la media y el error se imprimen a decenas. */
     private static CalibrationTemplate grande() {
-        CalibrationTemplate plantilla = CalibrationTemplate.empty(UnaPlantilla.TIPO);
-        plantilla.declare("Metodo", List.of(new ParameterDraft(null, "Presion", UnaPlantilla.UNIDAD, false, List.of(
+        return UnaPlantilla.armar("Metodo", new ParameterDraft(null, "Presion", UnaPlantilla.UNIDAD, false, List.of(
                 new TestDraft(CalibrationShape.EXACTITUD, null, null,
                         List.of(new PointDraft(d("1200"), null, d("200"), false))),
                 new TestDraft(CalibrationShape.REPETIBILIDAD, 3, null,
-                        List.of(new PointDraft(d("1200"), null, d("200"), false)))))));
-        plantilla.pullEvents();
-
-        return plantilla;
+                        List.of(new PointDraft(d("1200"), null, d("200"), false))))));
     }
 
     /** Lo que responde el API: del cálculo del día del cierre, o de lo congelado tras pasar por la base. */

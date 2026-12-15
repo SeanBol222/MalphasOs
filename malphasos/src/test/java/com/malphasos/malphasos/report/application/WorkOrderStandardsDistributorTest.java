@@ -2,6 +2,7 @@ package com.malphasos.malphasos.report.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.groups.Tuple.tuple;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
@@ -131,7 +132,7 @@ class WorkOrderStandardsDistributorTest {
         CalibrationTemplate plantilla = UnaPlantilla.soloExactitud();
         // Lenient: algunas pruebas son precisamente de que NO se consulte, y entonces es lo que rechazaria su ausencia.
         lenient().when(calibrationTemplateServicePort.templateOf(UnaPlantilla.TIPO)).thenReturn(plantilla);
-        lenient().when(calibrationParameterStandardsServicePort.standardsOf(UnaPlantilla.TIPO)).thenReturn(List.of(
+        lenient().when(calibrationParameterStandardsServicePort.standardsOfTemplate(any())).thenReturn(List.of(
                 CalibrationParameterStandards.rehydrate(plantilla.getParametros().getFirst().id(), List.of(admitidos))));
 
         return plantilla;

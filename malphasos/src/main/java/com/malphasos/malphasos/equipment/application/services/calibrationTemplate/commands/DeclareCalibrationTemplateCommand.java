@@ -4,6 +4,7 @@ import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationT
 import java.util.List;
 import java.util.UUID;
 
-/** La plantilla de calibración de un tipo, entera. Sin parámetros, la retira. */
-public record DeclareCalibrationTemplateCommand(UUID idTipoEquipo, String metodo, List<ParameterDraft> parametros) {
+/** Una calibración entera: su nombre, su método y sus parámetros. La familia no cambia, y la lista no va vacía. */
+public record DeclareCalibrationTemplateCommand(
+        UUID idPlantilla, String nombre, String metodo, List<ParameterDraft> parametros) {
 }

@@ -1,5 +1,7 @@
 package com.malphasos.malphasos.equipment.infrastructure.input.model.response;
 
+import com.malphasos.malphasos.equipment.application.model.calibration.CalibrationTemplateDetail;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationFamily;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameter;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationPoint;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape;
@@ -10,13 +12,30 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
-/** La plantilla de calibración de un tipo (V70). Sin parámetros —el tipo no se calibra— no trae método. */
+/**
+ * Una calibración del catálogo (V70, compartida desde V75): su nombre, su familia, su método, sus parámetros y los
+ * tipos que se calibran con ella. La de un tipo que no se calibra es la «sin declarar»: {@code id}, {@code nombre},
+ * {@code familia} y {@code metodo} nulos, {@code activa} falsa y las listas vacías.
+ */
 @Schema(name = "CalibrationTemplateResponse")
 public record CalibrationTemplateResponse(
-        UUID idTipoEquipo,
-        @Schema(description = "Nulo mientras la plantilla no tiene parámetros") String metodo,
+        @Schema(description = "Nulo en la «sin declarar»: el tipo no se calibra", types = {"string", "null"},
+                format = "uuid")
+        UUID id,
+        @Schema(description = "Nulo en la «sin declarar»", types = {"string", "null"}) String nombre,
+        @Schema(description = "Nula en la «sin declarar». Se elige al crear la calibración y no cambia",
+                types = {"string", "null"})
+        CalibrationFamily familia,
+        @Schema(description = "Falsa si está retirada, y en la «sin declarar»") boolean activa,
+        @Schema(description = "Nulo en la «sin declarar»", types = {"string", "null"}) String metodo,
         @Schema(description = "En el orden en que se imprimen; vacía si el tipo no se calibra")
-        List<ParameterResponse> parametros) {
+        List<ParameterResponse> parametros,
+        @Schema(description = "Los tipos que se calibran con ella, por nombre; vacía si está retirada")
+        List<TypeResponse> tipos) {
+
+    @Schema(name = "CalibrationTemplateTypeResponse")
+    public record TypeResponse(UUID id, String nombre, boolean activo) {
+    }
 
     @Schema(name = "CalibrationParameterResponse")
     public record ParameterResponse(
@@ -46,10 +65,15 @@ public record CalibrationTemplateResponse(
             boolean empInterpolado) {
     }
 
-    public static CalibrationTemplateResponse from(CalibrationTemplate plantilla) {
+    public static CalibrationTemplateResponse from(CalibrationTemplateDetail detalle) {
+        CalibrationTemplate plantilla = detalle.plantilla();
+
         return new CalibrationTemplateResponse(
-                plantilla.getIdTipoEquipo(), plantilla.getMetodo(),
-                plantilla.getParametros().stream().map(CalibrationTemplateResponse::from).toList());
+                plantilla.getId(), plantilla.getNombre(), plantilla.getFamilia(), plantilla.isEstadoActivo(),
+                plantilla.getMetodo(),
+                plantilla.getParametros().stream().map(CalibrationTemplateResponse::from).toList(),
+                detalle.tipos().stream().map(tipo -> new TypeResponse(tipo.id(), tipo.nombre(), tipo.activo()))
+                        .toList());
     }
 
     private static ParameterResponse from(CalibrationParameter parametro) {

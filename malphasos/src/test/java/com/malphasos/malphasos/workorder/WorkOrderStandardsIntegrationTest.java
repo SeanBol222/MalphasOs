@@ -6,12 +6,13 @@ import static org.assertj.core.groups.Tuple.tuple;
 import com.malphasos.malphasos.CodigoIsoLibre;
 import com.malphasos.malphasos.TestcontainersConfiguration;
 import com.malphasos.malphasos.equipment.application.ports.input.CalibrationParameterStandardsServicePort;
-import com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemplateServicePort;
+import com.malphasos.malphasos.equipment.application.ports.output.CalibrationTemplatePersistencePort;
 import com.malphasos.malphasos.equipment.application.ports.input.ClientEquipmentServicePort;
 import com.malphasos.malphasos.equipment.application.services.calibrationTemplate.commands.AssignCalibrationParameterStandardsCommand;
-import com.malphasos.malphasos.equipment.application.services.calibrationTemplate.commands.DeclareCalibrationTemplateCommand;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameter;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationFamily;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.ParameterDraft;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.PointDraft;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.TestDraft;
@@ -67,6 +68,7 @@ import org.springframework.test.util.ReflectionTestUtils;
             "DELETE FROM punto_calibracion",
             "DELETE FROM prueba_calibracion",
             "DELETE FROM parametro_calibracion",
+            "DELETE FROM tipo_equipo_calibracion",
             "DELETE FROM plantilla_calibracion",
             "DELETE FROM reporte_servicio",
             "DELETE FROM orden_trabajo",
@@ -91,7 +93,12 @@ class WorkOrderStandardsIntegrationTest {
     @Autowired private ServiceReportServicePort reportes;
     @Autowired private ServiceReportPersistencePort almacenDeReportes;
     @Autowired private ClientEquipmentServicePort equipos;
-    @Autowired private CalibrationTemplateServicePort plantillas;
+    /**
+     * Por el almacén y no por el servicio: desde V75 el servicio solo admite unidades de la familia —masa, o
+     * temperatura y humedad—, y esta prueba usa la presión y la frecuencia de un monitor. Lo que prueba es el reparto
+     * de la orden, que no depende de la familia.
+     */
+    @Autowired private CalibrationTemplatePersistencePort plantillas;
     @Autowired private CalibrationParameterStandardsServicePort patronesDeParametro;
     @Autowired private JdbcTemplate jdbcTemplate;
 
@@ -353,16 +360,23 @@ class WorkOrderStandardsIntegrationTest {
      * admitidos en las verificaciones del monitor y vigentes, de modo que con la regla de antes eran dos y no se
      * ponia ninguno.
      */
+    /** La calibración del monitor, que nace con {@link #unaOrdenDeCalibracionConPlantilla()}. */
+    private UUID calibracion;
+
     private List<CalibrationParameter> unaOrdenDeCalibracionConPlantilla() {
         jdbcTemplate.update(
                 "UPDATE orden_trabajo SET t_tipo_servicio = 'CALIBRACION', n_periodicidad = 'ANUAL' WHERE k_id_orden_trabajo = ?",
                 orden);
         UUID mmHg = unidad("mmHg");
-        List<CalibrationParameter> parametros = plantillas.declare(new DeclareCalibrationTemplateCommand(monitor,
-                "Comparacion directa", List.of(parametro("Presion no invasiva", mmHg),
-                        parametro("Frecuencia cardiaca", unidad("lpm"))))).getParametros();
+        CalibrationTemplate plantilla = CalibrationTemplate.create("Monitor de signos vitales",
+                CalibrationFamily.TERMOMETRIA, "Comparacion directa", List.of(parametro("Presion no invasiva", mmHg),
+                        parametro("Frecuencia cardiaca", unidad("lpm"))));
+        plantilla.assignTypes(List.of(monitor));
+        plantillas.save(plantilla);
+        calibracion = plantillas.saveAssociation(plantilla).getId();
+        List<CalibrationParameter> parametros = plantilla.getParametros();
         patronesDeParametro.assign(new AssignCalibrationParameterStandardsCommand(
-                monitor, parametros.getFirst().id(), List.of(simulador, manometro)));
+                calibracion, parametros.getFirst().id(), List.of(simulador, manometro)));
         jdbcTemplate.update("INSERT INTO incertidumbre_patron (k_id_equipo_patron, k_id_unidad_medida,"
                 + " d_incertidumbre, d_factor_cobertura) VALUES (?, ?, 0.5, 2)", simulador, mmHg);
 
@@ -456,14 +470,16 @@ class WorkOrderStandardsIntegrationTest {
         UUID lpm = unidad("lpm");
         // El manometro llega a la frecuencia: con U en lpm y admitido en ella. Con la frecuencia viva serian dos.
         patronesDeParametro.assign(new AssignCalibrationParameterStandardsCommand(
-                monitor, parametros.get(1).id(), List.of(manometro)));
+                calibracion, parametros.get(1).id(), List.of(manometro)));
         jdbcTemplate.update("INSERT INTO incertidumbre_patron (k_id_equipo_patron, k_id_unidad_medida,"
                 + " d_incertidumbre, d_factor_cobertura) VALUES (?, ?, 0.5, 2)", manometro, lpm);
         // Se redeclara solo con la presion: la frecuencia queda retirada, y su enlace con el manometro se queda.
         CalibrationParameter presionDeLaPlantilla = parametros.getFirst();
-        plantillas.declare(new DeclareCalibrationTemplateCommand(monitor, "Comparacion directa", List.of(
+        CalibrationTemplate guardada = plantillas.findById(calibracion).orElseThrow();
+        guardada.declare(guardada.getNombre(), "Comparacion directa", List.of(
                 new ParameterDraft(presionDeLaPlantilla.id(), presionDeLaPlantilla.nombre(),
-                        presionDeLaPlantilla.idUnidad(), false, parametro("x", unidad("mmHg")).pruebas()))));
+                        presionDeLaPlantilla.idUnidad(), false, parametro("x", unidad("mmHg")).pruebas())));
+        plantillas.save(guardada);
         assertThat(jdbcTemplate.queryForObject(
                         "SELECT count(*) FROM patron_parametro_calibracion WHERE k_id_parametro_calibracion = ?",
                         Integer.class, parametros.get(1).id()))

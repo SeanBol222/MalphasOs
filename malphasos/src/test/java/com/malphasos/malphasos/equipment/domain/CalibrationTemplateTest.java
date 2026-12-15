@@ -3,6 +3,7 @@ package com.malphasos.malphasos.equipment.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationFamily;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameter;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationPoint;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape;
@@ -11,7 +12,10 @@ import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationT
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.PointDraft;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.TestDraft;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTest;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.events.CalibrationTemplateCreatedEvent;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.events.CalibrationTemplateDeactivatedEvent;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.events.CalibrationTemplateDeclaredEvent;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.events.CalibrationTemplateTypesAssignedEvent;
 import com.malphasos.malphasos.equipment.domain.exception.CalibrationParameterNotFoundException;
 import java.math.BigDecimal;
 import java.util.List;
@@ -24,6 +28,7 @@ import org.junit.jupiter.api.Test;
 class CalibrationTemplateTest {
 
     private static final String METODO = "Comparación directa contra patrones trazables";
+    private static final String NOMBRE = "Báscula de piso, 40 a 120 kg";
 
     private final UUID tipo = UUID.randomUUID();
     private final UUID unidad = UUID.randomUUID();
@@ -70,9 +75,27 @@ class CalibrationTemplateTest {
         return pruebas.length == 0 ? List.of(exactitud(valor("1", "1"))) : List.of(pruebas);
     }
 
+    /**
+     * Crea una calibración con esos parámetros, en la familia en que caben las reglas de declarar que estas pruebas
+     * ejercen: con alguna prueba de posiciones, de balanzas —su parámetro se llama «Masa»—; si no, de termometría,
+     * donde caben varios parámetros con cualquier nombre. Las reglas de la familia tienen su propio bloque.
+     */
+    private CalibrationTemplate crear(String metodo, List<ParameterDraft> parametros) {
+        return CalibrationTemplate.create(NOMBRE, familiaPara(parametros), metodo, parametros);
+    }
+
+    private static CalibrationFamily familiaPara(List<ParameterDraft> parametros) {
+        boolean conPosiciones = parametros != null && parametros.stream()
+                .filter(java.util.Objects::nonNull)
+                .filter(parametro -> parametro.pruebas() != null)
+                .flatMap(parametro -> parametro.pruebas().stream())
+                .anyMatch(prueba -> prueba != null && prueba.forma() == CalibrationShape.POSICIONES);
+
+        return conPosiciones ? CalibrationFamily.BALANZAS : CalibrationFamily.TERMOMETRIA;
+    }
+
     private CalibrationTemplate declarada(ParameterDraft... parametros) {
-        CalibrationTemplate plantilla = CalibrationTemplate.empty(tipo);
-        plantilla.declare(METODO, List.of(parametros));
+        CalibrationTemplate plantilla = crear(METODO, List.of(parametros));
         plantilla.pullEvents();
 
         return plantilla;
@@ -94,28 +117,100 @@ class CalibrationTemplateTest {
     class Declarar {
 
         @Test
-        @DisplayName("fija método, parámetros, pruebas y puntos, les da identificador y orden, y emite un evento")
-        void declarar() {
-            CalibrationTemplate plantilla = CalibrationTemplate.empty(tipo);
+        @DisplayName("crear fija nombre, familia, método, parámetros, pruebas y puntos, les da identificador y orden, nace"
+                + " vigente y sin tipos, y emite un evento")
+        void crearUna() {
+            CalibrationTemplate plantilla = CalibrationTemplate.create("  " + NOMBRE + "  ",
+                    CalibrationFamily.TERMOMETRIA, "  " + METODO + "  ", List.of(
+                    parametro("Temperatura", exactitud(valor("100", "0.5"), valor("200", "0.6"))),
+                    parametro("Humedad", repetibilidad(10, valor("1", "0.01")))));
 
-            plantilla.declare("  " + METODO + "  ", List.of(
-                    parametro("Masa", exactitud(valor("100", "0.5"), valor("200", "0.6"))),
-                    parametro("Volumen", repetibilidad(10, valor("1", "0.01")))));
-
+            assertThat(plantilla.getId()).isNotNull();
+            assertThat(plantilla.getNombre()).isEqualTo(NOMBRE);
+            assertThat(plantilla.getFamilia()).isEqualTo(CalibrationFamily.TERMOMETRIA);
+            assertThat(plantilla.isEstadoActivo()).isTrue();
+            assertThat(plantilla.getTipos()).isEmpty();
             assertThat(plantilla.getMetodo()).isEqualTo(METODO);
             assertThat(plantilla.declarada()).isTrue();
             assertThat(plantilla.getParametros()).extracting(CalibrationParameter::nombre)
-                    .containsExactly("Masa", "Volumen");
+                    .containsExactly("Temperatura", "Humedad");
             assertThat(plantilla.getParametros()).extracting(CalibrationParameter::orden).containsExactly(1, 2);
             CalibrationParameter masa = plantilla.getParametros().getFirst();
             assertThat(masa.id()).isNotNull();
             assertThat(masa.pruebas().getFirst().id()).isNotNull();
             assertThat(masa.pruebas().getFirst().puntos()).extracting(CalibrationPoint::orden).containsExactly(1, 2);
             assertThat(plantilla.pullEvents()).singleElement()
+                    .isInstanceOfSatisfying(CalibrationTemplateCreatedEvent.class, evento -> {
+                        assertThat(evento.payload().idPlantilla()).isEqualTo(plantilla.getId());
+                        assertThat(evento.payload().familia()).isEqualTo(CalibrationFamily.TERMOMETRIA);
+                        assertThat(evento.payload().parametros()).isEqualTo(2);
+                        assertThat(evento.payload().idOriginal()).isNull();
+                    });
+        }
+
+        @Test
+        @DisplayName("declarar cambia nombre, método y parámetros, y emite un evento con su identidad")
+        void declarar() {
+            CalibrationTemplate plantilla = declarada(parametro("Temperatura", exactitud(valor("1", "1"))));
+
+            plantilla.declare(" Termohigrómetro ", " Otro método ", List.of(
+                    comoEstaba(plantilla.getParametros().getFirst()), parametro("Humedad", exactitud(valor("1", "1")))));
+
+            assertThat(plantilla.getNombre()).isEqualTo("Termohigrómetro");
+            assertThat(plantilla.getMetodo()).isEqualTo("Otro método");
+            assertThat(plantilla.getParametros()).hasSize(2);
+            assertThat(plantilla.pullEvents()).singleElement()
                     .isInstanceOfSatisfying(CalibrationTemplateDeclaredEvent.class, evento -> {
-                        assertThat(evento.payload().idTipoEquipo()).isEqualTo(tipo);
+                        assertThat(evento.payload().idPlantilla()).isEqualTo(plantilla.getId());
                         assertThat(evento.payload().parametros()).isEqualTo(2);
                     });
+        }
+
+        @Test
+        @DisplayName("cambiar solo el nombre emite")
+        void cambiarElNombre() {
+            CalibrationTemplate plantilla = declarada(parametro("Temperatura", exactitud(valor("1", "1"))));
+
+            plantilla.declare("Otro nombre", METODO, plantilla.getParametros().stream()
+                    .map(CalibrationTemplateTest::comoEstaba).toList());
+
+            assertThat(plantilla.getNombre()).isEqualTo("Otro nombre");
+            assertThat(plantilla.pullEvents()).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("el nombre de la calibración es obligatorio y no pasa de 120 caracteres sin los espacios de los bordes")
+        void nombreDeLaCalibracion() {
+            List<ParameterDraft> uno = List.of(parametro("Temperatura"));
+
+            assertThatThrownBy(() -> CalibrationTemplate.create("  ", CalibrationFamily.TERMOMETRIA, METODO, uno))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("nombre");
+            assertThatThrownBy(() -> CalibrationTemplate.create(null, CalibrationFamily.TERMOMETRIA, METODO, uno))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("nombre");
+            assertThatThrownBy(() -> CalibrationTemplate.create(
+                            "x".repeat(121), CalibrationFamily.TERMOMETRIA, METODO, uno))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("120");
+            assertThat(CalibrationTemplate.create(" " + "x".repeat(120) + " ", CalibrationFamily.TERMOMETRIA, METODO,
+                    uno).getNombre()).hasSize(120);
+            CalibrationTemplate plantilla = declarada(parametro("Temperatura"));
+            assertThatThrownBy(() -> plantilla.declare(" ", METODO, uno))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("nombre");
+        }
+
+        @Test
+        @DisplayName("la familia es obligatoria")
+        void familiaObligatoria() {
+            assertThatThrownBy(() -> CalibrationTemplate.create(NOMBRE, null, METODO, List.of(parametro("Temperatura"))))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("familia");
+        }
+
+        @Test
+        @DisplayName("una calibración nueva no conserva nada: un parámetro con identificador no existe en ella")
+        void crearConIdentificador() {
+            UUID ajeno = UUID.randomUUID();
+
+            assertThatThrownBy(() -> crear(METODO, List.of(conId(ajeno, "Temperatura"))))
+                    .isInstanceOf(CalibrationParameterNotFoundException.class).hasMessageContaining(ajeno.toString());
         }
 
         @Test
@@ -139,7 +234,7 @@ class CalibrationTemplateTest {
             UUID masa = plantilla.getParametros().get(0).id();
             UUID volumen = plantilla.getParametros().get(1).id();
 
-            plantilla.declare(METODO, List.of(
+            plantilla.declare(NOMBRE, METODO, List.of(
                     comoEstaba(plantilla.getParametros().get(1)), comoEstaba(plantilla.getParametros().get(0))));
 
             assertThat(plantilla.getParametros()).extracting(CalibrationParameter::id).containsExactly(volumen, masa);
@@ -148,27 +243,17 @@ class CalibrationTemplateTest {
         }
 
         @Test
-        @DisplayName("una lista vacía la retira: sin parámetros ni método, con un evento de cero parámetros")
-        void retirar() {
-            CalibrationTemplate plantilla = declarada(parametro("Masa", exactitud(valor("1", "1"))));
+        @DisplayName("una lista vacía ya no la retira (V75): es inválida, al crear y al declarar, y no cambia nada")
+        void listaVacia() {
+            CalibrationTemplate plantilla = declarada(parametro("Temperatura", exactitud(valor("1", "1"))));
+            List<CalibrationParameter> antes = plantilla.getParametros();
 
-            plantilla.declare(null, List.of());
-
-            assertThat(plantilla.declarada()).isFalse();
-            assertThat(plantilla.getMetodo()).isNull();
-            assertThat(plantilla.pullEvents()).singleElement()
-                    .isInstanceOfSatisfying(CalibrationTemplateDeclaredEvent.class,
-                            evento -> assertThat(evento.payload().parametros()).isZero());
-        }
-
-        @Test
-        @DisplayName("retirar la que no existe no emite nada")
-        void retirarLaVacia() {
-            CalibrationTemplate plantilla = CalibrationTemplate.empty(tipo);
-
-            plantilla.declare(METODO, List.of());
-
-            assertThat(plantilla.getMetodo()).isNull();
+            assertThatThrownBy(() -> plantilla.declare(NOMBRE, METODO, List.of()))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("al menos un parámetro");
+            assertThatThrownBy(() -> crear(METODO, List.of()))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("al menos un parámetro");
+            assertThat(plantilla.getParametros()).isEqualTo(antes);
+            assertThat(plantilla.declarada()).isTrue();
             assertThat(plantilla.pullEvents()).isEmpty();
         }
 
@@ -179,7 +264,7 @@ class CalibrationTemplateTest {
                     posiciones("5", posicion("Centro", "1"), posicion("Borde", "1"))));
             List<CalibrationParameter> antes = plantilla.getParametros();
 
-            plantilla.declare(METODO, antes.stream().map(CalibrationTemplateTest::comoEstaba).toList());
+            plantilla.declare(NOMBRE, METODO, antes.stream().map(CalibrationTemplateTest::comoEstaba).toList());
 
             assertThat(plantilla.getParametros()).isEqualTo(antes);
             assertThat(plantilla.pullEvents()).isEmpty();
@@ -190,7 +275,7 @@ class CalibrationTemplateTest {
         void cambiarElMetodo() {
             CalibrationTemplate plantilla = declarada(parametro("Masa", exactitud(valor("1", "1"))));
 
-            plantilla.declare("Otro método", plantilla.getParametros().stream()
+            plantilla.declare(NOMBRE, "Otro método", plantilla.getParametros().stream()
                     .map(CalibrationTemplateTest::comoEstaba).toList());
 
             assertThat(plantilla.getMetodo()).isEqualTo("Otro método");
@@ -200,8 +285,10 @@ class CalibrationTemplateTest {
         @Test
         @DisplayName("la lista no puede faltar")
         void listaNula() {
-            assertThatThrownBy(() -> CalibrationTemplate.empty(tipo).declare(METODO, null))
-                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no faltar");
+            assertThatThrownBy(() -> crear(METODO, null))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("al menos un parámetro");
+            assertThatThrownBy(() -> declarada(parametro("Temperatura")).declare(NOMBRE, METODO, null))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("al menos un parámetro");
         }
 
         @Test
@@ -209,29 +296,29 @@ class CalibrationTemplateTest {
         void metodo() {
             ParameterDraft masa = parametro("Masa", exactitud(valor("1", "1")));
 
-            assertThatThrownBy(() -> CalibrationTemplate.empty(tipo).declare("  ", List.of(masa)))
+            assertThatThrownBy(() -> crear("  ", List.of(masa)))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("método");
-            assertThatThrownBy(() -> CalibrationTemplate.empty(tipo).declare(null, List.of(masa)))
+            assertThatThrownBy(() -> crear(null, List.of(masa)))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("método");
-            assertThatThrownBy(() -> CalibrationTemplate.empty(tipo).declare("x".repeat(2001), List.of(masa)))
+            assertThatThrownBy(() -> crear("x".repeat(2001), List.of(masa)))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("2000");
-            CalibrationTemplate justo = CalibrationTemplate.empty(tipo);
-            justo.declare("x".repeat(2000), List.of(masa));
+            CalibrationTemplate justo = crear("x".repeat(2000), List.of(masa));
             assertThat(justo.getMetodo()).hasSize(2000);
         }
 
         @Test
         @DisplayName("un parámetro sin pruebas no es válido, ni con la lista vacía ni sin ella")
         void parametroSinPruebas() {
-            CalibrationTemplate plantilla = CalibrationTemplate.empty(tipo);
+            CalibrationTemplate plantilla = declarada(parametro("Temperatura"));
+            List<CalibrationParameter> antes = plantilla.getParametros();
 
-            assertThatThrownBy(() -> plantilla.declare(METODO,
+            assertThatThrownBy(() -> plantilla.declare(NOMBRE, METODO,
                             List.of(new ParameterDraft(null, "Masa", unidad, false, List.of()))))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("al menos una prueba");
-            assertThatThrownBy(() -> plantilla.declare(METODO,
+            assertThatThrownBy(() -> plantilla.declare(NOMBRE, METODO,
                             List.of(new ParameterDraft(null, "Masa", unidad, false, null))))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("al menos una prueba");
-            assertThat(plantilla.declarada()).isFalse();
+            assertThat(plantilla.getParametros()).isEqualTo(antes);
             assertThat(plantilla.pullEvents()).isEmpty();
         }
     }
@@ -243,13 +330,13 @@ class CalibrationTemplateTest {
         @Test
         @DisplayName("el nombre es obligatorio, no pasa de 80 caracteres y no se repite sin mirar mayúsculas")
         void nombre() {
-            CalibrationTemplate plantilla = CalibrationTemplate.empty(tipo);
+            CalibrationTemplate plantilla = declarada(parametro("Temperatura"));
 
-            assertThatThrownBy(() -> plantilla.declare(METODO, List.of(parametro("  "))))
+            assertThatThrownBy(() -> plantilla.declare(NOMBRE, METODO, List.of(parametro("  "))))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("nombre");
-            assertThatThrownBy(() -> plantilla.declare(METODO, List.of(parametro("x".repeat(81)))))
+            assertThatThrownBy(() -> plantilla.declare(NOMBRE, METODO, List.of(parametro("x".repeat(81)))))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("80");
-            assertThatThrownBy(() -> plantilla.declare(METODO, List.of(parametro("Masa"), parametro(" MASA "))))
+            assertThatThrownBy(() -> plantilla.declare(NOMBRE, METODO, List.of(parametro("Masa"), parametro(" MASA "))))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Dos parámetros");
             assertThat(plantilla.pullEvents()).isEmpty();
         }
@@ -257,7 +344,7 @@ class CalibrationTemplateTest {
         @Test
         @DisplayName("la unidad es obligatoria")
         void unidad() {
-            assertThatThrownBy(() -> CalibrationTemplate.empty(tipo).declare(METODO,
+            assertThatThrownBy(() -> crear(METODO,
                             List.of(new ParameterDraft(null, "Masa", null, false, List.of()))))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("unidad");
         }
@@ -265,9 +352,7 @@ class CalibrationTemplateTest {
         @Test
         @DisplayName("la resolución en cero se guarda tal cual")
         void resolucionEnCero() {
-            CalibrationTemplate plantilla = CalibrationTemplate.empty(tipo);
-
-            plantilla.declare(METODO, List.of(new ParameterDraft(null, "Masa", unidad, true, List.of(exactitud(valor("1", "1"))))));
+            CalibrationTemplate plantilla = crear(METODO, List.of(new ParameterDraft(null, "Masa", unidad, true, List.of(exactitud(valor("1", "1"))))));
 
             assertThat(plantilla.getParametros().getFirst().resolucionEnCero()).isTrue();
         }
@@ -278,7 +363,7 @@ class CalibrationTemplateTest {
             UUID ajeno = UUID.randomUUID();
             CalibrationTemplate plantilla = declarada(parametro("Masa"));
 
-            assertThatThrownBy(() -> plantilla.declare(METODO, List.of(conId(ajeno, "Masa"))))
+            assertThatThrownBy(() -> plantilla.declare(NOMBRE, METODO, List.of(conId(ajeno, "Masa"))))
                     .isInstanceOf(CalibrationParameterNotFoundException.class)
                     .hasMessageContaining(ajeno.toString());
         }
@@ -288,9 +373,9 @@ class CalibrationTemplateTest {
         void identificadorRetirado() {
             CalibrationTemplate plantilla = declarada(parametro("Masa"), parametro("Volumen"));
             UUID volumen = plantilla.getParametros().get(1).id();
-            plantilla.declare(METODO, List.of(comoEstaba(plantilla.getParametros().getFirst())));
+            plantilla.declare(NOMBRE, METODO, List.of(comoEstaba(plantilla.getParametros().getFirst())));
 
-            assertThatThrownBy(() -> plantilla.declare(METODO, List.of(conId(volumen, "Volumen"))))
+            assertThatThrownBy(() -> plantilla.declare(NOMBRE, METODO, List.of(conId(volumen, "Volumen"))))
                     .isInstanceOf(CalibrationParameterNotFoundException.class);
         }
 
@@ -300,7 +385,7 @@ class CalibrationTemplateTest {
             CalibrationTemplate plantilla = declarada(parametro("Masa"));
             UUID masa = plantilla.getParametros().getFirst().id();
 
-            assertThatThrownBy(() -> plantilla.declare(METODO, List.of(conId(masa, "Masa"), conId(masa, "Otra"))))
+            assertThatThrownBy(() -> plantilla.declare(NOMBRE, METODO, List.of(conId(masa, "Masa"), conId(masa, "Otra"))))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("dos veces");
         }
 
@@ -310,12 +395,12 @@ class CalibrationTemplateTest {
             CalibrationTemplate plantilla = declarada(parametro("Masa"));
             UUID masa = plantilla.getParametros().getFirst().id();
 
-            plantilla.declare(METODO, List.of(conId(masa, "Masa en balanza")));
+            plantilla.declare(NOMBRE, METODO, List.of(conId(masa, "Masa en balanza")));
 
             assertThat(plantilla.getParametros().getFirst().id()).isEqualTo(masa);
             assertThat(plantilla.getParametros().getFirst().nombre()).isEqualTo("Masa en balanza");
 
-            plantilla.declare(METODO, List.of(parametro("Masa en balanza")));
+            plantilla.declare(NOMBRE, METODO, List.of(parametro("Masa en balanza")));
 
             assertThat(plantilla.getParametros().getFirst().id()).isNotEqualTo(masa);
         }
@@ -334,14 +419,14 @@ class CalibrationTemplateTest {
     class Pruebas {
 
         private void rechaza(TestDraft prueba, String mensaje) {
-            assertThatThrownBy(() -> CalibrationTemplate.empty(tipo).declare(METODO, List.of(parametro("Masa", prueba))))
+            assertThatThrownBy(() -> crear(METODO, List.of(parametro("Masa", prueba))))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(mensaje);
         }
 
         @Test
         @DisplayName("una forma no se repite en un parámetro")
         void formaRepetida() {
-            assertThatThrownBy(() -> CalibrationTemplate.empty(tipo).declare(METODO, List.of(parametro("Masa",
+            assertThatThrownBy(() -> crear(METODO, List.of(parametro("Masa",
                             exactitud(valor("1", "1")), exactitud(valor("2", "1"))))))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("dos pruebas");
         }
@@ -426,8 +511,7 @@ class CalibrationTemplateTest {
     class Puntos {
 
         private void rechaza(PointDraft punto, String mensaje) {
-            assertThatThrownBy(() -> CalibrationTemplate.empty(tipo)
-                            .declare(METODO, List.of(parametro("Masa", exactitud(punto)))))
+            assertThatThrownBy(() -> crear(METODO, List.of(parametro("Masa", exactitud(punto)))))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(mensaje);
         }
 
@@ -468,7 +552,7 @@ class CalibrationTemplateTest {
         @Test
         @DisplayName("un punto libre no cabe en la prueba de posiciones: allí todo punto es una posición con nombre")
         void libreNoEsPosicion() {
-            assertThatThrownBy(() -> CalibrationTemplate.empty(tipo).declare(METODO, List.of(parametro("Masa",
+            assertThatThrownBy(() -> crear(METODO, List.of(parametro("Masa",
                             posiciones("1", libre("1"), posicion("Borde", "1"))))))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("son posiciones");
         }
@@ -483,10 +567,10 @@ class CalibrationTemplateTest {
         @Test
         @DisplayName("el nombre de una posición no está en blanco ni pasa de 60 caracteres")
         void nombreDePosicion() {
-            assertThatThrownBy(() -> CalibrationTemplate.empty(tipo).declare(METODO,
+            assertThatThrownBy(() -> crear(METODO,
                             List.of(parametro("Masa", posiciones("1", posicion("  ", "1"), posicion("B", "1"))))))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("en blanco");
-            assertThatThrownBy(() -> CalibrationTemplate.empty(tipo).declare(METODO, List.of(parametro("Masa",
+            assertThatThrownBy(() -> crear(METODO, List.of(parametro("Masa",
                             posiciones("1", posicion("x".repeat(61), "1"), posicion("B", "1"))))))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("60");
         }
@@ -518,7 +602,7 @@ class CalibrationTemplateTest {
         void escala() {
             CalibrationTemplate plantilla = declarada(parametro("Masa", exactitud(valor("50", "0.5"))));
 
-            plantilla.declare(METODO, List.of(conId(plantilla.getParametros().getFirst().id(), "Masa",
+            plantilla.declare(NOMBRE, METODO, List.of(conId(plantilla.getParametros().getFirst().id(), "Masa",
                     exactitud(valor("50.000000", "0.50")))));
 
             assertThat(plantilla.pullEvents()).isEmpty();
@@ -539,7 +623,7 @@ class CalibrationTemplateTest {
             CalibrationTemplate plantilla = declarada(parametro("Volumen", repetibilidad(5, valor("1", "1"))));
             UUID prueba = plantilla.getParametros().getFirst().pruebas().getFirst().id();
 
-            plantilla.declare(METODO, List.of(conId(plantilla.getParametros().getFirst().id(), "Volumen",
+            plantilla.declare(NOMBRE, METODO, List.of(conId(plantilla.getParametros().getFirst().id(), "Volumen",
                     repetibilidad(5, valor("1", "1"), valor("2", "1")))));
 
             CalibrationTest despues = plantilla.getParametros().getFirst().pruebas().getFirst();
@@ -557,7 +641,7 @@ class CalibrationTemplateTest {
             CalibrationTest exactitudAntes = antes.pruebas().get(0);
             CalibrationTest repetibilidadAntes = antes.pruebas().get(1);
 
-            plantilla.declare(METODO, List.of(conId(antes.id(), "Volumen",
+            plantilla.declare(NOMBRE, METODO, List.of(conId(antes.id(), "Volumen",
                     exactitud(valor("1", "1")), repetibilidad(10, valor("1", "1"), valor("2", "1")))));
 
             List<CalibrationTest> despues = plantilla.getParametros().getFirst().pruebas();
@@ -575,7 +659,7 @@ class CalibrationTemplateTest {
             UUID id = plantilla.getParametros().getFirst().id();
             UUID exactitud = plantilla.getParametros().getFirst().pruebas().getFirst().id();
 
-            plantilla.declare(METODO, List.of(conId(id, "Masa", repetibilidad(3, valor("1", "1")))));
+            plantilla.declare(NOMBRE, METODO, List.of(conId(id, "Masa", repetibilidad(3, valor("1", "1")))));
 
             List<CalibrationTest> pruebas = plantilla.getParametros().getFirst().pruebas();
             assertThat(pruebas).singleElement().satisfies(prueba -> {
@@ -590,7 +674,7 @@ class CalibrationTemplateTest {
             CalibrationTemplate plantilla = declarada(parametro("Masa", exactitud(valor("1", "1"))));
             UUID exactitudDeMasa = plantilla.getParametros().getFirst().pruebas().getFirst().id();
 
-            plantilla.declare(METODO, List.of(
+            plantilla.declare(NOMBRE, METODO, List.of(
                     comoEstaba(plantilla.getParametros().getFirst()), parametro("Volumen", exactitud(valor("1", "1")))));
 
             assertThat(plantilla.getParametros().get(1).pruebas().getFirst().id()).isNotEqualTo(exactitudDeMasa);
@@ -602,7 +686,7 @@ class CalibrationTemplateTest {
             CalibrationTemplate plantilla = declarada(parametro("Masa", exactitud(valor("100", "0.5"))));
             CalibrationPoint antes = primerPunto(plantilla);
 
-            plantilla.declare(METODO, List.of(conId(plantilla.getParametros().getFirst().id(), "Masa",
+            plantilla.declare(NOMBRE, METODO, List.of(conId(plantilla.getParametros().getFirst().id(), "Masa",
                     exactitud(valor("50", "0.4"), valor("100", "0.5")))));
 
             List<CalibrationPoint> puntos = plantilla.getParametros().getFirst().pruebas().getFirst().puntos();
@@ -618,11 +702,11 @@ class CalibrationTemplateTest {
             UUID id = plantilla.getParametros().getFirst().id();
             UUID punto = primerPunto(plantilla).id();
 
-            plantilla.declare(METODO, List.of(conId(id, "Masa", exactitud(valor("100", "0.6")))));
+            plantilla.declare(NOMBRE, METODO, List.of(conId(id, "Masa", exactitud(valor("100", "0.6")))));
             UUID porError = primerPunto(plantilla).id();
-            plantilla.declare(METODO, List.of(conId(id, "Masa", exactitud(valor("101", "0.6")))));
+            plantilla.declare(NOMBRE, METODO, List.of(conId(id, "Masa", exactitud(valor("101", "0.6")))));
             UUID porValor = primerPunto(plantilla).id();
-            plantilla.declare(METODO, List.of(conId(id, "Masa",
+            plantilla.declare(NOMBRE, METODO, List.of(conId(id, "Masa",
                     exactitud(new PointDraft(n("101"), null, n("0.6"), true)))));
             UUID porMarca = primerPunto(plantilla).id();
 
@@ -637,7 +721,7 @@ class CalibrationTemplateTest {
                     parametro("Masa", exactitud(valor("50", "0.5"), valor("50", "0.5"))));
             List<CalibrationPoint> antes = plantilla.getParametros().getFirst().pruebas().getFirst().puntos();
 
-            plantilla.declare(METODO, List.of(comoEstaba(plantilla.getParametros().getFirst())));
+            plantilla.declare(NOMBRE, METODO, List.of(comoEstaba(plantilla.getParametros().getFirst())));
 
             assertThat(plantilla.getParametros().getFirst().pruebas().getFirst().puntos()).isEqualTo(antes);
             assertThat(antes.get(0).id()).isNotEqualTo(antes.get(1).id());
@@ -651,10 +735,10 @@ class CalibrationTemplateTest {
             UUID id = plantilla.getParametros().getFirst().id();
             List<CalibrationPoint> antes = plantilla.getParametros().getFirst().pruebas().getFirst().puntos();
 
-            plantilla.declare(METODO, List.of(comoEstaba(plantilla.getParametros().getFirst())));
+            plantilla.declare(NOMBRE, METODO, List.of(comoEstaba(plantilla.getParametros().getFirst())));
             assertThat(plantilla.getParametros().getFirst().pruebas().getFirst().puntos()).isEqualTo(antes);
 
-            plantilla.declare(METODO, List.of(conId(id, "Temperatura", exactitud(libre("1"), libre("2")))));
+            plantilla.declare(NOMBRE, METODO, List.of(conId(id, "Temperatura", exactitud(libre("1"), libre("2")))));
             List<CalibrationPoint> despues = plantilla.getParametros().getFirst().pruebas().getFirst().puntos();
             assertThat(despues.get(0).id()).isEqualTo(antes.get(0).id());
             assertThat(despues.get(1).id()).isNotIn(antes.get(0).id(), antes.get(1).id());
@@ -667,7 +751,7 @@ class CalibrationTemplateTest {
                     exactitud(libre("1"), libre("1"), valor("37", "0.5")), repetibilidad(10, libre("0.5"))));
             List<CalibrationParameter> antes = plantilla.getParametros();
 
-            plantilla.declare(METODO, antes.stream().map(CalibrationTemplateTest::comoEstaba).toList());
+            plantilla.declare(NOMBRE, METODO, antes.stream().map(CalibrationTemplateTest::comoEstaba).toList());
 
             assertThat(plantilla.getParametros()).isEqualTo(antes);
             assertThat(plantilla.pullEvents()).isEmpty();
@@ -680,7 +764,7 @@ class CalibrationTemplateTest {
             UUID id = plantilla.getParametros().getFirst().id();
             UUID conNominal = primerPunto(plantilla).id();
 
-            plantilla.declare(METODO, List.of(conId(id, "Temperatura", exactitud(libre("1"), valor("20", "1")))));
+            plantilla.declare(NOMBRE, METODO, List.of(conId(id, "Temperatura", exactitud(libre("1"), valor("20", "1")))));
 
             List<CalibrationPoint> despues = plantilla.getParametros().getFirst().pruebas().getFirst().puntos();
             assertThat(despues.get(0).id()).isNotEqualTo(conNominal);
@@ -694,9 +778,9 @@ class CalibrationTemplateTest {
             UUID id = plantilla.getParametros().getFirst().id();
             UUID libreAntes = primerPunto(plantilla).id();
 
-            plantilla.declare(METODO, List.of(conId(id, "Temperatura", exactitud(valor("20", "1")))));
+            plantilla.declare(NOMBRE, METODO, List.of(conId(id, "Temperatura", exactitud(valor("20", "1")))));
             UUID conNominal = primerPunto(plantilla).id();
-            plantilla.declare(METODO, List.of(conId(id, "Temperatura", exactitud(libre("1")))));
+            plantilla.declare(NOMBRE, METODO, List.of(conId(id, "Temperatura", exactitud(libre("1")))));
 
             assertThat(List.of(libreAntes, conNominal, primerPunto(plantilla).id())).doesNotHaveDuplicates();
         }
@@ -708,7 +792,7 @@ class CalibrationTemplateTest {
             UUID id = plantilla.getParametros().getFirst().id();
             UUID punto = primerPunto(plantilla).id();
 
-            plantilla.declare(METODO, List.of(conId(id, "Masa", repetibilidad(3, valor("50", "0.5")))));
+            plantilla.declare(NOMBRE, METODO, List.of(conId(id, "Masa", repetibilidad(3, valor("50", "0.5")))));
 
             assertThat(primerPunto(plantilla).id()).isNotEqualTo(punto);
         }
@@ -723,14 +807,12 @@ class CalibrationTemplateTest {
         void parametros() {
             List<ParameterDraft> cincuenta = java.util.stream.IntStream.rangeClosed(1, 50)
                     .mapToObj(i -> parametro("P" + i, exactitud(valor("1", "1")))).toList();
-            CalibrationTemplate plantilla = CalibrationTemplate.empty(tipo);
-
-            plantilla.declare(METODO, cincuenta);
+            CalibrationTemplate plantilla = crear(METODO, cincuenta);
 
             assertThat(plantilla.getParametros()).hasSize(50);
             List<ParameterDraft> cincuentaYUno = new java.util.ArrayList<>(cincuenta);
             cincuentaYUno.add(parametro("P51", exactitud(valor("1", "1"))));
-            assertThatThrownBy(() -> CalibrationTemplate.empty(tipo).declare(METODO, cincuentaYUno))
+            assertThatThrownBy(() -> crear(METODO, cincuentaYUno))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("50 parámetros");
         }
 
@@ -744,12 +826,10 @@ class CalibrationTemplateTest {
         @Test
         @DisplayName("200 puntos por prueba caben y 201 no")
         void puntos() {
-            CalibrationTemplate plantilla = CalibrationTemplate.empty(tipo);
-
-            plantilla.declare(METODO, List.of(conPuntos(200)));
+            CalibrationTemplate plantilla = crear(METODO, List.of(conPuntos(200)));
 
             assertThat(plantilla.getParametros().getFirst().pruebas().getFirst().puntos()).hasSize(200);
-            assertThatThrownBy(() -> CalibrationTemplate.empty(tipo).declare(METODO, List.of(conPuntos(201))))
+            assertThatThrownBy(() -> crear(METODO, List.of(conPuntos(201))))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("200 puntos");
         }
     }
@@ -774,7 +854,7 @@ class CalibrationTemplateTest {
                     exactitud(valor("1", "1"), valor("2", "1")), repetibilidad(5, valor("1", "1"))));
             CalibrationParameter antes = plantilla.getParametros().getFirst();
 
-            plantilla.declare(METODO, List.of(new ParameterDraft(antes.id(), "Masa", otraUnidad, false,
+            plantilla.declare(NOMBRE, METODO, List.of(new ParameterDraft(antes.id(), "Masa", otraUnidad, false,
                     comoEstaba(antes).pruebas())));
 
             CalibrationParameter despues = plantilla.getParametros().getFirst();
@@ -792,7 +872,7 @@ class CalibrationTemplateTest {
             CalibrationParameter masa = plantilla.getParametros().get(0);
             CalibrationParameter volumen = plantilla.getParametros().get(1);
 
-            plantilla.declare(METODO, List.of(
+            plantilla.declare(NOMBRE, METODO, List.of(
                     new ParameterDraft(masa.id(), "Masa", otraUnidad, false, comoEstaba(masa).pruebas()),
                     comoEstaba(volumen)));
 
@@ -808,7 +888,7 @@ class CalibrationTemplateTest {
             CalibrationTemplate plantilla = declarada(parametro("Masa", exactitud(valor("1", "1"))));
             CalibrationParameter masa = plantilla.getParametros().getFirst();
 
-            plantilla.declare(METODO, List.of(
+            plantilla.declare(NOMBRE, METODO, List.of(
                     new ParameterDraft(masa.id(), "Masa en balanza", unidad, false, comoEstaba(masa).pruebas()),
                     parametro("Volumen", exactitud(valor("1", "1")))));
 
@@ -825,7 +905,7 @@ class CalibrationTemplateTest {
             CalibrationParameter masa = plantilla.getParametros().get(0);
             CalibrationParameter volumen = plantilla.getParametros().get(1);
 
-            plantilla.declare(METODO, List.of(
+            plantilla.declare(NOMBRE, METODO, List.of(
                     new ParameterDraft(masa.id(), "Masa", otraUnidad, false, comoEstaba(masa).pruebas()),
                     comoEstaba(volumen)));
 
@@ -838,7 +918,7 @@ class CalibrationTemplateTest {
             CalibrationTemplate plantilla = declarada(parametro("Masa", exactitud(valor("1", "1"))));
             CalibrationParameter antes = plantilla.getParametros().getFirst();
 
-            plantilla.declare(METODO, List.of(new ParameterDraft(antes.id(), "Masa en balanza", unidad, true,
+            plantilla.declare(NOMBRE, METODO, List.of(new ParameterDraft(antes.id(), "Masa en balanza", unidad, true,
                     comoEstaba(antes).pruebas())));
 
             assertThat(ids(plantilla.getParametros().getFirst())).isEqualTo(ids(antes));
@@ -854,7 +934,7 @@ class CalibrationTemplateTest {
             CalibrationTest exactitudAntes = antes.pruebas().get(0);
             CalibrationTest posicionesAntes = antes.pruebas().get(1);
 
-            plantilla.declare(METODO, List.of(conId(antes.id(), "Masa",
+            plantilla.declare(NOMBRE, METODO, List.of(conId(antes.id(), "Masa",
                     exactitud(valor("1", "1")), posiciones("60", posicion("Centro", "1"), posicion("Borde", "1")))));
 
             List<CalibrationTest> despues = plantilla.getParametros().getFirst().pruebas();
@@ -872,7 +952,7 @@ class CalibrationTemplateTest {
                     posiciones("50", posicion("Centro", "1"), posicion("Borde", "1"))));
             CalibrationParameter antes = plantilla.getParametros().getFirst();
 
-            plantilla.declare(METODO, List.of(conId(antes.id(), "Masa",
+            plantilla.declare(NOMBRE, METODO, List.of(conId(antes.id(), "Masa",
                     posiciones("50.000000", posicion("Centro", "1"), posicion("Borde", "1")))));
 
             assertThat(plantilla.getParametros().getFirst()).isEqualTo(antes);
@@ -891,13 +971,14 @@ class CalibrationTemplateTest {
             CalibrationPoint segundo = new CalibrationPoint(UUID.randomUUID(), 2, n("2"), null, n("1"), false);
             CalibrationPoint primero = new CalibrationPoint(UUID.randomUUID(), 1, n("1"), null, n("1"), false);
 
-            CalibrationTemplate plantilla = CalibrationTemplate.rehydrate(tipo, METODO, List.of(
+            CalibrationTemplate plantilla = CalibrationTemplate.rehydrate(UUID.randomUUID(), NOMBRE,
+                    CalibrationFamily.TERMOMETRIA, true, METODO, List.of(
                     new CalibrationParameter(UUID.randomUUID(), "B", unidad, 2, false, List.of()),
                     new CalibrationParameter(parametro, "A", unidad, 1, false, List.of(
                             new CalibrationTest(UUID.randomUUID(), CalibrationShape.REPETIBILIDAD, 3, null,
                                     List.of(segundo, primero)),
                             new CalibrationTest(UUID.randomUUID(), CalibrationShape.EXACTITUD, 1, null,
-                                    List.of(primero))))));
+                                    List.of(primero))))), List.of(tipo));
 
             assertThat(plantilla.getParametros()).extracting(CalibrationParameter::nombre).containsExactly("A", "B");
             assertThat(plantilla.getParametros().getFirst().pruebas()).extracting(CalibrationTest::forma)
@@ -911,14 +992,34 @@ class CalibrationTemplateTest {
         @Test
         @DisplayName("sin parámetros no tiene método aunque la base lo traiga")
         void sinParametros() {
-            assertThat(CalibrationTemplate.rehydrate(tipo, METODO, List.of()).getMetodo()).isNull();
+            CalibrationTemplate retirada = CalibrationTemplate.rehydrate(
+                    UUID.randomUUID(), NOMBRE, CalibrationFamily.BALANZAS, false, METODO, List.of(), List.of());
+
+            assertThat(retirada.getMetodo()).isNull();
+            assertThat(retirada.declarada()).isFalse();
         }
 
         @Test
-        @DisplayName("es de un tipo")
-        void deUnTipo() {
-            assertThatThrownBy(() -> CalibrationTemplate.empty(null))
-                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("tipo de equipo");
+        @DisplayName("una guardada tiene su identificador y su familia")
+        void conIdentidad() {
+            assertThatThrownBy(() -> CalibrationTemplate.rehydrate(
+                            null, NOMBRE, CalibrationFamily.BALANZAS, true, METODO, List.of(), List.of()))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("identificador");
+            assertThatThrownBy(() -> CalibrationTemplate.rehydrate(
+                            UUID.randomUUID(), NOMBRE, null, true, METODO, List.of(), List.of()))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("familia");
+        }
+
+        @Test
+        @DisplayName("una vigente con parámetros está declarada; una retirada no, aunque los conserve")
+        void declaradaSiVigente() {
+            CalibrationParameter parametro = new CalibrationParameter(UUID.randomUUID(), "Temperatura", unidad, 1, false,
+                    List.of());
+
+            assertThat(CalibrationTemplate.rehydrate(UUID.randomUUID(), NOMBRE, CalibrationFamily.TERMOMETRIA, true,
+                    METODO, List.of(parametro), List.of()).declarada()).isTrue();
+            assertThat(CalibrationTemplate.rehydrate(UUID.randomUUID(), NOMBRE, CalibrationFamily.TERMOMETRIA, false,
+                    METODO, List.of(parametro), List.of()).declarada()).isFalse();
         }
 
         @Test
@@ -938,31 +1039,28 @@ class CalibrationTemplateTest {
         @Test
         @DisplayName("un nombre de 80 caracteres, y una posición de 60, caben; el método cuenta sin los espacios de los bordes")
         void justoEnElLimite() {
-            CalibrationTemplate plantilla = CalibrationTemplate.empty(tipo);
-
-            plantilla.declare(" " + "m".repeat(2000) + " ", List.of(parametro("n".repeat(80),
+            CalibrationTemplate plantilla = crear(" " + "m".repeat(2000) + " ", List.of(parametro("n".repeat(80))));
+            CalibrationTemplate balanza = crear(METODO, List.of(parametro("Masa",
                     posiciones("1", posicion("p".repeat(60), "1"), posicion("Borde", "1")))));
 
             assertThat(plantilla.getMetodo()).hasSize(2000);
             assertThat(plantilla.getParametros().getFirst().nombre()).hasSize(80);
-            assertThat(plantilla.getParametros().getFirst().pruebas().getFirst().puntos().getFirst().posicion())
+            assertThat(balanza.getParametros().getFirst().pruebas().getFirst().puntos().getFirst().posicion())
                     .hasSize(60);
         }
 
         @Test
         @DisplayName("la carga de las posiciones también cabe en numeric(14, 6): seis decimales y ocho enteros")
         void escalaDeLaCarga() {
-            CalibrationTemplate plantilla = CalibrationTemplate.empty(tipo);
-
-            plantilla.declare(METODO, List.of(parametro("Masa",
+            CalibrationTemplate plantilla = crear(METODO, List.of(parametro("Masa",
                     posiciones("99999999.999999", posicion("Centro", "1"), posicion("Borde", "1")))));
 
             assertThat(plantilla.getParametros().getFirst().pruebas().getFirst().carga())
                     .isEqualByComparingTo("99999999.999999");
-            assertThatThrownBy(() -> CalibrationTemplate.empty(tipo).declare(METODO, List.of(parametro("Masa",
+            assertThatThrownBy(() -> crear(METODO, List.of(parametro("Masa",
                             posiciones("0.0000001", posicion("Centro", "1"), posicion("Borde", "1"))))))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("6 decimales");
-            assertThatThrownBy(() -> CalibrationTemplate.empty(tipo).declare(METODO, List.of(parametro("Masa",
+            assertThatThrownBy(() -> crear(METODO, List.of(parametro("Masa",
                             posiciones("100000000", posicion("Centro", "1"), posicion("Borde", "1"))))))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("8 cifras enteras");
         }
@@ -970,13 +1068,326 @@ class CalibrationTemplateTest {
         @Test
         @DisplayName("el valor negativo más grande y el error más pequeño que cabe en la columna se aceptan")
         void extremosNegativos() {
-            CalibrationTemplate plantilla = CalibrationTemplate.empty(tipo);
-
-            plantilla.declare(METODO, List.of(parametro("Temperatura",
+            CalibrationTemplate plantilla = crear(METODO, List.of(parametro("Temperatura",
                     exactitud(valor("-99999999.999999", "0.000001")))));
 
             assertThat(plantilla.getParametros().getFirst().pruebas().getFirst().puntos().getFirst().valor())
                     .isEqualByComparingTo("-99999999.999999");
+        }
+    }
+    @Nested
+    @DisplayName("las reglas de la familia (V75)")
+    class Familia {
+
+        private TestDraft lasPosiciones() {
+            return posiciones("50", posicion("Centro", "1"), posicion("Borde", "1"));
+        }
+
+        @Test
+        @DisplayName("la prueba de posiciones no cabe en termometría, ni al crear ni al declarar")
+        void posicionesEnTermometria() {
+            assertThatThrownBy(() -> CalibrationTemplate.create(NOMBRE, CalibrationFamily.TERMOMETRIA, METODO,
+                            List.of(parametro("Temperatura", exactitud(valor("1", "1")), lasPosiciones()))))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("posiciones");
+            CalibrationTemplate termometro = declarada(parametro("Temperatura", exactitud(valor("1", "1"))));
+            assertThatThrownBy(() -> termometro.declare(NOMBRE, METODO,
+                            List.of(parametro("Temperatura", exactitud(valor("1", "1")), lasPosiciones()))))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("La prueba de posiciones no cabe en una calibración de «Termohigrómetros y"
+                            + " termómetros»: «Temperatura»");
+            assertThat(termometro.pullEvents()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("cada familia tiene la etiqueta con que se nombra en pantalla y en los mensajes")
+        void etiquetas() {
+            assertThat(CalibrationFamily.BALANZAS.etiqueta()).isEqualTo("Balanzas, básculas y grameras");
+            assertThat(CalibrationFamily.TERMOMETRIA.etiqueta()).isEqualTo("Termohigrómetros y termómetros");
+        }
+
+        @Test
+        @DisplayName("en balanzas caben las tres pruebas en su único parámetro, «Masa»")
+        void balanzaConPosiciones() {
+            CalibrationTemplate balanza = CalibrationTemplate.create(NOMBRE, CalibrationFamily.BALANZAS, METODO,
+                    List.of(parametro("Masa", exactitud(valor("1", "1")), lasPosiciones(),
+                            repetibilidad(10, valor("1", "1")))));
+
+            assertThat(balanza.getParametros()).singleElement().satisfies(masa -> assertThat(masa.pruebas())
+                    .extracting(CalibrationTest::forma).containsExactly(CalibrationShape.EXACTITUD,
+                            CalibrationShape.POSICIONES, CalibrationShape.REPETIBILIDAD));
+        }
+
+        @Test
+        @DisplayName("una calibración de balanzas tiene exactamente un parámetro: dos se rechazan")
+        void balanzaDosParametros() {
+            assertThatThrownBy(() -> CalibrationTemplate.create(NOMBRE, CalibrationFamily.BALANZAS, METODO,
+                            List.of(parametro("Masa"), parametro("Tara"))))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Una calibración de «Balanzas, básculas y grameras» tiene un solo parámetro, llamado"
+                            + " «Masa»");
+            CalibrationTemplate balanza = CalibrationTemplate.create(NOMBRE, CalibrationFamily.BALANZAS, METODO,
+                    List.of(parametro("Masa")));
+            assertThatThrownBy(() -> balanza.declare(NOMBRE, METODO,
+                            List.of(comoEstaba(balanza.getParametros().getFirst()), parametro("Tara"))))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("un solo parámetro");
+        }
+
+        @Test
+        @DisplayName("el parámetro de una balanza se llama «Masa», exacto: otro nombre se rechaza, y renombrarlo también")
+        void balanzaSeLlamaMasa() {
+            assertThatThrownBy(() -> CalibrationTemplate.create(NOMBRE, CalibrationFamily.BALANZAS, METODO,
+                            List.of(parametro("Peso"))))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("«Masa»");
+            assertThatThrownBy(() -> CalibrationTemplate.create(NOMBRE, CalibrationFamily.BALANZAS, METODO,
+                            List.of(parametro("masa"))))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("«Masa»");
+            CalibrationTemplate balanza = CalibrationTemplate.create(NOMBRE, CalibrationFamily.BALANZAS, METODO,
+                    List.of(parametro(" Masa ")));
+            assertThat(balanza.getParametros().getFirst().nombre()).isEqualTo("Masa");
+            UUID masa = balanza.getParametros().getFirst().id();
+            assertThatThrownBy(() -> balanza.declare(NOMBRE, METODO, List.of(conId(masa, "Masa en balanza"))))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("«Masa»");
+        }
+
+        @Test
+        @DisplayName("en termometría caben varios parámetros con el nombre que se quiera")
+        void termometriaLibre() {
+            CalibrationTemplate termometro = CalibrationTemplate.create(NOMBRE, CalibrationFamily.TERMOMETRIA, METODO,
+                    List.of(parametro("Temperatura"), parametro("Humedad relativa"), parametro("Temperatura 2")));
+
+            assertThat(termometro.getParametros()).hasSize(3);
+        }
+
+        @Test
+        @DisplayName("la familia no cambia al declarar: no es parte de lo que se declara")
+        void laFamiliaNoCambia() {
+            CalibrationTemplate balanza = CalibrationTemplate.create(NOMBRE, CalibrationFamily.BALANZAS, METODO,
+                    List.of(parametro("Masa")));
+
+            balanza.declare("Gramera", METODO, List.of(comoEstaba(balanza.getParametros().getFirst())));
+
+            assertThat(balanza.getFamilia()).isEqualTo(CalibrationFamily.BALANZAS);
+        }
+    }
+
+    @Nested
+    @DisplayName("retirar (V75)")
+    class Retirar {
+
+        @Test
+        @DisplayName("la deja retirada, sin tipos y sin declarar, conserva sus parámetros y emite con los tipos quitados")
+        void retirar() {
+            UUID tipoA = UUID.randomUUID();
+            CalibrationTemplate plantilla = declarada(parametro("Temperatura"));
+            plantilla.assignTypes(List.of(tipoA, tipo));
+            plantilla.pullEvents();
+            List<CalibrationParameter> parametros = plantilla.getParametros();
+
+            plantilla.retire();
+
+            assertThat(plantilla.isEstadoActivo()).isFalse();
+            assertThat(plantilla.declarada()).isFalse();
+            assertThat(plantilla.getTipos()).isEmpty();
+            assertThat(plantilla.getParametros()).isEqualTo(parametros);
+            assertThat(plantilla.pullEvents()).singleElement()
+                    .isInstanceOfSatisfying(CalibrationTemplateDeactivatedEvent.class, evento -> {
+                        assertThat(evento.payload().idPlantilla()).isEqualTo(plantilla.getId());
+                        assertThat(evento.payload().tiposQuitados()).containsExactlyInAnyOrder(tipoA, tipo);
+                    });
+        }
+
+        @Test
+        @DisplayName("retirar la que ya lo está no emite nada")
+        void idempotente() {
+            CalibrationTemplate plantilla = declarada(parametro("Temperatura"));
+            plantilla.retire();
+            plantilla.pullEvents();
+
+            plantilla.retire();
+
+            assertThat(plantilla.pullEvents()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("una retirada no se declara, no se duplica ni se le asocian tipos")
+        void retiradaNoCambia() {
+            CalibrationTemplate plantilla = declarada(parametro("Temperatura"));
+            List<ParameterDraft> igual = plantilla.getParametros().stream().map(CalibrationTemplateTest::comoEstaba)
+                    .toList();
+            plantilla.retire();
+
+            assertThatThrownBy(() -> plantilla.declare(NOMBRE, METODO, igual))
+                    .isInstanceOf(IllegalStateException.class).hasMessageContaining("retirada");
+            assertThatThrownBy(() -> plantilla.copy("Copia"))
+                    .isInstanceOf(IllegalStateException.class).hasMessageContaining("retirada");
+            assertThatThrownBy(() -> plantilla.assignTypes(List.of(tipo)))
+                    .isInstanceOf(IllegalStateException.class).hasMessageContaining("retirada");
+        }
+    }
+
+    @Nested
+    @DisplayName("los tipos de la calibración (V75)")
+    class Tipos {
+
+        @Test
+        @DisplayName("sustituye el conjunto y emite qué tipos entraron y cuáles salieron")
+        void sustituye() {
+            UUID tipoA = UUID.randomUUID();
+            UUID tipoB = UUID.randomUUID();
+            CalibrationTemplate plantilla = declarada(parametro("Temperatura"));
+            plantilla.assignTypes(List.of(tipoA, tipo));
+            plantilla.pullEvents();
+
+            plantilla.assignTypes(List.of(tipo, tipoB));
+
+            assertThat(plantilla.getTipos()).containsExactlyInAnyOrder(tipo, tipoB);
+            assertThat(plantilla.pullEvents()).singleElement()
+                    .isInstanceOfSatisfying(CalibrationTemplateTypesAssignedEvent.class, evento -> {
+                        assertThat(evento.payload().anadidos()).containsExactly(tipoB);
+                        assertThat(evento.payload().quitados()).containsExactly(tipoA);
+                    });
+        }
+
+        @Test
+        @DisplayName("el mismo conjunto, en otro orden, no emite nada; la lista vacía los quita todos")
+        void mismoConjunto() {
+            UUID tipoA = UUID.randomUUID();
+            CalibrationTemplate plantilla = declarada(parametro("Temperatura"));
+            plantilla.assignTypes(List.of(tipoA, tipo));
+            plantilla.pullEvents();
+
+            plantilla.assignTypes(List.of(tipo, tipoA));
+            assertThat(plantilla.pullEvents()).isEmpty();
+
+            plantilla.assignTypes(List.of());
+            assertThat(plantilla.getTipos()).isEmpty();
+            assertThat(plantilla.pullEvents()).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("la lista no falta, no repite tipos, no lleva nulos y no pasa de 500")
+        void validaLaLista() {
+            CalibrationTemplate plantilla = declarada(parametro("Temperatura"));
+            List<UUID> conNulo = new java.util.ArrayList<>();
+            conNulo.add(null);
+
+            assertThatThrownBy(() -> plantilla.assignTypes(null))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no faltar");
+            assertThatThrownBy(() -> plantilla.assignTypes(List.of(tipo, tipo)))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("dos veces");
+            assertThatThrownBy(() -> plantilla.assignTypes(conNulo))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("identificador");
+            List<UUID> quinientos = java.util.stream.Stream.generate(UUID::randomUUID).limit(500).toList();
+            plantilla.assignTypes(quinientos);
+            assertThat(plantilla.getTipos()).hasSize(500);
+            List<UUID> quinientosUno = new java.util.ArrayList<>(quinientos);
+            quinientosUno.add(UUID.randomUUID());
+            assertThatThrownBy(() -> plantilla.assignTypes(quinientosUno))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("500");
+        }
+
+        @Test
+        @DisplayName("lo que entrega no se puede alterar")
+        void copiaInmutable() {
+            CalibrationTemplate plantilla = declarada(parametro("Temperatura"));
+            plantilla.assignTypes(List.of(tipo));
+
+            assertThatThrownBy(() -> plantilla.getTipos().clear()).isInstanceOf(UnsupportedOperationException.class);
+        }
+    }
+
+    @Nested
+    @DisplayName("duplicar (V75)")
+    class Duplicar {
+
+        @Test
+        @DisplayName("la copia tiene otro nombre e identificadores nuevos en todo, la misma familia, método y puntos,"
+                + " y ningún tipo")
+        void copia() {
+            CalibrationTemplate original = CalibrationTemplate.create(NOMBRE, CalibrationFamily.BALANZAS, METODO,
+                    List.of(parametro("Masa", exactitud(valor("40", "0.5"), valor("120", "1")),
+                            posiciones("50", posicion("Centro", "1"), posicion("Borde", "1")),
+                            repetibilidad(10, valor("100", "1")))));
+            original.assignTypes(List.of(tipo));
+            original.pullEvents();
+
+            CalibrationTemplate copia = original.copy("  Gramera, 100 a 5000 g ");
+
+            assertThat(copia.getId()).isNotEqualTo(original.getId());
+            assertThat(copia.getNombre()).isEqualTo("Gramera, 100 a 5000 g");
+            assertThat(copia.getFamilia()).isEqualTo(CalibrationFamily.BALANZAS);
+            assertThat(copia.getMetodo()).isEqualTo(METODO);
+            assertThat(copia.isEstadoActivo()).isTrue();
+            assertThat(copia.getTipos()).isEmpty();
+            assertThat(ids(copia)).doesNotContainAnyElementsOf(ids(original));
+            assertThat(copia.getParametros()).hasSameSizeAs(original.getParametros());
+            for (int i = 0; i < copia.getParametros().size(); i++) {
+                assertThat(comoEstaba(copia.getParametros().get(i))).usingRecursiveComparison().ignoringFields("id")
+                        .isEqualTo(comoEstaba(original.getParametros().get(i)));
+                assertThat(copia.getParametros().get(i).orden()).isEqualTo(original.getParametros().get(i).orden());
+            }
+            assertThat(copia.pullEvents()).singleElement()
+                    .isInstanceOfSatisfying(CalibrationTemplateCreatedEvent.class, evento -> {
+                        assertThat(evento.payload().idPlantilla()).isEqualTo(copia.getId());
+                        assertThat(evento.payload().idOriginal()).isEqualTo(original.getId());
+                    });
+            assertThat(original.pullEvents()).isEmpty();
+            assertThat(original.getTipos()).containsExactly(tipo);
+        }
+
+        @Test
+        @DisplayName("la copia necesita su nombre")
+        void nombre() {
+            CalibrationTemplate original = declarada(parametro("Temperatura"));
+
+            assertThatThrownBy(() -> original.copy(" ")).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("nombre");
+        }
+
+        /** Todos los identificadores de la calibración: suya, de sus parámetros, pruebas y puntos. */
+        private List<UUID> ids(CalibrationTemplate plantilla) {
+            List<UUID> todos = new java.util.ArrayList<>();
+            todos.add(plantilla.getId());
+            for (CalibrationParameter parametro : plantilla.getParametros()) {
+                todos.add(parametro.id());
+                for (CalibrationTest prueba : parametro.pruebas()) {
+                    todos.add(prueba.id());
+                    prueba.puntos().forEach(punto -> todos.add(punto.id()));
+                }
+            }
+
+            return todos;
+        }
+    }
+
+    @Nested
+    @DisplayName("la de un tipo que no se calibra (V75)")
+    class SinDeclarar {
+
+        @Test
+        @DisplayName("no tiene identidad, nombre, familia, método, parámetros ni tipos, y no está declarada")
+        void vacia() {
+            CalibrationTemplate sinDeclarar = CalibrationTemplate.undeclared();
+
+            assertThat(sinDeclarar.getId()).isNull();
+            assertThat(sinDeclarar.getNombre()).isNull();
+            assertThat(sinDeclarar.getFamilia()).isNull();
+            assertThat(sinDeclarar.getMetodo()).isNull();
+            assertThat(sinDeclarar.isEstadoActivo()).isFalse();
+            assertThat(sinDeclarar.getParametros()).isEmpty();
+            assertThat(sinDeclarar.getTipos()).isEmpty();
+            assertThat(sinDeclarar.declarada()).isFalse();
+        }
+
+        @Test
+        @DisplayName("no se declara, no se duplica ni se le asocian tipos")
+        void noCambia() {
+            CalibrationTemplate sinDeclarar = CalibrationTemplate.undeclared();
+
+            assertThatThrownBy(() -> sinDeclarar.declare(NOMBRE, METODO, List.of(parametro("Temperatura"))))
+                    .isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> sinDeclarar.copy("Copia")).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> sinDeclarar.assignTypes(List.of(tipo))).isInstanceOf(IllegalStateException.class);
         }
     }
 }

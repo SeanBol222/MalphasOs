@@ -15,6 +15,7 @@ import com.malphasos.malphasos.equipment.application.ports.input.CalibrationTemp
 import com.malphasos.malphasos.equipment.application.ports.input.MetrologyCatalogServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.ReferenceStandardServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.VerificationStandardsServicePort;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationFamily;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameter;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameterStandards;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
@@ -90,8 +91,8 @@ class WorkOrderStandardsCatalogTest {
      */
     private void plantillaDeclarada(Map<CalibrationParameter, List<ReferenceStandard>> admitidos) {
         // Rehidratar la ordena por el orden de cada parametro, como la base.
-        when(plantillas.templateOf(TIPO)).thenReturn(CalibrationTemplate.rehydrate(TIPO, "Comparacion directa",
-                List.copyOf(admitidos.keySet())));
+        when(plantillas.templateOf(TIPO)).thenReturn(CalibrationTemplate.rehydrate(UUID.randomUUID(), "Monitor", CalibrationFamily.TERMOMETRIA, true,
+                "Comparacion directa", List.copyOf(admitidos.keySet()), List.of(TIPO)));
         losParametrosAdmiten(admitidos.entrySet().stream()
                 .map(entrada -> CalibrationParameterStandards.rehydrate(entrada.getKey().id(),
                         entrada.getValue().stream().map(ReferenceStandard::getId).toList()))
@@ -260,7 +261,7 @@ class WorkOrderStandardsCatalogTest {
     void sinParametrosFueraDeLaCalibracion() {
         // Estubado a proposito: sin la regla del tipo de servicio, esto es lo que saldria.
         lenient().when(plantillas.templateOf(TIPO)).thenReturn(
-                CalibrationTemplate.rehydrate(TIPO, "Comparacion directa", List.of(PRESION)));
+                CalibrationTemplate.rehydrate(UUID.randomUUID(), "Monitor", CalibrationFamily.TERMOMETRIA, true, "Comparacion directa", List.of(PRESION), List.of(TIPO)));
         losParametrosAdmiten(List.of(
                 CalibrationParameterStandards.rehydrate(PRESION.id(), List.of(UUID.randomUUID()))));
         lenient().when(metrologia.findUnitById(MMHG)).thenReturn(new MeasurementUnit(MMHG, UUID.randomUUID(), "mmHg",
@@ -295,7 +296,7 @@ class WorkOrderStandardsCatalogTest {
     void laOfertaSinPlantilla() {
         ReferenceStandard deVerificacion = unPatron(HOY, true);
         elTipoAdmite(deVerificacion);
-        when(plantillas.templateOf(TIPO)).thenReturn(CalibrationTemplate.empty(TIPO));
+        when(plantillas.templateOf(TIPO)).thenReturn(CalibrationTemplate.undeclared());
         losParametrosAdmiten(List.of());
 
         assertThat(catalogo.offer(TIPO, ServiceType.CALIBRACION).admitidos()).containsExactly(deVerificacion.getId());
@@ -304,7 +305,7 @@ class WorkOrderStandardsCatalogTest {
     @Test
     @DisplayName("en una orden de calibracion sin la plantilla declarada no hay parametros")
     void sinParametrosSinPlantilla() {
-        when(plantillas.templateOf(TIPO)).thenReturn(CalibrationTemplate.empty(TIPO));
+        when(plantillas.templateOf(TIPO)).thenReturn(CalibrationTemplate.undeclared());
         losParametrosAdmiten(List.of());
 
         assertThat(catalogo.offer(TIPO, ServiceType.CALIBRACION).parametros()).isEmpty();
@@ -389,7 +390,7 @@ class WorkOrderStandardsCatalogTest {
         elTipoAdmite(deVerificacion);
         // Estubado a proposito: con la regla de la calibracion, el de verificacion no contaria y no se pondria nada.
         lenient().when(plantillas.templateOf(TIPO)).thenReturn(
-                CalibrationTemplate.rehydrate(TIPO, "Comparacion directa", List.of(PRESION)));
+                CalibrationTemplate.rehydrate(UUID.randomUUID(), "Monitor", CalibrationFamily.TERMOMETRIA, true, "Comparacion directa", List.of(PRESION), List.of(TIPO)));
 
         assertThat(catalogo.onlyCurrent(TIPO, ServiceType.PREVENTIVO)).contains(deVerificacion.getId());
         assertThat(catalogo.onlyCurrent(TIPO, ServiceType.CORRECTIVO)).contains(deVerificacion.getId());
@@ -402,7 +403,7 @@ class WorkOrderStandardsCatalogTest {
     void sinPlantillaNoCambia() {
         ReferenceStandard deVerificacion = unPatron(HOY, true);
         elTipoAdmite(deVerificacion);
-        when(plantillas.templateOf(TIPO)).thenReturn(CalibrationTemplate.empty(TIPO));
+        when(plantillas.templateOf(TIPO)).thenReturn(CalibrationTemplate.undeclared());
         when(calibracion.standardsOf(TIPO)).thenReturn(List.of());
 
         assertThat(catalogo.onlyCurrent(TIPO, ServiceType.CALIBRACION)).contains(deVerificacion.getId());
@@ -418,7 +419,7 @@ class WorkOrderStandardsCatalogTest {
         // pondria el simulador, que es el unico que llega. Asi la prueba falla por el patron equivocado y no por un
         // doble sin estubar.
         lenient().when(plantillas.templateOf(TIPO)).thenReturn(
-                CalibrationTemplate.rehydrate(TIPO, "Comparacion directa", List.of(PRESION)));
+                CalibrationTemplate.rehydrate(UUID.randomUUID(), "Monitor", CalibrationFamily.TERMOMETRIA, true, "Comparacion directa", List.of(PRESION), List.of(TIPO)));
         losParametrosAdmiten(List.of(
                 CalibrationParameterStandards.rehydrate(PRESION.id(), List.of(simulador.getId()))));
 
@@ -450,7 +451,7 @@ class WorkOrderStandardsCatalogTest {
         ReferenceStandard delRetirado = unPatron(HOY, true, MMHG);
         CalibrationParameter retirado = parametro("Presion invasiva", MMHG, 2);
         when(plantillas.templateOf(TIPO)).thenReturn(
-                CalibrationTemplate.rehydrate(TIPO, "Comparacion directa", List.of(PRESION)));
+                CalibrationTemplate.rehydrate(UUID.randomUUID(), "Monitor", CalibrationFamily.TERMOMETRIA, true, "Comparacion directa", List.of(PRESION), List.of(TIPO)));
         losParametrosAdmiten(List.of(
                 CalibrationParameterStandards.rehydrate(PRESION.id(), List.of(simulador.getId())),
                 CalibrationParameterStandards.rehydrate(retirado.id(), List.of(delRetirado.getId()))));

@@ -1,5 +1,7 @@
 package com.malphasos.malphasos.report.application.calibration;
 
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationFamily;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameter;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationPoint;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
@@ -8,12 +10,19 @@ import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationT
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.TestDraft;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTest;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 /**
  * Plantillas de calibración de prueba, declaradas como lo haría el catálogo: por el propio agregado, para que
  * los identificadores de parámetros, pruebas y puntos sean los que éste asigna.
+ *
+ * <p>Desde V75 cada calibración es de una familia, y la familia limita los parámetros —una balanza tiene uno solo,
+ * «Masa»— y las pruebas —las posiciones solo en balanzas—. Estas plantillas son anteriores y prueban el cálculo y
+ * el reporte, que no dependen de la familia: cada parámetro se arma por el agregado en una calibración de balanzas
+ * de un solo parámetro, donde caben las tres pruebas, y se juntan con {@code rehydrate}, que es como llegan de la
+ * base y no vuelve a validar. El tipo {@link #TIPO} queda asociado.
  */
 public final class UnaPlantilla {
 
@@ -32,40 +41,24 @@ public final class UnaPlantilla {
      * «Centro» y «Borde», y repetibilidad de tres lecturas en 37 °C. Todos con un EMP de 0,5, salvo las posiciones.
      */
     public static CalibrationTemplate completa() {
-        CalibrationTemplate plantilla = CalibrationTemplate.empty(TIPO);
-        plantilla.declare("Comparacion directa contra el patron", List.of(parametro("Temperatura", false)));
-        plantilla.pullEvents();
-
-        return plantilla;
+        return armar("Comparacion directa contra el patron", parametro("Temperatura", false));
     }
 
     /** Lo mismo, con la resolución del cero contada dos veces, como una báscula. */
     public static CalibrationTemplate conResolucionEnCero() {
-        CalibrationTemplate plantilla = CalibrationTemplate.empty(TIPO);
-        plantilla.declare("Comparacion directa contra el patron", List.of(parametro("Masa", true)));
-        plantilla.pullEvents();
-
-        return plantilla;
+        return armar("Comparacion directa contra el patron", parametro("Masa", true));
     }
 
     /** Solo exactitud, en un punto: la más pequeña posible. */
     public static CalibrationTemplate soloExactitud() {
-        CalibrationTemplate plantilla = CalibrationTemplate.empty(TIPO);
-        plantilla.declare("Metodo", List.of(new ParameterDraft(null, "Presion", UNIDAD, false, List.of(
+        return armar("Metodo", new ParameterDraft(null, "Presion", UNIDAD, false, List.of(
                 new TestDraft(CalibrationShape.EXACTITUD, null, null,
-                        List.of(new PointDraft(d("100"), null, d("1"), false)))))));
-        plantilla.pullEvents();
-
-        return plantilla;
+                        List.of(new PointDraft(d("100"), null, d("1"), false))))));
     }
 
     /** Dos parámetros, para probar que no se mezclan. */
     public static CalibrationTemplate dosParametros() {
-        CalibrationTemplate plantilla = CalibrationTemplate.empty(TIPO);
-        plantilla.declare("Metodo", List.of(parametro("Temperatura", false), parametro("Humedad", false)));
-        plantilla.pullEvents();
-
-        return plantilla;
+        return armar("Metodo", parametro("Temperatura", false), parametro("Humedad", false));
     }
 
     /**
@@ -73,22 +66,37 @@ public final class UnaPlantilla {
      * con nominal de 37 (EMP 0,5), y una repetibilidad de tres lecturas en un punto libre R1 (EMP 1).
      */
     public static CalibrationTemplate conPuntosLibres() {
-        CalibrationTemplate plantilla = CalibrationTemplate.empty(TIPO);
-        plantilla.declare("Comparacion directa contra el patron", List.of(new ParameterDraft(null, "Temperatura",
+        return armar("Comparacion directa contra el patron", new ParameterDraft(null, "Temperatura",
                 UNIDAD, false, List.of(
                         new TestDraft(CalibrationShape.EXACTITUD, null, null, List.of(
                                 new PointDraft(null, null, d("1"), false),
                                 new PointDraft(d("37"), null, d("0.5"), false))),
                         new TestDraft(CalibrationShape.REPETIBILIDAD, 3, null, List.of(
-                                new PointDraft(null, null, d("1"), false)))))));
-        plantilla.pullEvents();
-
-        return plantilla;
+                                new PointDraft(null, null, d("1"), false))))));
     }
 
-    /** Una plantilla sin parámetros: el tipo no se calibra. */
+    /** La «sin declarar»: el tipo no se calibra. */
     public static CalibrationTemplate vacia() {
-        return CalibrationTemplate.empty(TIPO);
+        return CalibrationTemplate.undeclared();
+    }
+
+    /**
+     * Una calibración vigente con esos parámetros, en ese orden, asociada a {@link #TIPO}: cada parámetro lo arma el
+     * agregado —identificadores, orden de pruebas y puntos, escala de los decimales— y no se le aplican las reglas
+     * de la familia (ver la nota de la clase).
+     */
+    public static CalibrationTemplate armar(String metodo, ParameterDraft... parametros) {
+        List<CalibrationParameter> armados = new ArrayList<>();
+        for (ParameterDraft parametro : parametros) {
+            CalibrationParameter solo = CalibrationTemplate.create("Plantilla de prueba", CalibrationFamily.BALANZAS,
+                    metodo, List.of(new ParameterDraft(parametro.id(), "Masa", parametro.idUnidad(),
+                            parametro.resolucionEnCero(), parametro.pruebas()))).getParametros().getFirst();
+            armados.add(new CalibrationParameter(solo.id(), parametro.nombre().trim(), solo.idUnidad(),
+                    armados.size() + 1, solo.resolucionEnCero(), solo.pruebas()));
+        }
+
+        return CalibrationTemplate.rehydrate(UUID.randomUUID(), "Plantilla de prueba", CalibrationFamily.TERMOMETRIA,
+                true, metodo, armados, List.of(TIPO));
     }
 
     private static ParameterDraft parametro(String nombre, boolean resolucionEnCero) {

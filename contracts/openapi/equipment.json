@@ -16,6 +16,21 @@
         "required" : [ "patrones" ],
         "type" : "object"
       },
+      "AssignCalibrationTemplateTypesRequest" : {
+        "properties" : {
+          "tipos" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "maxItems" : 500,
+            "minItems" : 0,
+            "type" : "array"
+          }
+        },
+        "required" : [ "tipos" ],
+        "type" : "object"
+      },
       "AssignProtocolsItem" : {
         "properties" : {
           "idProtocolo" : {
@@ -228,13 +243,27 @@
       },
       "CalibrationTemplateResponse" : {
         "properties" : {
-          "idTipoEquipo" : {
+          "activa" : {
+            "description" : "Falsa si está retirada, y en la «sin declarar»",
+            "type" : "boolean"
+          },
+          "familia" : {
+            "description" : "Nula en la «sin declarar». Se elige al crear la calibración y no cambia",
+            "enum" : [ "BALANZAS", "TERMOMETRIA" ],
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "description" : "Nulo en la «sin declarar»: el tipo no se calibra",
             "format" : "uuid",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "metodo" : {
-            "description" : "Nulo mientras la plantilla no tiene parámetros",
-            "type" : "string"
+            "description" : "Nulo en la «sin declarar»",
+            "type" : [ "string", "null" ]
+          },
+          "nombre" : {
+            "description" : "Nulo en la «sin declarar»",
+            "type" : [ "string", "null" ]
           },
           "parametros" : {
             "description" : "En el orden en que se imprimen; vacía si el tipo no se calibra",
@@ -242,6 +271,87 @@
               "$ref" : "#/components/schemas/CalibrationParameterResponse"
             },
             "type" : "array"
+          },
+          "tipos" : {
+            "description" : "Los tipos que se calibran con ella, por nombre; vacía si está retirada",
+            "items" : {
+              "$ref" : "#/components/schemas/CalibrationTemplateTypeResponse"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "CalibrationTemplateSummaryParameterResponse" : {
+        "properties" : {
+          "nombre" : {
+            "type" : "string"
+          },
+          "unidad" : {
+            "description" : "El símbolo de su unidad",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CalibrationTemplateSummaryResponse" : {
+        "properties" : {
+          "familia" : {
+            "enum" : [ "BALANZAS", "TERMOMETRIA" ],
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nombre" : {
+            "type" : "string"
+          },
+          "parametros" : {
+            "description" : "En el orden en que se imprimen",
+            "items" : {
+              "$ref" : "#/components/schemas/CalibrationTemplateSummaryParameterResponse"
+            },
+            "type" : "array"
+          },
+          "patrones" : {
+            "description" : "Cuántos patrones distintos admite entre todos sus parámetros",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "tipos" : {
+            "description" : "Los tipos que se calibran con ella, por nombre",
+            "items" : {
+              "$ref" : "#/components/schemas/CalibrationTemplateSummaryTypeResponse"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "CalibrationTemplateSummaryTypeResponse" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nombre" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CalibrationTemplateTypeResponse" : {
+        "properties" : {
+          "activo" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nombre" : {
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -610,11 +720,33 @@
         },
         "type" : "object"
       },
-      "DeclareCalibrationTemplateRequest" : {
+      "CopyCalibrationTemplateRequest" : {
         "properties" : {
+          "nombre" : {
+            "description" : "Único entre las calibraciones vigentes",
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "nombre" ],
+        "type" : "object"
+      },
+      "CreateCalibrationTemplateRequest" : {
+        "properties" : {
+          "familia" : {
+            "enum" : [ "BALANZAS", "TERMOMETRIA" ],
+            "type" : "string"
+          },
           "metodo" : {
-            "description" : "Lo que imprime la portada. Obligatorio si hay parámetros; con la lista vacía se ignora",
+            "description" : "Lo que imprime la portada",
             "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "nombre" : {
+            "description" : "Único entre las calibraciones vigentes, sin mirar mayúsculas ni los espacios de los bordes",
+            "maxLength" : 120,
             "minLength" : 0,
             "type" : "string"
           },
@@ -623,11 +755,37 @@
               "$ref" : "#/components/schemas/CalibrationParameterRequest"
             },
             "maxItems" : 50,
-            "minItems" : 0,
+            "minItems" : 1,
             "type" : "array"
           }
         },
-        "required" : [ "parametros" ],
+        "required" : [ "familia", "metodo", "nombre", "parametros" ],
+        "type" : "object"
+      },
+      "DeclareCalibrationTemplateRequest" : {
+        "properties" : {
+          "metodo" : {
+            "description" : "Lo que imprime la portada",
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "nombre" : {
+            "description" : "Único entre las calibraciones vigentes, sin mirar mayúsculas ni los espacios de los bordes",
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "parametros" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CalibrationParameterRequest"
+            },
+            "maxItems" : 50,
+            "minItems" : 1,
+            "type" : "array"
+          }
+        },
+        "required" : [ "metodo", "nombre", "parametros" ],
         "type" : "object"
       },
       "DeclareStandardUncertaintiesRequest" : {
@@ -847,6 +1005,18 @@
         },
         "type" : "object"
       },
+      "EquipmentTypeCalibrationRefResponse" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nombre" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "EquipmentTypeCreateRequest" : {
         "properties" : {
           "definicionTecnica" : {
@@ -893,6 +1063,31 @@
           }
         },
         "required" : [ "definicionTecnica", "nombre", "recomendacionesCuidado", "tecnologiaPredominante" ],
+        "type" : "object"
+      },
+      "EquipmentTypeForCalibrationResponse" : {
+        "properties" : {
+          "borradoresAbiertos" : {
+            "description" : "Borradores de calibración abiertos con datos: con alguno, el tipo no se mueve",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "calibracion" : {
+            "description" : "La calibración con que se calibra hoy; nula si con ninguna",
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/EquipmentTypeCalibrationRefResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nombre" : {
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "EquipmentTypeOverviewResponse" : {
@@ -2116,7 +2311,7 @@
   "paths" : {
     "/v1/api/brands" : {
       "get" : {
-        "operationId" : "getAll_6",
+        "operationId" : "getAll_7",
         "responses" : {
           "200" : {
             "content" : {
@@ -2186,7 +2381,7 @@
         "tags" : [ "Brand" ]
       },
       "post" : {
-        "operationId" : "create_6",
+        "operationId" : "create_7",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2335,7 +2530,7 @@
         "tags" : [ "Brand" ]
       },
       "get" : {
-        "operationId" : "getById_6",
+        "operationId" : "getById_7",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2497,6 +2692,823 @@
         "tags" : [ "Brand" ]
       }
     },
+    "/v1/api/calibration-templates" : {
+      "get" : {
+        "description" : "Por familia y por nombre.",
+        "operationId" : "getAll_6",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/CalibrationTemplateSummaryResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Listar las calibraciones vigentes",
+        "tags" : [ "CalibrationTemplate" ]
+      },
+      "post" : {
+        "description" : "Nace sin tipos. La familia no cambia despues: decide que unidades y que pruebas caben.",
+        "operationId" : "create_6",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateCalibrationTemplateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CalibrationTemplateResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Crear una calibracion",
+        "tags" : [ "CalibrationTemplate" ]
+      }
+    },
+    "/v1/api/calibration-templates/equipment-types" : {
+      "get" : {
+        "description" : "Con la calibracion de cada uno y sus borradores de calibracion abiertos con datos.",
+        "operationId" : "typesForAssignment",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/EquipmentTypeForCalibrationResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Listar los tipos vigentes para asociarlos a una calibracion",
+        "tags" : [ "CalibrationTemplate" ]
+      }
+    },
+    "/v1/api/calibration-templates/{id}" : {
+      "delete" : {
+        "description" : "Sus tipos dejan de calibrarse. No se retira si alguno tiene borradores de calibracion abiertos con datos.",
+        "operationId" : "retire",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Retirar una calibracion",
+        "tags" : [ "CalibrationTemplate" ]
+      },
+      "get" : {
+        "description" : "Tambien retirada, con activa en falso.",
+        "operationId" : "getById_6",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CalibrationTemplateResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Obtener una calibracion",
+        "tags" : [ "CalibrationTemplate" ]
+      },
+      "patch" : {
+        "description" : "Entera: lo que se envia es lo que queda. Un parametro enviado con su identificador se conserva; una prueba, mientras sea de la misma forma; un punto, solo si es identico a uno de antes. La lista de parametros no puede ir vacia.",
+        "operationId" : "declare",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeclareCalibrationTemplateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CalibrationTemplateResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Declarar una calibracion",
+        "tags" : [ "CalibrationTemplate" ]
+      }
+    },
+    "/v1/api/calibration-templates/{id}/copies" : {
+      "post" : {
+        "description" : "Otra calibracion con otro nombre, la misma familia, los mismos parametros y sus patrones admitidos, y sin tipos.",
+        "operationId" : "copy",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CopyCalibrationTemplateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CalibrationTemplateResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Duplicar una calibracion",
+        "tags" : [ "CalibrationTemplate" ]
+      }
+    },
+    "/v1/api/calibration-templates/{id}/equipment-types" : {
+      "patch" : {
+        "description" : "La lista entera, sin repetidos. Un tipo que estaba en otra calibracion se mueve a esta.",
+        "operationId" : "assignTypes",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssignCalibrationTemplateTypesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CalibrationTemplateResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Fijar los tipos que se calibran con una calibracion",
+        "tags" : [ "CalibrationTemplate" ]
+      }
+    },
+    "/v1/api/calibration-templates/{id}/parameters/{idParametro}/reference-standards" : {
+      "patch" : {
+        "description" : "La lista entera. Vacia, los quita todos. Un patron retirado no se anade, pero el que ya estaba puede quedarse.",
+        "operationId" : "assign_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "idParametro",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssignCalibrationParameterStandardsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CalibrationParameterStandardsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Fijar los patrones de un parametro de una calibracion",
+        "tags" : [ "CalibrationTemplate" ]
+      }
+    },
+    "/v1/api/calibration-templates/{id}/reference-standards" : {
+      "get" : {
+        "description" : "Una entrada por parametro vigente, en su orden, aunque no tenga ningun patron.",
+        "operationId" : "getAll_13",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/CalibrationParameterStandardsResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Listar los patrones de cada parametro de una calibracion",
+        "tags" : [ "CalibrationTemplate" ]
+      }
+    },
     "/v1/api/catalog/counts" : {
       "get" : {
         "description" : "Tipos, marcas, fabricantes, equipos, modelos, protocolos y patrones, en una consulta.",
@@ -2539,7 +3551,7 @@
     },
     "/v1/api/client-equipments" : {
       "get" : {
-        "operationId" : "getAll_11",
+        "operationId" : "getAll_12",
         "responses" : {
           "200" : {
             "content" : {
@@ -4481,106 +5493,9 @@
         "tags" : [ "EquipmentType" ]
       }
     },
-    "/v1/api/equipment-types/{id}/calibration-parameters/{idParametro}/reference-standards" : {
-      "patch" : {
-        "description" : "La lista entera. Vacia, los quita todos. Un patron retirado no se anade, pero el que ya estaba puede quedarse.",
-        "operationId" : "assign_2",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "id",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        }, {
-          "in" : "path",
-          "name" : "idParametro",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/AssignCalibrationParameterStandardsRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CalibrationParameterStandardsResponse"
-                }
-              }
-            },
-            "description" : "OK"
-          },
-          "400" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
-                }
-              }
-            },
-            "description" : "Bad Request"
-          },
-          "404" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
-                }
-              }
-            },
-            "description" : "Not Found"
-          },
-          "409" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/GlobalErrorResponse"
-                }
-              }
-            },
-            "description" : "Conflict"
-          },
-          "500" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/GlobalErrorResponse"
-                }
-              }
-            },
-            "description" : "Internal Server Error"
-          },
-          "503" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
-                }
-              }
-            },
-            "description" : "Service Unavailable"
-          }
-        },
-        "summary" : "Fijar los patrones de un parametro de calibracion",
-        "tags" : [ "EquipmentType" ]
-      }
-    },
     "/v1/api/equipment-types/{id}/calibration-template" : {
       "get" : {
-        "description" : "Responde 200 con una plantilla vacia, sin metodo ni parametros, si el tipo no se calibra.",
+        "description" : "Responde 200 con la calibracion «sin declarar» —id, nombre, familia y metodo nulos, activa en falso y las listas vacias— si el tipo no se calibra.",
         "operationId" : "get",
         "parameters" : [ {
           "in" : "path",
@@ -4653,101 +5568,14 @@
             "description" : "Service Unavailable"
           }
         },
-        "summary" : "Obtener la plantilla de calibracion de un tipo de equipo",
-        "tags" : [ "EquipmentType" ]
-      },
-      "patch" : {
-        "description" : "La plantilla entera: lo que se envia es lo que queda. Un parametro enviado con su identificador se conserva; una prueba, mientras sea de la misma forma; un punto, solo si es identico a uno de antes. Una lista de parametros vacia la retira.",
-        "operationId" : "declare",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "id",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/DeclareCalibrationTemplateRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CalibrationTemplateResponse"
-                }
-              }
-            },
-            "description" : "OK"
-          },
-          "400" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
-                }
-              }
-            },
-            "description" : "Bad Request"
-          },
-          "404" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
-                }
-              }
-            },
-            "description" : "Not Found"
-          },
-          "409" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/GlobalErrorResponse"
-                }
-              }
-            },
-            "description" : "Conflict"
-          },
-          "500" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/GlobalErrorResponse"
-                }
-              }
-            },
-            "description" : "Internal Server Error"
-          },
-          "503" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
-                }
-              }
-            },
-            "description" : "Service Unavailable"
-          }
-        },
-        "summary" : "Declarar la plantilla de calibracion de un tipo de equipo",
+        "summary" : "Obtener la calibracion de un tipo de equipo",
         "tags" : [ "EquipmentType" ]
       }
     },
     "/v1/api/equipment-types/{id}/calibration-template/reference-standards" : {
       "get" : {
-        "description" : "Una entrada por parametro vigente, en su orden, aunque no tenga ningun patron.",
-        "operationId" : "getAll_10",
+        "description" : "Una entrada por parametro vigente, en su orden, aunque no tenga ningun patron; vacia si el tipo no se calibra.",
+        "operationId" : "getAll_11",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4828,7 +5656,7 @@
     },
     "/v1/api/equipment-types/{id}/protocols" : {
       "get" : {
-        "operationId" : "getAll_7",
+        "operationId" : "getAll_8",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5000,7 +5828,7 @@
     "/v1/api/equipment-types/{id}/reference-standards" : {
       "get" : {
         "description" : "Una entrada por verificacion vigente, en su orden, aunque no tenga ningun patron.",
-        "operationId" : "getAll_9",
+        "operationId" : "getAll_10",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5599,7 +6427,7 @@
         "tags" : [ "Equipment" ]
       },
       "get" : {
-        "operationId" : "getById_7",
+        "operationId" : "getById_8",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5677,7 +6505,7 @@
     },
     "/v1/api/magnitudes" : {
       "get" : {
-        "operationId" : "getAll_8",
+        "operationId" : "getAll_9",
         "responses" : {
           "200" : {
             "content" : {
@@ -8031,6 +8859,9 @@
   }, {
     "description" : "Hoja de vida de un equipo instalado",
     "name" : "LifeSheet"
+  }, {
+    "description" : "Calibraciones del catalogo",
+    "name" : "CalibrationTemplate"
   }, {
     "description" : "Listados del catalogo",
     "name" : "EquipmentCatalogOverview"

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.malphasos.malphasos.TestcontainersConfiguration;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationFamily;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameter;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationPoint;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape;
@@ -13,6 +14,7 @@ import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationT
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.TestDraft;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTest;
 import com.malphasos.malphasos.equipment.domain.exception.CalibrationParameterNotFoundException;
+import com.malphasos.malphasos.equipment.domain.exception.CalibrationTemplateNameTakenException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -27,9 +29,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * La plantilla de calibración contra PostgreSQL real (V70): ida y vuelta, y sobre todo el orden de
- * escritura. Cuatro índices únicos son parciales y no se pueden diferir, así que reordenar, intercambiar
- * nombres o sustituir una fila por otra en el mismo guardado es lo que se prueba aquí y no en el dominio.
+ * La calibración contra PostgreSQL real (V70; compartida desde V75): ida y vuelta, el orden de escritura y los
+ * tipos asociados. Cuatro índices únicos son parciales y no se pueden diferir, así que reordenar, intercambiar
+ * nombres o sustituir una fila por otra en el mismo guardado es lo que se prueba aquí y no en el dominio. Y la
+ * asociación lleva el tipo como llave: mover un tipo de una calibración a otra es un upsert.
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -43,11 +46,18 @@ class CalibrationTemplatePersistenceTest {
 
     private UUID tipo;
     private UUID unidad;
+    /** La calibración de la prueba: nace con el primer {@link #declarar}. */
+    private UUID calibracion;
 
     @BeforeEach
     void unTipo() {
         tipo = unTipoNuevo();
         unidad = jdbcTemplate.queryForObject("SELECT k_id_unidad_medida FROM unidad_medida LIMIT 1", UUID.class);
+        calibracion = null;
+    }
+
+    private static String unNombre() {
+        return "Calibración " + System.nanoTime();
     }
 
     private UUID unTipoNuevo() {
@@ -85,12 +95,47 @@ class CalibrationTemplatePersistenceTest {
         return new TestDraft(CalibrationShape.EXACTITUD, null, null, List.of(puntos));
     }
 
-    /** Declara sobre lo que hay en la base y guarda, como hace el servicio. */
-    private CalibrationTemplate declarar(UUID deTipo, String metodo, ParameterDraft... parametros) {
-        CalibrationTemplate plantilla = adapter.findByType(deTipo);
-        plantilla.declare(metodo, List.of(parametros));
+    /**
+     * La primera vez crea la calibración de la prueba; después declara sobre lo que hay en la base y guarda, como
+     * hace el servicio. La familia es la que admite lo pedido: de balanzas si lleva posiciones, de termometría si
+     * no —donde caben varios parámetros con cualquier nombre—. Las unidades de la familia las comprueba el
+     * servicio, no el almacén.
+     */
+    private CalibrationTemplate declarar(String metodo, ParameterDraft... parametros) {
+        if (calibracion == null) {
+            CalibrationTemplate creada = adapter.save(CalibrationTemplate.create(
+                    unNombre(), familiaPara(parametros), metodo, List.of(parametros)));
+            calibracion = creada.getId();
+
+            return creada;
+        }
+
+        CalibrationTemplate plantilla = leer();
+        plantilla.declare(plantilla.getNombre(), metodo, List.of(parametros));
 
         return adapter.save(plantilla);
+    }
+
+    private static CalibrationFamily familiaPara(ParameterDraft... parametros) {
+        boolean conPosiciones = java.util.Arrays.stream(parametros)
+                .flatMap(parametro -> parametro.pruebas().stream())
+                .anyMatch(prueba -> prueba.forma() == CalibrationShape.POSICIONES);
+
+        return conPosiciones ? CalibrationFamily.BALANZAS : CalibrationFamily.TERMOMETRIA;
+    }
+
+    private CalibrationTemplate leer() {
+        return adapter.findById(calibracion).orElseThrow();
+    }
+
+    /** Una calibración de termometría guardada aparte, con un parámetro y esos tipos. */
+    private CalibrationTemplate otraCon(UUID... tipos) {
+        CalibrationTemplate otra = CalibrationTemplate.create(unNombre(), CalibrationFamily.TERMOMETRIA, METODO,
+                List.of(parametro(null, "Temperatura")));
+        otra.assignTypes(List.of(tipos));
+        adapter.save(otra);
+
+        return adapter.saveAssociation(otra);
     }
 
     private static ParameterDraft comoEstaba(CalibrationParameter actual) {
@@ -104,45 +149,236 @@ class CalibrationTemplatePersistenceTest {
                         .toList());
     }
 
-    private int parametrosDelTipo(boolean activos) {
+    private int parametrosDeLaCalibracion(boolean activos) {
         return jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM parametro_calibracion WHERE k_id_tipo_equipo = ? AND b_estado_activo = ?",
-                Integer.class, tipo, activos);
+                "SELECT count(*) FROM parametro_calibracion WHERE k_id_plantilla_calibracion = ? AND b_estado_activo = ?",
+                Integer.class, calibracion, activos);
     }
 
-    private int pruebasDelTipo(boolean activas) {
+    private int pruebasDeLaCalibracion(boolean activas) {
         return jdbcTemplate.queryForObject(
                 """
                 SELECT count(*) FROM prueba_calibracion pr
                 JOIN parametro_calibracion pa ON pa.k_id_parametro_calibracion = pr.k_id_parametro_calibracion
-                WHERE pa.k_id_tipo_equipo = ? AND pr.b_estado_activo = ?
-                """, Integer.class, tipo, activas);
+                WHERE pa.k_id_plantilla_calibracion = ? AND pr.b_estado_activo = ?
+                """, Integer.class, calibracion, activas);
     }
 
-    private int puntosDelTipo(boolean activos) {
+    private int puntosDeLaCalibracion(boolean activos) {
         return jdbcTemplate.queryForObject(
                 """
                 SELECT count(*) FROM punto_calibracion pu
                 JOIN prueba_calibracion pr ON pr.k_id_prueba_calibracion = pu.k_id_prueba_calibracion
                 JOIN parametro_calibracion pa ON pa.k_id_parametro_calibracion = pr.k_id_parametro_calibracion
-                WHERE pa.k_id_tipo_equipo = ? AND pu.b_estado_activo = ?
-                """, Integer.class, tipo, activos);
+                WHERE pa.k_id_plantilla_calibracion = ? AND pu.b_estado_activo = ?
+                """, Integer.class, calibracion, activos);
     }
 
     @Test
-    @DisplayName("un tipo sin plantilla se lee vacío, sin método")
-    void vacia() {
-        CalibrationTemplate plantilla = adapter.findByType(tipo);
+    @DisplayName("un tipo sin calibración no tiene ninguna, y una que no existe no se encuentra")
+    void sinCalibracion() {
+        assertThat(adapter.findByType(tipo)).isEmpty();
+        assertThat(adapter.findById(UUID.randomUUID())).isEmpty();
+    }
 
-        assertThat(plantilla.getIdTipoEquipo()).isEqualTo(tipo);
-        assertThat(plantilla.declarada()).isFalse();
-        assertThat(plantilla.getMetodo()).isNull();
+    @Test
+    @DisplayName("ida y vuelta de la cabecera: nombre, familia, estado y método, y la lee igual quien llega por el tipo")
+    void cabecera() {
+        CalibrationTemplate creada = CalibrationTemplate.create("Báscula de piso, 40 a 120 kg",
+                CalibrationFamily.BALANZAS, METODO, List.of(parametro(null, "Masa")));
+        creada.assignTypes(List.of(tipo));
+        adapter.save(creada);
+        adapter.saveAssociation(creada);
+
+        CalibrationTemplate leida = adapter.findById(creada.getId()).orElseThrow();
+
+        assertThat(leida.getNombre()).isEqualTo("Báscula de piso, 40 a 120 kg");
+        assertThat(leida.getFamilia()).isEqualTo(CalibrationFamily.BALANZAS);
+        assertThat(leida.isEstadoActivo()).isTrue();
+        assertThat(leida.getMetodo()).isEqualTo(METODO);
+        assertThat(leida.getTipos()).containsExactly(tipo);
+        assertThat(leida.getParametros()).isEqualTo(creada.getParametros());
+        assertThat(adapter.findByType(tipo)).hasValueSatisfying(
+                porElTipo -> assertThat(porElTipo.getId()).isEqualTo(creada.getId()));
+        assertThat(leida.pullEvents()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("los tipos se guardan como conjunto: los que salen se borran de la asociación y los que entran se"
+            + " añaden")
+    void tipos() {
+        UUID segundo = unTipoNuevo();
+        UUID tercero = unTipoNuevo();
+        CalibrationTemplate plantilla = otraCon(tipo, segundo);
+
+        plantilla.assignTypes(List.of(segundo, tercero));
+        adapter.saveAssociation(plantilla);
+
+        assertThat(adapter.findById(plantilla.getId()).orElseThrow().getTipos())
+                .containsExactlyInAnyOrder(segundo, tercero);
+        assertThat(adapter.findByType(tipo)).isEmpty();
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM tipo_equipo_calibracion WHERE k_id_plantilla_calibracion = ?",
+                        Integer.class, plantilla.getId()))
+                .isEqualTo(2);
+
+        plantilla.assignTypes(List.of());
+        adapter.saveAssociation(plantilla);
+        assertThat(adapter.findById(plantilla.getId()).orElseThrow().getTipos()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("guardar una calibración con un tipo de otra lo mueve: el tipo es la llave de la asociación (E5)")
+    void moverUnTipo() {
+        UUID segundo = unTipoNuevo();
+        CalibrationTemplate aquella = otraCon(tipo, segundo);
+
+        CalibrationTemplate esta = otraCon(tipo);
+
+        assertThat(adapter.findByType(tipo)).hasValueSatisfying(
+                calibracionDelTipo -> assertThat(calibracionDelTipo.getId()).isEqualTo(esta.getId()));
+        assertThat(adapter.findById(aquella.getId()).orElseThrow().getTipos()).containsExactly(segundo);
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM tipo_equipo_calibracion WHERE k_id_tipo_equipo = ?", Integer.class, tipo))
+                .isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("guardar parámetros desde una foto leída antes de una retirada no la reactiva ni le devuelve sus"
+            + " tipos")
+    void unaFotoViejaNoDeshaceLaRetirada() {
+        CalibrationTemplate guardada = otraCon(tipo);
+        CalibrationTemplate foto = adapter.findById(guardada.getId()).orElseThrow();
+        CalibrationTemplate aRetirar = adapter.findById(guardada.getId()).orElseThrow();
+        aRetirar.retire();
+        adapter.saveAssociation(aRetirar);
+
+        foto.declare(foto.getNombre(), "Otro método", List.of(comoEstaba(foto.getParametros().getFirst())));
+        adapter.save(foto);
+
+        CalibrationTemplate leida = adapter.findById(guardada.getId()).orElseThrow();
+        assertThat(leida.isEstadoActivo()).isFalse();
+        assertThat(leida.getTipos()).isEmpty();
+        assertThat(leida.getMetodo()).isEqualTo("Otro método");
+        assertThat(adapter.findByType(tipo)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("declarar parámetros no toca tipo_equipo_calibracion: un tipo que otra se llevó no vuelve")
+    void declararNoTocaLosTipos() {
+        CalibrationTemplate aquella = otraCon(tipo);
+        CalibrationTemplate foto = adapter.findById(aquella.getId()).orElseThrow();
+        CalibrationTemplate esta = otraCon(tipo);
+        List<java.util.Map<String, Object>> antes = jdbcTemplate.queryForList(
+                "SELECT * FROM tipo_equipo_calibracion ORDER BY k_id_tipo_equipo");
+
+        foto.declare(foto.getNombre(), "Otro método", List.of(comoEstaba(foto.getParametros().getFirst())));
+        adapter.save(foto);
+
+        assertThat(jdbcTemplate.queryForList("SELECT * FROM tipo_equipo_calibracion ORDER BY k_id_tipo_equipo"))
+                .isEqualTo(antes);
+        assertThat(adapter.findByType(tipo)).hasValueSatisfying(
+                calibracionDelTipo -> assertThat(calibracionDelTipo.getId()).isEqualTo(esta.getId()));
+    }
+
+    @Test
+    @DisplayName("una calibración nueva nace vigente aunque el agregado llegue retirado: eso lo escribe la asociación")
+    void nuevaNaceVigente() {
+        CalibrationTemplate nueva = CalibrationTemplate.create(unNombre(), CalibrationFamily.TERMOMETRIA, METODO,
+                List.of(parametro(null, "Temperatura")));
+        nueva.retire();
+
+        assertThat(adapter.save(nueva).isEstadoActivo()).isTrue();
+    }
+
+    @Test
+    @DisplayName("de quién es cada tipo: los asociados con su calibración, los demás no salen")
+    void duenas() {
+        UUID sinCalibracion = unTipoNuevo();
+        CalibrationTemplate aquella = otraCon(tipo);
+
+        assertThat(adapter.ownersOf(List.of(tipo, sinCalibracion))).containsExactlyEntriesOf(
+                java.util.Map.of(tipo, aquella.getId()));
+        assertThat(adapter.ownersOf(List.of())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("leer bloqueando devuelve lo mismo que leer, y nada si no existe")
+    void leerBloqueando() {
+        CalibrationTemplate aquella = otraCon(tipo);
+
+        assertThat(adapter.findByIdForUpdate(aquella.getId())).hasValueSatisfying(leida -> {
+            assertThat(leida.getNombre()).isEqualTo(aquella.getNombre());
+            assertThat(leida.getTipos()).containsExactly(tipo);
+            assertThat(leida.getParametros()).isEqualTo(aquella.getParametros());
+        });
+        assertThat(adapter.findByIdForUpdate(UUID.randomUUID())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("las vigentes se listan; las retiradas no, y su nombre queda libre para otra")
+    void vigentesYNombres() {
+        String nombre = "Termometro de pared " + System.nanoTime();
+        CalibrationTemplate vigente = adapter.save(CalibrationTemplate.create(nombre, CalibrationFamily.TERMOMETRIA,
+                METODO, List.of(parametro(null, "Temperatura"))));
+        CalibrationTemplate retirada = otraCon();
+        retirada.retire();
+        adapter.saveAssociation(retirada);
+
+        assertThat(adapter.findAllActive()).extracting(CalibrationTemplate::getId)
+                .contains(vigente.getId()).doesNotContain(retirada.getId());
+        assertThat(adapter.findActiveIdByName("  " + nombre.toUpperCase() + " ")).contains(vigente.getId());
+        assertThat(adapter.findActiveIdByName(retirada.getNombre())).isEmpty();
+
+        vigente.retire();
+        adapter.saveAssociation(vigente);
+        CalibrationTemplate otra = adapter.save(CalibrationTemplate.create(nombre, CalibrationFamily.TERMOMETRIA,
+                METODO, List.of(parametro(null, "Temperatura"))));
+        assertThat(adapter.findActiveIdByName(nombre)).contains(otra.getId());
+    }
+
+    @Test
+    @DisplayName("dos vigentes con el mismo nombre, sin mirar mayúsculas ni los bordes, chocan en la base, y el choque"
+            + " sale como nombre tomado (409), no como un conflicto genérico")
+    void nombreUnicoEnLaBase() {
+        String nombre = "Bascula de piso " + System.nanoTime();
+        adapter.save(CalibrationTemplate.create(nombre, CalibrationFamily.TERMOMETRIA, METODO,
+                List.of(parametro(null, "Temperatura"))));
+
+        assertThatThrownBy(() -> adapter.save(CalibrationTemplate.create(" " + nombre.toUpperCase() + " ",
+                        CalibrationFamily.TERMOMETRIA, METODO, List.of(parametro(null, "Temperatura")))))
+                .isInstanceOf(CalibrationTemplateNameTakenException.class)
+                .hasMessageContaining(nombre.toUpperCase());
+    }
+
+    @Test
+    @DisplayName("renombrar una vigente al nombre de otra choca en la base y sale como nombre tomado")
+    void renombrarAlNombreDeOtra() {
+        String nombre = "Gramera " + System.nanoTime();
+        adapter.save(CalibrationTemplate.create(nombre, CalibrationFamily.TERMOMETRIA, METODO,
+                List.of(parametro(null, "Temperatura"))));
+        CalibrationTemplate otra = otraCon();
+
+        otra.declare(nombre, METODO, List.of(comoEstaba(otra.getParametros().getFirst())));
+
+        assertThatThrownBy(() -> adapter.save(otra)).isInstanceOf(CalibrationTemplateNameTakenException.class);
+    }
+
+    @Test
+    @DisplayName("otra violación de integridad en la cabecera no se disfraza de nombre tomado")
+    void otraViolacionNoSeTraduce() {
+        CalibrationTemplate sinNombre = CalibrationTemplate.rehydrate(UUID.randomUUID(), " ",
+                CalibrationFamily.TERMOMETRIA, true, METODO, List.of(), List.of());
+
+        assertThatThrownBy(() -> adapter.save(sinNombre))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class)
+                .isNotInstanceOf(CalibrationTemplateNameTakenException.class);
     }
 
     @Test
     @DisplayName("ida y vuelta de las tres formas, con carga, posiciones, la marca de interpolado y cuatro decimales")
     void idaYVuelta() {
-        CalibrationTemplate guardada = declarar(tipo, METODO,
+        CalibrationTemplate guardada = declarar(METODO,
                 new ParameterDraft(null, "Masa", unidad, true, List.of(
                         new TestDraft(CalibrationShape.REPETIBILIDAD, 10, null,
                                 List.of(new PointDraft(n("100"), null, n("0.0005"), true))),
@@ -150,7 +386,7 @@ class CalibrationTemplatePersistenceTest {
                                 List.of(posicion("Centro"), posicion("Esquina"))),
                         exactitud(valor("0.0001", "0.0002"), valor("200", "0.5")))));
 
-        CalibrationTemplate leida = adapter.findByType(tipo);
+        CalibrationTemplate leida = leer();
 
         assertThat(leida.getMetodo()).isEqualTo(METODO);
         assertThat(leida.getParametros()).isEqualTo(guardada.getParametros());
@@ -171,11 +407,11 @@ class CalibrationTemplatePersistenceTest {
             + " (V71)")
     void puntosLibres() {
         PointDraft libre = new PointDraft(null, null, n("1"), false);
-        CalibrationTemplate guardada = declarar(tipo, METODO, parametro(null, "Temperatura",
+        CalibrationTemplate guardada = declarar(METODO, parametro(null, "Temperatura",
                 exactitud(libre, libre, valor("37", "0.5")),
                 new TestDraft(CalibrationShape.REPETIBILIDAD, 10, null, List.of(libre))));
 
-        CalibrationTemplate leida = adapter.findByType(tipo);
+        CalibrationTemplate leida = leer();
 
         assertThat(leida.getParametros()).isEqualTo(guardada.getParametros());
         List<CalibrationPoint> exactitud = leida.getParametros().getFirst().pruebas().getFirst().puntos();
@@ -188,38 +424,38 @@ class CalibrationTemplatePersistenceTest {
                         SELECT count(*) FROM punto_calibracion pu
                         JOIN prueba_calibracion pr ON pr.k_id_prueba_calibracion = pu.k_id_prueba_calibracion
                         JOIN parametro_calibracion pa ON pa.k_id_parametro_calibracion = pr.k_id_parametro_calibracion
-                        WHERE pa.k_id_tipo_equipo = ? AND pu.d_valor IS NULL AND pu.n_posicion IS NULL
-                        """, Integer.class, tipo))
+                        WHERE pa.k_id_plantilla_calibracion = ? AND pu.d_valor IS NULL AND pu.n_posicion IS NULL
+                        """, Integer.class, calibracion))
                 .isEqualTo(3);
 
-        declarar(tipo, METODO, comoEstaba(leida.getParametros().getFirst()));
+        declarar(METODO, comoEstaba(leida.getParametros().getFirst()));
 
-        assertThat(adapter.findByType(tipo).getParametros()).isEqualTo(guardada.getParametros());
-        assertThat(puntosDelTipo(true)).isEqualTo(4);
-        assertThat(puntosDelTipo(false)).isZero();
+        assertThat(leer().getParametros()).isEqualTo(guardada.getParametros());
+        assertThat(puntosDeLaCalibracion(true)).isEqualTo(4);
+        assertThat(puntosDeLaCalibracion(false)).isZero();
     }
 
     @Test
     @DisplayName("lo que se conserva conserva su fila: las mismas llaves, sin filas nuevas ni retiradas")
     void conservaLasFilas() {
-        CalibrationTemplate guardada = declarar(tipo, METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
+        CalibrationTemplate guardada = declarar(METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
 
-        declarar(tipo, "Otro método", comoEstaba(guardada.getParametros().getFirst()));
+        declarar("Otro método", comoEstaba(guardada.getParametros().getFirst()));
 
-        assertThat(adapter.findByType(tipo).getParametros()).isEqualTo(guardada.getParametros());
-        assertThat(adapter.findByType(tipo).getMetodo()).isEqualTo("Otro método");
-        assertThat(parametrosDelTipo(false)).isZero();
-        assertThat(pruebasDelTipo(false)).isZero();
-        assertThat(puntosDelTipo(false)).isZero();
+        assertThat(leer().getParametros()).isEqualTo(guardada.getParametros());
+        assertThat(leer().getMetodo()).isEqualTo("Otro método");
+        assertThat(parametrosDeLaCalibracion(false)).isZero();
+        assertThat(pruebasDeLaCalibracion(false)).isZero();
+        assertThat(puntosDeLaCalibracion(false)).isZero();
     }
 
     @Test
     @DisplayName("un punto cambiado se retira y nace otro, y el retirado se queda en la base")
     void puntoCambiado() {
-        CalibrationTemplate guardada = declarar(tipo, METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
+        CalibrationTemplate guardada = declarar(METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
         UUID antes = guardada.getParametros().getFirst().pruebas().getFirst().puntos().getFirst().id();
 
-        CalibrationTemplate despues = declarar(tipo, METODO,
+        CalibrationTemplate despues = declarar(METODO,
                 parametro(guardada.getParametros().getFirst().id(), "Masa", exactitud(valor("1", "2"))));
 
         UUID ahora = despues.getParametros().getFirst().pruebas().getFirst().puntos().getFirst().id();
@@ -228,19 +464,19 @@ class CalibrationTemplatePersistenceTest {
                         "SELECT b_estado_activo FROM punto_calibracion WHERE k_id_punto_calibracion = ?",
                         Boolean.class, antes))
                 .isFalse();
-        assertThat(puntosDelTipo(true)).isEqualTo(1);
+        assertThat(puntosDeLaCalibracion(true)).isEqualTo(1);
     }
 
     @Test
     @DisplayName("dos parámetros intercambian de lugar en un guardado, sin chocar con el orden ni con el nombre")
     void permutarParametros() {
-        CalibrationTemplate guardada = declarar(tipo, METODO,
+        CalibrationTemplate guardada = declarar(METODO,
                 parametro(null, "Masa", exactitud(valor("1", "1"))),
                 parametro(null, "Volumen", exactitud(valor("1", "1"))));
         CalibrationParameter masa = guardada.getParametros().get(0);
         CalibrationParameter volumen = guardada.getParametros().get(1);
 
-        CalibrationTemplate despues = declarar(tipo, METODO, comoEstaba(volumen), comoEstaba(masa));
+        CalibrationTemplate despues = declarar(METODO, comoEstaba(volumen), comoEstaba(masa));
 
         assertThat(despues.getParametros()).extracting(CalibrationParameter::id)
                 .containsExactly(volumen.id(), masa.id());
@@ -250,11 +486,11 @@ class CalibrationTemplatePersistenceTest {
     @Test
     @DisplayName("dos parámetros intercambian el nombre con sus identificadores")
     void intercambiarNombres() {
-        CalibrationTemplate guardada = declarar(tipo, METODO, parametro(null, "Masa"), parametro(null, "Volumen"));
+        CalibrationTemplate guardada = declarar(METODO, parametro(null, "Masa"), parametro(null, "Volumen"));
         UUID primero = guardada.getParametros().get(0).id();
         UUID segundo = guardada.getParametros().get(1).id();
 
-        CalibrationTemplate despues = declarar(tipo, METODO, parametro(primero, "Volumen"), parametro(segundo, "Masa"));
+        CalibrationTemplate despues = declarar(METODO, parametro(primero, "Volumen"), parametro(segundo, "Masa"));
 
         assertThat(despues.getParametros()).extracting(CalibrationParameter::nombre)
                 .containsExactly("Volumen", "Masa");
@@ -263,12 +499,12 @@ class CalibrationTemplatePersistenceTest {
     @Test
     @DisplayName("un punto nuevo al principio corre el orden de los demás sin chocar")
     void puntoAlPrincipio() {
-        CalibrationTemplate guardada = declarar(tipo, METODO,
+        CalibrationTemplate guardada = declarar(METODO,
                 parametro(null, "Masa", exactitud(valor("100", "1"), valor("200", "1"))));
         CalibrationParameter masa = guardada.getParametros().getFirst();
         List<CalibrationPoint> antes = masa.pruebas().getFirst().puntos();
 
-        CalibrationTemplate despues = declarar(tipo, METODO, parametro(masa.id(), "Masa",
+        CalibrationTemplate despues = declarar(METODO, parametro(masa.id(), "Masa",
                 exactitud(valor("50", "1"), valor("100", "1"), valor("200", "1"))));
 
         List<CalibrationPoint> puntos = despues.getParametros().getFirst().pruebas().getFirst().puntos();
@@ -282,10 +518,10 @@ class CalibrationTemplatePersistenceTest {
     void intercambiarPosiciones() {
         TestDraft antes = new TestDraft(CalibrationShape.POSICIONES, null, n("1"),
                 List.of(posicion("Centro"), new PointDraft(null, "Borde", n("0.2"), false)));
-        CalibrationTemplate guardada = declarar(tipo, METODO, parametro(null, "Masa", antes));
+        CalibrationTemplate guardada = declarar(METODO, parametro(null, "Masa", antes));
         CalibrationParameter masa = guardada.getParametros().getFirst();
 
-        CalibrationTemplate despues = declarar(tipo, METODO, parametro(masa.id(), "Masa",
+        CalibrationTemplate despues = declarar(METODO, parametro(masa.id(), "Masa",
                 new TestDraft(CalibrationShape.POSICIONES, null, n("1"),
                         List.of(new PointDraft(null, "Borde", n("0.2"), false), posicion("Centro")))));
 
@@ -297,49 +533,57 @@ class CalibrationTemplatePersistenceTest {
     @Test
     @DisplayName("un parámetro se sustituye por otro con el mismo nombre y orden en un solo guardado")
     void sustituirConElMismoNombre() {
-        CalibrationTemplate guardada = declarar(tipo, METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
+        CalibrationTemplate guardada = declarar(METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
         UUID viejo = guardada.getParametros().getFirst().id();
 
-        CalibrationTemplate despues = declarar(tipo, METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
+        CalibrationTemplate despues = declarar(METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
 
         assertThat(despues.getParametros().getFirst().id()).isNotEqualTo(viejo);
-        assertThat(parametrosDelTipo(true)).isEqualTo(1);
-        assertThat(parametrosDelTipo(false)).isEqualTo(1);
-        assertThat(puntosDelTipo(false)).isEqualTo(1);
+        assertThat(parametrosDeLaCalibracion(true)).isEqualTo(1);
+        assertThat(parametrosDeLaCalibracion(false)).isEqualTo(1);
+        assertThat(puntosDeLaCalibracion(false)).isEqualTo(1);
     }
 
     @Test
     @DisplayName("una prueba de otra forma sustituye a la anterior, y la anterior se retira con sus puntos")
     void sustituirLaForma() {
-        CalibrationTemplate guardada = declarar(tipo, METODO, parametro(null, "Volumen",
+        CalibrationTemplate guardada = declarar(METODO, parametro(null, "Volumen",
                 new TestDraft(CalibrationShape.REPETIBILIDAD, 5, null, List.of(valor("1", "1")))));
 
-        declarar(tipo, METODO, parametro(guardada.getParametros().getFirst().id(), "Volumen",
+        declarar(METODO, parametro(guardada.getParametros().getFirst().id(), "Volumen",
                 exactitud(valor("1", "1"))));
 
-        assertThat(pruebasDelTipo(false)).isEqualTo(1);
-        assertThat(puntosDelTipo(false)).isEqualTo(1);
-        assertThat(puntosDelTipo(true)).isEqualTo(1);
-        assertThat(adapter.findByType(tipo).getParametros().getFirst().pruebas().getFirst().forma())
+        assertThat(pruebasDeLaCalibracion(false)).isEqualTo(1);
+        assertThat(puntosDeLaCalibracion(false)).isEqualTo(1);
+        assertThat(puntosDeLaCalibracion(true)).isEqualTo(1);
+        assertThat(leer().getParametros().getFirst().pruebas().getFirst().forma())
                 .isEqualTo(CalibrationShape.EXACTITUD);
     }
 
     @Test
-    @DisplayName("retirar la plantilla retira todo, deja la cabecera y se lee vacía")
+    @DisplayName("retirarla deja la cabecera retirada, conserva sus parámetros y quita sus tipos: el tipo deja de"
+            + " calibrarse")
     void retirar() {
-        declarar(tipo, METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
+        declarar(METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
+        CalibrationTemplate plantilla = leer();
+        plantilla.assignTypes(List.of(tipo));
+        adapter.saveAssociation(plantilla);
+        List<CalibrationParameter> parametros = leer().getParametros();
 
-        CalibrationTemplate retirada = declarar(tipo, METODO);
+        plantilla.retire();
+        adapter.saveAssociation(plantilla);
 
+        CalibrationTemplate retirada = leer();
+        assertThat(retirada.isEstadoActivo()).isFalse();
         assertThat(retirada.declarada()).isFalse();
-        assertThat(retirada.getMetodo()).isNull();
-        assertThat(adapter.findByType(tipo).declarada()).isFalse();
-        assertThat(parametrosDelTipo(true)).isZero();
-        assertThat(pruebasDelTipo(true)).isZero();
-        assertThat(puntosDelTipo(true)).isZero();
+        assertThat(retirada.getTipos()).isEmpty();
+        assertThat(retirada.getParametros()).isEqualTo(parametros);
+        assertThat(adapter.findByType(tipo)).isEmpty();
+        assertThat(parametrosDeLaCalibracion(true)).isEqualTo(1);
         assertThat(jdbcTemplate.queryForObject(
-                        "SELECT count(*) FROM plantilla_calibracion WHERE k_id_tipo_equipo = ?", Integer.class, tipo))
-                .isEqualTo(1);
+                        "SELECT b_estado_activo FROM plantilla_calibracion WHERE k_id_plantilla_calibracion = ?",
+                        Boolean.class, calibracion))
+                .isFalse();
     }
 
     private UUID otraUnidad() {
@@ -370,7 +614,7 @@ class CalibrationTemplatePersistenceTest {
     @Test
     @DisplayName("con otra unidad el parámetro retira sus pruebas y puntos y estrena otros; los patrones los vacía el servicio")
     void otraUnidadEnLaBase() {
-        CalibrationTemplate guardada = declarar(tipo, METODO,
+        CalibrationTemplate guardada = declarar(METODO,
                 parametro(null, "Masa", exactitud(valor("1", "1"))), parametro(null, "Volumen", exactitud(valor("1", "1"))));
         CalibrationParameter masa = guardada.getParametros().get(0);
         CalibrationParameter volumen = guardada.getParametros().get(1);
@@ -379,14 +623,14 @@ class CalibrationTemplatePersistenceTest {
         UUID viejoPunto = masa.pruebas().getFirst().puntos().getFirst().id();
         UUID unidadNueva = otraUnidad();
 
-        CalibrationTemplate plantilla = adapter.findByType(tipo);
-        plantilla.declare(METODO, List.of(
+        CalibrationTemplate plantilla = leer();
+        plantilla.declare(plantilla.getNombre(), METODO, List.of(
                 new ParameterDraft(masa.id(), "Masa", unidadNueva, false, comoEstaba(masa).pruebas()),
                 comoEstaba(volumen)));
         adapter.save(plantilla);
 
         assertThat(patronesAdmitidos(volumen.id())).isEqualTo(1);
-        CalibrationParameter despues = adapter.findByType(tipo).getParametros().get(0);
+        CalibrationParameter despues = leer().getParametros().get(0);
         assertThat(despues.id()).isEqualTo(masa.id());
         assertThat(despues.idUnidad()).isEqualTo(unidadNueva);
         assertThat(despues.pruebas().getFirst().puntos().getFirst().id()).isNotEqualTo(viejoPunto);
@@ -399,58 +643,36 @@ class CalibrationTemplatePersistenceTest {
     @Test
     @DisplayName("guardar con la misma unidad conserva los patrones admitidos")
     void mismaUnidadEnLaBase() {
-        CalibrationTemplate guardada = declarar(tipo, METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
+        CalibrationTemplate guardada = declarar(METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
         UUID masa = guardada.getParametros().getFirst().id();
         unPatronAdmitidoEn(masa);
 
-        declarar(tipo, "Otro método", comoEstaba(guardada.getParametros().getFirst()));
+        declarar("Otro método", comoEstaba(guardada.getParametros().getFirst()));
 
         assertThat(patronesAdmitidos(masa)).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("retirar la que no existe no crea nada")
-    void retirarLaQueNoExiste() {
-        declarar(tipo, METODO);
+    @DisplayName("lo de una calibración no toca lo de otra, ni los nombres ni los órdenes que comparten")
+    void calibracionesAparte() {
+        CalibrationTemplate otra = adapter.save(CalibrationTemplate.create(unNombre(), CalibrationFamily.TERMOMETRIA,
+                "Otro", List.of(parametro(null, "Masa", exactitud(valor("1", "1"))))));
 
-        assertThat(jdbcTemplate.queryForObject(
-                        "SELECT count(*) FROM plantilla_calibracion WHERE k_id_tipo_equipo = ?", Integer.class, tipo))
-                .isZero();
-    }
+        declarar(METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
+        declarar(METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
 
-    @Test
-    @DisplayName("tras retirarla se puede declarar otra con los mismos nombres y órdenes")
-    void declararTrasRetirar() {
-        declarar(tipo, METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
-        declarar(tipo, METODO);
-
-        CalibrationTemplate otra = declarar(tipo, "Nuevo método", parametro(null, "Masa", exactitud(valor("1", "1"))));
-
-        assertThat(otra.getMetodo()).isEqualTo("Nuevo método");
-        assertThat(otra.getParametros()).singleElement().extracting(CalibrationParameter::nombre).isEqualTo("Masa");
-    }
-
-    @Test
-    @DisplayName("lo de un tipo no toca lo de otro, ni los nombres ni los órdenes que comparten")
-    void tiposAparte() {
-        UUID otro = unTipoNuevo();
-        CalibrationTemplate deOtro = declarar(otro, "Otro", parametro(null, "Masa", exactitud(valor("1", "1"))));
-
-        declarar(tipo, METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
-        declarar(tipo, METODO);
-
-        assertThat(adapter.findByType(otro).getParametros()).isEqualTo(deOtro.getParametros());
+        assertThat(adapter.findById(otra.getId()).orElseThrow().getParametros()).isEqualTo(otra.getParametros());
     }
 
     @Test
     @DisplayName("los extremos de numeric(14, 6) vuelven tal cual: el mayor, el menor y un negativo, en valor, error y carga")
     void extremosDeLaEscala() {
-        declarar(tipo, METODO, new ParameterDraft(null, "Masa", unidad, false, List.of(
+        declarar(METODO, new ParameterDraft(null, "Masa", unidad, false, List.of(
                 exactitud(valor("99999999.999999", "99999999.999999"), valor("-99999999.999999", "0.000001")),
                 new TestDraft(CalibrationShape.POSICIONES, null, n("99999999.999999"),
                         List.of(posicion("Centro"), posicion("Borde"))))));
 
-        CalibrationParameter masa = adapter.findByType(tipo).getParametros().getFirst();
+        CalibrationParameter masa = leer().getParametros().getFirst();
 
         List<CalibrationPoint> exactitud = masa.pruebas().get(0).puntos();
         assertThat(exactitud.get(0).valor()).isEqualByComparingTo("99999999.999999");
@@ -463,36 +685,38 @@ class CalibrationTemplatePersistenceTest {
     @Test
     @DisplayName("los bordes de las pruebas viajan por la base: repetibilidad de 2 y de 30, y posiciones con exactamente dos")
     void bordesDeLasPruebas() {
-        CalibrationTemplate guardada = declarar(tipo, METODO,
+        CalibrationTemplate guardada = declarar(METODO,
                 parametro(null, "Dos lecturas", new TestDraft(CalibrationShape.REPETIBILIDAD, 2, null,
                         List.of(valor("1", "1")))),
                 parametro(null, "Treinta lecturas", new TestDraft(CalibrationShape.REPETIBILIDAD, 30, null,
-                        List.of(valor("1", "1")))),
-                parametro(null, "Dos posiciones", new TestDraft(CalibrationShape.POSICIONES, null, n("1"),
-                        List.of(posicion("Centro"), posicion("Borde")))));
+                        List.of(valor("1", "1")))));
+        CalibrationTemplate balanza = adapter.save(CalibrationTemplate.create(unNombre(), CalibrationFamily.BALANZAS,
+                METODO, List.of(parametro(null, "Masa", new TestDraft(CalibrationShape.POSICIONES, null, n("1"),
+                        List.of(posicion("Centro"), posicion("Borde")))))));
 
-        CalibrationTemplate leida = adapter.findByType(tipo);
+        CalibrationTemplate leida = leer();
 
         assertThat(leida.getParametros()).isEqualTo(guardada.getParametros());
         assertThat(leida.getParametros().get(0).pruebas().getFirst().repeticiones()).isEqualTo(2);
         assertThat(leida.getParametros().get(1).pruebas().getFirst().repeticiones()).isEqualTo(30);
-        assertThat(leida.getParametros().get(2).pruebas().getFirst().puntos()).hasSize(2);
+        assertThat(adapter.findById(balanza.getId()).orElseThrow().getParametros().getFirst().pruebas().getFirst()
+                .puntos()).hasSize(2);
     }
 
     @Test
     @DisplayName("marcar un error como interpolado es un punto cambiado: el de antes se retira y nace otro")
     void marcarInterpolado() {
-        CalibrationTemplate guardada = declarar(tipo, METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
+        CalibrationTemplate guardada = declarar(METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
         UUID antes = guardada.getParametros().getFirst().pruebas().getFirst().puntos().getFirst().id();
 
-        CalibrationTemplate despues = declarar(tipo, METODO, parametro(guardada.getParametros().getFirst().id(), "Masa",
+        CalibrationTemplate despues = declarar(METODO, parametro(guardada.getParametros().getFirst().id(), "Masa",
                 exactitud(new PointDraft(n("1"), null, n("1"), true))));
 
         CalibrationPoint ahora = despues.getParametros().getFirst().pruebas().getFirst().puntos().getFirst();
         assertThat(ahora.id()).isNotEqualTo(antes);
         assertThat(ahora.empInterpolado()).isTrue();
-        assertThat(puntosDelTipo(false)).isEqualTo(1);
-        assertThat(puntosDelTipo(true)).isEqualTo(1);
+        assertThat(puntosDeLaCalibracion(false)).isEqualTo(1);
+        assertThat(puntosDeLaCalibracion(true)).isEqualTo(1);
     }
 
     @Test
@@ -500,65 +724,63 @@ class CalibrationTemplatePersistenceTest {
     void renombrarYCambiarLaUnidad() {
         UUID otraUnidad = jdbcTemplate.queryForObject(
                 "SELECT k_id_unidad_medida FROM unidad_medida WHERE k_id_unidad_medida <> ? LIMIT 1", UUID.class, unidad);
-        CalibrationTemplate guardada = declarar(tipo, METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
+        CalibrationTemplate guardada = declarar(METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
         UUID id = guardada.getParametros().getFirst().id();
 
-        CalibrationTemplate despues = declarar(tipo, METODO, new ParameterDraft(id, "Peso", otraUnidad, false,
+        CalibrationTemplate despues = declarar(METODO, new ParameterDraft(id, "Peso", otraUnidad, false,
                 List.of(exactitud(valor("1", "1")))));
-        declarar(tipo, METODO, comoEstaba(despues.getParametros().getFirst()),
+        declarar(METODO, comoEstaba(despues.getParametros().getFirst()),
                 parametro(null, "Masa", exactitud(valor("1", "1"))));
 
-        CalibrationParameter peso = adapter.findByType(tipo).getParametros().getFirst();
+        CalibrationParameter peso = leer().getParametros().getFirst();
         assertThat(peso.id()).isEqualTo(id);
         assertThat(peso.nombre()).isEqualTo("Peso");
         assertThat(peso.idUnidad()).isEqualTo(otraUnidad);
-        assertThat(adapter.findByType(tipo).getParametros()).extracting(CalibrationParameter::nombre)
+        assertThat(leer().getParametros()).extracting(CalibrationParameter::nombre)
                 .containsExactly("Peso", "Masa");
-        assertThat(parametrosDelTipo(false)).isZero();
+        assertThat(parametrosDeLaCalibracion(false)).isZero();
     }
 
     @Test
     @DisplayName("se conserva uno, otro se retira y nace uno con el nombre y el orden que el retirado tenía")
     void nombreYOrdenDelRetirado() {
-        CalibrationTemplate guardada = declarar(tipo, METODO,
+        CalibrationTemplate guardada = declarar(METODO,
                 parametro(null, "Masa", exactitud(valor("1", "1"))),
                 parametro(null, "Volumen", exactitud(valor("1", "1"))));
         CalibrationParameter volumen = guardada.getParametros().get(1);
 
         // Volumen sube al primer lugar, Masa sale y un Masa nuevo ocupa el segundo.
-        CalibrationTemplate despues = declarar(tipo, METODO, comoEstaba(volumen),
+        CalibrationTemplate despues = declarar(METODO, comoEstaba(volumen),
                 parametro(null, "Masa", exactitud(valor("1", "1"))));
 
         assertThat(despues.getParametros()).extracting(CalibrationParameter::nombre).containsExactly("Volumen", "Masa");
         assertThat(despues.getParametros().get(0).id()).isEqualTo(volumen.id());
         assertThat(despues.getParametros().get(1).id()).isNotEqualTo(guardada.getParametros().get(0).id());
-        assertThat(parametrosDelTipo(false)).isEqualTo(1);
+        assertThat(parametrosDeLaCalibracion(false)).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("tras retirar la plantilla, el identificador de un parámetro retirado ya no existe para declararla")
-    void identificadorRetiradoTrasRetirar() {
-        UUID retirado = declarar(tipo, METODO, parametro(null, "Masa", exactitud(valor("1", "1"))))
+    @DisplayName("el identificador de un parámetro que salió ya no existe para declararla")
+    void identificadorRetirado() {
+        UUID retirado = declarar(METODO, parametro(null, "Masa", exactitud(valor("1", "1"))))
                 .getParametros().getFirst().id();
-        declarar(tipo, METODO);
-        CalibrationTemplate vacia = adapter.findByType(tipo);
+        declarar(METODO, parametro(null, "Volumen", exactitud(valor("1", "1"))));
+        CalibrationTemplate leida = leer();
 
-        assertThatThrownBy(() -> vacia.declare(METODO, List.of(parametro(retirado, "Masa"))))
+        assertThatThrownBy(() -> leida.declare(leida.getNombre(), METODO, List.of(parametro(retirado, "Masa"))))
                 .isInstanceOf(CalibrationParameterNotFoundException.class);
     }
 
     @Test
-    @DisplayName("retirar y declarar dos veces seguidas deja una sola fila vigente y las retiradas se acumulan")
-    void retirarYDeclararVariasVeces() {
-        for (int i = 0; i < 3; i++) {
-            declarar(tipo, METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
-            declarar(tipo, METODO);
+    @DisplayName("sustituir un parámetro varias veces seguidas deja una sola fila vigente y las retiradas se acumulan")
+    void sustituirVariasVeces() {
+        for (int i = 0; i < 4; i++) {
+            declarar(METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
         }
-        declarar(tipo, METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
 
-        assertThat(parametrosDelTipo(true)).isEqualTo(1);
-        assertThat(parametrosDelTipo(false)).isEqualTo(3);
-        assertThat(adapter.findByType(tipo).getParametros()).singleElement()
+        assertThat(parametrosDeLaCalibracion(true)).isEqualTo(1);
+        assertThat(parametrosDeLaCalibracion(false)).isEqualTo(3);
+        assertThat(leer().getParametros()).singleElement()
                 .extracting(CalibrationParameter::nombre).isEqualTo("Masa");
     }
 }
