@@ -808,6 +808,10 @@ class SecurityIntegrationTest {
         private static final String DECLARAR = "{\"nombre\": \"Bascula\", \"metodo\": \"M\", \"parametros\":"
                 + " [{\"nombre\": \"Masa\", \"idUnidad\": \"" + ID + "\", \"pruebas\": [{\"forma\": \"EXACTITUD\","
                 + " \"puntos\": [{\"valor\": 1, \"emp\": 1}]}]}]}";
+        /** Crear y duplicar también son escrituras: se mandan con un cuerpo válido para que no tape el 403. */
+        private static final String CREAR = "{\"nombre\": \"Bascula\", \"familia\": \"BALANZAS\", \"metodo\": \"M\","
+                + " \"parametros\": [{\"nombre\": \"Masa\", \"idUnidad\": \"" + ID + "\", \"pruebas\":"
+                + " [{\"forma\": \"EXACTITUD\", \"puntos\": [{\"valor\": 1, \"emp\": 1}]}]}]}";
 
         private List<RequestBuilder> lecturas(RequestPostProcessor quien) {
             return List.of(get(PLANTILLA).with(quien), get(PATRONES).with(quien), get(RAIZ).with(quien),
@@ -816,8 +820,11 @@ class SecurityIntegrationTest {
 
         private List<RequestBuilder> escrituras(RequestPostProcessor quien) {
             return List.of(
+                    post(RAIZ).with(quien).contentType(MediaType.APPLICATION_JSON).content(CREAR),
                     patch(UNA).with(quien).contentType(MediaType.APPLICATION_JSON).content(DECLARAR),
                     delete(UNA).with(quien),
+                    post(UNA + "/copies").with(quien).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"nombre\": \"Copia\"}"),
                     patch(UNA + "/equipment-types").with(quien).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"tipos\": []}"),
                     get(RAIZ + "/equipment-types").with(quien),
