@@ -212,19 +212,57 @@
             Patrones de este tipo <span aria-hidden="true">→</span>
           </a>
         }
-        <!-- La calibración (V70, 2026-12-10) no depende de la verificación: es otra plantilla, con su página. -->
-        @if (tipo.data()?.estadoActivo) {
-          <a
-            class="inline-flex min-h-tactil items-center gap-0.5 border border-ink px-1.5 font-bold no-underline"
-            [routerLink]="['/catalogo/tipos', id(), 'calibracion']"
-            data-calibracion
-          >
-            Calibración de este tipo <span aria-hidden="true">→</span>
-          </a>
-        }
       </div>
     </div>
   </section>
+
+  <!--
+    La calibración (V75, maqueta «Cal-A-Tipo», 2026-12-14) es compartida entre tipos y se edita en su
+    página: aquí solo se dice cuál, con la altura y la insignia de las secciones, sin flecha ni panel.
+  -->
+  @if (tipo.data()?.estadoActivo) {
+    <section
+      class="flex min-h-tactil flex-wrap items-center gap-x-1 gap-y-0.5 border-b border-neutral-200 py-1"
+      aria-labelledby="filaCalibracion"
+      data-fila-calibracion
+    >
+      <span class="inline-block w-[1em]" aria-hidden="true"></span>
+      <span
+        class="flex size-[26px] shrink-0 items-center justify-center bg-ink text-sm font-bold text-white"
+        aria-hidden="true"
+        >4</span
+      >
+      <h2 class="grow font-extrabold" id="filaCalibracion">Calibración</h2>
+      @if (calibracion(); as cal) {
+        <span class="text-neutral-700">Se calibra con</span>
+        <a
+          class="font-bold text-accent-700 underline"
+          [routerLink]="['/catalogo/calibraciones', cal.id]"
+          data-calibracion
+          >{{ cal.nombre }} <span aria-hidden="true">→</span></a
+        >
+        @if (cal.familia) {
+          <span
+            class="border border-ink px-0.5 text-xs font-extrabold tracking-[0.12em] uppercase"
+            data-familia-del-tipo
+            >{{ cal.familia }}</span
+          >
+        }
+      } @else if (calibracionDelTipo.isSuccess()) {
+        <span class="text-neutral-700" data-sin-calibracion>No se calibra en el sistema</span>
+        <a
+          class="font-bold text-accent-700 underline"
+          routerLink="/catalogo/calibraciones"
+          data-ir-a-calibraciones
+          >Ir a Calibraciones <span aria-hidden="true">→</span></a
+        >
+      } @else if (calibracionDelTipo.isError()) {
+        <span class="text-neutral-700" data-calibracion-sin-consultar
+          >No se pudo consultar la calibración.</span
+        >
+      }
+    </section>
+  }
 
   <!-- Plegado, como en el alta: se monta siempre y solo se oculta, para no perder lo escrito. -->
   <section>
@@ -240,7 +278,7 @@
       <span
         class="flex size-[26px] shrink-0 items-center justify-center bg-ink text-sm font-bold text-white"
         aria-hidden="true"
-        >4</span
+        >5</span
       >
       <span class="grow font-extrabold"
         >Uso y limpieza <span class="font-semibold text-neutral-700">· opcional</span></span

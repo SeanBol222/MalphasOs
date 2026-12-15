@@ -18,6 +18,11 @@ import {
   URL_TIPOS,
   URL_UNIDADES_DE,
 } from '../../../../testing/catalogo';
+import {
+  BASCULA,
+  SIN_DECLARAR,
+  urlPlantillaDelTipo,
+} from '../../../../testing/plantilla-de-calibracion';
 import { EditarTipo } from './editar-tipo';
 
 const URL = `${URL_TIPOS}/${ID_TIPO}`;
@@ -46,7 +51,7 @@ describe('Edicion de un tipo de equipo', () => {
 
   const raiz = () => fixture.nativeElement as HTMLElement;
 
-  async function abrir(tipo: object = TIPOS[0]): Promise<void> {
+  async function abrir(tipo: object = TIPOS[0], calibracion: object = SIN_DECLARAR): Promise<void> {
     fixture.detectChanges();
     await responderA(fixture, http, URL, tipo);
     // Y la lista de tipos, de la que salen las sugerencias de tecnología.
@@ -54,6 +59,10 @@ describe('Edicion de un tipo de equipo', () => {
     // Desde el 2026-10-10: los protocolos que el tipo tiene, y el catalogo para agregar otros.
     await responderA(fixture, http, URL_PROTOCOLOS_DE_TIPO(ID_TIPO), []);
     await responderA(fixture, http, URL_PROTOCOLOS, []);
+    // Desde V75 (2026-12-14): con qué calibración se calibra, solo si el tipo está vigente.
+    await asentar(fixture);
+    http.match(urlPlantillaDelTipo(ID_TIPO)).forEach((p) => p.flush(calibracion));
+    await asentar(fixture);
   }
 
   it('llega con la ficha tecnica ya puesta', async () => {
@@ -215,29 +224,66 @@ describe('Edicion de un tipo de equipo', () => {
     );
   });
 
-  describe('la calibración del tipo (V70, 2026-12-10)', () => {
-    it('se ofrece junto a «Patrones», con su propia página', async () => {
-      await abrir();
-      await abrirVerificacion();
+  describe('la fila «4 · Calibración» (V75, maqueta «Cal-A-Tipo», 2026-12-14)', () => {
+    const fila = () => raiz().querySelector<HTMLElement>('[data-fila-calibracion]');
+    const numeros = () =>
+      [...raiz().querySelectorAll('.bg-ink.text-white')].map((n) => n.textContent!.trim());
 
-      expect(raiz().querySelector('[data-calibracion]')!.getAttribute('href')).toBe(
-        `/catalogo/tipos/${ID_TIPO}/calibracion`,
+    it('va entre Verificación y «Uso y limpieza», que pasa a ser la 5', async () => {
+      await abrir();
+
+      expect(numeros()).toEqual(['1', '2', '3', '4', '5']);
+      expect(fila()!.textContent).toContain('Calibración');
+      const despues = raiz().querySelector('[data-seccion="ficha"]')!;
+      expect(despues.textContent).toContain('5');
+      expect(
+        fila()!.compareDocumentPosition(despues) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('dice con qué calibración se calibra, enlazada a su página, y su familia', async () => {
+      await abrir(TIPOS[0], BASCULA);
+
+      expect(fila()!.textContent).toContain('Se calibra con');
+      expect(fila()!.querySelector('[data-calibracion]')!.getAttribute('href')).toBe(
+        `/catalogo/calibraciones/${BASCULA.id}`,
+      );
+      expect(fila()!.querySelector('[data-calibracion]')!.textContent).toContain(BASCULA.nombre);
+      expect(fila()!.querySelector('[data-familia-del-tipo]')!.textContent!.trim()).toBe(
+        'Balanzas, básculas y grameras',
       );
     });
 
-    it('un tipo sin verificación se calibra igual: la plantilla no depende de ella', async () => {
-      await abrir({ ...TIPOS[0], verificaciones: [] });
-      await abrirVerificacion();
+    it('uno que no se calibra lo dice y lleva a Calibraciones', async () => {
+      await abrir();
 
-      expect(raiz().querySelector('[data-patrones]')).toBeNull();
-      expect(raiz().querySelector('[data-calibracion]')).not.toBeNull();
+      expect(fila()!.querySelector('[data-sin-calibracion]')!.textContent).toBe(
+        'No se calibra en el sistema',
+      );
+      expect(fila()!.querySelector('[data-ir-a-calibraciones]')!.getAttribute('href')).toBe(
+        '/catalogo/calibraciones',
+      );
     });
 
-    it('un tipo retirado no se calibra: el servidor no le asigna patrones', async () => {
-      await abrir({ ...TIPOS[0], estadoActivo: false });
+    it('no se pliega: no es un botón ni tiene panel', async () => {
+      await abrir(TIPOS[0], BASCULA);
+
+      expect(fila()!.querySelector('button')).toBeNull();
+      expect(fila()!.querySelector('[aria-expanded]')).toBeNull();
+    });
+
+    it('ya no hay botón de calibración dentro de Verificación', async () => {
+      await abrir(TIPOS[0], BASCULA);
       await abrirVerificacion();
 
-      expect(raiz().querySelector('[data-calibracion]')).toBeNull();
+      expect(raiz().querySelector('#seccionVerificacion [data-calibracion]')).toBeNull();
+    });
+
+    it('un tipo retirado no la pide ni la pinta', async () => {
+      await abrir({ ...TIPOS[0], estadoActivo: false });
+
+      expect(fila()).toBeNull();
+      http.expectNone(urlPlantillaDelTipo(ID_TIPO));
     });
   });
 
