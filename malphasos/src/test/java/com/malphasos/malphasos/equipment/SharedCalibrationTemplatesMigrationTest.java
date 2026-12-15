@@ -302,6 +302,38 @@ class SharedCalibrationTemplatesMigrationTest {
     }
 
     @Test
+    @DisplayName("dos vigentes cuyos tipos solo difieren en mayusculas o espacios detienen la migracion: las dos"
+            + " quedarian con el mismo nombre, y no se renombra nada")
+    void nombresRepetidos() {
+        unaPlantilla("Bascula de piso", true, "kg");
+        unaPlantilla(" BASCULA DE PISO ", true, "kg");
+        unaPlantilla("Termometro", true, "°C");
+
+        assertThat(falla())
+                .contains("V75: 2 plantilla(s)")
+                .contains("2 plantillas vigentes quedarían con el mismo nombre que otra (los nombres de sus tipos"
+                        + " solo difieren en mayúsculas o espacios)")
+                .doesNotContain("UQ_plantilla_calibracion_nombre");
+        assertThat(jdbcTemplate.queryForList("SELECT n_nombre_tipo_equipo FROM " + S + "tipo_equipo"
+                + " WHERE lower(btrim(n_nombre_tipo_equipo)) = 'bascula de piso'", String.class))
+                .containsExactlyInAnyOrder("Bascula de piso", " BASCULA DE PISO ");
+    }
+
+    @Test
+    @DisplayName("una retirada con el mismo nombre que una vigente no cuenta: el indice del nombre es parcial")
+    void nombreRepetidoConUnaRetirada() {
+        UUID vigente = unaPlantilla("Termometro", true, "°C");
+        UUID retirada = unaPlantilla("TERMOMETRO", false, "°C");
+
+        migrarHasta("75");
+
+        assertThat(calibracion(vigente)).containsEntry("n_nombre", "Termometro")
+                .containsEntry("b_estado_activo", true);
+        assertThat(calibracion(retirada)).containsEntry("n_nombre", "TERMOMETRO")
+                .containsEntry("b_estado_activo", false);
+    }
+
+    @Test
     @DisplayName("todos los problemas a la vez se cuentan por separado, y el total es su suma")
     void todosALaVez() {
         unaPlantilla("Monitor", true, "mmHg");
@@ -314,7 +346,8 @@ class SharedCalibrationTemplatesMigrationTest {
         assertThat(falla())
                 .contains("V75: 4 plantilla(s)")
                 .contains("1 mezclan").contains("1 de masa tienen más de un")
-                .contains("1 de masa tienen un único").contains("1 de temperatura o humedad");
+                .contains("1 de masa tienen un único").contains("1 de temperatura o humedad")
+                .contains("0 plantillas vigentes quedarían con el mismo nombre");
     }
 
     @Test

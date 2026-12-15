@@ -22,7 +22,10 @@
 --      mezcla masa con otra magnitud o tiene una fuera de las dos familias; es de masa con más de un parámetro
 --      vigente; es de masa y su único parámetro vigente no se llama «Masa» —si solo cambian las mayúsculas o los
 --      espacios de los bordes se renombra a «Masa», que es lo mismo—; o es de temperatura o humedad con una prueba
---      de posiciones vigente. Sin corregirlas, cada una sería una calibración que la pantalla no puede guardar.
+--      de posiciones vigente. Y un quinto: dos vigentes cuyos tipos se llaman igual salvo por las mayúsculas o los
+--      espacios de los bordes chocarían en UQ_plantilla_calibracion_nombre sin decir por qué; no se renombra nada.
+--      Sin corregirlas, cada una sería una calibración que la pantalla no puede guardar, o la migración no
+--      terminaría.
 --   2b. Una plantilla RETIRADA —sin ningún parámetro vigente— no se clasifica y no detiene nunca: queda retirada,
 --      sin tipo, con familia BALANZAS si alguno de sus parámetros es de masa y TERMOMETRIA en otro caso (también
 --      si no tiene ninguno). Nadie la puede cambiar ni duplicar, así que su familia solo dice cómo se lee.
@@ -73,6 +76,7 @@ DECLARE
     balanzas_con_varios integer;
     balanzas_sin_masa integer;
     termometria_con_posiciones integer;
+    nombres_repetidos integer;
 BEGIN
     SELECT count(*) INTO mezcladas FROM v75_vigente WHERE familia IS NULL;
     SELECT count(*) INTO balanzas_con_varios FROM v75_vigente WHERE familia = 'BALANZAS' AND parametros > 1;
@@ -87,11 +91,22 @@ BEGIN
                      JOIN prueba_calibracion pr ON pr.k_id_parametro_calibracion = pv.parametro
                     WHERE pv.plantilla = v.plantilla AND pr.b_estado_activo AND pr.n_forma = 'POSICIONES');
 
-    IF mezcladas + balanzas_con_varios + balanzas_sin_masa + termometria_con_posiciones > 0 THEN
+    -- El nombre de cada vigente será el de su tipo, y el índice parcial de más abajo no admite dos iguales sin mirar
+    -- mayúsculas ni espacios de los bordes. Las retiradas no cuentan: el índice no las mira.
+    SELECT count(*) INTO nombres_repetidos
+      FROM v75_vigente v
+      JOIN tipo_equipo t ON t.k_id_tipo_equipo = v.plantilla
+     WHERE EXISTS (SELECT 1
+                     FROM v75_vigente o
+                     JOIN tipo_equipo ot ON ot.k_id_tipo_equipo = o.plantilla
+                    WHERE o.plantilla <> v.plantilla
+                      AND lower(btrim(ot.n_nombre_tipo_equipo)) = lower(btrim(t.n_nombre_tipo_equipo)));
+
+    IF mezcladas + balanzas_con_varios + balanzas_sin_masa + termometria_con_posiciones + nombres_repetidos > 0 THEN
         RAISE EXCEPTION
-            'V75: % plantilla(s) de calibración vigente(s) no cumplen las reglas de su familia, y la migración no adivina cómo arreglarlas: % mezclan masa con otra magnitud o tienen una fuera de balanzas y termometría; % de masa tienen más de un parámetro vigente; % de masa tienen un único parámetro vigente que no se llama «Masa»; % de temperatura o humedad tienen una prueba de posiciones vigente. Sin cambios, cada una sería una calibración que la pantalla no puede guardar: corríjalas antes de migrar. Una plantilla sin parámetros vigentes migra retirada y no cuenta aquí.',
-            mezcladas + balanzas_con_varios + balanzas_sin_masa + termometria_con_posiciones,
-            mezcladas, balanzas_con_varios, balanzas_sin_masa, termometria_con_posiciones;
+            'V75: % plantilla(s) de calibración vigente(s) no cumplen las reglas de su familia, y la migración no adivina cómo arreglarlas: % mezclan masa con otra magnitud o tienen una fuera de balanzas y termometría; % de masa tienen más de un parámetro vigente; % de masa tienen un único parámetro vigente que no se llama «Masa»; % de temperatura o humedad tienen una prueba de posiciones vigente; % plantillas vigentes quedarían con el mismo nombre que otra (los nombres de sus tipos solo difieren en mayúsculas o espacios). Sin cambios, cada una sería una calibración que la pantalla no puede guardar: corríjalas antes de migrar. Una plantilla sin parámetros vigentes migra retirada y no cuenta aquí.',
+            mezcladas + balanzas_con_varios + balanzas_sin_masa + termometria_con_posiciones + nombres_repetidos,
+            mezcladas, balanzas_con_varios, balanzas_sin_masa, termometria_con_posiciones, nombres_repetidos;
     END IF;
 END $$;
 
