@@ -16,10 +16,16 @@
 --   1. El identificador de cada plantilla es el de su tipo: así sus parámetros siguen apuntando al mismo valor y
 --      no se reescriben. Su nombre es el del tipo, y queda vigente si tiene algún parámetro vigente; las vigentes
 --      quedan con su tipo asociado.
---   2. Su familia se deduce de las magnitudes de sus parámetros, vigentes o no: todas de masa, BALANZAS; todas de
---      temperatura o humedad relativa, TERMOMETRIA. Lo que no cabe en ninguna —una plantilla sin parámetros, una
---      que mezcla masa con otra magnitud, o una con alguna magnitud fuera de las dos familias— NO se adivina: la
---      migración se detiene y dice cuántas son, como la guarda de V10.
+--   2. Su familia se deduce de las magnitudes de sus parámetros VIGENTES: todas de masa, BALANZAS; todas de
+--      temperatura o humedad relativa, TERMOMETRIA. Una vigente que no cumple las reglas de su familia NO se
+--      adivina: la migración se detiene y dice cuántas son y por qué, como la guarda de V10. Son cuatro casos:
+--      mezcla masa con otra magnitud o tiene una fuera de las dos familias; es de masa con más de un parámetro
+--      vigente; es de masa y su único parámetro vigente no se llama «Masa» —si solo cambian las mayúsculas o los
+--      espacios de los bordes se renombra a «Masa», que es lo mismo—; o es de temperatura o humedad con una prueba
+--      de posiciones vigente. Sin corregirlas, cada una sería una calibración que la pantalla no puede guardar.
+--   2b. Una plantilla RETIRADA —sin ningún parámetro vigente— no se clasifica y no detiene nunca: queda retirada,
+--      sin tipo, con familia BALANZAS si alguno de sus parámetros es de masa y TERMOMETRIA en otro caso (también
+--      si no tiene ninguno). Nadie la puede cambiar ni duplicar, así que su familia solo dice cómo se lee.
 --   3. parametro_calibracion.k_id_tipo_equipo pasa a ser k_id_plantilla_calibracion: mismo valor, otra llave.
 --
 -- QUÉ NO TOCA, A PROPÓSITO:
@@ -38,40 +44,83 @@ ALTER TABLE plantilla_calibracion
     ADD COLUMN n_familia character varying(12),
     ADD COLUMN b_estado_activo boolean NOT NULL DEFAULT true;
 
--- La familia de lo que ya existe se deduce de las magnitudes de sus parámetros, vigentes o no: todas de masa,
--- BALANZAS; todas de temperatura o humedad relativa, TERMOMETRIA. Lo que no cabe en ninguna no se adivina:
--- la migración se detiene y dice cuántas son (como V10).
+-- La guarda: solo las plantillas con algún parámetro vigente, por las magnitudes y las pruebas de lo vigente. Lo que
+-- no cumple las reglas de su familia no se adivina: la migración se detiene y dice cuántas son y por qué (como V10).
+-- Una retirada no se mira (ver 2b).
+CREATE TEMPORARY TABLE v75_parametro_vigente ON COMMIT DROP AS
+SELECT pc.k_id_tipo_equipo AS plantilla, pc.k_id_parametro_calibracion AS parametro, pc.n_nombre AS nombre,
+       m.n_codigo_magnitud AS magnitud
+  FROM parametro_calibracion pc
+  JOIN unidad_medida u USING (k_id_unidad_medida)
+  JOIN magnitud m USING (k_id_magnitud)
+ WHERE pc.b_estado_activo;
+
+CREATE TEMPORARY TABLE v75_vigente ON COMMIT DROP AS
+SELECT plantilla,
+       CASE
+           WHEN bool_and(magnitud = 'masa') THEN 'BALANZAS'
+           WHEN bool_and(magnitud IN ('temperatura', 'humedad_relativa')) THEN 'TERMOMETRIA'
+           ELSE NULL
+       END AS familia,
+       count(*) AS parametros,
+       min(nombre) AS nombre
+  FROM v75_parametro_vigente
+ GROUP BY plantilla;
+
 DO $$
-DECLARE sin_familia integer;
+DECLARE
+    mezcladas integer;
+    balanzas_con_varios integer;
+    balanzas_sin_masa integer;
+    termometria_con_posiciones integer;
 BEGIN
-    SELECT count(*) INTO sin_familia
-      FROM plantilla_calibracion p
-     WHERE NOT EXISTS (SELECT 1 FROM parametro_calibracion pc WHERE pc.k_id_tipo_equipo = p.k_id_tipo_equipo)
-        OR (EXISTS (SELECT 1 FROM parametro_calibracion pc
-                      JOIN unidad_medida u USING (k_id_unidad_medida) JOIN magnitud m USING (k_id_magnitud)
-                     WHERE pc.k_id_tipo_equipo = p.k_id_tipo_equipo AND m.n_codigo_magnitud <> 'masa')
-            AND EXISTS (SELECT 1 FROM parametro_calibracion pc
-                          JOIN unidad_medida u USING (k_id_unidad_medida) JOIN magnitud m USING (k_id_magnitud)
-                         WHERE pc.k_id_tipo_equipo = p.k_id_tipo_equipo
-                           AND m.n_codigo_magnitud NOT IN ('temperatura', 'humedad_relativa')));
-    IF sin_familia > 0 THEN
-        RAISE EXCEPTION 'V75: % plantillas de calibración no caben en ninguna familia (balanzas o termometría). Retírelas o corríjalas antes de migrar.', sin_familia;
+    SELECT count(*) INTO mezcladas FROM v75_vigente WHERE familia IS NULL;
+    SELECT count(*) INTO balanzas_con_varios FROM v75_vigente WHERE familia = 'BALANZAS' AND parametros > 1;
+    SELECT count(*) INTO balanzas_sin_masa
+      FROM v75_vigente
+     WHERE familia = 'BALANZAS' AND parametros = 1 AND lower(btrim(nombre)) <> 'masa';
+    SELECT count(*) INTO termometria_con_posiciones
+      FROM v75_vigente v
+     WHERE v.familia = 'TERMOMETRIA'
+       AND EXISTS (SELECT 1
+                     FROM v75_parametro_vigente pv
+                     JOIN prueba_calibracion pr ON pr.k_id_parametro_calibracion = pv.parametro
+                    WHERE pv.plantilla = v.plantilla AND pr.b_estado_activo AND pr.n_forma = 'POSICIONES');
+
+    IF mezcladas + balanzas_con_varios + balanzas_sin_masa + termometria_con_posiciones > 0 THEN
+        RAISE EXCEPTION
+            'V75: % plantilla(s) de calibración vigente(s) no cumplen las reglas de su familia, y la migración no adivina cómo arreglarlas: % mezclan masa con otra magnitud o tienen una fuera de balanzas y termometría; % de masa tienen más de un parámetro vigente; % de masa tienen un único parámetro vigente que no se llama «Masa»; % de temperatura o humedad tienen una prueba de posiciones vigente. Sin cambios, cada una sería una calibración que la pantalla no puede guardar: corríjalas antes de migrar. Una plantilla sin parámetros vigentes migra retirada y no cuenta aquí.',
+            mezcladas + balanzas_con_varios + balanzas_sin_masa + termometria_con_posiciones,
+            mezcladas, balanzas_con_varios, balanzas_sin_masa, termometria_con_posiciones;
     END IF;
 END $$;
 
+-- El único parámetro vigente de una balanza que se llama «masa», « Masa » o «MASA» es «Masa»: se renombra.
+UPDATE parametro_calibracion pc
+   SET n_nombre = 'Masa'
+  FROM v75_vigente v
+ WHERE v.familia = 'BALANZAS' AND v.parametros = 1
+   AND pc.k_id_tipo_equipo = v.plantilla AND pc.b_estado_activo AND pc.n_nombre <> 'Masa';
+
 -- El identificador de las que ya existen es el de su tipo: así los parámetros siguen apuntando al mismo valor
--- y no hay que reescribirlos. El nombre es el del tipo. Vigente si tiene algún parámetro vigente.
+-- y no hay que reescribirlos. El nombre es el del tipo. Vigente si tiene algún parámetro vigente, con la familia
+-- que la guarda le dio. Retirada si no tiene ninguno, con familia BALANZAS si alguno de sus parámetros —todos
+-- retirados— es de masa y TERMOMETRIA en otro caso, también si no tiene ninguno (2b).
 UPDATE plantilla_calibracion p
    SET k_id_plantilla_calibracion = p.k_id_tipo_equipo,
        n_nombre = t.n_nombre_tipo_equipo,
-       n_familia = CASE WHEN EXISTS (SELECT 1 FROM parametro_calibracion pc
-                                       JOIN unidad_medida u USING (k_id_unidad_medida) JOIN magnitud m USING (k_id_magnitud)
-                                      WHERE pc.k_id_tipo_equipo = p.k_id_tipo_equipo AND m.n_codigo_magnitud = 'masa')
-                        THEN 'BALANZAS' ELSE 'TERMOMETRIA' END,
-       b_estado_activo = EXISTS (SELECT 1 FROM parametro_calibracion pc
-                                  WHERE pc.k_id_tipo_equipo = p.k_id_tipo_equipo AND pc.b_estado_activo)
+       n_familia = COALESCE(
+           (SELECT v.familia FROM v75_vigente v WHERE v.plantilla = p.k_id_tipo_equipo),
+           CASE WHEN EXISTS (SELECT 1 FROM parametro_calibracion pc
+                               JOIN unidad_medida u USING (k_id_unidad_medida) JOIN magnitud m USING (k_id_magnitud)
+                              WHERE pc.k_id_tipo_equipo = p.k_id_tipo_equipo AND m.n_codigo_magnitud = 'masa')
+                THEN 'BALANZAS' ELSE 'TERMOMETRIA' END),
+       b_estado_activo = EXISTS (SELECT 1 FROM v75_vigente v WHERE v.plantilla = p.k_id_tipo_equipo)
   FROM tipo_equipo t
  WHERE t.k_id_tipo_equipo = p.k_id_tipo_equipo;
+
+DROP TABLE v75_vigente;
+DROP TABLE v75_parametro_vigente;
 
 -- 2. Qué tipos se calibran con cada una. La llave es el tipo: un tipo está en una calibración como mucho.
 CREATE TABLE tipo_equipo_calibracion
