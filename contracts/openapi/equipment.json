@@ -250,20 +250,20 @@
           "familia" : {
             "description" : "Nula en la «sin declarar». Se elige al crear la calibración y no cambia",
             "enum" : [ "BALANZAS", "TERMOMETRIA" ],
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "id" : {
             "description" : "Nulo en la «sin declarar»: el tipo no se calibra",
             "format" : "uuid",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "metodo" : {
             "description" : "Nulo en la «sin declarar»",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "nombre" : {
             "description" : "Nulo en la «sin declarar»",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "parametros" : {
             "description" : "En el orden en que se imprimen; vacía si el tipo no se calibra",
@@ -1073,8 +1073,12 @@
             "type" : "integer"
           },
           "calibracion" : {
-            "$ref" : "#/components/schemas/EquipmentTypeCalibrationRefResponse",
-            "description" : "La calibración con que se calibra hoy; nula si con ninguna"
+            "description" : "La calibración con que se calibra hoy; nula si con ninguna",
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/EquipmentTypeCalibrationRefResponse"
+            }, {
+              "type" : "null"
+            } ]
           },
           "id" : {
             "format" : "uuid",
