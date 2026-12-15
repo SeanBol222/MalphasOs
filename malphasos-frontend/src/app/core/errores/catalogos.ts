@@ -79,7 +79,7 @@ export const CATALOGO_EQUIPMENT: Readonly<Record<string, string>> = {
     'No se pudo generar el PDF de la hoja de vida: el servicio que lo convierte no respondió. Vuelva a intentarlo en un momento.',
   // La plantilla de calibración (V70, 2026-12-10).
   ERR_EQUIPMENT_026:
-    'Ese parámetro ya no está en la plantilla de calibración. Recargue la página y vuelva a intentarlo.',
+    'Ese parámetro ya no está en la calibración. Recargue la página y vuelva a intentarlo.',
   // Las calibraciones compartidas (V75, 2026-12-14).
   ERR_EQUIPMENT_027: 'Esa calibración no existe.',
   ERR_EQUIPMENT_028: 'Ya hay una calibración vigente con ese nombre. Elija otro.',
