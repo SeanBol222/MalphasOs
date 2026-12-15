@@ -274,9 +274,11 @@ export class Buscador implements ControlValueAccessor, Validator {
     this.resaltada.set(-1);
 
     // Mientras lo escrito no sea exactamente una opcion, el formulario no tiene valor: asi un nombre a
-    // medias o inventado no pasa por bueno.
+    // medias o inventado no pasa por bueno. Una apagada tampoco: no se elige con el raton y no se
+    // elige escribiendola.
     const exacta = this.opciones().find(
-      (opcion) => normalizar(opcion.etiqueta) === normalizar(this.texto()),
+      (opcion) =>
+        !opcion.desactivada && normalizar(opcion.etiqueta) === normalizar(this.texto()),
     );
 
     this.fijar(exacta?.id ?? '');

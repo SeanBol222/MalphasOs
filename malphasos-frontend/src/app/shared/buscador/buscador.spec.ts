@@ -493,6 +493,13 @@ describe('Campo de búsqueda', () => {
       expect(opciones().length).toBe(1);
     });
 
+    it('escribir el nombre exacto de una opción apagada tampoco la elige', () => {
+      escribirEn('Báscula pesa bebé digital');
+
+      expect(conDetalle.componentInstance.control.value).toBe('');
+      expect(conDetalle.componentInstance.elegidas).toEqual([]);
+    });
+
     it('sin escribir ofrece lo usado hace poco, con su rótulo', () => {
       anotarEnHistorial('tipos-de-prueba', 'gancho');
       campo().dispatchEvent(new Event('focus'));
