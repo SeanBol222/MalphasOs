@@ -279,10 +279,11 @@ describe('Edicion de un tipo de equipo', () => {
       expect(raiz().querySelector('#seccionVerificacion [data-calibracion]')).toBeNull();
     });
 
-    it('un tipo retirado no la pide ni la pinta', async () => {
+    it('un tipo retirado no la pide ni la pinta, y «Uso y limpieza» sigue a Verificación con el 4', async () => {
       await abrir({ ...TIPOS[0], estadoActivo: false });
 
       expect(fila()).toBeNull();
+      expect(numeros()).toEqual(['1', '2', '3', '4']);
       http.expectNone(urlPlantillaDelTipo(ID_TIPO));
     });
   });
