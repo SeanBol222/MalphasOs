@@ -19,8 +19,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * V70, la plantilla de calibración de cada tipo y la incertidumbre de cada patrón (2026-12-10), y V71, el punto
- * libre: lo que las seis tablas rechazan, contra un PostgreSQL real. Cada prueba falla contra un esquema sin su regla. Un
+ * V70, la plantilla de calibración de cada tipo y la incertidumbre de cada patrón (2026-12-10), V71, el punto
+ * libre, y V75, la calibración compartida entre tipos: lo que las siete tablas rechazan, contra un PostgreSQL real. Cada prueba falla contra un esquema sin su regla. Un
  * rechazo aborta la transacción de PostgreSQL, así que cada prueba lleva uno solo, al final.
  */
 @SpringBootTest
@@ -31,6 +31,7 @@ class CalibrationTemplateSchemaTest {
     @Autowired private JdbcTemplate jdbcTemplate;
 
     private UUID tipo;
+    private UUID calibracion;
     private UUID unidad;
     private UUID parametro;
     private UUID prueba;
@@ -43,19 +44,42 @@ class CalibrationTemplateSchemaTest {
                         + " t_recomendaciones_cuidado, t_tecnologia_predominante) VALUES (?, ?, 'D', 'C', 'T')",
                 tipo, "Tipo " + System.nanoTime());
         unidad = jdbcTemplate.queryForObject("SELECT k_id_unidad_medida FROM unidad_medida LIMIT 1", UUID.class);
-        jdbcTemplate.update(
-                "INSERT INTO plantilla_calibracion (k_id_tipo_equipo, t_metodo_calibracion) VALUES (?, 'Método')",
-                tipo);
+        calibracion = calibracion("Calibración " + System.nanoTime(), "TERMOMETRIA", true);
         parametro = parametro("Masa", 1);
         prueba = prueba(parametro, "EXACTITUD", 1, null);
+    }
+
+    private UUID calibracion(String nombre, String familia, boolean vigente) {
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update(
+                "INSERT INTO plantilla_calibracion (k_id_plantilla_calibracion, n_nombre, n_familia,"
+                        + " t_metodo_calibracion, b_estado_activo) VALUES (?, ?, ?, 'Método', ?)",
+                id, nombre, familia, vigente);
+
+        return id;
+    }
+
+    private UUID otroTipo() {
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update(
+                "INSERT INTO tipo_equipo (k_id_tipo_equipo, n_nombre_tipo_equipo, t_definicion_tecnica,"
+                        + " t_recomendaciones_cuidado, t_tecnologia_predominante) VALUES (?, ?, 'D', 'C', 'T')",
+                id, "Otro " + System.nanoTime());
+
+        return id;
+    }
+
+    private void asociar(UUID deTipo, UUID aCalibracion) {
+        jdbcTemplate.update("INSERT INTO tipo_equipo_calibracion (k_id_tipo_equipo, k_id_plantilla_calibracion)"
+                + " VALUES (?, ?)", deTipo, aCalibracion);
     }
 
     private UUID parametro(String nombre, int orden) {
         UUID id = UUID.randomUUID();
         jdbcTemplate.update(
-                "INSERT INTO parametro_calibracion (k_id_parametro_calibracion, k_id_tipo_equipo, n_nombre,"
+                "INSERT INTO parametro_calibracion (k_id_parametro_calibracion, k_id_plantilla_calibracion, n_nombre,"
                         + " k_id_unidad_medida, i_orden) VALUES (?, ?, ?, ?, ?)",
-                id, tipo, nombre, unidad, orden);
+                id, calibracion, nombre, unidad, orden);
 
         return id;
     }
@@ -97,34 +121,109 @@ class CalibrationTemplateSchemaTest {
     @Test
     @DisplayName("el método de la plantilla no puede quedar en blanco")
     void metodoNoEnBlanco() {
-        UUID otro = UUID.randomUUID();
-        jdbcTemplate.update(
-                "INSERT INTO tipo_equipo (k_id_tipo_equipo, n_nombre_tipo_equipo, t_definicion_tecnica,"
-                        + " t_recomendaciones_cuidado, t_tecnologia_predominante) VALUES (?, ?, 'D', 'C', 'T')",
-                otro, "Otro " + System.nanoTime());
-
         assertThatThrownBy(() -> jdbcTemplate.update(
-                        "INSERT INTO plantilla_calibracion (k_id_tipo_equipo, t_metodo_calibracion) VALUES (?, '  ')",
-                        otro))
+                        "INSERT INTO plantilla_calibracion (k_id_plantilla_calibracion, n_nombre, n_familia,"
+                                + " t_metodo_calibracion) VALUES (?, ?, 'BALANZAS', '  ')",
+                        UUID.randomUUID(), "Otra " + System.nanoTime()))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("CHK_plantilla_calibracion_metodo");
     }
 
     @Test
-    @DisplayName("un parámetro es de un tipo con plantilla")
-    void parametroDeUnTipoConPlantilla() {
-        UUID sinPlantilla = UUID.randomUUID();
-        jdbcTemplate.update(
-                "INSERT INTO tipo_equipo (k_id_tipo_equipo, n_nombre_tipo_equipo, t_definicion_tecnica,"
-                        + " t_recomendaciones_cuidado, t_tecnologia_predominante) VALUES (?, ?, 'D', 'C', 'T')",
-                sinPlantilla, "Sin " + System.nanoTime());
-
+    @DisplayName("un parámetro es de una calibración que existe")
+    void parametroDeUnaCalibracion() {
         assertThatThrownBy(() -> jdbcTemplate.update(
-                        "INSERT INTO parametro_calibracion (k_id_parametro_calibracion, k_id_tipo_equipo, n_nombre,"
-                                + " k_id_unidad_medida, i_orden) VALUES (?, ?, 'Masa', ?, 1)",
-                        UUID.randomUUID(), sinPlantilla, unidad))
+                        "INSERT INTO parametro_calibracion (k_id_parametro_calibracion, k_id_plantilla_calibracion,"
+                                + " n_nombre, k_id_unidad_medida, i_orden) VALUES (?, ?, 'Masa', ?, 1)",
+                        UUID.randomUUID(), UUID.randomUUID(), unidad))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("FK_parametro_calibracion_plantilla");
+    }
+
+    @Test
+    @DisplayName("V75: el nombre de una calibración no puede quedar en blanco")
+    void nombreDeLaCalibracionNoEnBlanco() {
+        assertThatThrownBy(() -> calibracion("   ", "BALANZAS", true))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("CHK_plantilla_calibracion_nombre");
+    }
+
+    @Test
+    @DisplayName("V75: el nombre es obligatorio")
+    void nombreObligatorio() {
+        assertThatThrownBy(() -> calibracion(null, "BALANZAS", true))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("n_nombre");
+    }
+
+    @Test
+    @DisplayName("V75: una familia que no es de las dos se rechaza")
+    void familiaDesconocida() {
+        assertThatThrownBy(() -> calibracion("Presión " + System.nanoTime(), "PRESION", true))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("CHK_plantilla_calibracion_familia");
+    }
+
+    @Test
+    @DisplayName("V75: la familia es obligatoria")
+    void familiaObligatoria() {
+        assertThatThrownBy(() -> calibracion("Sin familia " + System.nanoTime(), null, true))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("n_familia");
+    }
+
+    @Test
+    @DisplayName("V75: dos calibraciones vigentes no se llaman igual, sin mirar mayúsculas ni espacios")
+    void nombreUnicoDeLaCalibracion() {
+        calibracion("Bascula de piso", "BALANZAS", true);
+
+        assertThatThrownBy(() -> calibracion("  BASCULA DE PISO ", "BALANZAS", true))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("UQ_plantilla_calibracion_nombre");
+    }
+
+    @Test
+    @DisplayName("V75: el nombre de una calibración retirada se puede volver a usar, y dos retiradas pueden compartirlo")
+    void nombreDeUnaRetiradaSeReusa() {
+        calibracion("Gramera", "BALANZAS", false);
+        calibracion("Gramera", "BALANZAS", false);
+
+        assertThatCode(() -> calibracion("Gramera", "BALANZAS", true)).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("V75: un tipo se calibra con una calibración como mucho")
+    void unTipoUnaCalibracion() {
+        asociar(tipo, calibracion);
+        UUID otra = calibracion("Otra " + System.nanoTime(), "BALANZAS", true);
+
+        assertThatThrownBy(() -> asociar(tipo, otra))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("PK_tipo_equipo_calibracion");
+    }
+
+    @Test
+    @DisplayName("V75: una calibración se asocia a varios tipos")
+    void unaCalibracionVariosTipos() {
+        asociar(tipo, calibracion);
+
+        assertThatCode(() -> asociar(otroTipo(), calibracion)).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("V75: la asociación es de una calibración que existe")
+    void asociacionDeUnaCalibracion() {
+        assertThatThrownBy(() -> asociar(tipo, UUID.randomUUID()))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("FK_tipo_equipo_calibracion_plantilla");
+    }
+
+    @Test
+    @DisplayName("V75: la asociación es de un tipo que existe")
+    void asociacionDeUnTipo() {
+        assertThatThrownBy(() -> asociar(UUID.randomUUID(), calibracion))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("FK_tipo_equipo_calibracion_tipo");
     }
 
     @Test

@@ -13,17 +13,21 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * La plantilla de calibración de un tipo (V70), entera: lo que se envía es lo que queda. Una lista de
- * parámetros vacía la retira. Las reglas de cada nivel las dice el agregado, con su mensaje.
+ * Una calibración (V70, compartida desde V75), entera: su nombre, su método y sus parámetros; lo que se envía es lo
+ * que queda. La familia no está: no cambia. Una lista de parámetros vacía ya no la retira, es inválida: se retira
+ * con {@code DELETE}. Las reglas de cada nivel las dice el agregado, con su mensaje.
  */
 // Los @Size de texto miden el texto tal cual llega y el dominio lo mide recortado: la petición es más estricta a
 // propósito, y el frontend recorta antes de enviar.
 @Schema(name = "DeclareCalibrationTemplateRequest")
 public record DeclareCalibrationTemplateRequest(
-        @Schema(description = "Lo que imprime la portada. Obligatorio si hay parámetros; con la lista vacía se ignora")
+        @Schema(description = "Único entre las calibraciones vigentes, sin mirar mayúsculas ni los espacios de los"
+                + " bordes", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Size(max = 120, message = "El nombre de una calibración tiene como mucho 120 caracteres") String nombre,
+        @Schema(description = "Lo que imprime la portada", requiredMode = Schema.RequiredMode.REQUIRED)
         @Size(max = 2000, message = "El método tiene como mucho 2000 caracteres") String metodo,
-        @NotNull(message = "La lista de parámetros es obligatoria, aunque esté vacía")
-        @Size(max = 50, message = "Una plantilla tiene como mucho 50 parámetros")
+        @NotNull(message = "La lista de parámetros es obligatoria")
+        @Size(min = 1, max = 50, message = "Una calibración tiene entre 1 y 50 parámetros")
         List<@NotNull(message = "Cada parámetro necesita sus datos") @Valid ParameterRequest> parametros) {
 
     @Schema(name = "CalibrationParameterRequest")
@@ -63,6 +67,11 @@ public record DeclareCalibrationTemplateRequest(
     }
 
     public List<ParameterDraft> toDrafts() {
+        return toDrafts(parametros);
+    }
+
+    /** Lo pedido, como lo recibe el agregado. Lo usa también el alta, que lleva los mismos parámetros. */
+    public static List<ParameterDraft> toDrafts(List<ParameterRequest> parametros) {
         return parametros.stream()
                 .map(parametro -> new ParameterDraft(
                         parametro.id(), parametro.nombre(), parametro.idUnidad(), Boolean.TRUE.equals(parametro.resolucionEnCero()),

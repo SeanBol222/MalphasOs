@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationFamily;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.ParameterDraft;
@@ -147,16 +148,16 @@ class SaneDecimalTest {
             UUID unidad = UUID.randomUUID();
 
             for (BigDecimal valor : List.of(DIMINUTO, ENORME)) {
-                rechazaRapido(() -> CalibrationTemplate.empty(UUID.randomUUID()).declare("Metodo", List.of(
+                rechazaRapido(() -> CalibrationTemplate.create("Termometro", CalibrationFamily.TERMOMETRIA, "Metodo", List.of(
                         new ParameterDraft(null, "Temperatura", unidad, false, List.of(new TestDraft(
                                 CalibrationShape.EXACTITUD, null, null,
                                 List.of(new PointDraft(valor, null, BigDecimal.ONE, false))))))));
-                rechazaRapido(() -> CalibrationTemplate.empty(UUID.randomUUID()).declare("Metodo", List.of(
+                rechazaRapido(() -> CalibrationTemplate.create("Termometro", CalibrationFamily.TERMOMETRIA, "Metodo", List.of(
                         new ParameterDraft(null, "Temperatura", unidad, false, List.of(new TestDraft(
                                 CalibrationShape.EXACTITUD, null, null,
                                 List.of(new PointDraft(BigDecimal.TEN, null, valor, false))))))));
-                rechazaRapido(() -> CalibrationTemplate.empty(UUID.randomUUID()).declare("Metodo", List.of(
-                        new ParameterDraft(null, "Temperatura", unidad, false, List.of(new TestDraft(
+                rechazaRapido(() -> CalibrationTemplate.create("Balanza", CalibrationFamily.BALANZAS, "Metodo", List.of(
+                        new ParameterDraft(null, "Masa", unidad, false, List.of(new TestDraft(
                                 CalibrationShape.POSICIONES, null, valor,
                                 List.of(new PointDraft(null, "Centro", BigDecimal.ONE, false))))))));
             }

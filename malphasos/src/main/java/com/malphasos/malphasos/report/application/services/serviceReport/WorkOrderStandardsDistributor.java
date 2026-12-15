@@ -117,7 +117,7 @@ public class WorkOrderStandardsDistributor {
     private void alosParametros(ServiceReport reporte, CalibrationTemplate plantilla, Set<UUID> puestos) {
         LocalDate hoy = LocalDate.now(reloj);
         List<CalibrationParameterStandards> admitidos =
-                calibrationParameterStandardsServicePort.standardsOf(plantilla.getIdTipoEquipo());
+                calibrationParameterStandardsServicePort.standardsOfTemplate(plantilla);
 
         for (UUID idPatron : puestos.stream().sorted().toList()) {
             ReferenceStandard patron = referenceStandardServicePort.findById(idPatron);

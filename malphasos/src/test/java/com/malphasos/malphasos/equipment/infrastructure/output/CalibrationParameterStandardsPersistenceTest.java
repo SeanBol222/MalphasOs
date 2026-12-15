@@ -30,23 +30,21 @@ class CalibrationParameterStandardsPersistenceTest {
 
     @BeforeEach
     void dosParametros() {
-        UUID tipo = UUID.randomUUID();
+        UUID calibracion = UUID.randomUUID();
         jdbcTemplate.update(
-                "INSERT INTO tipo_equipo (k_id_tipo_equipo, n_nombre_tipo_equipo, t_definicion_tecnica,"
-                        + " t_recomendaciones_cuidado, t_tecnologia_predominante) VALUES (?, ?, 'D', 'C', 'T')",
-                tipo, "Tipo " + System.nanoTime());
-        jdbcTemplate.update(
-                "INSERT INTO plantilla_calibracion (k_id_tipo_equipo, t_metodo_calibracion) VALUES (?, 'M')", tipo);
+                "INSERT INTO plantilla_calibracion (k_id_plantilla_calibracion, n_nombre, n_familia,"
+                        + " t_metodo_calibracion) VALUES (?, ?, 'TERMOMETRIA', 'M')",
+                calibracion, "Calibración " + System.nanoTime());
         UUID unidad = jdbcTemplate.queryForObject("SELECT k_id_unidad_medida FROM unidad_medida LIMIT 1", UUID.class);
-        parametro = unParametro(tipo, unidad, "Masa", 1);
-        otroParametro = unParametro(tipo, unidad, "Volumen", 2);
+        parametro = unParametro(calibracion, unidad, "Masa", 1);
+        otroParametro = unParametro(calibracion, unidad, "Volumen", 2);
     }
 
-    private UUID unParametro(UUID tipo, UUID unidad, String nombre, int orden) {
+    private UUID unParametro(UUID calibracion, UUID unidad, String nombre, int orden) {
         UUID id = UUID.randomUUID();
         jdbcTemplate.update(
-                "INSERT INTO parametro_calibracion (k_id_parametro_calibracion, k_id_tipo_equipo, n_nombre,"
-                        + " k_id_unidad_medida, i_orden) VALUES (?, ?, ?, ?, ?)", id, tipo, nombre, unidad, orden);
+                "INSERT INTO parametro_calibracion (k_id_parametro_calibracion, k_id_plantilla_calibracion, n_nombre,"
+                        + " k_id_unidad_medida, i_orden) VALUES (?, ?, ?, ?, ?)", id, calibracion, nombre, unidad, orden);
 
         return id;
     }

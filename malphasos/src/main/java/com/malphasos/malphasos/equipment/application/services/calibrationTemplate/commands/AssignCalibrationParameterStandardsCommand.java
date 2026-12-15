@@ -3,6 +3,6 @@ package com.malphasos.malphasos.equipment.application.services.calibrationTempla
 import java.util.List;
 import java.util.UUID;
 
-/** Los patrones de un parámetro de la plantilla de un tipo: la lista entera. Vacía, los quita todos. */
-public record AssignCalibrationParameterStandardsCommand(UUID idTipoEquipo, UUID idParametro, List<UUID> patrones) {
+/** Los patrones de un parámetro de una calibración: la lista entera. Vacía, los quita todos. */
+public record AssignCalibrationParameterStandardsCommand(UUID idPlantilla, UUID idParametro, List<UUID> patrones) {
 }

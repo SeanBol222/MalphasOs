@@ -116,7 +116,9 @@ public class OpenApiConfig {
                         // Los equipos patrón, del 2026-10-14.
                         API + "/reference-standards/**",
                         // Los conteos de las pestañas del catálogo, del 2026-12-04.
-                        API + "/catalog/**")
+                        API + "/catalog/**",
+                        // Las calibraciones compartidas, de V75 (2026-12-14).
+                        API + "/calibration-templates/**")
                 .build();
     }
 

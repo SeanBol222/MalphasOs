@@ -1,6 +1,7 @@
 package com.malphasos.malphasos.equipment.infrastructure.output;
 
 import com.malphasos.malphasos.equipment.application.ports.output.CalibrationTemplatePersistencePort;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationFamily;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameter;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationPoint;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape;
@@ -11,15 +12,17 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Guarda la plantilla de calibración de cada tipo con SQL y no con JPA, por la misma razón que los
+ * Guarda las calibraciones del catálogo con SQL y no con JPA, por la misma razón que los
  * protocolos de un tipo: el orden. Cuatro de sus índices únicos son <b>parciales</b>, y PostgreSQL no deja
  * declarar diferido un índice parcial. Con entidades, Hibernate vacía los {@code INSERT} antes que los
  * {@code UPDATE}, y retirar una fila para insertar su sustituta, o permutar dos órdenes, choca a mitad de
@@ -39,8 +42,12 @@ import org.springframework.transaction.annotation.Transactional;
  * </ol>
  *
  * <p>Nada se borra: lo que sale de la plantilla queda retirado, porque un borrador abierto puede citarlo.
- * Retirar la plantilla retira sus parámetros y deja la cabecera, que no puede borrarse mientras haya filas
- * retiradas que la citan; sin parámetros vigentes, la plantilla se lee como vacía y sin método.
+ * Retirar la calibración (V75) marca su cabecera y deja sus parámetros como estaban, que se siguen leyendo.
+ *
+ * <p><b>Los tipos (V75) van en {@code tipo_equipo_calibracion}, con el tipo como llave</b>, y se escriben con un
+ * {@code INSERT … ON CONFLICT (k_id_tipo_equipo) DO UPDATE} y un {@code DELETE} de los que salen: mover un tipo de
+ * una calibración a otra es cambiarle la fila de dueño, sin la trampa de Hibernate —que vaciaría el {@code INSERT}
+ * de la nueva antes que el {@code DELETE} de la vieja, y chocaría contra la llave—.
  */
 @Component
 @RequiredArgsConstructor
@@ -53,10 +60,70 @@ public class CalibrationTemplatePersistenceAdapter implements CalibrationTemplat
 
     @Override
     @Transactional(readOnly = true)
-    public CalibrationTemplate findByType(UUID idTipoEquipo) {
-        List<String> metodos = jdbcTemplate.queryForList(
-                "SELECT t_metodo_calibracion FROM plantilla_calibracion WHERE k_id_tipo_equipo = ?",
-                String.class, idTipoEquipo);
+    public Optional<CalibrationTemplate> findById(UUID idPlantilla) {
+        List<Cabecera> cabeceras = jdbcTemplate.query(
+                """
+                SELECT n_nombre, n_familia, b_estado_activo, t_metodo_calibracion
+                FROM plantilla_calibracion WHERE k_id_plantilla_calibracion = ?
+                """,
+                (fila, numero) -> new Cabecera(fila.getString("n_nombre"),
+                        CalibrationFamily.valueOf(fila.getString("n_familia")), fila.getBoolean("b_estado_activo"),
+                        fila.getString("t_metodo_calibracion")),
+                idPlantilla);
+
+        if (cabeceras.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Cabecera cabecera = cabeceras.getFirst();
+        List<UUID> tipos = jdbcTemplate.query(
+                "SELECT k_id_tipo_equipo FROM tipo_equipo_calibracion WHERE k_id_plantilla_calibracion = ?",
+                (fila, numero) -> fila.getObject(1, UUID.class), idPlantilla);
+
+        return Optional.of(CalibrationTemplate.rehydrate(idPlantilla, cabecera.nombre(), cabecera.familia(),
+                cabecera.activa(), cabecera.metodo(), parametros(idPlantilla), tipos));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<CalibrationTemplate> findByType(UUID idTipoEquipo) {
+        List<UUID> ids = jdbcTemplate.query(
+                """
+                SELECT p.k_id_plantilla_calibracion
+                FROM tipo_equipo_calibracion t
+                JOIN plantilla_calibracion p ON p.k_id_plantilla_calibracion = t.k_id_plantilla_calibracion
+                WHERE t.k_id_tipo_equipo = ? AND p.b_estado_activo
+                """,
+                (fila, numero) -> fila.getObject(1, UUID.class), idTipoEquipo);
+
+        return ids.isEmpty() ? Optional.empty() : findById(ids.getFirst());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CalibrationTemplate> findAllActive() {
+        return jdbcTemplate.query(
+                        "SELECT k_id_plantilla_calibracion FROM plantilla_calibracion WHERE b_estado_activo",
+                        (fila, numero) -> fila.getObject(1, UUID.class))
+                .stream()
+                .map(this::findById)
+                .flatMap(Optional::stream)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<UUID> findActiveIdByName(String nombre) {
+        return jdbcTemplate.query(
+                """
+                SELECT k_id_plantilla_calibracion FROM plantilla_calibracion
+                WHERE b_estado_activo AND lower(btrim(n_nombre)) = lower(btrim(?))
+                """,
+                (fila, numero) -> fila.getObject(1, UUID.class), nombre).stream().findFirst();
+    }
+
+    /** Los parámetros vigentes de la calibración, con sus pruebas y sus puntos vigentes. */
+    private List<CalibrationParameter> parametros(UUID idPlantilla) {
 
         Map<UUID, List<CalibrationPoint>> puntosDePrueba = new LinkedHashMap<>();
         jdbcTemplate.query(
@@ -66,7 +133,7 @@ public class CalibrationTemplatePersistenceAdapter implements CalibrationTemplat
                 FROM punto_calibracion pu
                 JOIN prueba_calibracion pr ON pr.k_id_prueba_calibracion = pu.k_id_prueba_calibracion
                 JOIN parametro_calibracion pa ON pa.k_id_parametro_calibracion = pr.k_id_parametro_calibracion
-                WHERE pa.k_id_tipo_equipo = ? AND pa.b_estado_activo AND pr.b_estado_activo AND pu.b_estado_activo
+                WHERE pa.k_id_plantilla_calibracion = ? AND pa.b_estado_activo AND pr.b_estado_activo AND pu.b_estado_activo
                 ORDER BY pu.i_orden
                 """,
                 fila -> {
@@ -78,7 +145,7 @@ public class CalibrationTemplatePersistenceAdapter implements CalibrationTemplat
                                     fila.getBigDecimal("d_valor"), fila.getString("n_posicion"),
                                     fila.getBigDecimal("d_emp"), fila.getBoolean("b_emp_interpolado")));
                 },
-                idTipoEquipo);
+                idPlantilla);
 
         Map<UUID, List<CalibrationTest>> pruebasDeParametro = new LinkedHashMap<>();
         jdbcTemplate.query(
@@ -87,7 +154,7 @@ public class CalibrationTemplatePersistenceAdapter implements CalibrationTemplat
                        pr.d_carga
                 FROM prueba_calibracion pr
                 JOIN parametro_calibracion pa ON pa.k_id_parametro_calibracion = pr.k_id_parametro_calibracion
-                WHERE pa.k_id_tipo_equipo = ? AND pa.b_estado_activo AND pr.b_estado_activo
+                WHERE pa.k_id_plantilla_calibracion = ? AND pa.b_estado_activo AND pr.b_estado_activo
                 """,
                 fila -> {
                     UUID prueba = fila.getObject("k_id_prueba_calibracion", UUID.class);
@@ -99,13 +166,13 @@ public class CalibrationTemplatePersistenceAdapter implements CalibrationTemplat
                                     fila.getInt("i_repeticiones"), fila.getBigDecimal("d_carga"),
                                     puntosDePrueba.getOrDefault(prueba, List.of())));
                 },
-                idTipoEquipo);
+                idPlantilla);
 
-        List<CalibrationParameter> parametros = jdbcTemplate.query(
+        return jdbcTemplate.query(
                 """
                 SELECT k_id_parametro_calibracion, n_nombre, k_id_unidad_medida, i_orden, b_resolucion_en_cero
                 FROM parametro_calibracion
-                WHERE k_id_tipo_equipo = ? AND b_estado_activo
+                WHERE k_id_plantilla_calibracion = ? AND b_estado_activo
                 ORDER BY i_orden
                 """,
                 (fila, numero) -> new CalibrationParameter(
@@ -114,16 +181,27 @@ public class CalibrationTemplatePersistenceAdapter implements CalibrationTemplat
                         fila.getBoolean("b_resolucion_en_cero"),
                         pruebasDeParametro.getOrDefault(
                                 fila.getObject("k_id_parametro_calibracion", UUID.class), List.of())),
-                idTipoEquipo);
-
-        return CalibrationTemplate.rehydrate(idTipoEquipo, metodos.isEmpty() ? null : metodos.getFirst(), parametros);
+                idPlantilla);
     }
 
     @Override
     @Transactional
     public CalibrationTemplate save(CalibrationTemplate plantilla) {
-        UUID tipo = plantilla.getIdTipoEquipo();
+        UUID idPlantilla = plantilla.getId();
         List<CalibrationParameter> parametros = plantilla.getParametros();
+
+        // 0. La cabecera, antes que nada: sus parámetros y sus tipos la citan.
+        jdbcTemplate.update(
+                """
+                INSERT INTO plantilla_calibracion
+                    (k_id_plantilla_calibracion, n_nombre, n_familia, b_estado_activo, t_metodo_calibracion)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT (k_id_plantilla_calibracion) DO UPDATE
+                    SET n_nombre = EXCLUDED.n_nombre, b_estado_activo = EXCLUDED.b_estado_activo,
+                        t_metodo_calibracion = EXCLUDED.t_metodo_calibracion
+                """,
+                idPlantilla, plantilla.getNombre(), plantilla.getFamilia().name(), plantilla.isEstadoActivo(),
+                plantilla.getMetodo());
 
         Set<UUID> parametrosQueQuedan = new HashSet<>();
         Set<UUID> pruebasQueQuedan = new HashSet<>();
@@ -138,38 +216,27 @@ public class CalibrationTemplatePersistenceAdapter implements CalibrationTemplat
 
         Set<UUID> parametrosVigentes = idsVigentes(
                 "SELECT k_id_parametro_calibracion FROM parametro_calibracion"
-                        + " WHERE k_id_tipo_equipo = ? AND b_estado_activo", tipo);
+                        + " WHERE k_id_plantilla_calibracion = ? AND b_estado_activo", idPlantilla);
         Set<UUID> pruebasVigentes = idsVigentes(
                 """
                 SELECT pr.k_id_prueba_calibracion
                 FROM prueba_calibracion pr
                 JOIN parametro_calibracion pa ON pa.k_id_parametro_calibracion = pr.k_id_parametro_calibracion
-                WHERE pa.k_id_tipo_equipo = ? AND pr.b_estado_activo
-                """, tipo);
+                WHERE pa.k_id_plantilla_calibracion = ? AND pr.b_estado_activo
+                """, idPlantilla);
         Set<UUID> puntosVigentes = idsVigentes(
                 """
                 SELECT pu.k_id_punto_calibracion
                 FROM punto_calibracion pu
                 JOIN prueba_calibracion pr ON pr.k_id_prueba_calibracion = pu.k_id_prueba_calibracion
                 JOIN parametro_calibracion pa ON pa.k_id_parametro_calibracion = pr.k_id_parametro_calibracion
-                WHERE pa.k_id_tipo_equipo = ? AND pu.b_estado_activo
-                """, tipo);
+                WHERE pa.k_id_plantilla_calibracion = ? AND pu.b_estado_activo
+                """, idPlantilla);
 
         // 1. Retirar lo que la plantilla ya no nombra: primero los hijos, que cuelgan de lo retirado.
         retirar("punto_calibracion", "k_id_punto_calibracion", puntosVigentes, puntosQueQuedan);
         retirar("prueba_calibracion", "k_id_prueba_calibracion", pruebasVigentes, pruebasQueQuedan);
         retirar("parametro_calibracion", "k_id_parametro_calibracion", parametrosVigentes, parametrosQueQuedan);
-
-        if (parametros.isEmpty()) {
-            return findByType(tipo);
-        }
-
-        jdbcTemplate.update(
-                """
-                INSERT INTO plantilla_calibracion (k_id_tipo_equipo, t_metodo_calibracion) VALUES (?, ?)
-                ON CONFLICT (k_id_tipo_equipo) DO UPDATE SET t_metodo_calibracion = EXCLUDED.t_metodo_calibracion
-                """,
-                tipo, plantilla.getMetodo());
 
         // 2. Apartar lo que se conserva, para que el orden final no choque con el de hoy.
         for (UUID id : parametrosVigentes) {
@@ -192,14 +259,14 @@ public class CalibrationTemplatePersistenceAdapter implements CalibrationTemplat
             jdbcTemplate.update(
                     """
                     INSERT INTO parametro_calibracion
-                        (k_id_parametro_calibracion, k_id_tipo_equipo, n_nombre, k_id_unidad_medida, i_orden,
+                        (k_id_parametro_calibracion, k_id_plantilla_calibracion, n_nombre, k_id_unidad_medida, i_orden,
                          b_resolucion_en_cero, b_estado_activo)
                     VALUES (?, ?, ?, ?, ?, ?, true)
                     ON CONFLICT (k_id_parametro_calibracion) DO UPDATE
                         SET n_nombre = EXCLUDED.n_nombre, k_id_unidad_medida = EXCLUDED.k_id_unidad_medida,
                             i_orden = EXCLUDED.i_orden, b_resolucion_en_cero = EXCLUDED.b_resolucion_en_cero
                     """,
-                    parametro.id(), tipo, parametro.nombre(), parametro.idUnidad(), parametro.orden(),
+                    parametro.id(), idPlantilla, parametro.nombre(), parametro.idUnidad(), parametro.orden(),
                     parametro.resolucionEnCero());
 
             for (CalibrationTest prueba : parametro.pruebas()) {
@@ -232,7 +299,39 @@ public class CalibrationTemplatePersistenceAdapter implements CalibrationTemplat
             }
         }
 
-        return findByType(tipo);
+        guardarTipos(idPlantilla, plantilla.getTipos());
+
+        return findById(idPlantilla).orElseThrow();
+    }
+
+    /**
+     * Los tipos de la calibración: se borran los suyos que ya no nombra y se escribe cada uno con ella de dueña. Un
+     * tipo que estaba en otra cambia de dueño en la misma fila; el servicio ya lo sacó de aquella.
+     */
+    private void guardarTipos(UUID plantilla, Set<UUID> tipos) {
+        if (tipos.isEmpty()) {
+            jdbcTemplate.update("DELETE FROM tipo_equipo_calibracion WHERE k_id_plantilla_calibracion = ?", plantilla);
+        } else {
+            new NamedParameterJdbcTemplate(jdbcTemplate).update(
+                    """
+                    DELETE FROM tipo_equipo_calibracion
+                    WHERE k_id_plantilla_calibracion = :plantilla AND k_id_tipo_equipo NOT IN (:tipos)
+                    """,
+                    Map.of("plantilla", plantilla, "tipos", List.copyOf(tipos)));
+        }
+
+        for (UUID tipo : tipos) {
+            jdbcTemplate.update(
+                    """
+                    INSERT INTO tipo_equipo_calibracion (k_id_tipo_equipo, k_id_plantilla_calibracion) VALUES (?, ?)
+                    ON CONFLICT (k_id_tipo_equipo) DO UPDATE
+                        SET k_id_plantilla_calibracion = EXCLUDED.k_id_plantilla_calibracion
+                    """,
+                    tipo, plantilla);
+        }
+    }
+
+    private record Cabecera(String nombre, CalibrationFamily familia, boolean activa, String metodo) {
     }
 
     private Set<UUID> idsVigentes(String consulta, UUID tipo) {

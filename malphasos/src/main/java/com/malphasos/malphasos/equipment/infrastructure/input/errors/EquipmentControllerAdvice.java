@@ -7,6 +7,9 @@ import com.malphasos.malphasos.client.domain.exception.ServiceAreaNotFoundExcept
 import com.malphasos.malphasos.equipment.domain.exception.ExternalInterventionNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.BrandNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.CalibrationParameterNotFoundException;
+import com.malphasos.malphasos.equipment.domain.exception.CalibrationTemplateNameTakenException;
+import com.malphasos.malphasos.equipment.domain.exception.CalibrationTemplateNotFoundException;
+import com.malphasos.malphasos.equipment.domain.exception.CalibrationTemplateTypeInOpenReportsException;
 import com.malphasos.malphasos.equipment.domain.exception.ProtocolInUseException;
 import com.malphasos.malphasos.equipment.domain.exception.ProtocolNameTakenException;
 import com.malphasos.malphasos.equipment.domain.exception.ProtocolNotFoundException;
@@ -25,6 +28,8 @@ import com.malphasos.malphasos.equipment.domain.exception.ModelNotFoundException
 import com.malphasos.malphasos.equipment.domain.exception.UnitOutsideMagnitudeException;
 import com.malphasos.malphasos.equipment.domain.exception.VerificationNotFoundException;
 import com.malphasos.malphasos.equipment.infrastructure.input.rest.BrandRestAdapter;
+import com.malphasos.malphasos.equipment.infrastructure.input.rest.CalibrationTemplateRestAdapter;
+import com.malphasos.malphasos.equipment.infrastructure.input.rest.CalibrationTemplateStandardsRestAdapter;
 import com.malphasos.malphasos.equipment.infrastructure.input.rest.ClientEquipmentRestAdapter;
 import com.malphasos.malphasos.equipment.infrastructure.input.rest.EquipmentOverviewRestAdapter;
 import com.malphasos.malphasos.equipment.infrastructure.input.rest.EquipmentPhotoRestAdapter;
@@ -71,6 +76,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
             EquipmentTypeStandardsRestAdapter.class,
             EquipmentTypeCalibrationRestAdapter.class,
             EquipmentTypeCalibrationStandardsRestAdapter.class,
+            // Las calibraciones compartidas, de V75.
+            CalibrationTemplateRestAdapter.class,
+            CalibrationTemplateStandardsRestAdapter.class,
             ReferenceStandardRestAdapter.class,
             // Las tres que faltaban: hasta el 2026-10-18, un equipo que no existe respondía 500 en su hoja
             // de vida y en su historial, porque sus errores no llegaban a este manejador.
@@ -252,6 +260,34 @@ public class EquipmentControllerAdvice {
     public EquipmentErrorResponse handleCalibrationParameter(CalibrationParameterNotFoundException ex) {
         return EquipmentErrorResponse.of(
                 EquipmentErrorCatalog.CALIBRATION_PARAMETER_NOT_FOUND, List.of(ex.getMessage()));
+    }
+
+    /** La calibración no existe (V75). */
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    @ExceptionHandler(CalibrationTemplateNotFoundException.class)
+    public EquipmentErrorResponse handleCalibrationTemplate(CalibrationTemplateNotFoundException ex) {
+        return EquipmentErrorResponse.of(
+                EquipmentErrorCatalog.CALIBRATION_TEMPLATE_NOT_FOUND, List.of(ex.getMessage()));
+    }
+
+    /** Otra calibración vigente ya tiene ese nombre, sin contar mayúsculas ni espacios de los bordes (V75). */
+    @ResponseStatus(HttpStatus.CONFLICT)
+    @ExceptionHandler(CalibrationTemplateNameTakenException.class)
+    public EquipmentErrorResponse handleCalibrationTemplateNameTaken(CalibrationTemplateNameTakenException ex) {
+        return EquipmentErrorResponse.of(
+                EquipmentErrorCatalog.CALIBRATION_TEMPLATE_NAME_TAKEN, List.of(ex.getMessage()));
+    }
+
+    /**
+     * Un tipo con borradores de calibración abiertos con datos no entra ni sale de una calibración, ni se retira la
+     * que lo calibra (V75, E6). 409: los datos son válidos, lo que choca es el estado de esos reportes.
+     */
+    @ResponseStatus(HttpStatus.CONFLICT)
+    @ExceptionHandler(CalibrationTemplateTypeInOpenReportsException.class)
+    public EquipmentErrorResponse handleCalibrationTemplateTypeInOpenReports(
+            CalibrationTemplateTypeInOpenReportsException ex) {
+        return EquipmentErrorResponse.of(
+                EquipmentErrorCatalog.CALIBRATION_TEMPLATE_TYPE_IN_OPEN_REPORTS, List.of(ex.getMessage()));
     }
 
     /** La intervención externa no existe, o no es de ese equipo. */

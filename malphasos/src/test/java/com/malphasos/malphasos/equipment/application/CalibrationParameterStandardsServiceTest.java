@@ -14,6 +14,7 @@ import com.malphasos.malphasos.equipment.application.ports.output.EquipmentTypeP
 import com.malphasos.malphasos.equipment.application.ports.output.ReferenceStandardPersistencePort;
 import com.malphasos.malphasos.equipment.application.services.calibrationTemplate.CalibrationParameterStandardsService;
 import com.malphasos.malphasos.equipment.application.services.calibrationTemplate.commands.AssignCalibrationParameterStandardsCommand;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationFamily;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationParameterStandards;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
@@ -22,6 +23,7 @@ import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationT
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.TestDraft;
 import com.malphasos.malphasos.equipment.domain.equipmentType.EquipmentType;
 import com.malphasos.malphasos.equipment.domain.exception.CalibrationParameterNotFoundException;
+import com.malphasos.malphasos.equipment.domain.exception.CalibrationTemplateNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.EquipmentTypeNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardNotFoundException;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
@@ -61,13 +63,16 @@ class CalibrationParameterStandardsServiceTest {
 
     @BeforeEach
     void unaPlantilla() {
-        plantilla = CalibrationTemplate.empty(idTipo);
-        plantilla.declare("Método", List.of(new ParameterDraft(null, "Masa", UUID.randomUUID(), false,
-                List.of(new TestDraft(CalibrationShape.EXACTITUD, null, null,
-                        List.of(new PointDraft(new BigDecimal("1"), null, new BigDecimal("1"), false)))))));
+        plantilla = CalibrationTemplate.create("Báscula de piso", CalibrationFamily.BALANZAS, "Método",
+                List.of(new ParameterDraft(null, "Masa", UUID.randomUUID(), false,
+                        List.of(new TestDraft(CalibrationShape.EXACTITUD, null, null,
+                                List.of(new PointDraft(new BigDecimal("1"), null, new BigDecimal("1"), false)))))));
+        plantilla.assignTypes(List.of(idTipo));
+        plantilla.pullEvents();
         idParametro = plantilla.getParametros().getFirst().id();
         lenient().when(typePort.findById(idTipo)).thenReturn(Optional.of(tipo(true)));
-        lenient().when(templatePort.findByType(idTipo)).thenReturn(plantilla);
+        lenient().when(templatePort.findByType(idTipo)).thenReturn(Optional.of(plantilla));
+        lenient().when(templatePort.findById(plantilla.getId())).thenReturn(Optional.of(plantilla));
         lenient().when(standardsPort.findByParameter(any()))
                 .thenAnswer(i -> CalibrationParameterStandards.empty(i.getArgument(0)));
         lenient().when(standardsPort.save(any())).thenAnswer(i -> i.getArgument(0));
@@ -83,7 +88,7 @@ class CalibrationParameterStandardsServiceTest {
     }
 
     private AssignCalibrationParameterStandardsCommand asignar(UUID parametro, UUID... patrones) {
-        return new AssignCalibrationParameterStandardsCommand(idTipo, parametro, List.of(patrones));
+        return new AssignCalibrationParameterStandardsCommand(plantilla.getId(), parametro, List.of(patrones));
     }
 
     @Test
@@ -99,29 +104,60 @@ class CalibrationParameterStandardsServiceTest {
     }
 
     @Test
-    @DisplayName("un tipo que no existe es 404 del tipo, al leer y al escribir")
+    @DisplayName("un tipo que no existe es 404 del tipo al leer por el tipo")
     void tipoInexistente() {
         UUID otro = UUID.randomUUID();
         when(typePort.findById(otro)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.standardsOf(otro)).isInstanceOf(EquipmentTypeNotFoundException.class);
-        assertThatThrownBy(() -> service.assign(new AssignCalibrationParameterStandardsCommand(otro, idParametro, List.of())))
-                .isInstanceOf(EquipmentTypeNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("un tipo sin calibración no tiene patrones por parámetro: lista vacía")
+    void tipoSinCalibracion() {
+        UUID otro = UUID.randomUUID();
+        when(typePort.findById(otro)).thenReturn(Optional.of(tipo(true)));
+        when(templatePort.findByType(otro)).thenReturn(Optional.empty());
+
+        assertThat(service.standardsOf(otro)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("una calibración que no existe es 404 de la calibración, al leer y al escribir")
+    void calibracionInexistente() {
+        UUID otra = UUID.randomUUID();
+        when(templatePort.findById(otra)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.standardsOfCalibration(otra))
+                .isInstanceOf(CalibrationTemplateNotFoundException.class);
+        assertThatThrownBy(() -> service.assign(new AssignCalibrationParameterStandardsCommand(otra, idParametro,
+                        List.of())))
+                .isInstanceOf(CalibrationTemplateNotFoundException.class);
         verify(standardsPort, never()).save(any());
     }
 
     @Test
-    @DisplayName("a un tipo retirado no se le asignan patrones")
-    void tipoRetirado() {
-        when(typePort.findById(idTipo)).thenReturn(Optional.of(tipo(false)));
+    @DisplayName("a una calibración retirada no se le asignan patrones")
+    void calibracionRetirada() {
+        plantilla.retire();
 
         assertThatThrownBy(() -> service.assign(asignar(idParametro)))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("retirado");
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("retirada");
         verify(standardsPort, never()).save(any());
     }
 
     @Test
-    @DisplayName("un parámetro que no es de la plantilla del tipo es 404 del parámetro")
+    @DisplayName("la lectura por la calibración pide una entrada por parámetro vigente")
+    void lecturaPorLaCalibracion() {
+        when(standardsPort.findByParameters(List.of(idParametro)))
+                .thenReturn(List.of(CalibrationParameterStandards.empty(idParametro)));
+
+        assertThat(service.standardsOfCalibration(plantilla.getId())).singleElement()
+                .satisfies(p -> assertThat(p.getIdParametro()).isEqualTo(idParametro));
+    }
+
+    @Test
+    @DisplayName("un parámetro que no es de la calibración es 404 del parámetro")
     void parametroAjeno() {
         assertThatThrownBy(() -> service.assign(asignar(UUID.randomUUID())))
                 .isInstanceOf(CalibrationParameterNotFoundException.class);
@@ -176,7 +212,7 @@ class CalibrationParameterStandardsServiceTest {
         List<UUID> cientoUno = java.util.stream.Stream.generate(UUID::randomUUID).limit(101).toList();
 
         assertThatThrownBy(() -> service.assign(
-                        new AssignCalibrationParameterStandardsCommand(idTipo, idParametro, cientoUno)))
+                        new AssignCalibrationParameterStandardsCommand(plantilla.getId(), idParametro, cientoUno)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("100 patrones");
         verify(referencePort, never()).findById(any());
         verify(standardsPort, never()).save(any());

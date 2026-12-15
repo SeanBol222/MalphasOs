@@ -667,7 +667,16 @@ class EquipmentRestAdapterTest {
                 .contains("/v1/api/reference-standards/{id}/uncertainties")
                 // Los patrones de cada parámetro de calibración, de V70.
                 .contains("/v1/api/equipment-types/{id}/calibration-template/reference-standards")
-                .contains("/v1/api/equipment-types/{id}/calibration-parameters/{idParametro}/reference-standards");
+                // Las calibraciones compartidas, de V75: un recurso propio, con su patrón en el grupo.
+                .contains("/v1/api/calibration-templates")
+                .contains("/v1/api/calibration-templates/equipment-types")
+                .contains("/v1/api/calibration-templates/{id}")
+                .contains("/v1/api/calibration-templates/{id}/copies")
+                .contains("/v1/api/calibration-templates/{id}/equipment-types")
+                .contains("/v1/api/calibration-templates/{id}/reference-standards")
+                .contains("/v1/api/calibration-templates/{id}/parameters/{idParametro}/reference-standards")
+                // Las dos escrituras por tipo salieron con V75: que no vuelvan sin que nadie se entere.
+                .doesNotContain("/v1/api/equipment-types/{id}/calibration-parameters/{idParametro}/reference-standards");
     }
 
     @Test

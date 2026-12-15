@@ -572,7 +572,7 @@ class CalibrationReportServiceTest {
 
         private void admitir(ReferenceStandard patron) {
             lenient().when(referenceStandardServicePort.findById(patron.getId())).thenReturn(patron);
-            lenient().when(calibrationParameterStandardsServicePort.standardsOf(UnaPlantilla.TIPO)).thenReturn(List.of(
+            lenient().when(calibrationParameterStandardsServicePort.standardsOfTemplate(any())).thenReturn(List.of(
                     CalibrationParameterStandards.rehydrate(parametro, List.of(patron.getId()))));
         }
 
@@ -644,7 +644,7 @@ class CalibrationReportServiceTest {
             ReferenceStandard patron = unPatron("0.3", "2");
             when(referenceStandardServicePort.findById(patron.getId())).thenReturn(patron);
             // El catalogo admite otro patron, no este.
-            when(calibrationParameterStandardsServicePort.standardsOf(UnaPlantilla.TIPO)).thenReturn(List.of(
+            when(calibrationParameterStandardsServicePort.standardsOfTemplate(any())).thenReturn(List.of(
                     CalibrationParameterStandards.rehydrate(parametro, List.of(UUID.randomUUID()))));
 
             assertThatIllegalArgumentException().isThrownBy(() -> service.useStandard(
@@ -661,7 +661,7 @@ class CalibrationReportServiceTest {
             UUID segundo = dos.getParametros().get(1).id();
             ReferenceStandard patron = unPatron("0.3", "2");
             when(referenceStandardServicePort.findById(patron.getId())).thenReturn(patron);
-            when(calibrationParameterStandardsServicePort.standardsOf(UnaPlantilla.TIPO)).thenReturn(List.of(
+            when(calibrationParameterStandardsServicePort.standardsOfTemplate(any())).thenReturn(List.of(
                     CalibrationParameterStandards.rehydrate(primero, List.of()),
                     CalibrationParameterStandards.rehydrate(segundo, List.of(patron.getId()))));
 
@@ -768,7 +768,7 @@ class CalibrationReportServiceTest {
             UUID mmhg = UUID.randomUUID();
             // La misma plantilla con el mismo parametro, ahora en otra unidad.
             CalibrationTemplate enMmhg = plantilla;
-            enMmhg.declare("Metodo", List.of(new CalibrationTemplate
+            enMmhg.declare(enMmhg.getNombre(), "Metodo", List.of(new CalibrationTemplate
                     .ParameterDraft(parametro, "Temperatura", mmhg, false, List.of(
                             new CalibrationTemplate.TestDraft(
                                     CalibrationShape.EXACTITUD, null, null, List.of(
