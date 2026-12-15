@@ -2,6 +2,7 @@ package com.malphasos.malphasos.report.infrastructure.output;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.malphasos.malphasos.CodigoIsoLibre;
 import com.malphasos.malphasos.TestcontainersConfiguration;
 import java.util.List;
 import java.util.UUID;
@@ -48,7 +49,13 @@ class CalibrationDraftsAdapterTest {
         fabricante = UUID.randomUUID();
         jdbcTemplate.update("INSERT INTO fabricante (k_id_fabricante, n_nombre_fabricante) VALUES (?, ?)",
                 fabricante, "Fabricante " + System.nanoTime());
-        UUID ciudad = jdbcTemplate.queryForObject("SELECT k_id_ciudad FROM ciudad LIMIT 1", UUID.class);
+        // Su propio país y su propia ciudad: otras clases vacían ciudad, y la sembrada no está siempre.
+        UUID pais = UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO pais (k_id_pais, k_codigo_iso, n_nombre_pais) VALUES (?, ?, ?)",
+                pais, CodigoIsoLibre.en(jdbcTemplate), "Pais " + System.nanoTime());
+        UUID ciudad = UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO ciudad (k_id_ciudad, n_nombre_ciudad, k_id_pais) VALUES (?, ?, ?)",
+                ciudad, "Ciudad " + System.nanoTime(), pais);
         UUID cliente = UUID.randomUUID();
         jdbcTemplate.update("INSERT INTO cliente (k_id_cliente, k_documento, n_tipo_identificacion, n_razon_social)"
                 + " VALUES (?, ?, 'NIT_juridico', ?)", cliente, String.valueOf(1_000_000_000L + System.nanoTime() % 9_000_000_000L),
