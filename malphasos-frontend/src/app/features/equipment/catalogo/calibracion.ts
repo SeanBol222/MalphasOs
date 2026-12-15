@@ -17,6 +17,7 @@ import { CatalogoApi } from '../catalogo-api';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { FamiliaDeCalibracion, Patron, PlantillaDeCalibracion } from '../../../core/api/tipos';
 import { PatronesDelParametro } from './patrones-del-parametro';
+import { TiposDeLaCalibracion } from './tipos-de-la-calibracion';
 import { VentanaDuplicarCalibracion } from './ventana-duplicar-calibracion';
 import {
   aPeticion,
@@ -106,6 +107,7 @@ export const NUEVA = 'nueva';
     RouterLink,
     TextFieldModule,
     PatronesDelParametro,
+    TiposDeLaCalibracion,
     VentanaDuplicarCalibracion,
   ],
   templateUrl: './calibracion.html',
@@ -131,6 +133,8 @@ export class EditorDeCalibracion {
 
   protected readonly calibracion = this.api.calibracion(this.idGuardada);
   protected readonly patronesAdmitidos = this.api.patronesDeLaCalibracion(this.idGuardada);
+  /** Los tipos vigentes con sus borradores abiertos: de aquí sale la línea de lo que cambia al guardar. */
+  private readonly paraCalibrar = this.api.tiposParaCalibrar(() => !!this.idGuardada());
   protected readonly patrones = this.catalogo.listarPatrones();
   protected readonly unidades = this.catalogo.unidadesConMagnitud();
   protected readonly creacion = this.api.crear();
@@ -354,6 +358,33 @@ export class EditorDeCalibracion {
       !this.problemas().length &&
       !this.cargando(),
   );
+
+  /**
+   * Lo que cambia al guardar (maqueta «Cal-A-Editor»): los tipos guardados y sus borradores abiertos, que
+   * se pintan con la calibración nueva. Los cerrados no cambian: cada informe guarda la suya. Nulo en una
+   * nueva, que todavía no tiene tipos, y mientras no se sabe.
+   */
+  protected readonly impacto = computed(() => {
+    const tipos = this.calibracion.data()?.tipos;
+    const vigentes = this.paraCalibrar.data();
+
+    if (!this.idGuardada() || !tipos || !vigentes) {
+      return null;
+    }
+    const abiertos = new Map(vigentes.map((t) => [t.id, t.borradoresAbiertos ?? 0]));
+    const reportes = tipos.reduce((suma, t) => suma + (abiertos.get(t.id) ?? 0), 0);
+
+    return {
+      tipos:
+        tipos.length === 1
+          ? '1 tipo de equipo'
+          : `${tipos.length ? tipos.length : 'ningún'} ${tipos.length ? 'tipos' : 'tipo'} de equipo`,
+      reportes:
+        reportes === 0
+          ? 'ningún reporte abierto'
+          : `${reportes} ${reportes === 1 ? 'reporte abierto' : 'reportes abiertos'}`,
+    };
+  });
 
   /** Solo las unidades de la familia. */
   protected readonly unidadesOfrecidas = computed(() =>

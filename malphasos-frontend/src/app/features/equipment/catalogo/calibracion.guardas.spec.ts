@@ -20,7 +20,9 @@ import {
   PATRONES_DE_LA_BASCULA,
   responderALasUnidades,
   TERMOHIGROMETRO,
+  TIPOS_PARA_CALIBRAR,
   UNIDADES_DE_CALIBRACION,
+  URL_TIPOS_PARA_CALIBRAR,
   urlAsignarAParametro,
   urlCalibracionDelCatalogo,
   urlPatronesDeLaCalibracion,
@@ -109,6 +111,8 @@ describe('Editor de una calibración: guardas', () => {
 
     for (let ronda = 0; ronda < 5; ronda += 1) {
       await asentar(fixture);
+      // Toda escritura caduca el prefijo de las calibraciones, y con él los tipos vigentes.
+      http.match(URL_TIPOS_PARA_CALIBRAR).forEach((p) => p.flush(TIPOS_PARA_CALIBRAR));
       for (const [url, cuerpo] of Object.entries(respuestas)) {
         const pendientes = http.match(url);
 
@@ -195,6 +199,7 @@ describe('Editor de una calibración: guardas', () => {
       );
       await responderA(fixture, http, URL_PATRONES, []);
       await responderA(fixture, http, URL_MAGNITUDES, []);
+      await responderA(fixture, http, URL_TIPOS_PARA_CALIBRAR, TIPOS_PARA_CALIBRAR);
     }
 
     it('un error no se lee como «ningun patron admitido» ni deja cambiarlos', async () => {
@@ -214,6 +219,7 @@ describe('Editor de una calibración: guardas', () => {
       await responderA(fixture, http, URL_PLANTILLA, PLANTILLA);
       await responderA(fixture, http, URL_PATRONES, []);
       await responderA(fixture, http, URL_MAGNITUDES, []);
+      await responderA(fixture, http, URL_TIPOS_PARA_CALIBRAR, TIPOS_PARA_CALIBRAR);
 
       const bloque = parametro(0).querySelector('[data-patrones-admitidos]')!;
 
@@ -253,6 +259,7 @@ describe('Editor de una calibración: guardas', () => {
       ]);
       await responderA(fixture, http, URL_PATRONES, patrones);
       await responderALasUnidades(fixture, http);
+      await responderA(fixture, http, URL_TIPOS_PARA_CALIBRAR, TIPOS_PARA_CALIBRAR);
       await pulsar(parametro(0).querySelector<HTMLElement>('[data-cambiar-patrones]')!);
     }
 
@@ -327,6 +334,7 @@ describe('Editor de una calibración: guardas', () => {
           );
         }
       }
+      await responderA(fixture, http, URL_TIPOS_PARA_CALIBRAR, TIPOS_PARA_CALIBRAR);
 
       expect(raiz().querySelector('[role="alert"]')).not.toBeNull();
       // Sin las unidades no se puede guardar: un parametro con la unidad que no se ofrece se perderia.

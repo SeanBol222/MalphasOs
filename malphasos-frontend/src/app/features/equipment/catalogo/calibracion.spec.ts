@@ -20,7 +20,9 @@ import {
   PATRONES_DE_LA_BASCULA,
   responderALasUnidades,
   TERMOHIGROMETRO,
+  TIPOS_PARA_CALIBRAR,
   URL_CALIBRACIONES,
+  URL_TIPOS_PARA_CALIBRAR,
   urlAsignarAParametro,
   urlCalibracionDelCatalogo,
   urlPatronesDeLaCalibracion,
@@ -115,6 +117,7 @@ describe('Editor de una calibración', () => {
       await asentar(fixture);
       http.match(urlCalibracionDelCatalogo(calibracion.id)).forEach((p) => p.flush(calibracion));
       http.match(urlPatronesDeLaCalibracion(calibracion.id)).forEach((p) => p.flush([]));
+      http.match(URL_TIPOS_PARA_CALIBRAR).forEach((p) => p.flush(TIPOS_PARA_CALIBRAR));
     }
     await asentar(fixture);
   }
@@ -555,6 +558,198 @@ describe('Editor de una calibración', () => {
     });
   });
 
+  describe('los tipos de equipo (maquetas «Cal-A-Editor» y «Cal-A-Buscador»)', () => {
+    const bloque = () => raiz().querySelector<HTMLElement>('[data-tipos]')!;
+    const tipo = (id: string) => bloque().querySelector<HTMLElement>(`[data-tipo="${id}"]`);
+    const buscador = () => raiz().querySelector<HTMLInputElement>('#anadirTipo')!;
+    const opcionesDelBuscador = () =>
+      [...raiz().querySelectorAll<HTMLElement>('#anadirTipo-lista [role="option"]')].map((o) =>
+        o.textContent!.replace(/\s+/g, ' ').trim(),
+      );
+    const guardarTipos = () => bloque().querySelector<HTMLButtonElement>('[data-guardar-tipos]')!;
+    const estado = () => bloque().querySelector('[data-estado-tipos]')!.textContent!.trim();
+
+    async function buscar(texto: string) {
+      buscador().dispatchEvent(new Event('focus'));
+      await escribir(buscador(), texto);
+    }
+
+    async function elegirTipo(nombre: string) {
+      const opcion = [
+        ...raiz().querySelectorAll<HTMLElement>('#anadirTipo-lista [role="option"]'),
+      ].find((o) => o.textContent!.includes(nombre))!;
+
+      opcion.dispatchEvent(new MouseEvent('mousedown'));
+      await asentar(fixture);
+    }
+
+    it('lista los guardados con sus reportes abiertos, y el que tiene alguno no sale', async () => {
+      await abrir();
+
+      expect(tipo('t1')!.textContent).toContain('Termohigrómetro digital');
+      expect(tipo('t1')!.textContent).toContain('1');
+      expect(tipo('t-analogo')!.textContent).toContain('Ninguno');
+      expect(tipo('t1')!.querySelector<HTMLButtonElement>('[data-quitar-tipo]')!.disabled).toBe(
+        true,
+      );
+      expect(
+        tipo('t-analogo')!.querySelector<HTMLButtonElement>('[data-quitar-tipo]')!.disabled,
+      ).toBe(false);
+      expect(bloque().textContent).toContain('no sale hasta cerrarlos o vaciarlos');
+      expect(estado()).toBe('Sin cambios por guardar.');
+      expect(guardarTipos().disabled).toBe(true);
+    });
+
+    it('el buscador en reposo está vacío, dice dónde busca y lleva la lupa', async () => {
+      await abrir();
+
+      expect(buscador().value).toBe('');
+      expect(buscador().placeholder).toBe('Escriba el nombre de un tipo de equipo');
+      expect(raiz().querySelector('[data-ayuda]')!.textContent!.trim()).toBe(
+        `Busca sin tildes y sin mayúsculas entre los ${TIPOS_PARA_CALIBRAR.length} tipos de equipo.`,
+      );
+      expect(raiz().querySelector('[data-lupa]')).not.toBeNull();
+    });
+
+    it('al escribir ofrece los que coinciden con su situación, menos los que ya están', async () => {
+      await abrir();
+      await buscar('bascula');
+
+      expect(opcionesDelBuscador()).toEqual([
+        'Báscula digital de piso · hoy en «Báscula de piso, 40 a 120 kg»: se movería aquí',
+        'Báscula de plataforma · sin calibración',
+        'Báscula de gancho · sin calibración',
+        'Báscula análoga de piso · hoy en «Báscula análoga de piso, 20 a 120 kg»: se movería aquí',
+        'Báscula pesa bebé digital · tiene 2 reportes de calibración abiertos: no se puede mover hasta cerrarlos o vaciarlos',
+      ]);
+      await buscar('termohigrometro');
+      expect(opcionesDelBuscador()).toEqual([]);
+    });
+
+    it('elegir uno lo añade «Por guardar», vacía el buscador y cuenta lo que falta', async () => {
+      await abrir();
+      await buscar('plataforma');
+      await elegirTipo('Báscula de plataforma');
+
+      expect(tipo('t-plataforma')!.querySelector('[data-por-guardar]')!.textContent!.trim()).toBe(
+        'Por guardar',
+      );
+      expect(buscador().value).toBe('');
+      expect(estado()).toBe('Un tipo por guardar.');
+      expect(guardarTipos().disabled).toBe(false);
+
+      await pulsar(tipo('t-analogo')!.querySelector<HTMLElement>('[data-quitar-tipo]')!);
+      expect(tipo('t-analogo')).toBeNull();
+      expect(estado()).toBe('2 tipos por guardar.');
+    });
+
+    it('uno con reportes abiertos se ve apagado y no se añade', async () => {
+      await abrir();
+      await buscar('bebe');
+      await elegirTipo('Báscula pesa bebé digital');
+
+      expect(tipo('t-bebe')).toBeNull();
+      expect(estado()).toBe('Sin cambios por guardar.');
+    });
+
+    it('«Guardar tipos» manda la lista entera y no toca la calibración', async () => {
+      await abrir();
+      await buscar('gancho');
+      await elegirTipo('Báscula de gancho');
+      await pulsar(guardarTipos());
+
+      const peticion = http.expectOne({
+        method: 'PATCH',
+        url: `${urlCalibracionDelCatalogo(ID_TERMOHIGROMETRO)}/equipment-types`,
+      });
+
+      expect(peticion.request.body).toEqual({ tipos: ['t1', 't-analogo', 't-gancho'] });
+      http.expectNone({ method: 'PATCH', url: urlCalibracionDelCatalogo(ID_TERMOHIGROMETRO) });
+      const conGancho = {
+        ...TERMOHIGROMETRO,
+        tipos: [
+          ...TERMOHIGROMETRO.tipos,
+          { id: 't-gancho', nombre: 'Báscula de gancho', activo: true },
+        ],
+      };
+
+      peticion.flush(conGancho);
+      await atenderRecargas(conGancho);
+
+      expect(tipo('t-gancho')!.querySelector('[data-por-guardar]')).toBeNull();
+      expect(estado()).toBe('Tipos guardados.');
+    });
+
+    it('un tipo con reportes abiertos que el servidor rechaza se dice, y lo añadido sigue por guardar', async () => {
+      await abrir();
+      await buscar('gancho');
+      await elegirTipo('Báscula de gancho');
+      await pulsar(guardarTipos());
+      http
+        .expectOne({
+          method: 'PATCH',
+          url: `${urlCalibracionDelCatalogo(ID_TERMOHIGROMETRO)}/equipment-types`,
+        })
+        .flush(
+          { code: 'ERR_EQUIPMENT_029', message: 'x', details: ['Báscula de gancho: 1 reporte'] },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await asentar(fixture);
+
+      const fallo = bloque().querySelector('[data-fallo-tipos]')!;
+
+      expect(fallo.getAttribute('role')).toBe('alert');
+      expect(fallo.textContent).toContain('no puede entrar, salir ni moverse');
+      expect(tipo('t-gancho')!.querySelector('[data-por-guardar]')).not.toBeNull();
+    });
+
+    it('Enter en el buscador no guarda la calibración', async () => {
+      await abrir();
+      await buscar('gancho');
+      const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+
+      buscador().dispatchEvent(enter);
+      await asentar(fixture);
+
+      expect(enter.defaultPrevented).toBe(true);
+      http.expectNone({ method: 'PATCH' });
+    });
+
+    it('una nueva sin guardar todavía no tiene tipos que asociar', async () => {
+      await abrirNueva('BALANZAS');
+
+      expect(raiz().querySelector('[data-tipos]')).toBeNull();
+      expect(raiz().querySelector('[data-tipos-sin-guardar]')!.textContent).toContain(
+        'Guarde la calibración para asociarle los tipos de equipo',
+      );
+      http.expectNone(URL_TIPOS_PARA_CALIBRAR);
+    });
+  });
+
+  describe('lo que cambia al guardar', () => {
+    it('dice para cuántos tipos y cuántos reportes abiertos', async () => {
+      await abrir();
+
+      expect(raiz().querySelector('[data-impacto]')!.textContent!.replace(/\s+/g, ' ').trim()).toBe(
+        'Al guardar cambia para 2 tipos de equipo y 1 reporte abierto.',
+      );
+    });
+
+    it('con un solo tipo y sin reportes, como en la maqueta', async () => {
+      await abrir(BASCULA, PATRONES_DE_LA_BASCULA);
+
+      expect(raiz().querySelector('[data-impacto]')!.textContent!.replace(/\s+/g, ' ').trim()).toBe(
+        'Al guardar cambia para 1 tipo de equipo y ningún reporte abierto.',
+      );
+    });
+
+    it('una nueva no lo dice: no tiene tipos', async () => {
+      await abrirNueva('TERMOMETRIA', 'Termómetro');
+
+      expect(raiz().querySelector('[data-impacto]')).toBeNull();
+    });
+  });
+
   describe('duplicar', () => {
     it('copia la guardada, la abre y el editor se llena con la copia', async () => {
       await abrir();
@@ -583,6 +778,8 @@ describe('Editor de una calibración', () => {
       fixture.componentRef.setInput('id', 'cal-copia');
       await responderA(fixture, http, urlCalibracionDelCatalogo('cal-copia'), copia);
       await responderA(fixture, http, urlPatronesDeLaCalibracion('cal-copia'), []);
+      // El bloque de los tipos se vuelve a montar con la copia y vuelve a pedir los vigentes.
+      await atenderRecargas(copia);
 
       expect(raiz().querySelector<HTMLInputElement>('#nombreCalibracion')!.value).toBe(
         'Termómetro',

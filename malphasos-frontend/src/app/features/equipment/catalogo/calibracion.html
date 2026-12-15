@@ -95,6 +95,21 @@
       </div>
     </div>
 
+    @if (idGuardada() && calibracion.data(); as guardada) {
+      <app-tipos-de-la-calibracion
+        [idCalibracion]="idGuardada()!"
+        [tipos]="guardada.tipos ?? []"
+        [soloLectura]="retirada()"
+      />
+    } @else {
+      <section class="superficie mt-3 border-t-4 border-t-ink" aria-labelledby="tipos-titulo">
+        <h2 class="titulo-seccion" id="tipos-titulo">Tipos de equipo</h2>
+        <p class="mt-1 text-neutral-700" data-tipos-sin-guardar>
+          Guarde la calibración para asociarle los tipos de equipo que se calibran con ella.
+        </p>
+      </section>
+    }
+
     <section class="superficie mt-3 border-t-4 border-t-ink" aria-labelledby="metodo-titulo">
       <div class="flex flex-wrap items-baseline justify-between gap-1">
         <h2 class="titulo-seccion" id="metodo-titulo">
@@ -861,6 +876,11 @@
     }
 
     <div class="mt-3 border-t-2 border-ink pt-2" data-pie>
+      @if (impacto(); as cambia) {
+        <p class="mb-1.5" data-impacto>
+          <b>Al guardar cambia para {{ cambia.tipos }}</b> y {{ cambia.reportes }}.
+        </p>
+      }
       <div class="flex flex-wrap items-center gap-2">
         @if (!retirada()) {
           <button class="boton-primario min-h-tactil" type="submit" [disabled]="!puedeGuardar()">

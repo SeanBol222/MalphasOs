@@ -20,6 +20,15 @@ import { anotarEnHistorial, historialDe } from './historial';
 export interface Opcion {
   readonly id: string;
   readonly etiqueta: string;
+  /**
+   * Lo que se dice de ella detras del nombre, en la lista (2026-12-14, los tipos de una calibracion):
+   * «sin calibración», «hoy en «X»: ». Con detalle, el nombre va en negrita.
+   */
+  readonly detalle?: string;
+  /** La parte del detalle que va en negrita, detras de lo demas: «se movería aquí». */
+  readonly detalleFuerte?: string;
+  /** Se ve y no se elige: dice por que en su detalle (un tipo con reportes abiertos no se mueve). */
+  readonly desactivada?: boolean;
 }
 
 /**
@@ -116,6 +125,15 @@ export class Buscador implements ControlValueAccessor, Validator {
    */
   readonly rotulo = input<boolean>(false);
 
+  /** Una lupa dentro del campo, a la derecha, para un campo que busca y no que elige (2026-12-14). */
+  readonly lupa = input<boolean>(false);
+
+  /**
+   * Una linea bajo el campo que dice donde se busca, enlazada con aria-describedby (2026-12-14): «Busca sin
+   * tildes y sin mayúsculas entre los 247 tipos de equipo».
+   */
+  readonly ayuda = input<string>('');
+
   /** Cuantas sugerencias se ensenan al escribir. Mas no caben sin convertir la lista en otra lista. */
   private static readonly MAXIMO_SUGERENCIAS = 10;
 
@@ -184,6 +202,24 @@ export class Buscador implements ControlValueAccessor, Validator {
     () => !!this.texto().trim() && this.sugerencias().length === 0,
   );
 
+  /**
+   * Lo que se ofrece sin haber escrito nada es lo usado hace poco, y se rotula asi (2026-12-14): una lista
+   * sin titulo justo debajo del campo parece el resultado de una busqueda que nadie hizo.
+   */
+  protected readonly recientes = computed(
+    () => !this.texto().trim() && !this.todasAlAbrir() && this.sugerencias().length > 0,
+  );
+
+  /** A quien describe el campo: el aviso de que lo escrito no casa, la ayuda, o los dos. */
+  protected readonly descritoPor = computed(() => {
+    const ids = [
+      this.sinCoincidencias() ? this.campo() + '-aviso' : '',
+      this.ayuda() ? this.campo() + '-ayuda' : '',
+    ].filter((id) => !!id);
+
+    return ids.length ? ids.join(' ') : null;
+  });
+
   /** Se abrio el campo sin haber elegido nunca nada: no hay historial que ofrecer. */
   protected readonly sinHistorial = computed(
     () => !this.texto().trim() && this.sugerencias().length === 0 && this.opciones().length > 0,
@@ -238,6 +274,10 @@ export class Buscador implements ControlValueAccessor, Validator {
   }
 
   protected elegir(opcion: Opcion): void {
+    // Una desactivada se ve, para que se sepa que existe y por que no se puede, y no se elige.
+    if (opcion.desactivada) {
+      return;
+    }
     this.escribiendo = false;
     this.texto.set(opcion.etiqueta);
     this.fijar(opcion.id);

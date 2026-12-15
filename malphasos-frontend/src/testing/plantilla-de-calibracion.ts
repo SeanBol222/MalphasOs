@@ -285,6 +285,19 @@ export const TIPOS_PARA_CALIBRAR = [
     calibracion: { id: 'cal-gramera', nombre: 'Gramera, 100 a 5000 g' },
     borradoresAbiertos: 0,
   },
+  // Los dos del termohigrómetro: el digital con un borrador abierto con datos, que no sale.
+  {
+    id: ID_TIPO,
+    nombre: 'Termohigrómetro digital',
+    calibracion: { id: ID_TERMOHIGROMETRO, nombre: 'Termohigrómetro' },
+    borradoresAbiertos: 1,
+  },
+  {
+    id: 't-analogo',
+    nombre: 'Termohigrómetro análogo',
+    calibracion: { id: ID_TERMOHIGROMETRO, nombre: 'Termohigrómetro' },
+    borradoresAbiertos: 0,
+  },
 ];
 
 export const PATRONES_DE_LA_TERMOMETRIA = [
@@ -307,19 +320,22 @@ export const PATRONES_CON_INCERTIDUMBRE = PATRONES.map((patron) => ({
 
 /**
  * Responde, una a una, a las consultas que abre el editor de una calibración guardada: la calibración, los
- * patrones de cada parámetro, el catálogo de patrones y las unidades por magnitud.
+ * patrones de cada parámetro, el catálogo de patrones, las unidades por magnitud y los tipos vigentes con
+ * su situación.
  */
 export async function abrirLaCalibracion(
   fixture: ComponentFixture<unknown>,
   http: HttpTestingController,
   calibracion: { id: string | null } & object = TERMOHIGROMETRO,
   admitidos: object[] = PATRONES_DE_LA_TERMOMETRIA,
+  tiposParaCalibrar: object[] = TIPOS_PARA_CALIBRAR,
 ): Promise<void> {
   fixture.detectChanges();
   await responderA(fixture, http, urlCalibracionDelCatalogo(calibracion.id!), calibracion);
   await responderA(fixture, http, urlPatronesDeLaCalibracion(calibracion.id!), admitidos);
   await responderA(fixture, http, URL_PATRONES, PATRONES_CON_INCERTIDUMBRE);
   await responderALasUnidades(fixture, http);
+  await responderA(fixture, http, URL_TIPOS_PARA_CALIBRAR, tiposParaCalibrar);
 }
 
 /** Las magnitudes y, cuando llegan, las unidades de cada una. */

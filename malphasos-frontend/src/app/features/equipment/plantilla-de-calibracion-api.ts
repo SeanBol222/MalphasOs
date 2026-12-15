@@ -128,9 +128,11 @@ export class PlantillaDeCalibracionApi {
    * Los tipos vigentes, con la calibración en la que está cada uno y sus borradores abiertos con datos.
    * Pide `equipment.write`: cuenta reportes de todos los clientes.
    */
-  tiposParaCalibrar() {
+  tiposParaCalibrar(activa: () => boolean = () => true) {
     return injectQuery(() => ({
       queryKey: [...PlantillaDeCalibracionApi.CLAVE, 'tipos'],
+      // Solo con una calibración guardada: una nueva todavía no tiene tipos que asociar.
+      enabled: activa(),
       queryFn: () =>
         firstValueFrom(
           this.http.get<TipoParaCalibrar[]>(`${this.api}/calibration-templates/equipment-types`),
