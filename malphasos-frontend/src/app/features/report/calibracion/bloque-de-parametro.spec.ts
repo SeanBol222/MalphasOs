@@ -689,7 +689,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
   it('un parámetro cuya plantilla cambió pide volver a enviarlo', async () => {
     await montar({ ...TEMPERATURA, obsoleto: true });
 
-    expect(texto()).toContain('La plantilla de este parámetro cambió');
+    expect(texto()).toContain('La calibración del catálogo cambió para este parámetro');
     expect(
       [...raiz().querySelectorAll('button')].some(
         (b) => b.textContent?.trim() === 'Volver a enviar',
@@ -765,7 +765,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
         .flush(calibracion({ parametros: [TEMPERATURA, { ...HUMEDAD, resolucion: 1 }] }));
       await asentar(fixture);
       expect(botones()).toEqual([]);
-      expect(texto()).not.toContain('La plantilla de este parámetro cambió');
+      expect(texto()).not.toContain('La calibración del catálogo cambió para este parámetro');
     });
 
     it('una resolución de cero no se manda: el servidor la exige mayor que cero', async () => {

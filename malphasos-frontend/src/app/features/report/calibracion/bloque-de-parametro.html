@@ -128,8 +128,8 @@
           class="mx-3 mt-2 border-l-2 border-accent-700 bg-accent-100 p-1.5 font-semibold"
           role="status"
         >
-          La plantilla de este parámetro cambió después de tomar sus lecturas. Revíselas y vuelva a
-          enviarlas para poder cerrar.
+          La calibración del catálogo cambió para este parámetro después de tomar sus lecturas.
+          Revíselas y vuelva a enviarlas para poder cerrar.
           <!-- Tras un fallo sin decidir lo ofrece el aviso de abajo: dos botones que hacen lo mismo, nunca. -->
           @if (editable() && !estado.fallo()) {
             <button
@@ -373,7 +373,7 @@
                         {{ conResolucion(prueba.prueba.carga, decimales()) }}
                         {{ unidad() }}</b
                       >
-                      <span class="text-neutral-700"> (de la plantilla)</span>
+                      <span class="text-neutral-700"> (de la calibración del catálogo)</span>
                     </p>
                   }
                   <table class="w-full border-collapse text-sm" [attr.aria-label]="prueba.titulo">
@@ -494,7 +494,7 @@
                   </table>
                   @if (prueba.forma === 'POSICIONES') {
                     <p class="mt-1 text-sm text-neutral-700">
-                      El orden y los nombres vienen de la plantilla del tipo.
+                      El orden y los nombres vienen de la calibración del catálogo.
                     </p>
                   }
                 </div>

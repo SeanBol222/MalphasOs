@@ -158,7 +158,7 @@ export const CATALOGO_SERVICE_REPORT: Readonly<Record<string, string>> = {
   ERR_SERVICE_REPORT_013:
     'Ese parámetro ya no está en la calibración del tipo. Vuelva a abrir el reporte.',
   ERR_SERVICE_REPORT_014:
-    'La unidad de un parámetro de la plantilla ya no está en el catálogo: hay que corregir la plantilla del tipo.',
+    'La unidad de un parámetro de la calibración del catálogo ya no está en el catálogo: hay que corregir la calibración del catálogo.',
 };
 
 /**

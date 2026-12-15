@@ -31,6 +31,12 @@ describe('Traducir errores del API', () => {
     );
   });
 
+  it('el de la unidad de un parámetro nombra la calibración del catálogo, no la del reporte', () => {
+    expect(traducirError(fallo('ERR_SERVICE_REPORT_014'))).toBe(
+      'La unidad de un parámetro de la calibración del catálogo ya no está en el catálogo: hay que corregir la calibración del catálogo.',
+    );
+  });
+
   it('distingue "no existe" de "datos invalidos", que es lo que el backend se molesto en separar', () => {
     // Fundirlos en un "ha ocurrido un error" tiraria a la basura esa decision del servidor.
     expect(traducirError(fallo('ERR_CLIENT_001'))).not.toBe(traducirError(fallo('ERR_CLIENT_005')));
