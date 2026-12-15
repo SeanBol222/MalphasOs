@@ -893,6 +893,29 @@ describe('Editor de una calibración', () => {
       expect(raiz().querySelector<HTMLTextAreaElement>('#metodo')!.disabled).toBe(true);
       expect(raiz().querySelector('[data-anadir-parametro-bloque]')).toBeNull();
     });
+
+    it('al pasar de una retirada a una vigente, el editor reutilizado vuelve a dejar escribir', async () => {
+      const retirada = { ...TERMOHIGROMETRO, id: 'cal-retirada', activa: false, tipos: [] };
+
+      fixture.componentRef.setInput('id', retirada.id);
+      await abrirLaCalibracion(fixture, http, retirada);
+      expect(raiz().querySelector<HTMLInputElement>('#nombreCalibracion')!.disabled).toBe(true);
+
+      // Atrás o adelante en el navegador: el router cambia el identificador y conserva el componente.
+      fixture.componentRef.setInput('id', ID_TERMOHIGROMETRO);
+      await responderA(
+        fixture,
+        http,
+        urlCalibracionDelCatalogo(ID_TERMOHIGROMETRO),
+        TERMOHIGROMETRO,
+      );
+      await responderA(fixture, http, urlPatronesDeLaCalibracion(ID_TERMOHIGROMETRO), []);
+      await atenderRecargas();
+
+      expect(raiz().querySelector<HTMLInputElement>('#nombreCalibracion')!.disabled).toBe(false);
+      expect(raiz().querySelector<HTMLTextAreaElement>('#metodo')!.disabled).toBe(false);
+      expect(guardar()).toBeDefined();
+    });
   });
 
   describe('las rutas', () => {

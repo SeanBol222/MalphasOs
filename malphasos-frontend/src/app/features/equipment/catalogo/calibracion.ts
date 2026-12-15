@@ -752,8 +752,11 @@ export class EditorDeCalibracion {
     const primero = this.formulario.controls.parametros.controls[0];
 
     this.desplegados.set(new Set(primero ? [primero] : []));
+    // El router reutiliza el editor al pasar de una retirada a una vigente: lo apagado se vuelve a encender.
     if (this.retirada()) {
       this.formulario.disable();
+    } else {
+      this.formulario.enable();
     }
   }
 }
