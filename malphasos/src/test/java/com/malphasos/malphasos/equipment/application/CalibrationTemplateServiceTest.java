@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -44,6 +45,7 @@ import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPo
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -55,6 +57,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -88,6 +91,9 @@ class CalibrationTemplateServiceTest {
     private final UUID masa = UUID.randomUUID();
     private final UUID presion = UUID.randomUUID();
 
+    /** Las calibraciones que el almacén conoce, para saber de quién es cada tipo como lo diría la base. */
+    private final List<CalibrationTemplate> registradas = new ArrayList<>();
+
     @BeforeEach
     void unCatalogo() {
         lenient().when(typePort.findById(idTipo)).thenReturn(Optional.of(tipo(idTipo, "Termohigrometro", true)));
@@ -108,6 +114,15 @@ class CalibrationTemplateServiceTest {
         lenient().when(templatePort.findActiveIdByName(any())).thenReturn(Optional.empty());
         lenient().when(templatePort.findByType(any())).thenReturn(Optional.empty());
         lenient().when(templatePort.save(any())).thenAnswer(i -> i.getArgument(0));
+        lenient().when(templatePort.saveAssociation(any())).thenAnswer(i -> i.getArgument(0));
+        lenient().when(templatePort.ownersOf(any())).thenAnswer(i -> {
+            Collection<?> tipos = i.getArgument(0);
+            Map<UUID, UUID> duenas = new HashMap<>();
+            for (CalibrationTemplate plantilla : registradas) {
+                plantilla.getTipos().stream().filter(tipos::contains).forEach(tipo -> duenas.put(tipo, plantilla.getId()));
+            }
+            return duenas;
+        });
         lenient().when(draftsPort.openDraftsWithDataByType(any())).thenReturn(Map.of());
         lenient().when(standardsPort.findByParameters(any())).thenAnswer(i -> ((Collection<?>) i.getArgument(0))
                 .stream().map(id -> CalibrationParameterStandards.empty((UUID) id)).toList());
@@ -150,7 +165,7 @@ class CalibrationTemplateServiceTest {
                 NOMBRE, CalibrationFamily.TERMOMETRIA, METODO, List.of(parametro("Temperatura", unidad)));
         plantilla.assignTypes(List.of(tipos));
         plantilla.pullEvents();
-        lenient().when(templatePort.findById(plantilla.getId())).thenReturn(Optional.of(plantilla));
+        registrar(plantilla);
         for (UUID tipo : tipos) {
             lenient().when(templatePort.findByType(tipo)).thenReturn(Optional.of(plantilla));
         }
@@ -160,6 +175,13 @@ class CalibrationTemplateServiceTest {
 
     private CreateCalibrationTemplateCommand crear(CalibrationFamily familia, ParameterDraft... parametros) {
         return new CreateCalibrationTemplateCommand(NOMBRE, familia, METODO, List.of(parametros));
+    }
+
+    /** El almacén la devuelve, con o sin bloqueo, y la cuenta al decir de quién es cada tipo. */
+    private void registrar(CalibrationTemplate plantilla) {
+        registradas.add(plantilla);
+        lenient().when(templatePort.findById(plantilla.getId())).thenReturn(Optional.of(plantilla));
+        lenient().when(templatePort.findByIdForUpdate(plantilla.getId())).thenReturn(Optional.of(plantilla));
     }
 
     @Nested
@@ -301,10 +323,26 @@ class CalibrationTemplateServiceTest {
     class Declarar {
 
         @Test
+        @DisplayName("lee la calibración bloqueada antes de comprobar nada, y no escribe sus tipos ni si está vigente")
+        void bloqueaYNoTocaLaAsociacion() {
+            CalibrationTemplate plantilla = guardada(celsius, idTipo);
+
+            service.declare(new DeclareCalibrationTemplateCommand(plantilla.getId(), NOMBRE, "Otro método",
+                    List.of(comoEsta(plantilla, celsius))));
+
+            InOrder orden = inOrder(templatePort);
+            orden.verify(templatePort).findByIdForUpdate(plantilla.getId());
+            orden.verify(templatePort).findActiveIdByName(NOMBRE);
+            orden.verify(templatePort).save(plantilla);
+            verify(templatePort, never()).findById(any());
+            verify(templatePort, never()).saveAssociation(any());
+        }
+
+        @Test
         @DisplayName("una que no existe es 404 de la calibración")
         void inexistente() {
             UUID fantasma = UUID.randomUUID();
-            when(templatePort.findById(fantasma)).thenReturn(Optional.empty());
+            when(templatePort.findByIdForUpdate(fantasma)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> service.declare(new DeclareCalibrationTemplateCommand(fantasma, NOMBRE, METODO,
                             List.of(parametro("Temperatura", celsius)))))
@@ -371,7 +409,7 @@ class CalibrationTemplateServiceTest {
             CalibrationTemplate plantilla = CalibrationTemplate.create(NOMBRE, CalibrationFamily.TERMOMETRIA, METODO,
                     List.of(parametro("Temperatura", fahrenheit)));
             plantilla.pullEvents();
-            when(templatePort.findById(plantilla.getId())).thenReturn(Optional.of(plantilla));
+            registrar(plantilla);
             ParameterDraft igual = comoEsta(plantilla, fahrenheit);
 
             service.declare(new DeclareCalibrationTemplateCommand(plantilla.getId(), NOMBRE, "Otro método",
@@ -447,6 +485,21 @@ class CalibrationTemplateServiceTest {
     class Retirar {
 
         @Test
+        @DisplayName("lee la calibración bloqueada antes de mirar los borradores, y escribe solo la asociación")
+        void bloquea() {
+            CalibrationTemplate plantilla = guardada(celsius, idTipo);
+
+            service.retire(new RetireCalibrationTemplateCommand(plantilla.getId()));
+
+            InOrder orden = inOrder(templatePort, draftsPort);
+            orden.verify(templatePort).findByIdForUpdate(plantilla.getId());
+            orden.verify(draftsPort).openDraftsWithDataByType(any());
+            orden.verify(templatePort).saveAssociation(plantilla);
+            verify(templatePort, never()).findById(any());
+            verify(templatePort, never()).save(any());
+        }
+
+        @Test
         @DisplayName("sin borradores con datos se retira, deja sus tipos sin calibrar y se publica")
         void retira() {
             UUID otro = otroTipo("Termometro", true);
@@ -455,7 +508,7 @@ class CalibrationTemplateServiceTest {
             service.retire(new RetireCalibrationTemplateCommand(plantilla.getId()));
 
             ArgumentCaptor<CalibrationTemplate> guardadas = ArgumentCaptor.forClass(CalibrationTemplate.class);
-            verify(templatePort).save(guardadas.capture());
+            verify(templatePort).saveAssociation(guardadas.capture());
             assertThat(guardadas.getValue().isEstadoActivo()).isFalse();
             assertThat(guardadas.getValue().getTipos()).isEmpty();
             verify(dispatcher).dispatchAll(any());
@@ -469,7 +522,7 @@ class CalibrationTemplateServiceTest {
 
             service.retire(new RetireCalibrationTemplateCommand(plantilla.getId()));
 
-            verify(templatePort).save(any());
+            verify(templatePort).saveAssociation(any());
         }
 
         @Test
@@ -482,7 +535,7 @@ class CalibrationTemplateServiceTest {
                     .isInstanceOf(CalibrationTemplateTypeInOpenReportsException.class)
                     .hasMessageContaining("Termohigrometro").hasMessageContaining("2 reportes");
             assertThat(plantilla.isEstadoActivo()).isTrue();
-            verify(templatePort, never()).save(any());
+            verify(templatePort, never()).saveAssociation(any());
         }
 
         @Test
@@ -494,7 +547,7 @@ class CalibrationTemplateServiceTest {
 
             service.retire(new RetireCalibrationTemplateCommand(plantilla.getId()));
 
-            verify(templatePort, never()).save(any());
+            verify(templatePort, never()).saveAssociation(any());
             verify(draftsPort, never()).openDraftsWithDataByType(any());
         }
 
@@ -502,7 +555,7 @@ class CalibrationTemplateServiceTest {
         @DisplayName("una que no existe es 404")
         void inexistente() {
             UUID fantasma = UUID.randomUUID();
-            when(templatePort.findById(fantasma)).thenReturn(Optional.empty());
+            when(templatePort.findByIdForUpdate(fantasma)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> service.retire(new RetireCalibrationTemplateCommand(fantasma)))
                     .isInstanceOf(CalibrationTemplateNotFoundException.class);
@@ -512,6 +565,20 @@ class CalibrationTemplateServiceTest {
     @Nested
     @DisplayName("duplicar")
     class Duplicar {
+
+        @Test
+        @DisplayName("lee la original bloqueada antes de comprobar el nombre, y la copia no escribe asociación")
+        void bloqueaLaOriginal() {
+            CalibrationTemplate original = guardada(celsius, idTipo);
+
+            service.copy(new CopyCalibrationTemplateCommand(original.getId(), "Termohigrómetro de pared"));
+
+            InOrder orden = inOrder(templatePort);
+            orden.verify(templatePort).findByIdForUpdate(original.getId());
+            orden.verify(templatePort).findActiveIdByName("Termohigrómetro de pared");
+            orden.verify(templatePort).save(any());
+            verify(templatePort, never()).saveAssociation(any());
+        }
 
         @Test
         @DisplayName("la copia se guarda sin tipos y trae los patrones admitidos de cada parámetro (regla 8)")
@@ -570,6 +637,52 @@ class CalibrationTemplateServiceTest {
         }
 
         @Test
+        @DisplayName("bloquea esta y la dueña del tipo en orden de identificador antes de comprobar nada, y vuelve a"
+                + " leer de quién es cada tipo con los bloqueos tomados")
+        void bloqueaEnOrden() {
+            CalibrationTemplate aquella = guardada(celsius, idTipo);
+            CalibrationTemplate esta = CalibrationTemplate.create("Otra", CalibrationFamily.TERMOMETRIA, METODO,
+                    List.of(parametro("Temperatura", celsius)));
+            esta.pullEvents();
+            registrar(esta);
+            UUID primera = aquella.getId().compareTo(esta.getId()) < 0 ? aquella.getId() : esta.getId();
+            UUID segunda = primera.equals(aquella.getId()) ? esta.getId() : aquella.getId();
+
+            service.assignTypes(asociar(esta, idTipo));
+
+            InOrder orden = inOrder(templatePort, draftsPort, typePort);
+            orden.verify(templatePort).ownersOf(List.of(idTipo));
+            orden.verify(templatePort).findByIdForUpdate(primera);
+            orden.verify(templatePort).findByIdForUpdate(segunda);
+            orden.verify(templatePort).ownersOf(List.of(idTipo));
+            orden.verify(typePort).findAllById(any());
+            orden.verify(draftsPort).openDraftsWithDataByType(any());
+            verify(templatePort, never()).findById(any());
+        }
+
+        @Test
+        @DisplayName("si entretanto otra petición se llevó el tipo a una tercera, la bloquea también y lo saca de ella")
+        void otraSeLoLlevoEntretanto() {
+            CalibrationTemplate esta = guardada(celsius);
+            CalibrationTemplate tercera = CalibrationTemplate.create("Tercera", CalibrationFamily.TERMOMETRIA,
+                    METODO, List.of(parametro("Temperatura", celsius)));
+            tercera.assignTypes(List.of(idTipo));
+            tercera.pullEvents();
+            registrar(tercera);
+            when(templatePort.ownersOf(List.of(idTipo)))
+                    .thenReturn(Map.of(), Map.of(idTipo, tercera.getId()));
+
+            service.assignTypes(asociar(esta, idTipo));
+
+            verify(templatePort).findByIdForUpdate(tercera.getId());
+            assertThat(tercera.getTipos()).isEmpty();
+            assertThat(esta.getTipos()).containsExactly(idTipo);
+            ArgumentCaptor<CalibrationTemplate> guardadas = ArgumentCaptor.forClass(CalibrationTemplate.class);
+            verify(templatePort, times(2)).saveAssociation(guardadas.capture());
+            assertThat(guardadas.getAllValues()).containsExactly(tercera, esta);
+        }
+
+        @Test
         @DisplayName("un tipo nuevo entra y se guarda")
         void entra() {
             CalibrationTemplate plantilla = guardada(celsius);
@@ -579,7 +692,7 @@ class CalibrationTemplateServiceTest {
             assertThat(detalle.plantilla().getTipos()).containsExactly(idTipo);
             assertThat(detalle.tipos()).extracting(CalibrationTemplateDetail.TypeRef::nombre)
                     .containsExactly("Termohigrometro");
-            verify(templatePort).save(plantilla);
+            verify(templatePort).saveAssociation(plantilla);
         }
 
         @Test
@@ -590,14 +703,14 @@ class CalibrationTemplateServiceTest {
             CalibrationTemplate esta = CalibrationTemplate.create("Otra", CalibrationFamily.TERMOMETRIA, METODO,
                     List.of(parametro("Temperatura", celsius)));
             esta.pullEvents();
-            when(templatePort.findById(esta.getId())).thenReturn(Optional.of(esta));
+            registrar(esta);
 
             service.assignTypes(asociar(esta, idTipo));
 
             assertThat(aquella.getTipos()).containsExactly(otro);
             assertThat(esta.getTipos()).containsExactly(idTipo);
             ArgumentCaptor<CalibrationTemplate> guardadas = ArgumentCaptor.forClass(CalibrationTemplate.class);
-            verify(templatePort, times(2)).save(guardadas.capture());
+            verify(templatePort, times(2)).saveAssociation(guardadas.capture());
             assertThat(guardadas.getAllValues()).containsExactly(aquella, esta);
         }
 
@@ -610,7 +723,7 @@ class CalibrationTemplateServiceTest {
 
             assertThatThrownBy(() -> service.assignTypes(asociar(plantilla, fantasma)))
                     .isInstanceOf(EquipmentTypeNotFoundException.class);
-            verify(templatePort, never()).save(any());
+            verify(templatePort, never()).saveAssociation(any());
         }
 
         @Test
@@ -621,7 +734,7 @@ class CalibrationTemplateServiceTest {
 
             assertThatThrownBy(() -> service.assignTypes(asociar(plantilla, retirado)))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("retirado");
-            verify(templatePort, never()).save(any());
+            verify(templatePort, never()).saveAssociation(any());
 
             CalibrationTemplate conRetirado = guardada(celsius, retirado);
             service.assignTypes(asociar(conRetirado));
@@ -637,7 +750,7 @@ class CalibrationTemplateServiceTest {
             assertThatThrownBy(() -> service.assignTypes(asociar(plantilla, idTipo)))
                     .isInstanceOf(CalibrationTemplateTypeInOpenReportsException.class)
                     .hasMessageContaining("1 reporte abierto");
-            verify(templatePort, never()).save(any());
+            verify(templatePort, never()).saveAssociation(any());
         }
 
         @Test
@@ -649,7 +762,7 @@ class CalibrationTemplateServiceTest {
             assertThatThrownBy(() -> service.assignTypes(asociar(plantilla)))
                     .isInstanceOf(CalibrationTemplateTypeInOpenReportsException.class);
             assertThat(plantilla.getTipos()).containsExactly(idTipo);
-            verify(templatePort, never()).save(any());
+            verify(templatePort, never()).saveAssociation(any());
         }
 
         @Test
@@ -658,13 +771,13 @@ class CalibrationTemplateServiceTest {
             CalibrationTemplate aquella = guardada(celsius, idTipo);
             CalibrationTemplate esta = CalibrationTemplate.create("Otra", CalibrationFamily.TERMOMETRIA, METODO,
                     List.of(parametro("Temperatura", celsius)));
-            when(templatePort.findById(esta.getId())).thenReturn(Optional.of(esta));
+            registrar(esta);
             when(draftsPort.openDraftsWithDataByType(any())).thenReturn(Map.of(idTipo, 1));
 
             assertThatThrownBy(() -> service.assignTypes(asociar(esta, idTipo)))
                     .isInstanceOf(CalibrationTemplateTypeInOpenReportsException.class);
             assertThat(aquella.getTipos()).containsExactly(idTipo);
-            verify(templatePort, never()).save(any());
+            verify(templatePort, never()).saveAssociation(any());
         }
 
         @Test
@@ -689,7 +802,7 @@ class CalibrationTemplateServiceTest {
 
             service.assignTypes(asociar(plantilla, idTipo));
 
-            verify(templatePort, never()).save(any());
+            verify(templatePort, never()).saveAssociation(any());
         }
 
         @Test
@@ -721,7 +834,7 @@ class CalibrationTemplateServiceTest {
 
             assertThatThrownBy(() -> service.assignTypes(asociar(plantilla, idTipo, idTipo)))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("dos veces");
-            verify(templatePort, never()).save(any());
+            verify(templatePort, never()).saveAssociation(any());
         }
 
         @Test

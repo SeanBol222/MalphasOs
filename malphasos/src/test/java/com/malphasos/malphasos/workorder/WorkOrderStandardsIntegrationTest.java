@@ -372,7 +372,8 @@ class WorkOrderStandardsIntegrationTest {
                 CalibrationFamily.TERMOMETRIA, "Comparacion directa", List.of(parametro("Presion no invasiva", mmHg),
                         parametro("Frecuencia cardiaca", unidad("lpm"))));
         plantilla.assignTypes(List.of(monitor));
-        calibracion = plantillas.save(plantilla).getId();
+        plantillas.save(plantilla);
+        calibracion = plantillas.saveAssociation(plantilla).getId();
         List<CalibrationParameter> parametros = plantilla.getParametros();
         patronesDeParametro.assign(new AssignCalibrationParameterStandardsCommand(
                 calibracion, parametros.getFirst().id(), List.of(simulador, manometro)));

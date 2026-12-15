@@ -132,8 +132,9 @@ class CalibrationTemplatePersistenceTest {
         CalibrationTemplate otra = CalibrationTemplate.create(unNombre(), CalibrationFamily.TERMOMETRIA, METODO,
                 List.of(parametro(null, "Temperatura")));
         otra.assignTypes(List.of(tipos));
+        adapter.save(otra);
 
-        return adapter.save(otra);
+        return adapter.saveAssociation(otra);
     }
 
     private static ParameterDraft comoEstaba(CalibrationParameter actual) {
@@ -186,6 +187,7 @@ class CalibrationTemplatePersistenceTest {
                 CalibrationFamily.BALANZAS, METODO, List.of(parametro(null, "Masa")));
         creada.assignTypes(List.of(tipo));
         adapter.save(creada);
+        adapter.saveAssociation(creada);
 
         CalibrationTemplate leida = adapter.findById(creada.getId()).orElseThrow();
 
@@ -209,7 +211,7 @@ class CalibrationTemplatePersistenceTest {
         CalibrationTemplate plantilla = otraCon(tipo, segundo);
 
         plantilla.assignTypes(List.of(segundo, tercero));
-        adapter.save(plantilla);
+        adapter.saveAssociation(plantilla);
 
         assertThat(adapter.findById(plantilla.getId()).orElseThrow().getTipos())
                 .containsExactlyInAnyOrder(segundo, tercero);
@@ -220,7 +222,7 @@ class CalibrationTemplatePersistenceTest {
                 .isEqualTo(2);
 
         plantilla.assignTypes(List.of());
-        adapter.save(plantilla);
+        adapter.saveAssociation(plantilla);
         assertThat(adapter.findById(plantilla.getId()).orElseThrow().getTipos()).isEmpty();
     }
 
@@ -241,6 +243,78 @@ class CalibrationTemplatePersistenceTest {
     }
 
     @Test
+    @DisplayName("guardar parámetros desde una foto leída antes de una retirada no la reactiva ni le devuelve sus"
+            + " tipos")
+    void unaFotoViejaNoDeshaceLaRetirada() {
+        CalibrationTemplate guardada = otraCon(tipo);
+        CalibrationTemplate foto = adapter.findById(guardada.getId()).orElseThrow();
+        CalibrationTemplate aRetirar = adapter.findById(guardada.getId()).orElseThrow();
+        aRetirar.retire();
+        adapter.saveAssociation(aRetirar);
+
+        foto.declare(foto.getNombre(), "Otro método", List.of(comoEstaba(foto.getParametros().getFirst())));
+        adapter.save(foto);
+
+        CalibrationTemplate leida = adapter.findById(guardada.getId()).orElseThrow();
+        assertThat(leida.isEstadoActivo()).isFalse();
+        assertThat(leida.getTipos()).isEmpty();
+        assertThat(leida.getMetodo()).isEqualTo("Otro método");
+        assertThat(adapter.findByType(tipo)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("declarar parámetros no toca tipo_equipo_calibracion: un tipo que otra se llevó no vuelve")
+    void declararNoTocaLosTipos() {
+        CalibrationTemplate aquella = otraCon(tipo);
+        CalibrationTemplate foto = adapter.findById(aquella.getId()).orElseThrow();
+        CalibrationTemplate esta = otraCon(tipo);
+        List<java.util.Map<String, Object>> antes = jdbcTemplate.queryForList(
+                "SELECT * FROM tipo_equipo_calibracion ORDER BY k_id_tipo_equipo");
+
+        foto.declare(foto.getNombre(), "Otro método", List.of(comoEstaba(foto.getParametros().getFirst())));
+        adapter.save(foto);
+
+        assertThat(jdbcTemplate.queryForList("SELECT * FROM tipo_equipo_calibracion ORDER BY k_id_tipo_equipo"))
+                .isEqualTo(antes);
+        assertThat(adapter.findByType(tipo)).hasValueSatisfying(
+                calibracionDelTipo -> assertThat(calibracionDelTipo.getId()).isEqualTo(esta.getId()));
+    }
+
+    @Test
+    @DisplayName("una calibración nueva nace vigente aunque el agregado llegue retirado: eso lo escribe la asociación")
+    void nuevaNaceVigente() {
+        CalibrationTemplate nueva = CalibrationTemplate.create(unNombre(), CalibrationFamily.TERMOMETRIA, METODO,
+                List.of(parametro(null, "Temperatura")));
+        nueva.retire();
+
+        assertThat(adapter.save(nueva).isEstadoActivo()).isTrue();
+    }
+
+    @Test
+    @DisplayName("de quién es cada tipo: los asociados con su calibración, los demás no salen")
+    void duenas() {
+        UUID sinCalibracion = unTipoNuevo();
+        CalibrationTemplate aquella = otraCon(tipo);
+
+        assertThat(adapter.ownersOf(List.of(tipo, sinCalibracion))).containsExactlyEntriesOf(
+                java.util.Map.of(tipo, aquella.getId()));
+        assertThat(adapter.ownersOf(List.of())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("leer bloqueando devuelve lo mismo que leer, y nada si no existe")
+    void leerBloqueando() {
+        CalibrationTemplate aquella = otraCon(tipo);
+
+        assertThat(adapter.findByIdForUpdate(aquella.getId())).hasValueSatisfying(leida -> {
+            assertThat(leida.getNombre()).isEqualTo(aquella.getNombre());
+            assertThat(leida.getTipos()).containsExactly(tipo);
+            assertThat(leida.getParametros()).isEqualTo(aquella.getParametros());
+        });
+        assertThat(adapter.findByIdForUpdate(UUID.randomUUID())).isEmpty();
+    }
+
+    @Test
     @DisplayName("las vigentes se listan; las retiradas no, y su nombre queda libre para otra")
     void vigentesYNombres() {
         String nombre = "Termometro de pared " + System.nanoTime();
@@ -248,7 +322,7 @@ class CalibrationTemplatePersistenceTest {
                 METODO, List.of(parametro(null, "Temperatura"))));
         CalibrationTemplate retirada = otraCon();
         retirada.retire();
-        adapter.save(retirada);
+        adapter.saveAssociation(retirada);
 
         assertThat(adapter.findAllActive()).extracting(CalibrationTemplate::getId)
                 .contains(vigente.getId()).doesNotContain(retirada.getId());
@@ -256,7 +330,7 @@ class CalibrationTemplatePersistenceTest {
         assertThat(adapter.findActiveIdByName(retirada.getNombre())).isEmpty();
 
         vigente.retire();
-        adapter.save(vigente);
+        adapter.saveAssociation(vigente);
         CalibrationTemplate otra = adapter.save(CalibrationTemplate.create(nombre, CalibrationFamily.TERMOMETRIA,
                 METODO, List.of(parametro(null, "Temperatura"))));
         assertThat(adapter.findActiveIdByName(nombre)).contains(otra.getId());
@@ -466,11 +540,11 @@ class CalibrationTemplatePersistenceTest {
         declarar(METODO, parametro(null, "Masa", exactitud(valor("1", "1"))));
         CalibrationTemplate plantilla = leer();
         plantilla.assignTypes(List.of(tipo));
-        adapter.save(plantilla);
+        adapter.saveAssociation(plantilla);
         List<CalibrationParameter> parametros = leer().getParametros();
 
         plantilla.retire();
-        adapter.save(plantilla);
+        adapter.saveAssociation(plantilla);
 
         CalibrationTemplate retirada = leer();
         assertThat(retirada.isEstadoActivo()).isFalse();

@@ -47,6 +47,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -66,6 +67,11 @@ import org.springframework.transaction.annotation.Transactional;
  *       calibración que lo calibra (409, E6);
  *   <li>un tipo que entra y estaba en otra calibración sale de ella en la misma transacción (E5).
  * </ul>
+ *
+ * <p><b>Toda escritura sobre una calibración que existe la lee bloqueada</b> ({@code SELECT … FOR UPDATE}) antes de
+ * comprobar nada, y asociar tipos bloquea también las calibraciones de las que salen, todas en orden de
+ * identificador. Dos escrituras a la vez sobre la misma calibración se ponen en fila y la segunda decide sobre lo
+ * que dejó la primera: una retirada no se deshace ni un tipo se mueve sin pasar por E6.
  *
  * <p>Una unidad retirada que el parámetro ya tenía puede seguir: exigir cambiarla antes de guardar cualquier otro
  * cambio haría que la pantalla no pudiera guardar nada. Una calibración retirada se lee pero no se cambia: un
@@ -149,7 +155,7 @@ public class CalibrationTemplateService implements CalibrationTemplateServicePor
     @Override
     @Transactional
     public CalibrationTemplateDetail declare(DeclareCalibrationTemplateCommand command) {
-        CalibrationTemplate plantilla = exigirVigente(command.idPlantilla(), "no se cambia");
+        CalibrationTemplate plantilla = exigirVigente(bloquear(command.idPlantilla()), "no se cambia");
 
         exigirNombreLibre(command.nombre(), plantilla.getId());
         exigirUnidades(command.parametros(), plantilla.getFamilia(), plantilla);
@@ -170,7 +176,7 @@ public class CalibrationTemplateService implements CalibrationTemplateServicePor
     @Override
     @Transactional
     public void retire(RetireCalibrationTemplateCommand command) {
-        CalibrationTemplate plantilla = exigirPlantilla(command.idPlantilla());
+        CalibrationTemplate plantilla = bloquear(command.idPlantilla());
 
         if (!plantilla.isEstadoActivo()) {
             return;
@@ -178,13 +184,13 @@ public class CalibrationTemplateService implements CalibrationTemplateServicePor
 
         exigirSinBorradoresConDatos(plantilla.getTipos());
         plantilla.retire();
-        guardar(plantilla);
+        guardarAsociacion(plantilla);
     }
 
     @Override
     @Transactional
     public CalibrationTemplateDetail copy(CopyCalibrationTemplateCommand command) {
-        CalibrationTemplate original = exigirVigente(command.idPlantilla(), "no se duplica");
+        CalibrationTemplate original = exigirVigente(bloquear(command.idPlantilla()), "no se duplica");
 
         exigirNombreLibre(command.nombre(), null);
         CalibrationTemplate copia = original.copy(command.nombre());
@@ -197,19 +203,27 @@ public class CalibrationTemplateService implements CalibrationTemplateServicePor
     @Override
     @Transactional
     public CalibrationTemplateDetail assignTypes(AssignCalibrationTemplateTypesCommand command) {
-        CalibrationTemplate plantilla = exigirVigente(command.idPlantilla(), "no se le asocian tipos");
+        List<UUID> pedidos = command.tipos();
+        boolean seLee = pedidos != null && pedidos.size() <= CalibrationTemplate.MAXIMO_DE_TIPOS
+                && pedidos.stream().noneMatch(Objects::isNull);
 
-        if (command.tipos() == null) {
+        // Primero los bloqueos, antes de comprobar nada: esta calibración y, si la lista se puede leer, las que hoy
+        // tienen alguno de sus tipos.
+        Map<UUID, CalibrationTemplate> bloqueadas =
+                bloquearConLasDuenas(command.idPlantilla(), seLee ? pedidos : List.of());
+        CalibrationTemplate plantilla = exigirVigente(bloqueadas.get(command.idPlantilla()), "no se le asocian tipos");
+
+        if (pedidos == null) {
             throw new IllegalArgumentException("La lista de tipos puede estar vacía, pero no faltar");
         }
-        // Antes de consultar nada: el agregado rechaza una lista más larga que el tope, y no vale la pena hacer una
-        // consulta por tipo para llegar a ese rechazo.
-        if (command.tipos().size() > CalibrationTemplate.MAXIMO_DE_TIPOS) {
+        // Antes de consultar nada más: el agregado rechaza una lista más larga que el tope, y no vale la pena hacer
+        // una consulta por tipo para llegar a ese rechazo.
+        if (pedidos.size() > CalibrationTemplate.MAXIMO_DE_TIPOS) {
             throw new IllegalArgumentException(
                     "Una calibración se asocia a como mucho " + CalibrationTemplate.MAXIMO_DE_TIPOS
                             + " tipos por petición");
         }
-        if (command.tipos().stream().anyMatch(Objects::isNull)) {
+        if (!seLee) {
             throw new IllegalArgumentException("Cada tipo de la lista necesita su identificador");
         }
 
@@ -242,19 +256,46 @@ public class CalibrationTemplateService implements CalibrationTemplateServicePor
 
         // E5: un tipo que entra y estaba en otra calibración sale de ella. Se guarda antes la otra, y la tabla de
         // asociación lleva el tipo como llave: nunca está en dos.
-        Map<UUID, CalibrationTemplate> deLasQueSalen = new HashMap<>();
-        for (UUID tipo : entran) {
-            calibrationTemplatePersistencePort.findByType(tipo)
-                    .filter(otra -> !otra.getId().equals(plantilla.getId()))
-                    .ifPresent(otra -> deLasQueSalen.computeIfAbsent(otra.getId(), id -> otra));
-        }
-        for (CalibrationTemplate otra : deLasQueSalen.values()) {
-            List<UUID> seQueda = otra.getTipos().stream().filter(tipo -> !entran.contains(tipo)).toList();
-            otra.assignTypes(seQueda);
-            guardar(otra);
+        for (CalibrationTemplate otra : bloqueadas.values()) {
+            if (otra.getId().equals(plantilla.getId()) || otra.getTipos().stream().noneMatch(entran::contains)) {
+                continue;
+            }
+            otra.assignTypes(otra.getTipos().stream().filter(tipo -> !entran.contains(tipo)).toList());
+            guardarAsociacion(otra);
         }
 
-        return detalle(guardar(plantilla));
+        return detalle(guardarAsociacion(plantilla));
+    }
+
+    /**
+     * Bloquea la calibración y las que hoy tienen alguno de los tipos pedidos, en orden de identificador, para que
+     * dos asociaciones cruzadas no se esperen la una a la otra. Con los bloqueos tomados vuelve a leer de quién es
+     * cada tipo: si entretanto otra petición se llevó uno a una calibración que no estaba bloqueada, bloquea también
+     * esa y vuelve a mirar, hasta que no cambie nada.
+     *
+     * <p>Cada calibración se lee justo después de bloquearla, y lo leído ya no cambia: cambiarle el nombre, los
+     * parámetros, si está vigente o los tipos —también llevárselos a otra— exige su bloqueo.
+     */
+    private Map<UUID, CalibrationTemplate> bloquearConLasDuenas(UUID idPlantilla, List<UUID> tipos) {
+        Map<UUID, CalibrationTemplate> bloqueadas = new HashMap<>();
+        Set<UUID> vistas = new HashSet<>();
+        Set<UUID> porBloquear = new TreeSet<>(calibrationTemplatePersistencePort.ownersOf(tipos).values());
+        porBloquear.add(idPlantilla);
+
+        while (!porBloquear.isEmpty()) {
+            for (UUID id : porBloquear) {
+                vistas.add(id);
+                calibrationTemplatePersistencePort.findByIdForUpdate(id).ifPresent(leida -> bloqueadas.put(id, leida));
+            }
+            if (!bloqueadas.containsKey(idPlantilla)) {
+                throw new CalibrationTemplateNotFoundException(idPlantilla);
+            }
+
+            porBloquear = new TreeSet<>(calibrationTemplatePersistencePort.ownersOf(tipos).values());
+            porBloquear.removeAll(vistas);
+        }
+
+        return bloqueadas;
     }
 
     @Override
@@ -279,6 +320,15 @@ public class CalibrationTemplateService implements CalibrationTemplateServicePor
                 .map(tipo -> new EquipmentTypeForCalibration(tipo.getId(), tipo.getNombre(),
                         calibracionDe.get(tipo.getId()), borradores.getOrDefault(tipo.getId(), 0)))
                 .toList();
+    }
+
+    /** Guarda si está vigente y sus tipos, y publica sus eventos después. */
+    private CalibrationTemplate guardarAsociacion(CalibrationTemplate plantilla) {
+        List<DomainEvent<? extends Payload>> eventos = plantilla.pullEvents();
+        CalibrationTemplate guardada = calibrationTemplatePersistencePort.saveAssociation(plantilla);
+        eventDispatcherPort.dispatchAll(eventos);
+
+        return guardada;
     }
 
     /** Guarda la calibración, y publica sus eventos después: se publican los del agregado recibido. */
@@ -380,10 +430,14 @@ public class CalibrationTemplateService implements CalibrationTemplateServicePor
                 .orElseThrow(() -> new CalibrationTemplateNotFoundException(idPlantilla));
     }
 
-    /** Una calibración retirada se lee pero no se cambia: 400, como un dato que no se admite. */
-    private CalibrationTemplate exigirVigente(UUID idPlantilla, String queNo) {
-        CalibrationTemplate plantilla = exigirPlantilla(idPlantilla);
+    /** La calibración, leída con su fila bloqueada hasta el final de la transacción; 404 si no existe. */
+    private CalibrationTemplate bloquear(UUID idPlantilla) {
+        return calibrationTemplatePersistencePort.findByIdForUpdate(idPlantilla)
+                .orElseThrow(() -> new CalibrationTemplateNotFoundException(idPlantilla));
+    }
 
+    /** Una calibración retirada se lee pero no se cambia: 400, como un dato que no se admite. */
+    private CalibrationTemplate exigirVigente(CalibrationTemplate plantilla, String queNo) {
         if (!plantilla.isEstadoActivo()) {
             throw new IllegalArgumentException(
                     "La calibración «" + plantilla.getNombre() + "» está retirada: " + queNo);
