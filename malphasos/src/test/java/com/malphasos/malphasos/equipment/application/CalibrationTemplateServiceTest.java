@@ -19,6 +19,7 @@ import com.malphasos.malphasos.equipment.application.ports.output.CalibrationPar
 import com.malphasos.malphasos.equipment.application.ports.output.CalibrationTemplatePersistencePort;
 import com.malphasos.malphasos.equipment.application.ports.output.EquipmentTypePersistencePort;
 import com.malphasos.malphasos.equipment.application.ports.output.MetrologyCatalogPersistencePort;
+import com.malphasos.malphasos.equipment.application.ports.output.ReferenceStandardPersistencePort;
 import com.malphasos.malphasos.equipment.application.services.calibrationTemplate.CalibrationTemplateService;
 import com.malphasos.malphasos.equipment.application.services.calibrationTemplate.commands.AssignCalibrationTemplateTypesCommand;
 import com.malphasos.malphasos.equipment.application.services.calibrationTemplate.commands.CopyCalibrationTemplateCommand;
@@ -41,8 +42,11 @@ import com.malphasos.malphasos.equipment.domain.exception.EquipmentTypeNotFoundE
 import com.malphasos.malphasos.equipment.domain.exception.MeasurementUnitNotFoundException;
 import com.malphasos.malphasos.equipment.domain.magnitude.Magnitude;
 import com.malphasos.malphasos.equipment.domain.magnitude.MeasurementUnit;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandardSheet;
 import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPort;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -79,6 +83,7 @@ class CalibrationTemplateServiceTest {
     @Mock private MetrologyCatalogPersistencePort metrologyPort;
     @Mock private CalibrationParameterStandardsPersistencePort standardsPort;
     @Mock private CalibrationDraftsPort draftsPort;
+    @Mock private ReferenceStandardPersistencePort referenceStandardPort;
     @Mock private EventDispatcherPort dispatcher;
 
     @InjectMocks private CalibrationTemplateService service;
@@ -175,6 +180,11 @@ class CalibrationTemplateServiceTest {
 
     private CreateCalibrationTemplateCommand crear(CalibrationFamily familia, ParameterDraft... parametros) {
         return new CreateCalibrationTemplateCommand(NOMBRE, familia, METODO, List.of(parametros));
+    }
+
+    private static ReferenceStandard patron(UUID id, boolean activo) {
+        return ReferenceStandard.rehydrate(id, "Pesas", null, "S-" + id, "C-1", LocalDate.of(2027, 1, 1),
+                ReferenceStandardSheet.VACIA, activo, List.of());
     }
 
     /** El almacén la devuelve, con o sin bloqueo, y la cuenta al decir de quién es cada tipo. */
@@ -590,6 +600,8 @@ class CalibrationTemplateServiceTest {
             when(standardsPort.findByParameters(List.of(parametro)))
                     .thenReturn(List.of(CalibrationParameterStandards.rehydrate(parametro, List.of(patronA, patronB))));
             when(standardsPort.save(any())).thenAnswer(i -> i.getArgument(0));
+            when(referenceStandardPort.findById(patronA)).thenReturn(Optional.of(patron(patronA, true)));
+            when(referenceStandardPort.findById(patronB)).thenReturn(Optional.of(patron(patronB, true)));
 
             CalibrationTemplateDetail copia = service.copy(new CopyCalibrationTemplateCommand(original.getId(),
                     "Termohigrómetro de pared"));
@@ -603,6 +615,42 @@ class CalibrationTemplateServiceTest {
                     .isEqualTo(copia.plantilla().getParametros().getFirst().id()).isNotEqualTo(parametro);
             assertThat(patrones.getValue().getPatrones()).containsExactlyInAnyOrder(patronA, patronB);
             assertThat(original.getTipos()).containsExactly(idTipo);
+        }
+
+        @Test
+        @DisplayName("la copia trae solo los patrones vigentes: un patrón retirado no se añade, tampoco al duplicar")
+        void sinPatronesRetirados() {
+            CalibrationTemplate original = guardada(celsius);
+            UUID parametro = original.getParametros().getFirst().id();
+            UUID vigente = UUID.randomUUID();
+            UUID retirado = UUID.randomUUID();
+            when(standardsPort.findByParameters(List.of(parametro)))
+                    .thenReturn(List.of(CalibrationParameterStandards.rehydrate(parametro, List.of(vigente, retirado))));
+            when(standardsPort.save(any())).thenAnswer(i -> i.getArgument(0));
+            when(referenceStandardPort.findById(vigente)).thenReturn(Optional.of(patron(vigente, true)));
+            when(referenceStandardPort.findById(retirado)).thenReturn(Optional.of(patron(retirado, false)));
+
+            service.copy(new CopyCalibrationTemplateCommand(original.getId(), "Copia"));
+
+            ArgumentCaptor<CalibrationParameterStandards> patrones =
+                    ArgumentCaptor.forClass(CalibrationParameterStandards.class);
+            verify(standardsPort).save(patrones.capture());
+            assertThat(patrones.getValue().getPatrones()).containsExactly(vigente);
+        }
+
+        @Test
+        @DisplayName("si todos sus patrones están retirados, el parámetro de la copia queda sin patrones")
+        void todosRetirados() {
+            CalibrationTemplate original = guardada(celsius);
+            UUID parametro = original.getParametros().getFirst().id();
+            UUID retirado = UUID.randomUUID();
+            when(standardsPort.findByParameters(List.of(parametro)))
+                    .thenReturn(List.of(CalibrationParameterStandards.rehydrate(parametro, List.of(retirado))));
+            when(referenceStandardPort.findById(retirado)).thenReturn(Optional.of(patron(retirado, false)));
+
+            service.copy(new CopyCalibrationTemplateCommand(original.getId(), "Copia"));
+
+            verify(standardsPort, never()).save(any());
         }
 
         @Test

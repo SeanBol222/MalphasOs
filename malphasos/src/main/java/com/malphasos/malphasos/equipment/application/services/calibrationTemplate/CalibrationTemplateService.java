@@ -13,6 +13,7 @@ import com.malphasos.malphasos.equipment.application.ports.output.CalibrationPar
 import com.malphasos.malphasos.equipment.application.ports.output.CalibrationTemplatePersistencePort;
 import com.malphasos.malphasos.equipment.application.ports.output.EquipmentTypePersistencePort;
 import com.malphasos.malphasos.equipment.application.ports.output.MetrologyCatalogPersistencePort;
+import com.malphasos.malphasos.equipment.application.ports.output.ReferenceStandardPersistencePort;
 import com.malphasos.malphasos.equipment.application.services.calibrationTemplate.commands.AssignCalibrationTemplateTypesCommand;
 import com.malphasos.malphasos.equipment.application.services.calibrationTemplate.commands.CopyCalibrationTemplateCommand;
 import com.malphasos.malphasos.equipment.application.services.calibrationTemplate.commands.CreateCalibrationTemplateCommand;
@@ -32,6 +33,7 @@ import com.malphasos.malphasos.equipment.domain.exception.EquipmentTypeNotFoundE
 import com.malphasos.malphasos.equipment.domain.exception.MeasurementUnitNotFoundException;
 import com.malphasos.malphasos.equipment.domain.magnitude.Magnitude;
 import com.malphasos.malphasos.equipment.domain.magnitude.MeasurementUnit;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
 import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPort;
 import com.malphasos.malphasos.shared.domain.events.DomainEvent;
 import com.malphasos.malphasos.shared.domain.events.Payload;
@@ -88,6 +90,7 @@ public class CalibrationTemplateService implements CalibrationTemplateServicePor
     private final MetrologyCatalogPersistencePort metrologyCatalogPersistencePort;
     private final CalibrationParameterStandardsPersistencePort calibrationParameterStandardsPersistencePort;
     private final CalibrationDraftsPort calibrationDraftsPort;
+    private final ReferenceStandardPersistencePort referenceStandardPersistencePort;
     private final EventDispatcherPort eventDispatcherPort;
 
     @Override
@@ -365,21 +368,28 @@ public class CalibrationTemplateService implements CalibrationTemplateServicePor
     }
 
     /**
-     * La copia trae los patrones admitidos de cada parámetro (regla 8): el original y la copia tienen los
-     * parámetros en el mismo orden, así que se emparejan por posición.
+     * La copia trae los patrones admitidos de cada parámetro (regla 8), <b>solo los vigentes</b>: en el original un
+     * patrón que se retiró después de admitirlo puede seguir, pero en la copia sería añadirlo, y un patrón retirado no
+     * se añade. El original y la copia tienen los parámetros en el mismo orden, así que se emparejan por posición.
      */
     private void copiarPatrones(CalibrationTemplate original, CalibrationTemplate copia) {
         List<CalibrationParameter> deLaCopia = copia.getParametros();
         List<CalibrationParameterStandards> delOriginal = calibrationParameterStandardsPersistencePort
                 .findByParameters(original.getParametros().stream().map(CalibrationParameter::id).toList());
+        Map<UUID, Boolean> vigente = new HashMap<>();
 
         for (int i = 0; i < delOriginal.size() && i < deLaCopia.size(); i++) {
-            if (delOriginal.get(i).getPatrones().isEmpty()) {
+            List<UUID> vigentes = delOriginal.get(i).getPatrones().stream()
+                    .filter(patron -> vigente.computeIfAbsent(patron, id -> referenceStandardPersistencePort
+                            .findById(id).map(ReferenceStandard::isEstadoActivo).orElse(false)))
+                    .sorted()
+                    .toList();
+            if (vigentes.isEmpty()) {
                 continue;
             }
 
             CalibrationParameterStandards patrones = CalibrationParameterStandards.empty(deLaCopia.get(i).id());
-            patrones.assign(delOriginal.get(i).getPatrones().stream().sorted().toList());
+            patrones.assign(vigentes);
             List<DomainEvent<? extends Payload>> eventos = patrones.pullEvents();
             calibrationParameterStandardsPersistencePort.save(patrones);
             eventDispatcherPort.dispatchAll(eventos);
