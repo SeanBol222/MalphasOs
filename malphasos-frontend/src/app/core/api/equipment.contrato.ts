@@ -1185,18 +1185,18 @@ export interface components {
             activa?: boolean;
             /**
              * @description Nula en la «sin declarar». Se elige al crear la calibración y no cambia
-             * @enum {string}
+             * @enum {string|null}
              */
-            familia?: "BALANZAS" | "TERMOMETRIA";
+            familia?: "BALANZAS" | "TERMOMETRIA" | null;
             /**
              * Format: uuid
              * @description Nulo en la «sin declarar»: el tipo no se calibra
              */
-            id?: string;
+            id?: string | null;
             /** @description Nulo en la «sin declarar» */
-            metodo?: string;
+            metodo?: string | null;
             /** @description Nulo en la «sin declarar» */
-            nombre?: string;
+            nombre?: string | null;
             /** @description En el orden en que se imprimen; vacía si el tipo no se calibra */
             parametros?: components["schemas"]["CalibrationParameterResponse"][];
             /** @description Los tipos que se calibran con ella, por nombre; vacía si está retirada */
@@ -1562,7 +1562,7 @@ export interface components {
              */
             borradoresAbiertos?: number;
             /** @description La calibración con que se calibra hoy; nula si con ninguna */
-            calibracion?: components["schemas"]["EquipmentTypeCalibrationRefResponse"];
+            calibracion?: components["schemas"]["EquipmentTypeCalibrationRefResponse"] | null;
             /** Format: uuid */
             id?: string;
             nombre?: string;
