@@ -216,15 +216,24 @@ describe('Calibraciones', () => {
       );
     });
 
-    it('un nombre que ya tiene otra vigente se avisa sin distinguir mayúsculas ni tildes', async () => {
+    it('un nombre que ya tiene otra vigente se avisa sin distinguir mayúsculas ni espacios', async () => {
       await abrirLaVentana();
       await pulsar(familia('TERMOMETRIA'));
-      await escribir(nombre(), ' TERMOHIGROMETRO ');
+      await escribir(nombre(), ' TERMOHIGRÓMETRO ');
 
       expect(dialogo()!.querySelector('[data-repetido]')!.textContent).toContain(
         'Ya hay una calibración vigente con ese nombre',
       );
       expect(boton('Continuar').disabled).toBe(true);
+    });
+
+    it('las tildes sí distinguen, como en el servidor: sin la suya es otro nombre', async () => {
+      await abrirLaVentana();
+      await pulsar(familia('TERMOMETRIA'));
+      await escribir(nombre(), 'Termohigrometro');
+
+      expect(dialogo()!.querySelector('[data-repetido]')).toBeNull();
+      expect(boton('Continuar').disabled).toBe(false);
     });
 
     it('«Continuar» no guarda nada: abre el editor con la familia y el nombre', async () => {

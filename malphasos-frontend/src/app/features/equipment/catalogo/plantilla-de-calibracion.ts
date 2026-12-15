@@ -48,10 +48,13 @@ export const LARGO_DEL_NOMBRE = 80;
 /** El nombre de la calibración, que la distingue de las demás de su familia. */
 export const LARGO_DEL_NOMBRE_DE_LA_CALIBRACION = 120;
 
-/** Dos nombres son el mismo sin distinguir mayúsculas ni tildes ni los espacios de los extremos. */
+/**
+ * Dos nombres son el mismo sin distinguir mayúsculas ni los espacios de los extremos, y nada más: es la
+ * regla del servidor (diseño, regla 3). «Báscula de piso» y «Bascula de piso» son dos nombres, y avisar
+ * de uno con el otro bloquearía lo que el servidor acepta.
+ */
 export function mismoNombre(a: string | null | undefined, b: string | null | undefined): boolean {
-  const plano = (texto: string | null | undefined) =>
-    (texto ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+  const plano = (texto: string | null | undefined) => (texto ?? '').trim().toLowerCase();
 
   return !!plano(a) && plano(a) === plano(b);
 }
