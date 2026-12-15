@@ -879,6 +879,21 @@ class CalibrationTemplateServiceTest {
         }
 
         @Test
+        @DisplayName("más de 500 tipos no se buscan en otras calibraciones ni bloquean ninguna: solo la propia")
+        void topeSinBloquearDuenas() {
+            CalibrationTemplate plantilla = guardada(celsius);
+            List<UUID> quinientosUno = Stream.generate(UUID::randomUUID).limit(501).toList();
+
+            assertThatThrownBy(() -> service.assignTypes(
+                            new AssignCalibrationTemplateTypesCommand(plantilla.getId(), quinientosUno)))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("500");
+            // La lista larga no llega a la consulta de dueñas: sería un IN de quinientos y pico identificadores, y
+            // bloquear calibraciones ajenas, solo para acabar en el mismo 400.
+            verify(templatePort, never()).ownersOf(quinientosUno);
+            verify(templatePort, times(1)).findByIdForUpdate(any());
+        }
+
+        @Test
         @DisplayName("un tipo repetido es 400 y no se guarda")
         void repetido() {
             CalibrationTemplate plantilla = guardada(celsius);
