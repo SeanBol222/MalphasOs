@@ -25,6 +25,12 @@ describe('Traducir errores del API', () => {
     );
   });
 
+  it('el de un parámetro que dejó la calibración de un reporte también dice «calibración»', () => {
+    expect(traducirError(fallo('ERR_SERVICE_REPORT_013'))).toBe(
+      'Ese parámetro ya no está en la calibración del tipo. Vuelva a abrir el reporte.',
+    );
+  });
+
   it('distingue "no existe" de "datos invalidos", que es lo que el backend se molesto en separar', () => {
     // Fundirlos en un "ha ocurrido un error" tiraria a la basura esa decision del servidor.
     expect(traducirError(fallo('ERR_CLIENT_001'))).not.toBe(traducirError(fallo('ERR_CLIENT_005')));

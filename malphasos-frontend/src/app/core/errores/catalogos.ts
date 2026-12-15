@@ -156,7 +156,7 @@ export const CATALOGO_SERVICE_REPORT: Readonly<Record<string, string>> = {
   ERR_SERVICE_REPORT_012:
     'Este reporte no admite esa operación: un reporte de calibración no lleva lecturas de verificación, y uno de verificación no se calibra.',
   ERR_SERVICE_REPORT_013:
-    'Ese parámetro ya no está en la plantilla de calibración del tipo. Vuelva a abrir el reporte.',
+    'Ese parámetro ya no está en la calibración del tipo. Vuelva a abrir el reporte.',
   ERR_SERVICE_REPORT_014:
     'La unidad de un parámetro de la plantilla ya no está en el catálogo: hay que corregir la plantilla del tipo.',
 };
