@@ -1,0 +1,616 @@
+import { Component } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpTestingController } from '@angular/common/http/testing';
+import { provideRouter, Router } from '@angular/router';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { proveerApiSimulado } from '../../../../testing/entorno';
+import { asentar, responderA } from '../../../../testing/pantalla';
+import { ID_CELSIUS, URL_PATRONES } from '../../../../testing/catalogo';
+import {
+  abrirLaCalibracion,
+  BASCULA,
+  ID_BASCULA,
+  ID_G,
+  ID_HR,
+  ID_KG,
+  ID_PARAMETRO_TEMPERATURA,
+  ID_TERMOHIGROMETRO,
+  PATRONES_CON_INCERTIDUMBRE,
+  PATRONES_DE_LA_BASCULA,
+  responderALasUnidades,
+  TERMOHIGROMETRO,
+  URL_CALIBRACIONES,
+  urlAsignarAParametro,
+  urlCalibracionDelCatalogo,
+  urlPatronesDeLaCalibracion,
+} from '../../../../testing/plantilla-de-calibracion';
+import { EditorDeCalibracion } from './calibracion';
+
+@Component({ selector: 'app-pagina-falsa', template: '' })
+class PaginaFalsa {}
+
+/**
+ * El editor de una calibración (V70; compartida desde V75, maqueta «Cal-A-Editor» del 2026-12-14): su
+ * nombre, la familia fija, el método, un EMP por parámetro, las pruebas con sus puntos, la regla del
+ * alcance, el plato, los patrones de cada parámetro y lo que cada familia deja hacer. Se pinta desde dobles
+ * tan ricos como el contrato del diseño y se prueba contra sus rutas.
+ */
+describe('Editor de una calibración', () => {
+  let fixture: ComponentFixture<EditorDeCalibracion>;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        ...proveerApiSimulado(),
+        provideRouter([
+          { path: 'catalogo/calibraciones', component: PaginaFalsa },
+          { path: 'catalogo/calibraciones/:id', component: PaginaFalsa },
+        ]),
+      ],
+    });
+    fixture = TestBed.createComponent(EditorDeCalibracion);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  const raiz = () => fixture.nativeElement as HTMLElement;
+  const parametro = (i: number) => raiz().querySelector<HTMLElement>(`[data-parametro="${i}"]`)!;
+  const prueba = (forma: string, dentro: ParentNode = parametro(0)) =>
+    dentro.querySelector<HTMLElement>(`[data-prueba="${forma}"]`)!;
+  const campo = (etiqueta: string, dentro: ParentNode = raiz()) =>
+    dentro.querySelector<HTMLInputElement>(`[aria-label="${etiqueta}"]`)!;
+  const boton = (texto: string, dentro: ParentNode = raiz()) =>
+    [...dentro.querySelectorAll('button')].find(
+      (b) => b.textContent?.replace(/\s+/g, ' ').trim() === texto,
+    ) as HTMLButtonElement;
+  const guardar = () => boton('Guardar calibración');
+  const problemas = () => raiz().querySelector('[data-problemas]')?.textContent ?? '';
+  const opciones = (selector: string) =>
+    [...raiz().querySelectorAll<HTMLOptionElement>(`${selector} option`)].map((o) =>
+      o.textContent!.trim(),
+    );
+
+  async function escribir(el: HTMLInputElement | HTMLTextAreaElement, valor: string) {
+    el.value = valor;
+    el.dispatchEvent(new Event('input'));
+    await asentar(fixture);
+  }
+
+  async function pulsar(el: HTMLElement) {
+    el.click();
+    await asentar(fixture);
+  }
+
+  async function elegir(el: HTMLSelectElement, valor: string) {
+    el.value = valor;
+    el.dispatchEvent(new Event('change'));
+    await asentar(fixture);
+  }
+
+  /** Abre una guardada: la calibración, sus patrones, el catálogo de patrones y las unidades. */
+  async function abrir(
+    calibracion: { id: string } & Record<string, unknown> = TERMOHIGROMETRO,
+    admitidos: object[] | undefined = undefined,
+  ) {
+    fixture.componentRef.setInput('id', calibracion.id);
+    await abrirLaCalibracion(fixture, http, calibracion, admitidos);
+  }
+
+  /** Abre una nueva, como la deja la ventana «Nueva calibración»: sin pedir ninguna calibración. */
+  async function abrirNueva(familia: string, nombre = 'Báscula de piso') {
+    fixture.componentRef.setInput('id', 'nueva');
+    fixture.componentRef.setInput('familia', familia);
+    fixture.componentRef.setInput('nombre', nombre);
+    fixture.detectChanges();
+    await responderA(fixture, http, URL_PATRONES, PATRONES_CON_INCERTIDUMBRE);
+    await responderALasUnidades(fixture, http);
+  }
+
+  /** Lo que una escritura vuelve a pedir al caducar el prefijo de las calibraciones. */
+  async function atenderRecargas(calibracion: { id: string } & object = TERMOHIGROMETRO) {
+    for (let ronda = 0; ronda < 3; ronda += 1) {
+      await asentar(fixture);
+      http.match(urlCalibracionDelCatalogo(calibracion.id)).forEach((p) => p.flush(calibracion));
+      http.match(urlPatronesDeLaCalibracion(calibracion.id)).forEach((p) => p.flush([]));
+    }
+    await asentar(fixture);
+  }
+
+  describe('lo que pinta una guardada', () => {
+    it('el nombre, la familia fija con su candado, el método y los parámetros con el primero desplegado', async () => {
+      await abrir();
+
+      expect(raiz().querySelector('h1')!.textContent).toContain('Termohigrómetro');
+      expect(raiz().querySelector('[data-insignia-familia]')!.textContent).toContain(
+        'Termohigrómetros y termómetros',
+      );
+      expect(raiz().querySelector<HTMLInputElement>('#nombreCalibracion')!.value).toBe(
+        'Termohigrómetro',
+      );
+      // La familia no es un campo: no se puede cambiar.
+      const familia = raiz().querySelector('[data-familia]')!;
+
+      expect(familia.querySelector('input, select')).toBeNull();
+      expect(familia.querySelector('svg')).not.toBeNull();
+      expect(raiz().textContent).toContain('No cambia: decide el diseño del informe.');
+      expect(raiz().querySelector<HTMLTextAreaElement>('#metodo')!.value).toContain(
+        'Comparación directa',
+      );
+      expect(parametro(0).textContent).toContain('Parámetro 1 · Temperatura');
+      expect(parametro(0).textContent).toContain('· °C');
+      expect(campo('Valor nominal del punto X2 (opcional)', parametro(0)).value).toBe('20');
+      expect(parametro(1).querySelector('[data-resumen]')!.textContent).toContain(
+        'Exactitud · 5 puntos libres',
+      );
+    });
+
+    it('el método crece con el texto desde dos líneas, sin barra, y su contador va enlazado al campo', async () => {
+      await abrir();
+      const metodo = raiz().querySelector<HTMLTextAreaElement>('#metodo')!;
+      const contador = raiz().querySelector('[data-contador]')!;
+
+      expect(metodo.hasAttribute('cdktextareaautosize')).toBe(true);
+      expect(metodo.getAttribute('cdkautosizeminrows')).toBe('2');
+      expect(metodo.className).toContain('resize-none');
+      expect(metodo.className).toContain('overflow-hidden');
+      expect(metodo.getAttribute('aria-describedby')).toBe(contador.id);
+      expect(contador.textContent!.trim()).toBe(
+        `${TERMOHIGROMETRO.metodo.length} de 2000 caracteres`,
+      );
+      await escribir(metodo, 'Doce letras');
+      expect(contador.textContent!.trim()).toBe('11 de 2000 caracteres');
+    });
+
+    it('lo obligatorio se marca con asterisco y aria-required', async () => {
+      await abrir();
+
+      for (const id of ['#nombreCalibracion', '#metodo', '#nombre-0', '#unidad-0', '#emp-0']) {
+        expect(raiz().querySelector(id)!.getAttribute('aria-required'), id).toBe('true');
+      }
+      expect(raiz().textContent).toContain('son obligatorios');
+    });
+
+    it('el asterisco de las cabeceras de una tabla no se lee', async () => {
+      await abrir(BASCULA, PATRONES_DE_LA_BASCULA);
+      await pulsar(boton('EMP distinto por posición'));
+
+      const cabeceras = raiz().querySelectorAll('th');
+
+      expect(cabeceras.length).toBeGreaterThan(0);
+      for (const th of cabeceras) {
+        const copia = th.cloneNode(true) as HTMLElement;
+
+        copia.querySelectorAll('[aria-hidden="true"]').forEach((e) => e.remove());
+        expect(copia.textContent, th.outerHTML).not.toContain('*');
+      }
+    });
+  });
+
+  describe('un EMP por parámetro (decidido por el usuario el 2026-12-14)', () => {
+    it('sale el más repetido; la prueba con algún punto distinto abre su columna y la otra no', async () => {
+      await abrir();
+
+      expect(raiz().querySelector<HTMLInputElement>('#emp-0')!.value).toBe('0,5');
+      expect(prueba('EXACTITUD').querySelector('[data-columna-emp]')).not.toBeNull();
+      expect(campo('EMP del punto X3', prueba('EXACTITUD')).value).toBe('0,75');
+      expect(prueba('REPETIBILIDAD').querySelector('[data-columna-emp]')).toBeNull();
+      expect(campo('EMP del punto R1', prueba('REPETIBILIDAD'))).toBeNull();
+    });
+
+    it('«EMP distinto por punto» abre la columna con el del parámetro, y cerrarla vuelve a usarlo', async () => {
+      await abrir();
+      await escribir(raiz().querySelector<HTMLInputElement>('#emp-0')!, '0,4');
+      const alternar =
+        prueba('REPETIBILIDAD').querySelector<HTMLButtonElement>('[data-emp-por-punto]')!;
+
+      expect(alternar.textContent!.trim()).toBe('EMP distinto por punto');
+      expect(alternar.getAttribute('aria-pressed')).toBe('false');
+      await pulsar(alternar);
+      expect(alternar.getAttribute('aria-pressed')).toBe('true');
+      // El punto ya tenía 0,5 guardado: se conserva; uno sin EMP habría tomado 0,4.
+      expect(campo('EMP del punto R1', prueba('REPETIBILIDAD')).value).toBe('0,5');
+      await pulsar(boton('+ Añadir punto', prueba('REPETIBILIDAD')));
+      expect(campo('EMP del punto R2', prueba('REPETIBILIDAD')).value).toBe('0,4');
+
+      await pulsar(alternar);
+      expect(prueba('REPETIBILIDAD').querySelector('[data-columna-emp]')).toBeNull();
+    });
+
+    it('al guardar, el del parámetro va a cada punto de las pruebas que no lo cambian', async () => {
+      await abrir();
+      await escribir(raiz().querySelector<HTMLInputElement>('#emp-0')!, '0,4');
+      await pulsar(guardar());
+
+      const peticion = http.expectOne({
+        method: 'PATCH',
+        url: urlCalibracionDelCatalogo(ID_TERMOHIGROMETRO),
+      });
+      const [exactitud, repetibilidad] = peticion.request.body.parametros[0].pruebas;
+
+      expect(exactitud.puntos.map((p: { emp: number }) => p.emp)).toEqual([0.5, 0.5, 0.75]);
+      expect(repetibilidad.puntos.map((p: { emp: number }) => p.emp)).toEqual([0.4]);
+      peticion.flush(TERMOHIGROMETRO);
+      await atenderRecargas();
+    });
+
+    it('sin el EMP del parámetro no se guarda, y se dice', async () => {
+      await abrir();
+      await escribir(raiz().querySelector<HTMLInputElement>('#emp-0')!, '');
+
+      expect(guardar().disabled).toBe(true);
+      expect(problemas()).toContain('«Temperatura» necesita su EMP, mayor que cero.');
+      expect(raiz().querySelector('#emp-0')!.getAttribute('aria-describedby')).toBe('emp-ayuda-0');
+    });
+  });
+
+  describe('la regla del alcance', () => {
+    it('dibuja los puntos con nominal de 0 al más alto redondeado, y lo dice a quien no la ve', async () => {
+      await abrir();
+      const regla = prueba('EXACTITUD').querySelector('[data-regla]')!;
+
+      expect(regla.querySelector('svg')!.getAttribute('aria-label')).toBe(
+        'Los puntos sobre el alcance, de 0 a 30 °C: 10, 20, 30',
+      );
+      expect(regla.querySelectorAll('circle').length).toBe(3);
+      expect(regla.textContent).toContain('No es el alcance del equipo.');
+    });
+
+    it('se rehace al escribir, y no se dibuja si todos los puntos son libres', async () => {
+      await abrir();
+      await escribir(campo('Valor nominal del punto X3 (opcional)', parametro(0)), '120');
+      expect(
+        prueba('EXACTITUD').querySelector('[data-regla] svg')!.getAttribute('aria-label'),
+      ).toBe('Los puntos sobre el alcance, de 0 a 150 °C: 10, 20, 120');
+
+      // La humedad relativa tiene sus cinco puntos libres: no hay nada que poner en la regla.
+      await pulsar(parametro(1).querySelector<HTMLElement>('[data-desplegar]')!);
+      expect(prueba('EXACTITUD', parametro(1)).querySelector('[data-regla]')).toBeNull();
+    });
+  });
+
+  describe('termometría', () => {
+    it('ofrece solo las unidades de temperatura y humedad, y nunca una prueba de posiciones', async () => {
+      await abrir();
+
+      expect(opciones('#unidad-0')).toEqual(['°C · Temperatura', '%HR · Humedad relativa']);
+      expect(opciones('#unidadNueva')).toEqual([
+        'Elija la unidad…',
+        '°C · Temperatura',
+        '%HR · Humedad relativa',
+      ]);
+      expect(raiz().querySelector('button[data-forma="POSICIONES"]')).toBeNull();
+      expect(parametro(0).querySelector('[data-plato]')).toBeNull();
+    });
+
+    it('un parámetro nuevo nace con el nombre de su magnitud, sin repetir uno que ya está', async () => {
+      await abrir();
+      await elegir(raiz().querySelector<HTMLSelectElement>('#unidadNueva')!, ID_CELSIUS);
+      await pulsar(boton('Añadir'));
+      await elegir(raiz().querySelector<HTMLSelectElement>('#unidadNueva')!, ID_HR);
+      await pulsar(boton('Añadir'));
+
+      expect(raiz().querySelector<HTMLInputElement>('#nombre-2')!.value).toBe('Temperatura 2');
+      expect(raiz().querySelector<HTMLInputElement>('#nombre-3')!.value).toBe('Humedad relativa 2');
+      expect(prueba('EXACTITUD', parametro(3)).querySelectorAll('tbody tr').length).toBe(5);
+    });
+
+    it('el nombre de cada parámetro se escribe, y con varios se pliegan y se quitan', async () => {
+      await abrir();
+
+      expect(raiz().querySelector('#nombre-0')!.tagName).toBe('INPUT');
+      expect(raiz().querySelectorAll('[data-desplegar]').length).toBe(2);
+      await pulsar(raiz().querySelectorAll<HTMLElement>('[data-quitar-parametro]')[1]);
+      // Con uno solo no hay nada que plegar ni que quitar: una calibración tiene al menos un parámetro.
+      expect(raiz().querySelectorAll('[data-desplegar]').length).toBe(0);
+      expect(raiz().querySelector('[data-quitar-parametro]')).toBeNull();
+    });
+  });
+
+  describe('balanzas', () => {
+    it('«Masa» con candado y sin «Añadir parámetro», solo unidades de masa, y el plato con su lista', async () => {
+      await abrir(BASCULA, PATRONES_DE_LA_BASCULA);
+
+      expect(parametro(0).querySelector('h2')!.textContent!.replace(/\s+/g, ' ')).toContain(
+        'Parámetro · Masa · kg',
+      );
+      expect(raiz().querySelector('#nombre-0')).toBeNull();
+      expect(parametro(0).querySelector('[data-nombre-fijo]')!.textContent).toContain('Masa');
+      expect(raiz().querySelector('[data-anadir-parametro-bloque]')).toBeNull();
+      expect(raiz().querySelector('[data-quitar-parametro]')).toBeNull();
+      expect(opciones('#unidad-0')).toEqual(['g', 'kg']);
+      expect(parametro(0).querySelector('[data-nota-familia]')!.textContent).toContain(
+        'el parámetro es siempre Masa',
+      );
+
+      const plato = prueba('POSICIONES').querySelector('[data-plato] svg')!;
+
+      expect(plato.getAttribute('aria-label')).toBe('Plato visto desde arriba con 2 posiciones');
+      expect(plato.querySelectorAll('circle').length).toBe(2);
+      expect(prueba('POSICIONES').textContent).toContain('FRENTE');
+      expect(campo('Carga en kg', prueba('POSICIONES')).value).toBe('60');
+      expect(campo('Nombre de la posición 2', prueba('POSICIONES')).value).toBe(
+        'Adelante, izquierda',
+      );
+    });
+
+    it('el plato dibuja cinco posiciones y dice cuando hay más de las que dibuja', async () => {
+      await abrir(BASCULA, PATRONES_DE_LA_BASCULA);
+      const anadir = () => boton('+ Añadir posición', prueba('POSICIONES'));
+      const plato = () =>
+        prueba('POSICIONES').querySelector('[data-plato] svg')!.getAttribute('aria-label');
+
+      for (let i = 0; i < 3; i += 1) {
+        await pulsar(anadir());
+      }
+      expect(plato()).toBe('Plato visto desde arriba con 5 posiciones');
+      await pulsar(anadir());
+      expect(plato()).toBe('Plato visto desde arriba: se dibujan las primeras 5 de 6 posiciones');
+      expect(prueba('POSICIONES').querySelectorAll('[data-plato] circle').length).toBe(5);
+    });
+
+    it('guardar manda «Masa» con su EMP en cada punto y cada posición, y la carga', async () => {
+      await abrir(BASCULA, PATRONES_DE_LA_BASCULA);
+      await escribir(raiz().querySelector<HTMLInputElement>('#emp-0')!, '2');
+      await pulsar(guardar());
+
+      const peticion = http.expectOne({
+        method: 'PATCH',
+        url: urlCalibracionDelCatalogo(ID_BASCULA),
+      });
+      const [masa] = peticion.request.body.parametros;
+
+      expect(peticion.request.body.nombre).toBe('Báscula de piso, 40 a 120 kg');
+      expect(masa.nombre).toBe('Masa');
+      expect(masa.resolucionEnCero).toBe(true);
+      expect(masa.pruebas[1].carga).toBe(60);
+      for (const p of masa.pruebas) {
+        expect(
+          p.puntos.every((punto: { emp: number }) => punto.emp === 2),
+          p.forma,
+        ).toBe(true);
+      }
+      peticion.flush(BASCULA);
+      await atenderRecargas(BASCULA);
+    });
+  });
+
+  describe('una calibración nueva', () => {
+    it('una balanza nace con Masa en kg, la resolución en cero, cinco puntos, las cinco posiciones y la repetibilidad', async () => {
+      await abrirNueva('BALANZAS');
+
+      expect(raiz().querySelector<HTMLInputElement>('#nombreCalibracion')!.value).toBe(
+        'Báscula de piso',
+      );
+      expect(raiz().querySelector<HTMLSelectElement>('#unidad-0')!.value).toBe(ID_KG);
+      expect(
+        parametro(0).querySelector<HTMLInputElement>('[data-resolucion-en-cero] input')!.checked,
+      ).toBe(true);
+      expect(prueba('EXACTITUD').querySelectorAll('tbody tr').length).toBe(5);
+      expect(
+        [...prueba('POSICIONES').querySelectorAll<HTMLInputElement>('tbody input')].map(
+          (i) => i.value,
+        ),
+      ).toEqual([
+        'Centro',
+        'Adelante, izquierda',
+        'Atrás, izquierda',
+        'Atrás, derecha',
+        'Adelante, derecha',
+      ]);
+      expect(campo('Lecturas por punto', prueba('REPETIBILIDAD')).value).toBe('10');
+      // Sin guardar no se eligen patrones, y no se pidió ninguna calibración.
+      expect(parametro(0).querySelector('[data-cambiar-patrones]')).toBeNull();
+      expect(raiz().textContent).toContain('Guarde la calibración para elegir los patrones');
+    });
+
+    it('un termómetro nace con Temperatura en °C, cinco puntos libres y sin regla', async () => {
+      await abrirNueva('TERMOMETRIA', 'Termómetro infrarrojo');
+
+      expect(raiz().querySelector<HTMLInputElement>('#nombre-0')!.value).toBe('Temperatura');
+      expect(raiz().querySelector<HTMLSelectElement>('#unidad-0')!.value).toBe(ID_CELSIUS);
+      expect(prueba('EXACTITUD').querySelectorAll('tbody tr').length).toBe(5);
+      expect(prueba('EXACTITUD').querySelector('[data-regla]')).toBeNull();
+      expect(raiz().querySelector('[data-prueba="POSICIONES"]')).toBeNull();
+    });
+
+    it('guardar la crea con su familia y la dirección pasa a ser la suya', async () => {
+      await abrirNueva('BALANZAS');
+
+      expect(guardar().disabled).toBe(true);
+      await escribir(raiz().querySelector<HTMLTextAreaElement>('#metodo')!, 'Contra pesas patrón');
+      await escribir(raiz().querySelector<HTMLInputElement>('#emp-0')!, '1');
+      await escribir(campo('Carga en kg', prueba('POSICIONES')), '60');
+      expect(problemas()).toBe('');
+      await pulsar(guardar());
+
+      const peticion = http.expectOne({ method: 'POST', url: URL_CALIBRACIONES });
+      const cuerpo = peticion.request.body;
+
+      expect(cuerpo.familia).toBe('BALANZAS');
+      expect(cuerpo.nombre).toBe('Báscula de piso');
+      expect(cuerpo.metodo).toBe('Contra pesas patrón');
+      expect(cuerpo.parametros[0].nombre).toBe('Masa');
+      expect(cuerpo.parametros[0].pruebas.map((p: { forma: string }) => p.forma)).toEqual([
+        'EXACTITUD',
+        'POSICIONES',
+        'REPETIBILIDAD',
+      ]);
+      peticion.flush(BASCULA);
+      await asentar(fixture);
+
+      expect(TestBed.inject(Router).url).toBe(`/catalogo/calibraciones/${ID_BASCULA}`);
+      expect(raiz().querySelector('[data-confirmacion]')!.textContent).toContain(
+        'Calibración creada.',
+      );
+    });
+
+    it('una dirección con una familia que no existe no pinta formulario', async () => {
+      await abrirNueva('PRESION');
+
+      expect(raiz().querySelector('form')).toBeNull();
+      expect(raiz().querySelector('[data-sin-familia]')).not.toBeNull();
+    });
+
+    it('cambiar la unidad a gramos en una nueva no avisa de nada: no hay nada guardado que rehacer', async () => {
+      await abrirNueva('BALANZAS');
+      await elegir(raiz().querySelector<HTMLSelectElement>('#unidad-0')!, ID_G);
+
+      expect(parametro(0).querySelector('h2')!.textContent).toContain('· g');
+      expect(parametro(0).querySelector('[data-aviso-unidad]')).toBeNull();
+    });
+  });
+
+  describe('guardar una guardada', () => {
+    it('manda nombre, método y parámetros, lo confirma y «Cancelar» pasa a «Volver»', async () => {
+      await abrir();
+      await escribir(
+        raiz().querySelector<HTMLInputElement>('#nombreCalibracion')!,
+        ' Termohigrómetro digital ',
+      );
+      await pulsar(guardar());
+
+      const peticion = http.expectOne({
+        method: 'PATCH',
+        url: urlCalibracionDelCatalogo(ID_TERMOHIGROMETRO),
+      });
+
+      expect(peticion.request.body.nombre).toBe('Termohigrómetro digital');
+      expect(peticion.request.body.metodo).toContain('Comparación directa');
+      expect(peticion.request.body.parametros.map((p: { id: string }) => p.id)).toEqual([
+        ID_PARAMETRO_TEMPERATURA,
+        'par-humedad',
+      ]);
+      expect(peticion.request.body.familia).toBeUndefined();
+      peticion.flush(TERMOHIGROMETRO);
+      await atenderRecargas();
+
+      expect(raiz().querySelector('[data-confirmacion]')!.textContent).toContain(
+        'Calibración guardada.',
+      );
+      expect(boton('Volver')).toBeTruthy();
+      expect(boton('Cancelar')).toBeUndefined();
+    });
+
+    it('un nombre repetido se dice con el mensaje del servidor y conserva lo escrito', async () => {
+      await abrir();
+      await escribir(raiz().querySelector<HTMLInputElement>('#nombreCalibracion')!, 'Gramera');
+      await pulsar(guardar());
+
+      http
+        .expectOne({ method: 'PATCH', url: urlCalibracionDelCatalogo(ID_TERMOHIGROMETRO) })
+        .flush(
+          { code: 'ERR_EQUIPMENT_028', message: 'x', details: [] },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await asentar(fixture);
+
+      const fallo = raiz().querySelector('[data-fallo]')!;
+
+      expect(fallo.getAttribute('role')).toBe('alert');
+      expect(fallo.textContent).toContain('Ya hay una calibración vigente con ese nombre');
+      expect(raiz().querySelector<HTMLInputElement>('#nombreCalibracion')!.value).toBe('Gramera');
+      expect(guardar().disabled).toBe(false);
+    });
+
+    it('cambiar la unidad de un parámetro guardado avisa que se rehacen sus pruebas y no deja elegir patrones', async () => {
+      await abrir();
+      await elegir(raiz().querySelector<HTMLSelectElement>('#unidad-0')!, ID_HR);
+
+      const aviso = parametro(0).querySelector('[data-aviso-unidad]')!;
+
+      expect(aviso.getAttribute('role')).toBe('status');
+      expect(aviso.textContent).toContain('se rehacen');
+      expect(parametro(0).querySelector('[data-cambiar-patrones]')).toBeNull();
+      await elegir(raiz().querySelector<HTMLSelectElement>('#unidad-0')!, ID_CELSIUS);
+      expect(parametro(0).querySelector('[data-aviso-unidad]')).toBeNull();
+    });
+  });
+
+  describe('los patrones de un parámetro', () => {
+    it('«Elegir patrones» abre la lista y guarda la del parámetro en su calibración', async () => {
+      await abrir();
+      const elegirPatrones =
+        parametro(0).querySelector<HTMLButtonElement>('[data-cambiar-patrones]')!;
+
+      expect(elegirPatrones.textContent!.trim()).toBe('Elegir patrones');
+      expect(elegirPatrones.className).toContain('boton-secundario');
+      expect(parametro(0).querySelector('[data-patrones-admitidos]')!.textContent).toContain(
+        'U 0,3 °C (k = 2)',
+      );
+      await pulsar(elegirPatrones);
+      await pulsar(parametro(0).querySelector<HTMLElement>('li[data-patron="pat1"] input')!);
+      await pulsar(parametro(0).querySelector<HTMLElement>('[data-guardar-patrones]')!);
+
+      const peticion = http.expectOne({
+        method: 'PATCH',
+        url: urlAsignarAParametro(ID_TERMOHIGROMETRO, ID_PARAMETRO_TEMPERATURA),
+      });
+
+      expect([...peticion.request.body.patrones].sort()).toEqual(['pat1', 'pat2']);
+      peticion.flush({ idParametro: ID_PARAMETRO_TEMPERATURA, patrones: ['pat1', 'pat2'] });
+      await atenderRecargas();
+    });
+  });
+
+  describe('retirar', () => {
+    it('pide confirmación, retira con DELETE y vuelve a la lista', async () => {
+      await abrir();
+      await pulsar(boton('Retirar calibración'));
+
+      expect(raiz().querySelector('[data-aviso-retiro]')).not.toBeNull();
+      http.expectNone({ method: 'DELETE' });
+      await pulsar(boton('Sí, retirar'));
+
+      http
+        .expectOne({ method: 'DELETE', url: urlCalibracionDelCatalogo(ID_TERMOHIGROMETRO) })
+        .flush(null, { status: 204, statusText: 'No Content' });
+      await atenderRecargas();
+
+      expect(TestBed.inject(Router).url).toBe('/catalogo/calibraciones');
+    });
+
+    it('«No» deja la calibración como estaba', async () => {
+      await abrir();
+      await pulsar(boton('Retirar calibración'));
+      await pulsar(boton('No'));
+
+      expect(boton('Retirar calibración')).toBeTruthy();
+      http.expectNone({ method: 'DELETE' });
+    });
+
+    it('una retirada se mira y no se cambia: sin guardar ni retirar, y con los campos apagados', async () => {
+      await abrir({ ...TERMOHIGROMETRO, activa: false });
+
+      expect(raiz().querySelector('[data-retirada]')!.textContent).toContain('está retirada');
+      expect(guardar()).toBeUndefined();
+      expect(boton('Retirar calibración')).toBeUndefined();
+      expect(raiz().querySelector<HTMLInputElement>('#nombreCalibracion')!.disabled).toBe(true);
+      expect(raiz().querySelector<HTMLTextAreaElement>('#metodo')!.disabled).toBe(true);
+      expect(raiz().querySelector('[data-anadir-parametro-bloque]')).toBeNull();
+    });
+  });
+
+  describe('las rutas', () => {
+    const rutas = () => readFileSync(resolve(process.cwd(), 'src/app/app.routes.ts'), 'utf8');
+    const bloque = (ruta: string) => {
+      const desde = rutas().slice(rutas().indexOf(`path: '${ruta}'`));
+
+      return desde.slice(0, desde.indexOf('},'));
+    };
+
+    it('el editor exige equipment.write, la que el backend pide para escribir una calibración', () => {
+      expect(bloque('catalogo/calibraciones/:id')).toContain(
+        "requiereAutoridad('equipment.write')",
+      );
+    });
+
+    it('la ruta vieja de la calibración de un tipo lleva a la lista', () => {
+      expect(bloque('catalogo/tipos/:id/calibracion')).toContain(
+        "redirectTo: 'catalogo/calibraciones'",
+      );
+    });
+  });
+});

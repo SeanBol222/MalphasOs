@@ -48,7 +48,11 @@ import {
   urlCerrarReporte,
   urlReporte,
 } from '../../../../testing/reportes';
-import { urlPatronesDeParametros } from '../../../../testing/plantilla-de-calibracion';
+import {
+  urlAsignarAParametro,
+  urlCalibracionDelCatalogo,
+  urlPatronesDeParametros,
+} from '../../../../testing/plantilla-de-calibracion';
 import { Calibracion, ReporteDeServicio } from '../../../core/api/tipos';
 import { PlantillaDeCalibracionApi } from '../../equipment/plantilla-de-calibracion-api';
 import { CalibracionApi } from '../calibracion/calibracion-api';
@@ -1242,20 +1246,19 @@ describe('Ficha de un reporte de calibración', () => {
     await abrir();
     expect(pedidas.get(URL_ADMITIDOS)).toBe(1);
 
-    // La plantilla del tipo, en el catálogo, con la captura abierta: una sola consulta para la misma ruta.
+    // La calibración del tipo, en el catálogo (V75: por su propio recurso), con la captura abierta: la
+    // escritura invalida todo el prefijo, y con él lo que la captura lee por tipo.
     const asignar = TestBed.runInInjectionContext(() =>
       TestBed.inject(PlantillaDeCalibracionApi).asignarPatrones(),
     );
     const hecho = asignar.mutateAsync({
-      id: TIPOS[0].id,
+      id: 'cal-termohigrometro',
       idParametro: ID_HUMEDAD_CAL,
       asignacion: { patrones: ['pat-ta218b', 'pat-sdl200'] },
     });
     await asentar(fixture);
     http
-      .expectOne(
-        `${URL_TIPOS}/${TIPOS[0].id}/calibration-parameters/${ID_HUMEDAD_CAL}/reference-standards`,
-      )
+      .expectOne(urlAsignarAParametro('cal-termohigrometro', ID_HUMEDAD_CAL))
       .flush({ idParametro: ID_HUMEDAD_CAL, patrones: ['pat-ta218b', 'pat-sdl200'] });
     await hecho;
     await atenderTodo();
@@ -1263,7 +1266,7 @@ describe('Ficha de un reporte de calibración', () => {
     expect(pedidas.get(URL_ADMITIDOS)).toBe(2);
   });
 
-  it('guardar en el catálogo la plantilla del tipo vuelve a pedir la calibración del borrador abierto', async () => {
+  it('guardar en el catálogo la calibración del tipo vuelve a pedir la calibración del borrador abierto', async () => {
     await abrir();
     expect(pedidas.get(urlCalibracion(ID_REPORTE))).toBe(1);
     expect(raiz().querySelector('[data-parametro="par-h"]')).not.toBeNull();
@@ -1274,13 +1277,13 @@ describe('Ficha de un reporte de calibración', () => {
       TestBed.inject(PlantillaDeCalibracionApi).declarar(),
     );
     const hecho = declarar.mutateAsync({
-      id: TIPOS[0].id,
-      plantilla: { metodo: 'Comparación directa', parametros: [] },
+      id: 'cal-termohigrometro',
+      plantilla: { nombre: 'Termohigrómetro', metodo: 'Comparación directa', parametros: [] },
     });
     await asentar(fixture);
     http
-      .expectOne({ method: 'PATCH', url: `${URL_TIPOS}/${TIPOS[0].id}/calibration-template` })
-      .flush({ idTipoEquipo: TIPOS[0].id, parametros: [] });
+      .expectOne({ method: 'PATCH', url: urlCalibracionDelCatalogo('cal-termohigrometro') })
+      .flush({ id: 'cal-termohigrometro', nombre: 'Termohigrómetro', parametros: [] });
     await hecho;
     await atenderTodo();
 

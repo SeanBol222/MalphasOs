@@ -47,6 +47,11 @@ import {
 /** Una unidad con el nombre de su magnitud: lo que un desplegable de unidades necesita para decirla. */
 export interface UnidadConMagnitud extends UnidadDeMedida {
   readonly magnitud: string;
+  /**
+   * El código estable de su magnitud —«masa», «temperatura»—: con él una calibración ofrece solo las
+   * unidades de su familia (V75), sin depender de cómo se escriba el nombre.
+   */
+  readonly codigoMagnitud: string;
 }
 
 /**
@@ -273,6 +278,7 @@ export class CatalogoApi {
           (respuesta as PromiseFulfilledResult<UnidadDeMedida[]>).value.map((unidad) => ({
             ...unidad,
             magnitud: magnitudes[i].nombre ?? '',
+            codigoMagnitud: magnitudes[i].codigo ?? '',
           })),
         );
       },

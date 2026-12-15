@@ -80,6 +80,11 @@ export const CATALOGO_EQUIPMENT: Readonly<Record<string, string>> = {
   // La plantilla de calibración (V70, 2026-12-10).
   ERR_EQUIPMENT_026:
     'Ese parámetro ya no está en la plantilla de calibración. Recargue la página y vuelva a intentarlo.',
+  // Las calibraciones compartidas (V75, 2026-12-14).
+  ERR_EQUIPMENT_027: 'Esa calibración no existe.',
+  ERR_EQUIPMENT_028: 'Ya hay una calibración vigente con ese nombre. Elija otro.',
+  ERR_EQUIPMENT_029:
+    'Un tipo de equipo tiene reportes de calibración abiertos con datos: no puede entrar, salir ni moverse hasta cerrarlos o vaciarlos.',
 };
 
 /**

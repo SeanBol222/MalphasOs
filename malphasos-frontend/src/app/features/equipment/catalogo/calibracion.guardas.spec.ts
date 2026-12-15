@@ -6,29 +6,34 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { asentar, responderA } from '../../../../testing/pantalla';
+import { ID_CELSIUS, URL_MAGNITUDES, URL_UNIDADES_DE } from '../../../../testing/catalogo';
 import {
-  ID_CELSIUS,
-  ID_TIPO,
-  TIPOS,
-  URL_MAGNITUDES,
-  URL_TIPOS,
-  URL_UNIDADES_DE,
-} from '../../../../testing/catalogo';
-import {
-  abrirLaPlantilla,
+  abrirLaCalibracion,
+  BASCULA,
+  ID_BASCULA,
+  ID_HR,
+  ID_HUMEDAD,
   ID_KG,
-  ID_MASA,
-  MAGNITUDES_DE_CALIBRACION,
   ID_PARAMETRO_TEMPERATURA,
-  UNIDADES_DE_CALIBRACION,
-  PLANTILLA,
+  ID_TERMOHIGROMETRO,
+  MAGNITUDES_DE_CALIBRACION,
+  PATRONES_DE_LA_BASCULA,
   responderALasUnidades,
-  URL_ASIGNAR_A_PARAMETRO,
-  URL_PATRONES_DE_PARAMETROS,
-  URL_PLANTILLA,
+  TERMOHIGROMETRO,
+  UNIDADES_DE_CALIBRACION,
+  urlAsignarAParametro,
+  urlCalibracionDelCatalogo,
+  urlPatronesDeLaCalibracion,
 } from '../../../../testing/plantilla-de-calibracion';
 import { URL_PATRONES } from '../../../../testing/catalogo';
-import { CalibracionDelTipo } from './calibracion-del-tipo';
+import { EditorDeCalibracion } from './calibracion';
+
+/** La calibración guardada de estas pruebas y sus dos rutas de lectura. */
+const PLANTILLA = TERMOHIGROMETRO;
+const URL_PLANTILLA = urlCalibracionDelCatalogo(ID_TERMOHIGROMETRO);
+const URL_PATRONES_DE_PARAMETROS = urlPatronesDeLaCalibracion(ID_TERMOHIGROMETRO);
+const URL_ASIGNAR_A_PARAMETRO = (idParametro: string) =>
+  urlAsignarAParametro(ID_TERMOHIGROMETRO, idParametro);
 
 @Component({ selector: 'app-catalogo-falso', template: '' })
 class CatalogoFalso {}
@@ -36,10 +41,11 @@ class CatalogoFalso {}
 /**
  * Lo que la bateria de la plantilla de calibracion no ejercia, hallado por mutacion (QA, 2026-12-10): el
  * tope de puntos, la recarga de la cache al guardar, el rellenado con la respuesta, el envio con el boton
- * apagado, la coma o el punto en un EMP, un 409 y que todo lo que se pulsa sea un boton.
+ * apagado, la coma o el punto en un EMP, un 409 y que todo lo que se pulsa sea un boton. Desde V75
+ * (2026-12-14) sobre una calibración compartida, por su propio recurso.
  */
-describe('Plantilla de calibracion de un tipo: guardas', () => {
-  let fixture: ComponentFixture<CalibracionDelTipo>;
+describe('Editor de una calibración: guardas', () => {
+  let fixture: ComponentFixture<EditorDeCalibracion>;
   let http: HttpTestingController;
 
   beforeEach(() => {
@@ -49,9 +55,9 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
         provideRouter([{ path: 'catalogo', component: CatalogoFalso }]),
       ],
     });
-    fixture = TestBed.createComponent(CalibracionDelTipo);
+    fixture = TestBed.createComponent(EditorDeCalibracion);
     http = TestBed.inject(HttpTestingController);
-    fixture.componentRef.setInput('id', ID_TIPO);
+    fixture.componentRef.setInput('id', ID_TERMOHIGROMETRO);
   });
 
   afterEach(() => http.verify());
@@ -64,14 +70,14 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
     [...dentro.querySelectorAll('button')].find(
       (b) => b.textContent?.replace(/\s+/g, ' ').trim() === texto,
     ) as HTMLButtonElement;
-  const guardar = () => boton('Guardar plantilla');
+  const guardar = () => boton('Guardar calibración');
   const problemas = () => raiz().querySelector('[data-problemas]')?.textContent ?? '';
   // Los metodos protegidos se llaman a traves de este molde: la prueba ejerce la guarda del componente, no
   // la del boton que ya la repite en el HTML.
   const interno = () =>
     fixture.componentInstance as unknown as {
       anadirParametro(): void;
-      anadirPunto(prueba: unknown): void;
+      anadirPunto(parametro: unknown, prueba: unknown): void;
       guardar(): Promise<void>;
       unidadNueva: { set(valor: string): void };
       formulario: {
@@ -146,9 +152,8 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
       await asentar(fixture);
     };
 
-    it('si la plantilla no llega no se pinta un formulario vacio ni se puede enviar', async () => {
+    it('si la calibración no llega no se pinta un formulario vacio ni se puede enviar', async () => {
       fixture.detectChanges();
-      await responderA(fixture, http, `${URL_TIPOS}/${ID_TIPO}`, TIPOS[0]);
       await responderA(fixture, http, URL_PLANTILLA, { code: 'x' }, FALLO);
 
       await responderElResto();
@@ -162,12 +167,13 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
       http.expectNone({ method: 'PATCH', url: URL_PLANTILLA });
     });
 
-    it('si el tipo no llega, aunque la plantilla si, guardar sigue apagado y no envia', async () => {
+    it('si las unidades no llegan, aunque la calibración si, guardar sigue apagado y no envia', async () => {
       fixture.detectChanges();
-      await responderA(fixture, http, `${URL_TIPOS}/${ID_TIPO}`, { code: 'x' }, FALLO);
       await responderA(fixture, http, URL_PLANTILLA, PLANTILLA);
+      await responderA(fixture, http, URL_MAGNITUDES, { code: 'x' }, FALLO);
       await responderElResto();
 
+      expect(raiz().querySelector('[role="alert"]')).not.toBeNull();
       expect(guardar().disabled).toBe(true);
       await interno().guardar();
       http.expectNone({ method: 'PATCH', url: URL_PLANTILLA });
@@ -179,7 +185,6 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
 
     async function abrirCon(admitidos: { cuerpo: object; opciones?: typeof FALLO }) {
       fixture.detectChanges();
-      await responderA(fixture, http, `${URL_TIPOS}/${ID_TIPO}`, TIPOS[0]);
       await responderA(fixture, http, URL_PLANTILLA, PLANTILLA);
       await responderA(
         fixture,
@@ -206,7 +211,6 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
 
     it('mientras llegan se dice que cargan y el boton espera', async () => {
       fixture.detectChanges();
-      await responderA(fixture, http, `${URL_TIPOS}/${ID_TIPO}`, TIPOS[0]);
       await responderA(fixture, http, URL_PLANTILLA, PLANTILLA);
       await responderA(fixture, http, URL_PATRONES, []);
       await responderA(fixture, http, URL_MAGNITUDES, []);
@@ -243,7 +247,6 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
 
     async function abrirConListados(patrones: object[], admitidos: string[]) {
       fixture.detectChanges();
-      await responderA(fixture, http, `${URL_TIPOS}/${ID_TIPO}`, TIPOS[0]);
       await responderA(fixture, http, URL_PLANTILLA, PLANTILLA);
       await responderA(fixture, http, URL_PATRONES_DE_PARAMETROS, [
         { idParametro: ID_PARAMETRO_TEMPERATURA, patrones: admitidos },
@@ -302,13 +305,12 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
   describe('las unidades de una magnitud que no llegan', () => {
     it('se dice el error y no se ofrecen unos selectores a los que les falta una magnitud', async () => {
       fixture.detectChanges();
-      await responderA(fixture, http, `${URL_TIPOS}/${ID_TIPO}`, TIPOS[0]);
       await responderA(fixture, http, URL_PLANTILLA, PLANTILLA);
       await responderA(fixture, http, URL_PATRONES_DE_PARAMETROS, []);
       await responderA(fixture, http, URL_PATRONES, []);
       await responderA(fixture, http, URL_MAGNITUDES, MAGNITUDES_DE_CALIBRACION);
       for (const magnitud of MAGNITUDES_DE_CALIBRACION) {
-        if (magnitud.id === ID_MASA) {
+        if (magnitud.id === ID_HUMEDAD) {
           await responderA(
             fixture,
             http,
@@ -329,19 +331,20 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
       expect(raiz().querySelector('[role="alert"]')).not.toBeNull();
       // Sin las unidades no se puede guardar: un parametro con la unidad que no se ofrece se perderia.
       expect(raiz().querySelector<HTMLSelectElement>('#unidadNueva')!.options.length).toBe(1);
+      expect(guardar().disabled).toBe(true);
     });
   });
 
   describe('tope de doscientos puntos', () => {
     it('con doscientos el boton de añadir punto se apaga y el componente no añade otro', async () => {
-      await abrirLaPlantilla(fixture, http, conPuntos(200), []);
+      await abrirLaCalibracion(fixture, http, conPuntos(200), []);
 
       const anadir = parametro(0).querySelector<HTMLButtonElement>('[data-anadir-punto]')!;
 
       expect(anadir.disabled).toBe(true);
-      interno().anadirPunto(
-        interno().formulario.controls.parametros.controls[0].controls.pruebas.controls[0],
-      );
+      const delParametro = interno().formulario.controls.parametros.controls[0];
+
+      interno().anadirPunto(delParametro, delParametro.controls.pruebas.controls[0]);
       await asentar(fixture);
       expect(
         interno().formulario.controls.parametros.controls[0].controls.pruebas.controls[0].controls
@@ -350,7 +353,7 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
     });
 
     it('con 199 todavia se puede añadir uno', async () => {
-      await abrirLaPlantilla(fixture, http, conPuntos(199), []);
+      await abrirLaCalibracion(fixture, http, conPuntos(199), []);
 
       const anadir = parametro(0).querySelector<HTMLButtonElement>('[data-anadir-punto]')!;
 
@@ -362,7 +365,7 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
     });
 
     it('una plantilla que ya trae 201 no se puede guardar', async () => {
-      await abrirLaPlantilla(fixture, http, conPuntos(201), []);
+      await abrirLaCalibracion(fixture, http, conPuntos(201), []);
 
       expect(guardar().disabled).toBe(true);
       expect(problemas()).toContain('tiene como mucho 200 puntos');
@@ -379,7 +382,7 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
       })),
     };
 
-    await abrirLaPlantilla(fixture, http, cincuenta, []);
+    await abrirLaCalibracion(fixture, http, cincuenta, []);
     interno().unidadNueva.set(ID_CELSIUS);
     interno().anadirParametro();
     await asentar(fixture);
@@ -389,7 +392,7 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
 
   describe('guardar', () => {
     it('recarga la plantilla y los patrones, y no las unidades, que viven fuera del catalogo', async () => {
-      await abrirLaPlantilla(fixture, http);
+      await abrirLaCalibracion(fixture, http);
       await pulsar(guardar());
       http.expectOne({ method: 'PATCH', url: URL_PLANTILLA }).flush(PLANTILLA);
 
@@ -405,7 +408,7 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
     });
 
     it('asignar patrones a un parametro recarga la plantilla y los patrones admitidos', async () => {
-      await abrirLaPlantilla(fixture, http);
+      await abrirLaCalibracion(fixture, http);
       await pulsar(parametro(0).querySelector<HTMLElement>('[data-cambiar-patrones]')!);
       await pulsar(
         parametro(0).querySelector<HTMLElement>(
@@ -427,16 +430,15 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
     });
 
     it('la respuesta le da su identificador a un parametro nuevo sin rehacer el formulario', async () => {
-      await abrirLaPlantilla(fixture, http);
+      await abrirLaCalibracion(fixture, http);
       const selector = raiz().querySelector<HTMLSelectElement>('#unidadNueva')!;
 
-      selector.value = ID_KG;
+      selector.value = ID_HR;
       selector.dispatchEvent(new Event('change'));
       await asentar(fixture);
       await pulsar(boton('Añadir'));
-      await escribir(raiz().querySelector<HTMLInputElement>('#nombre-2')!, 'Masa 2');
-      await escribir(campo('Valor nominal del punto X1 (opcional)', parametro(2)), '5');
-      await escribir(campo('EMP del punto X1', parametro(2)), '0,1');
+      await escribir(raiz().querySelector<HTMLInputElement>('#nombre-2')!, 'Humedad 2');
+      await escribir(raiz().querySelector<HTMLInputElement>('#emp-2')!, '3');
       expect(parametro(2).querySelector('[data-cambiar-patrones]')).toBeNull();
       await pulsar(guardar());
 
@@ -444,7 +446,7 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
         ...PLANTILLA,
         parametros: [
           ...PLANTILLA.parametros,
-          { ...PLANTILLA.parametros[1], id: 'par-nuevo', nombre: 'Masa 2', orden: 3 },
+          { ...PLANTILLA.parametros[1], id: 'par-nuevo', nombre: 'Humedad 2', orden: 3 },
         ],
       };
 
@@ -454,12 +456,12 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
       // Sigue desplegado, como lo dejo quien escribia: la respuesta solo le puso su identificador.
       expect(parametro(2).querySelector('[data-cambiar-patrones]')).not.toBeNull();
       expect(raiz().querySelector('[data-confirmacion]')!.textContent).toContain(
-        'Plantilla guardada',
+        'Calibración guardada',
       );
     });
 
     it('guardar no rehace el formulario: los campos, los paneles abiertos y lo plegado siguen donde estaban', async () => {
-      await abrirLaPlantilla(fixture, http);
+      await abrirLaCalibracion(fixture, http);
       const emp = campo('EMP del punto X1', parametro(0));
 
       await escribir(emp, '0,6');
@@ -475,7 +477,7 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
     });
 
     it('si la respuesta no es la misma lista de parametros, el formulario se rehace', async () => {
-      await abrirLaPlantilla(fixture, http);
+      await abrirLaCalibracion(fixture, http);
       await pulsar(guardar());
 
       const otra = { ...PLANTILLA, parametros: [PLANTILLA.parametros[0]] };
@@ -487,7 +489,7 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
     });
 
     it('con el boton apagado, enviar el formulario no manda nada', async () => {
-      await abrirLaPlantilla(fixture, http);
+      await abrirLaCalibracion(fixture, http);
       await escribir(raiz().querySelector<HTMLTextAreaElement>('#metodo')!, '');
       expect(guardar().disabled).toBe(true);
 
@@ -499,7 +501,7 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
     });
 
     it('un 409 con detalles se dice con el mensaje de respaldo y deja guardar de nuevo', async () => {
-      await abrirLaPlantilla(fixture, http);
+      await abrirLaCalibracion(fixture, http);
       await escribir(campo('EMP del punto X1', parametro(0)), '0,9');
       await pulsar(guardar());
 
@@ -527,7 +529,7 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
     });
 
     it('un fallo de red sin cuerpo tambien deja el formulario editable', async () => {
-      await abrirLaPlantilla(fixture, http);
+      await abrirLaCalibracion(fixture, http);
       await pulsar(guardar());
       http.expectOne({ method: 'PATCH', url: URL_PLANTILLA }).error(new ProgressEvent('error'));
       await asentar(fixture);
@@ -537,7 +539,7 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
     });
 
     it('un EMP con punto decimal tambien se manda como numero, y uno con dos separadores no se acepta', async () => {
-      await abrirLaPlantilla(fixture, http);
+      await abrirLaCalibracion(fixture, http);
       await escribir(campo('EMP del punto X1', parametro(0)), '1.234,5');
       expect(guardar().disabled).toBe(true);
       await escribir(campo('EMP del punto X1', parametro(0)), '0.25');
@@ -554,7 +556,7 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
   describe('teclado', () => {
     it('todo elemento que se pulsa en las tres plantillas es un boton, no un div con clic', () => {
       for (const archivo of [
-        'calibracion-del-tipo.html',
+        'calibracion.html',
         'patrones-del-parametro.html',
         'incertidumbres-del-patron.html',
       ]) {
@@ -572,18 +574,19 @@ describe('Plantilla de calibracion de un tipo: guardas', () => {
     });
 
     it('el plato dice cuantas posiciones tiene y cambia al añadir una', async () => {
-      await abrirLaPlantilla(fixture, http);
-      await pulsar(parametro(1).querySelector<HTMLElement>('[data-desplegar]')!);
+      fixture.componentRef.setInput('id', ID_BASCULA);
+      await abrirLaCalibracion(fixture, http, BASCULA, PATRONES_DE_LA_BASCULA);
 
-      const plato = () => parametro(1).querySelector('[role="img"]')!;
+      const posiciones = () => parametro(0).querySelector('[data-prueba="POSICIONES"]')!;
+      const plato = () => posiciones().querySelector('[role="img"]')!;
 
       expect(plato().getAttribute('aria-label')).toBe('Plato visto desde arriba con 2 posiciones');
-      await pulsar(parametro(1).querySelector<HTMLElement>('[data-anadir-punto]')!);
+      await pulsar(posiciones().querySelector<HTMLElement>('[data-anadir-punto]')!);
       expect(plato().getAttribute('aria-label')).toBe('Plato visto desde arriba con 3 posiciones');
     });
 
     it('cada boton de quitar dice cual quita, para quien lo oye', async () => {
-      await abrirLaPlantilla(fixture, http);
+      await abrirLaCalibracion(fixture, http);
 
       for (const quitar of raiz().querySelectorAll(
         '[data-quitar-parametro], [data-quitar-prueba]',

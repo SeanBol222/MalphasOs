@@ -80,13 +80,18 @@ export const routes: Routes = [
         canActivate: [requiereAutoridad('equipment.write')],
       },
       {
-        // La plantilla de calibracion del tipo (V70, 2026-12-10): parametros, pruebas, puntos con su EMP y
-        // los patrones de cada parametro. Pagina propia, como los patrones de la verificacion.
+        // La calibracion era de un tipo hasta V75 (2026-12-14): desde entonces se define una vez y se le
+        // asocian los tipos. La ruta vieja se queda, por los enlaces guardados, y lleva a la lista.
         path: 'catalogo/tipos/:id/calibracion',
+        redirectTo: 'catalogo/calibraciones',
+      },
+      {
+        // El editor de una calibracion (V75, 2026-12-14). Una sola ruta para la nueva y la guardada: la
+        // nueva es 'nueva', con ?familia= y ?nombre=, y al crearla la direccion pasa a ser la suya sin que
+        // el router rehaga el componente. Exige equipment.write, la que el backend pide para escribirla.
+        path: 'catalogo/calibraciones/:id',
         loadComponent: () =>
-          import('./features/equipment/catalogo/calibracion-del-tipo').then(
-            (m) => m.CalibracionDelTipo,
-          ),
+          import('./features/equipment/catalogo/calibracion').then((m) => m.EditorDeCalibracion),
         canActivate: [requiereAutoridad('equipment.write')],
       },
       {

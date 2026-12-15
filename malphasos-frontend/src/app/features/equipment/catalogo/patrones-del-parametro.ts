@@ -9,10 +9,10 @@ import { incertidumbreEn } from './plantilla-de-calibracion';
 export const MAXIMO_DE_PATRONES = 100;
 
 /**
- * Con qué equipos patrón se calibra un parámetro de la plantilla de un tipo (V70, 2026-12-10).
+ * Con qué equipos patrón se calibra un parámetro de una calibración (V70; compartida desde V75).
  *
  * <p>Un bloque dentro del parámetro, con su propia operación: el servidor guarda los patrones aparte de la
- * plantilla, colgados del parámetro que ya existe. Por eso un parámetro que todavía no se ha guardado no los
+ * calibración, colgados del parámetro que ya existe. Por eso un parámetro que todavía no se ha guardado no los
  * puede elegir —se dice— y uno cuya unidad cambió tampoco: al guardar la plantilla el servidor se los quita,
  * porque eran de la unidad anterior.
  *
@@ -27,7 +27,8 @@ export const MAXIMO_DE_PATRONES = 100;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PatronesDelParametro {
-  readonly idTipo = input.required<string>();
+  /** El de la calibración; nulo mientras no se ha guardado. */
+  readonly idCalibracion = input.required<string | null>();
   /** Nulo mientras el parámetro no se ha guardado. */
   readonly idParametro = input.required<string | null>();
   readonly idUnidad = input.required<string>();
@@ -115,7 +116,7 @@ export class PatronesDelParametro {
     this.fallo.set('');
     try {
       await this.asignacion.mutateAsync({
-        id: this.idTipo(),
+        id: this.idCalibracion()!,
         idParametro: this.idParametro()!,
         asignacion: { patrones: [...this.elegidos()] },
       });

@@ -1,6 +1,7 @@
 import { FormControl, FormGroup, NonNullableFormBuilder } from '@angular/forms';
 import { FormArray } from '@angular/forms';
 import {
+  FamiliaDeCalibracion,
   NuevaPlantillaDeCalibracion,
   ParametroDePlantilla,
   Patron,
@@ -8,9 +9,9 @@ import {
 } from '../../../core/api/tipos';
 
 /**
- * Lo que la pantalla de la plantilla de calibración de un tipo sabe de la plantilla (V70, 2026-12-10):
- * la forma del formulario, cómo se arma desde lo guardado, qué reglas del servidor se reflejan aquí y cómo
- * se convierte en la petición.
+ * Lo que el editor de una calibración sabe de ella (V70, compartida desde V75): la forma del formulario,
+ * la estructura con la que nace cada familia, cómo se arma desde lo guardado, qué reglas del servidor se
+ * reflejan aquí y cómo se convierte en la petición.
  *
  * <p>Vive aparte del componente porque son reglas puras, y una regla pura se prueba sin montar nada. Todo
  * número se escribe como texto —con coma o con punto—: un campo numérico del navegador se come lo que el
@@ -42,8 +43,210 @@ export const MINIMO_DE_POSICIONES = 2;
 export const REPETICIONES_MINIMAS = 2;
 export const REPETICIONES_MAXIMAS = 30;
 export const LARGO_DEL_METODO = 2000;
+/** El nombre de un parámetro. */
 export const LARGO_DEL_NOMBRE = 80;
+/** El nombre de la calibración, que la distingue de las demás de su familia. */
+export const LARGO_DEL_NOMBRE_DE_LA_CALIBRACION = 120;
 export const LARGO_DE_LA_POSICION = 60;
+
+// --- Las familias (V75, 2026-12-14) -------------------------------------------------------------
+
+export interface Familia {
+  readonly codigo: FamiliaDeCalibracion;
+  /** Como se lee en pantalla. */
+  readonly nombre: string;
+  /** Lo que dice la cabecera de la familia en la lista: cómo es su informe. */
+  readonly informe: string;
+  /** Con qué nace, dicho en la ventana «Nueva calibración». */
+  readonly nace: string;
+  /** Los códigos de las magnitudes de sus parámetros (`magnitud.n_codigo_magnitud`): solo esas unidades. */
+  readonly magnitudes: readonly string[];
+  /** Si admite la prueba de posiciones: solo las balanzas tienen plato. */
+  readonly admitePosiciones: boolean;
+  /** El nombre único y fijo de su parámetro, o nulo si el nombre es libre y caben varios. */
+  readonly parametroFijo: string | null;
+}
+
+/**
+ * Las dos familias, fijas en el código como en el servidor (D1). Los demás equipos no tienen familia y no
+ * se calibran en el sistema.
+ */
+export const FAMILIAS: readonly Familia[] = [
+  {
+    codigo: 'BALANZAS',
+    nombre: 'Balanzas, básculas y grameras',
+    informe: 'Informe con el plato de las posiciones y la repetibilidad en columnas',
+    nace: 'Nace con Masa: exactitud, cinco posiciones del plato y repetibilidad. Su informe lleva el dibujo del plato.',
+    magnitudes: ['masa'],
+    admitePosiciones: true,
+    parametroFijo: 'Masa',
+  },
+  {
+    codigo: 'TERMOMETRIA',
+    nombre: 'Termohigrómetros y termómetros',
+    informe: 'Informe por comparación contra el patrón',
+    nace: 'Nace con Temperatura por comparación contra el patrón. La humedad relativa se añade con un clic.',
+    magnitudes: ['temperatura', 'humedad_relativa'],
+    admitePosiciones: false,
+    parametroFijo: null,
+  },
+];
+
+export function familia(codigo: FamiliaDeCalibracion | string | null | undefined): Familia {
+  return FAMILIAS.find((f) => f.codigo === codigo) ?? FAMILIAS[1];
+}
+
+/** Las posiciones con las que nace la prueba de una balanza, en el orden en que se numeran en el plato. */
+export const POSICIONES_INICIALES: readonly string[] = [
+  'Centro',
+  'Adelante, izquierda',
+  'Atrás, izquierda',
+  'Atrás, derecha',
+  'Adelante, derecha',
+];
+
+/** Una unidad, como la estructura inicial la necesita: su identificador, su símbolo y su magnitud. */
+export interface UnidadDeFamilia {
+  readonly id?: string;
+  readonly simbolo?: string;
+  readonly magnitud: string;
+  readonly codigoMagnitud: string;
+}
+
+/** Las unidades que una familia ofrece: las de sus magnitudes, y ninguna más. */
+export function unidadesDe<U extends UnidadDeFamilia>(
+  codigo: FamiliaDeCalibracion,
+  unidades: readonly U[],
+): U[] {
+  const magnitudes = familia(codigo).magnitudes;
+
+  return unidades.filter((u) => magnitudes.includes(u.codigoMagnitud));
+}
+
+function unidadPreferida<U extends UnidadDeFamilia>(
+  unidades: readonly U[],
+  codigoMagnitud: string,
+  simbolo: string,
+): U | undefined {
+  const deLaMagnitud = unidades.filter((u) => u.codigoMagnitud === codigoMagnitud);
+
+  return deLaMagnitud.find((u) => u.simbolo === simbolo) ?? deLaMagnitud[0];
+}
+
+const vacios = (n: number): PuntoEnEdicion[] =>
+  Array.from({ length: n }, () => ({ valor: '', posicion: '', emp: '', empInterpolado: false }));
+
+/**
+ * La calibración con la que nace cada familia (E8): un formulario sin guardar, que el servidor solo valida.
+ *
+ * <p>Balanzas: «Masa» en kg con la resolución también en cero; exactitud con cinco puntos vacíos, las cinco
+ * posiciones del plato con la carga por escribir y la repetibilidad con diez lecturas en tres puntos.
+ * Termometría: «Temperatura» en °C con cinco puntos libres, por comparación contra el patrón.
+ */
+export function estructuraInicial(
+  codigo: FamiliaDeCalibracion,
+  nombre: string,
+  unidades: readonly UnidadDeFamilia[],
+): PlantillaEnEdicion {
+  if (codigo === 'BALANZAS') {
+    return {
+      nombre,
+      metodo: '',
+      parametros: [
+        {
+          id: null,
+          nombre: 'Masa',
+          idUnidad: unidadPreferida(unidades, 'masa', 'kg')?.id ?? '',
+          resolucionEnCero: true,
+          emp: '',
+          pruebas: [
+            {
+              forma: 'EXACTITUD',
+              repeticiones: '1',
+              carga: '',
+              empPorPunto: false,
+              puntos: vacios(5),
+            },
+            {
+              forma: 'POSICIONES',
+              repeticiones: '1',
+              carga: '',
+              empPorPunto: false,
+              puntos: POSICIONES_INICIALES.map((posicion) => ({
+                valor: '',
+                posicion,
+                emp: '',
+                empInterpolado: false,
+              })),
+            },
+            {
+              forma: 'REPETIBILIDAD',
+              repeticiones: '10',
+              carga: '',
+              empPorPunto: false,
+              puntos: vacios(3),
+            },
+          ],
+        },
+      ],
+    };
+  }
+
+  return {
+    nombre,
+    metodo: '',
+    parametros: [
+      parametroDeTermometria(unidadPreferida(unidades, 'temperatura', '°C'), []) ?? {
+        id: null,
+        nombre: 'Temperatura',
+        idUnidad: '',
+        resolucionEnCero: false,
+        emp: '',
+        pruebas: [
+          {
+            forma: 'EXACTITUD',
+            repeticiones: '1',
+            carga: '',
+            empPorPunto: false,
+            puntos: vacios(5),
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/**
+ * Un parámetro nuevo de termometría, con la unidad elegida en «Añadir parámetro»: «Humedad relativa» si es
+ * de humedad, «Temperatura» si es de temperatura —«Temperatura 2» si ya hay uno con ese nombre—, y cinco
+ * puntos libres. El nombre se puede cambiar después.
+ */
+export function parametroDeTermometria(
+  unidad: UnidadDeFamilia | undefined,
+  nombresQueHay: readonly string[],
+): ParametroEnEdicion | null {
+  if (!unidad?.id) {
+    return null;
+  }
+  const base = unidad.codigoMagnitud === 'humedad_relativa' ? 'Humedad relativa' : unidad.magnitud;
+  const usados = new Set(nombresQueHay.map((n) => n.trim().toLowerCase()));
+  let nombre = base;
+
+  for (let n = 2; usados.has(nombre.toLowerCase()); n += 1) {
+    nombre = `${base} ${n}`;
+  }
+
+  return {
+    id: null,
+    nombre: nombre.slice(0, LARGO_DEL_NOMBRE),
+    idUnidad: unidad.id,
+    resolucionEnCero: false,
+    emp: '',
+    pruebas: [
+      { forma: 'EXACTITUD', repeticiones: '1', carga: '', empPorPunto: false, puntos: vacios(5) },
+    ],
+  };
+}
 
 // --- Números -----------------------------------------------------------------------------------
 
@@ -96,6 +299,11 @@ export interface PruebaEnEdicion {
   forma: Forma;
   repeticiones: string;
   carga: string;
+  /**
+   * Si esta prueba lleva un EMP propio en cada punto —«EMP distinto por punto»—, en vez del EMP del
+   * parámetro (2026-12-14). Es el caso raro: OIML R 76 lo define por tramos de carga.
+   */
+  empPorPunto: boolean;
   puntos: PuntoEnEdicion[];
 }
 
@@ -105,10 +313,17 @@ export interface ParametroEnEdicion {
   nombre: string;
   idUnidad: string;
   resolucionEnCero: boolean;
+  /**
+   * El EMP del parámetro (2026-12-14, decidido por el usuario): uno solo en pantalla, que al guardar se
+   * escribe en cada punto y cada posición de las pruebas que no lo cambian por punto. El contrato y el
+   * esquema no cambian: el EMP sigue siendo de cada punto.
+   */
+  emp: string;
   pruebas: PruebaEnEdicion[];
 }
 
 export interface PlantillaEnEdicion {
+  nombre: string;
   metodo: string;
   parametros: ParametroEnEdicion[];
 }
@@ -124,6 +339,7 @@ export type GrupoDePrueba = FormGroup<{
   forma: FormControl<Forma>;
   repeticiones: FormControl<string>;
   carga: FormControl<string>;
+  empPorPunto: FormControl<boolean>;
   puntos: FormArray<GrupoDePunto>;
 }>;
 
@@ -132,10 +348,12 @@ export type GrupoDeParametro = FormGroup<{
   nombre: FormControl<string>;
   idUnidad: FormControl<string>;
   resolucionEnCero: FormControl<boolean>;
+  emp: FormControl<string>;
   pruebas: FormArray<GrupoDePrueba>;
 }>;
 
 export type GrupoDePlantilla = FormGroup<{
+  nombre: FormControl<string>;
   metodo: FormControl<string>;
   parametros: FormArray<GrupoDeParametro>;
 }>;
@@ -163,6 +381,7 @@ export function grupoDePrueba(
     forma: fb.control<Forma>(forma),
     repeticiones: fb.control(datos?.repeticiones ?? (forma === 'REPETIBILIDAD' ? '10' : '1')),
     carga: fb.control(datos?.carga ?? ''),
+    empPorPunto: fb.control(datos?.empPorPunto ?? false),
     puntos: fb.array((datos?.puntos?.length ? datos.puntos : [{}]).map((p) => grupoDePunto(fb, p))),
   });
 }
@@ -176,6 +395,7 @@ export function grupoDeParametro(
     nombre: fb.control(datos.nombre),
     idUnidad: fb.control(datos.idUnidad),
     resolucionEnCero: fb.control(datos.resolucionEnCero ?? false),
+    emp: fb.control(datos.emp ?? ''),
     pruebas: fb.array(
       (datos.pruebas ?? [grupoVacio('EXACTITUD')]).map((p) => grupoDePrueba(fb, p.forma, p)),
     ),
@@ -183,20 +403,57 @@ export function grupoDeParametro(
 }
 
 function grupoVacio(forma: Forma): PruebaEnEdicion {
-  return { forma, repeticiones: forma === 'REPETIBILIDAD' ? '10' : '1', carga: '', puntos: [] };
+  return {
+    forma,
+    repeticiones: forma === 'REPETIBILIDAD' ? '10' : '1',
+    carga: '',
+    empPorPunto: false,
+    puntos: [],
+  };
+}
+
+/**
+ * El EMP del parámetro, sacado de lo guardado: el que más se repite entre sus puntos y posiciones —a igual
+ * cuenta, el primero—. Una prueba con algún punto distinto se abre por punto, para no perder lo que tiene.
+ */
+function empMasRepetido(parametro: ParametroDePlantilla): number | null {
+  const cuentas = new Map<number, number>();
+
+  for (const prueba of parametro.pruebas ?? []) {
+    for (const punto of prueba.puntos ?? []) {
+      if (punto.emp !== undefined && punto.emp !== null) {
+        cuentas.set(punto.emp, (cuentas.get(punto.emp) ?? 0) + 1);
+      }
+    }
+  }
+  let elegido: number | null = null;
+  let veces = 0;
+
+  for (const [emp, cuantas] of cuentas) {
+    if (cuantas > veces) {
+      elegido = emp;
+      veces = cuantas;
+    }
+  }
+
+  return elegido;
 }
 
 /** Un parámetro tal como lo guardó el servidor, en la forma del formulario. */
 export function enEdicion(parametro: ParametroDePlantilla): ParametroEnEdicion {
+  const global = empMasRepetido(parametro);
+
   return {
     id: parametro.id ?? null,
     nombre: parametro.nombre ?? '',
     idUnidad: parametro.idUnidad ?? '',
     resolucionEnCero: !!parametro.resolucionEnCero,
+    emp: textoDecimal(global),
     pruebas: (parametro.pruebas ?? []).map((prueba) => ({
       forma: prueba.forma as Forma,
       repeticiones: String(prueba.repeticiones ?? 1),
       carga: textoDecimal(prueba.carga),
+      empPorPunto: (prueba.puntos ?? []).some((punto) => (punto.emp ?? null) !== global),
       puntos: (prueba.puntos ?? []).map((punto) => ({
         valor: textoDecimal(punto.valor),
         posicion: punto.posicion ?? '',
@@ -207,41 +464,81 @@ export function enEdicion(parametro: ParametroDePlantilla): ParametroEnEdicion {
   };
 }
 
-/** El formulario entero, desde lo guardado. */
+/** Lo guardado, en la forma del formulario. */
+export function plantillaEnEdicion(
+  plantilla: PlantillaDeCalibracion | undefined,
+): PlantillaEnEdicion {
+  return {
+    nombre: plantilla?.nombre ?? '',
+    metodo: plantilla?.metodo ?? '',
+    parametros: (plantilla?.parametros ?? []).map(enEdicion),
+  };
+}
+
+/**
+ * El formulario entero, desde lo guardado o desde la estructura con la que nace una familia. Los
+ * parámetros se rehacen: se llama al llegar lo guardado y cuando la respuesta de un guardado ya no es la
+ * misma lista.
+ */
 export function llenar(
   fb: NonNullableFormBuilder,
   formulario: GrupoDePlantilla,
-  plantilla: PlantillaDeCalibracion | undefined,
+  plantilla: PlantillaEnEdicion,
 ): void {
-  formulario.controls.metodo.setValue(plantilla?.metodo ?? '');
+  formulario.controls.nombre.setValue(plantilla.nombre);
+  formulario.controls.metodo.setValue(plantilla.metodo);
   formulario.controls.parametros.clear();
-  for (const parametro of plantilla?.parametros ?? []) {
-    formulario.controls.parametros.push(grupoDeParametro(fb, enEdicion(parametro)));
+  for (const parametro of plantilla.parametros) {
+    formulario.controls.parametros.push(grupoDeParametro(fb, parametro));
   }
 }
 
 // --- Las reglas del servidor, dichas antes de enviar -------------------------------------------
 
 /**
- * Lo que falta o sobra para que el servidor acepte la plantilla, en frases. Lista vacía: se puede guardar.
+ * Lo que falta o sobra para que el servidor acepte la calibración, en frases. Lista vacía: se puede guardar.
  *
- * <p>Son las reglas de `CalibrationTemplate`: método si hay parámetros, nombres distintos, de una a tres
- * pruebas de formas distintas, lecturas de la repetibilidad entre 2 y 30, carga mayor que cero y al menos
- * dos posiciones con nombre en la prueba de posiciones, un nominal legible donde se escriba —en blanco, el
- * punto es libre— y un EMP mayor que cero en cada punto.
+ * <p>Son las reglas de `CalibrationTemplate`: un nombre, el método, al menos un parámetro, nombres de
+ * parámetro distintos, de una a tres pruebas de formas distintas, lecturas de la repetibilidad entre 2 y
+ * 30, carga mayor que cero y al menos dos posiciones con nombre en la prueba de posiciones, un nominal
+ * legible donde se escriba —en blanco, el punto es libre— y un EMP mayor que cero en cada punto: el del
+ * parámetro, o el propio en una prueba que lo cambia por punto. Y las de la familia (V75): en balanzas un
+ * solo parámetro, «Masa»; las posiciones, solo en balanzas.
  */
-export function problemasDe(plantilla: PlantillaEnEdicion): string[] {
+export function problemasDe(
+  plantilla: PlantillaEnEdicion,
+  codigo: FamiliaDeCalibracion | null = null,
+): string[] {
   const problemas: string[] = [];
   const parametros = plantilla.parametros;
+  const nombre = plantilla.nombre.trim();
+  const deLaFamilia = codigo ? familia(codigo) : null;
 
-  if (parametros.length && !plantilla.metodo.trim()) {
+  if (!nombre) {
+    problemas.push('Escriba el nombre de la calibración.');
+  } else if (nombre.length > LARGO_DEL_NOMBRE_DE_LA_CALIBRACION) {
+    problemas.push(
+      `El nombre de la calibración tiene como mucho ${LARGO_DEL_NOMBRE_DE_LA_CALIBRACION} caracteres.`,
+    );
+  }
+  if (!plantilla.metodo.trim()) {
     problemas.push('Escriba el método de calibración: el informe lo imprime en su portada.');
   }
   if (plantilla.metodo.trim().length > LARGO_DEL_METODO) {
     problemas.push(`El método tiene como mucho ${LARGO_DEL_METODO} caracteres.`);
   }
+  if (!parametros.length) {
+    problemas.push('Una calibración necesita al menos un parámetro.');
+  }
   if (parametros.length > MAXIMO_DE_PARAMETROS) {
-    problemas.push(`Una plantilla tiene como mucho ${MAXIMO_DE_PARAMETROS} parámetros.`);
+    problemas.push(`Una calibración tiene como mucho ${MAXIMO_DE_PARAMETROS} parámetros.`);
+  }
+  if (deLaFamilia?.parametroFijo) {
+    const fijo = deLaFamilia.parametroFijo;
+
+    if (parametros.length > 1 || parametros.some((p) => p.nombre.trim() !== fijo)) {
+      problemas.push(`En ${deLaFamilia.nombre.toLowerCase()} el único parámetro es «${fijo}».`);
+    }
   }
 
   const nombres = new Set<string>();
@@ -265,8 +562,19 @@ export function problemasDe(plantilla: PlantillaEnEdicion): string[] {
     if (!parametro.pruebas.length) {
       problemas.push(`${dicho} necesita al menos una prueba.`);
     }
+    // El EMP del parámetro hace falta en cuanto alguna prueba lo usa, que es lo de siempre.
+    if (parametro.pruebas.some((prueba) => !prueba.empPorPunto)) {
+      const emp = leerDecimal(parametro.emp);
+
+      if (emp === null || emp <= 0) {
+        problemas.push(`${dicho} necesita su EMP, mayor que cero.`);
+      }
+    }
 
     for (const prueba of parametro.pruebas) {
+      if (prueba.forma === 'POSICIONES' && deLaFamilia && !deLaFamilia.admitePosiciones) {
+        problemas.push(`${deLaFamilia.nombre} no lleva prueba de posiciones.`);
+      }
       problemas.push(...problemasDeLaPrueba(dicho, prueba));
     }
   });
@@ -327,46 +635,64 @@ function problemasDeLaPrueba(parametro: string, prueba: PruebaEnEdicion): string
       problemas.push(`${de}: el punto ${numero} necesita un valor nominal válido.`);
     }
 
-    const emp = leerDecimal(punto.emp);
+    // Sin «EMP distinto por punto», el del punto no se mira: al guardar se escribe el del parámetro.
+    if (prueba.empPorPunto) {
+      const emp = leerDecimal(punto.emp);
 
-    if (emp === null || emp <= 0) {
-      problemas.push(`${de}: el punto ${numero} necesita un EMP mayor que cero.`);
+      if (emp === null || emp <= 0) {
+        problemas.push(`${de}: el punto ${numero} necesita un EMP mayor que cero.`);
+      }
     }
   });
 
   return problemas;
 }
 
-/** La petición, desde lo escrito. Solo se llama con la plantilla ya válida. */
+/**
+ * La petición, desde lo escrito. Solo se llama con la calibración ya válida. El EMP del parámetro se
+ * escribe en cada punto y cada posición de las pruebas que no lo cambian por punto.
+ */
 export function aPeticion(plantilla: PlantillaEnEdicion): NuevaPlantillaDeCalibracion {
   return {
-    metodo: plantilla.parametros.length ? plantilla.metodo.trim() : undefined,
-    parametros: plantilla.parametros.map((parametro) => ({
-      id: parametro.id ?? undefined,
-      nombre: parametro.nombre.trim(),
-      idUnidad: parametro.idUnidad,
-      resolucionEnCero: parametro.resolucionEnCero,
-      pruebas: parametro.pruebas.map((prueba) => {
-        const posiciones = prueba.forma === 'POSICIONES';
+    nombre: plantilla.nombre.trim(),
+    metodo: plantilla.metodo.trim(),
+    parametros: plantilla.parametros.map((parametro) => {
+      const empDelParametro = leerDecimal(parametro.emp) ?? undefined;
 
-        return {
-          forma: prueba.forma,
-          repeticiones: prueba.forma === 'REPETIBILIDAD' ? Number(prueba.repeticiones) : 1,
-          carga: posiciones ? (leerDecimal(prueba.carga) ?? undefined) : undefined,
-          puntos: prueba.puntos.map((punto) => ({
-            valor: posiciones ? undefined : (leerDecimal(punto.valor, true) ?? undefined),
-            posicion: posiciones ? punto.posicion.trim() : undefined,
-            emp: leerDecimal(punto.emp) ?? undefined,
-            empInterpolado: punto.empInterpolado,
-          })),
-        };
-      }),
-    })),
+      return {
+        id: parametro.id ?? undefined,
+        nombre: parametro.nombre.trim(),
+        idUnidad: parametro.idUnidad,
+        resolucionEnCero: parametro.resolucionEnCero,
+        pruebas: parametro.pruebas.map((prueba) => {
+          const posiciones = prueba.forma === 'POSICIONES';
+
+          return {
+            forma: prueba.forma,
+            repeticiones: prueba.forma === 'REPETIBILIDAD' ? Number(prueba.repeticiones) : 1,
+            carga: posiciones ? (leerDecimal(prueba.carga) ?? undefined) : undefined,
+            puntos: prueba.puntos.map((punto) => ({
+              valor: posiciones ? undefined : (leerDecimal(punto.valor, true) ?? undefined),
+              posicion: posiciones ? punto.posicion.trim() : undefined,
+              emp: prueba.empPorPunto ? (leerDecimal(punto.emp) ?? undefined) : empDelParametro,
+              empInterpolado: punto.empInterpolado,
+            })),
+          };
+        }),
+      };
+    }),
   };
 }
 
-/** Una línea que dice qué lleva una prueba, para un parámetro plegado. */
-export function resumenDePrueba(prueba: PruebaEnEdicion, simbolo: string): string {
+/**
+ * Una línea que dice qué lleva una prueba, para un parámetro plegado. Sin «EMP distinto por punto», el
+ * EMP que se dice es el del parámetro.
+ */
+export function resumenDePrueba(
+  prueba: PruebaEnEdicion,
+  simbolo: string,
+  empDelParametro = '',
+): string {
   const cuantos = prueba.puntos.length;
   // Un punto sin nominal es libre; si lo son todos, lo dice la cuenta y no hay rango que decir.
   const libres =
@@ -400,7 +726,15 @@ export function resumenDePrueba(prueba: PruebaEnEdicion, simbolo: string): strin
     }
   }
 
-  const emps = prueba.puntos.map((p) => leerDecimal(p.emp)).filter((v): v is number => v !== null);
+  const emps = (
+    prueba.empPorPunto
+      ? prueba.puntos.map((p) => p.emp)
+      : prueba.puntos.length
+        ? [empDelParametro]
+        : []
+  )
+    .map((emp) => leerDecimal(emp))
+    .filter((v): v is number => v !== null);
 
   if (emps.length) {
     const menor = Math.min(...emps);
@@ -412,6 +746,68 @@ export function resumenDePrueba(prueba: PruebaEnEdicion, simbolo: string): strin
   }
 
   return partes.join(' · ');
+}
+
+// --- La regla del alcance (2026-12-14, maqueta «Cal-A-Editor») ---------------------------------
+
+/** Lo que la regla dibuja: de 0 al tope, con sus marcas, sus rótulos y cada punto sobre su valor. */
+export interface ReglaDelAlcance {
+  readonly tope: number;
+  /** Las marcas, cada quinta parte de un tercio del tope: de 0 al tope. */
+  readonly marcas: readonly number[];
+  /** Los rótulos: 0, un tercio, dos tercios y el tope. */
+  readonly rotulos: readonly number[];
+  /** Cada punto con valor, con su número en la prueba. */
+  readonly puntos: readonly { readonly numero: number; readonly valor: number }[];
+}
+
+/** Un número sin el ruido de la coma flotante: 3 × 0,2 es 0,6 y no 0,6000000000000001. */
+const limpio = (valor: number): number => Number(valor.toPrecision(12));
+
+/**
+ * Dónde cae cada punto de una prueba, de 0 al punto más alto redondeado hacia arriba. **Es solo dibujo**:
+ * no es el alcance del equipo y no se guarda.
+ *
+ * <p>El tope es tres veces un número redondo —1, 2 o 5 × 10ⁿ—, el menor que llega al nominal más alto: con
+ * 120 kg, 150; con 5000 g, 6000. Se rotula en 0, ⅓, ⅔ y el tope, y lleva una marca cada quinta parte de un
+ * rótulo, como la maqueta. Nula sin puntos con valor —todos libres, en termometría por comparación— o con
+ * algún nominal negativo, que una regla desde 0 no puede poner en su sitio.
+ */
+export function reglaDelAlcance(valores: readonly (number | null)[]): ReglaDelAlcance | null {
+  const puntos = valores
+    .map((valor, i) => ({ numero: i + 1, valor }))
+    .filter((p): p is { numero: number; valor: number } => p.valor !== null);
+
+  if (!puntos.length || puntos.some((p) => p.valor < 0)) {
+    return null;
+  }
+  const mayor = Math.max(...puntos.map((p) => p.valor));
+
+  if (mayor <= 0) {
+    return null;
+  }
+  const tercio = redondoHaciaArriba(mayor / 3);
+  const tope = limpio(tercio * 3);
+
+  return {
+    tope,
+    marcas: Array.from({ length: 16 }, (_, k) => limpio((tercio / 5) * k)),
+    rotulos: [0, tercio, limpio(tercio * 2), tope],
+    puntos,
+  };
+}
+
+/** El menor 1, 2 o 5 × 10ⁿ que no es menor que `valor`. */
+function redondoHaciaArriba(valor: number): number {
+  const potencia = 10 ** Math.floor(Math.log10(valor));
+
+  for (const paso of [1, 2, 5, 10]) {
+    if (limpio(paso * potencia) >= valor) {
+      return limpio(paso * potencia);
+    }
+  }
+
+  return limpio(10 * potencia);
 }
 
 /**
