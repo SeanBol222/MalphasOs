@@ -5,6 +5,7 @@ import {
   effect,
   forwardRef,
   input,
+  output,
   signal,
 } from '@angular/core';
 import {
@@ -14,12 +15,22 @@ import {
   ValidationErrors,
   Validator,
 } from '@angular/forms';
+import { NgTemplateOutlet } from '@angular/common';
 import { anotarEnHistorial, historialDe } from './historial';
 
 /** Una opcion elegible: lo que se guarda y lo que se lee. */
 export interface Opcion {
   readonly id: string;
   readonly etiqueta: string;
+  /**
+   * Lo que se dice de ella detras del nombre, en la lista (2026-12-14, los tipos de una calibracion):
+   * «sin calibración», «hoy en «X»: ». Con detalle, el nombre va en negrita.
+   */
+  readonly detalle?: string;
+  /** La parte del detalle que va en negrita, detras de lo demas: «se movería aquí». */
+  readonly detalleFuerte?: string;
+  /** Se ve y no se elige: dice por que en su detalle (un tipo con reportes abiertos no se mueve). */
+  readonly desactivada?: boolean;
 }
 
 /**
@@ -60,6 +71,7 @@ export interface Opcion {
  */
 @Component({
   selector: 'app-buscador',
+  imports: [NgTemplateOutlet],
   templateUrl: './buscador.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
@@ -116,6 +128,21 @@ export class Buscador implements ControlValueAccessor, Validator {
    */
   readonly rotulo = input<boolean>(false);
 
+  /**
+   * Rotula lo usado hace poco, con la lista más alta (2026-12-14, los tipos de una calibración). Apagado
+   * por defecto: las demás pantallas siguen con la lista de siempre.
+   */
+  readonly rotularRecientes = input<boolean>(false);
+
+  /** Una lupa dentro del campo, a la derecha, para un campo que busca y no que elige (2026-12-14). */
+  readonly lupa = input<boolean>(false);
+
+  /**
+   * Una linea bajo el campo que dice donde se busca, enlazada con aria-describedby (2026-12-14): «Busca sin
+   * tildes y sin mayúsculas entre los 247 tipos de equipo».
+   */
+  readonly ayuda = input<string>('');
+
   /** Cuantas sugerencias se ensenan al escribir. Mas no caben sin convertir la lista en otra lista. */
   private static readonly MAXIMO_SUGERENCIAS = 10;
 
@@ -129,6 +156,14 @@ export class Buscador implements ControlValueAccessor, Validator {
    * hasta tener el tipo, porque las marcas se ordenan segun el tipo elegido.
    */
   protected readonly desactivado = signal(false);
+
+  /**
+   * Se eligió una opción con un clic o con Enter, no escribiendo (2026-12-14, los tipos de una
+   * calibración). Un campo que actúa al elegir —añadir a una lista— escucha esto y no el valor del
+   * formulario: el valor ya cambia al escribir el nombre exacto de una opción, y «Termómetro» es el
+   * nombre exacto de una a medio camino de «Termómetro infrarrojo».
+   */
+  readonly elegida = output<Opcion>();
 
   /** El identificador elegido, que es lo que ve el formulario. */
   private readonly valor = signal('');
@@ -184,6 +219,28 @@ export class Buscador implements ControlValueAccessor, Validator {
     () => !!this.texto().trim() && this.sugerencias().length === 0,
   );
 
+  /**
+   * Lo que se ofrece sin haber escrito nada es lo usado hace poco, y se rotula asi (2026-12-14): una lista
+   * sin titulo justo debajo del campo parece el resultado de una busqueda que nadie hizo.
+   */
+  protected readonly recientes = computed(
+    () =>
+      this.rotularRecientes() &&
+      !this.texto().trim() &&
+      !this.todasAlAbrir() &&
+      this.sugerencias().length > 0,
+  );
+
+  /** A quien describe el campo: el aviso de que lo escrito no casa, la ayuda, o los dos. */
+  protected readonly descritoPor = computed(() => {
+    const ids = [
+      this.sinCoincidencias() ? this.campo() + '-aviso' : '',
+      this.ayuda() ? this.campo() + '-ayuda' : '',
+    ].filter((id) => !!id);
+
+    return ids.length ? ids.join(' ') : null;
+  });
+
   /** Se abrio el campo sin haber elegido nunca nada: no hay historial que ofrecer. */
   protected readonly sinHistorial = computed(
     () => !this.texto().trim() && this.sugerencias().length === 0 && this.opciones().length > 0,
@@ -229,21 +286,28 @@ export class Buscador implements ControlValueAccessor, Validator {
     this.resaltada.set(-1);
 
     // Mientras lo escrito no sea exactamente una opcion, el formulario no tiene valor: asi un nombre a
-    // medias o inventado no pasa por bueno.
+    // medias o inventado no pasa por bueno. Una apagada tampoco: no se elige con el raton y no se
+    // elige escribiendola.
     const exacta = this.opciones().find(
-      (opcion) => normalizar(opcion.etiqueta) === normalizar(this.texto()),
+      (opcion) =>
+        !opcion.desactivada && normalizar(opcion.etiqueta) === normalizar(this.texto()),
     );
 
     this.fijar(exacta?.id ?? '');
   }
 
   protected elegir(opcion: Opcion): void {
+    // Una desactivada se ve, para que se sepa que existe y por que no se puede, y no se elige.
+    if (opcion.desactivada) {
+      return;
+    }
     this.escribiendo = false;
     this.texto.set(opcion.etiqueta);
     this.fijar(opcion.id);
     anotarEnHistorial(this.historial(), opcion.id);
     this.abierto.set(false);
     this.resaltada.set(-1);
+    this.elegida.emit(opcion);
   }
 
   protected abrir(): void {

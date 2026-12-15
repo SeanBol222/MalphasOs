@@ -263,7 +263,7 @@ describe('Armazón', () => {
       expect(raiz.querySelector('#catalogo-submenu')).toBeNull();
     });
 
-    it('al pulsarla ofrece las siete piezas, cada una con su dirección', async () => {
+    it('al pulsarla ofrece las ocho piezas, cada una con su dirección', async () => {
       const raiz = await pintar();
       boton(raiz).click();
       // Sin detectar cambios el desplegable no se pinta: la senal cambio, no el DOM.
@@ -280,8 +280,11 @@ describe('Armazón', () => {
         'Protocolos',
         // Los equipos patrón, del 2026-10-14.
         'Patrones',
+        // Las calibraciones, del 2026-12-14 (V75).
+        'Calibraciones',
       ]);
       expect(enlaces.map((a) => a.getAttribute('href'))).toContain('/catalogo/fabricantes');
+      expect(enlaces.map((a) => a.getAttribute('href'))).toContain('/catalogo/calibraciones');
       expect(boton(raiz).getAttribute('aria-expanded')).toBe('true');
     });
 

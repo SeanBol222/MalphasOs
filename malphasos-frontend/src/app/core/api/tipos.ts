@@ -152,18 +152,36 @@ export type AsignacionDeProtocolos = equipos['schemas']['AssignProtocolsRequest'
 export type PatronesDeVerificacion = equipos['schemas']['VerificationStandardsResponse'];
 export type AsignacionDePatrones = equipos['schemas']['AssignVerificationStandardsRequest'];
 /**
- * La plantilla de calibración de un tipo (V70, 2026-12-10): parámetros, pruebas y puntos con su error
- * máximo permitido. Se declara entera —lo que se envía es lo que queda—, y los patrones admitidos de cada
- * parámetro y las incertidumbres de cada patrón tienen su propia operación.
- */
-export type PlantillaDeCalibracion = equipos['schemas']['CalibrationTemplateResponse'];
-/**
  * Un parámetro de la plantilla, como lo declara el catálogo. No es {@link ParametroDeCalibracion}, que es
  * ese parámetro dentro de un reporte, con lo que se midió y lo que el servidor calculó.
  */
 export type ParametroDePlantilla = equipos['schemas']['CalibrationParameterResponse'];
-export type NuevaPlantillaDeCalibracion = equipos['schemas']['DeclareCalibrationTemplateRequest'];
 export type NuevoParametroDePlantilla = equipos['schemas']['CalibrationParameterRequest'];
+
+/**
+ * Las calibraciones compartidas (V75, 2026-12-14): una calibración tiene nombre y familia y la comparten
+ * varios tipos de equipo; un tipo está en una sola. La familia decide el diseño del informe y no cambia.
+ */
+export type PlantillaDeCalibracion = equipos['schemas']['CalibrationTemplateResponse'];
+export type FamiliaDeCalibracion = NonNullable<PlantillaDeCalibracion['familia']>;
+/** Un tipo que se calibra con una calibración; `activo` en falso si se retiró. */
+export type TipoDeLaCalibracion = equipos['schemas']['CalibrationTemplateTypeResponse'];
+/** Una fila de Catálogo › Calibraciones; `patrones` cuenta los admitidos distintos. */
+export type ResumenDeCalibracion = equipos['schemas']['CalibrationTemplateSummaryResponse'];
+/** Lo que se declara de una calibración que ya existe (el PATCH): la familia no viaja. */
+export type NuevaPlantillaDeCalibracion = equipos['schemas']['DeclareCalibrationTemplateRequest'];
+/** Lo que se crea (el POST): lo mismo y la familia. */
+export type NuevaCalibracion = equipos['schemas']['CreateCalibrationTemplateRequest'];
+export type CopiaDeCalibracion = equipos['schemas']['CopyCalibrationTemplateRequest'];
+/** La lista entera de los tipos de una calibración; uno que estaba en otra se mueve. */
+export type AsignacionDeTiposDeCalibracion =
+  equipos['schemas']['AssignCalibrationTemplateTypesRequest'];
+/**
+ * Un tipo vigente con la calibración en la que está (anulable) y sus borradores de calibración abiertos
+ * con datos, que impiden moverlo.
+ */
+export type TipoParaCalibrar = equipos['schemas']['EquipmentTypeForCalibrationResponse'];
+
 /** Los patrones que el catálogo admite para calibrar cada parámetro de la plantilla de un tipo (V70). */
 export type PatronesDeParametro = equipos['schemas']['CalibrationParameterStandardsResponse'];
 export type AsignacionDePatronesDeParametro =

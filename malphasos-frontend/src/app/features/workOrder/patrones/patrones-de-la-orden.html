@@ -14,9 +14,9 @@
     @if (deCalibracion()) {
       <p class="max-w-[820px] text-neutral-700" [class]="enVentana() ? '' : 'mt-1.5'">
         Con qué patrones va el ingeniero a esta visita, por tipo de equipo. En una calibración cada
-        reporte los recibe en los parámetros de su plantilla donde el catálogo los admite, con la U
-        de su certificado en la unidad del parámetro. Lo que el ingeniero ponga a mano en un reporte
-        no cambia al guardar aquí.
+        reporte los recibe en los parámetros de su calibración donde el catálogo los admite, con la
+        U de su certificado en la unidad del parámetro. Lo que el ingeniero ponga a mano en un
+        reporte no cambia al guardar aquí.
       </p>
     } @else {
       <p class="max-w-[720px] text-neutral-700" [class.mt-1]="!enVentana()">
@@ -75,8 +75,7 @@
                   [editable]="editable()"
                 >
                   <p class="mt-1 font-extrabold">
-                    Este tipo no tiene plantilla de calibración: sus reportes siguen la verificación
-                    metrológica.
+                    Este tipo no tiene calibración: sus reportes siguen la verificación metrológica.
                   </p>
                 </app-patrones-de-un-tipo>
               </div>

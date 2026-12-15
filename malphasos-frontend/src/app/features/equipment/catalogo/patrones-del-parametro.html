@@ -1,15 +1,15 @@
 <div
-  class="flex flex-wrap items-baseline gap-x-4 gap-y-1 bg-[#f1f1f1] px-1.5 py-1"
+  class="flex flex-wrap items-center gap-x-4 gap-y-1 bg-[#f1f1f1] px-1.5 py-1"
   data-patrones-admitidos
 >
   <b>Patrones admitidos</b>
-  @if (!idParametro()) {
+  @if (!idParametro() || !idCalibracion()) {
     <span class="text-neutral-700"
-      >Guarde la plantilla para elegir los patrones de este parámetro.</span
+      >Guarde la calibración para elegir los patrones de este parámetro.</span
     >
   } @else if (unidadCambiada()) {
     <span class="text-neutral-700"
-      >Cambió la unidad: al guardar la plantilla se quitan los patrones, que eran de la unidad
+      >Cambió la unidad: al guardar la calibración se quitan los patrones, que eran de la unidad
       anterior.</span
     >
   } @else if (errorDeCarga()) {
@@ -35,15 +35,16 @@
       <span class="font-extrabold text-accent-700" data-sin-patrones>Ningún patrón admitido</span>
     }
   }
-  @if (idParametro() && !unidadCambiada() && !cambiando()) {
+  @if (idParametro() && idCalibracion() && !unidadCambiada() && !cambiando()) {
+    <!-- A la derecha del recuadro gris, como en la maqueta «Cal-A-Editor» (2026-12-14). -->
     <button
       type="button"
-      class="min-h-tactil px-1 font-semibold text-accent-700 underline disabled:text-neutral-700 disabled:no-underline"
+      class="boton-secundario ml-auto min-h-tactil"
       data-cambiar-patrones
       [disabled]="!listos()"
       (click)="abrir()"
     >
-      Cambiar patrones
+      Elegir patrones
     </button>
   }
 </div>

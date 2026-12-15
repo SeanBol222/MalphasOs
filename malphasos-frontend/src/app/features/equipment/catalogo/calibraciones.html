@@ -1,0 +1,119 @@
+<section aria-labelledby="calibraciones-titulo">
+  <div class="flex flex-wrap items-start gap-2">
+    <div class="max-w-[48rem]">
+      <!-- El título lo dice el recuadro del Catálogo, arriba: aquí queda para el lector de pantalla. -->
+      <h2 class="sr-only" id="calibraciones-titulo">Calibraciones</h2>
+      <p class="text-lg" data-introduccion>
+        Cada calibración se define una vez, con sus puntos, y se le asocian los tipos de equipo que
+        se calibran así. Un tipo que no está en ninguna no se calibra en el sistema.
+      </p>
+    </div>
+    @if (!botonFuera) {
+      <button
+        type="button"
+        class="boton-primario ml-auto min-h-tactil"
+        data-nueva
+        (click)="abrirNueva()"
+      >
+        + Nueva calibración
+      </button>
+    }
+  </div>
+
+  @if (mensajeDeError()) {
+    <div class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
+      <p class="font-semibold">{{ mensajeDeError() }}</p>
+    </div>
+  } @else if (lista.isPending()) {
+    <p class="mt-2 text-neutral-700" role="status">Cargando las calibraciones…</p>
+  } @else {
+    @for (grupo of porFamilia(); track grupo.familia.codigo) {
+      <section
+        class="superficie mt-3 border-t-4 border-t-ink"
+        [attr.aria-labelledby]="'familia-' + grupo.familia.codigo"
+        [attr.data-familia]="grupo.familia.codigo"
+      >
+        <div class="flex flex-wrap items-baseline justify-between gap-1">
+          <h3 class="titulo-seccion" [id]="'familia-' + grupo.familia.codigo">
+            {{ grupo.familia.nombre }}
+          </h3>
+          <span class="text-sm text-neutral-700">{{ grupo.familia.informe }}</span>
+        </div>
+        @if (grupo.calibraciones.length) {
+          <table class="tabla tabla-tarjetas mt-1">
+            <thead>
+              <tr>
+                <th scope="col">Calibración</th>
+                <th scope="col">Parámetros</th>
+                <th scope="col">Tipos de equipo</th>
+                <th scope="col">Patrones</th>
+                <th scope="col"><span class="sr-only">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (calibracion of grupo.calibraciones; track calibracion.id) {
+                <tr [attr.data-calibracion]="calibracion.id">
+                  <td class="font-bold">{{ calibracion.nombre }}</td>
+                  <td>
+                    @for (parametro of calibracion.parametros ?? []; track $index) {
+                      <span class="block">{{ parametro.nombre }} · {{ parametro.unidad }}</span>
+                    }
+                  </td>
+                  <td>
+                    @for (tipo of calibracion.tipos ?? []; track tipo.id) {
+                      <span class="block">{{ tipo.nombre }}</span>
+                    } @empty {
+                      <span class="text-neutral-700" data-sin-tipos>Ningún tipo todavía</span>
+                    }
+                  </td>
+                  <td>
+                    @if (calibracion.patrones) {
+                      {{ patrones(calibracion) }}
+                    } @else {
+                      <b class="text-accent-700" data-sin-patrones>Sin patrones</b>
+                    }
+                  </td>
+                  <td data-acciones class="text-right whitespace-nowrap">
+                    <a
+                      class="inline-flex min-h-tactil items-center px-1 font-semibold underline"
+                      [routerLink]="['/catalogo/calibraciones', calibracion.id]"
+                      [attr.aria-label]="'Editar ' + calibracion.nombre"
+                      data-editar
+                      >Editar</a
+                    >
+                    <button
+                      type="button"
+                      class="min-h-tactil px-1 underline"
+                      [attr.aria-label]="'Duplicar ' + calibracion.nombre"
+                      data-duplicar
+                      (click)="abrirDuplicar(calibracion)"
+                    >
+                      Duplicar
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <p class="mt-1 text-neutral-700" data-familia-vacia>
+            Ninguna calibración de esta familia todavía.
+          </p>
+        }
+      </section>
+    }
+    <p class="mt-2 text-neutral-700" data-pie>{{ pie() }}</p>
+  }
+</section>
+
+@if (creando()) {
+  <app-ventana-nueva-calibracion [existentes]="nombres()" (cerrar)="cerrarNueva()" />
+}
+@if (duplicando(); as original) {
+  <app-ventana-duplicar-calibracion
+    [id]="original.id!"
+    [nombre]="original.nombre ?? ''"
+    [existentes]="nombres()"
+    (cerrar)="cerrarDuplicar()"
+  />
+}

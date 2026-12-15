@@ -119,6 +119,9 @@ export const NAVEGACION: readonly EntradaDeNavegacion[] = [
       { ruta: 'protocolos', etiqueta: 'Protocolos' },
       // Los equipos patrón, del 2026-10-14: contra ellos se toman las lecturas de una verificación.
       { ruta: 'patrones', etiqueta: 'Patrones' },
+      // Las calibraciones, del 2026-12-14 (V75): cada una se define una vez y se le asocian los tipos que
+      // se calibran así. Es la última porque se arma sobre los tipos y los patrones.
+      { ruta: 'calibraciones', etiqueta: 'Calibraciones' },
     ],
   },
   // La empresa que presta el servicio, del 2026-10-17: el membrete de los documentos. Va al final porque
@@ -204,6 +207,8 @@ function cargarPagina(camino: string): Promise<Type<unknown>> {
       return import('../features/equipment/catalogo/protocolos').then((m) => m.Protocolos);
     case 'catalogo/patrones':
       return import('../features/equipment/catalogo/patrones').then((m) => m.Patrones);
+    case 'catalogo/calibraciones':
+      return import('../features/equipment/catalogo/calibraciones').then((m) => m.Calibraciones);
     case 'empresa':
       return import('../features/company/empresa').then((m) => m.Empresa);
     case 'importar':

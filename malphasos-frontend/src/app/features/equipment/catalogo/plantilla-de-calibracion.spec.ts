@@ -2,17 +2,23 @@ import {
   aPeticion,
   enEdicion,
   escritoPeroInvalido,
+  estructuraInicial,
+  FAMILIAS,
   leerDecimal,
   MAXIMO_DE_PARAMETROS,
   MAXIMO_DE_PUNTOS,
+  parametroDeTermometria,
   ParametroEnEdicion,
   PlantillaEnEdicion,
+  plantillaEnEdicion,
   problemasDe,
   PruebaEnEdicion,
+  reglaDelAlcance,
   resumenDePrueba,
   textoDecimal,
+  unidadesDe,
 } from './plantilla-de-calibracion';
-import { PLANTILLA } from '../../../../testing/plantilla-de-calibracion';
+import { BASCULA, TERMOHIGROMETRO } from '../../../../testing/plantilla-de-calibracion';
 
 /**
  * Las reglas puras de la plantilla de calibracion, sin montar nada: los topes, los limites decimales y las
@@ -20,10 +26,12 @@ import { PLANTILLA } from '../../../../testing/plantilla-de-calibracion';
  */
 const punto = (valor = '10', emp = '0,5') => ({ valor, posicion: '', emp, empInterpolado: false });
 
+// Con «EMP distinto por punto»: las reglas de cada punto, como antes del EMP del parámetro.
 const prueba = (parte: Partial<PruebaEnEdicion> = {}): PruebaEnEdicion => ({
   forma: 'EXACTITUD',
   repeticiones: '1',
   carga: '',
+  empPorPunto: true,
   puntos: [punto()],
   ...parte,
 });
@@ -36,14 +44,25 @@ const parametro = (
   nombre,
   idUnidad: 'u1',
   resolucionEnCero: false,
+  emp: '',
   pruebas: [prueba()],
   ...parte,
 });
 
 const plantilla = (...parametros: ParametroEnEdicion[]): PlantillaEnEdicion => ({
+  nombre: 'Termohigrómetro',
   metodo: 'Comparacion directa',
   parametros,
 });
+
+/** Las unidades del catálogo metrológico, como las da `unidadesConMagnitud`. */
+const UNIDADES = [
+  { id: 'c', simbolo: '°C', magnitud: 'Temperatura', codigoMagnitud: 'temperatura' },
+  { id: 'hr', simbolo: '%HR', magnitud: 'Humedad relativa', codigoMagnitud: 'humedad_relativa' },
+  { id: 'g', simbolo: 'g', magnitud: 'Masa', codigoMagnitud: 'masa' },
+  { id: 'kg', simbolo: 'kg', magnitud: 'Masa', codigoMagnitud: 'masa' },
+  { id: 'mmhg', simbolo: 'mmHg', magnitud: 'Presión', codigoMagnitud: 'presion' },
+];
 
 describe('Reglas de la plantilla de calibracion', () => {
   describe('numeros', () => {
@@ -85,7 +104,7 @@ describe('Reglas de la plantilla de calibracion', () => {
 
       expect(problemasDe(plantilla(...cincuenta))).toEqual([]);
       expect(problemasDe(plantilla(...cincuenta, parametro('Otro')))).toContain(
-        'Una plantilla tiene como mucho 50 parámetros.',
+        'Una calibración tiene como mucho 50 parámetros.',
       );
     });
 
@@ -244,14 +263,21 @@ describe('Reglas de la plantilla de calibracion', () => {
 
   describe('la peticion', () => {
     it('lo guardado, escrito y vuelto a enviar, queda igual', () => {
-      const parametros = PLANTILLA.parametros.map((p) => enEdicion(p as never));
-      const enviada = aPeticion({ metodo: PLANTILLA.metodo, parametros });
+      const termometria = plantillaEnEdicion(TERMOHIGROMETRO as never);
+      const balanza = plantillaEnEdicion(BASCULA as never);
+      const enviada = aPeticion(termometria);
 
-      expect(problemasDe({ metodo: PLANTILLA.metodo, parametros })).toEqual([]);
+      expect(problemasDe(termometria, 'TERMOMETRIA')).toEqual([]);
+      expect(problemasDe(balanza, 'BALANZAS')).toEqual([]);
+      expect(enviada.nombre).toBe('Termohigrómetro');
       expect(enviada.parametros?.[0].pruebas?.[0].puntos?.map((p) => p.emp)).toEqual([
         0.5, 0.5, 0.75,
       ]);
-      expect(enviada.parametros?.[1].pruebas?.[0].carga).toBe(60);
+      expect(enviada.parametros?.[0].pruebas?.[1].puntos?.map((p) => p.emp)).toEqual([0.5]);
+      expect(enviada.parametros?.[1].pruebas?.[0].puntos?.map((p) => p.emp)).toEqual([
+        3, 3, 3, 3, 3,
+      ]);
+      expect(aPeticion(balanza).parametros?.[0].pruebas?.[1].carga).toBe(60);
     });
 
     it('un punto libre viaja sin valor —ni cero, ni nulo—, junto a los que llevan nominal', () => {
@@ -337,8 +363,29 @@ describe('Reglas de la plantilla de calibracion', () => {
       ]);
     });
 
-    it('sin parametros no viaja el metodo', () => {
-      expect(aPeticion({ metodo: 'algo', parametros: [] }).metodo).toBeUndefined();
+    it('sin parámetros no se guarda: una lista vacía ya no retira (V75)', () => {
+      expect(problemasDe({ nombre: 'X', metodo: 'algo', parametros: [] })).toContain(
+        'Una calibración necesita al menos un parámetro.',
+      );
+    });
+
+    it('el nombre de la calibración es obligatorio, viaja recortado y tiene como mucho 120', () => {
+      expect(problemasDe({ ...plantilla(parametro('T')), nombre: '  ' })).toContain(
+        'Escriba el nombre de la calibración.',
+      );
+      expect(problemasDe({ ...plantilla(parametro('T')), nombre: 'a'.repeat(120) })).toEqual([]);
+      expect(
+        problemasDe({ ...plantilla(parametro('T')), nombre: 'a'.repeat(121) }).join(' '),
+      ).toContain('como mucho 120 caracteres');
+      expect(aPeticion({ ...plantilla(parametro('T')), nombre: ' Gramera ' }).nombre).toBe(
+        'Gramera',
+      );
+    });
+
+    it('sin método no se guarda, aunque tenga parámetros', () => {
+      expect(problemasDe({ ...plantilla(parametro('T')), metodo: ' ' }).join(' ')).toContain(
+        'Escriba el método de calibración',
+      );
     });
   });
 
@@ -399,6 +446,212 @@ describe('Reglas de la plantilla de calibracion', () => {
           'kg',
         ),
       ).toBe('Posiciones · 2 posiciones · carga 60 kg · EMP ±1 kg');
+    });
+  });
+
+  describe('el EMP del parámetro (2026-12-14, decidido por el usuario)', () => {
+    const conGlobal = (emp: string, ...pruebas: PruebaEnEdicion[]) =>
+      plantilla(parametro('M', { emp, pruebas }));
+
+    it('al guardar se escribe en cada punto y cada posición de las pruebas que no lo cambian', () => {
+      const enviada = aPeticion(
+        conGlobal(
+          '1,5',
+          prueba({ empPorPunto: false, puntos: [punto('40', ''), punto('80', '9')] }),
+          prueba({
+            forma: 'POSICIONES',
+            carga: '60',
+            empPorPunto: false,
+            puntos: [
+              { ...punto('', ''), posicion: 'Centro' },
+              { ...punto('', ''), posicion: 'Atrás' },
+            ],
+          }),
+        ),
+      );
+
+      expect(enviada.parametros[0].pruebas[0].puntos.map((p) => p.emp)).toEqual([1.5, 1.5]);
+      expect(enviada.parametros[0].pruebas[1].puntos.map((p) => p.emp)).toEqual([1.5, 1.5]);
+    });
+
+    it('una prueba con «EMP distinto por punto» manda el de cada punto', () => {
+      const enviada = aPeticion(
+        conGlobal(
+          '1',
+          prueba({ empPorPunto: true, puntos: [punto('40', '1'), punto('120', '2')] }),
+        ),
+      );
+
+      expect(enviada.parametros[0].pruebas[0].puntos.map((p) => p.emp)).toEqual([1, 2]);
+    });
+
+    it('es obligatorio y mayor que cero en cuanto una prueba lo usa', () => {
+      for (const malo of ['', '0', 'x']) {
+        expect(
+          problemasDe(conGlobal(malo, prueba({ empPorPunto: false }))).join(' '),
+          malo,
+        ).toContain('«M» necesita su EMP, mayor que cero.');
+      }
+      expect(problemasDe(conGlobal('0,5', prueba({ empPorPunto: false })))).toEqual([]);
+    });
+
+    it('sin «EMP distinto por punto» el EMP de cada punto no se mira', () => {
+      expect(
+        problemasDe(conGlobal('1', prueba({ empPorPunto: false, puntos: [punto('40', '')] }))),
+      ).toEqual([]);
+    });
+
+    it('al abrir lo guardado sale el más repetido, y la prueba con alguno distinto se abre por punto', () => {
+      const temperatura = enEdicion(TERMOHIGROMETRO.parametros[0] as never);
+      const humedad = enEdicion(TERMOHIGROMETRO.parametros[1] as never);
+
+      expect(temperatura.emp).toBe('0,5');
+      expect(temperatura.pruebas.map((p) => p.empPorPunto)).toEqual([true, false]);
+      expect(humedad.emp).toBe('3');
+      expect(humedad.pruebas.map((p) => p.empPorPunto)).toEqual([false]);
+    });
+
+    it('el resumen de una prueba plegada dice el EMP del parámetro si no lo cambia', () => {
+      expect(
+        resumenDePrueba(prueba({ empPorPunto: false, puntos: [punto('25', '')] }), '°C', '0,3'),
+      ).toBe('Exactitud · 1 punto · 25 °C · EMP ±0,3 °C');
+    });
+  });
+
+  describe('las familias (V75)', () => {
+    it('son dos, fijas: balanzas con «Masa» y posiciones, termometría con nombre libre y sin plato', () => {
+      expect(FAMILIAS.map((f) => [f.codigo, f.nombre])).toEqual([
+        ['BALANZAS', 'Balanzas, básculas y grameras'],
+        ['TERMOMETRIA', 'Termohigrómetros y termómetros'],
+      ]);
+      expect(FAMILIAS.map((f) => [f.parametroFijo, f.admitePosiciones])).toEqual([
+        ['Masa', true],
+        [null, false],
+      ]);
+    });
+
+    it('cada una ofrece solo las unidades de sus magnitudes', () => {
+      expect(unidadesDe('BALANZAS', UNIDADES).map((u) => u.simbolo)).toEqual(['g', 'kg']);
+      expect(unidadesDe('TERMOMETRIA', UNIDADES).map((u) => u.simbolo)).toEqual(['°C', '%HR']);
+    });
+
+    it('una balanza nace con Masa en kg, la resolución en cero, cinco puntos, las cinco posiciones y la repetibilidad', () => {
+      const nace = estructuraInicial(
+        'BALANZAS',
+        'Báscula de piso',
+        unidadesDe('BALANZAS', UNIDADES),
+      );
+      const [masa] = nace.parametros;
+
+      expect(nace.nombre).toBe('Báscula de piso');
+      expect(nace.parametros).toHaveLength(1);
+      expect(masa.nombre).toBe('Masa');
+      expect(masa.idUnidad).toBe('kg');
+      expect(masa.resolucionEnCero).toBe(true);
+      expect(masa.pruebas.map((p) => [p.forma, p.puntos.length, p.repeticiones])).toEqual([
+        ['EXACTITUD', 5, '1'],
+        ['POSICIONES', 5, '1'],
+        ['REPETIBILIDAD', 3, '10'],
+      ]);
+      expect(masa.pruebas[1].carga).toBe('');
+      expect(masa.pruebas[1].puntos.map((p) => p.posicion)).toEqual([
+        'Centro',
+        'Adelante, izquierda',
+        'Atrás, izquierda',
+        'Atrás, derecha',
+        'Adelante, derecha',
+      ]);
+      expect(masa.pruebas[0].puntos.every((p) => p.valor === '')).toBe(true);
+    });
+
+    it('un termómetro nace con Temperatura en °C y cinco puntos libres', () => {
+      const nace = estructuraInicial('TERMOMETRIA', 'IR', unidadesDe('TERMOMETRIA', UNIDADES));
+      const [temperatura] = nace.parametros;
+
+      expect(temperatura.nombre).toBe('Temperatura');
+      expect(temperatura.idUnidad).toBe('c');
+      expect(temperatura.resolucionEnCero).toBe(false);
+      expect(temperatura.pruebas.map((p) => [p.forma, p.puntos.length])).toEqual([
+        ['EXACTITUD', 5],
+      ]);
+      expect(temperatura.pruebas[0].puntos.every((p) => p.valor === '')).toBe(true);
+    });
+
+    it('al añadir en termometría, %HR nace «Humedad relativa» y °C «Temperatura», o «Temperatura 2» si ya hay una', () => {
+      const [c, hr] = unidadesDe('TERMOMETRIA', UNIDADES);
+
+      expect(parametroDeTermometria(hr, ['Temperatura'])!.nombre).toBe('Humedad relativa');
+      expect(parametroDeTermometria(c, [])!.nombre).toBe('Temperatura');
+      expect(parametroDeTermometria(c, ['Temperatura'])!.nombre).toBe('Temperatura 2');
+      expect(parametroDeTermometria(c, ['temperatura', 'Temperatura 2'])!.nombre).toBe(
+        'Temperatura 3',
+      );
+      expect(parametroDeTermometria(hr, [])!.pruebas[0].puntos).toHaveLength(5);
+    });
+
+    it('en balanzas, dos parámetros o uno que no se llama «Masa» no se guardan', () => {
+      const masa = parametro('Masa', { emp: '1' });
+
+      expect(problemasDe(plantilla(masa), 'BALANZAS')).toEqual([]);
+      expect(problemasDe(plantilla(parametro('Peso')), 'BALANZAS').join(' ')).toContain(
+        'el único parámetro es «Masa»',
+      );
+      expect(problemasDe(plantilla(masa, parametro('Otra')), 'BALANZAS').join(' ')).toContain(
+        'el único parámetro es «Masa»',
+      );
+    });
+
+    it('en termometría la prueba de posiciones no se guarda', () => {
+      const conPlato = plantilla(
+        parametro('T', {
+          pruebas: [
+            prueba({
+              forma: 'POSICIONES',
+              carga: '1',
+              puntos: [
+                { ...punto(), posicion: 'a' },
+                { ...punto(), posicion: 'b' },
+              ],
+            }),
+          ],
+        }),
+      );
+
+      expect(problemasDe(conPlato, 'TERMOMETRIA').join(' ')).toContain(
+        'no lleva prueba de posiciones',
+      );
+      expect(problemasDe(conPlato, 'BALANZAS').join(' ')).not.toContain('posiciones.');
+    });
+  });
+
+  describe('la regla del alcance (maqueta «Cal-A-Editor»)', () => {
+    it('con 40 a 120 kg va de 0 a 150, rotulada cada 50 y con una marca cada 10', () => {
+      const regla = reglaDelAlcance([40, 60, 80, 100, 120])!;
+
+      expect(regla.tope).toBe(150);
+      expect(regla.rotulos).toEqual([0, 50, 100, 150]);
+      expect(regla.marcas).toHaveLength(16);
+      expect(regla.marcas[1]).toBe(10);
+      expect(regla.marcas[15]).toBe(150);
+      expect(regla.puntos.map((p) => p.numero)).toEqual([1, 2, 3, 4, 5]);
+    });
+
+    it('el tope es tres veces un número redondo —1, 2 o 5 × 10ⁿ— que llega al más alto', () => {
+      expect(reglaDelAlcance([100, 5000])!.tope).toBe(6000);
+      expect(reglaDelAlcance([30])!.tope).toBe(30);
+      expect(reglaDelAlcance([31])!.tope).toBe(60);
+      expect(reglaDelAlcance([0.5])!.tope).toBe(0.6);
+      expect(reglaDelAlcance([0.5])!.rotulos).toEqual([0, 0.2, 0.4, 0.6]);
+    });
+
+    it('sin puntos con valor —todos libres— no se pinta; los libres no se dibujan', () => {
+      expect(reglaDelAlcance([null, null, null])).toBeNull();
+      expect(reglaDelAlcance([])).toBeNull();
+      expect(reglaDelAlcance([null, 20, null])!.puntos).toEqual([{ numero: 2, valor: 20 }]);
+    });
+
+    it('con un nominal negativo no se pinta: una regla desde 0 no lo puede poner en su sitio', () => {
+      expect(reglaDelAlcance([-20, 0, 20])).toBeNull();
     });
   });
 });

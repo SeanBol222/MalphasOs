@@ -19,6 +19,24 @@ describe('Traducir errores del API', () => {
     expect(traducirError(fallo(codigo))).toBe(esperado);
   });
 
+  it('los errores de las calibraciones dicen «calibración», que es lo que la pantalla llama así (V75)', () => {
+    expect(traducirError(fallo('ERR_EQUIPMENT_026'))).toBe(
+      'Ese parámetro ya no está en la calibración. Recargue la página y vuelva a intentarlo.',
+    );
+  });
+
+  it('el de un parámetro que dejó la calibración de un reporte también dice «calibración»', () => {
+    expect(traducirError(fallo('ERR_SERVICE_REPORT_013'))).toBe(
+      'Ese parámetro ya no está en la calibración del tipo. Vuelva a abrir el reporte.',
+    );
+  });
+
+  it('el de la unidad de un parámetro nombra la calibración del catálogo, no la del reporte', () => {
+    expect(traducirError(fallo('ERR_SERVICE_REPORT_014'))).toBe(
+      'La unidad de un parámetro de la calibración del catálogo ya no está en el catálogo: hay que corregir la calibración del catálogo.',
+    );
+  });
+
   it('distingue "no existe" de "datos invalidos", que es lo que el backend se molesto en separar', () => {
     // Fundirlos en un "ha ocurrido un error" tiraria a la basura esa decision del servidor.
     expect(traducirError(fallo('ERR_CLIENT_001'))).not.toBe(traducirError(fallo('ERR_CLIENT_005')));

@@ -184,7 +184,7 @@ export class PatronesDeUnTipoCalibrado {
     if (!patron) {
       motivo = 'Ya no está en el catálogo';
     } else if (!suyos.length) {
-      motivo = 'No llega a ningún parámetro de la plantilla';
+      motivo = 'No llega a ningún parámetro de la calibración';
     } else if (primera === 'RETIRADO') {
       motivo = 'Retirado';
     } else if (primera === 'VENCIDO') {

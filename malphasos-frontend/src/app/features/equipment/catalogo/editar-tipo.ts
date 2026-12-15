@@ -12,6 +12,8 @@ import {
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { CatalogoApi } from '../catalogo-api';
+import { PlantillaDeCalibracionApi } from '../plantilla-de-calibracion-api';
+import { FAMILIAS } from './plantilla-de-calibracion';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { Buscador } from '../../../shared/buscador/buscador';
 import { tecnologiasAutorizadas } from './tecnologias';
@@ -76,6 +78,30 @@ export class EditarTipo {
   private readonly router = inject(Router);
 
   protected readonly tipo = this.api.detalleTipo(this.id);
+
+  /**
+   * Con qué calibración se calibra (V75, maqueta «Cal-A-Tipo», 2026-12-14): una fila que no se pliega ni se
+   * guarda aquí, porque la calibración es compartida y se edita en Catálogo › Calibraciones. Solo en un tipo
+   * vigente, como el botón de antes; uno que no se calibra responde la «sin declarar», con `id` nulo.
+   */
+  protected readonly calibracionDelTipo = inject(PlantillaDeCalibracionApi).plantilla(
+    this.id,
+    () => !!this.tipo.data()?.estadoActivo,
+  );
+
+  protected readonly calibracion = computed(() => {
+    const guardada = this.calibracionDelTipo.data();
+
+    if (!guardada?.id) {
+      return null;
+    }
+
+    return {
+      id: guardada.id,
+      nombre: guardada.nombre ?? '',
+      familia: FAMILIAS.find((f) => f.codigo === guardada.familia)?.nombre ?? '',
+    };
+  });
 
   /** Lo que el tipo verifica hoy, para que el bloque abra con ello puesto. */
   protected readonly verificacionGuardada = computed<readonly VerificacionEnCurso[] | null>(() => {

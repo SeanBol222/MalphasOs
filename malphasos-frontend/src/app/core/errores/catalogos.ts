@@ -79,7 +79,12 @@ export const CATALOGO_EQUIPMENT: Readonly<Record<string, string>> = {
     'No se pudo generar el PDF de la hoja de vida: el servicio que lo convierte no respondió. Vuelva a intentarlo en un momento.',
   // La plantilla de calibración (V70, 2026-12-10).
   ERR_EQUIPMENT_026:
-    'Ese parámetro ya no está en la plantilla de calibración. Recargue la página y vuelva a intentarlo.',
+    'Ese parámetro ya no está en la calibración. Recargue la página y vuelva a intentarlo.',
+  // Las calibraciones compartidas (V75, 2026-12-14).
+  ERR_EQUIPMENT_027: 'Esa calibración no existe.',
+  ERR_EQUIPMENT_028: 'Ya hay una calibración vigente con ese nombre. Elija otro.',
+  ERR_EQUIPMENT_029:
+    'Un tipo de equipo tiene reportes de calibración abiertos con datos: no puede entrar, salir ni moverse hasta cerrarlos o vaciarlos.',
 };
 
 /**
@@ -151,9 +156,9 @@ export const CATALOGO_SERVICE_REPORT: Readonly<Record<string, string>> = {
   ERR_SERVICE_REPORT_012:
     'Este reporte no admite esa operación: un reporte de calibración no lleva lecturas de verificación, y uno de verificación no se calibra.',
   ERR_SERVICE_REPORT_013:
-    'Ese parámetro ya no está en la plantilla de calibración del tipo. Vuelva a abrir el reporte.',
+    'Ese parámetro ya no está en la calibración del tipo. Vuelva a abrir el reporte.',
   ERR_SERVICE_REPORT_014:
-    'La unidad de un parámetro de la plantilla ya no está en el catálogo: hay que corregir la plantilla del tipo.',
+    'La unidad de un parámetro de la calibración del catálogo ya no está en el catálogo: hay que corregir la calibración del catálogo.',
 };
 
 /**

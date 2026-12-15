@@ -89,6 +89,46 @@ class AnfitrionTodas {
   protected readonly PAISES = PAISES;
 }
 
+const TIPOS: Opcion[] = [
+  { id: 'gancho', etiqueta: 'Báscula de gancho', detalle: 'sin calibración' },
+  {
+    id: 'analoga',
+    etiqueta: 'Báscula análoga de piso',
+    detalle: 'hoy en «Báscula análoga»: ',
+    detalleFuerte: 'se movería aquí',
+  },
+  {
+    id: 'bebe',
+    etiqueta: 'Báscula pesa bebé digital',
+    detalle: 'tiene 2 reportes de calibración abiertos',
+    desactivada: true,
+  },
+];
+
+@Component({
+  selector: 'app-anfitrion-con-detalle',
+  imports: [ReactiveFormsModule, Buscador],
+  template: `
+    <app-buscador
+      [formControl]="control"
+      campo="tipo"
+      etiqueta="Añadir un tipo de equipo"
+      historial="tipos-de-prueba"
+      [opciones]="TIPOS"
+      [opcional]="true"
+      [lupa]="true"
+      [rotularRecientes]="true"
+      ayuda="Busca sin tildes y sin mayúsculas entre los 3 tipos de equipo."
+      (elegida)="elegidas.push($event.id)"
+    />
+  `,
+})
+class AnfitrionConDetalle {
+  readonly control = new FormControl('', { nonNullable: true });
+  readonly elegidas: string[] = [];
+  protected readonly TIPOS = TIPOS;
+}
+
 describe('Campo de búsqueda', () => {
   let fixture: ComponentFixture<Anfitrion>;
   let desinstalar: () => void;
@@ -159,6 +199,21 @@ describe('Campo de búsqueda', () => {
       fixture.componentInstance.control.enable();
       fixture.detectChanges();
       expect(entrada().disabled).toBe(false);
+    });
+  });
+
+  describe('Lo usado hace poco, sin pedir el rótulo (como en main, 2026-12-14)', () => {
+    it('no lleva rótulo ni nombre de lista, y la lista conserva su altura', () => {
+      anotarEnHistorial('pais', 'co');
+      enfocar();
+
+      expect(sugerencias()).toEqual(['Colombia']);
+      expect(raiz().querySelector('[data-recientes]')).toBeNull();
+      const lista = raiz().querySelector('#pais-lista')!;
+      expect(lista.getAttribute('aria-label')).toBeNull();
+      expect(lista.classList).toContain('max-h-32');
+      expect(lista.classList).not.toContain('max-h-64');
+      expect(lista.classList).toContain('absolute');
     });
   });
 
@@ -392,6 +447,104 @@ describe('Campo de búsqueda', () => {
       escribirEn('Wakanda');
 
       expect(estricto.componentInstance.control.valid).toBe(true);
+    });
+  });
+
+  describe('Con detalle, opciones apagadas, lupa y ayuda (2026-12-14, los tipos de una calibración)', () => {
+    let conDetalle: ComponentFixture<AnfitrionConDetalle>;
+
+    beforeEach(() => {
+      conDetalle = TestBed.createComponent(AnfitrionConDetalle);
+      conDetalle.detectChanges();
+    });
+
+    const raizDetalle = () => conDetalle.nativeElement as HTMLElement;
+    const campo = () => raizDetalle().querySelector<HTMLInputElement>('#tipo')!;
+    const opciones = () => [...raizDetalle().querySelectorAll<HTMLElement>('#tipo-lista [role="option"]')];
+
+    function escribirEn(valor: string): void {
+      campo().dispatchEvent(new Event('focus'));
+      campo().value = valor;
+      campo().dispatchEvent(new Event('input'));
+      conDetalle.detectChanges();
+    }
+
+    it('cada opción dice su situación detrás del nombre, en negrita lo que pasaría', () => {
+      escribirEn('bascula');
+
+      expect(opciones().map((o) => o.textContent!.replace(/\s+/g, ' ').trim())).toEqual([
+        'Báscula de gancho · sin calibración',
+        'Báscula análoga de piso · hoy en «Báscula análoga»: se movería aquí',
+        'Báscula pesa bebé digital · tiene 2 reportes de calibración abiertos',
+      ]);
+      expect(opciones()[1].querySelector('span b')!.textContent).toBe('se movería aquí');
+    });
+
+    it('«elegida» sale al elegir con el ratón o con Enter, nunca al escribir un nombre exacto', () => {
+      escribirEn('Báscula de gancho');
+
+      expect(conDetalle.componentInstance.control.value).toBe('gancho');
+      expect(conDetalle.componentInstance.elegidas).toEqual([]);
+
+      opciones()[0].dispatchEvent(new MouseEvent('mousedown'));
+      conDetalle.detectChanges();
+      expect(conDetalle.componentInstance.elegidas).toEqual(['gancho']);
+
+      escribirEn('analoga');
+      campo().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      campo().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      conDetalle.detectChanges();
+      expect(conDetalle.componentInstance.elegidas).toEqual(['gancho', 'analoga']);
+    });
+
+    it('una opción apagada se ve, se anuncia como apagada y no se elige', () => {
+      escribirEn('bebe');
+      const apagada = opciones()[0];
+
+      expect(apagada.getAttribute('aria-disabled')).toBe('true');
+      apagada.dispatchEvent(new MouseEvent('mousedown'));
+      conDetalle.detectChanges();
+
+      expect(conDetalle.componentInstance.control.value).toBe('');
+      expect(opciones().length).toBe(1);
+    });
+
+    it('escribir el nombre exacto de una opción apagada tampoco la elige', () => {
+      escribirEn('Báscula pesa bebé digital');
+
+      expect(conDetalle.componentInstance.control.value).toBe('');
+      expect(conDetalle.componentInstance.elegidas).toEqual([]);
+    });
+
+    it('sin escribir ofrece lo usado hace poco, con su rótulo', () => {
+      anotarEnHistorial('tipos-de-prueba', 'gancho');
+      campo().dispatchEvent(new Event('focus'));
+      conDetalle.detectChanges();
+
+      expect(raizDetalle().querySelector('[data-recientes]')!.textContent!.trim()).toBe(
+        'Usados hace poco',
+      );
+      expect(raizDetalle().querySelector('#tipo-lista')!.getAttribute('aria-label')).toBe(
+        'Usados hace poco',
+      );
+      expect(opciones().length).toBe(1);
+
+      // Al escribir ya no son los recientes: son las coincidencias.
+      escribirEn('bascula');
+      expect(raizDetalle().querySelector('[data-recientes]')).toBeNull();
+    });
+
+    it('la ayuda va bajo el campo y lo describe; la lupa es solo dibujo', () => {
+      const ayuda = raizDetalle().querySelector('[data-ayuda]')!;
+
+      expect(ayuda.textContent!.trim()).toBe(
+        'Busca sin tildes y sin mayúsculas entre los 3 tipos de equipo.',
+      );
+      expect(campo().getAttribute('aria-describedby')).toBe(ayuda.id);
+      expect(raizDetalle().querySelector('[data-lupa]')!.getAttribute('aria-hidden')).toBe('true');
+      // Lo escrito que no casa se dice además, sin quitar la ayuda.
+      escribirEn('wakanda');
+      expect(campo().getAttribute('aria-describedby')).toBe('tipo-aviso tipo-ayuda');
     });
   });
 });

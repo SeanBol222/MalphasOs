@@ -223,7 +223,7 @@ describe('Patrones de un tipo que se calibra en la orden', () => {
     expect(casilla('pat-borrado').checked).toBe(true);
     expect(texto(fila('pat-borrado'))).toContain('Ya no está en el catálogo');
     expect(texto(fila('pat-solo-verificacion'))).toContain(
-      'No llega a ningún parámetro de la plantilla',
+      'No llega a ningún parámetro de la calibración',
     );
     expect(casilla('pat-solo-verificacion').disabled).toBe(false);
 
@@ -504,7 +504,7 @@ describe('Patrones de un tipo que se calibra en la orden', () => {
       });
 
       expect(texto(fila(RETIRADO_SIN_PARAMETRO.id).querySelector('[data-motivo]')).trim()).toBe(
-        'No llega a ningún parámetro de la plantilla',
+        'No llega a ningún parámetro de la calibración',
       );
     });
 

@@ -473,7 +473,7 @@ describe('Patrones de la orden', () => {
       const sinPlantilla = raiz().querySelector('[data-sin-plantilla]')!;
       expect(sinPlantilla.textContent).toContain('Tensiómetro');
       expect(sinPlantilla.textContent?.replace(/\s+/g, ' ')).toContain(
-        'Este tipo no tiene plantilla de calibración: sus reportes siguen la verificación metrológica.',
+        'Este tipo no tiene calibración: sus reportes siguen la verificación metrológica.',
       );
       expect(sinPlantilla.querySelector(`li[data-patron="${ID_PATRON}"]`)).not.toBeNull();
     });
