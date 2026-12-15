@@ -51,6 +51,9 @@ describe('Edicion de un tipo de equipo', () => {
 
   const raiz = () => fixture.nativeElement as HTMLElement;
 
+  /** Si abrir pidió la calibración del tipo: abrir la responde, y un expectNone de después ya no la vería. */
+  let pidioLaCalibracion = false;
+
   async function abrir(tipo: object = TIPOS[0], calibracion: object = SIN_DECLARAR): Promise<void> {
     fixture.detectChanges();
     await responderA(fixture, http, URL, tipo);
@@ -61,7 +64,10 @@ describe('Edicion de un tipo de equipo', () => {
     await responderA(fixture, http, URL_PROTOCOLOS, []);
     // Desde V75 (2026-12-14): con qué calibración se calibra, solo si el tipo está vigente.
     await asentar(fixture);
-    http.match(urlPlantillaDelTipo(ID_TIPO)).forEach((p) => p.flush(calibracion));
+    const pedidas = http.match(urlPlantillaDelTipo(ID_TIPO));
+
+    pidioLaCalibracion = pedidas.length > 0;
+    pedidas.forEach((p) => p.flush(calibracion));
     await asentar(fixture);
   }
 
@@ -284,6 +290,7 @@ describe('Edicion de un tipo de equipo', () => {
 
       expect(fila()).toBeNull();
       expect(numeros()).toEqual(['1', '2', '3', '4']);
+      expect(pidioLaCalibracion).toBe(false);
       http.expectNone(urlPlantillaDelTipo(ID_TIPO));
     });
   });
