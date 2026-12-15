@@ -43,8 +43,8 @@
                 @if (!soloLectura()) {
                   <button
                     type="button"
-                    class="min-h-tactil px-1 text-sm font-semibold text-neutral-700 underline disabled:no-underline"
-                    [disabled]="!sePuedeQuitar(fila)"
+                    class="min-h-tactil px-1 text-sm font-semibold text-neutral-700 underline aria-disabled:cursor-not-allowed aria-disabled:no-underline"
+                    [attr.aria-disabled]="sePuedeQuitar(fila) ? null : 'true'"
                     [attr.aria-label]="'Quitar ' + fila.nombre"
                     [attr.aria-describedby]="sePuedeQuitar(fila) ? null : 'tipos-con-abiertos'"
                     data-quitar-tipo

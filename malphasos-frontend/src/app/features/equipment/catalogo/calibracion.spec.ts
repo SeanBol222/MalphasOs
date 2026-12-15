@@ -592,13 +592,23 @@ describe('Editor de una calibración', () => {
       expect(tipo('t1')!.textContent).toContain('Termohigrómetro digital');
       expect(tipo('t1')!.textContent).toContain('1');
       expect(tipo('t-analogo')!.textContent).toContain('Ninguno');
-      expect(tipo('t1')!.querySelector<HTMLButtonElement>('[data-quitar-tipo]')!.disabled).toBe(
-        true,
-      );
+      // Apagado con aria-disabled y no con disabled: recibe el foco y su explicación se lee.
+      const atado = tipo('t1')!.querySelector<HTMLButtonElement>('[data-quitar-tipo]')!;
+      const libre = tipo('t-analogo')!.querySelector<HTMLButtonElement>('[data-quitar-tipo]')!;
+
+      expect(atado.disabled).toBe(false);
+      expect(atado.getAttribute('aria-disabled')).toBe('true');
+      atado.focus();
+      expect(document.activeElement).toBe(atado);
       expect(
-        tipo('t-analogo')!.querySelector<HTMLButtonElement>('[data-quitar-tipo]')!.disabled,
-      ).toBe(false);
-      expect(bloque().textContent).toContain('no sale hasta cerrarlos o vaciarlos');
+        raiz().querySelector(`#${atado.getAttribute('aria-describedby')}`)!.textContent,
+      ).toContain('no sale hasta cerrarlos o vaciarlos');
+      expect(libre.hasAttribute('aria-disabled')).toBe(false);
+      expect(libre.hasAttribute('aria-describedby')).toBe(false);
+
+      // Pulsarlo no lo quita.
+      await pulsar(atado);
+      expect(tipo('t1')).not.toBeNull();
       expect(estado()).toBe('Sin cambios por guardar.');
       expect(guardarTipos().disabled).toBe(true);
     });
