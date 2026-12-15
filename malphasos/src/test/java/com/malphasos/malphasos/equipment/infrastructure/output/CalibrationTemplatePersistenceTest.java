@@ -14,6 +14,7 @@ import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationT
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.TestDraft;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTest;
 import com.malphasos.malphasos.equipment.domain.exception.CalibrationParameterNotFoundException;
+import com.malphasos.malphasos.equipment.domain.exception.CalibrationTemplateNameTakenException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -337,7 +338,8 @@ class CalibrationTemplatePersistenceTest {
     }
 
     @Test
-    @DisplayName("dos vigentes con el mismo nombre, sin mirar mayúsculas ni los bordes, chocan en la base")
+    @DisplayName("dos vigentes con el mismo nombre, sin mirar mayúsculas ni los bordes, chocan en la base, y el choque"
+            + " sale como nombre tomado (409), no como un conflicto genérico")
     void nombreUnicoEnLaBase() {
         String nombre = "Bascula de piso " + System.nanoTime();
         adapter.save(CalibrationTemplate.create(nombre, CalibrationFamily.TERMOMETRIA, METODO,
@@ -345,7 +347,32 @@ class CalibrationTemplatePersistenceTest {
 
         assertThatThrownBy(() -> adapter.save(CalibrationTemplate.create(" " + nombre.toUpperCase() + " ",
                         CalibrationFamily.TERMOMETRIA, METODO, List.of(parametro(null, "Temperatura")))))
-                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+                .isInstanceOf(CalibrationTemplateNameTakenException.class)
+                .hasMessageContaining(nombre.toUpperCase());
+    }
+
+    @Test
+    @DisplayName("renombrar una vigente al nombre de otra choca en la base y sale como nombre tomado")
+    void renombrarAlNombreDeOtra() {
+        String nombre = "Gramera " + System.nanoTime();
+        adapter.save(CalibrationTemplate.create(nombre, CalibrationFamily.TERMOMETRIA, METODO,
+                List.of(parametro(null, "Temperatura"))));
+        CalibrationTemplate otra = otraCon();
+
+        otra.declare(nombre, METODO, List.of(comoEstaba(otra.getParametros().getFirst())));
+
+        assertThatThrownBy(() -> adapter.save(otra)).isInstanceOf(CalibrationTemplateNameTakenException.class);
+    }
+
+    @Test
+    @DisplayName("otra violación de integridad en la cabecera no se disfraza de nombre tomado")
+    void otraViolacionNoSeTraduce() {
+        CalibrationTemplate sinNombre = CalibrationTemplate.rehydrate(UUID.randomUUID(), " ",
+                CalibrationFamily.TERMOMETRIA, true, METODO, List.of(), List.of());
+
+        assertThatThrownBy(() -> adapter.save(sinNombre))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class)
+                .isNotInstanceOf(CalibrationTemplateNameTakenException.class);
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationP
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTest;
+import com.malphasos.malphasos.equipment.domain.exception.CalibrationTemplateNameTakenException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -18,6 +19,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.NestedExceptionUtils;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -62,6 +65,9 @@ public class CalibrationTemplatePersistenceAdapter implements CalibrationTemplat
 
     /** Lo que se suma al orden de lo que se conserva mientras se reescribe: por encima de cualquier orden real. */
     private static final int DESPLAZAMIENTO = 1_000_000;
+
+    /** El índice que impide dos vigentes con el mismo nombre (V75). */
+    private static final String INDICE_DEL_NOMBRE = "UQ_plantilla_calibracion_nombre";
 
     private final JdbcTemplate jdbcTemplate;
 
@@ -231,15 +237,24 @@ public class CalibrationTemplatePersistenceAdapter implements CalibrationTemplat
 
         // 0. La cabecera, antes que nada: sus parámetros la citan. Una nueva nace vigente; de una que ya está, solo
         // cambian el nombre y el método —ni la familia, que es fija, ni si está vigente, que es de saveAssociation—.
-        jdbcTemplate.update(
-                """
-                INSERT INTO plantilla_calibracion
-                    (k_id_plantilla_calibracion, n_nombre, n_familia, b_estado_activo, t_metodo_calibracion)
-                VALUES (?, ?, ?, true, ?)
-                ON CONFLICT (k_id_plantilla_calibracion) DO UPDATE
-                    SET n_nombre = EXCLUDED.n_nombre, t_metodo_calibracion = EXCLUDED.t_metodo_calibracion
-                """,
-                idPlantilla, plantilla.getNombre(), plantilla.getFamilia().name(), plantilla.getMetodo());
+        try {
+            jdbcTemplate.update(
+                    """
+                    INSERT INTO plantilla_calibracion
+                        (k_id_plantilla_calibracion, n_nombre, n_familia, b_estado_activo, t_metodo_calibracion)
+                    VALUES (?, ?, ?, true, ?)
+                    ON CONFLICT (k_id_plantilla_calibracion) DO UPDATE
+                        SET n_nombre = EXCLUDED.n_nombre, t_metodo_calibracion = EXCLUDED.t_metodo_calibracion
+                    """,
+                    idPlantilla, plantilla.getNombre(), plantilla.getFamilia().name(), plantilla.getMetodo());
+        } catch (DataIntegrityViolationException e) {
+            // El servicio ya comprobó el nombre, pero dos altas a la vez pasan las dos esa comprobación: la segunda
+            // choca aquí, y es el mismo 409 que si la hubiera visto.
+            if (String.valueOf(NestedExceptionUtils.getMostSpecificCause(e).getMessage()).contains(INDICE_DEL_NOMBRE)) {
+                throw new CalibrationTemplateNameTakenException(plantilla.getNombre());
+            }
+            throw e;
+        }
 
         Set<UUID> parametrosQueQuedan = new HashSet<>();
         Set<UUID> pruebasQueQuedan = new HashSet<>();
