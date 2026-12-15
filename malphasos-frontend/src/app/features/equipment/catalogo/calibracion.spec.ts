@@ -213,8 +213,8 @@ describe('Editor de una calibración', () => {
       expect(alternar.getAttribute('aria-pressed')).toBe('false');
       await pulsar(alternar);
       expect(alternar.getAttribute('aria-pressed')).toBe('true');
-      // El punto ya tenía 0,5 guardado: se conserva; uno sin EMP habría tomado 0,4.
-      expect(campo('EMP del punto R1', prueba('REPETIBILIDAD')).value).toBe('0,5');
+      // El punto tenía 0,5 guardado, el del parámetro de entonces: al abrir enseña el de ahora.
+      expect(campo('EMP del punto R1', prueba('REPETIBILIDAD')).value).toBe('0,4');
       await pulsar(boton('+ Añadir punto', prueba('REPETIBILIDAD')));
       expect(campo('EMP del punto R2', prueba('REPETIBILIDAD')).value).toBe('0,4');
 

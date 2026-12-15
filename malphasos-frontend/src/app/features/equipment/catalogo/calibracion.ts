@@ -605,13 +605,13 @@ export class EditorDeCalibracion {
   protected alternarEmpPorPunto(parametro: GrupoDeParametro, prueba: GrupoDePrueba): void {
     const abrir = !prueba.controls.empPorPunto.value;
 
+    // Al abrir, cada punto parte del EMP que el parámetro tiene ahora, no del que se guardó: mientras la
+    // prueba no lo cambiaba, el de sus puntos era el del parámetro, también el que se acaba de escribir.
     if (abrir) {
       const delParametro = parametro.controls.emp.value;
 
       for (const punto of prueba.controls.puntos.controls) {
-        if (!punto.controls.emp.value.trim()) {
-          punto.controls.emp.setValue(delParametro);
-        }
+        punto.controls.emp.setValue(delParametro);
       }
     }
     prueba.controls.empPorPunto.setValue(abrir);
