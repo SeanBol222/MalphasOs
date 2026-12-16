@@ -10,19 +10,20 @@ import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationT
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate.TestDraft;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTest;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 /**
- * Plantillas de calibración de prueba, declaradas como lo haría el catálogo: por el propio agregado, para que
- * los identificadores de parámetros, pruebas y puntos sean los que éste asigna.
+ * Plantillas de calibración de prueba, armadas como llegan de la base: con {@code rehydrate}, que no valida.
  *
  * <p>Desde V75 cada calibración es de una familia, y la familia limita los parámetros —una balanza tiene uno solo,
- * «Masa»— y las pruebas —las posiciones solo en balanzas—. Estas plantillas son anteriores y prueban el cálculo y
- * el reporte, que no dependen de la familia: cada parámetro se arma por el agregado en una calibración de balanzas
- * de un solo parámetro, donde caben las tres pruebas, y se juntan con {@code rehydrate}, que es como llegan de la
- * base y no vuelve a validar. El tipo {@link #TIPO} queda asociado.
+ * «Masa»—, las pruebas —las posiciones solo en balanzas— y, desde el 2026-12-15, las lecturas y los puntos de la
+ * repetibilidad. Estas plantillas son anteriores y prueban el cálculo y el reporte, que no dependen de la familia:
+ * se arman sin pasar por {@code create}, para que ningún límite de una familia —los de hoy ni los que vengan— las
+ * rompa. Lo que el agregado haría al declarar se hace aquí: identificadores nuevos, el orden de los puntos y la
+ * escala de seis decimales. El tipo {@link #TIPO} queda asociado.
  */
 public final class UnaPlantilla {
 
@@ -90,22 +91,37 @@ public final class UnaPlantilla {
     }
 
     /**
-     * Una calibración vigente con esos parámetros, en ese orden, asociada a {@link #TIPO}: cada parámetro lo arma el
-     * agregado —identificadores, orden de pruebas y puntos, escala de los decimales— y no se le aplican las reglas
-     * de la familia (ver la nota de la clase).
+     * Una calibración vigente de termometría con esos parámetros, en ese orden, asociada a {@link #TIPO}. Cada
+     * parámetro, prueba y punto recibe un identificador nuevo; los puntos, su orden en la lista; los decimales, la
+     * escala de seis de la columna; y una prueba que no dice sus lecturas lee una vez. No se le aplican las reglas
+     * de la familia (ver la nota de la clase); {@code rehydrate} ordena las pruebas como se imprimen.
      */
     public static CalibrationTemplate armar(String metodo, ParameterDraft... parametros) {
         List<CalibrationParameter> armados = new ArrayList<>();
         for (ParameterDraft parametro : parametros) {
-            CalibrationParameter solo = CalibrationTemplate.create("Plantilla de prueba", CalibrationFamily.BALANZAS,
-                    metodo, List.of(new ParameterDraft(parametro.id(), "Masa", parametro.idUnidad(),
-                            parametro.resolucionEnCero(), parametro.pruebas()))).getParametros().getFirst();
-            armados.add(new CalibrationParameter(solo.id(), parametro.nombre().trim(), solo.idUnidad(),
-                    armados.size() + 1, solo.resolucionEnCero(), solo.pruebas()));
+            List<CalibrationTest> pruebas = new ArrayList<>();
+            for (TestDraft prueba : parametro.pruebas()) {
+                List<CalibrationPoint> puntos = new ArrayList<>();
+                for (PointDraft punto : prueba.puntos()) {
+                    puntos.add(new CalibrationPoint(UUID.randomUUID(), puntos.size() + 1, escala(punto.valor()),
+                            punto.posicion() == null ? null : punto.posicion().trim(), escala(punto.emp()),
+                            punto.empInterpolado()));
+                }
+                pruebas.add(new CalibrationTest(UUID.randomUUID(), prueba.forma(),
+                        prueba.repeticiones() == null ? 1 : prueba.repeticiones(), escala(prueba.carga()), puntos));
+            }
+            armados.add(new CalibrationParameter(parametro.id() != null ? parametro.id() : UUID.randomUUID(),
+                    parametro.nombre().trim(), parametro.idUnidad(), armados.size() + 1,
+                    parametro.resolucionEnCero(), pruebas));
         }
 
         return CalibrationTemplate.rehydrate(UUID.randomUUID(), "Plantilla de prueba", CalibrationFamily.TERMOMETRIA,
                 true, metodo, armados, List.of(TIPO));
+    }
+
+    /** La escala de numeric(14, 6), la que el agregado le da a un decimal al declarar. */
+    private static BigDecimal escala(BigDecimal valor) {
+        return valor == null ? null : valor.setScale(6, RoundingMode.UNNECESSARY);
     }
 
     private static ParameterDraft parametro(String nombre, boolean resolucionEnCero) {
