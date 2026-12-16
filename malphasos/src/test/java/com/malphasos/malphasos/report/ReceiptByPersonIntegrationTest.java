@@ -13,10 +13,12 @@ import com.malphasos.malphasos.report.application.services.serviceReport.command
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordIntakeCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.ReplaceServiceReportCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.SignReceiptCommand;
+import com.malphasos.malphasos.report.application.services.serviceReport.sheet.ReportSheetComposer;
 import com.malphasos.malphasos.report.domain.exception.ReceiverNotSupervisorException;
 import com.malphasos.malphasos.report.domain.serviceReport.Handover;
 import com.malphasos.malphasos.report.domain.serviceReport.IntakeState;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
+import com.malphasos.malphasos.report.infrastructure.output.pdf.PrintableReportRenderer;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
 import com.malphasos.malphasos.shared.domain.image.DocumentImage;
 import java.time.LocalDate;
@@ -29,6 +31,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.UUID;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -72,6 +76,7 @@ class ReceiptByPersonIntegrationTest {
     @Autowired private ServiceReportServicePort reportes;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private TransactionTemplate transactionTemplate;
+    @Autowired private PrintableReportRenderer renderer;
 
     private String unico() {
         return String.format("%010d", Math.floorMod(System.nanoTime(), 10_000_000_000L));
@@ -413,6 +418,28 @@ class ReceiptByPersonIntegrationTest {
 
         assertThat(huellaDe(sustituto)).isEqualTo(new DocumentImage(unPng(6), "image/png").huella());
         assertThat(huellaDe(e.uno())).isEqualTo(new DocumentImage(unPng(5), "image/png").huella());
+    }
+
+    /** El HTML del informe de ese reporte tal como se mandaría a Gotenberg: de él sale la huella del PDF guardado. */
+    private Document informe(UUID reporte) {
+        return Jsoup.parse(renderer.render(
+                ReportSheetComposer.compose(reportes.document(reporte, ReadScope.unrestricted())), 0));
+    }
+
+    @Test
+    @DisplayName("la firma dada después de cerrar sale en el informe impreso: cambia su HTML, y con él el PDF guardado")
+    void laFirmaSaleEnElInformeTrasCerrar() {
+        Escenario e = unaOrdenConDosReportes();
+        assertThat(informe(e.uno()).select("[data-firma-recibe-trazo]")).isEmpty();
+        byte[] png = unPng(8);
+
+        reportes.signReceipt(new SignReceiptCommand(
+                e.uno(), "Luis Gómez", "79111222", "Jefe de sede", png, ReceiptScope.REPORTE));
+
+        Document firmado = informe(e.uno());
+        assertThat(firmado.selectFirst("[data-firma-recibe-trazo]").attr("src"))
+                .isEqualTo(new DocumentImage(png, "image/png").dataUri());
+        assertThat(firmado.selectFirst("[data-firma-recibe]").text()).isEqualTo("Luis Gómez · C.C. 79111222");
     }
 
     // --- Dos escrituras a la vez (ronda 1 de revisión, 2026-12-15) --------------------------------
