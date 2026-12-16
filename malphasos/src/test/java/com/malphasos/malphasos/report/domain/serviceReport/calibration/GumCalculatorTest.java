@@ -642,6 +642,25 @@ class GumCalculatorTest {
         }
 
         @Test
+        @DisplayName("una sola referencia con una media que no termina sigue dando E = x̄ − p con la escala de antes, no"
+                + " (Σx − Σp)/n")
+        void unaReferenciaConSuEscalaDeAntes() {
+            // x̄ = 61,4/3 = 20,466666666666666667 a 20 cifras, y x̄ − 20,5 = −0,033333333333333333, con escala 18;
+            // por las diferencias saldría −0,1/3 = −0,033333333333333333333, con escala 21: otro número en un informe ya
+            // calculado. Es lo que el atajo del patrón constante conserva, y la comparación de arriba no lo ve porque
+            // los dos caminos pasan por él.
+            List<BigDecimal> lecturas = List.of(d("20.5"), d("20.5"), d("20.4"));
+
+            PointResult una = GumCalculator.point(d("20.5"), lecturas, d("0.5"), d("0.1"), false, d("0.15"));
+            PointResult porToma = GumCalculator.point(Collections.nCopies(3, d("20.5")), lecturas, d("0.5"), d("0.1"),
+                    false, d("0.15"));
+
+            assertThat(una.error()).isEqualTo(d("-0.033333333333333333"));
+            assertThat(una.media()).isEqualTo(d("20.466666666666666667"));
+            assertThat(porToma.error()).isEqualTo(d("-0.033333333333333333"));
+        }
+
+        @Test
         @DisplayName("E es la media de las diferencias y s la desviacion de las diferencias, no la de las lecturas")
         void diferencias() {
             // d = 1,0; 1,1; 0,9; 1,1: E = 4,1/4 = 1,025 y s = raiz(0,0275/3) = 0,0957; la s de las x seria 0,1708.
