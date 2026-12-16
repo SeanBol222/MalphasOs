@@ -7,6 +7,7 @@ import com.malphasos.malphasos.report.application.model.CalibrationSheet.Prueba;
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.CalibrationColumnsFit;
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.CalibrationSheetComposer;
 import com.malphasos.malphasos.report.application.sheet.UnaCalibracion;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergDelCompose;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergPdfConverter;
 import java.io.IOException;
@@ -375,5 +376,149 @@ class GotenbergScaleLongNumbersTest {
         }
         assertThat(donde(paginas, "E ± U de cada punto · banda gris: ±EMP del punto")).containsExactly(ultima);
         assertThat(donde(paginas, repetibilidad.nota().texto())).containsExactly(ultima);
+    }
+    // ------------------------------------------------------------------------------------------- QA, 2026-12-16
+
+    /**
+     * Si ninguna prueba lleva la repetibilidad en columnas junto a su gráfica estrecha, que cede su ancho —y con él la
+     * letra de su eje— cuando las dos tablas lo piden (lote B, como antes de este lote). Con ella, que nada se salga
+     * lo dicen los solapes: la cifra más pequeña sería la del eje.
+     */
+    private static boolean sinGraficaQueCede(CalibrationSheet hoja) {
+        return hoja.parametros().get(0).pruebas().stream().noneMatch(p -> p.columnas() != null && !p.largos());
+    }
+
+    /** Un punto de exactitud, de posición o de repetibilidad con su EMP calculado por interpolación: «±0,001 †». */
+    private static UnaCalibracion conDaga(UnaCalibracion calibracion) {
+        return calibracion.conPlantilla(plantilla -> {
+            CalibrationSnapshot conDaga = plantilla;
+            for (String forma : List.of(CalibrationSnapshot.Test.EXACTITUD, CalibrationSnapshot.Test.POSICIONES,
+                    CalibrationSnapshot.Test.REPETIBILIDAD)) {
+                conDaga = UnaCalibracion.cambiarPruebas(conDaga, forma, prueba -> new CalibrationSnapshot.Test(
+                        prueba.id(), prueba.forma(), prueba.repeticiones(), prueba.carga(), prueba.puntos().stream()
+                                .map(p -> new CalibrationSnapshot.Point(p.id(), p.orden(), p.valor(), p.posicion(),
+                                        p.emp(), true))
+                                .toList()));
+            }
+            return conDaga;
+        });
+    }
+
+    /** Una balanza con esa exactitud y lo demás corto: la carga en las cinco posiciones y una carga repetida. */
+    private static UnaCalibracion exactitudLarga(String resolucion, String uPatron, String emp, List<String> nominales,
+            List<String> lecturas) {
+        String carga = nominales.get(2);
+        return UnaCalibracion.balanzaEnGramos(resolucion, uPatron, emp, nominales, lecturas, carga,
+                UnaCalibracion.POSICIONES_INICIALES, List.of(carga, carga, carga, carga, carga), List.of(carga),
+                List.of(UnaCalibracion.alrededor(carga, resolucion, 5)));
+    }
+
+    /**
+     * Las fronteras de la estimación, en lo que pide Chromium: números negativos, un «No», un «*», la «†» del EMP
+     * interpolado, cuatro cifras enteras con cuatro decimales —la exactitud que más se acerca a los 400 sin pasarlos—,
+     * un cero con lecturas por debajo, termometría bajo cero y un borrador sin lecturas. En cada tabla de exactitud o de
+     * posiciones el servidor estima al menos lo que Chromium pide, de modo que nunca dice que cabe lo que no cabe; y la
+     * hoja entera no se sale ni se monta, con la letra a 12 px.
+     */
+    private static List<UnaCalibracion> fronteras() {
+        List<String> casiMil = List.of("100.0000", "250.0000", "500.0000", "750.0000", "999.9999");
+        UnaCalibracion negativos = exactitudLarga("0.0001", "0.00012", "0.001", casiMil,
+                List.of("99.9997", "249.9996", "499.9995", "749.9994", "999.9990"));
+        // El cuarto, fuera del EMP; el quinto, dentro pero con su U por encima: «No» y «Sí *».
+        UnaCalibracion noYAsterisco = exactitudLarga("0.0001", "0.00012", "0.001", casiMil,
+                List.of("99.9997", "249.9996", "499.9995", "749.9980", "999.9991"));
+        UnaCalibracion cero = exactitudLarga("0.00001", "0.000015", "0.0001",
+                List.of("0.00000", "20.00000", "50.00000", "100.00000", "200.00000"),
+                List.of("-0.00002", "19.99998", "49.99997", "99.99996", "199.99995"));
+        UnaCalibracion bajoCero = exactitudLarga("0.001", "0.0015", "0.01",
+                List.of("-40.000", "-20.000", "0.000", "20.000", "40.000"),
+                List.of("-40.003", "-20.002", "-0.001", "19.998", "39.997"))
+                .conPlantilla(p -> UnaCalibracion.enFamilia(p, CalibrationSnapshot.TERMOMETRIA));
+        // Sin la exactitud: con diez puntos sin resultado, «3 de 3 · 10 sin resultado» se sale de la franja de la
+        // portada y Chromium encoge todo el informe, ya en main y en cualquier balanza (hallazgo de QA, aparte).
+        UnaCalibracion vacio = UnaCalibracion.seisDecimales().borrador();
+        for (int i = 0; i < 5; i++) {
+            vacio = vacio.conLecturas(vacio.idPunto(CalibrationSnapshot.Test.EXACTITUD, i));
+        }
+
+        return List.of(negativos, noYAsterisco, conDaga(noYAsterisco), cero, conDaga(cero), bajoCero, vacio,
+                conDaga(UnaCalibracion.analitica()), conDaga(UnaCalibracion.seisDecimales()));
+    }
+
+    @Test
+    @DisplayName("QA: en las fronteras —negativos, «No», «*», «†», casi mil gramos, termometría bajo cero, un borrador"
+            + " vacío— la estimación nunca se queda corta y nada se sale, se monta ni se encoge")
+    void fronterasDeLaEstimacion() {
+        for (UnaCalibracion calibracion : fronteras()) {
+            CalibrationSheet hoja = hoja(calibracion);
+            for (Pide pide : piden(hoja)) {
+                Prueba prueba = hoja.parametros().get(0).pruebas().stream()
+                        .filter(p -> p.nombre().equals(pide.prueba())).findFirst().orElseThrow();
+                double estimado = (prueba.plato() != null ? 34 : 0)
+                        + CalibrationColumnsFit.tabla(prueba.filas(), prueba.columnaPunto(), prueba.columnaReferencia());
+                assertThat(estimado).as("%s estimada", pide.prueba()).isGreaterThanOrEqualTo(pide.pide());
+                // Lo que el servidor dio por bueno cabe de verdad en los 400 o los 500 de siempre.
+                if (!prueba.largos()) {
+                    assertThat(pide.pide()).as("%s cabe en su sitio", pide.prueba())
+                            .isLessThanOrEqualTo(pide.tiene() + 0.5);
+                }
+            }
+            assertThat(medido(hoja, SOLAPES, "SOLAPES")).endsWith(":ninguno");
+            byte[] pdf = adaptador.render(hoja);
+            if (sinGraficaQueCede(hoja)) {
+                assertThat(cifraMasPequena(pdf)).as("el ancho de una cifra, en px").isCloseTo(6.82,
+                        org.assertj.core.api.Assertions.within(0.05));
+            }
+            todosLosTextos(hoja, paginas(pdf));
+        }
+    }
+
+    /** Una balanza de 0,000001 g con tantas cargas de tantas lecturas en su repetibilidad. */
+    private static UnaCalibracion cargas(int cuantas, int lecturas) {
+        List<String> nominales = List.of("500.000000", "800.000000", "1000.000000").subList(0, cuantas);
+        return UnaCalibracion.balanzaEnGramos("0.000001", "0.0000015", "0.00001",
+                List.of("100.000000", "200.000000", "500.000000", "800.000000", "1000.000000"),
+                List.of("100.000001", "199.999999", "500.000002", "799.999998", "1000.000003"),
+                "500.000000", UnaCalibracion.POSICIONES_INICIALES,
+                List.of("500.000001", "499.999999", "500.000003", "499.999997", "500.000000"), nominales,
+                nominales.stream().map(n -> UnaCalibracion.alrededor(n, "0.000001", lecturas)).toList());
+    }
+
+    @Test
+    @DisplayName("QA: una, dos y tres cargas de seis decimales, con cinco y con diez lecturas, y la apilada con un «No» y"
+            + " un «Sí *»: nada se sale, se monta ni se encoge, y todos los textos están")
+    void cargasYLecturas() {
+        List<UnaCalibracion> casos = new ArrayList<>();
+        for (int lecturas : new int[] {5, 10}) {
+            for (int cuantas = 1; cuantas <= 3; cuantas++) {
+                casos.add(cargas(cuantas, lecturas));
+            }
+        }
+        UnaCalibracion noYAsterisco = cargas(3, 5);
+        String[] lejos = new String[5];
+        java.util.Arrays.fill(lejos, "800.000020");
+        String[] alBorde = new String[5];
+        java.util.Arrays.fill(alBorde, "1000.000009");
+        noYAsterisco = noYAsterisco.conLecturas(noYAsterisco.idPunto(CalibrationSnapshot.Test.REPETIBILIDAD, 1), lejos);
+        noYAsterisco = noYAsterisco.conLecturas(noYAsterisco.idPunto(CalibrationSnapshot.Test.REPETIBILIDAD, 2),
+                alBorde);
+        casos.add(noYAsterisco);
+        casos.add(conDaga(noYAsterisco));
+
+        for (UnaCalibracion calibracion : casos) {
+            CalibrationSheet hoja = hoja(calibracion);
+            assertThat(medido(hoja, SOLAPES, "SOLAPES")).endsWith(":ninguno");
+            byte[] pdf = adaptador.render(hoja);
+            if (sinGraficaQueCede(hoja)) {
+                assertThat(cifraMasPequena(pdf)).as("el ancho de una cifra, en px").isCloseTo(6.82,
+                        org.assertj.core.api.Assertions.within(0.05));
+            }
+            todosLosTextos(hoja, paginas(pdf));
+        }
+        Prueba apilada = hoja(noYAsterisco).parametros().get(0).pruebas().get(2);
+        assertThat(apilada.largos()).isTrue();
+        assertThat(apilada.columnas().cargas()).extracting(CalibrationSheet.Columnas.Carga::conforme)
+                .containsExactly("Sí", "No", "Sí");
+        assertThat(apilada.columnas().cargas().get(2).marcado()).isTrue();
     }
 }
