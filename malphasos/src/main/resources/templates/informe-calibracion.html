@@ -1011,11 +1011,11 @@
                     ><strong data-proxima th:text="${hoja.estado.proxima}">Próxima</strong>
                   </div>
                   <div>
-                    <!-- Sin partir «16 de 16» ni «7 con *»: si no cabe, se parte en el punto. -->
+                    <!-- Sin partir «16 de 16» ni «7 con *»: si no cabe, se parte en el punto. --><!--/* Tampoco «10 sin resultado», y lo de un borrador se parte antes del punto (2026-12-16): «3 de 3 · 10 sin resultado» no cabía y Chromium encogía el PDF entero. Un comentario de Thymeleaf, en la misma línea, para no cambiar el HTML de ningún otro informe. */-->
                     <span>Puntos conformes</span
                     ><strong
                       data-conformes
-                      th:text="${#strings.replace(hoja.estado.conformes, ' ', ' ')} + (${hoja.estado.marcados} != null ? ' · ' + ${#strings.replace(hoja.estado.marcados, ' ', ' ')} : '')"
+                      th:text="${#strings.replace(#strings.replace(hoja.estado.conformes, ' ', ' '), ' · ', ' · ')} + (${hoja.estado.marcados} != null ? ' · ' + ${#strings.replace(hoja.estado.marcados, ' ', ' ')} : '')"
                       >Conformes</strong
                     >
                   </div>
@@ -1412,7 +1412,7 @@
                       <div>
                         <span>Puntos conformes</span
                         ><strong
-                          th:text="${#strings.replace(hoja.estado.conformes, ' ', ' ')} + (${hoja.estado.marcados} != null ? ' · ' + ${#strings.replace(hoja.estado.marcados, ' ', ' ')} : '')"
+                          th:text="${#strings.replace(#strings.replace(hoja.estado.conformes, ' ', ' '), ' · ', ' · ')} + (${hoja.estado.marcados} != null ? ' · ' + ${#strings.replace(hoja.estado.marcados, ' ', ' ')} : '')"
                           >Conformes</strong
                         >
                       </div>
