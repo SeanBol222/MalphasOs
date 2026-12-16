@@ -11,6 +11,7 @@ import com.malphasos.malphasos.report.application.services.serviceReport.command
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.FinishServiceReportCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.ReceiptScope;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordIntakeCommand;
+import com.malphasos.malphasos.report.application.services.serviceReport.commands.ReplaceServiceReportCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.SignReceiptCommand;
 import com.malphasos.malphasos.report.domain.exception.ReceiverNotSupervisorException;
 import com.malphasos.malphasos.report.domain.serviceReport.Handover;
@@ -20,6 +21,12 @@ import com.malphasos.malphasos.shared.application.model.ReadScope;
 import com.malphasos.malphasos.shared.domain.image.DocumentImage;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,6 +36,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Quien recibe como persona registrada (V55, 2026-11-01), de extremo a extremo: el supervisor del cliente
@@ -62,6 +70,7 @@ class ReceiptByPersonIntegrationTest {
 
     @Autowired private ServiceReportServicePort reportes;
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private TransactionTemplate transactionTemplate;
 
     private String unico() {
         return String.format("%010d", Math.floorMod(System.nanoTime(), 10_000_000_000L));
@@ -182,6 +191,20 @@ class ReceiptByPersonIntegrationTest {
         return new SignReceiptCommand(reporte, null, null, null, PNG, alcance, persona, lista);
     }
 
+    private static byte[] unPng(int marca) {
+        return new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', (byte) marca, 7, 7};
+    }
+
+    /** Espera a que la otra petición termine, devolviendo lo que lanzó o nulo. */
+    private static Throwable loQueLanzo(CompletableFuture<?> peticion) throws Exception {
+        try {
+            peticion.get(30, TimeUnit.SECONDS);
+            return null;
+        } catch (ExecutionException fallo) {
+            return fallo.getCause();
+        }
+    }
+
     @Test
     @DisplayName("la supervisora firma el recibido de toda la orden: su ficha y no su nombre copiado")
     void firmaLaSupervisora() {
@@ -299,5 +322,105 @@ class ReceiptByPersonIntegrationTest {
                         "SELECT k_huella_firma_recibe FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
                         String.class, e.dos()))
                 .isNull();
+    }
+
+    // --- Dos escrituras a la vez (ronda 1 de revisión, 2026-12-15) --------------------------------
+    //
+    // La primera se queda abierta dentro de una transacción hasta que la prueba la suelta; la segunda va en otro
+    // hilo, con la suya. Sin el bloqueo, la segunda no espera: termina mientras la primera sigue abierta.
+
+    @Test
+    @DisplayName("dos firmas a la vez: la segunda espera a la primera, responde 409, y quedan el nombre y la huella de la ganadora")
+    void dosFirmasALaVez() throws Exception {
+        Escenario e = unaOrdenConDosReportes();
+        byte[] deAna = unPng(1);
+        byte[] deLuis = unPng(2);
+        CountDownLatch firmoAna = new CountDownLatch(1);
+        CountDownLatch soltar = new CountDownLatch(1);
+        ExecutorService hilos = Executors.newFixedThreadPool(2);
+        try {
+            CompletableFuture<Void> ana = CompletableFuture.runAsync(() -> transactionTemplate.executeWithoutResult(t -> {
+                reportes.signReceipt(new SignReceiptCommand(e.uno(), "Ana Pérez", null, null, deAna,
+                        ReceiptScope.ORDEN, null, List.of(e.uno(), e.dos())));
+                firmoAna.countDown();
+                esperar(soltar);
+            }), hilos);
+            assertThat(firmoAna.await(30, TimeUnit.SECONDS)).isTrue();
+
+            CompletableFuture<?> luis = CompletableFuture.runAsync(() -> reportes.signReceipt(new SignReceiptCommand(
+                    e.dos(), "Luis Gómez", null, null, deLuis, ReceiptScope.REPORTE)), hilos);
+            Thread.sleep(500);
+            assertThat(luis).as("la segunda firma espera a que la primera termine").isNotDone();
+
+            soltar.countDown();
+            assertThat(loQueLanzo(ana)).isNull();
+            assertThat(loQueLanzo(luis))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("ya tiene la firma");
+        } finally {
+            soltar.countDown();
+            hilos.shutdownNow();
+        }
+
+        for (UUID reporte : new UUID[] {e.uno(), e.dos()}) {
+            assertThat(jdbcTemplate.queryForMap(
+                            "SELECT t_contenido -> 'recibe' ->> 'nombre' AS nombre, k_huella_firma_recibe AS huella"
+                                    + " FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                            reporte))
+                    .containsEntry("nombre", "Ana Pérez")
+                    .containsEntry("huella", new DocumentImage(deAna, "image/png").huella());
+        }
+    }
+
+    @Test
+    @DisplayName("firmar la orden mientras se sustituye uno: la sustitución espera, y el reporte retirado sigue retirado")
+    void firmaContraSustitucion() throws Exception {
+        Escenario e = unaOrdenConDosReportes();
+        CountDownLatch firmo = new CountDownLatch(1);
+        CountDownLatch soltar = new CountDownLatch(1);
+        ExecutorService hilos = Executors.newFixedThreadPool(2);
+        try {
+            CompletableFuture<Void> firma = CompletableFuture.runAsync(() -> transactionTemplate.executeWithoutResult(t -> {
+                reportes.signReceipt(new SignReceiptCommand(e.uno(), "Ana Pérez", null, null, unPng(3),
+                        ReceiptScope.ORDEN, null, List.of(e.uno(), e.dos())));
+                firmo.countDown();
+                esperar(soltar);
+            }), hilos);
+            assertThat(firmo.await(30, TimeUnit.SECONDS)).isTrue();
+
+            CompletableFuture<?> sustitucion = CompletableFuture.runAsync(
+                    () -> reportes.replace(new ReplaceServiceReportCommand(e.dos())), hilos);
+            Thread.sleep(500);
+            assertThat(sustitucion).as("la sustitución espera a que la firma termine").isNotDone();
+
+            soltar.countDown();
+            assertThat(loQueLanzo(firma)).isNull();
+            assertThat(loQueLanzo(sustitucion)).isNull();
+        } finally {
+            soltar.countDown();
+            hilos.shutdownNow();
+        }
+
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT b_estado_activo FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                        Boolean.class, e.dos()))
+                .isFalse();
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM reporte_servicio WHERE k_id_orden_trabajo ="
+                                + " (SELECT k_id_orden_trabajo FROM reporte_servicio WHERE k_id_reporte_servicio = ?)"
+                                + " AND b_estado_activo AND t_estado_reporte = 'BORRADOR'",
+                        Integer.class, e.dos()))
+                .isOne();
+    }
+
+    private static void esperar(CountDownLatch soltar) {
+        try {
+            if (!soltar.await(30, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("La prueba no solto la transaccion");
+            }
+        } catch (InterruptedException interrumpido) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(interrumpido);
+        }
     }
 }

@@ -12,6 +12,19 @@ public interface ServiceReportRepository extends JpaRepository<ServiceReportEnti
 
     List<ServiceReportEntity> findByIdOrdenTrabajo(UUID idOrdenTrabajo);
 
+    /**
+     * Bloquea hasta el final de la transacción las filas de los reportes de la orden del reporte dado, en el
+     * orden de su identificador, y devuelve sus identificadores. Nativa a propósito: no carga ninguna entidad.
+     */
+    @Query(value = """
+            SELECT r.k_id_reporte_servicio FROM reporte_servicio r
+            WHERE r.k_id_orden_trabajo = (SELECT o.k_id_orden_trabajo FROM reporte_servicio o
+                                          WHERE o.k_id_reporte_servicio = :idReporte)
+            ORDER BY r.k_id_reporte_servicio
+            FOR UPDATE
+            """, nativeQuery = true)
+    List<UUID> lockWorkOrderOf(UUID idReporte);
+
     List<ServiceReportEntity> findByIdEquipoCliente(UUID idEquipoCliente);
 
     long countByIdEquipoCliente(UUID idEquipoCliente);

@@ -1769,7 +1769,38 @@ class ServiceReportServiceTest {
         }
 
         @Test
-        @DisplayName("con AREA u ORDEN sin la lista de reportes: 400, sin leer nada")
+        @DisplayName("se bloquean los reportes de la orden antes de leer ninguno: dos firmas a la vez se ponen en fila")
+        void bloqueaAntesDeLeer() {
+            ServiceReport reporte = cerrado();
+            estubarReporte(reporte);
+            estubarGuardado();
+
+            service.signReceipt(firmar(reporte, ReceiptScope.REPORTE));
+
+            org.mockito.InOrder orden = org.mockito.Mockito.inOrder(serviceReportPersistencePort);
+            orden.verify(serviceReportPersistencePort).lockWorkOrderOf(reporte.getId());
+            orden.verify(serviceReportPersistencePort).findById(reporte.getId());
+        }
+
+        @Test
+        @DisplayName("sustituir también bloquea antes de leer: una firma de la orden no lo deja activo otra vez")
+        void sustituirBloqueaAntesDeLeer() {
+            ServiceReport reporte = cerrado();
+            estubarReporte(reporte);
+            when(workOrderServicePort.findById(ORDEN, ReadScope.unrestricted()))
+                    .thenReturn(unaOrden(ExecutionState.EJECUTADA, false));
+
+            assertThatIllegalStateException().isThrownBy(() -> service.replace(
+                    new com.malphasos.malphasos.report.application.services.serviceReport.commands
+                            .ReplaceServiceReportCommand(reporte.getId())));
+
+            org.mockito.InOrder orden = org.mockito.Mockito.inOrder(serviceReportPersistencePort);
+            orden.verify(serviceReportPersistencePort).lockWorkOrderOf(reporte.getId());
+            orden.verify(serviceReportPersistencePort).findById(reporte.getId());
+        }
+
+        @Test
+        @DisplayName("con AREA u ORDEN sin la lista de reportes: 400, sin bloquear ni leer nada")
         void sinListaEs400() {
             UUID id = UUID.randomUUID();
 
@@ -1780,6 +1811,7 @@ class ServiceReportServiceTest {
                 assertThatIllegalArgumentException()
                         .isThrownBy(() -> service.signReceipt(conLista(id, alcance, List.of())));
             }
+            verify(serviceReportPersistencePort, never()).lockWorkOrderOf(any());
             verify(serviceReportPersistencePort, never()).findById(any());
         }
 
@@ -1809,7 +1841,7 @@ class ServiceReportServiceTest {
             assertThatIllegalArgumentException()
                     .isThrownBy(() -> service.signReceipt(conLista(id, ReceiptScope.REPORTE, List.of(otro))))
                     .withMessageContaining("REPORTE");
-            verify(serviceReportPersistencePort, never()).findById(any());
+            verify(serviceReportPersistencePort, never()).lockWorkOrderOf(any());
         }
 
         @Test

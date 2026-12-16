@@ -274,11 +274,16 @@ public class ServiceReportService implements ServiceReportServicePort {
      * <p><b>Y retira la aprobación de la orden</b>, si la tenía (V54, 2026-11-01): el supervisor aprobó un
      * documento que ya no es el mismo, y la orden vuelve a estar por aprobar.
      *
+     * <p>Bloquea primero los reportes de la orden, como la firma del recibido (ronda 1 de revisión, 2026-12-15):
+     * sin eso, una firma de la orden que leyó este reporte antes de retirarlo lo guardaría activo otra vez.
+     *
      * @return el borrador nuevo
      */
     @Override
     @Transactional
     public ServiceReport replace(ReplaceServiceReportCommand command) {
+        // Antes de leer: una firma de la orden a la vez no puede volver a guardar este reporte como activo.
+        serviceReportPersistencePort.lockWorkOrderOf(command.id());
         ServiceReport cerrado = findById(command.id(), ReadScope.unrestricted());
 
         if (!cerrado.isEstadoActivo()) {
@@ -392,11 +397,15 @@ public class ServiceReportService implements ServiceReportServicePort {
      *   <li>cada uno de la lista es de la orden del pedido, activo, cerrado y sin firma, y en {@code ORDEN} son
      *       todos los que faltan por firmar; si no, 409: la lista cambió desde que la pantalla la pintó.
      * </ul>
+     *
+     * <p><b>Dos firmas a la vez no se pisan</b>: antes de leer nada se bloquean las filas de los reportes de la
+     * orden. La segunda espera, lee lo que dejó la primera y responde 409.
      */
     @Override
     @Transactional
     public List<ServiceReport> signReceipt(SignReceiptCommand command) {
         List<UUID> pedidos = listaPedida(command);
+        serviceReportPersistencePort.lockWorkOrderOf(command.id());
 
         ServiceReport pedido = paraEscribir(command.id());
         UUID idPersona = command.idPersonaRecibe();
