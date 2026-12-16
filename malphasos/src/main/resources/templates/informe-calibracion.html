@@ -1496,7 +1496,7 @@
         <table class="cg-t" data-partible data-lecturas-columnas>
           <thead>
             <tr>
-              <th scope="col">Lectura<span th:if="${prueba.columnas.referencia}" class="cg-debajo" th:text="${prueba.columnas.referencia}">Patrón</span></th>
+              <th scope="col">Lectura</th>
               <th:block th:each="carga : ${prueba.columnas.cargas}"
                 ><th th:replace="~{this :: cabezaDeCarga(${carga})}"></th
               ></th:block>
@@ -1513,7 +1513,7 @@
           <table class="cg-t" data-resultados>
             <thead>
               <tr>
-                <th scope="col">Resultado<span th:if="${prueba.columnas.referencia}" class="cg-debajo" th:text="${prueba.columnas.referencia}">Patrón</span></th>
+                <th scope="col">Resultado</th>
                 <th:block th:each="carga : ${prueba.columnas.cargas}"
                 ><th th:replace="~{this :: cabezaDeCarga(${carga})}"></th
               ></th:block>
