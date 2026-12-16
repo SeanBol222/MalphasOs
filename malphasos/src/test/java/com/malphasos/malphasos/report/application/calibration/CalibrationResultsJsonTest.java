@@ -304,4 +304,57 @@ class CalibrationResultsJsonTest {
         assertThat(resultado.at("/impreso/desviacion").asString()).isEqualTo("0.00");
         assertThat(resultado.at("/uRepetibilidad").asString()).isEqualTo("0");
     }
+
+    @Test
+    @DisplayName("un t_documento congelado con el patrón en cada toma, con la clave mediaPatron, se lee igual que sin"
+            + " ella, y guardarlo otra vez la quita (2026-12-16)")
+    void documentoConLaMediaDelPatron() {
+        CalibrationTemplate plantilla = UnaPlantilla.conPuntosLibres();
+        CalibrationSnapshot foto = UnaFotografia.de(plantilla);
+        CalibrationRecord registro = new CalibrationRecord(CONDICIONES, List.of(new ParameterRecord(
+                plantilla.getParametros().getFirst().id(), UnaPlantilla.UNIDAD, d("0.1"), List.of(patron("0.3")),
+                List.of(punto(plantilla, CalibrationShape.EXACTITUD, 0, d("-4.20"), "-4.6"),
+                        punto(plantilla, CalibrationShape.EXACTITUD, 1, null, "37.1"),
+                        punto(plantilla, CalibrationShape.REPETIBILIDAD, 0, d("19.4"), "20.4", "20.5", "20.4")))));
+        UUID id = UUID.randomUUID();
+        ReportDocument congelado = UnDocumento.congeladoAlCerrar(documento(foto),
+                cerrado(id, null, registro, ServiceResult.OPERATIVO), CIERRE);
+        ServiceReportEntity actual = mapper.toEntity(cerrado(id, congelado, registro, ServiceResult.OPERATIVO), null);
+        // Como lo escribió el cierre entre el 2026-12-15 y el 2026-12-16: la media del patrón, nula, en cada resultado.
+        String conLaClave = actual.getDocumento().replace("\"impreso\":{", "\"impreso\":{\"mediaPatron\":null,")
+                .replace("\"resultado\":{", "\"resultado\":{\"mediaPatron\":null,");
+        assertThat(conLaClave).contains("mediaPatron").isNotEqualTo(actual.getDocumento());
+        ServiceReportEntity deAquellosDias = mapper.toEntity(cerrado(id, congelado, registro,
+                ServiceResult.OPERATIVO), null);
+        deAquellosDias.setDocumento(conLaClave);
+
+        ServiceReport leido = mapper.toDomain(deAquellosDias);
+
+        assertThat(leido.getDocumento()).isEqualTo(mapper.toDomain(actual).getDocumento());
+        assertThat(mapper.toEntity(leido, null).getDocumento()).doesNotContain("mediaPatron");
+    }
+
+    @Test
+    @DisplayName("un t_contenido con lecturasPatron, del patrón en cada toma, se lee sin ellas: el punto conserva su lectura"
+            + " del patrón y sus lecturas del equipo, y guardarlo otra vez la quita (2026-12-16)")
+    void contenidoConLasTomasDelPatron() {
+        CalibrationTemplate plantilla = UnaPlantilla.conPuntosLibres();
+        CalibrationRecord registro = new CalibrationRecord(CONDICIONES, List.of(new ParameterRecord(
+                plantilla.getParametros().getFirst().id(), UnaPlantilla.UNIDAD, d("0.1"), List.of(patron("0.3")),
+                List.of(punto(plantilla, CalibrationShape.REPETIBILIDAD, 0, d("19.4"), "20.4", "20.5", "20.4")))));
+        ServiceReport borrador = ServiceReport.rehydrate(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                ReportState.BORRADOR, null, null, null, null, null, null, List.of(), null, null, List.of(), null, null,
+                null, List.of(), List.of(), true, null, false, null, null, registro);
+        ServiceReportEntity actual = mapper.toEntity(borrador, null);
+        String conLasTomas = actual.getContenido().replace("\"lecturas\":[",
+                "\"lecturasPatron\":[{\"secuencia\":1,\"valor\":19.5}],\"lecturas\":[");
+        assertThat(conLasTomas).contains("lecturasPatron");
+        ServiceReportEntity deAquellosDias = mapper.toEntity(borrador, null);
+        deAquellosDias.setContenido(conLasTomas);
+
+        ServiceReport leido = mapper.toDomain(deAquellosDias);
+
+        assertThat(leido.getCalibracion().diceLoMismoQue(registro)).isTrue();
+        assertThat(mapper.toEntity(leido, null).getContenido()).doesNotContain("lecturasPatron");
+    }
 }
