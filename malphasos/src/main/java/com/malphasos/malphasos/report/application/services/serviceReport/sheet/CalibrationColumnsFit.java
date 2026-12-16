@@ -103,8 +103,8 @@ public final class CalibrationColumnsFit {
 
     /**
      * El ancho estimado de la tabla de lecturas con la fila de la referencia, con su holgura: la primera columna con la
-     * palabra más ancha de las suyas en negrita, y cada punto con lo más ancho de su cabecera, de su referencia —en
-     * negrita, y «nominal» o «patrón» debajo a 10 px— y de sus lecturas.
+     * palabra más ancha de las suyas en negrita, y cada punto con lo más ancho de su cabecera y de su referencia —las
+     * dos en negrita ({@link #negrita}), y «nominal» o «patrón» debajo a 10 px— y de sus lecturas, en redonda.
      */
     public static double lecturasConReferencia(CalibrationSheet.Columnas columnas) {
         double ancho = RELLENO_DE_LA_PRIMERA + Math.max(medido("Lectura"), Math.max(medido(columnas.referencia()),
@@ -114,7 +114,7 @@ public final class CalibrationColumnsFit {
         for (int i = 0; i < columnas.cargas().size(); i++) {
             int indice = i;
             CalibrationSheet.Columnas.Carga carga = columnas.cargas().get(i);
-            ancho += RELLENO + Math.max(Math.max(texto(carga.etiqueta()), texto(carga.referencia())),
+            ancho += RELLENO + Math.max(Math.max(negrita(carga.etiqueta()), negrita(carga.referencia())),
                     Math.max(texto(carga.tipoReferencia()) * TIPO, columnas.lecturas().stream()
                             .mapToDouble(fila -> texto(fila.valores().get(indice))).max().orElse(0)));
         }
@@ -122,13 +122,17 @@ public final class CalibrationColumnsFit {
         return ancho * HOLGURA;
     }
 
-    /** El ancho estimado de sus resultados, con su holgura: «Media del equipo» y lo más ancho de cada punto. */
+    /**
+     * El ancho estimado de sus resultados, con su holgura: «Media del equipo» y lo más ancho de cada punto, con su
+     * cabecera y su «Sí» o «No» en negrita.
+     */
     public static double resultadosConReferencia(CalibrationSheet.Columnas columnas) {
         double ancho = PRIMERA_DE_RESULTADOS_CON_REFERENCIA;
         for (CalibrationSheet.Columnas.Carga carga : columnas.cargas()) {
-            ancho += RELLENO + Stream.of(carga.etiqueta(), carga.media(), carga.error(), carga.desviacion(),
-                            carga.incertidumbre(), carga.emp(), carga.conforme() + (carga.marcado() ? " *" : ""))
-                    .mapToDouble(CalibrationColumnsFit::texto).max().orElse(0);
+            ancho += RELLENO + Math.max(Math.max(negrita(carga.etiqueta()),
+                            negrita(carga.conforme() + (carga.marcado() ? " *" : ""))),
+                    Stream.of(carga.media(), carga.error(), carga.desviacion(), carga.incertidumbre(), carga.emp())
+                            .mapToDouble(CalibrationColumnsFit::texto).max().orElse(0));
         }
 
         return ancho * HOLGURA;
@@ -256,6 +260,29 @@ public final class CalibrationColumnsFit {
     private static double cabecera(CalibrationSheet.Columnas.Carga carga) {
         return List.of(carga.etiqueta(), carga.referencia(), carga.tipoReferencia() == null ? "" : carga.tipoReferencia())
                 .stream().mapToDouble(CalibrationColumnsFit::texto).max().orElse(0);
+    }
+
+    /**
+     * El ancho de un texto en negrita a 12 px, signo a signo y hacia arriba, con lo medido en Gotenberg el 2026-12-16:
+     * en negrita las cifras miden 7,19 —6,83 en redonda—, la coma y el punto 3,69, y «−», «+» y «±» 7,70, de modo que
+     * {@link #texto} se quedaba corto con un patrón como «1013,25», que mide 46,75. «X1» mide 15,66 y «—» 12,02; las
+     * letras, como en {@link #texto}, a lo de una mayúscula ancha.
+     */
+    static double negrita(String texto) {
+        if (texto == null) {
+            return 0;
+        }
+        double ancho = 0;
+        for (int i = 0; i < texto.length(); i++) {
+            char signo = texto.charAt(i);
+            ancho += Character.isDigit(signo) ? 7.2
+                    : signo == ',' || signo == '.' ? 3.7
+                    : signo == '±' || signo == '−' || signo == '-' ? 7.8
+                    // «+», y las letras, ya van de sobra en texto(): 8,3 frente a 7,70.
+                    : texto(String.valueOf(signo));
+        }
+
+        return ancho;
     }
 
     /** El ancho de un texto a 12 px, signo a signo, hacia arriba. */

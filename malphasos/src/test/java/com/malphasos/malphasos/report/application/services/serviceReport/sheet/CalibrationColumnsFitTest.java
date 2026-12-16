@@ -44,6 +44,39 @@ class CalibrationColumnsFitTest {
     }
 
     @Test
+    @DisplayName("en negrita, al menos lo medido en Gotenberg el 2026-12-16: la redonda se quedaba corta con un patrón"
+            + " largo")
+    void signosEnNegrita() {
+        // Lo que Chromium dio en la fila del patrón, en negrita y con tabular-nums.
+        assertThat(CalibrationColumnsFit.negrita("1013,25")).isGreaterThanOrEqualTo(46.750);
+        assertThat(CalibrationColumnsFit.negrita("−10,25")).isGreaterThanOrEqualTo(40.094);
+        assertThat(CalibrationColumnsFit.negrita("999,999999")).isGreaterThanOrEqualTo(68.281);
+        assertThat(CalibrationColumnsFit.negrita("19,4")).isGreaterThanOrEqualTo(25.219);
+        assertThat(CalibrationColumnsFit.negrita("X1")).isGreaterThanOrEqualTo(15.656);
+        assertThat(CalibrationColumnsFit.negrita("Sí *")).isGreaterThanOrEqualTo(18.594);
+        assertThat(CalibrationColumnsFit.negrita("No")).isGreaterThanOrEqualTo(16.406);
+        assertThat(CalibrationColumnsFit.negrita("—")).isGreaterThanOrEqualTo(12.016);
+        assertThat(CalibrationColumnsFit.negrita("±+")).isGreaterThanOrEqualTo(2 * 7.703);
+        assertThat(CalibrationColumnsFit.negrita(null)).isZero();
+        // La redonda no llegaba: es lo que obligó a medirlas aparte.
+        assertThat(CalibrationColumnsFit.texto("1013,25")).isLessThan(46.750);
+    }
+
+    @Test
+    @DisplayName("con la fila del patrón, un patrón más ancho que las lecturas cuenta en negrita")
+    void patronEnNegrita() {
+        Columnas angosta = new Columnas(List.of(new Columnas.Carga("X1", "1,5", null, "1,5", "+0,0", "0,0", "±0,1",
+                "±3", "Sí", false, false)), List.of(new Columnas.FilaDeLectura(1, List.of("1,5"))), "Patrón");
+        Columnas ancha = new Columnas(List.of(new Columnas.Carga("X1", "−1013,25", null, "1,5", "+0,0", "0,0",
+                "±0,1", "±3", "Sí", false, false)), List.of(new Columnas.FilaDeLectura(1, List.of("1,5"))), "Patrón");
+
+        assertThat(CalibrationColumnsFit.lecturasConReferencia(ancha)
+                - CalibrationColumnsFit.lecturasConReferencia(angosta))
+                .isCloseTo((CalibrationColumnsFit.negrita("−1013,25") - CalibrationColumnsFit.negrita("1,5"))
+                        * CalibrationColumnsFit.HOLGURA, within(1e-9));
+    }
+
+    @Test
     @DisplayName("tres cargas con pocas cifras caben; con once cifras por lectura, no")
     void cabeONo() {
         assertThat(CalibrationColumnsFit.cabe(columnas("120,0", "120,000", 3))).isTrue();

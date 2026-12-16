@@ -255,10 +255,12 @@ class GotenbergCalibrationWithReferenceTest {
     }
 
     @Test
-    @DisplayName("con «−10,25» y con «1013,25» en el patrón y en las lecturas nada se monta, y la estimación no se queda"
-            + " corta")
+    @DisplayName("con «−10,25» y con «1013,25» en el patrón y en las lecturas, o con «−1013,25» solo en el patrón, nada"
+            + " se monta, y la estimación no se queda corta")
     void lecturasAnchas() {
-        for (String[] lecturas : List.of(new String[] {"-10.25", "-10.20"}, new String[] {"1013.25", "1013.30"})) {
+        // El último, con el patrón más ancho que las lecturas: la columna la decide su valor en negrita.
+        for (String[] lecturas : List.of(new String[] {"-10.25", "-10.20"}, new String[] {"1013.25", "1013.30"},
+                new String[] {"-1013.25", "1.5"})) {
             CalibrationSheet hoja = hoja(conLecturas(lecturas[0], lecturas[1]));
             assertThat(repetibilidad(hoja).columnas().referencia()).as("%s con su fila", lecturas[0]).isEqualTo("Patrón");
             assertThat(repetibilidad(hoja).largos()).as("%s a lo ancho", lecturas[0]).isFalse();
