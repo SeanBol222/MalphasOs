@@ -1169,6 +1169,24 @@ describe('Ficha de un reporte de servicio', () => {
       http.expectNone(urlCerrarReporte(ID_REPORTE));
     });
 
+    it('mientras se cierra, Escape, la equis y «Volver a revisar» no la cierran (R6)', async () => {
+      await abrir(reporteCerrable());
+      pulsar('Cerrar reporte');
+      pulsar('Cerrar el reporte');
+      await asentar(fixture);
+
+      ventana()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      ventana()!.querySelector<HTMLButtonElement>('[data-cerrar]')!.click();
+      pulsar('Volver a revisar');
+      expect(ventana()).not.toBeNull();
+      expect(ventana()!.querySelector('[data-cerrar]')?.getAttribute('aria-disabled')).toBe('true');
+
+      const cerrado = reporteCerrable({ estado: 'FINALIZADO', finalizado: '2026-09-27T10:00:00' });
+      http.expectOne(urlCerrarReporte(ID_REPORTE)).flush(cerrado);
+      await atenderTodo(cerrado);
+      expect(ventana()).toBeNull();
+    });
+
     it('apagado, el botón dice por qué con lo que falta', async () => {
       await abrir();
 

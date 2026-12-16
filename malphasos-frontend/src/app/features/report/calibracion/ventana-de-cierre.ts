@@ -107,7 +107,7 @@ export function resumenDelReporte(reporte: ReporteDeServicio | undefined) {
         aria-modal="true"
         aria-labelledby="cierre-titulo"
         cdkTrapFocus
-        (keydown.escape)="cerrar.emit()"
+        (keydown.escape)="salir()"
         data-ventana-de-cierre
       >
         <div class="flex items-start justify-between gap-2 py-2 pr-1 pl-3">
@@ -124,7 +124,9 @@ export function resumenDelReporte(reporte: ReporteDeServicio | undefined) {
             class="flex h-tactil w-tactil shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-accent"
             type="button"
             aria-label="Cerrar"
-            (click)="cerrar.emit()"
+            data-cerrar
+            [attr.aria-disabled]="enviando() || null"
+            (click)="salir()"
           >
             <svg
               width="20"
@@ -282,7 +284,12 @@ export function resumenDelReporte(reporte: ReporteDeServicio | undefined) {
             o de toda la orden.
           </p>
           <div class="mt-2 flex flex-wrap justify-end gap-1">
-            <button class="boton-secundario min-h-tactil" type="button" (click)="cerrar.emit()">
+            <button
+              class="boton-secundario min-h-tactil"
+              type="button"
+              [attr.aria-disabled]="enviando() || null"
+              (click)="salir()"
+            >
               Volver a revisar
             </button>
             <button
@@ -332,5 +339,12 @@ export class VentanaDeCierre {
 
   constructor() {
     afterNextRender(() => this.cerrarBoton().nativeElement.focus());
+  }
+
+  /** Con el cierre en vuelo no se sale: Escape, la equis y «Volver a revisar» esperan a la respuesta (R6). */
+  protected salir(): void {
+    if (!this.enviando()) {
+      this.cerrar.emit();
+    }
   }
 }
