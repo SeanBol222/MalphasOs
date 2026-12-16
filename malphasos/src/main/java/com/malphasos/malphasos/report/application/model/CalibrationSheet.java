@@ -107,7 +107,10 @@ public record CalibrationSheet(
      * @param columnaReferencia «Nominal», «Patrón», «Referencia» si se mezclan, o «Carga» en las posiciones
      * @param columnaLecturas «Lecturas del equipo, de la 1 a la 10»; nula fuera de la repetibilidad
      * @param columnasLectura cuántas lecturas por línea de la rejilla, diez como mucho
-     * @param grafica nula si ningún punto tiene resultado
+     * @param grafica nula si ningún punto tiene resultado, y en una prueba con {@code plato}
+     * @param plato el plato visto desde arriba con cada posición en su sitio, en lugar de la gráfica: solo en las
+     *     posiciones de una balanza cuyas posiciones se dejan situar (lote B); nulo en el resto. Con él, el punto de
+     *     cada fila es solo el nombre de la posición, y su número es el de la marca del dibujo
      */
     public record Prueba(
             String nombre,
@@ -119,10 +122,27 @@ public record CalibrationSheet(
             int columnasLectura,
             List<Fila> filas,
             Nota nota,
-            Grafica grafica) {
+            Grafica grafica,
+            Plato plato) {
 
         public Prueba {
             filas = List.copyOf(filas);
+        }
+    }
+
+    /**
+     * El plato de una balanza visto desde arriba, en un lienzo de 200 × 200 con el frente abajo (lote B, 2026-12-15).
+     *
+     * @param descripcion lo que dice el dibujo a quien no lo ve: su {@code aria-label}
+     */
+    public record Plato(List<Marca> marcas, String descripcion) {
+
+        public Plato {
+            marcas = List.copyOf(marcas);
+        }
+
+        /** Una posición en su sitio, con el número de su fila en la tabla. */
+        public record Marca(int numero, String nombre, double x, double y) {
         }
     }
 
@@ -161,8 +181,19 @@ public record CalibrationSheet(
      * @param texto «5 de 5 conformes, ninguno con *.»
      * @param asterisco si la prueba tiene algún punto con *: lleva su leyenda
      * @param daga si tiene algún EMP interpolado: lleva su leyenda
+     * @param remate la frase que la cierra, tras las leyendas: «El número de cada fila es el del dibujo.» bajo el
+     *     plato de una balanza (lote B); nula en el resto
      */
-    public record Nota(String texto, boolean asterisco, boolean daga) {
+    public record Nota(String texto, boolean asterisco, boolean daga, String remate) {
+
+        public Nota(String texto, boolean asterisco, boolean daga) {
+            this(texto, asterisco, daga, null);
+        }
+
+        /** La misma nota, cerrada con esa frase. */
+        public Nota conRemate(String frase) {
+            return new Nota(texto, asterisco, daga, frase);
+        }
     }
 
     /**

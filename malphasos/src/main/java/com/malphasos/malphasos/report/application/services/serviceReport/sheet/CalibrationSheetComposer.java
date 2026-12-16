@@ -84,6 +84,9 @@ public final class CalibrationSheetComposer {
     private static final List<String> NUMEROS = List.of(
             "cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez");
 
+    /** El final de la nota bajo el plato de una balanza: las filas se leen contra el dibujo. */
+    static final String NUMERO_DEL_DIBUJO = "El número de cada fila es el del dibujo.";
+
     /** Cuántas lecturas por línea en la rejilla de la repetibilidad, como mucho. */
     static final int LECTURAS_POR_LINEA = 10;
 
@@ -110,9 +113,11 @@ public final class CalibrationSheetComposer {
                 total.conformes(),
                 total.marcados == 0 ? null : total.marcados + " con *");
 
+        // La familia decide el diseño (lote B): la congelada en un cerrado, la de hoy en un borrador.
+        boolean balanzas = plantilla.esDeBalanzas();
         List<CalibrationSheet.Parametro> parametros = new ArrayList<>();
         for (int i = 0; i < evaluacion.parametros().size(); i++) {
-            parametros.add(parametro(i + 1, evaluacion.parametros().get(i)));
+            parametros.add(parametro(i + 1, evaluacion.parametros().get(i), balanzas));
         }
 
         return new CalibrationSheet(
@@ -252,7 +257,7 @@ public final class CalibrationSheetComposer {
 
     // ---------------------------------------------------------------------------------------------- parámetros
 
-    private static CalibrationSheet.Parametro parametro(int numero, ParameterEvaluation parametro) {
+    private static CalibrationSheet.Parametro parametro(int numero, ParameterEvaluation parametro, boolean balanzas) {
         String meta = ReportSheetComposer.unir(" · ",
                 "Unidad " + parametro.unidad(),
                 parametro.resolucion() == null ? "Resolución sin registrar"
@@ -261,7 +266,7 @@ public final class CalibrationSheetComposer {
                 patronesDelParametro(parametro));
 
         return new CalibrationSheet.Parametro(numero, parametro.nombre(), meta, parametro.obsoleto() ? OBSOLETO : null,
-                parametro.pruebas().stream().map(prueba -> prueba(parametro, prueba)).toList());
+                parametro.pruebas().stream().map(prueba -> prueba(parametro, prueba, balanzas)).toList());
     }
 
     /** «Patrón: termohigrómetro digital KTJ TA218B», o «Patrones: pesa 5 kg, pesa 10 kg y pesa 20 kg». */
@@ -279,11 +284,19 @@ public final class CalibrationSheetComposer {
         return "Patrones: " + enumerar(suyos.stream().map(patron -> enFrase(patron.copia().nombre())).toList());
     }
 
-    private static CalibrationSheet.Prueba prueba(ParameterEvaluation parametro, TestEvaluation prueba) {
+    /**
+     * Una prueba. En una balanza (lote B) las posiciones que se dejan situar van con el plato en lugar de la gráfica,
+     * y el resto como en cualquier equipo.
+     */
+    private static CalibrationSheet.Prueba prueba(ParameterEvaluation parametro, TestEvaluation prueba,
+            boolean balanzas) {
         boolean posiciones = CalibrationSnapshot.Test.POSICIONES.equals(prueba.forma());
         boolean repetibilidad = CalibrationSnapshot.Test.REPETIBILIDAD.equals(prueba.forma());
         BigDecimal d = parametro.resolucion();
         List<PointEvaluation> puntos = prueba.puntos();
+        CalibrationSheet.Plato plato = balanzas && posiciones
+                ? CalibrationPlate.of(puntos.stream().map(PointEvaluation::posicion).toList()).orElse(null)
+                : null;
         boolean conNominal = puntos.stream().anyMatch(punto -> punto.valor() != null);
         boolean libres = puntos.stream().anyMatch(punto -> punto.valor() == null);
         boolean mezcla = !posiciones && conNominal && libres;
@@ -297,7 +310,8 @@ public final class CalibrationSheetComposer {
                     .map(valor -> medido(valor, d)).toList();
 
             filas.add(new CalibrationSheet.Fila(
-                    etiqueta(posiciones, i, punto),
+                    // Con el plato, el número va aparte, en la marca de la fila: el mismo del dibujo.
+                    plato != null ? punto.posicion() : etiqueta(posiciones, i, punto),
                     medido(referencia(prueba, punto), d),
                     mezcla ? (punto.valor() != null ? "nominal" : "patrón") : null,
                     lecturas.isEmpty() ? SIN_DATO : lecturas.get(0),
@@ -318,17 +332,20 @@ public final class CalibrationSheetComposer {
                     impreso != null && impreso.conforme()));
         }
 
+        CalibrationSheet.Nota nota = nota(puntos);
+
         return new CalibrationSheet.Prueba(
                 PRUEBAS.getOrDefault(prueba.forma(), prueba.forma()),
-                descripcion(prueba, d, parametro.unidad()),
+                descripcion(prueba, d, parametro.unidad()) + (plato != null ? " del plato" : ""),
                 repetibilidad,
                 posiciones ? "Posición" : "Punto",
                 posiciones ? "Carga" : mezcla ? "Referencia" : conNominal ? "Nominal" : "Patrón",
                 repetibilidad ? "Lecturas del equipo, de la 1 a la " + prueba.repeticiones() : null,
                 Math.max(1, Math.min(LECTURAS_POR_LINEA, prueba.repeticiones())),
                 filas,
-                nota(puntos),
-                CalibrationChart.of(entradas).orElse(null));
+                plato != null ? nota.conRemate(NUMERO_DEL_DIBUJO) : nota,
+                plato != null ? null : CalibrationChart.of(entradas).orElse(null),
+                plato);
     }
 
     /** «X1», o «1 · Centro» en una prueba de posiciones. */

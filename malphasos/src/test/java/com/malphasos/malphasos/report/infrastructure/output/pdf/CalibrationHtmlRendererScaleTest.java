@@ -1,0 +1,164 @@
+package com.malphasos.malphasos.report.infrastructure.output.pdf;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.malphasos.malphasos.report.application.model.CalibrationSheet;
+import com.malphasos.malphasos.report.application.services.serviceReport.sheet.CalibrationSheetComposer;
+import com.malphasos.malphasos.report.application.sheet.UnaCalibracion;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
+import java.util.List;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.thymeleaf.spring6.SpringTemplateEngine;
+import org.thymeleaf.templatemode.TemplateMode;
+import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
+
+/**
+ * Lo que imprime el informe de las balanzas (lote B, 2026-12-15), leído en el HTML que Gotenberg convierte: el plato
+ * de la maqueta {@code Gen-Balanza-2-Rep-A}. Y que termometría no cambia ni un carácter.
+ */
+class CalibrationHtmlRendererScaleTest {
+
+    private static final CalibrationHtmlRenderer RENDERER =
+            new CalibrationHtmlRenderer(motor(), "https://malphasos.example/");
+
+    private static SpringTemplateEngine motor() {
+        ClassLoaderTemplateResolver plantillas = new ClassLoaderTemplateResolver();
+        plantillas.setPrefix("templates/");
+        plantillas.setSuffix(".html");
+        plantillas.setTemplateMode(TemplateMode.HTML);
+        plantillas.setCharacterEncoding("UTF-8");
+        SpringTemplateEngine motor = new SpringTemplateEngine();
+        motor.setTemplateResolver(plantillas);
+
+        return motor;
+    }
+
+    private static CalibrationSheet hoja(UnaCalibracion calibracion) {
+        UnaCalibracion.Ejemplo ejemplo = calibracion.ejemplo();
+
+        return CalibrationSheetComposer.compose(ejemplo.vista(), ejemplo.calibracion());
+    }
+
+    private static String html(UnaCalibracion calibracion) {
+        return RENDERER.render(hoja(calibracion));
+    }
+
+    private static Document pintar(UnaCalibracion calibracion) {
+        return Jsoup.parse(html(calibracion));
+    }
+
+    /** La sección de la prueba con ese nombre. */
+    private static Element seccion(Document hoja, String prueba) {
+        return hoja.select("[data-prueba] section").stream()
+                .filter(s -> s.selectFirst(".cg-cabeza h2").text().equals(prueba)).findFirst().orElseThrow();
+    }
+
+    @Test
+    @DisplayName("las posiciones: el plato de 200 × 200 a la izquierda, con cada número en su círculo y su descripción")
+    void elPlato() {
+        Element posiciones = seccion(pintar(UnaCalibracion.bascula()), "Posiciones");
+
+        Element plato = posiciones.selectFirst("[data-plato]");
+        assertThat(plato).isNotNull();
+        assertThat(plato.hasClass("cg-plato")).isTrue();
+        Element svg = plato.selectFirst("figure.cg-plato__fig svg");
+        assertThat(svg.attr("width")).isEqualTo("200");
+        assertThat(svg.attr("height")).isEqualTo("200");
+        assertThat(svg.attr("role")).isEqualTo("img");
+        assertThat(svg.attr("aria-label")).isEqualTo("Plato de la balanza visto desde arriba, con 5 posiciones"
+                + " numeradas: 1, centro; 2, adelante, izquierda; 3, atrás, izquierda; 4, atrás, derecha; 5, adelante,"
+                + " derecha");
+        assertThat(svg.select("[data-marca-plato] circle")).extracting(c -> c.attr("cx") + "," + c.attr("cy"))
+                .containsExactly("100.00,100.00", "36.00,164.00", "36.00,36.00", "164.00,36.00", "164.00,164.00");
+        assertThat(svg.select("[data-marca-plato] text").eachText()).containsExactly("1", "2", "3", "4", "5");
+        // Los números en blanco, 15 px, sobre la tinta; los círculos siempre en tinta.
+        assertThat(svg.select("[data-marca-plato] text")).allSatisfy(t -> {
+            assertThat(t.attr("font-size")).isEqualTo("15");
+            assertThat(t.attr("fill")).isEqualTo("#ffffff");
+        });
+        assertThat(svg.select("[data-marca-plato] circle")).allSatisfy(c -> assertThat(c.attr("fill")).isEqualTo("#201e1d"));
+        assertThat(plato.selectFirst("figcaption").text()).isEqualTo("Plato visto desde arriba · frente abajo");
+        assertThat(posiciones.selectFirst(".cg-cabeza span").text())
+                .isEqualTo("una carga de 60,0 kg en 5 posiciones del plato");
+        // Ni la gráfica ni la tabla genérica.
+        assertThat(posiciones.select("[data-grafica]")).isEmpty();
+        assertThat(posiciones.select(".cg-lado")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("la tabla del plato: el número aparte, en su círculo, y la tabla no se parte")
+    void laTabla() {
+        Element tabla = seccion(pintar(UnaCalibracion.bascula()), "Posiciones").selectFirst("[data-plato] table");
+
+        assertThat(tabla.hasAttr("data-partible")).isFalse();
+        assertThat(tabla.select("thead th").eachText())
+                .containsExactly("N.º", "Posición", "Carga", "Lectura", "E", "U", "EMP", "Conforme");
+        assertThat(tabla.select("tbody tr").stream().map(tr -> tr.select("td").eachText()).toList()).containsExactly(
+                List.of("1", "Centro", "60,0", "60,0", "0,000", "±0,083", "±1", "Sí"),
+                List.of("2", "Adelante, izquierda", "60,0", "60,0", "0,000", "±0,083", "±1", "Sí"),
+                List.of("3", "Atrás, izquierda", "60,0", "60,0", "0,000", "±0,083", "±1", "Sí"),
+                List.of("4", "Atrás, derecha", "60,0", "60,0", "0,000", "±0,083", "±1", "Sí"),
+                List.of("5", "Adelante, derecha", "60,0", "59,9", "−0,100", "±0,083", "±1", "Sí"));
+        assertThat(tabla.select("tbody td.cg-pos span")).hasSize(5);
+        assertThat(seccion(pintar(UnaCalibracion.bascula()), "Posiciones").selectFirst("[data-plato] .cg-nota").text())
+                .isEqualTo("5 de 5 conformes, ninguno con *. El número de cada fila es el del dibujo.");
+    }
+
+    @Test
+    @DisplayName("una posición no conforme: «No» en rojo y negrita en la tabla; el plato sigue en tinta")
+    void noConforme() {
+        UnaCalibracion bascula = UnaCalibracion.bascula();
+        Element posiciones = seccion(pintar(
+                bascula.conLecturas(bascula.idPunto(CalibrationSnapshot.Test.POSICIONES, 4), "61.5")), "Posiciones");
+
+        assertThat(posiciones.select("[data-plato] tbody tr").get(4).select("[data-conforme] .cg-no").text())
+                .isEqualTo("No");
+        assertThat(posiciones.select("[data-marca-plato] circle"))
+                .allSatisfy(c -> assertThat(c.attr("fill")).isEqualTo("#201e1d"));
+        assertThat(posiciones.select("[data-fuera]")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("un nombre de posición con marcado se escribe como texto, en la tabla y en la descripción del dibujo")
+    void nombresEscapados() {
+        UnaCalibracion base = UnaCalibracion.bascula().conPlantilla(p -> UnaCalibracion.conPosiciones(p,
+                List.of("Centro <b>x</b>", "Adelante, izquierda\" onload=\"alert(1)", "Atrás, izquierda",
+                        "Atrás, derecha", "Adelante, derecha <script>alert(1)</script>")));
+
+        String html = html(base);
+        Element posiciones = seccion(Jsoup.parse(html), "Posiciones");
+
+        assertThat(html).doesNotContain("<script>alert(1)</script>").doesNotContain("<b>x</b>")
+                .doesNotContain("\" onload=\"");
+        assertThat(posiciones.select("[data-plato] tbody tr").get(0).select("td").get(1).text())
+                .isEqualTo("Centro <b>x</b>");
+        assertThat(posiciones.selectFirst("[data-plato] svg").attr("aria-label")).contains("1, centro <b>x</b>;")
+                .contains("<script>alert(1)</script>");
+        assertThat(posiciones.select("[data-plato] svg [onload]")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("termometría: el HTML con su familia es idéntico, carácter a carácter, al de sin familia")
+    void termometriaNoCambia() {
+        assertThat(html(UnaCalibracion.termohigrometro().conPlantilla(p -> UnaCalibracion.enFamilia(p, "TERMOMETRIA"))))
+                .isEqualTo(html(UnaCalibracion.termohigrometro()));
+        assertThat(html(UnaCalibracion.termohigrometro().borrador()
+                .conPlantilla(p -> UnaCalibracion.enFamilia(p, "TERMOMETRIA"))))
+                .isEqualTo(html(UnaCalibracion.termohigrometro().borrador()));
+    }
+
+    @Test
+    @DisplayName("una balanza sin familia —cerrada antes del lote B— se imprime con el diseño genérico, sin plato")
+    void sinFamilia() {
+        Document hoja = pintar(UnaCalibracion.bascula().conPlantilla(p -> UnaCalibracion.enFamilia(p, null)));
+
+        assertThat(hoja.select("[data-plato]")).isEmpty();
+        assertThat(seccion(hoja, "Posiciones").select("[data-grafica]")).hasSize(1);
+        assertThat(seccion(hoja, "Posiciones").select("table[data-partible] tbody tr").get(0).child(0).text())
+                .isEqualTo("1 · Centro");
+    }
+}
