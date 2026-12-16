@@ -105,7 +105,10 @@ class CalibrationSheetComposerTest {
 
             Prueba repetibilidad = temperatura.pruebas().get(1);
             assertThat(repetibilidad.repetibilidad()).isTrue();
-            assertThat(repetibilidad.columnaLecturas()).isEqualTo("Lecturas del equipo, de la 1 a la 10");
+            // Con el patrón en cada toma (2026-12-15): sus tomas junto a las del equipo, y su media de referencia.
+            assertThat(repetibilidad.columnaLecturas()).isEqualTo("Lecturas del patrón y del equipo, de la 1 a la 10");
+            assertThat(repetibilidad.columnaReferencia()).isEqualTo("Media del patrón");
+            assertThat(repetibilidad.filas()).allSatisfy(f -> assertThat(f.conPatronPorToma()).isTrue());
             assertThat(repetibilidad.filas()).extracting(CalibrationSheetComposerTest::repetibilidad).containsExactly(
                     "X1 | 19,40 | 20,5 20,5 20,5 20,4 20,5 20,4 20,5 20,5 20,5 20,5 | 20,48 | +1,08 | 0,042 | ±0,31 | ±3 | Sí",
                     "X2 | 21,40 | 22,5 22,5 22,5 22,5 22,5 22,5 22,5 22,5 22,5 22,5 | 22,50 | +1,10 | 0,00 | ±0,31 | ±3 | Sí",

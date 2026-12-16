@@ -239,15 +239,49 @@ public final class UnaCalibracion {
         return new PointRecord(punto.id(), null, lecturas, patrones);
     }
 
-    /** La misma calibración con estas lecturas del patrón y del equipo en ese punto, por número de toma. */
+    /**
+     * La misma calibración con la temperatura en resolución de 0,001 y −80,255 en el patrón de cada toma de su
+     * repetibilidad; el equipo, de −80,111 a −80,120. Lo más ancho que se mide en renglones (2026-12-15).
+     */
+    public UnaCalibracion conLecturasAnchas() {
+        UUID grados = plantilla.parametros().get(0).idUnidad();
+        UnaCalibracion anchas = conRegistro(actual -> new CalibrationRecord(actual.condiciones(), actual.parametros()
+                .stream()
+                .map(p -> p.idUnidad().equals(grados)
+                        ? new ParameterRecord(p.idParametro(), p.idUnidad(), d("0.001"), p.patrones(), p.puntos())
+                        : p)
+                .toList()));
+        for (Point punto : plantilla.parametros().get(0).pruebas().get(1).puntos()) {
+            List<PointReading> patron = new ArrayList<>();
+            List<PointReading> equipo = new ArrayList<>();
+            for (int i = 1; i <= 10; i++) {
+                patron.add(new PointReading(i, d("-80.255")));
+                equipo.add(new PointReading(i, d("-80.1" + (10 + i))));
+            }
+            anchas = anchas.conTomas(punto.id(), patron, equipo);
+        }
+
+        return anchas;
+    }
+
+    /**
+     * La misma calibración con estas lecturas del patrón y del equipo en ese punto, por número de toma; si el punto no
+     * tenía nada registrado, se añade al parámetro de la plantilla al que pertenece.
+     */
     public UnaCalibracion conTomas(UUID idPunto, List<PointReading> patron, List<PointReading> equipo) {
+        UUID suyo = plantilla.parametros().stream()
+                .filter(p -> p.punto(idPunto).isPresent()).map(Parameter::id).findFirst().orElse(null);
+        PointRecord nuevo = new PointRecord(idPunto, null, equipo, patron);
         return conRegistro(actual -> new CalibrationRecord(actual.condiciones(), actual.parametros().stream()
-                .map(p -> new ParameterRecord(p.idParametro(), p.idUnidad(), p.resolucion(), p.patrones(),
-                        p.puntos().stream()
-                                .map(punto -> punto.idPunto().equals(idPunto)
-                                        ? new PointRecord(idPunto, null, equipo, patron)
-                                        : punto)
-                                .toList()))
+                .map(p -> {
+                    List<PointRecord> puntos = new ArrayList<>(p.puntos().stream()
+                            .map(punto -> punto.idPunto().equals(idPunto) ? nuevo : punto)
+                            .toList());
+                    if (p.idParametro().equals(suyo) && puntos.stream().noneMatch(x -> x.idPunto().equals(idPunto))) {
+                        puntos.add(nuevo);
+                    }
+                    return new ParameterRecord(p.idParametro(), p.idUnidad(), p.resolucion(), p.patrones(), puntos);
+                })
                 .toList()));
     }
 

@@ -314,4 +314,134 @@ class GotenbergCalibrationTomasTest {
                 .containsExactly(ultima);
         assertThat(paginas.get(ultima - 1)).contains("3de3conformes");
     }
+
+    // ---------------------------------------------------------------------------------------------- en renglones
+
+    /** Por cada tabla en renglones: su ancho, lo que pide y cuánto se sale lo más ancho de sus celdas de tomas. */
+    private static final String GUION_RENGLONES = "<pre id='medidas' style='font-size:8px;white-space:pre-wrap'></pre>"
+            + "<script>window.addEventListener('load',function(){var out=[];"
+            + "var r=function(e){return e.getBoundingClientRect();};"
+            + "document.querySelectorAll('table.cg-rep').forEach(function(t){"
+            + "var k=t.cloneNode(true);k.style.width='max-content';k.style.position='absolute';t.parentNode.appendChild(k);"
+            + "var pide=r(k).width;k.remove();var sale=0;"
+            + "t.querySelectorAll('[data-tomas-del-punto]').forEach(function(c){"
+            + "sale=Math.max(sale,c.scrollWidth-c.clientWidth,r(c).right-r(c.parentNode).right);});"
+            + "out.push('RENGLONES ancho='+r(t).width+' pide='+pide+' derecha='+r(t).right"
+            + "+' seccion='+r(t.closest('section')).right+' sale='+sale);});"
+            + "document.getElementById('medidas').textContent=out.join(' ');});</script></body>";
+
+    private static final Pattern RENGLONES = Pattern.compile(
+            "RENGLONES ancho=(\\S+) pide=(\\S+) derecha=(\\S+) seccion=(\\S+) sale=(\\S+)");
+
+    /** El termohigrómetro de las maquetas en renglones: sin familia, como un documento de antes del lote B. */
+    private static UnaCalibracion enRenglones() {
+        return UnaCalibracion.termohigrometroPorToma().conPlantilla(p -> UnaCalibracion.enFamilia(p, null));
+    }
+
+    @Test
+    @DisplayName("en renglones, las tomas del patrón y del equipo caben en la hoja: con las de la maqueta y con −80,255 y"
+            + " resolución 0,001")
+    void enRenglonesCaben() {
+        for (UnaCalibracion calibracion : List.of(enRenglones(), enRenglones().conLecturasAnchas())) {
+            byte[] pdf = conversor.convert(renderer.render(hoja(calibracion)).replace("</body>", GUION_RENGLONES));
+            String texto;
+            try (PDDocument documento = Loader.loadPDF(pdf)) {
+                texto = new PDFTextStripper().getText(documento).replaceAll("\\s+", " ");
+            } catch (IOException ilegible) {
+                throw new UncheckedIOException(ilegible);
+            }
+            Matcher m = RENGLONES.matcher(texto);
+            int tablas = 0;
+            while (m.find()) {
+                tablas++;
+                assertThat(n(m, 2)).as("lo que pide la tabla %d cabe en su ancho", tablas).isLessThanOrEqualTo(n(m, 1) + 0.5);
+                assertThat(n(m, 3)).as("la tabla %d no se sale de su sección", tablas).isLessThanOrEqualTo(n(m, 4) + 0.5);
+                assertThat(n(m, 5)).as("las tomas de la tabla %d no se salen de su celda", tablas).isLessThanOrEqualTo(0.5);
+            }
+            assertThat(tablas).as("una tabla en renglones por parámetro").isEqualTo(2);
+        }
+    }
+
+    @Test
+    @DisplayName("en renglones, doce puntos con el patrón en cada toma se reparten en hojas sin partir ninguno: sus diez"
+            + " tomas del patrón y del equipo, en la misma hoja")
+    void enRenglonesNoSeParteUnPunto() {
+        UnaCalibracion doce = conLecturasAnchasEn(enRenglones().conPlantilla(p -> UnaCalibracion.cambiarPruebas(p,
+                CalibrationSnapshot.Test.REPETIBILIDAD, t -> {
+                    List<CalibrationSnapshot.Point> puntos = new ArrayList<>();
+                    for (int j = 1; j <= 12; j++) {
+                        puntos.add(new CalibrationSnapshot.Point(java.util.UUID.randomUUID(), j, null, null,
+                                new BigDecimal("3"), false));
+                    }
+                    return new CalibrationSnapshot.Test(t.id(), t.forma(), t.repeticiones(), t.carga(), puntos);
+                })));
+
+        List<String> paginas = paginas(adaptador.render(hoja(doce)));
+
+        int partidas = 0;
+        for (int j = 1; j <= 12; j++) {
+            List<Integer> hojas = new ArrayList<>();
+            for (int i = 1; i <= 10; i++) {
+                hojas.addAll(donde(paginas, equipo(j, i)));
+            }
+            assertThat(hojas).as("las diez tomas del equipo del punto %d", j).hasSize(10);
+            assertThat(hojas.stream().distinct().toList()).as("el punto %d en una sola hoja", j).hasSize(1);
+            int hoja = hojas.get(0);
+            String pagina = paginas.get(hoja - 1);
+            assertThat(pagina).as("el patrón del punto %d en su hoja", j).contains("Patrón").contains("Equipo");
+            partidas = Math.max(partidas, hoja);
+        }
+        // Las tomas del patrón, diez por punto, en la hoja de cada punto: ninguna se queda en otra.
+        for (int hoja = 1; hoja <= paginas.size(); hoja++) {
+            int puntosEnLaHoja = 0;
+            for (int j = 1; j <= 12; j++) {
+                puntosEnLaHoja += donde(paginas, equipo(j, 1)).contains(hoja) ? 1 : 0;
+            }
+            assertThat(veces(paginas.get(hoja - 1), "−80,255")).as("la hoja %d", hoja).isEqualTo(10 * puntosEnLaHoja);
+        }
+        assertThat(donde(paginas, "Temperatura · Repetibilidad (continuación)")).as("se partió la prueba").isNotEmpty();
+    }
+
+    /** Lo que marcó el equipo en la toma {@code i} del punto {@code j}: «−101,111», único en el informe. */
+    private static String equipo(int j, int i) {
+        return "−" + (100 + j) + ",1" + (10 + i);
+    }
+
+    /**
+     * −80,255 en el patrón de cada toma de cada punto de la temperatura, y el equipo de {@link #equipo}, con resolución
+     * de 0,001 y sin lo registrado en puntos que la plantilla ya no tiene.
+     */
+    private static UnaCalibracion conLecturasAnchasEn(UnaCalibracion base) {
+        List<CalibrationSnapshot.Point> puntos = base.plantilla().parametros().get(0).pruebas().get(1).puntos();
+        java.util.Set<java.util.UUID> deLaPlantilla = new java.util.HashSet<>();
+        base.plantilla().parametros().forEach(p -> p.pruebas().forEach(t -> t.puntos().forEach(x -> deLaPlantilla.add(x.id()))));
+        java.util.UUID temperatura = base.plantilla().parametros().get(0).id();
+        UnaCalibracion anchas = base.conRegistro(actual -> new com.malphasos.malphasos.report.domain.serviceReport
+                .calibration.CalibrationRecord(actual.condiciones(), actual.parametros().stream()
+                .map(p -> new com.malphasos.malphasos.report.domain.serviceReport.calibration.ParameterRecord(
+                        p.idParametro(), p.idUnidad(),
+                        p.idParametro().equals(temperatura) ? new BigDecimal("0.001") : p.resolucion(), p.patrones(),
+                        p.puntos().stream().filter(x -> deLaPlantilla.contains(x.idPunto())).toList()))
+                .toList()));
+        for (int j = 1; j <= puntos.size(); j++) {
+            List<PointReading> patron = new ArrayList<>();
+            List<PointReading> delEquipo = new ArrayList<>();
+            for (int i = 1; i <= 10; i++) {
+                patron.add(new PointReading(i, new BigDecimal("-80.255")));
+                delEquipo.add(new PointReading(i, new BigDecimal(equipo(j, i).replace("−", "-").replace(',', '.'))));
+            }
+            anchas = anchas.conTomas(puntos.get(j - 1).id(), patron, delEquipo);
+        }
+
+        return anchas;
+    }
+
+    private static int veces(String pagina, String texto) {
+        int veces = 0;
+        for (int desde = pagina.indexOf(texto); desde >= 0; desde = pagina.indexOf(texto, desde + 1)) {
+            veces++;
+        }
+
+        return veces;
+    }
 }

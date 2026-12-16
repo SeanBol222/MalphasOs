@@ -295,6 +295,9 @@ public record CalibrationSheet(
      * @param lecturas las lecturas de la repetibilidad en líneas de diez como mucho
      * @param marcado si es conforme pero |E| + U supera el EMP: va con *
      * @param fuera si no es conforme
+     * @param lecturasPatron con el patrón leído en cada toma (2026-12-15), lo que marcó en cada una, en líneas como las
+     *     del equipo y por número de toma, con «—» donde falta; entonces las del equipo también van por número de toma,
+     *     para que cada columna sea una toma. Vacía en todo punto sin patrón por toma, que se imprime como siempre
      */
     public record Fila(
             String punto,
@@ -309,10 +312,36 @@ public record CalibrationSheet(
             String emp,
             String conforme,
             boolean marcado,
-            boolean fuera) {
+            boolean fuera,
+            List<List<String>> lecturasPatron) {
 
         public Fila {
             lecturas = lecturas.stream().map(List::copyOf).toList();
+            lecturasPatron = lecturasPatron == null ? List.of() : lecturasPatron.stream().map(List::copyOf).toList();
+        }
+
+        /** Sin patrón por toma. */
+        public Fila(
+                String punto,
+                String referencia,
+                String tipoReferencia,
+                String lectura,
+                List<List<String>> lecturas,
+                String media,
+                String error,
+                String desviacion,
+                String incertidumbre,
+                String emp,
+                String conforme,
+                boolean marcado,
+                boolean fuera) {
+            this(punto, referencia, tipoReferencia, lectura, lecturas, media, error, desviacion, incertidumbre, emp,
+                    conforme, marcado, fuera, List.of());
+        }
+
+        /** Si lleva las tomas del patrón junto a las del equipo. */
+        public boolean conPatronPorToma() {
+            return !lecturasPatron.isEmpty();
         }
     }
 

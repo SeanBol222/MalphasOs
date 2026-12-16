@@ -291,4 +291,122 @@ class CalibrationSheetComposerTomasTest {
         assertThat(repetibilidad.columnas()).isNull();
         assertThat(repetibilidad.filas()).hasSize(3);
     }
+
+    // ---------------------------------------------------------------------------------------------- en renglones
+
+    /** El termohigrómetro de las maquetas en renglones: sin familia, como un documento de antes del lote B. */
+    private static UnaCalibracion enRenglones() {
+        return UnaCalibracion.termohigrometroPorToma().conPlantilla(p -> UnaCalibracion.enFamilia(p, null));
+    }
+
+    /** Las lecturas de las líneas, en su orden. */
+    private static List<String> todas(List<List<String>> lineas) {
+        return lineas.stream().flatMap(List::stream).toList();
+    }
+
+    @Test
+    @DisplayName("en renglones nada medido se pierde: la celda lleva las tomas del patrón y las del equipo, y la"
+            + " referencia es la media del patrón")
+    void enRenglonesConElPatron() {
+        Prueba temperatura = repetibilidad(hoja(enRenglones()), 0);
+
+        assertThat(temperatura.tomas()).isNull();
+        assertThat(temperatura.columnaReferencia()).isEqualTo("Media del patrón");
+        assertThat(temperatura.columnaLecturas()).isEqualTo("Lecturas del patrón y del equipo, de la 1 a la 10");
+        CalibrationSheet.Fila x1 = temperatura.filas().get(0);
+        assertThat(x1.conPatronPorToma()).isTrue();
+        assertThat(x1.referencia()).isEqualTo("19,40");
+        assertThat(x1.tipoReferencia()).isNull();
+        // Diez de «19,4» con «Patrón» y «Equipo» al lado piden 716 de 720 en Gotenberg: la estimación, que no se queda
+        // corta, las reparte de cinco en cinco, parejas.
+        assertThat(x1.lecturasPatron()).extracting(List::size).containsExactly(5, 5);
+        assertThat(x1.lecturas()).extracting(List::size).containsExactly(5, 5);
+        assertThat(todas(x1.lecturasPatron()))
+                .containsExactly("19,4", "19,4", "19,4", "19,3", "19,4", "19,4", "19,5", "19,4", "19,4", "19,4");
+        assertThat(todas(x1.lecturas()))
+                .containsExactly("20,5", "20,5", "20,5", "20,4", "20,5", "20,4", "20,5", "20,5", "20,5", "20,5");
+        assertThat(x1.desviacion()).isEqualTo("0,042");
+    }
+
+    @Test
+    @DisplayName("con −80,255 y resolución 0,001 las tomas de un renglón van de cinco en cinco para caber a lo ancho")
+    void enRenglonesLecturasAnchas() {
+        UnaCalibracion anchas = enRenglones().conLecturasAnchas();
+
+        CalibrationSheet.Fila x1 = repetibilidad(hoja(anchas), 0).filas().get(0);
+
+        assertThat(x1.lecturasPatron()).extracting(List::size).containsExactly(5, 5);
+        assertThat(x1.lecturas()).extracting(List::size).containsExactly(5, 5);
+        assertThat(x1.lecturasPatron().get(0).get(0)).isEqualTo("−80,255");
+        assertThat(x1.lecturas().get(1).get(4)).isEqualTo("−80,120");
+    }
+
+    @Test
+    @DisplayName("en renglones, un punto con nominal entre los del patrón por toma sale como siempre, y la referencia dice"
+            + " de qué es cada una")
+    void enRenglonesConUnNominal() {
+        UnaCalibracion base = enRenglones();
+        CalibrationSnapshot.Point primero = base.plantilla().parametros().get(0).pruebas().get(1).puntos().get(0);
+        UnaCalibracion mezcla = base.conPlantilla(p -> UnaCalibracion.cambiarPruebas(p,
+                CalibrationSnapshot.Test.REPETIBILIDAD, t -> new CalibrationSnapshot.Test(t.id(), t.forma(),
+                        t.repeticiones(), t.carga(), t.puntos().stream()
+                                .map(punto -> punto.id().equals(primero.id())
+                                        ? new CalibrationSnapshot.Point(punto.id(), punto.orden(),
+                                                new BigDecimal("20.5"), null, punto.emp(), false)
+                                        : punto)
+                                .toList()))).sinPatronPorToma(primero.id());
+
+        Prueba temperatura = repetibilidad(hoja(mezcla), 0);
+
+        assertThat(temperatura.columnaReferencia()).isEqualTo("Referencia");
+        assertThat(temperatura.filas()).extracting(CalibrationSheet.Fila::tipoReferencia)
+                .containsExactly("nominal", "media del patrón", "media del patrón");
+        assertThat(temperatura.filas()).extracting(CalibrationSheet.Fila::conPatronPorToma)
+                .containsExactly(false, true, true);
+        assertThat(temperatura.filas().get(0).referencia()).isEqualTo("20,5");
+        assertThat(temperatura.filas().get(0).lecturasPatron()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("en renglones, un borrador con huecos los marca con «—» en su toma, del patrón y del equipo")
+    void enRenglonesConHuecos() {
+        UnaCalibracion base = enRenglones().borrador();
+        UUID x1 = base.plantilla().parametros().get(0).pruebas().get(1).puntos().get(0).id();
+        base = base.conTomas(x1, numeradas("1=19.4", "3=19.5"), numeradas("2=20.5", "3=20.4"));
+
+        CalibrationSheet.Fila fila = repetibilidad(hoja(base), 0).filas().get(0);
+
+        assertThat(todas(fila.lecturasPatron())).startsWith("19,4", "—", "19,5", "—").hasSize(10);
+        assertThat(todas(fila.lecturas())).startsWith("—", "20,5", "20,4", "—").hasSize(10);
+        assertThat(fila.referencia()).isEqualTo("—");
+    }
+
+    @Test
+    @DisplayName("un punto sin lecturas del patrón por toma: en un borrador ya lleva los dos bloques; en un cerrado, sale"
+            + " como siempre, que es como se firmó antes")
+    void enRenglonesSinTomas() {
+        UnaCalibracion cerrado = enRenglones();
+        UUID x1 = cerrado.plantilla().parametros().get(0).pruebas().get(1).puntos().get(0).id();
+
+        CalibrationSheet.Fila delCerrado = repetibilidad(hoja(cerrado.conTomas(x1, List.of(), List.of(
+                new PointReading(1, new BigDecimal("20.5"))))), 0).filas().get(0);
+        CalibrationSheet.Fila delBorrador = repetibilidad(hoja(cerrado.borrador().conTomas(x1, List.of(), List.of(
+                new PointReading(1, new BigDecimal("20.5"))))), 0).filas().get(0);
+
+        assertThat(delCerrado.conPatronPorToma()).isFalse();
+        assertThat(todas(delCerrado.lecturas())).containsExactly("20,5");
+        assertThat(delBorrador.conPatronPorToma()).isTrue();
+        assertThat(todas(delBorrador.lecturasPatron())).containsOnly("—").hasSize(10);
+    }
+
+    @Test
+    @DisplayName("los renglones de un equipo sin patrón por toma no cambian: ni bloques ni cabeceras nuevas")
+    void sinPatronPorTomaIgual() {
+        Prueba repetibilidad = repetibilidad(hoja(UnaCalibracion.bascula()
+                .conPlantilla(p -> UnaCalibracion.enFamilia(p, null))), 0);
+
+        assertThat(repetibilidad.columnaReferencia()).isEqualTo("Nominal");
+        assertThat(repetibilidad.columnaLecturas()).isEqualTo("Lecturas del equipo, de la 1 a la 10");
+        assertThat(repetibilidad.filas()).allSatisfy(f -> assertThat(f.conPatronPorToma()).isFalse());
+    }
 }

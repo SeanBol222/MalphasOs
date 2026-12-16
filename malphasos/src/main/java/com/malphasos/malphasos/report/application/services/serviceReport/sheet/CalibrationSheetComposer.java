@@ -130,7 +130,8 @@ public final class CalibrationSheetComposer {
         // La familia decide el diseño (lote B): la congelada en un cerrado, la de hoy en un borrador.
         List<CalibrationSheet.Parametro> parametros = new ArrayList<>();
         for (int i = 0; i < evaluacion.parametros().size(); i++) {
-            parametros.add(parametro(i + 1, evaluacion.parametros().get(i), plantilla));
+            parametros.add(parametro(i + 1, evaluacion.parametros().get(i), plantilla,
+                    reporte.getEstado() != ReportState.FINALIZADO));
         }
 
         return new CalibrationSheet(
@@ -271,7 +272,7 @@ public final class CalibrationSheetComposer {
     // ---------------------------------------------------------------------------------------------- parámetros
 
     private static CalibrationSheet.Parametro parametro(
-            int numero, ParameterEvaluation parametro, CalibrationSnapshot plantilla) {
+            int numero, ParameterEvaluation parametro, CalibrationSnapshot plantilla, boolean borrador) {
         String meta = ReportSheetComposer.unir(" · ",
                 "Unidad " + parametro.unidad(),
                 parametro.resolucion() == null ? "Resolución sin registrar"
@@ -280,7 +281,7 @@ public final class CalibrationSheetComposer {
                 patronesDelParametro(parametro));
 
         return new CalibrationSheet.Parametro(numero, parametro.nombre(), meta, parametro.obsoleto() ? OBSOLETO : null,
-                parametro.pruebas().stream().map(prueba -> prueba(parametro, prueba, plantilla)).toList());
+                parametro.pruebas().stream().map(prueba -> prueba(parametro, prueba, plantilla, borrador)).toList());
     }
 
     /** «Patrón: termohigrómetro digital KTJ TA218B», o «Patrones: pesa 5 kg, pesa 10 kg y pesa 20 kg». */
@@ -310,9 +311,13 @@ public final class CalibrationSheetComposer {
      *   <li>y si un punto libre guardó la lectura única del patrón de antes —un cerrado que se firmó así—, los
      *       renglones, como en cualquier equipo.
      * </ul>
+     *
+     * <p>En renglones, nada medido se pierde (2026-12-15): un punto con el patrón leído en cada toma lleva en su celda
+     * de lecturas dos bloques, «Patrón» y «Equipo», cada uno con sus tomas en la rejilla de siempre, y su referencia es
+     * la media del patrón; así se puede comprobar su {@code s}. Los demás puntos salen exactamente como antes.
      */
     private static CalibrationSheet.Prueba prueba(ParameterEvaluation parametro, TestEvaluation prueba,
-            CalibrationSnapshot plantilla) {
+            CalibrationSnapshot plantilla, boolean borrador) {
         boolean balanzas = plantilla.esDeBalanzas();
         boolean posiciones = CalibrationSnapshot.Test.POSICIONES.equals(prueba.forma());
         boolean repetibilidad = CalibrationSnapshot.Test.REPETIBILIDAD.equals(prueba.forma());
@@ -324,6 +329,15 @@ public final class CalibrationSheetComposer {
         boolean conNominal = puntos.stream().anyMatch(punto -> punto.valor() != null);
         boolean libres = puntos.stream().anyMatch(punto -> punto.valor() == null);
         boolean mezcla = !posiciones && conNominal && libres;
+        // Con el patrón en cada toma: lo dicen sus lecturas, o en un borrador que no traiga la lectura única de antes.
+        java.util.function.Predicate<PointEvaluation> porToma = punto -> repetibilidad && punto.valor() == null
+                && punto.lecturaPatron() == null && (borrador || !punto.lecturasPatron().isEmpty());
+        long cuantosPorToma = puntos.stream().filter(porToma).count();
+        boolean todosPorToma = cuantosPorToma > 0 && cuantosPorToma == puntos.size();
+        boolean referenciaMixta = mezcla || (cuantosPorToma > 0 && !todosPorToma);
+        int tomasDeLaPrueba = Math.max(prueba.repeticiones(), puntos.stream()
+                .flatMap(punto -> Stream.concat(punto.lecturas().stream(), punto.lecturasPatron().stream()))
+                .mapToInt(PointReading::secuencia).max().orElse(0));
 
         List<CalibrationSheet.Fila> filas = new ArrayList<>();
         List<CalibrationChart.Entrada> entradas = new ArrayList<>();
@@ -332,14 +346,18 @@ public final class CalibrationSheetComposer {
             PrintedPoint impreso = punto.impreso();
             List<String> lecturas = punto.lecturas().stream().map(PointReading::valor)
                     .map(valor -> medido(valor, d)).toList();
+            boolean suyasPorToma = porToma.test(punto);
 
             filas.add(new CalibrationSheet.Fila(
                     // Con el plato, el número va aparte, en la marca de la fila: el mismo del dibujo.
                     plato != null ? punto.posicion() : etiqueta(posiciones, i, punto),
                     referencia(prueba, punto, d),
-                    mezcla ? (punto.valor() != null ? "nominal" : "patrón") : null,
+                    referenciaMixta ? (punto.valor() != null ? "nominal" : suyasPorToma ? "media del patrón" : "patrón")
+                            : null,
                     lecturas.isEmpty() ? SIN_DATO : lecturas.get(0),
-                    repetibilidad ? enLineas(lecturas) : List.of(),
+                    !repetibilidad ? List.of()
+                            : suyasPorToma ? enLineas(porNumero(punto.lecturas(), tomasDeLaPrueba, d))
+                            : enLineas(lecturas),
                     impreso == null ? SIN_DATO : CalibrationFormat.numero(plano(impreso.media())),
                     impreso == null ? SIN_DATO : CalibrationFormat.error(plano(impreso.error())),
                     impreso == null ? SIN_DATO : CalibrationFormat.numero(plano(impreso.desviacion())),
@@ -347,13 +365,22 @@ public final class CalibrationSheetComposer {
                     CalibrationFormat.emp(punto.emp(), punto.empInterpolado()),
                     impreso == null ? SIN_DATO : impreso.conforme() ? "Sí" : "No",
                     impreso != null && impreso.marcado(),
-                    impreso != null && !impreso.conforme()));
+                    impreso != null && !impreso.conforme(),
+                    suyasPorToma ? enLineas(porNumero(punto.lecturasPatron(), tomasDeLaPrueba, d)) : List.of()));
             entradas.add(new CalibrationChart.Entrada(
                     posiciones ? String.valueOf(i + 1) : "X" + (i + 1),
                     impreso == null ? null : impreso.error(),
                     impreso == null ? null : impreso.uExpandida(),
                     punto.emp(),
                     impreso != null && impreso.conforme()));
+        }
+
+        // Las tomas del patrón y del equipo de un renglón, en líneas que quepan a lo ancho (2026-12-15).
+        if (cuantosPorToma > 0) {
+            String columnaReferencia = todosPorToma ? "Media del patrón" : "Referencia";
+            int porLinea = CalibrationColumnsFit.tomasPorLinea(filas, columnaReferencia,
+                    Math.max(1, Math.min(LECTURAS_POR_LINEA, prueba.repeticiones())));
+            filas.replaceAll(fila -> fila.conPatronPorToma() ? conLineasDe(fila, porLinea) : fila);
         }
 
         CalibrationSheet.Nota nota = nota(puntos);
@@ -381,8 +408,11 @@ public final class CalibrationSheetComposer {
                 descripcion(prueba, d, parametro.unidad()) + (plato != null ? " del plato" : ""),
                 repetibilidad,
                 posiciones ? "Posición" : "Punto",
-                posiciones ? "Carga" : mezcla ? "Referencia" : conNominal ? "Nominal" : "Patrón",
-                repetibilidad ? "Lecturas del equipo, de la 1 a la " + prueba.repeticiones() : null,
+                posiciones ? "Carga" : todosPorToma ? "Media del patrón" : referenciaMixta ? "Referencia"
+                        : conNominal ? "Nominal" : "Patrón",
+                !repetibilidad ? null
+                        : (cuantosPorToma > 0 ? "Lecturas del patrón y del equipo" : "Lecturas del equipo")
+                                + ", de la 1 a la " + prueba.repeticiones(),
                 Math.max(1, Math.min(LECTURAS_POR_LINEA, prueba.repeticiones())),
                 filas,
                 plato != null ? nota.conRemate(NUMERO_DEL_DIBUJO) : nota,
@@ -441,6 +471,16 @@ public final class CalibrationSheetComposer {
         }
 
         return new CalibrationSheet.Tomas(cabezas, tomas);
+    }
+
+    /** Las lecturas de la toma 1 a la última, como se anotaron, con «—» donde falta una. */
+    private static List<String> porNumero(List<PointReading> lecturas, int tomas, BigDecimal d) {
+        List<String> todas = new ArrayList<>();
+        for (int toma = 1; toma <= tomas; toma++) {
+            todas.add(deLaToma(lecturas, toma, d));
+        }
+
+        return todas;
     }
 
     /** La lectura de esa toma como se anotó, o «—» si falta. */
@@ -515,11 +555,23 @@ public final class CalibrationSheetComposer {
                 + (prueba.repeticiones() == 1 ? "una lectura por punto" : prueba.repeticiones() + " lecturas por punto");
     }
 
+    /** Las tomas del patrón y del equipo de un renglón en líneas de {@code porLinea}, en su orden. */
+    private static CalibrationSheet.Fila conLineasDe(CalibrationSheet.Fila fila, int porLinea) {
+        return new CalibrationSheet.Fila(fila.punto(), fila.referencia(), fila.tipoReferencia(), fila.lectura(),
+                enLineas(fila.lecturas().stream().flatMap(List::stream).toList(), porLinea), fila.media(), fila.error(),
+                fila.desviacion(), fila.incertidumbre(), fila.emp(), fila.conforme(), fila.marcado(), fila.fuera(),
+                enLineas(fila.lecturasPatron().stream().flatMap(List::stream).toList(), porLinea));
+    }
+
     /** Las lecturas en líneas de diez como mucho, en su orden. */
     static List<List<String>> enLineas(List<String> lecturas) {
+        return enLineas(lecturas, LECTURAS_POR_LINEA);
+    }
+
+    private static List<List<String>> enLineas(List<String> lecturas, int porLinea) {
         List<List<String>> lineas = new ArrayList<>();
-        for (int desde = 0; desde < lecturas.size(); desde += LECTURAS_POR_LINEA) {
-            lineas.add(lecturas.subList(desde, Math.min(desde + LECTURAS_POR_LINEA, lecturas.size())));
+        for (int desde = 0; desde < lecturas.size(); desde += porLinea) {
+            lineas.add(lecturas.subList(desde, Math.min(desde + porLinea, lecturas.size())));
         }
 
         return lineas;

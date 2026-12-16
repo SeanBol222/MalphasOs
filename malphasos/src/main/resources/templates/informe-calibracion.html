@@ -669,6 +669,19 @@
         text-align: right;
       }
 
+      /* Un punto con el patrón en cada toma, en renglones: «Patrón» y «Equipo», cada uno con su rejilla de tomas. */
+      .cg-dos {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        column-gap: 8px;
+        row-gap: 2px;
+        align-items: start;
+      }
+
+      .cg-quien {
+        color: #605d5d;
+      }
+
       .cg-rep th,
       .cg-rep td {
         padding-right: 6px;
@@ -1214,12 +1227,31 @@
                               </td>
                               <td class="cg-lc">
                                 <span
+                                  th:unless="${fila.conPatronPorToma()}"
                                   class="cg-lect"
                                   th:style="'grid-template-columns: repeat(' + ${prueba.columnasLectura} + ', minmax(max-content, 1fr))'"
                                   data-lecturas
                                   ><th:block th:each="linea : ${fila.lecturas}"
                                     ><span th:each="lectura : ${linea}" th:text="${lectura}">0</span></th:block
                                   ><span th:if="${#lists.isEmpty(fila.lecturas)}">—</span></span
+                                ><span th:if="${fila.conPatronPorToma()}" class="cg-dos" data-tomas-del-punto
+                                  ><span class="cg-quien">Patrón</span
+                                  ><span
+                                    class="cg-lect"
+                                    th:style="'grid-template-columns: repeat(' + ${#lists.size(fila.lecturasPatron[0])} + ', minmax(max-content, 1fr))'"
+                                    data-lecturas-patron
+                                    ><th:block th:each="linea : ${fila.lecturasPatron}"
+                                      ><span th:each="lectura : ${linea}" th:text="${lectura}">0</span></th:block
+                                    ></span
+                                  ><span class="cg-quien">Equipo</span
+                                  ><span
+                                    class="cg-lect"
+                                    th:style="'grid-template-columns: repeat(' + ${#lists.size(fila.lecturasPatron[0])} + ', minmax(max-content, 1fr))'"
+                                    data-lecturas
+                                    ><th:block th:each="linea : ${fila.lecturas}"
+                                      ><span th:each="lectura : ${linea}" th:text="${lectura}">0</span></th:block
+                                    ></span
+                                  ></span
                                 >
                               </td>
                               <td class="n" th:text="${fila.media}">0</td>

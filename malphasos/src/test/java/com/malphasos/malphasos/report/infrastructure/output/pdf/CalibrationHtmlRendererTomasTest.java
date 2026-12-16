@@ -94,4 +94,28 @@ class CalibrationHtmlRendererTomasTest {
         assertThat(pintar(UnaCalibracion.termohigrometroPorToma()).text())
                 .contains("en la repetibilidad la de la media de las diferencias entre el equipo y el patrón (s / √n)");
     }
+
+    @Test
+    @DisplayName("en renglones, la celda de un punto con el patrón en cada toma lleva «Patrón» y «Equipo», cada uno con"
+            + " su rejilla; la de un punto sin él, la de siempre")
+    void enRenglones() {
+        Element repetibilidad = pintar(UnaCalibracion.termohigrometroPorToma()
+                        .conPlantilla(p -> UnaCalibracion.enFamilia(p, null)))
+                .select(".rs-hoja[data-parte=parametro]").get(0).select("table.cg-rep").get(0);
+
+        Element celda = repetibilidad.selectFirst("tbody tr [data-tomas-del-punto]");
+        assertThat(celda.select(".cg-quien").eachText()).containsExactly("Patrón", "Equipo");
+        assertThat(celda.select("[data-lecturas-patron] > span")).hasSize(10);
+        assertThat(celda.select("[data-lecturas] > span")).hasSize(10);
+        assertThat(celda.selectFirst("[data-lecturas-patron]").attr("style"))
+                .isEqualTo("grid-template-columns: repeat(5, minmax(max-content, 1fr))");
+        assertThat(celda.selectFirst("[data-lecturas]").attr("style"))
+                .isEqualTo("grid-template-columns: repeat(5, minmax(max-content, 1fr))");
+        assertThat(repetibilidad.select("thead th").get(1).text()).isEqualTo("Media del patrón");
+
+        Element bascula = pintar(UnaCalibracion.bascula().conPlantilla(p -> UnaCalibracion.enFamilia(p, null)))
+                .select("table.cg-rep").get(0);
+        assertThat(bascula.select("[data-tomas-del-punto]")).isEmpty();
+        assertThat(bascula.select("tbody tr").get(0).select("td.cg-lc > [data-lecturas]")).hasSize(1);
+    }
 }
