@@ -62,6 +62,22 @@ export const LARGO_DE_LA_POSICION = 60;
 
 // --- Las familias (V75, 2026-12-14) -------------------------------------------------------------
 
+/**
+ * Cuántas veces se lee cada punto de la repetibilidad y cuántos puntos lleva como mucho. Sin familia, o en
+ * una que no los acota, los topes generales del agregado.
+ */
+export interface LimitesDeRepetibilidad {
+  readonly minimo: number;
+  readonly maximo: number;
+  readonly puntos: number;
+}
+
+export const LIMITES_GENERALES: LimitesDeRepetibilidad = {
+  minimo: REPETICIONES_MINIMAS,
+  maximo: REPETICIONES_MAXIMAS,
+  puntos: MAXIMO_DE_PUNTOS,
+};
+
 export interface Familia {
   readonly codigo: FamiliaDeCalibracion;
   /** Como se lee en pantalla. */
@@ -76,6 +92,8 @@ export interface Familia {
   readonly admitePosiciones: boolean;
   /** El nombre único y fijo de su parámetro, o nulo si el nombre es libre y caben varios. */
   readonly parametroFijo: string | null;
+  /** Los límites de su repetibilidad, los mismos que `CalibrationFamily` en el servidor. */
+  readonly repetibilidad: LimitesDeRepetibilidad;
 }
 
 /**
@@ -91,6 +109,9 @@ export const FAMILIAS: readonly Familia[] = [
     magnitudes: ['masa'],
     admitePosiciones: true,
     parametroFijo: 'Masa',
+    // EURAMET cg-18 (5.1) pide al menos una carga y cinco repeticiones; con tres puntos el informe cabe
+    // siempre en el diseño de columnas (decidido por el usuario el 2026-12-15).
+    repetibilidad: { minimo: 5, maximo: 10, puntos: 3 },
   },
   {
     codigo: 'TERMOMETRIA',
@@ -100,11 +121,24 @@ export const FAMILIAS: readonly Familia[] = [
     magnitudes: ['temperatura', 'humedad_relativa'],
     admitePosiciones: false,
     parametroFijo: null,
+    repetibilidad: LIMITES_GENERALES,
   },
 ];
 
 export function familia(codigo: FamiliaDeCalibracion | string | null | undefined): Familia {
   return FAMILIAS.find((f) => f.codigo === codigo) ?? FAMILIAS[1];
+}
+
+/** Los límites de la repetibilidad de una familia; sin una conocida, los generales. */
+export function limitesDeRepetibilidad(
+  codigo: FamiliaDeCalibracion | string | null | undefined,
+): LimitesDeRepetibilidad {
+  return FAMILIAS.find((f) => f.codigo === codigo)?.repetibilidad ?? LIMITES_GENERALES;
+}
+
+/** Cuántos puntos admite una prueba: los de la familia en la repetibilidad, el tope general en el resto. */
+export function topeDePuntos(forma: Forma, limites: LimitesDeRepetibilidad): number {
+  return forma === 'REPETIBILIDAD' ? limites.puntos : MAXIMO_DE_PUNTOS;
 }
 
 /** Las posiciones con las que nace la prueba de una balanza, en el orden en que se numeran en el plato. */
@@ -281,14 +315,18 @@ export function textoDecimal(valor: number | null | undefined): string {
   return valor === null || valor === undefined ? '' : String(valor).replace('.', ',');
 }
 
-/** Las lecturas de la repetibilidad: un entero, entre el mínimo y el máximo que el servidor admite. */
-export function repeticionesValidas(texto: string): boolean {
+/**
+ * Las lecturas de la repetibilidad: un entero, entre el mínimo y el máximo que el servidor admite —los de la
+ * familia, o los generales—.
+ */
+export function repeticionesValidas(
+  texto: string,
+  limites: LimitesDeRepetibilidad = LIMITES_GENERALES,
+): boolean {
   const limpio = texto.trim();
 
   return (
-    /^\d+$/.test(limpio) &&
-    Number(limpio) >= REPETICIONES_MINIMAS &&
-    Number(limpio) <= REPETICIONES_MAXIMAS
+    /^\d+$/.test(limpio) && Number(limpio) >= limites.minimo && Number(limpio) <= limites.maximo
   );
 }
 
@@ -511,7 +549,7 @@ export function llenar(
  *
  * <p>Son las reglas de `CalibrationTemplate`: un nombre, el método, al menos un parámetro, nombres de
  * parámetro distintos, de una a tres pruebas de formas distintas, lecturas de la repetibilidad entre 2 y
- * 30, carga mayor que cero y al menos dos posiciones con nombre en la prueba de posiciones, un nominal
+ * 30 y hasta 200 puntos —en balanzas, entre 5 y 10 y hasta 3 puntos—, carga mayor que cero y al menos dos posiciones con nombre en la prueba de posiciones, un nominal
  * legible donde se escriba —en blanco, el punto es libre— y un EMP mayor que cero en cada punto: el del
  * parámetro, o el propio en una prueba que lo cambia por punto. Y las de la familia (V75): en balanzas un
  * solo parámetro, «Masa»; las posiciones, solo en balanzas.
@@ -524,6 +562,7 @@ export function problemasDe(
   const parametros = plantilla.parametros;
   const nombre = plantilla.nombre.trim();
   const deLaFamilia = codigo ? familia(codigo) : null;
+  const limites = limitesDeRepetibilidad(codigo);
 
   if (!nombre) {
     problemas.push('Escriba el nombre de la calibración.');
@@ -586,29 +625,33 @@ export function problemasDe(
       if (prueba.forma === 'POSICIONES' && deLaFamilia && !deLaFamilia.admitePosiciones) {
         problemas.push(`${deLaFamilia.nombre} no lleva prueba de posiciones.`);
       }
-      problemas.push(...problemasDeLaPrueba(dicho, prueba));
+      problemas.push(...problemasDeLaPrueba(dicho, prueba, limites));
     }
   });
 
   return problemas;
 }
 
-function problemasDeLaPrueba(parametro: string, prueba: PruebaEnEdicion): string[] {
+function problemasDeLaPrueba(
+  parametro: string,
+  prueba: PruebaEnEdicion,
+  limites: LimitesDeRepetibilidad,
+): string[] {
   const problemas: string[] = [];
   const de = `La prueba de ${NOMBRE_DE_FORMA[prueba.forma].toLowerCase()} de ${parametro}`;
+  const tope = topeDePuntos(prueba.forma, limites);
 
   if (!prueba.puntos.length) {
     problemas.push(`${de} necesita al menos un punto.`);
   }
-  if (prueba.puntos.length > MAXIMO_DE_PUNTOS) {
-    problemas.push(`${de} tiene como mucho ${MAXIMO_DE_PUNTOS} puntos.`);
+  // Una que ya pase del tope se ve entera y se dice: no se recorta nada.
+  if (prueba.puntos.length > tope) {
+    problemas.push(`${de} tiene como mucho ${tope} puntos.`);
   }
 
   if (prueba.forma === 'REPETIBILIDAD') {
-    if (!repeticionesValidas(prueba.repeticiones)) {
-      problemas.push(
-        `${de} lee entre ${REPETICIONES_MINIMAS} y ${REPETICIONES_MAXIMAS} veces por punto.`,
-      );
+    if (!repeticionesValidas(prueba.repeticiones, limites)) {
+      problemas.push(`${de} lee entre ${limites.minimo} y ${limites.maximo} veces por punto.`);
     }
   }
 

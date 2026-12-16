@@ -5,6 +5,8 @@ import {
   estructuraInicial,
   FAMILIAS,
   leerDecimal,
+  LIMITES_GENERALES,
+  limitesDeRepetibilidad,
   MAXIMO_DE_PARAMETROS,
   MAXIMO_DE_PUNTOS,
   parametroDeTermometria,
@@ -14,6 +16,7 @@ import {
   problemasDe,
   PruebaEnEdicion,
   reglaDelAlcance,
+  repeticionesValidas,
   resumenDePrueba,
   textoDecimal,
   unidadesDe,
@@ -156,6 +159,70 @@ describe('Reglas de la plantilla de calibracion', () => {
       expect(
         problemasDe(plantilla(parametro('T', { pruebas: [prueba({ repeticiones: '99' })] }))),
       ).toEqual([]);
+    });
+  });
+
+  describe('los límites de la repetibilidad por familia (2026-12-15)', () => {
+    const repetibilidad = (repeticiones: string, puntos = 3) =>
+      prueba({
+        forma: 'REPETIBILIDAD',
+        repeticiones,
+        puntos: Array.from({ length: puntos }, () => punto()),
+      });
+    const masa = (...pruebas: PruebaEnEdicion[]) => plantilla(parametro('Masa', { pruebas }));
+
+    it('en balanzas, 5 y 10 lecturas pasan, 4 y 11 no', () => {
+      expect(problemasDe(masa(repetibilidad('5')), 'BALANZAS')).toEqual([]);
+      expect(problemasDe(masa(repetibilidad('10')), 'BALANZAS')).toEqual([]);
+      for (const malo of ['4', '11']) {
+        expect(problemasDe(masa(repetibilidad(malo)), 'BALANZAS'), malo).toEqual([
+          'La prueba de repetibilidad de «Masa» lee entre 5 y 10 veces por punto.',
+        ]);
+      }
+    });
+
+    it('en balanzas, 3 puntos pasan y 4 no, sin recortar nada', () => {
+      const cuatro = masa(repetibilidad('10', 4));
+
+      expect(problemasDe(masa(repetibilidad('10', 3)), 'BALANZAS')).toEqual([]);
+      expect(problemasDe(cuatro, 'BALANZAS')).toEqual([
+        'La prueba de repetibilidad de «Masa» tiene como mucho 3 puntos.',
+      ]);
+      expect(cuatro.parametros[0].pruebas[0].puntos.length).toBe(4);
+    });
+
+    it('en balanzas, la exactitud con 4 puntos sigue valiendo: el tope es solo de la repetibilidad', () => {
+      const exactitud = prueba({ puntos: Array.from({ length: 4 }, () => punto()) });
+
+      expect(problemasDe(masa(exactitud, repetibilidad('10')), 'BALANZAS')).toEqual([]);
+    });
+
+    it('en termometría y sin familia siguen los topes generales: 2 a 30 lecturas y 200 puntos', () => {
+      for (const codigo of ['TERMOMETRIA', null] as const) {
+        expect(problemasDe(masa(repetibilidad('2', 4)), codigo), String(codigo)).toEqual([]);
+        expect(problemasDe(masa(repetibilidad('30', 200)), codigo), String(codigo)).toEqual([]);
+        expect(problemasDe(masa(repetibilidad('31')), codigo).join(' ')).toContain(
+          'lee entre 2 y 30',
+        );
+        expect(problemasDe(masa(repetibilidad('10', 201)), codigo).join(' ')).toContain(
+          'tiene como mucho 200 puntos',
+        );
+      }
+    });
+
+    it('cada familia dice los suyos, y una desconocida los generales', () => {
+      expect(limitesDeRepetibilidad('BALANZAS')).toEqual({ minimo: 5, maximo: 10, puntos: 3 });
+      expect(limitesDeRepetibilidad('TERMOMETRIA')).toBe(LIMITES_GENERALES);
+      expect(limitesDeRepetibilidad('OTRA')).toBe(LIMITES_GENERALES);
+      expect(limitesDeRepetibilidad(null)).toEqual({ minimo: 2, maximo: 30, puntos: 200 });
+      expect(repeticionesValidas('4', limitesDeRepetibilidad('BALANZAS'))).toBe(false);
+      expect(repeticionesValidas('4')).toBe(true);
+    });
+
+    it('la balanza nueva nace dentro de sus límites: 3 puntos y 10 lecturas', () => {
+      const nueva = estructuraInicial('BALANZAS', 'Báscula', unidadesDe('BALANZAS', UNIDADES));
+
+      expect(problemasDe(nueva, 'BALANZAS').filter((p) => p.includes('repetibilidad'))).toEqual([]);
     });
   });
 
