@@ -124,6 +124,13 @@ class CalibrationTemplatePersistenceTest {
         return conPosiciones ? CalibrationFamily.BALANZAS : CalibrationFamily.TERMOMETRIA;
     }
 
+    /** Un parámetro con una repetibilidad de esas lecturas en un punto, guardado antes de los límites de su familia. */
+    private CalibrationParameter repetibilidadDeAntes(String nombre, int orden, int repeticiones) {
+        return new CalibrationParameter(UUID.randomUUID(), nombre, unidad, orden, false, List.of(
+                new CalibrationTest(UUID.randomUUID(), CalibrationShape.REPETIBILIDAD, repeticiones, null, List.of(
+                        new CalibrationPoint(UUID.randomUUID(), 1, n("1.000000"), null, n("1.000000"), false)))));
+    }
+
     private CalibrationTemplate leer() {
         return adapter.findById(calibracion).orElseThrow();
     }
@@ -685,11 +692,13 @@ class CalibrationTemplatePersistenceTest {
     @Test
     @DisplayName("los bordes de las pruebas viajan por la base: repetibilidad de 2 y de 30, y posiciones con exactamente dos")
     void bordesDeLasPruebas() {
-        CalibrationTemplate guardada = declarar(METODO,
-                parametro(null, "Dos lecturas", new TestDraft(CalibrationShape.REPETIBILIDAD, 2, null,
-                        List.of(valor("1", "1")))),
-                parametro(null, "Treinta lecturas", new TestDraft(CalibrationShape.REPETIBILIDAD, 30, null,
-                        List.of(valor("1", "1")))));
+        // Ninguna familia declara ya 2 ni 30 lecturas (2026-12-15): una calibración de termometría guardada antes de
+        // sus límites sí las tiene, y la base las sigue guardando y leyendo.
+        CalibrationTemplate guardada = adapter.save(CalibrationTemplate.rehydrate(UUID.randomUUID(), unNombre(),
+                CalibrationFamily.TERMOMETRIA, true, METODO, List.of(
+                        repetibilidadDeAntes("Dos lecturas", 1, 2), repetibilidadDeAntes("Treinta lecturas", 2, 30)),
+                List.of()));
+        calibracion = guardada.getId();
         CalibrationTemplate balanza = adapter.save(CalibrationTemplate.create(unNombre(), CalibrationFamily.BALANZAS,
                 METODO, List.of(parametro(null, "Masa", new TestDraft(CalibrationShape.POSICIONES, null, n("1"),
                         List.of(posicion("Centro"), posicion("Borde")))))));

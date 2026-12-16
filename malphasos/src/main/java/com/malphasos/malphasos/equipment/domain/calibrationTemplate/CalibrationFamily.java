@@ -14,7 +14,9 @@ import java.util.Set;
  *
  * <p>Y cuántas lecturas por punto y cuántos puntos admite su prueba de repetibilidad (decidido por el usuario el
  * 2026-12-15): en balanzas de 5 a 10 lecturas y hasta 3 puntos, que es lo que pide la guía EURAMET cg-18 y lo que
- * cabe en el diseño de columnas del informe; en termometría, los topes generales de {@link CalibrationTemplate}.
+ * cabe en el diseño de columnas del informe. En termometría, los mismos desde el lote del patrón en cada toma
+ * (2026-12-15): con el patrón y el equipo leídos en cada toma, tres puntos de diez tomas son lo que cabe al lado de
+ * los resultados en una hoja.
  */
 public enum CalibrationFamily {
 
@@ -22,9 +24,7 @@ public enum CalibrationFamily {
     BALANZAS("Balanzas, básculas y grameras", Set.of("masa"), true, "Masa", 5, 10, 3),
 
     /** Termohigrómetros y termómetros, también los infrarrojos. */
-    TERMOMETRIA("Termohigrómetros y termómetros", Set.of("temperatura", "humedad_relativa"), false, null,
-            CalibrationTemplate.REPETICIONES_MINIMAS, CalibrationTemplate.REPETICIONES_MAXIMAS,
-            CalibrationTemplate.MAXIMO_DE_PUNTOS);
+    TERMOMETRIA("Termohigrómetros y termómetros", Set.of("temperatura", "humedad_relativa"), false, null, 5, 10, 3);
 
     private final String etiqueta;
     private final Set<String> magnitudes;
