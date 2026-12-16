@@ -764,6 +764,77 @@
       .cg-cierre .rs-estado--cierre {
         margin-top: 0;
       }
+
+      /*
+        Lo propio de las balanzas (lote B, 2026-12-15), como lo dibujó la maqueta Gen-Balanza-2-Rep-A aprobada por el
+        usuario: las posiciones con el plato visto desde arriba a la izquierda y la tabla a su derecha, con el mismo
+        número en cada fila. El plato va siempre en tinta: lo no conforme lo dice la tabla.
+      */
+      .cg-plato {
+        display: grid;
+        grid-template-columns: 200px minmax(0, 1fr);
+        gap: 20px;
+        align-items: start;
+      }
+
+      .cg-plato__fig {
+        align-items: center;
+      }
+
+      .cg-plato__fig figcaption {
+        text-align: center;
+      }
+
+      .cg-t td.cg-pos {
+        width: 34px;
+      }
+
+      .cg-pos span {
+        display: inline-flex;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #201e1d;
+        color: #fff;
+        font-size: 12px;
+        font-weight: 800;
+        align-items: center;
+        justify-content: center;
+      }
+
+      /*
+        La repetibilidad con hasta tres cargas: las lecturas en columnas, los resultados al centro y la gráfica de 200.
+        Las lecturas miden lo que piden, con 210 como mínimo, y los resultados también; la gráfica cede su ancho si
+        los dos no caben con ella. Con la báscula de la maqueta queda en 210, 270 y 200, como se aprobó. Lo que no
+        cabría ni así sale en renglones: lo decide CalibrationColumnsFit.
+      */
+      .cg-rep-a {
+        display: grid;
+        grid-template-columns: max-content minmax(max-content, 1fr) minmax(0, 200px);
+        gap: 20px;
+        align-items: start;
+      }
+
+      .cg-rep-a > [data-lecturas-columnas] {
+        min-width: 210px;
+      }
+
+      .cg-rep-a .cg-graf {
+        min-width: 0;
+      }
+
+      .cg-rep-a .cg-graf svg {
+        max-width: 100%;
+        height: auto;
+      }
+
+      .cg-rep-a .cg-t th {
+        white-space: normal;
+      }
+
+      .cg-rep-a .cg-debajo {
+        font-weight: 400;
+      }
     </style>
   </head>
   <body>
@@ -1025,7 +1096,7 @@
                         <span data-descripcion th:text="${prueba.descripcion}">Descripción</span>
                       </div>
                       <!-- Exactitud y posiciones: la tabla y su nota a la izquierda, la gráfica a la derecha. -->
-                      <div th:unless="${prueba.repetibilidad}" class="cg-lado">
+                      <div th:if="${!prueba.repetibilidad and prueba.plato == null}" class="cg-lado">
                         <div class="cg-sec">
                           <table class="cg-t" data-partible>
                             <thead>
@@ -1069,9 +1140,9 @@
                         <th:block th:if="${prueba.grafica}"
                           ><figure th:replace="~{this :: grafica(${prueba.grafica})}"></figure
                         ></th:block>
-                      </div>
+                      </div><th:block th:if="${prueba.plato}"><!--/* Las posiciones de una balanza: el plato a la izquierda y la tabla a su derecha. En la misma línea que el cierre de arriba para que un informe sin plato salga igual que antes, sin un espacio más. */--><div th:replace="~{this :: plato(${prueba})}"></div></th:block>
                       <!-- Repetibilidad: la tabla a lo ancho, con las lecturas en rejilla; debajo, la nota y la gráfica. -->
-                      <th:block th:if="${prueba.repetibilidad}">
+                      <th:block th:if="${prueba.repetibilidad and prueba.columnas == null}">
                         <table class="cg-t cg-rep" data-partible>
                           <thead>
                             <tr>
@@ -1128,7 +1199,7 @@
                           ><figure th:replace="~{this :: grafica(${prueba.grafica})}"></figure
                         ></th:block>
                         </div>
-                      </th:block>
+                      </th:block><th:block th:if="${prueba.columnas}"><!--/* La repetibilidad de una balanza en columnas, una por carga. En la misma línea que el cierre de arriba, como el plato, para no cambiar ningún otro informe. */--><div th:replace="~{this :: columnas(${prueba})}"></div></th:block>
                     </section>
                   </div>
                 </div>
@@ -1306,11 +1377,149 @@
       <th:block th:fragment="nota(nota)"
         ><th:block th:text="${nota.texto}">5 de 5 conformes.</th:block
         ><th:block th:if="${nota.asterisco}"> <b>*</b> |E| + U supera el EMP.</th:block
-        ><th:block th:if="${nota.daga}"> † EMP interpolado.</th:block></th:block
+        ><th:block th:if="${nota.daga}"> † EMP interpolado.</th:block
+        ><th:block th:if="${nota.remate}" th:text="' ' + ${nota.remate}"> El número de cada fila es el del dibujo.</th:block></th:block
       >
+      <!--
+        La repetibilidad de una balanza en columnas: las lecturas a la izquierda, una columna por carga, que se parten
+        entre lecturas si no caben; los resultados con su nota y la gráfica estrecha van con el último trozo.
+      -->
+      <div class="cg-rep-a" th:fragment="columnas(prueba)" data-columnas>
+        <table class="cg-t" data-partible data-lecturas-columnas>
+          <thead>
+            <tr>
+              <th scope="col">Lectura<span th:if="${prueba.columnas.referencia}" class="cg-debajo" th:text="${prueba.columnas.referencia}">Patrón</span></th>
+              <th:block th:each="carga : ${prueba.columnas.cargas}"
+                ><th th:replace="~{this :: cabezaDeCarga(${carga})}"></th
+              ></th:block>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="lectura : ${prueba.columnas.lecturas}" data-lectura>
+              <td th:text="${lectura.numero}">1</td>
+              <td th:each="valor : ${lectura.valores}" class="n" th:text="${valor}">0</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="cg-sec" data-cola>
+          <table class="cg-t" data-resultados>
+            <thead>
+              <tr>
+                <th scope="col">Resultado<span th:if="${prueba.columnas.referencia}" class="cg-debajo" th:text="${prueba.columnas.referencia}">Patrón</span></th>
+                <th:block th:each="carga : ${prueba.columnas.cargas}"
+                ><th th:replace="~{this :: cabezaDeCarga(${carga})}"></th
+              ></th:block>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Media</td>
+                <td th:each="carga : ${prueba.columnas.cargas}" class="n" th:text="${carga.media}">0</td>
+              </tr>
+              <tr>
+                <td>E</td>
+                <td th:each="carga : ${prueba.columnas.cargas}" class="n" data-error th:text="${carga.error}">0</td>
+              </tr>
+              <tr>
+                <td>s</td>
+                <td th:each="carga : ${prueba.columnas.cargas}" class="n" th:text="${carga.desviacion}">0</td>
+              </tr>
+              <tr>
+                <td>U</td>
+                <td th:each="carga : ${prueba.columnas.cargas}" class="n" th:text="${carga.incertidumbre}">±0</td>
+              </tr>
+              <tr>
+                <td>EMP</td>
+                <td th:each="carga : ${prueba.columnas.cargas}" class="n" th:text="${carga.emp}">±0</td>
+              </tr>
+              <tr class="cg-total">
+                <td>Conforme</td>
+                <td th:each="carga : ${prueba.columnas.cargas}" class="n" data-conforme>
+                  <span th:if="${carga.fuera}" class="cg-no" th:text="${carga.conforme}">No</span>
+                  <th:block th:unless="${carga.fuera}">
+                    <th:block th:text="${carga.conforme}">Sí</th:block>
+                    <span th:if="${carga.marcado}" class="cg-ast">*</span>
+                  </th:block>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="cg-nota" th:insert="~{this :: nota(${prueba.nota})}"></p>
+        </div>
+        <th:block th:if="${prueba.grafica}"
+          ><figure th:replace="~{this :: grafica(${prueba.grafica})}"></figure
+        ></th:block>
+      </div>
+      <!-- La cabecera de la columna de una carga: «X1», y debajo su referencia y, si la prueba los mezcla, de qué es. -->
+      <th scope="col" class="n" th:fragment="cabezaDeCarga(carga)">
+        <th:block th:text="${carga.etiqueta}">X1</th:block
+        ><span class="cg-debajo" th:text="${carga.referencia}">40,0</span
+        ><span th:if="${carga.tipoReferencia}" class="cg-debajo" th:text="${carga.tipoReferencia}">nominal</span>
+      </th>
+      <!--
+        El plato de una balanza visto desde arriba, con el frente abajo, y la tabla de sus posiciones a la derecha. La
+        tabla no se parte: son nueve posiciones como mucho.
+      -->
+      <div class="cg-plato" th:fragment="plato(prueba)" data-plato>
+        <figure class="cg-graf cg-plato__fig">
+          <svg width="200" height="200" viewBox="0 0 200 200" role="img" th:attr="aria-label=${prueba.plato.descripcion}">
+            <rect x="1" y="1" width="198" height="198" fill="#f3f2f2" stroke="#201e1d" stroke-width="2" />
+            <g th:each="marca : ${prueba.plato.marcas}" data-marca-plato>
+              <circle th:attr="cx=${svg.n(marca.x)},cy=${svg.n(marca.y)}" r="16" fill="#201e1d" />
+              <text
+                th:attr="x=${svg.n(marca.x)},y=${svg.n(marca.y)}"
+                font-size="15"
+                font-weight="800"
+                text-anchor="middle"
+                dominant-baseline="central"
+                fill="#ffffff"
+                th:text="${marca.numero}"
+              >
+                1
+              </text>
+            </g>
+          </svg>
+          <figcaption>Plato visto desde arriba · frente abajo</figcaption>
+        </figure>
+        <div class="cg-sec">
+          <table class="cg-t">
+            <thead>
+              <tr>
+                <th scope="col">N.º</th>
+                <th scope="col" th:text="${prueba.columnaPunto}">Posición</th>
+                <th scope="col" class="n" data-columna-referencia th:text="${prueba.columnaReferencia}">Carga</th>
+                <th scope="col" class="n">Lectura</th>
+                <th scope="col" class="n">E</th>
+                <th scope="col" class="n">U</th>
+                <th scope="col" class="n">EMP</th>
+                <th scope="col" class="c">Conforme</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:each="fila, fil : ${prueba.filas}" data-punto>
+                <td class="cg-pos"><span th:text="${fil.count}">1</span></td>
+                <td th:text="${fila.punto}">Centro</td>
+                <td class="n" th:text="${fila.referencia}">0</td>
+                <td class="n" th:text="${fila.lectura}">0</td>
+                <td class="n" data-error th:text="${fila.error}">0</td>
+                <td class="n" th:text="${fila.incertidumbre}">±0</td>
+                <td class="n" th:text="${fila.emp}">±0</td>
+                <td class="c" data-conforme>
+                  <span th:if="${fila.fuera}" class="cg-no" th:text="${fila.conforme}">No</span>
+                  <th:block th:unless="${fila.fuera}">
+                    <th:block th:text="${fila.conforme}">Sí</th:block>
+                    <span th:if="${fila.marcado}" class="cg-ast">*</span>
+                  </th:block>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="cg-nota" th:insert="~{this :: nota(${prueba.nota})}"></p>
+        </div>
+      </div>
       <figure class="cg-graf" th:fragment="grafica(grafica)" data-grafica>
         <svg
-          th:attr="width=${lienzo.ANCHO},height=${lienzo.ALTO},viewBox='0 0 ' + ${lienzo.ANCHO} + ' ' + ${lienzo.ALTO},aria-label=${grafica.leyenda}"
+          th:attr="width=${grafica.ancho},height=${lienzo.ALTO},viewBox='0 0 ' + ${grafica.ancho} + ' ' + ${lienzo.ALTO},aria-label=${grafica.descripcion}"
           role="img"
         >
           <rect
@@ -1320,7 +1529,7 @@
             data-banda
           />
           <line
-            th:attr="x1=${lienzo.IZQUIERDA},y1=${svg.n(grafica.ceroY)},x2=${lienzo.DERECHA},y2=${svg.n(grafica.ceroY)}"
+            th:attr="x1=${lienzo.IZQUIERDA},y1=${svg.n(grafica.ceroY)},x2=${grafica.derecha()},y2=${svg.n(grafica.ceroY)}"
             stroke="#9b9797"
             stroke-width="1"
           />

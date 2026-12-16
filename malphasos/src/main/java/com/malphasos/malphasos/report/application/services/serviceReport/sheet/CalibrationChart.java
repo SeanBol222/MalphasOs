@@ -2,7 +2,6 @@ package com.malphasos.malphasos.report.application.services.serviceReport.sheet;
 
 import static com.malphasos.malphasos.report.application.model.CalibrationSheet.Grafica.ABAJO;
 import static com.malphasos.malphasos.report.application.model.CalibrationSheet.Grafica.ARRIBA;
-import static com.malphasos.malphasos.report.application.model.CalibrationSheet.Grafica.DERECHA;
 import static com.malphasos.malphasos.report.application.model.CalibrationSheet.Grafica.IZQUIERDA;
 
 import com.malphasos.malphasos.report.application.model.CalibrationSheet.Banda;
@@ -34,6 +33,9 @@ public final class CalibrationChart {
 
     public static final String LEYENDA = "E ± U de cada punto · banda gris: ±EMP del punto";
 
+    /** La leyenda visible de la gráfica estrecha, que no cabe entera en sus 200 de ancho; su descripción sí es entera. */
+    public static final String LEYENDA_ESTRECHA = "E ± U de cada punto · banda gris: ±EMP";
+
     private CalibrationChart() {
     }
 
@@ -46,8 +48,16 @@ public final class CalibrationChart {
     public record Entrada(String etiqueta, BigDecimal error, BigDecimal incertidumbre, BigDecimal emp, boolean conforme) {
     }
 
-    /** La gráfica, o vacía si ningún punto tiene resultado: una gráfica sin puntos no dice nada. */
+    /** La gráfica de 300 de ancho, o vacía si ningún punto tiene resultado: una gráfica sin puntos no dice nada. */
     public static Optional<Grafica> of(List<Entrada> entradas) {
+        return of(entradas, Grafica.ANCHO);
+    }
+
+    /**
+     * La gráfica de ese ancho —{@link Grafica#ANCHO} o {@link Grafica#ANCHO_ESTRECHO}—, o vacía si ningún punto tiene
+     * resultado. Solo cambia el reparto de los puntos a lo ancho y la leyenda: la escala vertical es la misma.
+     */
+    public static Optional<Grafica> of(List<Entrada> entradas, int lienzo) {
         if (entradas.stream().noneMatch(entrada -> entrada.error() != null)) {
             return Optional.empty();
         }
@@ -60,7 +70,7 @@ public final class CalibrationChart {
         double escala = tope == 0 ? 1 : tope * AIRE;
         double alto = ABAJO - ARRIBA;
         DoubleUnaryOperator y = v -> ARRIBA + alto / 2 - v / escala * alto / 2;
-        double hueco = (double) (DERECHA - IZQUIERDA) / entradas.size();
+        double hueco = (double) (Grafica.derechaDe(lienzo) - IZQUIERDA) / entradas.size();
         double ancho = Math.min(hueco * BANDA, BANDA_MAXIMA);
 
         List<Banda> bandas = new ArrayList<>();
@@ -95,7 +105,8 @@ public final class CalibrationChart {
             marcas.add(new Marca(y.applyAsDouble(-emp.doubleValue()), "−" + texto));
         }
 
-        return Optional.of(new Grafica(y.applyAsDouble(0), bandas, marcas, puntos, LEYENDA));
+        return Optional.of(new Grafica(lienzo, y.applyAsDouble(0), bandas, marcas, puntos,
+                lienzo < Grafica.ANCHO ? LEYENDA_ESTRECHA : LEYENDA, LEYENDA));
     }
 
     private static double valor(BigDecimal numero) {

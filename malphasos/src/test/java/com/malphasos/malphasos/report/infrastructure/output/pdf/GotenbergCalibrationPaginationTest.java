@@ -341,6 +341,120 @@ class GotenbergCalibrationPaginationTest {
     }
 
     @Test
+    @DisplayName("la báscula de la maqueta del lote B —cinco puntos, cinco posiciones y tres cargas de diez lecturas—"
+            + " ocupa una sola hoja de parámetro, con el plato y la repetibilidad en columnas")
+    void basculaEnUnaHoja() {
+        byte[] pdf = pdf(UnaCalibracion.bascula());
+        List<String> paginas = paginas(pdf);
+
+        assertThat(paginas).hasSize(3);
+        assertThat(donde(paginas, "1 · Masa")).containsExactly(2);
+        assertThat(donde(paginas, "5 puntos · una lectura por punto")).containsExactly(2);
+        assertThat(donde(paginas, "una carga de 60,0 kg en 5 posiciones del plato")).containsExactly(2);
+        assertThat(donde(paginas, "El número de cada fila es el del dibujo.")).containsExactly(2);
+        assertThat(donde(paginas, "3 puntos · 10 lecturas por punto")).containsExactly(2);
+        assertThat(donde(paginas, "3 de 3 conformes")).containsExactly(2);
+        // Las dos gráficas en la misma hoja: la de la exactitud y la estrecha de la repetibilidad.
+        assertThat(veces(paginas, "banda gris: ±EMP")).isEqualTo(2);
+        assertThat(veces(paginas, "banda gris: ±EMP del punto")).isEqualTo(1);
+        assertThat(donde(paginas, "(continuación)")).isEmpty();
+        assertThat(fondoDelTexto(pdf, 2)).isLessThanOrEqualTo(1020);
+        firmasAlPie(pdf, paginas);
+    }
+
+    @Test
+    @DisplayName("la báscula con treinta lecturas por carga: la repetibilidad no cabe tras las posiciones y pasa entera"
+            + " a la hoja siguiente, sin partirse")
+    void basculaConTreintaLecturas() {
+        byte[] pdf = pdf(UnaCalibracion.bascula(30));
+        List<String> paginas = paginas(pdf);
+
+        assertThat(paginas).hasSize(4);
+        assertThat(donde(paginas, "1 · Masa")).containsExactly(2);
+        assertThat(donde(paginas, "una carga de 60,0 kg en 5 posiciones del plato")).containsExactly(2);
+        assertThat(donde(paginas, "3 puntos · 30 lecturas por punto")).containsExactly(3);
+        // La fila de la lectura 30, con sus tres cargas, y los resultados con la gráfica, en la misma hoja.
+        assertThat(donde(paginas, "3040,080,0120,0")).containsExactly(3);
+        assertThat(donde(paginas, "3 de 3 conformes")).containsExactly(3);
+        // La gráfica estrecha con ellos; la de la exactitud, con su leyenda entera, se queda en la anterior.
+        assertThat(paginas.get(2)).contains("bandagris:±EMP").doesNotContain("±EMPdelpunto");
+        assertThat(donde(paginas, "banda gris: ±EMP del punto")).containsExactly(2);
+        assertThat(donde(paginas, "(continuación)")).isEmpty();
+        assertThat(donde(paginas, "Resumen y cierre")).containsExactly(4);
+        firmasAlPie(pdf, paginas);
+    }
+
+    /**
+     * La hoja, desde 1, de cada fila de lectura de las columnas de {@link UnaCalibracion#bascula(int)}: «7 40,0 80,0
+     * 120,0», leída por su posición en la hoja, porque en el orden del texto las columnas se entremezclan.
+     */
+    private static java.util.Map<Integer, Integer> hojaDeCadaLectura(byte[] pdf) {
+        java.util.regex.Pattern fila = java.util.regex.Pattern.compile("(?<![\\d,])(\\d+) 40,0 80,0 120,0");
+        java.util.Map<Integer, Integer> hojas = new java.util.TreeMap<>();
+        try (PDDocument documento = Loader.loadPDF(pdf)) {
+            for (int pagina = 1; pagina <= documento.getNumberOfPages(); pagina++) {
+                PDFTextStripper texto = new PDFTextStripper();
+                texto.setSortByPosition(true);
+                texto.setStartPage(pagina);
+                texto.setEndPage(pagina);
+                java.util.regex.Matcher m = fila.matcher(texto.getText(documento).replaceAll("\\s+", " "));
+                while (m.find()) {
+                    Integer antes = hojas.put(Integer.valueOf(m.group(1)), pagina);
+                    assertThat(antes).as("la lectura %s sale una sola vez", m.group(1)).isNull();
+                }
+            }
+
+            return hojas;
+        } catch (IOException ilegible) {
+            throw new UncheckedIOException(ilegible);
+        }
+    }
+
+    @Test
+    @DisplayName("la repetibilidad en columnas que no cabe ni en una hoja vacía se parte entre lecturas: cada trozo con la"
+            + " cabecera, «(continuación)» en los que siguen, y los resultados, la nota y la gráfica solo en el último")
+    void columnasPartidas() {
+        // Sesenta lecturas por carga: más de las que admite una calibración, forzadas para que la tabla no quepa.
+        byte[] pdf = pdf(UnaCalibracion.bascula(60));
+        List<String> paginas = paginas(pdf);
+
+        java.util.Map<Integer, Integer> hojas = hojaDeCadaLectura(pdf);
+        assertThat(hojas.keySet()).containsExactlyElementsOf(java.util.stream.IntStream.rangeClosed(1, 60).boxed().toList());
+        assertThat(List.copyOf(hojas.values())).isSorted();
+        int primera = hojas.get(1);
+        int ultima = hojas.get(60);
+        assertThat(ultima).as("se partió").isGreaterThan(primera);
+        assertThat(donde(paginas, "3 puntos · 60 lecturas por punto")).containsExactly(primera);
+
+        // El primer trozo: la cabecera de las lecturas, sin resultados, sin nota y sin la gráfica estrecha. La de la
+        // exactitud, con su leyenda entera, puede compartir la hoja.
+        String delPrimero = paginas.get(primera - 1);
+        assertThat(delPrimero).contains("LecturaX1").doesNotContain("Resultado").doesNotContain("3de3conformes");
+        assertThat(veces(List.of(delPrimero), "bandagris:±EMP")).isEqualTo(veces(List.of(delPrimero), "±EMPdelpunto"));
+
+        // Cada trozo que sigue: su título de continuación y la cabecera repetida.
+        for (int pagina = primera + 1; pagina <= ultima; pagina++) {
+            assertThat(paginas.get(pagina - 1)).as("la hoja %d", pagina)
+                    .containsIgnoringCase("Masa·Repetibilidad(continuación)").contains("LecturaX1");
+        }
+        for (int pagina = primera; pagina < ultima; pagina++) {
+            String hoja = paginas.get(pagina - 1);
+            assertThat(hoja).as("la hoja %d", pagina).doesNotContain("Resultado").doesNotContain("3de3conformes");
+            // Ninguna gráfica estrecha: si hay una leyenda, es la entera de la exactitud.
+            assertThat(veces(List.of(hoja), "bandagris:±EMP")).as("la hoja %d", pagina)
+                    .isEqualTo(veces(List.of(hoja), "±EMPdelpunto"));
+        }
+
+        // El último: los resultados, la nota y la gráfica estrecha, una sola vez en el informe.
+        String delUltimo = paginas.get(ultima - 1);
+        assertThat(delUltimo).contains("Resultado").contains("Media").contains("3de3conformes")
+                .contains("bandagris:±EMP").doesNotContain("±EMPdelpunto");
+        assertThat(donde(paginas, "3 de 3 conformes")).containsExactly(ultima);
+        assertThat(donde(paginas, "Resumen y cierre")).containsExactly(paginas.size());
+        firmasAlPie(pdf, paginas);
+    }
+
+    @Test
     @DisplayName("un cliente de nombre largo y las observaciones más largas que admite el API: las firmas no quedan solas")
     void textosLargos() {
         UnaCalibracion calibracion = UnaCalibracion.termohigrometro();

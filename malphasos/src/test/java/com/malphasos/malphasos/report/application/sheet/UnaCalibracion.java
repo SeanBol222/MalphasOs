@@ -237,6 +237,101 @@ public final class UnaCalibracion {
                         + " cargas.");
     }
 
+    /** Las posiciones con las que nace la prueba de una balanza en el catálogo, en el orden en que se numeran. */
+    public static final List<String> POSICIONES_INICIALES = List.of(
+            "Centro", "Adelante, izquierda", "Atrás, izquierda", "Atrás, derecha", "Adelante, derecha");
+
+    /**
+     * La báscula de la maqueta del lote B (Gen-Balanza-2-Rep-A, aprobada el 2026-12-14): la balanza de arriba, de la
+     * familia de las balanzas y con las posiciones con que nace la prueba —cinco de exactitud, cinco posiciones y tres
+     * cargas de diez lecturas—.
+     */
+    public static UnaCalibracion bascula() {
+        return balanza().conPlantilla(plantilla -> enFamilia(conPosiciones(plantilla, POSICIONES_INICIALES),
+                CalibrationSnapshot.BALANZAS));
+    }
+
+    /**
+     * La báscula de la maqueta con tantas lecturas en cada carga de la repetibilidad, todas iguales a su nominal: lo
+     * que alarga la tabla de lecturas en columnas.
+     */
+    public static UnaCalibracion bascula(int lecturasPorCarga) {
+        UnaCalibracion base = bascula().conPlantilla(plantilla -> cambiarPruebas(plantilla, Test.REPETIBILIDAD,
+                prueba -> new Test(prueba.id(), prueba.forma(), lecturasPorCarga, prueba.carga(), prueba.puntos())));
+        for (Point punto : base.plantilla.parametros().get(0).pruebas().get(2).puntos()) {
+            String[] lecturas = new String[lecturasPorCarga];
+            Arrays.fill(lecturas, punto.valor().toPlainString() + ".0");
+            base = base.conLecturas(punto.id(), lecturas);
+        }
+        return base;
+    }
+
+    /**
+     * Una balanza en gramos con solo una repetibilidad de tres cargas —o las que se den— de diez lecturas, de la
+     * familia de las balanzas: cada lectura es el nominal más 0, 1 o 2 veces la resolución. Lo que ensancha las columnas
+     * de lecturas y de resultados con muchos decimales o con cargas grandes.
+     */
+    public static UnaCalibracion repetibilidadEnGramos(String resolucion, String uPatron, String emp,
+            List<String> nominales) {
+        UUID gramos = uuid("00000c00", 4);
+        UUID masa = uuid("0000b0b0", 41);
+        List<Point> puntos = nominales(401, emp, nominales.toArray(String[]::new));
+        CalibrationSnapshot plantilla = new CalibrationSnapshot("Método comparativo con masas.",
+                List.of(new Parameter(masa, "Masa", gramos, "g", false, List.of(
+                        new Test(uuid("0000c0c0", 42), Test.REPETIBILIDAD, 10, null, puntos)))),
+                CalibrationSnapshot.ACEPTACION_SIMPLE, CalibrationSnapshot.GUM_1, CalibrationSnapshot.BALANZAS);
+        CalibrationStandardCopy pesa = patron(uuid("0000d0d0", 41), gramos, "Juego de pesas", "SIGMA", "Clase E2",
+                "01-10", null, "CAP-10", LocalDate.of(2026, 3, 6), LocalDate.of(2027, 3, 6), "Laboratorio de Ejemplo",
+                uPatron);
+        BigDecimal d = d(resolucion);
+        List<PointRecord> registros = new ArrayList<>();
+        for (Point punto : puntos) {
+            String[] valores = new String[10];
+            for (int j = 0; j < 10; j++) {
+                valores[j] = punto.valor().add(d.multiply(BigDecimal.valueOf(j % 3))).toPlainString();
+            }
+            registros.add(lectura(punto, null, valores));
+        }
+        CalibrationRecord registro = new CalibrationRecord(
+                new AmbientConditions(d("19.5"), d("19.8"), d("53"), d("55"), null),
+                List.of(new ParameterRecord(masa, gramos, d, List.of(pesa), registros)));
+
+        return new UnaCalibracion(UUID.fromString("f3f3f300-0000-4000-8000-000000000001"),
+                UUID.fromString("5b07e100-0000-4000-8000-000000000003"),
+                new ReportDocument.Equipo("Balanza analítica", "SCANMED", "AN-1", "SN-21", "HV-CDE-5B07E1",
+                        "NT", "5B07E1", "Digital", "Pesar muestras", "I", "DC", d("3"), null, null, null,
+                        "0 g a 5000 g"),
+                plantilla, registro, "Diez lecturas en cada carga.");
+    }
+
+    /** La misma plantilla congelada con otra familia, o sin ninguna. */
+    public static CalibrationSnapshot enFamilia(CalibrationSnapshot plantilla, String familia) {
+        return new CalibrationSnapshot(plantilla.metodo(), plantilla.parametros(), plantilla.reglaDecision(),
+                plantilla.calculo(), familia);
+    }
+
+    /** La misma plantilla con otros nombres en las posiciones, en su orden; los puntos conservan su identificador. */
+    public static CalibrationSnapshot conPosiciones(CalibrationSnapshot plantilla, List<String> nombres) {
+        return cambiarPruebas(plantilla, Test.POSICIONES, prueba -> {
+            List<Point> puntos = new ArrayList<>();
+            for (int i = 0; i < prueba.puntos().size(); i++) {
+                Point punto = prueba.puntos().get(i);
+                puntos.add(new Point(punto.id(), punto.orden(), punto.valor(), nombres.get(i), punto.emp(),
+                        punto.empInterpolado()));
+            }
+            return new Test(prueba.id(), prueba.forma(), prueba.repeticiones(), prueba.carga(), puntos);
+        });
+    }
+
+    /** La misma plantilla con las pruebas de esa forma cambiadas. */
+    public static CalibrationSnapshot cambiarPruebas(CalibrationSnapshot plantilla, String forma,
+            UnaryOperator<Test> cambio) {
+        return new CalibrationSnapshot(plantilla.metodo(), plantilla.parametros().stream()
+                .map(p -> new Parameter(p.id(), p.nombre(), p.idUnidad(), p.unidad(), p.resolucionEnCero(),
+                        p.pruebas().stream().map(t -> forma.equals(t.forma()) ? cambio.apply(t) : t).toList()))
+                .toList(), plantilla.reglaDecision(), plantilla.calculo(), plantilla.familia());
+    }
+
     /**
      * Una prueba de repetibilidad larga: tantos puntos de tantas lecturas, de una temperatura con nominal. Es lo que
      * no cabe en una hoja y hay que partir entre puntos.
@@ -398,6 +493,32 @@ public final class UnaCalibracion {
         otra.observaciones = observaciones;
         otra.aclaracionCalibracion = aclaracionCalibracion;
         return otra;
+    }
+
+    /** La misma calibración con las lecturas de ese punto cambiadas por estas; sin ninguna, el punto queda sin leer. */
+    public UnaCalibracion conLecturas(UUID idPunto, String... valores) {
+        return conRegistro(actual -> new CalibrationRecord(actual.condiciones(), actual.parametros().stream()
+                .map(p -> new ParameterRecord(p.idParametro(), p.idUnidad(), p.resolucion(), p.patrones(),
+                        p.puntos().stream()
+                                .filter(punto -> valores.length > 0 || !punto.idPunto().equals(idPunto))
+                                .map(punto -> {
+                                    if (!punto.idPunto().equals(idPunto)) {
+                                        return punto;
+                                    }
+                                    List<PointReading> lecturas = new ArrayList<>();
+                                    for (int i = 0; i < valores.length; i++) {
+                                        lecturas.add(new PointReading(i + 1, d(valores[i])));
+                                    }
+                                    return new PointRecord(punto.idPunto(), punto.lecturaPatron(), lecturas);
+                                })
+                                .toList()))
+                .toList()));
+    }
+
+    /** El identificador del punto en esa posición (desde 0) de la prueba de esa forma del primer parámetro. */
+    public UUID idPunto(String forma, int indice) {
+        return plantilla.parametros().get(0).pruebas().stream().filter(t -> forma.equals(t.forma())).findFirst()
+                .orElseThrow().puntos().get(indice).id();
     }
 
     public CalibrationSnapshot plantilla() {

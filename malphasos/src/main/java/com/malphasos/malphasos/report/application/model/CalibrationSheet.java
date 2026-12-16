@@ -107,7 +107,13 @@ public record CalibrationSheet(
      * @param columnaReferencia «Nominal», «Patrón», «Referencia» si se mezclan, o «Carga» en las posiciones
      * @param columnaLecturas «Lecturas del equipo, de la 1 a la 10»; nula fuera de la repetibilidad
      * @param columnasLectura cuántas lecturas por línea de la rejilla, diez como mucho
-     * @param grafica nula si ningún punto tiene resultado
+     * @param grafica nula si ningún punto tiene resultado, y en una prueba con {@code plato}
+     * @param plato el plato visto desde arriba con cada posición en su sitio, en lugar de la gráfica: solo en las
+     *     posiciones de una balanza cuyas posiciones se dejan situar (lote B); nulo en el resto. Con él, el punto de
+     *     cada fila es solo el nombre de la posición, y su número es el de la marca del dibujo
+     * @param columnas la repetibilidad de una balanza con pocas cargas, con las lecturas en columnas, una por carga
+     *     (lote B); nula en el resto, y nunca a la vez que {@code plato}. Con ella {@code filas} se sigue llenando, y
+     *     la gráfica es la estrecha
      */
     public record Prueba(
             String nombre,
@@ -119,10 +125,78 @@ public record CalibrationSheet(
             int columnasLectura,
             List<Fila> filas,
             Nota nota,
-            Grafica grafica) {
+            Grafica grafica,
+            Plato plato,
+            Columnas columnas) {
 
         public Prueba {
             filas = List.copyOf(filas);
+            if (plato != null && columnas != null) {
+                throw new IllegalArgumentException("Una prueba lleva el plato o las columnas, no los dos");
+            }
+        }
+    }
+
+    /**
+     * La repetibilidad de una balanza en columnas (lote B, 2026-12-15, maqueta {@code Gen-Balanza-2-Rep-A}): a la
+     * izquierda las lecturas, una columna por carga; al centro los resultados de cada carga. Cada texto es el mismo
+     * de la fila de esa carga en {@link Prueba#filas()}: no se calcula ni se redondea nada aquí.
+     *
+     * @param lecturas una fila por lectura, tantas como pide la prueba aunque falten
+     * @param referencia «Patrón» bajo «Lectura» y «Resultado» cuando ningún punto tiene nominal: la referencia de cada
+     *     carga es entonces la lectura del patrón, como dice la cabecera de la misma prueba en renglones. Nula con
+     *     nominales, como en la maqueta, y con los dos mezclados, donde cada carga dice el suyo
+     */
+    public record Columnas(List<Carga> cargas, List<FilaDeLectura> lecturas, String referencia) {
+
+        public Columnas {
+            cargas = List.copyOf(cargas);
+            lecturas = List.copyOf(lecturas);
+        }
+
+        /**
+         * Una carga, en la cabecera de su columna y con sus resultados.
+         *
+         * @param tipoReferencia «nominal» o «patrón» bajo la referencia cuando la prueba los mezcla; nulo si no
+         * @param marcado si es conforme pero |E| + U supera el EMP: va con *
+         * @param fuera si no es conforme
+         */
+        public record Carga(
+                String etiqueta,
+                String referencia,
+                String tipoReferencia,
+                String media,
+                String error,
+                String desviacion,
+                String incertidumbre,
+                String emp,
+                String conforme,
+                boolean marcado,
+                boolean fuera) {
+        }
+
+        /** Una lectura de cada carga, con «—» donde falta. */
+        public record FilaDeLectura(int numero, List<String> valores) {
+
+            public FilaDeLectura {
+                valores = List.copyOf(valores);
+            }
+        }
+    }
+
+    /**
+     * El plato de una balanza visto desde arriba, en un lienzo de 200 × 200 con el frente abajo (lote B, 2026-12-15).
+     *
+     * @param descripcion lo que dice el dibujo a quien no lo ve: su {@code aria-label}
+     */
+    public record Plato(List<Marca> marcas, String descripcion) {
+
+        public Plato {
+            marcas = List.copyOf(marcas);
+        }
+
+        /** Una posición en su sitio, con el número de su fila en la tabla. */
+        public record Marca(int numero, String nombre, double x, double y) {
         }
     }
 
@@ -161,28 +235,59 @@ public record CalibrationSheet(
      * @param texto «5 de 5 conformes, ninguno con *.»
      * @param asterisco si la prueba tiene algún punto con *: lleva su leyenda
      * @param daga si tiene algún EMP interpolado: lleva su leyenda
+     * @param remate la frase que la cierra, tras las leyendas: «El número de cada fila es el del dibujo.» bajo el
+     *     plato de una balanza (lote B); nula en el resto
      */
-    public record Nota(String texto, boolean asterisco, boolean daga) {
+    public record Nota(String texto, boolean asterisco, boolean daga, String remate) {
+
+        public Nota(String texto, boolean asterisco, boolean daga) {
+            this(texto, asterisco, daga, null);
+        }
+
+        /** La misma nota, cerrada con esa frase. */
+        public Nota conRemate(String frase) {
+            return new Nota(texto, asterisco, daga, frase);
+        }
     }
 
     /**
-     * La gráfica de una prueba, en unidades de un lienzo de {@link #ANCHO} × {@link #ALTO}: el error de cada punto con
+     * La gráfica de una prueba, en unidades de un lienzo de {@code ancho} × {@link #ALTO}: el error de cada punto con
      * su ±U sobre la banda de su EMP. Ya calculada: la plantilla solo pinta.
+     *
+     * @param ancho {@link #ANCHO} junto a la tabla de una prueba, o {@link #ANCHO_ESTRECHO} a la derecha de la
+     *     repetibilidad en columnas de una balanza (lote B)
+     * @param leyenda lo que se lee bajo la gráfica: en la estrecha, sin «del punto», que no cabe
+     * @param descripcion lo que la gráfica dice a quien no la ve, su {@code aria-label}: la frase entera a cualquier
+     *     ancho, porque no ocupa sitio
      */
     public record Grafica(
-            double ceroY, List<Banda> bandas, List<Marca> marcas, List<Punto> puntos, String leyenda) {
+            int ancho, double ceroY, List<Banda> bandas, List<Marca> marcas, List<Punto> puntos, String leyenda,
+            String descripcion) {
 
         public static final int ANCHO = 300;
+        public static final int ANCHO_ESTRECHO = 200;
         public static final int ALTO = 150;
         public static final int IZQUIERDA = 34;
-        public static final int DERECHA = 294;
         public static final int ARRIBA = 8;
         public static final int ABAJO = 128;
+
+        /** Lo que queda libre a la derecha del eje, a cualquier ancho. */
+        static final int MARGEN_DERECHO = 6;
 
         public Grafica {
             bandas = List.copyOf(bandas);
             marcas = List.copyOf(marcas);
             puntos = List.copyOf(puntos);
+        }
+
+        /** El borde derecho de lo dibujado: 294 en la de 300, 194 en la de 200. */
+        public int derecha() {
+            return derechaDe(ancho);
+        }
+
+        /** El borde derecho de una gráfica de ese ancho. */
+        public static int derechaDe(int ancho) {
+            return ancho - MARGEN_DERECHO;
         }
     }
 

@@ -15,11 +15,19 @@ import java.util.UUID;
  * es suyo. Lleva sí la regla con la que se decidió y el cálculo, para que un informe sepa con qué regla se
  * leyó: si un día cambian, los cerrados antes siguen diciendo la suya.
  *
+ * <p>Desde el lote B (2026-12-15, decidido por el usuario) lleva también la <b>familia</b> de la calibración, que
+ * decide el diseño del informe: la de balanzas dibuja el plato y pone la repetibilidad en columnas. Se congela al
+ * cerrar como lo demás, de modo que cambiar después la calibración de un tipo no cambia un informe ya firmado.
+ *
  * @param reglaDecision cómo se decide la conformidad; hoy {@value #ACEPTACION_SIMPLE}
  * @param calculo la versión de la forma de calcular la incertidumbre; hoy {@value #GUM_1}
+ * @param familia el nombre de la familia de la calibración —{@value #BALANZAS} o {@code TERMOMETRIA}—, nulo en un
+ *     documento congelado antes del lote B. Es texto y no el enum del catálogo por la misma razón que la forma de una
+ *     prueba: un documento congelado se tiene que poder leer aunque el código cambie sus familias. Una que no se
+ *     conoce se lee y se imprime con el diseño genérico
  */
 public record CalibrationSnapshot(
-        String metodo, List<Parameter> parametros, String reglaDecision, String calculo) {
+        String metodo, List<Parameter> parametros, String reglaDecision, String calculo, String familia) {
 
     /** Conforme si {@code |E| ≤ EMP}; la incertidumbre se imprime al lado y marca con {@code *}. */
     public static final String ACEPTACION_SIMPLE = "ACEPTACION_SIMPLE";
@@ -27,14 +35,30 @@ public record CalibrationSnapshot(
     /** La GUM (JCGM 100:2008): s/√n, U/k del patrón y d/(2√3) en cuadratura, con k = 2. */
     public static final String GUM_1 = "GUM-1";
 
+    /** La familia de las balanzas, básculas y grameras: la única con diseño propio del informe. */
+    public static final String BALANZAS = "BALANZAS";
+
     public CalibrationSnapshot {
         parametros = parametros == null ? List.of() : List.copyOf(parametros);
         reglaDecision = reglaDecision == null ? ACEPTACION_SIMPLE : reglaDecision;
         calculo = calculo == null ? GUM_1 : calculo;
     }
 
+    /** Sin familia: la forma de un documento congelado antes del lote B. */
+    public CalibrationSnapshot(String metodo, List<Parameter> parametros, String reglaDecision, String calculo) {
+        this(metodo, parametros, reglaDecision, calculo, null);
+    }
+
     public CalibrationSnapshot(String metodo, List<Parameter> parametros) {
         this(metodo, parametros, ACEPTACION_SIMPLE, GUM_1);
+    }
+
+    /**
+     * Si es de la familia de las balanzas, y por eso se imprime con su diseño. Sin el prefijo {@code is} a propósito:
+     * Jackson no lo toma por una propiedad y no lo escribe en el documento congelado, que ya lleva la familia.
+     */
+    public boolean esDeBalanzas() {
+        return BALANZAS.equals(familia);
     }
 
     public Optional<Parameter> parametro(UUID idParametro) {
