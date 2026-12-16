@@ -293,8 +293,8 @@ public final class CalibrationSheetComposer {
 
     /**
      * Una prueba. En una balanza (lote B) las posiciones que se dejan situar van con el plato en lugar de la gráfica,
-     * la repetibilidad de una a {@link #CARGAS_EN_COLUMNAS} cargas en columnas con la gráfica estrecha, y el resto como
-     * en cualquier equipo.
+     * la repetibilidad de una a {@link #CARGAS_EN_COLUMNAS} cargas en columnas con la gráfica estrecha si caben a lo
+     * ancho ({@link CalibrationColumnsFit}), y el resto como en cualquier equipo.
      */
     private static CalibrationSheet.Prueba prueba(ParameterEvaluation parametro, TestEvaluation prueba,
             boolean balanzas) {
@@ -305,7 +305,6 @@ public final class CalibrationSheetComposer {
         CalibrationSheet.Plato plato = balanzas && posiciones
                 ? CalibrationPlate.of(puntos.stream().map(PointEvaluation::posicion).toList()).orElse(null)
                 : null;
-        boolean enColumnas = balanzas && repetibilidad && !puntos.isEmpty() && puntos.size() <= CARGAS_EN_COLUMNAS;
         boolean conNominal = puntos.stream().anyMatch(punto -> punto.valor() != null);
         boolean libres = puntos.stream().anyMatch(punto -> punto.valor() == null);
         boolean mezcla = !posiciones && conNominal && libres;
@@ -342,6 +341,14 @@ public final class CalibrationSheetComposer {
         }
 
         CalibrationSheet.Nota nota = nota(puntos);
+        // Las columnas, si es de balanzas, con pocas cargas y si caben a lo ancho; si no, renglones.
+        CalibrationSheet.Columnas columnas = balanzas && repetibilidad && !puntos.isEmpty()
+                && puntos.size() <= CARGAS_EN_COLUMNAS
+                ? columnas(filas, prueba.repeticiones(), conNominal ? null : "Patrón")
+                : null;
+        if (columnas != null && !CalibrationColumnsFit.cabe(columnas)) {
+            columnas = null;
+        }
 
         return new CalibrationSheet.Prueba(
                 PRUEBAS.getOrDefault(prueba.forma(), prueba.forma()),
@@ -354,10 +361,10 @@ public final class CalibrationSheetComposer {
                 filas,
                 plato != null ? nota.conRemate(NUMERO_DEL_DIBUJO) : nota,
                 plato != null ? null : CalibrationChart.of(entradas,
-                        enColumnas ? CalibrationSheet.Grafica.ANCHO_ESTRECHO : CalibrationSheet.Grafica.ANCHO)
+                        columnas != null ? CalibrationSheet.Grafica.ANCHO_ESTRECHO : CalibrationSheet.Grafica.ANCHO)
                         .orElse(null),
                 plato,
-                enColumnas ? columnas(filas, prueba.repeticiones(), conNominal ? null : "Patrón") : null);
+                columnas);
     }
 
     /**

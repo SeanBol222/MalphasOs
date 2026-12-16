@@ -351,6 +351,31 @@ class CalibrationSheetComposerScaleTest {
         }
 
         @Test
+        @DisplayName("0,0001 g cerca de 200 g y 0,01 g hasta 5000 g caben en columnas a lo ancho de la hoja")
+        void muchosDecimalesYCargasGrandes() {
+            Prueba analitica = prueba(hoja(UnaCalibracion.repetibilidadEnGramos("0.0001", "0.0003", "0.001",
+                    List.of("100", "199.9", "200"))), CalibrationSnapshot.Test.REPETIBILIDAD);
+            Prueba grande = prueba(hoja(UnaCalibracion.repetibilidadEnGramos("0.01", "0.05", "0.5",
+                    List.of("1000", "2500", "5000"))), CalibrationSnapshot.Test.REPETIBILIDAD);
+
+            assertThat(analitica.columnas()).isNotNull();
+            assertThat(analitica.columnas().lecturas().get(2).valores()).containsExactly("100,0002", "199,9002", "200,0002");
+            assertThat(grande.columnas()).isNotNull();
+            assertThat(grande.columnas().lecturas().get(2).valores()).containsExactly("1000,02", "2500,02", "5000,02");
+        }
+
+        @Test
+        @DisplayName("lo que no cabría a lo ancho ni cediendo la gráfica sale en renglones, con la gráfica de 300")
+        void noCabeEnColumnas() {
+            Prueba micro = prueba(hoja(UnaCalibracion.repetibilidadEnGramos("0.000001", "0.000003", "0.00001",
+                    List.of("500", "800", "1000"))), CalibrationSnapshot.Test.REPETIBILIDAD);
+
+            assertThat(micro.columnas()).isNull();
+            assertThat(micro.grafica().ancho()).isEqualTo(300);
+            assertThat(micro.filas()).hasSize(3);
+        }
+
+        @Test
         @DisplayName("sin familia, la báscula de la maqueta sale en renglones con la gráfica de 300")
         void sinFamilia() {
             Prueba repetibilidad = prueba(hoja(UnaCalibracion.bascula().conPlantilla(

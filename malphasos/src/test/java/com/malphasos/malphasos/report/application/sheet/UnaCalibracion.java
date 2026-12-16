@@ -266,6 +266,44 @@ public final class UnaCalibracion {
         return base;
     }
 
+    /**
+     * Una balanza en gramos con solo una repetibilidad de tres cargas —o las que se den— de diez lecturas, de la
+     * familia de las balanzas: cada lectura es el nominal más 0, 1 o 2 veces la resolución. Lo que ensancha las columnas
+     * de lecturas y de resultados con muchos decimales o con cargas grandes.
+     */
+    public static UnaCalibracion repetibilidadEnGramos(String resolucion, String uPatron, String emp,
+            List<String> nominales) {
+        UUID gramos = uuid("00000c00", 4);
+        UUID masa = uuid("0000b0b0", 41);
+        List<Point> puntos = nominales(401, emp, nominales.toArray(String[]::new));
+        CalibrationSnapshot plantilla = new CalibrationSnapshot("Método comparativo con masas.",
+                List.of(new Parameter(masa, "Masa", gramos, "g", false, List.of(
+                        new Test(uuid("0000c0c0", 42), Test.REPETIBILIDAD, 10, null, puntos)))),
+                CalibrationSnapshot.ACEPTACION_SIMPLE, CalibrationSnapshot.GUM_1, CalibrationSnapshot.BALANZAS);
+        CalibrationStandardCopy pesa = patron(uuid("0000d0d0", 41), gramos, "Juego de pesas", "SIGMA", "Clase E2",
+                "01-10", null, "CAP-10", LocalDate.of(2026, 3, 6), LocalDate.of(2027, 3, 6), "Laboratorio de Ejemplo",
+                uPatron);
+        BigDecimal d = d(resolucion);
+        List<PointRecord> registros = new ArrayList<>();
+        for (Point punto : puntos) {
+            String[] valores = new String[10];
+            for (int j = 0; j < 10; j++) {
+                valores[j] = punto.valor().add(d.multiply(BigDecimal.valueOf(j % 3))).toPlainString();
+            }
+            registros.add(lectura(punto, null, valores));
+        }
+        CalibrationRecord registro = new CalibrationRecord(
+                new AmbientConditions(d("19.5"), d("19.8"), d("53"), d("55"), null),
+                List.of(new ParameterRecord(masa, gramos, d, List.of(pesa), registros)));
+
+        return new UnaCalibracion(UUID.fromString("f3f3f300-0000-4000-8000-000000000001"),
+                UUID.fromString("5b07e100-0000-4000-8000-000000000003"),
+                new ReportDocument.Equipo("Balanza analítica", "SCANMED", "AN-1", "SN-21", "HV-CDE-5B07E1",
+                        "NT", "5B07E1", "Digital", "Pesar muestras", "I", "DC", d("3"), null, null, null,
+                        "0 g a 5000 g"),
+                plantilla, registro, "Diez lecturas en cada carga.");
+    }
+
     /** La misma plantilla congelada con otra familia, o sin ninguna. */
     public static CalibrationSnapshot enFamilia(CalibrationSnapshot plantilla, String familia) {
         return new CalibrationSnapshot(plantilla.metodo(), plantilla.parametros(), plantilla.reglaDecision(),
