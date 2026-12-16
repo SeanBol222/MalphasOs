@@ -4,7 +4,7 @@ description: El manual de marca traducido a decisiones de interfaz: tokens, cont
 tags: [frontend, diseno, marca, accesibilidad, "describe:malphasos"]
 source: Documentation/FrontendDesign/BrandManual/ y DeclaracionDeDisenoFrontend.tex
 estado: estable
-updated: 2026-10-26
+updated: 2026-12-16
 ---
 
 # Sistema de diseño de MalphasOS
@@ -186,6 +186,18 @@ Dos reglas que salieron de hacerlo:
 
 Y lo que destapó: **las tablas anchas empujaban la página en un teléfono** —el listado de equipos medía
 704 px a 390 de ancho, el de personas 534—. Lo tapaba el menú en fila, que ya desbordaba por su cuenta.
+
+## Los botones con icono y sin borde de la ficha de la orden (2026-12-16)
+
+Pedidos por el usuario con las maquetas `Orden-Firmas` y compañeras (decisión D4 del 2026-12-15) y mergeados por `720edd3b`. **Tres clases nuevas en `styles.css`**, para la ficha de la orden y nada más —**los demás
+botones de la aplicación no cambian**—: `boton-suave` (fondo `neutral-200`, para lo que se hace a menudo: firmar un reporte, descargar los informes), `boton-plano` (sin fondo, para ver) y `boton-fuerte` (rojo, para lo
+que cierra una etapa: firmar un área o la orden, ejecutarla). Los tres llevan icono, **sin borde**, peso 600 o 700 y un fondo de paso distinto solo en `:hover:not(:disabled, [aria-disabled='true'])`.
+
+- **Un botón apagado no lleva fondo ni borde**: `transparent` y texto en `neutral-700`, que sigue pasando AA sobre blanco, para que no parezca que se puede pulsar. Vale para `disabled` y para `aria-disabled='true'`, que
+  es lo que se usa donde el foco no se puede perder (WCAG 2.4.3).
+- **El relleno del fuerte es `accent-700`**, no `accent`: es la segunda extensión propia de abajo, aplicada otra vez, porque `#EC3013` no alcanza AA como relleno.
+- **Ninguna de las tres fija el área táctil**: `min-height` se escribe en cada control (44 px), como con las demás piezas comunes. La prueba de `design-system.spec.ts` lo exige para las seis clases, y otra comprueba el
+  fondo, el peso del apagado y el contraste.
 
 ## Las dos extensiones propias
 

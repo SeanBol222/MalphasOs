@@ -4,7 +4,7 @@ description: Como se construye el frontend de MalphasOS -Angular, por modulo de 
 tags: [frontend, arquitectura, angular, "describe:malphasos"]
 source: Documentation/FrontendDesign/DeclaracionDeDisenoFrontend.tex
 estado: estable
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Arquitectura del frontend de MalphasOS
@@ -508,6 +508,25 @@ contrato generado) dejaron estas reglas para quien las toque:
 - **El formulario del editor se reactiva al reutilizar el componente** de una calibración a otra: el router reutiliza el componente y el formulario se reactiva al cambiar de calibración (R7 de la revisión). **Y el campo del método crece solo con el texto** (`cdkTextareaAutosize`, mínimo dos líneas, contador «N de 2000 caracteres» enlazado por `aria-describedby`); es el único campo así, pedido por el usuario.
 - **Las dos ventanas nuevas** (nueva calibración y duplicar) **copian el marco de `ventana-agregar-equipos`**: es la deuda que ya estaba abierta, ampliada, no una nueva.
 - **Lo que no se hizo, y está en [[deuda-tecnica-y-riesgos]]**: los identificadores de la ruta (`:id`) van directos a la URL del API, como en el resto del frontend.
+
+## El patrón en cada toma y la firma desde la orden: lo que se aprendió (2026-12-16)
+
+Mergeados por `c538b496` y `720edd3b`; las decisiones y las cifras de QA, en [[decisiones-tecnicas-malphasos]].
+
+- **Lo que se firma es lo que la ventana enseña, y se manda así.** La ventana de firma de la ficha de la orden (`VentanaDeFirma`) pide al servidor firmar los identificadores que pintó (`idsReportes`), no «el área» ni
+  «la orden»: el servidor no puede deducir de nuevo, sin firmar otra cosa que lo visto, qué reportes eran. Una pantalla que agrupa por un dato congelado (el área de una orden ejecutada) y un servidor que lee el de hoy
+  pueden desacordar, y eso se resuelve mandando la lista y rechazando si cambió.
+- **Dos ventanas apiladas no se cierran juntas con una petición en curso**: Escape, la equis y Cancelar no cierran ninguna de las dos mientras se espera. Y la ventana recibe cuántos faltan por cerrar en su alcance
+  y, si al recargar pasa de cero, apaga el botón y lo dice.
+- **Lo escrito antes se recupera**: si lo escrito como quien recibe en los reportes de antes es igual en todos los de la lista, la ventana arranca en «Otra persona» con esos datos; si no hay un único valor, no se
+  adivina.
+- **Una ventana de cierre sirve a los tres tipos de reporte** (`VentanaDeCierre`): un solo resumen y una sola confirmación, y la firma ya no es cosa del reporte. La ficha de entrega (`EntregaDelEquipo`) se retiró; su
+  formulario de quién recibe y su lienzo viven en `quien-recibe`, dentro de la ventana de la orden.
+- **Un cuadro por punto, no una tabla**: la captura de la repetibilidad con patrón por toma pinta un cuadro por punto (rejilla `repeat(auto-fit, minmax(230px, 1fr))`), cada uno una tabla con su nombre accesible y
+  cada casilla con el suyo («Patrón, toma 3 del punto R1 de Temperatura»); el orden del foco es el del DOM, **un punto entero antes que el otro**. Pegar un bloque de dos columnas llena patrón y equipo desde esa
+  casilla. **Lo que se muestra calculado viene del servidor**, como en el resto de la calibración: «—» hasta que el punto esté completo.
+- **Un reporte cerrado de antes se ve entero**: los cuadros con los valores y sin casillas; un hueco de pruebas que QA cubrió fue justo ese caso. Los botones de la ficha de la orden, en
+  [[sistema-de-diseno-malphasos]].
 
 ## Por dónde se empieza
 

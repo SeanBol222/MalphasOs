@@ -501,7 +501,7 @@ la tabla de posiciones, repetibilidad en columnas, familia congelada al cerrar),
 ### Límites de la repetibilidad por familia (2026-12-16)
 
 Mergeado el 2026-12-16 por `6c703f5c` (agregado) y `1f77c60a` (editor); sin migración ni código de error nuevo. **Decidido por el usuario el 2026-12-15**: en `BALANZAS`, la prueba `REPETIBILIDAD` lleva de **1 a 3
-puntos** y de **5 a 10 lecturas** por punto; `TERMOMETRIA` sigue con de 2 a 30 lecturas y hasta 200 puntos, y exactitud y posiciones no cambian en ninguna. Se apoya en la guía EURAMET cg-18 v4 (5.1) y en la del INM para
+puntos** y de **5 a 10 lecturas** por punto; `TERMOMETRIA` sigue con de 2 a 30 lecturas y hasta 200 puntos **(hasta el 2026-12-16: ver abajo)**, y exactitud y posiciones no cambian en ninguna. Se apoya en la guía EURAMET cg-18 v4 (5.1) y en la del INM para
 alta capacidad; **la NTC 2031 no se leyó** (es de pago).
 
 - **`CalibrationFamily`** dice por familia su mínimo y su máximo de repeticiones y su máximo de puntos de repetibilidad. **`CalibrationTemplate.exigirLaFamilia`** lo comprueba sobre los puntos **vigentes** al
@@ -509,6 +509,13 @@ alta capacidad; **la NTC 2031 no se leyó** (es de pago).
 - **`rehydrate` y «Duplicar» no validan**: una calibración que ya pase los límites se lee, y se corrige al guardarla. En desarrollo no hay ninguna de balanzas.
 - **El editor** (Catálogo › Calibraciones) enseña «Entre 5 y 10» junto a las lecturas, desactiva «Añadir punto» en el tope y dice «Máximo 3 puntos»; una calibración que ya pase se ve entera, con el problema dicho.
 - **El informe de la familia** (plato visto desde arriba y repetibilidad en columnas) vive en `report`: ver [[dominio-reporte-servicio]]. Las decisiones y las cifras de QA, en [[decisiones-tecnicas-malphasos]].
+
+### Los mismos límites en `TERMOMETRIA` (2026-12-16)
+
+Mergeado el 2026-12-16 por `fdd82b8a` (agregado) y `c538b496` (editor); sin migración. **Decidido por el usuario el 2026-12-15 y corrige lo de arriba**: `TERMOMETRIA` tiene los mismos límites que `BALANZAS` en la
+prueba `REPETIBILIDAD`, de **1 a 3 puntos** y de **5 a 10 lecturas** por punto; antes, de 2 a 30 lecturas y hasta 200 puntos. `CalibrationFamily.TERMOMETRIA` pasa a 5, 10 y 3 con los mensajes que ya había, y el
+editor de Catálogo › Calibraciones lleva los mismos valores en `FAMILIAS`. Una calibración que ya los pase se lee y se corrige al guardarla. La de ejemplo de desarrollo cabe (10 lecturas). Y el texto de la familia en
+el editor dice «Informe por comparación, con el patrón y el equipo en cada toma». Ver [[decisiones-tecnicas-malphasos]]; el patrón leído en cada toma, en [[dominio-reporte-servicio]].
 
 ## Reutilizable en MalphasOS
 

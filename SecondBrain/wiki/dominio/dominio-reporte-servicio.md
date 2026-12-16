@@ -237,7 +237,8 @@ pidió con el análisis del esquema **tres formas de firmar**: un reporte, los d
   se traslada mientras está en una orden sin ejecutar. El servicio pide los equipos del área del pedido en
   una consulta y firma los reportes de la orden cuyo equipo está entre ellos.
 - **Las reglas de `V39` no cambian**: se firman los activos sin firma, abiertos o cerrados; el pedido tiene
-  que poder firmarse, o falla todo.
+  que poder firmarse, o falla todo. **(Decía «abiertos o cerrados» hasta el 2026-12-16: desde entonces solo se
+  firma un reporte cerrado y la lista de lo que se firma la manda la pantalla en `idsReportes`; ver el final de esta nota.)**
 
 ### Los informes de una orden, juntos en un ZIP (2026-10-31)
 
@@ -568,7 +569,7 @@ no está registrado, como la jefa de enfermería de turno; un `CHECK` impide las
   datos inválidos antes de llegar al servicio.
 - **La firma guardada en la cuenta** pide desde aquí `work-order.approve` y no `report.write`: la tienen
   exactamente quienes firman algo, y con la de antes el supervisor no podía guardar la firma con que aprueba.
-- **En pantalla** (2026-11-02): la entrega del equipo ofrece «Quién recibe» con los supervisores del
+- **En pantalla** (2026-11-02; **la ficha de entrega salió el 2026-12-16 y esto vive hoy en la ventana de firma de la orden, ver el final de esta nota**): la entrega del equipo ofrece «Quién recibe» con los supervisores del
   cliente. Elegido uno, no se escribe nada y el registro sin firma no se guarda, porque registrar quién
   recibió sigue siendo de texto: la persona viaja solo con la firma. Firmado, dice «Recibió Luis Peña
   (Ingeniero biomédico), supervisor del cliente».
@@ -700,7 +701,7 @@ adaptador de reportes tiene 17 y el de calibración 5, contadas por sus anotacio
 `lectura − valor nominal de la plantilla`, **falso en una calibración por comparación** —un termohigrómetro, un
 termómetro de nevera—, donde nadie fija el valor. Ahora la referencia de cada punto la decide
 `CalibrationEvaluator`: **un punto libre** (sin nominal, fuera de la prueba de posiciones) usa **la lectura del
-patrón** que el ingeniero anota, **una por punto** y no una por lectura del equipo; **las posiciones** usan la
+patrón** que el ingeniero anota, **una por punto** y no una por lectura del equipo **(en la repetibilidad, desde el 2026-12-16, una por toma: ver el final de esta nota)**; **las posiciones** usan la
 carga de la prueba; **el resto** usa su nominal. `PointRecord(idPunto, lecturaPatron, lecturas)` lleva al menos
 una de las dos, y la lectura del patrón **solo en un punto libre**: en otro se rechaza con 400
 (`ERR_SERVICE_REPORT_002`), y si la plantilla cambia y deja una en un punto que ya no la admite, el parámetro es
@@ -852,7 +853,7 @@ posición del punto, y las filas heredadas de `secuencia > 1` solo en un reporte
 ## El informe de la familia de balanzas (2026-12-16, sin migración)
 
 Mergeado el 2026-12-16 por `28f1a926` (`feat/scale-family-report`, 9 commits); sin migración, sin API ni contrato nuevos. Decidido por el usuario el 2026-12-14 con la maqueta `Gen-Balanza-2-Rep-A`.
-**Solo la familia `BALANZAS` tiene diseño propio**; `TERMOMETRIA` y todo documento sin familia siguen con el genérico. **Esto corrige** el «sin dibujo del plato» del 2026-12-11 (ver el informe de
+**Solo la familia `BALANZAS` tiene diseño propio**; `TERMOMETRIA` y todo documento sin familia siguen con el genérico **(`TERMOMETRIA` también lleva el suyo desde el 2026-12-16, con el patrón en cada toma; ver el final de esta nota)**. **Esto corrige** el «sin dibujo del plato» del 2026-12-11 (ver el informe de
 calibración, arriba) para esa familia. Decisiones, lecciones y cifras de QA en [[decisiones-tecnicas-malphasos]].
 
 - **La familia se congela al cerrar**: `CalibrationSnapshot.familia` (texto, anulable, al final del record; el constructor de cuatro argumentos queda y la deja nula) la pone `CalibrationSnapshots.of` desde
@@ -870,5 +871,42 @@ calibración, arriba) para esa familia. Decisiones, lecciones y cifras de QA en 
 - **Los otros informes no cambian**: el cuerpo del HTML de 30 informes de los demás tipos es idéntico, byte a byte, al de antes del lote (medido por QA). **Cambia la huella de un PDF guardado de calibración**
   (el CSS de la plantilla es nuevo) y se regenera al pedirse con el mismo aspecto; en desarrollo no hay ninguno cerrado de balanzas.
 - **Sin ver en un navegador**: lo comprobado es el HTML y la medida con Chromium de Gotenberg.
-- **Deuda que dejó**: la marca de conformidad de una celda está escrita cuatro veces en `informe-calibracion.html`, y la etiqueta «−0,001» del eje de la gráfica sale sin su signo (se arregla en el lote del patrón
-  en cada toma, en construcción). Ver [[deuda-tecnica-y-riesgos]].
+- **Deuda que dejó**: la marca de conformidad de una celda está escrita cuatro veces en `informe-calibracion.html`, y la etiqueta «−0,001» del eje de la gráfica sale sin su signo (**se arregló el 2026-12-16**, con
+  el lote del patrón en cada toma: ver abajo). Ver [[deuda-tecnica-y-riesgos]].
+
+## El patrón en cada toma (2026-12-16, sin migración)
+
+Mergeado el 2026-12-16 por `fdd82b8a` (servidor) y `c538b496` (pantalla y contrato); decidido por el usuario el 2026-12-15. Decisiones, lecciones y cifras de QA en [[decisiones-tecnicas-malphasos]].
+**Corrige la «lectura del patrón por punto» de `V71` (2026-12-11)** en un solo caso: **en la repetibilidad de un punto libre el patrón se lee en cada toma**, al lado del equipo; **en la exactitud sigue
+siendo una por punto**. (Esta nota, arriba, dice «una por punto», cierto hasta el 2026-12-16.)
+
+- **El modelo**: `PointRecord` gana `lecturasPatron` (lista de `PointReading`, vacía por defecto); la pareja de una toma es la misma `secuencia` en las dos listas. Un punto registrado necesita al menos una de las
+  tres cosas (`lecturaPatron`, `lecturasPatron`, `lecturas`). `CalibrationSnapshot.Test.admiteLecturaPatron(punto)` es ahora «libre, sin posición y de una sola lectura» y `admitePatronPorToma(punto)`,
+  «libre y `REPETIBILIDAD`». Un punto está completo con las tomas 1..n en las dos listas; falta dicho como antes, «falta la lectura del patrón en N puntos libres».
+- **El cálculo** (`GumCalculator`, `calculo` sigue en `GUM-1`): `d_i = x_i − p_i`, **el error es `Σd/n` y `s` es la desviación de las `d_i`**; la conformidad es exacta, `|Σd| ≤ n·EMP`. **Con el patrón constante
+  da exactamente lo mismo que antes.** `PointResult` y `PrintedPoint` ganan la media del patrón, impresa a la posición de la `U` como la del equipo, nula donde no hay patrón por toma.
+- **El API**: `puntos[].lecturasPatron: [{secuencia, valor}]` en el `PATCH` del parámetro; 400 `ERR_SERVICE_REPORT_002` en un punto que no la admite o con la secuencia pasada de las repeticiones. `GET` y `PATCH` devuelven
+  `lecturasPatron` y, en lo impreso, `mediaPatron`.
+- **Sin migración**: `t_contenido` sigue en la versión 2 (clave opcional) y `t_documento` en la 4 (clave anulable). **Los cerrados no se reescriben ni se recalculan distinto.** Un borrador con la lectura única en un
+  punto libre de repetibilidad es **obsoleto** —se ve y se vuelve a enviar—; la lectura no se reparte entre las tomas.
+- **El informe**: `CalibrationSheet.Prueba.tomas`, para las familias `BALANZAS` y `TERMOMETRIA` con de 1 a 3 puntos y alguno libre con patrón por toma: cabecera en dos filas (`X1` sobre «Patrón» y «Equipo»), una fila por
+  toma, y a la derecha «Media del patrón», «Media del equipo», E, s, U, EMP y Conforme (en un punto nominal, la media del patrón es «—»); la gráfica de 340 × 200 debajo. **Nada medido se pierde en el papel**: si la
+  tabla por tomas no cabe, los renglones llevan los dos bloques, patrón y equipo. La frase de incertidumbre dice, con patrón por toma, que en la repetibilidad es la de la media de las diferencias (`s / √n`).
+  **La etiqueta «−0,001» del eje, que salía sin su signo, quedó corregida**: el eje se mueve lo que haga falta para que quepa la etiqueta más larga.
+- **La captura**: un cuadro por punto con dos casillas por toma y los resultados impresos por el servidor debajo; la exactitud no cambia.
+
+## Firmar el recibido desde la orden, y cerrar en una ventana (2026-12-16, sin migración)
+
+Mergeado el 2026-12-16 por `abddda1e` (servidor) y `720edd3b` (pantalla y contrato); decidido por el usuario el 2026-12-15. **Corrige** RF-18 y RF-21 tal como se contaron arriba («antes o después de
+cerrar», «en los reportes abiertos o cerrados»): **solo se firma un reporte finalizado, y se firma desde la ficha de la orden, no desde el reporte**.
+
+- **`ServiceReport.signReceipt` y `signReceiptAs`** comparten `exigirFirmable` (activo, finalizado, sin firma); un borrador responde 409 `ERR_SERVICE_REPORT_003`. **`PATCH /reports/{id}/handover` ya no existe**, ni
+  `recordHandover` ni `ServiceReportHandedOverEvent`; lo escrito antes en un borrador como quien recibe se lee y se imprime igual, y un borrador que ya tenía firma la conserva.
+- **`PATCH /reports/{id}/receipt-signature` con `AREA` u `ORDEN` exige `idsReportes`** (hasta 500, sin repetidos, con el de la ruta): se firma **exactamente lo que la ventana enseña**, todo o nada; si en el alcance queda un
+  reporte activo sin cerrar, 409 con cuántos faltan, y si la lista ya no es la de la base, 409 «La lista de reportes cambió…». En `AREA` el alcance es el de los equipos que están hoy en el área de alguno de la lista.
+- **`signReceipt` y `replace` bloquean las filas de los reportes de la orden antes de leerlas**: antes, dos firmas a la vez se pisaban en silencio, porque la comprobación de «ya firmado» es en memoria y el guardado
+  reescribe la fila entera; ahora la segunda espera y responde 409. Es el hallazgo que las dos revisiones, la de código y la de seguridad, hicieron por separado.
+- **En pantalla**: la ventana de cierre (`VentanaDeCierre`) sirve para los tres tipos de reporte y no pide firma; tras cerrar, la ficha dice «Falta la firma de quien recibe» con enlace a la orden o «Firmó X el …»;
+  `EntregaDelEquipo` salió de la ficha y su formulario pasó a la ventana de firma de la orden (ver [[dominio-orden-trabajo]]).
+- **Lo que queda abierto**: ver [[deuda-tecnica-y-riesgos]] (el área congelada contra el área de hoy, en una orden ejecutada).
+

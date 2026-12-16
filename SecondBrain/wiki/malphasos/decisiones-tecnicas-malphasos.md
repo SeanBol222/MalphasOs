@@ -2326,6 +2326,8 @@ habría salido con el error contra «18 °C».
 
 1. **Una lectura del patrón por punto** (`lecturaPatron`), **no una por cada lectura del equipo.** Un punto de
    repetibilidad con cinco lecturas del equipo compara las cinco contra la misma lectura del patrón.
+   **(Corregida el 2026-12-16, por decisión del usuario, solo para la repetibilidad de un punto libre: ahí el patrón se lee
+   en cada toma, y la de «una por punto» sigue valiendo en la exactitud. Ver «El patrón en cada toma…», abajo.)**
 2. **Solo en un punto libre.** Un punto con nominal compara contra su nominal; uno de posiciones, contra la carga
    de la prueba. `lecturaPatron` en cualquiera de los dos se rechaza con **400 `ERR_SERVICE_REPORT_002`**, con el
    porqué en el mensaje.
@@ -2663,7 +2665,9 @@ conforme se pliega en una línea en un borrador, **nunca bajo los dedos de quien
 prueba vista sin poder plegarse —sin terminar o con un punto no conforme— y se queda desplegada el resto de la
 visita. **Cerrar** abre una ventana propia que dice qué se va a congelar —el resultado, cuántos puntos son
 conformes y cuántos van con «\*»— y **avisa si nadie ha firmado**; firmar sigue siendo su propio botón, porque se
-puede firmar antes o después de cerrar y una firma no se deshace.
+puede firmar antes o después de cerrar y una firma no se deshace. **(Decía eso hasta el 2026-12-16: desde entonces la
+ventana de cierre no pide firma y solo se firma un reporte ya cerrado, desde la ficha de la orden; ver «Cerrar en una
+ventana y firmar desde la orden», abajo.)**
 
 **Se guarda por bloque, al salir de cada casilla, con una cola.** Cada parámetro y las condiciones guardan solos;
 las escrituras de un reporte van en fila (`CalibracionApi` encadena cada una a la anterior, y un fallo no rompe la
@@ -3442,7 +3446,7 @@ Diseños, fuera de git: `raw/docs/2026-12-15-informe-de-balanzas/design.md` y `r
 
 **Decisiones del usuario** (el plan y la maqueta `Gen-Balanza-2-Rep-A`, aprobados el 2026-12-14; los límites, el 2026-12-15: «sí, déjalo en máximo 3 puntos y 5 a 10 tomas»):
 
-1. **El diseño propio es solo de la familia `BALANZAS`.** `TERMOMETRIA` conserva el informe aprobado. **Esto corrige la decisión del 2026-12-11 «sin dibujo del plato»**, que valía para todo equipo;
+1. **El diseño propio es solo de la familia `BALANZAS`.** `TERMOMETRIA` conserva el informe aprobado **(hasta el 2026-12-16: desde entonces, con patrón en cada toma, lleva el suyo; ver abajo)**. **Esto corrige la decisión del 2026-12-11 «sin dibujo del plato»**, que valía para todo equipo;
    ahora vale solo cuando el diseño no puede dibujarlo (abajo).
 2. **Posiciones**: el plato visto desde arriba (200 × 200), en el sitio de la gráfica de esa prueba, y la tabla a su derecha con el mismo número en cada fila. **Cada posición se sitúa por su nombre**,
    con la regla que ya usa la captura (`lugar`, en `bloque-de-parametro.ts`): sin tildes ni mayúsculas, `adelante|delante|frente` abajo y `atrás|fondo` arriba, `izquierda` y `derecha`
@@ -3457,7 +3461,8 @@ Diseños, fuera de git: `raw/docs/2026-12-15-informe-de-balanzas/design.md` y `r
    lote— o con una desconocida se imprime con el diseño genérico, y ningún cerrado se reescribe**; un borrador usa la familia de la calibración de hoy. El método que lo dice (`esDeBalanzas()`) no lleva prefijo
    `is`/`get`, para que Jackson no lo escriba en el documento, y una prueba lo comprueba.
 5. **Límites de la repetibilidad, solo en `BALANZAS`**: de **1 a 3 puntos** y de **5 a 10 lecturas** por punto, en el agregado (400) y en el editor. `TERMOMETRIA` sigue en de 2 a 30 lecturas y hasta 200
-   puntos; exactitud y posiciones no cambian en ninguna. **Por qué**: la guía EURAMET cg-18 v4 (5.1) pide al menos una carga y 5 repeticiones (3 desde 100 kg), y la del INM para alta capacidad, n ≥ 3; con
+   puntos; exactitud y posiciones no cambian en ninguna. **(Decía eso hasta el 2026-12-16: `TERMOMETRIA` tiene desde entonces los mismos
+   límites, de 1 a 3 puntos y de 5 a 10 lecturas; ver abajo.)** **Por qué**: la guía EURAMET cg-18 v4 (5.1) pide al menos una carga y 5 repeticiones (3 desde 100 kg), y la del INM para alta capacidad, n ≥ 3; con
    tres puntos el informe cabe siempre en el diseño de columnas. **La NTC 2031 no se leyó** (es de pago): los límites no se apoyan en ella. **Se descartó** una tabla única para de 4 a 6 cargas; los renglones
    se conservan solo como salida para un documento que traiga más.
 6. **`rehydrate` y «Duplicar» no validan los límites**: una calibración que ya los pase se lee entera, y se corrige al guardarla (la pantalla dice el problema y no recorta nada). En desarrollo no hay
@@ -3495,3 +3500,126 @@ exactitud y posiciones, la de la repetibilidad en renglones, la columna de la re
 en el lote del patrón leído en cada toma, en construcción**.
 
 **En construcción y sin mergear** (cuatro ramas, no están en `main`): el patrón leído en cada toma de la repetibilidad, con el informe de termometría, y la firma del recibido desde la orden.
+**(Dejó de ser cierto el 2026-12-16: las cuatro entraron ese mismo día, y la etiqueta «−0,001» del eje quedó arreglada. Ver las dos secciones siguientes.)**
+
+## El patrón en cada toma, y el informe de termometría (2026-12-15, mergeado el 2026-12-16)
+
+Dos merges sobre `dcf3f4b0`, sin migración: `fdd82b8a` (`feat/standard-reading-per-take`, 15 commits, el servidor) y `c538b496` (`feat/standard-reading-per-take-screens`, 11, la pantalla y el contrato);
+56 archivos, 4864 líneas añadidas y 508 quitadas. Diseño, fuera de git: `raw/docs/2026-12-15-patron-en-cada-toma/design.md`. **Cambia el contrato de `reports`** (`contracts/openapi/reports.json`), sin endpoint,
+autoridad ni código de error nuevos. Ver [[dominio-reporte-servicio]] para el cálculo y el informe y [[dominio-equipo-mantenimiento]] para los límites.
+
+**Decisiones del usuario** (el informe: «si me gusta así el informe»; la captura: «sí, apruebo la captura, constrúyelo», ambas el 2026-12-15, con las maquetas `Gen-TH-2`, `Gen-TH-3`, `Gen-TH-4` y `Cap-Termohigrometro`):
+
+1. **En la repetibilidad de un punto libre (sin valor nominal) el patrón se lee en cada toma**, al lado del equipo. **Esto corrige la decisión del 2026-12-10 «una lectura del patrón por punto» (`V71`)**, solo
+   para la repetibilidad: en la **exactitud sigue siendo una lectura del patrón por punto**.
+2. **El error es la media de las diferencias** `equipo − patrón` de cada toma, y **`s` se calcula sobre esas diferencias**. Con el patrón constante da **exactamente lo mismo que antes** —el caso particular de
+   la misma regla—, y es lo que se probó con los ejemplos que había, también con un atajo que QA mutó (abajo).
+3. **`TERMOMETRIA` tiene los mismos límites que `BALANZAS`**: de 1 a 3 puntos de repetibilidad y de 5 a 10 lecturas por punto. **Esto corrige** lo del lote B, que dejaba la termometría en de 2 a 30 lecturas y
+   hasta 200 puntos. Una calibración de termometría que ya los pase se lee y se corrige al guardarla, como las de balanzas; la de ejemplo de desarrollo cabe (10 lecturas).
+4. **El informe de termometría**: lecturas a la izquierda (Patrón y Equipo por punto), resultados a la derecha y la gráfica debajo de ellos, a alturas normales —no se estira hasta el pie—.
+5. **La captura**: un cuadro por punto, con dos casillas por toma y sus resultados debajo.
+
+**Qué se construyó**:
+
+- **`PointRecord` gana `lecturasPatron`** (lista de `PointReading`, vacía por defecto, con las reglas de `lecturas`: numeradas, sin repetir, ordenadas). La pareja de una toma es la misma `secuencia` en las dos
+  listas. Van aparte y no como campo de `PointReading` **porque una toma a medias —solo el patrón— se tiene que poder guardar**. `CalibrationSnapshot.Test.admiteLecturaPatron(punto)` queda en «libre, sin
+  posición y **de una sola lectura**» y nace `admitePatronPorToma(punto)`, «libre y `REPETIBILIDAD`»: **siguen siendo la única definición de la regla**.
+- **`GumCalculator`** recibe, por punto, una lista de referencias del mismo largo que las lecturas (la de una sola referencia es el caso particular, todas iguales); `calculo` **sigue en `GUM-1`** porque la forma de
+  la cuenta es la misma. La conformidad es exacta, `|Σd| ≤ n·EMP`, sin pasar por medias que no terminan.
+- **API**: `puntos[].lecturasPatron: [{secuencia, valor}]` en el `PATCH` del parámetro; 400 `ERR_SERVICE_REPORT_002` si va en un punto que no la admite, si `lecturaPatron` va en uno de repetibilidad o si la
+  secuencia pasa de las repeticiones. El `GET` y la respuesta del `PATCH` traen `lecturasPatron` (siempre, vacía si no hay) y, en lo impreso, `mediaPatron` (texto, anulable, a la posición de la `U` como la media del equipo).
+- **Sin migración**: `t_contenido` **sigue en la versión 2** con una clave opcional (`lecturasPatron`, como `lecturaPatron` en `V71`) y `t_documento` **en la 4**, con una clave anulable. **Los cerrados no se reescriben
+  ni se recalculan distinto**, y un cerrado con la lectura única en un punto libre se imprime con los renglones de antes.
+- **Un borrador con la lectura única en un punto libre de repetibilidad es `obsoleto`**: se ve y se vuelve a enviar. **No se reparte esa lectura entre las tomas, porque sería inventar**. El texto de obsoleto dejó de
+  culpar solo a la plantilla: «cambió la calibración del catálogo o la forma de tomar sus lecturas; hay que volver a enviar el parámetro».
+- **El informe**: `CalibrationSheet.Prueba` gana `tomas`, excluyente con `plato` y `columnas`. Sale si la familia congelada es `BALANZAS` o `TERMOMETRIA`, hay de 1 a 3 puntos y alguno es libre con patrón por toma;
+  con todos nominales, `columnas`, ahora también en termometría; en lo demás los renglones de hoy. **Nada medido se pierde en el papel**: si la tabla por tomas no cabe, los renglones llevan **los dos bloques,
+  patrón y equipo**. La frase de «Incertidumbre de medición» dice, si algún punto lleva patrón por toma, «en la repetibilidad la de la media de las diferencias entre el equipo y el patrón (s / √n)». El guion de
+  paginación no cambió; con 10 tomas, 5 puntos de exactitud y 3 de repetibilidad un parámetro ocupa una hoja (medido en la maqueta: acaba a 205 px del pie).
+- **La etiqueta «−0,001» del eje, que salía sin su signo, quedó corregida**: `CalibrationChart.izquierda` mueve el eje lo que haga falta para que quepa la etiqueta más larga (estimada con el ancho de cada signo de
+  Archivo a 12 px, hacia arriba), con tope de la mitad del ancho dibujado para que a los puntos les quede hueco. Una gráfica cuyas etiquetas ya cabían no se mueve. **Cierra la fila de deuda** que el lote B abrió
+  ([[deuda-tecnica-y-riesgos]]). Es el defecto de siempre: un signo perdido en un informe es un dato falso.
+- **La captura** (`bloque-de-parametro.*`): con algún punto libre en la repetibilidad, un cuadro por punto con filas Toma / Patrón / Equipo, «7 de 10» en la cabecera (la toma cuenta cuando están las dos lecturas),
+  y debajo la media de los dos, el error, la desviación, la `U` y el resultado, **los impresos del servidor**, «—» hasta que el punto esté completo. El foco sigue el DOM (patrón, equipo, toma siguiente; un punto
+  entero antes que el otro) y cada casilla dice «Patrón, toma 3 del punto R1 de Temperatura». Pegar un bloque de dos columnas llena patrón y equipo desde esa casilla hacia abajo. El guardado por bloque, la cola, «Volver a
+  guardar» y el formulario que no crea controles nuevos se conservan.
+
+**Verificado, y es de QA** (`qa-tester`; esta pasada de wiki no corrió ninguna batería): sobre el árbol combinado con `main`, servidor **3276** elementos `<testcase` en **260** XML de Surefire, cero fallos,
+también en orden alfabético inverso; pantalla **1774** pruebas en **91** archivos, cero fallos; `ng build` correcto; **22 commits construidos uno a uno**. Eran 3191 en 257 y 1746 en 91. **43 mutaciones del servidor y
+15 de la pantalla**: tres huecos reales, ya cubiertos —el atajo del patrón constante en `GumCalculator`, un cierre de la versión 3 leído como borrador y un reporte cerrado de antes en la captura— y cinco equivalentes.
+**Sin mutar** (para la ronda completa antes de la versión): los conteos y textos del avance, las etiquetas ARIA, el `aria-disabled` de «Volver a enviar», el rótulo «nominal», el texto de la familia y la disposición
+y el foco de los cuadros. **Aceptado**: un cerrado de `BALANZAS` con puntos libres y la lectura única pasaría de columnas a renglones, con los mismos valores; no hay ninguno, porque la familia se congela desde el
+2026-12-16 y en desarrollo no hay calibraciones de balanzas.
+
+**Dos lecciones**:
+
+- **Dos ramas que git une sin conflicto pueden contradecirse.** Una prueba del lote de balanzas esperaba los límites viejos de la termometría; la rama del patrón por toma los cambió, y **ninguna de las dos
+  puntas estaba mal sola**. Solo la vio la suite del **árbol combinado**, y por eso QA corre ahí antes de cada merge; la rama se rebasó sobre `main` para corregir esa prueba.
+- **Un atajo para el caso conocido hay que mutarlo.** El patrón constante «da lo mismo que antes» y por eso alguien lo programó como atajo; ninguna prueba distinguía el atajo de la regla general hasta que QA lo
+  desactivó. Si un caso particular tiene su propio camino, tiene que tener su propia prueba.
+
+## Cerrar en una ventana y firmar desde la orden (2026-12-15, mergeado el 2026-12-16)
+
+Dos merges encima del lote anterior, sin migración: `abddda1e` (`feat/sign-receipt-from-order`, 10 commits, el servidor) y `720edd3b` (`feat/sign-receipt-from-order-screens`, 10, la pantalla y el contrato);
+39 archivos, 3620 líneas añadidas y 1744 quitadas. Diseño, fuera de git: `raw/docs/2026-12-15-cierre-en-ventana/design.md`. Mismas autoridades (`report.write`). Ver [[dominio-reporte-servicio]],
+[[dominio-orden-trabajo]], [[arquitectura-frontend-malphasos]] y [[sistema-de-diseno-malphasos]].
+
+**Decisiones del usuario** (propuesta suya el 2026-12-15, «que la firma se dé justo después del cierre… y que ya en la ventana de la orden se den los botones»; aprobada con las maquetas `Orden-Firmas`,
+`Orden-VentanaFirma`, `Orden-CerrarReporte`, `Orden-Movil` y sus gemelas: «Me gusta, aplícalo»):
+
+1. **La firma de quien recibe sale del reporte y se da en la ficha de la orden**: un reporte, un área o la orden.
+2. **Solo se firma un reporte finalizado.** El área se firma cuando todos sus reportes están finalizados; la orden, cuando lo están todos. **Esto corrige** «quien recibe firma antes o después de cerrar» (RF-18,
+   `V39`) y «en los reportes abiertos o cerrados» (RF-21, 2026-10-30), y la frase de la captura de la calibración del 2026-12-11 («se puede firmar antes o después de cerrar»).
+3. **Los tres tipos de reporte se cierran en la misma ventana** (`VentanaDeCierre`): resumen y confirmación, sin firma, que dice que la firma se pide en la orden.
+4. **Los botones de la ficha de la orden van con icono y sin borde**; uno apagado no lleva fondo ni borde, solo el icono y el texto en gris, para que no parezca que se puede pulsar. Ver [[sistema-de-diseno-malphasos]].
+5. **Si quien recibe no está registrado, se escriben nombre, cédula y cargo**; solo el nombre es obligatorio y no se crea una persona, como hasta ahora.
+
+**Qué se construyó**:
+
+- **`ServiceReport.signReceipt` y `signReceiptAs` comparten una guarda** (`exigirFirmable`): activo, **finalizado** y sin firma; un borrador responde 409 `ERR_SERVICE_REPORT_003`, «Solo se firma el recibido de un
+  reporte cerrado». **Sale `PATCH /reports/{id}/handover`** con su comando, su petición, `recordHandover`, `ServiceReport.recordHandover` y el evento `ServiceReportHandedOverEvent`: ninguna pantalla lo usa y quien
+  recibe queda dicho al firmar. **Lo escrito en borradores de antes se lee y se imprime igual, y los borradores que ya tenían firma la conservan**: al cerrarse quedan firmados.
+- **`SignReceiptRequest.idsReportes`**: obligatorio con `AREA` y `ORDEN` (400 si falta), como mucho **500**, sin repetidos ni nulos y con el de la ruta dentro; con `REPORTE`, nulo o solo el de la ruta. **El servidor
+  firma exactamente esos, todo o nada**: de la misma orden que el de la ruta, activos, finalizados y sin firma; si uno no, 409 «La lista de reportes cambió…». En `ORDEN`, además, ninguno activo sin cerrar en la
+  orden y la lista es la de todos los que faltan; en `AREA`, ninguno activo sin cerrar cuyo equipo esté hoy en el área de alguno de la lista. Si falta cerrar alguno, 409 diciendo cuántos.
+- **La orden**: una franja «Firma de quien recibe» (cuántos van, qué falta y «Firmar orden (n)»; sin nada por firmar dice «✓ 8 de 8» y no hay botón), cada área con su botón o «✓ Área firmada» y cada fila con su estado,
+  Firmar y Ver. Los tres abren **la misma ventana** (`VentanaDeFirma`): los reportes que se firman, quién recibe —un supervisor del cliente u otra persona— y el lienzo de la firma. La orden anulada o una cuenta sin
+  `report.write` no enseña ningún botón de firmar. **En el reporte**, tras cerrar, la ficha dice «Falta la firma de quien recibe» con enlace a la orden o «Firmó X el …»; `EntregaDelEquipo` salió de la ficha
+  (su formulario de quién recibe y su lienzo pasaron a la ventana de la orden: `quien-recibe`). «También firma el recibido», en la aprobación, sigue, y solo con reportes cerrados y sus identificadores.
+
+**Qué hallaron las dos revisiones (2026-12-15), independientes, y coincidieron**: nadie de otro cliente puede firmar ni ver nada, y **dos firmas a la vez se pisaban en silencio**: la comprobación de «ya firmado» es en
+memoria y el guardado reescribe la fila entera, de modo que dos peticiones que leyeran a la vez firmaban las dos y gana la segunda. Se corrigió así:
+
+- **`signReceipt` y `replace` bloquean las filas de los reportes de la orden antes de leerlas** (`lockWorkOrderOf`, por identificador); la segunda firma espera, lee lo que dejó la primera y responde 409. `replace`
+  también, porque una firma de la orden que leyó un reporte antes de retirarlo lo guardaría activo otra vez. **Los demás escritores solo tocan borradores, que no se firman.**
+- **`idsReportes` hace que se firme exactamente lo que la ventana enseña.** En una orden ejecutada la ficha agrupa por el **área congelada** y un equipo pudo trasladarse después: el servidor no puede deducir de
+  nuevo la lista desde el área de hoy sin firmar otra cosa que lo que la persona vio.
+- **En pantalla**: la ventana recibe cuántos faltan por cerrar en su alcance y, si pasa de cero tras recargar, apaga el botón y lo dice; el grupo «Área no disponible» no ofrece «Firmar el área»; con una petición en
+  curso, Escape, la equis y Cancelar no cierran las dos ventanas; y si lo escrito como quien recibe en los reportes de antes es igual en todos, la ventana arranca en «Otra persona» con esos datos. «También firma el
+  recibido» no se ofrece si hay un reporte sustituido en borrador, y se dice por qué.
+- `SignReceiptCommand`: el javadoc ya no dice «abiertos o cerrados» y su `toString` no lleva la cédula.
+
+**Verificado, y es de QA** (`qa-tester`; esta pasada no corrió ninguna batería): sobre el árbol combinado final, servidor **3302** `<testcase` en **260** XML, cero fallos, también en orden alfabético inverso;
+pantalla **1783** pruebas en **90** archivos, cero fallos (uno menos: salió `entrega-del-equipo.spec.ts`); `ng build` sin avisos; los ocho contratos sin diferencias; sin defectos de producción. Eran 3276 en 260 y 1774
+en 91. **24 mutaciones en tres worktrees a la vez, 9 minutos; tres huecos, cubiertos.** **Sin mutar**, para la ronda completa: en el servidor, un retirado no se firma, el «ya firmado» de la lista, repetidos o nulos,
+`REPORTE` con otro identificador, el tope de 500 y el `toString` sin cédula; en la pantalla, el filtro `FINALIZADO` de `sinRecibido`, la ronda 1 de revisión (R4 a R7), los conteos de `VentanaDeCierre` y lo visual,
+los textos y la accesibilidad. **La sesión principal, tras reconstruir los contenedores**: Flyway sigue en 75, los 7557 reportes tienen la misma huella y el log no trae errores. **En desarrollo hay un borrador ya
+firmado de antes**: bloquea la firma de su área y de su orden hasta que se cierre. **No se vio en un navegador ni en un teléfono.**
+
+**Aceptado, y abierto como deuda**: en una orden ejecutada, si un equipo se traslada a un área con un reporte sustituido en borrador, el servidor responde 409 al firmar el área y la pantalla, que agrupa por el área
+congelada, sigue ofreciendo el botón (el motivo se enseña). Ver [[deuda-tecnica-y-riesgos]].
+
+**Una lección**: **las mutaciones no habrían encontrado la carrera de la firma, porque no faltaba una prueba, faltaba la regla.** Cada mutación borra una regla que existe y mira si algo cae; una regla que nadie
+escribió no se puede borrar. Lo halló la lectura de dos revisores que, sin hablarse, preguntaron «¿y si son dos a la vez?».
+
+## La regla de QA: mutar solo lo delicado, y una ronda completa antes de cada versión (2026-12-16)
+
+**Decidida por el usuario el 2026-12-16** («sí, déjalo así como regla para QA» y «sí, agrega esa ronda completa antes de cada versión»), tras preguntar si QA mutaba todo el código en cada lote y si se podía hacer en paralelo
+con subagentes. La pregunta era si QA mutaba todo el código en cada lote y si se podía paralelizar con más subagentes; la regla:
+
+- **Se mutan solo las reglas delicadas**, unas 20 por lote —las que protegen un dato, un permiso, un cálculo o una concurrencia—, en **tres worktrees a la vez dentro de un solo `qa-tester`**. Con eso QA entero pasó de **68 a 35 minutos** (cifra de la sesión principal): en el lote D, 24 mutaciones en 9 minutos.
+- **Lo que no se muta se anota** en el diseño, al final, con su nombre («sin mutar, para la ronda completa»).
+- **Antes de cada versión (de cada tag) se hace una ronda completa** con todo lo construido desde la última etiqueta, incluida la lista de lo anotado sin mutar. **La primera cubrirá desde la 1.6.0.**
+- **Por qué no pierde nada**: lo anotado sin mutar no se descarta, se aplaza hasta la ronda completa.
+
+Va en dos o tres líneas en «Quién hace el trabajo» de `CONVENCIONES.md`. **Aún no hay una ronda completa hecha**: se cuenta como pendiente en [[hoja-de-ruta-producto]].
