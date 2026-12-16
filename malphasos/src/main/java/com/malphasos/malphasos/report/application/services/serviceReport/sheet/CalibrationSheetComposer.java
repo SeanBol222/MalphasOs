@@ -63,6 +63,13 @@ public final class CalibrationSheetComposer {
             + " (s / √n). El resultado se multiplica por el factor de cobertura k = 2, que corresponde a un nivel de"
             + " confianza de aproximadamente 95 % para una distribución normal.";
 
+    /**
+     * La misma frase cuando algún punto del informe lleva el patrón leído en cada toma (2026-12-15): la repetibilidad se
+     * calcula entonces sobre las diferencias entre el equipo y el patrón, y es su media la que entra al presupuesto.
+     */
+    static final String GUM_POR_TOMA = GUM.replace("la de la media de las lecturas (s / √n)",
+            "la de la media de las diferencias entre el equipo y el patrón (s / √n)");
+
     static final String ACEPTACION_SIMPLE = "Regla de decisión: aceptación simple (ILAC-G8). Un punto es conforme si"
             + " el valor absoluto de su error no supera el error máximo permitido, |E| ≤ EMP; la incertidumbre se"
             + " informa junto a cada resultado y no se resta del EMP.";
@@ -90,7 +97,7 @@ public final class CalibrationSheetComposer {
     /**
      * Cuántas cargas caben en columnas en la repetibilidad de una balanza (lote B): tres, que es también lo más que
      * admite una calibración de balanzas (decidido por el usuario el 2026-12-15). Un documento que traiga más sale en
-     * renglones, como en cualquier equipo.
+     * renglones, como en cualquier equipo. Es también el tope de las tomas en una de termometría.
      */
     static final int CARGAS_EN_COLUMNAS = 3;
 
@@ -121,10 +128,9 @@ public final class CalibrationSheetComposer {
                 total.marcados == 0 ? null : total.marcados + " con *");
 
         // La familia decide el diseño (lote B): la congelada en un cerrado, la de hoy en un borrador.
-        boolean balanzas = plantilla.esDeBalanzas();
         List<CalibrationSheet.Parametro> parametros = new ArrayList<>();
         for (int i = 0; i < evaluacion.parametros().size(); i++) {
-            parametros.add(parametro(i + 1, evaluacion.parametros().get(i), balanzas));
+            parametros.add(parametro(i + 1, evaluacion.parametros().get(i), plantilla));
         }
 
         return new CalibrationSheet(
@@ -264,7 +270,8 @@ public final class CalibrationSheetComposer {
 
     // ---------------------------------------------------------------------------------------------- parámetros
 
-    private static CalibrationSheet.Parametro parametro(int numero, ParameterEvaluation parametro, boolean balanzas) {
+    private static CalibrationSheet.Parametro parametro(
+            int numero, ParameterEvaluation parametro, CalibrationSnapshot plantilla) {
         String meta = ReportSheetComposer.unir(" · ",
                 "Unidad " + parametro.unidad(),
                 parametro.resolucion() == null ? "Resolución sin registrar"
@@ -273,7 +280,7 @@ public final class CalibrationSheetComposer {
                 patronesDelParametro(parametro));
 
         return new CalibrationSheet.Parametro(numero, parametro.nombre(), meta, parametro.obsoleto() ? OBSOLETO : null,
-                parametro.pruebas().stream().map(prueba -> prueba(parametro, prueba, balanzas)).toList());
+                parametro.pruebas().stream().map(prueba -> prueba(parametro, prueba, plantilla)).toList());
     }
 
     /** «Patrón: termohigrómetro digital KTJ TA218B», o «Patrones: pesa 5 kg, pesa 10 kg y pesa 20 kg». */
@@ -293,11 +300,20 @@ public final class CalibrationSheetComposer {
 
     /**
      * Una prueba. En una balanza (lote B) las posiciones que se dejan situar van con el plato en lugar de la gráfica,
-     * la repetibilidad de una a {@link #CARGAS_EN_COLUMNAS} cargas en columnas con la gráfica estrecha si caben a lo
-     * ancho ({@link CalibrationColumnsFit}), y el resto como en cualquier equipo.
+     * y el resto como en cualquier equipo. La repetibilidad de una a {@link #CARGAS_EN_COLUMNAS} puntos, en una balanza
+     * o en termometría, si cabe a lo ancho ({@link CalibrationColumnsFit}):
+     *
+     * <ul>
+     *   <li>con algún punto libre, las tomas, con el patrón y el equipo de cada una y la gráfica de 340 × 200 bajo los
+     *       resultados (2026-12-15);
+     *   <li>con todos nominales, las columnas, con la gráfica estrecha, también en termometría;
+     *   <li>y si un punto libre guardó la lectura única del patrón de antes —un cerrado que se firmó así—, los
+     *       renglones, como en cualquier equipo.
+     * </ul>
      */
     private static CalibrationSheet.Prueba prueba(ParameterEvaluation parametro, TestEvaluation prueba,
-            boolean balanzas) {
+            CalibrationSnapshot plantilla) {
+        boolean balanzas = plantilla.esDeBalanzas();
         boolean posiciones = CalibrationSnapshot.Test.POSICIONES.equals(prueba.forma());
         boolean repetibilidad = CalibrationSnapshot.Test.REPETIBILIDAD.equals(prueba.forma());
         BigDecimal d = parametro.resolucion();
@@ -341,9 +357,19 @@ public final class CalibrationSheetComposer {
         }
 
         CalibrationSheet.Nota nota = nota(puntos);
-        // Las columnas, si es de balanzas, con pocas cargas y si caben a lo ancho; si no, renglones.
-        CalibrationSheet.Columnas columnas = balanzas && repetibilidad && !puntos.isEmpty()
-                && puntos.size() <= CARGAS_EN_COLUMNAS
+        // Un diseño propio en una balanza o en termometría, con pocos puntos de repetibilidad.
+        boolean propio = repetibilidad && (balanzas || plantilla.esDeTermometria()) && !puntos.isEmpty()
+                && puntos.size() <= CARGAS_EN_COLUMNAS;
+        // La lectura única del patrón en la repetibilidad, de antes del patrón en cada toma: solo en un cerrado.
+        boolean deAntes = puntos.stream().anyMatch(punto -> punto.lecturaPatron() != null);
+
+        // Las tomas, con algún punto libre, si caben; si no, renglones.
+        CalibrationSheet.Tomas tomas = propio && libres && !deAntes ? tomas(prueba, filas, d) : null;
+        if (tomas != null && !CalibrationColumnsFit.cabe(tomas)) {
+            tomas = null;
+        }
+        // Las columnas, con todos los puntos nominales y si caben a lo ancho; si no, renglones.
+        CalibrationSheet.Columnas columnas = propio && !libres
                 ? columnas(filas, prueba.repeticiones(), conNominal ? null : "Patrón")
                 : null;
         if (columnas != null && !CalibrationColumnsFit.cabe(columnas)) {
@@ -360,11 +386,67 @@ public final class CalibrationSheetComposer {
                 Math.max(1, Math.min(LECTURAS_POR_LINEA, prueba.repeticiones())),
                 filas,
                 plato != null ? nota.conRemate(NUMERO_DEL_DIBUJO) : nota,
-                plato != null ? null : CalibrationChart.of(entradas,
-                        columnas != null ? CalibrationSheet.Grafica.ANCHO_ESTRECHO : CalibrationSheet.Grafica.ANCHO)
-                        .orElse(null),
+                plato != null ? null : grafica(entradas, columnas != null, tomas != null),
                 plato,
-                columnas);
+                columnas,
+                tomas);
+    }
+
+    /** La gráfica de siempre, la estrecha de las columnas o la de 340 × 200 bajo los resultados de las tomas. */
+    private static CalibrationSheet.Grafica grafica(List<CalibrationChart.Entrada> entradas, boolean columnas,
+            boolean tomas) {
+        if (tomas) {
+            return CalibrationChart.of(entradas, CalibrationSheet.Grafica.ANCHO_TOMAS,
+                    CalibrationSheet.Grafica.Trazado.ALTO_TOMAS).orElse(null);
+        }
+
+        return CalibrationChart.of(entradas,
+                columnas ? CalibrationSheet.Grafica.ANCHO_ESTRECHO : CalibrationSheet.Grafica.ANCHO).orElse(null);
+    }
+
+    /**
+     * La repetibilidad con el patrón leído en cada toma: una fila por toma, con la lectura del patrón y la del equipo
+     * de cada punto por su número de toma —«—» donde falta—, y los resultados con los textos de la fila de cada punto.
+     * Tantas tomas como pide la prueba, también en un borrador a medias, y más si algún punto trajera más. Un punto con
+     * nominal lleva una sola lectura por toma bajo «Nominal 20,0», y «—» como media del patrón.
+     */
+    private static CalibrationSheet.Tomas tomas(TestEvaluation prueba, List<CalibrationSheet.Fila> filas, BigDecimal d) {
+        List<PointEvaluation> puntos = prueba.puntos();
+        int cuantas = Math.max(prueba.repeticiones(), puntos.stream()
+                .flatMap(punto -> Stream.concat(punto.lecturas().stream(), punto.lecturasPatron().stream()))
+                .mapToInt(PointReading::secuencia).max().orElse(0));
+
+        List<CalibrationSheet.Tomas.PuntoDeTomas> cabezas = new ArrayList<>();
+        for (int i = 0; i < puntos.size(); i++) {
+            PointEvaluation punto = puntos.get(i);
+            CalibrationSheet.Fila fila = filas.get(i);
+            PrintedPoint impreso = punto.impreso();
+            cabezas.add(new CalibrationSheet.Tomas.PuntoDeTomas(
+                    fila.punto(),
+                    punto.valor() == null ? null : "Nominal " + medido(punto.valor(), d),
+                    punto.valor() != null || impreso == null || impreso.mediaPatron() == null ? SIN_DATO
+                            : CalibrationFormat.numero(plano(impreso.mediaPatron())),
+                    fila.media(), fila.error(), fila.desviacion(), fila.incertidumbre(), fila.emp(), fila.conforme(),
+                    fila.marcado(), fila.fuera()));
+        }
+
+        List<CalibrationSheet.Tomas.Toma> tomas = new ArrayList<>();
+        for (int toma = 1; toma <= cuantas; toma++) {
+            int numero = toma;
+            tomas.add(new CalibrationSheet.Tomas.Toma(toma, puntos.stream()
+                    .map(punto -> new CalibrationSheet.Tomas.Lectura(
+                            punto.valor() != null ? null : deLaToma(punto.lecturasPatron(), numero, d),
+                            deLaToma(punto.lecturas(), numero, d)))
+                    .toList()));
+        }
+
+        return new CalibrationSheet.Tomas(cabezas, tomas);
+    }
+
+    /** La lectura de esa toma como se anotó, o «—» si falta. */
+    private static String deLaToma(List<PointReading> lecturas, int toma, BigDecimal d) {
+        return lecturas.stream().filter(lectura -> lectura.secuencia() == toma).findFirst()
+                .map(lectura -> medido(lectura.valor(), d)).orElse(SIN_DATO);
     }
 
     /**
@@ -568,7 +650,10 @@ public final class CalibrationSheetComposer {
         String nota = enCero.isEmpty() ? null
                 : enCero.size() == parametros.size() ? mayuscula(RESOLUCION_EN_CERO)
                         : "En " + enumerar(enCero) + ", " + RESOLUCION_EN_CERO;
-        String texto = CalibrationSnapshot.GUM_1.equals(plantilla.calculo()) ? GUM
+        // Con el patrón en cada toma, la repetibilidad es la de las diferencias: lo dice si algún punto lo lleva.
+        boolean porToma = parametros.stream().flatMap(p -> p.pruebas().stream()).flatMap(t -> t.puntos().stream())
+                .anyMatch(punto -> !punto.lecturasPatron().isEmpty());
+        String texto = CalibrationSnapshot.GUM_1.equals(plantilla.calculo()) ? (porToma ? GUM_POR_TOMA : GUM)
                 : "La incertidumbre expandida U de cada resultado se calculó con " + plantilla.calculo() + ".";
 
         return new CalibrationSheet.Incertidumbre(texto, filas, nota);

@@ -195,6 +195,62 @@ public final class UnaCalibracion {
                         + " cinco puntos de exactitud y diez lecturas en tres puntos de repetibilidad.");
     }
 
+    /**
+     * El termohigrómetro de las maquetas Gen-TH-2 y Gen-TH-3 (2026-12-15): de termometría, con el patrón leído en cada
+     * toma de la repetibilidad, que se mueve una décima entre toma y toma. La exactitud es la de
+     * {@link #termohigrometro()}.
+     */
+    public static UnaCalibracion termohigrometroPorToma() {
+        UnaCalibracion base = termohigrometro().conPlantilla(p -> enFamilia(p, CalibrationSnapshot.TERMOMETRIA));
+        List<Point> repT = base.plantilla.parametros().get(0).pruebas().get(1).puntos();
+        List<Point> repH = base.plantilla.parametros().get(1).pruebas().get(1).puntos();
+        java.util.Map<UUID, PointRecord> tomas = new java.util.HashMap<>();
+        tomas.put(repT.get(0).id(), tomasCon(repT.get(0), "19.4 19.4 19.4 19.3 19.4 19.4 19.5 19.4 19.4 19.4",
+                "20.5 20.5 20.5 20.4 20.5 20.4 20.5 20.5 20.5 20.5"));
+        tomas.put(repT.get(1).id(), tomasCon(repT.get(1), "21.4 21.4 21.5 21.4 21.4 21.4 21.4 21.4 21.3 21.4",
+                "22.5 22.5 22.5 22.5 22.5 22.5 22.5 22.5 22.5 22.5"));
+        tomas.put(repT.get(2).id(), tomasCon(repT.get(2), "19.8 19.8 19.8 19.7 19.8 19.8 19.8 19.8 19.8 19.9",
+                "20.9 20.9 20.9 20.5 20.9 20.9 20.9 20.8 20.9 20.9"));
+        tomas.put(repH.get(0).id(), tomasCon(repH.get(0), "53 53 53 52 53 53 54 53 53 53",
+                "54 54 54 54 54 54 54 54 55 54"));
+        tomas.put(repH.get(1).id(), tomasCon(repH.get(1), "50 50 51 50 50 50 50 50 49 50",
+                "51 50 50 50 50 50 50 50 51 50"));
+        tomas.put(repH.get(2).id(), tomasCon(repH.get(2), "48 48 48 47 48 48 48 48 48 49",
+                "49 49 49 49 49 49 49 49 49 49"));
+
+        return base.conRegistro(actual -> new CalibrationRecord(actual.condiciones(), actual.parametros().stream()
+                .map(p -> new ParameterRecord(p.idParametro(), p.idUnidad(), p.resolucion(), p.patrones(),
+                        p.puntos().stream().map(punto -> tomas.getOrDefault(punto.idPunto(), punto)).toList()))
+                .toList()));
+    }
+
+    /** Las tomas de un punto: lo que marcó el patrón y lo que marcó el equipo, separados por espacios y en orden. */
+    private static PointRecord tomasCon(Point punto, String patron, String equipo) {
+        String[] delPatron = patron.split(" ");
+        String[] delEquipo = equipo.split(" ");
+        List<PointReading> patrones = new ArrayList<>();
+        List<PointReading> lecturas = new ArrayList<>();
+        for (int i = 0; i < delPatron.length; i++) {
+            patrones.add(new PointReading(i + 1, d(delPatron[i])));
+        }
+        for (int i = 0; i < delEquipo.length; i++) {
+            lecturas.add(new PointReading(i + 1, d(delEquipo[i])));
+        }
+        return new PointRecord(punto.id(), null, lecturas, patrones);
+    }
+
+    /** La misma calibración con estas lecturas del patrón y del equipo en ese punto, por número de toma. */
+    public UnaCalibracion conTomas(UUID idPunto, List<PointReading> patron, List<PointReading> equipo) {
+        return conRegistro(actual -> new CalibrationRecord(actual.condiciones(), actual.parametros().stream()
+                .map(p -> new ParameterRecord(p.idParametro(), p.idUnidad(), p.resolucion(), p.patrones(),
+                        p.puntos().stream()
+                                .map(punto -> punto.idPunto().equals(idPunto)
+                                        ? new PointRecord(idPunto, null, equipo, patron)
+                                        : punto)
+                                .toList()))
+                .toList()));
+    }
+
     /** La balanza de la maqueta: masa con nominal, tres pesas, cinco posiciones y la resolución que cuenta en cero. */
     public static UnaCalibracion balanza() {
         UUID masa = uuid("0000b0b0", 3);

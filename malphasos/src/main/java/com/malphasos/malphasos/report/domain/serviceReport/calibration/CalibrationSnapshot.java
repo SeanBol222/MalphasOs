@@ -35,8 +35,14 @@ public record CalibrationSnapshot(
     /** La GUM (JCGM 100:2008): s/√n, U/k del patrón y d/(2√3) en cuadratura, con k = 2. */
     public static final String GUM_1 = "GUM-1";
 
-    /** La familia de las balanzas, básculas y grameras: la única con diseño propio del informe. */
+    /** La familia de las balanzas, básculas y grameras, con diseño propio del informe desde el lote B. */
     public static final String BALANZAS = "BALANZAS";
+
+    /**
+     * La de los termohigrómetros y termómetros, con diseño propio de la repetibilidad desde el patrón en cada toma
+     * (2026-12-15).
+     */
+    public static final String TERMOMETRIA = "TERMOMETRIA";
 
     public CalibrationSnapshot {
         parametros = parametros == null ? List.of() : List.copyOf(parametros);
@@ -59,6 +65,11 @@ public record CalibrationSnapshot(
      */
     public boolean esDeBalanzas() {
         return BALANZAS.equals(familia);
+    }
+
+    /** Si es de termometría. Sin el prefijo {@code is}, por lo mismo que {@link #esDeBalanzas}. */
+    public boolean esDeTermometria() {
+        return TERMOMETRIA.equals(familia);
     }
 
     public Optional<Parameter> parametro(UUID idParametro) {

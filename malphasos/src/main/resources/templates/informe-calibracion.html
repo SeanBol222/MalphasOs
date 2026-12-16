@@ -835,6 +835,50 @@
       .cg-rep-a .cg-debajo {
         font-weight: 400;
       }
+
+      /*
+        La repetibilidad con el patrón leído en cada toma (2026-12-15), como la dibujaron las maquetas Gen-TH-2 y
+        Gen-TH-3 aprobadas por el usuario: las tomas a la izquierda, de 360 o lo que pidan, y los resultados con su
+        nota y la gráfica de 340 × 200 a la derecha, que se encoge si no le queda tanto. Lo que no cabría así sale en
+        renglones: lo decide CalibrationColumnsFit. Alturas normales: nada se estira hasta el pie.
+      */
+      .cg-v {
+        display: grid;
+        grid-template-columns: minmax(360px, max-content) minmax(0, 1fr);
+        gap: 20px;
+        align-items: start;
+      }
+
+      .cg-v-der {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      .cg-v-der .cg-graf svg {
+        max-width: 100%;
+        height: auto;
+      }
+
+      .cg-t.cg-tomas th.cg-par {
+        text-align: center;
+        padding-left: 12px;
+        padding-right: 0;
+      }
+
+      .cg-tomas .cg-ini {
+        padding-left: 12px;
+      }
+
+      .cg-tomas thead tr:first-child th[colspan] {
+        border-bottom: 1px solid #d7d3d3;
+      }
+
+      .cg-tomas thead tr:last-child th {
+        font-weight: 400;
+        color: #605d5d;
+      }
     </style>
   </head>
   <body>
@@ -1142,7 +1186,7 @@
                         ></th:block>
                       </div><th:block th:if="${prueba.plato}"><!--/* Las posiciones de una balanza: el plato a la izquierda y la tabla a su derecha. En la misma línea que el cierre de arriba para que un informe sin plato salga igual que antes, sin un espacio más. */--><div th:replace="~{this :: plato(${prueba})}"></div></th:block>
                       <!-- Repetibilidad: la tabla a lo ancho, con las lecturas en rejilla; debajo, la nota y la gráfica. -->
-                      <th:block th:if="${prueba.repetibilidad and prueba.columnas == null}">
+                      <th:block th:if="${prueba.repetibilidad and prueba.columnas == null and prueba.tomas == null}">
                         <table class="cg-t cg-rep" data-partible>
                           <thead>
                             <tr>
@@ -1199,7 +1243,7 @@
                           ><figure th:replace="~{this :: grafica(${prueba.grafica})}"></figure
                         ></th:block>
                         </div>
-                      </th:block><th:block th:if="${prueba.columnas}"><!--/* La repetibilidad de una balanza en columnas, una por carga. En la misma línea que el cierre de arriba, como el plato, para no cambiar ningún otro informe. */--><div th:replace="~{this :: columnas(${prueba})}"></div></th:block>
+                      </th:block><th:block th:if="${prueba.columnas}"><!--/* La repetibilidad de una balanza en columnas, una por carga. En la misma línea que el cierre de arriba, como el plato, para no cambiar ningún otro informe. */--><div th:replace="~{this :: columnas(${prueba})}"></div></th:block><th:block th:if="${prueba.tomas}"><!--/* La repetibilidad con el patrón en cada toma. En la misma línea, por lo mismo. */--><div th:replace="~{this :: tomas(${prueba})}"></div></th:block>
                     </section>
                   </div>
                 </div>
@@ -1449,6 +1493,101 @@
         <th:block th:if="${prueba.grafica}"
           ><figure th:replace="~{this :: grafica(${prueba.grafica})}"></figure
         ></th:block>
+      </div>
+      <!--
+        La repetibilidad con el patrón leído en cada toma (maquetas Gen-TH-2 y Gen-TH-3): a la izquierda una fila por
+        toma con el patrón y el equipo de cada punto, que se parte entre tomas si no cabe; a la derecha los resultados,
+        su nota y la gráfica de 340 × 200, que van con el último trozo. Un punto con nominal ocupa las dos columnas.
+      -->
+      <div class="cg-v" th:fragment="tomas(prueba)" data-tomas>
+        <table class="cg-t cg-tomas" data-partible data-lecturas-tomas>
+          <thead>
+            <tr>
+              <th scope="col" rowspan="2">Lectura</th>
+              <th
+                th:each="punto : ${prueba.tomas.puntos}"
+                scope="colgroup"
+                class="cg-par"
+                colspan="2"
+                th:text="${punto.etiqueta}"
+              >
+                X1
+              </th>
+            </tr>
+            <tr>
+              <th:block th:each="punto : ${prueba.tomas.puntos}"
+                ><th:block th:if="${punto.conPatron()}"
+                  ><th scope="col" class="n cg-ini">Patrón</th><th scope="col" class="n">Equipo</th></th:block
+                ><th th:unless="${punto.conPatron()}" scope="col" class="n cg-ini" colspan="2" th:text="${punto.nominal}"
+                  >Nominal 20,0</th
+                ></th:block
+              >
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="toma : ${prueba.tomas.tomas}" data-toma>
+              <td th:text="${toma.numero}">1</td>
+              <th:block th:each="lectura : ${toma.lecturas}"
+                ><th:block th:if="${lectura.patron != null}"
+                  ><td class="n cg-ini" data-patron th:text="${lectura.patron}">0</td
+                  ><td class="n" data-equipo th:text="${lectura.equipo}">0</td></th:block
+                ><td th:if="${lectura.patron == null}" class="n cg-ini" colspan="2" data-equipo th:text="${lectura.equipo}"
+                  >0</td
+                ></th:block
+              >
+            </tr>
+          </tbody>
+        </table>
+        <div class="cg-v-der" data-cola>
+          <table class="cg-t" data-resultados>
+            <thead>
+              <tr>
+                <th scope="col">Resultado</th>
+                <th th:each="punto : ${prueba.tomas.puntos}" scope="col" class="n" th:text="${punto.etiqueta}">X1</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Media del patrón</td>
+                <td th:each="punto : ${prueba.tomas.puntos}" class="n" data-media-patron th:text="${punto.mediaPatron}">0</td>
+              </tr>
+              <tr>
+                <td>Media del equipo</td>
+                <td th:each="punto : ${prueba.tomas.puntos}" class="n" th:text="${punto.media}">0</td>
+              </tr>
+              <tr>
+                <td>E</td>
+                <td th:each="punto : ${prueba.tomas.puntos}" class="n" data-error th:text="${punto.error}">0</td>
+              </tr>
+              <tr>
+                <td>s</td>
+                <td th:each="punto : ${prueba.tomas.puntos}" class="n" th:text="${punto.desviacion}">0</td>
+              </tr>
+              <tr>
+                <td>U</td>
+                <td th:each="punto : ${prueba.tomas.puntos}" class="n" th:text="${punto.incertidumbre}">±0</td>
+              </tr>
+              <tr>
+                <td>EMP</td>
+                <td th:each="punto : ${prueba.tomas.puntos}" class="n" th:text="${punto.emp}">±0</td>
+              </tr>
+              <tr class="cg-total">
+                <td>Conforme</td>
+                <td th:each="punto : ${prueba.tomas.puntos}" class="n" data-conforme>
+                  <span th:if="${punto.fuera}" class="cg-no" th:text="${punto.conforme}">No</span>
+                  <th:block th:unless="${punto.fuera}">
+                    <th:block th:text="${punto.conforme}">Sí</th:block>
+                    <span th:if="${punto.marcado}" class="cg-ast">*</span>
+                  </th:block>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="cg-nota" th:insert="~{this :: nota(${prueba.nota})}"></p>
+          <th:block th:if="${prueba.grafica}"
+            ><figure th:replace="~{this :: grafica(${prueba.grafica})}"></figure
+          ></th:block>
+        </div>
       </div>
       <!-- La cabecera de la columna de una carga: «X1», y debajo su referencia y, si la prueba los mezcla, de qué es. -->
       <th scope="col" class="n" th:fragment="cabezaDeCarga(carga)">

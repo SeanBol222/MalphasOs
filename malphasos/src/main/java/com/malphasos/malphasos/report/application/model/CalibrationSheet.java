@@ -114,6 +114,10 @@ public record CalibrationSheet(
      * @param columnas la repetibilidad de una balanza con pocas cargas, con las lecturas en columnas, una por carga
      *     (lote B); nula en el resto, y nunca a la vez que {@code plato}. Con ella {@code filas} se sigue llenando, y
      *     la gráfica es la estrecha
+     * @param tomas la repetibilidad con el patrón leído en cada toma, en una calibración de balanzas o de termometría
+     *     con pocos puntos (2026-12-15): las lecturas del patrón y del equipo a la izquierda, los resultados y la
+     *     gráfica de 340 × 200 a la derecha. Nula en el resto, y nunca a la vez que {@code plato} o {@code columnas}.
+     *     Con ella {@code filas} se sigue llenando
      */
     public record Prueba(
             String nombre,
@@ -127,13 +131,96 @@ public record CalibrationSheet(
             Nota nota,
             Grafica grafica,
             Plato plato,
-            Columnas columnas) {
+            Columnas columnas,
+            Tomas tomas) {
 
         public Prueba {
             filas = List.copyOf(filas);
-            if (plato != null && columnas != null) {
-                throw new IllegalArgumentException("Una prueba lleva el plato o las columnas, no los dos");
+            if ((plato != null ? 1 : 0) + (columnas != null ? 1 : 0) + (tomas != null ? 1 : 0) > 1) {
+                throw new IllegalArgumentException("Una prueba lleva el plato, las columnas o las tomas, solo uno");
             }
+        }
+
+        /** Sin tomas: la forma de toda prueba antes del patrón en cada toma. */
+        public Prueba(
+                String nombre,
+                String descripcion,
+                boolean repetibilidad,
+                String columnaPunto,
+                String columnaReferencia,
+                String columnaLecturas,
+                int columnasLectura,
+                List<Fila> filas,
+                Nota nota,
+                Grafica grafica,
+                Plato plato,
+                Columnas columnas) {
+            this(nombre, descripcion, repetibilidad, columnaPunto, columnaReferencia, columnaLecturas,
+                    columnasLectura, filas, nota, grafica, plato, columnas, null);
+        }
+    }
+
+    /**
+     * La repetibilidad con el patrón leído en cada toma (2026-12-15, maquetas {@code Gen-TH-2} y {@code Gen-TH-3}): a
+     * la izquierda una fila por toma con la lectura del patrón y la del equipo de cada punto; a la derecha los
+     * resultados de cada punto, su nota y la gráfica de 340 × 200. Cada resultado es el texto de la fila de ese punto en
+     * {@link Prueba#filas()}: no se calcula ni se redondea nada aquí.
+     *
+     * @param puntos los puntos de la prueba, en su orden
+     * @param tomas una por toma, tantas como pide la prueba aunque falten
+     */
+    public record Tomas(List<PuntoDeTomas> puntos, List<Toma> tomas) {
+
+        public Tomas {
+            puntos = List.copyOf(puntos);
+            tomas = List.copyOf(tomas);
+        }
+
+        /**
+         * Un punto: su cabecera de dos columnas y sus resultados.
+         *
+         * @param nominal «Nominal 20,0» en un punto con nominal, que ocupa las dos columnas con una sola lectura por
+         *     toma; nulo en un punto libre, que lleva «Patrón» y «Equipo»
+         * @param mediaPatron la media del patrón como se imprime, o «—» en un punto con nominal y mientras no se calcule
+         * @param media la media del equipo
+         */
+        public record PuntoDeTomas(
+                String etiqueta,
+                String nominal,
+                String mediaPatron,
+                String media,
+                String error,
+                String desviacion,
+                String incertidumbre,
+                String emp,
+                String conforme,
+                boolean marcado,
+                boolean fuera) {
+
+            /** Si lleva la columna del patrón: un punto libre. */
+            public boolean conPatron() {
+                return nominal == null;
+            }
+        }
+
+        /**
+         * Una toma: lo que se leyó en ella en cada punto, en el orden de los puntos.
+         *
+         * @param lecturas una por punto
+         */
+        public record Toma(int numero, List<Lectura> lecturas) {
+
+            public Toma {
+                lecturas = List.copyOf(lecturas);
+            }
+        }
+
+        /**
+         * Lo leído en una toma de un punto, con «—» donde falta.
+         *
+         * @param patron nulo en un punto con nominal, que no lleva columna del patrón
+         */
+        public record Lectura(String patron, String equipo) {
         }
     }
 
