@@ -503,6 +503,26 @@ describe('Editor de una calibración', () => {
       expect(lecturas().getAttribute('aria-invalid')).toBe('true');
       expect(problemas()).toContain('lee entre 5 y 10 veces por punto');
     });
+
+    it('de balanzas a termometría en el mismo editor, los límites vuelven a ser los generales', async () => {
+      await abrir(BASCULA, PATRONES_DE_LA_BASCULA);
+
+      expect(ayuda().textContent!.trim()).toBe('Entre 5 y 10');
+      expect(anadir().disabled).toBe(true);
+
+      await pasarA(TERMOHIGROMETRO);
+
+      expect(ayuda().textContent!.trim()).toBe('Entre 2 y 30');
+      expect(anadir().disabled).toBe(false);
+      expect(tope()).toBeNull();
+      await escribir(lecturas(), '4');
+      expect(lecturas().getAttribute('aria-invalid')).toBe('false');
+      expect(problemas()).not.toContain('veces por punto');
+      await escribir(lecturas(), '30');
+      expect(lecturas().getAttribute('aria-invalid')).toBe('false');
+      await escribir(lecturas(), '31');
+      expect(lecturas().getAttribute('aria-invalid')).toBe('true');
+    });
   });
 
   describe('una calibración nueva', () => {
