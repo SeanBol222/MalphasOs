@@ -40,9 +40,9 @@ import {
   LARGO_DEL_NOMBRE,
   LARGO_DEL_NOMBRE_DE_LA_CALIBRACION,
   leerDecimal,
+  limitesDeRepetibilidad,
   llenar,
   MAXIMO_DE_PARAMETROS,
-  MAXIMO_DE_PUNTOS,
   NOMBRE_DE_FORMA,
   parametroDeTermometria,
   PlantillaEnEdicion,
@@ -50,11 +50,10 @@ import {
   problemasDe,
   reglaDelAlcance,
   ReglaDelAlcance,
-  REPETICIONES_MAXIMAS,
-  REPETICIONES_MINIMAS,
   repeticionesValidas,
   resumenDePrueba,
   textoDecimal,
+  topeDePuntos,
   unidadesDe,
 } from './plantilla-de-calibracion';
 
@@ -178,6 +177,12 @@ export class EditorDeCalibracion {
 
   protected readonly deLaFamilia = computed(() => familia(this.codigoFamilia()));
 
+  /**
+   * Cuántas lecturas y cuántos puntos admite la repetibilidad (2026-12-15): en balanzas de 5 a 10 lecturas y
+   * hasta 3 puntos; en termometría, los topes generales. Se recalcula al pasar de una calibración a otra.
+   */
+  protected readonly limites = computed(() => limitesDeRepetibilidad(this.codigoFamilia()));
+
   /** La familia con la que se creó en esta visita: la dirección ya no la dice. */
   private readonly familiaCreada = signal<FamiliaDeCalibracion | null>(null);
 
@@ -214,9 +219,6 @@ export class EditorDeCalibracion {
   protected readonly NOMBRE_DE_FORMA = NOMBRE_DE_FORMA;
   protected readonly DESCRIPCION_DE_FORMA = DESCRIPCION_DE_FORMA;
   protected readonly MAXIMO_DE_PARAMETROS = MAXIMO_DE_PARAMETROS;
-  protected readonly MAXIMO_DE_PUNTOS = MAXIMO_DE_PUNTOS;
-  protected readonly REPETICIONES_MINIMAS = REPETICIONES_MINIMAS;
-  protected readonly REPETICIONES_MAXIMAS = REPETICIONES_MAXIMAS;
   protected readonly LARGO_DEL_METODO = LARGO_DEL_METODO;
   protected readonly LARGO_DEL_NOMBRE = LARGO_DEL_NOMBRE;
   protected readonly LARGO_DEL_NOMBRE_DE_LA_CALIBRACION = LARGO_DEL_NOMBRE_DE_LA_CALIBRACION;
@@ -224,7 +226,21 @@ export class EditorDeCalibracion {
   protected readonly POSICIONES_DEL_PLATO = POSICIONES_DEL_PLATO;
   protected readonly REGLA_DESDE = REGLA_DESDE;
   protected readonly REGLA_HASTA = REGLA_HASTA;
-  protected readonly repeticionesValidas = repeticionesValidas;
+
+  /** Las lecturas escritas están dentro de los límites de la familia. */
+  protected lecturasValidas(prueba: GrupoDePrueba): boolean {
+    return repeticionesValidas(prueba.controls.repeticiones.value, this.limites());
+  }
+
+  /** Cuántos puntos admite esta prueba: los de la familia en la repetibilidad, 200 en las demás. */
+  protected topeDe(prueba: GrupoDePrueba): number {
+    return topeDePuntos(prueba.controls.forma.value, this.limites());
+  }
+
+  /** La prueba llegó a su tope de puntos: «Añadir punto» se apaga. */
+  protected llena(prueba: GrupoDePrueba): boolean {
+    return prueba.controls.puntos.length >= this.topeDe(prueba);
+  }
 
   constructor() {
     effect(() => {
@@ -620,7 +636,7 @@ export class EditorDeCalibracion {
   // --- Puntos --------------------------------------------------------------------------------
 
   protected anadirPunto(parametro: GrupoDeParametro, prueba: GrupoDePrueba): void {
-    if (prueba.controls.puntos.length >= MAXIMO_DE_PUNTOS) {
+    if (this.llena(prueba)) {
       return;
     }
     prueba.controls.puntos.push(

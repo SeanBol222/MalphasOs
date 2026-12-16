@@ -361,20 +361,28 @@
                           }}{{ forma === 'POSICIONES' ? ' · excentricidad' : '' }}
                         </h3>
                         @if (forma === 'REPETIBILIDAD') {
-                          <label class="flex items-center gap-1 font-semibold"
-                            >Lecturas por punto
-                            <span class="text-accent-700" aria-hidden="true">*</span>
-                            <input
-                              class="campo min-h-tactil w-[72px] text-right tabular-nums"
-                              formControlName="repeticiones"
-                              inputmode="numeric"
-                              aria-required="true"
-                              aria-label="Lecturas por punto"
-                              [attr.aria-invalid]="
-                                !repeticionesValidas(prueba.controls.repeticiones.value)
-                              "
-                            />
-                          </label>
+                          <!-- Los límites son los de la familia: en balanzas, de 5 a 10 lecturas. -->
+                          <div class="flex flex-wrap items-center gap-x-1.5">
+                            <label class="flex items-center gap-1 font-semibold"
+                              >Lecturas por punto
+                              <span class="text-accent-700" aria-hidden="true">*</span>
+                              <input
+                                class="campo min-h-tactil w-[72px] text-right tabular-nums"
+                                formControlName="repeticiones"
+                                inputmode="numeric"
+                                aria-required="true"
+                                aria-label="Lecturas por punto"
+                                [attr.aria-describedby]="'lecturas-ayuda-' + i"
+                                [attr.aria-invalid]="!lecturasValidas(prueba)"
+                              />
+                            </label>
+                            <span
+                              class="text-sm text-neutral-700"
+                              [id]="'lecturas-ayuda-' + i"
+                              data-ayuda-lecturas
+                              >Entre {{ limites().minimo }} y {{ limites().maximo }}</span
+                            >
+                          </div>
                         } @else if (forma === 'EXACTITUD') {
                           <span class="text-sm text-neutral-700">1 lectura por punto</span>
                         } @else {
@@ -556,7 +564,7 @@
                                 class="boton-secundario min-h-tactil"
                                 type="button"
                                 data-anadir-punto
-                                [disabled]="prueba.controls.puntos.length >= MAXIMO_DE_PUNTOS"
+                                [disabled]="llena(prueba)"
                                 (click)="anadirPunto(parametro, prueba)"
                               >
                                 + Añadir posición
@@ -655,11 +663,24 @@
                                 class="boton-secundario min-h-tactil"
                                 type="button"
                                 data-anadir-punto
-                                [disabled]="prueba.controls.puntos.length >= MAXIMO_DE_PUNTOS"
+                                [disabled]="llena(prueba)"
+                                [attr.aria-describedby]="
+                                  forma === 'REPETIBILIDAD' && llena(prueba)
+                                    ? 'tope-de-puntos-' + i
+                                    : null
+                                "
                                 (click)="anadirPunto(parametro, prueba)"
                               >
                                 + Añadir punto
                               </button>
+                              @if (forma === 'REPETIBILIDAD' && llena(prueba)) {
+                                <span
+                                  class="text-sm text-neutral-700"
+                                  [id]="'tope-de-puntos-' + i"
+                                  data-tope-de-puntos
+                                  >Máximo {{ topeDe(prueba) }} puntos</span
+                                >
+                              }
                               <button
                                 type="button"
                                 class="min-h-tactil underline"
