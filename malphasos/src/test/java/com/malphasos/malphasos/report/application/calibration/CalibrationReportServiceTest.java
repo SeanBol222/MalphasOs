@@ -610,6 +610,23 @@ class CalibrationReportServiceTest {
         }
 
         @Test
+        @DisplayName("una toma del patron repetida en un punto se rechaza, y no se guarda nada")
+        void tomaDelPatronRepetida() {
+            CalibrationTemplate libres = UnaPlantilla.conPuntosLibres();
+            conPlantilla(libres);
+            UUID r1 = UnaPlantilla.punto(libres, 0, CalibrationShape.REPETIBILIDAD, 0).id();
+
+            assertThatIllegalArgumentException().isThrownBy(() -> service.recordParameter(
+                            new RecordCalibrationParameterCommand(reporte.getId(), libres.getParametros().getFirst().id(),
+                                    new BigDecimal("0.1"), List.of(new RecordCalibrationParameterCommand.Point(r1, null,
+                                            tomas("20.4"), List.of(
+                                                    new RecordCalibrationParameterCommand.Reading(2, new BigDecimal("19.4")),
+                                                    new RecordCalibrationParameterCommand.Reading(2, new BigDecimal("19.5"))))))))
+                    .withMessageContaining("La lectura del patrón número 2 del punto " + r1 + " está dos veces");
+            verify(serviceReportPersistencePort, never()).save(any());
+        }
+
+        @Test
         @DisplayName("un punto de repetibilidad sin nada del patron ni del equipo se rechaza nombrando los dos")
         void tomaVacia() {
             CalibrationTemplate libres = UnaPlantilla.conPuntosLibres();

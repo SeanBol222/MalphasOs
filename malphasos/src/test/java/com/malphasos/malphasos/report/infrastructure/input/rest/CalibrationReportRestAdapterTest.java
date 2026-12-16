@@ -612,18 +612,27 @@ class CalibrationReportRestAdapterTest {
         }
 
         @Test
-        @DisplayName("lo que el servicio rechaza de las tomas del patron —donde no caben, la lectura unica en la"
-                + " repetibilidad o una secuencia de mas— responde 400 ERR_SERVICE_REPORT_002")
+        @DisplayName("lo que el servicio rechaza de las tomas del patron —donde no caben, una secuencia por encima de las"
+                + " repeticiones o repetida— responde 400 ERR_SERVICE_REPORT_002 con su mensaje")
         void lecturasPatronRechazadas() throws Exception {
-            when(calibrationReportServicePort.recordParameter(any())).thenThrow(new IllegalArgumentException(
-                    "El punto es de exactitud: el patrón se lee una vez por punto, en lecturaPatron"));
+            // Los mensajes que dan el servicio y el registro del punto, probados alli: aqui, que llegan como 400.
+            for (String rechazo : List.of(
+                    "El punto " + PUNTO + " del parámetro «Temperatura» es de exactitud: el patrón se lee una vez por"
+                            + " punto, en lecturaPatron",
+                    "El punto " + PUNTO + " del parámetro «Temperatura» declara 3 lecturas, y se recibió la del patrón"
+                            + " número 4",
+                    "La lectura del patrón número 2 del punto " + PUNTO + " está dos veces")) {
+                org.mockito.Mockito.reset(calibrationReportServicePort);
+                when(calibrationReportServicePort.recordParameter(any())).thenThrow(new IllegalArgumentException(rechazo));
 
-            mockMvc.perform(patch("/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + PUNTO
-                                    + "\", \"lecturasPatron\": [{\"secuencia\": 1, \"valor\": 20}]}]}"))
-                    .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value("ERR_SERVICE_REPORT_002"));
+                mockMvc.perform(patch("/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + PUNTO
+                                        + "\", \"lecturasPatron\": [{\"secuencia\": 1, \"valor\": 20}]}]}"))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.code").value("ERR_SERVICE_REPORT_002"))
+                        .andExpect(jsonPath("$.details[0]").value(rechazo));
+            }
         }
 
         @Test
