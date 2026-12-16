@@ -515,4 +515,19 @@ class GotenbergCalibrationWithReferenceTest {
         assertThat(texto).contains("Referencia").contains("−999,999999").contains("799,999999").contains("nominal")
                 .contains("patrón");
     }
+
+    @Test
+    @DisplayName("lecturas estrechas y resultados anchos: el diseño de las balanzas con nominales cabría, pero con la"
+            + " fila del patrón y los resultados al lado no; se apila, y nada se sale ni se monta (QA)")
+    void decideConLaFilaDelPatron() {
+        CalibrationSheet hoja = hoja(UnaCalibracion.repetibilidadEnGramos("0.1", "0.3", "123.456789",
+                List.of("500", "800", "1000")).conRepetibilidadLibre("499.9", "799.9", "999.9"));
+        Prueba prueba = repetibilidad(hoja);
+        assertThat(CalibrationColumnsFit.cabe(prueba.columnas())).as("con la regla de los nominales cabría").isTrue();
+        assertThat(CalibrationColumnsFit.cabeConReferencia(prueba.columnas())).isFalse();
+        assertThat(prueba.largos()).as("se apila").isTrue();
+        assertThat(prueba.columnas().referencia()).isEqualTo("Patrón");
+
+        assertThat(solapes(hoja)).endsWith(":ninguno");
+    }
 }
