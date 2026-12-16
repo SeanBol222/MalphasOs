@@ -333,4 +333,52 @@ class CalibrationSheetComposerLongNumbersTest {
                 apilada.columnaReferencia(), apilada.columnaLecturas(), apilada.columnasLectura(), apilada.filas(),
                 apilada.nota(), apilada.grafica(), null, apilada.columnas()).largos()).isFalse();
     }
+    // ------------------------------------------------------------------------------------------- QA, 2026-12-16
+
+    /** La misma calibración con el EMP de la exactitud calculado por interpolación: «±0,001 †». */
+    private static UnaCalibracion conDagaEnLaExactitud(UnaCalibracion calibracion) {
+        return calibracion.conPlantilla(plantilla -> UnaCalibracion.cambiarPruebas(plantilla,
+                CalibrationSnapshot.Test.EXACTITUD, prueba -> new CalibrationSnapshot.Test(prueba.id(), prueba.forma(),
+                        prueba.repeticiones(), prueba.carga(), prueba.puntos().stream()
+                                .map(p -> new CalibrationSnapshot.Point(p.id(), p.orden(), p.valor(), p.posicion(),
+                                        p.emp(), true))
+                                .toList())));
+    }
+
+    @Test
+    @DisplayName("QA: la «†» del EMP interpolado cuenta en la estimación: la analítica de 0,0001 g, que cabe por poco, con"
+            + " la «†» ya no cabe y va con la gráfica de 220, sin cambiar ningún texto")
+    void dagaEnsancha() {
+        Prueba sin = exactitud(hoja(UnaCalibracion.analitica()));
+        Prueba con = exactitud(hoja(conDagaEnLaExactitud(UnaCalibracion.analitica())));
+
+        assertThat(sin.largos()).isFalse();
+        assertThat(con.largos()).isTrue();
+        assertThat(con.grafica().ancho()).isEqualTo(CalibrationSheet.Grafica.ANCHO_LARGOS);
+        assertThat(con.filas()).extracting(Fila::emp).containsOnly("±0,001 †");
+        assertThat(con.filas()).extracting(Fila::lectura).isEqualTo(sin.filas().stream().map(Fila::lectura).toList());
+    }
+
+    @Test
+    @DisplayName("QA: la marca de los números largos nunca va con las tomas, y sí con una exactitud o unas posiciones sin"
+            + " columnas")
+    void invarianteConTomas() {
+        Prueba tomas = hoja(UnaCalibracion.termohigrometroPorToma()).parametros().stream()
+                .flatMap(p -> p.pruebas().stream()).filter(p -> p.tomas() != null).findFirst().orElseThrow();
+
+        assertThatThrownBy(() -> new Prueba(tomas.nombre(), tomas.descripcion(), true, tomas.columnaPunto(),
+                tomas.columnaReferencia(), tomas.columnaLecturas(), tomas.columnasLectura(), tomas.filas(),
+                tomas.nota(), tomas.grafica(), null, null, tomas.tomas(), true))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(new Prueba(tomas.nombre(), tomas.descripcion(), true, tomas.columnaPunto(),
+                tomas.columnaReferencia(), tomas.columnaLecturas(), tomas.columnasLectura(), tomas.filas(),
+                tomas.nota(), tomas.grafica(), null, null, tomas.tomas(), false).tomas()).isNotNull();
+
+        Prueba exactitud = exactitud(hoja(UnaCalibracion.seisDecimales()));
+        Prueba posiciones = posiciones(hoja(UnaCalibracion.seisDecimales()));
+        assertThat(exactitud.largos()).isTrue();
+        assertThat(exactitud.columnas()).isNull();
+        assertThat(posiciones.largos()).isTrue();
+        assertThat(posiciones.columnas()).isNull();
+    }
 }
