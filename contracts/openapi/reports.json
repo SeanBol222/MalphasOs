@@ -1107,7 +1107,7 @@
       "SignReceiptRequest" : {
         "properties" : {
           "alcance" : {
-            "description" : "RF-21: a cuantos reportes va la misma firma. REPORTE, solo este; AREA, los de la orden en el area de este equipo; ORDEN, todos los de la orden. Con AREA u ORDEN todos los activos del alcance tienen que estar cerrados, y en los demas solo se pone si aun no tienen. Opcional; sin el, REPORTE",
+            "description" : "RF-21: a cuantos reportes va la misma firma. REPORTE, solo este; AREA, los de un area; ORDEN, todos los de la orden. Con AREA u ORDEN se firman los de idsReportes, y todos los activos del alcance tienen que estar cerrados: en AREA, los de los equipos que estan hoy en el area de alguno de la lista. Opcional; sin el, REPORTE",
             "enum" : [ "REPORTE", "AREA", "ORDEN" ],
             "type" : "string"
           },
@@ -1126,6 +1126,16 @@
             "description" : "V55: quien firma, si es una persona registrada que supervisa al cliente. Entonces nombre, cedula y cargo van vacios",
             "format" : "uuid",
             "type" : "string"
+          },
+          "idsReportes" : {
+            "description" : "Los reportes que se firman, tal como los ensena la pantalla, el de la ruta incluido. Obligatorio con AREA y ORDEN, sin repetidos; con REPORTE, vacio o solo el de la ruta. Si alguno ya no es de la orden, esta retirado, sin cerrar o firmado, responde 409 y no firma ninguno; con ORDEN tienen que ser todos los que faltan por firmar",
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "maxItems" : 500,
+            "minItems" : 0,
+            "type" : "array"
           },
           "imagen" : {
             "description" : "PNG de hasta 256 KB como data: URI",
@@ -2614,7 +2624,7 @@
     },
     "/v1/api/reports/{id}/receipt-signature" : {
       "patch" : {
-        "description" : "Quien recibe el servicio firma en la pantalla (RF-18) un reporte cerrado: es lo unico que se anade a un reporte cerrado, y un borrador responde 409. Una vez firmado no cambia. Con alcance AREA u ORDEN la misma firma va a los reportes activos del area o de la orden que aun no tengan (RF-21), y solo si estan todos cerrados: con alguno sin cerrar responde 409 diciendo cuantos faltan y no firma ninguno. Devuelve los reportes firmados, el pedido primero.",
+        "description" : "Quien recibe el servicio firma en la pantalla (RF-18) un reporte cerrado: es lo unico que se anade a un reporte cerrado, y un borrador responde 409. Una vez firmado no cambia. Con alcance AREA u ORDEN la misma firma va a los reportes de idsReportes (RF-21), obligatorio, y solo si todo lo del alcance esta cerrado: con alguno sin cerrar responde 409 diciendo cuantos faltan, y si la lista ya no es la de la base, 409 tambien; en los dos casos no firma ninguno. Dos firmas a la vez se ponen en fila: la segunda responde 409. Devuelve los reportes firmados, el pedido primero.",
         "operationId" : "signReceipt",
         "parameters" : [ {
           "in" : "path",
