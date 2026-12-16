@@ -55,7 +55,6 @@ import com.malphasos.malphasos.report.application.services.serviceReport.command
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.FinishServiceReportCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.MarkReportStepCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.ReplaceServiceReportCommand;
-import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordHandoverCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordIntakeCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordVerificationCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RemoveReferenceStandardCommand;
@@ -372,28 +371,20 @@ public class ServiceReportService implements ServiceReportServicePort {
         return persistAndPublish(reporte);
     }
 
-    /** Registra quién recibió el equipo (V31). Los tres campos en blanco lo borran. */
-    @Override
-    @Transactional
-    public ServiceReport recordHandover(RecordHandoverCommand command) {
-        ServiceReport reporte = paraEscribir(command.id());
-        boolean vacio = Stream.of(command.nombre(), command.cedula(), command.cargo())
-                .allMatch(texto -> texto == null || texto.isBlank());
-
-        reporte.recordHandover(vacio ? null : new Handover(command.nombre(), command.cedula(), command.cargo()));
-
-        return persistAndPublish(reporte);
-    }
-
     /**
      * Quien recibe firma el recibido (V39, RF-18). La imagen se guarda una vez, por su huella, y cada
      * reporte firmado apunta a ella.
      *
+     * <p><b>Solo se firma lo cerrado</b> (2026-12-15, decidido por el usuario): la firma se da en la ficha
+     * de la orden después del cierre. Un borrador pedido lo rechaza el propio reporte.
+     *
      * <p><b>Con un alcance mayor, RF-21</b>: la misma firma, con el mismo nombre, en los reportes activos
-     * de esa orden que aún no tengan, abiertos o cerrados —todos, o solo los del área del equipo pedido
-     * (2026-10-30)—. Los que ya tienen la suya no se tocan —firmado, no se cambia—, y los retirados
-     * tampoco. El pedido sí tiene que poder firmarse: si ya está firmado, falla aunque se aplique a más,
-     * porque quien firma cree estar firmando ese.
+     * de esa orden que aún no tengan —todos, o solo los del área del equipo pedido (2026-10-30)—. <b>Es todo
+     * o nada</b>: si en el alcance queda un reporte activo sin cerrar, el área o la orden no está lista para
+     * firmarse, y no se firma ninguno ni se guarda la imagen; el error dice cuántos faltan. Los que ya
+     * tienen la suya no se tocan —firmado, no se cambia—, y los retirados tampoco. El pedido sí tiene que
+     * poder firmarse: si ya está firmado, falla aunque se aplique a más, porque quien firma cree estar
+     * firmando ese.
      *
      * <p>El área es la de hoy de cada equipo, y es la misma que tenía al empezar: desde {@code V50} un
      * equipo no se traslada mientras está en una orden sin ejecutar.
@@ -422,11 +413,15 @@ public class ServiceReportService implements ServiceReportServicePort {
             Set<UUID> equiposDelArea = command.alcance() == ReceiptScope.AREA
                     ? equiposDelAreaDe(pedido.getIdEquipoCliente())
                     : null;
-            serviceReportPersistencePort.findByWorkOrder(pedido.getIdOrdenTrabajo()).stream()
-                    .filter(otro -> !otro.getId().equals(pedido.getId()))
+            List<ServiceReport> delAlcance = serviceReportPersistencePort.findByWorkOrder(pedido.getIdOrdenTrabajo())
+                    .stream()
                     .filter(ServiceReport::isEstadoActivo)
-                    .filter(otro -> !otro.firmadoPorQuienRecibe())
                     .filter(otro -> equiposDelArea == null || equiposDelArea.contains(otro.getIdEquipoCliente()))
+                    .toList();
+            exigirTodoCerrado(delAlcance, command.alcance());
+            delAlcance.stream()
+                    .filter(otro -> !otro.getId().equals(pedido.getId()))
+                    .filter(otro -> !otro.firmadoPorQuienRecibe())
                     .forEach(aFirmar::add);
         }
 
@@ -442,6 +437,23 @@ public class ServiceReportService implements ServiceReportServicePort {
         }
 
         return firmados;
+    }
+
+    /**
+     * Un área o una orden se firma cuando todos sus reportes activos están cerrados (2026-12-15). El pedido
+     * está entre ellos y cuenta como los demás: si es un borrador, también falta. Dice cuántos faltan.
+     */
+    private static void exigirTodoCerrado(List<ServiceReport> delAlcance, ReceiptScope alcance) {
+        long abiertos = delAlcance.stream().filter(otro -> otro.getEstado() != ReportState.FINALIZADO).count();
+        if (abiertos == 0) {
+            return;
+        }
+
+        String donde = alcance == ReceiptScope.AREA ? "el area" : "la orden";
+        throw new IllegalStateException((abiertos == 1
+                ? "Falta 1 reporte por cerrar en " + donde
+                : "Faltan " + abiertos + " reportes por cerrar en " + donde)
+                + ": solo se firma el recibido cuando estan todos cerrados");
     }
 
     private static void firmar(

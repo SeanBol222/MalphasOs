@@ -732,12 +732,16 @@ class ServiceReportPersistenceAdapterTest {
         @DisplayName("todo va y vuelve, y los accesorios sustituidos salen del documento (V59: solo lo vigente)")
         void idaYVuelta() {
             Alcance alcance = unAlcance();
-            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
-            reporte.recordIntake(new IntakeCheck(IntakeState.NO_CONFORME, "Carcasa rayada"),
+            ServiceReport abierto = ServiceReport.open(alcance.orden(), alcance.equipo());
+            // Quien recibe escrito en el borrador: solo los de antes del 2026-12-15 lo tienen, y se conserva.
+            ServiceReport reporte = ServiceReport.rehydrate(abierto.getId(), alcance.orden(), alcance.equipo(),
+                    ReportState.BORRADOR, null, null, null, null, null, null, List.of(),
+                    new IntakeCheck(IntakeState.NO_CONFORME, "Carcasa rayada"),
                     new IntakeCheck(IntakeState.NO_APLICA, null),
                     List.of(ReportAccessory.of(1, "Sonda", true, null),
-                            ReportAccessory.of(2, "Cable", false, "Pelado")));
-            reporte.recordHandover(new Handover("Ana Pérez", "52123456", "Jefe de enfermeria"));
+                            ReportAccessory.of(2, "Cable", false, "Pelado")),
+                    new Handover("Ana Pérez", "52123456", "Jefe de enfermeria"), null, null, List.of(), List.of(),
+                    true, null, false);
             adapter.save(reporte);
 
             ServiceReport leido = adapter.findById(reporte.getId()).orElseThrow();

@@ -9,7 +9,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * Quien recibe el servicio firma el recibido (V39): quién es, en texto como en la entrega (V31) o, desde V55,
+ * Quien recibe el servicio firma el recibido de un reporte cerrado (V39): quién es, en texto o, desde V55,
  * como persona registrada —el supervisor del cliente—, y la firma tal como la produce el lienzo. Una de las
  * dos, nunca las dos ni ninguna.
  */
@@ -27,8 +27,9 @@ public record SignReceiptRequest(
         @Schema(description = "PNG de hasta 256 KB como data: URI", example = "data:image/png;base64,iVBORw0KGgo=")
         String imagen,
         @Schema(description = "RF-21: a cuantos reportes va la misma firma. REPORTE, solo este; AREA, los de la"
-                + " orden en el area de este equipo; ORDEN, todos los de la orden. En los demas solo se pone si"
-                + " aun no tienen, abiertos o cerrados. Opcional; sin el, REPORTE")
+                + " orden en el area de este equipo; ORDEN, todos los de la orden. Con AREA u ORDEN todos los"
+                + " activos del alcance tienen que estar cerrados, y en los demas solo se pone si aun no tienen."
+                + " Opcional; sin el, REPORTE")
         ReceiptScope alcance,
         @Schema(description = "V55: quien firma, si es una persona registrada que supervisa al cliente."
                 + " Entonces nombre, cedula y cargo van vacios")

@@ -9,7 +9,6 @@ import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportC
 import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportDeactivatedEvent;
 import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportFilledEvent;
 import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportFinishedEvent;
-import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportHandedOverEvent;
 import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportIntakeRecordedEvent;
 import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportOpenedEvent;
 import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportParameterCalibratedEvent;
@@ -101,7 +100,10 @@ public class ServiceReport extends AggregateRoot {
     /** Los accesorios con que llegó, retirados incluidos, como las lecturas. Desde V31. */
     private final List<ReportAccessory> accesorios = new ArrayList<>();
 
-    /** Quién recibió el equipo al entregarlo. Nulo mientras no se diga. Desde V31. */
+    /**
+     * Quién recibió el equipo al entregarlo. Nulo mientras no se diga. Desde V31 se escribía en el borrador;
+     * desde el 2026-12-15 solo se dice al firmar el recibido, y lo escrito antes se conserva y se imprime.
+     */
     private Handover recibe;
 
     private ServiceResult resultado;
@@ -635,26 +637,6 @@ public class ServiceReport extends AggregateRoot {
                 .filter(ReportAccessory::estadoActivo)
                 .sorted((a, b) -> Integer.compare(a.orden(), b.orden()))
                 .toList();
-    }
-
-    /**
-     * Registra quién recibió el equipo, o lo corrige; con nulo lo borra (V31). Decirlo otra vez igual no
-     * emite evento. Después de firmar ya no se cambia: el nombre es el de quien firmó.
-     */
-    public void recordHandover(Handover recibe) {
-        exigirModificable("registrar quien recibe");
-        if (firmaRecibe != null) {
-            throw new IllegalStateException(
-                    "Quien recibe ya firmo: cambiar su nombre dejaria la firma de otra persona");
-        }
-
-        if (Objects.equals(recibe, this.recibe)) {
-            return;
-        }
-
-        this.recibe = recibe;
-        registerEvent(new ServiceReportHandedOverEvent(
-                metadataFor(ServiceReportHandedOverEvent.TYPE), payload()));
     }
 
     private boolean mismosAccesorios(List<ReportAccessory> pedidos) {
@@ -1206,21 +1188,18 @@ public class ServiceReport extends AggregateRoot {
     /**
      * Quien recibe el servicio firma el recibido (V39, RF-18): su nombre y la huella de la firma que dibujó.
      *
-     * <p><b>Es lo único que se añade a un reporte cerrado</b>, decidido por el usuario: muchas veces el
-     * equipo se entrega después del cierre. Por eso no pasa por {@link #exigirModificable}, y por eso trae
-     * quién firma —un reporte cerrado ya no admite {@link #recordHandover}—. Lo que firma quien recibe es
-     * el recibido, no el contenido técnico, y ese sigue sin tocarse.
+     * <p><b>Es lo único que se añade a un reporte cerrado</b>, y desde el 2026-12-15 <b>solo a uno
+     * cerrado</b>, decidido por el usuario: la firma se da en la ficha de la orden, después del cierre, y lo
+     * que firma quien recibe es el servicio terminado. Por eso no pasa por {@link #exigirModificable}, y por
+     * eso trae quién firma: ya no hay otra forma de decirlo. Lo que firma es el recibido, no el contenido
+     * técnico, y ese sigue sin tocarse. (Hasta ese día se firmaba antes o después de cerrar, y quién recibe
+     * se escribía aparte en el borrador; un borrador que ya se firmó entonces conserva su firma.)
      *
      * <p>Una sola vez: firmado, no se cambia, ni la firma ni quién la puso. Un reporte retirado no se firma.
      */
     public void signReceipt(Handover recibe, String huellaFirma, LocalDateTime cuando) {
         Objects.requireNonNull(recibe, "Una firma sin nombre no dice quien firmo");
-        if (!estadoActivo) {
-            throw new IllegalStateException("No se puede firmar el recibido de un reporte retirado");
-        }
-        if (firmaRecibe != null) {
-            throw new IllegalStateException("Este reporte ya tiene la firma de quien recibe, del " + firmaRecibe.firmada());
-        }
+        exigirFirmable();
 
         this.recibe = recibe;
         this.firmaRecibe = new ReceiptSignature(huellaFirma, cuando);
@@ -1235,18 +1214,26 @@ public class ServiceReport extends AggregateRoot {
      */
     public void signReceiptAs(UUID idPersona, String huellaFirma, LocalDateTime cuando) {
         Objects.requireNonNull(idPersona, "Una firma sin persona no dice quien firmo");
-        if (!estadoActivo) {
-            throw new IllegalStateException("No se puede firmar el recibido de un reporte retirado");
-        }
-        if (firmaRecibe != null) {
-            throw new IllegalStateException("Este reporte ya tiene la firma de quien recibe, del " + firmaRecibe.firmada());
-        }
+        exigirFirmable();
 
         this.recibe = null;
         this.idRecibe = idPersona;
         this.firmaRecibe = new ReceiptSignature(huellaFirma, cuando);
         registerEvent(new ServiceReportReceiptSignedEvent(
                 metadataFor(ServiceReportReceiptSignedEvent.TYPE), payload()));
+    }
+
+    /** La guarda de las dos firmas: activo, cerrado y sin firmar todavía. */
+    private void exigirFirmable() {
+        if (!estadoActivo) {
+            throw new IllegalStateException("No se puede firmar el recibido de un reporte retirado");
+        }
+        if (estado != ReportState.FINALIZADO) {
+            throw new IllegalStateException("Solo se firma el recibido de un reporte cerrado");
+        }
+        if (firmaRecibe != null) {
+            throw new IllegalStateException("Este reporte ya tiene la firma de quien recibe, del " + firmaRecibe.firmada());
+        }
     }
 
     /** Si quien recibe ya firmó. */

@@ -7,12 +7,19 @@ import com.malphasos.malphasos.CodigoIsoLibre;
 import com.malphasos.malphasos.TestcontainersConfiguration;
 import com.malphasos.malphasos.report.application.model.ReportDocumentView;
 import com.malphasos.malphasos.report.application.ports.input.ServiceReportServicePort;
+import com.malphasos.malphasos.report.application.services.serviceReport.commands.FillServiceReportCommand;
+import com.malphasos.malphasos.report.application.services.serviceReport.commands.FinishServiceReportCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.ReceiptScope;
+import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordIntakeCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.SignReceiptCommand;
 import com.malphasos.malphasos.report.domain.exception.ReceiverNotSupervisorException;
 import com.malphasos.malphasos.report.domain.serviceReport.Handover;
+import com.malphasos.malphasos.report.domain.serviceReport.IntakeState;
+import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
+import com.malphasos.malphasos.shared.domain.image.DocumentImage;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -75,11 +82,15 @@ class ReceiptByPersonIntegrationTest {
     }
 
     /**
-     * Un cliente con su supervisora y una orden en ejecución con dos reportes en borrador: un borrador
-     * compone su documento en vivo, y uno cerrado necesita el congelado desde V51. El recibido se firma
-     * igual en los dos.
+     * Un cliente con su supervisora y una orden en ejecución con dos reportes cerrados por el servicio, que
+     * congela su documento (V51): desde el 2026-12-15 solo se firma el recibido de un reporte cerrado.
      */
     private Escenario unaOrdenConDosReportes() {
+        return unaOrdenConDosReportes(true);
+    }
+
+    /** Con {@code cerrarElSegundo} falso, el segundo se queda en borrador. */
+    private Escenario unaOrdenConDosReportes(boolean cerrarElSegundo) {
         UUID cliente = UUID.randomUUID();
         jdbcTemplate.update(
                 "INSERT INTO cliente (k_id_cliente, k_documento, n_tipo_identificacion, n_razon_social) VALUES (?, ?, 'NIT_juridico', ?)",
@@ -147,7 +158,20 @@ class ReceiptByPersonIntegrationTest {
                 "INSERT INTO supervisor_cliente (k_identificador, k_id_cliente, n_cargo) VALUES (?, ?, 'Médica propietaria')",
                 supervisor, cliente);
 
+        cerrar(ids[0]);
+        if (cerrarElSegundo) {
+            cerrar(ids[1]);
+        }
+
         return new Escenario(cliente, ids[0], ids[1], supervisor);
+    }
+
+    private void cerrar(UUID reporte) {
+        reportes.recordIntake(new RecordIntakeCommand(
+                reporte, IntakeState.CONFORME, null, IntakeState.CONFORME, null, List.of()));
+        reportes.fill(new FillServiceReportCommand(
+                reporte, null, null, "Limpieza", null, null, null, ServiceResult.OPERATIVO));
+        reportes.finish(new FinishServiceReportCommand(reporte));
     }
 
     private SignReceiptCommand porPersona(UUID reporte, UUID persona, ReceiptScope alcance) {
@@ -232,6 +256,44 @@ class ReceiptByPersonIntegrationTest {
                 .isEqualTo(new Handover("Luis Gómez", null, "Jefe de sede"));
         assertThat(jdbcTemplate.queryForObject(
                         "SELECT k_id_recibe FROM reporte_servicio WHERE k_id_reporte_servicio = ?", UUID.class, e.uno()))
+                .isNull();
+    }
+
+    @Test
+    @DisplayName("la orden con un reporte sin cerrar no se firma: 409, ninguna firma y ninguna imagen guardada")
+    void todoONada() {
+        Escenario e = unaOrdenConDosReportes(false);
+        byte[] firma = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 9, 9, 9};
+        String huella = new DocumentImage(firma, "image/png").huella();
+
+        assertThatThrownBy(() -> reportes.signReceipt(new SignReceiptCommand(
+                        e.uno(), "Luis Gómez", null, null, firma, ReceiptScope.ORDEN)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageStartingWith("Falta 1 reporte por cerrar en la orden");
+
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM reporte_servicio WHERE k_id_orden_trabajo ="
+                                + " (SELECT k_id_orden_trabajo FROM reporte_servicio WHERE k_id_reporte_servicio = ?)"
+                                + " AND k_huella_firma_recibe IS NOT NULL",
+                        Integer.class, e.uno()))
+                .isZero();
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM imagen_documento WHERE k_huella = ?", Integer.class, huella))
+                .isZero();
+    }
+
+    @Test
+    @DisplayName("un borrador no se firma ni pedido solo: 409 y nada guardado")
+    void unBorradorNoSeFirma() {
+        Escenario e = unaOrdenConDosReportes(false);
+
+        assertThatThrownBy(() -> reportes.signReceipt(new SignReceiptCommand(
+                        e.dos(), "Luis Gómez", null, null, PNG, ReceiptScope.REPORTE)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Solo se firma el recibido de un reporte cerrado");
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT k_huella_firma_recibe FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                        String.class, e.dos()))
                 .isNull();
     }
 }

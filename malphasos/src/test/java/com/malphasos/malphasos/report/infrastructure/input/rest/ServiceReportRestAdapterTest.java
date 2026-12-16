@@ -25,7 +25,6 @@ import com.malphasos.malphasos.report.application.ports.output.ReportPdfUnavaila
 import com.malphasos.malphasos.report.application.ports.input.ServiceReportServicePort;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.FillServiceReportCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.ReplaceServiceReportCommand;
-import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordHandoverCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordIntakeCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordVerificationCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RemoveReferenceStandardCommand;
@@ -107,6 +106,14 @@ class ServiceReportRestAdapterTest {
 
     private static ServiceReport unReporte() {
         return ServiceReport.open(ORDEN, EQUIPO);
+    }
+
+    /** Un reporte cerrado: desde el 2026-12-15 es lo único que se firma. */
+    private static ServiceReport unCerrado() {
+        return ServiceReport.rehydrate(UUID.randomUUID(), ORDEN, EQUIPO,
+                com.malphasos.malphasos.report.domain.serviceReport.ReportState.FINALIZADO, null, null, "Limpieza",
+                null, null, null, List.of(), null, null, List.of(), null, ServiceResult.OPERATIVO,
+                LocalDateTime.of(2026, 10, 16, 15, 0), List.of(), List.of(), true, UnDocumento.CUALQUIERA, false);
     }
 
     @Test
@@ -349,22 +356,12 @@ class ServiceReportRestAdapterTest {
     }
 
     @Test
-    @DisplayName("quien recibe llega al servicio y vuelve en la respuesta")
-    void registrarQuienRecibe() throws Exception {
-        ServiceReport reporte = unReporte();
-        reporte.recordHandover(new Handover("Ana Pérez", "52123456", "Jefe de enfermeria"));
-        when(serviceReportServicePort.recordHandover(any())).thenReturn(reporte);
-
-        mockMvc.perform(patch("/v1/api/reports/" + reporte.getId() + "/handover")
+    @DisplayName("quien recibe ya no se registra aparte: la ruta de la entrega no existe (2026-12-15)")
+    void laEntregaYaNoExiste() throws Exception {
+        mockMvc.perform(patch("/v1/api/reports/" + UUID.randomUUID() + "/handover")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"nombre\": \"Ana Pérez\", \"cedula\": \"52123456\","
-                                + " \"cargo\": \"Jefe de enfermeria\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.recibe.nombre").value("Ana Pérez"))
-                .andExpect(jsonPath("$.recibe.cargo").value("Jefe de enfermeria"));
-
-        verify(serviceReportServicePort).recordHandover(
-                new RecordHandoverCommand(reporte.getId(), "Ana Pérez", "52123456", "Jefe de enfermeria"));
+                        .content("{\"nombre\": \"Ana Pérez\"}"))
+                .andExpect(status().isNotFound());
     }
 
     @Nested
@@ -382,8 +379,8 @@ class ServiceReportRestAdapterTest {
         @Test
         @DisplayName("firmar llega al servicio con los bytes del PNG y el alcance, y devuelve los firmados")
         void firmar() throws Exception {
-            ServiceReport reporte = unReporte();
-            ServiceReport otro = unReporte();
+            ServiceReport reporte = unCerrado();
+            ServiceReport otro = unCerrado();
             Handover recibe = new Handover("Ana Pérez", "52123456", "Jefe de enfermeria");
             reporte.signReceipt(recibe, "a".repeat(64), java.time.LocalDateTime.of(2026, 10, 17, 9, 30));
             otro.signReceipt(recibe, "a".repeat(64), java.time.LocalDateTime.of(2026, 10, 17, 9, 30));
@@ -430,7 +427,7 @@ class ServiceReportRestAdapterTest {
         @Test
         @DisplayName("firma una persona registrada: llega su identificador, sin nombre, y la respuesta lo devuelve (V55)")
         void firmaUnaPersonaRegistrada() throws Exception {
-            ServiceReport reporte = unReporte();
+            ServiceReport reporte = unCerrado();
             UUID supervisora = UUID.randomUUID();
             reporte.signReceiptAs(supervisora, "a".repeat(64), java.time.LocalDateTime.of(2026, 11, 1, 9, 30));
             when(serviceReportServicePort.signReceipt(any())).thenReturn(List.of(reporte));
@@ -543,6 +540,21 @@ class ServiceReportRestAdapterTest {
                                     "REPORTE")))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.code").value("ERR_SERVICE_REPORT_003"));
+        }
+
+        @Test
+        @DisplayName("con reportes sin cerrar en el alcance responde 409 diciendo cuántos faltan (2026-12-15)")
+        void faltanPorCerrar() throws Exception {
+            when(serviceReportServicePort.signReceipt(any())).thenThrow(new IllegalStateException(
+                    "Faltan 2 reportes por cerrar en la orden: solo se firma el recibido cuando estan todos cerrados"));
+
+            mockMvc.perform(patch("/v1/api/reports/" + UUID.randomUUID() + "/receipt-signature")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(cuerpo("data:image/png;base64," + Base64.getEncoder().encodeToString(PNG),
+                                    "ORDEN")))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("ERR_SERVICE_REPORT_003"))
+                    .andExpect(jsonPath("$.details[0]").value(org.hamcrest.Matchers.startsWith("Faltan 2 reportes")));
         }
     }
 
@@ -988,7 +1000,7 @@ class ServiceReportRestAdapterTest {
         assertThat(docs).contains("/v1/api/reports/{id}/verification");
         assertThat(docs).contains("/v1/api/reports/{id}/finish");
         assertThat(docs).contains("/v1/api/reports/{id}/intake");
-        assertThat(docs).contains("/v1/api/reports/{id}/handover");
+        assertThat(docs).doesNotContain("/v1/api/reports/{id}/handover");
         assertThat(docs).contains("/v1/api/reports/{id}/receipt-signature");
         assertThat(docs).contains("/v1/api/reports/{id}/pdf");
         assertThat(docs).contains("/v1/api/reports/{id}/verifications/{idVerificacion}/reference-standards");
