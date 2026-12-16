@@ -160,6 +160,11 @@ describe('Editor de una calibración', () => {
       expect(metodo.getAttribute('cdkautosizeminrows')).toBe('2');
       expect(metodo.className).toContain('resize-none');
       expect(metodo.className).toContain('overflow-hidden');
+      // El CDK pone de alto solo el del texto: sin esta caja, el relleno se come la última línea.
+      expect(metodo.classList).toContain('box-content');
+      expect(metodo.classList).not.toContain('w-full');
+      // Un párrafo no pasa de 70ch: sin esto, el contador quedaba a media pantalla y no a la derecha.
+      expect(contador.classList).toContain('max-w-none');
       expect(metodo.getAttribute('aria-describedby')).toBe(contador.id);
       expect(contador.textContent!.trim()).toBe(
         `${TERMOHIGROMETRO.metodo.length} de 2000 caracteres`,
