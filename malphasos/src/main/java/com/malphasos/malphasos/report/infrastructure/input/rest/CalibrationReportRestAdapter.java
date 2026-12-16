@@ -88,8 +88,10 @@ public class CalibrationReportRestAdapter {
     @Operation(summary = "Registrar la resolucion y las lecturas de un parametro",
             description = "La tabla completa del parametro: sustituye a la anterior. Cada punto tiene que ser de la"
                     + " plantilla, y ninguna lectura puede pasar de las que su prueba declara. Un punto libre (sin"
-                    + " valor nominal ni posicion) lleva ademas la lectura del patron, que no cabe en los demas; un"
-                    + " punto trae al menos una de las dos. La resolucion siempre; sin ella responde 400. Sin puntos"
+                    + " valor nominal ni posicion) lleva ademas lo que marco el patron: en la exactitud una lectura,"
+                    + " lecturaPatron; en la repetibilidad una en cada toma, lecturasPatron, con la secuencia de la"
+                    + " lectura del equipo de esa toma. Ninguna cabe en los demas puntos, y un punto trae al menos"
+                    + " una lectura. La resolucion siempre; sin ella responde 400. Sin puntos"
                     + " se borran todas las lecturas del parametro y quedan la resolucion y los patrones. Tambien es"
                     + " como se pone al dia un parametro obsoleto tras un cambio de la plantilla.")
     @PreAuthorize("hasAuthority('report.write')")
@@ -107,6 +109,9 @@ public class CalibrationReportRestAdapter {
                         .map(punto -> new RecordCalibrationParameterCommand.Point(punto.idPunto(),
                                 punto.lecturaPatron(),
                                 punto.lecturas() == null ? null : punto.lecturas().stream()
+                                        .map(l -> new RecordCalibrationParameterCommand.Reading(l.secuencia(), l.valor()))
+                                        .toList(),
+                                punto.lecturasPatron() == null ? null : punto.lecturasPatron().stream()
                                         .map(l -> new RecordCalibrationParameterCommand.Reading(l.secuencia(), l.valor()))
                                         .toList()))
                         .toList()));

@@ -230,7 +230,7 @@ class CalibrationHtmlRendererScaleTest {
         assertThat(resultados.selectFirst("thead th").ownText()).isEqualTo("Resultado");
         assertThat(resultados.selectFirst("thead th").select(".cg-debajo").eachText()).containsExactly("Patrón");
         assertThat(lecturas.select("thead th").stream().skip(1).map(th -> th.select(".cg-debajo").eachText()).toList())
-                .containsExactly(List.of("19,4"), List.of("21,4"), List.of("19,8"));
+                .containsExactly(List.of("19,40"), List.of("21,40"), List.of("19,80"));
     }
 
     @Test
@@ -246,13 +246,13 @@ class CalibrationHtmlRendererScaleTest {
                                         ? new CalibrationSnapshot.Point(punto.id(), punto.orden(),
                                                 new java.math.BigDecimal("20.5"), null, punto.emp(), false)
                                         : punto)
-                                .toList())));
+                                .toList()))).sinPatronPorToma(primero.id());
 
         Element lecturas = Jsoup.parse(html(mezcla)).select(".rs-hoja[data-parte=parametro]").get(0)
                 .selectFirst("[data-lecturas-columnas]");
 
         assertThat(lecturas.select("thead th").stream().skip(1).map(th -> th.select(".cg-debajo").eachText()).toList())
-                .containsExactly(List.of("20,5", "nominal"), List.of("21,4", "patrón"), List.of("19,8", "patrón"));
+                .containsExactly(List.of("20,5", "nominal"), List.of("21,40", "patrón"), List.of("19,80", "patrón"));
         assertThat(lecturas.selectFirst("thead th").select(".cg-debajo")).isEmpty();
     }
 

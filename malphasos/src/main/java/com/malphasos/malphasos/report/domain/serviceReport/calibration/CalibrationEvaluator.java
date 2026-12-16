@@ -31,7 +31,8 @@ import java.util.UUID;
  *
  * <p><b>Un parámetro es obsoleto</b> si lo registrado en el borrador es de una versión de la plantilla que ya no
  * existe: otra unidad, un punto que ya no está —un punto que cambia se retira y nace otro, V70—, una lectura
- * más allá de las que su prueba declara o una lectura del patrón en un punto que no la admite (V71). Decidido el
+ * más allá de las que su prueba declara o una lectura del patrón en un punto que no la admite (V71), también la de
+ * una toma (2026-12-15). Decidido el
  * 2026-12-10 (D2): no se calcula nada sobre él y no se puede cerrar hasta que el ingeniero vuelva a enviar el
  * parámetro, porque calcular sobre un punto ajeno diría algo falso en un informe firmado.
  *
@@ -43,6 +44,11 @@ import java.util.UUID;
  * valor nominal si lo tiene —el patrón lo genera: simulador, pesas, volumen—, contra la carga en una prueba de
  * posiciones, y contra la lectura del patrón en un punto libre, que se toma con la condición del momento. Un punto
  * libre sin esa lectura está incompleto, como uno sin todas sus lecturas.
+ *
+ * <p><b>En la repetibilidad, el patrón se lee en cada toma</b> (2026-12-15, decidido por el usuario): un punto libre
+ * de repetibilidad se calcula sobre las diferencias {@code equipo − patrón} de cada toma, y está completo con las tomas
+ * 1..n en las dos listas. Un borrador que guardó ahí la lectura única de antes es obsoleto y se vuelve a enviar: repartir
+ * esa lectura entre las tomas sería inventarlas.
  */
 public final class CalibrationEvaluator {
 
@@ -80,6 +86,31 @@ public final class CalibrationEvaluator {
             Map<UUID, BigDecimal> anteriores,
             LocalDate hoy,
             ServiceResult resultado) {
+        return evaluate(plantilla, registro, anteriores, hoy, resultado, false);
+    }
+
+    /**
+     * Un reporte cerrado en la versión 3 del documento, que no congeló sus resultados y se recalcula contra su plantilla
+     * congelada. Se cerró antes del patrón en cada toma (2026-12-15), y si guardó una sola lectura del patrón en un punto
+     * libre de repetibilidad, se calcula contra ella como el día que se firmó: en un cerrado eso no es obsoleto, es lo
+     * que se firmó. Un borrador con esa lectura sí lo es.
+     */
+    public static CalibrationEvaluation evaluateClosedVersion3(
+            CalibrationSnapshot plantilla, CalibrationRecord registro, LocalDate diaDelCierre, ServiceResult resultado) {
+        return evaluate(plantilla, registro, Map.of(), diaDelCierre, resultado, true);
+    }
+
+    /**
+     * @param deAntes si el reporte se cerró antes del patrón en cada toma: la lectura única en un punto libre de
+     *     repetibilidad cuenta como en V71
+     */
+    private static CalibrationEvaluation evaluate(
+            CalibrationSnapshot plantilla,
+            CalibrationRecord registro,
+            Map<UUID, BigDecimal> anteriores,
+            LocalDate hoy,
+            ServiceResult resultado,
+            boolean deAntes) {
         boolean sinLecturas = resultado == ServiceResult.FUERA_DE_SERVICIO;
 
         List<ParameterEvaluation> parametros = new ArrayList<>();
@@ -95,7 +126,7 @@ public final class CalibrationEvaluator {
 
         for (Parameter parametro : plantilla.parametros()) {
             Optional<ParameterRecord> guardado = registro.parametro(parametro.id());
-            boolean obsoleto = guardado.map(g -> esObsoleto(parametro, g)).orElse(false);
+            boolean obsoleto = guardado.map(g -> esObsoleto(parametro, g, deAntes)).orElse(false);
             List<StandardEvaluation> copiados = guardado.map(g -> g.patrones().stream()
                             .map(copia -> new StandardEvaluation(copia, copia.uTipica(), copia.vigenteEl(hoy),
                                     !copia.idUnidad().equals(parametro.idUnidad())))
@@ -115,8 +146,9 @@ public final class CalibrationEvaluator {
             for (Test prueba : parametro.pruebas()) {
                 List<PointEvaluation> puntos = new ArrayList<>();
                 for (Point punto : prueba.puntos()) {
-                    PointEvaluation evaluado = punto(parametro, prueba, punto, guardado.orElse(null), obsoleto,
-                            resolucion, elegido);
+                    PointRecord registrado = guardado.flatMap(g -> g.punto(punto.id())).orElse(null);
+                    PointEvaluation evaluado = punto(parametro, prueba, punto, registrado, obsoleto, resolucion,
+                            elegido, deAntes);
                     puntos.add(evaluado);
                     totalDelParametro++;
                     if (evaluado.completo() && !obsoleto) {
@@ -125,7 +157,9 @@ public final class CalibrationEvaluator {
                     if (!lecturasCompletas(prueba, evaluado.lecturas())) {
                         conLecturasQueFaltan++;
                     }
-                    if (prueba.admiteLecturaPatron(punto) && evaluado.lecturaPatron() == null) {
+                    if ((lecturaUnica(prueba, punto, registrado, deAntes) && evaluado.lecturaPatron() == null)
+                            || (porToma(prueba, punto, registrado, deAntes)
+                                    && !lecturasCompletas(prueba, evaluado.lecturasPatron()))) {
                         libresSinPatron++;
                     }
                     if (evaluado.resultado() != null && !evaluado.resultado().conforme()) {
@@ -141,8 +175,8 @@ public final class CalibrationEvaluator {
                 obsoletos++;
                 // Fuera de servicio no se toman lecturas: que las viejas esten obsoletas no impide cerrar.
                 if (!sinLecturas) {
-                    faltantes.add("«" + parametro.nombre() + "»: la plantilla cambió después de registrar sus lecturas;"
-                            + " hay que volver a enviar el parámetro");
+                    faltantes.add("«" + parametro.nombre() + "»: cambió la calibración del catálogo o la forma de tomar"
+                            + " sus lecturas; hay que volver a enviar el parámetro");
                 }
             } else if (!sinLecturas) {
                 // Fuera de servicio no se toma ninguna lectura, ni del equipo ni del patrón: a un equipo que no
@@ -193,6 +227,10 @@ public final class CalibrationEvaluator {
 
     /** Si lo registrado de un parámetro es de una versión de la plantilla que ya no existe. */
     static boolean esObsoleto(Parameter parametro, ParameterRecord guardado) {
+        return esObsoleto(parametro, guardado, false);
+    }
+
+    private static boolean esObsoleto(Parameter parametro, ParameterRecord guardado, boolean deAntes) {
         if (!parametro.idUnidad().equals(guardado.idUnidad())) {
             return true;
         }
@@ -207,8 +245,17 @@ public final class CalibrationEvaluator {
             }
             // Una lectura del patrón en un punto con nominal o en una posición no es de esta plantilla: allí la
             // referencia es el nominal o la carga, y calcular ignorándola callaría lo que el ingeniero anotó.
+            // Lo mismo con la lectura única en un punto libre de repetibilidad: la de un borrador anterior al patrón en
+            // cada toma (2026-12-15), que no se reparte entre las tomas.
             Point dePlantilla = parametro.punto(punto.idPunto()).orElseThrow();
-            if (punto.lecturaPatron() != null && !prueba.get().admiteLecturaPatron(dePlantilla)) {
+            if (punto.lecturaPatron() != null && !lecturaUnica(prueba.get(), dePlantilla, punto, deAntes)) {
+                return true;
+            }
+            if (!punto.lecturasPatron().isEmpty() && !prueba.get().admitePatronPorToma(dePlantilla)) {
+                return true;
+            }
+            if (punto.lecturasPatron().stream()
+                    .anyMatch(lectura -> lectura.secuencia() > prueba.get().repeticiones())) {
                 return true;
             }
         }
@@ -216,38 +263,71 @@ public final class CalibrationEvaluator {
         return false;
     }
 
+    /**
+     * Si en ese punto cuenta una sola lectura del patrón: en un punto libre de exactitud (V71), y en un cerrado de antes
+     * del patrón en cada toma, también la que guardó en uno de repetibilidad.
+     */
+    private static boolean lecturaUnica(Test prueba, Point punto, PointRecord registrado, boolean deAntes) {
+        return prueba.admiteLecturaPatron(punto) || (deAntes && conLaLecturaDeAntes(prueba, punto, registrado));
+    }
+
+    /** Si en ese punto el patrón se lee en cada toma: libre y de repetibilidad, salvo lo de antes en un cerrado. */
+    private static boolean porToma(Test prueba, Point punto, PointRecord registrado, boolean deAntes) {
+        return prueba.admitePatronPorToma(punto) && !(deAntes && conLaLecturaDeAntes(prueba, punto, registrado));
+    }
+
+    /** Un punto libre de repetibilidad que guardó una sola lectura del patrón y ninguna por toma: lo de V71. */
+    private static boolean conLaLecturaDeAntes(Test prueba, Point punto, PointRecord registrado) {
+        return prueba.admitePatronPorToma(punto) && registrado != null && registrado.lecturaPatron() != null
+                && registrado.lecturasPatron().isEmpty();
+    }
+
     private static PointEvaluation punto(
             Parameter parametro,
             Test prueba,
             Point punto,
-            ParameterRecord guardado,
+            PointRecord registro,
             boolean obsoleto,
             BigDecimal resolucion,
-            StandardEvaluation elegido) {
+            StandardEvaluation elegido,
+            boolean deAntes) {
 
-        Optional<PointRecord> registrado = guardado == null ? Optional.empty() : guardado.punto(punto.id());
+        Optional<PointRecord> registrado = Optional.ofNullable(registro);
         List<PointReading> lecturas = registrado.map(PointRecord::lecturas).orElse(List.of());
         BigDecimal lecturaPatron = registrado.map(PointRecord::lecturaPatron).orElse(null);
+        List<PointReading> lecturasPatron = registrado.map(PointRecord::lecturasPatron).orElse(List.of());
+        boolean porToma = porToma(prueba, punto, registro, deAntes);
 
-        // p: en un punto libre lo que marcó el patrón (V71), la carga en una posición, y si no el nominal.
-        BigDecimal referencia = prueba.admiteLecturaPatron(punto) ? lecturaPatron
+        // Completo: las lecturas 1..n de la prueba, ni una menos, y contra qué compararlas; con el patrón en cada toma,
+        // las suyas 1..n también. Las obsoletas no cuentan, pero se enseñan.
+        boolean tomasDelPatron = porToma && lecturasCompletas(prueba, lecturasPatron);
+
+        // p: en un punto libre de exactitud lo que marcó el patrón (V71), en uno de repetibilidad la media de lo que
+        // marcó en cada toma, la carga en una posición, y si no el nominal.
+        BigDecimal referencia = porToma ? (tomasDelPatron ? GumCalculator.mediaPatron(valores(lecturasPatron)) : null)
+                : lecturaUnica(prueba, punto, registro, deAntes) ? lecturaPatron
                 : Test.POSICIONES.equals(prueba.forma()) ? prueba.carga()
                 : punto.valor();
 
-        // Completo: las lecturas 1..n de la prueba, ni una menos, y contra qué compararlas. Las obsoletas no cuentan,
-        // pero se enseñan.
         boolean completo = lecturasCompletas(prueba, lecturas) && referencia != null;
 
         PointResult resultado = null;
         if (completo && !obsoleto && resolucion != null && elegido != null) {
-            resultado = GumCalculator.point(referencia,
-                    lecturas.stream().map(PointReading::valor).toList(), punto.emp(), resolucion,
-                    parametro.resolucionEnCero(), elegido.uTipica());
+            resultado = porToma
+                    ? GumCalculator.point(valores(lecturasPatron), valores(lecturas), punto.emp(), resolucion,
+                            parametro.resolucionEnCero(), elegido.uTipica())
+                    : GumCalculator.point(referencia, valores(lecturas), punto.emp(), resolucion,
+                            parametro.resolucionEnCero(), elegido.uTipica());
         }
 
         return new PointEvaluation(punto.id(), punto.orden(), punto.valor(), punto.posicion(), punto.emp(),
-                punto.empInterpolado(), lecturaPatron, referencia, lecturas, completo, resultado,
+                punto.empInterpolado(), lecturaPatron, referencia, lecturas, lecturasPatron, completo, resultado,
                 resultado == null ? null : GumCalculator.printed(resultado));
+    }
+
+    /** Los valores en el orden de su número de toma. */
+    private static List<BigDecimal> valores(List<PointReading> lecturas) {
+        return lecturas.stream().map(PointReading::valor).toList();
     }
 
     /** Las lecturas 1..n que la prueba declara, ni una menos ni una de más. */

@@ -95,10 +95,15 @@ public record CalibrationEvaluation(
      * Un punto con lo que se leyó en él.
      *
      * @param valor el nominal; nulo en una posición y en un punto libre (V71)
-     * @param lecturaPatron lo que marcó el patrón, solo en un punto libre; nula mientras no se anote
+     * @param lecturaPatron lo que marcó el patrón, solo en un punto libre de exactitud; nula mientras no se anote
      * @param referencia {@code p}, contra lo que se calcula el error: el nominal, la carga en una posición o la lectura
-     *     del patrón en un punto libre; nula en un punto libre sin esa lectura
-     * @param completo con todas sus lecturas y con referencia
+     *     del patrón en un punto libre de exactitud; nula en un punto libre sin esa lectura. Con el patrón en cada
+     *     toma, la media de lo que marcó, sin redondear, y nula mientras le falte alguna
+     * @param lecturas las del equipo
+     * @param lecturasPatron las del patrón en cada toma, solo en un punto libre de repetibilidad (2026-12-15); vacía en
+     *     los demás
+     * @param completo con todas sus lecturas y con referencia; con el patrón en cada toma, las tomas 1..n en las dos
+     *     listas
      * @param resultado nulo mientras el punto no esté completo o falte la resolución o un patrón
      * @param impreso lo mismo, redondeado como se imprime
      */
@@ -112,12 +117,14 @@ public record CalibrationEvaluation(
             BigDecimal lecturaPatron,
             BigDecimal referencia,
             List<PointReading> lecturas,
+            List<PointReading> lecturasPatron,
             boolean completo,
             PointResult resultado,
             PrintedPoint impreso) {
 
         public PointEvaluation {
             lecturas = List.copyOf(lecturas);
+            lecturasPatron = lecturasPatron == null ? List.of() : List.copyOf(lecturasPatron);
         }
     }
 }

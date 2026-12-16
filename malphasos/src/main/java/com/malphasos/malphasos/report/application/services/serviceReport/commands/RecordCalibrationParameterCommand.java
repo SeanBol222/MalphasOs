@@ -26,13 +26,21 @@ public record RecordCalibrationParameterCommand(
     /**
      * Lo que se midió en un punto de la plantilla.
      *
-     * @param lecturaPatron lo que marcó el patrón, solo en un punto libre (V71); nula si no se envía
-     * @param lecturas las del equipo; puede faltar si viene la lectura del patrón, y entonces es una lista vacía
+     * @param lecturaPatron lo que marcó el patrón, solo en un punto libre de exactitud (V71); nula si no se envía
+     * @param lecturas las del equipo; puede faltar si viene lo del patrón, y entonces es una lista vacía
+     * @param lecturasPatron lo que marcó el patrón en cada toma, solo en un punto libre de repetibilidad (2026-12-15);
+     *     vacía si no se envía
      */
-    public record Point(UUID idPunto, BigDecimal lecturaPatron, List<Reading> lecturas) {
+    public record Point(UUID idPunto, BigDecimal lecturaPatron, List<Reading> lecturas, List<Reading> lecturasPatron) {
 
         public Point {
             lecturas = lecturas == null ? List.of() : List.copyOf(lecturas);
+            lecturasPatron = lecturasPatron == null ? List.of() : List.copyOf(lecturasPatron);
+        }
+
+        /** Sin lecturas del patrón por toma. */
+        public Point(UUID idPunto, BigDecimal lecturaPatron, List<Reading> lecturas) {
+            this(idPunto, lecturaPatron, lecturas, List.of());
         }
     }
 

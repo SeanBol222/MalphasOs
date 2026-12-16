@@ -252,7 +252,7 @@ class CalibrationSheetComposerScaleTest {
 
             assertThat(temperatura.columnaReferencia()).isEqualTo("Patrón");
             assertThat(temperatura.columnas().cargas()).extracting(Columnas.Carga::referencia)
-                    .containsExactly("19,4", "21,4", "19,8");
+                    .containsExactly("19,40", "21,40", "19,80");
             assertThat(temperatura.columnas().cargas()).allSatisfy(c -> assertThat(c.tipoReferencia()).isNull());
             assertThat(temperatura.columnas().referencia()).isEqualTo("Patrón");
             comoSusFilas(temperatura);
@@ -265,7 +265,7 @@ class CalibrationSheetComposerScaleTest {
                                             ? new CalibrationSnapshot.Point(punto.id(), punto.orden(),
                                                     new BigDecimal("20.5"), null, punto.emp(), false)
                                             : punto)
-                                    .toList())));
+                                    .toList()))).sinPatronPorToma(primero.id());
             Prueba mezclada = hoja(mezcla).parametros().get(0).pruebas().get(1);
 
             assertThat(mezclada.columnaReferencia()).isEqualTo("Referencia");
@@ -326,9 +326,9 @@ class CalibrationSheetComposerScaleTest {
             Prueba humedad = hoja(base).parametros().get(1).pruebas().get(1);
 
             assertThat(humedad.columnas().cargas()).extracting(CalibrationSheetComposerScaleTest::carga).containsExactly(
-                    "X1 | 53 | 54,1 | +1,1 | 0,32 | ±2,1 | ±3 † | Sí *",
-                    "X2 | 50 | 50,2 | +0,2 | 0,42 | ±2,1 | ±3 † | Sí",
-                    "X3 | 48 | 49,0 | +1,0 | 0,0 | ±2,1 | ±3 † | Sí *");
+                    "X1 | 53,0 | 54,1 | +1,1 | 0,32 | ±2,1 | ±3 † | Sí *",
+                    "X2 | 50,0 | 50,2 | +0,2 | 0,42 | ±2,1 | ±3 † | Sí",
+                    "X3 | 48,0 | 49,0 | +1,0 | 0,0 | ±2,1 | ±3 † | Sí *");
             assertThat(humedad.nota().asterisco()).isTrue();
             assertThat(humedad.nota().daga()).isTrue();
             comoSusFilas(humedad);

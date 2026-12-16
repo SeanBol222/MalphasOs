@@ -1,5 +1,6 @@
 package com.malphasos.malphasos.report.infrastructure.output.entities;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -21,7 +22,8 @@ import java.util.UUID;
  * @param version la forma del documento; hoy {@value #VERSION}. La 2 añadió {@code calibracion}; una fila de la 1
  *     se lee igual, sin esa sección, y no se rellena: se escribe como 2 la próxima vez que se guarde. La lectura
  *     del patrón de un punto (V71) no cambió la versión: es una clave opcional, y un documento sin ella se lee
- *     igual
+ *     igual. Tampoco la del patrón en cada toma (2026-12-15), {@code lecturasPatron}, que solo se escribe donde hay
+ *     alguna
  * @param calibracion la sección de calibración (lote 2, 2026-12-10); nula en un reporte que no es de calibración
  */
 public record ReportContentJson(
@@ -155,13 +157,21 @@ public record ReportContentJson(
     /**
      * Un punto de la plantilla con lo que se leyó.
      *
-     * @param lecturaPatron lo que marcó el patrón en un punto libre (V71); nula en un punto con nominal o posición,
-     *     mientras no se anote, y en todo documento escrito antes de V71
+     * @param lecturaPatron lo que marcó el patrón en un punto libre de exactitud (V71); nula en un punto con nominal o
+     *     posición, mientras no se anote, y en todo documento escrito antes de V71
+     * @param lecturasPatron lo que marcó el patrón en cada toma de un punto libre de repetibilidad (2026-12-15). Clave
+     *     opcional: se omite vacía, de modo que un punto sin ellas se escribe igual que antes, y un documento anterior
+     *     se lee con la lista vacía
      */
-    public record PuntoCalibracion(UUID id, BigDecimal lecturaPatron, List<LecturaCalibracion> lecturas) {
+    public record PuntoCalibracion(
+            UUID id,
+            BigDecimal lecturaPatron,
+            List<LecturaCalibracion> lecturas,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) List<LecturaCalibracion> lecturasPatron) {
 
         public PuntoCalibracion {
             lecturas = lecturas == null ? List.of() : List.copyOf(lecturas);
+            lecturasPatron = lecturasPatron == null ? List.of() : List.copyOf(lecturasPatron);
         }
     }
 

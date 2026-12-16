@@ -320,7 +320,7 @@ public final class CalibrationSheetComposer {
             filas.add(new CalibrationSheet.Fila(
                     // Con el plato, el número va aparte, en la marca de la fila: el mismo del dibujo.
                     plato != null ? punto.posicion() : etiqueta(posiciones, i, punto),
-                    medido(referencia(prueba, punto), d),
+                    referencia(prueba, punto, d),
                     mezcla ? (punto.valor() != null ? "nominal" : "patrón") : null,
                     lecturas.isEmpty() ? SIN_DATO : lecturas.get(0),
                     repetibilidad ? enLineas(lecturas) : List.of(),
@@ -405,14 +405,20 @@ public final class CalibrationSheetComposer {
 
     /**
      * Contra qué se leyó el punto, tal como se anotó: la carga en una posición, el nominal si lo tiene, y en un punto
-     * libre la lectura del patrón (V71). Es el dato, no lo que se calculó con él.
+     * libre la lectura del patrón (V71). Es el dato, no lo que se calculó con él. Con el patrón leído en cada toma
+     * (2026-12-15) no hay un dato sino diez: la media del patrón como se imprime, o «—» mientras no se calcule.
      */
-    private static BigDecimal referencia(TestEvaluation prueba, PointEvaluation punto) {
+    private static String referencia(TestEvaluation prueba, PointEvaluation punto, BigDecimal d) {
         if (CalibrationSnapshot.Test.POSICIONES.equals(prueba.forma())) {
-            return prueba.carga();
+            return medido(prueba.carga(), d);
         }
+        if (punto.valor() != null || punto.lecturaPatron() != null) {
+            return medido(punto.valor() != null ? punto.valor() : punto.lecturaPatron(), d);
+        }
+        PrintedPoint impreso = punto.impreso();
 
-        return punto.valor() != null ? punto.valor() : punto.lecturaPatron();
+        return impreso == null || impreso.mediaPatron() == null ? SIN_DATO
+                : CalibrationFormat.numero(plano(impreso.mediaPatron()));
     }
 
     /** «5 puntos · una lectura por punto», «3 puntos · 10 lecturas por punto», «una carga de 60,0 kg en 5 posiciones». */
@@ -526,7 +532,7 @@ public final class CalibrationSheetComposer {
             String puntos = nombre + " · " + enumerar(suyos.stream().map(u -> "X" + (u.indice + 1)).toList());
             if (suyos.stream().allMatch(u -> u.punto.valor() == null)) {
                 return puntos + ", patrón " + conUnidad(enumerar(suyos.stream()
-                        .map(u -> medido(u.punto.lecturaPatron(), parametro.resolucion())).toList()), parametro.unidad());
+                        .map(u -> referencia(u.prueba, u.punto, parametro.resolucion())).toList()), parametro.unidad());
             }
 
             return puntos;
