@@ -23,7 +23,10 @@ public class CalibrationSnapshots {
 
     private final MetrologyCatalogServicePort metrologyCatalogServicePort;
 
-    /** La plantilla de hoy, con el símbolo de la unidad de cada parámetro. */
+    /**
+     * La plantilla de hoy, con el símbolo de la unidad de cada parámetro y el nombre de su familia, que decide el
+     * diseño del informe (lote B, 2026-12-15); sin familia si la plantilla no está declarada.
+     */
     public CalibrationSnapshot of(CalibrationTemplate plantilla) {
         // Una consulta por unidad distinta, no por parámetro: varios parámetros comparten unidad.
         Map<UUID, String> simbolos = new HashMap<>();
@@ -37,7 +40,9 @@ public class CalibrationSnapshots {
                         parametro.pruebas().stream().map(CalibrationSnapshots::prueba).toList()))
                 .toList();
 
-        return new CalibrationSnapshot(plantilla.getMetodo(), parametros);
+        return new CalibrationSnapshot(plantilla.getMetodo(), parametros, CalibrationSnapshot.ACEPTACION_SIMPLE,
+                CalibrationSnapshot.GUM_1,
+                plantilla.declarada() && plantilla.getFamilia() != null ? plantilla.getFamilia().name() : null);
     }
 
     /** Una prueba de la plantilla, sin el símbolo de la unidad, que es del parámetro. */

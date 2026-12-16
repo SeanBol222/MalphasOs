@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.malphasos.malphasos.equipment.application.ports.input.MetrologyCatalogServicePort;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationFamily;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
 import com.malphasos.malphasos.equipment.domain.exception.MeasurementUnitNotFoundException;
 import com.malphasos.malphasos.equipment.domain.magnitude.MeasurementUnit;
@@ -73,6 +74,42 @@ class CalibrationSnapshotsTest {
 
         assertThat(fotografiador.of(UnaPlantilla.conResolucionEnCero()).parametros().getFirst().resolucionEnCero())
                 .isTrue();
+    }
+
+    @Test
+    @DisplayName("lleva el nombre de la familia de la calibración, que decide el diseño del informe (lote B)")
+    void laFamilia() {
+        laUnidadEs("kg");
+
+        CalibrationSnapshot balanzas = fotografiador.of(
+                UnaPlantilla.enFamilia(UnaPlantilla.conResolucionEnCero(), CalibrationFamily.BALANZAS));
+        CalibrationSnapshot termometria = fotografiador.of(
+                UnaPlantilla.enFamilia(UnaPlantilla.completa(), CalibrationFamily.TERMOMETRIA));
+
+        assertThat(balanzas.familia()).isEqualTo("BALANZAS");
+        assertThat(balanzas.esDeBalanzas()).isTrue();
+        assertThat(termometria.familia()).isEqualTo("TERMOMETRIA");
+        assertThat(termometria.esDeBalanzas()).isFalse();
+    }
+
+    @Test
+    @DisplayName("una plantilla sin declarar no tiene familia")
+    void sinDeclarar() {
+        CalibrationSnapshot foto = fotografiador.of(UnaPlantilla.vacia());
+
+        assertThat(foto.familia()).isNull();
+        assertThat(foto.esDeBalanzas()).isFalse();
+    }
+
+    @Test
+    @DisplayName("una plantilla retirada, aunque conserve sus parámetros, no tiene familia: no está declarada")
+    void retirada() {
+        laUnidadEs("kg");
+        CalibrationTemplate vigente = UnaPlantilla.enFamilia(UnaPlantilla.completa(), CalibrationFamily.BALANZAS);
+        CalibrationTemplate retirada = CalibrationTemplate.rehydrate(vigente.getId(), vigente.getNombre(),
+                CalibrationFamily.BALANZAS, false, vigente.getMetodo(), vigente.getParametros(), vigente.getTipos());
+
+        assertThat(fotografiador.of(retirada).familia()).isNull();
     }
 
     @Test

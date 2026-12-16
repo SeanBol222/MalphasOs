@@ -75,6 +75,15 @@ public final class UnaPlantilla {
                                 new PointDraft(null, null, d("1"), false))))));
     }
 
+    /**
+     * La misma calibración en otra familia, con todo lo demás igual: la familia solo decide el diseño del informe
+     * (lote B), y {@code rehydrate} no vuelve a validar las reglas de la familia.
+     */
+    public static CalibrationTemplate enFamilia(CalibrationTemplate plantilla, CalibrationFamily familia) {
+        return CalibrationTemplate.rehydrate(plantilla.getId(), plantilla.getNombre(), familia,
+                plantilla.isEstadoActivo(), plantilla.getMetodo(), plantilla.getParametros(), plantilla.getTipos());
+    }
+
     /** La «sin declarar»: el tipo no se calibra. */
     public static CalibrationTemplate vacia() {
         return CalibrationTemplate.undeclared();

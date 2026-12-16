@@ -15,6 +15,7 @@ import com.malphasos.malphasos.equipment.application.ports.input.ClientEquipment
 import com.malphasos.malphasos.equipment.application.ports.input.EquipmentServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.EquipmentTypeServicePort;
 import com.malphasos.malphasos.equipment.application.ports.input.ModelServicePort;
+import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationFamily;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
 import com.malphasos.malphasos.equipment.domain.clientEquipment.ClientEquipment;
@@ -27,6 +28,7 @@ import com.malphasos.malphasos.report.application.ports.output.ServiceReportPers
 import com.malphasos.malphasos.report.application.services.serviceReport.ReportDocumentComposer;
 import com.malphasos.malphasos.report.application.services.serviceReport.ServiceReportService;
 import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationEligibility;
+import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSource;
 import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSnapshots;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.FinishServiceReportCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordVerificationCommand;
@@ -64,6 +66,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -259,6 +262,39 @@ class ServiceReportCalibrationCloseTest {
                             "100.10 0.10 null 0.31",
                             "100.00 0.00 null 0.31",
                             "37.10 0.10 0.10 0.33");
+        }
+
+        @Test
+        @DisplayName("cerrar congela la familia de la calibracion, y cambiarla despues no cambia el informe cerrado"
+                + " (lote B)")
+        void congelaLaFamilia() {
+            plantilla = UnaPlantilla.enFamilia(plantilla, CalibrationFamily.BALANZAS);
+            ServiceReport reporte = listo("20.1", ServiceResult.OPERATIVO, LocalDate.now().plusYears(1));
+
+            cerrar(reporte);
+
+            assertThat(reporte.getDocumento().calibracion().familia()).isEqualTo("BALANZAS");
+            // La calibracion del tipo pasa a otra familia: el informe ya firmado sigue diciendo la suya.
+            plantilla = UnaPlantilla.enFamilia(plantilla, CalibrationFamily.TERMOMETRIA);
+            CalibrationSource.Outcome impreso = CalibrationSource.of(reporte, () -> fotografiador.of(plantilla),
+                    foto -> Map.of(), LocalDate.now());
+            assertThat(impreso.congelado()).isTrue();
+            assertThat(impreso.plantilla().familia()).isEqualTo("BALANZAS");
+            assertThat(impreso.plantilla().esDeBalanzas()).isTrue();
+        }
+
+        @Test
+        @DisplayName("un borrador usa la familia de la calibracion de hoy (lote B)")
+        void unBorradorLaDeHoy() {
+            plantilla = UnaPlantilla.enFamilia(plantilla, CalibrationFamily.TERMOMETRIA);
+            ServiceReport reporte = listo("20.1", ServiceResult.OPERATIVO, LocalDate.now().plusYears(1));
+            plantilla = UnaPlantilla.enFamilia(plantilla, CalibrationFamily.BALANZAS);
+
+            CalibrationSource.Outcome vivo = CalibrationSource.of(reporte, () -> fotografiador.of(plantilla),
+                    foto -> Map.of(), LocalDate.now());
+
+            assertThat(vivo.congelado()).isFalse();
+            assertThat(vivo.plantilla().familia()).isEqualTo("BALANZAS");
         }
 
         @Test

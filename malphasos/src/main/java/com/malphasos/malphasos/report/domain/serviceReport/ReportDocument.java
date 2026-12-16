@@ -61,7 +61,9 @@ public record ReportDocument(
     /**
      * La versión que se escribe. La 4 lleva los resultados congelados de una calibración y el rango del modelo, y
      * desde V73 (2026-12-11) también la aclaración del informe de calibración de la empresa, sin subir de versión: es
-     * un campo más que un documento anterior no trae y se lee nulo, y el informe técnico no lo imprime.
+     * un campo más que un documento anterior no trae y se lee nulo, y el informe técnico no lo imprime. Lo mismo con
+     * la familia de la calibración ({@code calibracion.familia}, lote B, 2026-12-15): un documento de la versión 3 o
+     * de la 4 congelado antes no la trae, la lee nula y se imprime con el diseño genérico.
      */
     public static final int VERSION = 4;
 
