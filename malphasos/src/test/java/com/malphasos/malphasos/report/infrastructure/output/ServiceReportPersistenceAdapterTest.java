@@ -1135,19 +1135,46 @@ class ServiceReportPersistenceAdapterTest {
         }
 
         @Test
-        @DisplayName("un contenido escrito antes del patron en cada toma, sin la clave, se lee con la lista vacia")
+        @DisplayName("un contenido en la base sin la clave de las tomas del patron, con ella nula o vacia, se lee con la"
+                + " lista vacia y las lecturas del equipo intactas")
         void contenidoDeAntes() {
             Alcance alcance = unAlcance();
-            ServiceReport reporte = unaCalibracion(alcance);
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            reporte.recordCalibration(parametro, unidad, new java.math.BigDecimal("0.1"), List.of(
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(punto, null,
+                            List.of(lectura(1, "20.4"), lectura(2, "20.5")),
+                            List.of(lectura(1, "19.4"), lectura(2, "19.5")))));
             adapter.save(reporte);
-            jdbcTemplate.update("UPDATE reporte_servicio SET t_contenido = t_contenido #- '{calibracion,parametros,0,"
-                    + "puntos,0,lecturasPatron}' WHERE k_id_reporte_servicio = ?", reporte.getId());
+            String clave = "t_contenido -> 'calibracion' -> 'parametros' -> 0 -> 'puntos' -> 0";
+            // La clave está escrita: lo que sigue la cambia de verdad.
+            assertThat(jdbcTemplate.queryForObject("SELECT jsonb_array_length(" + clave + " -> 'lecturasPatron')"
+                    + " FROM reporte_servicio WHERE k_id_reporte_servicio = ?", Integer.class, reporte.getId()))
+                    .isEqualTo(2);
 
-            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+            // Cada cambio, con lo que la base guarda después: sin la clave, nula y vacía.
+            java.util.Map<String, String> cambios = new java.util.LinkedHashMap<>();
+            cambios.put("t_contenido #- '{calibracion,parametros,0,puntos,0,lecturasPatron}'", "sin clave");
+            cambios.put("jsonb_set(t_contenido, '{calibracion,parametros,0,puntos,0,lecturasPatron}', 'null'::jsonb)",
+                    "null");
+            cambios.put("jsonb_set(t_contenido, '{calibracion,parametros,0,puntos,0,lecturasPatron}', '[]'::jsonb)",
+                    "[]");
+            for (var entrada : cambios.entrySet()) {
+                String cambio = entrada.getKey();
+                jdbcTemplate.update("UPDATE reporte_servicio SET t_contenido = " + cambio
+                        + " WHERE k_id_reporte_servicio = ?", reporte.getId());
+                assertThat(jdbcTemplate.queryForObject("SELECT COALESCE((" + clave + " -> 'lecturasPatron')::text,"
+                                + " 'sin clave') FROM reporte_servicio WHERE k_id_reporte_servicio = ?", String.class,
+                        reporte.getId())).as(cambio).isEqualTo(entrada.getValue());
 
-            assertThat(recuperado.getCalibracion()).isEqualTo(reporte.getCalibracion());
-            assertThat(recuperado.getCalibracion().parametros().getFirst().puntos().getFirst().lecturasPatron())
-                    .isEmpty();
+                var leido = adapter.findById(reporte.getId()).orElseThrow().getCalibracion().parametros().getFirst()
+                        .puntos().getFirst();
+
+                assertThat(leido.lecturasPatron()).as(cambio).isEmpty();
+                assertThat(leido.lecturas()).as(cambio)
+                        .extracting(com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading::secuencia)
+                        .containsExactly(1, 2);
+                assertThat(leido.lecturaPatron()).as(cambio).isNull();
+            }
         }
 
         @Test
