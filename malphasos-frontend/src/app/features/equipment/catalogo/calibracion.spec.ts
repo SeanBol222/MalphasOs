@@ -384,6 +384,147 @@ describe('Editor de una calibración', () => {
     });
   });
 
+  describe('los límites de la repetibilidad (2026-12-15)', () => {
+    const lecturas = () => campo('Lecturas por punto', prueba('REPETIBILIDAD'));
+    const ayuda = () => prueba('REPETIBILIDAD').querySelector('[data-ayuda-lecturas]')!;
+    const anadir = (forma = 'REPETIBILIDAD') =>
+      prueba(forma).querySelector<HTMLButtonElement>('[data-anadir-punto]')!;
+    const tope = (forma = 'REPETIBILIDAD') => prueba(forma).querySelector('[data-tope-de-puntos]');
+
+    /** Pasa al editor otra calibración, como lo hace el router al conservar el componente. */
+    async function pasarA(calibracion: { id: string } & object) {
+      fixture.componentRef.setInput('id', calibracion.id);
+      await responderA(fixture, http, urlCalibracionDelCatalogo(calibracion.id), calibracion);
+      await responderA(fixture, http, urlPatronesDeLaCalibracion(calibracion.id), []);
+      await atenderRecargas(calibracion);
+    }
+
+    it('en balanzas las lecturas van de 5 a 10: 4 y 11 se marcan y no se guardan, 5 y 10 sí', async () => {
+      await abrir(BASCULA, PATRONES_DE_LA_BASCULA);
+
+      expect(ayuda().textContent!.trim()).toBe('Entre 5 y 10');
+      expect(lecturas().getAttribute('aria-describedby')).toBe(ayuda().id);
+      expect(lecturas().getAttribute('aria-invalid')).toBe('false');
+
+      for (const malo of ['4', '11']) {
+        await escribir(lecturas(), malo);
+        expect(lecturas().getAttribute('aria-invalid'), malo).toBe('true');
+        expect(problemas(), malo).toContain(
+          'La prueba de repetibilidad de «Masa» lee entre 5 y 10 veces por punto.',
+        );
+        expect(guardar().disabled, malo).toBe(true);
+      }
+      for (const bueno of ['5', '10']) {
+        await escribir(lecturas(), bueno);
+        expect(lecturas().getAttribute('aria-invalid'), bueno).toBe('false');
+        expect(problemas(), bueno).not.toContain('veces por punto');
+        expect(guardar().disabled, bueno).toBe(false);
+      }
+    });
+
+    it('en balanzas con 3 puntos «Añadir punto» se apaga y dice el máximo; con 2 se enciende', async () => {
+      await abrir(BASCULA, PATRONES_DE_LA_BASCULA);
+
+      expect(anadir().disabled).toBe(true);
+      expect(tope()!.textContent!.trim()).toBe('Máximo 3 puntos');
+      expect(anadir().getAttribute('aria-describedby')).toBe(tope()!.id);
+      // El tope es solo de la repetibilidad: la exactitud, con cinco, sigue añadiendo.
+      expect(anadir('EXACTITUD').disabled).toBe(false);
+      expect(tope('EXACTITUD')).toBeNull();
+
+      await pulsar(boton('Quitar', prueba('REPETIBILIDAD').querySelector('tbody tr')!));
+      expect(anadir().disabled).toBe(false);
+      expect(tope()).toBeNull();
+      expect(anadir().hasAttribute('aria-describedby')).toBe(false);
+
+      await pulsar(anadir());
+      expect(prueba('REPETIBILIDAD').querySelectorAll('tbody tr').length).toBe(3);
+      expect(anadir().disabled).toBe(true);
+    });
+
+    it('una balanza que ya trae 4 puntos se ve entera y dice el problema', async () => {
+      const masa = BASCULA.parametros[0];
+      const repetibilidad = masa.pruebas[2];
+      const conCuatro = {
+        ...BASCULA,
+        parametros: [
+          {
+            ...masa,
+            pruebas: [
+              masa.pruebas[0],
+              masa.pruebas[1],
+              {
+                ...repetibilidad,
+                puntos: [...repetibilidad.puntos, { ...repetibilidad.puntos[0], id: 'mr4' }],
+              },
+            ],
+          },
+        ],
+      };
+
+      await abrir(conCuatro, PATRONES_DE_LA_BASCULA);
+
+      expect(prueba('REPETIBILIDAD').querySelectorAll('tbody tr').length).toBe(4);
+      expect(anadir().disabled).toBe(true);
+      expect(tope()!.textContent!.trim()).toBe('Máximo 3 puntos');
+      expect(problemas()).toContain(
+        'La prueba de repetibilidad de «Masa» tiene como mucho 3 puntos.',
+      );
+      expect(guardar().disabled).toBe(true);
+    });
+
+    it('una balanza nueva nace dentro: 3 puntos, 10 lecturas y «Añadir punto» en su tope', async () => {
+      await abrirNueva('BALANZAS');
+
+      expect(prueba('REPETIBILIDAD').querySelectorAll('tbody tr').length).toBe(3);
+      expect(lecturas().value).toBe('10');
+      expect(lecturas().getAttribute('aria-invalid')).toBe('false');
+      expect(ayuda().textContent!.trim()).toBe('Entre 5 y 10');
+      expect(anadir().disabled).toBe(true);
+      expect(problemas()).not.toContain('repetibilidad');
+    });
+
+    it('de termometría a balanzas en el mismo editor, los límites pasan a ser los de la balanza', async () => {
+      await abrir(TERMOHIGROMETRO);
+
+      expect(ayuda().textContent!.trim()).toBe('Entre 2 y 30');
+      expect(anadir().disabled).toBe(false);
+      expect(tope()).toBeNull();
+      await escribir(lecturas(), '4');
+      expect(lecturas().getAttribute('aria-invalid')).toBe('false');
+      expect(problemas()).not.toContain('veces por punto');
+
+      await pasarA(BASCULA);
+
+      expect(ayuda().textContent!.trim()).toBe('Entre 5 y 10');
+      expect(anadir().disabled).toBe(true);
+      expect(tope()!.textContent!.trim()).toBe('Máximo 3 puntos');
+      await escribir(lecturas(), '4');
+      expect(lecturas().getAttribute('aria-invalid')).toBe('true');
+      expect(problemas()).toContain('lee entre 5 y 10 veces por punto');
+    });
+
+    it('de balanzas a termometría en el mismo editor, los límites vuelven a ser los generales', async () => {
+      await abrir(BASCULA, PATRONES_DE_LA_BASCULA);
+
+      expect(ayuda().textContent!.trim()).toBe('Entre 5 y 10');
+      expect(anadir().disabled).toBe(true);
+
+      await pasarA(TERMOHIGROMETRO);
+
+      expect(ayuda().textContent!.trim()).toBe('Entre 2 y 30');
+      expect(anadir().disabled).toBe(false);
+      expect(tope()).toBeNull();
+      await escribir(lecturas(), '4');
+      expect(lecturas().getAttribute('aria-invalid')).toBe('false');
+      expect(problemas()).not.toContain('veces por punto');
+      await escribir(lecturas(), '30');
+      expect(lecturas().getAttribute('aria-invalid')).toBe('false');
+      await escribir(lecturas(), '31');
+      expect(lecturas().getAttribute('aria-invalid')).toBe('true');
+    });
+  });
+
   describe('una calibración nueva', () => {
     it('una balanza nace con Masa en kg, la resolución en cero, cinco puntos, las cinco posiciones y la repetibilidad', async () => {
       await abrirNueva('BALANZAS');
