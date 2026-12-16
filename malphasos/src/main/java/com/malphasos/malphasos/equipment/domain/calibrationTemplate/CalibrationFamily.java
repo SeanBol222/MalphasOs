@@ -11,25 +11,39 @@ import java.util.Set;
  * <p>Cada familia dice de qué magnitudes son las unidades de sus parámetros —por su código,
  * {@code magnitud.n_codigo_magnitud}—, si admite la prueba de posiciones y si su parámetro es uno fijo: en
  * {@code BALANZAS} el parámetro es siempre «Masa», y por eso una calibración de balanzas tiene exactamente uno.
+ *
+ * <p>Y cuántas lecturas por punto y cuántos puntos admite su prueba de repetibilidad (decidido por el usuario el
+ * 2026-12-15): en balanzas de 5 a 10 lecturas y hasta 3 puntos, que es lo que pide la guía EURAMET cg-18 y lo que
+ * cabe en el diseño de columnas del informe; en termometría, los topes generales de {@link CalibrationTemplate}.
  */
 public enum CalibrationFamily {
 
     /** Balanzas, básculas y grameras. */
-    BALANZAS("Balanzas, básculas y grameras", Set.of("masa"), true, "Masa"),
+    BALANZAS("Balanzas, básculas y grameras", Set.of("masa"), true, "Masa", 5, 10, 3),
 
     /** Termohigrómetros y termómetros, también los infrarrojos. */
-    TERMOMETRIA("Termohigrómetros y termómetros", Set.of("temperatura", "humedad_relativa"), false, null);
+    TERMOMETRIA("Termohigrómetros y termómetros", Set.of("temperatura", "humedad_relativa"), false, null,
+            CalibrationTemplate.REPETICIONES_MINIMAS, CalibrationTemplate.REPETICIONES_MAXIMAS,
+            CalibrationTemplate.MAXIMO_DE_PUNTOS);
 
     private final String etiqueta;
     private final Set<String> magnitudes;
     private final boolean admitePosiciones;
     private final String parametroFijo;
+    private final int repeticionesMinimas;
+    private final int repeticionesMaximas;
+    private final int puntosDeRepetibilidad;
 
-    CalibrationFamily(String etiqueta, Set<String> magnitudes, boolean admitePosiciones, String parametroFijo) {
+    CalibrationFamily(
+            String etiqueta, Set<String> magnitudes, boolean admitePosiciones, String parametroFijo,
+            int repeticionesMinimas, int repeticionesMaximas, int puntosDeRepetibilidad) {
         this.etiqueta = etiqueta;
         this.magnitudes = magnitudes;
         this.admitePosiciones = admitePosiciones;
         this.parametroFijo = parametroFijo;
+        this.repeticionesMinimas = repeticionesMinimas;
+        this.repeticionesMaximas = repeticionesMaximas;
+        this.puntosDeRepetibilidad = puntosDeRepetibilidad;
     }
 
     /** Como se llama en pantalla y en los mensajes de error, no el nombre de la constante. */
@@ -55,5 +69,20 @@ public enum CalibrationFamily {
     /** El nombre del único parámetro de la familia, si lo tiene fijo: «Masa» en balanzas. */
     public Optional<String> parametroFijo() {
         return Optional.ofNullable(parametroFijo);
+    }
+
+    /** Las lecturas por punto que, como mínimo, toma su prueba de repetibilidad. */
+    public int repeticionesMinimas() {
+        return repeticionesMinimas;
+    }
+
+    /** Las lecturas por punto que, como mucho, toma su prueba de repetibilidad. */
+    public int repeticionesMaximas() {
+        return repeticionesMaximas;
+    }
+
+    /** Los puntos vigentes que, como mucho, tiene su prueba de repetibilidad. */
+    public int puntosDeRepetibilidad() {
+        return puntosDeRepetibilidad;
     }
 }

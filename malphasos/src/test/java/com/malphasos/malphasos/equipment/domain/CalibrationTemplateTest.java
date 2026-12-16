@@ -1171,6 +1171,198 @@ class CalibrationTemplateTest {
     }
 
     @Nested
+    @DisplayName("la repetibilidad de cada familia (2026-12-15)")
+    class RepetibilidadDeLaFamilia {
+
+        private static final String BALANZAS = "Balanzas, básculas y grameras";
+
+        private static PointDraft[] puntos(int cuantos) {
+            PointDraft[] puntos = new PointDraft[cuantos];
+            for (int i = 0; i < cuantos; i++) {
+                puntos[i] = valor(String.valueOf(10 * (i + 1)), "1");
+            }
+
+            return puntos;
+        }
+
+        private CalibrationTemplate balanza(TestDraft... pruebas) {
+            return CalibrationTemplate.create(NOMBRE, CalibrationFamily.BALANZAS, METODO,
+                    List.of(parametro("Masa", pruebas)));
+        }
+
+        private CalibrationTemplate termometro(TestDraft... pruebas) {
+            return CalibrationTemplate.create(NOMBRE, CalibrationFamily.TERMOMETRIA, METODO,
+                    List.of(parametro("Temperatura", pruebas)));
+        }
+
+        private static CalibrationTest repetibilidadDe(CalibrationTemplate plantilla) {
+            return plantilla.getParametros().getFirst().pruebas().stream()
+                    .filter(prueba -> prueba.forma() == CalibrationShape.REPETIBILIDAD)
+                    .findFirst()
+                    .orElseThrow();
+        }
+
+        /** Una balanza guardada antes de la regla: «Masa» con una repetibilidad de 3 lecturas en 4 puntos. */
+        private CalibrationTemplate balanzaDeAntes() {
+            List<CalibrationPoint> cuatro = List.of(
+                    new CalibrationPoint(UUID.randomUUID(), 1, n("10.000000"), null, n("1.000000"), false),
+                    new CalibrationPoint(UUID.randomUUID(), 2, n("20.000000"), null, n("1.000000"), false),
+                    new CalibrationPoint(UUID.randomUUID(), 3, n("30.000000"), null, n("1.000000"), false),
+                    new CalibrationPoint(UUID.randomUUID(), 4, n("40.000000"), null, n("1.000000"), false));
+
+            return CalibrationTemplate.rehydrate(UUID.randomUUID(), NOMBRE, CalibrationFamily.BALANZAS, true, METODO,
+                    List.of(new CalibrationParameter(UUID.randomUUID(), "Masa", unidad, 1, false, List.of(
+                            new CalibrationTest(UUID.randomUUID(), CalibrationShape.REPETIBILIDAD, 3, null, cuatro)))),
+                    List.of(tipo));
+        }
+
+        @Test
+        @DisplayName("cada familia dice sus límites: balanzas de 5 a 10 lecturas y 3 puntos, termometría los generales")
+        void limites() {
+            assertThat(CalibrationFamily.BALANZAS.repeticionesMinimas()).isEqualTo(5);
+            assertThat(CalibrationFamily.BALANZAS.repeticionesMaximas()).isEqualTo(10);
+            assertThat(CalibrationFamily.BALANZAS.puntosDeRepetibilidad()).isEqualTo(3);
+            assertThat(CalibrationFamily.TERMOMETRIA.repeticionesMinimas()).isEqualTo(2);
+            assertThat(CalibrationFamily.TERMOMETRIA.repeticionesMaximas()).isEqualTo(30);
+            assertThat(CalibrationFamily.TERMOMETRIA.puntosDeRepetibilidad())
+                    .isEqualTo(CalibrationTemplate.MAXIMO_DE_PUNTOS);
+        }
+
+        @Test
+        @DisplayName("en balanzas 5 y 10 lecturas caben")
+        void balanzaBordesQueCaben() {
+            assertThat(repetibilidadDe(balanza(repetibilidad(5, puntos(1)))).repeticiones()).isEqualTo(5);
+            assertThat(repetibilidadDe(balanza(repetibilidad(10, puntos(1)))).repeticiones()).isEqualTo(10);
+        }
+
+        @Test
+        @DisplayName("en balanzas 4 y 11 lecturas se rechazan, con el intervalo y la familia en el mensaje")
+        void balanzaBordesQueNoCaben() {
+            assertThatThrownBy(() -> balanza(repetibilidad(4, puntos(1))))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("La repetibilidad de «Masa» lee entre 5 y 10 veces por punto en una calibración de «"
+                            + BALANZAS + "»");
+            assertThatThrownBy(() -> balanza(repetibilidad(11, puntos(1))))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("La repetibilidad de «Masa» lee entre 5 y 10 veces por punto en una calibración de «"
+                            + BALANZAS + "»");
+        }
+
+        @Test
+        @DisplayName("en balanzas fuera de los topes generales sigue el mensaje general: 1 y 31 lecturas")
+        void balanzaFueraDeLosGenerales() {
+            assertThatThrownBy(() -> balanza(repetibilidad(1, puntos(1))))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("La repetibilidad de «Masa» lee entre 2 y 30 veces por punto");
+            assertThatThrownBy(() -> balanza(repetibilidad(31, puntos(1))))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("La repetibilidad de «Masa» lee entre 2 y 30 veces por punto");
+        }
+
+        @Test
+        @DisplayName("en balanzas la repetibilidad tiene 3 puntos como mucho: 3 caben y 4 se rechazan")
+        void balanzaPuntos() {
+            assertThat(repetibilidadDe(balanza(repetibilidad(10, puntos(3)))).puntos()).hasSize(3);
+            assertThatThrownBy(() -> balanza(repetibilidad(10, puntos(4))))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("La repetibilidad de «Masa» tiene como mucho 3 puntos en una calibración de «"
+                            + BALANZAS + "»");
+        }
+
+        @Test
+        @DisplayName("en balanzas la exactitud y las posiciones no tienen ese tope: 4 puntos de exactitud caben")
+        void balanzaExactitudSinTope() {
+            CalibrationTemplate plantilla = balanza(exactitud(puntos(4)),
+                    posiciones("50", posicion("Centro", "1"), posicion("Borde", "1"), posicion("Atrás", "1"),
+                            posicion("Delante", "1")),
+                    repetibilidad(5, puntos(3)));
+
+            assertThat(plantilla.getParametros().getFirst().pruebas())
+                    .extracting(prueba -> prueba.puntos().size()).containsExactly(4, 4, 3);
+        }
+
+        @Test
+        @DisplayName("en termometría siguen los topes generales: 2, 4, 11 y 30 lecturas y 4 puntos caben")
+        void termometriaNoCambia() {
+            assertThat(repetibilidadDe(termometro(repetibilidad(2, puntos(1)))).repeticiones()).isEqualTo(2);
+            assertThat(repetibilidadDe(termometro(repetibilidad(4, puntos(1)))).repeticiones()).isEqualTo(4);
+            assertThat(repetibilidadDe(termometro(repetibilidad(11, puntos(1)))).repeticiones()).isEqualTo(11);
+            assertThat(repetibilidadDe(termometro(repetibilidad(30, puntos(1)))).repeticiones()).isEqualTo(30);
+            assertThat(repetibilidadDe(termometro(repetibilidad(10, puntos(4)))).puntos()).hasSize(4);
+            assertThatThrownBy(() -> termometro(repetibilidad(31, puntos(1))))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("La repetibilidad de «Temperatura» lee entre 2 y 30 veces por punto");
+        }
+
+        @Test
+        @DisplayName("declarar una balanza fuera de los límites se rechaza y no cambia nada ni emite")
+        void declararFuera() {
+            CalibrationTemplate plantilla = balanza(repetibilidad(10, puntos(3)));
+            plantilla.pullEvents();
+            List<CalibrationParameter> antes = plantilla.getParametros();
+
+            assertThatThrownBy(() -> plantilla.declare(NOMBRE, METODO,
+                            List.of(parametro("Masa", repetibilidad(4, puntos(3))))))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("entre 5 y 10");
+            assertThatThrownBy(() -> plantilla.declare(NOMBRE, METODO,
+                            List.of(parametro("Masa", repetibilidad(10, puntos(4))))))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("como mucho 3 puntos");
+
+            assertThat(plantilla.getParametros()).isEqualTo(antes);
+            assertThat(plantilla.pullEvents()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("los puntos retirados al volver a declarar no cuentan: cambiar los 3 puntos por otros 3 cabe")
+        void retiradosNoCuentan() {
+            CalibrationTemplate plantilla = balanza(repetibilidad(10, puntos(3)));
+            CalibrationParameter masa = plantilla.getParametros().getFirst();
+
+            plantilla.declare(NOMBRE, METODO, List.of(conId(masa.id(), "Masa",
+                    repetibilidad(10, valor("15", "1"), valor("25", "1"), valor("35", "1")))));
+
+            assertThat(repetibilidadDe(plantilla).puntos()).hasSize(3)
+                    .extracting(CalibrationPoint::valor).containsExactly(n("15.000000"), n("25.000000"), n("35.000000"));
+        }
+
+        @Test
+        @DisplayName("una balanza guardada fuera de los límites se lee entera, y se corrige al volver a declararla")
+        void rehidratarNoValida() {
+            CalibrationTemplate plantilla = balanzaDeAntes();
+
+            CalibrationTest repetibilidad = repetibilidadDe(plantilla);
+            assertThat(repetibilidad.repeticiones()).isEqualTo(3);
+            assertThat(repetibilidad.puntos()).hasSize(4);
+            assertThat(plantilla.declarada()).isTrue();
+
+            ParameterDraft comoEsta = comoEstaba(plantilla.getParametros().getFirst());
+            assertThatThrownBy(() -> plantilla.declare(NOMBRE, METODO, List.of(comoEsta)))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("entre 5 y 10");
+            assertThat(plantilla.getParametros().getFirst().pruebas()).containsExactly(repetibilidad);
+
+            UUID masa = plantilla.getParametros().getFirst().id();
+            plantilla.declare(NOMBRE, METODO, List.of(conId(masa, "Masa", repetibilidad(5, puntos(3)))));
+            assertThat(repetibilidadDe(plantilla).repeticiones()).isEqualTo(5);
+            assertThat(repetibilidadDe(plantilla).puntos()).hasSize(3);
+        }
+
+        @Test
+        @DisplayName("duplicar una balanza dentro de los límites da otra igual, y la copia se declara con las mismas"
+                + " reglas")
+        void duplicar() {
+            CalibrationTemplate original = balanza(repetibilidad(5, puntos(3)));
+            CalibrationTemplate copia = original.copy("Gramera");
+
+            assertThat(repetibilidadDe(copia).repeticiones()).isEqualTo(5);
+            assertThat(repetibilidadDe(copia).puntos()).hasSize(3);
+            UUID masa = copia.getParametros().getFirst().id();
+            assertThatThrownBy(() -> copia.declare("Gramera", METODO,
+                            List.of(conId(masa, "Masa", repetibilidad(11, puntos(3))))))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("entre 5 y 10");
+        }
+    }
+
+    @Nested
     @DisplayName("retirar (V75)")
     class Retirar {
 
