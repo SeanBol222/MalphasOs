@@ -111,6 +111,14 @@ describe('Los números de una calibración', () => {
       ['', '19,0'],
       ['18,1', '19,1'],
     ]);
+    // Y un renglón vacío en medio se queda, con una y con dos columnas: es una toma que no se anotó. Solo se
+    // quitan los del final.
+    expect(bloquePegado('18,0\t19,0\n\t\n18,2\t19,2\n\n')).toEqual([
+      ['18,0', '19,0'],
+      ['', ''],
+      ['18,2', '19,2'],
+    ]);
+    expect(bloquePegado('22,0\r\n\r\n22,2\r\n')).toEqual([['22,0'], [''], ['22,2']]);
     expect(bloquePegado('')).toEqual([]);
     expect(bloquePegado(null)).toEqual([]);
   });

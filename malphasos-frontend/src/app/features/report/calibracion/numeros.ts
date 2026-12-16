@@ -127,12 +127,15 @@ export function conSigno(texto: string | null | undefined): string {
 
 /**
  * Lo que se pega desde una hoja de cálculo, en filas y columnas: una fila por renglón y una celda por
- * tabulador, sin renglones en blanco. Las celdas no se leen aquí: cada una va a su casilla tal cual, y es la
- * casilla la que dice si no es un número. Una celda vacía en medio —una toma sin el patrón— se queda vacía.
+ * tabulador. Solo se quitan los renglones en blanco del final —la hoja de cálculo termina lo copiado con un
+ * salto—: uno en blanco en medio es una toma que no se anotó, y quitarlo correría las de debajo a la suya. Las
+ * celdas no se leen aquí: cada una va a su casilla tal cual, y es la casilla la que dice si no es un número.
  */
 export function bloquePegado(texto: string | null | undefined): string[][] {
-  return (texto ?? '')
-    .split(/\r?\n/)
-    .filter((renglon) => renglon.trim() !== '')
-    .map((renglon) => renglon.split('\t').map((celda) => celda.trim()));
+  const renglones = (texto ?? '').split(/\r?\n/);
+  while (renglones.length && renglones[renglones.length - 1].trim() === '') {
+    renglones.pop();
+  }
+
+  return renglones.map((renglon) => renglon.split('\t').map((celda) => celda.trim()));
 }

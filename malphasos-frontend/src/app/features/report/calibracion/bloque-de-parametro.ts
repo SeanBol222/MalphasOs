@@ -840,9 +840,14 @@ export class BloqueDeParametro {
   }
 
   /**
-   * Pega en un cuadro de tomas desde una hoja de cálculo (lote C): un bloque de dos columnas llena el patrón y
-   * el equipo de cada toma, desde la de la casilla hacia abajo; uno de una columna, la columna de la casilla.
-   * Un solo valor se pega como siempre. Lo que no cabe en las tomas del punto se descarta.
+   * Pega en un cuadro de tomas desde una hoja de cálculo (lote C): un bloque de dos columnas, pegado en la
+   * casilla «Patrón», llena el patrón y el equipo de cada toma desde la de la casilla hacia abajo; uno de una
+   * columna, la columna de la casilla. Un solo valor se pega como siempre. Lo que no cabe en las tomas del punto
+   * se descarta, y una celda en blanco —un renglón vacío en medio, una toma sin el patrón— deja su casilla como
+   * estaba: las de debajo no se corren.
+   *
+   * <p>Dos columnas pegadas en «Equipo» no pegan nada: la primera iría al patrón, a la izquierda de donde se
+   * pegó, y lo sobrescribiría sin que nadie lo viera venir. Se dice desde dónde hacerlo.
    */
   protected pegarTomas(
     evento: ClipboardEvent,
@@ -857,16 +862,27 @@ export class BloqueDeParametro {
       return;
     }
     evento.preventDefault();
+    if (dosColumnas && columna === 'equipo') {
+      this.aviso.set(
+        'Para pegar el patrón y el equipo a la vez, hágalo desde la casilla «Patrón».',
+      );
+      return;
+    }
 
     const grupo = this.grupos.controls[idPunto];
+    const poner = (control: FormControl<string> | undefined, celda: string | undefined) => {
+      if (control && celda) {
+        control.setValue(celda);
+      }
+    };
     filas.forEach((fila, k) => {
       const patron = grupo?.controls.patrones.at(desde + k);
       const equipo = grupo?.controls.lecturas.at(desde + k);
       if (dosColumnas) {
-        patron?.setValue(fila[0] ?? '');
-        equipo?.setValue(fila[1] ?? '');
+        poner(patron, fila[0]);
+        poner(equipo, fila[1]);
       } else {
-        (columna === 'patron' ? patron : equipo)?.setValue(fila[0]);
+        poner(columna === 'patron' ? patron : equipo, fila[0]);
       }
     });
     this.formulario.markAsDirty();

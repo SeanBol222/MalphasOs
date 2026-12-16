@@ -1995,10 +1995,10 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       });
     });
 
-    it('pegar dos columnas llena el patrón y el equipo desde esa toma hacia abajo', async () => {
+    it('pegar dos columnas desde «Patrón» llena el patrón y el equipo desde esa toma hacia abajo', async () => {
       await montar(TEMPERATURA);
 
-      const pegado = pegarEn(equipo(2, 'R2'), '21,2\t22,3\r\n21,0\t22,0\r\n20,9\t21,9');
+      const pegado = pegarEn(patron(2, 'R2'), '21,2\t22,3\r\n21,0\t22,0\r\n20,9\t21,9');
       await asentar(fixture);
 
       expect(pegado.defaultPrevented).toBe(true);
@@ -2015,6 +2015,68 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
           { secuencia: 1, valor: 22.1 },
           { secuencia: 2, valor: 22.3 },
           { secuencia: 3, valor: 22 },
+        ],
+      });
+    });
+
+    it('dos columnas pegadas en «Equipo» no tocan el patrón: no pegan nada y dicen desde dónde', async () => {
+      await montar(TEMPERATURA);
+
+      const pegado = pegarEn(equipo(2, 'R2'), '21,2\t22,3\n21,0\t22,0');
+      await asentar(fixture);
+
+      // Sin el pegado del navegador, que dejaría las dos columnas juntas en la casilla.
+      expect(pegado.defaultPrevented).toBe(true);
+      http.expectNone(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL));
+      expect([patron(2, 'R2').value, equipo(2, 'R2').value, patron(3, 'R2').value]).toEqual([
+        '21,1',
+        '22,0',
+        '',
+      ]);
+      expect(raiz().querySelector('[data-aviso]')?.textContent?.trim()).toBe(
+        'Para pegar el patrón y el equipo a la vez, hágalo desde la casilla «Patrón».',
+      );
+    });
+
+    it('un renglón vacío en medio deja su toma como estaba, con dos columnas: no corre las de debajo', async () => {
+      await montar(TEMPERATURA);
+
+      pegarEn(patron(1, 'R2'), '20,8\t21,8\r\n\t\r\n20,9\t22,2\r\n');
+      await asentar(fixture);
+
+      const punto = await loQueSeManda();
+      expect(punto('pt-r2')).toEqual({
+        idPunto: 'pt-r2',
+        lecturasPatron: [
+          { secuencia: 1, valor: 20.8 },
+          { secuencia: 2, valor: 21.1 },
+          { secuencia: 3, valor: 20.9 },
+        ],
+        lecturas: [
+          { secuencia: 1, valor: 21.8 },
+          { secuencia: 2, valor: 22 },
+          { secuencia: 3, valor: 22.2 },
+        ],
+      });
+    });
+
+    it('un renglón vacío en medio deja su toma como estaba, con una columna', async () => {
+      await montar(TEMPERATURA);
+
+      pegarEn(equipo(1, 'R2'), '22,4\n\n22,6\n');
+      await asentar(fixture);
+
+      const punto = await loQueSeManda();
+      expect(punto('pt-r2')).toEqual({
+        idPunto: 'pt-r2',
+        lecturasPatron: [
+          { secuencia: 1, valor: 21 },
+          { secuencia: 2, valor: 21.1 },
+        ],
+        lecturas: [
+          { secuencia: 1, valor: 22.4 },
+          { secuencia: 2, valor: 22 },
+          { secuencia: 3, valor: 22.6 },
         ],
       });
     });
