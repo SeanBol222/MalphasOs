@@ -4015,3 +4015,40 @@ Ramas sin mergear con `git branch --no-merged main`: las cuatro de los dos lotes
 Surefire, cero fallos, también en orden alfabético inverso (eran 3108 en 249); frontend **1746 pruebas en 91 archivos**, cero fallos (eran 1734 en 91); `ng build` correcto; los ocho contratos sin diferencias; el
 cuerpo del HTML de 30 informes de los demás tipos, idéntico byte a byte al de antes del lote. La sesión principal, tras reconstruir: Flyway sigue en 75, los 7557 reportes tienen la misma huella y el log no trae
 errores; no hay ninguna calibración de balanzas en desarrollo. **No verificado por esta pasada**: el informe en un navegador (nadie lo ha visto fuera de Chromium en Gotenberg), ni la NTC 2031.
+
+## [2026-12-16] ingest | El patrón en cada toma y la firma del recibido desde la orden (lotes C y D)
+
+Mergeado el 2026-12-16, sobre `dcf3f4b0`: el lote C, «el patrón en cada toma», por `fdd82b8a` (`feat/standard-reading-per-take`, 15 commits) y `c538b496` (`feat/standard-reading-per-take-screens`, 11); el lote D,
+«cerrar en una ventana y firmar desde la orden», por `abddda1e` (`feat/sign-receipt-from-order`, 10) y `720edd3b` (`feat/sign-receipt-from-order-screens`, 10). 91 archivos, 8484 líneas añadidas y 2252 quitadas
+(`git diff --shortstat dcf3f4b0..720edd3b`); **sin migración**, sin autoridad ni código de error nuevos; el contrato de `reports` cambia. Pasada de wiki hecha desde los dos diffs, los dos diseños
+(`raw/docs/2026-12-15-patron-en-cada-toma/design.md` y `raw/docs/2026-12-15-cierre-en-ventana/design.md`, fuera de git) y las cifras que la sesión principal y QA entregaron; no se exploró el código más allá del diff.
+
+**Qué cambió.** (C) En la repetibilidad de un punto libre el patrón se lee en cada toma (`lecturasPatron`); el error es la media de las diferencias `equipo − patrón` y `s` se calcula sobre ellas; con el patrón
+constante da exactamente lo mismo que antes. `TERMOMETRIA` lleva los mismos límites que `BALANZAS` (de 1 a 3 puntos y de 5 a 10 lecturas). El informe de termometría y la captura por cuadros, y la etiqueta «−0,001» del
+eje, que perdía su signo, quedó corregida. (D) Solo se firma un reporte finalizado y desde la ficha de la orden; `PATCH /reports/{id}/handover` ya no existe; `signReceipt` y `replace` bloquean las filas de los reportes de
+la orden antes de leerlas y `idsReportes` hace que se firme exactamente lo que la ventana enseña; los tres tipos de reporte se cierran en la misma ventana; los botones de la ficha, con icono y sin borde. Y **la regla de
+QA del usuario (2026-12-16)**: se mutan solo las reglas delicadas, unas 20 por lote, en tres worktrees a la vez dentro de un solo `qa-tester`, y antes de cada versión se hace una ronda completa; la primera cubrirá desde la 1.6.0.
+
+**Notas tocadas.** [[decisiones-tecnicas-malphasos]]: tres secciones nuevas (el patrón en cada toma, cerrar en una ventana y firmar desde la orden, la regla de QA) y trazas en `V71`, en la captura del 2026-12-11 y en el lote B.
+[[dominio-reporte-servicio]]: dos secciones nuevas y trazas en cuatro sitios. [[dominio-orden-trabajo]]: sección de la firma desde la ficha. [[dominio-equipo-mantenimiento]]: los límites de termometría.
+[[hoja-de-ruta-producto]]: sección nueva y la fila de «En construcción» tachada. [[arquitectura-frontend-malphasos]] y [[sistema-de-diseno-malphasos]]: reglas nuevas y los tres botones. [[deuda-tecnica-y-riesgos]]: una fila cerrada, dos
+abiertas y el recuento. `index.md` y el `CONVENCIONES.md` de la raíz. No se tocó [[esquema-bd-malphasos]]: no hay migración.
+
+**Correcciones, con rastro.** (1) «Una lectura del patrón por punto» (`V71`, 2026-12-10): en la repetibilidad de un punto libre es ahora una por toma; en la exactitud sigue una por punto. (2) Los límites de 3 puntos y de
+5 a 10 lecturas, que el lote B dejaba solo en `BALANZAS`, valen también para `TERMOMETRIA` (decía de 2 a 30 lecturas y hasta 200 puntos). (3) RF-18 y RF-21, «quien recibe firma antes o después de cerrar» y «en los reportes
+abiertos o cerrados», en cuatro notas y en el `CONVENCIONES.md` de la raíz: cierto hasta el 2026-12-16. (4) «`TERMOMETRIA` conserva el informe aprobado»: desde ese día lleva el suyo con patrón en cada toma. (5) La
+etiqueta «−0,001» del eje: ya no sale sin signo, y su fila de deuda se tacha. (6) El `CONVENCIONES.md` de la raíz decía que `git branch --no-merged main` daba cuatro ramas: **falso desde los merges de hoy**, no queda ninguna.
+
+**Recontado por esta pasada.** Deuda propia con la receta de la nota: **antes de tocarla 125 filas, 58 tachadas, 67 abiertas —la cifra anterior era cierta—; después, 127, 59 y 68** (una cerrada, dos nuevas). Notas del
+wiki con `find wiki -name '*.md'`: **58**, sin cambio. Archivos `.spec.ts` con `find malphasos-frontend/src -name '*.spec.ts'`: **90** (eran 91: salió `entrega-del-equipo.spec.ts`, como QA dice). Archivos de migración en
+`db/migration`: **75**, sin cambio. Ramas sin mergear con `git branch --no-merged main`: **ninguna**.
+
+**Citado, no recontado** (correr las baterías exige Docker y esta pasada no corrió ninguna): `qa-tester`, tras el lote C, sobre el árbol combinado: backend **3276** elementos `<testcase` en **260** XML de Surefire,
+cero fallos, también en orden alfabético inverso; frontend **1774 pruebas en 91 archivos**; 22 commits construidos uno a uno; 43 mutaciones del servidor y 15 de la pantalla, con tres huecos cubiertos y cinco
+equivalentes. Tras el lote D, sobre el árbol combinado final: backend **3302** en **260** XML, cero fallos, también en orden alfabético inverso; frontend **1783 pruebas en 90 archivos**, cero fallos; `ng build` sin
+avisos; los ocho contratos sin diferencias; 24 mutaciones en tres worktrees a la vez, 9 minutos, tres huecos cubiertos. (Eran 3191 en 257 y 1746 en 91.) La sesión principal, tras reconstruir: Flyway en 75, los 7557 reportes
+con la misma huella y 0 errores en el log; **en desarrollo hay un borrador ya firmado de antes, que bloquea la firma de su área y de su orden hasta que se cierre**. **No verificado por esta pasada**: ni la captura por
+cuadros, ni el informe de termometría, ni la ventana de firma en un navegador o un teléfono; y lo que cada diseño anotó como «sin mutar», que espera a la ronda completa.
+
+**Dos lecciones, ya en [[decisiones-tecnicas-malphasos]].** Dos ramas que git une sin conflicto pueden contradecirse (una prueba del lote de balanzas esperaba los límites viejos de termometría; solo la vio la suite del
+árbol combinado). Y las mutaciones no habrían encontrado la carrera de la firma, porque no faltaba una prueba sino la regla: la hallaron, por separado, la revisión de código y la de seguridad.

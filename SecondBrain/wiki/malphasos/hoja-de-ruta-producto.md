@@ -543,7 +543,7 @@ del día anterior** —«tres líneas a mano»—, y el usuario la cambió a sab
 | Quién firma en pantalla | **Quien recibe el servicio**, el cliente o su encargado |
 | El ingeniero | **Su firma vive en su cuenta**: la dibuja una vez y no firma cada servicio. Solo la cambia su dueño *(de la sesión)* |
 | Cuándo firma quien recibe | **Antes o después de cerrar**: la firma es lo único que se añade a un informe cerrado, porque muchas veces se entrega después. Firmada, no se cambia *(de la sesión)* |
-| Replicar (RF-21) | **Como la ERS**: una casilla «aplicar a todos los reportes de esta orden», solo a los de esa orden que aún no tengan firma, abiertos o cerrados *(el alcance, de la sesión)*. **Ampliado el 2026-10-30** a tres alcances —el reporte, su área en la orden o la orden entera—, pedido por el usuario con el análisis del esquema |
+| Replicar (RF-21) | **Como la ERS**: una casilla «aplicar a todos los reportes de esta orden», solo a los de esa orden que aún no tengan firma, abiertos o cerrados *(el alcance, de la sesión; **desde el 2026-12-16 solo los cerrados**: ver «El patrón en cada toma, y cerrar en una ventana…»)*. **Ampliado el 2026-10-30** a tres alcances —el reporte, su área en la orden o la orden entera—, pedido por el usuario con el análisis del esquema |
 | La firma del ingeniero en el informe | **Se copia al cerrar**, con el resto de lo congelado: cambiarla después no altera lo entregado. Cerrar no la exige; sin ella la línea sale para firmar a mano *(de la sesión)* |
 | El supervisor | **A mano**: es el encargado del área, del cliente y sin cuenta |
 | El PDF | **En el servidor** |
@@ -564,7 +564,7 @@ queda en el frontend: RF-17 no la pide.
 | 2b | **La empresa editable por un administrador** | Pedida el mismo día, después del plan: ver abajo |
 | 3 | **El informe congelado al cerrar** | Antes de empezar se enseña al usuario qué se copia. **Hecho** el 2026-10-17 (`V37`, merge `417e90b2`); los cerrados antes se congelan al arrancar, marcados como tardíos |
 | 4 | **La firma del ingeniero en su cuenta** | Tabla nueva y «Mi firma». **Hecha** el 2026-10-17 (`V38`): `/persons/me/signature`, la persona sale del token. Una cuenta sin fila en `persona` —el SuperUsuario— **no puede tener firma** |
-| 5 | **La firma de quien recibe y su réplica** | RF-18 y RF-21. **Hecha** el 2026-10-17 (`V39`): `PATCH /reports/{id}/receipt-signature`, antes o después de cerrar; firmar registra también quién firma, y después ya no se cambia ni la firma ni el nombre. La casilla firma los reportes **activos** de la orden sin firma; la imagen se guarda una vez en `imagen_documento` |
+| 5 | **La firma de quien recibe y su réplica** | RF-18 y RF-21. **Hecha** el 2026-10-17 (`V39`): `PATCH /reports/{id}/receipt-signature`, antes o después de cerrar *(**desde el 2026-12-16 solo después de cerrar, y se da desde la ficha de la orden**)*; firmar registra también quién firma, y después ya no se cambia ni la firma ni el nombre. La casilla firma los reportes **activos** de la orden sin firma; la imagen se guarda una vez en `imagen_documento` |
 | 6 | **El PDF en el servidor** | RF-17. **Hecho** el 2026-10-17: `GET /reports/{id}/pdf`, con la plantilla del informe en Thymeleaf y Gotenberg en el compose. La pantalla del documento muestra ese PDF y lo exporta; la plantilla de Angular, su hoja de estilos y la gráfica **se retiraron**, y sus pruebas pasaron al backend. La hoja de vida se sigue imprimiendo desde el navegador |
 | 7 | **Producción**: configuración del frontend al arrancar, compose de producción con Caddy, Keycloak en `start` con un realm sin usuarios ni secretos, fuera RabbitMQ, respaldo y guía de despliegue | **Hecha** el 2026-10-17, en un solo dominio. Probada levantándola entera con `localhost`: HTTPS, el primer SuperUsuario con su guion, un alta que habla con Keycloak, el PDF, y un respaldo restaurado de ida y vuelta con las 37 tablas idénticas. Ver `DESPLIEGUE.md` y [[docker-compose]] |
 | 8 | **1.0.0**: versiones, `CHANGELOG`, pasada de los dos wikis y de la ERS, y el tag cuando el usuario lo diga | **Hecha** el 2026-10-17, salvo el tag. **El marcador sube a 24**, y la ERS se puso al día: marcaba implementados solo los ocho de su primera revisión. El repaso de la deuda destapó una regresión de la tanda 6 —el PDF recortaba lo que no cabía en la hoja— y se corrigió antes del tag |
@@ -749,7 +749,7 @@ porqué de cada regla, en [[decisiones-tecnicas-malphasos]].
 |---|---|---|
 | 1 | **La plantilla y la incertidumbre de los patrones** (`V70`): agregados `CalibrationTemplate` y `CalibrationParameterStandards`, la U dentro de `ReferenceStandard`, persistencia y API | **Hecho el 2026-12-10**, mergeado (27 commits) |
 | 2 | Las lecturas en el JSON del contenido del reporte y el cálculo de la incertidumbre con la GUM (`t_contenido` v2, `t_documento` v3, `GumCalculator`, `CalibrationEligibility`, cinco operaciones REST; **sin migración**) | **Hecho el 2026-12-10**, mergeado por `2869ee15` (33 commits). *(Decía «Pendiente» hasta ese día.)* |
-| 2b | **Puntos libres** (`V71`): un punto puede no tener valor nominal y el error se calcula contra la lectura del patrón anotada en el reporte, para las calibraciones por comparación | **Hecho el 2026-12-11**, mergeado por `ca08e121` (13 commits). Sin tabla ni columna nuevas |
+| 2b | **Puntos libres** (`V71`): un punto puede no tener valor nominal y el error se calcula contra la lectura del patrón anotada en el reporte, para las calibraciones por comparación | **Hecho el 2026-12-11**, mergeado por `ca08e121` (13 commits). Sin tabla ni columna nuevas. **(Desde el 2026-12-16, en la repetibilidad el patrón se lee en cada toma; en la exactitud sigue una por punto.)** |
 | 2c | **Lo impreso como texto** (sin migración): `CalibrationResponse.Printed` con cadenas, la media y el error a la posición de la última cifra de la `U`, redondeo como Excel; la resolución obligatoria y los puntos opcionales en el `PATCH` del parámetro | **Hecho el 2026-12-11**, mergeado por `5cb00645` (11 commits). Ninguna pantalla lo consume todavía |
 | 2d | **Congelar los resultados al cerrar** (sin migración): `t_documento` versión 4 con `resultadosCalibracion` y el rango del equipo; `CalibrationSource`; el cierre evalúa una vez | **Hecho el 2026-12-11**, mergeado por `75dbc990` (17 commits). Decidido por el usuario: «congelar al cerrar» |
 | 2e | **Los patrones de una orden de calibración dicen a qué parámetro llegan** (sin migración): `parametros` en la respuesta de los patrones de la orden; la elección sigue siendo por tipo; el automático solo cuenta los que llegan | **Hecho el 2026-12-11**, mergeado por `4eededf8` (16 commits). **Su pantalla, la de la orden, se construyó el 2026-12-14** (`bbd131ea`, solo frontend; maqueta: página «Orden» del lienzo «Informe de calibración»; decía «no está construida» hasta ese día) |
@@ -836,11 +836,29 @@ lecciones y los números de QA, en [[decisiones-tecnicas-malphasos]]; el informe
 
 **Pendiente**:
 
-1. **En construcción y sin mergear**, cuatro ramas (no están en `main`): el patrón leído en cada toma de la repetibilidad, con el informe de termometría, y la firma del recibido desde la orden. El defecto de la
-   etiqueta «−0,001» del eje, que sale sin signo, se arregla en el primero.
+1. ~~**En construcción y sin mergear**, cuatro ramas (no están en `main`): el patrón leído en cada toma de la repetibilidad, con el informe de termometría, y la firma del recibido desde la orden. El defecto de la
+   etiqueta «−0,001» del eje, que sale sin signo, se arregla en el primero.~~ **Hecho el 2026-12-16**: las cuatro entraron, ver la sección siguiente.
 2. **Sin ver en un navegador**: el informe de balanzas se comprobó con el HTML y con la medida en Chromium de Gotenberg, y no hay ninguna calibración de balanzas en desarrollo.
 3. **El lote 5 de la calibración y el arreglo de datos de los oxímetros**, de la sección anterior, siguen pendientes.
 4. **Una fila de deuda abierta** (la marca de conformidad repetida en cuatro sitios de la plantilla) y una conocida que pasa a la lista (la etiqueta del eje): ver [[deuda-tecnica-y-riesgos]].
+
+**No hay tag ni despliegue por esto.**
+
+## El patrón en cada toma, y cerrar en una ventana y firmar desde la orden (2026-12-16)
+
+**Hecho el 2026-12-16**, sin migración, en dos lotes sobre el del informe de balanzas: **el patrón en cada toma** (`fdd82b8a` y `c538b496`, 15 y 11 commits) y **cerrar en una ventana y firmar desde la orden**
+(`abddda1e` y `720edd3b`, 10 y 10). El primero: en la repetibilidad de un punto libre el patrón se lee en cada toma, el error es la media de las diferencias, `TERMOMETRIA` lleva los mismos límites que
+`BALANZAS`, el informe de termometría y la captura por cuadros, y la etiqueta «−0,001» del eje queda arreglada. El segundo: los tres tipos de reporte se cierran en la misma ventana y **solo se firma un reporte
+finalizado, desde la ficha de la orden**; `PATCH /reports/{id}/handover` sale. **Corrigen** la lectura del patrón por punto de `V71` (solo en la repetibilidad), los límites de la termometría del lote B y
+RF-18 y RF-21 como estaban contados («antes o después de cerrar»). Las decisiones, las lecciones y los números de QA, en [[decisiones-tecnicas-malphasos]]. **No sube el marcador**: ningún requisito pide esas
+formas, y RF-18 y RF-21 ya contaban.
+
+**Pendiente**:
+
+1. **La ronda completa de QA antes de la versión**: por la regla del usuario del 2026-12-16, antes de cada tag se muta todo lo construido desde la última etiqueta, incluido lo que cada diseño anotó como «sin mutar»
+   (la primera cubrirá desde la 1.6.0). **No hay ninguna hecha todavía.**
+2. **Sin ver en un navegador ni en un teléfono**: ni la captura por cuadros, ni el informe de termometría, ni la ventana de firma.
+3. **Dos filas de deuda abiertas**: el área congelada contra el área de hoy al firmar una orden ejecutada, y las medias impresas que pueden diferir del error en la última cifra. Ver [[deuda-tecnica-y-riesgos]].
 
 **No hay tag ni despliegue por esto.**
 

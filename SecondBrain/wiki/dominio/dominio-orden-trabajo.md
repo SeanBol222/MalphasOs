@@ -4,7 +4,7 @@ description: El modulo de ordenes de trabajo de MalphasOS, completo en sus cuatr
 tags: [dominio, work-order, esquema, mantenimiento, "describe:ambos"]
 source: malphasos/src/main/java/com/malphasos/malphasos/workorder/ y malphasos/src/main/resources/db/migration/V6__work_order.sql
 estado: estable
-updated: 2026-12-03
+updated: 2026-12-16
 ---
 
 # Órdenes de trabajo — el módulo completo
@@ -583,6 +583,25 @@ reporte y el informe enseñaban a todos los del cliente. Desde `V63` la orden gu
 - **Las pantallas**: la ficha de la orden dice «Supervisor del cliente», en singular, con «Cambiar de
   supervisor» o «Escoger el supervisor»; el bloque de aprobación ya no pregunta quién firma; el alta
   pregunta solo si el cliente tiene varios. Quién recibe al final se sigue escogiendo entre todos (`V55`).
+
+## La firma de quien recibe se da desde la ficha de la orden (2026-12-16, sin migración)
+
+Mergeado el 2026-12-16 por `abddda1e` y `720edd3b`; decidido por el usuario el 2026-12-15. El servidor y sus reglas, en [[dominio-reporte-servicio]]; las decisiones y las cifras de QA, en
+[[decisiones-tecnicas-malphasos]]. **Solo se firma un reporte finalizado**: el área, cuando todos sus reportes lo están, y la orden, cuando lo están todos. **Esto corrige** que quien recibe pudiera firmar
+«antes o después de cerrar» desde cada reporte.
+
+- **La franja «Firma de quien recibe»** de la ficha dice cuántos reportes van firmados, qué falta y «Firmar orden (n)»; sin nada por firmar dice «✓ 8 de 8» y no hay botón. **Cada área** dice cuántos faltan por
+  firmar o por cerrar y trae su botón, o «✓ Área firmada»; **cada fila** de equipo, su estado, «Firmar» y «Ver».
+- **Los tres botones abren la misma ventana** (`VentanaDeFirma`): los reportes que se firman, quién recibe —un supervisor del cliente u otra persona, con nombre, cédula y cargo, y solo el nombre obligatorio, sin
+  crear una persona— y el lienzo. La ventana manda `idsReportes`, y el servidor firma exactamente esos.
+- **No ofrece firmar** una orden anulada ni una cuenta sin `report.write`; el grupo «Área no disponible» no ofrece «Firmar el área»; si al recargar faltan reportes por cerrar, la ventana apaga el botón y lo dice;
+  con una petición en curso, Escape, la equis y Cancelar no cierran las dos ventanas. «También firma el recibido», en la aprobación, sigue igual: la orden ejecutada tiene todo cerrado; solo se ofrece con reportes
+  cerrados, y no si hay un reporte sustituido en borrador (se dice por qué).
+- **Botones de la ficha**: con icono y sin borde; «Firmar» y «Descargar informes (ZIP)» con fondo gris claro (`boton-suave`), «Ver» sin fondo (`boton-plano`) y «Firmar el área», «Firmar orden» y «Marcar como
+  ejecutada» en rojo cuando se pueden usar (`boton-fuerte`). **Un botón apagado no lleva fondo ni borde**: solo el icono y el texto en gris. En un teléfono, los de área y de orden a todo el ancho y la ventana casi a
+  pantalla completa, con las acciones al pie; 44 px de alto, nombre accesible con el equipo o el área y el motivo del apagado por `aria-describedby`. Ver [[sistema-de-diseno-malphasos]].
+- **Aceptado**: en una orden ejecutada la pantalla agrupa por el **área congelada** y un equipo pudo trasladarse después; si hoy está en un área con un reporte sustituido en borrador, el servidor responde 409 al
+  firmar el área y la pantalla sigue ofreciendo el botón, con el motivo a la vista. Fila de deuda en [[deuda-tecnica-y-riesgos]].
 
 ## Lo que falta
 
