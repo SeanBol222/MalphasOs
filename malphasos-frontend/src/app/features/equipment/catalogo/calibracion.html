@@ -122,10 +122,14 @@
       <!--
         Crece solo con el texto, desde dos líneas y sin barra (pedido por el usuario el 2026-12-14). El
         contador va enlazado al campo: quien lee con voz lo oye al entrar.
+
+        El alto que calcula el CDK es solo el del texto, sin relleno ni borde, y lo mide sin el relleno de los
+        lados: por eso la caja es «box-content» y el ancho ya los descuenta. Con la caja de siempre, la última
+        línea salía cortada.
       -->
       <textarea
         id="metodo"
-        class="campo mt-1 w-full resize-none overflow-hidden py-1 leading-relaxed"
+        class="campo mt-1 box-content w-[calc(100%-1.5rem-2px)] resize-none overflow-hidden py-1 leading-relaxed"
         formControlName="metodo"
         cdkTextareaAutosize
         cdkAutosizeMinRows="2"
@@ -133,7 +137,11 @@
         aria-describedby="metodo-contador"
         [attr.maxlength]="LARGO_DEL_METODO"
       ></textarea>
-      <p class="mt-0.5 text-right text-sm text-neutral-700" id="metodo-contador" data-contador>
+      <p
+        class="mt-0.5 max-w-none text-right text-sm text-neutral-700"
+        id="metodo-contador"
+        data-contador
+      >
         {{ largoDelMetodo() }} de {{ LARGO_DEL_METODO }} caracteres
       </p>
     </section>
