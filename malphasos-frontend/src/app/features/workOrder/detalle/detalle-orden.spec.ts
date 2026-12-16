@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { HttpTestingController } from '@angular/common/http/testing';
+import { QueryClient } from '@tanstack/angular-query-experimental';
 import { provideRouter, Router } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
@@ -32,6 +33,7 @@ import {
   URL_TIPOS,
 } from '../../../../testing/catalogo';
 import { LienzoDeFirma } from '../../../shared/lienzo-de-firma/lienzo-de-firma';
+import { ReporteApi } from '../../report/reporte-api';
 import { DetalleOrden } from './detalle-orden';
 import { VentanaPatronesDeLaOrden } from '../patrones/ventana-patrones-de-la-orden';
 
@@ -817,6 +819,87 @@ describe('Ficha de una orden de trabajo', () => {
         .match(() => true)
         .forEach((p) => p.flush(null, { status: 204, statusText: 'No Content' }));
       await asentar(fixture);
+    });
+
+    it('«también recibe» nombra todos los cerrados que faltan por firmar, no solo el de la ruta (R2)', async () => {
+      // Con ORDEN el servidor exige la lista entera de los que faltan: con uno solo responde 409, y la orden
+      // quedaría aprobada sin el recibido.
+      TestBed.resetTestingModule();
+      montar([...TODAS, 'client.read', 'work-order.approve']);
+      await abrir(ejecutada(), [
+        reporte({ estado: 'FINALIZADO' }),
+        reporte({ id: 'r2', idEquipoCliente: 'ec2', estado: 'FINALIZADO' }),
+        reporte({
+          id: 'r3',
+          idEquipoCliente: 'ec3',
+          estado: 'FINALIZADO',
+          firmadoRecibe: '2026-12-15T11:00:00Z',
+        }),
+        reporte({ id: 'r4', idEquipoCliente: 'ec4', estado: 'FINALIZADO', estadoActivo: false }),
+      ]);
+      dibujar();
+      raiz().querySelector<HTMLInputElement>('[data-tambien-recibe]')!.click();
+      fixture.detectChanges();
+      raiz().querySelector<HTMLButtonElement>('[data-boton-aprobar]')!.click();
+      await asentar(fixture);
+
+      http.expectOne({ method: 'POST', url: `${URL}/approval` }).flush({
+        idSupervisor: SUPERVISOR,
+        desdeSuCuenta: false,
+        aprobada: '2026-11-02T10:00:00',
+      });
+      await asentar(fixture);
+      const recibido = http.match((r) => r.url.endsWith('/receipt-signature'));
+      recibido.forEach((p) => p.flush([]));
+      await asentar(fixture);
+      http
+        .match(() => true)
+        .forEach((p) => p.flush(null, { status: 204, statusText: 'No Content' }));
+      await asentar(fixture);
+
+      expect(recibido).toHaveLength(1);
+      expect(recibido[0].request.url).toBe(`${urlReporte(ID_REPORTE)}/receipt-signature`);
+      expect(recibido[0].request.body.idsReportes).toEqual([ID_REPORTE, 'r2']);
+    });
+
+    it('si un reporte se sustituye después de marcar «también recibe», aprobar no firma el recibido (R3)', async () => {
+      // La casilla desaparece con la lista recargada, pero lo marcado sigue marcado: es aprobarEnSitio quien
+      // no manda una firma de la orden que el servidor rechazaría por el borrador nuevo.
+      TestBed.resetTestingModule();
+      montar([...TODAS, 'client.read', 'work-order.approve']);
+      await abrir(ejecutada(), [
+        reporte({ estado: 'FINALIZADO' }),
+        reporte({ id: 'r2', idEquipoCliente: 'ec2', estado: 'FINALIZADO' }),
+      ]);
+      dibujar();
+      raiz().querySelector<HTMLInputElement>('[data-tambien-recibe]')!.click();
+      fixture.detectChanges();
+
+      // Queda uno cerrado sin firma: sin la guarda, se mandaría la firma de la orden con él solo.
+      TestBed.inject(QueryClient).setQueryData(ReporteApi.claveDeOrden(ID_ORDEN), [
+        reporte({ estado: 'FINALIZADO' }),
+        reporte({ id: 'r2', idEquipoCliente: 'ec2', estado: 'FINALIZADO', estadoActivo: false }),
+        reporte({ id: 'r9', idEquipoCliente: 'ec2', estado: 'BORRADOR' }),
+      ]);
+      await asentar(fixture);
+      expect(raiz().querySelector('[data-tambien-recibe]')).toBeNull();
+
+      raiz().querySelector<HTMLButtonElement>('[data-boton-aprobar]')!.click();
+      await asentar(fixture);
+      http.expectOne({ method: 'POST', url: `${URL}/approval` }).flush({
+        idSupervisor: SUPERVISOR,
+        desdeSuCuenta: false,
+        aprobada: '2026-11-02T10:00:00',
+      });
+      await asentar(fixture);
+      const recibido = http.match((r) => r.url.endsWith('/receipt-signature'));
+      recibido.forEach((p) => p.flush([]));
+      http
+        .match(() => true)
+        .forEach((p) => p.flush(null, { status: 204, statusText: 'No Content' }));
+      await asentar(fixture);
+
+      expect(recibido).toHaveLength(0);
     });
 
     it('si la sesión es del supervisor, aprueba con su firma guardada', async () => {
