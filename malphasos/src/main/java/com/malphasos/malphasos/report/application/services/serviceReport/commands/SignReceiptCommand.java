@@ -8,11 +8,13 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Quien recibe el servicio firma el recibido (V39). Con un {@code alcance} mayor que el reporte, la misma
- * firma vale para los reportes del área o de la orden que aún no tengan, abiertos o cerrados (RF-21).
+ * Quien recibe el servicio firma el recibido de reportes cerrados (V39; solo cerrados desde el 2026-12-15).
+ * Con un {@code alcance} mayor que el reporte, la misma firma va a los reportes del área o de la orden que la
+ * pantalla enseñó, y solo si todo lo de ese alcance está cerrado (RF-21).
  *
  * <p>Un record compara un arreglo por referencia: {@code equals} y {@code hashCode} comparan los bytes de
- * la firma, y {@code toString} dice cuántos son en vez de volcarlos.
+ * la firma, y {@code toString} dice cuántos son en vez de volcarlos. Tampoco lleva la cédula: es un dato
+ * personal y {@code toString} acaba en los registros.
  *
  * @param firma los bytes del PNG que dibujó
  * @param idPersonaRecibe si quien recibe es una persona registrada —el supervisor del cliente, V55—; entonces
@@ -66,7 +68,7 @@ public record SignReceiptCommand(
 
     @Override
     public String toString() {
-        return "SignReceiptCommand[id=" + id + ", nombre=" + nombre + ", cedula=" + cedula + ", cargo=" + cargo
+        return "SignReceiptCommand[id=" + id + ", nombre=" + nombre + ", cargo=" + cargo
                 + ", firma=" + (firma == null ? null : firma.length + " bytes") + ", alcance=" + alcance
                 + ", idPersonaRecibe=" + idPersonaRecibe
                 + ", idsReportes=" + (idsReportes == null ? null : idsReportes.size() + " reportes") + "]";

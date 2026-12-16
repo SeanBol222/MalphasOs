@@ -425,6 +425,8 @@ class ServiceReportRestAdapterTest {
             verify(serviceReportServicePort).signReceipt(comando.capture());
             assertThat(comando.getValue().idsReportes()).containsExactly(reporte.getId(), otro);
             assertThat(comando.getValue().cedula()).isEqualTo("52123456");
+            // La cédula es un dato personal: toString acaba en los registros y no la lleva (R8).
+            assertThat(comando.getValue().toString()).doesNotContain("52123456");
         }
 
         @Test
