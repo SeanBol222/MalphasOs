@@ -237,9 +237,9 @@ describe('Reglas de la plantilla de calibracion', () => {
       expect(problemasDe(nueva, 'BALANZAS').filter((p) => p.includes('repetibilidad'))).toEqual([]);
     });
 
-    it('la termometría dice su informe: el patrón y el equipo en cada toma', () => {
+    it('la termometría dice su informe: por comparación contra el patrón', () => {
       expect(FAMILIAS.find((f) => f.codigo === 'TERMOMETRIA')?.informe).toBe(
-        'Informe por comparación, con el patrón y el equipo en cada toma',
+        'Informe por comparación contra el patrón',
       );
     });
   });

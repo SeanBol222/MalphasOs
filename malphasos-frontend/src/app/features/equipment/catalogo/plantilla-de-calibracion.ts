@@ -122,14 +122,13 @@ export const FAMILIAS: readonly Familia[] = [
   {
     codigo: 'TERMOMETRIA',
     nombre: 'Termohigrómetros y termómetros',
-    informe: 'Informe por comparación, con el patrón y el equipo en cada toma',
+    informe: 'Informe por comparación contra el patrón',
     nace: 'Nace con Temperatura por comparación contra el patrón. La humedad relativa se añade con un clic.',
     magnitudes: ['temperatura', 'humedad_relativa'],
     admitePosiciones: false,
     parametroFijo: null,
-    // Los mismos que las balanzas (lote C, 2026-12-15): el patrón se lee en cada toma y las tomas de cada
-    // punto van en columnas, con el patrón y el equipo lado a lado; con más de tres puntos o de diez tomas no
-    // caben en una hoja.
+    // Los mismos que las balanzas (decidido el 2026-12-15): las tomas de cada punto van en columnas, con el
+    // patrón una vez arriba; con más de tres puntos o de diez tomas no caben en una hoja.
     repetibilidad: LIMITES_DE_COLUMNAS,
   },
 ];
