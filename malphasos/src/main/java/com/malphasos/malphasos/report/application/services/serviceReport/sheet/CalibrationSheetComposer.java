@@ -359,7 +359,7 @@ public final class CalibrationSheetComposer {
         // referencia. Si no caben a lo ancho, apiladas (2026-12-16).
         CalibrationSheet.Columnas columnas = repetibilidad && disenoPropio && !puntos.isEmpty()
                 && puntos.size() <= CARGAS_EN_COLUMNAS
-                ? columnas(filas, prueba.repeticiones(), !libres ? null : mezcla ? "Referencia" : "Patrón")
+                ? columnas(filas, puntos, prueba.repeticiones(), d, !libres ? null : mezcla ? "Referencia" : "Patrón")
                 : null;
         boolean largos = columnas != null && !(libres ? CalibrationColumnsFit.cabeConReferencia(columnas)
                 : CalibrationColumnsFit.cabe(columnas));
@@ -410,21 +410,24 @@ public final class CalibrationSheetComposer {
 
     /**
      * La repetibilidad en columnas, con los textos de las filas tal cual: lo mismo que se imprimiría en renglones,
-     * puesto de otra manera. Tantas filas de lectura como lecturas pide la prueba, también en un borrador a medias, y
-     * más si alguna carga trajera más: no se esconde ninguna.
+     * puesto de otra manera. Cada lectura va en la fila de su número de toma, con la raya en las que faltan —un
+     * borrador con las tomas 1, 2 y 4 deja la 3 en blanco, no corre la 4 hacia arriba—. Tantas filas como lecturas pide
+     * la prueba, también en un borrador a medias, y más si alguna carga trajera una toma de más: no se esconde ninguna.
      */
-    private static CalibrationSheet.Columnas columnas(List<CalibrationSheet.Fila> filas, int repeticiones,
-            String referencia) {
-        List<List<String>> porCarga = filas.stream()
-                .map(fila -> fila.lecturas().stream().flatMap(List::stream).toList())
+    private static CalibrationSheet.Columnas columnas(List<CalibrationSheet.Fila> filas, List<PointEvaluation> puntos,
+            int repeticiones, BigDecimal d, String referencia) {
+        List<Map<Integer, String>> porCarga = puntos.stream()
+                .map(punto -> punto.lecturas().stream().collect(Collectors.toMap(PointReading::secuencia,
+                        lectura -> medido(lectura.valor(), d), (primera, otra) -> primera)))
                 .toList();
-        int cuantas = Math.max(repeticiones, porCarga.stream().mapToInt(List::size).max().orElse(0));
+        int cuantas = Math.max(repeticiones, porCarga.stream().flatMap(suyas -> suyas.keySet().stream())
+                .mapToInt(Integer::intValue).max().orElse(0));
 
         List<CalibrationSheet.Columnas.FilaDeLectura> lecturas = new ArrayList<>();
-        for (int i = 0; i < cuantas; i++) {
-            int indice = i;
-            lecturas.add(new CalibrationSheet.Columnas.FilaDeLectura(i + 1, porCarga.stream()
-                    .map(suyas -> indice < suyas.size() ? suyas.get(indice) : SIN_DATO)
+        for (int toma = 1; toma <= cuantas; toma++) {
+            int numero = toma;
+            lecturas.add(new CalibrationSheet.Columnas.FilaDeLectura(toma, porCarga.stream()
+                    .map(suyas -> suyas.getOrDefault(numero, SIN_DATO))
                     .toList()));
         }
 

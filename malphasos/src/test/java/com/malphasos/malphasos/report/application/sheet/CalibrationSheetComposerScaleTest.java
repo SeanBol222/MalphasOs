@@ -10,6 +10,7 @@ import com.malphasos.malphasos.report.application.services.serviceReport.sheet.C
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -298,6 +299,38 @@ class CalibrationSheetComposerScaleTest {
             });
             assertThat(repetibilidad.grafica()).isNull();
             assertThat(repetibilidad.nota().texto()).isEqualTo("Sin resultados.");
+        }
+
+        @Test
+        @DisplayName("un hueco en medio de las lecturas: cada una en la fila de su número de toma, y la raya en la que"
+                + " falta, en las columnas con nominal, con la fila del patrón y apiladas")
+        void huecoEnMedio() {
+            UnaCalibracion nominal = UnaCalibracion.bascula().borrador();
+            UnaCalibracion conPatron = UnaCalibracion.bascula().conRepetibilidadLibre("39.9", "79.9", "119.9")
+                    .borrador();
+            UnaCalibracion apilada = UnaCalibracion.repetibilidadEnGramos("0.000001", "0.000003", "0.00001",
+                    List.of("500", "800", "1000")).borrador();
+            UnaCalibracion apiladaConPatron = UnaCalibracion.repetibilidadEnGramos("0.000001", "0.000003", "0.00001",
+                    List.of("500", "800", "1000")).conRepetibilidadLibre("499.999999", "799.999999", "999.999999")
+                    .borrador();
+
+            for (UnaCalibracion caso : List.of(nominal, conPatron, apilada, apiladaConPatron)) {
+                UUID primera = caso.idPunto(CalibrationSnapshot.Test.REPETIBILIDAD, 0);
+                boolean largos = caso != nominal && caso != conPatron;
+                String[] valores = largos ? new String[] {"500.000001", "500.000002", "500.000004"}
+                        : new String[] {"40.1", "40.2", "40.4"};
+                UnaCalibracion conHueco = caso.conLecturasNumeradas(primera, "1=" + valores[0], "2=" + valores[1],
+                        "4=" + valores[2]);
+
+                Prueba repetibilidad = prueba(hoja(conHueco), CalibrationSnapshot.Test.REPETIBILIDAD);
+
+                assertThat(repetibilidad.largos()).isEqualTo(largos);
+                List<String> primeraColumna = repetibilidad.columnas().lecturas().stream()
+                        .map(l -> l.valores().get(0)).toList();
+                assertThat(primeraColumna.subList(0, 5)).as("la primera carga, de la toma 1 a la 5").containsExactly(
+                        valores[0].replace('.', ','), valores[1].replace('.', ','), "—", valores[2].replace('.', ','),
+                        "—");
+            }
         }
 
         @Test

@@ -641,6 +641,26 @@ public final class UnaCalibracion {
     }
 
     /**
+     * La misma calibración con estas lecturas en ese punto, cada una con su número de toma: «1=40.0», «4=40.1». Para
+     * dejar huecos en medio, como un borrador a medias.
+     */
+    public UnaCalibracion conLecturasNumeradas(UUID idPunto, String... pares) {
+        List<PointReading> lecturas = new ArrayList<>();
+        for (String par : pares) {
+            String[] partes = par.split("=");
+            lecturas.add(new PointReading(Integer.parseInt(partes[0]), d(partes[1])));
+        }
+        return conRegistro(actual -> new CalibrationRecord(actual.condiciones(), actual.parametros().stream()
+                .map(p -> new ParameterRecord(p.idParametro(), p.idUnidad(), p.resolucion(), p.patrones(),
+                        p.puntos().stream()
+                                .map(punto -> punto.idPunto().equals(idPunto)
+                                        ? new PointRecord(punto.idPunto(), punto.lecturaPatron(), lecturas)
+                                        : punto)
+                                .toList()))
+                .toList()));
+    }
+
+    /**
      * La misma calibración con los puntos de la repetibilidad del primer parámetro libres —sin nominal— y el patrón
      * leído una vez en cada uno, con estos valores en su orden (2026-12-16): una balanza calibrada por comparación. Las
      * lecturas del equipo no cambian; un valor nulo deja el punto sin la lectura del patrón.
