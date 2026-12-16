@@ -7,12 +7,13 @@ import {
   inject,
   input,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { ReporteApi } from '../../report/reporte-api';
-import { QuienRecibe, SupervisorQueRecibe } from '../../report/entrega/quien-recibe';
+import { QuienEscrito, QuienRecibe, SupervisorQueRecibe } from '../../report/entrega/quien-recibe';
 import { AlcanceDeFirma } from '../../../core/api/tipos';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 
@@ -22,6 +23,24 @@ export interface ReporteParaFirmar {
   readonly equipo: string;
   readonly numero: string;
   readonly resultado: string;
+  /** Quien recibe tal como se escribió en el reporte antes del 2026-12-15, si se escribió. */
+  readonly recibe?: QuienEscrito | null;
+}
+
+/**
+ * Lo escrito como quien recibe en todos los reportes de la lista, si es lo mismo en todos (R7): la ventana
+ * arranca con ello en «Otra persona». Si alguno no lo tiene, o difiere, nada.
+ */
+export function escritoEnTodos(reportes: readonly ReporteParaFirmar[]): QuienEscrito | null {
+  const clave = (r: QuienEscrito | null | undefined) =>
+    r?.nombre?.trim()
+      ? JSON.stringify([r.nombre.trim(), r.cedula?.trim() ?? '', r.cargo?.trim() ?? ''])
+      : '';
+  const primera = clave(reportes[0]?.recibe);
+
+  return primera && reportes.every((r) => clave(r.recibe) === primera)
+    ? (reportes[0].recibe ?? null)
+    : null;
 }
 
 const TITULO: Readonly<Record<AlcanceDeFirma, string>> = {
@@ -55,7 +74,7 @@ const TITULO: Readonly<Record<AlcanceDeFirma, string>> = {
         aria-modal="true"
         aria-labelledby="firma-titulo"
         cdkTrapFocus
-        (keydown.escape)="cerrar.emit()"
+        (keydown.escape)="salir()"
         data-ventana-de-firma
       >
         <div class="flex items-start justify-between gap-2 py-2 pr-1 pl-2 md:pl-3">
@@ -79,7 +98,8 @@ const TITULO: Readonly<Record<AlcanceDeFirma, string>> = {
             type="button"
             aria-label="Cerrar"
             data-cerrar
-            (click)="cerrar.emit()"
+            [attr.aria-disabled]="ocupada() || null"
+            (click)="salir()"
           >
             <svg
               width="20"
@@ -125,12 +145,30 @@ const TITULO: Readonly<Record<AlcanceDeFirma, string>> = {
           <app-quien-recibe
             [supervisores]="supervisores()"
             [porDefecto]="supervisorPorDefecto()"
-            [desactivado]="firma.isPending()"
+            [escrito]="escrito()"
+            [desactivado]="ocupada()"
           />
 
           <p class="mt-1.5 text-sm text-neutral-700">
             La firma sale en el informe de cada equipo. Una firma no se cambia.
           </p>
+
+          @if (porCerrar()) {
+            <!-- R4: tras recargar, si algo del alcance volvió a borrador, no se ofrece el mismo 409. -->
+            <p
+              id="firma-falta-cerrar"
+              class="mt-1.5 border-l-2 border-ink bg-neutral-100 p-1.5 text-sm font-semibold"
+              data-falta-cerrar
+            >
+              {{
+                porCerrar() === 1
+                  ? 'Falta cerrar 1 reporte'
+                  : 'Falta cerrar ' + porCerrar() + ' reportes'
+              }}
+              {{ alcance() === 'AREA' ? 'en esta área' : 'en esta orden' }}: no se puede firmar
+              hasta que {{ porCerrar() === 1 ? 'se cierre' : 'se cierren' }}.
+            </p>
+          }
 
           @if (error(); as fallo) {
             <div class="mt-1.5 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">
@@ -148,7 +186,8 @@ const TITULO: Readonly<Record<AlcanceDeFirma, string>> = {
           <button
             class="boton-secundario min-h-tactil max-md:flex-1"
             type="button"
-            (click)="cerrar.emit()"
+            [attr.aria-disabled]="ocupada() || null"
+            (click)="salir()"
           >
             Cancelar
           </button>
@@ -156,10 +195,11 @@ const TITULO: Readonly<Record<AlcanceDeFirma, string>> = {
             class="boton-primario min-h-tactil max-md:flex-[2]"
             type="button"
             data-confirmar-firma
-            [disabled]="firma.isPending() || !reportes().length"
+            [disabled]="ocupada() || !reportes().length || porCerrar() > 0"
+            [attr.aria-describedby]="porCerrar() ? 'firma-falta-cerrar' : null"
             (click)="firmar()"
           >
-            {{ firma.isPending() ? 'Firmando…' : textoDelBoton() }}
+            {{ ocupada() ? 'Firmando…' : textoDelBoton() }}
           </button>
         </div>
       </div>
@@ -176,14 +216,27 @@ export class VentanaDeFirma {
   readonly supervisores = input<readonly SupervisorQueRecibe[]>([]);
   /** El supervisor de la orden, que sale elegido al abrir. */
   readonly supervisorPorDefecto = input<string | null | undefined>(null);
+  /**
+   * Cuántos reportes activos de su alcance están sin cerrar, contados por la ficha (R4). Tras un 409 la lista
+   * se recarga: si ahora falta cerrar alguno, el botón se apaga y dice por qué.
+   */
+  readonly porCerrar = input(0);
 
   readonly cerrar = output<void>();
   /** Cuántos reportes firmó el servidor. */
   readonly firmados = output<number>();
 
   protected readonly firma = inject(ReporteApi).firmarRecibido();
+  /**
+   * Si hay una firma en vuelo. Se pone a mano al pulsar, porque el estado de la mutación llega un tic
+   * después: un Escape inmediato cerraría la ventana con la petición viva (R6).
+   */
+  private readonly enVuelo = signal(false);
+  protected readonly ocupada = computed(() => this.enVuelo() || this.firma.isPending());
 
   protected readonly titulo = computed(() => TITULO[this.alcance()]);
+  /** Lo escrito como quien recibe, si es lo mismo en todos los reportes de la lista (R7). */
+  protected readonly escrito = computed(() => escritoEnTodos(this.reportes()));
   protected readonly cuantos = computed(() =>
     this.reportes().length === 1
       ? '1 reporte cerrado'
@@ -223,18 +276,39 @@ export class VentanaDeFirma {
     afterNextRender(() => this.cerrarBoton().nativeElement.focus());
   }
 
+  /** R6: con la firma en vuelo no se cierra: Escape, la equis y Cancelar esperan a la respuesta. */
+  protected salir(): void {
+    if (!this.ocupada()) {
+      this.cerrar.emit();
+    }
+  }
+
   protected firmar(): void {
     const quien = this.quienRecibe().leer();
-    const primero = this.reportes()[0];
+    const reportes = this.reportes();
+    const primero = reportes[0];
 
-    if (!quien || !primero) {
+    if (!quien || !primero || this.porCerrar() > 0) {
       return;
     }
 
-    // Con alcance de área u orden, el servidor firma todos los del alcance a partir de uno de ellos.
+    // R2: con un área o la orden va la lista exacta de lo que la ventana enseña; el servidor firma esos o
+    // ninguno. Con un reporte, solo el de la ruta.
+    const alcance = this.alcance();
+    this.enVuelo.set(true);
     this.firma.mutate(
-      { id: primero.id, firma: { ...quien, alcance: this.alcance() } },
-      { onSuccess: (reportes) => this.firmados.emit(reportes.length) },
+      {
+        id: primero.id,
+        firma: {
+          ...quien,
+          alcance,
+          ...(alcance === 'REPORTE' ? {} : { idsReportes: reportes.map((r) => r.id) }),
+        },
+      },
+      {
+        onSuccess: (firmados) => this.firmados.emit(firmados.length),
+        onSettled: () => this.enVuelo.set(false),
+      },
     );
   }
 }

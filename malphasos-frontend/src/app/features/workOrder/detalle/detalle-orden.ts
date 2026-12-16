@@ -32,11 +32,11 @@ import {
 } from '../../../core/api/tipos';
 import { fechaCorta } from '../../../core/fechas';
 import { Buscador, Opcion } from '../../../shared/buscador/buscador';
-import { traducirError } from '../../../core/errores/traducir';
+import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { normalizar } from '../../../core/texto';
 import { guardarArchivo } from '../../../core/api/pdf';
 import { LienzoDeFirma } from '../../../shared/lienzo-de-firma/lienzo-de-firma';
-import { SupervisorQueRecibe } from '../../report/entrega/quien-recibe';
+import { QuienEscrito, SupervisorQueRecibe } from '../../report/entrega/quien-recibe';
 import { ReporteParaFirmar, VentanaDeFirma } from './ventana-de-firma';
 import { PatronesDeLaVisita } from '../patrones/patrones-de-la-visita';
 import { VentanaAgregarEquipos } from '../equipos/ventana-agregar-equipos';
@@ -370,7 +370,7 @@ export class DetalleOrden {
       // Ya ordenados por el servidor: área, hoja de vida y serie.
       for (const equipo of documento.equipos ?? []) {
         const reporte = reportes.get(equipo.id);
-        const area = equipo.area ?? 'Área no disponible';
+        const area = equipo.area ?? AREA_NO_DISPONIBLE;
         const grupo = grupos.get(area) ?? { area, equipos: [] };
         // Se puede sustituir un reporte cerrado después de ejecutar (decidido el 2026-10-28): el
         // documento conserva el número de entonces, y la ficha dice que ya no es el vigente.
@@ -402,7 +402,7 @@ export class DetalleOrden {
       const reporte = reportes.get(equipo.idEquipoCliente!);
       const clave = fila?.idAreaServicio ?? '';
       const grupo = grupos.get(clave) ?? {
-        area: fila?.areaServicio ?? 'Área no disponible',
+        area: fila?.areaServicio ?? AREA_NO_DISPONIBLE,
         equipos: [],
       };
 
@@ -535,8 +535,27 @@ export class DetalleOrden {
       equipo: equipo.nombre,
       numero: equipo.numeroReporte ?? '',
       resultado: equipo.resultado ? ETIQUETA_DE_RESULTADO[equipo.resultado] : '',
+      recibe: equipo.recibe,
     }));
   });
+
+  /**
+   * Cuántos faltan por cerrar en el alcance de la firma abierta (R4): la ventana apaga su botón si tras un
+   * 409 la lista recargada trae alguno, en vez de repetir el mismo 409.
+   */
+  protected readonly porCerrarEnLaFirma = computed(() => {
+    const firmando = this.firmando();
+    if (!firmando || firmando.alcance === 'REPORTE') {
+      return 0;
+    }
+
+    return firmando.alcance === 'ORDEN'
+      ? this.firmas().porCerrar
+      : (this.firmasPorArea().get(firmando.clave)?.porCerrar ?? 0);
+  });
+
+  /** Ese grupo no es un área: no lleva «Firmar el área» (R5). */
+  protected readonly areaNoDisponible = AREA_NO_DISPONIBLE;
 
   /** «Orden N.º 5D31F0 · Urgencias», con el área, el equipo o la sede. */
   protected readonly antetituloDeLaFirma = computed(() => {
@@ -671,8 +690,7 @@ export class DetalleOrden {
       this.anulacion.isError() ||
       this.bajaDeEquipo.isError() ||
       this.asignacion.isError() ||
-      this.descarga.isError() ||
-      this.firmaDelRecibido.isError(),
+      this.descarga.isError(),
   );
   protected readonly mensajeDeError = computed(() =>
     traducirError(
@@ -683,8 +701,7 @@ export class DetalleOrden {
         this.anulacion.error() ??
         this.bajaDeEquipo.error() ??
         this.asignacion.error() ??
-        this.descarga.error() ??
-        this.firmaDelRecibido.error(),
+        this.descarga.error(),
     ),
   );
 
@@ -730,17 +747,41 @@ export class DetalleOrden {
 
   /**
    * El fallo de aprobar, junto al bloque de la aprobación y no arriba de la página: desde el botón, un
-   * aviso que queda fuera de la pantalla se lee como que no pasó nada (2026-11-02).
+   * aviso que queda fuera de la pantalla se lee como que no pasó nada (2026-11-02). Y el de la firma del
+   * recibido que va detrás (R3, 2026-12-15): la orden ya quedó aprobada, y hasta entonces ese fallo no se
+   * decía en ningún sitio.
    */
   protected readonly errorAlAprobar = computed(() => {
     const fallo = this.aprobacionEnSitio.error() ?? this.aprobacionDesdeMiCuenta.error();
+    if (fallo) {
+      return traducirError(fallo);
+    }
+    const delRecibido = this.firmaDelRecibido.error();
 
-    return fallo ? traducirError(fallo) : '';
+    return delRecibido
+      ? `La orden quedó aprobada, pero no se firmó el recibido: ${detallesDe(delRecibido)[0] ?? traducirError(delRecibido)} Fírmelo en «Firma de quien recibe», arriba.`
+      : '';
   });
 
-  /** Los reportes activos sin la firma de quien recibe: los que «también firma el recibido» firmaría. */
+  /**
+   * Los reportes cerrados y activos sin la firma de quien recibe: los que «también firma el recibido»
+   * firmaría (R3). Solo lo cerrado se firma desde el 2026-12-15.
+   */
   protected readonly sinRecibido = computed(() =>
-    (this.reportes.data() ?? []).filter((r) => r.estadoActivo !== false && !r.firmadoRecibe),
+    (this.reportes.data() ?? []).filter(
+      (r) => r.estadoActivo !== false && r.estado === 'FINALIZADO' && !r.firmadoRecibe,
+    ),
+  );
+
+  /**
+   * Los borradores activos de una orden ejecutada: un reporte sustituido después. Con uno, el servidor no
+   * firma la orden, así que la casilla no se ofrece y se dice por qué (R3).
+   */
+  protected readonly borradoresVivos = computed(
+    () =>
+      (this.reportes.data() ?? []).filter(
+        (r) => r.estadoActivo !== false && r.estado === 'BORRADOR',
+      ).length,
   );
 
   protected readonly aprobando = computed(
@@ -777,9 +818,10 @@ export class DetalleOrden {
   }
 
   /**
-   * Aprueba en sitio, y si se pidió firma también el recibido de los reportes que aún no lo tengan, con la
-   * misma firma y como persona registrada (V55). Son dos llamadas sin transacción: si la segunda falla, la
-   * orden queda aprobada y el aviso de error lo dice; el recibido se firma después desde cada reporte.
+   * Aprueba en sitio, y si se pidió firma también el recibido de los reportes cerrados que aún no lo
+   * tengan, con la misma firma y como persona registrada (V55), nombrándolos uno a uno (R2). Son dos
+   * llamadas sin transacción: si la segunda falla, la orden queda aprobada y el aviso junto al botón lo
+   * dice; el recibido se firma después en la franja «Firma de quien recibe» de esta ficha.
    */
   protected aprobarEnSitio(): void {
     // Aprueba el supervisor de la orden, y solo él (V63): no se elige aquí.
@@ -796,7 +838,8 @@ export class DetalleOrden {
     }
     this.faltaParaAprobar.set('');
 
-    const sinRecibido = this.tambienRecibe.value ? this.sinRecibido() : [];
+    const sinRecibido =
+      this.tambienRecibe.value && !this.borradoresVivos() ? this.sinRecibido() : [];
     this.aprobacionEnSitio.mutate(
       { id: this.id(), idSupervisor, imagen },
       {
@@ -804,7 +847,12 @@ export class DetalleOrden {
           if (sinRecibido.length) {
             this.firmaDelRecibido.mutate({
               id: sinRecibido[0].id!,
-              firma: { idPersonaRecibe: idSupervisor, imagen, alcance: 'ORDEN' },
+              firma: {
+                idPersonaRecibe: idSupervisor,
+                imagen,
+                alcance: 'ORDEN',
+                idsReportes: sinRecibido.map((r) => r.id!),
+              },
             });
           }
         },
@@ -867,7 +915,12 @@ interface EquipoDelAlcance {
   readonly firmado?: string | null;
   readonly numeroReporte?: string;
   readonly resultado?: keyof typeof ETIQUETA_DE_RESULTADO;
+  /** Quien recibe escrito a mano en el reporte antes del 2026-12-15, si se escribió (R7). */
+  readonly recibe?: QuienEscrito | null;
 }
+
+/** El grupo de los equipos cuya área no se pudo saber: no es un área, y no se firma como tal (R5). */
+const AREA_NO_DISPONIBLE = 'Área no disponible';
 
 /** Un reporte cerrado que falta por firmar. Un borrador nunca, aunque traiga una firma de antes. */
 function porFirmar(equipo: EquipoDelAlcance): boolean {
@@ -893,6 +946,7 @@ function delReporte(reporte: ReporteDeServicio | undefined) {
     numeroReporte: reporte?.numero,
     resultado: reporte?.resultado,
     firmado: reporte?.firmadoRecibe ?? null,
+    recibe: reporte?.recibe ?? null,
     ...estadoDelReporte(reporte?.estado, !!reporte?.firmadoRecibe),
   };
 }

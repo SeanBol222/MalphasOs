@@ -395,7 +395,10 @@
                   }
                 </div>
                 @if (
-                  muestraFirmas() && puedeFirmar() && firmasPorArea().get(grupo.area);
+                  muestraFirmas() &&
+                    puedeFirmar() &&
+                    grupo.area !== areaNoDisponible &&
+                    firmasPorArea().get(grupo.area);
                   as delArea
                 ) {
                   @if (delArea.porCerrar || delArea.porFirmar) {
@@ -793,7 +796,13 @@
                       (cambio)="alDibujarLaAprobacion($event)"
                     />
                   </div>
-                  @if (sinRecibido().length) {
+                  @if (sinRecibido().length && borradoresVivos()) {
+                    <!-- R3: un reporte sustituido en borrador impide firmar la orden. -->
+                    <p class="mt-1 text-sm text-neutral-800" data-sin-tambien-recibe>
+                      Un reporte de esta orden se sustituyó y está en borrador: el recibido se firma
+                      en «Firma de quien recibe» cuando se cierre.
+                    </p>
+                  } @else if (sinRecibido().length) {
                     <!--
                       Un recuadro entero que se pone en tinta al marcarlo, sin la casilla pequeña
                       (2026-11-22, pedido por el usuario), como el alcance de la firma del reporte.
@@ -901,6 +910,7 @@
     [reportes]="reportesParaFirmar()"
     [supervisores]="supervisoresQueReciben()"
     [supervisorPorDefecto]="supervisorDeLaOrden()?.id"
+    [porCerrar]="porCerrarEnLaFirma()"
     (cerrar)="cerrarFirma()"
     (firmados)="alFirmar($event)"
   />

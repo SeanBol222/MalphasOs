@@ -19,6 +19,13 @@ export interface SupervisorQueRecibe {
   readonly cargo?: string | null;
 }
 
+/** Quien recibe tal como se escribía a mano en un reporte (V31), sin ficha en el sistema. */
+export interface QuienEscrito {
+  readonly nombre?: string | null;
+  readonly cedula?: string | null;
+  readonly cargo?: string | null;
+}
+
 /** Quién firma y su trazo: lo que se manda al firmar, sin el alcance, que lo pone la ventana. */
 export type QuienFirma = Omit<FirmaDeRecibido, 'alcance'>;
 
@@ -46,6 +53,11 @@ export class QuienRecibe {
   readonly supervisores = input<readonly SupervisorQueRecibe[]>([]);
   /** El que sale elegido al abrir —el de la orden—; sin él, el primero. */
   readonly porDefecto = input<string | null | undefined>(null);
+  /**
+   * Lo que ya se había escrito como quien recibe en los reportes de antes del 2026-12-15, si es lo mismo en
+   * todos (R7): entonces se arranca en «Otra persona» con esos datos, en vez de en el supervisor.
+   */
+  readonly escrito = input<QuienEscrito | null>(null);
   /** Mientras se firma no se cambia nada: lo que se ve es lo que se mandó. */
   readonly desactivado = input(false);
 
@@ -66,10 +78,23 @@ export class QuienRecibe {
   private readonly trazo = signal<string | null>(null);
 
   constructor() {
-    // Elige al de la orden en cuanto llegan los supervisores, mientras nadie haya tocado la lista.
+    // Elige al de la orden en cuanto llegan los supervisores, mientras nadie haya tocado la lista; o, si ya
+    // estaba escrito quién recibe, «Otra persona» con esos datos.
     effect(() => {
       const supervisores = this.supervisores();
+      const escrito = this.escrito();
       if (this.persona.dirty) {
+        return;
+      }
+      if (escrito?.nombre?.trim()) {
+        this.persona.setValue('');
+        if (!this.formulario.dirty) {
+          this.formulario.setValue({
+            nombre: escrito.nombre.trim(),
+            cedula: escrito.cedula?.trim() ?? '',
+            cargo: escrito.cargo?.trim() ?? '',
+          });
+        }
         return;
       }
       const preferido = supervisores.find((s) => s.id === this.porDefecto()) ?? supervisores[0];
