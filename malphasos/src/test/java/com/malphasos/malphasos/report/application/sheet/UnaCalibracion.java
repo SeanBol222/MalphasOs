@@ -408,6 +408,131 @@ public final class UnaCalibracion {
                 plantilla, registro, "Diez lecturas en cada carga.");
     }
 
+    /**
+     * Una balanza de la familia en gramos con sus tres pruebas: la exactitud con una lectura por nominal, la carga en
+     * cinco posiciones con esos nombres, y la repetibilidad de esas cargas con esas lecturas.
+     */
+    public static UnaCalibracion balanzaEnGramos(String resolucion, String uPatron, String emp, List<String> nominales,
+            List<String> lecturas, String carga, List<String> nombres, List<String> enPosiciones, List<String> cargas,
+            List<List<String>> repetidas) {
+        UnaCalibracion base = gramos(resolucion, uPatron, emp, carga, nominales, lecturas);
+        Parameter masa = base.plantilla().parametros().get(0);
+        Test exactitud = masa.pruebas().stream().filter(t -> Test.EXACTITUD.equals(t.forma())).findFirst()
+                .orElseThrow();
+        Test posiciones = masa.pruebas().stream().filter(t -> Test.POSICIONES.equals(t.forma())).findFirst()
+                .orElseThrow();
+
+        List<Point> puntosDePosicion = new ArrayList<>();
+        for (int i = 0; i < nombres.size(); i++) {
+            puntosDePosicion.add(new Point(uuid("0000a0a0", 601 + i), i + 1, null, nombres.get(i), d(emp), false));
+        }
+        List<Point> puntosDeCarga = new ArrayList<>();
+        for (int i = 0; i < cargas.size(); i++) {
+            puntosDeCarga.add(new Point(uuid("0000a0a0", 701 + i), i + 1, d(cargas.get(i)), null, d(emp), false));
+        }
+        CalibrationSnapshot nueva = new CalibrationSnapshot(base.plantilla().metodo(), List.of(new Parameter(
+                masa.id(), masa.nombre(), masa.idUnidad(), masa.unidad(), masa.resolucionEnCero(), List.of(exactitud,
+                        new Test(posiciones.id(), Test.POSICIONES, 1, posiciones.carga(), puntosDePosicion),
+                        new Test(uuid("0000c0c0", 70), Test.REPETIBILIDAD, repetidas.get(0).size(), null,
+                                puntosDeCarga)))),
+                CalibrationSnapshot.ACEPTACION_SIMPLE, CalibrationSnapshot.GUM_1, CalibrationSnapshot.BALANZAS);
+
+        ParameterRecord antes = base.registro().parametros().get(0);
+        List<UUID> exactos = exactitud.puntos().stream().map(Point::id).toList();
+        List<PointRecord> puntos = new ArrayList<>(
+                antes.puntos().stream().filter(p -> exactos.contains(p.idPunto())).toList());
+        for (int i = 0; i < puntosDePosicion.size(); i++) {
+            puntos.add(lectura(puntosDePosicion.get(i), null, enPosiciones.get(i)));
+        }
+        for (int i = 0; i < puntosDeCarga.size(); i++) {
+            puntos.add(lectura(puntosDeCarga.get(i), null, repetidas.get(i).toArray(String[]::new)));
+        }
+        ParameterRecord nuevo = new ParameterRecord(antes.idParametro(), antes.idUnidad(), antes.resolucion(),
+                antes.patrones(), puntos);
+
+        return base.conPlantilla(x -> nueva).conRegistro(r -> new CalibrationRecord(r.condiciones(), List.of(nuevo)));
+    }
+
+    /** Tantas lecturas alrededor de la carga, de paso en paso: carga − 4·paso, carga − 3·paso… */
+    public static List<String> alrededor(String carga, String paso, int cuantas) {
+        List<String> lecturas = new ArrayList<>();
+        for (int i = 0; i < cuantas; i++) {
+            lecturas.add(d(carga).add(d(paso).multiply(BigDecimal.valueOf(i - 4))).toPlainString());
+        }
+
+        return lecturas;
+    }
+
+    /** Una balanza analítica de 0,0001 g, cerca de su máximo de 200 g: su exactitud cabe junto a la gráfica por poco. */
+    public static UnaCalibracion analitica() {
+        return balanzaEnGramos("0.0001", "0.00012", "0.001",
+                List.of("50.0000", "100.0000", "150.0000", "199.9990", "200.0000"),
+                List.of("50.0001", "99.9999", "150.0002", "199.9993", "199.9998"),
+                "199.9990", POSICIONES_INICIALES, List.of("199.9991", "199.9989", "199.9993", "199.9987", "199.9990"),
+                List.of("100.0000", "150.0000", "199.9990"),
+                List.of(alrededor("100.0000", "0.0001", 10), alrededor("150.0000", "0.0001", 10),
+                        alrededor("199.9990", "0.0001", 10)));
+    }
+
+    /** Una báscula de 0,01 g hasta 5000 g. */
+    public static UnaCalibracion deCincoKilos() {
+        return balanzaEnGramos("0.01", "0.025", "0.1",
+                List.of("1000.00", "2000.00", "3000.00", "4000.00", "5000.00"),
+                List.of("1000.01", "1999.99", "3000.02", "3999.98", "4999.97"),
+                "5000.00", POSICIONES_INICIALES, List.of("5000.01", "4999.99", "5000.03", "4999.97", "5000.00"),
+                List.of("1000.00", "2500.00", "5000.00"),
+                List.of(alrededor("1000.00", "0.01", 10), alrededor("2500.00", "0.01", 10),
+                        alrededor("5000.00", "0.01", 10)));
+    }
+
+    /**
+     * La balanza de la maqueta {@code Gen-Balanza-2-Largos} (2026-12-16): 0,00001 g, cinco puntos de exactitud hasta
+     * 220 g, una carga de 100 g en las cinco posiciones con que nace la prueba y diez lecturas en 100, 200 y 220 g.
+     * Hasta ese día el informe encogía la hoja.
+     */
+    public static UnaCalibracion cincoDecimales() {
+        return balanzaEnGramos("0.00001", "0.000015", "0.0001",
+                List.of("20.00000", "50.00000", "100.00000", "200.00000", "220.00000"),
+                List.of("20.00001", "49.99999", "100.00002", "199.99998", "220.00003"),
+                "100.00000", POSICIONES_INICIALES,
+                List.of("100.00001", "99.99999", "100.00003", "99.99997", "100.00000"),
+                List.of("100.00000", "200.00000", "220.00000"),
+                List.of(alrededor("100.00000", "0.00001", 10), alrededor("200.00000", "0.00001", 10),
+                        alrededor("220.00000", "0.00001", 10)));
+    }
+
+    /** 0,0001 g hasta 3200 g, con diez lecturas en 1000, 2000 y 3200 g: hasta el 2026-12-16 encogía la hoja. */
+    public static UnaCalibracion cuatroDecimalesHasta3200() {
+        return balanzaEnGramos("0.0001", "0.00015", "0.001",
+                List.of("500.0000", "1000.0000", "2000.0000", "3000.0000", "3200.0000"),
+                List.of("500.0001", "999.9999", "2000.0002", "2999.9998", "3200.0003"),
+                "2000.0000", POSICIONES_INICIALES,
+                List.of("2000.0001", "1999.9999", "2000.0003", "1999.9997", "2000.0000"),
+                List.of("1000.0000", "2000.0000", "3200.0000"),
+                List.of(alrededor("1000.0000", "0.0001", 10), alrededor("2000.0000", "0.0001", 10),
+                        alrededor("3200.0000", "0.0001", 10)));
+    }
+
+    /**
+     * El caso extremo de la maqueta: 0,000001 g, con diez lecturas en 500, 800 y 1000 g. Hasta el 2026-12-16 Chromium
+     * cortaba U, EMP y Conforme.
+     */
+    public static UnaCalibracion seisDecimales() {
+        return seisDecimales(POSICIONES_INICIALES);
+    }
+
+    /** El caso extremo con otros nombres en las cinco posiciones. */
+    public static UnaCalibracion seisDecimales(List<String> nombres) {
+        return balanzaEnGramos("0.000001", "0.0000015", "0.00001",
+                List.of("100.000000", "200.000000", "500.000000", "800.000000", "1000.000000"),
+                List.of("100.000001", "199.999999", "500.000002", "799.999998", "1000.000003"),
+                "500.000000", nombres,
+                List.of("500.000001", "499.999999", "500.000003", "499.999997", "500.000000"),
+                List.of("500.000000", "800.000000", "1000.000000"),
+                List.of(alrededor("500.000000", "0.000001", 10), alrededor("800.000000", "0.000001", 10),
+                        alrededor("1000.000000", "0.000001", 10)));
+    }
+
     /** La misma plantilla congelada con otra familia, o sin ninguna. */
     public static CalibrationSnapshot enFamilia(CalibrationSnapshot plantilla, String familia) {
         return new CalibrationSnapshot(plantilla.metodo(), plantilla.parametros(), plantilla.reglaDecision(),

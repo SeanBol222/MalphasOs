@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 import com.malphasos.malphasos.report.application.model.CalibrationSheet.Columnas;
+import com.malphasos.malphasos.report.application.model.CalibrationSheet.Fila;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -59,5 +60,68 @@ class CalibrationColumnsFitTest {
         assertThat(CalibrationColumnsFit.cabe(una)).isEqualTo(usado <= CalibrationColumnsFit.ANCHO_UTIL);
         assertThat(CalibrationColumnsFit.lecturas(columnas("1", "1", 1)))
                 .isLessThan(CalibrationColumnsFit.LECTURAS_MINIMA);
+    }
+
+    /** Cinco puntos de una exactitud con esos textos, todos iguales, y la posición o el punto de cada uno. */
+    private static List<Fila> filas(String punto, String valor, String error, String u, String emp) {
+        List<Fila> filas = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            filas.add(new Fila(punto, valor, null, valor, List.of(), "—", error, "—", u, emp, "Sí", false, false));
+        }
+
+        return filas;
+    }
+
+    @Test
+    @DisplayName("una palabra, letra a letra, al menos lo que mide en Archivo a 12 px, y menos que como una mayúscula"
+            + " ancha cada letra")
+    void palabras() {
+        // Lo medido en Gotenberg el 2026-12-16, letra a letra: i 2,70, z 5,98, q 6,81, u 6,75, e 6,58, r 3,98…
+        assertThat(CalibrationColumnsFit.palabra("izquierda")).isGreaterThanOrEqualTo(48.86)
+                .isLessThan(CalibrationColumnsFit.texto("izquierda"));
+        assertThat(CalibrationColumnsFit.palabra("m")).isGreaterThanOrEqualTo(10.33);
+        assertThat(CalibrationColumnsFit.palabra("w")).isGreaterThanOrEqualTo(8.69);
+        assertThat(CalibrationColumnsFit.palabra("M")).isGreaterThanOrEqualTo(10.17);
+        assertThat(CalibrationColumnsFit.palabra("W")).isGreaterThanOrEqualTo(11.09);
+        assertThat(CalibrationColumnsFit.palabra("G")).isGreaterThanOrEqualTo(9.56);
+        assertThat(CalibrationColumnsFit.palabra("r")).isGreaterThanOrEqualTo(3.98);
+        assertThat(CalibrationColumnsFit.palabra("Atrás,")).isGreaterThanOrEqualTo(8.19 + 3.58 + 3.98 + 6.55 + 6.13
+                + 3.33);
+    }
+
+    @Test
+    @DisplayName("la exactitud cabe junto a la gráfica de 300 mientras su tabla no pasa de 400: con 0,0001 g hasta 200 g"
+            + " sí, con 0,00001 g no")
+    void juntoALaGrafica() {
+        List<Fila> cuatro = filas("X1", "200,0000", "+0,00010", "±0,00026", "±0,001");
+        List<Fila> cinco = filas("X1", "220,00000", "+0,000030", "±0,000031", "±0,0001");
+
+        assertThat(CalibrationColumnsFit.cabeJuntoALaGrafica(cuatro, "Punto", "Nominal")).isTrue();
+        assertThat(CalibrationColumnsFit.cabeJuntoALaGrafica(cinco, "Punto", "Nominal")).isFalse();
+        for (List<Fila> filas : List.of(cuatro, cinco)) {
+            assertThat(CalibrationColumnsFit.cabeJuntoALaGrafica(filas, "Punto", "Nominal")).isEqualTo(
+                    CalibrationColumnsFit.tabla(filas, "Punto", "Nominal") <= CalibrationColumnsFit.JUNTO_A_LA_GRAFICA);
+        }
+        assertThat(CalibrationColumnsFit.JUNTO_A_LA_GRAFICA).isEqualTo(400);
+    }
+
+    @Test
+    @DisplayName("las posiciones caben junto al plato mientras la marca y su tabla no pasan de 500: de la posición cuenta"
+            + " la palabra más larga, que es donde se parte")
+    void juntoAlPlato() {
+        List<Fila> cinco = filas("Adelante, izquierda", "100,00000", "+0,000030", "±0,000031", "±0,0001");
+        List<Fila> seis = filas("Adelante, izquierda", "1000,000000", "+0,0000030", "±0,0000031", "±0,00001");
+
+        assertThat(CalibrationColumnsFit.cabeJuntoAlPlato(cinco, "Posición", "Carga")).isTrue();
+        assertThat(CalibrationColumnsFit.cabeJuntoAlPlato(seis, "Posición", "Carga")).isFalse();
+        for (List<Fila> filas : List.of(cinco, seis)) {
+            assertThat(CalibrationColumnsFit.cabeJuntoAlPlato(filas, "Posición", "Carga")).isEqualTo(
+                    CalibrationColumnsFit.MARCA + CalibrationColumnsFit.tabla(filas, "Posición", "Carga")
+                            <= CalibrationColumnsFit.JUNTO_AL_PLATO);
+        }
+        assertThat(CalibrationColumnsFit.JUNTO_AL_PLATO).isEqualTo(500);
+        // Un nombre de dos palabras no cuenta entero: lo mismo que su palabra más larga, «Adelante,».
+        assertThat(CalibrationColumnsFit.tabla(cinco, "Posición", "Carga")).isEqualTo(CalibrationColumnsFit.tabla(
+                filas("Adelante,", "100,00000", "+0,000030", "±0,000031", "±0,0001"), "Posición", "Carga"));
     }
 }

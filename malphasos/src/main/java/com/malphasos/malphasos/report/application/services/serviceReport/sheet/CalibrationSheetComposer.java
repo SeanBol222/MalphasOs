@@ -312,6 +312,11 @@ public final class CalibrationSheetComposer {
      *       renglones, como en cualquier equipo.
      * </ul>
      *
+     * <p>Con números largos (2026-12-16, maqueta {@code Gen-Balanza-2-Largos}), en una balanza o en termometría, cada
+     * prueba decide por su cuenta con {@link CalibrationColumnsFit}: la exactitud que no cabe junto a la gráfica de 300
+     * va con la de 220 y menos relleno, las posiciones que no caben junto al plato van con menos relleno, y las columnas
+     * que no caben a lo ancho se apilan —antes salían en renglones, que piden más—. Ningún texto cambia.
+     *
      * <p>En renglones, nada medido se pierde (2026-12-15): un punto con el patrón leído en cada toma lleva en su celda
      * de lecturas dos bloques, «Patrón» y «Equipo», cada uno con sus tomas en la rejilla de siempre, y su referencia es
      * la media del patrón; así se puede comprobar su {@code s}. Los demás puntos salen exactamente como antes.
@@ -319,6 +324,7 @@ public final class CalibrationSheetComposer {
     private static CalibrationSheet.Prueba prueba(ParameterEvaluation parametro, TestEvaluation prueba,
             CalibrationSnapshot plantilla, boolean borrador) {
         boolean balanzas = plantilla.esDeBalanzas();
+        boolean disenoPropio = balanzas || plantilla.esDeTermometria();
         boolean posiciones = CalibrationSnapshot.Test.POSICIONES.equals(prueba.forma());
         boolean repetibilidad = CalibrationSnapshot.Test.REPETIBILIDAD.equals(prueba.forma());
         BigDecimal d = parametro.resolucion();
@@ -385,7 +391,7 @@ public final class CalibrationSheetComposer {
 
         CalibrationSheet.Nota nota = nota(puntos);
         // Un diseño propio en una balanza o en termometría, con pocos puntos de repetibilidad.
-        boolean propio = repetibilidad && (balanzas || plantilla.esDeTermometria()) && !puntos.isEmpty()
+        boolean propio = repetibilidad && disenoPropio && !puntos.isEmpty()
                 && puntos.size() <= CARGAS_EN_COLUMNAS;
         // La lectura única del patrón en la repetibilidad, de antes del patrón en cada toma: solo en un cerrado.
         boolean deAntes = puntos.stream().anyMatch(punto -> punto.lecturaPatron() != null);
@@ -395,43 +401,54 @@ public final class CalibrationSheetComposer {
         if (tomas != null && !CalibrationColumnsFit.cabe(tomas)) {
             tomas = null;
         }
-        // Las columnas, con todos los puntos nominales y si caben a lo ancho; si no, renglones.
+        // Las columnas, con todos los puntos nominales; si no caben a lo ancho, apiladas (2026-12-16).
         CalibrationSheet.Columnas columnas = propio && !libres
                 ? columnas(filas, prueba.repeticiones(), conNominal ? null : "Patrón")
                 : null;
-        if (columnas != null && !CalibrationColumnsFit.cabe(columnas)) {
-            columnas = null;
+        boolean largos = columnas != null && !CalibrationColumnsFit.cabe(columnas);
+
+        String columnaPunto = posiciones ? "Posición" : "Punto";
+        String columnaReferencia = posiciones ? "Carga" : todosPorToma ? "Media del patrón"
+                : referenciaMixta ? "Referencia" : conNominal ? "Nominal" : "Patrón";
+        // La exactitud y las posiciones con números largos, solo en un diseño propio.
+        if (!repetibilidad && disenoPropio) {
+            largos = plato != null ? !CalibrationColumnsFit.cabeJuntoAlPlato(filas, columnaPunto, columnaReferencia)
+                    : !CalibrationColumnsFit.cabeJuntoALaGrafica(filas, columnaPunto, columnaReferencia);
         }
 
         return new CalibrationSheet.Prueba(
                 PRUEBAS.getOrDefault(prueba.forma(), prueba.forma()),
                 descripcion(prueba, d, parametro.unidad()) + (plato != null ? " del plato" : ""),
                 repetibilidad,
-                posiciones ? "Posición" : "Punto",
-                posiciones ? "Carga" : todosPorToma ? "Media del patrón" : referenciaMixta ? "Referencia"
-                        : conNominal ? "Nominal" : "Patrón",
+                columnaPunto,
+                columnaReferencia,
                 !repetibilidad ? null
                         : (cuantosPorToma > 0 ? "Lecturas del patrón y del equipo" : "Lecturas del equipo")
                                 + ", de la 1 a la " + prueba.repeticiones(),
                 Math.max(1, Math.min(LECTURAS_POR_LINEA, prueba.repeticiones())),
                 filas,
                 plato != null ? nota.conRemate(NUMERO_DEL_DIBUJO) : nota,
-                plato != null ? null : grafica(entradas, columnas != null, tomas != null),
+                plato != null ? null : grafica(entradas, columnas != null && !largos, tomas != null,
+                        !repetibilidad && largos),
                 plato,
                 columnas,
-                tomas);
+                tomas,
+                largos);
     }
 
-    /** La gráfica de siempre, la estrecha de las columnas o la de 340 × 200 bajo los resultados de las tomas. */
+    /**
+     * La gráfica de siempre, la estrecha de las columnas, la de 340 × 200 bajo los resultados de las tomas o la de 220
+     * junto a una exactitud con números largos. La repetibilidad apilada lleva la de siempre.
+     */
     private static CalibrationSheet.Grafica grafica(List<CalibrationChart.Entrada> entradas, boolean columnas,
-            boolean tomas) {
+            boolean tomas, boolean largos) {
         if (tomas) {
             return CalibrationChart.of(entradas, CalibrationSheet.Grafica.ANCHO_TOMAS,
                     CalibrationSheet.Grafica.Trazado.ALTO_TOMAS).orElse(null);
         }
 
-        return CalibrationChart.of(entradas,
-                columnas ? CalibrationSheet.Grafica.ANCHO_ESTRECHO : CalibrationSheet.Grafica.ANCHO).orElse(null);
+        return CalibrationChart.of(entradas, columnas ? CalibrationSheet.Grafica.ANCHO_ESTRECHO
+                : largos ? CalibrationSheet.Grafica.ANCHO_LARGOS : CalibrationSheet.Grafica.ANCHO).orElse(null);
     }
 
     /**

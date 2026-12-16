@@ -4,26 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.CalibrationSheetComposer;
 import com.malphasos.malphasos.report.application.sheet.UnaCalibracion;
-import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord;
-import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
-import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot.Parameter;
-import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot.Point;
-import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot.Test;
-import com.malphasos.malphasos.report.domain.serviceReport.calibration.ParameterRecord;
-import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading;
-import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergDelCompose;
 import com.malphasos.malphasos.shared.infrastructure.output.pdf.GotenbergPdfConverter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
-import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
@@ -167,83 +155,18 @@ class GotenbergScaleReportLayoutTest {
     static UnaCalibracion balanza(String resolucion, String uPatron, String emp, List<String> nominales,
             List<String> lecturas, String carga, List<String> nombres, List<String> enPosiciones, List<String> cargas,
             List<List<String>> repetidas) {
-        UnaCalibracion base = UnaCalibracion.gramos(resolucion, uPatron, emp, carga, nominales, lecturas);
-        Parameter masa = base.plantilla().parametros().get(0);
-        Test exactitud = masa.pruebas().stream().filter(t -> Test.EXACTITUD.equals(t.forma())).findFirst()
-                .orElseThrow();
-        Test posiciones = masa.pruebas().stream().filter(t -> Test.POSICIONES.equals(t.forma())).findFirst()
-                .orElseThrow();
-
-        List<Point> puntosDePosicion = new ArrayList<>();
-        for (int i = 0; i < nombres.size(); i++) {
-            puntosDePosicion.add(new Point(UUID.randomUUID(), i + 1, null, nombres.get(i),
-                    new BigDecimal(emp), false));
-        }
-        List<Point> puntosDeCarga = new ArrayList<>();
-        for (int i = 0; i < cargas.size(); i++) {
-            puntosDeCarga.add(new Point(UUID.randomUUID(), i + 1, new BigDecimal(cargas.get(i)), null,
-                    new BigDecimal(emp), false));
-        }
-        CalibrationSnapshot plantilla = new CalibrationSnapshot(base.plantilla().metodo(), List.of(new Parameter(
-                masa.id(), masa.nombre(), masa.idUnidad(), masa.unidad(), masa.resolucionEnCero(), List.of(exactitud,
-                        new Test(posiciones.id(), Test.POSICIONES, 1, posiciones.carga(), puntosDePosicion),
-                        new Test(UUID.randomUUID(), Test.REPETIBILIDAD, repetidas.get(0).size(), null,
-                                puntosDeCarga)))),
-                CalibrationSnapshot.ACEPTACION_SIMPLE, CalibrationSnapshot.GUM_1, CalibrationSnapshot.BALANZAS);
-
-        ParameterRecord antes = base.registro().parametros().get(0);
-        Set<UUID> exactos = exactitud.puntos().stream().map(Point::id).collect(Collectors.toSet());
-        List<PointRecord> puntos = new ArrayList<>(
-                antes.puntos().stream().filter(p -> exactos.contains(p.idPunto())).toList());
-        for (int i = 0; i < puntosDePosicion.size(); i++) {
-            puntos.add(new PointRecord(puntosDePosicion.get(i).id(), null,
-                    List.of(new PointReading(1, new BigDecimal(enPosiciones.get(i))))));
-        }
-        for (int i = 0; i < puntosDeCarga.size(); i++) {
-            List<PointReading> suyas = new ArrayList<>();
-            for (String valor : repetidas.get(i)) {
-                suyas.add(new PointReading(suyas.size() + 1, new BigDecimal(valor)));
-            }
-            puntos.add(new PointRecord(puntosDeCarga.get(i).id(), null, suyas));
-        }
-        ParameterRecord registro = new ParameterRecord(antes.idParametro(), antes.idUnidad(), antes.resolucion(),
-                antes.patrones(), puntos);
-
-        return base.conPlantilla(x -> plantilla)
-                .conRegistro(r -> new CalibrationRecord(r.condiciones(), List.of(registro)));
-    }
-
-    /** Diez lecturas alrededor de la carga, de paso en paso: carga − 4·paso … carga + 5·paso. */
-    private static List<String> diezAlrededor(String carga, String paso) {
-        List<String> lecturas = new ArrayList<>();
-        for (int i = -4; i <= 5; i++) {
-            lecturas.add(new BigDecimal(carga).add(new BigDecimal(paso).multiply(BigDecimal.valueOf(i)))
-                    .toPlainString());
-        }
-
-        return lecturas;
+        return UnaCalibracion.balanzaEnGramos(resolucion, uPatron, emp, nominales, lecturas, carga, nombres,
+                enPosiciones, cargas, repetidas);
     }
 
     /** Una balanza analítica de 0,0001 g, cerca de su máximo de 200 g. */
     static UnaCalibracion analitica() {
-        return balanza("0.0001", "0.00012", "0.001",
-                List.of("50.0000", "100.0000", "150.0000", "199.9990", "200.0000"),
-                List.of("50.0001", "99.9999", "150.0002", "199.9993", "199.9998"),
-                "199.9990", List.of("199.9991", "199.9989", "199.9993", "199.9987", "199.9990"),
-                List.of("100.0000", "150.0000", "199.9990"),
-                List.of(diezAlrededor("100.0000", "0.0001"), diezAlrededor("150.0000", "0.0001"),
-                        diezAlrededor("199.9990", "0.0001")));
+        return UnaCalibracion.analitica();
     }
 
     /** Una báscula de 0,01 g hasta 5000 g. */
     static UnaCalibracion deCincoKilos() {
-        return balanza("0.01", "0.025", "0.1",
-                List.of("1000.00", "2000.00", "3000.00", "4000.00", "5000.00"),
-                List.of("1000.01", "1999.99", "3000.02", "3999.98", "4999.97"),
-                "5000.00", List.of("5000.01", "4999.99", "5000.03", "4999.97", "5000.00"),
-                List.of("1000.00", "2500.00", "5000.00"),
-                List.of(diezAlrededor("1000.00", "0.01"), diezAlrededor("2500.00", "0.01"),
-                        diezAlrededor("5000.00", "0.01")));
+        return UnaCalibracion.deCincoKilos();
     }
 
     @org.junit.jupiter.api.Test
@@ -278,8 +201,8 @@ class GotenbergScaleReportLayoutTest {
                 List.of("50.0001", "99.9999", "150.0002", "199.9993", "199.9998"),
                 "199.9990", nombres, List.of("199.9991", "199.9989", "199.9993", "199.9987", "199.9990"),
                 List.of("100.0000", "150.0000", "199.9990"),
-                List.of(diezAlrededor("100.0000", "0.0001"), diezAlrededor("150.0000", "0.0001"),
-                        diezAlrededor("199.9990", "0.0001")));
+                List.of(UnaCalibracion.alrededor("100.0000", "0.0001", 10), UnaCalibracion.alrededor("150.0000", "0.0001", 10),
+                        UnaCalibracion.alrededor("199.9990", "0.0001", 10)));
 
         assertThat(html(calibracion)).contains("data-plato");
         assertThat(medida(medido(calibracion))).isEqualTo("2:ninguno");

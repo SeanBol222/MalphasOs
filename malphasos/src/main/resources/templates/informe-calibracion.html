@@ -892,6 +892,62 @@
         font-weight: 400;
         color: #605d5d;
       }
+
+      /*
+        Los números largos de una balanza o de termometría (2026-12-16), como los dibujó la maqueta
+        Gen-Balanza-2-Largos aprobada por el usuario: la letra sigue en 12 px y cada prueba decide por su cuenta, con
+        CalibrationColumnsFit. La exactitud que no cabe en sus 400 lleva la gráfica de 220 y menos relleno; las
+        posiciones que no caben junto al plato, menos relleno; y la repetibilidad en columnas que no cabe a lo ancho se
+        apila: las lecturas a la izquierda y la gráfica de 300 a la derecha, que cede su ancho si las lecturas piden más
+        de 400, y debajo los resultados, una fila por punto. Así nada se sale de la hoja y Chromium no la encoge.
+      */
+      .cg-lado--largos {
+        grid-template-columns: minmax(0, 1fr) 220px;
+      }
+
+      .cg-lado--largos .cg-t th,
+      .cg-lado--largos .cg-t td,
+      .cg-plato--largos .cg-t th,
+      .cg-plato--largos .cg-t td {
+        padding-right: 6px;
+      }
+
+      .cg-lado--largos .cg-t .c,
+      .cg-plato--largos .cg-t .c {
+        padding-left: 6px;
+        padding-right: 0;
+      }
+
+      .cg-apilada {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .cg-apilada__lado {
+        display: grid;
+        grid-template-columns: minmax(max-content, 1fr) minmax(0, 300px);
+        gap: 20px;
+        align-items: start;
+      }
+
+      .cg-apilada__lado .cg-graf {
+        min-width: 0;
+      }
+
+      .cg-apilada__lado .cg-graf svg {
+        max-width: 100%;
+        height: auto;
+      }
+
+      .cg-largas .cg-debajo {
+        font-weight: 400;
+      }
+
+      .cg-t.cg-largas td {
+        padding-top: 3px;
+        padding-bottom: 3px;
+      }
     </style>
   </head>
   <body>
@@ -1153,7 +1209,7 @@
                         <span data-descripcion th:text="${prueba.descripcion}">Descripción</span>
                       </div>
                       <!-- Exactitud y posiciones: la tabla y su nota a la izquierda, la gráfica a la derecha. -->
-                      <div th:if="${!prueba.repetibilidad and prueba.plato == null}" class="cg-lado">
+                      <div th:if="${!prueba.repetibilidad and prueba.plato == null}" class="cg-lado" th:classappend="${prueba.largos} ? 'cg-lado--largos'">
                         <div class="cg-sec">
                           <table class="cg-t" data-partible>
                             <thead>
@@ -1275,7 +1331,7 @@
                           ><figure th:replace="~{this :: grafica(${prueba.grafica})}"></figure
                         ></th:block>
                         </div>
-                      </th:block><th:block th:if="${prueba.columnas}"><!--/* La repetibilidad de una balanza en columnas, una por carga. En la misma línea que el cierre de arriba, como el plato, para no cambiar ningún otro informe. */--><div th:replace="~{this :: columnas(${prueba})}"></div></th:block><th:block th:if="${prueba.tomas}"><!--/* La repetibilidad con el patrón en cada toma. En la misma línea, por lo mismo. */--><div th:replace="~{this :: tomas(${prueba})}"></div></th:block>
+                      </th:block><th:block th:if="${prueba.columnas != null and !prueba.largos}"><!--/* La repetibilidad de una balanza en columnas, una por carga. En la misma línea que el cierre de arriba, como el plato, para no cambiar ningún otro informe. */--><div th:replace="~{this :: columnas(${prueba})}"></div></th:block><th:block th:if="${prueba.columnas != null and prueba.largos}"><!--/* Las mismas columnas con números largos, apiladas (2026-12-16). En la misma línea, por lo mismo. */--><div th:replace="~{this :: apilada(${prueba})}"></div></th:block><th:block th:if="${prueba.tomas}"><!--/* La repetibilidad con el patrón en cada toma. En la misma línea, por lo mismo. */--><div th:replace="~{this :: tomas(${prueba})}"></div></th:block>
                     </section>
                   </div>
                 </div>
@@ -1527,6 +1583,73 @@
         ></th:block>
       </div>
       <!--
+        La repetibilidad en columnas de una balanza con números largos, apilada (maqueta Gen-Balanza-2-Largos): arriba
+        las lecturas, una columna por carga, que se parten entre lecturas si no caben, y a su derecha la gráfica de 300
+        con su nota; debajo los resultados, una fila por punto. La gráfica, la nota y los resultados van con el último
+        trozo de las lecturas.
+      -->
+      <div class="cg-apilada" th:fragment="apilada(prueba)" data-apilada>
+        <div class="cg-apilada__lado">
+          <table class="cg-t cg-largas" data-partible data-lecturas-apiladas>
+            <thead>
+              <tr>
+                <th scope="col">Lectura<span th:if="${prueba.columnas.referencia}" class="cg-debajo" th:text="${prueba.columnas.referencia}">Patrón</span></th>
+                <th:block th:each="carga : ${prueba.columnas.cargas}"
+                  ><th th:replace="~{this :: cabezaDeCarga(${carga})}"></th
+                ></th:block>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:each="lectura : ${prueba.columnas.lecturas}" data-lectura>
+                <td th:text="${lectura.numero}">1</td>
+                <td th:each="valor : ${lectura.valores}" class="n" th:text="${valor}">0</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="cg-sec" data-cola>
+            <th:block th:if="${prueba.grafica}"
+              ><figure th:replace="~{this :: grafica(${prueba.grafica})}"></figure
+            ></th:block>
+            <p class="cg-nota" th:insert="~{this :: nota(${prueba.nota})}"></p>
+          </div>
+        </div>
+        <table class="cg-t" data-cola data-resultados-apilados>
+          <thead>
+            <tr>
+              <th scope="col">Resultado</th>
+              <th scope="col" class="n" data-columna-referencia th:text="${prueba.columnas.referencia} ?: 'Nominal'">Nominal</th>
+              <th scope="col" class="n">Media</th>
+              <th scope="col" class="n">E</th>
+              <th scope="col" class="n">s</th>
+              <th scope="col" class="n">U</th>
+              <th scope="col" class="n">EMP</th>
+              <th scope="col" class="c">Conforme</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="carga : ${prueba.columnas.cargas}" data-resultado>
+              <td th:text="${carga.etiqueta}">X1</td>
+              <td class="n">
+                <th:block th:text="${carga.referencia}">0</th:block>
+                <span th:if="${carga.tipoReferencia}" class="cg-debajo cg-tipo" th:text="${carga.tipoReferencia}">nominal</span>
+              </td>
+              <td class="n" th:text="${carga.media}">0</td>
+              <td class="n" data-error th:text="${carga.error}">0</td>
+              <td class="n" th:text="${carga.desviacion}">0</td>
+              <td class="n" th:text="${carga.incertidumbre}">±0</td>
+              <td class="n" th:text="${carga.emp}">±0</td>
+              <td class="c" data-conforme>
+                <span th:if="${carga.fuera}" class="cg-no" th:text="${carga.conforme}">No</span>
+                <th:block th:unless="${carga.fuera}">
+                  <th:block th:text="${carga.conforme}">Sí</th:block>
+                  <span th:if="${carga.marcado}" class="cg-ast">*</span>
+                </th:block>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <!--
         La repetibilidad con el patrón leído en cada toma (maquetas Gen-TH-2 y Gen-TH-3): a la izquierda una fila por
         toma con el patrón y el equipo de cada punto, que se parte entre tomas si no cabe; a la derecha los resultados,
         su nota y la gráfica de 340 × 200, que van con el último trozo. Un punto con nominal ocupa las dos columnas.
@@ -1631,7 +1754,7 @@
         El plato de una balanza visto desde arriba, con el frente abajo, y la tabla de sus posiciones a la derecha. La
         tabla no se parte: son nueve posiciones como mucho.
       -->
-      <div class="cg-plato" th:fragment="plato(prueba)" data-plato>
+      <div class="cg-plato" th:fragment="plato(prueba)" th:classappend="${prueba.largos} ? 'cg-plato--largos'" data-plato>
         <figure class="cg-graf cg-plato__fig">
           <svg width="200" height="200" viewBox="0 0 200 200" role="img" th:attr="aria-label=${prueba.plato.descripcion}">
             <rect x="1" y="1" width="198" height="198" fill="#f3f2f2" stroke="#201e1d" stroke-width="2" />
