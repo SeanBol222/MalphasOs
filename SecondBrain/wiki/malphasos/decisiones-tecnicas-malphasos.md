@@ -2,7 +2,7 @@
 name: decisiones-tecnicas-malphasos
 description: Registro cronológico de decisiones técnicas tomadas al construir MalphasOS, con su justificación y en qué se apartan del proyecto original
 tags: [malphasos, decisiones, adr, "describe:malphasos"]
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Decisiones técnicas de MalphasOS
@@ -3300,8 +3300,9 @@ entonces ninguna verificación de la base de desarrollo tiene dos puntos con el 
 ### La calibración, rumbo decidido el 2026-12-14 (sin construir)
 
 > **Construido el 2026-12-15, salvo el punto 3**: los puntos 1, 2 y 4 son `V75` (sección «Calibraciones compartidas y con familia», más abajo,
-> mergeada por `08d8fa80` y `89e063af`). **El informe de la familia de balanzas (punto 3) sigue decidido y sin construir**: es el lote B, sin
-> migración. (Esta subsección decía «no hay código ni diseño cerrado de esto» hasta ese día.)
+> mergeada por `08d8fa80` y `89e063af`). (Esta subsección decía «no hay código ni diseño cerrado de esto» hasta ese día.)
+> **Y el punto 3 se construyó el 2026-12-16** (lote B, mergeado por `28f1a926`): ver «El informe de la familia de balanzas y los límites de su
+> repetibilidad», al final. (Decía «sigue decidido y sin construir» hasta el 2026-12-16.)
 
 Dicho por el usuario el mismo día, al hablar de lo que sigue; **no hay código ni diseño cerrado de esto**, y se anota para que no se
 re-decida:
@@ -3429,5 +3430,68 @@ con un interbloqueo raro posible que PostgreSQL aborta, y asignar patrones no bl
 `PersonAccountResponse.nombreUsuario` pierde `nullable` en el contrato, igual que lo perdían los de esta rama antes del arreglo. Las dos ventanas nuevas (nueva calibración y duplicar) copian el marco de
 ventana: **se amplió la fila del marco copiado**, no se añadió otra.
 
-**Decidido y sin construir**: el **lote B**, el informe de la familia de balanzas, sin migración (ver «La calibración, rumbo decidido…»). **Y el lote 5 de la calibración cambia de forma**: ya no es «sembrar la
+**Decidido y sin construir** el 2026-12-15: el **lote B**, el informe de la familia de balanzas, sin migración (ver «La calibración, rumbo decidido…»). **Construido el 2026-12-16**: ver la sección del final. **Y el lote 5 de la calibración cambia de forma**: ya no es «sembrar la
 plantilla de cada tipo» sino crear las calibraciones de cada familia y asociarles tipos, con las `U` reales de los patrones; sigue siendo datos, de la gente de la empresa.
+
+## El informe de la familia de balanzas y los límites de su repetibilidad (2026-12-14 y 2026-12-15, mergeado el 2026-12-16)
+
+Tres merges sobre `f302c593`, sin migración, sin endpoints, sin códigos de error ni autoridades nuevas: `28f1a926` (`feat/scale-family-report`, 9 commits, el informe),
+`6c703f5c` (`feat/scale-repeatability-limits`, 4, el agregado) y `1f77c60a` (`feat/scale-repeatability-limits-screens`, 3, el editor); 32 archivos, 3255 líneas añadidas y 88 quitadas.
+Diseños, fuera de git: `raw/docs/2026-12-15-informe-de-balanzas/design.md` y `raw/docs/2026-12-15-limites-de-repetibilidad/design.md`. Es el **lote B** del rumbo que el usuario dijo el
+2026-12-14 (ver «La calibración, rumbo decidido…»). Ver [[dominio-reporte-servicio]] para el informe y [[dominio-equipo-mantenimiento]] para el agregado.
+
+**Decisiones del usuario** (el plan y la maqueta `Gen-Balanza-2-Rep-A`, aprobados el 2026-12-14; los límites, el 2026-12-15: «sí, déjalo en máximo 3 puntos y 5 a 10 tomas»):
+
+1. **El diseño propio es solo de la familia `BALANZAS`.** `TERMOMETRIA` conserva el informe aprobado. **Esto corrige la decisión del 2026-12-11 «sin dibujo del plato»**, que valía para todo equipo;
+   ahora vale solo cuando el diseño no puede dibujarlo (abajo).
+2. **Posiciones**: el plato visto desde arriba (200 × 200), en el sitio de la gráfica de esa prueba, y la tabla a su derecha con el mismo número en cada fila. **Cada posición se sitúa por su nombre**,
+   con la regla que ya usa la captura (`lugar`, en `bloque-de-parametro.ts`): sin tildes ni mayúsculas, `adelante|delante|frente` abajo y `atrás|fondo` arriba, `izquierda` y `derecha`
+   a los lados, «centro» al medio. **Si un nombre no se deja situar, si es nulo o si dos caen en el mismo sitio, la prueba sale como antes**: tabla y gráfica, sin dibujo. Lo de «dos en el mismo
+   sitio» no estaba en la captura y es a propósito: dos círculos montados no dicen nada («Adelante izq.» y «Adelante der.», que la regla manda al mismo punto, es el caso). El plato va siempre en tinta: una posición
+   no conforme se dice en la tabla, como hoy.
+3. **Repetibilidad en columnas**: con de 1 a 3 puntos, una columna de lecturas por punto, los resultados al centro y una gráfica angosta (200) a la derecha; con más, en renglones como hoy
+   (`CARGAS_EN_COLUMNAS = 3`). Hay tantas filas de lectura como `repeticiones`, también en un borrador a medias, y un valor que falta sale como «—». **Los textos salen de las mismas funciones que
+   las filas de antes: no se recalcula ni se redondea nada.** Se sigue diciendo «puntos» y no «cargas», aunque la maqueta diga «5 cargas».
+4. **La familia se congela en el documento al cerrar.** `CalibrationSnapshot.familia`, texto y anulable, al final del record; `t_documento` **sigue en la versión 4** (una clave anulable más, como
+   `aclaracionCalibracion` en `V73`). Es texto y no el enum por la misma razón que `forma`: un documento congelado se tiene que poder leer aunque el código cambie su enum. **Un cerrado sin familia —anterior a este
+   lote— o con una desconocida se imprime con el diseño genérico, y ningún cerrado se reescribe**; un borrador usa la familia de la calibración de hoy. El método que lo dice (`esDeBalanzas()`) no lleva prefijo
+   `is`/`get`, para que Jackson no lo escriba en el documento, y una prueba lo comprueba.
+5. **Límites de la repetibilidad, solo en `BALANZAS`**: de **1 a 3 puntos** y de **5 a 10 lecturas** por punto, en el agregado (400) y en el editor. `TERMOMETRIA` sigue en de 2 a 30 lecturas y hasta 200
+   puntos; exactitud y posiciones no cambian en ninguna. **Por qué**: la guía EURAMET cg-18 v4 (5.1) pide al menos una carga y 5 repeticiones (3 desde 100 kg), y la del INM para alta capacidad, n ≥ 3; con
+   tres puntos el informe cabe siempre en el diseño de columnas. **La NTC 2031 no se leyó** (es de pago): los límites no se apoyan en ella. **Se descartó** una tabla única para de 4 a 6 cargas; los renglones
+   se conservan solo como salida para un documento que traiga más.
+6. **`rehydrate` y «Duplicar» no validan los límites**: una calibración que ya los pase se lee entera, y se corrige al guardarla (la pantalla dice el problema y no recorta nada). En desarrollo no hay
+   ninguna calibración de balanzas (2026-12-15).
+
+**Qué se construyó**:
+
+- **`CalibrationFamily`** dice, por familia, su mínimo y su máximo de repeticiones y su máximo de puntos de repetibilidad (`BALANZAS` 5, 10 y 3; `TERMOMETRIA`, los topes generales).
+  `CalibrationTemplate.exigirLaFamilia` lo comprueba sobre los puntos **vigentes** (los retirados no cuentan): «La repetibilidad de «Masa» lee entre 5 y 10 veces por punto en una calibración de
+  «Balanzas, básculas y grameras»» y «… tiene como mucho 3 puntos en …», ambos `IllegalArgumentException`, el 400 de siempre.
+- **El informe**: `CalibrationPlate` (pura, sitúa y numera), `CalibrationSheet.Prueba` con `plato` o `columnas`, nunca los dos; `CalibrationChart.Grafica` lleva su ancho (300 o 200) y de él sale el borde
+  derecho, con la leyenda de la angosta terminada en «±EMP»; la plantilla no conoce las familias, solo mira si `prueba.plato` o `prueba.columnas` existen. El guion de paginación **no cambió**: la tabla del plato no se
+  parte (nueve posiciones como mucho) y los resultados con la gráfica y la nota van con el último trozo.
+- **`CalibrationColumnsFit`** decide columnas o renglones **estimando el ancho con las medidas de la fuente que usa Gotenberg**, y no con una cifra a ojo: la columna de lecturas crece y la gráfica cede.
+  Tras ese arreglo la báscula de la maqueta (5 + 5 posiciones + 3 × 10) quedó **sin un píxel de diferencia** con ella y ocupa una hoja de parámetro.
+- **El editor del catálogo** (`plantilla-de-calibracion.ts`, `calibracion.html`): `Familia` gana `repetibilidad: { minimo, maximo, puntos }`; el campo de lecturas dice «Entre 5 y 10» (con `aria-describedby`),
+  «Añadir punto» se desactiva al llegar al tope y al lado dice «Máximo 3 puntos». Una calibración que ya pase del tope se ve entera y la lista de problemas lo dice. Los topes generales vuelven al cambiar
+  de una calibración de balanzas a una de termometría en el mismo editor.
+
+**Verificado, y es de QA** (`qa-tester`, sobre el árbol combinado de los tres merges; esta pasada de wiki no corrió ninguna batería): backend **3191** elementos `<testcase` en **257** XML de Surefire, cero fallos,
+**también en orden alfabético inverso** (eran 3108 en 249); frontend **1746 pruebas en 91 archivos**, cero fallos (eran 1734 en 91); `ng build` correcto; los ocho `npm run contrato:*` se regeneran sin
+diferencias. **Y el cuerpo del HTML de 30 informes de los demás tipos es idéntico, byte a byte, al de `main`**: es la prueba de que el diseño nuevo no toca a los otros.
+**Medido por la sesión principal tras reconstruir los contenedores**: Flyway sigue en 75, los 7557 reportes tienen la misma huella que antes y el log del backend no trae errores. **No hay ninguna calibración de
+balanzas en desarrollo, y no se vio el informe en un navegador**: lo que se comprobó es el HTML y la medida en Chromium con Gotenberg, no la vista de una persona.
+
+**Dos lecciones**, para quien escriba la próxima prueba:
+
+- **Una prueba del constructor ponía el nombre nulo junto a «Centro», y quien rechazaba era la regla de «dos en el mismo sitio», no la del nulo**: la regla del nulo no tenía prueba, y lo halló una
+  mutación. Es la forma de siempre —cobertura alrededor y ninguna sobre la regla—: un caso de rechazo se construye de modo que **solo** la regla que prueba pueda rechazarlo.
+- **Comparar el cuerpo del HTML de los demás informes byte a byte contra `main` es la forma de probar que un diseño nuevo no toca a los otros.** Una prueba de «se parece» o de «sigue pasando» no lo dice; esta sí, y
+  cuesta una corrida con ejemplos de cada tipo.
+
+**Lo que queda abierto** (filas nuevas en [[deuda-tecnica-y-riesgos]]): la marca de conformidad de una celda está escrita **cuatro veces** en la plantilla del informe de calibración (la fila de
+exactitud y posiciones, la de la repetibilidad en renglones, la columna de la repetibilidad y la tabla del plato; contadas con `grep` el 2026-12-16); y la etiqueta «−0,001» del eje de la gráfica, un defecto ya conocido, **sale sin su signo** y **se arregla
+en el lote del patrón leído en cada toma, en construcción**.
+
+**En construcción y sin mergear** (cuatro ramas, no están en `main`): el patrón leído en cada toma de la repetibilidad, con el informe de termometría, y la firma del recibido desde la orden.
