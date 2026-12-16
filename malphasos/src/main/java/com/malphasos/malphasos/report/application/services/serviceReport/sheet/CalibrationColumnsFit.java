@@ -7,8 +7,8 @@ import java.util.stream.Stream;
 /**
  * Si la repetibilidad en columnas de una balanza cabe a lo ancho de la hoja (lote B, revisión del 2026-12-15), y lo
  * mismo con algún punto libre y la fila del patrón ({@link #cabeConReferencia}, 2026-12-16); y, con números largos
- * (2026-12-16), si la tabla de la exactitud cabe junto a su gráfica ({@link #cabeJuntoALaGrafica}) y la de las posiciones junto al plato
- * ({@link #cabeJuntoAlPlato}).
+ * (2026-12-16), si la tabla de la exactitud cabe junto a su gráfica ({@link #cabeJuntoALaGrafica}) y la de las
+ * posiciones junto al plato ({@link #cabeJuntoAlPlato}).
  *
  * <p>En la plantilla la tabla de lecturas mide lo que su contenido pide, con 210 como mínimo —lo de la maqueta—; los
  * resultados, lo que piden o más; y la gráfica cede su ancho, de 200 hacia abajo, cuando los dos no caben con ella.

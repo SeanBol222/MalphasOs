@@ -51,8 +51,8 @@ public record RecordCalibrationParameterRequest(
 
             @SaneScale
             @Schema(description = "Lo que marco el patron, una vez por punto, solo en un punto libre (sin valor nominal"
-                    + " ni posicion, V71), de exactitud o de repetibilidad: el error del punto se calcula contra ella. Se rechaza en"
-                    + " un punto con valor nominal o en una posicion. Puede ser negativa")
+                    + " ni posicion, V71), de exactitud o de repetibilidad: el error del punto se calcula contra ella."
+                    + " Se rechaza en un punto con valor nominal o en una posicion. Puede ser negativa")
             BigDecimal lecturaPatron,
 
             @Schema(description = "Las lecturas del equipo. Pueden faltar si viene la lectura del patron, pero no las"
