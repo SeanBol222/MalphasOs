@@ -63,6 +63,7 @@ export function resumenDelReporte(reporte: ReporteDeServicio | undefined) {
   const lecturas = reporte?.lecturas ?? [];
   const patrones = new Set((reporte?.patrones ?? []).map((p) => p.id ?? p.codigoInterno));
   const fuera = lecturas.filter((lectura) => lectura.conforme === false).length;
+  const conformes = lecturas.filter((lectura) => lectura.conforme === true).length;
 
   return {
     pasos: pasos.length,
@@ -71,8 +72,11 @@ export function resumenDelReporte(reporte: ReporteDeServicio | undefined) {
     noAplica: pasos.filter((paso) => paso.estado === 'NO_APLICA').length,
     trabajo: reporte?.procedimientos?.trim() ?? '',
     tomadas: lecturas.length,
-    // Una lectura sin tolerancia no se juzga: no cuenta como fuera de ella.
-    conformes: lecturas.length - fuera,
+    // Una lectura sin tolerancia no tiene veredicto: no cuenta ni como conforme ni como fuera de ella, y
+    // contarla como conforme diría «6 de 6 conformes» de algo que nadie juzgó.
+    juzgadas: conformes + fuera,
+    conformes,
+    sinTolerancia: lecturas.length - conformes - fuera,
     fueraDeTolerancia: fuera,
     patrones: patrones.size,
   };
@@ -84,8 +88,8 @@ export function resumenDelReporte(reporte: ReporteDeServicio | undefined) {
  * confirmación. Hasta el 2026-12-15 el preventivo y el correctivo se confirmaban en el panel oscuro.
  *
  * <p>Tres datos: el resultado, con lo que imprime el informe; el protocolo —pasos marcados, hechos y no
- * aplica— o, sin protocolo, el trabajo realizado o los procedimientos; y la verificación, conformes de las
- * tomadas, si se midió. Una calibración enseña los suyos: puntos conformes y marcados con «*». Los avisos —una
+ * aplica— o, sin protocolo, el trabajo realizado o los procedimientos; y la verificación, si se midió:
+ * conformes de las que tienen veredicto, y cuántas no tienen tolerancia declarada. Una calibración enseña los suyos: puntos conformes y marcados con «*». Los avisos —una
  * lectura fuera de tolerancia, un punto marcado— se repiten aquí, porque la ficha queda detrás.
  *
  * <p><b>No pide la firma de quien recibe</b> (D3): solo se firma un reporte cerrado, y se firma en la orden
@@ -207,9 +211,22 @@ export function resumenDelReporte(reporte: ReporteDeServicio | undefined) {
               @if (delReporte().tomadas) {
                 <div class="px-2 py-1.5" data-verificacion>
                   <dt class="text-xs text-neutral-700">Verificación</dt>
-                  <dd class="text-lg font-black">
-                    {{ delReporte().conformes }} de {{ delReporte().tomadas }} conformes
+                  <dd class="text-lg font-black" data-conformes>
+                    @if (delReporte().juzgadas) {
+                      {{ delReporte().conformes }} de {{ delReporte().juzgadas }} conformes
+                    } @else {
+                      {{
+                        delReporte().tomadas === 1
+                          ? '1 lectura'
+                          : delReporte().tomadas + ' lecturas'
+                      }}
+                    }
                   </dd>
+                  @if (delReporte().juzgadas && delReporte().sinTolerancia) {
+                    <dd class="text-xs text-neutral-700" data-sin-tolerancia>
+                      {{ delReporte().sinTolerancia }} sin tolerancia declarada
+                    </dd>
+                  }
                   @if (delReporte().patrones) {
                     <dd class="text-xs text-neutral-700">
                       Contra

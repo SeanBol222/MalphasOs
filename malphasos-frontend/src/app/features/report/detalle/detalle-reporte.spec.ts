@@ -1116,6 +1116,44 @@ describe('Ficha de un reporte de servicio', () => {
       );
     });
 
+    it('una lectura sin tolerancia no cuenta como conforme: se dice aparte', async () => {
+      const sinTolerancia = {
+        ...LECTURAS[0],
+        secuencia: 3,
+        tolerancia: undefined,
+        conforme: undefined,
+      };
+      await abrir(
+        reporteCerrable({
+          resultado: 'OPERATIVO_CON_RESTRICCIONES',
+          lecturas: [...LECTURAS, sinTolerancia],
+          patrones: [PATRON],
+        }),
+      );
+      pulsar('Cerrar reporte');
+      await asentar(fixture);
+
+      expect(plano(ventana()?.querySelector('[data-conformes]'))).toBe('1 de 2 conformes');
+      expect(plano(ventana()?.querySelector('[data-sin-tolerancia]'))).toBe(
+        '1 sin tolerancia declarada',
+      );
+    });
+
+    it('si ninguna lectura tiene tolerancia, dice cuántas son y no habla de conformes', async () => {
+      const sinTolerancia = LECTURAS.map((l) => ({
+        ...l,
+        tolerancia: undefined,
+        conforme: undefined,
+      }));
+      await abrir(reporteCerrable({ lecturas: sinTolerancia, patrones: [PATRON] }));
+      pulsar('Cerrar reporte');
+      await asentar(fixture);
+
+      expect(plano(ventana()?.querySelector('[data-conformes]'))).toBe('2 lecturas');
+      expect(plano(ventana()?.querySelector('[data-verificacion]'))).not.toContain('conforme');
+      expect(ventana()?.querySelector('[data-sin-tolerancia]')).toBeNull();
+    });
+
     it('Escape la cierra sin cerrar nada, y el foco vuelve al botón', async () => {
       await abrir(reporteCerrable());
       const abrirla = raiz().querySelector<HTMLButtonElement>('[data-cerrar-reporte]')!;
