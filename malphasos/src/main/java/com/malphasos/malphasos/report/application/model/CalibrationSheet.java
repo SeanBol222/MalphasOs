@@ -197,23 +197,39 @@ public record CalibrationSheet(
     }
 
     /**
-     * La gráfica de una prueba, en unidades de un lienzo de {@link #ANCHO} × {@link #ALTO}: el error de cada punto con
+     * La gráfica de una prueba, en unidades de un lienzo de {@code ancho} × {@link #ALTO}: el error de cada punto con
      * su ±U sobre la banda de su EMP. Ya calculada: la plantilla solo pinta.
+     *
+     * @param ancho {@link #ANCHO} junto a la tabla de una prueba, o {@link #ANCHO_ESTRECHO} a la derecha de la
+     *     repetibilidad en columnas de una balanza (lote B)
      */
     public record Grafica(
-            double ceroY, List<Banda> bandas, List<Marca> marcas, List<Punto> puntos, String leyenda) {
+            int ancho, double ceroY, List<Banda> bandas, List<Marca> marcas, List<Punto> puntos, String leyenda) {
 
         public static final int ANCHO = 300;
+        public static final int ANCHO_ESTRECHO = 200;
         public static final int ALTO = 150;
         public static final int IZQUIERDA = 34;
-        public static final int DERECHA = 294;
         public static final int ARRIBA = 8;
         public static final int ABAJO = 128;
+
+        /** Lo que queda libre a la derecha del eje, a cualquier ancho. */
+        static final int MARGEN_DERECHO = 6;
 
         public Grafica {
             bandas = List.copyOf(bandas);
             marcas = List.copyOf(marcas);
             puntos = List.copyOf(puntos);
+        }
+
+        /** El borde derecho de lo dibujado: 294 en la de 300, 194 en la de 200. */
+        public int derecha() {
+            return derechaDe(ancho);
+        }
+
+        /** El borde derecho de una gráfica de ese ancho. */
+        public static int derechaDe(int ancho) {
+            return ancho - MARGEN_DERECHO;
         }
     }
 

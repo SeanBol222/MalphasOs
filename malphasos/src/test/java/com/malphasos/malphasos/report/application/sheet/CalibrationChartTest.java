@@ -76,4 +76,45 @@ class CalibrationChartTest {
         assertThat(grafica.puntos().get(1).fuera()).isTrue();
         assertThat(grafica.puntos().get(0).x()).isLessThan(grafica.puntos().get(1).x());
     }
+
+    @Test
+    @DisplayName("la de siempre mide 300 de ancho, con el borde derecho en 294, y reparte los puntos entre 34 y 294")
+    void trescientos() {
+        Grafica grafica = CalibrationChart.of(List.of(
+                punto("X1", "0.1", "0.1", "1", true),
+                punto("X2", "0.1", "0.1", "1", true))).orElseThrow();
+
+        assertThat(grafica.ancho()).isEqualTo(300);
+        assertThat(grafica.derecha()).isEqualTo(294);
+        // Hueco de (294 − 34) / 2 = 130: los puntos en 99 y 229, y las bandas de 130 × 0,62 = 80,6, topadas en 40.
+        assertThat(grafica.puntos()).extracting(p -> p.x()).containsExactly(99.0, 229.0);
+        assertThat(grafica.bandas().get(0).ancho()).isCloseTo(40, within(1e-9));
+        assertThat(grafica.leyenda()).isEqualTo(CalibrationChart.LEYENDA);
+    }
+
+    @Test
+    @DisplayName("la estrecha de la repetibilidad en columnas mide 200, con el borde en 194 y la leyenda sin «del punto»")
+    void doscientos() {
+        List<Entrada> entradas = List.of(
+                punto("X1", "0.1", "0.1", "1", true),
+                punto("X2", "-0.2", "0.1", "1", true),
+                punto("X3", "0", "0.1", "1", true));
+
+        Grafica estrecha = CalibrationChart.of(entradas, Grafica.ANCHO_ESTRECHO).orElseThrow();
+        Grafica ancha = CalibrationChart.of(entradas).orElseThrow();
+
+        assertThat(estrecha.ancho()).isEqualTo(200);
+        assertThat(estrecha.derecha()).isEqualTo(194);
+        // Hueco de (194 − 34) / 3: los puntos en sus centros, y la banda a 0,62 del hueco.
+        double hueco = 160.0 / 3;
+        assertThat(estrecha.puntos()).extracting(p -> p.x())
+                .containsExactly(34 + hueco * 0.5, 34 + hueco * 1.5, 34 + hueco * 2.5);
+        assertThat(estrecha.bandas().get(0).ancho()).isCloseTo(hueco * 0.62, within(1e-9));
+        assertThat(estrecha.leyenda()).isEqualTo("E ± U de cada punto · banda gris: ±EMP");
+        // La escala vertical no cambia con el ancho.
+        assertThat(estrecha.ceroY()).isEqualTo(ancha.ceroY());
+        assertThat(estrecha.puntos()).extracting(p -> p.y())
+                .containsExactlyElementsOf(ancha.puntos().stream().map(p -> p.y()).toList());
+        assertThat(estrecha.marcas()).isEqualTo(ancha.marcas());
+    }
 }
