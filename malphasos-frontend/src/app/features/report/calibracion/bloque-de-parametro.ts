@@ -854,13 +854,14 @@ export class BloqueDeParametro {
 
   /**
    * Pega una columna desde el portapapeles, hacia abajo desde la casilla en que se pega: lo que la maqueta
-   * promete para la repetibilidad, donde se toman diez lecturas seguidas. Un solo valor se pega como siempre.
+   * promete para la repetibilidad, donde se toman diez lecturas seguidas. Una fila pegada con tabuladores
+   * también llena hacia abajo. Un solo valor se pega como siempre.
+   *
+   * <p>Con la regla de {@link bloquePegado}: los renglones vacíos del final se quitan, y uno en medio —o una
+   * celda en blanco— deja su lectura como estaba, sin correr las de debajo a la suya.
    */
   protected pegar(evento: ClipboardEvent, idPunto: string, desde: number): void {
-    const valores = (evento.clipboardData?.getData('text') ?? '')
-      .split(/\r?\n|\t/)
-      .map((valor) => valor.trim())
-      .filter(Boolean);
+    const valores = bloquePegado(evento.clipboardData?.getData('text')).flat();
 
     if (valores.length < 2 || !this.editable()) {
       return;
@@ -868,7 +869,11 @@ export class BloqueDeParametro {
     evento.preventDefault();
 
     const lecturas = this.grupos.controls[idPunto]?.controls.lecturas;
-    valores.forEach((valor, k) => lecturas?.at(desde + k)?.setValue(valor));
+    valores.forEach((valor, k) => {
+      if (valor) {
+        lecturas?.at(desde + k)?.setValue(valor);
+      }
+    });
     this.formulario.markAsDirty();
     this.guardar();
   }

@@ -2081,6 +2081,80 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       });
     });
 
+    describe('el pegado de la tabla sencilla y del punto nominal, con la misma regla', () => {
+      const nominales = () =>
+        conRepetibilidad([
+          { ...r1, valor: 18, referencia: 18, lecturasPatron: [] },
+          { ...r2, valor: 21, referencia: 21, lecturasPatron: [] },
+        ]);
+      const lectura = (n: number, punto: string) =>
+        casilla(`Lectura ${n} del punto ${punto} de Temperatura`);
+
+      it('en la tabla sencilla, un renglón vacío en medio deja su lectura como estaba', async () => {
+        await montar(nominales());
+
+        const pegado = pegarEn(lectura(1, 'R2'), '22,4\r\n\r\n22,6\r\n');
+        await asentar(fixture);
+
+        expect(pegado.defaultPrevented).toBe(true);
+        const punto = await loQueSeManda();
+        expect(punto('pt-r2')).toEqual({
+          idPunto: 'pt-r2',
+          lecturas: [
+            { secuencia: 1, valor: 22.4 },
+            { secuencia: 2, valor: 22 },
+            { secuencia: 3, valor: 22.6 },
+          ],
+        });
+      });
+
+      it('en la tabla sencilla, una fila pegada con tabuladores sigue llenando hacia abajo', async () => {
+        await montar(nominales());
+
+        pegarEn(lectura(1, 'R2'), '22,4\t22,5\t22,6\n');
+        await asentar(fixture);
+
+        const punto = await loQueSeManda();
+        expect(punto('pt-r2')).toEqual({
+          idPunto: 'pt-r2',
+          lecturas: [
+            { secuencia: 1, valor: 22.4 },
+            { secuencia: 2, valor: 22.5 },
+            { secuencia: 3, valor: 22.6 },
+          ],
+        });
+      });
+
+      it('en el cuadro de un punto nominal, un renglón vacío en medio tampoco corre las lecturas', async () => {
+        await montar(
+          conRepetibilidad([r1, { ...r2, valor: 21, referencia: 21, lecturasPatron: [] }]),
+        );
+
+        pegarEn(equipo(1, 'R2'), '22,4\n\n22,6');
+        await asentar(fixture);
+
+        const punto = await loQueSeManda();
+        expect(punto('pt-r2')).toEqual({
+          idPunto: 'pt-r2',
+          lecturas: [
+            { secuencia: 1, valor: 22.4 },
+            { secuencia: 2, valor: 22 },
+            { secuencia: 3, valor: 22.6 },
+          ],
+        });
+      });
+
+      it('un solo valor, con el salto del final, se pega como siempre', async () => {
+        await montar(nominales());
+
+        const pegado = pegarEn(lectura(3, 'R2'), '22,6\r\n');
+        await asentar(fixture);
+
+        expect(pegado.defaultPrevented).toBe(false);
+        http.expectNone(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL));
+      });
+    });
+
     it('pegar una columna llena solo la de la casilla, hacia abajo', async () => {
       await montar(TEMPERATURA);
 
