@@ -4,7 +4,7 @@ description: Como se construye el frontend de MalphasOS -Angular, por modulo de 
 tags: [frontend, arquitectura, angular, "describe:malphasos"]
 source: Documentation/FrontendDesign/DeclaracionDeDisenoFrontend.tex
 estado: estable
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # Arquitectura del frontend de MalphasOS
@@ -409,6 +409,9 @@ que valen para cualquier pantalla que guarde por bloques. El porqué y las regla
 
 ## El editor de la plantilla de calibración: lo que se aprendió (2026-12-11)
 
+> **Corregido el 2026-12-15 (`V75`)**: `calibracion-del-tipo` se renombró a `calibracion` (`git mv`) y el editor deja de ser «el de un tipo»: edita **una calibración** con nombre y familia, y los tipos se le asocian
+> (ver «Calibraciones compartidas», más abajo). Las cuatro reglas de abajo valen igual.
+
 El editor del catálogo (`features/equipment/catalogo/calibracion-del-tipo` e `incertidumbres-del-patron`, mergeado por
 `0723511a`, solo frontend) dejó cuatro reglas que valen para cualquier pantalla que comparta datos con otra:
 
@@ -481,6 +484,30 @@ valen para cualquier ventana que se construya sobre una pantalla. El porqué de 
 
 Lo que no se hizo y queda como deuda: **el marco de las ventanas está copiado** en cada componente en vez de factorizarse —ver
 [[deuda-tecnica-y-riesgos]]— y esta ventana, como las demás, descarta sin preguntar lo que no se guardó.
+
+## Calibraciones compartidas: lo que se aprendió (2026-12-15, `V75`)
+
+Las pantallas de Catálogo › Calibraciones (mergeadas por `89e063af`, 22 commits, rama `feat/shared-calibration-templates-screens`, hecha en paralelo con el backend contra el contrato del diseño y pasada después al
+contrato generado) dejaron estas reglas para quien las toque:
+
+- **Una pieza común que gana opciones las gana apagadas.** `app-buscador` lo usan **19 plantillas**; para el bloque de tipos ganó `detalle`, `detalleFuerte` y `desactivada` en cada opción, un rótulo «Usados hace
+  poco», una lupa opcional y una ayuda enlazada. El rótulo y la lista alta van tras `rotularRecientes`, **apagado por defecto**: las demás pantallas quedan idénticas, y por eso QA corrió la batería entera. Y `elegida` **se emite solo desde `elegir()`**, no desde `valueChanges`: añadía «Termómetro» al escribir camino de «Termómetro infrarrojo». Una opción desactivada tampoco se elige al
+  escribir su nombre.
+- **Las pantallas de lista que viven dentro del Catálogo no llevan cabecera propia** (la lista de calibraciones, como Protocolos): el botón «Nueva calibración» es la `AccionDelCatalogo` de arriba a la derecha, y su
+  cuenta sale de la lista porque `/catalog/counts` no la trae. «Nueva» no es una ruta aparte sino `catalogo/calibraciones/nueva?familia=&nombre=` sobre la ruta `:id`, y una calibración sin guardar no puede tener
+  tipos asociados (el bloque lo dice).
+- **La estructura con la que nace cada familia la arma el frontend** (`plantilla-de-calibracion.ts`; el servidor solo valida las reglas de familia): `BALANZAS` nace con «Masa» fija con candado, kg, exactitud con cinco
+  puntos vacíos, posiciones y repetibilidad; `TERMOMETRIA` con «Temperatura» en °C y cinco puntos libres, y conserva «Añadir parámetro» con las unidades de la familia.
+- **Un valor que se escribe una vez en pantalla y viaja por cada fila**: el EMP es un solo campo por parámetro y al guardar se copia a cada punto y posición; «EMP distinto por punto» abre la columna, y una calibración
+  guardada cuyos puntos no comparten el EMP se pinta ya abierta. El contrato no cambió. **El conmutador va sin `aria-pressed`** y el «Quitar» apagado va con `aria-disabled`, para no perder el foco.
+- **Lo que se dibuja y no se guarda** (la regla del alcance y el plato visto desde arriba, ambos SVG) se recalcula con `toSignal(valueChanges)`, lleva `role="img"` con un `aria-label` que enumera los valores y no se pinta
+  cuando no tiene sentido (nominal negativo, máximo ≤ 0, todos los puntos libres).
+- **Un tipo guardado con reportes abiertos con datos no se quita** (el botón queda apagado, con su explicación); uno añadido y sin guardar siempre se puede quitar. Tras «Guardar tipos» la respuesta se pone en la caché con
+  `setQueryData`, y guardar cualquier cosa de una calibración **caduca la captura de los reportes** (`caducarLasCalibraciones()`); asignar los patrones de un parámetro, como antes, no.
+- **`tipos.ts` son alias del tipo generado** desde `equipment.contrato.ts` (regenerado dos veces desde el contrato del backend), no una copia a mano.
+- **El formulario del editor se reactiva al reutilizar el componente** de una calibración a otra: el router reutiliza el componente y el formulario se reactiva al cambiar de calibración (R7 de la revisión). **Y el campo del método crece solo con el texto** (`cdkTextareaAutosize`, mínimo dos líneas, contador «N de 2000 caracteres» enlazado por `aria-describedby`); es el único campo así, pedido por el usuario.
+- **Las dos ventanas nuevas** (nueva calibración y duplicar) **copian el marco de `ventana-agregar-equipos`**: es la deuda que ya estaba abierta, ampliada, no una nueva.
+- **Lo que no se hizo, y está en [[deuda-tecnica-y-riesgos]]**: los identificadores de la ruta (`:id`) van directos a la URL del API, como en el resto del frontend.
 
 ## Por dónde se empieza
 

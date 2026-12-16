@@ -3,7 +3,7 @@ name: dominio-equipo-mantenimiento
 description: equipment_hexagon — Equipment, EquipmentType, Brand, Manufacturer, Model, TechnicalVerification, MetrologicalData. El corazón del negocio de mantenimiento preventivo y la referencia arquitectónica principal
 tags: [dominio, backend, mantenimiento-preventivo, nucleo-malphasos, "reusable:alta", "describe:ambos"]
 source: Backend/sigma-bb/src/main/java/.../equipment_hexagon/
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # Dominio Equipo y Mantenimiento Preventivo (`equipment_hexagon`)
@@ -430,6 +430,9 @@ cuerpo de edición del tipo.
 
 ## La plantilla de calibración y la incertidumbre de los patrones (2026-12-10, V70)
 
+> **Corregido el 2026-12-15 (`V75`)**: esta sección habla de «la plantilla de calibración de un tipo». **Desde `V75` la plantilla es de una calibración con nombre y familia, y los tipos se le asocian**;
+> lo de abajo vale para su estructura (parámetros, pruebas, puntos, EMP, incertidumbre de los patrones), no para de quién es. Ver «Calibraciones compartidas y con familia», al final.
+
 El módulo gana un agregado más: `CalibrationTemplate`, la plantilla de calibración de un tipo —parámetros,
 pruebas y puntos con su error máximo permitido—, y `CalibrationParameterStandards`, con qué patrones se
 calibra cada parámetro; ahora son **doce** los agregados y piezas (decía **diez** en la primera tanda y no se
@@ -469,6 +472,31 @@ repetirse, la carga metió el segundo 98 como «segunda lectura del punto 98».
 - **Pantallas**: el catálogo pierde el control «Lecturas por punto» y su ayuda, los puntos se escriben en orden y pueden
   repetirse, y el panel dice «Los puntos se recorren en este orden y en cada uno se toma una lectura». El alta y la edición del
   tipo ya no ordenan los puntos por valor.
+
+## Calibraciones compartidas y con familia (2026-12-15, `V75`)
+
+**Decidido por el usuario el 2026-12-14, mergeado el 2026-12-15** por `08d8fa80` (backend) y `89e063af` (pantallas): **una calibración se define una vez y se le asocian tipos de equipo**, no al
+revés. Un solo motor con **familias fijas en el código** —`BALANZAS`, «Balanzas, básculas y grameras», y `TERMOMETRIA`, «Termohigrómetros y termómetros», con los infrarrojos—; los demás
+equipos **no tienen familia y no se calibran en el sistema**. Los puntos son de la calibración; «Duplicar» copia una para cambiarlos. Las decisiones, las reglas y las cifras, en
+[[decisiones-tecnicas-malphasos]]; las tablas, en [[esquema-bd-malphasos]].
+
+- **`CalibrationFamily`** (enum, en `equipment/domain/calibrationTemplate`): conoce las magnitudes que admite (`BALANZAS`: `masa`; `TERMOMETRIA`: `temperatura` y `humedad_relativa`), si admite la
+  prueba `POSICIONES` (solo `BALANZAS`) y si tiene un **parámetro fijo** («Masa» en `BALANZAS`; en `TERMOMETRIA` el nombre es libre).
+- **`CalibrationTemplate` cambia de identidad**: tiene `id` propio (la igualdad es por él), `nombre`, `familia`, `estadoActivo` y `tipos` (un conjunto de identificadores, copia inmutable). `getIdTipoEquipo()`
+  desaparece. `create(nombre, familia, metodo, parametros)` exige al menos un parámetro; `declare(nombre, metodo, parametros)` conserva la regla de identidad de parámetros, pruebas y puntos; `retire()`
+  es idempotente y vacía los tipos; `assignTypes(Set<UUID>)` sustituye el conjunto (sin cambio, sin evento); `copy(nombre)` hace otra calibración con identificadores nuevos y **sin tipos**;
+  `undeclared()` es la «sin declarar» que devuelve `templateOf` para un tipo que no se calibra. **Una lista vacía de parámetros ya no retira: es inválida.** Eventos nuevos
+  `CalibrationTemplateCreatedEvent`, `…DeactivatedEvent` y `…TypesAssignedEvent`; el de declarar pasa a llamarse `calibration-template.declared`.
+- **Servicio** (`CalibrationTemplateService`): nombre único entre las vigentes (409), unidad existente (404) y **de una magnitud de la familia** (400), tipo existente (404) y vigente si entra (400), la regla de
+  los borradores abiertos con datos para todo tipo que entra, sale o se mueve (409) y, al mover, **el tipo sale de la otra calibración en la misma transacción**. Para contar esos borradores `equipment` publica un
+  puerto de salida nuevo, `CalibrationDraftsPort`, que **implementa `report`** (inversión de dependencias, como `WorkOrderReportsPort`).
+- **El tipo sigue siendo la entrada de lectura**: `templateOf(idTipo)` mantiene su firma y su semántica, y `GET /equipment-types/{id}/calibration-template` (y sus patrones) se conservan, porque el reporte, la
+  orden y la captura conocen el tipo y no la calibración. Salen los dos `PATCH` por tipo; la escritura es por calibración, bajo `/calibration-templates`.
+- **Pantallas**: Catálogo › Calibraciones (lista por familia, «Nueva calibración», «Duplicar», editor con el bloque de tipos y la regla del alcance) y la fila «4 · Calibración» de «Editar tipo de equipo», que es un
+  enlace. Ver [[arquitectura-frontend-malphasos]].
+
+**Esto corrige** lo que esta nota y [[hoja-de-ruta-producto]] daban por decidido y no construido el 2026-12-14. **Sigue decidido y sin construir** el lote B: el informe de la familia de balanzas (plato grande a la izquierda de
+la tabla de posiciones, repetibilidad en columnas, familia congelada al cerrar), sin migración.
 
 ## Reutilizable en MalphasOS
 

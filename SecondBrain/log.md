@@ -3947,3 +3947,39 @@ cero fallos (eran 2911 en 239); frontend **1683 pruebas en 90 archivos**, cero f
 sobre la base de desarrollo tras reconstruir los contenedores: la huella de los 7527 reportes cerrados (contenido y documento) es idéntica
 antes y después de `V74`, y el único borrador con dos lecturas en un punto quedó con una. **No verificado por esta pasada**: ningún dato real
 de los oxímetros ni el PDF de un oxímetro con dos puntos del mismo valor.
+
+## [2026-12-15] ingest | Calibraciones compartidas y con familia (`V75`)
+
+Mergeada el 2026-12-15 por `08d8fa80` (backend, `feat/shared-calibration-templates`, 15 commits) y `89e063af` (pantallas, `feat/shared-calibration-templates-screens`, 22 commits), sobre
+`6ce89ffe`; 123 archivos. Pasada de wiki hecha desde el diff de esos dos merges, el diseño (`raw/docs/2026-12-14-familias-de-calibracion/design.md`, fuera de git) y las cifras que la sesión principal
+y QA entregaron; no se exploró el código más allá del diff y de `V75`.
+
+**Qué cambió.** El usuario decidió el 2026-12-14 que **la calibración se define una vez y se le asocian tipos de equipo**, no al revés: un solo motor con dos familias fijas en el código
+(`BALANZAS`, «Balanzas, básculas y grameras», y `TERMOMETRIA`, «Termohigrómetros y termómetros»), los puntos son de la calibración y «Duplicar» la copia, los demás equipos no se calibran en el
+sistema, y se quita la herencia desde la verificación. `V75` da a `plantilla_calibracion` identidad, nombre, familia y borrado lógico, pasa la llave de `parametro_calibracion` del tipo a la
+calibración y crea `tipo_equipo_calibracion` (el tipo es la llave: una calibración como mucho); el identificador de cada plantilla existente es el de su tipo, y una guarda detiene el arranque si una
+vigente no cumple las reglas de su familia. API nuevo bajo `/calibration-templates` (`ERR_EQUIPMENT_027` a `029`), los dos `GET` por tipo se conservan y los dos `PATCH` por tipo salen. Pantallas:
+Catálogo › Calibraciones y la fila «4 · Calibración» (un enlace) en «Editar tipo de equipo». **No toca el informe**: el lote B, el informe de balanzas, sigue decidido y sin construir.
+
+**Notas tocadas.** [[decisiones-tecnicas-malphasos]]: sección nueva (D1 a D6, E1 a E9, lo decidido sobre la pantalla, qué hace `V75`, el API, lo que arregló la revisión, QA, las dos lecciones, lo abierto) y trazas en la
+subsección «rumbo decidido… (sin construir)» y en la API de la plantilla por tipo de `V70`. [[esquema-bd-malphasos]]: subsección `V75`, el diagrama de la plantilla de calibración, la tabla de cifras (migraciones 75, tablas 42,
+foráneas 58, `CHECK` 74, parciales 13, borrado lógico 32 de 42) y la sección de los parciales. [[dominio-equipo-mantenimiento]]: sección nueva y traza en la de `V70`. [[dominio-reporte-servicio]]: sección nueva y
+traza en «La calibración, dentro del reporte». [[arquitectura-frontend-malphasos]]: sección nueva y traza en la del editor. [[modelo-de-permisos]]: la excepción acotada a «todo `GET` pide `.read`».
+[[deuda-tecnica-y-riesgos]]: cinco filas nuevas abiertas, una ampliada (el marco de las ventanas) y el recuento. [[hoja-de-ruta-producto]]: sección nueva con lo pendiente y trazas en la tabla de la calibración y en
+la sección de `V74`. `CONVENCIONES.md` de la raíz e `index.md`.
+
+**Correcciones, con rastro.** (1) El rumbo de la calibración, que el 2026-12-14 estaba como «decidido y no construido» en tres notas, **está construido salvo el informe de balanzas**; se dejó escrito el «decía».
+(2) La plantilla «de un tipo, con la identidad del tipo» (decisión de `V70`) **ya no es cierta**: tiene identidad propia. (3) «Todo `GET` pide una autoridad `.read`» tiene una excepción desde este lote.
+(4) El esquema decía 41 tablas, 57 foráneas, 72 `CHECK` y 12 parciales; son 42, 58, 74 y 13. (5) Se añadió al `CONVENCIONES.md` de la raíz una sexta lección del arnés de mutaciones, la de la fecha del archivo restaurado.
+
+**Medido por esta pasada, solo lectura sobre la base de desarrollo (`V75` aplicada, `psql` en el contenedor).** Flyway: **75** filas con éxito, versión máxima 75, y 75 archivos en `db/migration`. Tablas: **42**. Llaves
+foráneas: **58**, ninguna compuesta (con `array_length(conkey, 1) > 1`). `CHECK` (`contype = 'c'`): **74**. Índices únicos con `WHERE`: **13**. Tablas con `b_estado_activo`: **32** (las 10 sin ella, nombradas en el esquema).
+`plantilla_calibracion`: 1 fila, «Termohigrómetro digital», `TERMOMETRIA`, vigente; `tipo_equipo_calibracion`: 1; `parametro_calibracion` vigentes: 2; `reporte_servicio`: 7557 filas.
+`SecondBrain/herramientas/verificar-esquema.py` sobre esa base: **223 columnas dibujadas, 42 tablas reales, todas existen**, salida 0 (eran 218 y 41). Deuda propia con la receta de la nota: **antes de tocarla 118 filas, 58
+tachadas, 60 abiertas —la cifra anterior era cierta—; después, 123, 58 y 65**. Notas del wiki con `find wiki -name '*.md'`: **58**, sin cambio. Archivos `.spec.ts` del frontend con `find`: **91** (eran 90).
+
+**Citado, no recontado** (correr las baterías exige Docker y esta pasada no corrió ninguna): `qa-tester`, el 2026-12-14, sobre `main` más las dos ramas con sus pruebas (puntas `000a2db4` y `2d380f15`, que son los segundos
+padres de los dos merges): backend **3108** elementos `<testcase` en **249** XML de Surefire, cero fallos (eran 2957 en 242); frontend **1734 pruebas en 91 archivos**, cero fallos (eran 1683 en 90); `ng build` sin avisos;
+los ocho `npm run contrato:*` se regeneran sin diferencias; unas 50 mutaciones del backend y 37 del frontend, todas muertas, con tres huecos que QA cubrió y una superviviente equivalente. La sesión principal, sobre la base de
+desarrollo: la huella de los 7557 reportes es idéntica antes y después de `V75` y el log del backend no trae errores. **No verificado por esta pasada**: la maqueta píxel a píxel, dos transacciones del servicio a la vez, ni
+una calibración real (la única de la base es un ejemplo inventado).

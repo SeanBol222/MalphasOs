@@ -4,7 +4,7 @@ description: El modulo de reportes de servicio de MalphasOS, backend completo el
 tags: [dominio, reportes, esquema, mantenimiento, "describe:malphasos"]
 source: malphasos/src/main/java/com/malphasos/malphasos/report/, malphasos/src/main/resources/db/migration/V9__service_report.sql y malphasos-frontend/src/app/features/report/
 estado: estable
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # Reportes de servicio — el módulo completo
@@ -660,6 +660,9 @@ pruebas de esquema salieron con las tablas.
 
 ## La calibración, dentro del reporte (2026-12-10, lote 2, sin migración)
 
+> **Corregido el 2026-12-15 (`V75`)**: donde esta sección dice «cuyo tipo de equipo tiene plantilla declarada», desde `V75` la condición es que **el tipo esté asociado a una calibración vigente con parámetros**
+> (`CalibrationTemplate.declarada()`); la plantilla ya no es del tipo sino de una calibración compartida. Ver «Una calibración compartida», al final.
+
 **Un reporte de una orden de `CALIBRACION` cuyo tipo de equipo tiene plantilla declarada es una calibración desde
 que nace.** La regla es una sola, `CalibrationEligibility`, y la usan el servicio de reportes, el de calibración,
 el reparto de los patrones de la orden, el compositor del informe y la marca `calibracion` de la respuesta. Un
@@ -806,6 +809,22 @@ cliente puede tener más; el tope es de lo que se imprime. El orden lo da `corre
   este campo. Sigue siendo cierta de lo que se guarda, así que
   retirar el recorte devuelve cada documento tal como se congeló. En desarrollo, **1496** de los **7527** informes
   con documento congelaron más de dos correos (máximo 10), medido el 2026-12-11.
+
+## Una calibración compartida: lo que cambia para el reporte (2026-12-15, `V75`)
+
+**El reporte no cambia de lógica**, a propósito (decisión E9, ver [[decisiones-tecnicas-malphasos]]): conoce el **tipo** del equipo, no la calibración, y sigue pidiendo `templateOf(idTipo)`, que conserva
+su firma y su semántica. Lo que cambia es de dónde sale la respuesta: la calibración con la que el tipo está asociado en `tipo_equipo_calibracion`.
+
+- **Un tipo sin calibración** devuelve la plantilla «sin declarar», y el reporte de una orden de calibración de ese tipo **sigue el flujo de verificación**, como hoy. **Un borrador que ya tenía sección de
+  calibración y cuyo tipo queda sin calibración** conserva el comportamiento de «parámetro obsoleto»: no se pierde ni se reescribe.
+- **`CalibrationReportService` y `WorkOrderStandardsDistributor` usan `plantilla.getId()`** y `standardsOfTemplate(plantilla)` (los patrones admitidos son de la calibración, no del tipo); antes pedían los del tipo.
+- **`report` implementa `CalibrationDraftsPort`** (`CalibrationDraftsAdapter`, consulta nativa sobre `reporte_servicio` → `equipo_cliente` → `modelo` → `equipo` → tipo): cuenta, por tipo, los reportes
+  `BORRADOR`, activos, con `t_contenido->'calibracion'->'parametros'` **no vacío**. Es lo que bloquea que un tipo entre, salga o se mueva de una calibración con lecturas escritas.
+- **No hay migración de reportes**: un borrador cita parámetros y puntos por identificador y el de cada plantilla que ya existía es el de su tipo; un cerrado dice lo que se imprimió ese día (`t_documento`).
+- **Textos**: «plantilla (de calibración)» pasa a «calibración» en los patrones de la orden y en la captura del reporte, y en el mensaje de `ERR_SERVICE_REPORT_014`.
+- **Queda una ventana abierta**, aceptada en la revisión: entre comprobar que no hay borradores con datos y confirmar la transacción, un ingeniero puede escribir su primera lectura; la cubre «parámetro obsoleto»
+  y está en [[deuda-tecnica-y-riesgos]].
+- **El informe no se toca en este lote.** El informe de la familia de balanzas (lote B) es decisión del usuario del 2026-12-14 y sigue sin construir: congelaría la familia al cerrar.
 
 ## Una lectura por punto (2026-12-14, `V74`)
 
