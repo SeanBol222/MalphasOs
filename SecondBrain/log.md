@@ -3983,3 +3983,35 @@ padres de los dos merges): backend **3108** elementos `<testcase` en **249** XML
 los ocho `npm run contrato:*` se regeneran sin diferencias; unas 50 mutaciones del backend y 37 del frontend, todas muertas, con tres huecos que QA cubrió y una superviviente equivalente. La sesión principal, sobre la base de
 desarrollo: la huella de los 7557 reportes es idéntica antes y después de `V75` y el log del backend no trae errores. **No verificado por esta pasada**: la maqueta píxel a píxel, dos transacciones del servicio a la vez, ni
 una calibración real (la única de la base es un ejemplo inventado).
+
+## [2026-12-16] ingest | El informe de la familia de balanzas y los límites de su repetibilidad (lote B)
+
+Mergeado el 2026-12-16 por `28f1a926` (`feat/scale-family-report`, 9 commits), `6c703f5c` (`feat/scale-repeatability-limits`, 4) y `1f77c60a` (`feat/scale-repeatability-limits-screens`, 3), sobre `f302c593`;
+32 archivos, sin migración, sin endpoints ni códigos de error ni autoridades nuevas. Pasada de wiki hecha desde el diff `f302c593..1f77c60a`, los dos diseños (`raw/docs/2026-12-15-informe-de-balanzas/design.md` y
+`raw/docs/2026-12-15-limites-de-repetibilidad/design.md`, fuera de git) y las cifras que la sesión principal y QA entregaron; no se exploró el código más allá del diff.
+
+**Qué cambió.** El informe de calibración de la familia `BALANZAS` tiene diseño propio (maqueta `Gen-Balanza-2-Rep-A`, aprobada el 2026-12-14): el plato visto desde arriba, con las posiciones situadas por su nombre,
+en el sitio de la gráfica, y la repetibilidad en columnas con una gráfica angosta; si un nombre no se deja situar, es nulo o dos caen en el mismo sitio, sale como antes. La familia se congela en el documento al cerrar
+(`CalibrationSnapshot.familia`, anulable; `t_documento` sigue en la versión 4; un cerrado sin familia o con una desconocida se imprime con el diseño genérico). `CalibrationColumnsFit` decide columnas o renglones con las
+medidas de la fuente de Gotenberg. Aparte, el usuario decidió el 2026-12-15 que la repetibilidad de balanzas lleve de 1 a 3 puntos y de 5 a 10 lecturas (guía EURAMET cg-18 v4 y la del INM; la NTC 2031 no se leyó, es
+de pago), en el agregado (400) y en el editor; la termometría no cambia.
+
+**Notas tocadas.** [[decisiones-tecnicas-malphasos]]: sección nueva (decisiones, qué se construyó, QA, dos lecciones, lo abierto) y trazas en la subsección «La calibración, rumbo decidido…» y en la de `V75`.
+[[dominio-reporte-servicio]]: sección nueva y traza en la de `V75` y en la lista de lo que lleva el informe. [[dominio-equipo-mantenimiento]]: subsección de los límites y traza en la de `V75`.
+[[hoja-de-ruta-producto]]: sección nueva y el lote B tachado en la lista de pendientes de `V75`. [[deuda-tecnica-y-riesgos]]: dos filas nuevas abiertas y el recuento. `index.md` y el `CONVENCIONES.md` de la raíz.
+No se tocaron [[esquema-bd-malphasos]] ni [[arquitectura-frontend-malphasos]]: no hay migración ni regla de frontend nueva.
+
+**Correcciones, con rastro.** (1) «El informe de la familia de balanzas sigue decidido y sin construir», en cuatro notas y en el `CONVENCIONES.md` de la raíz: cierto hasta el 2026-12-16. (2) El «sin dibujo del plato»
+del 2026-12-11, que valía para todo equipo, ya no vale para `BALANZAS`. (3) El `CONVENCIONES.md` de la raíz decía que `git branch --no-merged main` no daba ninguna rama: **falso desde que hay cuatro** —el patrón leído
+en cada toma y la firma del recibido desde la orden, con sus pantallas—, en construcción y sin mergear.
+
+**Recontado por esta pasada.** Deuda propia con la receta de la nota: **antes de tocarla 123 filas, 58 tachadas, 65 abiertas —la cifra anterior era cierta—; después, 125, 58 y 67** (dos filas nuevas: la marca de
+conformidad repetida, contada con `grep -c 'cg-no" th:text'` sobre `informe-calibracion.html`, que da **4**; y la etiqueta «−0,001» del eje, defecto ya conocido que no tenía fila). Notas del wiki con
+`find wiki -name '*.md'`: **58**, sin cambio. Archivos `.spec.ts` con `find malphasos-frontend/src -name '*.spec.ts'`: **91**, sin cambio. Archivos de migración en `db/migration`: **75**, sin cambio.
+Ramas sin mergear con `git branch --no-merged main`: las cuatro de los dos lotes en construcción (`feat/standard-reading-per-take`, `feat/standard-reading-per-take-screens`, `feat/sign-receipt-from-order` y
+`feat/sign-receipt-from-order-screens`), más unas ramas temporales de QA (`qa/…`) que no cuentan.
+
+**Citado, no recontado** (correr las baterías exige Docker y esta pasada no corrió ninguna): `qa-tester`, sobre el árbol combinado de los tres merges: backend **3191** elementos `<testcase` en **257** XML de
+Surefire, cero fallos, también en orden alfabético inverso (eran 3108 en 249); frontend **1746 pruebas en 91 archivos**, cero fallos (eran 1734 en 91); `ng build` correcto; los ocho contratos sin diferencias; el
+cuerpo del HTML de 30 informes de los demás tipos, idéntico byte a byte al de antes del lote. La sesión principal, tras reconstruir: Flyway sigue en 75, los 7557 reportes tienen la misma huella y el log no trae
+errores; no hay ninguna calibración de balanzas en desarrollo. **No verificado por esta pasada**: el informe en un navegador (nadie lo ha visto fuera de Chromium en Gotenberg), ni la NTC 2031.

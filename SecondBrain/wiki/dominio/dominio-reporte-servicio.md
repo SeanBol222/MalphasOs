@@ -4,7 +4,7 @@ description: El modulo de reportes de servicio de MalphasOS, backend completo el
 tags: [dominio, reportes, esquema, mantenimiento, "describe:malphasos"]
 source: malphasos/src/main/java/com/malphasos/malphasos/report/, malphasos/src/main/resources/db/migration/V9__service_report.sql y malphasos-frontend/src/app/features/report/
 estado: estable
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Reportes de servicio — el módulo completo
@@ -774,7 +774,7 @@ sigue con `informe-<número>.pdf`. El porqué de cada regla, en [[decisiones-tec
   decide la `U` solo si hay más de uno—, la **«Aclaración del proceso.»** de la empresa (la de `V73`, como texto, y nada si
   no la tenía al congelarse), como mucho dos correos y las firmas al pie. **No**: tabla del presupuesto de
   incertidumbre, código de formato ni garantía de ninguna clase. «—» en «Próxima calibración» si el equipo queda fuera de
-  servicio, y «puntos» para todo equipo.
+  servicio, y «puntos» para todo equipo. (**Para la familia `BALANZAS`, desde el 2026-12-16, hay diseño propio** y esta lista tiene dos excepciones: la prueba de posiciones lleva el plato visto desde arriba, y la repetibilidad va en columnas; ver «El informe de la familia de balanzas».)
 - **Dos hechos de `V73` que conviene no confundir con el técnico**: la aclaración viaja en **todo** documento
   (`ReportDocument.Empresa.aclaracionCalibracion`), pero el informe técnico no la imprime y **su huella no cambia**, y
   un reporte cerrado antes de `V73` sale **sin** aclaración y nunca con la del técnico, que habla de mantenimiento.
@@ -824,7 +824,7 @@ su firma y su semántica. Lo que cambia es de dónde sale la respuesta: la calib
 - **Textos**: «plantilla (de calibración)» pasa a «calibración» en los patrones de la orden y en la captura del reporte, y en el mensaje de `ERR_SERVICE_REPORT_014`.
 - **Queda una ventana abierta**, aceptada en la revisión: entre comprobar que no hay borradores con datos y confirmar la transacción, un ingeniero puede escribir su primera lectura; la cubre «parámetro obsoleto»
   y está en [[deuda-tecnica-y-riesgos]].
-- **El informe no se toca en este lote.** El informe de la familia de balanzas (lote B) es decisión del usuario del 2026-12-14 y sigue sin construir: congelaría la familia al cerrar.
+- **El informe no se toca en este lote.** El informe de la familia de balanzas (lote B) es decisión del usuario del 2026-12-14: congelaría la familia al cerrar. (Decía «sigue sin construir» hasta el 2026-12-16: se construyó, ver «El informe de la familia de balanzas», más abajo.)
 
 ## Una lectura por punto (2026-12-14, `V74`)
 
@@ -848,3 +848,27 @@ subir la versión de `t_documento`:
 **La pantalla**: una casilla por punto vigente en el orden del API, cabecera de grupo sin «· N lecturas por punto», columna «N.º» con la
 posición del punto, y las filas heredadas de `secuencia > 1` solo en un reporte que no se puede editar. Decisiones y números de QA en
 [[decisiones-tecnicas-malphasos]].
+
+## El informe de la familia de balanzas (2026-12-16, sin migración)
+
+Mergeado el 2026-12-16 por `28f1a926` (`feat/scale-family-report`, 9 commits); sin migración, sin API ni contrato nuevos. Decidido por el usuario el 2026-12-14 con la maqueta `Gen-Balanza-2-Rep-A`.
+**Solo la familia `BALANZAS` tiene diseño propio**; `TERMOMETRIA` y todo documento sin familia siguen con el genérico. **Esto corrige** el «sin dibujo del plato» del 2026-12-11 (ver el informe de
+calibración, arriba) para esa familia. Decisiones, lecciones y cifras de QA en [[decisiones-tecnicas-malphasos]].
+
+- **La familia se congela al cerrar**: `CalibrationSnapshot.familia` (texto, anulable, al final del record; el constructor de cuatro argumentos queda y la deja nula) la pone `CalibrationSnapshots.of` desde
+  `plantilla.getFamilia().name()`. `ReportDocument.VERSION` **sigue en 4**. Un cerrado sin la clave (anterior al lote) o con una familia que el código ya no conoce se **lee y se imprime con el diseño genérico**,
+  y ninguno se reescribe; un borrador usa la familia de la calibración de hoy.
+- **El plato**: `CalibrationPlate.of(posiciones)` (pura) sitúa cada posición **por su nombre** con la regla de la captura y numera 1..n con el mismo número de la fila. Devuelve vacío si la lista está vacía, si un nombre
+  es nulo, si alguno no se deja situar **o si dos caen en el mismo sitio**; entonces la prueba sale como antes (tabla y gráfica, sin dibujo). Con plato, la prueba pierde su gráfica, su descripción pasa a «una carga de
+  60,0 kg en 5 posiciones del plato», la nota termina en «El número de cada fila es el del dibujo.» y el plato lleva un `aria-label` con las posiciones. **Los nombres los escribe un usuario**: llegan a la plantilla
+  con `th:text`/`th:attr`, nunca con `utext`.
+- **La repetibilidad en columnas**: con de 1 a 3 puntos (`CARGAS_EN_COLUMNAS`), `Prueba.columnas` trae una columna de lecturas por punto, los resultados por punto (media, error, `s`, `U`, EMP, conformidad con su
+  marca) y la gráfica angosta de 200; con más, renglones como hoy. `filas` se sigue llenando siempre. **`CalibrationColumnsFit` estima el ancho con las medidas de la fuente de Gotenberg** y decide columnas o renglones;
+  la columna de lecturas crece y la gráfica cede. `CalibrationChart.Grafica` lleva su ancho (300 o 200), y para 300 el SVG sale igual que antes.
+- **Paginación**: el guion **no cambió**. La tabla del plato no se parte; la de lecturas sí, y los resultados con la gráfica y la nota van con el último trozo. La báscula de la maqueta (5 + 5 posiciones + 3 × 10)
+  ocupa una hoja de parámetro, y con 30 lecturas la repetibilidad pasa entera a la siguiente.
+- **Los otros informes no cambian**: el cuerpo del HTML de 30 informes de los demás tipos es idéntico, byte a byte, al de antes del lote (medido por QA). **Cambia la huella de un PDF guardado de calibración**
+  (el CSS de la plantilla es nuevo) y se regenera al pedirse con el mismo aspecto; en desarrollo no hay ninguno cerrado de balanzas.
+- **Sin ver en un navegador**: lo comprobado es el HTML y la medida con Chromium de Gotenberg.
+- **Deuda que dejó**: la marca de conformidad de una celda está escrita cuatro veces en `informe-calibracion.html`, y la etiqueta «−0,001» del eje de la gráfica sale sin su signo (se arregla en el lote del patrón
+  en cada toma, en construcción). Ver [[deuda-tecnica-y-riesgos]].

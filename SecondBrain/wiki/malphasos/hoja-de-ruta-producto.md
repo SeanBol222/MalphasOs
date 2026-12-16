@@ -4,7 +4,7 @@ description: Que falta por construir en MalphasOS -backend y frontend- ordenado 
 tags: [malphasos, planificacion, hoja-de-ruta, "describe:malphasos"]
 source: Documentation/IEEE830/IEEE830.tex apartado 3.2 y Documentation/wiki/ (28 notas), contrastados contra malphasos/
 estado: estable
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Hoja de ruta del producto
@@ -807,7 +807,7 @@ formato de carga. Las decisiones, lo que arregló la revisión y los números de
 
    Esto cambia lo que cuentan los lotes de «La calibración, en cinco lotes» de arriba (una plantilla por tipo): la tabla se deja como el
    registro de lo construido, y lo que falta —con familias— tiene que pasar por un diseño nuevo antes de tocarla. Ver [[decisiones-tecnicas-malphasos]].
-   **El diseño nuevo se hizo y se construyó el 2026-12-15 (`V75`)**; queda sin construir solo el informe de balanzas.
+   **El diseño nuevo se hizo y se construyó el 2026-12-15 (`V75`)**; el informe de balanzas se construyó el 2026-12-16 (ver «El informe de balanzas y sus límites», abajo). (Decía «queda sin construir solo el informe de balanzas» hasta el 2026-12-16.)
 
 ## Calibraciones compartidas y con familia (2026-12-15, `V75`)
 
@@ -818,8 +818,7 @@ Estaba aquí como decidido y no construido desde el 2026-12-14 (sección anterio
 
 **Pendiente, decidido y sin construir:**
 
-1. **El lote B: el informe de la familia de balanzas**, sin migración: el dibujo del plato grande a la izquierda de la tabla de posiciones, la repetibilidad en columnas por carga, y la familia congelada al cerrar
-   el informe. Termometría conserva el diseño aprobado. **Corrige la decisión del 2026-12-11 «sin dibujo del plato»**, solo para balanzas. Por el flujo del proyecto, empieza por una maqueta aprobada por el usuario.
+1. ~~**El lote B: el informe de la familia de balanzas**~~ **Construido el 2026-12-16**: ver la sección siguiente. (Estaba aquí como decidido y sin construir.)
 2. **El lote 5 de la calibración, con otra forma** (decía «sembrar la plantilla de cada tipo»): crear las calibraciones de cada familia con sus puntos y asociarles tipos, con las `U` reales de los patrones. Siguen
    siendo datos y los pone la gente de la empresa con las pantallas; **hoy hay una sola calibración, «Termohigrómetro digital», que es un ejemplo inventado** (1 tipo asociado y 2 parámetros, medidos el 2026-12-15).
 3. **El arreglo de datos de los oxímetros** de la sección anterior sigue pendiente, fuera del repositorio.
@@ -827,6 +826,23 @@ Estaba aquí como decidido y no construido desde el 2026-12-14 (sección anterio
    los identificadores directos a la URL, el `nullable` de la cuenta de persona y el marco de las ventanas copiado, ampliado).
 
 **No hay tag ni despliegue por esto**: nadie ha desplegado ni etiquetado, y la decisión es del usuario.
+
+## El informe de balanzas y los límites de su repetibilidad (2026-12-16)
+
+**Hecho el 2026-12-16**, mergeado por `28f1a926` (el informe, 9 commits), `6c703f5c` (los límites en el agregado, 4) y `1f77c60a` (los límites en el editor, 3), **sin migración**: el informe de la familia
+`BALANZAS` lleva el plato visto desde arriba con las posiciones situadas por su nombre y la repetibilidad en columnas; la familia se congela en el documento al cerrar; y la repetibilidad de balanzas queda
+en de 1 a 3 puntos y de 5 a 10 lecturas. **Corrige** el «sin dibujo del plato» del 2026-12-11, solo para esa familia. Es el **lote B**, que estaba aquí como decidido y sin construir. Las decisiones, las
+lecciones y los números de QA, en [[decisiones-tecnicas-malphasos]]; el informe, en [[dominio-reporte-servicio]]. **No sube el marcador**: ningún requisito de la ERS describe el diseño de un informe de calibración.
+
+**Pendiente**:
+
+1. **En construcción y sin mergear**, cuatro ramas (no están en `main`): el patrón leído en cada toma de la repetibilidad, con el informe de termometría, y la firma del recibido desde la orden. El defecto de la
+   etiqueta «−0,001» del eje, que sale sin signo, se arregla en el primero.
+2. **Sin ver en un navegador**: el informe de balanzas se comprobó con el HTML y con la medida en Chromium de Gotenberg, y no hay ninguna calibración de balanzas en desarrollo.
+3. **El lote 5 de la calibración y el arreglo de datos de los oxímetros**, de la sección anterior, siguen pendientes.
+4. **Una fila de deuda abierta** (la marca de conformidad repetida en cuatro sitios de la plantilla) y una conocida que pasa a la lista (la etiqueta del eje): ver [[deuda-tecnica-y-riesgos]].
+
+**No hay tag ni despliegue por esto.**
 
 ## Los dos correos de los documentos: queda decidir tres clientes (2026-12-11, `V72`)
 

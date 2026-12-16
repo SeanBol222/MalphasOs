@@ -3,7 +3,7 @@ name: dominio-equipo-mantenimiento
 description: equipment_hexagon — Equipment, EquipmentType, Brand, Manufacturer, Model, TechnicalVerification, MetrologicalData. El corazón del negocio de mantenimiento preventivo y la referencia arquitectónica principal
 tags: [dominio, backend, mantenimiento-preventivo, nucleo-malphasos, "reusable:alta", "describe:ambos"]
 source: Backend/sigma-bb/src/main/java/.../equipment_hexagon/
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Dominio Equipo y Mantenimiento Preventivo (`equipment_hexagon`)
@@ -495,8 +495,20 @@ equipos **no tienen familia y no se calibran en el sistema**. Los puntos son de 
 - **Pantallas**: Catálogo › Calibraciones (lista por familia, «Nueva calibración», «Duplicar», editor con el bloque de tipos y la regla del alcance) y la fila «4 · Calibración» de «Editar tipo de equipo», que es un
   enlace. Ver [[arquitectura-frontend-malphasos]].
 
-**Esto corrige** lo que esta nota y [[hoja-de-ruta-producto]] daban por decidido y no construido el 2026-12-14. **Sigue decidido y sin construir** el lote B: el informe de la familia de balanzas (plato grande a la izquierda de
-la tabla de posiciones, repetibilidad en columnas, familia congelada al cerrar), sin migración.
+**Esto corrige** lo que esta nota y [[hoja-de-ruta-producto]] daban por decidido y no construido el 2026-12-14. **Quedaba decidido y sin construir** el lote B: el informe de la familia de balanzas (plato grande a la izquierda de
+la tabla de posiciones, repetibilidad en columnas, familia congelada al cerrar), sin migración. (Decía «sigue decidido y sin construir» hasta el 2026-12-16: **se construyó**, ver abajo.)
+
+### Límites de la repetibilidad por familia (2026-12-16)
+
+Mergeado el 2026-12-16 por `6c703f5c` (agregado) y `1f77c60a` (editor); sin migración ni código de error nuevo. **Decidido por el usuario el 2026-12-15**: en `BALANZAS`, la prueba `REPETIBILIDAD` lleva de **1 a 3
+puntos** y de **5 a 10 lecturas** por punto; `TERMOMETRIA` sigue con de 2 a 30 lecturas y hasta 200 puntos, y exactitud y posiciones no cambian en ninguna. Se apoya en la guía EURAMET cg-18 v4 (5.1) y en la del INM para
+alta capacidad; **la NTC 2031 no se leyó** (es de pago).
+
+- **`CalibrationFamily`** dice por familia su mínimo y su máximo de repeticiones y su máximo de puntos de repetibilidad. **`CalibrationTemplate.exigirLaFamilia`** lo comprueba sobre los puntos **vigentes** al
+  declararlos, con `IllegalArgumentException` (400). Los topes generales del agregado se quedan.
+- **`rehydrate` y «Duplicar» no validan**: una calibración que ya pase los límites se lee, y se corrige al guardarla. En desarrollo no hay ninguna de balanzas.
+- **El editor** (Catálogo › Calibraciones) enseña «Entre 5 y 10» junto a las lecturas, desactiva «Añadir punto» en el tope y dice «Máximo 3 puntos»; una calibración que ya pase se ve entera, con el problema dicho.
+- **El informe de la familia** (plato visto desde arriba y repetibilidad en columnas) vive en `report`: ver [[dominio-reporte-servicio]]. Las decisiones y las cifras de QA, en [[decisiones-tecnicas-malphasos]].
 
 ## Reutilizable en MalphasOS
 
