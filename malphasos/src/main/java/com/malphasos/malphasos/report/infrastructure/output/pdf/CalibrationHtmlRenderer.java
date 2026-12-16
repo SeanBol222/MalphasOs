@@ -19,10 +19,10 @@ import org.thymeleaf.context.Context;
 @Component
 public class CalibrationHtmlRenderer {
 
-    /** Lo que es igual en toda gráfica; el ancho y el borde derecho los dice cada una (lote B). */
+    /** Lo que es igual en toda gráfica; el ancho, el eje y el borde derecho los dice cada una (lote B). */
     private static final Map<String, Integer> LIENZO = Map.of(
             "ALTO", CalibrationSheet.Grafica.ALTO,
-            "IZQUIERDA", CalibrationSheet.Grafica.IZQUIERDA,
+            "ANTES_DEL_EJE", CalibrationSheet.Grafica.ANTES_DEL_EJE,
             "ARRIBA", CalibrationSheet.Grafica.ARRIBA,
             "ABAJO", CalibrationSheet.Grafica.ABAJO);
 

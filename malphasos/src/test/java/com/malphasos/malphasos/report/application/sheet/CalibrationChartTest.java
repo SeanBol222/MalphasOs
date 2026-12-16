@@ -119,4 +119,47 @@ class CalibrationChartTest {
                 .containsExactlyElementsOf(ancha.puntos().stream().map(p -> p.y()).toList());
         assertThat(estrecha.marcas()).isEqualTo(ancha.marcas());
     }
+
+    @Test
+    @DisplayName("con etiquetas que caben antes del eje, el eje sigue en 34 y la grafica no se mueve un pixel")
+    void elEjeNoSeMueve() {
+        for (String emp : List.of("3", "0.5", "100", "2.5", "10")) {
+            Grafica grafica = CalibrationChart.of(List.of(
+                    punto("X1", "0.01", "0.01", emp, true),
+                    punto("X2", "0.01", "0.01", emp, true))).orElseThrow();
+
+            assertThat(grafica.izquierda()).as("EMP %s", emp).isEqualTo(Grafica.IZQUIERDA);
+            assertThat(grafica.puntos()).as("EMP %s", emp).extracting(p -> p.x()).containsExactly(99.0, 229.0);
+        }
+    }
+
+    @Test
+    @DisplayName("«+0,001» no cabe antes de 34: el eje se corre lo justo para que la etiqueta salga entera, con su"
+            + " signo, y los puntos se reparten desde el")
+    void elEjeCedeALaEtiquetaLarga() {
+        Grafica grafica = CalibrationChart.of(List.of(
+                punto("X1", "0.00009", "0.00032", "0.001", true),
+                punto("X2", "0.00009", "0.00032", "0.001", true),
+                punto("X3", "0.00009", "0.00032", "0.001", true)), Grafica.ANCHO_ESTRECHO).orElseThrow();
+
+        // «+0,001»: + 8,3, cuatro cifras de 6,9 y la coma de 3,0 = 38,9; más los 5 hasta el eje, 43,9 → 44.
+        assertThat(grafica.marcas()).extracting(Marca::texto).containsExactly("0", "+0,001", "−0,001");
+        assertThat(grafica.izquierda()).isEqualTo(44);
+        assertThat(grafica.izquierda() - Grafica.ANTES_DEL_EJE).isGreaterThanOrEqualTo(39);
+        double hueco = (194.0 - 44) / 3;
+        assertThat(grafica.puntos()).extracting(p -> p.x())
+                .containsExactly(44 + hueco * 0.5, 44 + hueco * 1.5, 44 + hueco * 2.5);
+        assertThat(grafica.bandas().get(0).x()).isCloseTo(44 + hueco * 0.5 - hueco * 0.62 / 2, within(1e-9));
+    }
+
+    @Test
+    @DisplayName("la etiqueta mas larga es la que manda, sea de un EMP o de otro")
+    void mandaLaMasLarga() {
+        Grafica grafica = CalibrationChart.of(List.of(
+                punto("X1", "0.1", "0.1", "1", true),
+                punto("X2", "0.1", "0.1", "1250.5", true))).orElseThrow();
+
+        // «−1250,5»: − 7,6, cinco cifras y la coma = 45,1; más 5 = 50,1 → 51.
+        assertThat(grafica.izquierda()).isEqualTo(51);
+    }
 }

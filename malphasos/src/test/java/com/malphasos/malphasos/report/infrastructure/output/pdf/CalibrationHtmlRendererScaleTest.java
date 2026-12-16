@@ -276,4 +276,22 @@ class CalibrationHtmlRendererScaleTest {
         assertThat(seccion(hoja, "Posiciones").select("table[data-partible] tbody tr").get(0).child(0).text())
                 .isEqualTo("1 · Centro");
     }
+
+    @Test
+    @DisplayName("una balanza analitica: el eje de la grafica se corre para que «+0,001» y «−0,001» salgan enteros,"
+            + " con su signo, y el termohigrometro de siempre sigue con el eje en 34")
+    void elEjeNoCortaElSigno() {
+        Element svg = pintar(UnaCalibracion.repetibilidadEnGramos("0.0001", "0.0003", "0.001",
+                List.of("100", "199.9", "200"))).selectFirst("[data-grafica] svg");
+
+        List<Element> etiquetas = svg.select("text[text-anchor=end]");
+        assertThat(etiquetas).extracting(Element::text).containsExactly("0", "+0,001", "−0,001");
+        assertThat(etiquetas).allSatisfy(t -> assertThat(t.attr("x")).isEqualTo("39"));
+        assertThat(svg.select("line").stream().filter(l -> l.attr("x1").equals(l.attr("x2"))
+                && l.attr("y1").equals(String.valueOf(CalibrationSheet.Grafica.ARRIBA))).findFirst().orElseThrow()
+                .attr("x1")).isEqualTo("44");
+
+        Element siempre = pintar(UnaCalibracion.termohigrometro()).selectFirst("[data-grafica] svg");
+        assertThat(siempre.select("text[text-anchor=end]")).allSatisfy(t -> assertThat(t.attr("x")).isEqualTo("29"));
+    }
 }

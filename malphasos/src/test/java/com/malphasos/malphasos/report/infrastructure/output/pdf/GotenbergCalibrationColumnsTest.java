@@ -238,7 +238,7 @@ class GotenbergCalibrationColumnsTest {
                     .toList(), lecturas, null);
             CalibrationSheet.Grafica ancha = prueba.grafica();
             CalibrationSheet.Grafica estrecha = new CalibrationSheet.Grafica(CalibrationSheet.Grafica.ANCHO_ESTRECHO,
-                    ancha.ceroY(), ancha.bandas(), ancha.marcas(), ancha.puntos(), CalibrationChart.LEYENDA_ESTRECHA,
+                    ancha.izquierda(), ancha.ceroY(), ancha.bandas(), ancha.marcas(), ancha.puntos(), CalibrationChart.LEYENDA_ESTRECHA,
                     ancha.descripcion());
 
             return new Prueba(prueba.nombre(), prueba.descripcion(), true, prueba.columnaPunto(),

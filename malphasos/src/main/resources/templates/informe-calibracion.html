@@ -1529,18 +1529,18 @@
             data-banda
           />
           <line
-            th:attr="x1=${lienzo.IZQUIERDA},y1=${svg.n(grafica.ceroY)},x2=${grafica.derecha()},y2=${svg.n(grafica.ceroY)}"
+            th:attr="x1=${grafica.izquierda},y1=${svg.n(grafica.ceroY)},x2=${grafica.derecha()},y2=${svg.n(grafica.ceroY)}"
             stroke="#9b9797"
             stroke-width="1"
           />
           <line
-            th:attr="x1=${lienzo.IZQUIERDA},y1=${lienzo.ARRIBA},x2=${lienzo.IZQUIERDA},y2=${lienzo.ABAJO}"
+            th:attr="x1=${grafica.izquierda},y1=${lienzo.ARRIBA},x2=${grafica.izquierda},y2=${lienzo.ABAJO}"
             stroke="#bab6b6"
             stroke-width="1"
           />
           <text
             th:each="marca : ${grafica.marcas}"
-            th:attr="x=${lienzo.IZQUIERDA - 5},y=${svg.n(marca.y)}"
+            th:attr="x=${grafica.izquierda - lienzo.ANTES_DEL_EJE},y=${svg.n(marca.y)}"
             font-size="12"
             text-anchor="end"
             dominant-baseline="middle"

@@ -256,18 +256,24 @@ public record CalibrationSheet(
      *
      * @param ancho {@link #ANCHO} junto a la tabla de una prueba, o {@link #ANCHO_ESTRECHO} a la derecha de la
      *     repetibilidad en columnas de una balanza (lote B)
+     * @param izquierda dónde está el eje: {@link #IZQUIERDA}, o más a la derecha si la etiqueta más larga del eje no
+     *     cabe antes —«+0,001» no cabía y salía sin el signo—
      * @param leyenda lo que se lee bajo la gráfica: en la estrecha, sin «del punto», que no cabe
      * @param descripcion lo que la gráfica dice a quien no la ve, su {@code aria-label}: la frase entera a cualquier
      *     ancho, porque no ocupa sitio
      */
     public record Grafica(
-            int ancho, double ceroY, List<Banda> bandas, List<Marca> marcas, List<Punto> puntos, String leyenda,
-            String descripcion) {
+            int ancho, int izquierda, double ceroY, List<Banda> bandas, List<Marca> marcas, List<Punto> puntos,
+            String leyenda, String descripcion) {
 
         public static final int ANCHO = 300;
         public static final int ANCHO_ESTRECHO = 200;
         public static final int ALTO = 150;
+        /** El eje, si las etiquetas caben antes: lo menos, para que ninguna gráfica de antes se mueva. */
         public static final int IZQUIERDA = 34;
+
+        /** Lo que va entre el final de una etiqueta del eje y el eje. */
+        public static final int ANTES_DEL_EJE = 5;
         public static final int ARRIBA = 8;
         public static final int ABAJO = 128;
 

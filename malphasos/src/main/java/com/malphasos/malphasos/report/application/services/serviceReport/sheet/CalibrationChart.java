@@ -70,14 +70,28 @@ public final class CalibrationChart {
         double escala = tope == 0 ? 1 : tope * AIRE;
         double alto = ABAJO - ARRIBA;
         DoubleUnaryOperator y = v -> ARRIBA + alto / 2 - v / escala * alto / 2;
-        double hueco = (double) (Grafica.derechaDe(lienzo) - IZQUIERDA) / entradas.size();
+
+        // El cero y cada EMP distinto, a los dos lados: son las líneas contra las que se lee cada punto.
+        List<Marca> marcas = new ArrayList<>();
+        marcas.add(new Marca(y.applyAsDouble(0), "0"));
+        TreeSet<BigDecimal> emps = new TreeSet<>();
+        entradas.stream().map(Entrada::emp).filter(emp -> emp != null && emp.signum() > 0)
+                .forEach(emp -> emps.add(emp.stripTrailingZeros()));
+        for (BigDecimal emp : emps) {
+            String texto = CalibrationFormat.limpio(emp);
+            marcas.add(new Marca(y.applyAsDouble(emp.doubleValue()), "+" + texto));
+            marcas.add(new Marca(y.applyAsDouble(-emp.doubleValue()), "−" + texto));
+        }
+
+        int izquierda = izquierda(marcas);
+        double hueco = (double) (Grafica.derechaDe(lienzo) - izquierda) / entradas.size();
         double ancho = Math.min(hueco * BANDA, BANDA_MAXIMA);
 
         List<Banda> bandas = new ArrayList<>();
         List<Punto> puntos = new ArrayList<>();
         for (int i = 0; i < entradas.size(); i++) {
             Entrada entrada = entradas.get(i);
-            double x = IZQUIERDA + hueco * (i + 0.5);
+            double x = izquierda + hueco * (i + 0.5);
             if (entrada.emp() != null) {
                 double emp = valor(entrada.emp());
                 bandas.add(new Banda(x - ancho / 2, y.applyAsDouble(emp), ancho,
@@ -93,20 +107,21 @@ public final class CalibrationChart {
             }
         }
 
-        // El cero y cada EMP distinto, a los dos lados: son las líneas contra las que se lee cada punto.
-        List<Marca> marcas = new ArrayList<>();
-        marcas.add(new Marca(y.applyAsDouble(0), "0"));
-        TreeSet<BigDecimal> emps = new TreeSet<>();
-        entradas.stream().map(Entrada::emp).filter(emp -> emp != null && emp.signum() > 0)
-                .forEach(emp -> emps.add(emp.stripTrailingZeros()));
-        for (BigDecimal emp : emps) {
-            String texto = CalibrationFormat.limpio(emp);
-            marcas.add(new Marca(y.applyAsDouble(emp.doubleValue()), "+" + texto));
-            marcas.add(new Marca(y.applyAsDouble(-emp.doubleValue()), "−" + texto));
-        }
-
-        return Optional.of(new Grafica(lienzo, y.applyAsDouble(0), bandas, marcas, puntos,
+        return Optional.of(new Grafica(lienzo, izquierda, y.applyAsDouble(0), bandas, marcas, puntos,
                 lienzo < Grafica.ANCHO ? LEYENDA_ESTRECHA : LEYENDA, LEYENDA));
+    }
+
+    /**
+     * Dónde va el eje: {@link Grafica#IZQUIERDA} si la etiqueta más larga cabe antes, y si no, lo justo para que quepa
+     * entera desde el borde. Con el eje siempre en 34, «+0,001» se cortaba por la izquierda y salía sin el signo: un
+     * signo perdido en un informe es un dato falso. Se estima con el ancho de cada signo de Archivo a 12 px, hacia
+     * arriba ({@link CalibrationColumnsFit#texto}), así que una gráfica cuyas etiquetas ya cabían no se mueve.
+     */
+    static int izquierda(List<Marca> marcas) {
+        double etiqueta = marcas.stream().mapToDouble(marca -> CalibrationColumnsFit.texto(marca.texto())).max()
+                .orElse(0);
+
+        return Math.max(IZQUIERDA, (int) Math.ceil(etiqueta + Grafica.ANTES_DEL_EJE));
     }
 
     private static double valor(BigDecimal numero) {
