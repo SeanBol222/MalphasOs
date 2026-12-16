@@ -229,26 +229,6 @@ export interface paths {
         patch: operations["finish"];
         trace?: never;
     };
-    "/v1/api/reports/{id}/handover": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Registrar quien recibe el equipo
-         * @description Nombre, cedula y cargo, en texto: quien recibe no tiene por que estar registrado. Los tres en blanco lo borran. Solo en un borrador.
-         */
-        patch: operations["recordHandover"];
-        trace?: never;
-    };
     "/v1/api/reports/{id}/intake": {
         parameters: {
             query?: never;
@@ -304,7 +284,7 @@ export interface paths {
         head?: never;
         /**
          * Firmar el recibido
-         * @description Quien recibe el servicio firma en la pantalla (RF-18), antes o despues de cerrar: es lo unico que se anade a un reporte cerrado. Una vez firmado no cambia. Con alcance AREA u ORDEN la misma firma va a los reportes activos del area o de la orden que aun no tengan (RF-21). Devuelve los reportes firmados, el pedido primero.
+         * @description Quien recibe el servicio firma en la pantalla (RF-18) un reporte cerrado: es lo unico que se anade a un reporte cerrado, y un borrador responde 409. Una vez firmado no cambia. Con alcance AREA u ORDEN la misma firma va a los reportes activos del area o de la orden que aun no tengan (RF-21), y solo si estan todos cerrados: con alguno sin cerrar responde 409 diciendo cuantos faltan y no firma ninguno. Devuelve los reportes firmados, el pedido primero.
          */
         patch: operations["signReceipt"];
         trace?: never;
@@ -694,16 +674,6 @@ export interface components {
             /** @description La resolucion del equipo, en la unidad del parametro; mayor que cero. Siempre: sola, guarda la resolucion y deja el parametro sin lecturas */
             resolucion: number;
         };
-        RecordHandoverRequest: {
-            /** @example Jefe de enfermeria */
-            cargo?: string;
-            cedula?: string;
-            /**
-             * @description Obligatorio si se da la cedula o el cargo
-             * @example Ana Perez
-             */
-            nombre?: string;
-        };
         RecordIntakeRequest: {
             /** @description Sustituyen a los que hubiera, en este orden. Vacia si llego sin accesorios */
             accesorios?: components["schemas"]["IntakeAccessoryRequest"][];
@@ -924,7 +894,7 @@ export interface components {
         };
         SignReceiptRequest: {
             /**
-             * @description RF-21: a cuantos reportes va la misma firma. REPORTE, solo este; AREA, los de la orden en el area de este equipo; ORDEN, todos los de la orden. En los demas solo se pone si aun no tienen, abiertos o cerrados. Opcional; sin el, REPORTE
+             * @description RF-21: a cuantos reportes va la misma firma. REPORTE, solo este; AREA, los de la orden en el area de este equipo; ORDEN, todos los de la orden. Con AREA u ORDEN todos los activos del alcance tienen que estar cerrados, y en los demas solo se pone si aun no tienen. Opcional; sin el, REPORTE
              * @enum {string}
              */
             alcance?: "REPORTE" | "AREA" | "ORDEN";
@@ -1893,77 +1863,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ServiceReportResponse"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ServiceReportErrorResponse"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ServiceReportErrorResponse"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["GlobalErrorResponse"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["GlobalErrorResponse"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ServiceReportErrorResponse"];
-                };
-            };
-        };
-    };
-    recordHandover: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RecordHandoverRequest"];
-            };
-        };
         responses: {
             /** @description OK */
             200: {
