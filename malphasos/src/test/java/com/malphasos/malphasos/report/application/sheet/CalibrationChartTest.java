@@ -190,4 +190,33 @@ class CalibrationChartTest {
                 .containsExactly(8, 128, 144);
         assertThat(baja.ceroY()).isCloseTo(68, within(1e-9));
     }
+
+    @Test
+    @DisplayName("un EMP de quince cifras en la estrecha: el eje se topa en la mitad, y cada punto conserva su hueco y su"
+            + " banda, dentro del lienzo")
+    void elEjeTieneTope() {
+        Grafica grafica = CalibrationChart.of(List.of(
+                punto("X1", "1", "1", "123456789012345", true),
+                punto("X2", "1", "1", "123456789012345", true),
+                punto("X3", "1", "1", "123456789012345", true)), Grafica.ANCHO_ESTRECHO).orElseThrow();
+
+        assertThat(grafica.izquierda()).isEqualTo(97);
+        double hueco = (194.0 - 97) / 3;
+        assertThat(grafica.puntos()).extracting(p -> p.x())
+                .containsExactly(97 + hueco * 0.5, 97 + hueco * 1.5, 97 + hueco * 2.5);
+        assertThat(grafica.bandas()).allSatisfy(b -> {
+            assertThat(b.ancho()).isPositive();
+            assertThat(b.x()).isGreaterThan(97);
+            assertThat(b.x() + b.ancho()).isLessThan(194);
+        });
+
+        // Y cedida a 120, lo más estrecha que la deja el diseño de columnas: sin tope el eje caería en 117, más allá del
+        // borde de 114, y el hueco de cada punto sería negativo.
+        Grafica cedida = CalibrationChart.of(List.of(
+                punto("X1", "1", "1", "123456789012345", true),
+                punto("X2", "1", "1", "123456789012345", true)), 120).orElseThrow();
+        assertThat(cedida.izquierda()).isEqualTo(57);
+        assertThat(cedida.bandas()).allSatisfy(b -> assertThat(b.ancho()).isPositive());
+        assertThat(cedida.puntos()).allSatisfy(p -> assertThat(p.x()).isBetween(57.0, 114.0));
+    }
 }

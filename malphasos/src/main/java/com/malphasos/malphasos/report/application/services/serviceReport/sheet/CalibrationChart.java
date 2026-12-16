@@ -87,7 +87,7 @@ public final class CalibrationChart {
             marcas.add(new Marca(y.applyAsDouble(-emp.doubleValue()), "−" + texto));
         }
 
-        int izquierda = izquierda(marcas);
+        int izquierda = izquierda(marcas, lienzo);
         double hueco = (double) (Grafica.derechaDe(lienzo) - izquierda) / entradas.size();
         double ancho = Math.min(hueco * BANDA, trazado.bandaMaxima());
 
@@ -120,12 +120,17 @@ public final class CalibrationChart {
      * entera desde el borde. Con el eje siempre en 34, «+0,001» se cortaba por la izquierda y salía sin el signo: un
      * signo perdido en un informe es un dato falso. Se estima con el ancho de cada signo de Archivo a 12 px, hacia
      * arriba ({@link CalibrationColumnsFit#texto}), así que una gráfica cuyas etiquetas ya cabían no se mueve.
+     *
+     * <p>Con tope: el eje no pasa de la mitad del ancho dibujado, para que a los puntos les quede siempre hueco —sin él,
+     * un EMP de quince cifras en la gráfica estrecha dejaba el eje más allá del borde derecho y el hueco de cada punto
+     * en negativo—. Una etiqueta así se corta; ningún EMP real se le acerca.
      */
-    static int izquierda(List<Marca> marcas) {
+    static int izquierda(List<Marca> marcas, int lienzo) {
         double etiqueta = marcas.stream().mapToDouble(marca -> CalibrationColumnsFit.texto(marca.texto())).max()
                 .orElse(0);
+        int tope = Grafica.derechaDe(lienzo) / 2;
 
-        return Math.max(IZQUIERDA, (int) Math.ceil(etiqueta + Grafica.ANTES_DEL_EJE));
+        return Math.min(tope, Math.max(IZQUIERDA, (int) Math.ceil(etiqueta + Grafica.ANTES_DEL_EJE)));
     }
 
     private static double valor(BigDecimal numero) {
