@@ -7,8 +7,55 @@ import {
 } from '@tanstack/angular-query-experimental';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../../environments/environment';
-import { Calibracion, CondicionesAmbientales, LecturasDeParametro } from '../../../core/api/tipos';
+import {
+  Calibracion,
+  CondicionesAmbientales,
+  LecturasDeParametro,
+  PuntoDeCalibracion,
+  PuntoMedido,
+  ResultadoDePunto,
+} from '../../../core/api/tipos';
 import { ReporteApi } from '../reporte-api';
+
+// --- El patrón en cada toma (lote C, 2026-12-15): el contrato del diseño, escrito a mano -------------------
+//
+// PROVISIONAL: el backend se construye a la vez, y hasta que vuelque `contracts/openapi/reports.json` estos
+// tipos dicen lo que el diseño fija para `/reports/{id}/calibration`. Al regenerar con `npm run
+// contrato:reports` se cambian por los generados y se borra este bloque.
+
+/** Una lectura de una toma: la del patrón y la del equipo de una toma llevan la misma `secuencia`. */
+export interface LecturaDeToma {
+  readonly secuencia?: number;
+  readonly valor?: number;
+}
+
+/**
+ * Lo que el informe imprime de un punto, con la media del patrón: texto, a la posición de la U como la del
+ * equipo, y nula donde el patrón no se lee en cada toma.
+ */
+export type ImpresoConPatron = NonNullable<ResultadoDePunto['impreso']> & {
+  readonly mediaPatron?: string | null;
+};
+
+/**
+ * Un punto de la calibración con las lecturas del patrón de cada toma: siempre presentes, vacías si no hay.
+ * Solo se llenan en un punto libre de la repetibilidad.
+ */
+export type PuntoConTomas = PuntoDeCalibracion & {
+  readonly lecturasPatron?: LecturaDeToma[];
+  readonly resultado?: ResultadoDePunto & { readonly impreso?: ImpresoConPatron };
+};
+
+/**
+ * Lo que se manda de un punto: en uno libre de la repetibilidad, las lecturas del patrón de cada toma, con las
+ * reglas de las del equipo. El servidor responde 400 `ERR_SERVICE_REPORT_002` si van en otro punto, si
+ * `lecturaPatron` va en uno de repetibilidad o si una secuencia pasa de las repeticiones.
+ */
+export type PuntoMedidoConTomas = PuntoMedido & {
+  lecturasPatron?: { secuencia: number; valor: number }[];
+};
+
+// --- Fin del contrato escrito a mano ----------------------------------------------------------------------
 
 /**
  * Las respuestas con que el servidor dice que no a lo mandado después de leerlo: datos inválidos, algo que no

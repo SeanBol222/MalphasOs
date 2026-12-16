@@ -128,8 +128,8 @@
           class="mx-3 mt-2 border-l-2 border-accent-700 bg-accent-100 p-1.5 font-semibold"
           role="status"
         >
-          La calibración del catálogo cambió para este parámetro después de tomar sus lecturas.
-          Revíselas y vuelva a enviarlas para poder cerrar.
+          Cambió la calibración del catálogo, o la forma de tomar sus lecturas, después de tomarlas.
+          Revíselas y vuelva a enviar el parámetro para poder cerrar.
           <!-- Tras un fallo sin decidir lo ofrece el aviso de abajo: dos botones que hacen lo mismo, nunca. -->
           @if (editable() && !estado.fallo()) {
             <button
@@ -189,13 +189,206 @@
                   {{ prueba.puntos.length * prueba.repeticiones }} posiciones
                 } @else {
                   {{ escritasEn(prueba) }} de {{ prueba.puntos.length * prueba.repeticiones }}
-                  lecturas
+                  {{ prueba.enCuadros ? 'tomas' : 'lecturas' }}
                 }
               </span>
             </div>
 
-            @if (prueba.forma === 'REPETIBILIDAD') {
-              <!-- Un punto por columna: la lectura del patrón arriba, si es libre, y las N del equipo debajo. -->
+            @if (prueba.enCuadros) {
+              <!--
+                El patrón en cada toma (lote C, maqueta aprobada el 2026-12-15): un cuadro por punto, con el
+                patrón y el equipo de cada toma lado a lado, y debajo lo que el servidor imprime. En el orden del
+                foco, un punto entero antes que el siguiente.
+              -->
+              <div
+                class="mt-1 grid grid-cols-[repeat(auto-fit,minmax(14.375rem,1fr))] gap-[1.25rem]"
+              >
+                @for (punto of prueba.puntos; track punto.punto.id) {
+                  @let v = veredicto(prueba, punto);
+                  @let resultado = impreso(punto);
+                  @let escritas = escritasDe(punto);
+                  <div class="min-w-0" [attr.data-cuadro]="punto.nombre">
+                    <div class="flex items-baseline justify-between gap-1 pb-0.5">
+                      <b class="text-[0.9375rem]">Punto {{ punto.nombre }}</b>
+                      <span
+                        class="text-sm"
+                        [class.font-bold]="escritas === prueba.repeticiones"
+                        [class.text-neutral-700]="escritas !== prueba.repeticiones"
+                        data-tomas
+                      >
+                        @if (escritas === prueba.repeticiones) {
+                          <span aria-hidden="true">✓&nbsp;</span>
+                        }
+                        {{ escritas }} de {{ prueba.repeticiones }}
+                      </span>
+                    </div>
+                    @if (!punto.libre || !empUniforme()) {
+                      <p class="pb-0.5 text-xs text-neutral-700">
+                        @if (!punto.libre) {
+                          <span data-referencia-fija>nominal {{ punto.referenciaFija }}</span>
+                        }
+                        @if (!punto.libre && !empUniforme()) {
+                          ·
+                        }
+                        @if (!empUniforme()) {
+                          EMP {{ punto.emp }}
+                        }
+                      </p>
+                    }
+                    @if (lecturaUnicaDeAntes(punto); as antes) {
+                      <p class="pb-0.5 text-sm" data-lectura-unica-de-antes>
+                        Antes se anotó una sola lectura del patrón, {{ antes }}: ahora va en cada
+                        toma.
+                      </p>
+                    }
+                    <table
+                      class="w-full border-collapse text-sm"
+                      [attr.aria-label]="'Punto ' + punto.nombre + ' de ' + nombre()"
+                    >
+                      <thead>
+                        <tr class="text-xs font-bold text-neutral-700">
+                          <th
+                            class="w-[2.75rem] border-y-2 border-ink px-0.5 py-0.5 text-left align-bottom"
+                            scope="col"
+                          >
+                            Toma
+                          </th>
+                          @if (punto.porToma) {
+                            <th
+                              class="border-y-2 border-ink px-0.5 py-0.5 text-right align-bottom"
+                              scope="col"
+                            >
+                              Patrón
+                            </th>
+                          }
+                          <th
+                            class="border-y-2 border-ink px-0.5 py-0.5 text-right align-bottom"
+                            scope="col"
+                          >
+                            Equipo
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (i of indices(prueba.repeticiones); track i) {
+                          <tr class="border-b border-neutral-300">
+                            <th class="px-0.5 py-0.5 text-left font-normal" scope="row">
+                              {{ i + 1 }}
+                            </th>
+                            @if (punto.porToma) {
+                              <td class="px-0.5 py-0.5">
+                                <input
+                                  class="campo min-h-tactil w-full px-1 text-right tabular-nums"
+                                  type="text"
+                                  inputmode="decimal"
+                                  autocomplete="off"
+                                  data-patron-de-toma
+                                  [attr.aria-label]="etiquetaDelPatronEnToma(punto, i)"
+                                  [formControl]="patronDeToma(punto.punto.id!, i)"
+                                  [attr.aria-invalid]="
+                                    malEscrita(patronDeToma(punto.punto.id!, i)) || null
+                                  "
+                                  [class.border-2]="malEscrita(patronDeToma(punto.punto.id!, i))"
+                                  [class.border-accent-700]="
+                                    malEscrita(patronDeToma(punto.punto.id!, i))
+                                  "
+                                />
+                              </td>
+                            }
+                            <td class="px-0.5 py-0.5">
+                              <input
+                                class="campo min-h-tactil w-full px-1 text-right tabular-nums"
+                                type="text"
+                                inputmode="decimal"
+                                autocomplete="off"
+                                data-lectura
+                                [attr.aria-label]="etiquetaDeLectura(prueba, punto, i)"
+                                [formControl]="lecturaDe(punto.punto.id!, i)"
+                                [attr.aria-invalid]="
+                                  malEscrita(lecturaDe(punto.punto.id!, i)) || null
+                                "
+                                [class.border-2]="malEscrita(lecturaDe(punto.punto.id!, i))"
+                                [class.border-accent-700]="
+                                  malEscrita(lecturaDe(punto.punto.id!, i))
+                                "
+                                (paste)="pegar($event, punto.punto.id!, i)"
+                              />
+                            </td>
+                          </tr>
+                        }
+                        <tr class="border-t-2 border-ink">
+                          <th class="px-0.5 py-1 text-left font-bold" scope="row">Media</th>
+                          @if (punto.porToma) {
+                            <td class="px-0.5 py-1 text-right tabular-nums" data-media-patron>
+                              {{ resultado.mediaPatron }}
+                            </td>
+                          }
+                          <td class="px-0.5 py-1 text-right tabular-nums" data-media>
+                            {{ resultado.media }}
+                          </td>
+                        </tr>
+                        <tr class="border-t border-neutral-300">
+                          <th class="px-0.5 py-1 text-left font-normal" scope="row">Error (E)</th>
+                          <td
+                            class="px-0.5 py-1 text-right font-bold tabular-nums"
+                            [attr.colspan]="punto.porToma ? 2 : null"
+                            data-error
+                          >
+                            {{ resultado.error }}
+                          </td>
+                        </tr>
+                        <tr class="border-t border-neutral-300">
+                          <th class="px-0.5 py-1 text-left font-normal" scope="row">
+                            Desviación (s)
+                          </th>
+                          <td
+                            class="px-0.5 py-1 text-right tabular-nums"
+                            [attr.colspan]="punto.porToma ? 2 : null"
+                            data-desviacion
+                          >
+                            {{ resultado.desviacion }}
+                          </td>
+                        </tr>
+                        <tr class="border-t border-neutral-300">
+                          <th class="px-0.5 py-1 text-left font-normal" scope="row">U (k = 2)</th>
+                          <td
+                            class="px-0.5 py-1 text-right tabular-nums"
+                            [attr.colspan]="punto.porToma ? 2 : null"
+                            data-u
+                          >
+                            {{ resultado.u }}
+                          </td>
+                        </tr>
+                        <tr class="border-t border-neutral-300">
+                          <th class="px-0.5 py-1 text-left font-bold" scope="row">Resultado</th>
+                          <td
+                            class="px-0.5 py-1 text-right"
+                            [attr.colspan]="punto.porToma ? 2 : null"
+                            [class.font-bold]="v.estado === 'conforme'"
+                            [class.font-black]="v.estado === 'no-conforme'"
+                            [class.text-accent-700]="v.estado === 'no-conforme'"
+                            [class.text-neutral-700]="v.estado === 'pendiente'"
+                            data-resultado
+                          >
+                            {{ v.texto }}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                }
+              </div>
+              <p class="mt-1 text-sm text-neutral-700">
+                En cada toma se anota lo que marcan el patrón y el equipo al mismo tiempo. El error
+                es el promedio de las diferencias, y la desviación se calcula sobre ellas.
+                @if (!prueba.todosLibres) {
+                  Un punto con valor nominal se compara contra él.
+                }
+                Los resultados salen cuando el punto tiene todas sus tomas: son los que imprime el
+                informe.
+              </p>
+            } @else if (prueba.forma === 'REPETIBILIDAD') {
+              <!-- Sin puntos libres: un punto por columna, con su nominal arriba y las N lecturas debajo. -->
               <div class="mt-1 overflow-x-auto">
                 <table
                   class="w-full min-w-[35rem] border-collapse text-sm"
@@ -223,35 +416,6 @@
                     </tr>
                   </thead>
                   <tbody>
-                    @if (prueba.hayLibres) {
-                      <tr class="bg-neutral-100">
-                        <th class="px-0.5 py-0.5 text-left font-bold" scope="row">
-                          Lectura del patrón
-                        </th>
-                        @for (punto of prueba.puntos; track punto.punto.id) {
-                          <td class="border-b border-neutral-300 px-0.5 py-0.5">
-                            @if (punto.libre) {
-                              <input
-                                class="campo min-h-tactil w-full px-1 text-right tabular-nums"
-                                type="text"
-                                inputmode="decimal"
-                                autocomplete="off"
-                                data-lectura-patron
-                                [attr.aria-label]="etiquetaDelPatron(punto)"
-                                [formControl]="patronDe(punto.punto.id!)"
-                                [attr.aria-invalid]="malEscrita(patronDe(punto.punto.id!)) || null"
-                                [class.border-2]="malEscrita(patronDe(punto.punto.id!))"
-                                [class.border-accent-700]="malEscrita(patronDe(punto.punto.id!))"
-                              />
-                            } @else {
-                              <span class="block text-right tabular-nums" data-referencia-fija>{{
-                                punto.referenciaFija
-                              }}</span>
-                            }
-                          </td>
-                        }
-                      </tr>
-                    }
                     @for (i of indices(prueba.repeticiones); track i) {
                       <tr>
                         <th class="px-0.5 py-0.5 text-left font-normal" scope="row">
@@ -330,10 +494,6 @@
                 </table>
               </div>
               <p class="mt-1 text-sm text-neutral-700">
-                @if (prueba.hayLibres) {
-                  Los puntos sin valor nominal son libres: se toman con la condición del momento y
-                  se anota lo que marcó el patrón.
-                }
                 Promedio, error, desviación e incertidumbre los calcula el servidor al guardar,
                 cuando el punto tiene todas sus lecturas: son los que imprime el informe. Se puede
                 pegar una columna desde el portapapeles.

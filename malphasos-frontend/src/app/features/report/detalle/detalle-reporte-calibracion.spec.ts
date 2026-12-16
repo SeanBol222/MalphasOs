@@ -865,7 +865,7 @@ describe('Ficha de un reporte de calibración', () => {
       peticion.flush(conCentesimas);
       await atenderTodo();
 
-      expect(lectura('Lectura 1 del punto R1 de Temperatura').value).toBe('19,00');
+      expect(lectura('Equipo, toma 1 del punto R1 de Temperatura').value).toBe('19,00');
       expect(lectura('Lectura del patrón en el punto X1 de Temperatura').value).toBe('15,20');
       // Y la resolución, el mismo número que se escribió, se queda como se escribió.
       expect(resolucion.value).toBe('0,010');
