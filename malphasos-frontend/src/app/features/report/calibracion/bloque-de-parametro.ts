@@ -40,6 +40,7 @@ import {
 } from './calibracion-api';
 import { EstadoDeGuardado, injectEstadoDeGuardado } from './estado-de-guardado';
 import {
+  bloquePegado,
   conComa,
   conResolucion,
   conSigno,
@@ -804,6 +805,40 @@ export class BloqueDeParametro {
 
     const lecturas = this.grupos.controls[idPunto]?.controls.lecturas;
     valores.forEach((valor, k) => lecturas?.at(desde + k)?.setValue(valor));
+    this.formulario.markAsDirty();
+    this.guardar();
+  }
+
+  /**
+   * Pega en un cuadro de tomas desde una hoja de cálculo (lote C): un bloque de dos columnas llena el patrón y
+   * el equipo de cada toma, desde la de la casilla hacia abajo; uno de una columna, la columna de la casilla.
+   * Un solo valor se pega como siempre. Lo que no cabe en las tomas del punto se descarta.
+   */
+  protected pegarTomas(
+    evento: ClipboardEvent,
+    idPunto: string,
+    desde: number,
+    columna: 'patron' | 'equipo',
+  ): void {
+    const filas = bloquePegado(evento.clipboardData?.getData('text'));
+    const dosColumnas = filas.some((fila) => fila.length > 1);
+
+    if ((filas.length < 2 && !dosColumnas) || !this.editable()) {
+      return;
+    }
+    evento.preventDefault();
+
+    const grupo = this.grupos.controls[idPunto];
+    filas.forEach((fila, k) => {
+      const patron = grupo?.controls.patrones.at(desde + k);
+      const equipo = grupo?.controls.lecturas.at(desde + k);
+      if (dosColumnas) {
+        patron?.setValue(fila[0] ?? '');
+        equipo?.setValue(fila[1] ?? '');
+      } else {
+        (columna === 'patron' ? patron : equipo)?.setValue(fila[0]);
+      }
+    });
     this.formulario.markAsDirty();
     this.guardar();
   }

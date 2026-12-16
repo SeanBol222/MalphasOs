@@ -292,6 +292,7 @@
                                   [class.border-accent-700]="
                                     malEscrita(patronDeToma(punto.punto.id!, i))
                                   "
+                                  (paste)="pegarTomas($event, punto.punto.id!, i, 'patron')"
                                 />
                               </td>
                             }
@@ -311,7 +312,11 @@
                                 [class.border-accent-700]="
                                   malEscrita(lecturaDe(punto.punto.id!, i))
                                 "
-                                (paste)="pegar($event, punto.punto.id!, i)"
+                                (paste)="
+                                  punto.porToma
+                                    ? pegarTomas($event, punto.punto.id!, i, 'equipo')
+                                    : pegar($event, punto.punto.id!, i)
+                                "
                               />
                             </td>
                           </tr>
@@ -385,7 +390,7 @@
                   Un punto con valor nominal se compara contra él.
                 }
                 Los resultados salen cuando el punto tiene todas sus tomas: son los que imprime el
-                informe.
+                informe. Se pueden pegar las dos columnas desde una hoja de cálculo.
               </p>
             } @else if (prueba.forma === 'REPETIBILIDAD') {
               <!-- Sin puntos libres: un punto por columna, con su nominal arriba y las N lecturas debajo. -->

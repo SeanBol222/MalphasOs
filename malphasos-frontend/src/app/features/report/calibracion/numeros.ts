@@ -124,3 +124,15 @@ export function conSigno(texto: string | null | undefined): string {
 
   return /[1-9]/.test(conComa) ? `+${conComa}` : conComa;
 }
+
+/**
+ * Lo que se pega desde una hoja de cálculo, en filas y columnas: una fila por renglón y una celda por
+ * tabulador, sin renglones en blanco. Las celdas no se leen aquí: cada una va a su casilla tal cual, y es la
+ * casilla la que dice si no es un número. Una celda vacía en medio —una toma sin el patrón— se queda vacía.
+ */
+export function bloquePegado(texto: string | null | undefined): string[][] {
+  return (texto ?? '')
+    .split(/\r?\n/)
+    .filter((renglon) => renglon.trim() !== '')
+    .map((renglon) => renglon.split('\t').map((celda) => celda.trim()));
+}

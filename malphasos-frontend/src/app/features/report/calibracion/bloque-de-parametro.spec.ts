@@ -1859,6 +1859,14 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       await asentar(fixture);
     }
 
+    function pegarEn(control: HTMLInputElement, texto: string): Event {
+      const pegado = new Event('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(pegado, 'clipboardData', { value: { getData: () => texto } });
+      control.dispatchEvent(pegado);
+
+      return pegado;
+    }
+
     async function loQueSeManda() {
       const peticion = http.expectOne({
         method: 'PATCH',
@@ -1984,6 +1992,51 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       expect(punto('pt-r2')).toEqual({
         idPunto: 'pt-r2',
         lecturasPatron: [{ secuencia: 1, valor: -20.3 }],
+      });
+    });
+
+    it('pegar dos columnas llena el patrón y el equipo desde esa toma hacia abajo', async () => {
+      await montar(TEMPERATURA);
+
+      const pegado = pegarEn(equipo(2, 'R2'), '21,2\t22,3\r\n21,0\t22,0\r\n20,9\t21,9');
+      await asentar(fixture);
+
+      expect(pegado.defaultPrevented).toBe(true);
+      const punto = await loQueSeManda();
+      // Desde la toma 2; la tercera fila no cabe y se descarta.
+      expect(punto('pt-r2')).toEqual({
+        idPunto: 'pt-r2',
+        lecturasPatron: [
+          { secuencia: 1, valor: 21 },
+          { secuencia: 2, valor: 21.2 },
+          { secuencia: 3, valor: 21 },
+        ],
+        lecturas: [
+          { secuencia: 1, valor: 22.1 },
+          { secuencia: 2, valor: 22.3 },
+          { secuencia: 3, valor: 22 },
+        ],
+      });
+    });
+
+    it('pegar una columna llena solo la de la casilla, hacia abajo', async () => {
+      await montar(TEMPERATURA);
+
+      pegarEn(patron(1, 'R2'), '20,8\n20,9\n21,0');
+      await asentar(fixture);
+
+      const punto = await loQueSeManda();
+      expect(punto('pt-r2')).toEqual({
+        idPunto: 'pt-r2',
+        lecturasPatron: [
+          { secuencia: 1, valor: 20.8 },
+          { secuencia: 2, valor: 20.9 },
+          { secuencia: 3, valor: 21 },
+        ],
+        lecturas: [
+          { secuencia: 1, valor: 22.1 },
+          { secuencia: 2, valor: 22 },
+        ],
       });
     });
 
