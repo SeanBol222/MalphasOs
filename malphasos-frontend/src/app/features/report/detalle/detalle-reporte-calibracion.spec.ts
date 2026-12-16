@@ -865,7 +865,7 @@ describe('Ficha de un reporte de calibración', () => {
       peticion.flush(conCentesimas);
       await atenderTodo();
 
-      expect(lectura('Lectura 1 del punto R1 de Temperatura').value).toBe('19,00');
+      expect(lectura('Equipo, toma 1 del punto R1 de Temperatura').value).toBe('19,00');
       expect(lectura('Lectura del patrón en el punto X1 de Temperatura').value).toBe('15,20');
       // Y la resolución, el mismo número que se escribió, se queda como se escribió.
       expect(resolucion.value).toBe('0,010');
@@ -1240,6 +1240,45 @@ describe('Ficha de un reporte de calibración', () => {
     expect(casillas.every((casilla) => casilla.disabled)).toBe(true);
     expect(raiz().querySelector('[data-cambiar-patron]')).toBeNull();
     expect(raiz().querySelector('[data-cerrar-calibracion]')).toBeNull();
+  });
+
+  it('cerrado antes del patrón en cada toma, la captura lo enseña como se firmó: la lectura única, sin cuadros', async () => {
+    // La captura le dice a cada bloque que el reporte está cerrado: sin eso, un cerrado con la lectura única
+    // del patrón en la repetibilidad se pintaría en cuadros, como un borrador por volver a enviar.
+    const repetibilidad = TEMPERATURA.pruebas![1];
+    const deAntes = {
+      ...TEMPERATURA,
+      pruebas: [
+        TEMPERATURA.pruebas![0],
+        {
+          ...repetibilidad,
+          puntos: repetibilidad.puntos!.map((punto, indice) => ({
+            ...punto,
+            lecturaPatron: indice === 0 ? 16.23 : 21,
+            lecturasPatron: [],
+          })),
+        },
+      ],
+    };
+    await abrir(
+      deCalibracion({
+        ...INGRESO,
+        estado: 'FINALIZADO',
+        procedimientos: 'Limpieza',
+        resultado: 'OPERATIVO',
+      }),
+      { ...COMPLETA, estado: 'FINALIZADO', congelado: true, parametros: [deAntes] },
+    );
+
+    const bloque = raiz().querySelector('app-bloque-de-parametro')!;
+    expect(bloque.querySelector('[data-prueba="REPETIBILIDAD"]')).not.toBeNull();
+    expect(bloque.querySelectorAll('[data-cuadro]')).toHaveLength(0);
+    expect(bloque.querySelector('[data-lectura-unica-de-antes]')).toBeNull();
+    expect(
+      [...bloque.querySelectorAll('[data-prueba="REPETIBILIDAD"] [data-referencia-fija]')].map(
+        (c) => c.textContent!.trim(),
+      ),
+    ).toEqual(['16,23', '21,0']);
   });
 
   it('asignar en el catálogo los patrones de un parámetro vuelve a pedir los que la captura ofrece', async () => {

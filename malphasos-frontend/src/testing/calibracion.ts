@@ -1,4 +1,9 @@
-import { Calibracion, ParametroDeCalibracion, PatronDeCalibracion } from '../app/core/api/tipos';
+import {
+  Calibracion,
+  ParametroDeCalibracion,
+  PatronDeCalibracion,
+  PuntoDeCalibracion,
+} from '../app/core/api/tipos';
 import { URL_REPORTES } from './reportes';
 
 /**
@@ -43,7 +48,13 @@ export const PATRON_TA218B: PatronDeCalibracion = {
 function resultado(
   conforme: boolean,
   marcado: boolean,
-  impreso: { media: string; error: string; desviacion?: string; uExpandida: string },
+  impreso: {
+    media: string;
+    mediaPatron?: string;
+    error: string;
+    desviacion?: string;
+    uExpandida: string;
+  },
 ) {
   return {
     media: Number(impreso.media),
@@ -61,6 +72,55 @@ function resultado(
     impreso,
   };
 }
+
+/**
+ * La repetibilidad de la temperatura, con el patrón en cada toma (lote C, 2026-12-15): R1 con sus tres tomas
+ * completas y juzgado por el servidor, R2 con dos de tres.
+ */
+export const REPETIBILIDAD_POR_TOMA: PuntoDeCalibracion[] = [
+  {
+    id: 'pt-r1',
+    orden: 1,
+    emp: 3,
+    empInterpolado: false,
+    referencia: 16.23,
+    lecturasPatron: [
+      { secuencia: 1, valor: 16.2 },
+      { secuencia: 2, valor: 16.2 },
+      { secuencia: 3, valor: 16.3 },
+    ],
+    lecturas: [
+      { secuencia: 1, valor: 19 },
+      { secuencia: 2, valor: 19.1 },
+      { secuencia: 3, valor: 19 },
+    ],
+    completo: true,
+    // «Conforme *»: |E| = 2,80 ≤ EMP = 3, pero |E| + U = 3,10 lo pasa. Las diferencias de las tomas son 2,8,
+    // 2,9 y 2,7: E = 2,80 y s = 0,10. La U se imprime «0.30», con su cero.
+    resultado: resultado(true, true, {
+      media: '19.03',
+      mediaPatron: '16.23',
+      error: '2.80',
+      desviacion: '0.10',
+      uExpandida: '0.30',
+    }),
+  },
+  {
+    id: 'pt-r2',
+    orden: 2,
+    emp: 3,
+    empInterpolado: false,
+    lecturasPatron: [
+      { secuencia: 1, valor: 21 },
+      { secuencia: 2, valor: 21.1 },
+    ],
+    lecturas: [
+      { secuencia: 1, valor: 22.1 },
+      { secuencia: 2, valor: 22 },
+    ],
+    completo: false,
+  },
+];
 
 /** La temperatura de un termohigrómetro: puntos libres, en exactitud y en repetibilidad. */
 export const TEMPERATURA: ParametroDeCalibracion = {
@@ -115,42 +175,7 @@ export const TEMPERATURA: ParametroDeCalibracion = {
       id: 'pr-tr',
       forma: 'REPETIBILIDAD',
       repeticiones: 3,
-      puntos: [
-        {
-          id: 'pt-r1',
-          orden: 1,
-          emp: 3,
-          empInterpolado: false,
-          lecturaPatron: 18,
-          referencia: 18,
-          lecturas: [
-            { secuencia: 1, valor: 19 },
-            { secuencia: 2, valor: 19.1 },
-            { secuencia: 3, valor: 19 },
-          ],
-          completo: true,
-          // «Conforme *»: |E| ≤ EMP, pero |E| + U lo pasa. La U se imprime «0.30», con su cero.
-          resultado: resultado(true, true, {
-            media: '19.03',
-            error: '1.03',
-            desviacion: '0.058',
-            uExpandida: '0.30',
-          }),
-        },
-        {
-          id: 'pt-r2',
-          orden: 2,
-          emp: 3,
-          empInterpolado: false,
-          lecturaPatron: 21,
-          referencia: 21,
-          lecturas: [
-            { secuencia: 1, valor: 22.1 },
-            { secuencia: 2, valor: 22 },
-          ],
-          completo: false,
-        },
-      ],
+      puntos: REPETIBILIDAD_POR_TOMA,
     },
   ],
 };

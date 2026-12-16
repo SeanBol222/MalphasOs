@@ -484,27 +484,26 @@ describe('Editor de una calibración', () => {
       expect(problemas()).not.toContain('repetibilidad');
     });
 
-    it('de termometría a balanzas en el mismo editor, los límites pasan a ser los de la balanza', async () => {
+    it('en termometría, los mismos que en la balanza: entre 5 y 10 lecturas y hasta 3 puntos (lote C)', async () => {
       await abrir(TERMOHIGROMETRO);
 
-      expect(ayuda().textContent!.trim()).toBe('Entre 2 y 30');
+      expect(ayuda().textContent!.trim()).toBe('Entre 5 y 10');
+      // Trae un solo punto de repetibilidad: caben dos más.
       expect(anadir().disabled).toBe(false);
       expect(tope()).toBeNull();
       await escribir(lecturas(), '4');
-      expect(lecturas().getAttribute('aria-invalid')).toBe('false');
-      expect(problemas()).not.toContain('veces por punto');
-
-      await pasarA(BASCULA);
-
-      expect(ayuda().textContent!.trim()).toBe('Entre 5 y 10');
-      expect(anadir().disabled).toBe(true);
-      expect(tope()!.textContent!.trim()).toBe('Máximo 3 puntos');
-      await escribir(lecturas(), '4');
       expect(lecturas().getAttribute('aria-invalid')).toBe('true');
       expect(problemas()).toContain('lee entre 5 y 10 veces por punto');
+
+      await escribir(lecturas(), '10');
+      await pulsar(anadir());
+      await pulsar(anadir());
+      expect(prueba('REPETIBILIDAD').querySelectorAll('tbody tr').length).toBe(3);
+      expect(anadir().disabled).toBe(true);
+      expect(tope()!.textContent!.trim()).toBe('Máximo 3 puntos');
     });
 
-    it('de balanzas a termometría en el mismo editor, los límites vuelven a ser los generales', async () => {
+    it('de balanzas a termometría en el mismo editor, los límites se vuelven a leer de la termometría', async () => {
       await abrir(BASCULA, PATRONES_DE_LA_BASCULA);
 
       expect(ayuda().textContent!.trim()).toBe('Entre 5 y 10');
@@ -512,15 +511,17 @@ describe('Editor de una calibración', () => {
 
       await pasarA(TERMOHIGROMETRO);
 
-      expect(ayuda().textContent!.trim()).toBe('Entre 2 y 30');
+      // Desde el patrón en cada toma (lote C) la termometría tiene los límites de la balanza; lo que cambia es
+      // el tope de puntos, que se rehace con los de la calibración nueva: trae uno y caben dos más.
+      expect(ayuda().textContent!.trim()).toBe('Entre 5 y 10');
       expect(anadir().disabled).toBe(false);
       expect(tope()).toBeNull();
       await escribir(lecturas(), '4');
+      expect(lecturas().getAttribute('aria-invalid')).toBe('true');
+      await escribir(lecturas(), '10');
       expect(lecturas().getAttribute('aria-invalid')).toBe('false');
       expect(problemas()).not.toContain('veces por punto');
-      await escribir(lecturas(), '30');
-      expect(lecturas().getAttribute('aria-invalid')).toBe('false');
-      await escribir(lecturas(), '31');
+      await escribir(lecturas(), '11');
       expect(lecturas().getAttribute('aria-invalid')).toBe('true');
     });
   });

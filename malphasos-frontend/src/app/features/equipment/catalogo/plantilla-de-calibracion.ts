@@ -78,6 +78,12 @@ export const LIMITES_GENERALES: LimitesDeRepetibilidad = {
   puntos: MAXIMO_DE_PUNTOS,
 };
 
+/**
+ * Los de una familia cuyo informe pone la repetibilidad en columnas, un punto por columna: de 5 a 10 lecturas
+ * y hasta 3 puntos, los mismos que `CalibrationFamily` en el servidor para las balanzas y la termometría.
+ */
+const LIMITES_DE_COLUMNAS: LimitesDeRepetibilidad = { minimo: 5, maximo: 10, puntos: 3 };
+
 export interface Familia {
   readonly codigo: FamiliaDeCalibracion;
   /** Como se lee en pantalla. */
@@ -111,17 +117,20 @@ export const FAMILIAS: readonly Familia[] = [
     parametroFijo: 'Masa',
     // EURAMET cg-18 (5.1) pide al menos una carga y cinco repeticiones; con tres puntos el informe cabe
     // siempre en el diseño de columnas (decidido por el usuario el 2026-12-15).
-    repetibilidad: { minimo: 5, maximo: 10, puntos: 3 },
+    repetibilidad: LIMITES_DE_COLUMNAS,
   },
   {
     codigo: 'TERMOMETRIA',
     nombre: 'Termohigrómetros y termómetros',
-    informe: 'Informe por comparación contra el patrón',
+    informe: 'Informe por comparación, con el patrón y el equipo en cada toma',
     nace: 'Nace con Temperatura por comparación contra el patrón. La humedad relativa se añade con un clic.',
     magnitudes: ['temperatura', 'humedad_relativa'],
     admitePosiciones: false,
     parametroFijo: null,
-    repetibilidad: LIMITES_GENERALES,
+    // Los mismos que las balanzas (lote C, 2026-12-15): el patrón se lee en cada toma y las tomas de cada
+    // punto van en columnas, con el patrón y el equipo lado a lado; con más de tres puntos o de diez tomas no
+    // caben en una hoja.
+    repetibilidad: LIMITES_DE_COLUMNAS,
   },
 ];
 

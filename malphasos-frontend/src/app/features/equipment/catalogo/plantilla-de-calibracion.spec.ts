@@ -197,22 +197,34 @@ describe('Reglas de la plantilla de calibracion', () => {
       expect(problemasDe(masa(exactitud, repetibilidad('10')), 'BALANZAS')).toEqual([]);
     });
 
-    it('en termometría y sin familia siguen los topes generales: 2 a 30 lecturas y 200 puntos', () => {
-      for (const codigo of ['TERMOMETRIA', null] as const) {
-        expect(problemasDe(masa(repetibilidad('2', 4)), codigo), String(codigo)).toEqual([]);
-        expect(problemasDe(masa(repetibilidad('30', 200)), codigo), String(codigo)).toEqual([]);
-        expect(problemasDe(masa(repetibilidad('31')), codigo).join(' ')).toContain(
-          'lee entre 2 y 30',
-        );
-        expect(problemasDe(masa(repetibilidad('10', 201)), codigo).join(' ')).toContain(
-          'tiene como mucho 200 puntos',
-        );
+    it('en termometría, los mismos que en balanzas: de 5 a 10 lecturas y hasta 3 puntos (lote C)', () => {
+      const temperatura = (...pruebas: PruebaEnEdicion[]) =>
+        plantilla(parametro('Temperatura', { pruebas }));
+
+      expect(problemasDe(temperatura(repetibilidad('5')), 'TERMOMETRIA')).toEqual([]);
+      expect(problemasDe(temperatura(repetibilidad('10', 3)), 'TERMOMETRIA')).toEqual([]);
+      for (const malo of ['4', '11']) {
+        expect(problemasDe(temperatura(repetibilidad(malo)), 'TERMOMETRIA'), malo).toEqual([
+          'La prueba de repetibilidad de «Temperatura» lee entre 5 y 10 veces por punto.',
+        ]);
       }
+      expect(problemasDe(temperatura(repetibilidad('10', 4)), 'TERMOMETRIA')).toEqual([
+        'La prueba de repetibilidad de «Temperatura» tiene como mucho 3 puntos.',
+      ]);
+    });
+
+    it('sin familia siguen los topes generales: 2 a 30 lecturas y 200 puntos', () => {
+      expect(problemasDe(masa(repetibilidad('2', 4)), null)).toEqual([]);
+      expect(problemasDe(masa(repetibilidad('30', 200)), null)).toEqual([]);
+      expect(problemasDe(masa(repetibilidad('31')), null).join(' ')).toContain('lee entre 2 y 30');
+      expect(problemasDe(masa(repetibilidad('10', 201)), null).join(' ')).toContain(
+        'tiene como mucho 200 puntos',
+      );
     });
 
     it('cada familia dice los suyos, y una desconocida los generales', () => {
       expect(limitesDeRepetibilidad('BALANZAS')).toEqual({ minimo: 5, maximo: 10, puntos: 3 });
-      expect(limitesDeRepetibilidad('TERMOMETRIA')).toBe(LIMITES_GENERALES);
+      expect(limitesDeRepetibilidad('TERMOMETRIA')).toEqual({ minimo: 5, maximo: 10, puntos: 3 });
       expect(limitesDeRepetibilidad('OTRA')).toBe(LIMITES_GENERALES);
       expect(limitesDeRepetibilidad(null)).toEqual({ minimo: 2, maximo: 30, puntos: 200 });
       expect(repeticionesValidas('4', limitesDeRepetibilidad('BALANZAS'))).toBe(false);
@@ -223,6 +235,12 @@ describe('Reglas de la plantilla de calibracion', () => {
       const nueva = estructuraInicial('BALANZAS', 'Báscula', unidadesDe('BALANZAS', UNIDADES));
 
       expect(problemasDe(nueva, 'BALANZAS').filter((p) => p.includes('repetibilidad'))).toEqual([]);
+    });
+
+    it('la termometría dice su informe: el patrón y el equipo en cada toma', () => {
+      expect(FAMILIAS.find((f) => f.codigo === 'TERMOMETRIA')?.informe).toBe(
+        'Informe por comparación, con el patrón y el equipo en cada toma',
+      );
     });
   });
 

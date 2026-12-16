@@ -108,6 +108,7 @@
       [parametro]="parametro"
       [numero]="primerNumero() + 1 + indice"
       [editable]="editable()"
+      [cerrado]="calibracion().estado === 'FINALIZADO'"
       [desplegadoAlEmpezar]="desplegadoAlEmpezar(parametro, indice)"
       (elegirPatrones)="abrirPatrones(parametro)"
     />
