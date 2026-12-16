@@ -251,23 +251,29 @@ public record CalibrationSheet(
     }
 
     /**
-     * La gráfica de una prueba, en unidades de un lienzo de {@code ancho} × {@link #ALTO}: el error de cada punto con
-     * su ±U sobre la banda de su EMP. Ya calculada: la plantilla solo pinta.
+     * La gráfica de una prueba, en unidades de un lienzo de {@code ancho} × el alto de su trazado: el error de cada
+     * punto con su ±U sobre la banda de su EMP. Ya calculada: la plantilla solo pinta.
      *
      * @param ancho {@link #ANCHO} junto a la tabla de una prueba, o {@link #ANCHO_ESTRECHO} a la derecha de la
      *     repetibilidad en columnas de una balanza (lote B)
      * @param izquierda dónde está el eje: {@link #IZQUIERDA}, o más a la derecha si la etiqueta más larga del eje no
      *     cabe antes —«+0,001» no cabía y salía sin el signo—
+     * @param trazado lo que cambia con el alto: {@link Trazado#BAJO}, el de 150 de siempre, o
+     *     {@link Trazado#ALTO_TOMAS}, la de 340 × 200 bajo los resultados del patrón en cada toma (2026-12-15)
      * @param leyenda lo que se lee bajo la gráfica: en la estrecha, sin «del punto», que no cabe
      * @param descripcion lo que la gráfica dice a quien no la ve, su {@code aria-label}: la frase entera a cualquier
      *     ancho, porque no ocupa sitio
      */
     public record Grafica(
-            int ancho, int izquierda, double ceroY, List<Banda> bandas, List<Marca> marcas, List<Punto> puntos,
-            String leyenda, String descripcion) {
+            int ancho, Trazado trazado, int izquierda, double ceroY, List<Banda> bandas, List<Marca> marcas,
+            List<Punto> puntos, String leyenda, String descripcion) {
 
         public static final int ANCHO = 300;
         public static final int ANCHO_ESTRECHO = 200;
+
+        /** La de los resultados del patrón en cada toma, bajo su nota (maqueta Gen-TH-2): 340 × 200. */
+        public static final int ANCHO_TOMAS = 340;
+
         public static final int ALTO = 150;
         /** El eje, si las etiquetas caben antes: lo menos, para que ninguna gráfica de antes se mueva. */
         public static final int IZQUIERDA = 34;
@@ -281,6 +287,7 @@ public record CalibrationSheet(
         static final int MARGEN_DERECHO = 6;
 
         public Grafica {
+            java.util.Objects.requireNonNull(trazado, "Una gráfica dice su alto");
             bandas = List.copyOf(bandas);
             marcas = List.copyOf(marcas);
             puntos = List.copyOf(puntos);
@@ -294,6 +301,23 @@ public record CalibrationSheet(
         /** El borde derecho de una gráfica de ese ancho. */
         public static int derechaDe(int ancho) {
             return ancho - MARGEN_DERECHO;
+        }
+
+        /**
+         * Lo que cambia con el alto del lienzo: dónde empieza y acaba el eje, la línea de las etiquetas de los puntos, el
+         * radio del punto, el grosor del bigote y el ancho máximo de la banda. {@link #BAJO} es el de siempre y no cambia
+         * ni un píxel; {@link #ALTO_TOMAS} es el de la maqueta Gen-TH-2, con todo un poco más grande.
+         *
+         * @param radioFuera el de un punto no conforme, un poco mayor y con borde
+         * @param bigote la mitad del ancho de los topes del bigote
+         */
+        public record Trazado(
+                int alto, int arriba, int abajo, int etiqueta, int radio, int radioFuera, double grosor, int bigote,
+                double bandaMaxima) {
+
+            public static final Trazado BAJO = new Trazado(ALTO, ARRIBA, ABAJO, ALTO - 6, 4, 5, 1.5, 5, 40);
+
+            public static final Trazado ALTO_TOMAS = new Trazado(200, 10, 172, 192, 6, 7, 2, 8, 62);
         }
     }
 

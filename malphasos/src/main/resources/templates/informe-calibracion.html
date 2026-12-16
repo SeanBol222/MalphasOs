@@ -1519,7 +1519,7 @@
       </div>
       <figure class="cg-graf" th:fragment="grafica(grafica)" data-grafica>
         <svg
-          th:attr="width=${grafica.ancho},height=${lienzo.ALTO},viewBox='0 0 ' + ${grafica.ancho} + ' ' + ${lienzo.ALTO},aria-label=${grafica.descripcion}"
+          th:attr="width=${grafica.ancho},height=${grafica.trazado.alto},viewBox='0 0 ' + ${grafica.ancho} + ' ' + ${grafica.trazado.alto},aria-label=${grafica.descripcion}"
           role="img"
         >
           <rect
@@ -1534,7 +1534,7 @@
             stroke-width="1"
           />
           <line
-            th:attr="x1=${grafica.izquierda},y1=${lienzo.ARRIBA},x2=${grafica.izquierda},y2=${lienzo.ABAJO}"
+            th:attr="x1=${grafica.izquierda},y1=${grafica.trazado.arriba},x2=${grafica.izquierda},y2=${grafica.trazado.abajo}"
             stroke="#bab6b6"
             stroke-width="1"
           />
@@ -1554,26 +1554,26 @@
               <line
                 th:attr="x1=${svg.n(punto.x)},y1=${svg.n(punto.arriba)},x2=${svg.n(punto.x)},y2=${svg.n(punto.abajo)}"
                 stroke="#201e1d"
-                stroke-width="1.5"
+                stroke-width="1.5" th:stroke-width="${grafica.trazado.grosor}"
               />
               <line
-                th:attr="x1=${svg.n(punto.x - 5)},y1=${svg.n(punto.arriba)},x2=${svg.n(punto.x + 5)},y2=${svg.n(punto.arriba)}"
+                th:attr="x1=${svg.n(punto.x - grafica.trazado.bigote)},y1=${svg.n(punto.arriba)},x2=${svg.n(punto.x + grafica.trazado.bigote)},y2=${svg.n(punto.arriba)}"
                 stroke="#201e1d"
-                stroke-width="1.5"
+                stroke-width="1.5" th:stroke-width="${grafica.trazado.grosor}"
               />
               <line
-                th:attr="x1=${svg.n(punto.x - 5)},y1=${svg.n(punto.abajo)},x2=${svg.n(punto.x + 5)},y2=${svg.n(punto.abajo)}"
+                th:attr="x1=${svg.n(punto.x - grafica.trazado.bigote)},y1=${svg.n(punto.abajo)},x2=${svg.n(punto.x + grafica.trazado.bigote)},y2=${svg.n(punto.abajo)}"
                 stroke="#201e1d"
-                stroke-width="1.5"
+                stroke-width="1.5" th:stroke-width="${grafica.trazado.grosor}"
               />
               <circle
-                th:attr="cx=${svg.n(punto.x)},cy=${svg.n(punto.y)},r=${punto.fuera} ? '5' : '4',fill=${punto.fuera} ? '#EC3013' : '#201e1d',stroke=${punto.fuera} ? '#201e1d' : null,data-fuera=${punto.fuera} ? 'si' : null"
+                th:attr="cx=${svg.n(punto.x)},cy=${svg.n(punto.y)},r=${punto.fuera} ? ${grafica.trazado.radioFuera} : ${grafica.trazado.radio},fill=${punto.fuera} ? '#EC3013' : '#201e1d',stroke=${punto.fuera} ? '#201e1d' : null,data-fuera=${punto.fuera} ? 'si' : null"
                 data-punto-grafica
               />
             </th:block>
             <!-- Con muchos puntos, la etiqueta más pequeña para que «X10» y «X11» no se monten. -->
             <text
-              th:attr="x=${svg.n(punto.x)},y=${lienzo.ALTO - 6},font-size=${#lists.size(grafica.puntos) > 8} ? '9' : '12'"
+              th:attr="x=${svg.n(punto.x)},y=${grafica.trazado.etiqueta},font-size=${#lists.size(grafica.puntos) > 8} ? '9' : '12'"
               text-anchor="middle"
               fill="#444141"
               th:text="${punto.etiqueta}"

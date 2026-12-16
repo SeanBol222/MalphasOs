@@ -1,7 +1,5 @@
 package com.malphasos.malphasos.report.application.services.serviceReport.sheet;
 
-import static com.malphasos.malphasos.report.application.model.CalibrationSheet.Grafica.ABAJO;
-import static com.malphasos.malphasos.report.application.model.CalibrationSheet.Grafica.ARRIBA;
 import static com.malphasos.malphasos.report.application.model.CalibrationSheet.Grafica.IZQUIERDA;
 
 import com.malphasos.malphasos.report.application.model.CalibrationSheet.Banda;
@@ -26,10 +24,8 @@ public final class CalibrationChart {
     /** El aire sobre el mayor de los EMP y de |E| + U, para que nada toque el borde. */
     static final double AIRE = 1.15;
 
-    /** El ancho de la banda de un punto como parte de su hueco, y el máximo en unidades del lienzo. */
+    /** El ancho de la banda de un punto como parte de su hueco; el máximo lo dice el trazado de cada alto. */
     static final double BANDA = 0.62;
-
-    static final double BANDA_MAXIMA = 40;
 
     public static final String LEYENDA = "E ± U de cada punto · banda gris: ±EMP del punto";
 
@@ -58,6 +54,14 @@ public final class CalibrationChart {
      * resultado. Solo cambia el reparto de los puntos a lo ancho y la leyenda: la escala vertical es la misma.
      */
     public static Optional<Grafica> of(List<Entrada> entradas, int lienzo) {
+        return of(entradas, lienzo, Grafica.Trazado.BAJO);
+    }
+
+    /**
+     * La gráfica de ese ancho y ese alto: la de 340 × 200 de los resultados del patrón en cada toma lleva
+     * {@link Grafica.Trazado#ALTO_TOMAS}. La leyenda es la estrecha solo en un lienzo más angosto que el de siempre.
+     */
+    public static Optional<Grafica> of(List<Entrada> entradas, int lienzo, Grafica.Trazado trazado) {
         if (entradas.stream().noneMatch(entrada -> entrada.error() != null)) {
             return Optional.empty();
         }
@@ -68,8 +72,8 @@ public final class CalibrationChart {
                 .max()
                 .orElse(0);
         double escala = tope == 0 ? 1 : tope * AIRE;
-        double alto = ABAJO - ARRIBA;
-        DoubleUnaryOperator y = v -> ARRIBA + alto / 2 - v / escala * alto / 2;
+        double alto = trazado.abajo() - trazado.arriba();
+        DoubleUnaryOperator y = v -> trazado.arriba() + alto / 2 - v / escala * alto / 2;
 
         // El cero y cada EMP distinto, a los dos lados: son las líneas contra las que se lee cada punto.
         List<Marca> marcas = new ArrayList<>();
@@ -85,7 +89,7 @@ public final class CalibrationChart {
 
         int izquierda = izquierda(marcas);
         double hueco = (double) (Grafica.derechaDe(lienzo) - izquierda) / entradas.size();
-        double ancho = Math.min(hueco * BANDA, BANDA_MAXIMA);
+        double ancho = Math.min(hueco * BANDA, trazado.bandaMaxima());
 
         List<Banda> bandas = new ArrayList<>();
         List<Punto> puntos = new ArrayList<>();
@@ -107,7 +111,7 @@ public final class CalibrationChart {
             }
         }
 
-        return Optional.of(new Grafica(lienzo, izquierda, y.applyAsDouble(0), bandas, marcas, puntos,
+        return Optional.of(new Grafica(lienzo, trazado, izquierda, y.applyAsDouble(0), bandas, marcas, puntos,
                 lienzo < Grafica.ANCHO ? LEYENDA_ESTRECHA : LEYENDA, LEYENDA));
     }
 

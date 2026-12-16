@@ -162,4 +162,32 @@ class CalibrationChartTest {
         // «−1250,5»: − 7,6, cinco cifras y la coma = 45,1; más 5 = 50,1 → 51.
         assertThat(grafica.izquierda()).isEqualTo(51);
     }
+
+    @Test
+    @DisplayName("la de 340 × 200 bajo los resultados de las tomas: eje de 10 a 172, etiquetas en 192, bandas de hasta"
+            + " 62 y la misma escala relativa; la de siempre sigue en 8, 128 y 144")
+    void laAlta() {
+        List<Entrada> entradas = List.of(
+                punto("X1", "1.08", "0.31", "3", true),
+                punto("X2", "1.10", "0.31", "3", true),
+                punto("X3", "1.05", "0.32", "3", true));
+
+        Grafica alta = CalibrationChart.of(entradas, Grafica.ANCHO_TOMAS, Grafica.Trazado.ALTO_TOMAS).orElseThrow();
+        Grafica baja = CalibrationChart.of(entradas).orElseThrow();
+
+        assertThat(alta.ancho()).isEqualTo(340);
+        assertThat(alta.derecha()).isEqualTo(334);
+        assertThat(alta.trazado().alto()).isEqualTo(200);
+        assertThat(alta.ceroY()).isCloseTo(91, within(1e-9));
+        // Hueco de (334 − 34) / 3 = 100: puntos en 84, 184 y 284, y bandas de 62, como en la maqueta Gen-TH-2.
+        assertThat(alta.puntos()).extracting(p -> p.x()).containsExactly(84.0, 184.0, 284.0);
+        assertThat(alta.bandas().get(0).ancho()).isCloseTo(62, within(1e-9));
+        // EMP 3 con aire de 1,15: la banda va de 91 − 81/1,15 a 91 + 81/1,15.
+        assertThat(alta.bandas().get(0).y()).isCloseTo(91 - 81 / 1.15, within(1e-9));
+        assertThat(alta.leyenda()).isEqualTo(CalibrationChart.LEYENDA);
+        assertThat(baja.trazado()).isEqualTo(Grafica.Trazado.BAJO);
+        assertThat(List.of(baja.trazado().arriba(), baja.trazado().abajo(), baja.trazado().etiqueta()))
+                .containsExactly(8, 128, 144);
+        assertThat(baja.ceroY()).isCloseTo(68, within(1e-9));
+    }
 }
