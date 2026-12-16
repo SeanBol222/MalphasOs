@@ -3,17 +3,21 @@ package com.malphasos.malphasos.report.infrastructure.output.pdf;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.malphasos.malphasos.report.application.model.CalibrationSheet;
+import com.malphasos.malphasos.report.application.model.CalibrationSheet.Columnas;
+import com.malphasos.malphasos.report.application.model.CalibrationSheet.Prueba;
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.CalibrationSheetComposer;
 import com.malphasos.malphasos.report.application.sheet.UnaCalibracion;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -25,8 +29,8 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
 /**
  * Lo que imprime el informe de una balanza con números largos (2026-12-16, maqueta {@code Gen-Balanza-2-Largos}),
- * leído en el HTML que Gotenberg convierte: la exactitud con la gráfica de 220 y las posiciones con menos relleno. Y que
- * lo que hoy cabe sale idéntico, byte a byte.
+ * leído en el HTML que Gotenberg convierte: la exactitud con la gráfica de 220, las posiciones con menos relleno y la
+ * repetibilidad apilada. Y que lo que hoy cabe sale idéntico, byte a byte.
  */
 class CalibrationHtmlRendererLongNumbersTest {
 
@@ -66,6 +70,52 @@ class CalibrationHtmlRendererLongNumbersTest {
     }
 
     @Test
+    @DisplayName("la repetibilidad apilada de la maqueta: las lecturas en columnas, partibles, con la gráfica de 300 y su"
+            + " nota a la derecha; debajo los resultados, una fila por punto; la gráfica y los resultados, de la cola")
+    void apilada() {
+        Element repetibilidad = seccion(pintar(UnaCalibracion.cincoDecimales()), "Repetibilidad");
+
+        Element apilada = repetibilidad.selectFirst("[data-apilada]");
+        assertThat(apilada).isNotNull();
+        assertThat(repetibilidad.select("[data-columnas], table.cg-rep, [data-tomas]")).isEmpty();
+        assertThat(apilada.children()).hasSize(2);
+
+        Element lado = apilada.child(0);
+        assertThat(lado.hasClass("cg-apilada__lado")).isTrue();
+        Element lecturas = lado.child(0);
+        assertThat(lecturas.is("table.cg-t.cg-largas[data-partible]")).isTrue();
+        assertThat(lecturas.select("thead th").eachText())
+                .containsExactly("Lectura", "X1100,00000", "X2200,00000", "X3220,00000");
+        assertThat(lecturas.select("thead th .cg-debajo").eachText())
+                .containsExactly("100,00000", "200,00000", "220,00000");
+        assertThat(lecturas.select("tbody tr[data-lectura]")).hasSize(10);
+        assertThat(lecturas.select("tbody tr").first().select("td").eachText())
+                .containsExactly("1", "99,99996", "199,99996", "219,99996");
+        assertThat(lecturas.select("tbody tr").last().select("td").eachText())
+                .containsExactly("10", "100,00005", "200,00005", "220,00005");
+
+        Element derecha = lado.child(1);
+        assertThat(derecha.hasAttr("data-cola")).isTrue();
+        assertThat(derecha.child(0).is("figure[data-grafica]")).isTrue();
+        assertThat(derecha.selectFirst("svg").attr("width")).isEqualTo("300");
+        assertThat(derecha.selectFirst("figcaption").text())
+                .isEqualTo("E ± U de cada punto · banda gris: ±EMP del punto");
+        assertThat(derecha.selectFirst("p.cg-nota").text()).isEqualTo("3 de 3 conformes, ninguno con *.");
+
+        Element resultados = apilada.child(1);
+        assertThat(resultados.is("table.cg-t[data-cola]")).isTrue();
+        assertThat(resultados.hasAttr("data-partible")).isFalse();
+        assertThat(resultados.select("thead th").eachText())
+                .containsExactly("Resultado", "Nominal", "Media", "E", "s", "U", "EMP", "Conforme");
+        assertThat(resultados.select("tbody tr")).extracting(tr -> tr.select("td").eachText()).containsExactly(
+                List.of("X1", "100,00000", "100,000005", "+0,000005", "0,000030", "±0,000025", "±0,0001", "Sí"),
+                List.of("X2", "200,00000", "200,000005", "+0,000005", "0,000030", "±0,000025", "±0,0001", "Sí"),
+                List.of("X3", "220,00000", "220,000005", "+0,000005", "0,000030", "±0,000025", "±0,0001", "Sí"));
+        // Solo la tabla de lecturas se parte: el guion parte la primera tabla partible de la prueba.
+        assertThat(repetibilidad.select("table[data-partible]")).containsExactly(lecturas);
+    }
+
+    @Test
     @DisplayName("la exactitud larga con la gráfica de 220 y su leyenda estrecha; las posiciones de cinco decimales como"
             + " hoy, y las de seis con menos relleno")
     void exactitudYPosiciones() {
@@ -80,6 +130,74 @@ class CalibrationHtmlRendererLongNumbersTest {
         assertThat(seccion(seis, "Posiciones").selectFirst("[data-plato]").classNames())
                 .containsExactly("cg-plato", "cg-plato--largos");
         assertThat(seccion(seis, "Posiciones").select("[data-punto]")).hasSize(5);
+    }
+
+    @Test
+    @DisplayName("un punto no conforme y uno con *: «No» en rojo y «Sí *» en la tabla de resultados apilada")
+    void noConformeYAsterisco() {
+        UnaCalibracion base = UnaCalibracion.cincoDecimales();
+        String[] lejos = new String[10];
+        Arrays.fill(lejos, "200.00020");
+        String[] alBorde = new String[10];
+        Arrays.fill(alBorde, "220.00009");
+        base = base.conLecturas(base.idPunto(CalibrationSnapshot.Test.REPETIBILIDAD, 1), lejos);
+        base = base.conLecturas(base.idPunto(CalibrationSnapshot.Test.REPETIBILIDAD, 2), alBorde);
+
+        Element resultados = seccion(pintar(base), "Repetibilidad").selectFirst("[data-resultados-apilados]");
+        List<Element> conformes = resultados.select("td[data-conforme]");
+
+        assertThat(conformes.get(0).text()).isEqualTo("Sí");
+        assertThat(conformes.get(1).selectFirst(".cg-no").text()).isEqualTo("No");
+        assertThat(conformes.get(2).text()).isEqualTo("Sí *");
+        assertThat(conformes.get(2).selectFirst(".cg-ast").text()).isEqualTo("*");
+    }
+
+    @Test
+    @DisplayName("un borrador sin lecturas de repetibilidad: apilada, sin gráfica, con «Sin resultados.» y rayas")
+    void borradorSinLecturas() {
+        UnaCalibracion base = UnaCalibracion.seisDecimales().borrador();
+        for (int i = 0; i < 3; i++) {
+            base = base.conLecturas(base.idPunto(CalibrationSnapshot.Test.REPETIBILIDAD, i));
+        }
+
+        Element apilada = seccion(pintar(base), "Repetibilidad").selectFirst("[data-apilada]");
+
+        assertThat(apilada.select("figure")).isEmpty();
+        assertThat(apilada.selectFirst("p.cg-nota").text()).isEqualTo("Sin resultados.");
+        assertThat(apilada.select("[data-lecturas-apiladas] tbody td.n")).allSatisfy(
+                td -> assertThat(td.text()).isEqualTo("—"));
+        assertThat(apilada.select("[data-resultados-apilados] tbody tr").first().select("td").eachText())
+                .containsExactly("X1", "500,000000", "—", "—", "—", "—", "±0,00001", "—");
+    }
+
+    @Test
+    @DisplayName("una referencia «Patrón» —un cerrado sin nominal—: bajo «Lectura» y como cabecera de la referencia")
+    void referenciaPatron() {
+        CalibrationSheet hoja = conRepetibilidad(hoja(UnaCalibracion.cincoDecimales()), prueba -> new Prueba(
+                prueba.nombre(), prueba.descripcion(), true, prueba.columnaPunto(), "Patrón", prueba.columnaLecturas(),
+                prueba.columnasLectura(), prueba.filas(), prueba.nota(), prueba.grafica(), null,
+                new Columnas(prueba.columnas().cargas(), prueba.columnas().lecturas(), "Patrón"), null, true));
+
+        Element apilada = seccion(pintar(hoja), "Repetibilidad").selectFirst("[data-apilada]");
+
+        assertThat(apilada.selectFirst("[data-lecturas-apiladas] thead th").text()).isEqualTo("LecturaPatrón");
+        assertThat(apilada.selectFirst("[data-lecturas-apiladas] thead th .cg-debajo").text()).isEqualTo("Patrón");
+        assertThat(apilada.selectFirst("[data-resultados-apilados] [data-columna-referencia]").text())
+                .isEqualTo("Patrón");
+    }
+
+    /** La misma hoja con su repetibilidad cambiada. */
+    private static CalibrationSheet conRepetibilidad(CalibrationSheet hoja, UnaryOperator<Prueba> cambio) {
+        CalibrationSheet.Parametro parametro = hoja.parametros().get(0);
+        List<Prueba> pruebas = parametro.pruebas().stream().map(p -> p.repetibilidad() ? cambio.apply(p) : p).toList();
+
+        return new CalibrationSheet(hoja.borrador(), hoja.numero(), hoja.numeroOrden(), hoja.empresa(), hoja.logo(),
+                hoja.lineaDelEquipo(), hoja.idReporte(), hoja.estado(), hoja.cliente(), hoja.equipo(), hoja.ingreso(),
+                hoja.metodo(), hoja.condiciones(), hoja.trazabilidad(), hoja.notasTrazabilidad(),
+                List.of(new CalibrationSheet.Parametro(parametro.numero(), parametro.nombre(), parametro.meta(),
+                        parametro.aviso(), pruebas)),
+                hoja.resumen(), hoja.incertidumbre(), hoja.conformidad(), hoja.relato(), hoja.observaciones(),
+                hoja.aclaracion(), hoja.reproduccion(), hoja.firmas(), hoja.pie(), hoja.hojaDeVida());
     }
 
     /**
@@ -140,7 +258,7 @@ class CalibrationHtmlRendererLongNumbersTest {
             String cuerpo = html.substring(html.indexOf("<body"));
 
             assertThat(sha256(cuerpo)).isEqualTo(caso.getKey());
-            assertThat(cuerpo).doesNotContain("cg-lado--largos", "cg-plato--largos");
+            assertThat(cuerpo).doesNotContain("cg-lado--largos", "cg-plato--largos", "data-apilada");
         }
     }
 }

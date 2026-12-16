@@ -120,8 +120,10 @@ public record CalibrationSheet(
      *     Con ella {@code filas} se sigue llenando
      * @param largos si sus números no caben en el diseño de siempre de una balanza o de termometría (2026-12-16,
      *     maqueta {@code Gen-Balanza-2-Largos}): la exactitud con la gráfica de {@link Grafica#ANCHO_LARGOS} y menos
-     *     relleno, y las posiciones del plato con menos relleno. Lo decide {@code CalibrationColumnsFit}; la letra
-     *     sigue en 12 px y ningún texto cambia. Nunca con {@code tomas}, ni en una repetibilidad sin {@code columnas}
+     *     relleno, las posiciones del plato con menos relleno, y la repetibilidad en columnas apilada —las lecturas y
+     *     la gráfica de 300 arriba, los resultados debajo con una fila por punto—. Lo decide
+     *     {@code CalibrationColumnsFit}; la letra sigue en 12 px y ningún texto cambia. Nunca con {@code tomas}, ni en
+     *     una repetibilidad sin {@code columnas}
      */
     public record Prueba(
             String nombre,

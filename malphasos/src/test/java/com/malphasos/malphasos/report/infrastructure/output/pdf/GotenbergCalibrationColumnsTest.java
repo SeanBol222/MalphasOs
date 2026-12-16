@@ -197,10 +197,10 @@ class GotenbergCalibrationColumnsTest {
     @Test
     @DisplayName("si las dos tablas no caben con la gráfica entera, la gráfica cede su ancho y nada se monta")
     void laGraficaCede() {
-        // 0,00001 g cerca de 220 g: el servidor lo manda a renglones; aquí se fuerza en columnas para ver la rejilla.
+        // 0,00001 g cerca de 220 g: el servidor lo apila (2026-12-16); aquí se fuerza en columnas para ver la rejilla.
         CalibrationSheet hoja = hoja(UnaCalibracion.repetibilidadEnGramos("0.00001", "0.00003", "0.0001",
                 List.of("100", "200", "220")));
-        assertThat(repetibilidad(hoja).columnas()).isNull();
+        assertThat(repetibilidad(hoja).largos()).isTrue();
         Medida medida = medirUna(enColumnas(hoja));
 
         assertThat(medida.grafica()).isLessThan(200).isGreaterThan(0);
@@ -208,12 +208,13 @@ class GotenbergCalibrationColumnsTest {
     }
 
     @Test
-    @DisplayName("lo que no cabe ni cediendo la gráfica sale en renglones, con la gráfica de 300")
-    void enRenglones() {
+    @DisplayName("lo que no cabe ni cediendo la gráfica ya no sale en renglones sino apilado, con la gráfica de 300"
+            + " (2026-12-16): sin la rejilla de las columnas")
+    void apilado() {
         CalibrationSheet hoja = hoja(UnaCalibracion.repetibilidadEnGramos("0.000001", "0.000003", "0.00001",
                 List.of("500", "800", "1000")));
 
-        assertThat(repetibilidad(hoja).columnas()).isNull();
+        assertThat(repetibilidad(hoja).largos()).isTrue();
         assertThat(repetibilidad(hoja).grafica().ancho()).isEqualTo(300);
         assertThat(medir(hoja)).isEmpty();
     }

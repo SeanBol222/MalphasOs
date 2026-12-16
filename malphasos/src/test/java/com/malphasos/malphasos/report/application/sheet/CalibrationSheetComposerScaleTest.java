@@ -364,14 +364,17 @@ class CalibrationSheetComposerScaleTest {
         }
 
         @Test
-        @DisplayName("lo que no cabría a lo ancho ni cediendo la gráfica sale en renglones, con la gráfica de 300")
+        @DisplayName("lo que no cabría a lo ancho ni cediendo la gráfica ya no sale en renglones sino apilado, con la"
+                + " gráfica de 300 (2026-12-16)")
         void noCabeEnColumnas() {
             Prueba micro = prueba(hoja(UnaCalibracion.repetibilidadEnGramos("0.000001", "0.000003", "0.00001",
                     List.of("500", "800", "1000"))), CalibrationSnapshot.Test.REPETIBILIDAD);
 
-            assertThat(micro.columnas()).isNull();
+            assertThat(micro.columnas()).isNotNull();
+            assertThat(micro.largos()).isTrue();
             assertThat(micro.grafica().ancho()).isEqualTo(300);
             assertThat(micro.filas()).hasSize(3);
+            comoSusFilas(micro);
         }
 
         @Test

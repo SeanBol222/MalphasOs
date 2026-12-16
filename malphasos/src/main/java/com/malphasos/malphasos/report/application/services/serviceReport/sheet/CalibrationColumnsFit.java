@@ -13,7 +13,8 @@ import java.util.stream.Stream;
  * <p>En la plantilla la tabla de lecturas mide lo que su contenido pide, con 210 como mínimo —lo de la maqueta—; los
  * resultados, lo que piden o más; y la gráfica cede su ancho, de 200 hacia abajo, cuando los dos no caben con ella.
  * Una resolución de 0,0001 g cerca de 200 g pide 221 en las lecturas y 257 en los resultados: cabe con la gráfica
- * entera. Lo que no cabe ni con la gráfica en {@link #GRAFICA_MINIMA} sale en renglones, como en cualquier equipo.
+ * entera. Lo que no cabe ni con la gráfica en {@link #GRAFICA_MINIMA} se apila desde el 2026-12-16 —las lecturas y la
+ * gráfica arriba, los resultados debajo—; antes salía en renglones, que piden aún más.
  *
  * <p>El servidor no mide: estima con el ancho de cada signo de Archivo a 12 px, medido en el Chromium de Gotenberg el
  * 2026-12-15 (cifras 6,82; coma 2,99; ± y − 7,50; + 8,25), redondeado hacia arriba y con un 5 % de holgura, y cuenta
