@@ -79,7 +79,9 @@ describe('Calibraciones', () => {
       expect(familias[0].textContent).toContain(
         'Informe con el plato de las posiciones y la repetibilidad en columnas',
       );
-      expect(familias[1].textContent).toContain('Informe por comparación contra el patrón');
+      expect(familias[1].textContent).toContain(
+        'Informe por comparación, con el patrón y el equipo en cada toma',
+      );
       expect(familias[0].querySelectorAll('tbody tr').length).toBe(2);
       expect(familias[1].querySelectorAll('tbody tr').length).toBe(2);
     });
