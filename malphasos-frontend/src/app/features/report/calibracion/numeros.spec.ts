@@ -98,15 +98,15 @@ describe('Los números de una calibración', () => {
     expect(conResolucion(undefined, 2)).toBe('—');
   });
 
-  it('lo pegado de una hoja de cálculo: un renglón por toma y una celda por columna (lote C)', () => {
-    // Dos columnas, patrón y equipo, con el salto de Windows y el renglón vacío del final.
+  it('lo pegado de una hoja de cálculo: un renglón por toma y una celda por columna', () => {
+    // Dos columnas, con el salto de Windows y el renglón vacío del final.
     expect(bloquePegado('18,0\t19,0\r\n18,1\t19,1\r\n\r\n')).toEqual([
       ['18,0', '19,0'],
       ['18,1', '19,1'],
     ]);
     // Una columna.
     expect(bloquePegado('22,0\n22,1\n')).toEqual([['22,0'], ['22,1']]);
-    // Una celda vacía en medio se queda vacía: es una toma sin el patrón, no se corre la columna.
+    // Una celda vacía en medio se queda vacía: no se corre la columna.
     expect(bloquePegado('\t19,0\n18,1\t19,1')).toEqual([
       ['', '19,0'],
       ['18,1', '19,1'],
