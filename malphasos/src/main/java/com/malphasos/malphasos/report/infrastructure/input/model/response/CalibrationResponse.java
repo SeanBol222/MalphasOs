@@ -123,8 +123,10 @@ public record CalibrationResponse(
             @Schema(description = "El nombre de la posicion; nulo fuera de la prueba de posiciones") String posicion,
             @Schema(description = "El error maximo permitido, absoluto y en la unidad del parametro") BigDecimal emp,
             @Schema(description = "Si el EMP se calculo por interpolacion: se imprime con †") boolean empInterpolado,
-            @Schema(description = "Lo que marco el patron, solo en un punto libre de exactitud (V71); nula mientras no se"
-                    + " anote")
+            @Schema(description = "Lo que marco el patron, una vez por punto, en un punto libre de exactitud (V71); nula"
+                    + " mientras no se anote y en los demas puntos. Un reporte de antes del 2026-12-15 la puede traer"
+                    + " tambien en un punto libre de repetibilidad: en un borrador su parametro es obsoleto y se vuelve"
+                    + " a enviar con lecturasPatron; en uno cerrado, es la referencia contra la que se firmo")
             BigDecimal lecturaPatron,
             @Schema(description = "p, contra lo que se calcula el error: el valor nominal, la carga en una posicion, la"
                     + " lectura del patron en un punto libre de exactitud o, en un punto libre de repetibilidad, la media"
@@ -184,8 +186,7 @@ public record CalibrationResponse(
                     example = "20.48")
             String media,
             @Schema(description = "La media de lo que marco el patron en cada toma, como la imprime el informe: igual"
-                    + " que la del equipo. Nula donde el patron no se lee en cada toma." + FORMA, example = "20.45",
-                    nullable = true)
+                    + " que la del equipo. Nula donde el patron no se lee en cada toma." + FORMA, example = "20.45")
             String mediaPatron,
             @Schema(description = "E como lo imprime el informe: a la posicion de la ultima cifra de U, tambien"
                     + " decenas o centenas si U no tiene decimales (GUM 7.2.6), con la mitad alejandose del cero; si"
