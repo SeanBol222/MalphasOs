@@ -732,20 +732,25 @@
         </form>
 
         <!--
-          En una calibración en borrador que se puede cerrar, quién recibe y su firma van en la ventana de
-          cierre, como en la maqueta; cerrada, o para quien solo la lee, aquí, porque se puede firmar después
-          de cerrar.
+          Quién recibe ya no se escribe aquí (2026-12-15): firma en la orden, un reporte, un área o la orden
+          entera, y solo lo cerrado. La ficha dice si falta, con el camino a la orden, o quién firmó.
         -->
-        @if (!esCalibracion() || datos.estado !== 'BORRADOR' || !editable()) {
-          <app-entrega-del-equipo
-            [idReporte]="id()"
-            [recibe]="datos.recibe"
-            [editable]="editable()"
-            [firmadoRecibe]="datos.firmadoRecibe"
-            [puedeFirmar]="datos.estadoActivo !== false && puedeEscribir()"
-            [supervisores]="supervisoresQueReciben()"
-            [idPersonaRecibe]="datos.idPersonaRecibe"
-          />
+        @if (datos.firmadoRecibe) {
+          <p class="superficie mt-3 py-2 font-semibold" data-recibido>
+            Firmó el recibido {{ quienRecibio() }} el {{ fechaCorta(datos.firmadoRecibe) }}. Una
+            firma no se cambia.
+          </p>
+        } @else if (datos.estado === 'FINALIZADO' && datos.estadoActivo) {
+          <p class="superficie mt-3 py-2" data-recibido>
+            <span class="font-semibold">Falta la firma de quien recibe.</span>
+            <a
+              class="font-semibold underline"
+              data-firmar-en-la-orden
+              [routerLink]="['/ordenes', datos.idOrdenTrabajo]"
+            >
+              Se firma en la orden
+            </a>
+          </p>
         }
 
         <p class="mt-3">
@@ -798,7 +803,7 @@
         }
 
         @if (datos.estado === 'BORRADOR' && !cerrable() && puedeEscribir() && datos.estadoActivo) {
-          <p class="mt-2 text-sm text-neutral-300">
+          <p id="por-que-no-se-cierra" class="mt-2 text-sm text-neutral-300">
             @if (esCalibracion()) {
               Lo que falta es lo que el servidor exige para cerrar: la misma lista con que rechaza
               el cierre. Fuera de servicio no pide lecturas, pero sí las condiciones y los patrones.
@@ -865,44 +870,27 @@
                 type="button"
                 data-cerrar-calibracion
                 [disabled]="!cerrable()"
+                [attr.aria-describedby]="cerrable() ? null : 'por-que-no-se-cierra'"
                 (click)="abrirCierre()"
               >
                 Cerrar la calibración
               </button>
               <p class="text-sm text-neutral-300">
-                Al cerrar se pide la firma de quien recibe y el informe queda congelado.
+                Al cerrar, el informe queda congelado. La firma de quien recibe se pide después, en
+                la orden.
               </p>
             } @else if (datos.estado === 'BORRADOR') {
-              @if (confirmandoCierre()) {
-                <p class="border-l-2 border-accent bg-brand-black p-1.5 text-sm">
-                  Un reporte cerrado ya no se modifica. Si después hay que corregir algo, se
-                  sustituye por otro para el mismo equipo.
-                </p>
-                <button
-                  class="boton-primario min-h-tactil"
-                  type="button"
-                  [disabled]="cierre.isPending()"
-                  (click)="cerrar()"
-                >
-                  Confirmar cierre
-                </button>
-                <button
-                  class="min-h-tactil border border-neutral-500 font-bold"
-                  type="button"
-                  (click)="confirmandoCierre.set(false)"
-                >
-                  Cancelar
-                </button>
-              } @else {
-                <button
-                  class="boton-primario min-h-tactil"
-                  type="button"
-                  [disabled]="!cerrable()"
-                  (click)="confirmandoCierre.set(true)"
-                >
-                  Cerrar reporte
-                </button>
-              }
+              <!-- Se confirma en la misma ventana que una calibración (D3, 2026-12-15). -->
+              <button
+                class="boton-primario min-h-tactil"
+                type="button"
+                data-cerrar-reporte
+                [disabled]="!cerrable()"
+                [attr.aria-describedby]="cerrable() ? null : 'por-que-no-se-cierra'"
+                (click)="abrirCierre()"
+              >
+                Cerrar reporte
+              </button>
             }
 
             <!--
@@ -981,9 +969,12 @@
     </div>
   }
 
-  @if (confirmandoCierre() && esCalibracion() && reporte.data(); as datos) {
+  @if (confirmandoCierre() && reporte.data(); as datos) {
     <app-ventana-de-cierre
+      [esCalibracion]="esCalibracion()"
       [calibracion]="calibracion.data()"
+      [reporte]="datos"
+      [esCorrectivo]="esCorrectivo()"
       [antetitulo]="'Reporte N.º ' + (datos.numero ?? '') + ' · ' + tipoDeEquipo()"
       [resultado]="datos.resultado"
       [etiquetaDelResultado]="
@@ -992,20 +983,9 @@
       [enviando]="cierre.isPending()"
       [error]="errorDelCierre()"
       [detalles]="detallesDelCierre()"
-      [firmado]="!!datos.firmadoRecibe"
       (cerrar)="cancelarCierre()"
       (confirmar)="cerrar()"
-    >
-      <app-entrega-del-equipo
-        [idReporte]="id()"
-        [recibe]="datos.recibe"
-        [editable]="editable()"
-        [firmadoRecibe]="datos.firmadoRecibe"
-        [puedeFirmar]="datos.estadoActivo !== false && puedeEscribir()"
-        [supervisores]="supervisoresQueReciben()"
-        [idPersonaRecibe]="datos.idPersonaRecibe"
-      />
-    </app-ventana-de-cierre>
+    />
   }
 
   @if (documentoAbierto()) {

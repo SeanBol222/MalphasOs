@@ -543,14 +543,18 @@ export type PatronUsado = reportes['schemas']['UsedReferenceStandardResponse'];
  */
 export type InformeDeReporte = reportes['schemas']['ReportDocumentResponse'];
 
-/** Cómo llegó el equipo y a quién se entregó (V31, 2026-10-16). */
+/**
+ * Cómo llegó el equipo (V31, 2026-10-16). A quién se entregó ya no se registra aparte: queda dicho al firmar
+ * el recibido, desde la orden (2026-12-15), y el servidor retiró su ruta.
+ */
 export type RegistroDeIngreso = reportes['schemas']['RecordIntakeRequest'];
 export type AccesorioDelIngreso = reportes['schemas']['IntakeAccessoryRequest'];
-export type QuienRecibe = reportes['schemas']['RecordHandoverRequest'];
 
 /**
- * Quien recibe firma el recibido (V39, 2026-10-17): quién es, la firma como PNG en data: URI y, con el
- * alcance de RF-21, si vale también para los del área o los de la orden que aún no tengan.
+ * Quien recibe firma el recibido (V39, 2026-10-17) de un reporte cerrado —desde el 2026-12-15, solo
+ * cerrado—: quién es, la firma como PNG en data: URI y, con el alcance de RF-21, si vale también para los
+ * del área o los de la orden, que entonces tienen que estar todos cerrados. Con un área o la orden van en
+ * {@code idsReportes} los reportes que se firman, el de la ruta incluido; con la orden, todos los que faltan.
  */
 export type FirmaDeRecibido = reportes['schemas']['SignReceiptRequest'];
 /** RF-21: a cuántos reportes de la orden va una firma de quien recibe. */

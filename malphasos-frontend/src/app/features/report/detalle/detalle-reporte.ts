@@ -20,7 +20,7 @@ import { TablaDeVerificacion } from '../verificacion/tabla-de-verificacion';
 import { VentanaDelInforme } from '../documento/ventana-del-informe';
 import { tipoDelEquipo } from '../tipo-del-equipo';
 import { RecepcionDelEquipo } from '../recepcion/recepcion-del-equipo';
-import { EntregaDelEquipo, SupervisorQueRecibe } from '../entrega/entrega-del-equipo';
+import { SupervisorQueRecibe } from '../entrega/quien-recibe';
 import { CalibracionApi } from '../calibracion/calibracion-api';
 import { CapturaDeCalibracion } from '../calibracion/captura-de-calibracion';
 import { resumenDeConformidad, VentanaDeCierre } from '../calibracion/ventana-de-cierre';
@@ -40,7 +40,7 @@ import {
   sePuedeCerrar,
   lecturasDeLaVerificacion,
 } from '../../../core/api/tipos';
-import { fechaIso, HOY } from '../../../core/fechas';
+import { fechaCorta, fechaIso, HOY } from '../../../core/fechas';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 
 /**
@@ -75,7 +75,6 @@ import { detallesDe, traducirError } from '../../../core/errores/traducir';
   selector: 'app-detalle-reporte',
   imports: [
     CapturaDeCalibracion,
-    EntregaDelEquipo,
     ReactiveFormsModule,
     RecepcionDelEquipo,
     RouterLink,
@@ -628,8 +627,8 @@ export class DetalleReporte {
   });
 
   /**
-   * Todos los supervisores del cliente, con su identificador y su cargo, para elegir quién recibe en la
-   * entrega (V55): recibe quien esté, no solo el de la orden.
+   * Todos los supervisores del cliente, con su identificador y su cargo: de ellos sale el nombre de quien
+   * firmó el recibido como persona registrada (V55).
    */
   protected readonly supervisoresQueReciben = computed<SupervisorQueRecibe[]>(() => {
     const idCliente = this.orden.data()?.idCliente;
@@ -643,6 +642,22 @@ export class DetalleReporte {
         cargo: supervisor.cargo ?? null,
       }));
   });
+
+  /** «Luis Peña (Ingeniero biomédico)», del texto escrito o de la ficha del supervisor que firmó. */
+  protected readonly quienRecibio = computed(() => {
+    const datos = this.reporte.data();
+    const supervisor = this.supervisoresQueReciben().find((s) => s.id === datos?.idPersonaRecibe);
+    const nombre = supervisor?.nombre ?? datos?.recibe?.nombre;
+    const cargo = supervisor ? supervisor.cargo : datos?.recibe?.cargo;
+
+    if (!nombre) {
+      return datos?.idPersonaRecibe ? 'un supervisor del cliente' : 'quien recibe';
+    }
+
+    return cargo ? `${nombre} (${cargo})` : nombre;
+  });
+
+  protected readonly fechaCorta = (fecha: string) => fechaCorta(fecha.slice(0, 10));
 
   protected readonly hayError = computed(
     () =>
@@ -766,7 +781,7 @@ export class DetalleReporte {
     this.ingreso()?.nativeElement.focus();
   }
 
-  /** La ventana de cierre de una calibración, y el botón al que vuelve el foco al cerrarla. */
+  /** La ventana de cierre, la misma para los tres tipos, y el botón al que vuelve el foco al cerrarla. */
   private focoTrasElCierre: HTMLElement | null = null;
 
   protected abrirCierre(): void {

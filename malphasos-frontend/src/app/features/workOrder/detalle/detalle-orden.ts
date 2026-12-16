@@ -24,16 +24,20 @@ import {
   ETIQUETA_DE_PERIODICIDAD,
   ETIQUETA_DE_RESULTADO,
   ETIQUETA_DE_TIPO_DE_SERVICIO,
+  AlcanceDeFirma,
   EstadoDeEjecucion,
   ESTADOS_DE_EJECUCION,
   FilaDeResumenDeEquipos,
+  ReporteDeServicio,
 } from '../../../core/api/tipos';
 import { fechaCorta } from '../../../core/fechas';
 import { Buscador, Opcion } from '../../../shared/buscador/buscador';
-import { traducirError } from '../../../core/errores/traducir';
+import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { normalizar } from '../../../core/texto';
 import { guardarArchivo } from '../../../core/api/pdf';
 import { LienzoDeFirma } from '../../../shared/lienzo-de-firma/lienzo-de-firma';
+import { QuienEscrito, SupervisorQueRecibe } from '../../report/entrega/quien-recibe';
+import { ReporteParaFirmar, VentanaDeFirma } from './ventana-de-firma';
 import { PatronesDeLaVisita } from '../patrones/patrones-de-la-visita';
 import { VentanaAgregarEquipos } from '../equipos/ventana-agregar-equipos';
 import { VentanaPatronesDeLaOrden } from '../patrones/ventana-patrones-de-la-orden';
@@ -68,6 +72,7 @@ import { VentanaPatronesDeLaOrden } from '../patrones/ventana-patrones-de-la-ord
     LienzoDeFirma,
     PatronesDeLaVisita,
     VentanaAgregarEquipos,
+    VentanaDeFirma,
     VentanaPatronesDeLaOrden,
   ],
   templateUrl: './detalle-orden.html',
@@ -365,7 +370,7 @@ export class DetalleOrden {
       // Ya ordenados por el servidor: área, hoja de vida y serie.
       for (const equipo of documento.equipos ?? []) {
         const reporte = reportes.get(equipo.id);
-        const area = equipo.area ?? 'Área no disponible';
+        const area = equipo.area ?? AREA_NO_DISPONIBLE;
         const grupo = grupos.get(area) ?? { area, equipos: [] };
         // Se puede sustituir un reporte cerrado después de ejecutar (decidido el 2026-10-28): el
         // documento conserva el número de entonces, y la ficha dice que ya no es el vigente.
@@ -384,7 +389,7 @@ export class DetalleOrden {
             .join(' · '),
           deBaja: false,
           idReporte: reporte?.id,
-          ...estadoDelReporte(reporte?.estado, reporte?.resultado),
+          ...delReporte(reporte),
         });
         grupos.set(area, grupo);
       }
@@ -397,7 +402,7 @@ export class DetalleOrden {
       const reporte = reportes.get(equipo.idEquipoCliente!);
       const clave = fila?.idAreaServicio ?? '';
       const grupo = grupos.get(clave) ?? {
-        area: fila?.areaServicio ?? 'Área no disponible',
+        area: fila?.areaServicio ?? AREA_NO_DISPONIBLE,
         equipos: [],
       };
 
@@ -405,7 +410,7 @@ export class DetalleOrden {
         id: equipo.idEquipoCliente!,
         ...describir(fila),
         idReporte: equipo.idReporteServicio ?? reporte?.id,
-        ...estadoDelReporte(reporte?.estado, reporte?.resultado),
+        ...delReporte(reporte),
       });
       grupos.set(clave, grupo);
     }
@@ -470,6 +475,141 @@ export class DetalleOrden {
   protected readonly avance = computed(() =>
     this.totalDeEquipos() ? Math.round((this.cerrados() / this.totalDeEquipos()) * 100) : 0,
   );
+
+  // ---------------------------------------------------------------------------
+  // La firma de quien recibe, desde la orden (2026-12-15, maqueta «Orden-Firmas»)
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Quien recibe firma en la orden, no en cada reporte (D1): un reporte, un área o la orden entera, y solo
+   * lo cerrado (D2). Una orden anulada, o una cuenta sin {@code report.write}, no enseña ningún botón de
+   * firmar; el servidor tampoco lo dejaría.
+   */
+  protected readonly puedeFirmar = computed(
+    () => this.sesion.puede('report.write') && !!this.orden.data()?.estadoActivo,
+  );
+
+  /** La franja y los conteos por área, desde que la orden empieza: antes no hay nada cerrado. */
+  protected readonly muestraFirmas = computed(
+    () => this.totalDeEquipos() > 0 && this.orden.data()?.estadoEjecucion !== 'CREADA',
+  );
+
+  /**
+   * Cuántos hay firmados, por firmar y por cerrar en toda la orden. Cuenta la lista de la orden, no lo que
+   * deje ver el buscador: filtrar no cambia qué se firma. Un borrador de antes que ya tiene firma cuenta como
+   * por cerrar, como en el servidor: bloquea su área y la orden hasta cerrarse, y entonces sale firmado.
+   */
+  protected readonly firmas = computed(() =>
+    contarFirmas(this.grupos().flatMap((grupo) => grupo.equipos)),
+  );
+
+  /** Lo mismo por área, con el nombre del área como clave: el buscador puede esconder parte de ella. */
+  protected readonly firmasPorArea = computed(
+    () => new Map(this.grupos().map((grupo) => [grupo.area, contarFirmas(grupo.equipos)])),
+  );
+
+  protected readonly fecha = fechaCorta;
+  protected readonly cuantosReportes = (n: number) => (n === 1 ? '1 reporte' : `${n} reportes`);
+
+  /** Qué se está firmando: la orden, un área por su nombre o un equipo por su identificador. */
+  protected readonly firmando = signal<{ alcance: AlcanceDeFirma; clave: string } | null>(null);
+  /** Lo que dice la franja tras firmar: cuántos reportes cubrió la firma. */
+  protected readonly firmaHecha = signal('');
+
+  /** Los reportes que cubre la firma que se está dando, de la lista de la orden y vivos. */
+  protected readonly reportesParaFirmar = computed<ReporteParaFirmar[]>(() => {
+    const firmando = this.firmando();
+    if (!firmando) {
+      return [];
+    }
+    const grupos = this.grupos();
+    const equipos =
+      firmando.alcance === 'ORDEN'
+        ? grupos.flatMap((grupo) => grupo.equipos)
+        : firmando.alcance === 'AREA'
+          ? (grupos.find((grupo) => grupo.area === firmando.clave)?.equipos ?? [])
+          : grupos.flatMap((grupo) => grupo.equipos).filter((e) => e.id === firmando.clave);
+
+    return equipos.filter(porFirmar).map((equipo) => ({
+      id: equipo.idReporte!,
+      equipo: equipo.nombre,
+      numero: equipo.numeroReporte ?? '',
+      resultado: equipo.resultado ? ETIQUETA_DE_RESULTADO[equipo.resultado] : '',
+      recibe: equipo.recibe,
+    }));
+  });
+
+  /**
+   * Cuántos faltan por cerrar en el alcance de la firma abierta (R4): la ventana apaga su botón si tras un
+   * 409 la lista recargada trae alguno, en vez de repetir el mismo 409.
+   */
+  protected readonly porCerrarEnLaFirma = computed(() => {
+    const firmando = this.firmando();
+    if (!firmando || firmando.alcance === 'REPORTE') {
+      return 0;
+    }
+
+    return firmando.alcance === 'ORDEN'
+      ? this.firmas().porCerrar
+      : (this.firmasPorArea().get(firmando.clave)?.porCerrar ?? 0);
+  });
+
+  /** Ese grupo no es un área: no lleva «Firmar el área» (R5). */
+  protected readonly areaNoDisponible = AREA_NO_DISPONIBLE;
+
+  /** «Orden N.º 5D31F0 · Urgencias», con el área, el equipo o la sede. */
+  protected readonly antetituloDeLaFirma = computed(() => {
+    const firmando = this.firmando();
+    const numero = `Orden N.º ${this.orden.data()?.numero ?? ''}`;
+    if (!firmando) {
+      return numero;
+    }
+    if (firmando.alcance === 'ORDEN') {
+      return `${numero} · ${this.sede()}`;
+    }
+    if (firmando.alcance === 'AREA') {
+      return `${numero} · ${firmando.clave}`;
+    }
+    const equipo = this.grupos()
+      .flatMap((grupo) => grupo.equipos)
+      .find((e) => e.id === firmando.clave);
+
+    return `${numero} · ${equipo?.nombre ?? ''}`;
+  });
+
+  /** Cualquier supervisor del cliente puede recibir, no solo el de la orden (V55). */
+  protected readonly supervisoresQueReciben = computed<SupervisorQueRecibe[]>(() =>
+    this.supervisoresDelCliente().filter((supervisor) => !!supervisor.id),
+  );
+
+  protected abrirFirma(alcance: AlcanceDeFirma, clave = ''): void {
+    this.recordarFoco();
+    this.firmaHecha.set('');
+    this.firmando.set({ alcance, clave });
+  }
+
+  protected cerrarFirma(): void {
+    this.firmando.set(null);
+    this.devolverFoco();
+  }
+
+  /** El título de la franja de firmas: adonde va el foco tras firmar, junto a lo que se firmó. */
+  private readonly tituloDeFirmas = viewChild<ElementRef<HTMLHeadingElement>>('tituloDeFirmas');
+
+  /**
+   * Tras firmar, el foco va a la franja y no al botón que abrió la ventana: ese botón desaparece en cuanto
+   * llega la lista recargada —el reporte o el área ya están firmados—, y el foco caería en el vacío.
+   */
+  protected alFirmar(cuantos: number): void {
+    this.firmaHecha.set(
+      cuantos === 1
+        ? 'Quien recibe firmó 1 reporte.'
+        : `Quien recibe firmó ${cuantos} reportes con una sola firma.`,
+    );
+    this.firmando.set(null);
+    this.devolverFocoA = null;
+    this.tituloDeFirmas()?.nativeElement.focus();
+  }
 
   /**
    * Quién supervisa al cliente de la orden, con su cargo: quien la revisa y la aprueba (V53,
@@ -550,8 +690,7 @@ export class DetalleOrden {
       this.anulacion.isError() ||
       this.bajaDeEquipo.isError() ||
       this.asignacion.isError() ||
-      this.descarga.isError() ||
-      this.firmaDelRecibido.isError(),
+      this.descarga.isError(),
   );
   protected readonly mensajeDeError = computed(() =>
     traducirError(
@@ -562,8 +701,7 @@ export class DetalleOrden {
         this.anulacion.error() ??
         this.bajaDeEquipo.error() ??
         this.asignacion.error() ??
-        this.descarga.error() ??
-        this.firmaDelRecibido.error(),
+        this.descarga.error(),
     ),
   );
 
@@ -609,17 +747,41 @@ export class DetalleOrden {
 
   /**
    * El fallo de aprobar, junto al bloque de la aprobación y no arriba de la página: desde el botón, un
-   * aviso que queda fuera de la pantalla se lee como que no pasó nada (2026-11-02).
+   * aviso que queda fuera de la pantalla se lee como que no pasó nada (2026-11-02). Y el de la firma del
+   * recibido que va detrás (R3, 2026-12-15): la orden ya quedó aprobada, y hasta entonces ese fallo no se
+   * decía en ningún sitio.
    */
   protected readonly errorAlAprobar = computed(() => {
     const fallo = this.aprobacionEnSitio.error() ?? this.aprobacionDesdeMiCuenta.error();
+    if (fallo) {
+      return traducirError(fallo);
+    }
+    const delRecibido = this.firmaDelRecibido.error();
 
-    return fallo ? traducirError(fallo) : '';
+    return delRecibido
+      ? `La orden quedó aprobada, pero no se firmó el recibido: ${detallesDe(delRecibido)[0] ?? traducirError(delRecibido)} Fírmelo en «Firma de quien recibe», arriba.`
+      : '';
   });
 
-  /** Los reportes activos sin la firma de quien recibe: los que «también firma el recibido» firmaría. */
+  /**
+   * Los reportes cerrados y activos sin la firma de quien recibe: los que «también firma el recibido»
+   * firmaría (R3). Solo lo cerrado se firma desde el 2026-12-15.
+   */
   protected readonly sinRecibido = computed(() =>
-    (this.reportes.data() ?? []).filter((r) => r.estadoActivo !== false && !r.firmadoRecibe),
+    (this.reportes.data() ?? []).filter(
+      (r) => r.estadoActivo !== false && r.estado === 'FINALIZADO' && !r.firmadoRecibe,
+    ),
+  );
+
+  /**
+   * Los borradores activos de una orden ejecutada: un reporte sustituido después. Con uno, el servidor no
+   * firma la orden, así que la casilla no se ofrece y se dice por qué (R3).
+   */
+  protected readonly borradoresVivos = computed(
+    () =>
+      (this.reportes.data() ?? []).filter(
+        (r) => r.estadoActivo !== false && r.estado === 'BORRADOR',
+      ).length,
   );
 
   protected readonly aprobando = computed(
@@ -656,9 +818,10 @@ export class DetalleOrden {
   }
 
   /**
-   * Aprueba en sitio, y si se pidió firma también el recibido de los reportes que aún no lo tengan, con la
-   * misma firma y como persona registrada (V55). Son dos llamadas sin transacción: si la segunda falla, la
-   * orden queda aprobada y el aviso de error lo dice; el recibido se firma después desde cada reporte.
+   * Aprueba en sitio, y si se pidió firma también el recibido de los reportes cerrados que aún no lo
+   * tengan, con la misma firma y como persona registrada (V55), nombrándolos uno a uno (R2). Son dos
+   * llamadas sin transacción: si la segunda falla, la orden queda aprobada y el aviso junto al botón lo
+   * dice; el recibido se firma después en la franja «Firma de quien recibe» de esta ficha.
    */
   protected aprobarEnSitio(): void {
     // Aprueba el supervisor de la orden, y solo él (V63): no se elige aquí.
@@ -675,7 +838,8 @@ export class DetalleOrden {
     }
     this.faltaParaAprobar.set('');
 
-    const sinRecibido = this.tambienRecibe.value ? this.sinRecibido() : [];
+    const sinRecibido =
+      this.tambienRecibe.value && !this.borradoresVivos() ? this.sinRecibido() : [];
     this.aprobacionEnSitio.mutate(
       { id: this.id(), idSupervisor, imagen },
       {
@@ -683,7 +847,12 @@ export class DetalleOrden {
           if (sinRecibido.length) {
             this.firmaDelRecibido.mutate({
               id: sinRecibido[0].id!,
-              firma: { idPersonaRecibe: idSupervisor, imagen, alcance: 'ORDEN' },
+              firma: {
+                idPersonaRecibe: idSupervisor,
+                imagen,
+                alcance: 'ORDEN',
+                idsReportes: sinRecibido.map((r) => r.id!),
+              },
             });
           }
         },
@@ -742,6 +911,44 @@ interface EquipoDelAlcance {
   readonly cuadro: string;
   readonly cerrado: boolean;
   readonly deBaja: boolean;
+  /** Cuándo firmó quien recibe; nulo mientras no firme (V39). */
+  readonly firmado?: string | null;
+  readonly numeroReporte?: string;
+  readonly resultado?: keyof typeof ETIQUETA_DE_RESULTADO;
+  /** Quien recibe escrito a mano en el reporte antes del 2026-12-15, si se escribió (R7). */
+  readonly recibe?: QuienEscrito | null;
+}
+
+/** El grupo de los equipos cuya área no se pudo saber: no es un área, y no se firma como tal (R5). */
+const AREA_NO_DISPONIBLE = 'Área no disponible';
+
+/** Un reporte cerrado que falta por firmar. Un borrador nunca, aunque traiga una firma de antes. */
+function porFirmar(equipo: EquipoDelAlcance): boolean {
+  return !!equipo.idReporte && equipo.cerrado && !equipo.firmado;
+}
+
+/** Firmados, por firmar y por cerrar: lo que dicen la franja y la cabecera de cada área. */
+function contarFirmas(equipos: readonly EquipoDelAlcance[]) {
+  const firmados = equipos.filter((e) => e.cerrado && !!e.firmado).length;
+  const pendientes = equipos.filter(porFirmar).length;
+
+  return {
+    total: equipos.length,
+    firmados,
+    porFirmar: pendientes,
+    porCerrar: equipos.filter((e) => !e.cerrado).length,
+  };
+}
+
+/** Lo que la fila necesita de su reporte vivo: estado, número, resultado y firma. */
+function delReporte(reporte: ReporteDeServicio | undefined) {
+  return {
+    numeroReporte: reporte?.numero,
+    resultado: reporte?.resultado,
+    firmado: reporte?.firmadoRecibe ?? null,
+    recibe: reporte?.recibe ?? null,
+    ...estadoDelReporte(reporte?.estado, !!reporte?.firmadoRecibe),
+  };
 }
 
 /** «Balanza Kern PCB 3500-2» y «HV-CDN-7A3E91 · Serie WB1240337». */
@@ -760,23 +967,23 @@ function describir(fila: FilaDeResumenDeEquipos | undefined) {
 }
 
 /**
- * Cómo va el reporte de un equipo, con el peso y el cuadro del manual: lo pendiente pesa más que lo
- * cerrado, porque es lo que hay que mirar.
+ * Cómo va el reporte de un equipo, con el peso y el cuadro de la maqueta «Orden-Firmas» (2026-12-15): pesa lo
+ * que espera a alguien —el cerrado por firmar—, y el cuadro se llena al cerrar. Un borrador con una firma de
+ * antes sigue siendo un borrador: se continúa y se cierra.
  */
-function estadoDelReporte(
-  estado: string | undefined,
-  resultado: keyof typeof ETIQUETA_DE_RESULTADO | undefined,
-) {
+function estadoDelReporte(estado: string | undefined, firmado: boolean) {
   if (estado === 'FINALIZADO') {
-    return {
-      reporte: resultado ? `Cerrado · ${ETIQUETA_DE_RESULTADO[resultado]}` : 'Cerrado',
-      peso: 'font-normal',
-      cuadro: 'bg-neutral-500',
-      cerrado: true,
-    };
+    return firmado
+      ? { reporte: 'Firmado', peso: 'font-normal', cuadro: 'bg-ink', cerrado: true }
+      : {
+          reporte: 'Cerrado · por firmar',
+          peso: 'font-bold',
+          cuadro: 'bg-ink',
+          cerrado: true,
+        };
   }
   if (estado === 'BORRADOR') {
-    return { reporte: 'Borrador', peso: 'font-extrabold', cuadro: 'bg-ink', cerrado: false };
+    return { reporte: 'Borrador', peso: 'font-normal', cuadro: 'bg-transparent', cerrado: false };
   }
 
   return { reporte: 'Sin reporte', peso: 'font-medium', cuadro: 'bg-transparent', cerrado: false };

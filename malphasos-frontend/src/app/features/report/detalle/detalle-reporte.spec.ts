@@ -254,24 +254,14 @@ describe('Ficha de un reporte de servicio', () => {
       'observaciones',
     ]);
     // Los unicos desplegables son los de los patrones, uno por verificacion (V30), y no son un dato de
-    // la orden: los elige quien mide. Y desde V55 (2026-11-02) el de quién recibe, que elige entre los
-    // supervisores del cliente a quien firma el recibido: es un dato del reporte, no de la orden.
-    expect([...raiz().querySelectorAll('select')].map((s) => s.id)).toEqual([
-      'patron-nuevo-ver1',
-      'quienRecibe',
-    ]);
+    // la orden: los elige quien mide. Quién recibe se elige en la orden desde el 2026-12-15.
+    expect([...raiz().querySelectorAll('select')].map((s) => s.id)).toEqual(['patron-nuevo-ver1']);
     expect(opcionesDeResultado()).toHaveLength(3);
-    // Los de texto son los del propio reporte desde V31 (2026-10-16): las observaciones del ingreso y
-    // quien recibe. Ninguno trae un dato de la orden.
+    // Los de texto son los del propio reporte desde V31 (2026-10-16): las observaciones del ingreso.
+    // Ninguno trae un dato de la orden.
     expect(
       [...raiz().querySelectorAll('input')].filter((i) => i.type === 'text').map((i) => i.id),
-    ).toEqual([
-      'ingreso-fisico-observacion',
-      'ingreso-operativo-observacion',
-      'recibeNombre',
-      'recibeCedula',
-      'recibeCargo',
-    ]);
+    ).toEqual(['ingreso-fisico-observacion', 'ingreso-operativo-observacion']);
   });
 
   it('el título dice el tipo de equipo, y debajo la serie y el código interno (2026-12-06)', async () => {
@@ -1004,21 +994,207 @@ describe('Ficha de un reporte de servicio', () => {
     );
   });
 
-  it('con los dos campos, cerrar pide confirmación y avisa de que no se podrá modificar', async () => {
-    await abrir(reporteCerrable());
+  describe('Cerrar en una ventana, la misma para los tres tipos (2026-12-15)', () => {
+    const ventana = () => raiz().querySelector('[data-ventana-de-cierre]');
+    const plano = (e: Element | null | undefined) =>
+      (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const LECTURAS = [true, false].map((conforme, i) => ({
+      idVerificacion: 'ver1',
+      idPuntoVerificacion: 'pv1',
+      secuencia: i + 1,
+      valorPatron: 100,
+      valorEquipo: conforme ? 100.2 : 100.7,
+      unidad: 'mmHg',
+      tolerancia: 0.5,
+      error: conforme ? 0.2 : 0.7,
+      conforme,
+    }));
+    const PATRON = {
+      idVerificacion: 'ver1',
+      id: ID_PATRON,
+      nombre: 'Juego de pesas clase F1',
+      vencimiento: '2099-04-30',
+    };
 
-    pulsar('Cerrar reporte');
+    it('con lo exigido, «Cerrar reporte» abre la ventana con el resumen y avisa de que no se podrá modificar', async () => {
+      await abrir(reporteCerrable());
+      const abrirla = raiz().querySelector<HTMLButtonElement>('[data-cerrar-reporte]')!;
+      abrirla.focus();
+      abrirla.click();
+      fixture.detectChanges();
+      await asentar(fixture);
 
-    expect(texto()).toContain('Un reporte cerrado ya no se modifica');
+      expect(ventana()?.getAttribute('role')).toBe('dialog');
+      expect(plano(ventana()?.querySelector('h2'))).toBe('Cerrar el reporte');
+      expect(plano(ventana()?.querySelector('[data-resumen-del-cierre]'))).toContain('Operativo');
+      expect(plano(ventana()?.querySelector('[data-resumen-del-cierre]'))).toContain(
+        'El informe imprime «Apto para el servicio»',
+      );
+      // Sin protocolo, lo que se hizo lo cuentan los procedimientos; sin lecturas, no hay
+      // verificación.
+      expect(plano(ventana()?.querySelector('[data-trabajo]'))).toBe(
+        'Procedimientos Limpieza y calibracion',
+      );
+      expect(ventana()?.querySelector('[data-verificacion]')).toBeNull();
+      expect(plano(ventana())).toContain('Ya no se podrá editar: para corregirlo se sustituye');
+      expect(plano(ventana())).toContain('La firma de quien recibe se pide después, en la orden');
+      // El panel oscuro ya no confirma nada: no queda el viejo «Confirmar cierre».
+      expect(
+        [...raiz().querySelectorAll('button')].map((b) => (b.textContent ?? '').trim()),
+      ).not.toContain('Confirmar cierre');
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Cerrar');
 
-    pulsar('Confirmar cierre');
-    await asentar(fixture);
+      pulsar('Cerrar el reporte');
+      await asentar(fixture);
 
-    const peticion = http.expectOne(urlCerrarReporte(ID_REPORTE));
-    expect(peticion.request.method).toBe('PATCH');
-    peticion.flush(reporteCerrable({ estado: 'FINALIZADO', finalizado: '2026-09-27T10:00:00' }));
-    await asentar(fixture);
-    await atenderTodo(reporteCerrable());
+      const peticion = http.expectOne(urlCerrarReporte(ID_REPORTE));
+      expect(peticion.request.method).toBe('PATCH');
+      peticion.flush(reporteCerrable({ estado: 'FINALIZADO', finalizado: '2026-09-27T10:00:00' }));
+      await asentar(fixture);
+      await atenderTodo(
+        reporteCerrable({ estado: 'FINALIZADO', finalizado: '2026-09-27T10:00:00' }),
+      );
+
+      expect(ventana()).toBeNull();
+      // El botón que la abrió ya no existe en un reporte cerrado: el foco va al título.
+      expect(document.activeElement).toBe(raiz().querySelector('h1'));
+    });
+
+    it('un preventivo con protocolo dice cuántos pasos, hechos y no aplica', async () => {
+      await abrir(
+        reporteCerrable({
+          procedimientos: '',
+          pasos: [
+            { orden: 1, idProtocolo: 'pr1', nombre: 'Limpieza', estado: 'HECHO' },
+            { orden: 2, idProtocolo: 'pr2', nombre: 'Batería', estado: 'HECHO' },
+            {
+              orden: 3,
+              idProtocolo: 'pr3',
+              nombre: 'Rueda',
+              estado: 'NO_APLICA',
+              nota: 'No tiene',
+            },
+          ],
+        }),
+      );
+      pulsar('Cerrar reporte');
+      await asentar(fixture);
+
+      expect(plano(ventana()?.querySelector('[data-protocolo]'))).toBe(
+        'Protocolo 3 de 3 pasos 2 hechos · 1 no aplica',
+      );
+      expect(ventana()?.querySelector('[data-trabajo]')).toBeNull();
+    });
+
+    it('un correctivo sin protocolo dice el trabajo realizado', async () => {
+      await abrir(
+        reporteCerrable(),
+        orden({ estadoEjecucion: 'EN_EJECUCION', tipoServicio: 'CORRECTIVO' }),
+      );
+      pulsar('Cerrar reporte');
+      await asentar(fixture);
+
+      expect(plano(ventana()?.querySelector('[data-trabajo] dt'))).toBe('Trabajo realizado');
+    });
+
+    it('con lecturas dice cuántas son conformes, contra cuántos patrones, y avisa de la que está fuera', async () => {
+      await abrir(
+        reporteCerrable({
+          resultado: 'OPERATIVO_CON_RESTRICCIONES',
+          lecturas: LECTURAS,
+          patrones: [PATRON],
+        }),
+      );
+      pulsar('Cerrar reporte');
+      await asentar(fixture);
+
+      expect(plano(ventana()?.querySelector('[data-verificacion]'))).toBe(
+        'Verificación 1 de 2 conformes Contra 1 patrón vigente',
+      );
+      expect(plano(ventana()?.querySelector('[data-aviso-fuera-de-tolerancia]'))).toBe(
+        'Una lectura quedó fuera de tolerancia. El informe las imprime como no conformes.',
+      );
+    });
+
+    it('una lectura sin tolerancia no cuenta como conforme: se dice aparte', async () => {
+      const sinTolerancia = {
+        ...LECTURAS[0],
+        secuencia: 3,
+        tolerancia: undefined,
+        conforme: undefined,
+      };
+      await abrir(
+        reporteCerrable({
+          resultado: 'OPERATIVO_CON_RESTRICCIONES',
+          lecturas: [...LECTURAS, sinTolerancia],
+          patrones: [PATRON],
+        }),
+      );
+      pulsar('Cerrar reporte');
+      await asentar(fixture);
+
+      expect(plano(ventana()?.querySelector('[data-conformes]'))).toBe('1 de 2 conformes');
+      expect(plano(ventana()?.querySelector('[data-sin-tolerancia]'))).toBe(
+        '1 sin tolerancia declarada',
+      );
+    });
+
+    it('si ninguna lectura tiene tolerancia, dice cuántas son y no habla de conformes', async () => {
+      const sinTolerancia = LECTURAS.map((l) => ({
+        ...l,
+        tolerancia: undefined,
+        conforme: undefined,
+      }));
+      await abrir(reporteCerrable({ lecturas: sinTolerancia, patrones: [PATRON] }));
+      pulsar('Cerrar reporte');
+      await asentar(fixture);
+
+      expect(plano(ventana()?.querySelector('[data-conformes]'))).toBe('2 lecturas');
+      expect(plano(ventana()?.querySelector('[data-verificacion]'))).not.toContain('conforme');
+      expect(ventana()?.querySelector('[data-sin-tolerancia]')).toBeNull();
+    });
+
+    it('Escape la cierra sin cerrar nada, y el foco vuelve al botón', async () => {
+      await abrir(reporteCerrable());
+      const abrirla = raiz().querySelector<HTMLButtonElement>('[data-cerrar-reporte]')!;
+      abrirla.focus();
+      abrirla.click();
+      fixture.detectChanges();
+
+      ventana()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(abrirla);
+      http.expectNone(urlCerrarReporte(ID_REPORTE));
+    });
+
+    it('mientras se cierra, Escape, la equis y «Volver a revisar» no la cierran (R6)', async () => {
+      await abrir(reporteCerrable());
+      pulsar('Cerrar reporte');
+      pulsar('Cerrar el reporte');
+      await asentar(fixture);
+
+      ventana()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      ventana()!.querySelector<HTMLButtonElement>('[data-cerrar]')!.click();
+      pulsar('Volver a revisar');
+      expect(ventana()).not.toBeNull();
+      expect(ventana()!.querySelector('[data-cerrar]')?.getAttribute('aria-disabled')).toBe('true');
+
+      const cerrado = reporteCerrable({ estado: 'FINALIZADO', finalizado: '2026-09-27T10:00:00' });
+      http.expectOne(urlCerrarReporte(ID_REPORTE)).flush(cerrado);
+      await atenderTodo(cerrado);
+      expect(ventana()).toBeNull();
+    });
+
+    it('apagado, el botón dice por qué con lo que falta', async () => {
+      await abrir();
+
+      const boton = raiz().querySelector<HTMLButtonElement>('[data-cerrar-reporte]')!;
+      expect(boton.disabled).toBe(true);
+      const motivo = raiz().querySelector(`#${boton.getAttribute('aria-describedby')}`);
+      expect(motivo?.textContent).toContain('Para cerrarlo hacen falta');
+    });
   });
 
   it('cerrar un reporte deja caducados la hoja de vida y el listado de equipos, porque el servidor les anota el servicio', async () => {
@@ -1037,7 +1213,7 @@ describe('Ficha de un reporte de servicio', () => {
     await abrir(reporteCerrable());
 
     pulsar('Cerrar reporte');
-    pulsar('Confirmar cierre');
+    pulsar('Cerrar el reporte');
     await asentar(fixture);
 
     http
@@ -1064,6 +1240,58 @@ describe('Ficha de un reporte de servicio', () => {
         (b.textContent ?? '').includes('Cerrar reporte'),
       ),
     ).toBe(false);
+  });
+
+  describe('La firma de quien recibe se da en la orden (2026-12-15)', () => {
+    const recibido = () => raiz().querySelector('[data-recibido]');
+
+    it('un borrador no tiene lienzo ni campos de quién recibe', async () => {
+      await abrir(reporteCerrable());
+
+      expect(raiz().querySelector('app-lienzo-de-firma')).toBeNull();
+      expect(raiz().querySelector('#recibe-nombre')).toBeNull();
+      expect(recibido()).toBeNull();
+    });
+
+    it('cerrado y sin firma lo dice, con el camino a la orden', async () => {
+      await abrir(reporteCerrable({ estado: 'FINALIZADO', finalizado: '2026-12-15T10:00:00' }));
+
+      expect(recibido()?.textContent).toContain('Falta la firma de quien recibe.');
+      expect(raiz().querySelector('[data-firmar-en-la-orden]')?.getAttribute('href')).toBe(
+        `/ordenes/${ID_ORDEN}`,
+      );
+    });
+
+    it('firmado por un supervisor, dice quién con su cargo y cuándo', async () => {
+      await abrir(
+        reporteCerrable({
+          estado: 'FINALIZADO',
+          finalizado: '2026-12-15T10:00:00',
+          firmadoRecibe: '2026-12-15T11:00:00Z',
+          idPersonaRecibe: 'p2',
+        }),
+      );
+
+      expect(recibido()?.textContent).toContain(
+        'Firmó el recibido Luis Peña (Ingeniero biomédico) el 15 dic 2026',
+      );
+      expect(raiz().querySelector('[data-firmar-en-la-orden]')).toBeNull();
+    });
+
+    it('firmado por otra persona, dice el nombre que se escribió', async () => {
+      await abrir(
+        reporteCerrable({
+          estado: 'FINALIZADO',
+          finalizado: '2026-12-15T10:00:00',
+          firmadoRecibe: '2026-12-15T11:00:00Z',
+          recibe: { nombre: 'Ana Pérez', cargo: 'Jefe de enfermería' },
+        }),
+      );
+
+      expect(recibido()?.textContent).toContain(
+        'Firmó el recibido Ana Pérez (Jefe de enfermería) el 15 dic 2026',
+      );
+    });
   });
 
   it('un reporte retirado tampoco se escribe', async () => {
@@ -1161,13 +1389,15 @@ describe('Ficha de un reporte de servicio', () => {
   });
 
   it('nombra al ingeniero y a los supervisores con lo que trae el API, sin la lista de personas (2026-11-02)', async () => {
-    await abrir(reporte(), orden({ estadoEjecucion: 'EN_EJECUCION', idIngeniero: ID_INGENIERO }));
+    // El supervisor que firmó el recibido se nombra con lo que trae el cliente (desde el 2026-12-15 es
+    // donde sale: quién recibe ya no se elige en el reporte).
+    await abrir(
+      reporte({ estado: 'FINALIZADO', firmadoRecibe: '2026-12-15T11:00:00Z', idPersonaRecibe: 'p2' }),
+      orden({ estadoEjecucion: 'EN_EJECUCION', idIngeniero: ID_INGENIERO }),
+    );
 
     expect(raiz().textContent).toContain('Ana Ruiz');
-    const quienRecibe = [...raiz().querySelectorAll('#quienRecibe option')].map((o) =>
-      (o.textContent ?? '').replace(/\s+/g, ' ').trim(),
-    );
-    expect(quienRecibe.some((texto) => texto.startsWith('Luis Peña'))).toBe(true);
+    expect(raiz().querySelector('[data-recibido]')?.textContent).toContain('Luis Peña');
   });
 
   it('el supervisor del cliente lo lee sin pedir la lista de personas, que respondería 403', async () => {
@@ -1182,10 +1412,10 @@ describe('Ficha de un reporte de servicio', () => {
     await atenderTodo(reporteCerrable());
   });
 
-  it('un 409 al cerrar se explica con el mensaje del catálogo, no con el del servidor', async () => {
+  it('un 409 al cerrar se explica en la ventana con el mensaje del catálogo, no con el del servidor', async () => {
     await abrir(reporteCerrable());
     pulsar('Cerrar reporte');
-    pulsar('Confirmar cierre');
+    pulsar('Cerrar el reporte');
     await asentar(fixture);
 
     http.expectOne(urlCerrarReporte(ID_REPORTE)).flush(
@@ -1194,7 +1424,8 @@ describe('Ficha de un reporte de servicio', () => {
     );
     await asentar(fixture);
 
-    expect(texto()).toContain('la verificación completa');
+    const alerta = raiz().querySelector('[data-ventana-de-cierre] [role="alert"]');
+    expect(alerta?.textContent).toContain('la verificación completa');
     expect(texto()).not.toContain('Service report state');
   });
 

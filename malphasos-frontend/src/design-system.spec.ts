@@ -127,10 +127,35 @@ describe('Sistema de diseño', () => {
       expect(regla('boton-secundario')).not.toMatch(/&:hover\s*\{/);
     });
 
+    it('los botones de la ficha de la orden: el fuerte en accent-700, y apagados sin fondo pero legibles (D4)', () => {
+      const css = leerHojaDeEstilos();
+      const inicio = css.indexOf('\n  .boton-suave,\n');
+      const comun = css.slice(inicio, css.indexOf('\n  }\n', inicio));
+
+      expect(inicio, 'la regla común de los tres existe').toBeGreaterThan(-1);
+      expect(comun).toContain('border: 0;');
+      // Apagado no lleva fondo: solo el icono y el texto en gris, que se sigue leyendo sobre blanco.
+      expect(comun).toContain('background-color: transparent;');
+      expect(comun).toContain('color: var(--color-neutral-700);');
+      expect(contraste(TOKENS['--color-neutral-700'], '#ffffff')).toBeGreaterThanOrEqual(AA_TEXTO);
+      expect(regla('boton-fuerte')).toContain('var(--color-accent-700)');
+      expect(regla('boton-fuerte')).not.toMatch(/var\(--color-accent\)/);
+      for (const clase of ['boton-suave', 'boton-plano', 'boton-fuerte']) {
+        expect(regla(clase)).toContain("&:hover:not(:disabled, [aria-disabled='true']) {");
+      }
+    });
+
     it('ninguna pieza común fija el área táctil: se escribe en cada control', () => {
       // Si min-height viviera dentro de .boton-primario, las pruebas que buscan min-h-tactil en
       // cada control dejarian de demostrar nada.
-      for (const clase of ['boton-primario', 'boton-secundario', 'campo']) {
+      for (const clase of [
+        'boton-primario',
+        'boton-secundario',
+        'boton-suave',
+        'boton-plano',
+        'boton-fuerte',
+        'campo',
+      ]) {
         expect(regla(clase)).not.toContain('min-height');
       }
     });
