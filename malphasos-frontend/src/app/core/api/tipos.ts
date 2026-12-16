@@ -553,7 +553,8 @@ export type AccesorioDelIngreso = reportes['schemas']['IntakeAccessoryRequest'];
 /**
  * Quien recibe firma el recibido (V39, 2026-10-17) de un reporte cerrado —desde el 2026-12-15, solo
  * cerrado—: quién es, la firma como PNG en data: URI y, con el alcance de RF-21, si vale también para los
- * del área o los de la orden, que entonces tienen que estar todos cerrados.
+ * del área o los de la orden, que entonces tienen que estar todos cerrados. Con un área o la orden van en
+ * {@code idsReportes} los reportes que se firman, el de la ruta incluido; con la orden, todos los que faltan.
  */
 export type FirmaDeRecibido = reportes['schemas']['SignReceiptRequest'];
 /** RF-21: a cuántos reportes de la orden va una firma de quien recibe. */

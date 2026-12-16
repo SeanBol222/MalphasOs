@@ -22,13 +22,6 @@ import { DocumentoEnPdf, pedirArchivo, pedirPdf } from '../../core/api/pdf';
 /** El informe en PDF y el nombre con que se descarga, que dice el servidor (2026-10-17). */
 export type InformeEnPdf = DocumentoEnPdf;
 
-// --- Escrito a mano, contra el diseño del 2026-12-15 (ronda 1, R2) ----------------------------------------
-// Hasta regenerar el contrato de reports: `idsReportes` es obligatorio con AREA y ORDEN —los reportes que la
-// ventana enseña, sin repetidos y como mucho 500— y con REPORTE va ausente o con solo el de la ruta. El
-// servidor firma exactamente esos, o ninguno (409 si la lista cambió). Se quita al regenerar.
-export type FirmaDeLosReportes = FirmaDeRecibido & { idsReportes?: string[] };
-// -------------------------------------------------------------------------------------------------------------
-
 /** Qué patrón, en qué verificación de qué reporte (V30). */
 export interface PatronDeVerificacion {
   readonly id: string;
@@ -234,7 +227,7 @@ export class ReporteApi {
    */
   firmarRecibido() {
     return injectMutation(() => ({
-      mutationFn: ({ id, firma }: { id: string; firma: FirmaDeLosReportes }) =>
+      mutationFn: ({ id, firma }: { id: string; firma: FirmaDeRecibido }) =>
         firstValueFrom(
           this.http.patch<ReporteDeServicio[]>(`${this.url}/${id}/receipt-signature`, firma),
         ),
