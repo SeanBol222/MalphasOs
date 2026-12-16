@@ -803,7 +803,7 @@
         }
 
         @if (datos.estado === 'BORRADOR' && !cerrable() && puedeEscribir() && datos.estadoActivo) {
-          <p class="mt-2 text-sm text-neutral-300">
+          <p id="por-que-no-se-cierra" class="mt-2 text-sm text-neutral-300">
             @if (esCalibracion()) {
               Lo que falta es lo que el servidor exige para cerrar: la misma lista con que rechaza
               el cierre. Fuera de servicio no pide lecturas, pero sí las condiciones y los patrones.
@@ -870,6 +870,7 @@
                 type="button"
                 data-cerrar-calibracion
                 [disabled]="!cerrable()"
+                [attr.aria-describedby]="cerrable() ? null : 'por-que-no-se-cierra'"
                 (click)="abrirCierre()"
               >
                 Cerrar la calibración
@@ -879,36 +880,17 @@
                 la orden.
               </p>
             } @else if (datos.estado === 'BORRADOR') {
-              @if (confirmandoCierre()) {
-                <p class="border-l-2 border-accent bg-brand-black p-1.5 text-sm">
-                  Un reporte cerrado ya no se modifica. Si después hay que corregir algo, se
-                  sustituye por otro para el mismo equipo.
-                </p>
-                <button
-                  class="boton-primario min-h-tactil"
-                  type="button"
-                  [disabled]="cierre.isPending()"
-                  (click)="cerrar()"
-                >
-                  Confirmar cierre
-                </button>
-                <button
-                  class="min-h-tactil border border-neutral-500 font-bold"
-                  type="button"
-                  (click)="confirmandoCierre.set(false)"
-                >
-                  Cancelar
-                </button>
-              } @else {
-                <button
-                  class="boton-primario min-h-tactil"
-                  type="button"
-                  [disabled]="!cerrable()"
-                  (click)="confirmandoCierre.set(true)"
-                >
-                  Cerrar reporte
-                </button>
-              }
+              <!-- Se confirma en la misma ventana que una calibración (D3, 2026-12-15). -->
+              <button
+                class="boton-primario min-h-tactil"
+                type="button"
+                data-cerrar-reporte
+                [disabled]="!cerrable()"
+                [attr.aria-describedby]="cerrable() ? null : 'por-que-no-se-cierra'"
+                (click)="abrirCierre()"
+              >
+                Cerrar reporte
+              </button>
             }
 
             <!--
@@ -987,9 +969,12 @@
     </div>
   }
 
-  @if (confirmandoCierre() && esCalibracion() && reporte.data(); as datos) {
+  @if (confirmandoCierre() && reporte.data(); as datos) {
     <app-ventana-de-cierre
+      [esCalibracion]="esCalibracion()"
       [calibracion]="calibracion.data()"
+      [reporte]="datos"
+      [esCorrectivo]="esCorrectivo()"
       [antetitulo]="'Reporte N.º ' + (datos.numero ?? '') + ' · ' + tipoDeEquipo()"
       [resultado]="datos.resultado"
       [etiquetaDelResultado]="

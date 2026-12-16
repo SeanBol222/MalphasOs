@@ -9,7 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { Calibracion } from '../../../core/api/tipos';
+import { Calibracion, ReporteDeServicio } from '../../../core/api/tipos';
 
 /** Lo que el informe imprime del resultado: se guardan tres valores y se imprimen dos. */
 const APTITUD: Readonly<Record<string, string>> = {
@@ -55,12 +55,41 @@ export function resumenDeConformidad(calibracion: Calibracion | undefined) {
 }
 
 /**
- * La ventana que cierra una calibración (maqueta «Ventana · cerrar y firmar», aprobada el 2026-12-11): lo que
- * se va a firmar —el resultado, cuántos puntos son conformes y cuántos van con «*»—, quién recibe y su firma,
- * y la confirmación.
+ * Lo que la ventana resume de un reporte que no es de calibración: el protocolo o el texto de lo que se hizo, y
+ * la verificación si se midió. Se cuenta de lo guardado, que es lo que se cierra.
+ */
+export function resumenDelReporte(reporte: ReporteDeServicio | undefined) {
+  const pasos = reporte?.pasos ?? [];
+  const lecturas = reporte?.lecturas ?? [];
+  const patrones = new Set((reporte?.patrones ?? []).map((p) => p.id ?? p.codigoInterno));
+  const fuera = lecturas.filter((lectura) => lectura.conforme === false).length;
+
+  return {
+    pasos: pasos.length,
+    marcados: pasos.filter((paso) => paso.estado !== 'PENDIENTE').length,
+    hechos: pasos.filter((paso) => paso.estado === 'HECHO').length,
+    noAplica: pasos.filter((paso) => paso.estado === 'NO_APLICA').length,
+    trabajo: reporte?.procedimientos?.trim() ?? '',
+    tomadas: lecturas.length,
+    // Una lectura sin tolerancia no se juzga: no cuenta como fuera de ella.
+    conformes: lecturas.length - fuera,
+    fueraDeTolerancia: fuera,
+    patrones: patrones.size,
+  };
+}
+
+/**
+ * La ventana que cierra un reporte, de los tres tipos (maqueta «Orden-CerrarReporte», aprobada el 2026-12-15;
+ * la de calibración, «Ventana · cerrar y firmar», el 2026-12-11): un resumen de lo que se congela y la
+ * confirmación. Hasta el 2026-12-15 el preventivo y el correctivo se confirmaban en el panel oscuro.
  *
- * <p><b>Ya no pide la firma de quien recibe</b> (2026-12-15): solo se firma un reporte cerrado, y se firma
- * en la orden —uno, un área o la orden entera—. La ventana lo dice, para que nadie cierre esperando firmar.
+ * <p>Tres datos: el resultado, con lo que imprime el informe; el protocolo —pasos marcados, hechos y no
+ * aplica— o, sin protocolo, el trabajo realizado o los procedimientos; y la verificación, conformes de las
+ * tomadas, si se midió. Una calibración enseña los suyos: puntos conformes y marcados con «*». Los avisos —una
+ * lectura fuera de tolerancia, un punto marcado— se repiten aquí, porque la ficha queda detrás.
+ *
+ * <p><b>No pide la firma de quien recibe</b> (D3): solo se firma un reporte cerrado, y se firma en la orden
+ * —uno, un área o la orden entera—. La ventana lo dice, para que nadie cierre esperando firmar.
  */
 @Component({
   selector: 'app-ventana-de-cierre',
@@ -83,7 +112,7 @@ export function resumenDeConformidad(calibracion: Calibracion | undefined) {
               {{ antetitulo() }}
             </p>
             <h2 id="cierre-titulo" class="mt-0.5 text-[1.375rem] leading-tight font-black">
-              Cerrar la calibración
+              {{ esCalibracion() ? 'Cerrar la calibración' : 'Cerrar el reporte' }}
             </h2>
           </div>
           <button
@@ -108,41 +137,105 @@ export function resumenDeConformidad(calibracion: Calibracion | undefined) {
         </div>
 
         <div class="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-          <dl class="grid border border-neutral-300 md:grid-cols-3" data-resumen-del-cierre>
-            <div class="border-neutral-300 px-2 py-1.5 max-md:border-b md:border-r">
-              <dt class="text-xs text-neutral-700">Resultado</dt>
-              <dd class="text-lg font-black">{{ etiquetaDelResultado() }}</dd>
-              <dd class="text-xs text-neutral-700">El informe imprime «{{ aptitud() }}»</dd>
-            </div>
-            <div class="border-neutral-300 px-2 py-1.5 max-md:border-b md:border-r">
-              <dt class="text-xs text-neutral-700">Puntos conformes</dt>
-              <dd class="text-lg font-black" data-conformes>
-                {{ resumen().conformes }} de {{ resumen().juzgados }}
-              </dd>
-            </div>
-            <div class="px-2 py-1.5">
-              <dt class="text-xs text-neutral-700">Marcados con *</dt>
-              <dd class="text-lg font-black" data-marcados>
-                {{ resumen().marcados }}
-                @if (resumen().conMarca.length) {
-                  · {{ resumen().conMarca.join(', ') }}
-                }
-              </dd>
-            </div>
-          </dl>
-          @if (resumen().marcados) {
-            <p
-              class="mt-1.5 border-l-2 border-accent-700 bg-accent-100 p-1.5 text-sm"
-              data-aviso-marcados
+          @if (esCalibracion()) {
+            <dl class="grid border border-neutral-300 md:grid-cols-3" data-resumen-del-cierre>
+              <div class="border-neutral-300 px-2 py-1.5 max-md:border-b md:border-r">
+                <dt class="text-xs text-neutral-700">Resultado</dt>
+                <dd class="text-lg font-black">{{ etiquetaDelResultado() }}</dd>
+                <dd class="text-xs text-neutral-700">El informe imprime «{{ aptitud() }}»</dd>
+              </div>
+              <div class="border-neutral-300 px-2 py-1.5 max-md:border-b md:border-r">
+                <dt class="text-xs text-neutral-700">Puntos conformes</dt>
+                <dd class="text-lg font-black" data-conformes>
+                  {{ resumen().conformes }} de {{ resumen().juzgados }}
+                </dd>
+              </div>
+              <div class="px-2 py-1.5">
+                <dt class="text-xs text-neutral-700">Marcados con *</dt>
+                <dd class="text-lg font-black" data-marcados>
+                  {{ resumen().marcados }}
+                  @if (resumen().conMarca.length) {
+                    · {{ resumen().conMarca.join(', ') }}
+                  }
+                </dd>
+              </div>
+            </dl>
+            @if (resumen().marcados) {
+              <p
+                class="mt-1.5 border-l-2 border-accent-700 bg-accent-100 p-1.5 text-sm"
+                data-aviso-marcados
+              >
+                {{
+                  resumen().marcados === 1
+                    ? 'Un punto es conforme, pero su error más la incertidumbre pasa del EMP.'
+                    : resumen().marcados +
+                      ' puntos son conformes, pero su error más la incertidumbre pasa del EMP.'
+                }}
+                El informe los marca con *.
+              </p>
+            }
+          } @else {
+            <dl
+              class="grid divide-neutral-300 border border-neutral-300 max-md:divide-y md:divide-x"
+              [class]="delReporte().tomadas ? 'md:grid-cols-3' : 'md:grid-cols-2'"
+              data-resumen-del-cierre
             >
-              {{
-                resumen().marcados === 1
-                  ? 'Un punto es conforme, pero su error más la incertidumbre pasa del EMP.'
-                  : resumen().marcados +
-                    ' puntos son conformes, pero su error más la incertidumbre pasa del EMP.'
-              }}
-              El informe los marca con *.
-            </p>
+              <div class="px-2 py-1.5">
+                <dt class="text-xs text-neutral-700">Resultado</dt>
+                <dd class="text-lg font-black">{{ etiquetaDelResultado() }}</dd>
+                <dd class="text-xs text-neutral-700">El informe imprime «{{ aptitud() }}»</dd>
+              </div>
+              @if (delReporte().pasos) {
+                <div class="px-2 py-1.5" data-protocolo>
+                  <dt class="text-xs text-neutral-700">Protocolo</dt>
+                  <dd class="text-lg font-black">
+                    {{ delReporte().marcados }} de {{ delReporte().pasos }} pasos
+                  </dd>
+                  <dd class="text-xs text-neutral-700">
+                    {{ delReporte().hechos }} {{ delReporte().hechos === 1 ? 'hecho' : 'hechos' }} ·
+                    {{ delReporte().noAplica }} no aplica
+                  </dd>
+                </div>
+              } @else {
+                <div class="min-w-0 px-2 py-1.5" data-trabajo>
+                  <dt class="text-xs text-neutral-700">
+                    {{ esCorrectivo() ? 'Trabajo realizado' : 'Procedimientos' }}
+                  </dt>
+                  <dd class="line-clamp-3 text-sm font-semibold">{{ delReporte().trabajo }}</dd>
+                </div>
+              }
+              @if (delReporte().tomadas) {
+                <div class="px-2 py-1.5" data-verificacion>
+                  <dt class="text-xs text-neutral-700">Verificación</dt>
+                  <dd class="text-lg font-black">
+                    {{ delReporte().conformes }} de {{ delReporte().tomadas }} conformes
+                  </dd>
+                  @if (delReporte().patrones) {
+                    <dd class="text-xs text-neutral-700">
+                      Contra
+                      {{
+                        delReporte().patrones === 1
+                          ? '1 patrón vigente'
+                          : delReporte().patrones + ' patrones vigentes'
+                      }}
+                    </dd>
+                  }
+                </div>
+              }
+            </dl>
+            @if (delReporte().fueraDeTolerancia) {
+              <p
+                class="mt-1.5 border-l-2 border-accent-700 bg-accent-100 p-1.5 text-sm"
+                data-aviso-fuera-de-tolerancia
+              >
+                {{
+                  delReporte().fueraDeTolerancia === 1
+                    ? 'Una lectura quedó fuera de tolerancia.'
+                    : delReporte().fueraDeTolerancia + ' lecturas quedaron fuera de tolerancia.'
+                }}
+                El informe las imprime como no conformes.
+              </p>
+            }
           }
 
           @if (error()) {
@@ -155,8 +248,14 @@ export function resumenDeConformidad(calibracion: Calibracion | undefined) {
           }
 
           <p class="mt-2 text-sm text-neutral-700">
-            Al cerrar, el informe se congela con las lecturas, el patrón y su certificado de hoy, y
-            se genera el PDF. Ya no se podrá editar: para corregirlo se sustituye por otro.
+            @if (esCalibracion()) {
+              Al cerrar, el informe se congela con las lecturas, el patrón y su certificado de hoy,
+              y se genera el PDF. Ya no se podrá editar: para corregirlo se sustituye por otro.
+            } @else {
+              Al cerrar, el informe se congela con lo guardado, se genera el PDF y la intervención
+              entra en la hoja de vida del equipo. Ya no se podrá editar: para corregirlo se
+              sustituye por otro.
+            }
           </p>
           <p
             class="mt-1.5 border-l-2 border-ink bg-neutral-100 p-1.5 text-sm"
@@ -176,7 +275,13 @@ export function resumenDeConformidad(calibracion: Calibracion | undefined) {
               [disabled]="enviando()"
               (click)="confirmar.emit()"
             >
-              {{ enviando() ? 'Cerrando…' : 'Cerrar la calibración' }}
+              {{
+                enviando()
+                  ? 'Cerrando…'
+                  : esCalibracion()
+                    ? 'Cerrar la calibración'
+                    : 'Cerrar el reporte'
+              }}
             </button>
           </div>
         </div>
@@ -185,7 +290,13 @@ export function resumenDeConformidad(calibracion: Calibracion | undefined) {
   `,
 })
 export class VentanaDeCierre {
+  /** Una calibración enseña sus puntos; los otros dos tipos, el protocolo o el trabajo y la verificación. */
+  readonly esCalibracion = input(false);
   readonly calibracion = input<Calibracion | undefined>(undefined);
+  /** El reporte tal como está guardado: de él sale el resumen de un preventivo o un correctivo. */
+  readonly reporte = input<ReporteDeServicio | undefined>(undefined);
+  /** Sin protocolo, un correctivo cuenta el «trabajo realizado»; los demás, los procedimientos. */
+  readonly esCorrectivo = input(false);
   readonly antetitulo = input('');
   readonly resultado = input<string | undefined>(undefined);
   readonly etiquetaDelResultado = input('');
@@ -197,6 +308,7 @@ export class VentanaDeCierre {
   readonly confirmar = output<void>();
 
   protected readonly resumen = computed(() => resumenDeConformidad(this.calibracion()));
+  protected readonly delReporte = computed(() => resumenDelReporte(this.reporte()));
   protected readonly aptitud = computed(() => APTITUD[this.resultado() ?? ''] ?? '');
 
   private readonly cerrarBoton = viewChild.required<ElementRef<HTMLButtonElement>>('cerrarBoton');

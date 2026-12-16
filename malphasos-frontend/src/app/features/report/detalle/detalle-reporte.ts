@@ -781,7 +781,7 @@ export class DetalleReporte {
     this.ingreso()?.nativeElement.focus();
   }
 
-  /** La ventana de cierre de una calibración, y el botón al que vuelve el foco al cerrarla. */
+  /** La ventana de cierre, la misma para los tres tipos, y el botón al que vuelve el foco al cerrarla. */
   private focoTrasElCierre: HTMLElement | null = null;
 
   protected abrirCierre(): void {

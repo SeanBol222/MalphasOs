@@ -994,21 +994,151 @@ describe('Ficha de un reporte de servicio', () => {
     );
   });
 
-  it('con los dos campos, cerrar pide confirmación y avisa de que no se podrá modificar', async () => {
-    await abrir(reporteCerrable());
+  describe('Cerrar en una ventana, la misma para los tres tipos (2026-12-15)', () => {
+    const ventana = () => raiz().querySelector('[data-ventana-de-cierre]');
+    const plano = (e: Element | null | undefined) =>
+      (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const LECTURAS = [true, false].map((conforme, i) => ({
+      idVerificacion: 'ver1',
+      idPuntoVerificacion: 'pv1',
+      secuencia: i + 1,
+      valorPatron: 100,
+      valorEquipo: conforme ? 100.2 : 100.7,
+      unidad: 'mmHg',
+      tolerancia: 0.5,
+      error: conforme ? 0.2 : 0.7,
+      conforme,
+    }));
+    const PATRON = {
+      idVerificacion: 'ver1',
+      id: ID_PATRON,
+      nombre: 'Juego de pesas clase F1',
+      vencimiento: '2099-04-30',
+    };
 
-    pulsar('Cerrar reporte');
+    it('con lo exigido, «Cerrar reporte» abre la ventana con el resumen y avisa de que no se podrá modificar', async () => {
+      await abrir(reporteCerrable());
+      const abrirla = raiz().querySelector<HTMLButtonElement>('[data-cerrar-reporte]')!;
+      abrirla.focus();
+      abrirla.click();
+      fixture.detectChanges();
+      await asentar(fixture);
 
-    expect(texto()).toContain('Un reporte cerrado ya no se modifica');
+      expect(ventana()?.getAttribute('role')).toBe('dialog');
+      expect(plano(ventana()?.querySelector('h2'))).toBe('Cerrar el reporte');
+      expect(plano(ventana()?.querySelector('[data-resumen-del-cierre]'))).toContain('Operativo');
+      expect(plano(ventana()?.querySelector('[data-resumen-del-cierre]'))).toContain(
+        'El informe imprime «Apto para el servicio»',
+      );
+      // Sin protocolo, lo que se hizo lo cuentan los procedimientos; sin lecturas, no hay
+      // verificación.
+      expect(plano(ventana()?.querySelector('[data-trabajo]'))).toBe(
+        'Procedimientos Limpieza y calibracion',
+      );
+      expect(ventana()?.querySelector('[data-verificacion]')).toBeNull();
+      expect(plano(ventana())).toContain('Ya no se podrá editar: para corregirlo se sustituye');
+      expect(plano(ventana())).toContain('La firma de quien recibe se pide después, en la orden');
+      // El panel oscuro ya no confirma nada: no queda el viejo «Confirmar cierre».
+      expect(
+        [...raiz().querySelectorAll('button')].map((b) => (b.textContent ?? '').trim()),
+      ).not.toContain('Confirmar cierre');
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Cerrar');
 
-    pulsar('Confirmar cierre');
-    await asentar(fixture);
+      pulsar('Cerrar el reporte');
+      await asentar(fixture);
 
-    const peticion = http.expectOne(urlCerrarReporte(ID_REPORTE));
-    expect(peticion.request.method).toBe('PATCH');
-    peticion.flush(reporteCerrable({ estado: 'FINALIZADO', finalizado: '2026-09-27T10:00:00' }));
-    await asentar(fixture);
-    await atenderTodo(reporteCerrable());
+      const peticion = http.expectOne(urlCerrarReporte(ID_REPORTE));
+      expect(peticion.request.method).toBe('PATCH');
+      peticion.flush(reporteCerrable({ estado: 'FINALIZADO', finalizado: '2026-09-27T10:00:00' }));
+      await asentar(fixture);
+      await atenderTodo(
+        reporteCerrable({ estado: 'FINALIZADO', finalizado: '2026-09-27T10:00:00' }),
+      );
+
+      expect(ventana()).toBeNull();
+      // El botón que la abrió ya no existe en un reporte cerrado: el foco va al título.
+      expect(document.activeElement).toBe(raiz().querySelector('h1'));
+    });
+
+    it('un preventivo con protocolo dice cuántos pasos, hechos y no aplica', async () => {
+      await abrir(
+        reporteCerrable({
+          procedimientos: '',
+          pasos: [
+            { orden: 1, idProtocolo: 'pr1', nombre: 'Limpieza', estado: 'HECHO' },
+            { orden: 2, idProtocolo: 'pr2', nombre: 'Batería', estado: 'HECHO' },
+            {
+              orden: 3,
+              idProtocolo: 'pr3',
+              nombre: 'Rueda',
+              estado: 'NO_APLICA',
+              nota: 'No tiene',
+            },
+          ],
+        }),
+      );
+      pulsar('Cerrar reporte');
+      await asentar(fixture);
+
+      expect(plano(ventana()?.querySelector('[data-protocolo]'))).toBe(
+        'Protocolo 3 de 3 pasos 2 hechos · 1 no aplica',
+      );
+      expect(ventana()?.querySelector('[data-trabajo]')).toBeNull();
+    });
+
+    it('un correctivo sin protocolo dice el trabajo realizado', async () => {
+      await abrir(
+        reporteCerrable(),
+        orden({ estadoEjecucion: 'EN_EJECUCION', tipoServicio: 'CORRECTIVO' }),
+      );
+      pulsar('Cerrar reporte');
+      await asentar(fixture);
+
+      expect(plano(ventana()?.querySelector('[data-trabajo] dt'))).toBe('Trabajo realizado');
+    });
+
+    it('con lecturas dice cuántas son conformes, contra cuántos patrones, y avisa de la que está fuera', async () => {
+      await abrir(
+        reporteCerrable({
+          resultado: 'OPERATIVO_CON_RESTRICCIONES',
+          lecturas: LECTURAS,
+          patrones: [PATRON],
+        }),
+      );
+      pulsar('Cerrar reporte');
+      await asentar(fixture);
+
+      expect(plano(ventana()?.querySelector('[data-verificacion]'))).toBe(
+        'Verificación 1 de 2 conformes Contra 1 patrón vigente',
+      );
+      expect(plano(ventana()?.querySelector('[data-aviso-fuera-de-tolerancia]'))).toBe(
+        'Una lectura quedó fuera de tolerancia. El informe las imprime como no conformes.',
+      );
+    });
+
+    it('Escape la cierra sin cerrar nada, y el foco vuelve al botón', async () => {
+      await abrir(reporteCerrable());
+      const abrirla = raiz().querySelector<HTMLButtonElement>('[data-cerrar-reporte]')!;
+      abrirla.focus();
+      abrirla.click();
+      fixture.detectChanges();
+
+      ventana()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(abrirla);
+      http.expectNone(urlCerrarReporte(ID_REPORTE));
+    });
+
+    it('apagado, el botón dice por qué con lo que falta', async () => {
+      await abrir();
+
+      const boton = raiz().querySelector<HTMLButtonElement>('[data-cerrar-reporte]')!;
+      expect(boton.disabled).toBe(true);
+      const motivo = raiz().querySelector(`#${boton.getAttribute('aria-describedby')}`);
+      expect(motivo?.textContent).toContain('Para cerrarlo hacen falta');
+    });
   });
 
   it('cerrar un reporte deja caducados la hoja de vida y el listado de equipos, porque el servidor les anota el servicio', async () => {
@@ -1027,7 +1157,7 @@ describe('Ficha de un reporte de servicio', () => {
     await abrir(reporteCerrable());
 
     pulsar('Cerrar reporte');
-    pulsar('Confirmar cierre');
+    pulsar('Cerrar el reporte');
     await asentar(fixture);
 
     http
@@ -1226,10 +1356,10 @@ describe('Ficha de un reporte de servicio', () => {
     await atenderTodo(reporteCerrable());
   });
 
-  it('un 409 al cerrar se explica con el mensaje del catálogo, no con el del servidor', async () => {
+  it('un 409 al cerrar se explica en la ventana con el mensaje del catálogo, no con el del servidor', async () => {
     await abrir(reporteCerrable());
     pulsar('Cerrar reporte');
-    pulsar('Confirmar cierre');
+    pulsar('Cerrar el reporte');
     await asentar(fixture);
 
     http.expectOne(urlCerrarReporte(ID_REPORTE)).flush(
@@ -1238,7 +1368,8 @@ describe('Ficha de un reporte de servicio', () => {
     );
     await asentar(fixture);
 
-    expect(texto()).toContain('la verificación completa');
+    const alerta = raiz().querySelector('[data-ventana-de-cierre] [role="alert"]');
+    expect(alerta?.textContent).toContain('la verificación completa');
     expect(texto()).not.toContain('Service report state');
   });
 
