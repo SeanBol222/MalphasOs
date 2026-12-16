@@ -4,6 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape;
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationTemplate;
+import com.malphasos.malphasos.report.UnDocumento;
+import com.malphasos.malphasos.report.application.services.serviceReport.calibration.CalibrationSource;
+import com.malphasos.malphasos.report.domain.serviceReport.ReportDocument;
+import com.malphasos.malphasos.report.domain.serviceReport.ReportState;
+import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.AmbientConditions;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluation;
@@ -970,6 +975,33 @@ class CalibrationEvaluatorTest {
             assertThat(de(conLaUnica, repetido).resultado().error()).isEqualByComparingTo("1.0");
             // Y lo que ya tenía tomas se lee con tomas también en un cerrado.
             assertThat(de(evaluacion, repetido).resultado().mediaPatron()).isEqualByComparingTo("19.4");
+        }
+
+        @Test
+        @DisplayName("un cerrado en la version 3 con la lectura unica, leido por CalibrationSource como lo lee el informe,"
+                + " tampoco es obsoleto")
+        void cerradoDeAntesPorCalibrationSource() {
+            // La prueba de arriba llama a evaluateClosedVersion3 directamente; esta comprueba que CalibrationSource, por
+            // donde pasan el API y el informe, la usa para un cerrado sin resultados congelados.
+            CalibrationRecord registro = registro(CONDICIONES, new ParameterRecord(idParametro, UnaPlantilla.UNIDAD,
+                    d("0.1"), List.of(patron(idPatron, "0.3")),
+                    List.of(todos(en(repetido, "19.4", "20.4", "20.4", "20.4")))));
+            ReportDocument base = UnDocumento.CUALQUIERA;
+            ReportDocument documento = new ReportDocument(base.version(), base.orden(), base.cliente(), base.equipo(),
+                    base.verificaciones(), base.empresa(), base.ingeniero(), base.huellaFirmaIngeniero(), base.pasos(),
+                    base.patrones(), plantilla(3), null);
+            ServiceReport reporte = ServiceReport.rehydrate(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                    ReportState.FINALIZADO, null, null, "Calibrado", null, null, null, List.of(), null, null, List.of(),
+                    null, null, HOY.atTime(9, 0), List.of(), List.of(), true, documento, false, null, null, registro);
+
+            CalibrationEvaluation leida = CalibrationSource.of(reporte, () -> {
+                throw new AssertionError("Un cerrado no consulta la plantilla de hoy");
+            }, p -> Map.of(), HOY).evaluacion();
+
+            assertThat(leida.parametros().getFirst().obsoleto()).isFalse();
+            assertThat(leida.faltantes()).isEmpty();
+            assertThat(de(leida, repetido).referencia()).isEqualByComparingTo("19.4");
+            assertThat(de(leida, repetido).resultado().error()).isEqualByComparingTo("1.0");
         }
 
         @Test
