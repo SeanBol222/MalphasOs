@@ -118,6 +118,10 @@ public record CalibrationSheet(
      *     con pocos puntos (2026-12-15): las lecturas del patrón y del equipo a la izquierda, los resultados y la
      *     gráfica de 340 × 200 a la derecha. Nula en el resto, y nunca a la vez que {@code plato} o {@code columnas}.
      *     Con ella {@code filas} se sigue llenando
+     * @param largos si sus números no caben en el diseño de siempre de una balanza o de termometría (2026-12-16,
+     *     maqueta {@code Gen-Balanza-2-Largos}): la exactitud con la gráfica de {@link Grafica#ANCHO_LARGOS} y menos
+     *     relleno, y las posiciones del plato con menos relleno. Lo decide {@code CalibrationColumnsFit}; la letra
+     *     sigue en 12 px y ningún texto cambia. Nunca con {@code tomas}, ni en una repetibilidad sin {@code columnas}
      */
     public record Prueba(
             String nombre,
@@ -132,13 +136,37 @@ public record CalibrationSheet(
             Grafica grafica,
             Plato plato,
             Columnas columnas,
-            Tomas tomas) {
+            Tomas tomas,
+            boolean largos) {
 
         public Prueba {
             filas = List.copyOf(filas);
             if ((plato != null ? 1 : 0) + (columnas != null ? 1 : 0) + (tomas != null ? 1 : 0) > 1) {
                 throw new IllegalArgumentException("Una prueba lleva el plato, las columnas o las tomas, solo uno");
             }
+            if (largos && (tomas != null || (repetibilidad && columnas == null))) {
+                throw new IllegalArgumentException(
+                        "Los números largos van en columnas, nunca en las tomas ni en renglones");
+            }
+        }
+
+        /** Con los números que caben: la forma de toda prueba antes de los números largos. */
+        public Prueba(
+                String nombre,
+                String descripcion,
+                boolean repetibilidad,
+                String columnaPunto,
+                String columnaReferencia,
+                String columnaLecturas,
+                int columnasLectura,
+                List<Fila> filas,
+                Nota nota,
+                Grafica grafica,
+                Plato plato,
+                Columnas columnas,
+                Tomas tomas) {
+            this(nombre, descripcion, repetibilidad, columnaPunto, columnaReferencia, columnaLecturas,
+                    columnasLectura, filas, nota, grafica, plato, columnas, tomas, false);
         }
 
         /** Sin tomas: la forma de toda prueba antes del patrón en cada toma. */
@@ -370,8 +398,9 @@ public record CalibrationSheet(
      * La gráfica de una prueba, en unidades de un lienzo de {@code ancho} × el alto de su trazado: el error de cada
      * punto con su ±U sobre la banda de su EMP. Ya calculada: la plantilla solo pinta.
      *
-     * @param ancho {@link #ANCHO} junto a la tabla de una prueba, o {@link #ANCHO_ESTRECHO} a la derecha de la
-     *     repetibilidad en columnas de una balanza (lote B)
+     * @param ancho {@link #ANCHO} junto a la tabla de una prueba, {@link #ANCHO_ESTRECHO} a la derecha de la
+     *     repetibilidad en columnas de una balanza (lote B), o {@link #ANCHO_LARGOS} junto a una exactitud con números
+     *     largos (2026-12-16)
      * @param izquierda dónde está el eje: {@link #IZQUIERDA}, o más a la derecha si la etiqueta más larga del eje no
      *     cabe antes —«+0,001» no cabía y salía sin el signo—
      * @param trazado lo que cambia con el alto: {@link Trazado#BAJO}, el de 150 de siempre, o
@@ -386,6 +415,9 @@ public record CalibrationSheet(
 
         public static final int ANCHO = 300;
         public static final int ANCHO_ESTRECHO = 200;
+
+        /** Junto a una exactitud cuyos números no caben al lado de la de 300 (maqueta Gen-Balanza-2-Largos): 220. */
+        public static final int ANCHO_LARGOS = 220;
 
         /** La de los resultados del patrón en cada toma, bajo su nota (maqueta Gen-TH-2): 340 × 200. */
         public static final int ANCHO_TOMAS = 340;

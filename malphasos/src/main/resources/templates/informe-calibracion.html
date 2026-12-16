@@ -892,6 +892,29 @@
         font-weight: 400;
         color: #605d5d;
       }
+
+      /*
+        Los números largos de una balanza o de termometría (2026-12-16), como los dibujó la maqueta
+        Gen-Balanza-2-Largos aprobada por el usuario: la letra sigue en 12 px y cada prueba decide por su cuenta, con
+        CalibrationColumnsFit. La exactitud que no cabe en sus 400 lleva la gráfica de 220 y menos relleno, y las
+        posiciones que no caben junto al plato, menos relleno. Así nada se sale de la hoja y Chromium no la encoge.
+      */
+      .cg-lado--largos {
+        grid-template-columns: minmax(0, 1fr) 220px;
+      }
+
+      .cg-lado--largos .cg-t th,
+      .cg-lado--largos .cg-t td,
+      .cg-plato--largos .cg-t th,
+      .cg-plato--largos .cg-t td {
+        padding-right: 6px;
+      }
+
+      .cg-lado--largos .cg-t .c,
+      .cg-plato--largos .cg-t .c {
+        padding-left: 6px;
+        padding-right: 0;
+      }
     </style>
   </head>
   <body>
@@ -1153,7 +1176,7 @@
                         <span data-descripcion th:text="${prueba.descripcion}">Descripción</span>
                       </div>
                       <!-- Exactitud y posiciones: la tabla y su nota a la izquierda, la gráfica a la derecha. -->
-                      <div th:if="${!prueba.repetibilidad and prueba.plato == null}" class="cg-lado">
+                      <div th:if="${!prueba.repetibilidad and prueba.plato == null}" class="cg-lado" th:classappend="${prueba.largos} ? 'cg-lado--largos'">
                         <div class="cg-sec">
                           <table class="cg-t" data-partible>
                             <thead>
@@ -1631,7 +1654,7 @@
         El plato de una balanza visto desde arriba, con el frente abajo, y la tabla de sus posiciones a la derecha. La
         tabla no se parte: son nueve posiciones como mucho.
       -->
-      <div class="cg-plato" th:fragment="plato(prueba)" data-plato>
+      <div class="cg-plato" th:fragment="plato(prueba)" th:classappend="${prueba.largos} ? 'cg-plato--largos'" data-plato>
         <figure class="cg-graf cg-plato__fig">
           <svg width="200" height="200" viewBox="0 0 200 200" role="img" th:attr="aria-label=${prueba.plato.descripcion}">
             <rect x="1" y="1" width="198" height="198" fill="#f3f2f2" stroke="#201e1d" stroke-width="2" />
