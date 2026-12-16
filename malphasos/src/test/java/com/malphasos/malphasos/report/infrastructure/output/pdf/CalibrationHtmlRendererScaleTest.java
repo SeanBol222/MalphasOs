@@ -233,7 +233,10 @@ class CalibrationHtmlRendererScaleTest {
         // La fila del patrón va en la cabecera: se repite si la tabla se parte entre lecturas.
         Element patron = lecturas.selectFirst("thead tr[data-fila-referencia]");
         assertThat(patron.hasClass("cg-patron")).isTrue();
-        assertThat(patron.select("td").eachText()).containsExactly("Patrón", "19,4", "21,4", "19,8");
+        // La primera celda es la cabecera de la fila, con su alcance: un lector de pantalla la anuncia en cada valor.
+        assertThat(patron.child(0).tagName()).isEqualTo("th");
+        assertThat(patron.child(0).attr("scope")).isEqualTo("row");
+        assertThat(patron.children().eachText()).containsExactly("Patrón", "19,4", "21,4", "19,8");
         assertThat(lecturas.select("tbody tr")).hasSize(10);
         assertThat(lecturas.select("tbody tr").get(0).select("td").eachText())
                 .containsExactly("1", "20,5", "22,5", "20,9");
@@ -277,9 +280,10 @@ class CalibrationHtmlRendererScaleTest {
         Element referencia = lecturas.selectFirst("thead tr[data-fila-referencia]");
 
         assertThat(referencia.child(0).text()).isEqualTo("Referencia");
-        assertThat(referencia.select("td").stream().skip(1).map(td -> td.select(".cg-tipo").eachText()).toList())
+        assertThat(referencia.child(0).tagName()).isEqualTo("th");
+        assertThat(referencia.select("td").stream().map(td -> td.select(".cg-tipo").eachText()).toList())
                 .containsExactly(List.of("nominal"), List.of("patrón"), List.of("patrón"));
-        assertThat(referencia.select("td").stream().skip(1).map(Element::ownText).toList())
+        assertThat(referencia.select("td").stream().map(Element::ownText).toList())
                 .containsExactly("20,5", "21,4", "19,8");
     }
 

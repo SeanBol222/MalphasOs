@@ -928,10 +928,16 @@
         padding-right: 6px;
       }
 
-      .cg-una .cg-patron td {
+      .cg-una .cg-patron td,
+      .cg-una .cg-patron th {
         font-weight: 700;
         background: #f3f2f2;
         border-bottom: 1px solid #201e1d;
+      }
+
+      /* La primera celda de la fila del patrón es su cabecera de fila: con el mismo aspecto que las demás. */
+      .cg-una .cg-patron th {
+        vertical-align: top;
       }
 
       .cg-una .cg-patron .cg-tipo {
@@ -1633,7 +1639,7 @@
               <th th:each="carga : ${prueba.columnas.cargas}" scope="col" class="n" th:text="${carga.etiqueta}">X1</th>
             </tr>
             <tr class="cg-patron" data-fila-referencia>
-              <td th:text="${prueba.columnas.referencia}">Patrón</td>
+              <th scope="row" th:text="${prueba.columnas.referencia}">Patrón</th>
               <td th:each="carga : ${prueba.columnas.cargas}" class="n">
                 <th:block th:text="${carga.referencia}">19,4</th:block>
                 <span th:if="${carga.tipoReferencia}" class="cg-debajo cg-tipo" th:text="${carga.tipoReferencia}">patrón</span>
