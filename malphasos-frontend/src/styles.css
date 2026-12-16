@@ -190,6 +190,63 @@
   }
 
   /*
+   * Los botones con icono y sin borde de la ficha de la orden (D4, 2026-12-15, maqueta «Orden-Firmas»):
+   * el suave, con fondo gris claro, para lo que se hace a menudo —firmar un reporte, descargar los
+   * informes—; el plano, sin fondo, para ver; y el fuerte, en rojo, para lo que cierra una etapa —firmar un
+   * área o la orden, ejecutarla—. Apagado, ninguno lleva fondo ni borde: solo el icono y el texto en gris,
+   * para que no parezca que se puede pulsar. Los demás botones de la aplicación no cambian.
+   */
+  .boton-suave {
+    background-color: var(--color-neutral-200);
+    color: var(--color-ink);
+    font-weight: 700;
+
+    &:hover:not(:disabled, [aria-disabled='true']) {
+      background-color: var(--color-neutral-300);
+    }
+  }
+
+  .boton-plano {
+    background-color: transparent;
+    color: var(--color-ink);
+    font-weight: 600;
+
+    &:hover:not(:disabled, [aria-disabled='true']) {
+      background-color: var(--color-neutral-100);
+    }
+  }
+
+  .boton-fuerte {
+    background-color: var(--color-accent-700);
+    color: #ffffff;
+    font-weight: 700;
+
+    &:hover:not(:disabled, [aria-disabled='true']) {
+      background-color: var(--color-accent-800);
+    }
+  }
+
+  /* Lo común va detrás de los tres: un apagado gana a su fondo, y el peso lo pone cada uno. */
+  .boton-suave,
+  .boton-plano,
+  .boton-fuerte {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+    border: 0;
+    cursor: pointer;
+
+    &:disabled,
+    &[aria-disabled='true'] {
+      background-color: transparent;
+      color: var(--color-neutral-700);
+      cursor: not-allowed;
+    }
+  }
+
+  /*
    * Una superficie blanca sobre el papel: cada bloque de una ficha o de un formulario. Es lo que separa
    * en la maqueta un bloque de otro sin dibujar cajas de mas. Una tabla dentro pierde su propio borde.
    */

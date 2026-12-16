@@ -284,6 +284,22 @@ describe('Ficha de una orden de trabajo', () => {
       expect(botones).not.toContain('Marcar como ejecutada');
     });
 
+    it('los botones de la cabecera van con icono y sin borde; en rojo lo que avanza la orden (D4)', async () => {
+      await abrir(orden({ estadoEjecucion: 'CREADA' }));
+
+      const anadir = raiz().querySelector<HTMLButtonElement>('[data-anadir-equipos]')!;
+      const iniciar = [...raiz().querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === 'Iniciar trabajo',
+      )!;
+      expect(anadir.classList).toContain('boton-suave');
+      expect(anadir.classList).not.toContain('boton-secundario');
+      expect(iniciar.classList).toContain('boton-fuerte');
+      for (const boton of [anadir, iniciar]) {
+        expect(boton.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+        expect(boton.classList).toContain('min-h-tactil');
+      }
+    });
+
     it('ejecutar llama a su propia ruta', async () => {
       await abrir(orden({ estadoEjecucion: 'EN_EJECUCION' }));
       pulsar('Marcar como ejecutada');
@@ -983,11 +999,15 @@ describe('Ficha de una orden de trabajo', () => {
       const fila = raiz().querySelector(`[data-equipo="${ID_EQUIPO}"]`)!;
       const enlace = fila.querySelector('a');
       expect(fila.textContent).toContain('Cerrado');
-      expect(enlace?.textContent?.trim()).toBe('Ver reporte');
+      expect(enlace?.textContent?.trim()).toBe('Ver');
       expect(enlace?.getAttribute('href')).toBe(`/reportes/${ID_REPORTE}`);
-      // Lo cerrado ya no pide nada: no va en rojo.
-      expect(enlace?.classList).toContain('boton-secundario');
+      // Lo cerrado ya no pide nada: «Ver», sin fondo ni borde y con su icono (D4, 2026-12-15).
+      expect(enlace?.classList).toContain('boton-plano');
       expect(enlace?.classList).not.toContain('boton-primario');
+      expect(enlace?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+      // Su nombre accesible dice de qué equipo es, y empieza por lo que se lee.
+      expect(enlace?.getAttribute('aria-label')).toBe('Ver el reporte de Monitor Mindray iMEC 10');
+      expect(enlace?.classList).toContain('min-h-tactil');
     });
 
     it('un borrador pesa más que lo cerrado y se continúa, no se abre otro', async () => {
@@ -1003,8 +1023,11 @@ describe('Ficha de una orden de trabajo', () => {
       expect(fila.querySelector('a')?.textContent?.trim()).toBe('Continuar');
       // En rojo, con el relleno del botón principal: es lo que queda por hacer (2026-12-03).
       expect(fila.querySelector('a')?.classList).toContain('boton-primario');
-      expect(fila.querySelector('a')?.classList).not.toContain('boton-secundario');
+      expect(fila.querySelector('a')?.classList).not.toContain('boton-plano');
       expect(fila.querySelector('a')?.hasAttribute('data-continuar')).toBe(true);
+      expect(fila.querySelector('a')?.getAttribute('aria-label')).toBe(
+        'Continuar el reporte de Monitor Mindray iMEC 10',
+      );
       expect(
         [...fila.querySelectorAll('span')].find((s) => s.textContent?.trim() === 'Borrador')
           ?.classList,
@@ -1143,7 +1166,7 @@ describe('Ficha de una orden de trabajo', () => {
       );
 
       const fila = raiz().querySelector(`[data-equipo="${ID_EQUIPO}"]`)!;
-      expect(fila.querySelector('a')?.textContent?.trim()).toBe('Ver reporte');
+      expect(fila.querySelector('a')?.textContent?.trim()).toBe('Ver');
       expect(fila.querySelector('[data-anulado]')).toBeNull();
     });
   });

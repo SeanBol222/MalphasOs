@@ -27,29 +27,56 @@
           </p>
         </div>
 
-        <div class="flex flex-wrap gap-1">
+        <!--
+          Con icono y sin borde (D4, 2026-12-15, maqueta «Orden-Firmas»): los informes en gris claro, y en
+          rojo lo que avanza la orden. Apagado, sin fondo: solo el icono y el texto en gris. En un teléfono,
+          a todo el ancho.
+        -->
+        <div class="flex flex-wrap gap-1 max-md:w-full max-md:flex-col">
           @if (puedeDescargarInformes()) {
             <!--
               El resumen y el cronograma de la orden van dentro del ZIP, delante de los informes: sin botón
               propio desde el mismo día, pedido por el usuario. Se entrega todo junto.
             -->
             <button
-              class="boton-secundario min-h-tactil"
+              class="boton-suave min-h-tactil"
               type="button"
               data-descargar-informes
               [disabled]="descarga.isPending()"
               (click)="descargarInformes()"
             >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />
+              </svg>
               {{ descarga.isPending() ? 'Preparando los informes…' : 'Descargar informes (ZIP)' }}
             </button>
           }
           @if (puedeEscribir() && datos.estadoActivo) {
             <button
-              class="boton-secundario min-h-tactil"
+              class="boton-suave min-h-tactil"
               type="button"
               data-anadir-equipos
               (click)="abrirAgregarEquipos()"
             >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <path d="M12 5v14M5 12h14" />
+              </svg>
               Añadir equipos
             </button>
           }
@@ -61,22 +88,45 @@
             -->
             @if (puedeIniciar()) {
               <button
-                class="boton-primario min-h-tactil"
+                class="boton-fuerte min-h-tactil"
                 type="button"
                 [disabled]="inicio.isPending()"
                 (click)="iniciar()"
               >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
+                >
+                  <path d="M7 4l12 8-12 8z" />
+                </svg>
                 {{ inicio.isPending() ? 'Iniciando…' : 'Iniciar trabajo' }}
               </button>
             }
             @if (puedeEjecutar()) {
               <button
-                class="boton-primario min-h-tactil"
+                class="boton-fuerte min-h-tactil"
                 type="button"
+                data-ejecutar
                 [disabled]="ejecucion.isPending() || reportesPendientes() > 0"
                 [attr.aria-describedby]="reportesPendientes() > 0 ? 'por-que-no-se-ejecuta' : null"
                 (click)="ejecutar()"
               >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
+                >
+                  <path d="M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M8 12l3 3 5-6" />
+                </svg>
                 {{ ejecucion.isPending() ? 'Cerrando…' : 'Marcar como ejecutada' }}
               </button>
             }
@@ -293,35 +343,50 @@
                           Uno cerrado se sigue pudiendo ver, porque cuenta un servicio que se prestó.
                         -->
                         <button
-                          class="boton-secundario flex min-h-tactil items-center text-sm"
+                          class="boton-plano min-h-tactil text-sm"
                           type="button"
                           disabled
                           data-anulado
                         >
                           Anulado
                         </button>
-                      } @else if (equipo.idReporte) {
+                      } @else if (equipo.idReporte && !equipo.cerrado && !sinEmpezar()) {
                         <!--
                           «Continuar» va en rojo, con el relleno del botón principal: en una orden
-                          empezada es lo que queda por hacer (2026-12-03, pedido por el usuario). Las
-                          dos clases en un solo [class], porque una fija le ganaría a la condicional.
+                          empezada es lo que queda por hacer (2026-12-03, pedido por el usuario).
                         -->
                         <a
-                          [class]="
-                            !equipo.cerrado && !sinEmpezar()
-                              ? 'boton-primario flex min-h-tactil items-center text-sm'
-                              : 'boton-secundario flex min-h-tactil items-center text-sm'
-                          "
-                          [attr.data-continuar]="!equipo.cerrado && !sinEmpezar() ? '' : null"
+                          class="boton-primario flex min-h-tactil items-center text-sm"
+                          data-continuar
+                          [attr.aria-label]="'Continuar el reporte de ' + equipo.nombre"
                           [routerLink]="['/reportes', equipo.idReporte]"
                         >
-                          {{
-                            equipo.cerrado
-                              ? 'Ver reporte'
-                              : sinEmpezar()
-                                ? 'Ver borrador'
-                                : 'Continuar'
-                          }}
+                          Continuar
+                        </a>
+                      } @else if (equipo.idReporte) {
+                        <!-- Ver, sin fondo ni borde y con su icono (D4, 2026-12-15). -->
+                        <a
+                          class="boton-plano min-h-tactil text-sm"
+                          data-ver-reporte
+                          [attr.aria-label]="
+                            (equipo.cerrado ? 'Ver el reporte de ' : 'Ver borrador de ') +
+                            equipo.nombre
+                          "
+                          [routerLink]="['/reportes', equipo.idReporte]"
+                        >
+                          <svg
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            aria-hidden="true"
+                          >
+                            <path d="M14 3H6v18h12V7z" />
+                            <path d="M14 3v4h4M9 13h6M9 17h6" />
+                          </svg>
+                          {{ equipo.cerrado ? 'Ver' : 'Ver borrador' }}
                         </a>
                       }
 
