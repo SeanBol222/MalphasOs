@@ -33,7 +33,7 @@ public final class CalibrationChart {
 
     public static final String LEYENDA = "E ± U de cada punto · banda gris: ±EMP del punto";
 
-    /** La leyenda de la gráfica estrecha, que no cabe entera en sus 200 de ancho. */
+    /** La leyenda visible de la gráfica estrecha, que no cabe entera en sus 200 de ancho; su descripción sí es entera. */
     public static final String LEYENDA_ESTRECHA = "E ± U de cada punto · banda gris: ±EMP";
 
     private CalibrationChart() {
@@ -106,7 +106,7 @@ public final class CalibrationChart {
         }
 
         return Optional.of(new Grafica(lienzo, y.applyAsDouble(0), bandas, marcas, puntos,
-                lienzo < Grafica.ANCHO ? LEYENDA_ESTRECHA : LEYENDA));
+                lienzo < Grafica.ANCHO ? LEYENDA_ESTRECHA : LEYENDA, LEYENDA));
     }
 
     private static double valor(BigDecimal numero) {

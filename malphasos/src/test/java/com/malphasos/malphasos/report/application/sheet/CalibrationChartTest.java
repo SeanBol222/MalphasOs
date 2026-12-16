@@ -90,6 +90,7 @@ class CalibrationChartTest {
         assertThat(grafica.puntos()).extracting(p -> p.x()).containsExactly(99.0, 229.0);
         assertThat(grafica.bandas().get(0).ancho()).isCloseTo(40, within(1e-9));
         assertThat(grafica.leyenda()).isEqualTo(CalibrationChart.LEYENDA);
+        assertThat(grafica.descripcion()).isEqualTo(CalibrationChart.LEYENDA);
     }
 
     @Test
@@ -111,6 +112,7 @@ class CalibrationChartTest {
                 .containsExactly(34 + hueco * 0.5, 34 + hueco * 1.5, 34 + hueco * 2.5);
         assertThat(estrecha.bandas().get(0).ancho()).isCloseTo(hueco * 0.62, within(1e-9));
         assertThat(estrecha.leyenda()).isEqualTo("E ± U de cada punto · banda gris: ±EMP");
+        assertThat(estrecha.descripcion()).isEqualTo("E ± U de cada punto · banda gris: ±EMP del punto");
         // La escala vertical no cambia con el ancho.
         assertThat(estrecha.ceroY()).isEqualTo(ancha.ceroY());
         assertThat(estrecha.puntos()).extracting(p -> p.y())

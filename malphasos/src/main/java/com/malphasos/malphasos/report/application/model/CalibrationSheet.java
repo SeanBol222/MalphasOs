@@ -256,9 +256,13 @@ public record CalibrationSheet(
      *
      * @param ancho {@link #ANCHO} junto a la tabla de una prueba, o {@link #ANCHO_ESTRECHO} a la derecha de la
      *     repetibilidad en columnas de una balanza (lote B)
+     * @param leyenda lo que se lee bajo la gráfica: en la estrecha, sin «del punto», que no cabe
+     * @param descripcion lo que la gráfica dice a quien no la ve, su {@code aria-label}: la frase entera a cualquier
+     *     ancho, porque no ocupa sitio
      */
     public record Grafica(
-            int ancho, double ceroY, List<Banda> bandas, List<Marca> marcas, List<Punto> puntos, String leyenda) {
+            int ancho, double ceroY, List<Banda> bandas, List<Marca> marcas, List<Punto> puntos, String leyenda,
+            String descripcion) {
 
         public static final int ANCHO = 300;
         public static final int ANCHO_ESTRECHO = 200;

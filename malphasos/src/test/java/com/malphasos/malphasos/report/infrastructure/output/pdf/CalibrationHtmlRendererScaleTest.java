@@ -186,6 +186,9 @@ class CalibrationHtmlRendererScaleTest {
         assertThat(grafica.selectFirst("svg").attr("viewBox")).isEqualTo("0 0 200 150");
         assertThat(grafica.selectFirst("svg line").attr("x2")).isEqualTo("194");
         assertThat(grafica.selectFirst("figcaption").text()).isEqualTo("E ± U de cada punto · banda gris: ±EMP");
+        // A quien no la ve se le dice entera: el aria-label no ocupa sitio.
+        assertThat(grafica.selectFirst("svg").attr("aria-label"))
+                .isEqualTo("E ± U de cada punto · banda gris: ±EMP del punto");
         // El título de continuación, por si la tabla de lecturas se parte.
         assertThat(repetibilidad.attr("data-continuacion")).isEqualTo("Masa · Repetibilidad (continuación)");
     }
