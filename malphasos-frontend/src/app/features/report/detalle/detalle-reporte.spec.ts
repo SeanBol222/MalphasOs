@@ -254,24 +254,14 @@ describe('Ficha de un reporte de servicio', () => {
       'observaciones',
     ]);
     // Los unicos desplegables son los de los patrones, uno por verificacion (V30), y no son un dato de
-    // la orden: los elige quien mide. Y desde V55 (2026-11-02) el de quién recibe, que elige entre los
-    // supervisores del cliente a quien firma el recibido: es un dato del reporte, no de la orden.
-    expect([...raiz().querySelectorAll('select')].map((s) => s.id)).toEqual([
-      'patron-nuevo-ver1',
-      'quienRecibe',
-    ]);
+    // la orden: los elige quien mide. Quién recibe se elige en la orden desde el 2026-12-15.
+    expect([...raiz().querySelectorAll('select')].map((s) => s.id)).toEqual(['patron-nuevo-ver1']);
     expect(opcionesDeResultado()).toHaveLength(3);
-    // Los de texto son los del propio reporte desde V31 (2026-10-16): las observaciones del ingreso y
-    // quien recibe. Ninguno trae un dato de la orden.
+    // Los de texto son los del propio reporte desde V31 (2026-10-16): las observaciones del ingreso.
+    // Ninguno trae un dato de la orden.
     expect(
       [...raiz().querySelectorAll('input')].filter((i) => i.type === 'text').map((i) => i.id),
-    ).toEqual([
-      'ingreso-fisico-observacion',
-      'ingreso-operativo-observacion',
-      'recibeNombre',
-      'recibeCedula',
-      'recibeCargo',
-    ]);
+    ).toEqual(['ingreso-fisico-observacion', 'ingreso-operativo-observacion']);
   });
 
   it('el título dice el tipo de equipo, y debajo la serie y el código interno (2026-12-06)', async () => {
@@ -1066,6 +1056,58 @@ describe('Ficha de un reporte de servicio', () => {
     ).toBe(false);
   });
 
+  describe('La firma de quien recibe se da en la orden (2026-12-15)', () => {
+    const recibido = () => raiz().querySelector('[data-recibido]');
+
+    it('un borrador no tiene lienzo ni campos de quién recibe', async () => {
+      await abrir(reporteCerrable());
+
+      expect(raiz().querySelector('app-lienzo-de-firma')).toBeNull();
+      expect(raiz().querySelector('#recibe-nombre')).toBeNull();
+      expect(recibido()).toBeNull();
+    });
+
+    it('cerrado y sin firma lo dice, con el camino a la orden', async () => {
+      await abrir(reporteCerrable({ estado: 'FINALIZADO', finalizado: '2026-12-15T10:00:00' }));
+
+      expect(recibido()?.textContent).toContain('Falta la firma de quien recibe.');
+      expect(raiz().querySelector('[data-firmar-en-la-orden]')?.getAttribute('href')).toBe(
+        `/ordenes/${ID_ORDEN}`,
+      );
+    });
+
+    it('firmado por un supervisor, dice quién con su cargo y cuándo', async () => {
+      await abrir(
+        reporteCerrable({
+          estado: 'FINALIZADO',
+          finalizado: '2026-12-15T10:00:00',
+          firmadoRecibe: '2026-12-15T11:00:00Z',
+          idPersonaRecibe: 'p2',
+        }),
+      );
+
+      expect(recibido()?.textContent).toContain(
+        'Firmó el recibido Luis Peña (Ingeniero biomédico) el 15 dic 2026',
+      );
+      expect(raiz().querySelector('[data-firmar-en-la-orden]')).toBeNull();
+    });
+
+    it('firmado por otra persona, dice el nombre que se escribió', async () => {
+      await abrir(
+        reporteCerrable({
+          estado: 'FINALIZADO',
+          finalizado: '2026-12-15T10:00:00',
+          firmadoRecibe: '2026-12-15T11:00:00Z',
+          recibe: { nombre: 'Ana Pérez', cargo: 'Jefe de enfermería' },
+        }),
+      );
+
+      expect(recibido()?.textContent).toContain(
+        'Firmó el recibido Ana Pérez (Jefe de enfermería) el 15 dic 2026',
+      );
+    });
+  });
+
   it('un reporte retirado tampoco se escribe', async () => {
     await abrir(reporte({ estadoActivo: false }));
 
@@ -1161,13 +1203,15 @@ describe('Ficha de un reporte de servicio', () => {
   });
 
   it('nombra al ingeniero y a los supervisores con lo que trae el API, sin la lista de personas (2026-11-02)', async () => {
-    await abrir(reporte(), orden({ estadoEjecucion: 'EN_EJECUCION', idIngeniero: ID_INGENIERO }));
+    // El supervisor que firmó el recibido se nombra con lo que trae el cliente (desde el 2026-12-15 es
+    // donde sale: quién recibe ya no se elige en el reporte).
+    await abrir(
+      reporte({ estado: 'FINALIZADO', firmadoRecibe: '2026-12-15T11:00:00Z', idPersonaRecibe: 'p2' }),
+      orden({ estadoEjecucion: 'EN_EJECUCION', idIngeniero: ID_INGENIERO }),
+    );
 
     expect(raiz().textContent).toContain('Ana Ruiz');
-    const quienRecibe = [...raiz().querySelectorAll('#quienRecibe option')].map((o) =>
-      (o.textContent ?? '').replace(/\s+/g, ' ').trim(),
-    );
-    expect(quienRecibe.some((texto) => texto.startsWith('Luis Peña'))).toBe(true);
+    expect(raiz().querySelector('[data-recibido]')?.textContent).toContain('Luis Peña');
   });
 
   it('el supervisor del cliente lo lee sin pedir la lista de personas, que respondería 403', async () => {

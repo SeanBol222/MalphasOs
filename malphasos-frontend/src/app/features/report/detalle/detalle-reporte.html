@@ -732,20 +732,25 @@
         </form>
 
         <!--
-          En una calibración en borrador que se puede cerrar, quién recibe y su firma van en la ventana de
-          cierre, como en la maqueta; cerrada, o para quien solo la lee, aquí, porque se puede firmar después
-          de cerrar.
+          Quién recibe ya no se escribe aquí (2026-12-15): firma en la orden, un reporte, un área o la orden
+          entera, y solo lo cerrado. La ficha dice si falta, con el camino a la orden, o quién firmó.
         -->
-        @if (!esCalibracion() || datos.estado !== 'BORRADOR' || !editable()) {
-          <app-entrega-del-equipo
-            [idReporte]="id()"
-            [recibe]="datos.recibe"
-            [editable]="editable()"
-            [firmadoRecibe]="datos.firmadoRecibe"
-            [puedeFirmar]="datos.estadoActivo !== false && puedeEscribir()"
-            [supervisores]="supervisoresQueReciben()"
-            [idPersonaRecibe]="datos.idPersonaRecibe"
-          />
+        @if (datos.firmadoRecibe) {
+          <p class="superficie mt-3 py-2 font-semibold" data-recibido>
+            Firmó el recibido {{ quienRecibio() }} el {{ fechaCorta(datos.firmadoRecibe) }}. Una
+            firma no se cambia.
+          </p>
+        } @else if (datos.estado === 'FINALIZADO' && datos.estadoActivo) {
+          <p class="superficie mt-3 py-2" data-recibido>
+            <span class="font-semibold">Falta la firma de quien recibe.</span>
+            <a
+              class="font-semibold underline"
+              data-firmar-en-la-orden
+              [routerLink]="['/ordenes', datos.idOrdenTrabajo]"
+            >
+              Se firma en la orden
+            </a>
+          </p>
         }
 
         <p class="mt-3">
@@ -870,7 +875,8 @@
                 Cerrar la calibración
               </button>
               <p class="text-sm text-neutral-300">
-                Al cerrar se pide la firma de quien recibe y el informe queda congelado.
+                Al cerrar, el informe queda congelado. La firma de quien recibe se pide después, en
+                la orden.
               </p>
             } @else if (datos.estado === 'BORRADOR') {
               @if (confirmandoCierre()) {
@@ -992,20 +998,9 @@
       [enviando]="cierre.isPending()"
       [error]="errorDelCierre()"
       [detalles]="detallesDelCierre()"
-      [firmado]="!!datos.firmadoRecibe"
       (cerrar)="cancelarCierre()"
       (confirmar)="cerrar()"
-    >
-      <app-entrega-del-equipo
-        [idReporte]="id()"
-        [recibe]="datos.recibe"
-        [editable]="editable()"
-        [firmadoRecibe]="datos.firmadoRecibe"
-        [puedeFirmar]="datos.estadoActivo !== false && puedeEscribir()"
-        [supervisores]="supervisoresQueReciben()"
-        [idPersonaRecibe]="datos.idPersonaRecibe"
-      />
-    </app-ventana-de-cierre>
+    />
   }
 
   @if (documentoAbierto()) {

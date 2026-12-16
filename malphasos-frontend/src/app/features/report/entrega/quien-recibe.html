@@ -1,0 +1,90 @@
+<!-- Maquetas «Orden-VentanaFirma» y «Orden-VentanaFirma-Otra», aprobadas el 2026-12-15. -->
+<h3 class="mt-2 text-[0.8125rem] font-extrabold tracking-[0.12em] uppercase">Quién recibe</h3>
+@if (supervisores().length) {
+  <label class="mt-1 block text-sm font-semibold" for="recibe-persona">Persona</label>
+  <select
+    id="recibe-persona"
+    class="campo mt-0.5 min-h-tactil w-full"
+    data-quien-recibe
+    [formControl]="persona"
+  >
+    @for (supervisor of supervisores(); track supervisor.id) {
+      <option [value]="supervisor.id">
+        {{ supervisor.nombre }}{{ supervisor.cargo ? ' — ' + supervisor.cargo : '' }} (supervisor
+        del cliente)
+      </option>
+    }
+    <option value="">Otra persona (escribir sus datos)</option>
+  </select>
+}
+@if (supervisorElegido()) {
+  <p class="mt-1 text-sm text-neutral-700" data-de-su-ficha>
+    Su nombre, su cédula y su cargo salen de su ficha.
+  </p>
+} @else {
+  <div class="mt-1.5 grid gap-1.5 md:grid-cols-[2fr_1fr_1.4fr]" [formGroup]="formulario">
+    <div>
+      <label class="block text-sm font-semibold" for="recibe-nombre">
+        Nombre <span class="text-accent-700" aria-hidden="true">*</span>
+      </label>
+      <input
+        id="recibe-nombre"
+        class="campo mt-0.5 min-h-tactil w-full"
+        maxlength="120"
+        aria-required="true"
+        autocomplete="off"
+        [attr.aria-invalid]="faltaNombre() || null"
+        [attr.aria-describedby]="faltaNombre() ? 'recibe-falta-nombre' : null"
+        formControlName="nombre"
+      />
+    </div>
+    <div>
+      <label class="block text-sm font-semibold" for="recibe-cedula">Cédula</label>
+      <input
+        id="recibe-cedula"
+        class="campo mt-0.5 min-h-tactil w-full"
+        maxlength="20"
+        inputmode="numeric"
+        autocomplete="off"
+        formControlName="cedula"
+      />
+    </div>
+    <div>
+      <label class="block text-sm font-semibold" for="recibe-cargo">Cargo</label>
+      <input
+        id="recibe-cargo"
+        class="campo mt-0.5 min-h-tactil w-full"
+        maxlength="80"
+        autocomplete="off"
+        formControlName="cargo"
+      />
+    </div>
+  </div>
+  <p class="mt-1 text-sm text-neutral-700">
+    Solo el nombre es obligatorio. Salen en el informe tal como los escriba, y no crean una persona
+    en el sistema.
+  </p>
+  @if (faltaNombre()) {
+    <p
+      id="recibe-falta-nombre"
+      class="mt-1 text-sm font-semibold text-accent-700"
+      role="alert"
+      data-falta-nombre
+    >
+      Escriba el nombre de quien recibe.
+    </p>
+  }
+}
+
+<p class="mt-1.5 text-xs text-neutral-700">Firma de quien recibe</p>
+<div class="mt-0.5">
+  <app-lienzo-de-firma
+    etiqueta="Recuadro para firmar con el dedo o el ratón"
+    (cambio)="alDibujar($event)"
+  />
+</div>
+@if (faltaTrazo()) {
+  <p class="mt-1 text-sm font-semibold text-accent-700" role="alert" data-falta-trazo>
+    Dibuje la firma antes de firmar.
+  </p>
+}

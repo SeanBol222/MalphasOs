@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable, Signal } from '@angular/core';
 import {
   injectMutation,
@@ -14,7 +14,6 @@ import {
   LlenarReporte,
   MarcaDePaso,
   NuevaLectura,
-  QuienRecibe,
   RegistroDeIngreso,
   ReporteDeServicio,
 } from '../../core/api/tipos';
@@ -215,20 +214,15 @@ export class ReporteApi {
     }));
   }
 
-  /** Registra quién recibió el equipo, o lo borra con los tres campos en blanco (V31). */
-  registrarEntrega() {
-    return injectMutation(() => ({
-      mutationFn: ({ id, recibe }: { id: string; recibe: QuienRecibe }) =>
-        firstValueFrom(this.http.patch<ReporteDeServicio>(`${this.url}/${id}/handover`, recibe)),
-      onSuccess: (reporte: ReporteDeServicio) =>
-        this.queryClient.setQueryData(ReporteApi.claveDetalle(reporte.id!), reporte),
-    }));
-  }
-
   /**
-   * Quien recibe firma el recibido (V39), antes o después de cerrar. Devuelve los reportes firmados —con
-   * la casilla de RF-21, también los de la orden que no tenían firma—, así que se invalida todo lo de los
-   * reportes: listados, fichas e informes.
+   * Quien recibe firma el recibido (V39) de un reporte cerrado, de los de su área o de los de la orden
+   * (RF-21). Desde el 2026-12-15 solo se firma lo cerrado, y desde la ficha de la orden. Devuelve los
+   * reportes firmados, así que se invalida todo lo de los reportes —listados, fichas, informes y sus PDF—
+   * y la orden, cuyo avance y documento los cuentan.
+   *
+   * <p><b>Un 409 es que otra persona se adelantó</b>: sustituyó, reabrió o firmó alguno mientras tanto, o
+   * queda uno sin cerrar en el área o en la orden. Entonces también se recarga, para que la ventana enseñe
+   * la lista como está ahora.
    */
   firmarRecibido() {
     return injectMutation(() => ({
@@ -236,7 +230,12 @@ export class ReporteApi {
         firstValueFrom(
           this.http.patch<ReporteDeServicio[]>(`${this.url}/${id}/receipt-signature`, firma),
         ),
-      onSuccess: () => this.invalidar(),
+      onSuccess: () => this.invalidarConLaOrden(),
+      onError: (fallo: unknown) => {
+        if (fallo instanceof HttpErrorResponse && fallo.status === 409) {
+          this.invalidarConLaOrden();
+        }
+      },
     }));
   }
 

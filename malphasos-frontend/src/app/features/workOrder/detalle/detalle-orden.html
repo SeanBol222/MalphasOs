@@ -178,6 +178,72 @@
       }
     </header>
 
+    @if (muestraFirmas()) {
+      <!--
+        La firma de quien recibe, desde la orden (D1, maqueta «Orden-Firmas», 2026-12-15): cuántos van, qué
+        falta y «Firmar orden». Solo se firma lo cerrado (D2), así que con algo sin cerrar el botón se apaga
+        y dice por qué. Cuenta la orden entera: el buscador no cambia qué se firma.
+      -->
+      <section
+        class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 bg-ink px-2 py-2 text-paper max-md:flex-col max-md:items-stretch md:px-3"
+        aria-labelledby="firmas-titulo"
+        data-firmas
+      >
+        <div class="min-w-0 flex-1">
+          <h2
+            #tituloDeFirmas
+            id="firmas-titulo"
+            class="text-xs font-extrabold tracking-[0.14em] text-accent-400 uppercase"
+            tabindex="-1"
+          >
+            Firma de quien recibe
+          </h2>
+          <p class="mt-0.5 text-lg font-extrabold" data-firmas-cuenta>
+            {{ firmas().firmados === firmas().total ? '✓ ' : '' }}{{ firmas().firmados }} de
+            {{ firmas().total }} reportes firmados
+          </p>
+          <p id="por-que-no-se-firma-la-orden" class="text-sm text-neutral-300" data-firmas-falta>
+            @if (firmas().porCerrar) {
+              Falta cerrar {{ cuantosReportes(firmas().porCerrar) }} para poder firmar la orden.
+            } @else if (firmas().porFirmar) {
+              {{
+                firmas().porFirmar === 1
+                  ? 'Falta la firma de 1 reporte cerrado.'
+                  : 'Falta la firma de ' + firmas().porFirmar + ' reportes cerrados.'
+              }}
+            } @else {
+              Quien recibe ya firmó todos los reportes.
+            }
+          </p>
+          <p class="text-sm font-semibold" role="status" data-firma-hecha>{{ firmaHecha() }}</p>
+        </div>
+        @if (puedeFirmar() && (firmas().porFirmar || firmas().porCerrar)) {
+          <button
+            class="boton-fuerte min-h-tactil disabled:text-neutral-300"
+            type="button"
+            data-firmar-orden
+            [disabled]="firmas().porCerrar > 0"
+            [attr.aria-describedby]="firmas().porCerrar ? 'por-que-no-se-firma-la-orden' : null"
+            (click)="abrirFirma('ORDEN')"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <path d="M4 20l1-5L16 4l4 4L9 19z" />
+              <path d="M4 20h16" />
+            </svg>
+            Firmar orden{{ firmas().porCerrar ? '' : ' (' + firmas().porFirmar + ')' }}
+          </button>
+        }
+      </section>
+    }
+
     <div class="mt-3 flex flex-wrap items-start gap-3">
       <section class="flex min-w-0 flex-[2_1_34rem] flex-col gap-2" aria-labelledby="alcance">
         <div class="flex flex-wrap items-baseline gap-2">
@@ -301,11 +367,69 @@
           -->
           @for (grupo of gruposVisibles(); track grupo.area) {
             <section class="border border-neutral-300 bg-white" [attr.aria-label]="grupo.area">
-              <h3
-                class="border-b border-neutral-300 bg-neutral-100 px-2 py-1 text-sm font-bold tracking-[0.08em] uppercase"
+              <!--
+                Cada área dice cuántos le faltan por firmar o por cerrar, con su botón, o que ya está
+                firmada (2026-12-15). Cuenta el área entera, aunque el buscador esconda parte de ella.
+              -->
+              <div
+                class="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-b border-neutral-300 bg-neutral-100 py-0.5 pr-1 pl-2 max-md:flex-col max-md:items-stretch max-md:py-1.5 max-md:pr-2"
               >
-                {{ grupo.area }}
-              </h3>
+                <div class="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-1.5">
+                  <h3 class="py-1 text-sm font-bold tracking-[0.08em] uppercase">
+                    {{ grupo.area }}
+                  </h3>
+                  @if (muestraFirmas() && firmasPorArea().get(grupo.area); as delArea) {
+                    <span
+                      class="text-sm font-semibold text-neutral-700"
+                      [id]="'firma-area-' + $index"
+                      data-firma-area
+                    >
+                      @if (delArea.porCerrar) {
+                        Falta cerrar {{ cuantosReportes(delArea.porCerrar) }}
+                      } @else if (delArea.porFirmar) {
+                        {{ delArea.porFirmar }} por firmar
+                      } @else {
+                        ✓ Área firmada
+                      }
+                    </span>
+                  }
+                </div>
+                @if (
+                  muestraFirmas() && puedeFirmar() && firmasPorArea().get(grupo.area);
+                  as delArea
+                ) {
+                  @if (delArea.porCerrar || delArea.porFirmar) {
+                    <button
+                      class="boton-fuerte min-h-tactil text-sm"
+                      type="button"
+                      data-firmar-area
+                      [disabled]="delArea.porCerrar > 0"
+                      [attr.aria-describedby]="delArea.porCerrar ? 'firma-area-' + $index : null"
+                      [attr.aria-label]="
+                        'Firmar el área' +
+                        (delArea.porCerrar ? '' : ' (' + delArea.porFirmar + ')') +
+                        ': ' +
+                        grupo.area
+                      "
+                      (click)="abrirFirma('AREA', grupo.area)"
+                    >
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        aria-hidden="true"
+                      >
+                        <path d="M4 20l1-5L16 4l4 4L9 19z" />
+                        <path d="M4 20h16" />
+                      </svg>
+                      Firmar el área{{ delArea.porCerrar ? '' : ' (' + delArea.porFirmar + ')' }}
+                    </button>
+                  }
+                }
+              </div>
               <ul>
                 @for (equipo of grupo.equipos; track equipo.id) {
                   <li
@@ -320,15 +444,20 @@
                     </div>
 
                     <span
-                      class="inline-flex flex-[0_0_12rem] items-center gap-1 text-sm"
+                      class="inline-flex flex-[0_0_15.5rem] items-center gap-1 text-sm max-md:flex-auto"
                       [class]="equipo.peso"
+                      data-estado-del-reporte
                     >
                       <span
                         class="size-1 shrink-0 border border-ink"
                         [class]="equipo.cuadro"
                         aria-hidden="true"
                       ></span>
-                      {{ equipo.reporte }}
+                      @if (equipo.cerrado && equipo.firmado) {
+                        ✓ Firmado · {{ fecha(equipo.firmado) }}
+                      } @else {
+                        {{ equipo.reporte }}
+                      }
                     </span>
 
                     <!--
@@ -336,6 +465,29 @@
                       un teléfono la fila se parte y el botón caía a la izquierda, bajo el nombre.
                     -->
                     <div class="ml-auto flex flex-wrap justify-end gap-1">
+                      @if (puedeFirmar() && equipo.cerrado && !equipo.firmado && equipo.idReporte) {
+                        <button
+                          class="boton-suave min-h-tactil text-sm"
+                          type="button"
+                          data-firmar-reporte
+                          [attr.aria-label]="'Firmar el recibido de ' + equipo.nombre"
+                          (click)="abrirFirma('REPORTE', equipo.id)"
+                        >
+                          <svg
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            aria-hidden="true"
+                          >
+                            <path d="M4 20l1-5L16 4l4 4L9 19z" />
+                            <path d="M4 20h16" />
+                          </svg>
+                          Firmar
+                        </button>
+                      }
                       @if (equipo.idReporte && !datos.estadoActivo && !equipo.cerrado) {
                         <!--
                           En una orden anulada un reporte abierto ya no se llena: el botón queda
@@ -739,6 +891,18 @@
     [id]="id()"
     [deLaOrden]="deLaOrden()"
     (cerrar)="cerrarAgregarEquipos()"
+  />
+}
+
+@if (firmando(); as firma) {
+  <app-ventana-de-firma
+    [alcance]="firma.alcance"
+    [antetitulo]="antetituloDeLaFirma()"
+    [reportes]="reportesParaFirmar()"
+    [supervisores]="supervisoresQueReciben()"
+    [supervisorPorDefecto]="supervisorDeLaOrden()?.id"
+    (cerrar)="cerrarFirma()"
+    (firmados)="alFirmar($event)"
   />
 }
 
