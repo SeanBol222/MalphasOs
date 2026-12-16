@@ -934,6 +934,63 @@ class SecurityIntegrationTest {
     }
 
     /**
+     * La firma de quien recibe, desde la ficha de la orden (2026-12-15): la da quien lleva la tableta —el ingeniero o
+     * el administrador— y no la cuenta del cliente, aunque quien firma sea su supervisor: él aprueba con su propia
+     * ruta. El cuerpo es válido y con la lista de la orden, para que la validación no tape el 403.
+     */
+    @Nested
+    @DisplayName("la firma del recibido desde la orden segun el grupo del realm")
+    class FirmaDelRecibidoPorGrupo {
+
+        private static final String RUTA = "/v1/api/reports/" + ID + "/receipt-signature";
+
+        private RequestBuilder firmar(RequestPostProcessor quien, String alcance) {
+            return patch(RUTA).with(quien).contentType(MediaType.APPLICATION_JSON).content(
+                    "{\"nombre\":\"Ana Perez\",\"imagen\":\"data:image/png;base64,iVBORw0KGgo=\",\"alcance\":\""
+                            + alcance + "\",\"idsReportes\":[\"" + ID + "\"]}");
+        }
+
+        @ParameterizedTest(name = "{0} firma un reporte, un area y la orden")
+        @ValueSource(strings = {"admins", "engineers"})
+        @DisplayName("administradores e ingenieros firman el recibido en los tres alcances")
+        void quienLlevaLaTableta(String grupo) throws Exception {
+            for (String alcance : new String[] {"REPORTE", "AREA", "ORDEN"}) {
+                autorizado(firmar(comoElGrupo(grupo), alcance));
+            }
+        }
+
+        @Test
+        @DisplayName("el super usuario tambien firma")
+        void superUsuario() throws Exception {
+            autorizado(firmar(conRoles(ApiAuthority.SUPER_ADMIN_FULL), "ORDEN"));
+        }
+
+        @Test
+        @DisplayName("la cuenta de un cliente no firma el recibido en ningun alcance, aunque lea el reporte")
+        void elClienteNoFirma() throws Exception {
+            for (String alcance : new String[] {"REPORTE", "AREA", "ORDEN"}) {
+                prohibido(firmar(comoElGrupo("clients"), alcance));
+            }
+            prohibido(firmar(conRoles("report.read"), "ORDEN"));
+            mockMvc.perform(patch(RUTA).contentType(MediaType.APPLICATION_JSON).content(
+                            "{\"nombre\":\"Ana Perez\",\"imagen\":\"data:image/png;base64,iVBORw0KGgo=\"}"))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        @DisplayName("la ruta de quien recibe en el borrador ya no existe, para nadie")
+        void sinRutaDeEntrega() throws Exception {
+            int estado = mockMvc.perform(patch("/v1/api/reports/" + ID + "/handover")
+                            .with(comoElGrupo("admins"))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"nombre\":\"Ana Perez\"}"))
+                    .andReturn().getResponse().getStatus();
+
+            assertThat(estado).as("PATCH /handover salió del API el 2026-12-15").isIn(404, 405);
+        }
+    }
+
+    /**
      * La calibración de un reporte (lote 2, 2026-12-10): leerla es {@code report.read} y escribirla {@code report.write},
      * las mismas dos del reporte. Las escrituras llevan cuerpo, así que aquí se manda uno válido: la validación del
      * cuerpo se resuelve antes que {@code @PreAuthorize} y uno vacío taparía el 403.

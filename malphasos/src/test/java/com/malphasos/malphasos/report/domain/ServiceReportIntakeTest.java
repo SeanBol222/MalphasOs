@@ -11,7 +11,6 @@ import com.malphasos.malphasos.report.domain.serviceReport.IntakeState;
 import com.malphasos.malphasos.report.domain.serviceReport.ReportAccessory;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
-import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportHandedOverEvent;
 import com.malphasos.malphasos.report.domain.serviceReport.events.ServiceReportIntakeRecordedEvent;
 import com.malphasos.malphasos.shared.domain.events.DomainEvent;
 import java.util.List;
@@ -166,47 +165,11 @@ class ServiceReportIntakeTest {
     class QuienRecibe {
 
         @Test
-        @DisplayName("se registra recortado y lo anuncia; decirlo otra vez igual no")
-        void registrar() {
-            ServiceReport reporte = unReporte();
-
-            reporte.recordHandover(new Handover(" Ana Pérez ", "52123456", " Jefe de enfermeria "));
-            assertThat(reporte.getRecibe()).isEqualTo(new Handover("Ana Pérez", "52123456", "Jefe de enfermeria"));
-            assertThat(tiposDe(reporte)).containsExactly(ServiceReportHandedOverEvent.TYPE);
-
-            reporte.recordHandover(new Handover("Ana Pérez", "52123456", "Jefe de enfermeria"));
-            assertThat(tiposDe(reporte)).isEmpty();
-        }
-
-        @Test
-        @DisplayName("con nulo se borra, y eso tambien se anuncia")
-        void borrar() {
-            ServiceReport reporte = unReporte();
-            reporte.recordHandover(new Handover("Ana Pérez", null, null));
-            reporte.pullEvents();
-
-            reporte.recordHandover(null);
-
-            assertThat(reporte.getRecibe()).isNull();
-            assertThat(tiposDe(reporte)).containsExactly(ServiceReportHandedOverEvent.TYPE);
-        }
-
-        @Test
         @DisplayName("cedula y cargo son opcionales; el nombre no")
         void elNombreNo() {
             assertThat(new Handover("Ana", " ", null).cedula()).isNull();
             assertThatIllegalArgumentException().isThrownBy(() -> new Handover(" ", "52123456", "Jefe"));
             assertThatIllegalArgumentException().isThrownBy(() -> new Handover("Ana", "1".repeat(21), null));
-        }
-
-        @Test
-        @DisplayName("en un reporte cerrado no se registra")
-        void soloEnBorrador() {
-            ServiceReport cerrado = unReporteCerrado();
-
-            assertThatIllegalStateException()
-                    .isThrownBy(() -> cerrado.recordHandover(new Handover("Ana", null, null)))
-                    .withMessageContaining("ya cerrado");
         }
     }
 

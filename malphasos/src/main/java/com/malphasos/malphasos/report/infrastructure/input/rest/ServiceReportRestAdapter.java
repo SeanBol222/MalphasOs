@@ -10,7 +10,6 @@ import com.malphasos.malphasos.report.application.services.serviceReport.command
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.FillServiceReportCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.FinishServiceReportCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.MarkReportStepCommand;
-import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordHandoverCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordIntakeCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordVerificationCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.ReplaceServiceReportCommand;
@@ -21,7 +20,6 @@ import com.malphasos.malphasos.report.application.services.serviceReport.command
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
 import com.malphasos.malphasos.report.infrastructure.input.mapper.ServiceReportRestMapper;
 import com.malphasos.malphasos.report.infrastructure.input.model.request.MarkReportStepRequest;
-import com.malphasos.malphasos.report.infrastructure.input.model.request.RecordHandoverRequest;
 import com.malphasos.malphasos.report.infrastructure.input.model.request.RecordIntakeRequest;
 import com.malphasos.malphasos.report.infrastructure.input.model.request.RecordVerificationRequest;
 import com.malphasos.malphasos.report.infrastructure.input.model.request.ServiceReportFillRequest;
@@ -269,24 +267,14 @@ public class ServiceReportRestAdapter {
                                 .toList())));
     }
 
-    @Operation(summary = "Registrar quien recibe el equipo",
-            description = "Nombre, cedula y cargo, en texto: quien recibe no tiene por que estar registrado. "
-                    + "Los tres en blanco lo borran. Solo en un borrador.")
-    @PreAuthorize("hasAuthority('report.write')")
-    @PatchMapping("/{id}/handover")
-    public ServiceReportResponse recordHandover(
-            @PathVariable UUID id, @Valid @RequestBody RecordHandoverRequest request) {
-
-        return responder(serviceReportServicePort.recordHandover(
-                new RecordHandoverCommand(id, request.nombre(), request.cedula(), request.cargo())));
-    }
-
     @Operation(summary = "Firmar el recibido",
-            description = "Quien recibe el servicio firma en la pantalla (RF-18), antes o despues de cerrar: es "
-                    + "lo unico que se anade a un reporte cerrado. Una vez firmado no cambia. Con alcance AREA u "
-                    + "ORDEN la misma firma va a los reportes activos del area o de la orden que aun no tengan "
-                    + "(RF-21). Devuelve "
-                    + "los reportes firmados, el pedido primero.")
+            description = "Quien recibe el servicio firma en la pantalla (RF-18) un reporte cerrado: es lo "
+                    + "unico que se anade a un reporte cerrado, y un borrador responde 409. Una vez firmado no "
+                    + "cambia. Con alcance AREA u ORDEN la misma firma va a los reportes de idsReportes (RF-21), "
+                    + "obligatorio, y solo si todo lo del alcance esta cerrado: con alguno sin cerrar responde 409 "
+                    + "diciendo cuantos faltan, y si la lista ya no es la de la base, 409 tambien; en los dos "
+                    + "casos no firma ninguno. Dos firmas a la vez se ponen en fila: la segunda responde 409. "
+                    + "Devuelve los reportes firmados, el pedido primero.")
     @PreAuthorize("hasAuthority('report.write')")
     @PatchMapping("/{id}/receipt-signature")
     public List<ServiceReportResponse> signReceipt(
@@ -304,7 +292,7 @@ public class ServiceReportRestAdapter {
 
         return responder(serviceReportServicePort.signReceipt(new SignReceiptCommand(
                 id, request.nombre(), request.cedula(), request.cargo(), firma, request.alcance(),
-                request.idPersonaRecibe())));
+                request.idPersonaRecibe(), request.idsReportes())));
     }
 
     @Operation(summary = "Registrar la verificacion metrologica",

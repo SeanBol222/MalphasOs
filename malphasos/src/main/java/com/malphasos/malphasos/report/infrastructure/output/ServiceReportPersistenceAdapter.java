@@ -49,6 +49,12 @@ public class ServiceReportPersistenceAdapter implements ServiceReportPersistence
     }
 
     @Override
+    @Transactional
+    public void lockWorkOrderOf(UUID idReporte) {
+        serviceReportRepository.lockWorkOrderOf(idReporte);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<ServiceReport> findByWorkOrder(UUID idOrdenTrabajo) {
         return mapper.toDomainList(serviceReportRepository.findByIdOrdenTrabajo(idOrdenTrabajo));

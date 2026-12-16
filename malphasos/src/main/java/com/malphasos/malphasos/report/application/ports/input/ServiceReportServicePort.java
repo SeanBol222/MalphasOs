@@ -11,7 +11,6 @@ import com.malphasos.malphasos.report.application.services.serviceReport.command
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.MarkReportStepCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordVerificationCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.ReplaceServiceReportCommand;
-import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordHandoverCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordIntakeCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RemoveReferenceStandardCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.SignReceiptCommand;
@@ -76,12 +75,10 @@ public interface ServiceReportServicePort {
     /** Registra cómo llegó el equipo: las verificaciones al ingreso y sus accesorios (V31). */
     ServiceReport recordIntake(RecordIntakeCommand command);
 
-    /** Registra quién recibió el equipo al entregarlo, o lo borra (V31). */
-    ServiceReport recordHandover(RecordHandoverCommand command);
-
     /**
-     * Quien recibe firma el recibido, antes o después de cerrar (V39). Devuelve los reportes firmados: el
-     * pedido primero y, si se aplica a la orden, los de esa orden que no tenían firma.
+     * Quien recibe firma el recibido de un reporte cerrado (V39; solo cerrado desde el 2026-12-15). Devuelve
+     * los reportes firmados: el pedido primero y, si se aplica al área o a la orden, los de ese alcance que
+     * no tenían firma. Con un reporte activo sin cerrar en el alcance no firma ninguno.
      */
     List<ServiceReport> signReceipt(SignReceiptCommand command);
 

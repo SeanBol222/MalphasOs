@@ -51,7 +51,6 @@ import com.malphasos.malphasos.report.application.services.serviceReport.command
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.DiscardServiceReportCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.MarkReportStepCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.ReplaceServiceReportCommand;
-import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordHandoverCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordIntakeCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RecordVerificationCommand;
 import com.malphasos.malphasos.report.application.services.serviceReport.commands.RemoveReferenceStandardCommand;
@@ -95,6 +94,7 @@ import com.malphasos.malphasos.workorder.domain.workOrder.WorkOrder;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -300,7 +300,6 @@ class ServiceReportServiceTest {
                     () -> service.recordVerification(new RecordVerificationCommand(id, List.of())),
                     () -> service.recordIntake(new RecordIntakeCommand(id, IntakeState.CONFORME, null,
                             IntakeState.CONFORME, null, List.of())),
-                    () -> service.recordHandover(new RecordHandoverCommand(id, "Ana", null, null)),
                     () -> service.signReceipt(new SignReceiptCommand(id, "Ana", null, null, new byte[] {1}, ReceiptScope.REPORTE)),
                     () -> service.useReferenceStandard(new UseReferenceStandardCommand(id, UUID.randomUUID(),
                             UUID.randomUUID())),
@@ -311,7 +310,7 @@ class ServiceReportServiceTest {
         }
 
         @Test
-        @DisplayName("ninguna de las nueve escrituras entra en un borrador de una orden sin empezar")
+        @DisplayName("ninguna de las ocho escrituras entra en un borrador de una orden sin empezar")
         void ningunaSinEmpezar() {
             ServiceReport borrador = unReporte();
             estubarReporte(borrador);
@@ -347,7 +346,8 @@ class ServiceReportServiceTest {
                     .thenReturn(unaOrden(ExecutionState.EJECUTADA, true));
             estubarGuardado();
 
-            assertThatCode(() -> service.recordHandover(new RecordHandoverCommand(borrador.getId(), "Ana", null, null)))
+            assertThatCode(() -> service.fill(new FillServiceReportCommand(borrador.getId(), null, null, "Limpieza",
+                            null, null, null, ServiceResult.OPERATIVO)))
                     .doesNotThrowAnyException();
         }
     }
@@ -1348,32 +1348,6 @@ class ServiceReportServiceTest {
         }
 
         @Test
-        @DisplayName("quien recibe se registra; con los tres campos en blanco se borra")
-        void quienRecibe() {
-            ServiceReport reporte = unReporte();
-            estubarReporte(reporte);
-            estubarGuardado();
-
-            service.recordHandover(new RecordHandoverCommand(reporte.getId(), "Ana Pérez", "52123456", "Jefe"));
-            assertThat(reporte.getRecibe()).isEqualTo(new Handover("Ana Pérez", "52123456", "Jefe"));
-
-            service.recordHandover(new RecordHandoverCommand(reporte.getId(), " ", null, ""));
-            assertThat(reporte.getRecibe()).isNull();
-        }
-
-        @Test
-        @DisplayName("una cedula sin nombre no se acepta: no dice quien recibio")
-        void cedulaSinNombre() {
-            ServiceReport reporte = unReporte();
-            estubarReporte(reporte);
-
-            assertThatThrownBy(() -> service.recordHandover(
-                            new RecordHandoverCommand(reporte.getId(), null, "52123456", null)))
-                    .isInstanceOf(IllegalArgumentException.class);
-            verify(serviceReportPersistencePort, never()).save(any());
-        }
-
-        @Test
         @DisplayName("llenar no consulta el catalogo: son datos del propio reporte")
         void llenarNoConsultaElCatalogo() {
             ServiceReport reporte = unReporte();
@@ -1516,19 +1490,36 @@ class ServiceReportServiceTest {
     }
 
     @Nested
-    @DisplayName("La firma de quien recibe (V39, 2026-10-17)")
+    @DisplayName("La firma de quien recibe (V39, 2026-10-17; solo de lo cerrado desde el 2026-12-15)")
     class LaFirmaDeQuienRecibe {
 
         private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 5};
         private static final DocumentImage FIRMA = new DocumentImage(PNG, "image/png");
         private static final Handover ANA = new Handover("Ana Pérez", "52123456", "Jefe de enfermeria");
+        private static final Handover LUIS = new Handover("Luis Gómez", null, null);
+        private static final java.time.LocalDateTime ANTES = java.time.LocalDateTime.of(2026, 10, 2, 8, 0);
 
         private SignReceiptCommand firmar(ServiceReport reporte, ReceiptScope alcance) {
             return new SignReceiptCommand(
                     reporte.getId(), "Ana Pérez", "52123456", "Jefe de enfermeria", PNG, alcance);
         }
 
-        private ServiceReport deOtroEquipo(UUID equipo) {
+        /** La firma de un área o de la orden, con los reportes que la ventana enseña: el pedido primero. */
+        private SignReceiptCommand firmarLista(ServiceReport pedido, ReceiptScope alcance, ServiceReport... otros) {
+            List<UUID> ids = new ArrayList<>();
+            ids.add(pedido.getId());
+            for (ServiceReport otro : otros) {
+                ids.add(otro.getId());
+            }
+            return conLista(pedido.getId(), alcance, ids);
+        }
+
+        private SignReceiptCommand conLista(UUID id, ReceiptScope alcance, List<UUID> ids) {
+            return new SignReceiptCommand(
+                    id, "Ana Pérez", "52123456", "Jefe de enfermeria", PNG, alcance, null, ids);
+        }
+
+        private ServiceReport borradorDe(UUID equipo) {
             ServiceReport reporte = ServiceReport.open(ORDEN, equipo);
             reporte.pullEvents();
             return reporte;
@@ -1539,16 +1530,44 @@ class ServiceReportServiceTest {
         }
 
         private ServiceReport cerrado() {
-            return ServiceReport.rehydrate(UUID.randomUUID(), ORDEN, EQUIPO, ReportState.FINALIZADO, null, null,
+            return cerradoDe(EQUIPO);
+        }
+
+        private ServiceReport cerradoDe(UUID equipo) {
+            return ServiceReport.rehydrate(UUID.randomUUID(), ORDEN, equipo, ReportState.FINALIZADO, null, null,
                     "Limpieza", null, null, null, List.of(), null, null, List.of(), null, ServiceResult.OPERATIVO,
                     java.time.LocalDateTime.of(2026, 10, 1, 9, 0), List.of(), List.of(), true,
                     UnDocumento.CUALQUIERA, false);
         }
 
+        private ServiceReport cerradoYFirmadoDe(UUID equipo) {
+            ServiceReport reporte = cerradoDe(equipo);
+            reporte.signReceipt(LUIS, "b".repeat(64), ANTES);
+            reporte.pullEvents();
+            return reporte;
+        }
+
+        /** Un borrador de antes del 2026-12-15, cuando se firmaba antes de cerrar: conserva su firma. */
+        private ServiceReport borradorFirmadoDeAntes(UUID equipo) {
+            return ServiceReport.rehydrate(UUID.randomUUID(), ORDEN, equipo, ReportState.BORRADOR, null, null,
+                    "Limpieza", null, null, null, List.of(), null, null, List.of(), LUIS, ServiceResult.OPERATIVO,
+                    null, List.of(), List.of(), true, null, false,
+                    new com.malphasos.malphasos.report.domain.serviceReport.ReceiptSignature("b".repeat(64), ANTES),
+                    null);
+        }
+
+        /** Que no se firmó nada ni se guardó la imagen: el todo o nada del área y de la orden. */
+        private void nadaFirmado(ServiceReport... reportes) {
+            assertThat(reportes).allSatisfy(reporte -> assertThat(reporte.getFirmaRecibe()).isNull());
+            verify(documentImageStorePort, never()).store(any());
+            verify(serviceReportPersistencePort, never()).save(any());
+            verify(eventDispatcherPort, never()).dispatch(any(ServiceReportReceiptSignedEvent.class));
+        }
+
         @Test
-        @DisplayName("firmar guarda la imagen una vez, apunta a ella por su huella y publica el hecho")
+        @DisplayName("firmar un cerrado guarda la imagen una vez, apunta a ella por su huella y publica el hecho")
         void firmar() {
-            ServiceReport reporte = unReporte();
+            ServiceReport reporte = cerrado();
             estubarReporte(reporte);
             estubarGuardado();
 
@@ -1565,12 +1584,26 @@ class ServiceReportServiceTest {
         }
 
         @Test
+        @DisplayName("un borrador no se firma: 409 y ni la imagen se guarda")
+        void unBorradorNoSeFirma() {
+            ServiceReport reporte = unReporte();
+            estubarReporte(reporte);
+
+            assertThatIllegalStateException()
+                    .isThrownBy(() -> service.signReceipt(firmar(reporte, ReceiptScope.REPORTE)))
+                    .withMessage("Solo se firma el recibido de un reporte cerrado");
+
+            nadaFirmado(reporte);
+            assertThat(reporte.getRecibe()).isNull();
+        }
+
+        @Test
         @DisplayName("la hora de la firma es la del reloj de la empresa: a las diez de la noche en Bogotá sigue siendo hoy")
         void laHoraEsLaDeLaEmpresa() {
             // 2026-01-02 03:00 UTC es el 1 de enero a las 22:00 en Bogotá.
             org.springframework.test.util.ReflectionTestUtils.setField(service, "reloj",
                     Clock.fixed(java.time.Instant.parse("2026-01-02T03:00:00Z"), ZoneId.of("America/Bogota")));
-            ServiceReport reporte = unReporte();
+            ServiceReport reporte = cerrado();
             estubarReporte(reporte);
             estubarGuardado();
 
@@ -1580,31 +1613,31 @@ class ServiceReportServiceTest {
         }
 
         @Test
-        @DisplayName("RF-21: a la orden, firma los de la orden sin firma, abiertos o cerrados, y no los demás")
+        @DisplayName("RF-21: a la orden, con todo cerrado, firma los que no tienen firma y salta los firmados y retirados")
         void aplicarALaOrden() {
-            ServiceReport pedido = unReporte();
-            ServiceReport abierto = unReporte();
-            ServiceReport cerradoSinFirma = cerrado();
-            ServiceReport yaFirmado = unReporte();
-            yaFirmado.signReceipt(new Handover("Luis Gómez", null, null), "b".repeat(64),
-                    java.time.LocalDateTime.of(2026, 10, 2, 8, 0));
-            ServiceReport retirado = unReporte();
+            ServiceReport pedido = cerrado();
+            ServiceReport otroCerrado = cerradoDe(UUID.randomUUID());
+            ServiceReport cerradoSinFirma = cerradoDe(UUID.randomUUID());
+            ServiceReport yaFirmado = cerradoYFirmadoDe(UUID.randomUUID());
+            // Retirado, aunque fuera un borrador, no cuenta: ya no está en la orden.
+            ServiceReport retirado = borradorDe(UUID.randomUUID());
             retirado.deactivate();
             estubarReporte(pedido);
             estubarGuardado();
             when(serviceReportPersistencePort.findByWorkOrder(ORDEN))
-                    .thenReturn(List.of(abierto, pedido, yaFirmado, cerradoSinFirma, retirado));
+                    .thenReturn(List.of(otroCerrado, pedido, yaFirmado, cerradoSinFirma, retirado));
 
-            List<ServiceReport> firmados = service.signReceipt(firmar(pedido, ReceiptScope.ORDEN));
+            List<ServiceReport> firmados =
+                    service.signReceipt(firmarLista(pedido, ReceiptScope.ORDEN, otroCerrado, cerradoSinFirma));
 
-            assertThat(firmados).containsExactly(pedido, abierto, cerradoSinFirma);
-            assertThat(List.of(pedido, abierto, cerradoSinFirma)).allSatisfy(firmado -> {
+            assertThat(firmados).containsExactly(pedido, otroCerrado, cerradoSinFirma);
+            assertThat(List.of(pedido, otroCerrado, cerradoSinFirma)).allSatisfy(firmado -> {
                 assertThat(firmado.getRecibe()).isEqualTo(ANA);
                 assertThat(firmado.getFirmaRecibe().huella()).isEqualTo(FIRMA.huella());
                 assertThat(firmado.getFirmaRecibe().firmada()).isEqualTo(pedido.getFirmaRecibe().firmada());
             });
             assertThat(yaFirmado.getFirmaRecibe().huella()).isEqualTo("b".repeat(64));
-            assertThat(yaFirmado.getRecibe().nombre()).isEqualTo("Luis Gómez");
+            assertThat(yaFirmado.getRecibe()).isEqualTo(LUIS);
             assertThat(retirado.getFirmaRecibe()).isNull();
             // Una imagen para los tres.
             verify(documentImageStorePort).store(FIRMA);
@@ -1615,33 +1648,338 @@ class ServiceReportServiceTest {
         }
 
         @Test
-        @DisplayName("RF-21: al área, firma los de la orden cuyo equipo está en el área del pedido, y no los de otra")
+        @DisplayName("a la orden, con un reporte activo sin cerrar: 409, «Falta 1», y ninguno firmado")
+        void laOrdenConUnBorrador() {
+            ServiceReport pedido = cerrado();
+            ServiceReport otroCerrado = cerradoDe(UUID.randomUUID());
+            ServiceReport abierto = borradorDe(UUID.randomUUID());
+            estubarReporte(pedido);
+            when(serviceReportPersistencePort.findByWorkOrder(ORDEN)).thenReturn(List.of(pedido, otroCerrado, abierto));
+
+            assertThatIllegalStateException()
+                    .isThrownBy(() -> service.signReceipt(firmarLista(pedido, ReceiptScope.ORDEN, otroCerrado)))
+                    .withMessageStartingWith("Falta 1 reporte por cerrar en la orden");
+
+            nadaFirmado(pedido, otroCerrado, abierto);
+        }
+
+        @Test
+        @DisplayName("a la orden con varios sin cerrar, dice cuántos faltan, el pedido incluido si es un borrador")
+        void laOrdenDiceCuantosFaltan() {
+            ServiceReport pedido = unReporte();
+            ServiceReport otroCerrado = cerradoDe(UUID.randomUUID());
+            ServiceReport abierto = borradorDe(UUID.randomUUID());
+            estubarReporte(pedido);
+            when(serviceReportPersistencePort.findByWorkOrder(ORDEN)).thenReturn(List.of(pedido, otroCerrado, abierto));
+
+            assertThatIllegalStateException()
+                    .isThrownBy(() -> service.signReceipt(firmarLista(pedido, ReceiptScope.ORDEN, otroCerrado)))
+                    .withMessageStartingWith("Faltan 2 reportes por cerrar en la orden");
+
+            nadaFirmado(pedido, otroCerrado, abierto);
+        }
+
+        @Test
+        @DisplayName("un borrador de antes que ya estaba firmado también falta por cerrar: la orden espera")
+        void borradorFirmadoDeAntesTambienFalta() {
+            ServiceReport pedido = cerrado();
+            ServiceReport viejo = borradorFirmadoDeAntes(UUID.randomUUID());
+            estubarReporte(pedido);
+            when(serviceReportPersistencePort.findByWorkOrder(ORDEN)).thenReturn(List.of(pedido, viejo));
+
+            assertThatIllegalStateException()
+                    .isThrownBy(() -> service.signReceipt(firmarLista(pedido, ReceiptScope.ORDEN)))
+                    .withMessageStartingWith("Falta 1 reporte por cerrar en la orden");
+
+            assertThat(pedido.getFirmaRecibe()).isNull();
+            assertThat(viejo.getFirmaRecibe().huella()).isEqualTo("b".repeat(64));
+            assertThat(viejo.getRecibe()).isEqualTo(LUIS);
+            verify(documentImageStorePort, never()).store(any());
+            verify(serviceReportPersistencePort, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("un reporte sustituido vuelve a estar por firmar: su sustituto cerrado se firma con la orden")
+        void elSustitutoSeFirma() {
+            UUID equipo = UUID.randomUUID();
+            ServiceReport pedido = cerrado();
+            ServiceReport sustituido = cerradoYFirmadoDe(equipo);
+            sustituido.deactivate();
+            sustituido.pullEvents();
+            ServiceReport sustituto = cerradoDe(equipo);
+            estubarReporte(pedido);
+            estubarGuardado();
+            when(serviceReportPersistencePort.findByWorkOrder(ORDEN)).thenReturn(List.of(pedido, sustituido, sustituto));
+
+            List<ServiceReport> firmados = service.signReceipt(firmarLista(pedido, ReceiptScope.ORDEN, sustituto));
+
+            assertThat(firmados).containsExactly(pedido, sustituto);
+            assertThat(sustituto.getRecibe()).isEqualTo(ANA);
+            assertThat(sustituido.getRecibe()).isEqualTo(LUIS);
+        }
+
+        @Test
+        @DisplayName("RF-21: al área, con todo el área cerrado, firma los de su área aunque otra tenga borradores")
         void aplicarAlArea() {
             UUID vecino = UUID.randomUUID();
             UUID deOtraArea = UUID.randomUUID();
-            ServiceReport pedido = unReporte();
-            ServiceReport delArea = deOtroEquipo(vecino);
-            ServiceReport ajeno = deOtroEquipo(deOtraArea);
-            ServiceReport yaFirmado = deOtroEquipo(vecino);
-            yaFirmado.signReceipt(new Handover("Luis Gómez", null, null), "b".repeat(64),
-                    java.time.LocalDateTime.of(2026, 10, 2, 8, 0));
+            ServiceReport pedido = cerrado();
+            ServiceReport delArea = cerradoDe(vecino);
+            ServiceReport ajenoAbierto = borradorDe(deOtraArea);
+            ServiceReport yaFirmado = cerradoYFirmadoDe(vecino);
             estubarReporte(pedido);
             estubarGuardado();
             when(clientEquipmentServicePort.findById(EQUIPO, ReadScope.unrestricted()))
                     .thenReturn(unidad(EQUIPO, AREA));
+            when(clientEquipmentServicePort.findById(vecino, ReadScope.unrestricted()))
+                    .thenReturn(unidad(vecino, AREA));
             when(clientEquipmentServicePort.findByServiceArea(AREA, ReadScope.unrestricted()))
                     .thenReturn(List.of(unidad(EQUIPO, AREA), unidad(vecino, AREA)));
             when(serviceReportPersistencePort.findByWorkOrder(ORDEN))
-                    .thenReturn(List.of(ajeno, pedido, delArea, yaFirmado));
+                    .thenReturn(List.of(ajenoAbierto, pedido, delArea, yaFirmado));
 
-            List<ServiceReport> firmados = service.signReceipt(firmar(pedido, ReceiptScope.AREA));
+            List<ServiceReport> firmados = service.signReceipt(firmarLista(pedido, ReceiptScope.AREA, delArea));
 
             assertThat(firmados).containsExactly(pedido, delArea);
             assertThat(delArea.getRecibe()).isEqualTo(ANA);
-            assertThat(ajeno.getFirmaRecibe()).isNull();
-            assertThat(yaFirmado.getRecibe().nombre()).isEqualTo("Luis Gómez");
+            assertThat(ajenoAbierto.getFirmaRecibe()).isNull();
+            assertThat(yaFirmado.getRecibe()).isEqualTo(LUIS);
             verify(documentImageStorePort).store(FIRMA);
-            verify(serviceReportPersistencePort, never()).save(ajeno);
+            verify(serviceReportPersistencePort, never()).save(ajenoAbierto);
+        }
+
+        @Test
+        @DisplayName("al área con uno sin cerrar en ella: 409 que habla del área, y ninguno firmado")
+        void elAreaConUnBorrador() {
+            UUID vecino = UUID.randomUUID();
+            ServiceReport pedido = cerrado();
+            ServiceReport abierto = borradorDe(vecino);
+            estubarReporte(pedido);
+            when(clientEquipmentServicePort.findById(EQUIPO, ReadScope.unrestricted()))
+                    .thenReturn(unidad(EQUIPO, AREA));
+            when(clientEquipmentServicePort.findByServiceArea(AREA, ReadScope.unrestricted()))
+                    .thenReturn(List.of(unidad(EQUIPO, AREA), unidad(vecino, AREA)));
+            when(serviceReportPersistencePort.findByWorkOrder(ORDEN)).thenReturn(List.of(pedido, abierto));
+
+            assertThatIllegalStateException()
+                    .isThrownBy(() -> service.signReceipt(firmarLista(pedido, ReceiptScope.AREA)))
+                    .withMessageStartingWith("Falta 1 reporte por cerrar en el area");
+
+            nadaFirmado(pedido, abierto);
+        }
+
+        @Test
+        @DisplayName("se bloquean los reportes de la orden antes de leer ninguno: dos firmas a la vez se ponen en fila")
+        void bloqueaAntesDeLeer() {
+            ServiceReport reporte = cerrado();
+            estubarReporte(reporte);
+            estubarGuardado();
+
+            service.signReceipt(firmar(reporte, ReceiptScope.REPORTE));
+
+            org.mockito.InOrder orden = org.mockito.Mockito.inOrder(serviceReportPersistencePort);
+            orden.verify(serviceReportPersistencePort).lockWorkOrderOf(reporte.getId());
+            orden.verify(serviceReportPersistencePort).findById(reporte.getId());
+        }
+
+        @Test
+        @DisplayName("sustituir también bloquea antes de leer: una firma de la orden no lo deja activo otra vez")
+        void sustituirBloqueaAntesDeLeer() {
+            ServiceReport reporte = cerrado();
+            estubarReporte(reporte);
+            when(workOrderServicePort.findById(ORDEN, ReadScope.unrestricted()))
+                    .thenReturn(unaOrden(ExecutionState.EJECUTADA, false));
+
+            assertThatIllegalStateException().isThrownBy(() -> service.replace(
+                    new com.malphasos.malphasos.report.application.services.serviceReport.commands
+                            .ReplaceServiceReportCommand(reporte.getId())));
+
+            org.mockito.InOrder orden = org.mockito.Mockito.inOrder(serviceReportPersistencePort);
+            orden.verify(serviceReportPersistencePort).lockWorkOrderOf(reporte.getId());
+            orden.verify(serviceReportPersistencePort).findById(reporte.getId());
+        }
+
+        @Test
+        @DisplayName("con AREA u ORDEN sin la lista de reportes: 400, sin bloquear ni leer nada")
+        void sinListaEs400() {
+            UUID id = UUID.randomUUID();
+
+            for (ReceiptScope alcance : new ReceiptScope[] {ReceiptScope.AREA, ReceiptScope.ORDEN}) {
+                assertThatIllegalArgumentException()
+                        .isThrownBy(() -> service.signReceipt(conLista(id, alcance, null)))
+                        .withMessageContaining("hay que decir que reportes se firman");
+                assertThatIllegalArgumentException()
+                        .isThrownBy(() -> service.signReceipt(conLista(id, alcance, List.of())));
+            }
+            verify(serviceReportPersistencePort, never()).lockWorkOrderOf(any());
+            verify(serviceReportPersistencePort, never()).findById(any());
+        }
+
+        @Test
+        @DisplayName("una lista mal hecha es 400: repetidos, un vacío, sin el de la ruta, más de 500, u otro con REPORTE")
+        void listaMalHecha() {
+            UUID id = UUID.randomUUID();
+            UUID otro = UUID.randomUUID();
+            List<UUID> conNulo = new ArrayList<>(List.of(id));
+            conNulo.add(null);
+            List<UUID> demasiados = new ArrayList<>(List.of(id));
+            while (demasiados.size() <= 500) {
+                demasiados.add(UUID.randomUUID());
+            }
+
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> service.signReceipt(conLista(id, ReceiptScope.ORDEN, List.of(id, otro, id))))
+                    .withMessageContaining("repetir");
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> service.signReceipt(conLista(id, ReceiptScope.ORDEN, conNulo)));
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> service.signReceipt(conLista(id, ReceiptScope.AREA, List.of(otro))))
+                    .withMessageContaining("el de la ruta");
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> service.signReceipt(conLista(id, ReceiptScope.ORDEN, demasiados)))
+                    .withMessageContaining("500");
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> service.signReceipt(conLista(id, ReceiptScope.REPORTE, List.of(otro))))
+                    .withMessageContaining("REPORTE");
+            verify(serviceReportPersistencePort, never()).lockWorkOrderOf(any());
+        }
+
+        @Test
+        @DisplayName("con REPORTE la lista puede ser solo el de la ruta")
+        void reporteConSuLista() {
+            ServiceReport reporte = cerrado();
+            estubarReporte(reporte);
+            estubarGuardado();
+
+            assertThat(service.signReceipt(conLista(reporte.getId(), ReceiptScope.REPORTE, List.of(reporte.getId()))))
+                    .containsExactly(reporte);
+        }
+
+        @Test
+        @DisplayName("ORDEN con una lista a la que le falta uno por firmar: 409, la lista cambió, y ninguno firmado")
+        void laOrdenConUnaListaCorta() {
+            ServiceReport pedido = cerrado();
+            ServiceReport otro = cerradoDe(UUID.randomUUID());
+            ServiceReport nuevo = cerradoDe(UUID.randomUUID());
+            estubarReporte(pedido);
+            when(serviceReportPersistencePort.findByWorkOrder(ORDEN)).thenReturn(List.of(pedido, otro, nuevo));
+
+            assertThatIllegalStateException()
+                    .isThrownBy(() -> service.signReceipt(firmarLista(pedido, ReceiptScope.ORDEN, otro)))
+                    .withMessageStartingWith("La lista de reportes cambio");
+
+            nadaFirmado(pedido, otro, nuevo);
+        }
+
+        @Test
+        @DisplayName("una lista con uno ya firmado, retirado o de otra orden: 409, la lista cambió, y ninguno firmado")
+        void unoDeLaListaYaNoVale() {
+            ServiceReport pedido = cerrado();
+            ServiceReport firmado = cerradoYFirmadoDe(UUID.randomUUID());
+            ServiceReport retirado = cerradoDe(UUID.randomUUID());
+            retirado.deactivate();
+            retirado.pullEvents();
+            ServiceReport deOtraOrden = ServiceReport.rehydrate(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                    ReportState.FINALIZADO, null, null, "Limpieza", null, null, null, List.of(), null, null, List.of(),
+                    null, ServiceResult.OPERATIVO, java.time.LocalDateTime.of(2026, 10, 1, 9, 0), List.of(), List.of(),
+                    true, UnDocumento.CUALQUIERA, false);
+            estubarReporte(pedido);
+            when(serviceReportPersistencePort.findByWorkOrder(ORDEN)).thenReturn(List.of(pedido, firmado, retirado));
+
+            for (ServiceReport malo : List.of(firmado, retirado, deOtraOrden)) {
+                assertThatIllegalStateException()
+                        .isThrownBy(() -> service.signReceipt(firmarLista(pedido, ReceiptScope.ORDEN, malo)))
+                        .withMessageStartingWith("La lista de reportes cambio");
+            }
+            nadaFirmado(pedido);
+        }
+
+        @Test
+        @DisplayName("AREA con uno de otra orden, retirado o firmado en la lista: 409 y ninguno firmado, sin la cuenta de"
+                + " la orden que lo tapa")
+        void unoDeLaListaDelAreaYaNoVale() {
+            // Con ORDEN, la cuenta de los que faltan por firmar ya rechaza una lista con uno ajeno; con AREA no hay
+            // cuenta, y lo único que lo rechaza es que cada uno de la lista sea un reporte activo de esta orden.
+            ServiceReport pedido = cerrado();
+            ServiceReport firmado = cerradoYFirmadoDe(EQUIPO);
+            ServiceReport retirado = cerradoDe(EQUIPO);
+            retirado.deactivate();
+            retirado.pullEvents();
+            ServiceReport deOtraOrden = ServiceReport.rehydrate(UUID.randomUUID(), UUID.randomUUID(), EQUIPO,
+                    ReportState.FINALIZADO, null, null, "Limpieza", null, null, null, List.of(), null, null, List.of(),
+                    null, ServiceResult.OPERATIVO, java.time.LocalDateTime.of(2026, 10, 1, 9, 0), List.of(), List.of(),
+                    true, UnDocumento.CUALQUIERA, false);
+            estubarReporte(pedido);
+            when(clientEquipmentServicePort.findById(EQUIPO, ReadScope.unrestricted())).thenReturn(unidad(EQUIPO, AREA));
+            when(clientEquipmentServicePort.findByServiceArea(AREA, ReadScope.unrestricted()))
+                    .thenReturn(List.of(unidad(EQUIPO, AREA)));
+            when(serviceReportPersistencePort.findByWorkOrder(ORDEN)).thenReturn(List.of(pedido, firmado, retirado));
+
+            for (ServiceReport malo : List.of(deOtraOrden, retirado, firmado)) {
+                assertThatIllegalStateException()
+                        .isThrownBy(() -> service.signReceipt(firmarLista(pedido, ReceiptScope.AREA, malo)))
+                        .withMessageStartingWith("La lista de reportes cambio");
+            }
+            nadaFirmado(pedido);
+        }
+
+        @Test
+        @DisplayName("AREA tras ejecutar la orden, con un equipo trasladado: firma exactamente la lista, no el área de hoy")
+        void elAreaConUnEquipoTrasladado() {
+            UUID trasladado = UUID.randomUUID();
+            UUID otraArea = UUID.randomUUID();
+            UUID vecinoDeOtraArea = UUID.randomUUID();
+            ServiceReport pedido = cerrado();
+            // Estaba en el área del pedido al ejecutar la orden; hoy está en otra.
+            ServiceReport delTrasladado = cerradoDe(trasladado);
+            // Está hoy en esa otra área, pero la ventana no lo enseñó en este grupo: no se firma.
+            ServiceReport deLaOtraArea = cerradoDe(vecinoDeOtraArea);
+            estubarReporte(pedido);
+            estubarGuardado();
+            when(workOrderServicePort.findById(ORDEN, ReadScope.unrestricted()))
+                    .thenReturn(unaOrden(ExecutionState.EJECUTADA, true));
+            when(clientEquipmentServicePort.findById(EQUIPO, ReadScope.unrestricted())).thenReturn(unidad(EQUIPO, AREA));
+            when(clientEquipmentServicePort.findById(trasladado, ReadScope.unrestricted()))
+                    .thenReturn(unidad(trasladado, otraArea));
+            when(clientEquipmentServicePort.findByServiceArea(AREA, ReadScope.unrestricted()))
+                    .thenReturn(List.of(unidad(EQUIPO, AREA)));
+            when(clientEquipmentServicePort.findByServiceArea(otraArea, ReadScope.unrestricted()))
+                    .thenReturn(List.of(unidad(trasladado, otraArea), unidad(vecinoDeOtraArea, otraArea)));
+            when(serviceReportPersistencePort.findByWorkOrder(ORDEN))
+                    .thenReturn(List.of(pedido, delTrasladado, deLaOtraArea));
+
+            List<ServiceReport> firmados = service.signReceipt(firmarLista(pedido, ReceiptScope.AREA, delTrasladado));
+
+            assertThat(firmados).containsExactly(pedido, delTrasladado);
+            assertThat(delTrasladado.getRecibe()).isEqualTo(ANA);
+            assertThat(deLaOtraArea.getFirmaRecibe()).isNull();
+            verify(serviceReportPersistencePort, never()).save(deLaOtraArea);
+        }
+
+        @Test
+        @DisplayName("AREA: un borrador en el área de hoy de un equipo de la lista también falta por cerrar")
+        void elAreaDeHoyDeUnoDeLaLista() {
+            UUID trasladado = UUID.randomUUID();
+            UUID otraArea = UUID.randomUUID();
+            UUID vecinoDeOtraArea = UUID.randomUUID();
+            ServiceReport pedido = cerrado();
+            ServiceReport delTrasladado = cerradoDe(trasladado);
+            ServiceReport abierto = borradorDe(vecinoDeOtraArea);
+            estubarReporte(pedido);
+            when(clientEquipmentServicePort.findById(EQUIPO, ReadScope.unrestricted())).thenReturn(unidad(EQUIPO, AREA));
+            when(clientEquipmentServicePort.findById(trasladado, ReadScope.unrestricted()))
+                    .thenReturn(unidad(trasladado, otraArea));
+            when(clientEquipmentServicePort.findByServiceArea(AREA, ReadScope.unrestricted()))
+                    .thenReturn(List.of(unidad(EQUIPO, AREA)));
+            when(clientEquipmentServicePort.findByServiceArea(otraArea, ReadScope.unrestricted()))
+                    .thenReturn(List.of(unidad(trasladado, otraArea), unidad(vecinoDeOtraArea, otraArea)));
+            when(serviceReportPersistencePort.findByWorkOrder(ORDEN)).thenReturn(List.of(pedido, delTrasladado, abierto));
+
+            assertThatIllegalStateException()
+                    .isThrownBy(() -> service.signReceipt(firmarLista(pedido, ReceiptScope.AREA, delTrasladado)))
+                    .withMessageStartingWith("Falta 1 reporte por cerrar en el area");
+
+            nadaFirmado(pedido, delTrasladado, abierto);
         }
 
         @Test
@@ -1654,14 +1992,14 @@ class ServiceReportServiceTest {
         @Test
         @DisplayName("si el pedido ya está firmado falla, aunque se aplique a la orden, y no guarda nada")
         void pedidoYaFirmado() {
-            ServiceReport pedido = unReporte();
-            pedido.signReceipt(ANA, "b".repeat(64), java.time.LocalDateTime.of(2026, 10, 2, 8, 0));
-            ServiceReport otro = unReporte();
+            ServiceReport pedido = cerradoYFirmadoDe(EQUIPO);
+            ServiceReport otro = cerradoDe(UUID.randomUUID());
             estubarReporte(pedido);
             lenient().when(serviceReportPersistencePort.findByWorkOrder(ORDEN)).thenReturn(List.of(pedido, otro));
 
-            assertThatThrownBy(() -> service.signReceipt(firmar(pedido, ReceiptScope.ORDEN)))
-                    .isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> service.signReceipt(firmarLista(pedido, ReceiptScope.ORDEN, otro)))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageStartingWith("La lista de reportes cambio");
 
             assertThat(otro.getFirmaRecibe()).isNull();
             verify(documentImageStorePort, never()).store(any());
@@ -1671,22 +2009,20 @@ class ServiceReportServiceTest {
         @Test
         @DisplayName("una imagen que no es PNG se rechaza antes de guardar nada")
         void noEsPng() {
-            ServiceReport reporte = unReporte();
+            ServiceReport reporte = cerrado();
             estubarReporte(reporte);
 
             assertThatThrownBy(() -> service.signReceipt(new SignReceiptCommand(reporte.getId(), "Ana Pérez", null,
                             null, "<svg/>".getBytes(java.nio.charset.StandardCharsets.UTF_8), ReceiptScope.REPORTE)))
                     .isInstanceOf(IllegalArgumentException.class);
 
-            assertThat(reporte.getFirmaRecibe()).isNull();
-            verify(documentImageStorePort, never()).store(any());
-            verify(serviceReportPersistencePort, never()).save(any());
+            nadaFirmado(reporte);
         }
 
         @Test
         @DisplayName("sin nombre no se firma")
         void sinNombre() {
-            ServiceReport reporte = unReporte();
+            ServiceReport reporte = cerrado();
             estubarReporte(reporte);
 
             assertThatThrownBy(() -> service.signReceipt(
@@ -1710,10 +2046,14 @@ class ServiceReportServiceTest {
         }
 
         @Test
-        @DisplayName("el borrador, compuesto en vivo, también la trae")
+        @DisplayName("un borrador firmado antes del 2026-12-15, compuesto en vivo, también la trae")
         void elBorradorLaTrae() {
-            ServiceReport reporte = unReporte();
-            reporte.signReceipt(ANA, FIRMA.huella(), java.time.LocalDateTime.of(2026, 10, 3, 10, 0));
+            ServiceReport reporte = ServiceReport.rehydrate(UUID.randomUUID(), ORDEN, EQUIPO, ReportState.BORRADOR,
+                    null, null, "Limpieza", null, null, null, List.of(), null, null, List.of(), ANA,
+                    ServiceResult.OPERATIVO, null, List.of(), List.of(), true, null, false,
+                    new com.malphasos.malphasos.report.domain.serviceReport.ReceiptSignature(
+                            FIRMA.huella(), java.time.LocalDateTime.of(2026, 10, 3, 10, 0)),
+                    null);
             estubarReporte(reporte);
             EquipmentType tipo = unTipo(null, List.of());
             estubarCadenaDelCatalogo(tipo);

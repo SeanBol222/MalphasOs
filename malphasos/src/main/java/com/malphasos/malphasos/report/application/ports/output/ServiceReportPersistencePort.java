@@ -20,6 +20,17 @@ public interface ServiceReportPersistencePort {
 
     Optional<ServiceReport> findById(UUID id);
 
+    /**
+     * Bloquea las filas de todos los reportes de la orden de este, hasta el final de la transacción
+     * ({@code SELECT … FOR UPDATE}), en el orden de su identificador para que dos escrituras no se esperen la
+     * una a la otra. <b>Se llama antes de leer ningún reporte</b>: lo leído antes del bloqueo podría ser la copia
+     * vieja que la otra transacción acaba de cambiar. Con un reporte que no existe no bloquea nada.
+     *
+     * <p>Lo usan la firma del recibido y la sustitución, que cambian reportes cerrados: dos firmas a la vez, o
+     * una firma y una sustitución, se ponen en fila y la segunda ve lo que dejó la primera.
+     */
+    void lockWorkOrderOf(UUID idReporte);
+
     List<ServiceReport> findByWorkOrder(UUID idOrdenTrabajo);
 
     List<ServiceReport> findByEquipment(UUID idEquipoCliente);
