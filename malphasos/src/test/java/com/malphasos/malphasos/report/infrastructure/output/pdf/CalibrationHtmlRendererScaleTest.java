@@ -158,6 +158,7 @@ class CalibrationHtmlRendererScaleTest {
         assertThat(lecturas.select("thead th").stream().map(Element::ownText).toList())
                 .containsExactly("Lectura", "X1", "X2", "X3");
         assertThat(lecturas.select("thead th .cg-debajo").eachText()).containsExactly("40,0", "80,0", "120,0");
+        assertThat(lecturas.select("thead th").get(0).select(".cg-debajo")).isEmpty();
         assertThat(lecturas.select("tbody tr")).hasSize(10);
         assertThat(lecturas.select("tbody tr").get(9).select("td").eachText())
                 .containsExactly("10", "40,0", "80,0", "120,0");
@@ -212,6 +213,24 @@ class CalibrationHtmlRendererScaleTest {
     }
 
     @Test
+    @DisplayName("con todos los puntos libres, «Patrón» bajo «Lectura» y bajo «Resultado», como dice «Patrón» la cabecera"
+            + " en renglones")
+    void patronEnColumnas() {
+        Element temperatura = Jsoup.parse(html(UnaCalibracion.termohigrometro()
+                        .conPlantilla(p -> UnaCalibracion.enFamilia(p, CalibrationSnapshot.BALANZAS))))
+                .select(".rs-hoja[data-parte=parametro]").get(0);
+
+        Element lecturas = temperatura.selectFirst("[data-lecturas-columnas]");
+        Element resultados = temperatura.selectFirst("[data-resultados]");
+        assertThat(lecturas.selectFirst("thead th").ownText()).isEqualTo("Lectura");
+        assertThat(lecturas.selectFirst("thead th").select(".cg-debajo").eachText()).containsExactly("Patrón");
+        assertThat(resultados.selectFirst("thead th").ownText()).isEqualTo("Resultado");
+        assertThat(resultados.selectFirst("thead th").select(".cg-debajo").eachText()).containsExactly("Patrón");
+        assertThat(lecturas.select("thead th").stream().skip(1).map(th -> th.select(".cg-debajo").eachText()).toList())
+                .containsExactly(List.of("19,4"), List.of("21,4"), List.of("19,8"));
+    }
+
+    @Test
     @DisplayName("una prueba que mezcla nominal y patrón dice de cuál es cada carga, bajo su referencia")
     void mezclaEnColumnas() {
         UnaCalibracion libres = UnaCalibracion.termohigrometro()
@@ -231,6 +250,7 @@ class CalibrationHtmlRendererScaleTest {
 
         assertThat(lecturas.select("thead th").stream().skip(1).map(th -> th.select(".cg-debajo").eachText()).toList())
                 .containsExactly(List.of("20,5", "nominal"), List.of("21,4", "patrón"), List.of("19,8", "patrón"));
+        assertThat(lecturas.selectFirst("thead th").select(".cg-debajo")).isEmpty();
     }
 
     @Test

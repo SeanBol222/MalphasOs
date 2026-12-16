@@ -357,7 +357,7 @@ public final class CalibrationSheetComposer {
                         enColumnas ? CalibrationSheet.Grafica.ANCHO_ESTRECHO : CalibrationSheet.Grafica.ANCHO)
                         .orElse(null),
                 plato,
-                enColumnas ? columnas(filas, prueba.repeticiones()) : null);
+                enColumnas ? columnas(filas, prueba.repeticiones(), conNominal ? null : "Patrón") : null);
     }
 
     /**
@@ -365,7 +365,8 @@ public final class CalibrationSheetComposer {
      * puesto de otra manera. Tantas filas de lectura como lecturas pide la prueba, también en un borrador a medias, y
      * más si alguna carga trajera más: no se esconde ninguna.
      */
-    private static CalibrationSheet.Columnas columnas(List<CalibrationSheet.Fila> filas, int repeticiones) {
+    private static CalibrationSheet.Columnas columnas(List<CalibrationSheet.Fila> filas, int repeticiones,
+            String referencia) {
         List<List<String>> porCarga = filas.stream()
                 .map(fila -> fila.lecturas().stream().flatMap(List::stream).toList())
                 .toList();
@@ -383,7 +384,7 @@ public final class CalibrationSheetComposer {
                 .map(fila -> new CalibrationSheet.Columnas.Carga(fila.punto(), fila.referencia(), fila.tipoReferencia(),
                         fila.media(), fila.error(), fila.desviacion(), fila.incertidumbre(), fila.emp(),
                         fila.conforme(), fila.marcado(), fila.fuera()))
-                .toList(), lecturas);
+                .toList(), lecturas, referencia);
     }
 
     /** «X1», o «1 · Centro» en una prueba de posiciones. */

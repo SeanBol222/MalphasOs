@@ -190,6 +190,8 @@ class CalibrationSheetComposerScaleTest {
                     "X2 | 80,0 | 80,000 | 0,000 | 0,000 | ±0,083 | ±1 | Sí",
                     "X3 | 120,0 | 120,000 | 0,000 | 0,000 | ±0,083 | ±1 | Sí");
             assertThat(columnas.cargas()).allSatisfy(c -> assertThat(c.tipoReferencia()).isNull());
+            // Con nominales, como en la maqueta: nada bajo «Lectura» ni «Resultado».
+            assertThat(columnas.referencia()).isNull();
             assertThat(columnas.lecturas()).hasSize(10);
             assertThat(columnas.lecturas()).extracting(Columnas.FilaDeLectura::numero)
                     .containsExactly(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
@@ -241,7 +243,8 @@ class CalibrationSheetComposerScaleTest {
         }
 
         @Test
-        @DisplayName("en puntos libres la referencia es la lectura del patrón, sin decir de qué es; mezclados, lo dice")
+        @DisplayName("en puntos libres la referencia es la lectura del patrón y las columnas lo dicen una vez, bajo"
+                + " «Lectura» y «Resultado»; mezclados, lo dice cada carga")
         void patronYMezcla() {
             UnaCalibracion libres = UnaCalibracion.termohigrometro()
                     .conPlantilla(p -> UnaCalibracion.enFamilia(p, CalibrationSnapshot.BALANZAS));
@@ -251,6 +254,7 @@ class CalibrationSheetComposerScaleTest {
             assertThat(temperatura.columnas().cargas()).extracting(Columnas.Carga::referencia)
                     .containsExactly("19,4", "21,4", "19,8");
             assertThat(temperatura.columnas().cargas()).allSatisfy(c -> assertThat(c.tipoReferencia()).isNull());
+            assertThat(temperatura.columnas().referencia()).isEqualTo("Patrón");
             comoSusFilas(temperatura);
 
             CalibrationSnapshot.Point primero = libres.plantilla().parametros().get(0).pruebas().get(1).puntos().get(0);
@@ -267,6 +271,7 @@ class CalibrationSheetComposerScaleTest {
             assertThat(mezclada.columnaReferencia()).isEqualTo("Referencia");
             assertThat(mezclada.columnas().cargas()).extracting(Columnas.Carga::tipoReferencia)
                     .containsExactly("nominal", "patrón", "patrón");
+            assertThat(mezclada.columnas().referencia()).isNull();
             comoSusFilas(mezclada);
         }
 

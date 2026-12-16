@@ -143,8 +143,11 @@ public record CalibrationSheet(
      * de la fila de esa carga en {@link Prueba#filas()}: no se calcula ni se redondea nada aquí.
      *
      * @param lecturas una fila por lectura, tantas como pide la prueba aunque falten
+     * @param referencia «Patrón» bajo «Lectura» y «Resultado» cuando ningún punto tiene nominal: la referencia de cada
+     *     carga es entonces la lectura del patrón, como dice la cabecera de la misma prueba en renglones. Nula con
+     *     nominales, como en la maqueta, y con los dos mezclados, donde cada carga dice el suyo
      */
-    public record Columnas(List<Carga> cargas, List<FilaDeLectura> lecturas) {
+    public record Columnas(List<Carga> cargas, List<FilaDeLectura> lecturas, String referencia) {
 
         public Columnas {
             cargas = List.copyOf(cargas);
