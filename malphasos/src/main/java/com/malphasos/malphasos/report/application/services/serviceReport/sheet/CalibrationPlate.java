@@ -22,12 +22,9 @@ import java.util.regex.Pattern;
  * situar no hay dibujo, y tampoco si dos caen en el mismo sitio: dos círculos montados no dicen nada. Esto último no
  * lo mira la captura, y es a propósito: allí el dibujo acompaña a quien escribe, aquí se firma.
  *
- * <p>Puro y sin estado: el lienzo mide {@link #LADO} × {@link #LADO} y cada marca lleva el número de su fila.
+ * <p>Puro y sin estado: el lienzo mide 200 × 200, lo fija la plantilla, y cada marca lleva el número de su fila.
  */
 public final class CalibrationPlate {
-
-    /** El lado del lienzo del plato. */
-    public static final int LADO = 200;
 
     /** Donde van las posiciones de un borde: a 36 del borde, para que el círculo de 16 de radio no lo toque. */
     static final double CERCA = 36;
@@ -56,21 +53,25 @@ public final class CalibrationPlate {
         }
 
         List<CalibrationSheet.Plato.Marca> marcas = new ArrayList<>();
-        Set<String> ocupados = new HashSet<>();
+        Set<Sitio> ocupados = new HashSet<>();
         for (int i = 0; i < posiciones.size(); i++) {
             String nombre = posiciones.get(i);
-            Optional<double[]> sitio = sitio(nombre);
-            if (sitio.isEmpty() || !ocupados.add(sitio.get()[0] + ":" + sitio.get()[1])) {
+            Optional<Sitio> sitio = sitio(nombre);
+            if (sitio.isEmpty() || !ocupados.add(sitio.get())) {
                 return Optional.empty();
             }
-            marcas.add(new CalibrationSheet.Plato.Marca(i + 1, nombre, sitio.get()[0], sitio.get()[1]));
+            marcas.add(new CalibrationSheet.Plato.Marca(i + 1, nombre, sitio.get().x(), sitio.get().y()));
         }
 
         return Optional.of(new CalibrationSheet.Plato(marcas, descripcion(marcas)));
     }
 
-    /** Dónde va una posición por su nombre, como {@code x, y}, o vacío si no se deja situar. */
-    static Optional<double[]> sitio(String nombre) {
+    /** Un sitio del plato, en unidades del lienzo: dos posiciones en el mismo son iguales. */
+    record Sitio(double x, double y) {
+    }
+
+    /** Dónde va una posición por su nombre, o vacío si no se deja situar. */
+    static Optional<Sitio> sitio(String nombre) {
         if (nombre == null) {
             return Optional.empty();
         }
@@ -81,10 +82,10 @@ public final class CalibrationPlate {
                 : DERECHA.matcher(texto).find() ? Double.valueOf(LEJOS) : null;
 
         if (x == null && y == null) {
-            return CENTRO.matcher(texto).find() ? Optional.of(new double[] {MEDIO, MEDIO}) : Optional.empty();
+            return CENTRO.matcher(texto).find() ? Optional.of(new Sitio(MEDIO, MEDIO)) : Optional.empty();
         }
 
-        return Optional.of(new double[] {x == null ? MEDIO : x, y == null ? MEDIO : y});
+        return Optional.of(new Sitio(x == null ? MEDIO : x, y == null ? MEDIO : y));
     }
 
     /** Sin tildes ni mayúsculas, como {@code normalizar} del frontend. */
