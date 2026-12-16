@@ -408,6 +408,57 @@ class ServiceReportRestAdapterTest {
         }
 
         @Test
+        @DisplayName("la lista de reportes que la ventana enseña llega tal cual al servicio")
+        void laListaLlega() throws Exception {
+            ServiceReport reporte = unCerrado();
+            UUID otro = UUID.randomUUID();
+            when(serviceReportServicePort.signReceipt(any())).thenReturn(List.of(reporte));
+
+            mockMvc.perform(patch("/v1/api/reports/" + reporte.getId() + "/receipt-signature")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"nombre\": \"Ana Pérez\", \"cedula\": \"52123456\", \"alcance\": \"AREA\", \"imagen\": \"data:image/png;base64,"
+                                    + Base64.getEncoder().encodeToString(PNG) + "\", \"idsReportes\": [\""
+                                    + reporte.getId() + "\", \"" + otro + "\"]}"))
+                    .andExpect(status().isOk());
+
+            ArgumentCaptor<SignReceiptCommand> comando = ArgumentCaptor.forClass(SignReceiptCommand.class);
+            verify(serviceReportServicePort).signReceipt(comando.capture());
+            assertThat(comando.getValue().idsReportes()).containsExactly(reporte.getId(), otro);
+            assertThat(comando.getValue().cedula()).isEqualTo("52123456");
+        }
+
+        @Test
+        @DisplayName("más de 500 reportes en la lista: 400 sin llegar al servicio")
+        void demasiadosReportes() throws Exception {
+            StringBuilder ids = new StringBuilder();
+            for (int i = 0; i <= 500; i++) {
+                ids.append(i == 0 ? "" : ",").append('"').append(UUID.randomUUID()).append('"');
+            }
+
+            mockMvc.perform(patch("/v1/api/reports/" + UUID.randomUUID() + "/receipt-signature")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"nombre\": \"Ana Pérez\", \"alcance\": \"ORDEN\", \"imagen\": \"data:image/png;base64,"
+                                    + Base64.getEncoder().encodeToString(PNG) + "\", \"idsReportes\": [" + ids + "]}"))
+                    .andExpect(status().isBadRequest());
+
+            verify(serviceReportServicePort, never()).signReceipt(any());
+        }
+
+        @Test
+        @DisplayName("sin la lista con ORDEN, el servicio dice 400 y el código es el de datos inválidos del reporte")
+        void sinListaEs400() throws Exception {
+            when(serviceReportServicePort.signReceipt(any())).thenThrow(new IllegalArgumentException(
+                    "Con alcance ORDEN hay que decir que reportes se firman: los que la pantalla ensena"));
+
+            mockMvc.perform(patch("/v1/api/reports/" + UUID.randomUUID() + "/receipt-signature")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(cuerpo("data:image/png;base64," + Base64.getEncoder().encodeToString(PNG),
+                                    "ORDEN")))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("ERR_SERVICE_REPORT_002"));
+        }
+
+        @Test
         @DisplayName("el alcance del área llega tal cual al servicio")
         void alcanceDelArea() throws Exception {
             ServiceReport reporte = unReporte();

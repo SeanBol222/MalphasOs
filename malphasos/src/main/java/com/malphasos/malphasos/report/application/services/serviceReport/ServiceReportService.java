@@ -371,6 +371,9 @@ public class ServiceReportService implements ServiceReportServicePort {
         return persistAndPublish(reporte);
     }
 
+    /** Cuántos reportes se firman, como mucho, de una vez: más que los de cualquier orden real. */
+    static final int MAXIMO_REPORTES_POR_FIRMA = 500;
+
     /**
      * Quien recibe firma el recibido (V39, RF-18). La imagen se guarda una vez, por su huella, y cada
      * reporte firmado apunta a ella.
@@ -378,20 +381,23 @@ public class ServiceReportService implements ServiceReportServicePort {
      * <p><b>Solo se firma lo cerrado</b> (2026-12-15, decidido por el usuario): la firma se da en la ficha
      * de la orden después del cierre. Un borrador pedido lo rechaza el propio reporte.
      *
-     * <p><b>Con un alcance mayor, RF-21</b>: la misma firma, con el mismo nombre, en los reportes activos
-     * de esa orden que aún no tengan —todos, o solo los del área del equipo pedido (2026-10-30)—. <b>Es todo
-     * o nada</b>: si en el alcance queda un reporte activo sin cerrar, el área o la orden no está lista para
-     * firmarse, y no se firma ninguno ni se guarda la imagen; el error dice cuántos faltan. Los que ya
-     * tienen la suya no se tocan —firmado, no se cambia—, y los retirados tampoco. El pedido sí tiene que
-     * poder firmarse: si ya está firmado, falla aunque se aplique a más, porque quien firma cree estar
-     * firmando ese.
-     *
-     * <p>El área es la de hoy de cada equipo, y es la misma que tenía al empezar: desde {@code V50} un
-     * equipo no se traslada mientras está en una orden sin ejecutar.
+     * <p><b>Con un alcance mayor, RF-21</b>: la misma firma, con el mismo nombre, en <b>exactamente los reportes
+     * que la pantalla enseñó</b> ({@code idsReportes}, ronda 1 de revisión): en una orden ejecutada la ficha
+     * agrupa por el área congelada, y un equipo trasladado después ya no está en el área de hoy, de modo que el
+     * servidor no puede volver a deducir la lista. <b>Es todo o nada</b>, y se comprueba antes de guardar nada:
+     * <ul>
+     *   <li>en el alcance no queda ningún reporte activo sin cerrar —en {@code ORDEN}, en toda la orden; en
+     *       {@code AREA}, ninguno cuyo equipo esté hoy en el área de alguno de la lista—; si queda, 409 diciendo
+     *       cuántos faltan;
+     *   <li>cada uno de la lista es de la orden del pedido, activo, cerrado y sin firma, y en {@code ORDEN} son
+     *       todos los que faltan por firmar; si no, 409: la lista cambió desde que la pantalla la pintó.
+     * </ul>
      */
     @Override
     @Transactional
     public List<ServiceReport> signReceipt(SignReceiptCommand command) {
+        List<UUID> pedidos = listaPedida(command);
+
         ServiceReport pedido = paraEscribir(command.id());
         UUID idPersona = command.idPersonaRecibe();
         if (idPersona != null && Stream.of(command.nombre(), command.cedula(), command.cargo())
@@ -410,19 +416,7 @@ public class ServiceReportService implements ServiceReportServicePort {
         List<ServiceReport> aFirmar = new ArrayList<>();
         aFirmar.add(pedido);
         if (command.alcance() != ReceiptScope.REPORTE) {
-            Set<UUID> equiposDelArea = command.alcance() == ReceiptScope.AREA
-                    ? equiposDelAreaDe(pedido.getIdEquipoCliente())
-                    : null;
-            List<ServiceReport> delAlcance = serviceReportPersistencePort.findByWorkOrder(pedido.getIdOrdenTrabajo())
-                    .stream()
-                    .filter(ServiceReport::isEstadoActivo)
-                    .filter(otro -> equiposDelArea == null || equiposDelArea.contains(otro.getIdEquipoCliente()))
-                    .toList();
-            exigirTodoCerrado(delAlcance, command.alcance());
-            delAlcance.stream()
-                    .filter(otro -> !otro.getId().equals(pedido.getId()))
-                    .filter(otro -> !otro.firmadoPorQuienRecibe())
-                    .forEach(aFirmar::add);
+            aFirmar = losDeLaLista(pedido, pedidos, command.alcance());
         }
 
         // Primero el pedido, que es el que puede fallar: así no se guarda la imagen de una firma rechazada.
@@ -437,6 +431,86 @@ public class ServiceReportService implements ServiceReportServicePort {
         }
 
         return firmados;
+    }
+
+    /**
+     * La lista de reportes que pide la firma, comprobada en su forma —sin mirar la base—: con {@code AREA} u
+     * {@code ORDEN} es obligatoria, trae el reporte de la ruta, no repite ninguno y no pasa de
+     * {@value #MAXIMO_REPORTES_POR_FIRMA}; con {@code REPORTE} es nula o solo el de la ruta. Lo que falla es un
+     * 400: la petición está mal hecha, no ha cambiado nada en la base.
+     */
+    private static List<UUID> listaPedida(SignReceiptCommand command) {
+        List<UUID> ids = command.idsReportes();
+        if (command.alcance() == ReceiptScope.REPORTE) {
+            if (ids != null && !ids.equals(List.of(command.id()))) {
+                throw new IllegalArgumentException(
+                        "Con alcance REPORTE solo se firma el reporte de la ruta: la lista sobra o es solo ese");
+            }
+            return List.of(command.id());
+        }
+
+        if (ids == null || ids.isEmpty()) {
+            throw new IllegalArgumentException("Con alcance " + command.alcance()
+                    + " hay que decir que reportes se firman: los que la pantalla ensena");
+        }
+        if (ids.size() > MAXIMO_REPORTES_POR_FIRMA) {
+            throw new IllegalArgumentException(
+                    "No se firman mas de " + MAXIMO_REPORTES_POR_FIRMA + " reportes de una vez");
+        }
+        if (ids.contains(null) || Set.copyOf(ids).size() != ids.size()) {
+            throw new IllegalArgumentException("La lista de reportes no puede repetir ninguno ni traer uno vacio");
+        }
+        if (!ids.contains(command.id())) {
+            throw new IllegalArgumentException("La lista de reportes tiene que traer el de la ruta");
+        }
+
+        return ids;
+    }
+
+    /**
+     * Los reportes de la lista, el pedido primero, después de comprobar que el alcance está cerrado y que la
+     * lista es la que la base dice hoy. Todo antes de firmar ninguno.
+     */
+    private List<ServiceReport> losDeLaLista(ServiceReport pedido, List<UUID> ids, ReceiptScope alcance) {
+        Map<UUID, ServiceReport> activos = new HashMap<>();
+        serviceReportPersistencePort.findByWorkOrder(pedido.getIdOrdenTrabajo()).stream()
+                .filter(ServiceReport::isEstadoActivo)
+                .forEach(reporte -> activos.put(reporte.getId(), reporte));
+        // El pedido, como lo leyó paraEscribir: es el que se firma y se guarda.
+        if (activos.containsKey(pedido.getId())) {
+            activos.put(pedido.getId(), pedido);
+        }
+
+        Set<UUID> equiposDelAlcance = alcance == ReceiptScope.AREA
+                ? equiposDeLasAreasDe(ids.stream().filter(activos::containsKey)
+                        .map(id -> activos.get(id).getIdEquipoCliente()).toList())
+                : null;
+        exigirTodoCerrado(activos.values().stream()
+                .filter(reporte -> equiposDelAlcance == null || equiposDelAlcance.contains(reporte.getIdEquipoCliente()))
+                .toList(), alcance);
+
+        List<ServiceReport> deLaLista = new ArrayList<>();
+        for (UUID id : ids) {
+            ServiceReport reporte = activos.get(id);
+            if (reporte == null || reporte.getEstado() != ReportState.FINALIZADO || reporte.firmadoPorQuienRecibe()) {
+                throw listaCambiada();
+            }
+            deLaLista.add(reporte);
+        }
+        if (alcance == ReceiptScope.ORDEN && activos.values().stream()
+                .filter(reporte -> !reporte.firmadoPorQuienRecibe())
+                .count() != ids.size()) {
+            throw listaCambiada();
+        }
+
+        deLaLista.remove(pedido);
+        deLaLista.addFirst(pedido);
+        return deLaLista;
+    }
+
+    private static IllegalStateException listaCambiada() {
+        return new IllegalStateException("La lista de reportes cambio desde que se abrio la ventana: alguno ya"
+                + " esta firmado, retirado o no es de esta orden. Recargue la orden y vuelva a firmar");
     }
 
     /**
@@ -536,11 +610,17 @@ public class ServiceReportService implements ServiceReportServicePort {
      * {@link #tipoDelEquipo(UUID)}: quien llega aquí ya pasó por la comprobación del reporte pedido, y la
      * lista solo filtra reportes de esa misma orden.
      */
-    private Set<UUID> equiposDelAreaDe(UUID idEquipoCliente) {
-        UUID area = clientEquipmentServicePort.findById(idEquipoCliente, ReadScope.unrestricted())
-                .getIdAreaServicio();
+    /**
+     * Los equipos que están hoy en el área de alguno de estos: las áreas se leen de cada equipo hoy, no de la
+     * orden congelada, porque lo que tiene que estar cerrado es lo que está hoy ahí.
+     */
+    private Set<UUID> equiposDeLasAreasDe(List<UUID> idsEquipos) {
+        Set<UUID> areas = idsEquipos.stream()
+                .map(id -> clientEquipmentServicePort.findById(id, ReadScope.unrestricted()).getIdAreaServicio())
+                .collect(Collectors.toSet());
 
-        return clientEquipmentServicePort.findByServiceArea(area, ReadScope.unrestricted()).stream()
+        return areas.stream()
+                .flatMap(area -> clientEquipmentServicePort.findByServiceArea(area, ReadScope.unrestricted()).stream())
                 .map(ClientEquipment::getId)
                 .collect(Collectors.toSet());
     }

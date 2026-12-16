@@ -178,12 +178,16 @@ class ReceiptByPersonIntegrationTest {
         return new SignReceiptCommand(reporte, null, null, null, PNG, alcance, persona);
     }
 
+    private SignReceiptCommand porPersona(UUID reporte, UUID persona, ReceiptScope alcance, List<UUID> lista) {
+        return new SignReceiptCommand(reporte, null, null, null, PNG, alcance, persona, lista);
+    }
+
     @Test
     @DisplayName("la supervisora firma el recibido de toda la orden: su ficha y no su nombre copiado")
     void firmaLaSupervisora() {
         Escenario e = unaOrdenConDosReportes();
 
-        reportes.signReceipt(porPersona(e.uno(), e.supervisor(), ReceiptScope.ORDEN));
+        reportes.signReceipt(porPersona(e.uno(), e.supervisor(), ReceiptScope.ORDEN, List.of(e.uno(), e.dos())));
 
         for (UUID reporte : new UUID[] {e.uno(), e.dos()}) {
             assertThat(jdbcTemplate.queryForMap(
@@ -267,7 +271,7 @@ class ReceiptByPersonIntegrationTest {
         String huella = new DocumentImage(firma, "image/png").huella();
 
         assertThatThrownBy(() -> reportes.signReceipt(new SignReceiptCommand(
-                        e.uno(), "Luis Gómez", null, null, firma, ReceiptScope.ORDEN)))
+                        e.uno(), "Luis Gómez", null, null, firma, ReceiptScope.ORDEN, null, List.of(e.uno()))))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageStartingWith("Falta 1 reporte por cerrar en la orden");
 

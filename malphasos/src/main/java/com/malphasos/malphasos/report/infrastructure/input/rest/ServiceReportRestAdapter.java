@@ -270,10 +270,11 @@ public class ServiceReportRestAdapter {
     @Operation(summary = "Firmar el recibido",
             description = "Quien recibe el servicio firma en la pantalla (RF-18) un reporte cerrado: es lo "
                     + "unico que se anade a un reporte cerrado, y un borrador responde 409. Una vez firmado no "
-                    + "cambia. Con alcance AREA u ORDEN la misma firma va a los reportes activos del area o de la "
-                    + "orden que aun no tengan (RF-21), y solo si estan todos cerrados: con alguno sin cerrar "
-                    + "responde 409 diciendo cuantos faltan y no firma ninguno. Devuelve los reportes firmados, "
-                    + "el pedido primero.")
+                    + "cambia. Con alcance AREA u ORDEN la misma firma va a los reportes de idsReportes (RF-21), "
+                    + "obligatorio, y solo si todo lo del alcance esta cerrado: con alguno sin cerrar responde 409 "
+                    + "diciendo cuantos faltan, y si la lista ya no es la de la base, 409 tambien; en los dos "
+                    + "casos no firma ninguno. Dos firmas a la vez se ponen en fila: la segunda responde 409. "
+                    + "Devuelve los reportes firmados, el pedido primero.")
     @PreAuthorize("hasAuthority('report.write')")
     @PatchMapping("/{id}/receipt-signature")
     public List<ServiceReportResponse> signReceipt(
@@ -291,7 +292,7 @@ public class ServiceReportRestAdapter {
 
         return responder(serviceReportServicePort.signReceipt(new SignReceiptCommand(
                 id, request.nombre(), request.cedula(), request.cargo(), firma, request.alcance(),
-                request.idPersonaRecibe())));
+                request.idPersonaRecibe(), request.idsReportes())));
     }
 
     @Operation(summary = "Registrar la verificacion metrologica",
