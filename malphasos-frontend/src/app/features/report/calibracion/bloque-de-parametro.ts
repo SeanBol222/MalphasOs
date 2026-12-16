@@ -596,6 +596,37 @@ export class BloqueDeParametro {
   }
 
   /**
+   * Por qué no se puede mandar todavía el parámetro de un borrador de antes, o nulo si se puede: algún punto
+   * enseña la lectura única del patrón y no tiene ninguna toma del patrón escrita. El parámetro viaja entero y
+   * sustituye al guardado, y el servidor ya no admite la lectura única en la repetibilidad, así que cualquier
+   * envío —«Volver a enviar» o el guardado al salir de otra casilla— la borraría antes de que nadie la copie.
+   */
+  protected readonly sinCopiarLaLecturaUnica = computed(() => {
+    this.escrito();
+    this.rehecho();
+    const nombres = this.pruebas()
+      .flatMap((prueba) => prueba.puntos)
+      .filter(
+        (punto) =>
+          this.lecturaUnicaDeAntes(punto) !== null &&
+          !(this.grupos.controls[punto.punto.id!]?.controls.patrones.controls ?? []).some(
+            (control) => leerNumero(control.value).valor !== null,
+          ),
+      )
+      .map((punto) => punto.nombre);
+
+    if (!nombres.length) {
+      return null;
+    }
+    const cuales =
+      nombres.length === 1
+        ? `del punto ${nombres[0]}`
+        : `de los puntos ${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`;
+
+    return `Antes de enviar, anote en las tomas la lectura única del patrón ${cuales}: al enviar el parámetro se borra.`;
+  });
+
+  /**
    * Lo que el informe imprime de un punto: el texto exacto que manda el servidor —la U a dos cifras, la media y
    * el error al último decimal de la U, la desviación a dos cifras—, con coma. «—» mientras no hay resultado.
    * Donde el patrón se lee en cada toma, también su media, a la posición de la U como la del equipo.
@@ -778,6 +809,9 @@ export class BloqueDeParametro {
 
   /** Lo vuelve a mandar como al salir de una casilla: con la misma revisión, que sin resolución no manda nada. */
   protected volverAGuardar(): void {
+    if (this.sinCopiarLaLecturaUnica()) {
+      return;
+    }
     this.estado.volverAGuardar(() => {
       this.formulario.markAsDirty();
 
@@ -958,6 +992,10 @@ export class BloqueDeParametro {
   private armar(): { lecturas?: LecturasDeParametro; aviso: string | null } {
     if (this.casillasMalEscritas().length) {
       return { aviso: 'Hay casillas que no son un número: corríjalas para guardar.' };
+    }
+    const sinCopiar = this.sinCopiarLaLecturaUnica();
+    if (sinCopiar) {
+      return { aviso: sinCopiar };
     }
 
     const puntos: PuntoMedido[] = [];

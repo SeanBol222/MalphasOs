@@ -2146,34 +2146,69 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       expect(contador()).toBe('5 de 6 lecturas');
     });
 
-    it('un borrador de antes con la lectura única del patrón la enseña y, al volver a enviar, no la manda', async () => {
-      await montar(
+    describe('un borrador de antes con la lectura única del patrón', () => {
+      const deAntes = () =>
         conRepetibilidad(
           [{ ...r1, lecturaPatron: 18, lecturasPatron: [], resultado: undefined }, r2],
           { obsoleto: true },
-        ),
-      );
+        );
+      const volverAEnviar = () =>
+        raiz().querySelector<HTMLButtonElement>('[data-volver-a-enviar]')!;
+      const MOTIVO =
+        'Antes de enviar, anote en las tomas la lectura única del patrón del punto R1: al enviar el parámetro se borra.';
 
-      expect(cuadro('R1').querySelector('[data-lectura-unica-de-antes]')?.textContent).toContain(
-        'Antes se anotó una sola lectura del patrón, 18,0: ahora va en cada toma.',
-      );
-      // No se reparte entre las tomas: sería inventar.
-      expect([1, 2, 3].map((toma) => patron(toma, 'R1').value)).toEqual(['', '', '']);
-      expect(cuadro('R1').querySelector('[data-resultado]')!.textContent!.trim()).toBe(
-        'Por volver a enviar',
-      );
+      it('la enseña para pasarla a mano, sin repartirla entre las tomas', async () => {
+        await montar(deAntes());
 
-      [...raiz().querySelectorAll<HTMLButtonElement>('[data-volver-a-enviar]')][0].click();
-      await asentar(fixture);
-      const punto = await loQueSeManda();
+        expect(cuadro('R1').querySelector('[data-lectura-unica-de-antes]')?.textContent).toContain(
+          'Antes se anotó una sola lectura del patrón, 18,0: ahora va en cada toma.',
+        );
+        // No se reparte entre las tomas: sería inventar.
+        expect([1, 2, 3].map((toma) => patron(toma, 'R1').value)).toEqual(['', '', '']);
+        expect(cuadro('R1').querySelector('[data-resultado]')!.textContent!.trim()).toBe(
+          'Por volver a enviar',
+        );
+      });
 
-      expect(punto('pt-r1')).toEqual({
-        idPunto: 'pt-r1',
-        lecturas: [
-          { secuencia: 1, valor: 19 },
-          { secuencia: 2, valor: 19.1 },
-          { secuencia: 3, valor: 19 },
-        ],
+      it('«Volver a enviar» va apagado, con su motivo, hasta escribir alguna toma del patrón', async () => {
+        await montar(deAntes());
+
+        const motivo = raiz().querySelector('[data-sin-copiar]')!;
+        expect(motivo.textContent!.trim()).toBe(MOTIVO);
+        expect(volverAEnviar().getAttribute('aria-disabled')).toBe('true');
+        expect(volverAEnviar().getAttribute('aria-describedby')).toBe(motivo.id);
+        volverAEnviar().click();
+        await asentar(fixture);
+        // El parámetro viaja entero: mandarlo así borraría la lectura única antes de copiarla.
+        http.expectNone(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL));
+
+        await teclear(patron(1, 'R1'), '18,0');
+        expect(raiz().querySelector('[data-sin-copiar]')).toBeNull();
+        expect(volverAEnviar().getAttribute('aria-disabled')).toBeNull();
+        expect(volverAEnviar().hasAttribute('aria-describedby')).toBe(false);
+        volverAEnviar().click();
+        await asentar(fixture);
+        const punto = await loQueSeManda();
+
+        // Y la lectura única no viaja: el servidor la rechazaría en la repetibilidad.
+        expect(punto('pt-r1')).toEqual({
+          idPunto: 'pt-r1',
+          lecturasPatron: [{ secuencia: 1, valor: 18 }],
+          lecturas: [
+            { secuencia: 1, valor: 19 },
+            { secuencia: 2, valor: 19.1 },
+            { secuencia: 3, valor: 19 },
+          ],
+        });
+      });
+
+      it('el guardado al salir de otra casilla tampoco manda el parámetro sin ella, y dice por qué', async () => {
+        await montar(deAntes());
+
+        await escribir(equipo(3, 'R2'), '22,1');
+
+        http.expectNone(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL));
+        expect(raiz().querySelector('[data-aviso]')?.textContent?.trim()).toBe(MOTIVO);
       });
     });
 

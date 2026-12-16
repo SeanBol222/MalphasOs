@@ -136,13 +136,22 @@
               class="boton-secundario ml-1 min-h-tactil"
               type="button"
               data-volver-a-enviar
-              [attr.aria-disabled]="registro.isPending() || null"
+              [attr.aria-disabled]="registro.isPending() || !!sinCopiarLaLecturaUnica() || null"
+              [attr.aria-describedby]="
+                sinCopiarLaLecturaUnica() ? idDelBloque() + '-sin-copiar' : null
+              "
               (click)="volverAGuardar()"
             >
               Volver a enviar
             </button>
           }
         </p>
+        <!-- Al lado del aviso y no dentro: cambia mientras se escribe, y dentro haría releer el aviso entero. -->
+        @if (editable() && sinCopiarLaLecturaUnica(); as motivo) {
+          <p class="mx-3 mt-1 text-sm" [id]="idDelBloque() + '-sin-copiar'" data-sin-copiar>
+            {{ motivo }}
+          </p>
+        }
       }
 
       @if (plegables().length) {
