@@ -20,6 +20,7 @@ import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
 import com.malphasos.malphasos.shared.domain.image.DocumentImage;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -324,6 +325,96 @@ class ReceiptByPersonIntegrationTest {
                 .isNull();
     }
 
+    // --- Datos con la forma de los de antes del lote, en PostgreSQL (QA, 2026-12-16) ----------------
+
+    /** El identificador del reporte activo de ese equipo, para seguir a un sustituto. */
+    private UUID activoDelEquipoDe(UUID reporte) {
+        return jdbcTemplate.queryForObject(
+                "SELECT k_id_reporte_servicio FROM reporte_servicio WHERE b_estado_activo AND k_id_equipo_cliente ="
+                        + " (SELECT k_id_equipo_cliente FROM reporte_servicio WHERE k_id_reporte_servicio = ?)",
+                UUID.class, reporte);
+    }
+
+    private String huellaDe(UUID reporte) {
+        return jdbcTemplate.queryForObject(
+                "SELECT k_huella_firma_recibe FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                String.class, reporte);
+    }
+
+    @Test
+    @DisplayName("un borrador firmado antes del lote, como lo dejó V39: bloquea la orden hasta cerrarse, y al cerrarse"
+            + " sale firmado y no vuelve a la lista")
+    void borradorFirmadoDeAntes() {
+        Escenario e = unaOrdenConDosReportes(false);
+        byte[] vieja = unPng(4);
+        String huellaVieja = new DocumentImage(vieja, "image/png").huella();
+        jdbcTemplate.update(
+                "INSERT INTO imagen_documento (k_huella, b_contenido, t_tipo) VALUES (?, ?, 'image/png')"
+                        + " ON CONFLICT (k_huella) DO NOTHING",
+                huellaVieja, vieja);
+        jdbcTemplate.update(
+                "UPDATE reporte_servicio SET k_huella_firma_recibe = ?, f_firma_recibe = ?, t_contenido ="
+                        + " jsonb_set(t_contenido, '{recibe}', '{\"nombre\": \"Marta Ruiz\", \"cedula\": null,"
+                        + " \"cargo\": \"Jefe de sede\"}') WHERE k_id_reporte_servicio = ?",
+                huellaVieja, LocalDateTime.of(2026, 12, 1, 10, 0), e.dos());
+
+        assertThatThrownBy(() -> reportes.signReceipt(new SignReceiptCommand(
+                        e.uno(), "Luis Gómez", null, null, PNG, ReceiptScope.ORDEN, null, List.of(e.uno()))))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageStartingWith("Falta 1 reporte por cerrar en la orden");
+        assertThat(huellaDe(e.uno())).isNull();
+
+        cerrar(e.dos());
+
+        assertThat(huellaDe(e.dos())).isEqualTo(huellaVieja);
+        // Firmado ya, no es de los que faltan: nombrarlo es una lista que cambió, y sin él la orden se firma.
+        assertThatThrownBy(() -> reportes.signReceipt(new SignReceiptCommand(
+                        e.uno(), "Luis Gómez", null, null, PNG, ReceiptScope.ORDEN, null, List.of(e.uno(), e.dos()))))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageStartingWith("La lista de reportes cambio");
+        List<?> firmados = reportes.signReceipt(new SignReceiptCommand(
+                e.uno(), "Luis Gómez", null, null, PNG, ReceiptScope.ORDEN, null, List.of(e.uno())));
+
+        assertThat(firmados).hasSize(1);
+        assertThat(huellaDe(e.dos())).isEqualTo(huellaVieja);
+        ReportDocumentView vista = reportes.document(e.dos(), ReadScope.unrestricted());
+        assertThat(vista.recibe()).isEqualTo(new Handover("Marta Ruiz", null, "Jefe de sede"));
+        assertThat(vista.firmaRecibe()).isNotNull();
+        assertThat(vista.firmaRecibe().huella()).isEqualTo(huellaVieja);
+    }
+
+    @Test
+    @DisplayName("una orden con un reporte firmado y sustituido: el sustituto vuelve a estar por firmar, y la orden"
+            + " espera a que se cierre")
+    void elSustitutoVuelveAPedirFirma() {
+        Escenario e = unaOrdenConDosReportes();
+        reportes.signReceipt(new SignReceiptCommand(e.uno(), "Ana Pérez", null, null, unPng(5), ReceiptScope.ORDEN,
+                null, List.of(e.uno(), e.dos())));
+
+        reportes.replace(new ReplaceServiceReportCommand(e.dos()));
+        UUID sustituto = activoDelEquipoDe(e.dos());
+        assertThat(sustituto).isNotEqualTo(e.dos());
+        assertThat(huellaDe(sustituto)).as("la firma era del reporte retirado, no del equipo").isNull();
+
+        assertThatThrownBy(() -> reportes.signReceipt(new SignReceiptCommand(
+                        sustituto, "Ana Pérez", null, null, unPng(6), ReceiptScope.ORDEN, null, List.of(sustituto))))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageStartingWith("Falta 1 reporte por cerrar en la orden");
+
+        cerrar(sustituto);
+        assertThatThrownBy(() -> reportes.signReceipt(new SignReceiptCommand(
+                        sustituto, "Ana Pérez", null, null, unPng(6), ReceiptScope.ORDEN, null,
+                        List.of(sustituto, e.uno()))))
+                .as("el firmado de antes no se vuelve a firmar")
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageStartingWith("La lista de reportes cambio");
+        reportes.signReceipt(new SignReceiptCommand(
+                sustituto, "Ana Pérez", null, null, unPng(6), ReceiptScope.ORDEN, null, List.of(sustituto)));
+
+        assertThat(huellaDe(sustituto)).isEqualTo(new DocumentImage(unPng(6), "image/png").huella());
+        assertThat(huellaDe(e.uno())).isEqualTo(new DocumentImage(unPng(5), "image/png").huella());
+    }
+
     // --- Dos escrituras a la vez (ronda 1 de revisión, 2026-12-15) --------------------------------
     //
     // La primera se queda abierta dentro de una transacción hasta que la prueba la suelta; la segunda va en otro
@@ -405,6 +496,14 @@ class ReceiptByPersonIntegrationTest {
                         "SELECT b_estado_activo FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
                         Boolean.class, e.dos()))
                 .isFalse();
+        // La sustitución leyó el reporte después de la firma: el retirado conserva lo que la firma le puso. Sin el
+        // bloqueo, la sustitución lo leía antes, esperaba solo al guardar, y reescribía la fila sin la firma.
+        assertThat(jdbcTemplate.queryForMap(
+                        "SELECT t_contenido -> 'recibe' ->> 'nombre' AS nombre, k_huella_firma_recibe AS huella"
+                                + " FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                        e.dos()))
+                .containsEntry("nombre", "Ana Pérez")
+                .containsEntry("huella", new DocumentImage(unPng(3), "image/png").huella());
         assertThat(jdbcTemplate.queryForObject(
                         "SELECT count(*) FROM reporte_servicio WHERE k_id_orden_trabajo ="
                                 + " (SELECT k_id_orden_trabajo FROM reporte_servicio WHERE k_id_reporte_servicio = ?)"
