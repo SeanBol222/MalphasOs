@@ -488,8 +488,7 @@ class CalibrationReportServiceTest {
         }
 
         @Test
-        @DisplayName("en un punto libre de exactitud la lectura del patron se guarda con las lecturas (V71), y en uno de"
-                + " repetibilidad las de cada toma, tambien solas (2026-12-15)")
+        @DisplayName("en un punto libre la lectura del patron se guarda con las lecturas, o sola (V71)")
         void lecturaPatronEnUnPuntoLibre() {
             CalibrationTemplate libres = UnaPlantilla.conPuntosLibres();
             conPlantilla(libres);
@@ -501,143 +500,34 @@ class CalibrationReportServiceTest {
                     idParametro, new BigDecimal("0.1"), List.of(
                             new RecordCalibrationParameterCommand.Point(x1, new BigDecimal("-18.4"), List.of(
                                     new RecordCalibrationParameterCommand.Reading(1, new BigDecimal("-18.1")))),
-                            new RecordCalibrationParameterCommand.Point(r1, null, List.of(), tomas("19.4", "19.5")))));
+                            new RecordCalibrationParameterCommand.Point(r1, new BigDecimal("19.4"), List.of()))));
 
             var registro = guardado.getCalibracion().parametro(idParametro).orElseThrow();
             assertThat(registro.punto(x1).orElseThrow().lecturaPatron()).isEqualByComparingTo("-18.4");
             assertThat(registro.punto(x1).orElseThrow().valores()).hasSize(1);
-            assertThat(registro.punto(x1).orElseThrow().lecturasPatron()).isEmpty();
-            assertThat(registro.punto(r1).orElseThrow().lecturaPatron()).isNull();
+            assertThat(registro.punto(r1).orElseThrow().lecturaPatron()).isEqualByComparingTo("19.4");
             assertThat(registro.punto(r1).orElseThrow().lecturas()).isEmpty();
-            List<PointReading> delPatron = registro.punto(r1).orElseThrow().lecturasPatron();
-            assertThat(delPatron).extracting(PointReading::secuencia).containsExactly(1, 2);
-            assertThat(delPatron.get(0).valor()).isEqualByComparingTo("19.4");
-            assertThat(delPatron.get(1).valor()).isEqualByComparingTo("19.5");
-        }
-
-        /** Las lecturas de la 1 en adelante. */
-        private static List<RecordCalibrationParameterCommand.Reading> tomas(String... valores) {
-            List<RecordCalibrationParameterCommand.Reading> lecturas = new java.util.ArrayList<>();
-            for (int i = 0; i < valores.length; i++) {
-                lecturas.add(new RecordCalibrationParameterCommand.Reading(i + 1, new BigDecimal(valores[i])));
-            }
-
-            return lecturas;
         }
 
         @Test
-        @DisplayName("una toma con el patron y el equipo, otra con solo el patron y otra con solo el equipo se guardan"
-                + " tal cual: es un borrador a medias")
-        void tomasAMedias() {
+        @DisplayName("en un punto libre de repetibilidad el patron va una vez, con todas las lecturas del equipo"
+                + " (2026-12-16)")
+        void patronUnaVezEnLaRepetibilidad() {
             CalibrationTemplate libres = UnaPlantilla.conPuntosLibres();
             conPlantilla(libres);
             UUID r1 = UnaPlantilla.punto(libres, 0, CalibrationShape.REPETIBILIDAD, 0).id();
             UUID idParametro = libres.getParametros().getFirst().id();
 
             ServiceReport guardado = service.recordParameter(new RecordCalibrationParameterCommand(reporte.getId(),
-                    idParametro, new BigDecimal("0.1"), List.of(new RecordCalibrationParameterCommand.Point(r1, null,
-                            List.of(new RecordCalibrationParameterCommand.Reading(1, new BigDecimal("20.4")),
-                                    new RecordCalibrationParameterCommand.Reading(3, new BigDecimal("20.5"))),
-                            List.of(new RecordCalibrationParameterCommand.Reading(1, new BigDecimal("19.4")),
-                                    new RecordCalibrationParameterCommand.Reading(2, new BigDecimal("-0.5")))))));
+                    idParametro, new BigDecimal("0.1"), List.of(new RecordCalibrationParameterCommand.Point(r1,
+                            new BigDecimal("19.4"), List.of(
+                                    new RecordCalibrationParameterCommand.Reading(1, new BigDecimal("20.5")),
+                                    new RecordCalibrationParameterCommand.Reading(2, new BigDecimal("20.4")),
+                                    new RecordCalibrationParameterCommand.Reading(3, new BigDecimal("20.5")))))));
 
             var punto = guardado.getCalibracion().parametro(idParametro).orElseThrow().punto(r1).orElseThrow();
-            assertThat(punto.lecturas()).extracting(PointReading::secuencia).containsExactly(1, 3);
-            assertThat(punto.lecturasPatron()).extracting(PointReading::secuencia).containsExactly(1, 2);
-        }
-
-        @Test
-        @DisplayName("la lectura unica del patron en un punto de repetibilidad se rechaza: va en cada toma")
-        void lecturaUnicaEnLaRepetibilidad() {
-            CalibrationTemplate libres = UnaPlantilla.conPuntosLibres();
-            conPlantilla(libres);
-            UUID r1 = UnaPlantilla.punto(libres, 0, CalibrationShape.REPETIBILIDAD, 0).id();
-
-            assertThatIllegalArgumentException().isThrownBy(() -> service.recordParameter(
-                            new RecordCalibrationParameterCommand(reporte.getId(), libres.getParametros().getFirst().id(),
-                                    new BigDecimal("0.1"), List.of(new RecordCalibrationParameterCommand.Point(r1,
-                                            new BigDecimal("19.4"), tomas("20.4"))))))
-                    .withMessageContaining("es de repetibilidad: el patrón se lee en cada toma, en lecturasPatron");
-            verify(serviceReportPersistencePort, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("las lecturas del patron por toma se rechazan en un punto de exactitud, con nominal o en una"
-                + " posicion, diciendo por que")
-        void porTomaDondeNoCabe() {
-            CalibrationTemplate libres = UnaPlantilla.conPuntosLibres();
-            conPlantilla(libres);
-            UUID idParametro = libres.getParametros().getFirst().id();
-            UUID x1 = UnaPlantilla.punto(libres, 0, CalibrationShape.EXACTITUD, 0).id();
-            UUID nominal = UnaPlantilla.punto(libres, 0, CalibrationShape.EXACTITUD, 1).id();
-
-            assertThatIllegalArgumentException().isThrownBy(() -> service.recordParameter(
-                            new RecordCalibrationParameterCommand(reporte.getId(), idParametro, new BigDecimal("0.1"),
-                                    List.of(new RecordCalibrationParameterCommand.Point(x1, null, tomas("19.6"),
-                                            tomas("19.4"))))))
-                    .withMessageContaining("es de exactitud: el patrón se lee una vez por punto, en lecturaPatron");
-            assertThatIllegalArgumentException().isThrownBy(() -> service.recordParameter(
-                            new RecordCalibrationParameterCommand(reporte.getId(), idParametro, new BigDecimal("0.1"),
-                                    List.of(new RecordCalibrationParameterCommand.Point(nominal, null, tomas("37.1"),
-                                            tomas("37"))))))
-                    .withMessageContaining("tiene valor nominal: se compara contra él y no lleva lecturas del patrón");
-
-            CalibrationTemplate completa = UnaPlantilla.completa();
-            conPlantilla(completa);
-            UUID centro = UnaPlantilla.punto(completa, 0, CalibrationShape.POSICIONES, 0).id();
-            assertThatIllegalArgumentException().isThrownBy(() -> service.recordParameter(
-                            new RecordCalibrationParameterCommand(reporte.getId(), completa.getParametros().getFirst().id(),
-                                    new BigDecimal("0.1"), List.of(new RecordCalibrationParameterCommand.Point(centro,
-                                            null, tomas("100.1"), tomas("100"))))))
-                    .withMessageContaining("es una posición: se compara contra la carga de la prueba y no lleva"
-                            + " lecturas del patrón");
-            verify(serviceReportPersistencePort, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("una toma del patron mas alla de las repeticiones de la prueba se rechaza")
-        void tomaDelPatronDeMas() {
-            CalibrationTemplate libres = UnaPlantilla.conPuntosLibres();
-            conPlantilla(libres);
-            UUID r1 = UnaPlantilla.punto(libres, 0, CalibrationShape.REPETIBILIDAD, 0).id();
-
-            assertThatIllegalArgumentException().isThrownBy(() -> service.recordParameter(
-                            new RecordCalibrationParameterCommand(reporte.getId(), libres.getParametros().getFirst().id(),
-                                    new BigDecimal("0.1"), List.of(new RecordCalibrationParameterCommand.Point(r1, null,
-                                            tomas("20.4"), tomas("19.4", "19.4", "19.4", "19.4"))))))
-                    .withMessageContaining("declara 3 lecturas, y se recibió la del patrón número 4");
-            verify(serviceReportPersistencePort, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("una toma del patron repetida en un punto se rechaza, y no se guarda nada")
-        void tomaDelPatronRepetida() {
-            CalibrationTemplate libres = UnaPlantilla.conPuntosLibres();
-            conPlantilla(libres);
-            UUID r1 = UnaPlantilla.punto(libres, 0, CalibrationShape.REPETIBILIDAD, 0).id();
-
-            assertThatIllegalArgumentException().isThrownBy(() -> service.recordParameter(
-                            new RecordCalibrationParameterCommand(reporte.getId(), libres.getParametros().getFirst().id(),
-                                    new BigDecimal("0.1"), List.of(new RecordCalibrationParameterCommand.Point(r1, null,
-                                            tomas("20.4"), List.of(
-                                                    new RecordCalibrationParameterCommand.Reading(2, new BigDecimal("19.4")),
-                                                    new RecordCalibrationParameterCommand.Reading(2, new BigDecimal("19.5"))))))))
-                    .withMessageContaining("La lectura del patrón número 2 del punto " + r1 + " está dos veces");
-            verify(serviceReportPersistencePort, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("un punto de repetibilidad sin nada del patron ni del equipo se rechaza nombrando los dos")
-        void tomaVacia() {
-            CalibrationTemplate libres = UnaPlantilla.conPuntosLibres();
-            conPlantilla(libres);
-            UUID r1 = UnaPlantilla.punto(libres, 0, CalibrationShape.REPETIBILIDAD, 0).id();
-
-            assertThatIllegalArgumentException().isThrownBy(() -> service.recordParameter(
-                            new RecordCalibrationParameterCommand(reporte.getId(), libres.getParametros().getFirst().id(),
-                                    new BigDecimal("0.1"), List.of(new RecordCalibrationParameterCommand.Point(r1, null,
-                                            List.of(), List.of())))))
-                    .withMessageContaining("no trae ninguna lectura del patrón ni del equipo");
+            assertThat(punto.lecturaPatron()).isEqualByComparingTo("19.4");
+            assertThat(punto.lecturas()).extracting(PointReading::secuencia).containsExactly(1, 2, 3);
         }
 
         @Test

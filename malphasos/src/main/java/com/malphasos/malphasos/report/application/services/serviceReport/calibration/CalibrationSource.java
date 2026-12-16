@@ -107,9 +107,8 @@ public final class CalibrationSource {
         }
 
         // Versión 3: se cerró antes de que se congelaran los resultados. Los certificados se juzgan contra el día en
-        // que se cerró: un certificado que venció después no estaba vencido el día del servicio. Y antes del patrón en
-        // cada toma: una lectura única del patrón en la repetibilidad se lee como se firmó.
-        return new Outcome(true, congelada, CalibrationEvaluator.evaluateClosedVersion3(congelada, registro(reporte),
+        // que se cerró: un certificado que venció después no estaba vencido el día del servicio.
+        return new Outcome(true, congelada, CalibrationEvaluator.evaluate(congelada, registro(reporte), Map.of(),
                 reporte.diaDelCierre(hoy), reporte.getResultado()));
     }
 

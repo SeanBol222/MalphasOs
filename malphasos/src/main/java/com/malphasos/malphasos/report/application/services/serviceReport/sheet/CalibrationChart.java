@@ -58,8 +58,8 @@ public final class CalibrationChart {
     }
 
     /**
-     * La gráfica de ese ancho y ese alto: la de 340 × 200 de los resultados del patrón en cada toma lleva
-     * {@link Grafica.Trazado#ALTO_TOMAS}. La leyenda es la estrecha solo en un lienzo más angosto que el de siempre.
+     * La gráfica de ese ancho y ese alto: la de 340 × 200 bajo los resultados de una repetibilidad con puntos libres
+     * lleva {@link Grafica.Trazado#GRANDE}. La leyenda es la estrecha solo en un lienzo más angosto que el de siempre.
      */
     public static Optional<Grafica> of(List<Entrada> entradas, int lienzo, Grafica.Trazado trazado) {
         if (entradas.stream().noneMatch(entrada -> entrada.error() != null)) {

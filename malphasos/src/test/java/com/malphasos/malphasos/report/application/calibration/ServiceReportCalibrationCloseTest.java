@@ -885,25 +885,7 @@ class ServiceReportCalibrationCloseTest {
                     patron == null ? null : new BigDecimal(patron), lecturas);
         }
 
-        /** La repetibilidad con el patrón leído en cada toma, el mismo en todas (2026-12-15). */
-        private PointRecord tomas(String patron, String... valores) {
-            List<PointReading> lecturas = new ArrayList<>();
-            List<PointReading> patrones = new ArrayList<>();
-            for (int i = 0; i < valores.length; i++) {
-                lecturas.add(new PointReading(i + 1, new BigDecimal(valores[i])));
-                patrones.add(new PointReading(i + 1, new BigDecimal(patron)));
-            }
-
-            return new PointRecord(UnaPlantilla.punto(plantilla, 0, CalibrationShape.REPETIBILIDAD, 0).id(), null,
-                    lecturas, patrones);
-        }
-
         private ServiceReport conLibres(String patronDeX1, String lecturaDeX1, ServiceResult resultado) {
-            return conLibres(patronDeX1, lecturaDeX1, resultado, tomas("19.4", "20.4", "20.4", "20.4"));
-        }
-
-        private ServiceReport conLibres(String patronDeX1, String lecturaDeX1, ServiceResult resultado,
-                PointRecord repetibilidad) {
             ServiceReport reporte = ServiceReport.open(ORDEN, EQUIPO);
             reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null),
                     new IntakeCheck(IntakeState.CONFORME, null), List.of());
@@ -913,7 +895,7 @@ class ServiceReportCalibrationCloseTest {
             reporte.recordCalibration(parametro, UnaPlantilla.UNIDAD, new BigDecimal("0.1"), List.of(
                     en(CalibrationShape.EXACTITUD, 0, patronDeX1, lecturaDeX1),
                     en(CalibrationShape.EXACTITUD, 1, null, "37.2"),
-                    repetibilidad));
+                    en(CalibrationShape.REPETIBILIDAD, 0, "19.4", "20.4", "20.4", "20.4")));
             reporte.fill(null, null, "Calibracion por comparacion", null, resultado);
             reporte.pullEvents();
             guardado(reporte);
@@ -952,35 +934,6 @@ class ServiceReportCalibrationCloseTest {
             cerrar(reporte);
 
             assertThat(reporte.getEstado()).isEqualTo(ReportState.FINALIZADO);
-        }
-
-        @Test
-        @DisplayName("con el patron en cada toma se congela su media, y lo congelado se lee igual")
-        void congelaLaMediaDelPatron() {
-            ServiceReport reporte = conLibres("4.2", "4.6", ServiceResult.OPERATIVO,
-                    tomas("19.4", "20.4", "20.4", "20.4"));
-
-            cerrar(reporte);
-
-            var r1 = reporte.getDocumento().resultadosCalibracion().parametros().getFirst().pruebas().get(1).puntos()
-                    .getFirst();
-            // Las lecturas se guardan con la escala de la columna; la media de un patrón constante es esa lectura.
-            assertThat(r1.referencia()).isEqualTo("19.400000");
-            assertThat(r1.resultado().mediaPatron()).isEqualTo("19.400000");
-            assertThat(r1.resultado().impreso().mediaPatron()).isEqualTo("19.40");
-        }
-
-        @Test
-        @DisplayName("un borrador con la lectura unica del patron en la repetibilidad no se cierra: hay que volver a"
-                + " enviar el parametro")
-        void conLaLecturaUnicaNoSeCierra() {
-            ServiceReport reporte = conLibres("4.2", "4.6", ServiceResult.OPERATIVO,
-                    en(CalibrationShape.REPETIBILIDAD, 0, "19.4", "20.4", "20.4", "20.4"));
-
-            assertThatIllegalStateException().isThrownBy(() -> cerrar(reporte))
-                    .withMessageContaining("cambió la calibración del catálogo o la forma de tomar sus lecturas");
-            assertThat(reporte.getEstado()).isEqualTo(ReportState.BORRADOR);
-            verify(serviceReportPersistencePort, never()).save(any());
         }
 
         @Test

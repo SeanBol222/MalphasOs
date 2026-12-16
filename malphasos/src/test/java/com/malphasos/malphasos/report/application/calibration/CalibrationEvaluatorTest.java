@@ -17,7 +17,6 @@ import com.malphasos.malphasos.report.domain.serviceReport.calibration.Calibrati
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy;
-import com.malphasos.malphasos.report.domain.serviceReport.calibration.GumCalculator;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.ParameterRecord;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord;
@@ -276,10 +275,9 @@ class CalibrationEvaluatorTest {
                 + " punto libre lleva lo que el patron marco, no cual fue (V71)")
         void noSeEligePorPunto() {
             assertThat(java.util.Arrays.stream(PointRecord.class.getRecordComponents()).map(c -> c.getName()))
-                    .containsExactly("idPunto", "lecturaPatron", "lecturas", "lecturasPatron");
+                    .containsExactly("idPunto", "lecturaPatron", "lecturas");
             assertThat(java.util.Arrays.stream(PointEvaluation.class.getRecordComponents()))
-                    .noneMatch(c -> c.getName().toLowerCase().contains("patron") && !c.getName().equals("lecturaPatron")
-                            && !c.getName().equals("lecturasPatron"))
+                    .noneMatch(c -> c.getName().toLowerCase().contains("patron") && !c.getName().equals("lecturaPatron"))
                     .noneMatch(c -> c.getType().equals(UUID.class) && !c.getName().equals("id"));
         }
 
@@ -379,7 +377,10 @@ class CalibrationEvaluatorTest {
             assertThat(evaluacion.obsoletos()).isEqualTo(1);
             assertThat(evaluacion.parametros().getFirst().obsoleto()).isTrue();
             assertThat(evaluacion.completo()).isFalse();
-            assertThat(evaluacion.faltantes()).anyMatch(f -> f.contains("hay que volver a enviar el parámetro"));
+            // Habla de la calibración del catálogo, y solo de ella (2026-12-16): no hay otra forma de tomar las lecturas.
+            assertThat(evaluacion.faltantes()).contains("«" + evaluacion.parametros().getFirst().nombre()
+                    + "»: la calibración del catálogo cambió después de registrar sus lecturas; hay que volver a enviar"
+                    + " el parámetro");
             // Ni uno solo se calcula, ni los que siguen siendo de la plantilla: el parametro se reenvia entero.
             evaluacion.parametros().getFirst().pruebas().forEach(
                     prueba -> prueba.puntos().forEach(p -> assertThat(p.resultado()).isNull()));
@@ -634,18 +635,6 @@ class CalibrationEvaluatorTest {
             return new PointRecord(punto, patron == null ? null : d(patron), lecturas);
         }
 
-        /** Un punto de repetibilidad con el patrón leído en cada toma, el mismo en todas (2026-12-15). */
-        private static PointRecord tomas(UUID punto, String patron, String... valores) {
-            List<PointReading> lecturas = new ArrayList<>();
-            List<PointReading> patrones = new ArrayList<>();
-            for (int i = 0; i < valores.length; i++) {
-                lecturas.add(new PointReading(i + 1, d(valores[i])));
-                patrones.add(new PointReading(i + 1, d(patron)));
-            }
-
-            return new PointRecord(punto, null, lecturas, patrones);
-        }
-
         private CalibrationEvaluation evaluarCon(int repeticiones, String incertidumbre, ServiceResult resultado,
                 PointRecord... puntos) {
             return CalibrationEvaluator.evaluate(plantilla(repeticiones), registro(CONDICIONES, new ParameterRecord(
@@ -662,7 +651,7 @@ class CalibrationEvaluatorTest {
                     en(nominal, null, "37.1"),
                     en(centro, null, "100.1"),
                     en(borde, null, "100.0"),
-                    tomas(repetido, "19.4", "20.4", "20.4", "20.4")));
+                    en(repetido, "19.4", "20.4", "20.4", "20.4")));
             for (PointRecord sustituto : sustitutos) {
                 puntos.replaceAll(p -> p.idPunto().equals(sustituto.idPunto()) ? sustituto : p);
             }
@@ -716,7 +705,7 @@ class CalibrationEvaluatorTest {
         @DisplayName("p = 19,4 y EMP 1: 20,5, 20,4 y 20,4 ya no lo es")
         void pasadoElBorde() {
             CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null,
-                    todos(tomas(repetido, "19.4", "20.5", "20.4", "20.4")));
+                    todos(en(repetido, "19.4", "20.5", "20.4", "20.4")));
 
             assertThat(de(evaluacion, repetido).resultado().conforme()).isFalse();
             assertThat(evaluacion.hayNoConforme()).isTrue();
@@ -726,7 +715,7 @@ class CalibrationEvaluatorTest {
         @DisplayName("la R1 de la maqueta: patron 19,4 y diez lecturas que promedian 20,48 dan E = +1,08, s = 0,042 y"
                 + " U = 0,31")
         void laMaqueta() {
-            PointEvaluation punto = de(evaluarCon(10, "0.3", null, todos(tomas(repetido, "19.4",
+            PointEvaluation punto = de(evaluarCon(10, "0.3", null, todos(en(repetido, "19.4",
                     "20.5", "20.5", "20.4", "20.5", "20.5", "20.5", "20.4", "20.5", "20.5", "20.5"))), repetido);
 
             assertThat(punto.impreso().media()).isEqualByComparingTo("20.48");
@@ -869,120 +858,67 @@ class CalibrationEvaluatorTest {
             assertThat(evaluacion.faltantes()).isEmpty();
         }
 
-        // ------------------------------------------------------------------ el patrón en cada toma (2026-12-15)
-
-        private static final String OBSOLETO = "«Temperatura»: cambió la calibración del catálogo o la forma de tomar"
-                + " sus lecturas; hay que volver a enviar el parámetro";
-
-        /** Las lecturas «secuencia=valor», en el orden que se den: para dejar huecos o números de más. */
-        private static List<PointReading> numeradas(String... pares) {
-            List<PointReading> lecturas = new ArrayList<>();
-            for (String par : pares) {
-                String[] partes = par.split("=");
-                lecturas.add(new PointReading(Integer.parseInt(partes[0]), d(partes[1])));
-            }
-
-            return lecturas;
-        }
-
-        private static PointRecord porToma(UUID punto, List<PointReading> patron, List<PointReading> equipo) {
-            return new PointRecord(punto, null, equipo, patron);
-        }
-
-        private CalibrationEvaluation cerradoDeAntes(PointRecord... puntos) {
-            return CalibrationEvaluator.evaluateClosedVersion3(plantilla(3), registro(CONDICIONES, new ParameterRecord(
-                    idParametro, UnaPlantilla.UNIDAD, d("0.1"), List.of(patron(idPatron, "0.3")), List.of(puntos))),
-                    HOY, null);
-        }
-
-        /** El mismo resultado sin la media del patrón, que es lo único que añade la toma. */
-        private static GumCalculator.PointResult sinMediaPatron(GumCalculator.PointResult r) {
-            return new GumCalculator.PointResult(r.media(), r.error(), r.desviacion(), r.lecturas(),
-                    r.uRepetibilidad(), r.uPatron(), r.uResolucion(), r.uResolucionEnCero(), r.uCombinada(),
-                    r.uExpandida(), r.conforme(), r.marcado());
-        }
+        // ------------------------------------------------------- el patrón una vez en la repetibilidad (2026-12-16)
 
         @Test
-        @DisplayName("en la repetibilidad el patron va en cada toma: p es su media sin redondear y E la media de las"
-                + " diferencias, conforme en el borde exacto con medias que no terminan")
-        void porTomaCompleto() {
-            // p = 19,4; 19,5; 19,5 y x = 20,4; 20,6; 20,4: Σd = 3,0 = 3 · EMP; p̄ = 19,4666… y x̄ = 20,4666….
-            CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null, todos(porToma(repetido,
-                    numeradas("1=19.4", "2=19.5", "3=19.5"), numeradas("1=20.4", "2=20.6", "3=20.4"))));
+        @DisplayName("en la repetibilidad el patron se lee una vez: un borrador con una lectura del patron por punto se"
+                + " calcula, no es obsoleto")
+        void repetibilidadConElPatronUnaVez() {
+            // Como el borrador de ejemplo de desarrollo: una lectura del patrón y todas las del equipo en el punto.
+            CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null, todos());
 
             PointEvaluation punto = de(evaluacion, repetido);
-            assertThat(evaluacion.faltantes()).isEmpty();
+            assertThat(evaluacion.parametros().getFirst().obsoleto()).isFalse();
+            assertThat(evaluacion.obsoletos()).isZero();
+            assertThat(punto.lecturaPatron()).isEqualByComparingTo("19.4");
+            assertThat(punto.referencia()).isEqualByComparingTo("19.4");
             assertThat(punto.completo()).isTrue();
-            assertThat(punto.lecturaPatron()).isNull();
-            assertThat(punto.lecturasPatron()).extracting(PointReading::secuencia).containsExactly(1, 2, 3);
-            assertThat(punto.referencia()).isEqualTo(punto.resultado().mediaPatron());
-            assertThat(punto.referencia().toPlainString()).startsWith("19.4666666");
-            assertThat(punto.resultado().error()).isEqualByComparingTo("1");
-            assertThat(punto.resultado().conforme()).isTrue();
-            assertThat(punto.impreso().mediaPatron()).isEqualByComparingTo("19.47");
+            assertThat(punto.resultado()).isNotNull();
         }
 
         @Test
-        @DisplayName("pasado el borde por una centesima ya no es conforme")
-        void porTomaPasadoElBorde() {
-            CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null, todos(porToma(repetido,
-                    numeradas("1=19.4", "2=19.5", "3=19.5"), numeradas("1=20.4", "2=20.6", "3=20.41"))));
-
-            assertThat(de(evaluacion, repetido).resultado().conforme()).isFalse();
-            assertThat(evaluacion.hayNoConforme()).isTrue();
-        }
-
-        @Test
-        @DisplayName("un patron constante en cada toma da lo mismo que la lectura unica de un cerrado de antes")
-        void constanteComoAntes() {
-            String[] lecturas = {"20.5", "20.5", "20.4"};
-            PointEvaluation ahora = de(evaluarCon(3, "0.3", null, todos(tomas(repetido, "19.4", lecturas))),
-                    repetido);
-            PointEvaluation antes = de(cerradoDeAntes(todos(en(repetido, "19.4", lecturas))), repetido);
-
-            assertThat(sinMediaPatron(ahora.resultado())).isEqualTo(antes.resultado());
-            assertThat(ahora.impreso().media()).isEqualTo(antes.impreso().media());
-            assertThat(ahora.impreso().error()).isEqualTo(antes.impreso().error());
-            assertThat(ahora.impreso().desviacion()).isEqualTo(antes.impreso().desviacion());
-            assertThat(ahora.impreso().uExpandida()).isEqualTo(antes.impreso().uExpandida());
-            assertThat(ahora.referencia()).isEqualTo(antes.referencia());
-        }
-
-        @Test
-        @DisplayName("un borrador con la lectura unica del patron en la repetibilidad es obsoleto y no se reparte entre"
-                + " las tomas")
-        void borradorConLaLecturaUnica() {
+        @DisplayName("en la repetibilidad, con todas las lecturas y sin el patron, falta el patron y no hay resultado")
+        void repetibilidadSinElPatron() {
             CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null,
-                    todos(en(repetido, "19.4", "20.4", "20.4", "20.4")));
+                    todos(en(repetido, null, "20.4", "20.4", "20.4")));
 
-            assertThat(evaluacion.parametros().getFirst().obsoleto()).isTrue();
-            assertThat(evaluacion.obsoletos()).isEqualTo(1);
+            PointEvaluation punto = de(evaluacion, repetido);
+            assertThat(punto.completo()).isFalse();
+            assertThat(punto.referencia()).isNull();
+            assertThat(punto.resultado()).isNull();
+            assertThat(evaluacion.faltantes())
+                    .containsExactly("«Temperatura»: falta la lectura del patrón en 1 punto libre");
+        }
+
+        @Test
+        @DisplayName("en la repetibilidad, con el patron y sin todas las lecturas del equipo, faltan lecturas")
+        void repetibilidadSoloConElPatron() {
+            CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null, todos(en(repetido, "19.4")));
+
+            PointEvaluation punto = de(evaluacion, repetido);
+            assertThat(punto.completo()).isFalse();
+            assertThat(punto.lecturaPatron()).isEqualByComparingTo("19.4");
+            assertThat(punto.resultado()).isNull();
+            assertThat(evaluacion.faltantes()).containsExactly("«Temperatura»: faltan lecturas en 1 de 6 puntos");
+        }
+
+        @Test
+        @DisplayName("en la repetibilidad, un hueco en medio de las lecturas del equipo deja el punto incompleto")
+        void repetibilidadConUnHueco() {
+            PointRecord conHueco = new PointRecord(repetido, d("19.4"),
+                    List.of(new PointReading(1, d("20.4")), new PointReading(3, d("20.4"))));
+
+            CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null, todos(conHueco));
+
+            assertThat(de(evaluacion, repetido).completo()).isFalse();
             assertThat(de(evaluacion, repetido).resultado()).isNull();
-            assertThat(de(evaluacion, repetido).lecturasPatron()).isEmpty();
-            assertThat(de(evaluacion, repetido).lecturaPatron()).isEqualByComparingTo("19.4");
-            assertThat(evaluacion.faltantes()).containsExactly(OBSOLETO);
+            assertThat(evaluacion.faltantes()).containsExactly("«Temperatura»: faltan lecturas en 1 de 6 puntos");
         }
 
         @Test
-        @DisplayName("un cerrado en la version 3 con la lectura unica se recalcula como se firmo: no es obsoleto")
-        void cerradoDeAntesSeLeeIgual() {
-            CalibrationEvaluation evaluacion = cerradoDeAntes(todos());
-            CalibrationEvaluation conLaUnica = cerradoDeAntes(todos(en(repetido, "19.4", "20.4", "20.4", "20.4")));
-
-            assertThat(conLaUnica.parametros().getFirst().obsoleto()).isFalse();
-            assertThat(conLaUnica.faltantes()).isEmpty();
-            assertThat(de(conLaUnica, repetido).referencia()).isEqualByComparingTo("19.4");
-            assertThat(de(conLaUnica, repetido).resultado().error()).isEqualByComparingTo("1.0");
-            // Y lo que ya tenía tomas se lee con tomas también en un cerrado.
-            assertThat(de(evaluacion, repetido).resultado().mediaPatron()).isEqualByComparingTo("19.4");
-        }
-
-        @Test
-        @DisplayName("un cerrado en la version 3 con la lectura unica, leido por CalibrationSource como lo lee el informe,"
-                + " tampoco es obsoleto")
-        void cerradoDeAntesPorCalibrationSource() {
-            // La prueba de arriba llama a evaluateClosedVersion3 directamente; esta comprueba que CalibrationSource, por
-            // donde pasan el API y el informe, la usa para un cerrado sin resultados congelados.
+        @DisplayName("un cerrado en la version 3 con el patron una vez en la repetibilidad, leido por CalibrationSource"
+                + " como lo leen el API y el informe, se recalcula como se firmo")
+        void cerradoDeLaVersion3PorCalibrationSource() {
             CalibrationRecord registro = registro(CONDICIONES, new ParameterRecord(idParametro, UnaPlantilla.UNIDAD,
                     d("0.1"), List.of(patron(idPatron, "0.3")),
                     List.of(todos(en(repetido, "19.4", "20.4", "20.4", "20.4")))));
@@ -997,104 +933,15 @@ class CalibrationEvaluatorTest {
             CalibrationEvaluation leida = CalibrationSource.of(reporte, () -> {
                 throw new AssertionError("Un cerrado no consulta la plantilla de hoy");
             }, p -> Map.of(), HOY).evaluacion();
+            CalibrationEvaluation comoBorrador = CalibrationEvaluator.evaluate(plantilla(3), registro, Map.of(), HOY);
 
             assertThat(leida.parametros().getFirst().obsoleto()).isFalse();
             assertThat(leida.faltantes()).isEmpty();
             assertThat(de(leida, repetido).referencia()).isEqualByComparingTo("19.4");
             assertThat(de(leida, repetido).resultado().error()).isEqualByComparingTo("1.0");
-        }
-
-        @Test
-        @DisplayName("una toma con solo el patron: le faltan las lecturas del equipo, no las del patron")
-        void tomaConSoloElPatron() {
-            CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null, todos(porToma(repetido,
-                    numeradas("1=19.4", "2=19.5", "3=19.5"), numeradas("1=20.4", "2=20.6"))));
-
-            PointEvaluation punto = de(evaluacion, repetido);
-            assertThat(punto.completo()).isFalse();
-            assertThat(punto.resultado()).isNull();
-            assertThat(punto.referencia()).isNotNull();
-            assertThat(evaluacion.faltantes()).containsExactly("«Temperatura»: faltan lecturas en 1 de 6 puntos");
-        }
-
-        @Test
-        @DisplayName("una toma con solo el equipo: falta la lectura del patron en el punto libre, y no hay referencia")
-        void tomaConSoloElEquipo() {
-            CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null, todos(porToma(repetido,
-                    numeradas("1=19.4", "2=19.5"), numeradas("1=20.4", "2=20.6", "3=20.4"))));
-
-            PointEvaluation punto = de(evaluacion, repetido);
-            assertThat(punto.completo()).isFalse();
-            assertThat(punto.referencia()).isNull();
-            assertThat(evaluacion.puntosCompletos()).isEqualTo(5);
-            assertThat(evaluacion.faltantes())
-                    .containsExactly("«Temperatura»: falta la lectura del patrón en 1 punto libre");
-        }
-
-        @Test
-        @DisplayName("un hueco en medio de las tomas del patron deja el punto incompleto aunque esten las del equipo")
-        void hueco() {
-            CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null, todos(porToma(repetido,
-                    numeradas("1=19.4", "3=19.5"), numeradas("1=20.4", "2=20.6", "3=20.4"))));
-
-            assertThat(de(evaluacion, repetido).completo()).isFalse();
-            assertThat(evaluacion.faltantes())
-                    .containsExactly("«Temperatura»: falta la lectura del patrón en 1 punto libre");
-        }
-
-        @Test
-        @DisplayName("solo las tomas del patron, sin ninguna del equipo, se guardan y se ensenan")
-        void soloLasDelPatron() {
-            CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null, todos(porToma(repetido,
-                    numeradas("1=19.4", "2=19.5", "3=19.5"), List.of())));
-
-            assertThat(de(evaluacion, repetido).lecturasPatron()).hasSize(3);
-            assertThat(de(evaluacion, repetido).lecturas()).isEmpty();
-            assertThat(evaluacion.faltantes()).containsExactly("«Temperatura»: faltan lecturas en 1 de 6 puntos");
-        }
-
-        @Test
-        @DisplayName("lecturas del patron por toma en un punto de exactitud, con nominal o en una posicion: obsoleto")
-        void porTomaDondeNoCabe() {
-            for (UUID donde : List.of(libre, nominal, centro)) {
-                CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null,
-                        todos(porToma(donde, numeradas("1=19.4"), numeradas("1=19.6"))));
-
-                assertThat(evaluacion.parametros().getFirst().obsoleto()).as("en %s", donde).isTrue();
-                assertThat(evaluacion.faltantes()).as("en %s", donde).containsExactly(OBSOLETO);
-            }
-        }
-
-        @Test
-        @DisplayName("una toma del patron mas alla de las repeticiones —la calibracion bajo de diez a tres— es obsoleta")
-        void tomaDeMas() {
-            CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", null, todos(porToma(repetido,
-                    numeradas("1=19.4", "2=19.5", "3=19.5", "4=19.5"), numeradas("1=20.4", "2=20.6", "3=20.4"))));
-
-            assertThat(evaluacion.parametros().getFirst().obsoleto()).isTrue();
-            assertThat(evaluacion.faltantes()).containsExactly(OBSOLETO);
-        }
-
-        @Test
-        @DisplayName("fuera de servicio exime de las tomas del patron, como de las del equipo")
-        void porTomaFueraDeServicio() {
-            CalibrationEvaluation evaluacion = evaluarCon(3, "0.3", ServiceResult.FUERA_DE_SERVICIO,
-                    todos(porToma(repetido, numeradas("1=19.4"), List.of())));
-
-            assertThat(evaluacion.faltantes()).isEmpty();
-        }
-
-        @Test
-        @DisplayName("una nevera por toma: el patron negativo resta con su signo en cada toma")
-        void porTomaNegativo() {
-            PointEvaluation punto = de(evaluarCon(3, "0.3", null, todos(porToma(repetido,
-                    numeradas("1=-18.4", "2=-18.5", "3=-18.3"), numeradas("1=-18.1", "2=-18.1", "3=-18.0")))),
-                    repetido);
-
-            assertThat(punto.referencia()).isEqualByComparingTo("-18.4");
-            assertThat(punto.resultado().error().doubleValue())
-                    .isCloseTo(1.0 / 3, org.assertj.core.data.Offset.offset(1e-15));
-            assertThat(punto.resultado().conforme()).isTrue();
+            // Lo mismo que da el camino de siempre: no hace falta otra evaluación para los cerrados de antes.
+            assertThat(de(leida, repetido).resultado()).isEqualTo(de(comoBorrador, repetido).resultado());
+            assertThat(de(leida, repetido).impreso()).isEqualTo(de(comoBorrador, repetido).impreso());
         }
     }
 }

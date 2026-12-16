@@ -11,10 +11,7 @@ import com.malphasos.malphasos.report.domain.serviceReport.calibration.Calibrati
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -178,7 +175,7 @@ class CalibrationHtmlRendererLongNumbersTest {
         CalibrationSheet hoja = conRepetibilidad(hoja(UnaCalibracion.cincoDecimales()), prueba -> new Prueba(
                 prueba.nombre(), prueba.descripcion(), true, prueba.columnaPunto(), "Patrón", prueba.columnaLecturas(),
                 prueba.columnasLectura(), prueba.filas(), prueba.nota(), prueba.grafica(), null,
-                new Columnas(prueba.columnas().cargas(), prueba.columnas().lecturas(), "Patrón"), null, true));
+                new Columnas(prueba.columnas().cargas(), prueba.columnas().lecturas(), "Patrón"), true));
 
         Element apilada = seccion(pintar(hoja), "Repetibilidad").selectFirst("[data-apilada]");
 
@@ -207,7 +204,8 @@ class CalibrationHtmlRendererLongNumbersTest {
      * números largos (generado sobre {@code e2a34615} el 2026-12-16; estos archivos se volvieron a generar sobre
      * {@code 6d24fa0c}, la punta de los números largos, y dan los mismos SHA-256 que esta prueba fijaba). La cabeza sí
      * cambia, porque los estilos nuevos van en la hoja de estilos de todos. Si uno falla, el informe de un equipo que no
-     * tiene números largos dejó de imprimirse igual, y la diferencia se ve contra el archivo.
+     * tiene números largos dejó de imprimirse igual, y la diferencia se ve contra el archivo. Los de termometría ya no
+     * están: el patrón leído una vez por punto (2026-12-16) les cambió la repetibilidad, a propósito.
      */
     private static Map<String, Supplier<UnaCalibracion>> queYaCabian() {
         Map<String, Supplier<UnaCalibracion>> casos = new LinkedHashMap<>();
@@ -231,20 +229,6 @@ class CalibrationHtmlRendererLongNumbersTest {
         return casos;
     }
 
-    /** Los de termometría, que aún se fijan por su SHA-256 desde {@code <body}. */
-    private static Map<String, Supplier<UnaCalibracion>> deTermometria() {
-        Map<String, Supplier<UnaCalibracion>> casos = new LinkedHashMap<>();
-        casos.put("e0ad4d463e3ae8d644bf48043c873d5a78633826c903a7de582eca44e0d8d38e",
-                () -> UnaCalibracion.termohigrometro().conPlantilla(
-                        p -> UnaCalibracion.enFamilia(p, CalibrationSnapshot.TERMOMETRIA)));
-        casos.put("8ccf05dee86c7ea19630e328a7320a7e56e8578cdeeeb16db254b07f85c235d7",
-                UnaCalibracion::termohigrometroPorToma);
-        casos.put("c369f7432cde3869a51c2aeb8290e4cd462b366dc9df3e5c8a1138be665ea047",
-                () -> UnaCalibracion.termohigrometroPorToma().borrador());
-
-        return casos;
-    }
-
     private static String referencia(String nombre) throws IOException {
         try (InputStream entrada = CalibrationHtmlRendererLongNumbersTest.class.getResourceAsStream(
                 "/report/calibracion-sin-cambio/" + nombre + ".html")) {
@@ -253,32 +237,17 @@ class CalibrationHtmlRendererLongNumbersTest {
         }
     }
 
-    private static String sha256(String texto) {
-        try {
-            return HexFormat.of().formatHex(
-                    MessageDigest.getInstance("SHA-256").digest(texto.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException imposible) {
-            throw new IllegalStateException(imposible);
-        }
-    }
-
     @Test
     @DisplayName("lo que hoy cabe sale idéntico, byte a byte: la báscula de la maqueta, la analítica de 0,0001 g hasta"
-            + " 200 g, la de 0,01 g hasta 5000 g, termometría y los informes sin familia, cerrados y en borrador")
+            + " 200 g, la de 0,01 g hasta 5000 g y los informes sin familia, cerrados y en borrador")
     void loQueCabeIgual() throws IOException {
         for (Map.Entry<String, Supplier<UnaCalibracion>> caso : queYaCabian().entrySet()) {
             String html = RENDERER.render(hoja(caso.getValue().get()));
             String cuerpo = html.substring(html.indexOf("<body"));
 
             assertThat(cuerpo).as(caso.getKey()).isEqualTo(referencia(caso.getKey()));
-            assertThat(cuerpo).doesNotContain("cg-lado--largos", "cg-plato--largos", "data-apilada");
-        }
-        for (Map.Entry<String, Supplier<UnaCalibracion>> caso : deTermometria().entrySet()) {
-            String html = RENDERER.render(hoja(caso.getValue().get()));
-            String cuerpo = html.substring(html.indexOf("<body"));
-
-            assertThat(sha256(cuerpo)).isEqualTo(caso.getKey());
-            assertThat(cuerpo).doesNotContain("cg-lado--largos", "cg-plato--largos", "data-apilada");
+            assertThat(cuerpo).doesNotContain("cg-lado--largos", "cg-plato--largos", "data-apilada",
+                    "data-con-referencia");
         }
     }
 }

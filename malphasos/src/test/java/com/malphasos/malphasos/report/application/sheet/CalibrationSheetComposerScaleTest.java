@@ -243,17 +243,22 @@ class CalibrationSheetComposerScaleTest {
         }
 
         @Test
-        @DisplayName("con puntos libres ya no hay columnas sino las tomas del patrón y del equipo (2026-12-15), también"
-                + " mezclados con un nominal: las columnas quedan para los nominales")
+        @DisplayName("en puntos libres la referencia es la lectura del patrón, una por punto, y las columnas la llevan en"
+                + " su fila «Patrón»; mezclados, la fila dice «Referencia» y cada carga de qué es (2026-12-16)")
         void patronYMezcla() {
             UnaCalibracion libres = UnaCalibracion.termohigrometro()
                     .conPlantilla(p -> UnaCalibracion.enFamilia(p, CalibrationSnapshot.BALANZAS));
             Prueba temperatura = hoja(libres).parametros().get(0).pruebas().get(1);
 
-            assertThat(temperatura.columnas()).isNull();
-            assertThat(temperatura.tomas()).isNotNull();
-            assertThat(temperatura.tomas().puntos()).extracting(CalibrationSheet.Tomas.PuntoDeTomas::mediaPatron)
-                    .containsExactly("19,40", "21,40", "19,80");
+            assertThat(temperatura.columnaReferencia()).isEqualTo("Patrón");
+            assertThat(temperatura.columnas().cargas()).extracting(Columnas.Carga::referencia)
+                    .containsExactly("19,4", "21,4", "19,8");
+            assertThat(temperatura.columnas().cargas()).allSatisfy(c -> assertThat(c.tipoReferencia()).isNull());
+            assertThat(temperatura.columnas().referencia()).isEqualTo("Patrón");
+            assertThat(temperatura.largos()).isFalse();
+            assertThat(temperatura.grafica().ancho()).isEqualTo(CalibrationSheet.Grafica.ANCHO_GRANDE);
+            assertThat(temperatura.grafica().trazado()).isEqualTo(CalibrationSheet.Grafica.Trazado.GRANDE);
+            comoSusFilas(temperatura);
 
             CalibrationSnapshot.Point primero = libres.plantilla().parametros().get(0).pruebas().get(1).puntos().get(0);
             UnaCalibracion mezcla = libres.conPlantilla(p -> UnaCalibracion.cambiarPruebas(p,
@@ -263,12 +268,15 @@ class CalibrationSheetComposerScaleTest {
                                             ? new CalibrationSnapshot.Point(punto.id(), punto.orden(),
                                                     new BigDecimal("20.5"), null, punto.emp(), false)
                                             : punto)
-                                    .toList()))).sinPatronPorToma(primero.id());
+                                    .toList())));
             Prueba mezclada = hoja(mezcla).parametros().get(0).pruebas().get(1);
 
-            assertThat(mezclada.columnas()).isNull();
-            assertThat(mezclada.tomas().puntos()).extracting(CalibrationSheet.Tomas.PuntoDeTomas::nominal)
-                    .containsExactly("Nominal 20,5", null, null);
+            assertThat(mezclada.columnaReferencia()).isEqualTo("Referencia");
+            assertThat(mezclada.columnas().cargas()).extracting(Columnas.Carga::tipoReferencia)
+                    .containsExactly("nominal", "patrón", "patrón");
+            assertThat(mezclada.columnas().referencia()).isEqualTo("Referencia");
+            assertThat(mezclada.descripcion()).isEqualTo("3 puntos · 10 lecturas por punto");
+            comoSusFilas(mezclada);
         }
 
         @Test
@@ -321,16 +329,13 @@ class CalibrationSheetComposerScaleTest {
 
             Prueba humedad = hoja(base).parametros().get(1).pruebas().get(1);
 
-            // Con puntos libres, en las tomas (2026-12-15): lo mismo que en la fila de cada punto.
-            assertThat(humedad.tomas().puntos()).extracting(p -> String.join(" | ", p.etiqueta(), p.mediaPatron(),
-                            p.media(), p.error(), p.desviacion(), p.incertidumbre(), p.emp(),
-                            p.conforme() + (p.marcado() ? " *" : "")))
-                    .containsExactly(
-                            "X1 | 53,0 | 54,1 | +1,1 | 0,32 | ±2,1 | ±3 † | Sí *",
-                            "X2 | 50,0 | 50,2 | +0,2 | 0,42 | ±2,1 | ±3 † | Sí",
-                            "X3 | 48,0 | 49,0 | +1,0 | 0,0 | ±2,1 | ±3 † | Sí *");
+            assertThat(humedad.columnas().cargas()).extracting(CalibrationSheetComposerScaleTest::carga).containsExactly(
+                    "X1 | 53 | 54,1 | +1,1 | 0,32 | ±2,1 | ±3 † | Sí *",
+                    "X2 | 50 | 50,2 | +0,2 | 0,42 | ±2,1 | ±3 † | Sí",
+                    "X3 | 48 | 49,0 | +1,0 | 0,0 | ±2,1 | ±3 † | Sí *");
             assertThat(humedad.nota().asterisco()).isTrue();
             assertThat(humedad.nota().daga()).isTrue();
+            comoSusFilas(humedad);
         }
 
         @Test
@@ -414,8 +419,8 @@ class CalibrationSheetComposerScaleTest {
         }
 
         @Test
-        @DisplayName("termometría sale igual que sin familia salvo la repetibilidad con puntos libres, que va en tomas"
-                + " (2026-12-15)")
+        @DisplayName("termometría sale igual que sin familia salvo la repetibilidad, que va en columnas con la fila del"
+                + " patrón (2026-12-16)")
         void termometria() {
             CalibrationSheet conFamilia = hoja(UnaCalibracion.termohigrometro().conPlantilla(
                     p -> UnaCalibracion.enFamilia(p, "TERMOMETRIA")));
@@ -426,9 +431,11 @@ class CalibrationSheetComposerScaleTest {
                 assertThat(exactitudCon).isEqualTo(sinFamilia.parametros().get(i).pruebas().get(0));
                 Prueba repetibilidadCon = conFamilia.parametros().get(i).pruebas().get(1);
                 Prueba repetibilidadSin = sinFamilia.parametros().get(i).pruebas().get(1);
-                assertThat(repetibilidadCon.tomas()).isNotNull();
-                assertThat(repetibilidadSin.tomas()).isNull();
+                assertThat(repetibilidadCon.columnas().referencia()).isEqualTo("Patrón");
+                assertThat(repetibilidadSin.columnas()).isNull();
                 assertThat(repetibilidadCon.filas()).isEqualTo(repetibilidadSin.filas());
+                assertThat(repetibilidadCon.descripcion()).isEqualTo(repetibilidadSin.descripcion())
+                        .isEqualTo("3 puntos · el patrón una vez y 10 lecturas del equipo por punto");
             }
             assertThat(conFamilia.trazabilidad()).isEqualTo(sinFamilia.trazabilidad());
             assertThat(conFamilia.resumen()).isEqualTo(sinFamilia.resumen());

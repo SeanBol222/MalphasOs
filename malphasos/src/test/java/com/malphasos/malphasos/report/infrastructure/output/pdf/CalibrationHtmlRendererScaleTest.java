@@ -216,15 +216,52 @@ class CalibrationHtmlRendererScaleTest {
     }
 
     @Test
-    @DisplayName("con puntos libres una balanza ya no pone columnas sino las tomas, también mezclados con un nominal,"
-            + " que ocupa las dos columnas (2026-12-15)")
-    void libresEnTomas() {
+    @DisplayName("con todos los puntos libres, las lecturas en columnas con la fila «Patrón» en la cabecera, y los"
+            + " resultados a la derecha con la media del equipo (2026-12-16, maqueta Gen-TH-2)")
+    void libresConLaFilaDelPatron() {
+        Element temperatura = Jsoup.parse(html(UnaCalibracion.termohigrometro()
+                        .conPlantilla(p -> UnaCalibracion.enFamilia(p, CalibrationSnapshot.BALANZAS))))
+                .select(".rs-hoja[data-parte=parametro]").get(0);
+
+        assertThat(temperatura.select("[data-columnas]")).isEmpty();
+        assertThat(temperatura.select("[data-apilada]")).isEmpty();
+        Element lecturas = temperatura.selectFirst("[data-lecturas-con-referencia]");
+        assertThat(lecturas.hasAttr("data-partible")).isTrue();
+        assertThat(lecturas.select("thead tr")).hasSize(2);
+        assertThat(lecturas.select("thead tr").get(0).select("th").eachText()).containsExactly("Lectura", "X1", "X2",
+                "X3");
+        // La fila del patrón va en la cabecera: se repite si la tabla se parte entre lecturas.
+        Element patron = lecturas.selectFirst("thead tr[data-fila-referencia]");
+        assertThat(patron.hasClass("cg-patron")).isTrue();
+        assertThat(patron.select("td").eachText()).containsExactly("Patrón", "19,4", "21,4", "19,8");
+        assertThat(lecturas.select("tbody tr")).hasSize(10);
+        assertThat(lecturas.select("tbody tr").get(0).select("td").eachText())
+                .containsExactly("1", "20,5", "22,5", "20,9");
+        assertThat(lecturas.select("tbody tr").get(9).select("td").eachText())
+                .containsExactly("10", "20,5", "22,5", "20,9");
+
+        Element derecha = temperatura.selectFirst("[data-con-referencia] .cg-v-der");
+        assertThat(derecha.hasAttr("data-cola")).isTrue();
+        assertThat(derecha.select("[data-resultados] tbody tr")).extracting(tr -> tr.child(0).text())
+                .containsExactly("Media del equipo", "E", "s", "U", "EMP", "Conforme");
+        assertThat(derecha.select("[data-resultados] tbody tr").get(0).select("td.n").eachText())
+                .containsExactly("20,48", "22,50", "20,85");
+        assertThat(derecha.select("[data-resultados] tbody tr").get(1).select("td.n").eachText())
+                .containsExactly("+1,08", "+1,10", "+1,05");
+        assertThat(derecha.selectFirst("p.cg-nota").text()).isEqualTo("3 de 3 conformes, ninguno con *.");
+        assertThat(derecha.selectFirst("[data-grafica] svg").attr("width")).isEqualTo("340");
+        assertThat(derecha.selectFirst("[data-grafica] svg").attr("height")).isEqualTo("200");
+        assertThat(seccion(Jsoup.parse(html(UnaCalibracion.termohigrometro()
+                        .conPlantilla(p -> UnaCalibracion.enFamilia(p, CalibrationSnapshot.BALANZAS)))), "Repetibilidad")
+                .selectFirst("[data-descripcion]").text())
+                .isEqualTo("3 puntos · el patrón una vez y 10 lecturas del equipo por punto");
+    }
+
+    @Test
+    @DisplayName("una prueba que mezcla nominal y patrón: la fila dice «Referencia» y cada valor, debajo, de cuál es")
+    void mezclaEnColumnas() {
         UnaCalibracion libres = UnaCalibracion.termohigrometro()
                 .conPlantilla(p -> UnaCalibracion.enFamilia(p, CalibrationSnapshot.BALANZAS));
-        Element temperatura = Jsoup.parse(html(libres)).select(".rs-hoja[data-parte=parametro]").get(0);
-        assertThat(temperatura.select("[data-columnas]")).isEmpty();
-        assertThat(temperatura.select("[data-tomas]")).hasSize(1);
-
         CalibrationSnapshot.Point primero = libres.plantilla().parametros().get(0).pruebas().get(1).puntos().get(0);
         UnaCalibracion mezcla = libres.conPlantilla(p -> UnaCalibracion.cambiarPruebas(p,
                 CalibrationSnapshot.Test.REPETIBILIDAD, t -> new CalibrationSnapshot.Test(t.id(), t.forma(),
@@ -233,32 +270,30 @@ class CalibrationHtmlRendererScaleTest {
                                         ? new CalibrationSnapshot.Point(punto.id(), punto.orden(),
                                                 new java.math.BigDecimal("20.5"), null, punto.emp(), false)
                                         : punto)
-                                .toList()))).sinPatronPorToma(primero.id());
+                                .toList())));
 
-        Element hoja = Jsoup.parse(html(mezcla)).select(".rs-hoja[data-parte=parametro]").get(0);
-        Element tomas = hoja.selectFirst("[data-lecturas-tomas]");
-        List<Element> segunda = tomas.select("thead tr").get(1).select("th");
-        assertThat(segunda).extracting(Element::text)
-                .containsExactly("Nominal 20,5", "Patrón", "Equipo", "Patrón", "Equipo");
-        assertThat(segunda.get(0).attr("colspan")).isEqualTo("2");
-        Element primeraToma = tomas.selectFirst("tbody tr");
-        assertThat(primeraToma.select("td")).extracting(Element::text)
-                .containsExactly("1", "20,5", "21,4", "22,5", "19,8", "20,9");
-        assertThat(primeraToma.select("td").get(1).attr("colspan")).isEqualTo("2");
-        assertThat(hoja.select("[data-media-patron]").eachText()).containsExactly("—", "21,40", "19,80");
+        Element lecturas = Jsoup.parse(html(mezcla)).select(".rs-hoja[data-parte=parametro]").get(0)
+                .selectFirst("[data-lecturas-con-referencia]");
+        Element referencia = lecturas.selectFirst("thead tr[data-fila-referencia]");
+
+        assertThat(referencia.child(0).text()).isEqualTo("Referencia");
+        assertThat(referencia.select("td").stream().skip(1).map(td -> td.select(".cg-tipo").eachText()).toList())
+                .containsExactly(List.of("nominal"), List.of("patrón"), List.of("patrón"));
+        assertThat(referencia.select("td").stream().skip(1).map(Element::ownText).toList())
+                .containsExactly("20,5", "21,4", "19,8");
     }
 
     @Test
     @DisplayName("termometría: la exactitud igual, carácter a carácter, que sin familia; la repetibilidad con puntos"
-            + " libres, en tomas (2026-12-15)")
+            + " libres, en columnas con la fila del patrón (2026-12-16)")
     void termometria() {
         Document con = pintar(UnaCalibracion.termohigrometro().conPlantilla(p -> UnaCalibracion.enFamilia(p,
                 "TERMOMETRIA")));
         Document sin = pintar(UnaCalibracion.termohigrometro());
 
         assertThat(seccion(con, "Exactitud").outerHtml()).isEqualTo(seccion(sin, "Exactitud").outerHtml());
-        assertThat(con.select("[data-tomas]")).hasSize(2);
-        assertThat(sin.select("[data-tomas]")).isEmpty();
+        assertThat(con.select("[data-con-referencia]")).hasSize(2);
+        assertThat(sin.select("[data-con-referencia]")).isEmpty();
         assertThat(seccion(sin, "Repetibilidad").select("table.cg-rep")).hasSize(1);
     }
 
