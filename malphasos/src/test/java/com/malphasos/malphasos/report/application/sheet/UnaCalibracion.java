@@ -251,6 +251,21 @@ public final class UnaCalibracion {
                 CalibrationSnapshot.BALANZAS));
     }
 
+    /**
+     * La báscula de la maqueta con tantas lecturas en cada carga de la repetibilidad, todas iguales a su nominal: lo
+     * que alarga la tabla de lecturas en columnas.
+     */
+    public static UnaCalibracion bascula(int lecturasPorCarga) {
+        UnaCalibracion base = bascula().conPlantilla(plantilla -> cambiarPruebas(plantilla, Test.REPETIBILIDAD,
+                prueba -> new Test(prueba.id(), prueba.forma(), lecturasPorCarga, prueba.carga(), prueba.puntos())));
+        for (Point punto : base.plantilla.parametros().get(0).pruebas().get(2).puntos()) {
+            String[] lecturas = new String[lecturasPorCarga];
+            Arrays.fill(lecturas, punto.valor().toPlainString() + ".0");
+            base = base.conLecturas(punto.id(), lecturas);
+        }
+        return base;
+    }
+
     /** La misma plantilla congelada con otra familia, o sin ninguna. */
     public static CalibrationSnapshot enFamilia(CalibrationSnapshot plantilla, String familia) {
         return new CalibrationSnapshot(plantilla.metodo(), plantilla.parametros(), plantilla.reglaDecision(),

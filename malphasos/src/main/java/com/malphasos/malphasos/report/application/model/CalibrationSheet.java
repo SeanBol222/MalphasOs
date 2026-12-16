@@ -111,6 +111,9 @@ public record CalibrationSheet(
      * @param plato el plato visto desde arriba con cada posición en su sitio, en lugar de la gráfica: solo en las
      *     posiciones de una balanza cuyas posiciones se dejan situar (lote B); nulo en el resto. Con él, el punto de
      *     cada fila es solo el nombre de la posición, y su número es el de la marca del dibujo
+     * @param columnas la repetibilidad de una balanza con pocas cargas, con las lecturas en columnas, una por carga
+     *     (lote B); nula en el resto, y nunca a la vez que {@code plato}. Con ella {@code filas} se sigue llenando, y
+     *     la gráfica es la estrecha
      */
     public record Prueba(
             String nombre,
@@ -123,10 +126,58 @@ public record CalibrationSheet(
             List<Fila> filas,
             Nota nota,
             Grafica grafica,
-            Plato plato) {
+            Plato plato,
+            Columnas columnas) {
 
         public Prueba {
             filas = List.copyOf(filas);
+            if (plato != null && columnas != null) {
+                throw new IllegalArgumentException("Una prueba lleva el plato o las columnas, no los dos");
+            }
+        }
+    }
+
+    /**
+     * La repetibilidad de una balanza en columnas (lote B, 2026-12-15, maqueta {@code Gen-Balanza-2-Rep-A}): a la
+     * izquierda las lecturas, una columna por carga; al centro los resultados de cada carga. Cada texto es el mismo
+     * de la fila de esa carga en {@link Prueba#filas()}: no se calcula ni se redondea nada aquí.
+     *
+     * @param lecturas una fila por lectura, tantas como pide la prueba aunque falten
+     */
+    public record Columnas(List<Carga> cargas, List<FilaDeLectura> lecturas) {
+
+        public Columnas {
+            cargas = List.copyOf(cargas);
+            lecturas = List.copyOf(lecturas);
+        }
+
+        /**
+         * Una carga, en la cabecera de su columna y con sus resultados.
+         *
+         * @param tipoReferencia «nominal» o «patrón» bajo la referencia cuando la prueba los mezcla; nulo si no
+         * @param marcado si es conforme pero |E| + U supera el EMP: va con *
+         * @param fuera si no es conforme
+         */
+        public record Carga(
+                String etiqueta,
+                String referencia,
+                String tipoReferencia,
+                String media,
+                String error,
+                String desviacion,
+                String incertidumbre,
+                String emp,
+                String conforme,
+                boolean marcado,
+                boolean fuera) {
+        }
+
+        /** Una lectura de cada carga, con «—» donde falta. */
+        public record FilaDeLectura(int numero, List<String> valores) {
+
+            public FilaDeLectura {
+                valores = List.copyOf(valores);
+            }
         }
     }
 

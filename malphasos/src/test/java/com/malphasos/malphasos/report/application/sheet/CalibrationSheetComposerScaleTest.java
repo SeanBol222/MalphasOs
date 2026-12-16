@@ -3,10 +3,12 @@ package com.malphasos.malphasos.report.application.sheet;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.malphasos.malphasos.report.application.model.CalibrationSheet;
+import com.malphasos.malphasos.report.application.model.CalibrationSheet.Columnas;
 import com.malphasos.malphasos.report.application.model.CalibrationSheet.Fila;
 import com.malphasos.malphasos.report.application.model.CalibrationSheet.Prueba;
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.CalibrationSheetComposer;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
+import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -14,7 +16,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * El informe de la familia de las balanzas (lote B, 2026-12-15, maqueta {@code Gen-Balanza-2-Rep-A}): el plato en las
- * posiciones. La familia sale de la plantilla de la calibración —la congelada en un cerrado, la de hoy en un
+ * posiciones y la repetibilidad de hasta tres cargas en columnas. La familia sale de la plantilla de la calibración —la congelada en un cerrado, la de hoy en un
  * borrador—, y sin ella, o con otra, el informe es el genérico de siempre.
  */
 class CalibrationSheetComposerScaleTest {
@@ -139,6 +141,218 @@ class CalibrationSheetComposerScaleTest {
             assertThat(posiciones.grafica()).isNull();
             assertThat(posiciones.filas()).allSatisfy(f -> assertThat(f.lectura()).isEqualTo("—"));
             assertThat(posiciones.nota().texto()).isEqualTo("Sin resultados.");
+        }
+    }
+
+    /** Las cargas de unas columnas como se leen: etiqueta, referencia, media, E, s, U, EMP y conforme. */
+    private static String carga(Columnas.Carga carga) {
+        return String.join(" | ", carga.etiqueta(), carga.referencia(), carga.media(), carga.error(),
+                carga.desviacion(), carga.incertidumbre(), carga.emp(), carga.conforme() + (carga.marcado() ? " *" : ""));
+    }
+
+    /** Cada carga dice lo mismo que su fila: los textos salen de las mismas funciones, sin recalcular nada. */
+    private static void comoSusFilas(Prueba prueba) {
+        assertThat(prueba.columnas().cargas()).hasSameSizeAs(prueba.filas());
+        for (int i = 0; i < prueba.filas().size(); i++) {
+            Fila fila = prueba.filas().get(i);
+            Columnas.Carga carga = prueba.columnas().cargas().get(i);
+            assertThat(carga).isEqualTo(new Columnas.Carga(fila.punto(), fila.referencia(), fila.tipoReferencia(),
+                    fila.media(), fila.error(), fila.desviacion(), fila.incertidumbre(), fila.emp(), fila.conforme(),
+                    fila.marcado(), fila.fuera()));
+            List<String> suyas = fila.lecturas().stream().flatMap(List::stream).toList();
+            for (int j = 0; j < prueba.columnas().lecturas().size(); j++) {
+                assertThat(prueba.columnas().lecturas().get(j).valores().get(i))
+                        .isEqualTo(j < suyas.size() ? suyas.get(j) : "—");
+            }
+        }
+    }
+
+    /** Una repetibilidad de tantos puntos con nominal, de diez lecturas, en una calibración de balanzas. */
+    private static UnaCalibracion repetibilidadDeBalanza(int cargas) {
+        return UnaCalibracion.repetibilidad(cargas, 10)
+                .conPlantilla(p -> UnaCalibracion.enFamilia(p, CalibrationSnapshot.BALANZAS));
+    }
+
+    @Nested
+    @DisplayName("La repetibilidad en columnas")
+    class EnColumnas {
+
+        @Test
+        @DisplayName("la báscula de la maqueta: tres cargas en columnas, diez filas de lectura, la gráfica de 200")
+        void laBasculaDeLaMaqueta() {
+            Prueba repetibilidad = prueba(hoja(UnaCalibracion.bascula()), CalibrationSnapshot.Test.REPETIBILIDAD);
+
+            Columnas columnas = repetibilidad.columnas();
+            assertThat(columnas).isNotNull();
+            assertThat(repetibilidad.plato()).isNull();
+            assertThat(columnas.cargas()).extracting(CalibrationSheetComposerScaleTest::carga).containsExactly(
+                    "X1 | 40,0 | 40,000 | 0,000 | 0,000 | ±0,083 | ±1 | Sí",
+                    "X2 | 80,0 | 80,000 | 0,000 | 0,000 | ±0,083 | ±1 | Sí",
+                    "X3 | 120,0 | 120,000 | 0,000 | 0,000 | ±0,083 | ±1 | Sí");
+            assertThat(columnas.cargas()).allSatisfy(c -> assertThat(c.tipoReferencia()).isNull());
+            assertThat(columnas.lecturas()).hasSize(10);
+            assertThat(columnas.lecturas()).extracting(Columnas.FilaDeLectura::numero)
+                    .containsExactly(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
+            assertThat(columnas.lecturas()).allSatisfy(
+                    l -> assertThat(l.valores()).containsExactly("40,0", "80,0", "120,0"));
+            assertThat(repetibilidad.grafica().ancho()).isEqualTo(200);
+            assertThat(repetibilidad.grafica().leyenda()).isEqualTo("E ± U de cada punto · banda gris: ±EMP");
+            // Se sigue diciendo «puntos» (D6), y las filas se siguen llenando: las usan el resumen y las pruebas.
+            assertThat(repetibilidad.descripcion()).isEqualTo("3 puntos · 10 lecturas por punto");
+            assertThat(repetibilidad.nota().texto()).isEqualTo("3 de 3 conformes, ninguno con *.");
+            assertThat(repetibilidad.nota().remate()).isNull();
+            assertThat(repetibilidad.filas()).hasSize(3);
+            comoSusFilas(repetibilidad);
+        }
+
+        @Test
+        @DisplayName("una sola carga también va en columna")
+        void unaCarga() {
+            Prueba repetibilidad = prueba(hoja(repetibilidadDeBalanza(1)), CalibrationSnapshot.Test.REPETIBILIDAD);
+
+            assertThat(repetibilidad.columnas().cargas()).hasSize(1);
+            assertThat(repetibilidad.columnas().lecturas()).hasSize(10);
+            assertThat(repetibilidad.grafica().ancho()).isEqualTo(200);
+            comoSusFilas(repetibilidad);
+        }
+
+        @Test
+        @DisplayName("tres cargas en columnas, y con cuatro en renglones como en cualquier equipo, con la gráfica de 300")
+        void tresYCuatro() {
+            Prueba tres = prueba(hoja(repetibilidadDeBalanza(3)), CalibrationSnapshot.Test.REPETIBILIDAD);
+            Prueba cuatro = prueba(hoja(repetibilidadDeBalanza(4)), CalibrationSnapshot.Test.REPETIBILIDAD);
+            Prueba generica = prueba(hoja(UnaCalibracion.repetibilidad(4, 10)), CalibrationSnapshot.Test.REPETIBILIDAD);
+
+            assertThat(tres.columnas().cargas()).hasSize(3);
+            assertThat(cuatro.columnas()).isNull();
+            assertThat(cuatro.grafica().ancho()).isEqualTo(300);
+            assertThat(cuatro).isEqualTo(generica);
+        }
+
+        @Test
+        @DisplayName("treinta lecturas por carga: treinta filas de lectura")
+        void treintaLecturas() {
+            Prueba repetibilidad = prueba(hoja(UnaCalibracion.bascula(30)), CalibrationSnapshot.Test.REPETIBILIDAD);
+
+            assertThat(repetibilidad.columnas().lecturas()).hasSize(30);
+            assertThat(repetibilidad.columnas().lecturas().get(29).valores()).containsExactly("40,0", "80,0", "120,0");
+            assertThat(repetibilidad.descripcion()).isEqualTo("3 puntos · 30 lecturas por punto");
+            comoSusFilas(repetibilidad);
+        }
+
+        @Test
+        @DisplayName("en puntos libres la referencia es la lectura del patrón, sin decir de qué es; mezclados, lo dice")
+        void patronYMezcla() {
+            UnaCalibracion libres = UnaCalibracion.termohigrometro()
+                    .conPlantilla(p -> UnaCalibracion.enFamilia(p, CalibrationSnapshot.BALANZAS));
+            Prueba temperatura = hoja(libres).parametros().get(0).pruebas().get(1);
+
+            assertThat(temperatura.columnaReferencia()).isEqualTo("Patrón");
+            assertThat(temperatura.columnas().cargas()).extracting(Columnas.Carga::referencia)
+                    .containsExactly("19,4", "21,4", "19,8");
+            assertThat(temperatura.columnas().cargas()).allSatisfy(c -> assertThat(c.tipoReferencia()).isNull());
+            comoSusFilas(temperatura);
+
+            CalibrationSnapshot.Point primero = libres.plantilla().parametros().get(0).pruebas().get(1).puntos().get(0);
+            UnaCalibracion mezcla = libres.conPlantilla(p -> UnaCalibracion.cambiarPruebas(p,
+                    CalibrationSnapshot.Test.REPETIBILIDAD, t -> new CalibrationSnapshot.Test(t.id(), t.forma(),
+                            t.repeticiones(), t.carga(), t.puntos().stream()
+                                    .map(punto -> punto.id().equals(primero.id())
+                                            ? new CalibrationSnapshot.Point(punto.id(), punto.orden(),
+                                                    new BigDecimal("20.5"), null, punto.emp(), false)
+                                            : punto)
+                                    .toList())));
+            Prueba mezclada = hoja(mezcla).parametros().get(0).pruebas().get(1);
+
+            assertThat(mezclada.columnaReferencia()).isEqualTo("Referencia");
+            assertThat(mezclada.columnas().cargas()).extracting(Columnas.Carga::tipoReferencia)
+                    .containsExactly("nominal", "patrón", "patrón");
+            comoSusFilas(mezclada);
+        }
+
+        @Test
+        @DisplayName("un borrador sin lecturas: las diez filas de lectura con rayas, y sin gráfica")
+        void borradorSinLecturas() {
+            UnaCalibracion base = UnaCalibracion.bascula().borrador();
+            for (int i = 0; i < 3; i++) {
+                base = base.conLecturas(base.idPunto(CalibrationSnapshot.Test.REPETIBILIDAD, i));
+            }
+
+            Prueba repetibilidad = prueba(hoja(base), CalibrationSnapshot.Test.REPETIBILIDAD);
+
+            assertThat(repetibilidad.columnas().lecturas()).hasSize(10);
+            assertThat(repetibilidad.columnas().lecturas()).allSatisfy(
+                    l -> assertThat(l.valores()).containsExactly("—", "—", "—"));
+            assertThat(repetibilidad.columnas().cargas()).allSatisfy(c -> {
+                assertThat(c.media()).isEqualTo("—");
+                assertThat(c.conforme()).isEqualTo("—");
+            });
+            assertThat(repetibilidad.grafica()).isNull();
+            assertThat(repetibilidad.nota().texto()).isEqualTo("Sin resultados.");
+        }
+
+        @Test
+        @DisplayName("un borrador a medias: las lecturas que hay, rayas en las que faltan, y siempre diez filas")
+        void borradorAMedias() {
+            UnaCalibracion base = UnaCalibracion.bascula().borrador();
+            base = base.conLecturas(base.idPunto(CalibrationSnapshot.Test.REPETIBILIDAD, 1), "80.0", "80.1", "80.0");
+            base = base.conLecturas(base.idPunto(CalibrationSnapshot.Test.REPETIBILIDAD, 2));
+
+            Prueba repetibilidad = prueba(hoja(base), CalibrationSnapshot.Test.REPETIBILIDAD);
+
+            assertThat(repetibilidad.columnas().lecturas()).hasSize(10);
+            assertThat(repetibilidad.columnas().lecturas().get(1).valores()).containsExactly("40,0", "80,1", "—");
+            assertThat(repetibilidad.columnas().lecturas().get(3).valores()).containsExactly("40,0", "—", "—");
+            assertThat(repetibilidad.columnas().cargas().get(0).conforme()).isEqualTo("Sí");
+            comoSusFilas(repetibilidad);
+        }
+
+        @Test
+        @DisplayName("con asterisco y con daga: «Sí» marcado y el EMP con †, como en la fila")
+        void asteriscoYDaga() {
+            UnaCalibracion base = UnaCalibracion.termohigrometro()
+                    .conPlantilla(p -> UnaCalibracion.enFamilia(UnaCalibracion.cambiarPruebas(p,
+                            CalibrationSnapshot.Test.REPETIBILIDAD, t -> new CalibrationSnapshot.Test(t.id(), t.forma(),
+                                    t.repeticiones(), t.carga(), t.puntos().stream()
+                                            .map(punto -> new CalibrationSnapshot.Point(punto.id(), punto.orden(),
+                                                    punto.valor(), punto.posicion(), punto.emp(), true))
+                                            .toList())), CalibrationSnapshot.BALANZAS));
+
+            Prueba humedad = hoja(base).parametros().get(1).pruebas().get(1);
+
+            assertThat(humedad.columnas().cargas()).extracting(CalibrationSheetComposerScaleTest::carga).containsExactly(
+                    "X1 | 53 | 54,1 | +1,1 | 0,32 | ±2,1 | ±3 † | Sí *",
+                    "X2 | 50 | 50,2 | +0,2 | 0,42 | ±2,1 | ±3 † | Sí",
+                    "X3 | 48 | 49,0 | +1,0 | 0,0 | ±2,1 | ±3 † | Sí *");
+            assertThat(humedad.nota().asterisco()).isTrue();
+            assertThat(humedad.nota().daga()).isTrue();
+            comoSusFilas(humedad);
+        }
+
+        @Test
+        @DisplayName("una carga no conforme: «No» y fuera, como en la fila")
+        void noConforme() {
+            UnaCalibracion bascula = UnaCalibracion.bascula();
+            String[] lejos = new String[10];
+            java.util.Arrays.fill(lejos, "81.5");
+            UnaCalibracion base = bascula.conLecturas(bascula.idPunto(CalibrationSnapshot.Test.REPETIBILIDAD, 1), lejos);
+
+            Prueba repetibilidad = prueba(hoja(base), CalibrationSnapshot.Test.REPETIBILIDAD);
+
+            assertThat(repetibilidad.columnas().cargas().get(1)).extracting(Columnas.Carga::conforme,
+                    Columnas.Carga::fuera).containsExactly("No", true);
+            assertThat(repetibilidad.grafica().puntos().get(1).fuera()).isTrue();
+            comoSusFilas(repetibilidad);
+        }
+
+        @Test
+        @DisplayName("sin familia, la báscula de la maqueta sale en renglones con la gráfica de 300")
+        void sinFamilia() {
+            Prueba repetibilidad = prueba(hoja(UnaCalibracion.bascula().conPlantilla(
+                    p -> UnaCalibracion.enFamilia(p, null))), CalibrationSnapshot.Test.REPETIBILIDAD);
+
+            assertThat(repetibilidad.columnas()).isNull();
+            assertThat(repetibilidad.grafica().ancho()).isEqualTo(300);
         }
     }
 

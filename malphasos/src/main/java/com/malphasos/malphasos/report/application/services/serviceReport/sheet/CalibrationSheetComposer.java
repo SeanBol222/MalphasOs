@@ -87,6 +87,13 @@ public final class CalibrationSheetComposer {
     /** El final de la nota bajo el plato de una balanza: las filas se leen contra el dibujo. */
     static final String NUMERO_DEL_DIBUJO = "El número de cada fila es el del dibujo.";
 
+    /**
+     * Cuántas cargas caben en columnas en la repetibilidad de una balanza (lote B): tres, que es también lo más que
+     * admite una calibración de balanzas (decidido por el usuario el 2026-12-15). Un documento que traiga más sale en
+     * renglones, como en cualquier equipo.
+     */
+    static final int CARGAS_EN_COLUMNAS = 3;
+
     /** Cuántas lecturas por línea en la rejilla de la repetibilidad, como mucho. */
     static final int LECTURAS_POR_LINEA = 10;
 
@@ -286,7 +293,8 @@ public final class CalibrationSheetComposer {
 
     /**
      * Una prueba. En una balanza (lote B) las posiciones que se dejan situar van con el plato en lugar de la gráfica,
-     * y el resto como en cualquier equipo.
+     * la repetibilidad de una a {@link #CARGAS_EN_COLUMNAS} cargas en columnas con la gráfica estrecha, y el resto como
+     * en cualquier equipo.
      */
     private static CalibrationSheet.Prueba prueba(ParameterEvaluation parametro, TestEvaluation prueba,
             boolean balanzas) {
@@ -297,6 +305,7 @@ public final class CalibrationSheetComposer {
         CalibrationSheet.Plato plato = balanzas && posiciones
                 ? CalibrationPlate.of(puntos.stream().map(PointEvaluation::posicion).toList()).orElse(null)
                 : null;
+        boolean enColumnas = balanzas && repetibilidad && !puntos.isEmpty() && puntos.size() <= CARGAS_EN_COLUMNAS;
         boolean conNominal = puntos.stream().anyMatch(punto -> punto.valor() != null);
         boolean libres = puntos.stream().anyMatch(punto -> punto.valor() == null);
         boolean mezcla = !posiciones && conNominal && libres;
@@ -344,8 +353,37 @@ public final class CalibrationSheetComposer {
                 Math.max(1, Math.min(LECTURAS_POR_LINEA, prueba.repeticiones())),
                 filas,
                 plato != null ? nota.conRemate(NUMERO_DEL_DIBUJO) : nota,
-                plato != null ? null : CalibrationChart.of(entradas).orElse(null),
-                plato);
+                plato != null ? null : CalibrationChart.of(entradas,
+                        enColumnas ? CalibrationSheet.Grafica.ANCHO_ESTRECHO : CalibrationSheet.Grafica.ANCHO)
+                        .orElse(null),
+                plato,
+                enColumnas ? columnas(filas, prueba.repeticiones()) : null);
+    }
+
+    /**
+     * La repetibilidad en columnas, con los textos de las filas tal cual: lo mismo que se imprimiría en renglones,
+     * puesto de otra manera. Tantas filas de lectura como lecturas pide la prueba, también en un borrador a medias, y
+     * más si alguna carga trajera más: no se esconde ninguna.
+     */
+    private static CalibrationSheet.Columnas columnas(List<CalibrationSheet.Fila> filas, int repeticiones) {
+        List<List<String>> porCarga = filas.stream()
+                .map(fila -> fila.lecturas().stream().flatMap(List::stream).toList())
+                .toList();
+        int cuantas = Math.max(repeticiones, porCarga.stream().mapToInt(List::size).max().orElse(0));
+
+        List<CalibrationSheet.Columnas.FilaDeLectura> lecturas = new ArrayList<>();
+        for (int i = 0; i < cuantas; i++) {
+            int indice = i;
+            lecturas.add(new CalibrationSheet.Columnas.FilaDeLectura(i + 1, porCarga.stream()
+                    .map(suyas -> indice < suyas.size() ? suyas.get(indice) : SIN_DATO)
+                    .toList()));
+        }
+
+        return new CalibrationSheet.Columnas(filas.stream()
+                .map(fila -> new CalibrationSheet.Columnas.Carga(fila.punto(), fila.referencia(), fila.tipoReferencia(),
+                        fila.media(), fila.error(), fila.desviacion(), fila.incertidumbre(), fila.emp(),
+                        fila.conforme(), fila.marcado(), fila.fuera()))
+                .toList(), lecturas);
     }
 
     /** «X1», o «1 · Centro» en una prueba de posiciones. */

@@ -341,6 +341,50 @@ class GotenbergCalibrationPaginationTest {
     }
 
     @Test
+    @DisplayName("la báscula de la maqueta del lote B —cinco puntos, cinco posiciones y tres cargas de diez lecturas—"
+            + " ocupa una sola hoja de parámetro, con el plato y la repetibilidad en columnas")
+    void basculaEnUnaHoja() {
+        byte[] pdf = pdf(UnaCalibracion.bascula());
+        List<String> paginas = paginas(pdf);
+
+        assertThat(paginas).hasSize(3);
+        assertThat(donde(paginas, "1 · Masa")).containsExactly(2);
+        assertThat(donde(paginas, "5 puntos · una lectura por punto")).containsExactly(2);
+        assertThat(donde(paginas, "una carga de 60,0 kg en 5 posiciones del plato")).containsExactly(2);
+        assertThat(donde(paginas, "El número de cada fila es el del dibujo.")).containsExactly(2);
+        assertThat(donde(paginas, "3 puntos · 10 lecturas por punto")).containsExactly(2);
+        assertThat(donde(paginas, "3 de 3 conformes")).containsExactly(2);
+        // Las dos gráficas en la misma hoja: la de la exactitud y la estrecha de la repetibilidad.
+        assertThat(veces(paginas, "banda gris: ±EMP")).isEqualTo(2);
+        assertThat(veces(paginas, "banda gris: ±EMP del punto")).isEqualTo(1);
+        assertThat(donde(paginas, "(continuación)")).isEmpty();
+        assertThat(fondoDelTexto(pdf, 2)).isLessThanOrEqualTo(1020);
+        firmasAlPie(pdf, paginas);
+    }
+
+    @Test
+    @DisplayName("la báscula con treinta lecturas por carga: la repetibilidad no cabe tras las posiciones y pasa entera"
+            + " a la hoja siguiente, sin partirse")
+    void basculaConTreintaLecturas() {
+        byte[] pdf = pdf(UnaCalibracion.bascula(30));
+        List<String> paginas = paginas(pdf);
+
+        assertThat(paginas).hasSize(4);
+        assertThat(donde(paginas, "1 · Masa")).containsExactly(2);
+        assertThat(donde(paginas, "una carga de 60,0 kg en 5 posiciones del plato")).containsExactly(2);
+        assertThat(donde(paginas, "3 puntos · 30 lecturas por punto")).containsExactly(3);
+        // La fila de la lectura 30, con sus tres cargas, y los resultados con la gráfica, en la misma hoja.
+        assertThat(donde(paginas, "3040,080,0120,0")).containsExactly(3);
+        assertThat(donde(paginas, "3 de 3 conformes")).containsExactly(3);
+        // La gráfica estrecha con ellos; la de la exactitud, con su leyenda entera, se queda en la anterior.
+        assertThat(paginas.get(2)).contains("bandagris:±EMP").doesNotContain("±EMPdelpunto");
+        assertThat(donde(paginas, "banda gris: ±EMP del punto")).containsExactly(2);
+        assertThat(donde(paginas, "(continuación)")).isEmpty();
+        assertThat(donde(paginas, "Resumen y cierre")).containsExactly(4);
+        firmasAlPie(pdf, paginas);
+    }
+
+    @Test
     @DisplayName("un cliente de nombre largo y las observaciones más largas que admite el API: las firmas no quedan solas")
     void textosLargos() {
         UnaCalibracion calibracion = UnaCalibracion.termohigrometro();

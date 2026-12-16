@@ -18,7 +18,8 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
 /**
  * Lo que imprime el informe de las balanzas (lote B, 2026-12-15), leído en el HTML que Gotenberg convierte: el plato
- * de la maqueta {@code Gen-Balanza-2-Rep-A}. Y que termometría no cambia ni un carácter.
+ * y la repetibilidad en columnas de la maqueta {@code Gen-Balanza-2-Rep-A}. Y que termometría no cambia ni un
+ * carácter.
  */
 class CalibrationHtmlRendererScaleTest {
 
@@ -139,6 +140,97 @@ class CalibrationHtmlRendererScaleTest {
         assertThat(posiciones.selectFirst("[data-plato] svg").attr("aria-label")).contains("1, centro <b>x</b>;")
                 .contains("<script>alert(1)</script>");
         assertThat(posiciones.select("[data-plato] svg [onload]")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("la repetibilidad en columnas: lecturas a la izquierda, resultados al centro, gráfica de 200 a la derecha")
+    void lasColumnas() {
+        Element repetibilidad = seccion(pintar(UnaCalibracion.bascula()), "Repetibilidad");
+
+        Element columnas = repetibilidad.selectFirst("[data-columnas]");
+        assertThat(columnas.hasClass("cg-rep-a")).isTrue();
+        assertThat(columnas.children()).extracting(Element::tagName).containsExactly("table", "div", "figure");
+        assertThat(repetibilidad.select("table.cg-rep")).isEmpty();
+
+        Element lecturas = columnas.child(0);
+        assertThat(lecturas.hasAttr("data-partible")).isTrue();
+        // La etiqueta y, debajo —un bloque aparte—, la referencia.
+        assertThat(lecturas.select("thead th").stream().map(Element::ownText).toList())
+                .containsExactly("Lectura", "X1", "X2", "X3");
+        assertThat(lecturas.select("thead th .cg-debajo").eachText()).containsExactly("40,0", "80,0", "120,0");
+        assertThat(lecturas.select("tbody tr")).hasSize(10);
+        assertThat(lecturas.select("tbody tr").get(9).select("td").eachText())
+                .containsExactly("10", "40,0", "80,0", "120,0");
+
+        Element resultados = columnas.child(1);
+        assertThat(resultados.hasAttr("data-cola")).isTrue();
+        assertThat(resultados.select("[data-resultados] thead th").stream().map(Element::ownText).toList())
+                .containsExactly("Resultado", "X1", "X2", "X3");
+        assertThat(resultados.select("[data-resultados] thead th .cg-debajo").eachText())
+                .containsExactly("40,0", "80,0", "120,0");
+        assertThat(resultados.select("[data-resultados] tbody tr").stream().map(tr -> tr.select("td").eachText())
+                .toList()).containsExactly(
+                        List.of("Media", "40,000", "80,000", "120,000"),
+                        List.of("E", "0,000", "0,000", "0,000"),
+                        List.of("s", "0,000", "0,000", "0,000"),
+                        List.of("U", "±0,083", "±0,083", "±0,083"),
+                        List.of("EMP", "±1", "±1", "±1"),
+                        List.of("Conforme", "Sí", "Sí", "Sí"));
+        assertThat(resultados.selectFirst("[data-resultados] tbody tr:last-child").hasClass("cg-total")).isTrue();
+        assertThat(resultados.selectFirst(".cg-nota").text()).isEqualTo("3 de 3 conformes, ninguno con *.");
+
+        Element grafica = columnas.child(2);
+        assertThat(grafica.hasAttr("data-grafica")).isTrue();
+        assertThat(grafica.selectFirst("svg").attr("width")).isEqualTo("200");
+        assertThat(grafica.selectFirst("svg").attr("viewBox")).isEqualTo("0 0 200 150");
+        assertThat(grafica.selectFirst("svg line").attr("x2")).isEqualTo("194");
+        assertThat(grafica.selectFirst("figcaption").text()).isEqualTo("E ± U de cada punto · banda gris: ±EMP");
+        // El título de continuación, por si la tabla de lecturas se parte.
+        assertThat(repetibilidad.attr("data-continuacion")).isEqualTo("Masa · Repetibilidad (continuación)");
+    }
+
+    @Test
+    @DisplayName("una carga no conforme y una con *: «No» en rojo y «Sí *» en la fila de conformidad")
+    void conformidadEnColumnas() {
+        UnaCalibracion bascula = UnaCalibracion.bascula();
+        String[] lejos = new String[10];
+        java.util.Arrays.fill(lejos, "81.5");
+        Element resultados = seccion(pintar(bascula.conLecturas(
+                bascula.idPunto(CalibrationSnapshot.Test.REPETIBILIDAD, 1), lejos)), "Repetibilidad")
+                .selectFirst("[data-resultados]");
+
+        Element conforme = resultados.selectFirst("tbody tr.cg-total");
+        assertThat(conforme.select("[data-conforme]").get(1).select(".cg-no").text()).isEqualTo("No");
+        assertThat(conforme.select("[data-conforme]").get(0).select(".cg-no")).isEmpty();
+
+        Element humedad = Jsoup.parse(html(UnaCalibracion.termohigrometro()
+                        .conPlantilla(p -> UnaCalibracion.enFamilia(p, CalibrationSnapshot.BALANZAS))))
+                .select(".rs-hoja[data-parte=parametro]").get(1);
+        Element marcados = humedad.selectFirst("[data-resultados] tbody tr.cg-total");
+        assertThat(marcados.select("[data-conforme]").eachText()).containsExactly("Sí *", "Sí", "Sí *");
+        assertThat(marcados.select("[data-conforme] .cg-ast")).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("una prueba que mezcla nominal y patrón dice de cuál es cada carga, bajo su referencia")
+    void mezclaEnColumnas() {
+        UnaCalibracion libres = UnaCalibracion.termohigrometro()
+                .conPlantilla(p -> UnaCalibracion.enFamilia(p, CalibrationSnapshot.BALANZAS));
+        CalibrationSnapshot.Point primero = libres.plantilla().parametros().get(0).pruebas().get(1).puntos().get(0);
+        UnaCalibracion mezcla = libres.conPlantilla(p -> UnaCalibracion.cambiarPruebas(p,
+                CalibrationSnapshot.Test.REPETIBILIDAD, t -> new CalibrationSnapshot.Test(t.id(), t.forma(),
+                        t.repeticiones(), t.carga(), t.puntos().stream()
+                                .map(punto -> punto.id().equals(primero.id())
+                                        ? new CalibrationSnapshot.Point(punto.id(), punto.orden(),
+                                                new java.math.BigDecimal("20.5"), null, punto.emp(), false)
+                                        : punto)
+                                .toList())));
+
+        Element lecturas = Jsoup.parse(html(mezcla)).select(".rs-hoja[data-parte=parametro]").get(0)
+                .selectFirst("[data-lecturas-columnas]");
+
+        assertThat(lecturas.select("thead th").stream().skip(1).map(th -> th.select(".cg-debajo").eachText()).toList())
+                .containsExactly(List.of("20,5", "nominal"), List.of("21,4", "patrón"), List.of("19,8", "patrón"));
     }
 
     @Test

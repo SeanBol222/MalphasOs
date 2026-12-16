@@ -801,6 +801,22 @@
         align-items: center;
         justify-content: center;
       }
+
+      /* La repetibilidad con hasta tres cargas: las lecturas en columnas, los resultados al centro y la gráfica de 200. */
+      .cg-rep-a {
+        display: grid;
+        grid-template-columns: 210px minmax(0, 1fr) 200px;
+        gap: 20px;
+        align-items: start;
+      }
+
+      .cg-rep-a .cg-t th {
+        white-space: normal;
+      }
+
+      .cg-rep-a .cg-debajo {
+        font-weight: 400;
+      }
     </style>
   </head>
   <body>
@@ -1108,7 +1124,7 @@
                         ></th:block>
                       </div><th:block th:if="${prueba.plato}"><!--/* Las posiciones de una balanza: el plato a la izquierda y la tabla a su derecha. En la misma línea que el cierre de arriba para que un informe sin plato salga igual que antes, sin un espacio más. */--><div th:replace="~{this :: plato(${prueba})}"></div></th:block>
                       <!-- Repetibilidad: la tabla a lo ancho, con las lecturas en rejilla; debajo, la nota y la gráfica. -->
-                      <th:block th:if="${prueba.repetibilidad}">
+                      <th:block th:if="${prueba.repetibilidad and prueba.columnas == null}">
                         <table class="cg-t cg-rep" data-partible>
                           <thead>
                             <tr>
@@ -1165,7 +1181,7 @@
                           ><figure th:replace="~{this :: grafica(${prueba.grafica})}"></figure
                         ></th:block>
                         </div>
-                      </th:block>
+                      </th:block><th:block th:if="${prueba.columnas}"><!--/* La repetibilidad de una balanza en columnas, una por carga. En la misma línea que el cierre de arriba, como el plato, para no cambiar ningún otro informe. */--><div th:replace="~{this :: columnas(${prueba})}"></div></th:block>
                     </section>
                   </div>
                 </div>
@@ -1346,6 +1362,82 @@
         ><th:block th:if="${nota.daga}"> † EMP interpolado.</th:block
         ><th:block th:if="${nota.remate}" th:text="' ' + ${nota.remate}"> El número de cada fila es el del dibujo.</th:block></th:block
       >
+      <!--
+        La repetibilidad de una balanza en columnas: las lecturas a la izquierda, una columna por carga, que se parten
+        entre lecturas si no caben; los resultados con su nota y la gráfica estrecha van con el último trozo.
+      -->
+      <div class="cg-rep-a" th:fragment="columnas(prueba)" data-columnas>
+        <table class="cg-t" data-partible data-lecturas-columnas>
+          <thead>
+            <tr>
+              <th scope="col">Lectura</th>
+              <th:block th:each="carga : ${prueba.columnas.cargas}"
+                ><th th:replace="~{this :: cabezaDeCarga(${carga})}"></th
+              ></th:block>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="lectura : ${prueba.columnas.lecturas}" data-lectura>
+              <td th:text="${lectura.numero}">1</td>
+              <td th:each="valor : ${lectura.valores}" class="n" th:text="${valor}">0</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="cg-sec" data-cola>
+          <table class="cg-t" data-resultados>
+            <thead>
+              <tr>
+                <th scope="col">Resultado</th>
+                <th:block th:each="carga : ${prueba.columnas.cargas}"
+                ><th th:replace="~{this :: cabezaDeCarga(${carga})}"></th
+              ></th:block>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Media</td>
+                <td th:each="carga : ${prueba.columnas.cargas}" class="n" th:text="${carga.media}">0</td>
+              </tr>
+              <tr>
+                <td>E</td>
+                <td th:each="carga : ${prueba.columnas.cargas}" class="n" data-error th:text="${carga.error}">0</td>
+              </tr>
+              <tr>
+                <td>s</td>
+                <td th:each="carga : ${prueba.columnas.cargas}" class="n" th:text="${carga.desviacion}">0</td>
+              </tr>
+              <tr>
+                <td>U</td>
+                <td th:each="carga : ${prueba.columnas.cargas}" class="n" th:text="${carga.incertidumbre}">±0</td>
+              </tr>
+              <tr>
+                <td>EMP</td>
+                <td th:each="carga : ${prueba.columnas.cargas}" class="n" th:text="${carga.emp}">±0</td>
+              </tr>
+              <tr class="cg-total">
+                <td>Conforme</td>
+                <td th:each="carga : ${prueba.columnas.cargas}" class="n" data-conforme>
+                  <span th:if="${carga.fuera}" class="cg-no" th:text="${carga.conforme}">No</span>
+                  <th:block th:unless="${carga.fuera}">
+                    <th:block th:text="${carga.conforme}">Sí</th:block>
+                    <span th:if="${carga.marcado}" class="cg-ast">*</span>
+                  </th:block>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="cg-nota" th:insert="~{this :: nota(${prueba.nota})}"></p>
+        </div>
+        <th:block th:if="${prueba.grafica}"
+          ><figure th:replace="~{this :: grafica(${prueba.grafica})}"></figure
+        ></th:block>
+      </div>
+      <!-- La cabecera de la columna de una carga: «X1», y debajo su referencia y, si la prueba los mezcla, de qué es. -->
+      <th scope="col" class="n" th:fragment="cabezaDeCarga(carga)">
+        <th:block th:text="${carga.etiqueta}">X1</th:block
+        ><span class="cg-debajo" th:text="${carga.referencia}">40,0</span
+        ><span th:if="${carga.tipoReferencia}" class="cg-debajo" th:text="${carga.tipoReferencia}">nominal</span>
+      </th>
       <!--
         El plato de una balanza visto desde arriba, con el frente abajo, y la tabla de sus posiciones a la derecha. La
         tabla no se parte: son nueve posiciones como mucho.
