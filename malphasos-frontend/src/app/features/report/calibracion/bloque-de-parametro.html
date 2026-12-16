@@ -222,12 +222,14 @@
                         {{ escritas }} de {{ prueba.repeticiones }}
                       </span>
                     </div>
-                    @if (!punto.libre || !empUniforme()) {
+                    @if (!punto.libre || punto.patronDeAntes || !empUniforme()) {
                       <p class="pb-0.5 text-xs text-neutral-700">
                         @if (!punto.libre) {
                           <span data-referencia-fija>nominal {{ punto.referenciaFija }}</span>
+                        } @else if (punto.patronDeAntes) {
+                          <span data-referencia-fija>patrón {{ punto.patronDeAntes }}</span>
                         }
-                        @if (!punto.libre && !empUniforme()) {
+                        @if ((!punto.libre || punto.patronDeAntes) && !empUniforme()) {
                           ·
                         }
                         @if (!empUniforme()) {
@@ -421,6 +423,22 @@
                     </tr>
                   </thead>
                   <tbody>
+                    @if (prueba.hayLibres) {
+                      <!-- Solo en un reporte cerrado antes del lote C: la lectura única del patrón, firmada. -->
+                      <tr class="bg-neutral-100">
+                        <th class="px-0.5 py-0.5 text-left font-bold" scope="row">
+                          Lectura del patrón
+                        </th>
+                        @for (punto of prueba.puntos; track punto.punto.id) {
+                          <td
+                            class="border-b border-neutral-300 px-0.5 py-0.5 text-right tabular-nums"
+                            data-referencia-fija
+                          >
+                            {{ punto.libre ? punto.patronDeAntes : punto.referenciaFija }}
+                          </td>
+                        }
+                      </tr>
+                    }
                     @for (i of indices(prueba.repeticiones); track i) {
                       <tr>
                         <th class="px-0.5 py-0.5 text-left font-normal" scope="row">

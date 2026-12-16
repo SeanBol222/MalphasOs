@@ -35,12 +35,13 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
 
   async function montar(
     parametro: ParametroDeCalibracion,
-    { editable = true, desplegado = true } = {},
+    { editable = true, desplegado = true, cerrado = false } = {},
   ): Promise<void> {
     fixture.componentRef.setInput('idReporte', ID_REPORTE);
     fixture.componentRef.setInput('parametro', parametro);
     fixture.componentRef.setInput('numero', 3);
     fixture.componentRef.setInput('editable', editable);
+    fixture.componentRef.setInput('cerrado', cerrado);
     fixture.componentRef.setInput('desplegadoAlEmpezar', desplegado);
     await asentar(fixture);
   }
@@ -2112,6 +2113,46 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
           { secuencia: 3, valor: 19 },
         ],
       });
+    });
+
+    it('un reporte cerrado antes del cambio se lee como se firmó: la lectura única del patrón, sin cuadros', async () => {
+      // Como el servidor: cerrado con la lectura única y ninguna por toma, se calculó contra ella.
+      const deAntes = (punto: PuntoDeCalibracion, lecturaPatron: number) => ({
+        ...punto,
+        lecturaPatron,
+        lecturasPatron: [],
+      });
+      await montar(conRepetibilidad([deAntes(r1, 18), deAntes(r2, 21)]), {
+        editable: false,
+        cerrado: true,
+      });
+
+      expect(raiz().querySelectorAll('[data-cuadro]')).toHaveLength(0);
+      expect(raiz().querySelector('[data-lectura-unica-de-antes]')).toBeNull();
+      expect(
+        [...repetibilidad().querySelectorAll('[data-referencia-fija]')].map((c) =>
+          c.textContent!.trim(),
+        ),
+      ).toEqual(['18,0', '21,0']);
+      expect(casilla('Lectura 1 del punto R1 de Temperatura').value).toBe('19,0');
+      expect(repetibilidad().querySelector('[data-resultado]')!.textContent!.trim()).toBe(
+        'Conforme *',
+      );
+    });
+
+    it('cerrado con el patrón en cada toma, o solo de lectura en un borrador, son cuadros', async () => {
+      await montar(TEMPERATURA, { editable: false, cerrado: true });
+      expect(raiz().querySelectorAll('[data-cuadro]')).toHaveLength(2);
+
+      // Un borrador de antes que solo se puede leer no se firmó: sigue siendo de tomas, y por volver a enviar.
+      fixture.componentRef.setInput('cerrado', false);
+      fixture.componentRef.setInput(
+        'parametro',
+        conRepetibilidad([{ ...r1, lecturaPatron: 18, lecturasPatron: [], resultado: undefined }]),
+      );
+      await asentar(fixture);
+      expect(raiz().querySelectorAll('[data-cuadro]')).toHaveLength(1);
+      expect(raiz().querySelector('[data-lectura-unica-de-antes]')).not.toBeNull();
     });
 
     it('un patrón mal escrito se marca, se lista por su nombre y no se manda', async () => {

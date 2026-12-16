@@ -60,9 +60,29 @@ type GrupoDePunto = FormGroup<{
 /**
  * Si el patrón se lee en cada toma (lote C, 2026-12-15): en un punto libre de la repetibilidad. Es la regla
  * del servidor —`admitePatronPorToma`—, y en ese punto el servidor rechaza la lectura única del patrón.
+ *
+ * <p>Salvo en un reporte cerrado antes del cambio, como en el servidor (`CalibrationEvaluator.porToma`): si el
+ * punto guarda la lectura única y ninguna por toma, se calculó y se firmó contra ella, y así se enseña.
  */
-function patronPorToma(forma: string | undefined, punto: PuntoDeCalibracion): boolean {
-  return forma === 'REPETIBILIDAD' && (punto.valor === null || punto.valor === undefined);
+function patronPorToma(
+  forma: string | undefined,
+  punto: PuntoDeCalibracion,
+  cerrado: boolean,
+): boolean {
+  return (
+    forma === 'REPETIBILIDAD' &&
+    (punto.valor === null || punto.valor === undefined) &&
+    !(cerrado && cerradoConLaLecturaUnica(punto))
+  );
+}
+
+/** Si un punto guarda la lectura única del patrón y ninguna de cada toma: lo de antes del lote C. */
+function cerradoConLaLecturaUnica(punto: PuntoDeCalibracion): boolean {
+  return (
+    punto.lecturaPatron !== null &&
+    punto.lecturaPatron !== undefined &&
+    !punto.lecturasPatron?.length
+  );
 }
 
 /** Un punto como lo pinta la tabla: su nombre corto, qué columna del patrón lleva y su resultado. */
@@ -86,6 +106,11 @@ export interface PuntoEnPantalla {
    * carga—, con los decimales de la resolución.
    */
   readonly referenciaFija: string;
+  /**
+   * En un reporte cerrado antes del lote C, la lectura única del patrón de un punto libre de la repetibilidad,
+   * contra la que se calculó: se lee, como el nominal. Vacía en los demás.
+   */
+  readonly patronDeAntes: string;
   readonly emp: string;
 }
 
@@ -175,6 +200,11 @@ export class BloqueDeParametro {
   /** El número del bloque en la ficha: 3, 4… */
   readonly numero = input.required<number>();
   readonly editable = input(false);
+  /**
+   * Si el reporte está cerrado: lo dice la calibración (`FINALIZADO`), no `editable`, que también es falso para
+   * quien solo puede leer un borrador.
+   */
+  readonly cerrado = input(false);
   /** Si empieza desplegado: lo decide la captura, que ve todos los parámetros. */
   readonly desplegadoAlEmpezar = input(true);
 
@@ -299,12 +329,16 @@ export class BloqueDeParametro {
 
     return {
       punto,
-      porToma: !posiciones && patronPorToma(forma, punto),
+      porToma: !posiciones && patronPorToma(forma, punto, this.cerrado()),
       nombre: posiciones
         ? String(indice + 1)
         : `${forma === 'REPETIBILIDAD' ? 'R' : 'X'}${indice + 1}`,
       libre,
       referenciaFija: libre ? '' : conResolucion(punto.referencia, this.decimales()),
+      patronDeAntes:
+        forma === 'REPETIBILIDAD' && libre && !patronPorToma(forma, punto, this.cerrado())
+          ? conResolucion(punto.lecturaPatron, this.decimales())
+          : '',
       emp: `±${conComa(punto.emp)}${punto.empInterpolado ? ' †' : ''}`,
     };
   }
@@ -1022,7 +1056,11 @@ export class BloqueDeParametro {
       for (const punto of prueba.puntos ?? []) {
         const id = punto.id!;
         vigentes.add(id);
-        const porToma = patronPorToma(prueba.forma, punto);
+        const porToma = patronPorToma(
+          prueba.forma,
+          punto,
+          untracked(() => this.cerrado()),
+        );
 
         let grupo = this.grupos.controls[id];
         if (!grupo) {
