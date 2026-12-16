@@ -1,5 +1,9 @@
-import { Calibracion, ParametroDeCalibracion, PatronDeCalibracion } from '../app/core/api/tipos';
-import { PuntoConTomas } from '../app/features/report/calibracion/calibracion-api';
+import {
+  Calibracion,
+  ParametroDeCalibracion,
+  PatronDeCalibracion,
+  PuntoDeCalibracion,
+} from '../app/core/api/tipos';
 import { URL_REPORTES } from './reportes';
 
 /**
@@ -71,10 +75,9 @@ function resultado(
 
 /**
  * La repetibilidad de la temperatura, con el patrón en cada toma (lote C, 2026-12-15): R1 con sus tres tomas
- * completas y juzgado por el servidor, R2 con dos de tres. Van aparte porque el contrato generado todavía no
- * trae `lecturasPatron` ni `mediaPatron`.
+ * completas y juzgado por el servidor, R2 con dos de tres.
  */
-export const REPETIBILIDAD_POR_TOMA: PuntoConTomas[] = [
+export const REPETIBILIDAD_POR_TOMA: PuntoDeCalibracion[] = [
   {
     id: 'pt-r1',
     orden: 1,

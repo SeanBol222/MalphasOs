@@ -144,7 +144,7 @@ export interface paths {
         head?: never;
         /**
          * Registrar la resolucion y las lecturas de un parametro
-         * @description La tabla completa del parametro: sustituye a la anterior. Cada punto tiene que ser de la plantilla, y ninguna lectura puede pasar de las que su prueba declara. Un punto libre (sin valor nominal ni posicion) lleva ademas la lectura del patron, que no cabe en los demas; un punto trae al menos una de las dos. La resolucion siempre; sin ella responde 400. Sin puntos se borran todas las lecturas del parametro y quedan la resolucion y los patrones. Tambien es como se pone al dia un parametro obsoleto tras un cambio de la plantilla.
+         * @description La tabla completa del parametro: sustituye a la anterior. Cada punto tiene que ser de la plantilla, y ninguna lectura puede pasar de las que su prueba declara. Un punto libre (sin valor nominal ni posicion) lleva ademas lo que marco el patron: en la exactitud una lectura, lecturaPatron; en la repetibilidad una en cada toma, lecturasPatron, con la secuencia de la lectura del equipo de esa toma. Ninguna cabe en los demas puntos, y un punto trae al menos una lectura. La resolucion siempre; sin ella responde 400. Sin puntos se borran todas las lecturas del parametro y quedan la resolucion y los patrones. Tambien es como se pone al dia un parametro obsoleto tras un cambio de la plantilla.
          */
         patch: operations["recordParameter"];
         trace?: never;
@@ -448,7 +448,7 @@ export interface components {
             unidad?: string;
         };
         CalibrationPoint: {
-            /** @description Si tiene todas las lecturas que su prueba declara y su referencia: en un punto libre, la lectura del patron */
+            /** @description Si tiene todas las lecturas que su prueba declara y su referencia: en un punto libre de exactitud, la lectura del patron; en uno de repetibilidad, las del patron de todas las tomas */
             completo?: boolean;
             /** @description El error maximo permitido, absoluto y en la unidad del parametro */
             emp?: number;
@@ -456,14 +456,17 @@ export interface components {
             empInterpolado?: boolean;
             /** Format: uuid */
             id?: string;
-            /** @description Lo que marco el patron, solo en un punto libre (V71); nula mientras no se anote */
+            /** @description Lo que marco el patron, solo en un punto libre de exactitud (V71); nula mientras no se anote */
             lecturaPatron?: number;
+            /** @description Las lecturas del equipo, por su numero de toma */
             lecturas?: components["schemas"]["CalibrationReading"][];
+            /** @description Lo que marco el patron en cada toma, solo en un punto libre de repetibilidad: la pareja de una lectura del equipo es la de la misma secuencia. Siempre presente; vacia en los demas puntos y mientras no se anote ninguna */
+            lecturasPatron?: components["schemas"]["CalibrationReading"][];
             /** Format: int32 */
             orden?: number;
             /** @description El nombre de la posicion; nulo fuera de la prueba de posiciones */
             posicion?: string;
-            /** @description p, contra lo que se calcula el error: el valor nominal, la carga en una posicion o la lectura del patron en un punto libre; nula en un punto libre sin esa lectura */
+            /** @description p, contra lo que se calcula el error: el valor nominal, la carga en una posicion, la lectura del patron en un punto libre de exactitud o, en un punto libre de repetibilidad, la media de lo que marco el patron en cada toma, sin redondear. Nula en un punto libre al que le falta alguna lectura del patron */
             referencia?: number;
             /** @description Nulo mientras el punto no este completo o falte la resolucion o un patron */
             resultado?: components["schemas"]["CalibrationResult"];
@@ -486,6 +489,11 @@ export interface components {
              * @example 20.48
              */
             media?: string;
+            /**
+             * @description La media de lo que marco el patron en cada toma, como la imprime el informe: igual que la del equipo. Nula donde el patron no se lee en cada toma. Texto exacto con punto decimal y sin exponente, con un - ASCII si es negativo y nada si es positivo; la pantalla y el informe cambian el punto por coma y componen el signo: + en positivos, − tipográfico en negativos, ± antes de U
+             * @example 20.45
+             */
+            mediaPatron?: string;
             /**
              * @description U como la imprime el informe: dos cifras significativas hacia arriba, con sus ceros. Texto exacto con punto decimal y sin exponente, con un - ASCII si es negativo y nada si es positivo; la pantalla y el informe cambian el punto por coma y componen el signo: + en positivos, − tipográfico en negativos, ± antes de U
              * @example 0.31
@@ -665,10 +673,12 @@ export interface components {
              * @description Un punto de este parametro en la plantilla del tipo
              */
             idPunto: string;
-            /** @description Lo que marco el patron, solo en un punto libre (sin valor nominal ni posicion, V71): el error del punto se calcula contra ella. Se rechaza en un punto con valor nominal o en una posicion. Puede ser negativa */
+            /** @description Lo que marco el patron, solo en un punto libre de exactitud (sin valor nominal ni posicion, V71): el error del punto se calcula contra ella. Se rechaza en un punto con valor nominal, en una posicion y en un punto de repetibilidad, que lleva lecturasPatron. Puede ser negativa */
             lecturaPatron?: number;
-            /** @description Las lecturas del equipo. Pueden faltar si viene la lectura del patron, pero no las dos */
+            /** @description Las lecturas del equipo. Pueden faltar si viene lo del patron, pero no todo */
             lecturas?: components["schemas"]["RecordCalibrationParameterReading"][];
+            /** @description Lo que marco el patron en cada toma, solo en un punto libre de repetibilidad (2026-12-15): la de la secuencia i es la pareja de la lectura i del equipo. Opcional, con los topes de lecturas; se rechaza en cualquier otro punto y con una secuencia mayor que las repeticiones de la prueba. Pueden ser negativas */
+            lecturasPatron?: components["schemas"]["RecordCalibrationParameterReading"][];
         };
         RecordCalibrationParameterReading: {
             /**

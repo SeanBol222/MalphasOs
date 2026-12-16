@@ -28,16 +28,12 @@ import {
   PatronDeCalibracion,
   PruebaDeCalibracion,
   PuntoDeCalibracion,
+  PuntoMedido,
 } from '../../../core/api/tipos';
 import { traducirError, detallesDe } from '../../../core/errores/traducir';
 import { fechaCorta } from '../../../core/fechas';
 import { normalizar } from '../../../core/texto';
-import {
-  CalibracionApi,
-  ImpresoConPatron,
-  PuntoConTomas,
-  PuntoMedidoConTomas,
-} from './calibracion-api';
+import { CalibracionApi } from './calibracion-api';
 import { EstadoDeGuardado, injectEstadoDeGuardado } from './estado-de-guardado';
 import {
   bloquePegado,
@@ -71,7 +67,7 @@ function patronPorToma(forma: string | undefined, punto: PuntoDeCalibracion): bo
 
 /** Un punto como lo pinta la tabla: su nombre corto, qué columna del patrón lleva y su resultado. */
 export interface PuntoEnPantalla {
-  readonly punto: PuntoConTomas;
+  readonly punto: PuntoDeCalibracion;
   /** «X1», «R2» o el número de la posición. */
   readonly nombre: string;
   /**
@@ -302,7 +298,7 @@ export class BloqueDeParametro {
     const libre = !posiciones && (punto.valor === null || punto.valor === undefined);
 
     return {
-      punto: punto as PuntoConTomas,
+      punto,
       porToma: !posiciones && patronPorToma(forma, punto),
       nombre: posiciones
         ? String(indice + 1)
@@ -571,7 +567,7 @@ export class BloqueDeParametro {
    * Donde el patrón se lee en cada toma, también su media, a la posición de la U como la del equipo.
    */
   protected impreso(punto: PuntoEnPantalla) {
-    const impreso: ImpresoConPatron | undefined = punto.punto.resultado?.impreso;
+    const impreso = punto.punto.resultado?.impreso;
     if (!impreso) {
       return { media: '—', mediaPatron: '—', error: '—', desviacion: '—', u: '—' };
     }
@@ -914,7 +910,7 @@ export class BloqueDeParametro {
       return { aviso: 'Hay casillas que no son un número: corríjalas para guardar.' };
     }
 
-    const puntos: PuntoMedidoConTomas[] = [];
+    const puntos: PuntoMedido[] = [];
     for (const prueba of this.pruebas()) {
       for (const punto of prueba.puntos) {
         const grupo = this.grupos.controls[punto.punto.id!];
@@ -1023,7 +1019,7 @@ export class BloqueDeParametro {
     for (const prueba of parametro.pruebas ?? []) {
       const repeticiones = Math.max(1, prueba.repeticiones ?? 1);
 
-      for (const punto of (prueba.puntos ?? []) as PuntoConTomas[]) {
+      for (const punto of prueba.puntos ?? []) {
         const id = punto.id!;
         vigentes.add(id);
         const porToma = patronPorToma(prueba.forma, punto);

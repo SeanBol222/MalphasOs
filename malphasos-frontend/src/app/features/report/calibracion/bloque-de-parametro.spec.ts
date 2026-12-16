@@ -15,9 +15,8 @@ import {
   urlParametro,
 } from '../../../../testing/calibracion';
 import { ID_REPORTE } from '../../../../testing/reportes';
-import { ParametroDeCalibracion } from '../../../core/api/tipos';
+import { ParametroDeCalibracion, PuntoDeCalibracion } from '../../../core/api/tipos';
 import { BloqueDeParametro } from './bloque-de-parametro';
-import { PuntoConTomas } from './calibracion-api';
 
 describe('Un parámetro de la calibración en la ficha del reporte', () => {
   let fixture: ComponentFixture<BloqueDeParametro>;
@@ -1834,7 +1833,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
   describe('el patrón en cada toma (lote C, maqueta del termohigrómetro aprobada el 2026-12-15)', () => {
     const [r1, r2] = REPETIBILIDAD_POR_TOMA;
     const conRepetibilidad = (
-      puntos: PuntoConTomas[],
+      puntos: PuntoDeCalibracion[],
       cambios: Partial<ParametroDeCalibracion> = {},
       repeticiones = 3,
     ): ParametroDeCalibracion => ({
@@ -2041,7 +2040,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
     });
 
     it('con un punto nominal en la misma prueba, su cuadro lleva una casilla por toma y «nominal 20,0»', async () => {
-      const nominal: PuntoConTomas = {
+      const nominal: PuntoDeCalibracion = {
         ...r2,
         valor: 20,
         referencia: 20,
