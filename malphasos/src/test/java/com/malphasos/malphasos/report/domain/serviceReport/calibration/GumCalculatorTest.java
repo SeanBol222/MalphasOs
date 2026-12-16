@@ -12,6 +12,8 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 @DisplayName("GumCalculator: error, desviacion, incertidumbre GUM y conformidad")
 class GumCalculatorTest {
@@ -551,6 +553,210 @@ class GumCalculatorTest {
             assertThatThrownBy(() -> GumCalculator.point(d("1"), List.of(d("1")), d("1"), d("0"), false, d("0")))
                     .isInstanceOf(IllegalArgumentException.class);
             assertThatThrownBy(() -> GumCalculator.point(d("1"), List.of(d("1")), d("1"), d("0.1"), false, d("-1")))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    /**
+     * El patrón leído en cada toma (2026-12-15): {@code dᵢ = xᵢ − pᵢ}, {@code E = Σd/n}, {@code s} de las {@code dᵢ} y
+     * {@code |Σd| ≤ n·EMP}. Con un patrón constante tiene que dar <b>exactamente</b> lo que daba una sola referencia:
+     * un informe ya calculado no puede cambiar ni en un cero a la derecha.
+     */
+    @Nested
+    @DisplayName("El patron leido en cada toma (2026-12-15)")
+    class PatronPorToma {
+
+        /** Un punto de los ejemplos de arriba: su referencia, sus lecturas y su presupuesto. */
+        record Caso(String nombre, String referencia, List<BigDecimal> lecturas, String emp, String resolucion,
+                boolean enCero, BigDecimal uPatron) {
+
+            @Override
+            public String toString() {
+                return nombre;
+            }
+        }
+
+        static List<Caso> ejemplos() {
+            List<BigDecimal> skill = new java.util.ArrayList<>(repetido("20.5", 8));
+            skill.addAll(repetido("20.4", 2));
+
+            return List.of(
+                    new Caso("el ejemplo de la skill", "20.5", skill, "0.5", "0.1", false, d("0.01")),
+                    new Caso("diez iguales", "19.4", repetido("19.4", 10), "0.5", "0.1", false, d("0.15")),
+                    new Caso("una lectura", "100", List.of(d("100.2")), "1", "0.1", false, d("0.05")),
+                    new Caso("la temperatura de la maqueta", "19.4", repetido("19.4", 10), "0.5", "0.1", false,
+                            GumCalculator.uStandard(d("0.30"), d("2"))),
+                    new Caso("la humedad", "53", repetido("53", 10), "3", "1", false,
+                            GumCalculator.uStandard(d("2.01"), d("2"))),
+                    new Caso("la bascula, con la resolucion en cero", "100", repetido("100.0", 10), "0.2", "0.1", true,
+                            d("0.05")),
+                    new Caso("la cuadratura", "10", List.of(d("10.0"), d("10.0"), d("10.2"), d("10.2")), "1", "0.1",
+                            false, d("0.12")),
+                    new Caso("el borde exacto con 18 treses", "10", List.of(d("10.0"), d("10.0"), d("10.1")),
+                            "0.033333333333333333", "0.01", false, d("0.001")),
+                    new Caso("una que no termina", "20.5", List.of(d("20.5"), d("20.5"), d("20.4")), "0.5", "0.1",
+                            false, d("0.15")),
+                    new Caso("la U de 130", "1000", repetido("1000", 5), "500", "1", false, d("60")),
+                    new Caso("la desviacion grande", "1000", List.of(d("0"), d("1234"), d("2468")), "5000", "1",
+                            false, d("1")),
+                    new Caso("un patron negativo", "-18.4", List.of(d("-18.1"), d("-18.2"), d("-18.0")), "1", "0.1",
+                            false, d("0.15")),
+                    new Caso("un patron en cero", "0", List.of(d("0.4"), d("0.3")), "1", "0.1", false, d("0.15")),
+                    new Caso("un patron con ceros a la derecha", "19.40", List.of(d("20.48"), d("20.4")), "1", "0.01",
+                            false, d("0.15")));
+        }
+
+        private static PointResult unaReferencia(Caso caso) {
+            return GumCalculator.point(d(caso.referencia()), caso.lecturas(), d(caso.emp()), d(caso.resolucion()),
+                    caso.enCero(), caso.uPatron());
+        }
+
+        private static PointResult porToma(Caso caso) {
+            return GumCalculator.point(Collections.nCopies(caso.lecturas().size(), d(caso.referencia())),
+                    caso.lecturas(), d(caso.emp()), d(caso.resolucion()), caso.enCero(), caso.uPatron());
+        }
+
+        /** El mismo resultado sin la media del patrón, que es lo único que añade la toma. */
+        private static PointResult sinMediaPatron(PointResult r) {
+            return new PointResult(r.media(), r.error(), r.desviacion(), r.lecturas(), r.uRepetibilidad(), r.uPatron(),
+                    r.uResolucion(), r.uResolucionEnCero(), r.uCombinada(), r.uExpandida(), r.conforme(), r.marcado());
+        }
+
+        private static PrintedPoint sinMediaPatron(PrintedPoint i) {
+            return new PrintedPoint(i.media(), i.error(), i.desviacion(), i.uExpandida(), i.conforme(), i.marcado());
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("ejemplos")
+        @DisplayName("con el patron constante da exactamente lo mismo que una sola referencia, escala incluida")
+        void constanteDaLoMismo(Caso caso) {
+            PointResult antes = unaReferencia(caso);
+            PointResult ahora = porToma(caso);
+
+            // equals de un record compara cada BigDecimal con su escala: 0.10 no es 0.1.
+            assertThat(sinMediaPatron(ahora)).isEqualTo(antes);
+            assertThat(antes.mediaPatron()).isNull();
+            assertThat(ahora.mediaPatron()).isEqualTo(d(caso.referencia()));
+            assertThat(sinMediaPatron(GumCalculator.printed(ahora))).isEqualTo(GumCalculator.printed(antes));
+            assertThat(GumCalculator.printed(antes).mediaPatron()).isNull();
+        }
+
+        @Test
+        @DisplayName("una sola referencia con una media que no termina sigue dando E = x̄ − p con la escala de antes, no"
+                + " (Σx − Σp)/n")
+        void unaReferenciaConSuEscalaDeAntes() {
+            // x̄ = 61,4/3 = 20,466666666666666667 a 20 cifras, y x̄ − 20,5 = −0,033333333333333333, con escala 18;
+            // por las diferencias saldría −0,1/3 = −0,033333333333333333333, con escala 21: otro número en un informe ya
+            // calculado. Es lo que el atajo del patrón constante conserva, y la comparación de arriba no lo ve porque
+            // los dos caminos pasan por él.
+            List<BigDecimal> lecturas = List.of(d("20.5"), d("20.5"), d("20.4"));
+
+            PointResult una = GumCalculator.point(d("20.5"), lecturas, d("0.5"), d("0.1"), false, d("0.15"));
+            PointResult porToma = GumCalculator.point(Collections.nCopies(3, d("20.5")), lecturas, d("0.5"), d("0.1"),
+                    false, d("0.15"));
+
+            assertThat(una.error()).isEqualTo(d("-0.033333333333333333"));
+            assertThat(una.media()).isEqualTo(d("20.466666666666666667"));
+            assertThat(porToma.error()).isEqualTo(d("-0.033333333333333333"));
+        }
+
+        @Test
+        @DisplayName("E es la media de las diferencias y s la desviacion de las diferencias, no la de las lecturas")
+        void diferencias() {
+            // d = 1,0; 1,1; 0,9; 1,1: E = 4,1/4 = 1,025 y s = raiz(0,0275/3) = 0,0957; la s de las x seria 0,1708.
+            PointResult punto = GumCalculator.point(
+                    List.of(d("19.4"), d("19.5"), d("19.3"), d("19.4")),
+                    List.of(d("20.4"), d("20.6"), d("20.2"), d("20.5")), d("1.1"), d("0.1"), false, d("0.15"));
+
+            assertThat(punto.media()).isEqualByComparingTo("20.425");
+            assertThat(punto.mediaPatron()).isEqualByComparingTo("19.4");
+            assertThat(punto.error()).isEqualByComparingTo("1.025");
+            assertThat(punto.desviacion().doubleValue())
+                    .isCloseTo(Math.sqrt(0.0275 / 3), org.assertj.core.data.Offset.offset(1e-15));
+            assertThat(punto.uRepetibilidad().doubleValue())
+                    .isCloseTo(Math.sqrt(0.0275 / 3) / 2, org.assertj.core.data.Offset.offset(1e-15));
+            assertThat(punto.lecturas()).isEqualTo(4);
+            // |Σd| = 4,1 ≤ 4·1,1 = 4,4.
+            assertThat(punto.conforme()).isTrue();
+        }
+
+        @Test
+        @DisplayName("la media del patron se imprime como la del equipo, a la posicion de la U y con la mitad lejos del"
+                + " cero")
+        void mediaPatronImpresa() {
+            // p̄ = 19,425 con U = 0,31: 19,43, como Excel.
+            PointResult punto = GumCalculator.point(
+                    List.of(d("19.4"), d("19.5"), d("19.4"), d("19.4")),
+                    List.of(d("20.4"), d("20.5"), d("20.4"), d("20.4")), d("1.5"), d("0.1"), false,
+                    GumCalculator.uStandard(d("0.30"), d("2")));
+            PrintedPoint impreso = GumCalculator.printed(punto);
+
+            assertThat(impreso.uExpandida().toPlainString()).isEqualTo("0.31");
+            assertThat(impreso.mediaPatron().toPlainString()).isEqualTo("19.43");
+            assertThat(impreso.media().toPlainString()).isEqualTo("20.43");
+            assertThat(impreso.error().toPlainString()).isEqualTo("1.00");
+        }
+
+        @Test
+        @DisplayName("en el borde exacto con medias que no terminan: |Σd| = 1 contra 3·EMP con EMP = 0,333…3 no es"
+                + " conforme, aunque E a 20 cifras sea igual al EMP")
+        void bordeExactoConMediasQueNoTerminan() {
+            // x̄ = 20,3666… y p̄ = 20,0333…; d = 0,4; 0,3; 0,3 y Σd = 1,0, que no cabe en 3 · 0,33333333333333333333.
+            List<BigDecimal> equipo = List.of(d("20.4"), d("20.4"), d("20.3"));
+            List<BigDecimal> patron = List.of(d("20.0"), d("20.1"), d("20.0"));
+
+            PointResult fuera = GumCalculator.point(patron, equipo, d("0.33333333333333333333"), d("0.01"), false,
+                    d("0.001"));
+            PointResult dentro = GumCalculator.point(patron, equipo, d("0.33333333333333333334"), d("0.01"), false,
+                    d("0.001"));
+
+            assertThat(fuera.error()).isEqualByComparingTo("0.33333333333333333333");
+            assertThat(fuera.conforme()).isFalse();
+            assertThat(dentro.conforme()).isTrue();
+        }
+
+        @Test
+        @DisplayName("con un patron negativo cada diferencia lleva el signo de cada uno: una nevera")
+        void patronNegativo() {
+            // d = 0,3; 0,4; 0,3: E = 1,0/3 = +0,333…; p̄ = −55,2/3 = −18,4.
+            PointResult punto = GumCalculator.point(
+                    List.of(d("-18.4"), d("-18.5"), d("-18.3")),
+                    List.of(d("-18.1"), d("-18.1"), d("-18.0")), d("1"), d("0.1"), false, d("0.15"));
+
+            assertThat(punto.mediaPatron()).isEqualByComparingTo("-18.4");
+            assertThat(punto.error().doubleValue()).isCloseTo(1.0 / 3, org.assertj.core.data.Offset.offset(1e-15));
+            assertThat(punto.conforme()).isTrue();
+            assertThat(GumCalculator.printed(punto).mediaPatron().signum()).isNegative();
+        }
+
+        @Test
+        @DisplayName("diez tomas con la misma diferencia dan s = 0 aunque el patron se mueva, y U no es cero")
+        void mismaDiferencia() {
+            List<BigDecimal> patron = List.of(d("19.4"), d("19.5"), d("19.6"), d("19.5"), d("19.4"), d("19.3"),
+                    d("19.4"), d("19.5"), d("19.6"), d("19.7"));
+            List<BigDecimal> equipo = patron.stream().map(p -> p.add(d("0.2"))).toList();
+
+            PointResult punto = GumCalculator.point(patron, equipo, d("0.5"), d("0.1"), false,
+                    GumCalculator.uStandard(d("0.30"), d("2")));
+
+            assertThat(punto.desviacion()).isEqualByComparingTo("0");
+            assertThat(punto.uRepetibilidad()).isEqualByComparingTo("0");
+            assertThat(punto.error()).isEqualByComparingTo("0.2");
+            assertThat(punto.uExpandida().signum()).isPositive();
+            assertThat(GumCalculator.printed(punto).desviacion().toPlainString()).isEqualTo("0.00");
+        }
+
+        @Test
+        @DisplayName("cada lectura lleva la suya del patron: ni una de menos, ni una nula")
+        void rechaza() {
+            assertThatThrownBy(() -> GumCalculator.point(List.of(d("1")), List.of(d("1"), d("2")), d("1"), d("0.1"),
+                            false, d("0")))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> GumCalculator.point(java.util.Arrays.asList(d("1"), null),
+                            List.of(d("1"), d("2")), d("1"), d("0.1"), false, d("0")))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> GumCalculator.point((List<BigDecimal>) null, List.of(d("1")), d("1"), d("0.1"),
+                            false, d("0")))
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }

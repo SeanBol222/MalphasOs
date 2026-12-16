@@ -254,6 +254,54 @@ class CalibrationReportRestAdapterTest {
         }
 
         @Test
+        @DisplayName("cada punto trae lecturasPatron, siempre, y lo impreso trae mediaPatron: la de las tomas en un punto"
+                + " libre de repetibilidad, nula en los demas (2026-12-15)")
+        void patronEnCadaToma() throws Exception {
+            CalibrationTemplate plantilla = UnaPlantilla.conPuntosLibres();
+            CalibrationSnapshot foto = UnaFotografia.de(plantilla);
+            UUID parametro = plantilla.getParametros().getFirst().id();
+            UUID x1 = UnaPlantilla.punto(plantilla, 0, CalibrationShape.EXACTITUD, 0).id();
+            UUID nominal = UnaPlantilla.punto(plantilla, 0, CalibrationShape.EXACTITUD, 1).id();
+            UUID r1 = UnaPlantilla.punto(plantilla, 0, CalibrationShape.REPETIBILIDAD, 0).id();
+            CalibrationStandardCopy copia = new CalibrationStandardCopy(PATRON, UnaPlantilla.UNIDAD, false,
+                    LocalDate.of(2026, 12, 1), "Termohigrometro patron", null, "S-1", "CAL-9", LocalDate.of(2099, 1, 1),
+                    null, null, null, null, null, null, new BigDecimal("0.3"), new BigDecimal("2"));
+            CalibrationRecord registro = new CalibrationRecord(AmbientConditions.empty(), List.of(new ParameterRecord(
+                    parametro, UnaPlantilla.UNIDAD, new BigDecimal("0.1"), List.of(copia), List.of(
+                            new PointRecord(x1, new BigDecimal("19.4"), List.of(new PointReading(1, new BigDecimal("20.4")))),
+                            new PointRecord(nominal, null, List.of(new PointReading(1, new BigDecimal("37.1")))),
+                            new PointRecord(r1, null,
+                                    List.of(new PointReading(1, new BigDecimal("20.4")),
+                                            new PointReading(2, new BigDecimal("20.5")),
+                                            new PointReading(3, new BigDecimal("20.4"))),
+                                    List.of(new PointReading(1, new BigDecimal("19.4")),
+                                            new PointReading(2, new BigDecimal("19.5")),
+                                            new PointReading(3, new BigDecimal("19.6"))))))));
+            when(calibrationReportServicePort.view(eq(REPORTE), any(ReadScope.class))).thenReturn(new CalibrationView(
+                    REPORTE, ReportState.BORRADOR, false, foto.metodo(), foto.reglaDecision(), foto.calculo(),
+                    CalibrationEvaluator.evaluate(foto, registro, Map.of(), LocalDate.of(2026, 12, 10))));
+
+            String x = "$.parametros[0].pruebas[0].puntos[0].";
+            String r = "$.parametros[0].pruebas[1].puntos[0].";
+            mockMvc.perform(get("/v1/api/reports/" + REPORTE + "/calibration"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath(x + "lecturasPatron").isArray())
+                    .andExpect(jsonPath(x + "lecturasPatron").isEmpty())
+                    .andExpect(jsonPath(x + "resultado.impreso.mediaPatron").value(org.hamcrest.Matchers.nullValue()))
+                    .andExpect(jsonPath(r + "lecturaPatron").value(org.hamcrest.Matchers.nullValue()))
+                    .andExpect(jsonPath(r + "lecturasPatron.length()").value(3))
+                    .andExpect(jsonPath(r + "lecturasPatron[2].secuencia").value(3))
+                    .andExpect(jsonPath(r + "lecturasPatron[2].valor").value(19.6))
+                    .andExpect(jsonPath(r + "lecturas.length()").value(3))
+                    .andExpect(jsonPath(r + "completo").value(true))
+                    // p̄ = (19,4 + 19,5 + 19,6)/3 = 19,5, sin redondear; impresa a la posicion de la U, como la media.
+                    .andExpect(jsonPath(r + "referencia").value(19.5))
+                    .andExpect(jsonPath(r + "resultado.impreso.mediaPatron").isString())
+                    .andExpect(jsonPath(r + "resultado.impreso.media").value("20.43"))
+                    .andExpect(jsonPath(r + "resultado.impreso.mediaPatron").value("19.50"));
+        }
+
+        @Test
         @DisplayName("un reporte que no es de calibracion responde 409 con su propio codigo")
         void noAplicable() throws Exception {
             when(calibrationReportServicePort.view(eq(REPORTE), any(ReadScope.class)))
@@ -515,6 +563,76 @@ class CalibrationReportRestAdapterTest {
             assertThat(comando.getValue().puntos().get(1).idPunto()).isEqualTo(otroPunto);
             assertThat(comando.getValue().puntos().get(1).lecturaPatron()).isEqualByComparingTo("19.4");
             assertThat(comando.getValue().puntos().get(1).lecturas()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("las lecturas del patron de cada toma llegan al comando con su secuencia, tambien solas; sin ellas"
+                + " llega una lista vacia (2026-12-15)")
+        void lecturasPatron() throws Exception {
+            laVistaTrasEscribir();
+            UUID otroPunto = UUID.randomUUID();
+
+            mockMvc.perform(patch("/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"resolucion": 0.1, "puntos": [
+                                      {"idPunto": "%s", "lecturas": [{"secuencia": 1, "valor": 20.4}],
+                                       "lecturasPatron": [{"secuencia": 2, "valor": -19.5}, {"secuencia": 1, "valor": 19.4}]},
+                                      {"idPunto": "%s", "lecturas": [{"secuencia": 1, "valor": 20.4}]}]}
+                                    """.formatted(PUNTO, otroPunto)))
+                    .andExpect(status().isOk());
+
+            ArgumentCaptor<RecordCalibrationParameterCommand> comando =
+                    ArgumentCaptor.forClass(RecordCalibrationParameterCommand.class);
+            verify(calibrationReportServicePort).recordParameter(comando.capture());
+            var conTomas = comando.getValue().puntos().get(0);
+            assertThat(conTomas.lecturaPatron()).isNull();
+            assertThat(conTomas.lecturasPatron()).extracting(RecordCalibrationParameterCommand.Reading::secuencia)
+                    .containsExactly(2, 1);
+            assertThat(conTomas.lecturasPatron().get(0).valor()).isEqualByComparingTo("-19.5");
+            assertThat(comando.getValue().puntos().get(1).lecturasPatron()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("las lecturas del patron por toma tienen los topes de las del equipo: mas de 100, una nula, una"
+                + " secuencia fuera de 1 a 100 o una escala desorbitada responden 400 sin llegar al servicio")
+        void lecturasPatronInvalidas() throws Exception {
+            String ruta = "/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO;
+            String muchas = String.join(",", java.util.Collections.nCopies(101, "{\"secuencia\": 1, \"valor\": 1}"));
+
+            for (String tomas : List.of("[" + muchas + "]", "[null]", "[{\"secuencia\": 0, \"valor\": 1}]",
+                    "[{\"secuencia\": 101, \"valor\": 1}]", "[{\"secuencia\": 1}]",
+                    "[{\"secuencia\": 1, \"valor\": 1e-100000}]")) {
+                mockMvc.perform(patch(ruta).contentType(MediaType.APPLICATION_JSON).content(
+                                "{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + PUNTO
+                                        + "\", \"lecturasPatron\": " + tomas + "}]}"))
+                        .andExpect(status().isBadRequest());
+            }
+            verify(calibrationReportServicePort, never()).recordParameter(any());
+        }
+
+        @Test
+        @DisplayName("lo que el servicio rechaza de las tomas del patron —donde no caben, una secuencia por encima de las"
+                + " repeticiones o repetida— responde 400 ERR_SERVICE_REPORT_002 con su mensaje")
+        void lecturasPatronRechazadas() throws Exception {
+            // Los mensajes que dan el servicio y el registro del punto, probados alli: aqui, que llegan como 400.
+            for (String rechazo : List.of(
+                    "El punto " + PUNTO + " del parámetro «Temperatura» es de exactitud: el patrón se lee una vez por"
+                            + " punto, en lecturaPatron",
+                    "El punto " + PUNTO + " del parámetro «Temperatura» declara 3 lecturas, y se recibió la del patrón"
+                            + " número 4",
+                    "La lectura del patrón número 2 del punto " + PUNTO + " está dos veces")) {
+                org.mockito.Mockito.reset(calibrationReportServicePort);
+                when(calibrationReportServicePort.recordParameter(any())).thenThrow(new IllegalArgumentException(rechazo));
+
+                mockMvc.perform(patch("/v1/api/reports/" + REPORTE + "/calibration/parameters/" + PARAMETRO)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"resolucion\": 0.1, \"puntos\": [{\"idPunto\": \"" + PUNTO
+                                        + "\", \"lecturasPatron\": [{\"secuencia\": 1, \"valor\": 20}]}]}"))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.code").value("ERR_SERVICE_REPORT_002"))
+                        .andExpect(jsonPath("$.details[0]").value(rechazo));
+            }
         }
 
         @Test

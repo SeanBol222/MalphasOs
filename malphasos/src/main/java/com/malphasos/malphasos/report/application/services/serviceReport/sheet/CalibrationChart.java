@@ -1,7 +1,5 @@
 package com.malphasos.malphasos.report.application.services.serviceReport.sheet;
 
-import static com.malphasos.malphasos.report.application.model.CalibrationSheet.Grafica.ABAJO;
-import static com.malphasos.malphasos.report.application.model.CalibrationSheet.Grafica.ARRIBA;
 import static com.malphasos.malphasos.report.application.model.CalibrationSheet.Grafica.IZQUIERDA;
 
 import com.malphasos.malphasos.report.application.model.CalibrationSheet.Banda;
@@ -26,10 +24,8 @@ public final class CalibrationChart {
     /** El aire sobre el mayor de los EMP y de |E| + U, para que nada toque el borde. */
     static final double AIRE = 1.15;
 
-    /** El ancho de la banda de un punto como parte de su hueco, y el máximo en unidades del lienzo. */
+    /** El ancho de la banda de un punto como parte de su hueco; el máximo lo dice el trazado de cada alto. */
     static final double BANDA = 0.62;
-
-    static final double BANDA_MAXIMA = 40;
 
     public static final String LEYENDA = "E ± U de cada punto · banda gris: ±EMP del punto";
 
@@ -58,6 +54,14 @@ public final class CalibrationChart {
      * resultado. Solo cambia el reparto de los puntos a lo ancho y la leyenda: la escala vertical es la misma.
      */
     public static Optional<Grafica> of(List<Entrada> entradas, int lienzo) {
+        return of(entradas, lienzo, Grafica.Trazado.BAJO);
+    }
+
+    /**
+     * La gráfica de ese ancho y ese alto: la de 340 × 200 de los resultados del patrón en cada toma lleva
+     * {@link Grafica.Trazado#ALTO_TOMAS}. La leyenda es la estrecha solo en un lienzo más angosto que el de siempre.
+     */
+    public static Optional<Grafica> of(List<Entrada> entradas, int lienzo, Grafica.Trazado trazado) {
         if (entradas.stream().noneMatch(entrada -> entrada.error() != null)) {
             return Optional.empty();
         }
@@ -68,16 +72,30 @@ public final class CalibrationChart {
                 .max()
                 .orElse(0);
         double escala = tope == 0 ? 1 : tope * AIRE;
-        double alto = ABAJO - ARRIBA;
-        DoubleUnaryOperator y = v -> ARRIBA + alto / 2 - v / escala * alto / 2;
-        double hueco = (double) (Grafica.derechaDe(lienzo) - IZQUIERDA) / entradas.size();
-        double ancho = Math.min(hueco * BANDA, BANDA_MAXIMA);
+        double alto = trazado.abajo() - trazado.arriba();
+        DoubleUnaryOperator y = v -> trazado.arriba() + alto / 2 - v / escala * alto / 2;
+
+        // El cero y cada EMP distinto, a los dos lados: son las líneas contra las que se lee cada punto.
+        List<Marca> marcas = new ArrayList<>();
+        marcas.add(new Marca(y.applyAsDouble(0), "0"));
+        TreeSet<BigDecimal> emps = new TreeSet<>();
+        entradas.stream().map(Entrada::emp).filter(emp -> emp != null && emp.signum() > 0)
+                .forEach(emp -> emps.add(emp.stripTrailingZeros()));
+        for (BigDecimal emp : emps) {
+            String texto = CalibrationFormat.limpio(emp);
+            marcas.add(new Marca(y.applyAsDouble(emp.doubleValue()), "+" + texto));
+            marcas.add(new Marca(y.applyAsDouble(-emp.doubleValue()), "−" + texto));
+        }
+
+        int izquierda = izquierda(marcas, lienzo);
+        double hueco = (double) (Grafica.derechaDe(lienzo) - izquierda) / entradas.size();
+        double ancho = Math.min(hueco * BANDA, trazado.bandaMaxima());
 
         List<Banda> bandas = new ArrayList<>();
         List<Punto> puntos = new ArrayList<>();
         for (int i = 0; i < entradas.size(); i++) {
             Entrada entrada = entradas.get(i);
-            double x = IZQUIERDA + hueco * (i + 0.5);
+            double x = izquierda + hueco * (i + 0.5);
             if (entrada.emp() != null) {
                 double emp = valor(entrada.emp());
                 bandas.add(new Banda(x - ancho / 2, y.applyAsDouble(emp), ancho,
@@ -93,20 +111,26 @@ public final class CalibrationChart {
             }
         }
 
-        // El cero y cada EMP distinto, a los dos lados: son las líneas contra las que se lee cada punto.
-        List<Marca> marcas = new ArrayList<>();
-        marcas.add(new Marca(y.applyAsDouble(0), "0"));
-        TreeSet<BigDecimal> emps = new TreeSet<>();
-        entradas.stream().map(Entrada::emp).filter(emp -> emp != null && emp.signum() > 0)
-                .forEach(emp -> emps.add(emp.stripTrailingZeros()));
-        for (BigDecimal emp : emps) {
-            String texto = CalibrationFormat.limpio(emp);
-            marcas.add(new Marca(y.applyAsDouble(emp.doubleValue()), "+" + texto));
-            marcas.add(new Marca(y.applyAsDouble(-emp.doubleValue()), "−" + texto));
-        }
-
-        return Optional.of(new Grafica(lienzo, y.applyAsDouble(0), bandas, marcas, puntos,
+        return Optional.of(new Grafica(lienzo, trazado, izquierda, y.applyAsDouble(0), bandas, marcas, puntos,
                 lienzo < Grafica.ANCHO ? LEYENDA_ESTRECHA : LEYENDA, LEYENDA));
+    }
+
+    /**
+     * Dónde va el eje: {@link Grafica#IZQUIERDA} si la etiqueta más larga cabe antes, y si no, lo justo para que quepa
+     * entera desde el borde. Con el eje siempre en 34, «+0,001» se cortaba por la izquierda y salía sin el signo: un
+     * signo perdido en un informe es un dato falso. Se estima con el ancho de cada signo de Archivo a 12 px, hacia
+     * arriba ({@link CalibrationColumnsFit#texto}), así que una gráfica cuyas etiquetas ya cabían no se mueve.
+     *
+     * <p>Con tope: el eje no pasa de la mitad del ancho dibujado, para que a los puntos les quede siempre hueco —sin él,
+     * un EMP de quince cifras en la gráfica estrecha dejaba el eje más allá del borde derecho y el hueco de cada punto
+     * en negativo—. Una etiqueta así se corta; ningún EMP real se le acerca.
+     */
+    static int izquierda(List<Marca> marcas, int lienzo) {
+        double etiqueta = marcas.stream().mapToDouble(marca -> CalibrationColumnsFit.texto(marca.texto())).max()
+                .orElse(0);
+        int tope = Grafica.derechaDe(lienzo) / 2;
+
+        return Math.min(tope, Math.max(IZQUIERDA, (int) Math.ceil(etiqueta + Grafica.ANTES_DEL_EJE)));
     }
 
     private static double valor(BigDecimal numero) {

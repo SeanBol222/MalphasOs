@@ -221,7 +221,7 @@ class CalibrationResultsJsonTest {
                 plantilla.getParametros().getFirst().id(), UnaPlantilla.UNIDAD, d("0.1"), List.of(patron("0.3")),
                 List.of(punto(plantilla, CalibrationShape.EXACTITUD, 0, d("-4.20"), "-4.6"),
                         punto(plantilla, CalibrationShape.EXACTITUD, 1, null, "37.1"),
-                        punto(plantilla, CalibrationShape.REPETIBILIDAD, 0, d("19.4"), "20.4", "20.5", "20.4")))));
+                        tomas(plantilla, List.of("19.4", "19.5", "19.4"), "20.4", "20.5", "20.4")))));
 
         DosRespuestas respuestas = cerrarGuardarYLeer(foto, registro, ServiceResult.OPERATIVO);
 
@@ -232,6 +232,85 @@ class CalibrationResultsJsonTest {
         assertThat(libre.lecturaPatron()).isEqualByComparingTo("-4.2");
         assertThat(libre.referencia()).isEqualByComparingTo("-4.2");
         assertThat(libre.resultado().impreso().error()).isEqualTo("-0.40");
+    }
+
+    /** El punto de repetibilidad con el patrón leído en cada toma (2026-12-15). */
+    private static PointRecord tomas(CalibrationTemplate de, List<String> patron, String... valores) {
+        List<PointReading> lecturas = new ArrayList<>();
+        List<PointReading> patrones = new ArrayList<>();
+        for (int i = 0; i < valores.length; i++) {
+            lecturas.add(new PointReading(i + 1, d(valores[i])));
+            patrones.add(new PointReading(i + 1, d(patron.get(i))));
+        }
+
+        return new PointRecord(UnaPlantilla.punto(de, 0, CalibrationShape.REPETIBILIDAD, 0).id(), null, lecturas,
+                patrones);
+    }
+
+    @Test
+    @DisplayName("el patrón en cada toma: sus lecturas, su media sin redondear y la impresa vuelven iguales de lo"
+            + " congelado")
+    void patronEnCadaToma() {
+        CalibrationTemplate plantilla = UnaPlantilla.conPuntosLibres();
+        CalibrationSnapshot foto = UnaFotografia.de(plantilla);
+        // p̄ = 58,3/3 = 19,4333…, que no termina: el texto congelado tiene que volver con todas sus cifras.
+        CalibrationRecord registro = new CalibrationRecord(CONDICIONES, List.of(new ParameterRecord(
+                plantilla.getParametros().getFirst().id(), UnaPlantilla.UNIDAD, d("0.1"), List.of(patron("0.3")),
+                List.of(punto(plantilla, CalibrationShape.EXACTITUD, 0, d("-4.20"), "-4.6"),
+                        punto(plantilla, CalibrationShape.EXACTITUD, 1, null, "37.1"),
+                        tomas(plantilla, List.of("19.4", "19.5", "19.4"), "20.4", "20.5", "20.4")))));
+
+        DosRespuestas respuestas = cerrarGuardarYLeer(foto, registro, ServiceResult.OPERATIVO);
+
+        dicenLoMismo(respuestas);
+        CalibrationResponse.Point r1 = respuestas.leida().parametros().getFirst().pruebas().get(1).puntos()
+                .getFirst();
+        assertThat(r1.lecturaPatron()).isNull();
+        assertThat(r1.lecturasPatron()).extracting(CalibrationResponse.Reading::secuencia).containsExactly(1, 2, 3);
+        assertThat(r1.referencia().toPlainString()).isEqualTo("19.433333333333333333");
+        assertThat(r1.resultado().impreso().mediaPatron()).isEqualTo("19.43");
+        assertThat(r1.resultado().impreso().media()).isEqualTo("20.43");
+        assertThat(r1.resultado().impreso().error()).isEqualTo("1.00");
+        JsonNode congelado = JSON.readTree(respuestas.json())
+                .at("/resultadosCalibracion/parametros/0/pruebas/1/puntos/0/resultado");
+        assertThat(congelado.at("/mediaPatron").asString()).isEqualTo("19.433333333333333333");
+        assertThat(congelado.at("/impreso/mediaPatron").asString()).isEqualTo("19.43");
+        // Los demás puntos no la tienen.
+        CalibrationResponse.Point x1 = respuestas.leida().parametros().getFirst().pruebas().getFirst().puntos()
+                .getFirst();
+        assertThat(x1.lecturasPatron()).isEmpty();
+        assertThat(x1.resultado().impreso().mediaPatron()).isNull();
+    }
+
+    @Test
+    @DisplayName("un t_documento congelado antes del patrón en cada toma, sin la clave mediaPatron, se lee igual: lo"
+            + " mismo que dice con ella en nulo")
+    void documentoDeAntes() {
+        CalibrationTemplate plantilla = UnaPlantilla.completa();
+        CalibrationSnapshot foto = UnaFotografia.de(plantilla);
+        CalibrationRecord registro = new CalibrationRecord(CONDICIONES, List.of(new ParameterRecord(
+                plantilla.getParametros().getFirst().id(), UnaPlantilla.UNIDAD, d("0.1"), List.of(patron("0.3")),
+                List.of(punto(plantilla, CalibrationShape.EXACTITUD, 0, null, "20.1"),
+                        punto(plantilla, CalibrationShape.EXACTITUD, 1, null, "37.2"),
+                        punto(plantilla, CalibrationShape.POSICIONES, 0, null, "100.1"),
+                        punto(plantilla, CalibrationShape.POSICIONES, 1, null, "100.0"),
+                        punto(plantilla, CalibrationShape.REPETIBILIDAD, 0, null, "37.0", "37.1", "37.2")))));
+        UUID id = UUID.randomUUID();
+        ReportDocument congelado = UnDocumento.congeladoAlCerrar(documento(foto),
+                cerrado(id, null, registro, ServiceResult.OPERATIVO), CIERRE);
+        ServiceReportEntity actual = mapper.toEntity(cerrado(id, congelado, registro, ServiceResult.OPERATIVO), null);
+        // El mismo documento como lo escribía el cierre antes: sin las dos claves nuevas.
+        String deAntes = actual.getDocumento().replace("\"mediaPatron\":null,", "");
+        assertThat(deAntes).isNotEqualTo(actual.getDocumento()).doesNotContain("mediaPatron");
+        ServiceReportEntity viejo = mapper.toEntity(cerrado(id, congelado, registro, ServiceResult.OPERATIVO), null);
+        viejo.setDocumento(deAntes);
+
+        CalibrationSource.Outcome hoy = CalibrationSource.of(mapper.toDomain(actual), () -> null, p -> Map.of(), HOY);
+        CalibrationSource.Outcome antes = CalibrationSource.of(mapper.toDomain(viejo), () -> null, p -> Map.of(), HOY);
+
+        assertThat(mapper.toDomain(viejo).getDocumento()).isEqualTo(mapper.toDomain(actual).getDocumento());
+        assertThat(respuesta(id, antes.plantilla(), antes.evaluacion())).usingRecursiveComparison()
+                .isEqualTo(respuesta(id, hoy.plantilla(), hoy.evaluacion()));
     }
 
     @Test

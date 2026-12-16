@@ -5,7 +5,8 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Si la repetibilidad en columnas de una balanza cabe a lo ancho de la hoja (lote B, revisión del 2026-12-15).
+ * Si la repetibilidad en columnas de una balanza cabe a lo ancho de la hoja (lote B, revisión del 2026-12-15), y lo
+ * mismo con el patrón en cada toma ({@link #cabe(CalibrationSheet.Tomas)}).
  *
  * <p>En la plantilla la tabla de lecturas mide lo que su contenido pide, con 210 como mínimo —lo de la maqueta—; los
  * resultados, lo que piden o más; y la gráfica cede su ancho, de 200 hacia abajo, cuando los dos no caben con ella.
@@ -38,6 +39,23 @@ public final class CalibrationColumnsFit {
     static final double PRIMERA_DE_RESULTADOS = 70;
 
     static final double RELLENO = 8;
+
+    /** Con el patrón en cada toma, la tabla de las tomas no baja de la de la maqueta Gen-TH-2. */
+    static final double TOMAS_MINIMA = 360;
+
+    /** Lo que separa un punto del anterior en la tabla de las tomas, antes de la columna del patrón. */
+    static final double ENTRE_PUNTOS = 12;
+
+    /** «Patrón» y «Equipo» bajo cada punto, en redonda, medidos en Gotenberg el 2026-12-15: 35,44 y 38,03. */
+    static final double PATRON = 35.5;
+
+    static final double EQUIPO = 38.1;
+
+    /** «Nominal » antes del valor, en redonda: «Nominal 20,0» mide 70,97 y su valor 23,45. */
+    static final double NOMINAL = 48;
+
+    /** «Media del equipo» con su relleno, la más larga de la primera columna de los resultados: 90,36 + 8. */
+    static final double PRIMERA_DE_TOMAS = 99;
 
     static final double HOLGURA = 1.05;
 
@@ -72,6 +90,134 @@ public final class CalibrationColumnsFit {
         }
 
         return ancho * HOLGURA;
+    }
+
+    /**
+     * Si las tomas y sus resultados caben a lo ancho: la tabla de las tomas, de {@link #TOMAS_MINIMA} o lo que pida, y
+     * los resultados al lado. La gráfica va bajo los resultados y se encoge con ellos, así que no cuenta. Lo que no cabe
+     * sale en renglones.
+     */
+    public static boolean cabe(CalibrationSheet.Tomas tomas) {
+        return Math.max(TOMAS_MINIMA, lecturas(tomas)) + HUECO + resultados(tomas) <= ANCHO_UTIL;
+    }
+
+    /** El ancho estimado de la tabla de las tomas, con su holgura. */
+    public static double lecturas(CalibrationSheet.Tomas tomas) {
+        double ancho = PRIMERA_DE_LECTURAS;
+        for (int i = 0; i < tomas.puntos().size(); i++) {
+            int indice = i;
+            CalibrationSheet.Tomas.PuntoDeTomas punto = tomas.puntos().get(i);
+            double equipo = tomas.tomas().stream()
+                    .mapToDouble(toma -> texto(toma.lecturas().get(indice).equipo())).max().orElse(0);
+            if (punto.conPatron()) {
+                double patron = tomas.tomas().stream()
+                        .mapToDouble(toma -> texto(toma.lecturas().get(indice).patron())).max().orElse(0);
+                ancho += ENTRE_PUNTOS + RELLENO + Math.max(PATRON, patron) + RELLENO + Math.max(EQUIPO, equipo);
+            } else {
+                ancho += ENTRE_PUNTOS + RELLENO + Math.max(nominal(punto.nominal()), equipo);
+            }
+        }
+
+        return ancho * HOLGURA;
+    }
+
+    /** El ancho estimado de la tabla de resultados de las tomas, con su holgura. */
+    public static double resultados(CalibrationSheet.Tomas tomas) {
+        double ancho = PRIMERA_DE_TOMAS;
+        for (CalibrationSheet.Tomas.PuntoDeTomas punto : tomas.puntos()) {
+            ancho += RELLENO + Stream.of(punto.etiqueta(), punto.mediaPatron(), punto.media(), punto.error(),
+                            punto.desviacion(), punto.incertidumbre(), punto.emp(),
+                            punto.conforme() + (punto.marcado() ? " *" : ""))
+                    .mapToDouble(CalibrationColumnsFit::texto).max().orElse(0);
+        }
+
+        return ancho * HOLGURA;
+    }
+
+    /**
+     * Cuántas tomas por línea caben en la celda de lecturas de un renglón con el patrón en cada toma (2026-12-15): las
+     * de siempre, {@code deSiempre}, o menos si «Patrón», «Equipo» y una línea de tomas no caben con las demás
+     * columnas de la tabla. Se estima como las tablas de las tomas: cada signo a 12 px hacia arriba y un 5 % de holgura.
+     * Equivocarse hacia menos solo parte las tomas en una línea más; hacia más, sacaría la tabla de la hoja.
+     */
+    public static int tomasPorLinea(List<CalibrationSheet.Fila> filas, String columnaReferencia, int deSiempre) {
+        // Cada columna mide lo más ancho de su cabecera y de sus valores.
+        double demas = maximo("Punto", filas, CalibrationSheet.Fila::punto)
+                + Math.max(maximo(columnaReferencia, filas, CalibrationSheet.Fila::referencia),
+                        maximo(columnaReferencia, filas, CalibrationSheet.Fila::tipoReferencia))
+                + maximo("Media", filas, CalibrationSheet.Fila::media)
+                + maximo("E", filas, CalibrationSheet.Fila::error)
+                + maximo("s", filas, CalibrationSheet.Fila::desviacion)
+                + maximo("U", filas, CalibrationSheet.Fila::incertidumbre)
+                + maximo("EMP", filas, CalibrationSheet.Fila::emp)
+                + maximo("Conf.", filas, f -> f.conforme() + (f.marcado() ? " *" : ""));
+        demas += 8 * RELLENO_DE_LA_REPETIBILIDAD + CELDA_DE_LECTURAS;
+        double toma = filas.stream().filter(CalibrationSheet.Fila::conPatronPorToma)
+                .flatMap(f -> java.util.stream.Stream.concat(f.lecturas().stream(), f.lecturasPatron().stream()))
+                .flatMap(List::stream).mapToDouble(CalibrationColumnsFit::texto).max().orElse(0) + ENTRE_TOMAS;
+
+        for (int porLinea = deSiempre; porLinea > 1; porLinea--) {
+            double lecturas = Math.max(CABECERA_DE_LAS_TOMAS, EQUIPO + ANTES_DE_LAS_TOMAS + porLinea * toma - ENTRE_TOMAS);
+            if ((demas + lecturas) * HOLGURA <= ANCHO_UTIL) {
+                int tomas = filas.stream().filter(CalibrationSheet.Fila::conPatronPorToma)
+                        .mapToInt(f -> f.lecturasPatron().stream().mapToInt(List::size).sum()).max().orElse(porLinea);
+                return parejas(tomas, porLinea);
+            }
+        }
+
+        return 1;
+    }
+
+    /**
+     * Las líneas parejas: con las mismas que pide {@code porLinea}, las tomas repartidas por igual —diez que no caben de
+     * nueve en nueve van de cinco en cinco, y no nueve y una—. Nunca más de {@code porLinea}.
+     */
+    static int parejas(int tomas, int porLinea) {
+        int lineas = (tomas + porLinea - 1) / porLinea;
+
+        return (tomas + lineas - 1) / lineas;
+    }
+
+    /**
+     * Las cabeceras de la tabla en renglones y la etiqueta «media del patrón», medidas en Gotenberg el 2026-12-15: la
+     * letra estimada signo a signo las da por mucho más anchas, y bastaba para partir las tomas de más.
+     */
+    private static final java.util.Map<String, Double> CABECERAS = java.util.Map.ofEntries(
+            java.util.Map.entry("Punto", 34.1), java.util.Map.entry("Media del patrón", 94.6),
+            java.util.Map.entry("Referencia", 62.2), java.util.Map.entry("Nominal", 47.8),
+            java.util.Map.entry("Patrón", 38.2), java.util.Map.entry("Media", 35.0), java.util.Map.entry("E", 8.3),
+            java.util.Map.entry("s", 6.7), java.util.Map.entry("U", 9.0), java.util.Map.entry("EMP", 26.9),
+            java.util.Map.entry("Conf.", 30.5), java.util.Map.entry("media del patrón", 73.7));
+
+    /** «Lecturas del patrón y del equipo, de la 1 a la 10», en negrita y sin partir: 261,38. */
+    static final double CABECERA_DE_LAS_TOMAS = 262;
+
+    /** Lo que deja cada celda a su derecha en la tabla en renglones. */
+    static final double RELLENO_DE_LA_REPETIBILIDAD = 6;
+
+    /** El relleno de la celda de lecturas, a los dos lados. */
+    static final double CELDA_DE_LECTURAS = 14;
+
+    /** Entre dos tomas de una línea: el column-gap de la rejilla. */
+    static final double ENTRE_TOMAS = 6;
+
+    /** Entre «Patrón» o «Equipo» y sus tomas. */
+    static final double ANTES_DE_LAS_TOMAS = 8;
+
+    private static double maximo(String cabecera, List<CalibrationSheet.Fila> filas,
+            java.util.function.Function<CalibrationSheet.Fila, String> texto) {
+        return Math.max(medido(cabecera),
+                filas.stream().mapToDouble(f -> medido(texto.apply(f))).max().orElse(0));
+    }
+
+    /** Lo medido si es una cabecera conocida; si no, signo a signo. */
+    private static double medido(String texto) {
+        return texto != null && CABECERAS.containsKey(texto) ? CABECERAS.get(texto) : texto(texto);
+    }
+
+    /** «Nominal 20,0»: la palabra medida y el valor signo a signo. */
+    private static double nominal(String texto) {
+        return texto == null ? 0 : NOMINAL + texto(texto.substring(Math.min(texto.length(), "Nominal ".length())));
     }
 
     private static double cabecera(CalibrationSheet.Columnas.Carga carga) {

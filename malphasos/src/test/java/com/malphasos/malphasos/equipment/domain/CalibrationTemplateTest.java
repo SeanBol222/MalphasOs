@@ -454,13 +454,15 @@ class CalibrationTemplateTest {
         }
 
         @Test
-        @DisplayName("repetibilidad lee de 2 a 30 veces, y debe decirlo")
+        @DisplayName("repetibilidad debe decir cuántas veces lee, y fuera de 2 a 30 el mensaje es el general")
         void repetibilidadDeDosATreinta() {
-            CalibrationTemplate minima = declarada(parametro("Masa", repetibilidad(2, valor("1", "1"))));
-            CalibrationTemplate maxima = declarada(parametro("Masa", repetibilidad(30, valor("1", "1"))));
+            // Las dos familias leen de 5 a 10 veces desde el 2026-12-15 (sus bordes, en RepetibilidadDeLaFamilia):
+            // 2 y 30 ya no caben al declarar, y fuera de ellos sigue el mensaje general, que mira antes que la familia.
+            CalibrationTemplate minima = declarada(parametro("Masa", repetibilidad(5, valor("1", "1"))));
+            CalibrationTemplate maxima = declarada(parametro("Masa", repetibilidad(10, valor("1", "1"))));
 
-            assertThat(minima.getParametros().getFirst().pruebas().getFirst().repeticiones()).isEqualTo(2);
-            assertThat(maxima.getParametros().getFirst().pruebas().getFirst().repeticiones()).isEqualTo(30);
+            assertThat(minima.getParametros().getFirst().pruebas().getFirst().repeticiones()).isEqualTo(5);
+            assertThat(maxima.getParametros().getFirst().pruebas().getFirst().repeticiones()).isEqualTo(10);
             rechaza(repetibilidad(1, valor("1", "1")), "entre 2 y 30");
             rechaza(repetibilidad(31, valor("1", "1")), "entre 2 y 30");
             rechaza(new TestDraft(CalibrationShape.REPETIBILIDAD, null, null, List.of(valor("1", "1"))), "entre 2 y 30");
@@ -659,7 +661,7 @@ class CalibrationTemplateTest {
             UUID id = plantilla.getParametros().getFirst().id();
             UUID exactitud = plantilla.getParametros().getFirst().pruebas().getFirst().id();
 
-            plantilla.declare(NOMBRE, METODO, List.of(conId(id, "Masa", repetibilidad(3, valor("1", "1")))));
+            plantilla.declare(NOMBRE, METODO, List.of(conId(id, "Masa", repetibilidad(5, valor("1", "1")))));
 
             List<CalibrationTest> pruebas = plantilla.getParametros().getFirst().pruebas();
             assertThat(pruebas).singleElement().satisfies(prueba -> {
@@ -792,7 +794,7 @@ class CalibrationTemplateTest {
             UUID id = plantilla.getParametros().getFirst().id();
             UUID punto = primerPunto(plantilla).id();
 
-            plantilla.declare(NOMBRE, METODO, List.of(conId(id, "Masa", repetibilidad(3, valor("50", "0.5")))));
+            plantilla.declare(NOMBRE, METODO, List.of(conId(id, "Masa", repetibilidad(5, valor("50", "0.5")))));
 
             assertThat(primerPunto(plantilla).id()).isNotEqualTo(punto);
         }
@@ -1175,6 +1177,7 @@ class CalibrationTemplateTest {
     class RepetibilidadDeLaFamilia {
 
         private static final String BALANZAS = "Balanzas, básculas y grameras";
+        private static final String TERMOMETRIA = "Termohigrómetros y termómetros";
 
         private static PointDraft[] puntos(int cuantos) {
             PointDraft[] puntos = new PointDraft[cuantos];
@@ -1217,15 +1220,14 @@ class CalibrationTemplateTest {
         }
 
         @Test
-        @DisplayName("cada familia dice sus límites: balanzas de 5 a 10 lecturas y 3 puntos, termometría los generales")
+        @DisplayName("cada familia dice sus límites: las dos de 5 a 10 lecturas y 3 puntos")
         void limites() {
             assertThat(CalibrationFamily.BALANZAS.repeticionesMinimas()).isEqualTo(5);
             assertThat(CalibrationFamily.BALANZAS.repeticionesMaximas()).isEqualTo(10);
             assertThat(CalibrationFamily.BALANZAS.puntosDeRepetibilidad()).isEqualTo(3);
-            assertThat(CalibrationFamily.TERMOMETRIA.repeticionesMinimas()).isEqualTo(2);
-            assertThat(CalibrationFamily.TERMOMETRIA.repeticionesMaximas()).isEqualTo(30);
-            assertThat(CalibrationFamily.TERMOMETRIA.puntosDeRepetibilidad())
-                    .isEqualTo(CalibrationTemplate.MAXIMO_DE_PUNTOS);
+            assertThat(CalibrationFamily.TERMOMETRIA.repeticionesMinimas()).isEqualTo(5);
+            assertThat(CalibrationFamily.TERMOMETRIA.repeticionesMaximas()).isEqualTo(10);
+            assertThat(CalibrationFamily.TERMOMETRIA.puntosDeRepetibilidad()).isEqualTo(3);
         }
 
         @Test
@@ -1282,16 +1284,35 @@ class CalibrationTemplateTest {
         }
 
         @Test
-        @DisplayName("en termometría siguen los topes generales: 2, 4, 11 y 30 lecturas y 4 puntos caben")
-        void termometriaNoCambia() {
-            assertThat(repetibilidadDe(termometro(repetibilidad(2, puntos(1)))).repeticiones()).isEqualTo(2);
-            assertThat(repetibilidadDe(termometro(repetibilidad(4, puntos(1)))).repeticiones()).isEqualTo(4);
-            assertThat(repetibilidadDe(termometro(repetibilidad(11, puntos(1)))).repeticiones()).isEqualTo(11);
-            assertThat(repetibilidadDe(termometro(repetibilidad(30, puntos(1)))).repeticiones()).isEqualTo(30);
-            assertThat(repetibilidadDe(termometro(repetibilidad(10, puntos(4)))).puntos()).hasSize(4);
+        @DisplayName("en termometría, lo mismo que en balanzas: 5 y 10 lecturas y 3 puntos caben; 4, 11 y 4 puntos no")
+        void termometria() {
+            assertThat(repetibilidadDe(termometro(repetibilidad(5, puntos(1)))).repeticiones()).isEqualTo(5);
+            assertThat(repetibilidadDe(termometro(repetibilidad(10, puntos(1)))).repeticiones()).isEqualTo(10);
+            assertThat(repetibilidadDe(termometro(repetibilidad(10, puntos(3)))).puntos()).hasSize(3);
+            assertThatThrownBy(() -> termometro(repetibilidad(4, puntos(1))))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("La repetibilidad de «Temperatura» lee entre 5 y 10 veces por punto en una calibración"
+                            + " de «" + TERMOMETRIA + "»");
+            assertThatThrownBy(() -> termometro(repetibilidad(11, puntos(1))))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("La repetibilidad de «Temperatura» lee entre 5 y 10 veces por punto en una calibración"
+                            + " de «" + TERMOMETRIA + "»");
+            assertThatThrownBy(() -> termometro(repetibilidad(10, puntos(4))))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("La repetibilidad de «Temperatura» tiene como mucho 3 puntos en una calibración de «"
+                            + TERMOMETRIA + "»");
             assertThatThrownBy(() -> termometro(repetibilidad(31, puntos(1))))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("La repetibilidad de «Temperatura» lee entre 2 y 30 veces por punto");
+        }
+
+        @Test
+        @DisplayName("en termometría la exactitud no tiene ese tope: 5 puntos de exactitud caben con 3 de repetibilidad")
+        void termometriaExactitudSinTope() {
+            CalibrationTemplate plantilla = termometro(exactitud(puntos(5)), repetibilidad(10, puntos(3)));
+
+            assertThat(plantilla.getParametros().getFirst().pruebas())
+                    .extracting(prueba -> prueba.puntos().size()).containsExactly(5, 3);
         }
 
         @Test

@@ -123,14 +123,24 @@ public record CalibrationResponse(
             @Schema(description = "El nombre de la posicion; nulo fuera de la prueba de posiciones") String posicion,
             @Schema(description = "El error maximo permitido, absoluto y en la unidad del parametro") BigDecimal emp,
             @Schema(description = "Si el EMP se calculo por interpolacion: se imprime con †") boolean empInterpolado,
-            @Schema(description = "Lo que marco el patron, solo en un punto libre (V71); nula mientras no se anote")
+            @Schema(description = "Lo que marco el patron, una vez por punto, en un punto libre de exactitud (V71); nula"
+                    + " mientras no se anote y en los demas puntos. Un reporte de antes del 2026-12-15 la puede traer"
+                    + " tambien en un punto libre de repetibilidad: en un borrador su parametro es obsoleto y se vuelve"
+                    + " a enviar con lecturasPatron; en uno cerrado, es la referencia contra la que se firmo")
             BigDecimal lecturaPatron,
-            @Schema(description = "p, contra lo que se calcula el error: el valor nominal, la carga en una posicion o"
-                    + " la lectura del patron en un punto libre; nula en un punto libre sin esa lectura")
+            @Schema(description = "p, contra lo que se calcula el error: el valor nominal, la carga en una posicion, la"
+                    + " lectura del patron en un punto libre de exactitud o, en un punto libre de repetibilidad, la media"
+                    + " de lo que marco el patron en cada toma, sin redondear. Nula en un punto libre al que le falta"
+                    + " alguna lectura del patron")
             BigDecimal referencia,
-            List<Reading> lecturas,
+            @Schema(description = "Las lecturas del equipo, por su numero de toma") List<Reading> lecturas,
+            @Schema(description = "Lo que marco el patron en cada toma, solo en un punto libre de repetibilidad: la"
+                    + " pareja de una lectura del equipo es la de la misma secuencia. Siempre presente; vacia en los"
+                    + " demas puntos y mientras no se anote ninguna")
+            List<Reading> lecturasPatron,
             @Schema(description = "Si tiene todas las lecturas que su prueba declara y su referencia: en un punto"
-                    + " libre, la lectura del patron")
+                    + " libre de exactitud, la lectura del patron; en uno de repetibilidad, las del patron de todas las"
+                    + " tomas")
             boolean completo,
             @Schema(description = "Nulo mientras el punto no este completo o falte la resolucion o un patron")
             Result resultado) {
@@ -175,6 +185,9 @@ public record CalibrationResponse(
                     + " o centenas si U no tiene decimales (GUM 7.2.6), con la mitad alejandose del cero." + FORMA,
                     example = "20.48")
             String media,
+            @Schema(description = "La media de lo que marco el patron en cada toma, como la imprime el informe: igual"
+                    + " que la del equipo. Nula donde el patron no se lee en cada toma." + FORMA, example = "20.45")
+            String mediaPatron,
             @Schema(description = "E como lo imprime el informe: a la posicion de la ultima cifra de U, tambien"
                     + " decenas o centenas si U no tiene decimales (GUM 7.2.6), con la mitad alejandose del cero; si"
                     + " redondea a cero, sin signo." + FORMA, example = "-0.02")
@@ -187,7 +200,7 @@ public record CalibrationResponse(
                     + " ceros." + FORMA, example = "0.31")
             String uExpandida) {
 
-        /** Cómo se escribe cada campo y qué hace con él quien lo pinta: lo mismo en los cuatro. */
+        /** Cómo se escribe cada campo y qué hace con él quien lo pinta: lo mismo en los cinco. */
         private static final String FORMA = " Texto exacto con punto decimal y sin exponente, con un - ASCII si es"
                 + " negativo y nada si es positivo; la pantalla y el informe cambian el punto por coma y componen el"
                 + " signo: + en positivos, − tipográfico en negativos, ± antes de U";
@@ -229,14 +242,15 @@ public record CalibrationResponse(
     private static Point punto(CalibrationEvaluation.PointEvaluation p) {
         return new Point(p.id(), p.orden(), p.valor(), p.posicion(), p.emp(), p.empInterpolado(), p.lecturaPatron(),
                 p.referencia(), p.lecturas().stream().map(l -> new Reading(l.secuencia(), l.valor())).toList(),
+                p.lecturasPatron().stream().map(l -> new Reading(l.secuencia(), l.valor())).toList(),
                 p.completo(), p.resultado() == null ? null : resultado(p.resultado(), p.impreso()));
     }
 
     private static Result resultado(PointResult r, PrintedPoint impreso) {
         return new Result(r.media(), r.error(), r.desviacion(), r.lecturas(), r.uRepetibilidad(), r.uPatron(),
                 r.uResolucion(), r.uResolucionEnCero(), r.uCombinada(), r.uExpandida(), r.conforme(), r.marcado(),
-                new Printed(texto(impreso.media()), texto(impreso.error()), texto(impreso.desviacion()),
-                        texto(impreso.uExpandida())));
+                new Printed(texto(impreso.media()), texto(impreso.mediaPatron()), texto(impreso.error()),
+                        texto(impreso.desviacion()), texto(impreso.uExpandida())));
     }
 
     /** El texto que imprime el informe: sin exponente y con la escala del valor, que es la impresa. */

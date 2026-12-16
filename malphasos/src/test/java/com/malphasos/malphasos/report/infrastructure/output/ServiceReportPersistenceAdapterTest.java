@@ -1098,6 +1098,83 @@ class ServiceReportPersistenceAdapterTest {
                     "SELECT t_contenido::text FROM reporte_servicio WHERE k_id_reporte_servicio = ?", String.class,
                     reporte.getId());
             assertThat(json).doesNotContain("conforme").doesNotContain("desviacion").doesNotContain("error");
+            // Sin tomas del patrón la clave no se escribe: el punto se guarda igual que antes del 2026-12-15.
+            assertThat(json).doesNotContain("lecturasPatron");
+        }
+
+        @Test
+        @DisplayName("las lecturas del patron de cada toma vuelven iguales, a medias, negativas y sin las del equipo,"
+                + " en un documento que sigue en la version 2")
+        void lasTomasDelPatron() {
+            Alcance alcance = unAlcance();
+            UUID soloPatron = UUID.randomUUID();
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            reporte.recordCalibration(parametro, unidad, new java.math.BigDecimal("0.1"), List.of(
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(punto, null,
+                            List.of(lectura(1, "20.4"), lectura(3, "20.5")),
+                            List.of(lectura(2, "-0.5"), lectura(1, "19.4"))),
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(soloPatron, null,
+                            List.of(), List.of(lectura(1, "-18.25")))));
+            adapter.save(reporte);
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            assertThat(recuperado.getCalibracion().diceLoMismoQue(reporte.getCalibracion())).isTrue();
+            var parametroRecuperado = recuperado.getCalibracion().parametro(parametro).orElseThrow();
+            assertThat(parametroRecuperado.punto(punto).orElseThrow().lecturasPatron())
+                    .extracting(com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading::secuencia)
+                    .containsExactly(1, 2);
+            assertThat(parametroRecuperado.punto(soloPatron).orElseThrow().lecturas()).isEmpty();
+            assertThat(parametroRecuperado.punto(soloPatron).orElseThrow().lecturasPatron().getFirst().valor())
+                    .isEqualByComparingTo("-18.25");
+            assertThat(jdbcTemplate.queryForObject(
+                            "SELECT t_contenido ->> 'version' FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                            String.class, reporte.getId()))
+                    .describedAs("la clave nueva es opcional: la version no cambia")
+                    .isEqualTo("2");
+        }
+
+        @Test
+        @DisplayName("un contenido en la base sin la clave de las tomas del patron, con ella nula o vacia, se lee con la"
+                + " lista vacia y las lecturas del equipo intactas")
+        void contenidoDeAntes() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            reporte.recordCalibration(parametro, unidad, new java.math.BigDecimal("0.1"), List.of(
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.PointRecord(punto, null,
+                            List.of(lectura(1, "20.4"), lectura(2, "20.5")),
+                            List.of(lectura(1, "19.4"), lectura(2, "19.5")))));
+            adapter.save(reporte);
+            String clave = "t_contenido -> 'calibracion' -> 'parametros' -> 0 -> 'puntos' -> 0";
+            // La clave está escrita: lo que sigue la cambia de verdad.
+            assertThat(jdbcTemplate.queryForObject("SELECT jsonb_array_length(" + clave + " -> 'lecturasPatron')"
+                    + " FROM reporte_servicio WHERE k_id_reporte_servicio = ?", Integer.class, reporte.getId()))
+                    .isEqualTo(2);
+
+            // Cada cambio, con lo que la base guarda después: sin la clave, nula y vacía.
+            java.util.Map<String, String> cambios = new java.util.LinkedHashMap<>();
+            cambios.put("t_contenido #- '{calibracion,parametros,0,puntos,0,lecturasPatron}'", "sin clave");
+            cambios.put("jsonb_set(t_contenido, '{calibracion,parametros,0,puntos,0,lecturasPatron}', 'null'::jsonb)",
+                    "null");
+            cambios.put("jsonb_set(t_contenido, '{calibracion,parametros,0,puntos,0,lecturasPatron}', '[]'::jsonb)",
+                    "[]");
+            for (var entrada : cambios.entrySet()) {
+                String cambio = entrada.getKey();
+                jdbcTemplate.update("UPDATE reporte_servicio SET t_contenido = " + cambio
+                        + " WHERE k_id_reporte_servicio = ?", reporte.getId());
+                assertThat(jdbcTemplate.queryForObject("SELECT COALESCE((" + clave + " -> 'lecturasPatron')::text,"
+                                + " 'sin clave') FROM reporte_servicio WHERE k_id_reporte_servicio = ?", String.class,
+                        reporte.getId())).as(cambio).isEqualTo(entrada.getValue());
+
+                var leido = adapter.findById(reporte.getId()).orElseThrow().getCalibracion().parametros().getFirst()
+                        .puntos().getFirst();
+
+                assertThat(leido.lecturasPatron()).as(cambio).isEmpty();
+                assertThat(leido.lecturas()).as(cambio)
+                        .extracting(com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading::secuencia)
+                        .containsExactly(1, 2);
+                assertThat(leido.lecturaPatron()).as(cambio).isNull();
+            }
         }
 
         @Test
@@ -1393,7 +1470,8 @@ class ServiceReportPersistenceAdapterTest {
 
         @Test
         @DisplayName("un cerrado con puntos libres vuelve con el valor nulo en la plantilla congelada (version 3) y,"
-                + " leido de ella, calcula lo mismo contra la lectura del patron (V71)")
+                + " leido de ella, calcula lo mismo contra la lectura del patron (V71), tambien la unica que guardo en la"
+                + " repetibilidad antes del patron en cada toma")
         void cerradoConPuntosLibres() {
             Alcance alcance = unAlcance();
             var plantilla = com.malphasos.malphasos.report.application.calibration.UnaPlantilla.conPuntosLibres();
@@ -1448,11 +1526,13 @@ class ServiceReportPersistenceAdapterTest {
                     .describedAs("el punto libre se congela con el valor nulo")
                     .isEqualTo("null");
 
+            // Un cerrado de la version 3 se recalcula como lo hace CalibrationSource: con la regla de antes del patron
+            // en cada toma, que lee la lectura unica de la repetibilidad como se firmo.
             var desdeLaBase = com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluator
-                    .evaluate(recuperado.getDocumento().calibracion(), recuperado.getCalibracion(),
-                            java.util.Map.of(), recuperado.getFinalizado().toLocalDate(), recuperado.getResultado());
+                    .evaluateClosedVersion3(recuperado.getDocumento().calibracion(), recuperado.getCalibracion(),
+                            recuperado.getFinalizado().toLocalDate(), recuperado.getResultado());
             var antesDeGuardar = com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationEvaluator
-                    .evaluate(foto, reporte.getCalibracion(), java.util.Map.of(),
+                    .evaluateClosedVersion3(foto, reporte.getCalibracion(),
                             reporte.getFinalizado().toLocalDate(), reporte.getResultado());
             assertThat(desdeLaBase).isEqualTo(antesDeGuardar);
             assertThat(desdeLaBase.faltantes()).isEmpty();

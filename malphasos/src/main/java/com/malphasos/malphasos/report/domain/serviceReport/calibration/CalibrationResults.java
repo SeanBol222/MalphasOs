@@ -93,7 +93,8 @@ public record CalibrationResults(
                     puntos.add(new PointEvaluation(punto.id(), punto.orden(), punto.valor(), punto.posicion(),
                             punto.emp(), punto.empInterpolado(),
                             registrado.map(PointRecord::lecturaPatron).orElse(null), numero(calculado.referencia()),
-                            registrado.map(PointRecord::lecturas).orElse(List.of()), calculado.completo(),
+                            registrado.map(PointRecord::lecturas).orElse(List.of()),
+                            registrado.map(PointRecord::lecturasPatron).orElse(List.of()), calculado.completo(),
                             calculado.resultado() == null ? null : calculado.resultado().calculado(),
                             calculado.resultado() == null ? null : calculado.resultado().impreso()
                                     .comoSeImprime(calculado.resultado())));
@@ -169,10 +170,13 @@ public record CalibrationResults(
     /**
      * El resultado de un punto sin redondear, como lo dio {@link GumCalculator#point}, y lo que el informe imprime.
      *
+     * @param mediaPatron la media de lo que marcó el patrón en cada toma (2026-12-15); nula donde no se lee por toma y
+     *     en todo documento congelado antes, que no trae la clave
      * @param desviacion nula con una sola lectura
      */
     public record Resultado(
             String media,
+            String mediaPatron,
             String error,
             String desviacion,
             int lecturas,
@@ -186,22 +190,47 @@ public record CalibrationResults(
             boolean marcado,
             Impreso impreso) {
 
+        /** Sin patrón por toma. */
+        public Resultado(
+                String media,
+                String error,
+                String desviacion,
+                int lecturas,
+                String uRepetibilidad,
+                String uPatron,
+                String uResolucion,
+                String uResolucionEnCero,
+                String uCombinada,
+                String uExpandida,
+                boolean conforme,
+                boolean marcado,
+                Impreso impreso) {
+            this(media, null, error, desviacion, lecturas, uRepetibilidad, uPatron, uResolucion, uResolucionEnCero,
+                    uCombinada, uExpandida, conforme, marcado, impreso);
+        }
+
         PointResult calculado() {
-            return new PointResult(numero(media), numero(error), numero(desviacion), lecturas, numero(uRepetibilidad),
-                    numero(uPatron), numero(uResolucion), numero(uResolucionEnCero), numero(uCombinada),
-                    numero(uExpandida), conforme, marcado);
+            return new PointResult(numero(media), numero(mediaPatron), numero(error), numero(desviacion), lecturas,
+                    numero(uRepetibilidad), numero(uPatron), numero(uResolucion), numero(uResolucionEnCero),
+                    numero(uCombinada), numero(uExpandida), conforme, marcado);
         }
     }
 
     /**
      * Lo que el informe imprime de un punto, el texto exacto: x̄ y E a la posición de la última cifra de U, s y U a dos
-     * cifras con sus ceros (decidido el 2026-12-11). La desviación es nula con una sola lectura.
+     * cifras con sus ceros (decidido el 2026-12-11). La desviación es nula con una sola lectura, y la media del patrón,
+     * donde no se lee en cada toma (2026-12-15).
      */
-    public record Impreso(String media, String error, String desviacion, String uExpandida) {
+    public record Impreso(String media, String mediaPatron, String error, String desviacion, String uExpandida) {
+
+        /** Sin patrón por toma. */
+        public Impreso(String media, String error, String desviacion, String uExpandida) {
+            this(media, null, error, desviacion, uExpandida);
+        }
 
         PrintedPoint comoSeImprime(Resultado resultado) {
-            return new PrintedPoint(numero(media), numero(error), numero(desviacion), numero(uExpandida),
-                    resultado.conforme(), resultado.marcado());
+            return new PrintedPoint(numero(media), numero(mediaPatron), numero(error), numero(desviacion),
+                    numero(uExpandida), resultado.conforme(), resultado.marcado());
         }
     }
 
@@ -222,11 +251,11 @@ public record CalibrationResults(
         PrintedPoint i = evaluado.impreso();
 
         return new Punto(evaluado.id(), texto(evaluado.referencia()), evaluado.completo(), r == null ? null
-                : new Resultado(texto(r.media()), texto(r.error()), texto(r.desviacion()), r.lecturas(),
-                        texto(r.uRepetibilidad()), texto(r.uPatron()), texto(r.uResolucion()),
+                : new Resultado(texto(r.media()), texto(r.mediaPatron()), texto(r.error()), texto(r.desviacion()),
+                        r.lecturas(), texto(r.uRepetibilidad()), texto(r.uPatron()), texto(r.uResolucion()),
                         texto(r.uResolucionEnCero()), texto(r.uCombinada()), texto(r.uExpandida()), r.conforme(),
-                        r.marcado(), new Impreso(texto(i.media()), texto(i.error()), texto(i.desviacion()),
-                                texto(i.uExpandida()))));
+                        r.marcado(), new Impreso(texto(i.media()), texto(i.mediaPatron()), texto(i.error()),
+                                texto(i.desviacion()), texto(i.uExpandida()))));
     }
 
     private static IllegalStateException incompleto(String que, UUID id) {

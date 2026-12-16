@@ -114,6 +114,10 @@ public record CalibrationSheet(
      * @param columnas la repetibilidad de una balanza con pocas cargas, con las lecturas en columnas, una por carga
      *     (lote B); nula en el resto, y nunca a la vez que {@code plato}. Con ella {@code filas} se sigue llenando, y
      *     la gráfica es la estrecha
+     * @param tomas la repetibilidad con el patrón leído en cada toma, en una calibración de balanzas o de termometría
+     *     con pocos puntos (2026-12-15): las lecturas del patrón y del equipo a la izquierda, los resultados y la
+     *     gráfica de 340 × 200 a la derecha. Nula en el resto, y nunca a la vez que {@code plato} o {@code columnas}.
+     *     Con ella {@code filas} se sigue llenando
      */
     public record Prueba(
             String nombre,
@@ -127,13 +131,96 @@ public record CalibrationSheet(
             Nota nota,
             Grafica grafica,
             Plato plato,
-            Columnas columnas) {
+            Columnas columnas,
+            Tomas tomas) {
 
         public Prueba {
             filas = List.copyOf(filas);
-            if (plato != null && columnas != null) {
-                throw new IllegalArgumentException("Una prueba lleva el plato o las columnas, no los dos");
+            if ((plato != null ? 1 : 0) + (columnas != null ? 1 : 0) + (tomas != null ? 1 : 0) > 1) {
+                throw new IllegalArgumentException("Una prueba lleva el plato, las columnas o las tomas, solo uno");
             }
+        }
+
+        /** Sin tomas: la forma de toda prueba antes del patrón en cada toma. */
+        public Prueba(
+                String nombre,
+                String descripcion,
+                boolean repetibilidad,
+                String columnaPunto,
+                String columnaReferencia,
+                String columnaLecturas,
+                int columnasLectura,
+                List<Fila> filas,
+                Nota nota,
+                Grafica grafica,
+                Plato plato,
+                Columnas columnas) {
+            this(nombre, descripcion, repetibilidad, columnaPunto, columnaReferencia, columnaLecturas,
+                    columnasLectura, filas, nota, grafica, plato, columnas, null);
+        }
+    }
+
+    /**
+     * La repetibilidad con el patrón leído en cada toma (2026-12-15, maquetas {@code Gen-TH-2} y {@code Gen-TH-3}): a
+     * la izquierda una fila por toma con la lectura del patrón y la del equipo de cada punto; a la derecha los
+     * resultados de cada punto, su nota y la gráfica de 340 × 200. Cada resultado es el texto de la fila de ese punto en
+     * {@link Prueba#filas()}: no se calcula ni se redondea nada aquí.
+     *
+     * @param puntos los puntos de la prueba, en su orden
+     * @param tomas una por toma, tantas como pide la prueba aunque falten
+     */
+    public record Tomas(List<PuntoDeTomas> puntos, List<Toma> tomas) {
+
+        public Tomas {
+            puntos = List.copyOf(puntos);
+            tomas = List.copyOf(tomas);
+        }
+
+        /**
+         * Un punto: su cabecera de dos columnas y sus resultados.
+         *
+         * @param nominal «Nominal 20,0» en un punto con nominal, que ocupa las dos columnas con una sola lectura por
+         *     toma; nulo en un punto libre, que lleva «Patrón» y «Equipo»
+         * @param mediaPatron la media del patrón como se imprime, o «—» en un punto con nominal y mientras no se calcule
+         * @param media la media del equipo
+         */
+        public record PuntoDeTomas(
+                String etiqueta,
+                String nominal,
+                String mediaPatron,
+                String media,
+                String error,
+                String desviacion,
+                String incertidumbre,
+                String emp,
+                String conforme,
+                boolean marcado,
+                boolean fuera) {
+
+            /** Si lleva la columna del patrón: un punto libre. */
+            public boolean conPatron() {
+                return nominal == null;
+            }
+        }
+
+        /**
+         * Una toma: lo que se leyó en ella en cada punto, en el orden de los puntos.
+         *
+         * @param lecturas una por punto
+         */
+        public record Toma(int numero, List<Lectura> lecturas) {
+
+            public Toma {
+                lecturas = List.copyOf(lecturas);
+            }
+        }
+
+        /**
+         * Lo leído en una toma de un punto, con «—» donde falta.
+         *
+         * @param patron nulo en un punto con nominal, que no lleva columna del patrón
+         */
+        public record Lectura(String patron, String equipo) {
         }
     }
 
@@ -208,6 +295,9 @@ public record CalibrationSheet(
      * @param lecturas las lecturas de la repetibilidad en líneas de diez como mucho
      * @param marcado si es conforme pero |E| + U supera el EMP: va con *
      * @param fuera si no es conforme
+     * @param lecturasPatron con el patrón leído en cada toma (2026-12-15), lo que marcó en cada una, en líneas como las
+     *     del equipo y por número de toma, con «—» donde falta; entonces las del equipo también van por número de toma,
+     *     para que cada columna sea una toma. Vacía en todo punto sin patrón por toma, que se imprime como siempre
      */
     public record Fila(
             String punto,
@@ -222,10 +312,36 @@ public record CalibrationSheet(
             String emp,
             String conforme,
             boolean marcado,
-            boolean fuera) {
+            boolean fuera,
+            List<List<String>> lecturasPatron) {
 
         public Fila {
             lecturas = lecturas.stream().map(List::copyOf).toList();
+            lecturasPatron = lecturasPatron == null ? List.of() : lecturasPatron.stream().map(List::copyOf).toList();
+        }
+
+        /** Sin patrón por toma. */
+        public Fila(
+                String punto,
+                String referencia,
+                String tipoReferencia,
+                String lectura,
+                List<List<String>> lecturas,
+                String media,
+                String error,
+                String desviacion,
+                String incertidumbre,
+                String emp,
+                String conforme,
+                boolean marcado,
+                boolean fuera) {
+            this(punto, referencia, tipoReferencia, lectura, lecturas, media, error, desviacion, incertidumbre, emp,
+                    conforme, marcado, fuera, List.of());
+        }
+
+        /** Si lleva las tomas del patrón junto a las del equipo. */
+        public boolean conPatronPorToma() {
+            return !lecturasPatron.isEmpty();
         }
     }
 
@@ -251,23 +367,35 @@ public record CalibrationSheet(
     }
 
     /**
-     * La gráfica de una prueba, en unidades de un lienzo de {@code ancho} × {@link #ALTO}: el error de cada punto con
-     * su ±U sobre la banda de su EMP. Ya calculada: la plantilla solo pinta.
+     * La gráfica de una prueba, en unidades de un lienzo de {@code ancho} × el alto de su trazado: el error de cada
+     * punto con su ±U sobre la banda de su EMP. Ya calculada: la plantilla solo pinta.
      *
      * @param ancho {@link #ANCHO} junto a la tabla de una prueba, o {@link #ANCHO_ESTRECHO} a la derecha de la
      *     repetibilidad en columnas de una balanza (lote B)
+     * @param izquierda dónde está el eje: {@link #IZQUIERDA}, o más a la derecha si la etiqueta más larga del eje no
+     *     cabe antes —«+0,001» no cabía y salía sin el signo—
+     * @param trazado lo que cambia con el alto: {@link Trazado#BAJO}, el de 150 de siempre, o
+     *     {@link Trazado#ALTO_TOMAS}, la de 340 × 200 bajo los resultados del patrón en cada toma (2026-12-15)
      * @param leyenda lo que se lee bajo la gráfica: en la estrecha, sin «del punto», que no cabe
      * @param descripcion lo que la gráfica dice a quien no la ve, su {@code aria-label}: la frase entera a cualquier
      *     ancho, porque no ocupa sitio
      */
     public record Grafica(
-            int ancho, double ceroY, List<Banda> bandas, List<Marca> marcas, List<Punto> puntos, String leyenda,
-            String descripcion) {
+            int ancho, Trazado trazado, int izquierda, double ceroY, List<Banda> bandas, List<Marca> marcas,
+            List<Punto> puntos, String leyenda, String descripcion) {
 
         public static final int ANCHO = 300;
         public static final int ANCHO_ESTRECHO = 200;
+
+        /** La de los resultados del patrón en cada toma, bajo su nota (maqueta Gen-TH-2): 340 × 200. */
+        public static final int ANCHO_TOMAS = 340;
+
         public static final int ALTO = 150;
+        /** El eje, si las etiquetas caben antes: lo menos, para que ninguna gráfica de antes se mueva. */
         public static final int IZQUIERDA = 34;
+
+        /** Lo que va entre el final de una etiqueta del eje y el eje. */
+        public static final int ANTES_DEL_EJE = 5;
         public static final int ARRIBA = 8;
         public static final int ABAJO = 128;
 
@@ -275,6 +403,7 @@ public record CalibrationSheet(
         static final int MARGEN_DERECHO = 6;
 
         public Grafica {
+            java.util.Objects.requireNonNull(trazado, "Una gráfica dice su alto");
             bandas = List.copyOf(bandas);
             marcas = List.copyOf(marcas);
             puntos = List.copyOf(puntos);
@@ -288,6 +417,23 @@ public record CalibrationSheet(
         /** El borde derecho de una gráfica de ese ancho. */
         public static int derechaDe(int ancho) {
             return ancho - MARGEN_DERECHO;
+        }
+
+        /**
+         * Lo que cambia con el alto del lienzo: dónde empieza y acaba el eje, la línea de las etiquetas de los puntos, el
+         * radio del punto, el grosor del bigote y el ancho máximo de la banda. {@link #BAJO} es el de siempre y no cambia
+         * ni un píxel; {@link #ALTO_TOMAS} es el de la maqueta Gen-TH-2, con todo un poco más grande.
+         *
+         * @param radioFuera el de un punto no conforme, un poco mayor y con borde
+         * @param bigote la mitad del ancho de los topes del bigote
+         */
+        public record Trazado(
+                int alto, int arriba, int abajo, int etiqueta, int radio, int radioFuera, double grosor, int bigote,
+                double bandaMaxima) {
+
+            public static final Trazado BAJO = new Trazado(ALTO, ARRIBA, ABAJO, ALTO - 6, 4, 5, 1.5, 5, 40);
+
+            public static final Trazado ALTO_TOMAS = new Trazado(200, 10, 172, 192, 6, 7, 2, 8, 62);
         }
     }
 

@@ -3,10 +3,11 @@ package com.malphasos.malphasos.report.domain.serviceReport.calibration;
 import java.math.BigDecimal;
 
 /**
- * Una lectura de un punto de calibración: el número que marcó el equipo, y su orden dentro del punto.
+ * Una lectura de un punto de calibración: el número que marcó el equipo —o el patrón, en una toma de un punto libre de
+ * repetibilidad—, y su número de toma dentro del punto.
  *
- * <p>Solo la del equipo. El patrón se lee una vez por punto, y solo en un punto libre ({@link PointRecord}, V71); en
- * un punto con nominal el valor del patrón es el de la plantilla, y en una posición, la carga de la prueba.
+ * <p>No dice de quién es: lo dice la lista de {@link PointRecord} en que va. En un punto con nominal el valor del
+ * patrón es el de la plantilla, y en una posición, la carga de la prueba.
  */
 public record PointReading(int secuencia, BigDecimal valor) {
 
