@@ -456,7 +456,7 @@ export interface components {
             empInterpolado?: boolean;
             /** Format: uuid */
             id?: string;
-            /** @description Lo que marco el patron, solo en un punto libre de exactitud (V71); nula mientras no se anote */
+            /** @description Lo que marco el patron, una vez por punto, en un punto libre de exactitud (V71); nula mientras no se anote y en los demas puntos. Un reporte de antes del 2026-12-15 la puede traer tambien en un punto libre de repetibilidad: en un borrador su parametro es obsoleto y se vuelve a enviar con lecturasPatron; en uno cerrado, es la referencia contra la que se firmo */
             lecturaPatron?: number;
             /** @description Las lecturas del equipo, por su numero de toma */
             lecturas?: components["schemas"]["CalibrationReading"][];
