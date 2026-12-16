@@ -483,4 +483,36 @@ class GotenbergCalibrationWithReferenceTest {
         assertThat(cifraMasPequena(pdf, 2, -1)).isCloseTo(6.82, within(0.05));
         assertThat(String.join("", paginas(pdf))).contains("499,999999").contains("ResultadoPatrónMedia");
     }
+
+    @Test
+    @DisplayName("la apilada con «Referencia»: una balanza de 0,000001 g con un nominal y dos puntos libres no cabe a lo"
+            + " ancho, se apila con «Referencia» y cada valor dice de cuál es, sin salirse, sin montarse y a 12 px (QA)")
+    void largosConReferencia() {
+        UnaCalibracion libres = UnaCalibracion.repetibilidadEnGramos("0.000001", "0.000003", "0.00001",
+                List.of("500", "800", "1000")).conRepetibilidadLibre(null, "799.999999", "-999.999999");
+        CalibrationSnapshot.Point primero = libres.plantilla().parametros().get(0).pruebas().get(0).puntos().get(0);
+        UnaCalibracion mezcla = libres.conPlantilla(p -> UnaCalibracion.cambiarPruebas(p,
+                CalibrationSnapshot.Test.REPETIBILIDAD, t -> new CalibrationSnapshot.Test(t.id(), t.forma(),
+                        t.repeticiones(), t.carga(), t.puntos().stream()
+                                .map(punto -> punto.id().equals(primero.id())
+                                        ? new CalibrationSnapshot.Point(punto.id(), punto.orden(), new BigDecimal("500"),
+                                                null, punto.emp(), false)
+                                        : punto)
+                                .toList())));
+        CalibrationSheet hoja = hoja(mezcla);
+        Prueba prueba = repetibilidad(hoja);
+        assertThat(prueba.largos()).isTrue();
+        assertThat(prueba.columnas().referencia()).isEqualTo("Referencia");
+        assertThat(prueba.columnaReferencia()).isEqualTo("Referencia");
+        assertThat(prueba.columnas().cargas()).extracting(CalibrationSheet.Columnas.Carga::tipoReferencia)
+                .containsExactly("nominal", "patrón", "patrón");
+        assertThat(prueba.grafica().ancho()).isEqualTo(CalibrationSheet.Grafica.ANCHO);
+
+        assertThat(solapes(hoja)).endsWith(":ninguno");
+        byte[] pdf = adaptador.render(hoja);
+        assertThat(cifraMasPequena(pdf, 2, -1)).as("el ancho de una cifra, en px").isCloseTo(6.82, within(0.05));
+        String texto = String.join("", paginas(pdf));
+        assertThat(texto).contains("Referencia").contains("−999,999999").contains("799,999999").contains("nominal")
+                .contains("patrón");
+    }
 }
