@@ -1895,6 +1895,35 @@ class ServiceReportServiceTest {
         }
 
         @Test
+        @DisplayName("AREA con uno de otra orden, retirado o firmado en la lista: 409 y ninguno firmado, sin la cuenta de"
+                + " la orden que lo tapa")
+        void unoDeLaListaDelAreaYaNoVale() {
+            // Con ORDEN, la cuenta de los que faltan por firmar ya rechaza una lista con uno ajeno; con AREA no hay
+            // cuenta, y lo único que lo rechaza es que cada uno de la lista sea un reporte activo de esta orden.
+            ServiceReport pedido = cerrado();
+            ServiceReport firmado = cerradoYFirmadoDe(EQUIPO);
+            ServiceReport retirado = cerradoDe(EQUIPO);
+            retirado.deactivate();
+            retirado.pullEvents();
+            ServiceReport deOtraOrden = ServiceReport.rehydrate(UUID.randomUUID(), UUID.randomUUID(), EQUIPO,
+                    ReportState.FINALIZADO, null, null, "Limpieza", null, null, null, List.of(), null, null, List.of(),
+                    null, ServiceResult.OPERATIVO, java.time.LocalDateTime.of(2026, 10, 1, 9, 0), List.of(), List.of(),
+                    true, UnDocumento.CUALQUIERA, false);
+            estubarReporte(pedido);
+            when(clientEquipmentServicePort.findById(EQUIPO, ReadScope.unrestricted())).thenReturn(unidad(EQUIPO, AREA));
+            when(clientEquipmentServicePort.findByServiceArea(AREA, ReadScope.unrestricted()))
+                    .thenReturn(List.of(unidad(EQUIPO, AREA)));
+            when(serviceReportPersistencePort.findByWorkOrder(ORDEN)).thenReturn(List.of(pedido, firmado, retirado));
+
+            for (ServiceReport malo : List.of(deOtraOrden, retirado, firmado)) {
+                assertThatIllegalStateException()
+                        .isThrownBy(() -> service.signReceipt(firmarLista(pedido, ReceiptScope.AREA, malo)))
+                        .withMessageStartingWith("La lista de reportes cambio");
+            }
+            nadaFirmado(pedido);
+        }
+
+        @Test
         @DisplayName("AREA tras ejecutar la orden, con un equipo trasladado: firma exactamente la lista, no el área de hoy")
         void elAreaConUnEquipoTrasladado() {
             UUID trasladado = UUID.randomUUID();
