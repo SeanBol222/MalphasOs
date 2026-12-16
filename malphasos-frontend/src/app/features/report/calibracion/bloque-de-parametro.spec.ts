@@ -131,7 +131,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       await asentar(fixture);
 
       expect(casilla('Equipo, toma 1 del punto R1 de Temperatura').value).toBe('19,00');
-      expect(casilla('Patrón, toma 1 del punto R1 de Temperatura').value).toBe('18,00');
+      expect(casilla('Patrón, toma 1 del punto R1 de Temperatura').value).toBe('16,20');
       expect(casilla('Lectura del patrón en el punto X1 de Temperatura').value).toBe('15,20');
       expect(resolucion.value).toBe('0,01');
 
@@ -261,9 +261,9 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       expect(ultima.request.body.puntos).toContainEqual({
         idPunto: 'pt-r1',
         lecturasPatron: [
-          { secuencia: 1, valor: 18 },
-          { secuencia: 2, valor: 18 },
-          { secuencia: 3, valor: 18.1 },
+          { secuencia: 1, valor: 16.2 },
+          { secuencia: 2, valor: 16.2 },
+          { secuencia: 3, valor: 16.3 },
         ],
         lecturas: [
           { secuencia: 1, valor: 19 },
@@ -434,9 +434,9 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
         [...repetibilidad.querySelectorAll(`[${atributo}]`)].map((c) => c.textContent?.trim());
 
       // R1 está completo y el servidor lo juzgó; R2 tiene dos de tres tomas.
-      expect(columna('data-media-patron')).toEqual(['18,03', '—']);
+      expect(columna('data-media-patron')).toEqual(['16,23', '—']);
       expect(columna('data-media')).toEqual(['19,03', '—']);
-      expect(columna('data-error')).toEqual(['+1,00', '—']);
+      expect(columna('data-error')).toEqual(['+2,80', '—']);
       expect(columna('data-desviacion')).toEqual(['0,10', '—']);
       // El servidor manda «0.30» con su cero: la pantalla solo cambia el punto por la coma.
       expect(columna('data-u')).toEqual(['±0,30', '—']);
@@ -1906,7 +1906,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
         'Patrón, toma 1 del punto R2 de Temperatura',
         'Equipo, toma 1 del punto R2 de Temperatura',
       ]);
-      expect(patron(3, 'R1').value).toBe('18,1');
+      expect(patron(3, 'R1').value).toBe('16,3');
       expect(equipo(2, 'R1').value).toBe('19,1');
       // Las dos casillas de cada toma se editan: ninguna en gris, y ninguna lectura única del patrón.
       expect([...repetibilidad().querySelectorAll('input')].every((c) => !c.disabled)).toBe(true);
@@ -1937,9 +1937,9 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       const enCuadro = (nombre: string, atributo: string) =>
         cuadro(nombre).querySelector(`[${atributo}]`)!.textContent!.trim();
 
-      expect(enCuadro('R1', 'data-media-patron')).toBe('18,03');
+      expect(enCuadro('R1', 'data-media-patron')).toBe('16,23');
       expect(enCuadro('R1', 'data-media')).toBe('19,03');
-      expect(enCuadro('R1', 'data-error')).toBe('+1,00');
+      expect(enCuadro('R1', 'data-error')).toBe('+2,80');
       expect(enCuadro('R1', 'data-u')).toBe('±0,30');
       expect(enCuadro('R1', 'data-resultado')).toBe('Conforme *');
       // Hasta que el punto esté completo, «—», y por qué no hay resultado.
@@ -1960,8 +1960,8 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       expect(punto('pt-r1')).toEqual({
         idPunto: 'pt-r1',
         lecturasPatron: [
-          { secuencia: 2, valor: 18 },
-          { secuencia: 3, valor: 18.1 },
+          { secuencia: 2, valor: 16.2 },
+          { secuencia: 3, valor: 16.3 },
         ],
         lecturas: [
           { secuencia: 1, valor: 19 },
@@ -2122,7 +2122,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
         lecturaPatron,
         lecturasPatron: [],
       });
-      await montar(conRepetibilidad([deAntes(r1, 18), deAntes(r2, 21)]), {
+      await montar(conRepetibilidad([deAntes(r1, 16.23), deAntes(r2, 21)]), {
         editable: false,
         cerrado: true,
       });
@@ -2133,7 +2133,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
         [...repetibilidad().querySelectorAll('[data-referencia-fija]')].map((c) =>
           c.textContent!.trim(),
         ),
-      ).toEqual(['18,0', '21,0']);
+      ).toEqual(['16,23', '21,0']);
       expect(casilla('Lectura 1 del punto R1 de Temperatura').value).toBe('19,0');
       expect(repetibilidad().querySelector('[data-resultado]')!.textContent!.trim()).toBe(
         'Conforme *',

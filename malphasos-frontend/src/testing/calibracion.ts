@@ -83,11 +83,11 @@ export const REPETIBILIDAD_POR_TOMA: PuntoDeCalibracion[] = [
     orden: 1,
     emp: 3,
     empInterpolado: false,
-    referencia: 18.03,
+    referencia: 16.23,
     lecturasPatron: [
-      { secuencia: 1, valor: 18 },
-      { secuencia: 2, valor: 18 },
-      { secuencia: 3, valor: 18.1 },
+      { secuencia: 1, valor: 16.2 },
+      { secuencia: 2, valor: 16.2 },
+      { secuencia: 3, valor: 16.3 },
     ],
     lecturas: [
       { secuencia: 1, valor: 19 },
@@ -95,11 +95,12 @@ export const REPETIBILIDAD_POR_TOMA: PuntoDeCalibracion[] = [
       { secuencia: 3, valor: 19 },
     ],
     completo: true,
-    // «Conforme *»: |E| ≤ EMP, pero |E| + U lo pasa. La U se imprime «0.30», con su cero.
+    // «Conforme *»: |E| = 2,80 ≤ EMP = 3, pero |E| + U = 3,10 lo pasa. Las diferencias de las tomas son 2,8,
+    // 2,9 y 2,7: E = 2,80 y s = 0,10. La U se imprime «0.30», con su cero.
     resultado: resultado(true, true, {
       media: '19.03',
-      mediaPatron: '18.03',
-      error: '1.00',
+      mediaPatron: '16.23',
+      error: '2.80',
       desviacion: '0.10',
       uExpandida: '0.30',
     }),
