@@ -388,8 +388,13 @@ public class CalibrationTemplate extends AggregateRoot {
 
     /**
      * Las reglas de su familia que el agregado puede ver (E4, E4b): la prueba de posiciones solo donde la familia
-     * la admite, y con un parámetro fijo —«Masa» en balanzas—, exactamente uno y con ese nombre. Que la unidad sea
-     * de una magnitud de la familia lo mira el servicio, que conoce el catálogo metrológico.
+     * la admite, con un parámetro fijo —«Masa» en balanzas—, exactamente uno y con ese nombre, y la repetibilidad
+     * dentro de las lecturas y los puntos de la familia (2026-12-15). Que la unidad sea de una magnitud de la
+     * familia lo mira el servicio, que conoce el catálogo metrológico.
+     *
+     * <p>Mira lo que se declara: los puntos construidos son los vigentes, y los que se retiran al declarar no
+     * cuentan. {@link #rehydrate} no lo mira: una calibración guardada antes de la regla se lee, y se corrige al
+     * declararla de nuevo.
      */
     private void exigirLaFamilia(List<CalibrationParameter> nuevos) {
         familia.parametroFijo().ifPresent(fijo -> {
@@ -404,6 +409,25 @@ public class CalibrationTemplate extends AggregateRoot {
                 if (parametro.pruebas().stream().anyMatch(prueba -> prueba.forma() == CalibrationShape.POSICIONES)) {
                     throw new IllegalArgumentException("La prueba de posiciones no cabe en una calibración de «"
                             + familia.etiqueta() + "»: «" + parametro.nombre() + "»");
+                }
+            }
+        }
+
+        for (CalibrationParameter parametro : nuevos) {
+            for (CalibrationTest prueba : parametro.pruebas()) {
+                if (prueba.forma() != CalibrationShape.REPETIBILIDAD) {
+                    continue;
+                }
+                if (prueba.repeticiones() < familia.repeticionesMinimas()
+                        || prueba.repeticiones() > familia.repeticionesMaximas()) {
+                    throw new IllegalArgumentException("La repetibilidad de «" + parametro.nombre() + "» lee entre "
+                            + familia.repeticionesMinimas() + " y " + familia.repeticionesMaximas()
+                            + " veces por punto en una calibración de «" + familia.etiqueta() + "»");
+                }
+                if (prueba.puntos().size() > familia.puntosDeRepetibilidad()) {
+                    throw new IllegalArgumentException("La repetibilidad de «" + parametro.nombre()
+                            + "» tiene como mucho " + familia.puntosDeRepetibilidad()
+                            + " puntos en una calibración de «" + familia.etiqueta() + "»");
                 }
             }
         }
