@@ -4,7 +4,7 @@ description: Que falta por construir en MalphasOS -backend y frontend- ordenado 
 tags: [malphasos, planificacion, hoja-de-ruta, "describe:malphasos"]
 source: Documentation/IEEE830/IEEE830.tex apartado 3.2 y Documentation/wiki/ (28 notas), contrastados contra malphasos/
 estado: estable
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # Hoja de ruta del producto
@@ -742,6 +742,9 @@ Cuando entren, cada una vuelve a la ficha donde la ponía la maqueta.
 Una plantilla por tipo de equipo, sin código por tipo; el documento es el «Informe de calibración». El
 porqué de cada regla, en [[decisiones-tecnicas-malphasos]].
 
+> **Corregido el 2026-12-15 (`V75`)**: «una plantilla por tipo de equipo» valió hasta ese día. **Desde `V75` la calibración se define una vez y se le asocian tipos**, con dos familias fijas en el código; la tabla de abajo
+> se deja como el registro de lo que se construyó en cinco lotes, y lo que cambió está en «Calibraciones compartidas y con familia», más abajo.
+
 | Lote | Qué | Estado |
 |---|---|---|
 | 1 | **La plantilla y la incertidumbre de los patrones** (`V70`): agregados `CalibrationTemplate` y `CalibrationParameterStandards`, la U dentro de `ReferenceStandard`, persistencia y API | **Hecho el 2026-12-10**, mergeado (27 commits) |
@@ -792,7 +795,7 @@ formato de carga. Las decisiones, lo que arregló la revisión y los números de
 1. **El arreglo de datos de los oxímetros**, fuera del repositorio: declarar sus puntos como 85, 95, 98, 98 y 80, 40, 80, 140,
    reasignar las tablas que cuadran, corregir 99 → 98 y regenerar el paquete de carga. Hasta entonces ninguna verificación de la base de
    desarrollo tiene dos puntos con el mismo valor.
-2. **El rumbo de la calibración, decidido por el usuario el 2026-12-14** (ninguna línea escrita todavía):
+2. **El rumbo de la calibración, decidido por el usuario el 2026-12-14** (ninguna línea escrita todavía) —**construido el 2026-12-15 salvo el informe de balanzas**: ver «Calibraciones compartidas y con familia», más abajo—:
    - **Un solo motor con familias fijas en el código**: por ahora «Balanzas, básculas y grameras» y «Termohigrómetros y
      termómetros». Los demás equipos quedan **sin familia y no se calibran en el sistema**.
    - **La calibración se define una vez, con sus puntos, y se le asocian tipos de equipo** (hoy es al revés: una plantilla por tipo).
@@ -804,6 +807,26 @@ formato de carga. Las decisiones, lo que arregló la revisión y los números de
 
    Esto cambia lo que cuentan los lotes de «La calibración, en cinco lotes» de arriba (una plantilla por tipo): la tabla se deja como el
    registro de lo construido, y lo que falta —con familias— tiene que pasar por un diseño nuevo antes de tocarla. Ver [[decisiones-tecnicas-malphasos]].
+   **El diseño nuevo se hizo y se construyó el 2026-12-15 (`V75`)**; queda sin construir solo el informe de balanzas.
+
+## Calibraciones compartidas y con familia (2026-12-15, `V75`)
+
+**Hecho el 2026-12-15**, mergeado por `08d8fa80` (backend, 15 commits) y `89e063af` (pantallas, 22 commits): **la calibración se define una vez, con sus puntos, y se le asocian tipos de equipo**; dos familias fijas en el
+código, `BALANZAS` y `TERMOMETRIA`; los demás equipos no se calibran en el sistema; Catálogo › Calibraciones con «Duplicar»; la fila «4 · Calibración» en la ventana de «Editar tipo de equipo»; sin herencia desde la verificación.
+Estaba aquí como decidido y no construido desde el 2026-12-14 (sección anterior) y **ya está construido**. Las decisiones, las reglas y los números de QA, en [[decisiones-tecnicas-malphasos]]; el esquema, en [[esquema-bd-malphasos]].
+**No sube el marcador**: ningún requisito de la ERS habla de familias de calibración.
+
+**Pendiente, decidido y sin construir:**
+
+1. **El lote B: el informe de la familia de balanzas**, sin migración: el dibujo del plato grande a la izquierda de la tabla de posiciones, la repetibilidad en columnas por carga, y la familia congelada al cerrar
+   el informe. Termometría conserva el diseño aprobado. **Corrige la decisión del 2026-12-11 «sin dibujo del plato»**, solo para balanzas. Por el flujo del proyecto, empieza por una maqueta aprobada por el usuario.
+2. **El lote 5 de la calibración, con otra forma** (decía «sembrar la plantilla de cada tipo»): crear las calibraciones de cada familia con sus puntos y asociarles tipos, con las `U` reales de los patrones. Siguen
+   siendo datos y los pone la gente de la empresa con las pantallas; **hoy hay una sola calibración, «Termohigrómetro digital», que es un ejemplo inventado** (1 tipo asociado y 2 parámetros, medidos el 2026-12-15).
+3. **El arreglo de datos de los oxímetros** de la sección anterior sigue pendiente, fuera del repositorio.
+4. **Cinco filas de deuda nuevas y una ampliada, aceptadas en la revisión y sin arreglar**: ver [[deuda-tecnica-y-riesgos]] (las listas que no paginan, la ventana de los borradores, la concurrencia al asignar el mismo tipo,
+   los identificadores directos a la URL, el `nullable` de la cuenta de persona y el marco de las ventanas copiado, ampliado).
+
+**No hay tag ni despliegue por esto**: nadie ha desplegado ni etiquetado, y la decisión es del usuario.
 
 ## Los dos correos de los documentos: queda decidir tres clientes (2026-12-11, `V72`)
 

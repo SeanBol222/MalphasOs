@@ -2,7 +2,7 @@
 name: decisiones-tecnicas-malphasos
 description: Registro cronológico de decisiones técnicas tomadas al construir MalphasOS, con su justificación y en qué se apartan del proyecto original
 tags: [malphasos, decisiones, adr, "describe:malphasos"]
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # Decisiones técnicas de MalphasOS
@@ -2131,6 +2131,10 @@ petición puede pedir millones de filas.
 código `ERR_EQUIPMENT_026`, parámetro no encontrado. Las lecturas llevan `equipment.read` y las escrituras
 `equipment.write`: es el catálogo.
 
+> **Corregido el 2026-12-15 (`V75`)**: los dos `PATCH` por tipo de esta lista —`/equipment-types/{id}/calibration-template` y
+> `/equipment-types/{id}/calibration-parameters/…`— **salieron del API**, y la plantilla ya no «tiene la identidad del tipo»: tiene la suya y los
+> tipos se le asocian. Los dos `GET` por tipo se conservan. Ver «Calibraciones compartidas y con familia».
+
 **Cómo se construyó**: el primer lote hecho con los siete subagentes del proyecto (arquitecto, constructor,
 y tres revisores en paralelo, con dos rondas de revisión). La revisión destapó un defecto previo:
 `OpenApiContractDumpTest` escribía los contratos en el árbol principal cuando corría desde un worktree; se
@@ -3295,6 +3299,10 @@ entonces ninguna verificación de la base de desarrollo tiene dos puntos con el 
 
 ### La calibración, rumbo decidido el 2026-12-14 (sin construir)
 
+> **Construido el 2026-12-15, salvo el punto 3**: los puntos 1, 2 y 4 son `V75` (sección «Calibraciones compartidas y con familia», más abajo,
+> mergeada por `08d8fa80` y `89e063af`). **El informe de la familia de balanzas (punto 3) sigue decidido y sin construir**: es el lote B, sin
+> migración. (Esta subsección decía «no hay código ni diseño cerrado de esto» hasta ese día.)
+
 Dicho por el usuario el mismo día, al hablar de lo que sigue; **no hay código ni diseño cerrado de esto**, y se anota para que no se
 re-decida:
 
@@ -3306,3 +3314,120 @@ re-decida:
    columnas por carga**; termometría conserva el diseño aprobado. **Esto corrige la decisión del 2026-12-11 «sin dibujo del plato»**,
    solo para la familia de balanzas.
 4. **Se descarta** la idea de que la plantilla de calibración herede de la verificación.
+
+## Calibraciones compartidas y con familia: una calibración se define una vez (2026-12-14, `V75`)
+
+Mergeada el 2026-12-15 por `08d8fa80` (backend, rama `feat/shared-calibration-templates`, 15 commits) y `89e063af` (pantallas, rama
+`feat/shared-calibration-templates-screens`, 22 commits), sobre `6ce89ffe`; 123 archivos. Diseño: `raw/docs/2026-12-14-familias-de-calibracion/design.md`,
+fuera de git. Migración `V75__shared_calibration_templates.sql`. Es el lote A del rumbo que el usuario dijo el 2026-12-14 (ver la subsección «La
+calibración, rumbo decidido…», arriba): el lote B, el informe de la familia de balanzas, sigue sin construir. Ver [[esquema-bd-malphasos]] para el
+esquema, [[dominio-equipo-mantenimiento]] para el agregado, [[dominio-reporte-servicio]] y [[arquitectura-frontend-malphasos]].
+
+**Decisiones del usuario, el 2026-12-14** (D1 a D6; aprobó las seis maquetas, la propuesta de `V75` y los supuestos E4b, E5 y E7: «Sí, apruebo todo»):
+
+1. **Un solo motor de calibración con familias fijas en el código.** Hoy dos: `BALANZAS` («Balanzas, básculas y grameras») y `TERMOMETRIA`
+   («Termohigrómetros y termómetros», con los infrarrojos). Las familias no son datos: decidir con qué estructura nace una calibración y qué diseño de informe
+   se imprime es de código, y una familia por tabla habría abierto la puerta a «familias» que nadie sabe imprimir.
+2. **La calibración se define una vez y se le asocian tipos de equipo, no al revés.** Hasta `V74` la plantilla era del tipo y «Báscula de piso» y «Báscula
+   de mesa» repetían la misma; cada cambio había que hacerlo en cada tipo.
+3. **Los puntos son de la calibración.** «Báscula de piso, 40 a 120 kg» y «Gramera, 100 a 5000 g» son dos calibraciones de la misma familia; **«Duplicar»**
+   copia una para cambiarle los puntos.
+4. **Los demás equipos no tienen familia y no se calibran en el sistema.** No hay familia «General»: un tipo sin calibración sigue el flujo de verificación.
+5. **Se quita la idea de heredar los puntos desde la verificación** (el «lote 2» de antes no se hace).
+6. **El informe de la familia de balanzas es el lote B**, aparte y sin migración: el plato grande a la izquierda de la tabla de posiciones, la repetibilidad en
+   columnas y la familia congelada al cerrar; termometría conserva el diseño aprobado. Este lote **no toca el informe**.
+
+**Decisiones de diseño de la sesión principal, todas confirmadas por el usuario el 2026-12-14** (E1 a E9):
+
+- **E1. Se conservan los nombres internos** —tabla `plantilla_calibracion`, agregado `CalibrationTemplate`, frontend `PlantillaDeCalibracion*`—; **en pantalla se
+  llama «Calibración» / «Calibraciones»** (Catálogo › Calibraciones). Porque «calibración» ya nombra la sección de un reporte (`CalibrationRecord`,
+  `CalibracionApi`) y las dos cosas no deben confundirse en el código.
+- **E2. La asociación va en tabla propia**, `tipo_equipo_calibracion`, con el tipo como llave primaria: un tipo está en una calibración como mucho, y
+  `EquipmentType` no se toca. Es parte del agregado `CalibrationTemplate`.
+- **E3. La familia se elige al crear y no cambia**: decide el diseño del informe.
+- **E4. Reglas de familia, en el servidor**: la unidad de cada parámetro es de las magnitudes de la familia (`BALANZAS`: `masa`; `TERMOMETRIA`:
+  `temperatura` y `humedad_relativa`) y la prueba `POSICIONES` solo existe en `BALANZAS`. **E4b, decidido por el usuario**: en `BALANZAS` el parámetro es
+  siempre «Masa» y su nombre no se puede cambiar, de modo que una calibración de balanzas tiene **exactamente un parámetro, llamado «Masa»**; la unidad sí se
+  elige, entre las de masa. En `TERMOMETRIA` el nombre es libre y caben varios parámetros.
+- **E5.** Un tipo que está en otra calibración **se mueve** al listarlo en esta (en la misma transacción), no se duplica ni se rechaza.
+- **E6.** Un tipo con **borradores de calibración abiertos con datos** no entra, no sale ni se mueve de una calibración. «Con datos» = reporte `BORRADOR`,
+  activo, con `t_contenido->'calibracion'->'parametros'` no vacío. Un borrador vacío no bloquea. Porque cambiar la estructura bajo las lecturas ya escritas las
+  dejaría huérfanas.
+- **E7.** Retirar una calibración deja sus tipos sin calibrar, y lo bloquea E6.
+- **E8.** La estructura con la que nace una calibración de cada familia **la arma el frontend** (es un formulario sin guardar); el servidor solo valida E4.
+- **E9.** Las lecturas **por tipo** se conservan (`GET /equipment-types/{id}/calibration-template…`): el reporte, la orden y la captura conocen el tipo, no
+  la calibración. `CalibrationTemplateServicePort.templateOf(idTipo)` mantiene su firma y su semántica, y `report` y `work-order` no cambian de lógica.
+
+**Del usuario, ya en pantalla:**
+
+- **El EMP se escribe una vez por parámetro** («EMP ± (unidad)», obligatorio, junto a la unidad); al guardar, el frontend lo copia a cada punto y cada posición.
+  El contrato, el dominio y el esquema no cambian —`emp` sigue siendo por punto y el informe lo imprime en cada fila—, y en cada prueba «EMP distinto por punto»
+  (o «por posición») abre la columna para el caso raro. Ninguna norma exige el EMP por punto; OIML R 76 / NTC 2031 lo define por tramos de carga, y para eso queda la excepción.
+- **En «Editar tipo de equipo», la fila «4 · Calibración» es un enlace, no un desplegable**: dice con qué calibración se calibra el tipo o «No se calibra en el
+  sistema», y no se guarda con «Guardar cambios». Editar un tipo es una **ventana sobre la lista**, no una página.
+- **Sin campo de alcance** en la calibración: la regla que dibuja dónde cae cada punto lo dice («No es el alcance del equipo»).
+- El método de calibración va en su propia tarjeta y su campo **crece solo con el texto**, con contador «N de 2000 caracteres». Solo este campo.
+- Elegidas en maqueta: la lista con «Editar» en negrita y «Duplicar» normal, como los protocolos; el bloque de tipos con buscador y guardado propio («Guardar tipos»,
+  lo añadido sin guardar lleva «Por guardar»); los puntos de exactitud y repetibilidad con la **regla del alcance** en SVG; la prueba de posiciones con el **plato visto desde arriba**.
+
+**Qué hace `V75`** (detalle y cifras en [[esquema-bd-malphasos]]): la plantilla gana identidad, nombre, familia y borrado lógico; `parametro_calibracion` apunta a la
+plantilla por su identificador; nace `tipo_equipo_calibracion`. **El identificador de cada plantilla que ya existía es el de su tipo**, de modo que sus parámetros no
+se reescriben y los reportes —que citan parámetros y puntos por identificador— no se tocan. Con **una guarda que tumba el arranque** si una plantilla vigente no cumple
+las reglas de su familia (patrón de `V10`): lo que no se puede deducir no se adivina.
+
+**API** (grupo `equipment`, una sola autoridad por operación: lecturas `equipment.read`, escrituras `equipment.write`): `GET`, `POST` y `GET/PATCH/DELETE {id}` de
+`/calibration-templates`, `POST {id}/copies`, `PATCH {id}/equipment-types` (la lista completa de tipos, sin repetidos, hasta 500), `GET /calibration-templates/equipment-types`
+y los patrones por calibración (`GET {id}/reference-standards`, `PATCH {id}/parameters/{idParametro}/reference-standards`). Códigos nuevos: `ERR_EQUIPMENT_027`
+(calibración no encontrada, 404), `ERR_EQUIPMENT_028` (nombre repetido, 409) y `ERR_EQUIPMENT_029` (tipo con reportes abiertos con datos, 409, con el tipo y la cuenta en
+el mensaje). **Un `PATCH` con `parametros: []` ya no retira** —retirar es `DELETE`—: es inválido. Topes: 50 parámetros, 200 puntos por prueba, 500 tipos por petición.
+
+**Lo que la revisión arregló, en las mismas ramas** (ronda 1, seguridad y código; todo con su prueba):
+
+- **`GET /calibration-templates/equipment-types` exige `equipment.write` y no `.read`**, porque cuenta los reportes abiertos de **todos** los clientes y el grupo
+  `clients` tiene `equipment.read`. Esto rompía la regla «todo `GET` pide una autoridad `.read`» de `RestAuthorizationCoverageTest`; el arreglo fue **una excepción acotada**
+  (`CONSULTAS_QUE_PIDEN_ESCRITURA`, una sola entrada, con su motivo y su prueba compañera) y **no bajar la autoridad**. Ver [[modelo-de-permisos]].
+- **Concurrencia**: `findByIdForUpdate` antes de comprobar nada en `declare`, `retire`, `copy` y `assignTypes` (este bloquea también las calibraciones de las que salen tipos,
+  en orden por identificador, y relee dueños); `save()` solo escribe nombre, método y parámetros, y `saveAssociation()` el estado y los tipos. Los tipos se escriben con
+  un **`INSERT … ON CONFLICT DO UPDATE` nativo** y un `DELETE` de los que salen, para esquivar la trampa de Hibernate (los `INSERT` antes que los `DELETE`) al mover un tipo.
+- **La guarda de `V75` se afinó en cinco casos**, con un conteo por caso: magnitudes mezcladas o fuera de las familias; masa con más de un parámetro vigente; masa cuyo único
+  parámetro no se llama «Masa» (si solo difiere en mayúsculas o espacios se renombra); termometría con `POSICIONES` vigente; dos vigentes que quedarían con el mismo nombre.
+  **Una retirada nunca detiene**: queda retirada, sin tipo, `BALANZAS` si algún parámetro suyo es de masa y `TERMOMETRIA` si no. De paso arregló que una de temperatura con un
+  parámetro de masa retirado saliera `BALANZAS`.
+- **Retirar conserva los parámetros** (solo vacía los tipos y apaga `b_estado_activo`), así una retirada se sigue leyendo entera; una retirada se rechaza **en el servicio** con 400
+  `ERR_EQUIPMENT_007` antes de llegar al dominio, porque el advice no mapea `IllegalStateException` (sería un 500). La copia trae **solo los patrones admitidos que siguen vigentes**.
+- **El contrato marca como anulables** `id`, `nombre`, `familia` y `metodo` de la respuesta de «sin declarar» y `calibracion` del tipo: es OpenAPI 3.1 y springdoc pierde `nullable`,
+  así que se escribió `types = {"string","null"}` y un `NullableReferenceCustomizer` nuevo, en `bootstrap`, que reescribe la referencia como `oneOf`.
+- **Frontend**: `app-buscador` emite `elegida` solo desde `elegir()` (antes añadía «Termómetro» al escribir camino de «Termómetro infrarrojo»); el rótulo «Usados hace poco» y la lista alta
+  van **apagados por defecto** y solo los enciende el bloque de tipos, porque el buscador lo usan **19 plantillas** y las otras pantallas tienen que seguir idénticas; una opción desactivada no
+  se elige al escribir su nombre; el «Quitar» de un tipo con reportes abiertos con datos va apagado con `aria-disabled`; «Guardar tipos» pone el resultado en la caché con `setQueryData`;
+  el formulario se reactiva al reutilizar el editor de una calibración a otra.
+
+**Verificado, y es de QA** (`qa-tester`, el 2026-12-14, sobre `main` más las dos ramas con sus pruebas, puntas `000a2db4` y `2d380f15`, que son los segundos padres de los dos merges; esta pasada
+de wiki no corrió ninguna batería): backend **3108** elementos `<testcase` en **249** XML de Surefire con `target` borrado, cero fallos (eran 2957 en 242); frontend **1734 pruebas en 91
+archivos**, cero fallos, y `ng build` sin avisos (eran 1683 en 90); los ocho `npm run contrato:*` se regeneran sin diferencias; los 15 commits del backend y los 22 del frontend construyen
+uno a uno (`verify-commits.sh`). **Mutaciones**: unas 50 del backend y 37 del frontend, todas mueren; **tres huecos que QA cubrió con pruebas** (el tope de 500 tipos antes de bloquear, el tipo
+retirado que no pide su calibración, «Usados hace poco» en el buscador de tipos) y **una superviviente equivalente** (la guarda de reportes abiertos en `TiposDeLaCalibracion.anadir`, a la que
+ningún camino de la pantalla llega). **Sin comprobar por QA**: dos transacciones del servicio a la vez (el bloqueo se prueba en el adaptador) y la maqueta píxel a píxel.
+
+**Dos lecciones de QA**, para quien escriba la próxima prueba:
+
+- **Una prueba nueva leía una ciudad cualquiera** (`CalibrationDraftsAdapterTest`) y la punta del constructor **no** estaba en verde sola: tres errores cuando otra clase vaciaba `ciudad` antes que
+  ella. Es la misma familia que la de `ExistingRecordsAdapterTest` (2026-12-11): **una prueba que necesita una fila ajena la crea o la busca de forma que no dependa de qué clase corrió antes**.
+  Arreglada en la prueba (`34b45d72`) y comprobada también en orden alfabético inverso (3107 en 249 la rama sola).
+- **El arnés de mutaciones, al restaurar el archivo con su fecha vieja, dejaba a Maven reutilizando el `.class` mutado**: compara fechas, y lo restaurado parecía más viejo que la clase
+  compilada. **Al restaurar hay que refrescar la fecha del archivo** (`touch`), además de comprobar con `cmp` que quedó como estaba. Es la sexta lección del arnés, junto a las cinco del
+  `CONVENCIONES.md` de la raíz.
+
+**Medido por la sesión principal sobre la base de desarrollo tras aplicar `V75`, el 2026-12-15** (solo lectura; esta pasada de wiki repitió los conteos y salieron iguales, ver
+[[esquema-bd-malphasos]]): Flyway en 75; 42 tablas (eran 41), 74 `CHECK` (eran 72), 58 foráneas ninguna compuesta (eran 57) y 13 índices únicos parciales (eran 12). La única calibración,
+«Termohigrómetro digital», quedó en `TERMOMETRIA`, vigente, con **1** tipo asociado y sus **2** parámetros; **los 7557 reportes tienen la misma huella antes y después**; cero errores en el log del
+backend.
+
+**Lo que queda abierto, aceptado en la revisión y sin arreglar** (filas nuevas en [[deuda-tecnica-y-riesgos]]): las dos listas de calibraciones hacen N+1 consultas y no paginan; hay una ventana entre
+comprobar E6 y guardar frente a un ingeniero que escribe su primera lectura (la cubre «parámetro obsoleto»); dos altas simultáneas del mismo tipo **sin dueño** en dos calibraciones dejan ganar a la segunda,
+con un interbloqueo raro posible que PostgreSQL aborta, y asignar patrones no bloquea la fila; los identificadores de la ruta van directos a la URL del API en el frontend; y
+`PersonAccountResponse.nombreUsuario` pierde `nullable` en el contrato, igual que lo perdían los de esta rama antes del arreglo. Las dos ventanas nuevas (nueva calibración y duplicar) copian el marco de
+ventana: **se amplió la fila del marco copiado**, no se añadió otra.
+
+**Decidido y sin construir**: el **lote B**, el informe de la familia de balanzas, sin migración (ver «La calibración, rumbo decidido…»). **Y el lote 5 de la calibración cambia de forma**: ya no es «sembrar la
+plantilla de cada tipo» sino crear las calibraciones de cada familia y asociarles tipos, con las `U` reales de los patrones; sigue siendo datos, de la gente de la empresa.

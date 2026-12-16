@@ -3,7 +3,7 @@ name: modelo-de-permisos
 description: Las 22 autoridades del API, la expansion en dos escalones que separa al super usuario del administrador, la escalera de quien puede crear a quien, y la unica excepcion a la autoridad literal
 tags: [malphasos, seguridad, keycloak, autorizacion, "reusable:media", "describe:malphasos"]
 estado: estable
-updated: 2026-11-23
+updated: 2026-12-15
 ---
 
 # Modelo de permisos de MalphasOS
@@ -136,7 +136,9 @@ Lo que más pesa no son los casos, sino dos invariantes, y la razón importa: **
 - toda operación publicada declara `@PreAuthorize`, y ninguno a nivel de clase;
 - la autoridad citada existe en `ApiAuthority` (`hasAuthority('equipmentt.read')` compila, arranca y responde 403 a todo el mundo para siempre);
 - ningún controlador nombra al administrador;
-- toda consulta `GET` se protege con una autoridad `.read`, y ninguna escritura se conforma con una;
+- toda consulta `GET` se protege con una autoridad `.read`, y ninguna escritura se conforma con una; **con una excepción acotada desde el 2026-12-15** (`V75`): `GET /calibration-templates/equipment-types` pide
+  `equipment.write`, porque cuenta los reportes abiertos de **todos** los clientes y el grupo `clients` tiene `equipment.read`. La prueba lo sabe por una lista de una sola entrada, `CONSULTAS_QUE_PIDEN_ESCRITURA`,
+  con su motivo y una prueba compañera; **la autoridad no se bajó para que la regla pasara**. (Esta regla decía «todo `GET`» sin excepción hasta ese día.)
 - toda autoridad del catálogo protege algún endpoint — **sin excepciones desde el 2026-09-13**, cuando `work-order` dejó de ser una y se retiró el filtro que la eximía;
 - `work-order.assign` protege **una sola** operación, y es `assign`.
 
