@@ -768,6 +768,8 @@ describe('Ficha de una orden de trabajo', () => {
       expect(recibido.map((p) => p.request.body)).toEqual([
         { idPersonaRecibe: SUPERVISOR, imagen: PNG, alcance: 'ORDEN', idsReportes: [ID_REPORTE] },
       ]);
+      // El reporte de la ruta está en la lista, o el servidor responde 400.
+      expect(recibido[0].request.url).toBe(`${urlReporte(ID_REPORTE)}/receipt-signature`);
     });
 
     it('con un reporte sustituido en borrador, no ofrece firmar el recibido y dice por qué (R3)', async () => {
@@ -1368,6 +1370,8 @@ describe('Ficha de una orden de trabajo', () => {
         alcance: 'AREA',
         idsReportes: ['r3', ID_REPORTE],
       });
+      // El de la ruta va en la lista: sin él, el servidor responde 400.
+      expect(peticion.request.body.idsReportes).toContain('r3');
       peticion.flush([cerrado('r3', 'ec3', FIRMADO), cerrado(ID_REPORTE, ID_EQUIPO, FIRMADO)]);
       await asentar(fixture);
 
@@ -1481,6 +1485,32 @@ describe('Ficha de una orden de trabajo', () => {
       expect(plano(ventana()?.querySelector('[data-confirmar-firma]'))).toBe(
         'Firmar los 3 reportes',
       );
+
+      // Con la orden van todos los que faltan por firmar, también los que el filtro esconde: el servidor
+      // rechaza una lista que no sea esa. Si aun así cambió por debajo, su 409 se enseña como los demás.
+      dibujar();
+      ventana()!.querySelector<HTMLButtonElement>('[data-confirmar-firma]')!.click();
+      await asentar(fixture);
+      const peticion = http.expectOne(`${urlReporte('r2')}/receipt-signature`);
+      expect(peticion.request.body.alcance).toBe('ORDEN');
+      expect([...peticion.request.body.idsReportes].sort()).toEqual(['r1', 'r2', 'r3']);
+      peticion.flush(
+        {
+          code: 'ERR_SERVICE_REPORT_003',
+          details: ['La lista de reportes cambio: vuelva a abrir la ventana'],
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+      await asentar(fixture);
+      const todos = [cerrado(ID_REPORTE, ID_EQUIPO), cerrado('r2', 'ec2'), cerrado('r3', 'ec3')];
+      http.match(urlReportesDeOrden(ID_ORDEN)).forEach((p) => p.flush(todos));
+      await atenderRecarga(enEjecucion(), todos);
+
+      const alerta = ventana()!.querySelector('[role="alert"]')!;
+      expect(alerta.textContent).toContain('No se firmó ninguno');
+      expect(alerta.querySelector('[data-motivo]')?.textContent).toContain(
+        'La lista de reportes cambio',
+      );
     });
 
     it('si otra persona se adelantó, lo explica con el motivo, conserva lo escrito y refresca la lista', async () => {
@@ -1509,6 +1539,7 @@ describe('Ficha de una orden de trabajo', () => {
       // Los tres que enseña, en su orden: el servidor firma esos o ninguno (R2).
       expect(peticion.request.body.alcance).toBe('ORDEN');
       expect(peticion.request.body.idsReportes).toEqual(['r2', 'r3', ID_REPORTE]);
+      expect(peticion.request.body.idsReportes).toContain('r2');
       peticion.flush(
         {
           code: 'ERR_SERVICE_REPORT_003',
