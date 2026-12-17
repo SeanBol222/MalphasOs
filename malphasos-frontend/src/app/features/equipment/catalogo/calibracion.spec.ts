@@ -1011,6 +1011,9 @@ describe('Editor de una calibración', () => {
       expect([...peticion.request.body.patrones].sort()).toEqual(['pat1', 'pat2']);
       peticion.flush({ idParametro: ID_PARAMETRO_TEMPERATURA, patrones: ['pat1', 'pat2'] });
       await atenderRecargas();
+
+      // Guardada, la lista se cierra.
+      expect(parametro(0).querySelector('[data-guardar-patrones]')).toBeNull();
     });
   });
 
