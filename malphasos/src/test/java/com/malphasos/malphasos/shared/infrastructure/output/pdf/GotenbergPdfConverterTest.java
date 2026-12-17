@@ -138,6 +138,13 @@ class GotenbergPdfConverterTest {
     }
 
     @Test
+    @DisplayName("cero conversiones a la vez es una configuracion imposible: no arranca, en vez de esperar siempre")
+    void ceroTurnos() {
+        assertThatThrownBy(() -> new GotenbergPdfConverter(url(), 0, Duration.ofMillis(200)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     @DisplayName("una conversión que falla devuelve su turno: la siguiente no espera")
     void elFalloDevuelveElTurno() {
         GotenbergPdfConverter caido = new GotenbergPdfConverter("http://127.0.0.1:1", 1, Duration.ofMillis(200));
