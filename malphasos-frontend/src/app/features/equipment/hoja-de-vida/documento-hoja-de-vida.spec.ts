@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
@@ -154,5 +156,12 @@ describe('Documento de la hoja de vida', () => {
     fixture.destroy();
 
     expect(liberadas).toEqual(['blob:prueba/1']);
+  });
+
+  it('su ruta exige equipment.read, como la hoja de vida', () => {
+    const rutas = readFileSync(resolve(process.cwd(), 'src/app/app.routes.ts'), 'utf8');
+    const desde = rutas.slice(rutas.indexOf("path: 'equipos/:id/hoja-de-vida/documento'"));
+
+    expect(desde.slice(0, desde.indexOf('},'))).toContain("requiereAutoridad('equipment.read')");
   });
 });

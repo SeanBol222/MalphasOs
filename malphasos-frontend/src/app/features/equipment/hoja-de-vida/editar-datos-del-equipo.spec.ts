@@ -417,6 +417,21 @@ describe('Editar datos del equipo', () => {
       http.expectNone({ method: 'PATCH', url: URL });
     });
 
+    it('cambiar de tipo deja por elegir también la marca, aunque se vuelva al mismo tipo', async () => {
+      montar();
+      await abrir(LIMPIO);
+      await responderCatalogo();
+      expect(campo('editar-marca').value).not.toBe('');
+
+      elegir('editar-tipo', '');
+      await asentar(fixture);
+      elegir('editar-tipo', 't1');
+      await asentar(fixture);
+
+      expect(campo('editar-marca').value).toBe('');
+      expect(campo('editar-modelo').value).toBe('');
+    });
+
     it('si el servidor rechaza la identidad, no guarda los datos y la ventana sigue abierta', async () => {
       montar();
       await abrir(LIMPIO);

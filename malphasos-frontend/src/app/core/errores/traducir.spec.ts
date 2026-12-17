@@ -37,6 +37,16 @@ describe('Traducir errores del API', () => {
     );
   });
 
+  it('los demás códigos nuevos de la calibración y del patrón tienen su frase', () => {
+    expect(traducirError(fallo('ERR_EQUIPMENT_027', [], 404))).toBe('Esa calibración no existe.');
+    expect(traducirError(fallo('ERR_SERVICE_REPORT_009', [], 404))).toBe(
+      'Ese equipo patrón no existe o fue retirado del catálogo.',
+    );
+    expect(traducirError(fallo('ERR_SERVICE_REPORT_012', [], 409))).toContain(
+      'un reporte de calibración no lleva lecturas de verificación',
+    );
+  });
+
   it('distingue "no existe" de "datos invalidos", que es lo que el backend se molesto en separar', () => {
     // Fundirlos en un "ha ocurrido un error" tiraria a la basura esa decision del servidor.
     expect(traducirError(fallo('ERR_CLIENT_001'))).not.toBe(traducirError(fallo('ERR_CLIENT_005')));
