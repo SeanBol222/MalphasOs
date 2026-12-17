@@ -1,3 +1,4 @@
+import { fechaIso } from '../../../core/fechas';
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
@@ -191,6 +192,7 @@ describe('Catálogo de equipos', () => {
     await harness.navigateByUrl('/catalogo/marcas');
     harness.detectChanges();
     await asentar(harness.fixture);
+    const hoy = fechaIso(new Date());
     http
       .match((r) => r.url.endsWith('/reference-standards'))
       .forEach((p) =>
@@ -200,6 +202,8 @@ describe('Catálogo de equipos', () => {
           { id: 'p3', nombre: 'Nuevo', estadoActivo: true, vencimientoCertificado: '2999-01-01' },
           // Retirado: no cuenta aunque esté vencido.
           { id: 'p4', nombre: 'Fuera', estadoActivo: false, vencimientoCertificado: '2020-01-01' },
+          // Vence hoy: todavía vale.
+          { id: 'p5', nombre: 'Justo', estadoActivo: true, vencimientoCertificado: hoy },
         ]),
       );
     http.match(() => true).forEach((peticion) => peticion.flush([]));

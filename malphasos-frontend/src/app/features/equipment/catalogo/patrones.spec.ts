@@ -399,6 +399,38 @@ describe('Equipos patrón', () => {
     expect(estado()).toBeUndefined();
   });
 
+  it('en los bordes: vence hoy, a 30 días aún avisa, y antes de dos meses cuenta días', async () => {
+    montar();
+    await abrir();
+    const estado = () =>
+      raiz().querySelector('[data-estado-certificado]')?.textContent?.replace(/\s+/g, ' ').trim();
+    await abrirFicha('Juego de pesas F1');
+
+    escribir('patronVence', '2026-10-14');
+    await asentar(fixture);
+    expect(estado()).toContain('Vence hoy.');
+
+    escribir('patronVence', '2026-11-13');
+    await asentar(fixture);
+    expect(estado()).toContain('Vence en 30 días.');
+
+    escribir('patronVence', '2026-12-03');
+    await asentar(fixture);
+    expect(estado()).toBe('Vigente por 50 días. Vence el 03 dic 2026.');
+  });
+
+  it('«Lo que mide» plegado resume el rango y la resolución escritos', async () => {
+    montar();
+    fixture.detectChanges();
+    await responderA(fixture, http, URL, PATRONES);
+    abrirAlta();
+    escribir('patronRango', ' 0 a 200 kg ');
+    escribir('patronResolucion', '0,1 kg');
+    await asentar(fixture);
+
+    expect(raiz().textContent).toContain('0 a 200 kg · 0,1 kg');
+  });
+
   it('al corregir un patrón se ofrece su página de incertidumbres; en el alta no (V70, 2026-12-10)', async () => {
     montar();
     await abrir();
@@ -473,6 +505,40 @@ describe('Equipos patrón', () => {
       escribir('patronEmpresa', 'andina');
       await asentar(fixture);
       expect(sugeridas()).toEqual(['Metrología Andina']);
+    });
+
+    it('sin entrar en el campo no sugiere nada, y la ya escrita entera no se vuelve a ofrecer', async () => {
+      montar();
+      fixture.detectChanges();
+      await responderA(fixture, http, URL, conEmpresas);
+      abrirAlta();
+      await asentar(fixture);
+      expect(sugeridas()).toEqual([]);
+
+      empresa().dispatchEvent(new Event('focus'));
+      escribir('patronEmpresa', 'Metrolab Colombia');
+      await asentar(fixture);
+      expect(sugeridas()).toEqual([]);
+    });
+
+    it('ofrece como mucho cinco', async () => {
+      montar();
+      fixture.detectChanges();
+      await responderA(
+        fixture,
+        http,
+        URL,
+        Array.from({ length: 7 }, (_, i) => ({
+          ...PATRONES[0],
+          id: `pat-e${i}`,
+          empresaCalibradora: `Empresa ${i}`,
+        })),
+      );
+      abrirAlta();
+      empresa().dispatchEvent(new Event('focus'));
+      await asentar(fixture);
+
+      expect(sugeridas()).toHaveLength(5);
     });
 
     it('elegir una la pone, y se puede escribir otra que nadie usó', async () => {
