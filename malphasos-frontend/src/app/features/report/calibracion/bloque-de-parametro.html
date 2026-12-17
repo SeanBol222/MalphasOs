@@ -254,6 +254,11 @@
                         />
                       </label>
                     }
+                    <!--
+                      Tres columnas: la casilla de una toma ocupa las dos últimas, y el rótulo de un número las dos
+                      primeras. Con dos columnas, «Media del equipo» quedaba en el ancho de «Toma» y se partía.
+                      «Resultado» es corto y cede el ancho a su texto, que llega a «Faltan 10 tomas».
+                    -->
                     <table
                       class="w-full border-collapse text-sm"
                       [attr.aria-label]="'Punto ' + punto.nombre + ' de ' + nombre()"
@@ -269,6 +274,7 @@
                           </th>
                           <th
                             class="border-b-2 border-ink px-0.5 py-0.5 text-right align-bottom"
+                            colspan="2"
                             [class.border-t-2]="!punto.libre"
                             scope="col"
                           >
@@ -282,7 +288,7 @@
                             <th class="px-0.5 py-0.5 text-left font-normal" scope="row">
                               {{ i + 1 }}
                             </th>
-                            <td class="px-0.5 py-0.5">
+                            <td class="px-0.5 py-0.5" colspan="2">
                               <input
                                 class="campo min-h-tactil w-full px-1 text-right tabular-nums"
                                 type="text"
@@ -304,7 +310,7 @@
                           </tr>
                         }
                         <tr class="border-t-2 border-ink">
-                          <th class="px-0.5 py-1 text-left font-bold" scope="row">
+                          <th class="px-0.5 py-1 text-left font-bold" colspan="2" scope="row">
                             Media del equipo
                           </th>
                           <td class="px-0.5 py-1 text-right tabular-nums" data-media>
@@ -312,13 +318,15 @@
                           </td>
                         </tr>
                         <tr class="border-t border-neutral-300">
-                          <th class="px-0.5 py-1 text-left font-normal" scope="row">Error (E)</th>
+                          <th class="px-0.5 py-1 text-left font-normal" colspan="2" scope="row">
+                            Error (E)
+                          </th>
                           <td class="px-0.5 py-1 text-right font-bold tabular-nums" data-error>
                             {{ resultado.error }}
                           </td>
                         </tr>
                         <tr class="border-t border-neutral-300">
-                          <th class="px-0.5 py-1 text-left font-normal" scope="row">
+                          <th class="px-0.5 py-1 text-left font-normal" colspan="2" scope="row">
                             Desviación (s)
                           </th>
                           <td class="px-0.5 py-1 text-right tabular-nums" data-desviacion>
@@ -326,7 +334,9 @@
                           </td>
                         </tr>
                         <tr class="border-t border-neutral-300">
-                          <th class="px-0.5 py-1 text-left font-normal" scope="row">U (k = 2)</th>
+                          <th class="px-0.5 py-1 text-left font-normal" colspan="2" scope="row">
+                            U (k = 2)
+                          </th>
                           <td class="px-0.5 py-1 text-right tabular-nums" data-u>
                             {{ resultado.u }}
                           </td>
@@ -334,6 +344,7 @@
                         <tr class="border-t border-neutral-300">
                           <th class="px-0.5 py-1 text-left font-bold" scope="row">Resultado</th>
                           <td
+                            colspan="2"
                             class="px-0.5 py-1 text-right"
                             [class.font-bold]="v.estado === 'conforme'"
                             [class.font-black]="v.estado === 'no-conforme'"

@@ -1932,6 +1932,14 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
         'U (k = 2)',
         'Resultado',
       ]);
+      // Los rótulos de los números toman dos de las tres columnas: en la de «Toma» sola se partían en dos
+      // líneas. «Resultado» es corto y cede el ancho a su texto, que llega a «Faltan 10 tomas».
+      const anchos = [...cuadro('R1').querySelectorAll<HTMLTableRowElement>('table tr')].map(
+        (fila) => [...fila.cells].map((celda) => celda.colSpan),
+      );
+      expect(anchos.slice(-5, -1)).toEqual(Array(4).fill([2, 1]));
+      expect(anchos.slice(0, -5)).toEqual(Array(anchos.length - 5).fill([1, 2]));
+      expect(anchos.at(-1)).toEqual([1, 2]);
       expect(enCuadro('R1', 'data-media')).toBe('19,03');
       expect(enCuadro('R1', 'data-error')).toBe('+2,83');
       expect(enCuadro('R1', 'data-desviacion')).toBe('0,058');
