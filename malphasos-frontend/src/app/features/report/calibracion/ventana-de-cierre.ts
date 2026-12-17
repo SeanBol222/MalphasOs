@@ -173,11 +173,10 @@ export function resumenDelReporte(reporte: ReporteDeServicio | undefined) {
               >
                 {{
                   resumen().marcados === 1
-                    ? 'Un punto es conforme, pero su error más la incertidumbre pasa del EMP.'
+                    ? 'Un punto es conforme, pero su error más la incertidumbre pasa del EMP. El informe lo marca con *.'
                     : resumen().marcados +
-                      ' puntos son conformes, pero su error más la incertidumbre pasa del EMP.'
+                      ' puntos son conformes, pero su error más la incertidumbre pasa del EMP. El informe los marca con *.'
                 }}
-                El informe los marca con *.
               </p>
             }
           } @else {
