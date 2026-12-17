@@ -15,8 +15,11 @@ import com.malphasos.malphasos.client.application.model.ClientOverviewQuery;
 import com.malphasos.malphasos.client.application.model.ClientSituation;
 import com.malphasos.malphasos.client.application.ports.input.ClientOverviewServicePort;
 import com.malphasos.malphasos.client.domain.client.IdentificationType;
+import com.malphasos.malphasos.client.infrastructure.input.security.ReadScopeResolver;
+import com.malphasos.malphasos.shared.application.model.ReadScope;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,6 +43,7 @@ class ClientOverviewRestAdapterTest {
     @Autowired private MockMvc mockMvc;
 
     @MockitoBean private ClientOverviewServicePort clientOverviewServicePort;
+    @MockitoBean private ReadScopeResolver readScopeResolver;
 
     private ClientOverviewQuery consultaPedida() {
         ArgumentCaptor<ClientOverviewQuery> consulta = ArgumentCaptor.forClass(ClientOverviewQuery.class);
@@ -123,6 +127,20 @@ class ClientOverviewRestAdapterTest {
                         new SimpleGrantedAuthority("client.read"), new SimpleGrantedAuthority("equipment.read"))))
                 .andExpect(status().isOk());
         assertThat(consultaPedida().conEquipos()).isTrue();
+    }
+
+    @Test
+    @DisplayName("la consulta va al servicio con el alcance de quien pregunta: una cuenta de cliente solo ve los suyos")
+    void conElAlcanceDeQuienPregunta() throws Exception {
+        ReadScope alcance = ReadScope.ofClients(Set.of(UUID.randomUUID()));
+        when(readScopeResolver.scopeFor(any())).thenReturn(alcance);
+        when(clientOverviewServicePort.list(any(), any())).thenReturn(new ClientOverview(List.of(), 0, 0, 15,
+                new ClientOverview.Totals(0, 0, null), null));
+
+        mockMvc.perform(get(RUTA).with(jwt().authorities(new SimpleGrantedAuthority("client.read"))))
+                .andExpect(status().isOk());
+
+        verify(clientOverviewServicePort).list(any(), org.mockito.ArgumentMatchers.eq(alcance));
     }
 
     @Test

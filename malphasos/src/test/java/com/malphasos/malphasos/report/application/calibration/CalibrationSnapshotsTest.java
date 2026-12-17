@@ -77,6 +77,25 @@ class CalibrationSnapshotsTest {
     }
 
     @Test
+    @DisplayName("un EMP interpolado se congela como interpolado: el informe le pone su daga")
+    void elEmpInterpolado() {
+        laUnidadEs("°C");
+        CalibrationTemplate plantilla = UnaPlantilla.armar("Metodo", new CalibrationTemplate.ParameterDraft(null,
+                "Temperatura", UnaPlantilla.UNIDAD, false, java.util.List.of(new CalibrationTemplate.TestDraft(
+                        com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape.EXACTITUD, null,
+                        null, java.util.List.of(
+                                new CalibrationTemplate.PointDraft(new java.math.BigDecimal("20"), null,
+                                        new java.math.BigDecimal("0.5"), true),
+                                new CalibrationTemplate.PointDraft(new java.math.BigDecimal("37"), null,
+                                        new java.math.BigDecimal("0.5"), false))))));
+
+        CalibrationSnapshot foto = fotografiador.of(plantilla);
+
+        assertThat(foto.parametros().getFirst().pruebas().getFirst().puntos())
+                .extracting(CalibrationSnapshot.Point::empInterpolado).containsExactly(true, false);
+    }
+
+    @Test
     @DisplayName("lleva el nombre de la familia de la calibración, que decide el diseño del informe (lote B)")
     void laFamilia() {
         laUnidadEs("kg");

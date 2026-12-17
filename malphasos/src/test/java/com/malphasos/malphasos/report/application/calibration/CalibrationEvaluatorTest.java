@@ -406,6 +406,20 @@ class CalibrationEvaluatorTest {
         }
 
         @Test
+        @DisplayName("un punto con mas lecturas que repeticiones, o con una numerada fuera de ellas, no esta completo")
+        void lecturasDeMasNoCompletanElPunto() {
+            List<PointRecord> puntos = new ArrayList<>(todosLosPuntos());
+            puntos.set(0, lecturasDe(CalibrationShape.EXACTITUD, 0, "20.1", "20.2"));
+            puntos.set(1, new PointRecord(UnaPlantilla.punto(plantilla, 0, CalibrationShape.EXACTITUD, 1).id(), null,
+                    List.of(new PointReading(2, d("37.2")))));
+
+            CalibrationEvaluation evaluacion = conLecturas(UnaPlantilla.UNIDAD, puntos);
+
+            assertThat(punto(evaluacion, CalibrationShape.EXACTITUD, 0).completo()).isFalse();
+            assertThat(punto(evaluacion, CalibrationShape.EXACTITUD, 1).completo()).isFalse();
+        }
+
+        @Test
         @DisplayName("un parametro que la plantilla ya no tiene es huerfano: se cuenta y no impide cerrar")
         void huerfano() {
             ParameterRecord ajeno = new ParameterRecord(UUID.randomUUID(), UnaPlantilla.UNIDAD, d("0.1"),

@@ -3,6 +3,7 @@ package com.malphasos.malphasos.equipment.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -111,6 +112,19 @@ class EquipmentOwnershipFilteringTest {
         when(areaService.findOwningClient(AREA_AJENA)).thenReturn(AJENO);
 
         assertThatThrownBy(() -> service().findById(unidad, SOLO_MIO))
+                .isInstanceOf(ClientEquipmentNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("lo que cita a un equipo de otro cliente tampoco existe para quien pregunta (2026-12-05)")
+    void usoDeUnEquipoAjeno() {
+        UUID unidad = UUID.randomUUID();
+        when(unitPort.findById(unidad)).thenReturn(Optional.of(unaUnidad(unidad, AREA_AJENA)));
+        when(areaService.findOwningClient(AREA_AJENA)).thenReturn(AJENO);
+        // Sin el filtro, esto es lo que contestaria: nada lo cita y se podria corregir.
+        lenient().when(reportsPort.reportsOf(unidad)).thenReturn(0L);
+
+        assertThatThrownBy(() -> service().usageOf(unidad, SOLO_MIO))
                 .isInstanceOf(ClientEquipmentNotFoundException.class);
     }
 

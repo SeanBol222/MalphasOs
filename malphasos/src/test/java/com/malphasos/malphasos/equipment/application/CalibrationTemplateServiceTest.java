@@ -914,6 +914,16 @@ class CalibrationTemplateServiceTest {
                             new AssignCalibrationTemplateTypesCommand(plantilla.getId(), conNulo)))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("identificador");
         }
+
+        @Test
+        @DisplayName("asociar tipos a una calibración que no existe es 404, no un error interno")
+        void calibracionInexistente() {
+            UUID fantasma = UUID.randomUUID();
+
+            assertThatThrownBy(() -> service.assignTypes(new AssignCalibrationTemplateTypesCommand(fantasma, List.of())))
+                    .isInstanceOf(CalibrationTemplateNotFoundException.class);
+            verify(templatePort, never()).saveAssociation(any());
+        }
     }
 
     @Nested
@@ -945,6 +955,18 @@ class CalibrationTemplateServiceTest {
                     .containsExactly("Termohigrometro");
             assertThat(lista.get(2).patrones()).isEqualTo(1);
             assertThat(lista.get(0).patrones()).isZero();
+        }
+
+        @Test
+        @DisplayName("la familia va antes que el nombre: una balanza llamada «Zeta» sale antes que un termómetro «Alfa»")
+        void laFamiliaAntesQueElNombre() {
+            CalibrationTemplate alfa = CalibrationTemplate.create("Alfa", CalibrationFamily.TERMOMETRIA, METODO,
+                    List.of(parametro("Temperatura", celsius)));
+            CalibrationTemplate zeta = CalibrationTemplate.create("Zeta", CalibrationFamily.BALANZAS, METODO,
+                    List.of(parametro("Masa", kilogramo)));
+            when(templatePort.findAllActive()).thenReturn(List.of(alfa, zeta));
+
+            assertThat(service.list()).extracting(CalibrationTemplateSummary::nombre).containsExactly("Zeta", "Alfa");
         }
 
         @Test

@@ -292,6 +292,16 @@ class CalibrationTemplateTest {
         }
 
         @Test
+        @DisplayName("un parámetro nulo en la lista es inválido, no un error interno")
+        void parametroNulo() {
+            java.util.List<ParameterDraft> conNulo = new java.util.ArrayList<>();
+            conNulo.add(null);
+
+            assertThatThrownBy(() -> declarada(parametro("Temperatura")).declare(NOMBRE, METODO, conNulo))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("necesita sus datos");
+        }
+
+        @Test
         @DisplayName("con parámetros el método es obligatorio y no pasa de 2000 caracteres")
         void metodo() {
             ParameterDraft masa = parametro("Masa", exactitud(valor("1", "1")));
@@ -1105,6 +1115,14 @@ class CalibrationTemplateTest {
         void etiquetas() {
             assertThat(CalibrationFamily.BALANZAS.etiqueta()).isEqualTo("Balanzas, básculas y grameras");
             assertThat(CalibrationFamily.TERMOMETRIA.etiqueta()).isEqualTo("Termohigrómetros y termómetros");
+        }
+
+        @Test
+        @DisplayName("una unidad sin magnitud conocida no es de ninguna familia")
+        void sinMagnitud() {
+            assertThat(CalibrationFamily.BALANZAS.admiteMagnitud(null)).isFalse();
+            assertThat(CalibrationFamily.TERMOMETRIA.admiteMagnitud(null)).isFalse();
+            assertThat(CalibrationFamily.TERMOMETRIA.admiteMagnitud("humedad_relativa")).isTrue();
         }
 
         @Test

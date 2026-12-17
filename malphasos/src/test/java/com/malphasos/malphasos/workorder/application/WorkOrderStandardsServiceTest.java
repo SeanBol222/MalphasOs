@@ -238,6 +238,10 @@ class WorkOrderStandardsServiceTest {
                 service.assign(new AssignWorkOrderStandardsCommand(ORDEN, TIPO, List.of(deLaPlantilla.getId())));
 
         assertThat(fijados.getPatrones()).containsExactly(deLaPlantilla.getId());
+        // El reparto a los reportes también sabe que es una calibración: con otro tipo de servicio, un borrador
+        // recién abierto recibiría los patrones como de verificación y no en los parámetros.
+        verify(workOrderReportsPort).applyStandards(
+                ORDEN, ServiceType.CALIBRACION, TIPO, Set.of(deLaPlantilla.getId()), Set.of());
     }
 
     @Test

@@ -69,6 +69,17 @@ class GumCalculatorTest {
             assertThat(punto.desviacion()).isNull();
             assertThat(punto.uRepetibilidad()).isEqualByComparingTo("0");
         }
+
+        @Test
+        @DisplayName("con dos lecturas ya hay desviacion: 10,0 y 10,2 dan s = 0,1414 y s/raiz(2) = 0,1")
+        void dosLecturas() {
+            PointResult punto =
+                    GumCalculator.point(d("10"), List.of(d("10.0"), d("10.2")), d("1"), d("0.1"), false, d("0.05"));
+
+            assertThat(punto.desviacion()).isNotNull();
+            assertThat(punto.desviacion()).isEqualByComparingTo(d("0.02").sqrt(GumCalculator.PRECISION));
+            assertThat(punto.uRepetibilidad()).isEqualByComparingTo("0.1");
+        }
     }
 
     @Nested
@@ -330,6 +341,15 @@ class GumCalculatorTest {
 
             assertThat(impreso.desviacion().toPlainString()).isEqualTo("0.020");
             assertThat(impreso.uExpandida().toPlainString()).isEqualTo("0.31");
+        }
+
+        @Test
+        @DisplayName("10,125 10,125 9,875 9,875 10: s exacta de 0,125 se imprime 0.13, con la mitad hacia arriba como"
+                + " Excel")
+        void desviacionEnLaMitadSube() {
+            PrintedPoint impreso = impreso(List.of(d("10.125"), d("10.125"), d("9.875"), d("9.875"), d("10")));
+
+            assertThat(impreso.desviacion().toPlainString()).isEqualTo("0.13");
         }
 
         @Test

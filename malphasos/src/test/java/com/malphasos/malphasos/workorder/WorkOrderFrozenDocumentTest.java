@@ -269,6 +269,20 @@ class WorkOrderFrozenDocumentTest {
     }
 
     @Test
+    @DisplayName("un correctivo se congela sin periodicidad (V69): su informe no tiene proximo servicio")
+    void correctivoSinPeriodicidad() {
+        Datos d = Datos.nuevos(CodigoIsoLibre.en(jdbcTemplate));
+        sembrar(jdbcTemplate, d, "EN_EJECUCION", false);
+        jdbcTemplate.update("UPDATE orden_trabajo SET n_periodicidad = NULL, t_tipo_servicio = 'CORRECTIVO'"
+                + " WHERE k_id_orden_trabajo = ?", d.orden());
+
+        WorkOrderDocument documento = servicio.execute(new ExecuteWorkOrderCommand(d.orden())).getDocumento();
+
+        assertThat(documento.tipoServicio()).isEqualTo("CORRECTIVO");
+        assertThat(documento.periodicidad()).isNull();
+    }
+
+    @Test
     @DisplayName("el relleno de V49, aplicado de verdad, escribe el mismo documento que compone Java")
     void elRellenoEsGemeloDelCompositor() {
         migrarElEsquemaHasta("48");

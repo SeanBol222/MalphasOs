@@ -196,6 +196,27 @@ class ClientOverviewIntegrationTest {
     }
 
     @Test
+    @DisplayName("con equipos, el total de una cuenta de cliente cuenta solo los equipos de los suyos")
+    void alcanceEnLosEquipos() {
+        UUID bogota = unaCiudad("Bogotá");
+        UUID suyo = unCliente("Hospital Central", "HCEN", true);
+        UUID suArea = unArea(unaSede(suyo, bogota, true));
+        UUID ajeno = unCliente("Clínica Ajena", "CAJE", true);
+        UUID areaAjena = unArea(unaSede(ajeno, bogota, true));
+        when(equipos.equipmentByArea(any())).thenAnswer(llamada -> {
+            Collection<UUID> pedidas = llamada.getArgument(0);
+            return List.of(new AreaEquipment(suArea, 3, 0, null), new AreaEquipment(areaAjena, 5, 0, null))
+                    .stream().filter(area -> pedidas.contains(area.idArea())).toList();
+        });
+
+        ClientOverview visto = servicio.list(new ClientOverviewQuery(null, false, true, 0, 15),
+                ReadScope.ofClients(Set.of(suyo)));
+
+        assertThat(visto.filas()).extracting(ClientOverview.Row::id).containsExactly(suyo);
+        assertThat(visto.totales().equipos()).isEqualTo(3);
+    }
+
+    @Test
     @DisplayName("los equipos de todas sus areas, abiertas o no, se suman por cliente con el ultimo servicio mas reciente")
     void equiposPorCliente() {
         UUID bogota = unaCiudad("Bogotá");
@@ -292,8 +313,12 @@ class ClientOverviewIntegrationTest {
     void porSupervisor() {
         UUID uno = unCliente("Hospital Central", "HCEN", true);
         UUID otro = unCliente("Clínica Modelia", "CLIM", true);
-        unCliente("Zeta Laboratorio", "ZETA", true);
+        UUID zeta = unCliente("Zeta Laboratorio", "ZETA", true);
         UUID supervisor = unSupervisor(uno, otro);
+        // La Zeta la supervisó y ya no: relevada, no cuenta.
+        jdbcTemplate.update(
+                "INSERT INTO supervisor_cliente (k_identificador, k_id_cliente, b_estado_activo) VALUES (?, ?, false)",
+                supervisor, zeta);
 
         ClientOverview listado = servicio.list(conFiltros(null, supervisor, null), ReadScope.unrestricted());
 
@@ -308,7 +333,7 @@ class ClientOverviewIntegrationTest {
         // Con uno fuera de servicio y servicio reciente.
         UUID conFuera = unCliente("Hospital Central", "HCEN", true);
         UUID areaConFuera = unArea(unaSede(conFuera, bogota, true));
-        // Con equipos y el último servicio de hace dos años.
+        // Con equipos y el último servicio de hace año y medio: más de un año, menos de dos.
         UUID olvidado = unCliente("Clínica Modelia", "CLIM", true);
         UUID areaOlvidada = unArea(unaSede(olvidado, bogota, true));
         // Con equipos que nunca tuvieron servicio: también lleva un año sin él.
@@ -326,7 +351,7 @@ class ClientOverviewIntegrationTest {
             Collection<UUID> pedidas = llamada.getArgument(0);
             return List.of(
                             new AreaEquipment(areaConFuera, 5, 2, reciente),
-                            new AreaEquipment(areaOlvidada, 3, 0, LocalDateTime.now().minusYears(2)),
+                            new AreaEquipment(areaOlvidada, 3, 0, LocalDateTime.now().minusMonths(18)),
                             new AreaEquipment(areaNunca, 1, 0, null),
                             new AreaEquipment(areaCali, 4, 4, reciente))
                     .stream().filter(area -> pedidas.contains(area.idArea())).toList();
