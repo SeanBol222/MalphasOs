@@ -1000,6 +1000,18 @@ describe('Ficha de un reporte de calibración', () => {
     expect(texto()).toContain('La humedad relativa va de 0 a 100');
   });
 
+  it('«Cómo queda el equipo» se numera después del último parámetro', async () => {
+    await abrir(
+      deCalibracion(),
+      calibracion({ parametros: [TEMPERATURA, { ...HUMEDAD, resolucion: 1 }] }),
+    );
+    const titulo = [...raiz().querySelectorAll('h2')].find((h) =>
+      h.textContent?.includes('Cómo queda el equipo'),
+    )!;
+
+    expect(titulo.querySelector('span[aria-hidden="true"]')?.textContent?.trim()).toBe('5');
+  });
+
   it('las condiciones se rotulan con su unidad, y guardadas lo dicen', async () => {
     await abrir();
     expect(raiz().querySelector('label[for="condicion-presion"]')?.textContent?.trim()).toBe(
