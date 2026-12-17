@@ -874,7 +874,11 @@ las lecciones, en [[decisiones-tecnicas-malphasos]]. **No sube el marcador**: ni
 1. **La ronda completa de QA antes de la versión**, por la regla del usuario del 2026-12-16: antes de cada tag se muta todo lo construido desde la última etiqueta (la primera cubrirá desde la 1.6.0), incluida la lista de lo
    que cada diseño anotó como «sin mutar». **No hay ninguna hecha todavía.** Los diseños de estos dos lotes **no traen esa lista** —QA mutó 22 reglas en el primero y 32 en el segundo—, de modo que hay que pedírsela a QA; la que
    sí está escrita es la de los lotes del patrón en cada toma y de la firma desde la orden (ver [[decisiones-tecnicas-malphasos]]).
-2. **Sin ver en un navegador ni en un teléfono**: el informe de calibración con números largos y con la fila «Patrón», la captura por cuadros, el informe de termometría y la ventana de firma.
+2. **Visto en el navegador el 2026-12-16 por la noche**, con la calibración de ejemplo de desarrollo: la captura por cuadros,
+   el cierre en su ventana, la firma desde la orden —con el trazo hecho a mano por el usuario— y el informe de termometría
+   cerrado y firmado, hoja por hoja. La base se devolvió después a como estaba, comprobado tabla por tabla. **Queda sin ver**:
+   un teléfono, y el informe de balanzas con una calibración real, porque en desarrollo no hay ninguna (se miró en PDF con
+   datos de prueba). (Decía «sin ver en un navegador»: cierto hasta esa noche.)
 3. **La última versión sigue siendo la 1.6.0**: `main` la sobrepasa sin etiqueta nueva (`V66` a `V75` y toda la calibración). **No queda ninguna rama sin mergear** (`git branch --no-merged main`, comprobado el 2026-12-16).
 4. **Deuda**: la marca de conformidad copiada una vez más, tres defectos nuevos sin arreglar y una fila reescrita; ver [[deuda-tecnica-y-riesgos]].
 
