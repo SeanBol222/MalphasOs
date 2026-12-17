@@ -859,6 +859,8 @@ describe('Editor de una calibración', () => {
       expect(raiz().querySelector('[data-quitar-parametro]')).toBeNull();
 
       expect(raiz().querySelector('[data-guardar-tipos]')).toBeNull();
+      // Ni ofrece añadir uno: el buscador es de una calibración vigente.
+      expect(raiz().querySelector('#anadirTipo')).toBeNull();
     });
 
     it('si retirarla falla, la pregunta se cierra y dice por qué', async () => {

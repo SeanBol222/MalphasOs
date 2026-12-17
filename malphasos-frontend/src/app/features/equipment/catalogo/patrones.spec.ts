@@ -606,6 +606,7 @@ describe('Equipos patrón', () => {
 
     expect(raiz().querySelector('#patronNombre')).toBeNull();
     expect(raiz().querySelector('[data-nombre]')).toBeNull();
+    expect(boton('Nuevo patrón')).toBeUndefined();
   });
 
   it('el certificado del panel deja solo los vencidos, y vencido y por vencer van en rojo (2026-12-06)', async () => {
