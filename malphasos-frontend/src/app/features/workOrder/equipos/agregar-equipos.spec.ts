@@ -130,6 +130,30 @@ describe('Añadir equipos a una orden', () => {
     expect(casillas().some(marcada)).toBe(false);
   });
 
+  it('con dos áreas y marcada solo una, dice «en 1 área»', async () => {
+    fixture.detectChanges();
+    await responderA(fixture, http, URL, orden());
+    await responderA(fixture, http, urlAreasDeSede(ID_SEDE), [
+      AREAS[0],
+      { id: 'a3', nombre: 'Laboratorio', idSede: ID_SEDE, estadoActivo: true },
+    ]);
+    http.match(urlEquiposDeArea(ID_AREA)).forEach((p) => p.flush(EQUIPOS));
+    http
+      .match(urlEquiposDeArea('a3'))
+      .forEach((p) => p.flush([{ ...EQUIPOS[0], id: 'e9', serie: 'SN-0009' }]));
+    await asentar(fixture);
+    http.match((r) => r.url === URL_LISTADO).forEach((p) => p.flush(LISTADO));
+    await asentar(fixture);
+    cabeceras().forEach((cabecera) => cabecera.click());
+    fixture.detectChanges();
+
+    pulsar('Marcar toda el área');
+
+    expect(raiz().querySelector('[data-cuenta]')?.textContent?.replace(/\s+/g, ' ')).toMatch(
+      /en 1 área(?!s)/,
+    );
+  });
+
   it('varios equipos son varias llamadas, una por equipo, y después se vuelve a la orden', async () => {
     // El API suma un equipo por llamada: es lo que hay, y se manda en serie porque el backend
     // reconcilia el alcance en cada alta.
@@ -201,6 +225,12 @@ describe('Añadir equipos a una orden', () => {
       expect(casillas()).toHaveLength(0);
       expect(cabeceras()[0].getAttribute('aria-expanded')).toBe('false');
       expect(raiz().querySelector('[data-resumen]')?.textContent?.trim()).toBe('2 equipos');
+    });
+
+    it('un área con un solo equipo lo dice en singular', async () => {
+      await abrir(orden(), [EQUIPOS[0]], { desplegadas: false });
+
+      expect(raiz().querySelector('[data-resumen]')?.textContent?.trim()).toBe('1 equipo');
     });
 
     it('un clic en el área la abre, y otro la cierra sin perder lo marcado', async () => {
