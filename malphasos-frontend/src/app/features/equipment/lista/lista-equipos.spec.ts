@@ -229,6 +229,13 @@ describe('Listado de equipos', () => {
       expect(resultado(1).textContent).toContain('Fuera de servicio');
     });
 
+    it('un equipo dado de baja lo dice en su fila y en su tarjeta', async () => {
+      await abrir(pagina([{ ...FILAS[0], estadoActivo: false }]));
+
+      expect(filas()[0].textContent).toContain('Dado de baja');
+      expect(raiz().querySelector('ul')!.textContent).toContain('· Dado de baja');
+    });
+
     it('un equipo sin servicios lo dice, con la raya en la fecha', async () => {
       await abrir();
 
@@ -445,6 +452,22 @@ describe('Listado de equipos', () => {
       fixture.detectChanges();
 
       expect(http.match(delResumen)).toHaveLength(1);
+    });
+
+    it('mientras llega una tanda, «Ver más» se apaga y dice que carga', async () => {
+      await abrir(pagina(tanda(0), 40));
+
+      verMas()!.click();
+      await asentar(fixture);
+
+      const apagado = verMas()!.disabled;
+      const rotulo = verMas()!.textContent?.trim();
+      // Se responde antes de comprobar: una petición abierta tumbaría las pruebas siguientes.
+      await responderResumen(pagina(tanda(15), 40, 1));
+
+      expect(apagado).toBe(true);
+      expect(rotulo).toBe('Cargando…');
+      expect(verMas()!.disabled).toBe(false);
     });
 
     it('si cabe todo en una tanda no ofrece más', async () => {
