@@ -149,6 +149,36 @@ describe('Catálogo de equipos', () => {
     expect(cifras).toEqual(['247', '534', '530', '880', '1442', '452', '15', '3']);
   });
 
+  it('si los conteos no llegan, las pestañas no inventan un cero', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        ...proveerApiSimulado(),
+        ...proveerSesionFalsa({ autoridades: ['equipment.read', 'equipment.write'] }),
+        provideRouter(rutasDeNavegacion),
+      ],
+    });
+    harness = await RouterTestingHarness.create();
+    http = TestBed.inject(HttpTestingController);
+    await harness.navigateByUrl('/catalogo/marcas');
+    harness.detectChanges();
+    await asentar(harness.fixture);
+    http
+      .match((r) => r.url.endsWith('/catalog/counts'))
+      .forEach((p) => p.flush(null, { status: 500, statusText: 'Server Error' }));
+    http
+      .match((r) => r.url.endsWith('/calibration-templates'))
+      .forEach((p) => p.flush(null, { status: 500, statusText: 'Server Error' }));
+    http.match(() => true).forEach((peticion) => peticion.flush([]));
+    await asentar(harness.fixture);
+    const raiz = harness.fixture.nativeElement as HTMLElement;
+    const cifras = [...raiz.querySelectorAll('nav[aria-label="Piezas del catálogo"] a')].map(
+      (a) => a.querySelector('span:nth-child(2)')?.textContent?.trim() ?? '',
+    );
+
+    // Sin dato, la pestaña pone su marca de espera y no un número.
+    expect(cifras.slice(0, 7).every((c) => !/\d/.test(c))).toBe(true);
+  });
+
   it('las calibraciones son una pieza más, con su lista por familia y su alta arriba a la derecha (2026-12-14)', async () => {
     const raiz = await abrir('/catalogo/calibraciones');
 

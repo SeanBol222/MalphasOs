@@ -300,6 +300,26 @@ describe('Fabricantes del catalogo', () => {
     }
   });
 
+  it('el panel muestra los activos o los retirados, y marca el segmento elegido', async () => {
+    await abrir([...FABRICANTES, { id: 'f9', nombre: 'Fabricante cerrado', estadoActivo: false }]);
+    raiz().querySelector<HTMLButtonElement>('[data-filtros]')!.click();
+    await asentar(fixture);
+    const segmento = (etiqueta: string) =>
+      raiz().querySelector<HTMLButtonElement>(`[data-segmento="Fabricantes:${etiqueta}"]`)!;
+
+    expect(texto()).not.toContain('Fabricante cerrado');
+    expect(texto()).toContain('Medtronic');
+    expect(segmento('Activos').getAttribute('aria-pressed')).toBe('true');
+
+    segmento('Retirados').click();
+    await asentar(fixture);
+
+    expect(texto()).toContain('Fabricante cerrado');
+    expect(texto()).not.toContain('Medtronic');
+    expect(segmento('Retirados').getAttribute('aria-pressed')).toBe('true');
+    expect(segmento('Activos').getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('el país del panel deja solo los fabricantes de ese país (2026-12-06)', async () => {
     await abrir([...FABRICANTES, { id: 'f2', nombre: 'Sin país', estadoActivo: true }]);
     raiz().querySelector<HTMLButtonElement>('[data-filtros]')!.click();
