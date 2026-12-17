@@ -76,4 +76,15 @@ class EquipmentCatalogOverviewServiceTest {
         assertThat(servicio.listTypes(CONSULTA).filas()).isEmpty();
         verify(consultas, never()).typeStats(any());
     }
+
+    @Test
+    @DisplayName("la pagina pedida se acota: entre 1 y 100 filas, y nunca antes de la primera")
+    void paginaAcotada() {
+        EquipmentTypeOverviewQuery grande = new EquipmentTypeOverviewQuery(null, false, -3, 500);
+        EquipmentTypeOverviewQuery vacia = new EquipmentTypeOverviewQuery(null, false, 0, 0);
+
+        assertThat(grande.tamano()).isEqualTo(EquipmentTypeOverviewQuery.TAMANO_MAXIMO).isEqualTo(100);
+        assertThat(grande.pagina()).isZero();
+        assertThat(vacia.tamano()).isEqualTo(1);
+    }
 }
