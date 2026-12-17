@@ -513,6 +513,62 @@ describe('Editar datos del equipo', () => {
       expect(nombres('editar-marca')).not.toContain('Marca retirada');
     });
 
+    it('de un par de tipo y marca retirado no se ofrece ningún modelo', async () => {
+      montar();
+      await abrir(LIMPIO);
+      const catalogo: Record<string, object[]> = {
+        ...CATALOGO,
+        equipments: CATALOGO['equipments'].map((e) =>
+          (e as { id: string }).id === 'q1' ? { ...e, estadoActivo: false } : e,
+        ),
+      };
+      for (const [recurso, filas] of Object.entries(catalogo)) {
+        http.expectOne(`${API}/${recurso}`).flush(filas);
+      }
+      await asentar(fixture);
+
+      expect(raiz().querySelectorAll('#editar-modelo option')).toHaveLength(1);
+    });
+
+    it('cambiar solo el modelo también corrige la identidad', async () => {
+      montar();
+      await abrir(LIMPIO);
+      await responderCatalogo();
+      elegir('editar-modelo', 'mo2');
+      await guardar();
+
+      const identidad = http.expectOne({ method: 'PATCH', url: URL_IDENTIDAD });
+      expect(identidad.request.body.idModelo).toBe('mo2');
+      identidad.flush({ id: ID });
+      await asentar(fixture);
+      http.expectOne({ method: 'PATCH', url: URL }).flush({ id: ID });
+      await asentar(fixture);
+    });
+
+    it('un modelo que el catálogo ya no tiene no se da por elegido', async () => {
+      montar();
+      await abrir({ ...LIMPIO, idModelo: 'mo-desconocido' });
+      await responderCatalogo();
+      await guardar();
+
+      expect(raiz().querySelector('[data-falta-modelo]')).not.toBeNull();
+      http.expectNone({ method: 'PATCH', url: URL });
+    });
+
+    it('la provisional que quedaría lleva «P:» y los seis primeros del identificador', async () => {
+      const UUID = '7a3e91c2-0000-4000-8000-000000000000';
+      montar();
+      fixture.componentRef.setInput('id', UUID);
+      await asentar(fixture);
+      raiz().querySelector<HTMLButtonElement>('[data-editar-equipo]')!.click();
+      await asentar(fixture);
+      http.expectOne(`${API}/client-equipments/${UUID}/usage`).flush(LIMPIO);
+      await asentar(fixture);
+      await responderCatalogo();
+
+      expect(texto(raiz().querySelector('[data-provisional]'))).toBe('P:7a3e91');
+    });
+
     it('una serie vacía viaja sin serie: el servidor le pone la provisional', async () => {
       montar();
       await abrir(LIMPIO);

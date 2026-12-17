@@ -605,4 +605,25 @@ describe('Hoja de vida', () => {
 
     expect(raiz().textContent).toContain('Verificación metrológica');
   });
+
+  it('nombra a todos los supervisores, y los cuidados no dejan renglones vacíos', async () => {
+    montar();
+    await abrir({
+      ...HOJA,
+      identificacion: { ...HOJA.identificacion, responsables: ['Laura Gómez', 'Pedro Díaz'] },
+      tecnica: { ...HOJA.tecnica, recomendacionesCuidado: '- No sumergir.\n\n- Guardar seco.' },
+    } as DatosDeHojaDeVida);
+
+    expect(raiz().textContent).toContain('Laura Gómez, Pedro Díaz');
+    expect(raiz().querySelectorAll('[data-cuidados] li')).toHaveLength(2);
+  });
+
+  it('sin equipment.write no se ofrece cambiar la foto', async () => {
+    // Con la historia adicional, la fila de acciones sí se pinta: la foto es la que falta.
+    montar(['equipment.read', 'report.read', 'equipment-history.write']);
+    await abrir();
+
+    expect(raiz().querySelector('[data-accion-foto]')).toBeNull();
+    http.match((p) => p.url.endsWith('/external-interventions')).forEach((p) => p.flush([]));
+  });
 });

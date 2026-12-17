@@ -339,6 +339,35 @@ describe('Foto del equipo', () => {
     expect(encuadre()!.dataset['archivo']).toBe('primera.jpg');
   });
 
+  it('sin equipment.write, soltar una foto no hace nada', async () => {
+    montar(undefined, ['equipment.read']);
+    await abrir();
+    const suelta = evento('drop', 'dataTransfer', [
+      new File(['foto'], 'arrastrada.jpg', { type: 'image/jpeg' }),
+    ]);
+    bloque().dispatchEvent(suelta);
+    await asentar(fixture);
+
+    expect(suelta.defaultPrevented).toBe(false);
+    expect(encuadre()).toBeNull();
+  });
+
+  it('quitar la foto borra el aviso de un archivo que no era imagen', async () => {
+    montar(FOTO);
+    await abrir();
+    await elegir(new File(['texto'], 'notas.txt', { type: 'text/plain' }));
+    expect(bloque().querySelector('[role="alert"]')).not.toBeNull();
+
+    [...bloque().querySelectorAll<HTMLButtonElement>('button')]
+      .find((b) => b.textContent?.trim() === 'Quitar')!
+      .click();
+    await asentar(fixture);
+
+    expect(bloque().querySelector('[role="alert"]')).toBeNull();
+    http.expectOne({ method: 'DELETE', url: URL_FOTO }).flush(null);
+    await asentar(fixture);
+  });
+
   it('pegar un archivo que no es una imagen tampoco se toca, ni avisa de nada', async () => {
     montar();
     await abrir();

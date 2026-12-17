@@ -122,6 +122,17 @@ describe('Historial de reportes, en una ventana', () => {
     expect(texto(retirado)).toContain('Retirado');
   });
 
+  it('los conteos cuentan cada estado por su lado', async () => {
+    await abrir([
+      ...REPORTES,
+      { ...(REPORTES[0] as object), id: 'r4', finalizado: '2023-01-06T09:00:00' },
+    ]);
+
+    const conteos = [...raiz().querySelectorAll('dl div')].map((d) => texto(d));
+    expect(conteos).toContain('Cerrados 2');
+    expect(conteos).toContain('En curso 1');
+  });
+
   it('el filtro deja ver solo un estado, con cuántos hay de cada uno', async () => {
     await abrir();
 
