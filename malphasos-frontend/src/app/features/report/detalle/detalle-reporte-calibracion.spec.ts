@@ -1499,6 +1499,13 @@ describe('Ficha de un reporte de calibración', () => {
     expect(/(\d+) % de lo exigido/.exec(texto())?.[1]).toBe('50');
   });
 
+  it('con solo la estructura física revisada, lo que se encontró no se pliega ni se da por completo', async () => {
+    await abrir(deCalibracion({ ingresoFisico: { estado: 'CONFORME' } }));
+
+    expect(raiz().querySelector('[data-ingreso-plegado]')).toBeNull();
+    expect(texto()).not.toContain('✓ completo');
+  });
+
   it('lo que se encontró, plegado, cuenta los accesorios: «Sin accesorios» o «1 accesorio»', async () => {
     await abrir(deCalibracion({ ...INGRESO }));
     expect(raiz().querySelector('[data-ingreso-plegado]')?.textContent).toContain('Sin accesorios');
