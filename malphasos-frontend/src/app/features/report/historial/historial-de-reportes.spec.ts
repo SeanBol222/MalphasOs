@@ -122,6 +122,14 @@ describe('Historial de reportes, en una ventana', () => {
     expect(texto(retirado)).toContain('Retirado');
   });
 
+  it('cada reporte dice cuántas lecturas tiene, en singular y sin ninguna', async () => {
+    await abrir();
+
+    expect(texto(raiz())).toContain('Sin lecturas');
+    expect(texto(raiz())).toMatch(/1 lectura(?!s)/);
+    expect(texto(raiz())).toContain('4 lecturas');
+  });
+
   it('los conteos cuentan cada estado por su lado', async () => {
     await abrir([
       ...REPORTES,

@@ -626,4 +626,15 @@ describe('Hoja de vida', () => {
     expect(raiz().querySelector('[data-accion-foto]')).toBeNull();
     http.match((p) => p.url.endsWith('/external-interventions')).forEach((p) => p.flush([]));
   });
+
+  it('un servicio con restricciones se dice «Con restricciones», y sin permiso no se anota historia', async () => {
+    montar(['equipment.read', 'report.read', 'equipment.write']);
+    await abrir({
+      ...HOJA,
+      servicioTecnico: [{ ...HOJA.servicioTecnico![0], resultado: 'OPERATIVO_CON_RESTRICCIONES' }],
+    } as DatosDeHojaDeVida);
+
+    expect(raiz().textContent).toContain('Con restricciones');
+    expect(raiz().querySelector('[data-accion-historia]')).toBeNull();
+  });
 });
