@@ -634,7 +634,9 @@ describe('Hoja de vida', () => {
       servicioTecnico: [{ ...HOJA.servicioTecnico![0], resultado: 'OPERATIVO_CON_RESTRICCIONES' }],
     } as DatosDeHojaDeVida);
 
-    expect(raiz().textContent).toContain('Con restricciones');
+    // En la línea del servicio y en el estado del equipo, no solo en la leyenda, que lo lleva escrito.
+    expect(raiz().querySelector('[data-tarjeta]')!.textContent).toContain('Con restricciones');
+    expect(raiz().querySelector('[data-tarjeta]')!.textContent).not.toContain('Sin anotar');
     expect(raiz().querySelector('[data-accion-historia]')).toBeNull();
   });
 });
