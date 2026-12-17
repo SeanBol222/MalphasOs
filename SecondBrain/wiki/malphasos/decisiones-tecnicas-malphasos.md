@@ -2326,8 +2326,9 @@ habría salido con el error contra «18 °C».
 
 1. **Una lectura del patrón por punto** (`lecturaPatron`), **no una por cada lectura del equipo.** Un punto de
    repetibilidad con cinco lecturas del equipo compara las cinco contra la misma lectura del patrón.
-   **(Corregida el 2026-12-16, por decisión del usuario, solo para la repetibilidad de un punto libre: ahí el patrón se lee
-   en cada toma, y la de «una por punto» sigue valiendo en la exactitud. Ver «El patrón en cada toma…», abajo.)**
+   **(Corregida el 2026-12-16 por la tarde, por decisión del usuario, solo para la repetibilidad de un punto libre: ahí el patrón se lee
+   en cada toma, y la de «una por punto» sigue valiendo en la exactitud. Ver «El patrón en cada toma…», abajo. **Y vuelta a su sitio esa misma noche, también por decisión del usuario**: «una por punto»
+   vale **otra vez en todo punto libre, repetibilidad incluida**, y el patrón en cada toma se quitó del código; ver «El patrón se lee una vez por punto…», al final de esta nota.)**
 2. **Solo en un punto libre.** Un punto con nominal compara contra su nominal; uno de posiciones, contra la carga
    de la prueba. `lecturaPatron` en cualquiera de los dos se rechaza con **400 `ERR_SERVICE_REPORT_002`**, con el
    porqué en el mensaje.
@@ -3446,7 +3447,7 @@ Diseños, fuera de git: `raw/docs/2026-12-15-informe-de-balanzas/design.md` y `r
 
 **Decisiones del usuario** (el plan y la maqueta `Gen-Balanza-2-Rep-A`, aprobados el 2026-12-14; los límites, el 2026-12-15: «sí, déjalo en máximo 3 puntos y 5 a 10 tomas»):
 
-1. **El diseño propio es solo de la familia `BALANZAS`.** `TERMOMETRIA` conserva el informe aprobado **(hasta el 2026-12-16: desde entonces, con patrón en cada toma, lleva el suyo; ver abajo)**. **Esto corrige la decisión del 2026-12-11 «sin dibujo del plato»**, que valía para todo equipo;
+1. **El diseño propio es solo de la familia `BALANZAS`.** `TERMOMETRIA` conserva el informe aprobado **(hasta el 2026-12-16: desde entonces lleva el suyo, con la fila «Patrón» —al principio con el patrón en cada toma y, desde la noche de ese día, con una lectura por punto—; ver abajo)**. **Esto corrige la decisión del 2026-12-11 «sin dibujo del plato»**, que valía para todo equipo;
    ahora vale solo cuando el diseño no puede dibujarlo (abajo).
 2. **Posiciones**: el plato visto desde arriba (200 × 200), en el sitio de la gráfica de esa prueba, y la tabla a su derecha con el mismo número en cada fila. **Cada posición se sitúa por su nombre**,
    con la regla que ya usa la captura (`lugar`, en `bloque-de-parametro.ts`): sin tildes ni mayúsculas, `adelante|delante|frente` abajo y `atrás|fondo` arriba, `izquierda` y `derecha`
@@ -3504,20 +3505,26 @@ en el lote del patrón leído en cada toma, en construcción**.
 
 ## El patrón en cada toma, y el informe de termometría (2026-12-15, mergeado el 2026-12-16)
 
+> **Corregido el 2026-12-16 por la noche, por decisión del usuario: todo lo que esta sección dice del patrón en cada toma dejó de ser vigente ese mismo día.** El usuario dijo: «me equivoqué, en termohigrómetro no se toma
+> el patrón en cada toma, se hace una sola vez y se dan los valores de equipo». Se quitaron del código `lecturasPatron`, `mediaPatron`, `admitePatronPorToma` y el informe «por tomas»; **sigue en pie solo lo que no
+> depende de eso**: los límites de `TERMOMETRIA` (decisión 3), la etiqueta del eje arreglada y la deuda que cerró. Los merges de esta sección (`fdd82b8a`, `c538b496`) **no salieron en ninguna versión y ningún reporte,
+> abierto ni cerrado, usó el patrón en cada toma** (consultado en la base de desarrollo ese día). Lo que cambió, y por qué, en «El patrón se lee una vez por punto…», al final de esta nota. **El resto de la sección
+> se conserva tal como se escribió el 2026-12-16 por la tarde, como registro de lo que se creyó y se construyó.**
+
 Dos merges sobre `dcf3f4b0`, sin migración: `fdd82b8a` (`feat/standard-reading-per-take`, 15 commits, el servidor) y `c538b496` (`feat/standard-reading-per-take-screens`, 11, la pantalla y el contrato);
 56 archivos, 4864 líneas añadidas y 508 quitadas. Diseño, fuera de git: `raw/docs/2026-12-15-patron-en-cada-toma/design.md`. **Cambia el contrato de `reports`** (`contracts/openapi/reports.json`), sin endpoint,
 autoridad ni código de error nuevos. Ver [[dominio-reporte-servicio]] para el cálculo y el informe y [[dominio-equipo-mantenimiento]] para los límites.
 
 **Decisiones del usuario** (el informe: «si me gusta así el informe»; la captura: «sí, apruebo la captura, constrúyelo», ambas el 2026-12-15, con las maquetas `Gen-TH-2`, `Gen-TH-3`, `Gen-TH-4` y `Cap-Termohigrometro`):
 
-1. **En la repetibilidad de un punto libre (sin valor nominal) el patrón se lee en cada toma**, al lado del equipo. **Esto corrige la decisión del 2026-12-10 «una lectura del patrón por punto» (`V71`)**, solo
+1. **(Corregida esa noche: el patrón se lee una vez por punto, también en la repetibilidad.)** **En la repetibilidad de un punto libre (sin valor nominal) el patrón se lee en cada toma**, al lado del equipo. **Esto corrige la decisión del 2026-12-10 «una lectura del patrón por punto» (`V71`)**, solo
    para la repetibilidad: en la **exactitud sigue siendo una lectura del patrón por punto**.
-2. **El error es la media de las diferencias** `equipo − patrón` de cada toma, y **`s` se calcula sobre esas diferencias**. Con el patrón constante da **exactamente lo mismo que antes** —el caso particular de
+2. **(Corregida esa noche: `E` es la media del equipo menos la lectura del patrón, y `s`, la de las lecturas del equipo.)** **El error es la media de las diferencias** `equipo − patrón` de cada toma, y **`s` se calcula sobre esas diferencias**. Con el patrón constante da **exactamente lo mismo que antes** —el caso particular de
    la misma regla—, y es lo que se probó con los ejemplos que había, también con un atajo que QA mutó (abajo).
 3. **`TERMOMETRIA` tiene los mismos límites que `BALANZAS`**: de 1 a 3 puntos de repetibilidad y de 5 a 10 lecturas por punto. **Esto corrige** lo del lote B, que dejaba la termometría en de 2 a 30 lecturas y
    hasta 200 puntos. Una calibración de termometría que ya los pase se lee y se corrige al guardarla, como las de balanzas; la de ejemplo de desarrollo cabe (10 lecturas).
-4. **El informe de termometría**: lecturas a la izquierda (Patrón y Equipo por punto), resultados a la derecha y la gráfica debajo de ellos, a alturas normales —no se estira hasta el pie—.
-5. **La captura**: un cuadro por punto, con dos casillas por toma y sus resultados debajo.
+4. **(Corregida esa noche: una fila «Patrón» en la cabecera de la tabla de lecturas, no una columna por toma.)** **El informe de termometría**: lecturas a la izquierda (Patrón y Equipo por punto), resultados a la derecha y la gráfica debajo de ellos, a alturas normales —no se estira hasta el pie—.
+5. **(Corregida esa noche: el cuadro por punto lleva «Lectura del patrón» una vez y debajo las tomas del equipo.)** **La captura**: un cuadro por punto, con dos casillas por toma y sus resultados debajo.
 
 **Qué se construyó**:
 
@@ -3623,3 +3630,105 @@ con subagentes. La pregunta era si QA mutaba todo el código en cada lote y si s
 - **Por qué no pierde nada**: lo anotado sin mutar no se descarta, se aplaza hasta la ronda completa.
 
 Va en dos o tres líneas en «Quién hace el trabajo» de `CONVENCIONES.md`. **Aún no hay una ronda completa hecha**: se cuenta como pendiente en [[hoja-de-ruta-producto]].
+
+## El campo «Método de calibración» cortaba su última línea (2026-12-16, mergeado por `e2a34615`)
+
+Solo pantalla (`fix/calibration-method-field`, `calibracion.html` y su prueba), sin servidor, contrato ni migración. **Dos defectos que ninguna prueba veía y que se vieron en el navegador**, en Catálogo › Calibraciones:
+
+- **El campo del método cortaba la última línea** a cualquier ancho. `cdkTextareaAutosize` pone de alto **solo el del texto**, y la caja era `border-box`: el relleno y el borde salían de ese alto y se comían la última línea. Ahora la caja es la
+  del contenido y el ancho descuenta los lados.
+- **El contador «N de 2000 caracteres» quedaba a media pantalla**, porque un párrafo no pasa de `70ch` y el contador era uno.
+
+**La lección es la que vale**: **jsdom no calcula medidas.** Las pruebas solo pueden fijar las clases que se pusieron (y lo hacen), pero que el texto quepa en su caja se comprueba mirándolo. Es la misma que dejó el informe
+de calibración con Gotenberg —medir en el Chromium que dibuja el PDF y no en lo que da por hecho una prueba—, aplicada a una pantalla: **un defecto de medidas no lo atrapa una prueba de clases ni de DOM**.
+(Antes, «El formulario del editor se reactiva al reutilizar el componente… y el campo del método crece solo con el texto» ya decía que era el único campo así; no cambió.)
+
+## El informe de calibración con números largos (2026-12-16, mergeado por `d34efcb3`)
+
+Solo servidor, **sin migración, sin API, sin contrato ni frontend**: `feat/scale-report-long-numbers`, cinco commits propios de código y de pruebas. Diseño, fuera de git: `raw/docs/2026-12-16-balanza-numeros-largos/design.md`. **Maqueta aprobada por el
+usuario ese día** (`Gen-Balanza-2-Largos`, página «Informe genérico» del lienzo de calibración). Ver [[dominio-reporte-servicio]].
+
+**El defecto, encontrado mirando los PDF y no por una prueba.** La repetibilidad que no cabía en columnas se mandaba a **renglones**, que llevan las diez lecturas en una línea y piden **más** ancho, no menos: la tabla se salía
+de los 720 px, Chromium **encogía la hoja entera** —letra diminuta— y, pasado su tope, la **cortaba, y se perdían la `U`, el EMP y «Conforme»**. Los casos: 0,00001 g con 100, 200 y 220 g; 0,0001 g con 1000, 2000 y 3200 g;
+0,000001 g con 500, 800 y 1000 g (3 cargas y 10 lecturas). **Una columna perdida en un informe de calibración es un dato que falta, y la hoja encogida no avisa.** Además, sin ese encogimiento, la exactitud con 5 decimales
+pedía unos 425 px de los 400 que tiene y pisaba su gráfica; con 6, unos 472; y la de posiciones, 502 de 500 con 6 decimales (cifras del diseño, estimadas, no medidas por esta pasada).
+
+**Decisiones** (del diseño, aprobadas con la maqueta):
+
+1. **Repetibilidad: lo que no cabe en columnas ya no va a renglones, se apila.** Rejilla `minmax(0,1fr) 300px`: a la izquierda las lecturas en columnas (una por carga, la tabla de siempre), a la derecha la gráfica de 300
+   con su leyenda entera y debajo su nota; **debajo, a los 720, la tabla de resultados con una fila por punto** (Resultado, Nominal o «Patrón», Media, E, `s`, `U`, EMP, Conforme, con su «No» en rojo y su «*»).
+   Los renglones quedan solo para lo que llega a ellos por otra razón (más de tres puntos, tomas que no caben, el documento de antes). **No hay vuelta de apilada a renglones**: los renglones siempre piden más. Si las lecturas
+   apiladas pidieran más de 400, la gráfica cede su ancho; nunca se montan.
+2. **Exactitud que no cabe en sus 400 px**: rejilla `minmax(0,1fr) 220px`, gráfica de 220 (`Grafica.ANCHO_LARGOS`, con la leyenda estrecha) y relleno lateral de 6 px. **Posiciones con plato que no caben en sus 500**: relleno
+   lateral de 6 px; el plato no cambia.
+3. **Cada prueba decide por su cuenta**, y **solo en las familias con diseño propio** (balanzas y termometría); un informe sin familia sale como antes.
+4. **La letra sigue en 12 px y ningún número se recalcula, redondea ni recorta**: los textos son los de `filas`.
+5. **Lo que ya cabía sale idéntico, byte a byte**: la báscula de la maqueta, la termometría, `analitica()` (0,0001 g hasta 200 g), `deCincoKilos()` y todo informe sin familia. `analitica()` cabe por poco: con la holgura del 5 % la
+   estimación la habría mandado al diseño ancho, así que el diseño pidió que `CalibrationColumnsFit` use las cabeceras medidas en Gotenberg y una holgura menor, sin bajar nunca de lo medido.
+
+**Qué se construyó**: una marca `largos` en `CalibrationSheet.Prueba` (con constructores que conservan las formas de antes y una guarda: los números largos de la repetibilidad van en columnas, nunca en renglones);
+`CalibrationColumnsFit` decide también la exactitud y las posiciones; el fragmento `apilada` de `informe-calibracion.html` (`data-apilada`); el ancho 220 de `Grafica`. **El guion de paginación no cambió**: en la apilada la tabla
+partible es la de lecturas, y la gráfica con su nota y los resultados son la cola, que nunca queda en otra hoja que el último trozo de lecturas.
+
+**Verificado, y es de QA** (`qa-tester`; esta pasada de wiki no corrió ninguna batería): tras este lote, servidor **3332** elementos `<testcase` en **263** XML de Surefire (eran 3302 en 260). **22 mutaciones en el primer lote, todas mueren.**
+**No verificado por esta pasada**: ni el informe en un navegador ni en papel —lo comprobado es el HTML y la medida en Chromium con Gotenberg—.
+
+**Límite aceptado**: por encima de unos **14 signos por número** los resultados podrían no caber en 720 px; ninguna balanza real se acerca. Y lo que dejó abierto va a [[deuda-tecnica-y-riesgos]]: la marca de conformidad copiada una vez más
+(el fragmento `apilada`), y que las etiquetas de la gráfica se montan con un error enorme frente a su EMP.
+
+## El patrón se lee una vez por punto, también en la repetibilidad (2026-12-16 por la noche, mergeado por `a52cd375` y `80ad35ef`)
+
+Dos merges, sin migración: `a52cd375` (`feat/standard-once-per-point`, el servidor y el contrato) y `80ad35ef` (`feat/standard-once-per-point-screens`, la captura y el catálogo), sobre el lote de los números largos. Diseño,
+fuera de git: `raw/docs/2026-12-16-patron-una-vez-por-punto/design.md`. **Cambia el contrato de `reports`** (`contracts/openapi/reports.json` pierde `lecturasPatron` y `mediaPatron`), sin endpoint, autoridad ni código de error nuevos.
+**Corrige las decisiones 1, 2, 4 y 5 de «El patrón en cada toma…» (`fdd82b8a`, `c538b496`); la 3 se queda** (termometría, de 1 a 3 puntos y de 5 a 10 lecturas). Ver [[dominio-reporte-servicio]] y [[dominio-equipo-mantenimiento]].
+
+**La corrección, de palabra del usuario** (2026-12-16, con la opción A y las maquetas `Gen-TH-2`, `Gen-TH-3`, `Gen-TH-4` y `Cap-Termohigrometro`): «**me equivoqué, en termohigrómetro no se toma el patrón en cada toma, se hace una
+sola vez y se dan los valores de equipo**». Su hoja de cálculo trabaja así: tres puntos, un valor del patrón por punto y diez lecturas del equipo. **Opción A: el patrón se escribe una vez en cada punto de repetibilidad y no se
+toma de la exactitud** (donde ya era una por punto). **Por qué se quitó del todo y no se dejó como opción**: no salió en ninguna versión y ningún reporte, abierto ni cerrado, lo usaba (consultado en la base de desarrollo
+ese día); dejarlo habría sido código muerto con su prueba. **No fue un `git revert`**, porque encima se habían construido los números largos, la firma desde la orden y los límites de termometría.
+
+**Reglas** (el diseño las numera R1 a R6):
+
+- **R1**: un punto libre (sin nominal y fuera de posiciones) lleva **una** `lecturaPatron`, en exactitud y en repetibilidad. `CalibrationSnapshot.Test.admiteLecturaPatron` vuelve a ser esa, la única definición.
+- **R2**: `E = media(equipo) − lecturaPatron`; `s`, la de las lecturas del equipo; `U` y conformidad, como antes. `GumCalculator` vuelve a una sola referencia, con el mismo resultado exacto.
+- **R3**: **salen del código** `lecturasPatron` (`PointRecord`, comando, petición, respuesta, `ReportContentJson`, mapper, evaluación, congelado), `mediaPatron` (`PointResult`, `PrintedPoint`, `CalibrationResults`, `Printed`),
+  `admitePatronPorToma` y **`evaluateClosedVersion3`** (R6: hecho para leer la lectura única de antes, sobraba si el camino normal la lee igual, y así es). Enviar `lecturasPatron` es ahora un campo desconocido: lo que haga el API con
+  cualquiera, sin regla propia.
+- **R4**: un punto libre está **completo** con su `lecturaPatron` y todas las lecturas del equipo; uno solo con el patrón o solo con lecturas se guarda a medias.
+- **R5**: el borrador de desarrollo con una `lecturaPatron` por punto de repetibilidad **deja de ser obsoleto** y se calcula sin reenviarlo; el motivo de «obsoleto» vuelve a hablar solo de la calibración del catálogo, en el
+  servidor y en la pantalla. (Decía «cambió la calibración del catálogo o la forma de tomar sus lecturas» desde el 2026-12-16 por la tarde.)
+
+**El informe**: la repetibilidad con diseño propio y algún punto libre usa `Columnas` con `referencia`: lecturas a la izquierda, una columna por punto, con **una primera fila «Patrón» en negrita y fondo gris en el `thead`**
+—para que se repita si la tabla se parte— y debajo las lecturas 1 a n; a la derecha los resultados (Media del equipo, E, `s`, `U`, EMP, Conforme), la nota y la gráfica de 340 × 200. Si no caben, la **apilada** de los números
+largos, que ya pone la referencia en su columna. **Todos libres: la fila dice «Patrón»; con nominales y libres mezclados, «Referencia»**, con «nominal» o «patrón» pequeño bajo cada valor. Todos nominales: exactamente como antes.
+La descripción de la prueba dice «3 puntos · el patrón una vez y 10 lecturas del equipo por punto» si todos son libres. «Incertidumbre de medición» vuelve a «en la repetibilidad la de la media de las lecturas (`s / √n`)».
+Salen `CalibrationSheet.Tomas`, `tomasPorLinea` y los renglones de dos bloques.
+
+**Los SHA-256 salieron por archivos de referencia** (`ee5ced22`, de esta segunda rama; el diseño de los números largos los había dejado en `CalibrationHtmlRendererLongNumbersTest`). La prueba «lo que ya cabía no cambia» comparaba
+huellas SHA-256 de cada HTML; **una huella que falla no enseña qué cambió**. Se pasaron a **archivos de referencia** (`malphasos/src/test/resources/report/calibracion-sin-cambio/*.html`, 12 archivos: básculas, analíticas,
+de cinco kilos, la exactitud sola y las repetibilidades de 0,0001 y 0,01, con y sin familia, cerrados y borradores) y la prueba muestra la diferencia, como `LegacyReportSheetGoldenTest`. Un golden por huella dice «cambió» y obliga
+a adivinar dónde.
+
+**La captura** (`bloque-de-parametro.*`, según `Cap-Termohigrometro`): un cuadro por punto con un recuadro gris **«Lectura del patrón»** —una casilla— y debajo la tabla Toma / Equipo con una casilla por toma, luego los impresos del
+servidor. Foco en el orden del DOM (patrón, toma 1, toma 2…; un punto entero antes que el otro). **Pegar en una toma llena hacia abajo desde ella una sola columna y nunca escribe en el patrón**; un renglón en blanco en
+medio conserva su sitio. El avance cuenta las lecturas del equipo, «7 de 10», y si falta el patrón el resultado dice «Falta el patrón». El texto de la familia de termometría en el editor vuelve a «Informe por comparación contra el patrón».
+
+**Dos defectos de antes, corregidos de paso** (aprobados por el usuario):
+
+- **La franja de la portada de un borrador** («3 de 3 · 10 sin resultado») no cabía y Chromium encogía el PDF entero. La plantilla cambia sus espacios por unos que no se parten (`[data-conformes]`), con el corte posible antes del
+  «·»; «3 de 3» y «10 sin resultado» no se parten. Un cerrado no cambia. **Sigue entrando unos 10 px en el margen derecho, sin encoger la hoja, y se aceptó** (ver [[deuda-tecnica-y-riesgos]]).
+- **En columnas, cada lectura va a la fila de su número de toma, también con huecos** (antes corría las siguientes hacia arriba). **En renglones el defecto sigue**: es de antes de estos lotes y está en la deuda.
+
+**Verificado, y es de QA** (`qa-tester`, sobre el árbol combinado final, el mismo de `80ad35ef`; esta pasada de wiki no corrió ninguna batería): servidor **3284** elementos `<testcase` en **263** XML de Surefire, cero fallos,
+**también en orden alfabético inverso**; pantalla **1777 pruebas en 90 archivos**, cero fallos; `ng build` sin avisos; los ocho `npm run contrato:*` sin diferencias. **Antes**: 3302 en 260 y 1783 en 90 (tras la firma desde la
+orden), y 3332 en 263 tras los números largos. **Bajan porque salieron las pruebas del patrón en cada toma.** **Mutaciones: 22 en el primer lote, todas mueren; 32 en el segundo, 31 mueren y la que sobrevivió quedó cubierta. Esta
+pasada de wiki no remedió ninguna** y no las repitió: las cifras son de QA.
+
+**Sin mutar y sin ver**: los diseños de estos dos lotes **no traen una lista de reglas «sin mutar»** (el de los números largos solo dice que QA «muta solo lo delicado»), así que a la ronda completa antes de la versión
+**no se le puede dar hoy la lista de estos lotes**: la ronda pendiente debe pedirla a QA. Lo anotado sin mutar en lotes anteriores sigue en las dos secciones de arriba («El patrón en cada toma…» y «Cerrar en una ventana…»). **No se vio en un navegador ni
+en un teléfono** ni el informe con la fila «Patrón», ni la captura por cuadros.
+
+**Lecciones**:
+
+- **Quitar una decisión que no salió es más barato que mantenerla.** El patrón en cada toma llevó un lote entero (dos ramas, 26 commits), una media impresa más, un informe más y una fila de deuda; **no salió en ninguna versión**, y por eso se quitó
+  entero, sin dejar el campo «por si acaso». Si lo hubiera usado algún reporte cerrado, habría que haber leído el campo para siempre.

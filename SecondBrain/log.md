@@ -4052,3 +4052,38 @@ cuadros, ni el informe de termometría, ni la ventana de firma en un navegador o
 
 **Dos lecciones, ya en [[decisiones-tecnicas-malphasos]].** Dos ramas que git une sin conflicto pueden contradecirse (una prueba del lote de balanzas esperaba los límites viejos de termometría; solo la vio la suite del
 árbol combinado). Y las mutaciones no habrían encontrado la carrera de la firma, porque no faltaba una prueba sino la regla: la hallaron, por separado, la revisión de código y la de seguridad.
+
+## [2026-12-16] ingest | El patrón una vez por punto, los números largos y el campo del método (lotes E, F y una corrección de pantalla)
+
+**Qué cambió.** Tres cosas, la noche del 2026-12-16, sin migración. (1) `e2a34615`, solo pantallas: en Catálogo › Calibraciones el campo «Método de calibración» cortaba su última línea (`cdkTextareaAutosize` pone solo el alto
+del texto y la caja era `border-box`) y su contador quedaba a media pantalla por el `70ch` de los párrafos; **se vio en el navegador, no en las pruebas**, porque jsdom no calcula medidas. (2) `d34efcb3`, solo servidor: el informe de
+calibración de balanzas y termometría **apila** la repetibilidad que no cabe en columnas (lecturas en columnas con la gráfica de 300 a la derecha y los resultados debajo, una fila por punto) en vez de mandarla a renglones, que pedían más
+ancho, encogían la hoja entera y, pasado el tope de Chromium, la cortaban y perdían `U`, EMP y Conforme; la exactitud que no cabe en 400 se ensancha con gráfica de 220 y las posiciones aprietan el relleno; lo que ya cabía quedó idéntico byte a
+byte; maqueta aprobada por el usuario ese día. (3) `a52cd375` y `80ad35ef`: **corrección del usuario** a la decisión del 2026-12-15 —«me equivoqué, en termohigrómetro no se toma el patrón en cada toma, se hace una sola vez y se dan los valores
+de equipo»; opción A—: el patrón se escribe **una vez en cada punto de repetibilidad** y no se toma de la exactitud; `E` es la media del equipo menos el patrón y `s`, la de las lecturas del equipo. **Se quitó del todo** `lecturasPatron`,
+`mediaPatron`, `admitePatronPorToma` y `evaluateClosedVersion3`; el contrato de `reports` los pierde; en el informe, fila «Patrón» (o «Referencia» si se mezclan nominales y libres) en el `thead`; en la captura, un recuadro por punto con
+«Lectura del patrón» una vez y debajo las tomas del equipo. Los límites de termometría (de 1 a 3 puntos y de 5 a 10 lecturas) se quedan. **Nunca salió en una versión y ningún reporte lo usaba.** De paso: la franja de la portada de un borrador
+(«3 de 3 · 10 sin resultado») ya se parte y no encoge la hoja, y en columnas cada lectura va a la fila de su número de toma, también con huecos. Los golden de «lo que ya cabía no cambia» pasaron de SHA-256 a archivos de referencia (12 HTML en
+`malphasos/src/test/resources/report/calibracion-sin-cambio/`) que muestran la diferencia.
+
+**Notas tocadas.** [[decisiones-tecnicas-malphasos]]: tres secciones nuevas y trazas en `V71`, en el informe de balanzas y en las cinco decisiones de «El patrón en cada toma», con un aviso al comienzo de esa sección.
+[[dominio-reporte-servicio]]: dos secciones nuevas, un aviso en «El patrón en cada toma» y trazas en dos sitios. [[dominio-equipo-mantenimiento]]: el texto de la familia de termometría. [[arquitectura-frontend-malphasos]]: una regla
+nueva (una medida no se prueba en jsdom) y la traza en el cuadro por punto. [[hoja-de-ruta-producto]]: sección nueva con lo pendiente y trazas en dos filas. [[deuda-tecnica-y-riesgos]]: tres filas nuevas, una ampliada, una reescrita y el
+recuento. `index.md` y el `CONVENCIONES.md` de la raíz. No se tocó [[esquema-bd-malphasos]]: no hay migración.
+
+**Correcciones, con rastro.** (1) «El patrón en cada toma» (2026-12-15, mergeado la tarde del 2026-12-16): **dejó de ser vigente esa noche**; la decisión 3 (límites de termometría) se queda; en las notas donde la tarde lo había escrito
+como vigente (decisiones, `dominio-reporte-servicio`, `dominio-equipo-mantenimiento`, `arquitectura-frontend-malphasos`, `hoja-de-ruta-producto`, `index.md` y la raíz) queda la traza y el texto de la tarde como registro. (2) «Una lectura
+del patrón por punto» (`V71`, 2026-12-10): vuelve a valer en todo punto libre, repetibilidad incluida. (3) «`TERMOMETRIA` lleva el suyo con patrón en cada toma»: lleva el suyo con el patrón una vez por punto. (4) La fila de deuda de la marca
+de conformidad decía **cuatro** copias y **no contaba la tabla «por tomas»** del lote de la tarde: el `grep` da hoy **seis** (`th:if="${….fuera}"`). (5) La frase de la raíz «no queda ninguna rama sin mergear» (cierta la tarde del 2026-12-16) **sigue cierta tras los merges de la noche** —`e2a34615`, `d34efcb3`, `a52cd375` y `80ad35ef`—: `git branch --no-merged main` no da ninguna rama (ignorando la de esta pasada), y la última versión etiquetada sigue siendo la **1.6.0**.
+
+**Recontado por esta pasada.** Deuda propia con la receta de la nota: **antes de tocarla 127 filas, 59 tachadas, 68 abiertas —la cifra anterior era cierta—; después, 130, 59 y 71** (ninguna cerrada, tres nuevas). Notas del wiki con
+`find wiki -name '*.md'`: **58**, sin cambio. Archivos `.spec.ts` con `find malphasos-frontend/src -name '*.spec.ts'`: **90**, sin cambio. Archivos de migración en `db/migration`: **75**, sin cambio.
+
+**Citado, no recontado** (correr las baterías exige Docker y esta pasada no corrió ninguna): `qa-tester`, sobre el árbol combinado final, el mismo de `80ad35ef`: servidor **3284** elementos `<testcase` en **263** XML de Surefire, cero fallos,
+también en orden alfabético inverso; pantallas **1777 pruebas en 90 archivos**, cero fallos; `ng build` sin avisos; los ocho `npm run contrato:*` sin diferencias. Antes, 3302 en 260 y 1783 en 90; tras los números largos, 3332 en 263; **bajan
+porque salieron las pruebas del patrón en cada toma**. **Mutaciones: 22 en el primer lote, todas mueren; 32 en el segundo, 31 mueren y la que sobrevivió quedó cubierta. Esta pasada no las remedió ni las repitió.** **No verificado por esta
+pasada**: ni el informe con la fila «Patrón» ni con números largos, ni la captura por cuadros, en un navegador o un teléfono. **Pendiente, y sigue pendiente**: la ronda completa de mutaciones antes de la próxima versión (la primera cubrirá desde
+la 1.6.0), con las listas de lo «sin mutar»; **los diseños de estos dos lotes no traen esa lista**, y hay que pedírsela a QA.
+
+**Una lección, ya en [[decisiones-tecnicas-malphasos]] y [[arquitectura-frontend-malphasos]].** Un defecto de medidas —un campo que corta su última línea, una hoja que Chromium encoge— no lo atrapa una prueba de clases ni de DOM: se mide
+en el motor que dibuja, o se mira. Y un golden por huella dice «cambió» sin decir dónde.

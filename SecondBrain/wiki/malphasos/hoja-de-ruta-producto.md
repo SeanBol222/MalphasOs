@@ -749,7 +749,7 @@ porqué de cada regla, en [[decisiones-tecnicas-malphasos]].
 |---|---|---|
 | 1 | **La plantilla y la incertidumbre de los patrones** (`V70`): agregados `CalibrationTemplate` y `CalibrationParameterStandards`, la U dentro de `ReferenceStandard`, persistencia y API | **Hecho el 2026-12-10**, mergeado (27 commits) |
 | 2 | Las lecturas en el JSON del contenido del reporte y el cálculo de la incertidumbre con la GUM (`t_contenido` v2, `t_documento` v3, `GumCalculator`, `CalibrationEligibility`, cinco operaciones REST; **sin migración**) | **Hecho el 2026-12-10**, mergeado por `2869ee15` (33 commits). *(Decía «Pendiente» hasta ese día.)* |
-| 2b | **Puntos libres** (`V71`): un punto puede no tener valor nominal y el error se calcula contra la lectura del patrón anotada en el reporte, para las calibraciones por comparación | **Hecho el 2026-12-11**, mergeado por `ca08e121` (13 commits). Sin tabla ni columna nuevas. **(Desde el 2026-12-16, en la repetibilidad el patrón se lee en cada toma; en la exactitud sigue una por punto.)** |
+| 2b | **Puntos libres** (`V71`): un punto puede no tener valor nominal y el error se calcula contra la lectura del patrón anotada en el reporte, para las calibraciones por comparación | **Hecho el 2026-12-11**, mergeado por `ca08e121` (13 commits). Sin tabla ni columna nuevas. **(La tarde del 2026-12-16 la repetibilidad pasó a leer el patrón en cada toma; esa misma noche, por corrección del usuario, volvió a una lectura por punto, repetibilidad incluida.)** |
 | 2c | **Lo impreso como texto** (sin migración): `CalibrationResponse.Printed` con cadenas, la media y el error a la posición de la última cifra de la `U`, redondeo como Excel; la resolución obligatoria y los puntos opcionales en el `PATCH` del parámetro | **Hecho el 2026-12-11**, mergeado por `5cb00645` (11 commits). Ninguna pantalla lo consume todavía |
 | 2d | **Congelar los resultados al cerrar** (sin migración): `t_documento` versión 4 con `resultadosCalibracion` y el rango del equipo; `CalibrationSource`; el cierre evalúa una vez | **Hecho el 2026-12-11**, mergeado por `75dbc990` (17 commits). Decidido por el usuario: «congelar al cerrar» |
 | 2e | **Los patrones de una orden de calibración dicen a qué parámetro llegan** (sin migración): `parametros` en la respuesta de los patrones de la orden; la elección sigue siendo por tipo; el automático solo cuenta los que llegan | **Hecho el 2026-12-11**, mergeado por `4eededf8` (16 commits). **Su pantalla, la de la orden, se construyó el 2026-12-14** (`bbd131ea`, solo frontend; maqueta: página «Orden» del lienzo «Informe de calibración»; decía «no está construida» hasta ese día) |
@@ -849,7 +849,7 @@ lecciones y los números de QA, en [[decisiones-tecnicas-malphasos]]; el informe
 **Hecho el 2026-12-16**, sin migración, en dos lotes sobre el del informe de balanzas: **el patrón en cada toma** (`fdd82b8a` y `c538b496`, 15 y 11 commits) y **cerrar en una ventana y firmar desde la orden**
 (`abddda1e` y `720edd3b`, 10 y 10). El primero: en la repetibilidad de un punto libre el patrón se lee en cada toma, el error es la media de las diferencias, `TERMOMETRIA` lleva los mismos límites que
 `BALANZAS`, el informe de termometría y la captura por cuadros, y la etiqueta «−0,001» del eje queda arreglada. El segundo: los tres tipos de reporte se cierran en la misma ventana y **solo se firma un reporte
-finalizado, desde la ficha de la orden**; `PATCH /reports/{id}/handover` sale. **Corrigen** la lectura del patrón por punto de `V71` (solo en la repetibilidad), los límites de la termometría del lote B y
+finalizado, desde la ficha de la orden**; `PATCH /reports/{id}/handover` sale. **Corrigen** la lectura del patrón por punto de `V71` (solo en la repetibilidad; **corregido esa noche: el patrón en cada toma se quitó, ver la sección siguiente**), los límites de la termometría del lote B y
 RF-18 y RF-21 como estaban contados («antes o después de cerrar»). Las decisiones, las lecciones y los números de QA, en [[decisiones-tecnicas-malphasos]]. **No sube el marcador**: ningún requisito pide esas
 formas, y RF-18 y RF-21 ya contaban.
 
@@ -859,6 +859,24 @@ formas, y RF-18 y RF-21 ya contaban.
    (la primera cubrirá desde la 1.6.0). **No hay ninguna hecha todavía.**
 2. **Sin ver en un navegador ni en un teléfono**: ni la captura por cuadros, ni el informe de termometría, ni la ventana de firma.
 3. **Dos filas de deuda abiertas**: el área congelada contra el área de hoy al firmar una orden ejecutada, y las medias impresas que pueden diferir del error en la última cifra. Ver [[deuda-tecnica-y-riesgos]].
+
+**No hay tag ni despliegue por esto.**
+
+## El patrón una vez por punto, los números largos y el campo del método (2026-12-16 por la noche)
+
+**Hecho el 2026-12-16 por la noche**, sin migración, en tres merges de dos lotes y una corrección de pantalla: el campo «Método de calibración» deja de cortar su última línea (`e2a34615`, solo pantallas); el informe de
+calibración de balanzas y termometría **apila la repetibilidad que no cabe** en vez de mandarla a renglones, que encogían o cortaban la hoja (`d34efcb3`, solo servidor); y **el patrón se lee una vez por punto, también en la
+repetibilidad** (`a52cd375` y `80ad35ef`), por corrección del usuario a la decisión del 2026-12-15 —**se quitó del código el patrón en cada toma**, que no había salido en ninguna versión—. Las decisiones, los números de QA y
+las lecciones, en [[decisiones-tecnicas-malphasos]]. **No sube el marcador**: ningún requisito pide esas formas.
+
+**Pendiente**:
+
+1. **La ronda completa de QA antes de la versión**, por la regla del usuario del 2026-12-16: antes de cada tag se muta todo lo construido desde la última etiqueta (la primera cubrirá desde la 1.6.0), incluida la lista de lo
+   que cada diseño anotó como «sin mutar». **No hay ninguna hecha todavía.** Los diseños de estos dos lotes **no traen esa lista** —QA mutó 22 reglas en el primero y 32 en el segundo—, de modo que hay que pedírsela a QA; la que
+   sí está escrita es la de los lotes del patrón en cada toma y de la firma desde la orden (ver [[decisiones-tecnicas-malphasos]]).
+2. **Sin ver en un navegador ni en un teléfono**: el informe de calibración con números largos y con la fila «Patrón», la captura por cuadros, el informe de termometría y la ventana de firma.
+3. **La última versión sigue siendo la 1.6.0**: `main` la sobrepasa sin etiqueta nueva (`V66` a `V75` y toda la calibración). **No queda ninguna rama sin mergear** (`git branch --no-merged main`, comprobado el 2026-12-16).
+4. **Deuda**: la marca de conformidad copiada una vez más, tres defectos nuevos sin arreglar y una fila reescrita; ver [[deuda-tecnica-y-riesgos]].
 
 **No hay tag ni despliegue por esto.**
 

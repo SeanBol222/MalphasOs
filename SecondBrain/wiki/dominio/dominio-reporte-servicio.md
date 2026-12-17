@@ -701,7 +701,7 @@ adaptador de reportes tiene 17 y el de calibración 5, contadas por sus anotacio
 `lectura − valor nominal de la plantilla`, **falso en una calibración por comparación** —un termohigrómetro, un
 termómetro de nevera—, donde nadie fija el valor. Ahora la referencia de cada punto la decide
 `CalibrationEvaluator`: **un punto libre** (sin nominal, fuera de la prueba de posiciones) usa **la lectura del
-patrón** que el ingeniero anota, **una por punto** y no una por lectura del equipo **(en la repetibilidad, desde el 2026-12-16, una por toma: ver el final de esta nota)**; **las posiciones** usan la
+patrón** que el ingeniero anota, **una por punto** y no una por lectura del equipo **(en la repetibilidad, la tarde del 2026-12-16, una por toma; esa misma noche volvió a ser una por punto, repetibilidad incluida: ver el final de esta nota)**; **las posiciones** usan la
 carga de la prueba; **el resto** usa su nominal. `PointRecord(idPunto, lecturaPatron, lecturas)` lleva al menos
 una de las dos, y la lectura del patrón **solo en un punto libre**: en otro se rechaza con 400
 (`ERR_SERVICE_REPORT_002`), y si la plantilla cambia y deja una en un punto que ya no la admite, el parámetro es
@@ -853,7 +853,7 @@ posición del punto, y las filas heredadas de `secuencia > 1` solo en un reporte
 ## El informe de la familia de balanzas (2026-12-16, sin migración)
 
 Mergeado el 2026-12-16 por `28f1a926` (`feat/scale-family-report`, 9 commits); sin migración, sin API ni contrato nuevos. Decidido por el usuario el 2026-12-14 con la maqueta `Gen-Balanza-2-Rep-A`.
-**Solo la familia `BALANZAS` tiene diseño propio**; `TERMOMETRIA` y todo documento sin familia siguen con el genérico **(`TERMOMETRIA` también lleva el suyo desde el 2026-12-16, con el patrón en cada toma; ver el final de esta nota)**. **Esto corrige** el «sin dibujo del plato» del 2026-12-11 (ver el informe de
+**Solo la familia `BALANZAS` tiene diseño propio**; `TERMOMETRIA` y todo documento sin familia siguen con el genérico **(`TERMOMETRIA` también lleva el suyo desde el 2026-12-16, con el patrón leído una vez por punto —esa tarde fue en cada toma, y se corrigió esa noche—; ver el final de esta nota)**. **Esto corrige** el «sin dibujo del plato» del 2026-12-11 (ver el informe de
 calibración, arriba) para esa familia. Decisiones, lecciones y cifras de QA en [[decisiones-tecnicas-malphasos]].
 
 - **La familia se congela al cerrar**: `CalibrationSnapshot.familia` (texto, anulable, al final del record; el constructor de cuatro argumentos queda y la deja nula) la pone `CalibrationSnapshots.of` desde
@@ -875,6 +875,10 @@ calibración, arriba) para esa familia. Decisiones, lecciones y cifras de QA en 
   el lote del patrón en cada toma: ver abajo). Ver [[deuda-tecnica-y-riesgos]].
 
 ## El patrón en cada toma (2026-12-16, sin migración)
+
+> **Corregido el 2026-12-16 por la noche, por decisión del usuario: esta sección ya no describe el sistema.** El patrón en cada toma se quitó del código (`lecturasPatron`, `mediaPatron`, `admitePatronPorToma`, el
+> informe «por tomas» y el cierre de la versión 3 que lo leía); el patrón es **una lectura por punto libre, también en la repetibilidad**. Lo vigente está en «El patrón se lee una vez por punto» y «El informe con números
+> largos», al final de esta nota. **Lo de abajo se conserva como registro de lo que se creyó y se construyó esa tarde**; sigue en pie solo lo de los límites de termometría y la etiqueta del eje.
 
 Mergeado el 2026-12-16 por `fdd82b8a` (servidor) y `c538b496` (pantalla y contrato); decidido por el usuario el 2026-12-15. Decisiones, lecciones y cifras de QA en [[decisiones-tecnicas-malphasos]].
 **Corrige la «lectura del patrón por punto» de `V71` (2026-12-11)** en un solo caso: **en la repetibilidad de un punto libre el patrón se lee en cada toma**, al lado del equipo; **en la exactitud sigue
@@ -910,3 +914,34 @@ cerrar», «en los reportes abiertos o cerrados»): **solo se firma un reporte f
   `EntregaDelEquipo` salió de la ficha y su formulario pasó a la ventana de firma de la orden (ver [[dominio-orden-trabajo]]).
 - **Lo que queda abierto**: ver [[deuda-tecnica-y-riesgos]] (el área congelada contra el área de hoy, en una orden ejecutada).
 
+## El informe con números largos (2026-12-16, mergeado por `d34efcb3`, sin migración)
+
+Solo servidor; decisiones, el defecto y las cifras de QA en [[decisiones-tecnicas-malphasos]]. **Corrige** el reparto de la repetibilidad del informe de balanzas (arriba): la que no cabía en columnas **ya no va a renglones, se
+apila**. Los renglones piden más ancho que las columnas, de modo que con números de 5 o 6 decimales Chromium encogía la hoja entera y, pasado su tope, cortaba la tabla y se perdían `U`, EMP y «Conforme».
+
+- **Repetibilidad apilada** (`CalibrationSheet.Prueba.largos`, fragmento `apilada` de `informe-calibracion.html`): lecturas en columnas a la izquierda, gráfica de 300 con su nota a la derecha y, debajo, a los 720, **una fila por
+  punto** con Resultado, Nominal (o «Patrón»), Media, E, `s`, `U`, EMP y Conforme. Los renglones quedan solo para más de tres puntos, tomas que no caben y los documentos de antes.
+- **Exactitud que no cabe en sus 400 px**: gráfica de 220 (`Grafica.ANCHO_LARGOS`) y relleno lateral de 6 px; **posiciones con plato que no caben en 500**: relleno lateral de 6 px. `CalibrationColumnsFit` decide cada prueba por
+  su cuenta, **solo en balanzas y termometría**.
+- **La letra sigue en 12 px y no se recalcula nada.** **Lo que ya cabía sale idéntico, byte a byte**: la prueba compara contra 12 archivos de referencia (`calibracion-sin-cambio/*.html`), no contra huellas SHA-256.
+- **Paginación**: el guion no cambió; en la apilada la tabla de lecturas es la partible, y la gráfica, su nota y los resultados van con el último trozo.
+- **Límite aceptado**: por encima de unos 14 signos por número los resultados podrían no caber; ninguna balanza real se acerca. **Sin ver en un navegador.**
+
+## El patrón se lee una vez por punto, también en la repetibilidad (2026-12-16 por la noche, mergeado por `a52cd375` y `80ad35ef`, sin migración)
+
+**Corrección del usuario** a la decisión del 2026-12-15 («en termohigrómetro no se toma el patrón en cada toma, se hace una sola vez y se dan los valores de equipo»; opción A). **Esto corrige «El patrón en cada toma» de arriba y
+restablece lo de `V71`**: un punto libre (sin nominal y fuera de posiciones) lleva **una `lecturaPatron`, en exactitud y en repetibilidad**. Decisiones y cifras de QA en [[decisiones-tecnicas-malphasos]].
+
+- **El cálculo**: `E` es la **media de las lecturas del equipo menos la lectura del patrón**; `s`, la desviación de las lecturas del equipo; `U` y conformidad, como antes. `GumCalculator` vuelve a una sola referencia por punto
+  con el mismo resultado exacto de antes del patrón por toma.
+- **Lo que sale del código**: `lecturasPatron` (el modelo, el comando, la petición, la respuesta, `t_contenido`, el congelado), `mediaPatron` (`PointResult`, `PrintedPoint`, `CalibrationResults`, `Printed`),
+  `admitePatronPorToma` y `evaluateClosedVersion3`. `CalibrationSnapshot.Test.admiteLecturaPatron` es otra vez la única definición. **El contrato de `reports` pierde `lecturasPatron` y `mediaPatron`**; `lecturaPatron`
+  vale en todo punto libre. Un punto libre está completo con su `lecturaPatron` y todas las lecturas del equipo. **Nunca salió en una versión y ningún reporte lo usaba**, así que no hay nada que leer de antes; el borrador de
+  desarrollo con una lectura por punto de repetibilidad **deja de ser obsoleto**.
+- **El informe**: en la repetibilidad con diseño propio y algún punto libre, las lecturas llevan una **fila «Patrón» en el `thead`** (en negrita y gris, para repetirse si la tabla se parte), una columna por punto; a la derecha,
+  Media del equipo, E, `s`, `U`, EMP y Conforme y la gráfica de 340 × 200; si no cabe, la apilada de los números largos. Con nominales y libres mezclados la fila dice **«Referencia»**, con «nominal» o «patrón» bajo cada valor.
+  Todos nominales, como antes. **En columnas, cada lectura va a la fila de su número de toma, también con huecos.** Sale `CalibrationSheet.Tomas`.
+- **La portada de un borrador**: «3 de 3 · 10 sin resultado» ya se parte antes del «·» y no encoge la hoja; un cerrado no cambia. **Entra unos 10 px en el margen derecho**, aceptado.
+- **La captura**: un cuadro por punto con «Lectura del patrón» **una vez** y debajo las tomas del equipo; el avance cuenta las del equipo («7 de 10»); sin el patrón, el resultado dice «Falta el patrón»; pegar llena hacia abajo
+  una sola columna y nunca escribe en el patrón.
+- **Sin ver en un navegador ni en papel** el informe con la fila «Patrón», ni la captura.
