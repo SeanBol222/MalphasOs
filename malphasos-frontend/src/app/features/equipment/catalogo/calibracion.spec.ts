@@ -516,8 +516,8 @@ describe('Editor de una calibración', () => {
 
       await pasarA(TERMOHIGROMETRO);
 
-      // Desde el patrón en cada toma (lote C) la termometría tiene los límites de la balanza; lo que cambia es
-      // el tope de puntos, que se rehace con los de la calibración nueva: trae uno y caben dos más.
+      // Desde el 2026-12-15 la termometría tiene los límites de la balanza; lo que cambia es el tope de puntos,
+      // que se rehace con los de la calibración nueva: trae uno y caben dos más.
       expect(ayuda().textContent!.trim()).toBe('Entre 5 y 10');
       expect(anadir().disabled).toBe(false);
       expect(tope()).toBeNull();

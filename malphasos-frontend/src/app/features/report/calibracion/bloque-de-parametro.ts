@@ -47,43 +47,13 @@ import {
 } from './numeros';
 
 /**
- * Lo que se escribe de un punto: la lectura del patrón, una sola, en un punto libre de la exactitud; las del
- * patrón en cada toma, en uno libre de la repetibilidad —tantas como lecturas, vacías en los demás—; y las del
- * equipo.
+ * Lo que se escribe de un punto: la lectura del patrón, una sola, en un punto libre —de la exactitud o de la
+ * repetibilidad—, y las del equipo.
  */
 type GrupoDePunto = FormGroup<{
   patron: FormControl<string>;
-  patrones: FormArray<FormControl<string>>;
   lecturas: FormArray<FormControl<string>>;
 }>;
-
-/**
- * Si el patrón se lee en cada toma (lote C, 2026-12-15): en un punto libre de la repetibilidad. Es la regla
- * del servidor —`admitePatronPorToma`—, y en ese punto el servidor rechaza la lectura única del patrón.
- *
- * <p>Salvo en un reporte cerrado antes del cambio, como en el servidor (`CalibrationEvaluator.porToma`): si el
- * punto guarda la lectura única y ninguna por toma, se calculó y se firmó contra ella, y así se enseña.
- */
-function patronPorToma(
-  forma: string | undefined,
-  punto: PuntoDeCalibracion,
-  cerrado: boolean,
-): boolean {
-  return (
-    forma === 'REPETIBILIDAD' &&
-    (punto.valor === null || punto.valor === undefined) &&
-    !(cerrado && cerradoConLaLecturaUnica(punto))
-  );
-}
-
-/** Si un punto guarda la lectura única del patrón y ninguna de cada toma: lo de antes del lote C. */
-function cerradoConLaLecturaUnica(punto: PuntoDeCalibracion): boolean {
-  return (
-    punto.lecturaPatron !== null &&
-    punto.lecturaPatron !== undefined &&
-    !punto.lecturasPatron?.length
-  );
-}
 
 /** Un punto como lo pinta la tabla: su nombre corto, qué columna del patrón lleva y su resultado. */
 export interface PuntoEnPantalla {
@@ -92,25 +62,15 @@ export interface PuntoEnPantalla {
   readonly nombre: string;
   /**
    * Si es un punto libre (V71): sin valor nominal y fuera de la prueba de posiciones. Solo entonces se
-   * escribe la lectura del patrón; en los demás la referencia es el nominal o la carga, y el servidor
-   * rechaza con un 400 una lectura del patrón que se le mande.
+   * escribe la lectura del patrón, una por punto, también en la repetibilidad (2026-12-16); en los demás la
+   * referencia es el nominal o la carga, y el servidor rechaza con un 400 una lectura del patrón que se le mande.
    */
   readonly libre: boolean;
-  /**
-   * Si el patrón se lee en cada toma, al lado del equipo: un punto libre de la repetibilidad (lote C). Entonces
-   * no lleva la lectura única del patrón, que es solo de la exactitud.
-   */
-  readonly porToma: boolean;
   /**
    * Lo que se compara, en texto, cuando no se escribe: la referencia que da el servidor —el nominal o la
    * carga—, con los decimales de la resolución.
    */
   readonly referenciaFija: string;
-  /**
-   * En un reporte cerrado antes del lote C, la lectura única del patrón de un punto libre de la repetibilidad,
-   * contra la que se calculó: se lee, como el nominal. Vacía en los demás.
-   */
-  readonly patronDeAntes: string;
   readonly emp: string;
 }
 
@@ -124,8 +84,9 @@ export interface PruebaEnPantalla {
   /** Si todos sus puntos son libres; con libres y nominales mezclados la columna se llama «Referencia». */
   readonly todosLibres: boolean;
   /**
-   * Si se pinta un cuadro por punto, con el patrón y el equipo en cada toma: una repetibilidad con algún punto
-   * libre (lote C, maqueta aprobada el 2026-12-15). Sin ninguno, la tabla de siempre.
+   * Si se pinta un cuadro por punto, con la lectura del patrón arriba y las tomas del equipo debajo: una
+   * repetibilidad con algún punto libre (maqueta del termohigrómetro aprobada el 2026-12-16). Sin ninguno, la
+   * tabla de siempre.
    */
   readonly enCuadros: boolean;
 }
@@ -161,14 +122,15 @@ const LEJOS = 176;
  *
  * <p><b>Lo que va en la columna del patrón lo dice el punto</b> (V71): en una posición, la carga de la
  * prueba, fija; en un punto con valor nominal, el nominal, fijo; y solo en un punto libre la lectura del
- * patrón —en la exactitud una casilla por punto; en la repetibilidad, desde el lote C (2026-12-15), una en cada
- * toma, al lado de la del equipo—. Una casilla donde no cabe una lectura del patrón sería invitar a mandar lo
- * que el servidor rechaza.
+ * patrón, una casilla por punto, en la exactitud y en la repetibilidad (2026-12-16: el patrón se lee una vez y
+ * el equipo en cada toma). Una casilla donde no cabe una lectura del patrón sería invitar a mandar lo que el
+ * servidor rechaza.
  *
  * <p><b>Una repetibilidad con algún punto libre se pinta en cuadros</b>, uno por punto, como en la maqueta del
- * termohigrómetro: cada toma con su patrón y su equipo, y debajo lo que el servidor imprime. El foco recorre
- * un punto entero, toma a toma, antes que el siguiente. Un punto con valor nominal en la misma prueba tiene su
- * cuadro con una sola casilla por toma. Sin puntos libres, la tabla de siempre, un punto por columna.
+ * termohigrómetro: arriba la lectura del patrón, debajo una casilla del equipo por toma y lo que el servidor
+ * imprime. El foco recorre un punto entero —el patrón y sus tomas— antes que el siguiente. Un punto con valor
+ * nominal en la misma prueba tiene su cuadro sin la casilla del patrón. Sin puntos libres, la tabla de siempre,
+ * un punto por columna.
  *
  * <p><b>No calcula nada.</b> El error, la desviación, la incertidumbre y la conformidad de cada punto los da
  * el servidor al guardar, y la pantalla enseña lo que el informe imprime. En la repetibilidad la media, E, s y
@@ -200,11 +162,6 @@ export class BloqueDeParametro {
   /** El número del bloque en la ficha: 3, 4… */
   readonly numero = input.required<number>();
   readonly editable = input(false);
-  /**
-   * Si el reporte está cerrado: lo dice la calibración (`FINALIZADO`), no `editable`, que también es falso para
-   * quien solo puede leer un borrador.
-   */
-  readonly cerrado = input(false);
   /** Si empieza desplegado: lo decide la captura, que ve todos los parámetros. */
   readonly desplegadoAlEmpezar = input(true);
 
@@ -263,13 +220,6 @@ export class BloqueDeParametro {
     return this.grupos.controls[idPunto]?.controls.patron ?? this.fb.nonNullable.control('');
   }
 
-  /** La lectura del patrón en una toma de un punto libre de la repetibilidad. */
-  protected patronDeToma(idPunto: string, indice: number): FormControl<string> {
-    return (
-      this.grupos.controls[idPunto]?.controls.patrones.at(indice) ?? this.fb.nonNullable.control('')
-    );
-  }
-
   protected lecturaDe(idPunto: string, indice: number): FormControl<string> {
     return (
       this.grupos.controls[idPunto]?.controls.lecturas.at(indice) ?? this.fb.nonNullable.control('')
@@ -299,9 +249,10 @@ export class BloqueDeParametro {
       const forma = (prueba.forma ?? 'EXACTITUD') as PruebaEnPantalla['forma'];
       const repeticiones = Math.max(1, prueba.repeticiones ?? 1);
       const puntos = (prueba.puntos ?? []).map((punto, indice) =>
-        this.enPantalla(prueba, forma, punto, indice),
+        this.enPantalla(forma, punto, indice),
       );
-      const enCuadros = puntos.some((punto) => punto.porToma);
+      const hayLibres = puntos.some((punto) => punto.libre);
+      const enCuadros = forma === 'REPETIBILIDAD' && hayLibres;
 
       return {
         prueba,
@@ -311,7 +262,7 @@ export class BloqueDeParametro {
           : this.tituloDe(forma, repeticiones),
         repeticiones,
         puntos,
-        hayLibres: puntos.some((punto) => punto.libre),
+        hayLibres,
         todosLibres: puntos.length > 0 && puntos.every((punto) => punto.libre),
         enCuadros,
       };
@@ -319,7 +270,6 @@ export class BloqueDeParametro {
   );
 
   private enPantalla(
-    prueba: PruebaDeCalibracion,
     forma: PruebaEnPantalla['forma'],
     punto: PuntoDeCalibracion,
     indice: number,
@@ -329,16 +279,11 @@ export class BloqueDeParametro {
 
     return {
       punto,
-      porToma: !posiciones && patronPorToma(forma, punto, this.cerrado()),
       nombre: posiciones
         ? String(indice + 1)
         : `${forma === 'REPETIBILIDAD' ? 'R' : 'X'}${indice + 1}`,
       libre,
       referenciaFija: libre ? '' : conResolucion(punto.referencia, this.decimales()),
-      patronDeAntes:
-        forma === 'REPETIBILIDAD' && libre && !patronPorToma(forma, punto, this.cerrado())
-          ? conResolucion(punto.lecturaPatron, this.decimales())
-          : '',
       emp: `±${conComa(punto.emp)}${punto.empInterpolado ? ' †' : ''}`,
     };
   }
@@ -379,8 +324,8 @@ export class BloqueDeParametro {
   );
 
   /**
-   * Las lecturas del equipo escritas en una prueba, o en todo el parámetro. Contar no es calcular. Donde el
-   * patrón se lee en cada toma, una toma cuenta cuando tiene las dos lecturas, la del patrón y la del equipo.
+   * Las lecturas del equipo escritas en una prueba, o en todo el parámetro. Contar no es calcular. La lectura
+   * del patrón no cuenta: el avance es de las tomas del equipo, «7 de 10».
    */
   protected escritasEn(prueba?: PruebaEnPantalla): number {
     return (prueba ? [prueba] : this.pruebas()).reduce(
@@ -390,20 +335,13 @@ export class BloqueDeParametro {
     );
   }
 
-  /** Las lecturas escritas de un punto; o sus tomas con las dos lecturas, si el patrón se lee en cada una. */
+  /** Las lecturas del equipo escritas en un punto. */
   protected escritasDe(punto: PuntoEnPantalla): number {
     this.escrito();
     this.rehecho();
-    const grupo = this.grupos.controls[punto.punto.id!];
-    if (!grupo) {
-      return 0;
-    }
-    const escrita = (control: FormControl<string> | undefined) =>
-      !!control && leerNumero(control.value).valor !== null;
 
-    return grupo.controls.lecturas.controls.filter(
-      (control, indice) =>
-        escrita(control) && (!punto.porToma || escrita(grupo.controls.patrones.at(indice))),
+    return (this.grupos.controls[punto.punto.id!]?.controls.lecturas.controls ?? []).filter(
+      (control) => leerNumero(control.value).valor !== null,
     ).length;
   }
 
@@ -540,13 +478,25 @@ export class BloqueDeParametro {
       return { texto: 'Por volver a enviar', estado: 'pendiente' };
     }
 
-    const tomadas = this.tomadasEnElServidor(punto);
+    const tomadas = punto.punto.lecturas?.length ?? 0;
     const faltan = prueba.repeticiones - tomadas;
-    if (faltan > 0 && prueba.enCuadros) {
-      return {
-        texto: faltan === 1 ? 'Falta 1 toma' : `Faltan ${faltan} tomas`,
-        estado: 'pendiente',
-      };
+    const sinPatron =
+      punto.libre &&
+      (punto.punto.lecturaPatron === null || punto.punto.lecturaPatron === undefined);
+    if (prueba.enCuadros) {
+      // Como en la maqueta del termohigrómetro: primero el patrón, que se lee una vez, y luego las tomas.
+      if (tomadas === 0 && (sinPatron || !punto.libre)) {
+        return { texto: 'Sin empezar', estado: 'pendiente' };
+      }
+      if (sinPatron) {
+        return { texto: 'Falta el patrón', estado: 'pendiente' };
+      }
+      if (faltan > 0) {
+        return {
+          texto: faltan === 1 ? 'Falta 1 toma' : `Faltan ${faltan} tomas`,
+          estado: 'pendiente',
+        };
+      }
     }
     if (faltan > 0) {
       return {
@@ -554,11 +504,7 @@ export class BloqueDeParametro {
         estado: 'pendiente',
       };
     }
-    if (
-      punto.libre &&
-      !punto.porToma &&
-      (punto.punto.lecturaPatron === null || punto.punto.lecturaPatron === undefined)
-    ) {
+    if (sinPatron) {
       return { texto: 'Falta el patrón', estado: 'pendiente' };
     }
     if (parametro.resolucion === null || parametro.resolucion === undefined) {
@@ -569,77 +515,17 @@ export class BloqueDeParametro {
   }
 
   /**
-   * Las lecturas que el servidor guarda de un punto; donde el patrón se lee en cada toma, las tomas que tienen
-   * las dos —la misma secuencia en las dos listas—.
-   */
-  private tomadasEnElServidor(punto: PuntoEnPantalla): number {
-    const lecturas = punto.punto.lecturas ?? [];
-    if (!punto.porToma) {
-      return lecturas.length;
-    }
-    const delPatron = new Set((punto.punto.lecturasPatron ?? []).map((l) => l.secuencia));
-
-    return lecturas.filter((lectura) => delPatron.has(lectura.secuencia)).length;
-  }
-
-  /**
-   * La lectura única del patrón que un borrador de antes guarda en un punto que ahora la lee en cada toma: se
-   * enseña para poder pasarla a mano, porque no se reparte entre las tomas —sería inventar— y el servidor ya no
-   * la admite ahí, así que el siguiente guardado no la lleva. Nula si no hay.
-   */
-  protected lecturaUnicaDeAntes(punto: PuntoEnPantalla): string | null {
-    const lectura = punto.punto.lecturaPatron;
-
-    return punto.porToma && lectura !== null && lectura !== undefined
-      ? conResolucion(lectura, this.decimales())
-      : null;
-  }
-
-  /**
-   * Por qué no se puede mandar todavía el parámetro de un borrador de antes, o nulo si se puede: algún punto
-   * enseña la lectura única del patrón y no tiene ninguna toma del patrón escrita. El parámetro viaja entero y
-   * sustituye al guardado, y el servidor ya no admite la lectura única en la repetibilidad, así que cualquier
-   * envío —«Volver a enviar» o el guardado al salir de otra casilla— la borraría antes de que nadie la copie.
-   */
-  protected readonly sinCopiarLaLecturaUnica = computed(() => {
-    this.escrito();
-    this.rehecho();
-    const nombres = this.pruebas()
-      .flatMap((prueba) => prueba.puntos)
-      .filter(
-        (punto) =>
-          this.lecturaUnicaDeAntes(punto) !== null &&
-          !(this.grupos.controls[punto.punto.id!]?.controls.patrones.controls ?? []).some(
-            (control) => leerNumero(control.value).valor !== null,
-          ),
-      )
-      .map((punto) => punto.nombre);
-
-    if (!nombres.length) {
-      return null;
-    }
-    const cuales =
-      nombres.length === 1
-        ? `del punto ${nombres[0]}`
-        : `de los puntos ${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`;
-
-    return `Antes de enviar, anote en las tomas la lectura única del patrón ${cuales}: al enviar el parámetro se borra.`;
-  });
-
-  /**
    * Lo que el informe imprime de un punto: el texto exacto que manda el servidor —la U a dos cifras, la media y
    * el error al último decimal de la U, la desviación a dos cifras—, con coma. «—» mientras no hay resultado.
-   * Donde el patrón se lee en cada toma, también su media, a la posición de la U como la del equipo.
    */
   protected impreso(punto: PuntoEnPantalla) {
     const impreso = punto.punto.resultado?.impreso;
     if (!impreso) {
-      return { media: '—', mediaPatron: '—', error: '—', desviacion: '—', u: '—' };
+      return { media: '—', error: '—', desviacion: '—', u: '—' };
     }
 
     return {
       media: textoImpreso(impreso.media),
-      mediaPatron: textoImpreso(impreso.mediaPatron),
       error: conSigno(impreso.error),
       desviacion: textoImpreso(impreso.desviacion),
       u: impreso.uExpandida ? `±${textoImpreso(impreso.uExpandida)}` : '—',
@@ -650,11 +536,6 @@ export class BloqueDeParametro {
 
   protected etiquetaDelPatron(punto: PuntoEnPantalla): string {
     return `Lectura del patrón en el punto ${punto.nombre} de ${this.nombre()}`;
-  }
-
-  /** «Patrón, toma 3 del punto R1 de Temperatura». */
-  protected etiquetaDelPatronEnToma(punto: PuntoEnPantalla, indice: number): string {
-    return `Patrón, toma ${indice + 1} del punto ${punto.nombre} de ${this.nombre()}`;
   }
 
   protected etiquetaDeLectura(
@@ -767,8 +648,9 @@ export class BloqueDeParametro {
         if (!grupo) {
           continue;
         }
+        // En el orden en que se recorren las casillas: el patrón del punto antes que sus lecturas.
         const patron = leerNumero(grupo.controls.patron.value);
-        if (punto.libre && !punto.porToma && patron.error) {
+        if (punto.libre && patron.error) {
           malas.push({
             etiqueta: this.etiquetaDelPatron(punto),
             error: patron.error,
@@ -776,16 +658,6 @@ export class BloqueDeParametro {
           });
         }
         grupo.controls.lecturas.controls.forEach((control, indice) => {
-          // En el orden en que se recorren las casillas: el patrón de la toma antes que el equipo.
-          const delPatron = grupo.controls.patrones.at(indice);
-          const patronLeido = delPatron ? leerNumero(delPatron.value) : null;
-          if (punto.porToma && delPatron && patronLeido?.error) {
-            malas.push({
-              etiqueta: this.etiquetaDelPatronEnToma(punto, indice),
-              error: patronLeido.error,
-              control: delPatron,
-            });
-          }
           const leida = leerNumero(control.value);
           if (leida.error) {
             malas.push({
@@ -809,9 +681,6 @@ export class BloqueDeParametro {
 
   /** Lo vuelve a mandar como al salir de una casilla: con la misma revisión, que sin resolución no manda nada. */
   protected volverAGuardar(): void {
-    if (this.sinCopiarLaLecturaUnica()) {
-      return;
-    }
     this.estado.volverAGuardar(() => {
       this.formulario.markAsDirty();
 
@@ -879,49 +748,26 @@ export class BloqueDeParametro {
   }
 
   /**
-   * Pega en un cuadro de tomas desde una hoja de cálculo (lote C): un bloque de dos columnas, pegado en la
-   * casilla «Patrón», llena el patrón y el equipo de cada toma desde la de la casilla hacia abajo; uno de una
-   * columna, la columna de la casilla. Un solo valor se pega como siempre. Lo que no cabe en las tomas del punto
-   * se descarta, y una celda en blanco —un renglón vacío en medio, una toma sin el patrón— deja su casilla como
-   * estaba: las de debajo no se corren.
+   * Pega en las tomas de un cuadro desde una hoja de cálculo: una columna, hacia abajo desde la toma en que se
+   * pega. Si lo pegado trae más columnas, solo se usa la primera —la de la casilla—, y la lectura del patrón no
+   * se toca nunca: está arriba, fuera de las tomas, y pegar en ella es un pegado normal. Un solo valor se pega
+   * como siempre. Lo que no cabe en las tomas del punto se descarta.
    *
-   * <p>Dos columnas pegadas en «Equipo» no pegan nada: la primera iría al patrón, a la izquierda de donde se
-   * pegó, y lo sobrescribiría sin que nadie lo viera venir. Se dice desde dónde hacerlo.
+   * <p>Con la regla de {@link bloquePegado}: un renglón en blanco en medio deja su toma como estaba, sin correr
+   * las de debajo a la suya.
    */
-  protected pegarTomas(
-    evento: ClipboardEvent,
-    idPunto: string,
-    desde: number,
-    columna: 'patron' | 'equipo',
-  ): void {
+  protected pegarTomas(evento: ClipboardEvent, idPunto: string, desde: number): void {
     const filas = bloquePegado(evento.clipboardData?.getData('text'));
-    const dosColumnas = filas.some((fila) => fila.length > 1);
 
-    if ((filas.length < 2 && !dosColumnas) || !this.editable()) {
+    if ((filas.length < 2 && !filas.some((fila) => fila.length > 1)) || !this.editable()) {
       return;
     }
     evento.preventDefault();
-    if (dosColumnas && columna === 'equipo') {
-      this.aviso.set(
-        'Para pegar el patrón y el equipo a la vez, hágalo desde la casilla «Patrón».',
-      );
-      return;
-    }
 
-    const grupo = this.grupos.controls[idPunto];
-    const poner = (control: FormControl<string> | undefined, celda: string | undefined) => {
-      if (control && celda) {
-        control.setValue(celda);
-      }
-    };
-    filas.forEach((fila, k) => {
-      const patron = grupo?.controls.patrones.at(desde + k);
-      const equipo = grupo?.controls.lecturas.at(desde + k);
-      if (dosColumnas) {
-        poner(patron, fila[0]);
-        poner(equipo, fila[1]);
-      } else {
-        poner(columna === 'patron' ? patron : equipo, fila[0]);
+    const lecturas = this.grupos.controls[idPunto]?.controls.lecturas;
+    filas.forEach(([celda], k) => {
+      if (celda) {
+        lecturas?.at(desde + k)?.setValue(celda);
       }
     });
     this.formulario.markAsDirty();
@@ -998,10 +844,6 @@ export class BloqueDeParametro {
     if (this.casillasMalEscritas().length) {
       return { aviso: 'Hay casillas que no son un número: corríjalas para guardar.' };
     }
-    const sinCopiar = this.sinCopiarLaLecturaUnica();
-    if (sinCopiar) {
-      return { aviso: sinCopiar };
-    }
 
     const puntos: PuntoMedido[] = [];
     for (const prueba of this.pruebas()) {
@@ -1015,23 +857,13 @@ export class BloqueDeParametro {
 
           return valor === null ? [] : [{ secuencia: indice + 1, valor }];
         });
-        // La lectura única del patrón solo de un punto libre de la exactitud, y las de cada toma solo de uno
-        // libre de la repetibilidad: en cualquier otro el servidor responde 400.
-        const lecturaPatron =
-          punto.libre && !punto.porToma ? leerNumero(grupo.controls.patron.value).valor : null;
-        const lecturasPatron = punto.porToma
-          ? grupo.controls.patrones.controls.flatMap((control, indice) => {
-              const valor = leerNumero(control.value).valor;
+        // La lectura del patrón solo de un punto libre: en cualquier otro el servidor responde 400.
+        const lecturaPatron = punto.libre ? leerNumero(grupo.controls.patron.value).valor : null;
 
-              return valor === null ? [] : [{ secuencia: indice + 1, valor }];
-            })
-          : [];
-
-        if (lecturas.length || lecturaPatron !== null || lecturasPatron.length) {
+        if (lecturas.length || lecturaPatron !== null) {
           puntos.push({
             idPunto: punto.punto.id!,
             ...(lecturaPatron !== null ? { lecturaPatron } : {}),
-            ...(lecturasPatron.length ? { lecturasPatron } : {}),
             ...(lecturas.length ? { lecturas } : {}),
           });
         }
@@ -1064,7 +896,6 @@ export class BloqueDeParametro {
       prueba.puntos.some(
         (punto) =>
           !!punto.punto.lecturas?.length ||
-          !!punto.punto.lecturasPatron?.length ||
           (punto.punto.lecturaPatron !== null && punto.punto.lecturaPatron !== undefined),
       ),
     );
@@ -1115,53 +946,33 @@ export class BloqueDeParametro {
       for (const punto of prueba.puntos ?? []) {
         const id = punto.id!;
         vigentes.add(id);
-        const porToma = patronPorToma(
-          prueba.forma,
-          punto,
-          untracked(() => this.cerrado()),
-        );
 
         let grupo = this.grupos.controls[id];
         if (!grupo) {
           grupo = this.fb.group({
             patron: this.fb.nonNullable.control(''),
-            patrones: this.fb.array<FormControl<string>>([]),
             lecturas: this.fb.array<FormControl<string>>([]),
           });
           this.grupos.addControl(id, grupo, { emitEvent: false });
         }
 
-        // Donde el patrón se lee en cada toma, la lectura única de un borrador de antes no va en ninguna
-        // casilla: no se reparte entre las tomas, y el servidor ya no la admite ahí.
-        poner(
-          grupo.controls.patron,
-          porToma ? null : punto.lecturaPatron,
-          decimales,
-          otrosDecimales,
-        );
+        poner(grupo.controls.patron, punto.lecturaPatron, decimales, otrosDecimales);
 
-        const tomas = (
-          lista: FormArray<FormControl<string>>,
-          cuantas: number,
-          guardadas: readonly { secuencia?: number; valor?: number }[] | undefined,
-        ) => {
-          while (lista.length > cuantas) {
-            lista.removeAt(lista.length - 1, { emitEvent: false });
-          }
-          while (lista.length < cuantas) {
-            lista.push(this.fb.nonNullable.control(''), { emitEvent: false });
-          }
-          lista.controls.forEach((control, indice) =>
-            poner(
-              control,
-              guardadas?.find((l) => l.secuencia === indice + 1)?.valor,
-              decimales,
-              otrosDecimales,
-            ),
-          );
-        };
-        tomas(grupo.controls.patrones, porToma ? repeticiones : 0, punto.lecturasPatron);
-        tomas(grupo.controls.lecturas, repeticiones, punto.lecturas);
+        const lecturas = grupo.controls.lecturas;
+        while (lecturas.length > repeticiones) {
+          lecturas.removeAt(lecturas.length - 1, { emitEvent: false });
+        }
+        while (lecturas.length < repeticiones) {
+          lecturas.push(this.fb.nonNullable.control(''), { emitEvent: false });
+        }
+        lecturas.controls.forEach((control, indice) =>
+          poner(
+            control,
+            punto.lecturas?.find((l) => l.secuencia === indice + 1)?.valor,
+            decimales,
+            otrosDecimales,
+          ),
+        );
       }
     }
 

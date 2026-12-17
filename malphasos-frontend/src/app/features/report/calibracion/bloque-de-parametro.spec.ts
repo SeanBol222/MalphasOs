@@ -10,7 +10,7 @@ import {
   ID_MASA_CAL,
   ID_TEMPERATURA_CAL,
   MASA,
-  REPETIBILIDAD_POR_TOMA,
+  REPETIBILIDAD_DE_TEMPERATURA,
   TEMPERATURA,
   urlParametro,
 } from '../../../../testing/calibracion';
@@ -35,13 +35,12 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
 
   async function montar(
     parametro: ParametroDeCalibracion,
-    { editable = true, desplegado = true, cerrado = false } = {},
+    { editable = true, desplegado = true } = {},
   ): Promise<void> {
     fixture.componentRef.setInput('idReporte', ID_REPORTE);
     fixture.componentRef.setInput('parametro', parametro);
     fixture.componentRef.setInput('numero', 3);
     fixture.componentRef.setInput('editable', editable);
-    fixture.componentRef.setInput('cerrado', cerrado);
     fixture.componentRef.setInput('desplegadoAlEmpezar', desplegado);
     await asentar(fixture);
   }
@@ -68,13 +67,14 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
   }
 
   describe('qué va en la columna del patrón (V71)', () => {
-    it('en un punto libre de la exactitud, una casilla «Lectura del patrón» por punto', async () => {
+    it('en un punto libre, una casilla «Lectura del patrón» por punto, en la exactitud y en la repetibilidad', async () => {
       await montar(TEMPERATURA);
 
       expect(casilla('Lectura del patrón en el punto X1 de Temperatura').value).toBe('15,2');
       expect(casilla('Lectura del patrón en el punto X3 de Temperatura').value).toBe('');
-      // En la repetibilidad, desde el lote C, una en cada toma y no una por punto: ver «el patrón en cada toma».
-      expect(raiz().querySelectorAll('[data-lectura-patron]')).toHaveLength(3);
+      expect(casilla('Lectura del patrón en el punto R1 de Temperatura').value).toBe('16,2');
+      // Una por punto, nunca una por toma: tres de la exactitud y dos de la repetibilidad.
+      expect(raiz().querySelectorAll('[data-lectura-patron]')).toHaveLength(5);
     });
 
     it('en un punto con valor nominal, el nominal fijo y ninguna casilla del patrón', async () => {
@@ -131,7 +131,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       await asentar(fixture);
 
       expect(casilla('Equipo, toma 1 del punto R1 de Temperatura').value).toBe('19,00');
-      expect(casilla('Patrón, toma 1 del punto R1 de Temperatura').value).toBe('16,20');
+      expect(casilla('Lectura del patrón en el punto R1 de Temperatura').value).toBe('16,20');
       expect(casilla('Lectura del patrón en el punto X1 de Temperatura').value).toBe('15,20');
       expect(resolucion.value).toBe('0,01');
 
@@ -260,11 +260,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       expect(ultima.request.body.puntos).toContainEqual({ idPunto: 'pt-x3', lecturaPatron: 25.3 });
       expect(ultima.request.body.puntos).toContainEqual({
         idPunto: 'pt-r1',
-        lecturasPatron: [
-          { secuencia: 1, valor: 16.2 },
-          { secuencia: 2, valor: 16.2 },
-          { secuencia: 3, valor: 16.3 },
-        ],
+        lecturaPatron: 16.2,
         lecturas: [
           { secuencia: 1, valor: 19 },
           { secuencia: 2, valor: 19.1 },
@@ -378,10 +374,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       });
       expect(peticion.request.body.puntos).toContainEqual({
         idPunto: 'pt-r2',
-        lecturasPatron: [
-          { secuencia: 1, valor: 21 },
-          { secuencia: 2, valor: 21.1 },
-        ],
+        lecturaPatron: 21,
         lecturas: [
           { secuencia: 1, valor: 22 },
           { secuencia: 2, valor: 22.1 },
@@ -434,10 +427,9 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
         [...repetibilidad.querySelectorAll(`[${atributo}]`)].map((c) => c.textContent?.trim());
 
       // R1 está completo y el servidor lo juzgó; R2 tiene dos de tres tomas.
-      expect(columna('data-media-patron')).toEqual(['16,23', '—']);
       expect(columna('data-media')).toEqual(['19,03', '—']);
-      expect(columna('data-error')).toEqual(['+2,80', '—']);
-      expect(columna('data-desviacion')).toEqual(['0,10', '—']);
+      expect(columna('data-error')).toEqual(['+2,83', '—']);
+      expect(columna('data-desviacion')).toEqual(['0,058', '—']);
       // El servidor manda «0.30» con su cero: la pantalla solo cambia el punto por la coma.
       expect(columna('data-u')).toEqual(['±0,30', '—']);
       expect(columna('data-resultado')).toEqual(['Conforme *', 'Falta 1 toma']);
@@ -697,9 +689,9 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
   it('un parámetro cuya plantilla cambió pide volver a enviarlo', async () => {
     await montar({ ...TEMPERATURA, obsoleto: true });
 
-    // No culpa solo a la plantilla: también la forma de tomar las lecturas pudo cambiar (lote C).
+    // Habla solo de la calibración del catálogo: es lo único que deja obsoleto un parámetro.
     expect(texto()).toContain(
-      'Cambió la calibración del catálogo, o la forma de tomar sus lecturas, después de tomarlas.',
+      'La calibración del catálogo cambió para este parámetro después de tomar sus lecturas.',
     );
     expect(
       [...raiz().querySelectorAll('button')].some(
@@ -899,10 +891,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       });
       expect(peticion.request.body.puntos).toContainEqual({
         idPunto: 'pt-r2',
-        lecturasPatron: [
-          { secuencia: 1, valor: 21 },
-          { secuencia: 2, valor: 21.1 },
-        ],
+        lecturaPatron: 21,
         lecturas: [
           { secuencia: 1, valor: 22.1 },
           { secuencia: 2, valor: 21.8 },
@@ -1831,8 +1820,8 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
     });
   });
 
-  describe('el patrón en cada toma (lote C, maqueta del termohigrómetro aprobada el 2026-12-15)', () => {
-    const [r1, r2] = REPETIBILIDAD_POR_TOMA;
+  describe('el patrón una vez por punto (maqueta del termohigrómetro aprobada el 2026-12-16)', () => {
+    const [r1, r2] = REPETIBILIDAD_DE_TEMPERATURA;
     const conRepetibilidad = (
       puntos: PuntoDeCalibracion[],
       cambios: Partial<ParametroDeCalibracion> = {},
@@ -1847,8 +1836,10 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       raiz().querySelector<HTMLElement>(`[data-cuadro="${nombre}"]`)!;
     const tomas = (nombre: string) => cuadro(nombre).querySelector('[data-tomas]')!;
     const contador = () => repetibilidad().querySelector('[data-contador]')!.textContent!.trim();
-    const patron = (toma: number, punto: string) =>
-      casilla(`Patrón, toma ${toma} del punto ${punto} de Temperatura`);
+    const enCuadro = (nombre: string, atributo: string) =>
+      cuadro(nombre).querySelector(`[${atributo}]`)!.textContent!.trim();
+    const patron = (punto: string) =>
+      casilla(`Lectura del patrón en el punto ${punto} de Temperatura`);
     const equipo = (toma: number, punto: string) =>
       casilla(`Equipo, toma ${toma} del punto ${punto} de Temperatura`);
 
@@ -1879,7 +1870,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       return (id: string) => puntos.find((punto) => punto.idPunto === id);
     }
 
-    it('un cuadro por punto, una tabla con su nombre, y el foco toma a toma: patrón, equipo y la siguiente', async () => {
+    it('un cuadro por punto con el patrón arriba, una casilla del equipo por toma, y el foco un punto entero', async () => {
       await montar(TEMPERATURA);
 
       const tablas = [...repetibilidad().querySelectorAll('table')];
@@ -1889,31 +1880,29 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       ]);
       expect(
         [...tablas[0].querySelectorAll('thead th')].map((th) => th.textContent!.trim()),
-      ).toEqual(['Toma', 'Patrón', 'Equipo']);
+      ).toEqual(['Toma', 'Equipo']);
       expect(repetibilidad().textContent).toContain('Repetibilidad · 2 puntos, 3 tomas por punto');
-      // El orden del foco es el del DOM: un punto entero antes que el siguiente.
+      expect(cuadro('R1').querySelector('label')!.textContent).toContain('Lectura del patrón');
+      // El orden del foco es el del DOM: el patrón, sus tomas, y luego el punto siguiente.
       expect(
         [...repetibilidad().querySelectorAll('input')]
-          .slice(0, 8)
+          .slice(0, 6)
           .map((c) => c.getAttribute('aria-label')),
       ).toEqual([
-        'Patrón, toma 1 del punto R1 de Temperatura',
+        'Lectura del patrón en el punto R1 de Temperatura',
         'Equipo, toma 1 del punto R1 de Temperatura',
-        'Patrón, toma 2 del punto R1 de Temperatura',
         'Equipo, toma 2 del punto R1 de Temperatura',
-        'Patrón, toma 3 del punto R1 de Temperatura',
         'Equipo, toma 3 del punto R1 de Temperatura',
-        'Patrón, toma 1 del punto R2 de Temperatura',
+        'Lectura del patrón en el punto R2 de Temperatura',
         'Equipo, toma 1 del punto R2 de Temperatura',
       ]);
-      expect(patron(3, 'R1').value).toBe('16,3');
+      expect(patron('R2').value).toBe('21,0');
       expect(equipo(2, 'R1').value).toBe('19,1');
-      // Las dos casillas de cada toma se editan: ninguna en gris, y ninguna lectura única del patrón.
+      expect(cuadro('R1').querySelectorAll('[data-lectura-patron]')).toHaveLength(1);
       expect([...repetibilidad().querySelectorAll('input')].every((c) => !c.disabled)).toBe(true);
-      expect(repetibilidad().querySelectorAll('[data-lectura-patron]')).toHaveLength(0);
     });
 
-    it('el avance cuenta una toma cuando tiene las dos lecturas: «✓ 3 de 3» en negrita', async () => {
+    it('el avance cuenta las lecturas del equipo: «✓ 3 de 3» en negrita, y el patrón no cuenta', async () => {
       await montar(TEMPERATURA);
 
       expect(tomas('R1').textContent!.replace(/\s+/g, ' ').trim()).toBe('✓ 3 de 3');
@@ -1922,157 +1911,161 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       expect(tomas('R2').classList).not.toContain('font-bold');
       expect(contador()).toBe('5 de 6 tomas');
 
-      // Solo el patrón: la toma no cuenta todavía.
-      await teclear(patron(3, 'R2'), '21,0');
+      await teclear(patron('R2'), '');
       expect(tomas('R2').textContent!.trim()).toBe('2 de 3');
-      expect(contador()).toBe('5 de 6 tomas');
 
       await teclear(equipo(3, 'R2'), '22,1');
       expect(tomas('R2').textContent!.replace(/\s+/g, ' ').trim()).toBe('✓ 3 de 3');
       expect(contador()).toBe('6 de 6 tomas');
     });
 
-    it('debajo, lo que imprime el servidor: la media del patrón y la del equipo, E, s, U y el resultado', async () => {
+    it('debajo, lo que imprime el servidor: la media del equipo, E, s, U y el resultado', async () => {
       await montar(TEMPERATURA);
-      const enCuadro = (nombre: string, atributo: string) =>
-        cuadro(nombre).querySelector(`[${atributo}]`)!.textContent!.trim();
 
-      expect(enCuadro('R1', 'data-media-patron')).toBe('16,23');
+      const filas = [...cuadro('R1').querySelectorAll('tbody th')].map((th) =>
+        th.textContent!.trim(),
+      );
+      expect(filas.slice(-5)).toEqual([
+        'Media del equipo',
+        'Error (E)',
+        'Desviación (s)',
+        'U (k = 2)',
+        'Resultado',
+      ]);
       expect(enCuadro('R1', 'data-media')).toBe('19,03');
-      expect(enCuadro('R1', 'data-error')).toBe('+2,80');
+      expect(enCuadro('R1', 'data-error')).toBe('+2,83');
+      expect(enCuadro('R1', 'data-desviacion')).toBe('0,058');
       expect(enCuadro('R1', 'data-u')).toBe('±0,30');
       expect(enCuadro('R1', 'data-resultado')).toBe('Conforme *');
       // Hasta que el punto esté completo, «—», y por qué no hay resultado.
-      expect(enCuadro('R2', 'data-media-patron')).toBe('—');
       expect(enCuadro('R2', 'data-error')).toBe('—');
       expect(enCuadro('R2', 'data-resultado')).toBe('Falta 1 toma');
     });
 
-    it('manda las lecturas del patrón de cada toma, también una toma a medias y con huecos, y nunca la única', async () => {
+    it('sin el patrón el resultado dice «Falta el patrón», también con todas las tomas; sin nada, «Sin empezar»', async () => {
+      const sinPatron = {
+        ...r1,
+        lecturaPatron: undefined,
+        referencia: undefined,
+        resultado: undefined,
+      };
+      const aMedias = { ...r2, lecturaPatron: undefined, referencia: undefined };
+      const vacio: PuntoDeCalibracion = {
+        ...r2,
+        id: 'pt-r3',
+        orden: 3,
+        lecturaPatron: undefined,
+        referencia: undefined,
+        lecturas: [],
+      };
+      await montar(conRepetibilidad([sinPatron, aMedias, vacio]));
+
+      expect(enCuadro('R1', 'data-resultado')).toBe('Falta el patrón');
+      expect(enCuadro('R2', 'data-resultado')).toBe('Falta el patrón');
+      expect(enCuadro('R3', 'data-resultado')).toBe('Sin empezar');
+      // El avance sigue siendo de las tomas del equipo.
+      expect(tomas('R1').textContent!.replace(/\s+/g, ' ').trim()).toBe('✓ 3 de 3');
+    });
+
+    it('manda la lectura del patrón una vez por punto con sus lecturas, también con huecos, y nunca una por toma', async () => {
       await montar(TEMPERATURA);
 
-      // R2: el patrón de la toma 3 sin el equipo. R1: sin el patrón de la toma 1, un hueco en medio.
-      await teclear(patron(3, 'R2'), '21,2');
-      await teclear(patron(1, 'R1'), '');
-      await escribir(patron(1, 'R1'), '');
+      // R1: sin la toma 2, un hueco en medio. R2: el patrón cambiado.
+      await teclear(equipo(2, 'R1'), '');
+      await teclear(patron('R2'), '21,2');
+      await escribir(patron('R2'), '21,2');
       const punto = await loQueSeManda();
 
       expect(punto('pt-r1')).toEqual({
         idPunto: 'pt-r1',
-        lecturasPatron: [
-          { secuencia: 2, valor: 16.2 },
-          { secuencia: 3, valor: 16.3 },
+        lecturaPatron: 16.2,
+        lecturas: [
+          { secuencia: 1, valor: 19 },
+          { secuencia: 3, valor: 19 },
         ],
+      });
+      expect(punto('pt-r2')).toEqual({
+        idPunto: 'pt-r2',
+        lecturaPatron: 21.2,
+        lecturas: [
+          { secuencia: 1, valor: 22.1 },
+          { secuencia: 2, valor: 22 },
+        ],
+      });
+    });
+
+    it('solo el patrón también se guarda, con su signo si es negativo; y solo las lecturas, sin el patrón', async () => {
+      await montar(
+        conRepetibilidad([
+          { ...r1, lecturaPatron: undefined, referencia: undefined, resultado: undefined },
+          { ...r2, lecturaPatron: undefined, referencia: undefined, lecturas: [] },
+        ]),
+      );
+
+      await escribir(patron('R2'), '−20,3');
+      const punto = await loQueSeManda();
+
+      expect(punto('pt-r2')).toEqual({ idPunto: 'pt-r2', lecturaPatron: -20.3 });
+      expect(punto('pt-r1')).toEqual({
+        idPunto: 'pt-r1',
         lecturas: [
           { secuencia: 1, valor: 19 },
           { secuencia: 2, valor: 19.1 },
           { secuencia: 3, valor: 19 },
         ],
       });
-      expect(punto('pt-r2')).toEqual({
-        idPunto: 'pt-r2',
-        lecturasPatron: [
-          { secuencia: 1, valor: 21 },
-          { secuencia: 2, valor: 21.1 },
-          { secuencia: 3, valor: 21.2 },
-        ],
-        lecturas: [
-          { secuencia: 1, valor: 22.1 },
-          { secuencia: 2, valor: 22 },
-        ],
-      });
     });
 
-    it('una toma con solo el patrón también se guarda, y un patrón negativo viaja con su signo', async () => {
-      await montar(conRepetibilidad([{ ...r2, lecturasPatron: [], lecturas: [] }]));
-
-      await escribir(patron(1, 'R1'), '−20,3');
-      const punto = await loQueSeManda();
-
-      expect(punto('pt-r2')).toEqual({
-        idPunto: 'pt-r2',
-        lecturasPatron: [{ secuencia: 1, valor: -20.3 }],
-      });
-    });
-
-    it('pegar dos columnas desde «Patrón» llena el patrón y el equipo desde esa toma hacia abajo', async () => {
+    it('lo pegado con más columnas solo usa la primera, y nunca escribe en el patrón', async () => {
       await montar(TEMPERATURA);
 
-      const pegado = pegarEn(patron(2, 'R2'), '21,2\t22,3\r\n21,0\t22,0\r\n20,9\t21,9');
+      // Dos columnas desde una hoja de cálculo —el patrón y el equipo—: la del patrón no va a ninguna parte.
+      const pegado = pegarEn(equipo(1, 'R2'), '22,4\t21,0\n22,5\t21,1\n22,6\t21,2\n');
       await asentar(fixture);
 
       expect(pegado.defaultPrevented).toBe(true);
       const punto = await loQueSeManda();
-      // Desde la toma 2; la tercera fila no cabe y se descarta.
       expect(punto('pt-r2')).toEqual({
         idPunto: 'pt-r2',
-        lecturasPatron: [
-          { secuencia: 1, valor: 21 },
-          { secuencia: 2, valor: 21.2 },
-          { secuencia: 3, valor: 21 },
-        ],
+        lecturaPatron: 21,
         lecturas: [
-          { secuencia: 1, valor: 22.1 },
-          { secuencia: 2, valor: 22.3 },
-          { secuencia: 3, valor: 22 },
+          { secuencia: 1, valor: 22.4 },
+          { secuencia: 2, valor: 22.5 },
+          { secuencia: 3, valor: 22.6 },
         ],
       });
+      expect(patron('R2').value).toBe('21,0');
     });
 
-    it('dos columnas pegadas en «Equipo» no tocan el patrón: no pegan nada y dicen desde dónde', async () => {
+    it('una sola fila con varias columnas tampoco se pega entera en la casilla: solo su primera celda', async () => {
       await montar(TEMPERATURA);
 
-      const pegado = pegarEn(equipo(2, 'R2'), '21,2\t22,3\n21,0\t22,0');
+      const pegado = pegarEn(equipo(3, 'R2'), '22,2\t21,0');
       await asentar(fixture);
 
-      // Sin el pegado del navegador, que dejaría las dos columnas juntas en la casilla.
       expect(pegado.defaultPrevented).toBe(true);
-      http.expectNone(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL));
-      expect([patron(2, 'R2').value, equipo(2, 'R2').value, patron(3, 'R2').value]).toEqual([
-        '21,1',
-        '22,0',
-        '',
-      ]);
-      expect(raiz().querySelector('[data-aviso]')?.textContent?.trim()).toBe(
-        'Para pegar el patrón y el equipo a la vez, hágalo desde la casilla «Patrón».',
-      );
-    });
-
-    it('un renglón vacío en medio deja su toma como estaba, con dos columnas: no corre las de debajo', async () => {
-      await montar(TEMPERATURA);
-
-      pegarEn(patron(1, 'R2'), '20,8\t21,8\r\n\t\r\n20,9\t22,2\r\n');
-      await asentar(fixture);
-
       const punto = await loQueSeManda();
       expect(punto('pt-r2')).toEqual({
         idPunto: 'pt-r2',
-        lecturasPatron: [
-          { secuencia: 1, valor: 20.8 },
-          { secuencia: 2, valor: 21.1 },
-          { secuencia: 3, valor: 20.9 },
-        ],
+        lecturaPatron: 21,
         lecturas: [
-          { secuencia: 1, valor: 21.8 },
+          { secuencia: 1, valor: 22.1 },
           { secuencia: 2, valor: 22 },
           { secuencia: 3, valor: 22.2 },
         ],
       });
     });
 
-    it('un renglón vacío en medio deja su toma como estaba, con una columna', async () => {
+    it('un renglón vacío en medio deja su toma como estaba: no corre las de debajo', async () => {
       await montar(TEMPERATURA);
 
-      pegarEn(equipo(1, 'R2'), '22,4\n\n22,6\n');
+      pegarEn(equipo(1, 'R2'), '22,4\r\n\r\n22,6\r\n');
       await asentar(fixture);
 
       const punto = await loQueSeManda();
       expect(punto('pt-r2')).toEqual({
         idPunto: 'pt-r2',
-        lecturasPatron: [
-          { secuencia: 1, valor: 21 },
-          { secuencia: 2, valor: 21.1 },
-        ],
+        lecturaPatron: 21,
         lecturas: [
           { secuencia: 1, valor: 22.4 },
           { secuencia: 2, valor: 22 },
@@ -2081,11 +2074,32 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       });
     });
 
-    describe('el pegado de la tabla sencilla y del punto nominal, con la misma regla', () => {
+    it('pegar en la casilla del patrón es un pegado normal', async () => {
+      await montar(TEMPERATURA);
+
+      const pegado = pegarEn(patron('R2'), '20,8\n20,9\n21,0');
+      await asentar(fixture);
+
+      expect(pegado.defaultPrevented).toBe(false);
+      http.expectNone(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL));
+      expect([1, 2, 3].map((toma) => equipo(toma, 'R2').value)).toEqual(['22,1', '22,0', '']);
+    });
+
+    it('un solo valor, con el salto del final, se pega como siempre', async () => {
+      await montar(TEMPERATURA);
+
+      const pegado = pegarEn(equipo(3, 'R2'), '22,6\r\n');
+      await asentar(fixture);
+
+      expect(pegado.defaultPrevented).toBe(false);
+      http.expectNone(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL));
+    });
+
+    describe('el pegado de la tabla sencilla, con la misma regla', () => {
       const nominales = () =>
         conRepetibilidad([
-          { ...r1, valor: 18, referencia: 18, lecturasPatron: [] },
-          { ...r2, valor: 21, referencia: 21, lecturasPatron: [] },
+          { ...r1, valor: 18, referencia: 18, lecturaPatron: undefined },
+          { ...r2, valor: 21, referencia: 21, lecturaPatron: undefined },
         ]);
       const lectura = (n: number, punto: string) =>
         casilla(`Lectura ${n} del punto ${punto} de Temperatura`);
@@ -2124,79 +2138,30 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
           ],
         });
       });
-
-      it('en el cuadro de un punto nominal, un renglón vacío en medio tampoco corre las lecturas', async () => {
-        await montar(
-          conRepetibilidad([r1, { ...r2, valor: 21, referencia: 21, lecturasPatron: [] }]),
-        );
-
-        pegarEn(equipo(1, 'R2'), '22,4\n\n22,6');
-        await asentar(fixture);
-
-        const punto = await loQueSeManda();
-        expect(punto('pt-r2')).toEqual({
-          idPunto: 'pt-r2',
-          lecturas: [
-            { secuencia: 1, valor: 22.4 },
-            { secuencia: 2, valor: 22 },
-            { secuencia: 3, valor: 22.6 },
-          ],
-        });
-      });
-
-      it('un solo valor, con el salto del final, se pega como siempre', async () => {
-        await montar(nominales());
-
-        const pegado = pegarEn(lectura(3, 'R2'), '22,6\r\n');
-        await asentar(fixture);
-
-        expect(pegado.defaultPrevented).toBe(false);
-        http.expectNone(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL));
-      });
     });
 
-    it('pegar una columna llena solo la de la casilla, hacia abajo', async () => {
-      await montar(TEMPERATURA);
-
-      pegarEn(patron(1, 'R2'), '20,8\n20,9\n21,0');
-      await asentar(fixture);
-
-      const punto = await loQueSeManda();
-      expect(punto('pt-r2')).toEqual({
-        idPunto: 'pt-r2',
-        lecturasPatron: [
-          { secuencia: 1, valor: 20.8 },
-          { secuencia: 2, valor: 20.9 },
-          { secuencia: 3, valor: 21 },
-        ],
-        lecturas: [
-          { secuencia: 1, valor: 22.1 },
-          { secuencia: 2, valor: 22 },
-        ],
-      });
-    });
-
-    it('con un punto nominal en la misma prueba, su cuadro lleva una casilla por toma y «nominal 20,0»', async () => {
+    it('con un punto nominal en la misma prueba, su cuadro no lleva la casilla del patrón y dice «nominal 20,0»', async () => {
       const nominal: PuntoDeCalibracion = {
         ...r2,
         valor: 20,
         referencia: 20,
-        lecturasPatron: [],
+        lecturaPatron: undefined,
         lecturas: [{ secuencia: 1, valor: 20.4 }],
       };
       await montar(conRepetibilidad([r1, nominal]));
 
       expect(cuadro('R2').textContent).toContain('nominal 20,0');
-      expect(
-        [...cuadro('R2').querySelectorAll('thead th')].map((th) => th.textContent!.trim()),
-      ).toEqual(['Toma', 'Equipo']);
+      expect(cuadro('R2').querySelector('[data-lectura-patron]')).toBeNull();
       expect(cuadro('R2').querySelectorAll('input')).toHaveLength(3);
-      expect(cuadro('R2').querySelector('[data-media-patron]')).toBeNull();
       expect(tomas('R2').textContent!.trim()).toBe('1 de 3');
+      expect(enCuadro('R2', 'data-resultado')).toBe('Faltan 2 tomas');
+      expect(repetibilidad().textContent).toContain(
+        'Un punto con valor nominal se compara contra él.',
+      );
 
       await escribir(equipo(2, 'R2'), '20,5');
       const punto = await loQueSeManda();
-      // Un punto nominal no lleva ninguna lectura del patrón: el servidor respondería 400.
+      // Un punto nominal no lleva lectura del patrón: el servidor respondería 400.
       expect(punto('pt-r2')).toEqual({
         idPunto: 'pt-r2',
         lecturas: [
@@ -2209,140 +2174,54 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
     it('sin puntos libres, la tabla de siempre: un punto por columna y sin cuadros', async () => {
       await montar(
         conRepetibilidad([
-          { ...r1, valor: 18, referencia: 18, lecturasPatron: [] },
-          { ...r2, valor: 21, referencia: 21, lecturasPatron: [] },
+          { ...r1, valor: 18, referencia: 18, lecturaPatron: undefined },
+          { ...r2, valor: 21, referencia: 21, lecturaPatron: undefined },
         ]),
       );
 
       expect(raiz().querySelectorAll('[data-cuadro]')).toHaveLength(0);
+      expect(repetibilidad().querySelectorAll('[data-lectura-patron]')).toHaveLength(0);
       expect(repetibilidad().textContent).toContain('Repetibilidad · tres lecturas por punto');
       expect(casilla('Lectura 1 del punto R1 de Temperatura').value).toBe('19,0');
       expect(contador()).toBe('5 de 6 lecturas');
     });
 
-    describe('un borrador de antes con la lectura única del patrón', () => {
-      const deAntes = () =>
-        conRepetibilidad(
-          [{ ...r1, lecturaPatron: 18, lecturasPatron: [], resultado: undefined }, r2],
-          { obsoleto: true },
-        );
-      const volverAEnviar = () =>
-        raiz().querySelector<HTMLButtonElement>('[data-volver-a-enviar]')!;
-      const MOTIVO =
-        'Antes de enviar, anote en las tomas la lectura única del patrón del punto R1: al enviar el parámetro se borra.';
+    it('obsoleto, cada cuadro está por volver a enviar, y se vuelve a enviar con el patrón de cada punto', async () => {
+      await montar(conRepetibilidad([{ ...r1, resultado: undefined }, r2], { obsoleto: true }));
 
-      it('la enseña para pasarla a mano, sin repartirla entre las tomas', async () => {
-        await montar(deAntes());
-
-        expect(cuadro('R1').querySelector('[data-lectura-unica-de-antes]')?.textContent).toContain(
-          'Antes se anotó una sola lectura del patrón, 18,0: ahora va en cada toma.',
-        );
-        // No se reparte entre las tomas: sería inventar.
-        expect([1, 2, 3].map((toma) => patron(toma, 'R1').value)).toEqual(['', '', '']);
-        expect(cuadro('R1').querySelector('[data-resultado]')!.textContent!.trim()).toBe(
-          'Por volver a enviar',
-        );
-      });
-
-      it('«Volver a enviar» va apagado, con su motivo, hasta escribir alguna toma del patrón', async () => {
-        await montar(deAntes());
-
-        const motivo = raiz().querySelector('[data-sin-copiar]')!;
-        expect(motivo.textContent!.trim()).toBe(MOTIVO);
-        expect(volverAEnviar().getAttribute('aria-disabled')).toBe('true');
-        expect(volverAEnviar().getAttribute('aria-describedby')).toBe(motivo.id);
-        volverAEnviar().click();
-        await asentar(fixture);
-        // El parámetro viaja entero: mandarlo así borraría la lectura única antes de copiarla.
-        http.expectNone(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL));
-
-        await teclear(patron(1, 'R1'), '18,0');
-        expect(raiz().querySelector('[data-sin-copiar]')).toBeNull();
-        expect(volverAEnviar().getAttribute('aria-disabled')).toBeNull();
-        expect(volverAEnviar().hasAttribute('aria-describedby')).toBe(false);
-        volverAEnviar().click();
-        await asentar(fixture);
-        const punto = await loQueSeManda();
-
-        // Y la lectura única no viaja: el servidor la rechazaría en la repetibilidad.
-        expect(punto('pt-r1')).toEqual({
-          idPunto: 'pt-r1',
-          lecturasPatron: [{ secuencia: 1, valor: 18 }],
-          lecturas: [
-            { secuencia: 1, valor: 19 },
-            { secuencia: 2, valor: 19.1 },
-            { secuencia: 3, valor: 19 },
-          ],
-        });
-      });
-
-      it('el guardado al salir de otra casilla tampoco manda el parámetro sin ella, y dice por qué', async () => {
-        await montar(deAntes());
-
-        await escribir(equipo(3, 'R2'), '22,1');
-
-        http.expectNone(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL));
-        expect(raiz().querySelector('[data-aviso]')?.textContent?.trim()).toBe(MOTIVO);
-      });
-    });
-
-    it('un reporte cerrado antes del cambio se lee como se firmó: la lectura única del patrón, sin cuadros', async () => {
-      // Como el servidor: cerrado con la lectura única y ninguna por toma, se calculó contra ella.
-      const deAntes = (punto: PuntoDeCalibracion, lecturaPatron: number) => ({
-        ...punto,
-        lecturaPatron,
-        lecturasPatron: [],
-      });
-      await montar(conRepetibilidad([deAntes(r1, 16.23), deAntes(r2, 21)]), {
-        editable: false,
-        cerrado: true,
-      });
-
-      expect(raiz().querySelectorAll('[data-cuadro]')).toHaveLength(0);
-      expect(raiz().querySelector('[data-lectura-unica-de-antes]')).toBeNull();
-      expect(
-        [...repetibilidad().querySelectorAll('[data-referencia-fija]')].map((c) =>
-          c.textContent!.trim(),
-        ),
-      ).toEqual(['16,23', '21,0']);
-      expect(casilla('Lectura 1 del punto R1 de Temperatura').value).toBe('19,0');
-      expect(repetibilidad().querySelector('[data-resultado]')!.textContent!.trim()).toBe(
-        'Conforme *',
-      );
-    });
-
-    it('cerrado con el patrón en cada toma, o solo de lectura en un borrador, son cuadros', async () => {
-      await montar(TEMPERATURA, { editable: false, cerrado: true });
-      expect(raiz().querySelectorAll('[data-cuadro]')).toHaveLength(2);
-
-      // Un borrador de antes que solo se puede leer no se firmó: sigue siendo de tomas, y por volver a enviar.
-      fixture.componentRef.setInput('cerrado', false);
-      fixture.componentRef.setInput(
-        'parametro',
-        conRepetibilidad([{ ...r1, lecturaPatron: 18, lecturasPatron: [], resultado: undefined }]),
-      );
+      expect(enCuadro('R1', 'data-resultado')).toBe('Por volver a enviar');
+      raiz().querySelector<HTMLButtonElement>('[data-volver-a-enviar]')!.click();
       await asentar(fixture);
-      expect(raiz().querySelectorAll('[data-cuadro]')).toHaveLength(1);
-      expect(raiz().querySelector('[data-lectura-unica-de-antes]')).not.toBeNull();
+
+      const punto = await loQueSeManda();
+      expect(punto('pt-r1')).toEqual({
+        idPunto: 'pt-r1',
+        lecturaPatron: 16.2,
+        lecturas: [
+          { secuencia: 1, valor: 19 },
+          { secuencia: 2, valor: 19.1 },
+          { secuencia: 3, valor: 19 },
+        ],
+      });
     });
 
     it('un patrón mal escrito se marca, se lista por su nombre y no se manda', async () => {
       await montar(TEMPERATURA);
-      const mala = patron(2, 'R2');
+      const mala = patron('R2');
 
       await escribir(mala, '21,,1');
 
       http.expectNone(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL));
       expect(mala.getAttribute('aria-invalid')).toBe('true');
       expect(raiz().querySelector('[data-mal-escritas]')?.textContent).toContain(
-        'Patrón, toma 2 del punto R2 de Temperatura: Escriba un número, con coma decimal: 19,7',
+        'Lectura del patrón en el punto R2 de Temperatura: Escriba un número, con coma decimal: 19,7',
       );
     });
 
-    it('rehacerse pone las lecturas del patrón en los mismos controles, también cerrado', async () => {
+    it('cerrado, los cuadros se leen en casillas que no se escriben, y rehacerse usa los mismos controles', async () => {
       await montar(TEMPERATURA, { editable: false });
       const bloque = fixture.componentInstance;
-      const antes = [0, 1, 2].map((i) => bloque['patronDeToma']('pt-r2', i));
+      const antes = [bloque['patronDe']('pt-r2'), bloque['lecturaDe']('pt-r2', 2)];
 
       fixture.componentRef.setInput(
         'parametro',
@@ -2350,16 +2229,17 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
           r1,
           {
             ...r2,
-            lecturasPatron: [...r2.lecturasPatron!, { secuencia: 3, valor: 21.2 }],
+            lecturaPatron: 21.2,
             lecturas: [...r2.lecturas!, { secuencia: 3, valor: 22.2 }],
           },
         ]),
       );
       await asentar(fixture);
 
-      [0, 1, 2].forEach((i) => expect(bloque['patronDeToma']('pt-r2', i)).toBe(antes[i]));
-      expect(patron(3, 'R2').value).toBe('21,2');
-      // Cerrado, los cuadros enseñan los valores en casillas que no se pueden escribir.
+      expect(bloque['patronDe']('pt-r2')).toBe(antes[0]);
+      expect(bloque['lecturaDe']('pt-r2', 2)).toBe(antes[1]);
+      expect(patron('R2').value).toBe('21,2');
+      expect(raiz().querySelectorAll('[data-cuadro]')).toHaveLength(2);
       expect([...repetibilidad().querySelectorAll('input')].every((c) => c.disabled)).toBe(true);
       expect(tomas('R2').textContent!.replace(/\s+/g, ' ').trim()).toBe('✓ 3 de 3');
     });
@@ -2367,19 +2247,12 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
     it('con diez tomas, «7 de 10» hasta tenerlas todas', async () => {
       const diez = (n: number) =>
         Array.from({ length: n }, (_, i) => ({ secuencia: i + 1, valor: 18 + i / 10 }));
-      await montar(
-        conRepetibilidad(
-          [{ ...r2, lecturasPatron: diez(7), lecturas: diez(8), resultado: undefined }],
-          {},
-          10,
-        ),
-      );
+      await montar(conRepetibilidad([{ ...r2, lecturas: diez(7), resultado: undefined }], {}, 10));
 
       expect(cuadro('R1').querySelectorAll('tbody tr')).toHaveLength(10 + 5);
       expect(tomas('R1').textContent!.trim()).toBe('7 de 10');
-      expect(cuadro('R1').querySelector('[data-resultado]')!.textContent!.trim()).toBe(
-        'Faltan 3 tomas',
-      );
+      expect(contador()).toBe('7 de 10 tomas');
+      expect(enCuadro('R1', 'data-resultado')).toBe('Faltan 3 tomas');
     });
   });
 
