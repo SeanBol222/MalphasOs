@@ -11,6 +11,7 @@ import com.malphasos.malphasos.report.domain.serviceReport.ServiceReport;
 import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 import com.malphasos.malphasos.report.domain.serviceReport.VerificationReading;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.AmbientConditions;
+import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationRecord;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.ParameterRecord;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.PointReading;
@@ -393,6 +394,18 @@ class ServiceReportCalibrationTest {
         }
 
         @Test
+        @DisplayName("ocho cifras enteras justas: 99 999 999,999999 entra y 100 000 000 ya no, tampoco negativo")
+        void ochoCifrasEnterasEnElBorde() {
+            assertThat(new PointReading(1, new BigDecimal("99999999.999999")).valor())
+                    .isEqualByComparingTo("99999999.999999");
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> new PointReading(1, new BigDecimal("100000000")))
+                    .withMessageContaining("8 cifras enteras");
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> new PointReading(1, new BigDecimal("-100000000")));
+        }
+
+        @Test
         @DisplayName("un punto libre puede llevar solo la lectura del patron: se anota antes que las del equipo (V71)")
         void soloLaLecturaDelPatron() {
             ServiceReport reporte = unReporte();
@@ -637,6 +650,68 @@ class ServiceReportCalibrationTest {
 
             assertThat(copia.vigenteEl(LocalDate.of(2027, 6, 1))).isTrue();
             assertThat(copia.vigenteEl(LocalDate.of(2027, 6, 2))).isFalse();
+        }
+
+        @Test
+        @DisplayName("en un reporte cerrado no se elige, ni se recibe de la orden, ni se quita un patron")
+        void noEnUnCerrado() {
+            ServiceReport reporte = unReporte();
+            reporte.useCalibrationStandard(PARAMETRO, UNIDAD, unPatron(PATRON, "0.3"));
+            reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null), new IntakeCheck(IntakeState.CONFORME, null),
+                    List.of());
+            reporte.fill(null, null, "Hecho", null, ServiceResult.OPERATIVO);
+            reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.of(2026, 12, 16, 10, 0));
+            UUID otro = UUID.randomUUID();
+
+            assertThatIllegalStateException()
+                    .isThrownBy(() -> reporte.useCalibrationStandard(PARAMETRO, UNIDAD, unPatron(otro, "0.3")))
+                    .withMessageContaining("cerrado");
+            assertThatIllegalStateException().isThrownBy(() -> reporte.receiveCalibrationStandardFromWorkOrder(
+                    PARAMETRO, UNIDAD, unPatron(otro, "0.3"))).withMessageContaining("cerrado");
+            assertThatIllegalStateException().isThrownBy(() -> reporte.removeCalibrationStandard(PARAMETRO, PATRON))
+                    .withMessageContaining("cerrado");
+            assertThatIllegalStateException()
+                    .isThrownBy(() -> reporte.withdrawCalibrationStandardFromWorkOrder(PARAMETRO, PATRON))
+                    .withMessageContaining("cerrado");
+            assertThat(reporte.getCalibracion().parametro(PARAMETRO).orElseThrow().patrones())
+                    .extracting(CalibrationStandardCopy::id).containsExactly(PATRON);
+        }
+
+        @Test
+        @DisplayName("el agregado no se cierra con un patron de calibracion vencido el dia del cierre, aunque nadie mas lo mire")
+        void noCierraConUnPatronVencido() {
+            ServiceReport reporte = unReporte();
+            reporte.useCalibrationStandard(PARAMETRO, UNIDAD, unPatron(PATRON, "0.3"));
+            reporte.recordIntake(new IntakeCheck(IntakeState.CONFORME, null), new IntakeCheck(IntakeState.CONFORME, null),
+                    List.of());
+            reporte.fill(null, null, "Hecho", null, ServiceResult.OPERATIVO);
+
+            // Vence el 2027-06-01: el 2 ya no certifica nada.
+            assertThatIllegalStateException()
+                    .isThrownBy(() -> reporte.finish(UnDocumento.CUALQUIERA, LocalDateTime.of(2027, 6, 2, 9, 0)))
+                    .withMessageContaining("venció");
+            assertThat(reporte.getEstado()).isEqualTo(
+                    com.malphasos.malphasos.report.domain.serviceReport.ReportState.BORRADOR);
+        }
+
+        @Test
+        @DisplayName("un parametro no lleva dos veces el mismo patron, ni lecturas sin la resolucion")
+        void registroInvalido() {
+            assertThatIllegalArgumentException().isThrownBy(() -> new ParameterRecord(PARAMETRO, UNIDAD,
+                    new BigDecimal("0.1"), List.of(unPatron(PATRON, "0.3"), unPatron(PATRON, "0.4")), List.of()))
+                    .withMessageContaining("dos veces");
+            assertThatIllegalArgumentException().isThrownBy(() -> new ParameterRecord(PARAMETRO, UNIDAD, null,
+                    List.of(), List.of(unPunto(PUNTO, "1")))).withMessageContaining("resolución");
+        }
+
+        @Test
+        @DisplayName("un parametro vacio no entra a un registro que no lo tenia")
+        void vacioNoEntra() {
+            CalibrationRecord registro = CalibrationRecord.empty();
+
+            CalibrationRecord con = registro.con(new ParameterRecord(PARAMETRO, UNIDAD, null, List.of(), List.of()));
+
+            assertThat(con.parametros()).isEmpty();
         }
 
         @Test

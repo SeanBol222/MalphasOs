@@ -186,6 +186,34 @@ class CalibrationSheetComposerEdgesTest {
         }
 
         @Test
+        @DisplayName("el mismo patrón con otro certificado en otro parámetro sale dos veces en la trazabilidad, una por"
+                + " certificado")
+        void unaFilaPorCertificado() {
+            UnaCalibracion base = UnaCalibracion.termohigrometro().borrador();
+            CalibrationSheet hoja = hoja(conPatrones(base, 1, patrones -> patrones.stream()
+                    .map(p -> new CalibrationStandardCopy(p.id(), p.idUnidad(), p.desdeOrden(), p.copiado(), p.nombre(),
+                            p.marca(), p.serie(), "RENOVADO-1", p.vencimiento(), p.modelo(), p.codigoInterno(),
+                            p.rango(), p.resolucion(), p.fechaCalibracion(), p.empresaCalibradora(),
+                            p.incertidumbre(), p.factorCobertura()))
+                    .toList()));
+
+            assertThat(hoja.trazabilidad()).hasSize(2);
+            assertThat(hoja.trazabilidad()).extracting(CalibrationSheet.Patron::certificado)
+                    .contains("RENOVADO-1").doesNotHaveDuplicates();
+        }
+
+        @Test
+        @DisplayName("la fila de la incertidumbre lleva el patrón que decide aunque no sea el primero de la lista")
+        void elQueDecideAunqueNoSeaElPrimero() {
+            UnaCalibracion base = UnaCalibracion.balanza().borrador();
+            CalibrationSheet hoja = hoja(conPatrones(base, 0,
+                    pesas -> List.of(pesas.get(1), pesas.get(2), pesas.get(0))));
+
+            assertThat(hoja.incertidumbre().filas()).singleElement()
+                    .satisfies(fila -> assertThat(fila.patron()).isEqualTo("Pesa 5 kg ‡ SIGMA Clase M1 · CAP-1642-26"));
+        }
+
+        @Test
         @DisplayName("dos patrones, uno copiado en otra unidad: no entra, y el que queda no lleva ‡")
         void otraUnidad() {
             UnaCalibracion base = UnaCalibracion.balanza().borrador();

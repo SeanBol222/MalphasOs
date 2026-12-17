@@ -77,6 +77,21 @@ class CalibrationColumnsFitTest {
     }
 
     @Test
+    @DisplayName("en una mezcla, el rótulo «nominal» bajo la referencia cuenta en su columna, con su letra de 10 px")
+    void elRotuloDeLaMezcla() {
+        Columnas sinRotulo = new Columnas(List.of(new Columnas.Carga("X1", "1", null, "1", "+0", "0", "±1", "±3",
+                "Sí", false, false)), List.of(new Columnas.FilaDeLectura(1, List.of("1"))), "Referencia");
+        Columnas conRotulo = new Columnas(List.of(new Columnas.Carga("X1", "1", "nominal", "1", "+0", "0", "±1", "±3",
+                "Sí", false, false)), List.of(new Columnas.FilaDeLectura(1, List.of("1"))), "Referencia");
+
+        // «nominal» es lo más ancho de la columna: a 10 px son 10/12 de lo que mediría a 12.
+        assertThat(CalibrationColumnsFit.lecturasConReferencia(conRotulo)
+                - CalibrationColumnsFit.lecturasConReferencia(sinRotulo))
+                .isCloseTo((CalibrationColumnsFit.texto("nominal") * 10 / 12 - CalibrationColumnsFit.negrita("X1"))
+                        * CalibrationColumnsFit.HOLGURA, within(1e-9));
+    }
+
+    @Test
     @DisplayName("tres cargas con pocas cifras caben; con once cifras por lectura, no")
     void cabeONo() {
         assertThat(CalibrationColumnsFit.cabe(columnas("120,0", "120,000", 3))).isTrue();
@@ -156,5 +171,18 @@ class CalibrationColumnsFitTest {
         // Un nombre de dos palabras no cuenta entero: lo mismo que su palabra más larga, «Adelante,».
         assertThat(CalibrationColumnsFit.tabla(cinco, "Posición", "Carga")).isEqualTo(CalibrationColumnsFit.tabla(
                 filas("Adelante,", "100,00000", "+0,000030", "±0,000031", "±0,0001"), "Posición", "Carga"));
+    }
+
+    @Test
+    @DisplayName("con nombres de posición cortos manda la cabecera: «Posición» mide 50 y «Carga» 34,6, como en Gotenberg")
+    void lasCabecerasCuentan() {
+        List<Fila> cortas = filas("1", "1", "+0", "±1", "±3");
+
+        double conCabeceras = CalibrationColumnsFit.tabla(cortas, "Posición", "Carga");
+        double sinCabeceras = CalibrationColumnsFit.tabla(cortas, "", "");
+
+        assertThat(conCabeceras - sinCabeceras).isCloseTo(
+                (50.0 - CalibrationColumnsFit.palabra("1") + 34.6 - CalibrationColumnsFit.texto("1"))
+                        * CalibrationColumnsFit.HOLGURA_DE_LAS_TABLAS, within(1e-9));
     }
 }

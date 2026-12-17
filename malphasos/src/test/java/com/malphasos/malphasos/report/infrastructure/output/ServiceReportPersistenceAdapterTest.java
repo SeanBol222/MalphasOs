@@ -1295,6 +1295,40 @@ class ServiceReportPersistenceAdapterTest {
         }
 
         @Test
+        @DisplayName("el factor k de la copia vuelve el que era: con k = 2,5, no el 2 de casi siempre")
+        void elFactorDeCobertura() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            var base = unaCopia(patron, false);
+            reporte.useCalibrationStandard(parametro, unidad,
+                    new com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationStandardCopy(
+                            base.id(), base.idUnidad(), base.desdeOrden(), base.copiado(), base.nombre(), base.marca(),
+                            base.serie(), base.certificado(), base.vencimiento(), base.modelo(), base.codigoInterno(),
+                            base.rango(), base.resolucion(), base.fechaCalibracion(), base.empresaCalibradora(),
+                            base.incertidumbre(), new java.math.BigDecimal("2.5")));
+            adapter.save(reporte);
+
+            ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
+
+            assertThat(recuperado.getCalibracion().parametro(parametro).orElseThrow().patron(patron).orElseThrow()
+                    .factorCobertura()).isEqualByComparingTo("2.5");
+        }
+
+        @Test
+        @DisplayName("una version anterior a la primera tampoco: un 0 no es un documento que este codigo haya escrito")
+        void rechazaLaVersionCero() {
+            Alcance alcance = unAlcance();
+            ServiceReport reporte = ServiceReport.open(alcance.orden(), alcance.equipo());
+            adapter.save(reporte);
+            jdbcTemplate.update("UPDATE reporte_servicio SET t_contenido = jsonb_set(t_contenido, '{version}', '0')"
+                    + " WHERE k_id_reporte_servicio = ?", reporte.getId());
+
+            assertThatThrownBy(() -> adapter.findById(reporte.getId()))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("version 0");
+        }
+
+        @Test
         @DisplayName("un parametro con la resolucion y sin lecturas vuelve igual: vaciar la tabla se guarda (2026-12-11)")
         void soloLaResolucion() {
             Alcance alcance = unAlcance();

@@ -367,4 +367,17 @@ class CalibrationSheetComposerLongNumbersTest {
         assertThat(posiciones.largos()).isTrue();
         assertThat(posiciones.columnas()).isNull();
     }
+    @Test
+    @DisplayName("una prueba lleva el plato o las columnas, no los dos; y una repetibilidad larga va en columnas")
+    void platoOColumnas() {
+        CalibrationSheet.Plato plato = new CalibrationSheet.Plato(java.util.List.of(), "Plato");
+        CalibrationSheet.Columnas columnas = new CalibrationSheet.Columnas(java.util.List.of(), java.util.List.of(), null);
+
+        org.assertj.core.api.Assertions.assertThatIllegalArgumentException().isThrownBy(() -> new CalibrationSheet.Prueba(
+                "Posiciones", "d", false, "Posición", "Carga", null, 1, java.util.List.of(), null, null, plato,
+                columnas, false));
+        org.assertj.core.api.Assertions.assertThatIllegalArgumentException().isThrownBy(() -> new CalibrationSheet.Prueba(
+                "Repetibilidad", "d", true, "Punto", "Nominal", null, 10, java.util.List.of(), null, null, null,
+                null, true));
+    }
 }

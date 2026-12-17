@@ -1648,6 +1648,24 @@ class ServiceReportServiceTest {
         }
 
         @Test
+        @DisplayName("a la orden, con el reporte de la ruta en medio de la lista: los firma todos, el pedido primero")
+        void elPedidoEnMedioDeLaLista() {
+            ServiceReport pedido = cerrado();
+            ServiceReport primero = cerradoDe(UUID.randomUUID());
+            ServiceReport ultimo = cerradoDe(UUID.randomUUID());
+            estubarReporte(pedido);
+            estubarGuardado();
+            when(serviceReportPersistencePort.findByWorkOrder(ORDEN)).thenReturn(List.of(primero, pedido, ultimo));
+
+            List<ServiceReport> firmados = service.signReceipt(conLista(pedido.getId(), ReceiptScope.ORDEN,
+                    List.of(primero.getId(), pedido.getId(), ultimo.getId())));
+
+            assertThat(firmados).containsExactly(pedido, primero, ultimo);
+            assertThat(List.of(pedido, primero, ultimo))
+                    .allSatisfy(firmado -> assertThat(firmado.getFirmaRecibe()).isNotNull());
+        }
+
+        @Test
         @DisplayName("a la orden, con un reporte activo sin cerrar: 409, «Falta 1», y ninguno firmado")
         void laOrdenConUnBorrador() {
             ServiceReport pedido = cerrado();

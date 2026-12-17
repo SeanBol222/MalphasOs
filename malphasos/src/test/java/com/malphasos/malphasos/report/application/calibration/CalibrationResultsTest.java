@@ -277,6 +277,36 @@ class CalibrationResultsTest {
         }
 
         @Test
+        @DisplayName("al leer un cerrado, la U tipica del patron es la congelada, no la que daria hoy su copia")
+        void laUTipicaCongelada() {
+            CalibrationRecord registro = completa(patron(UUID.randomUUID(), "0.3"));
+            CalibrationResults resultados = CalibrationResults.of(
+                    calculada(snapshot, registro, ServiceResult.OPERATIVO));
+            CalibrationResults.Parametro congelado = resultados.parametros().getFirst();
+            CalibrationResults.Patron suyo = congelado.patrones().getFirst();
+            // Lo que el cierre escribio: si la cuenta de U / k cambiara algun dia, el informe firmado no cambia.
+            CalibrationResults otro = new CalibrationResults(resultados.puntosTotales(), resultados.puntosCompletos(),
+                    resultados.obsoletos(), resultados.huerfanos(), resultados.hayNoConforme(), resultados.faltantes(),
+                    List.of(new CalibrationResults.Parametro(congelado.id(), congelado.obsoleto(), congelado.idPatron(),
+                            List.of(new CalibrationResults.Patron(suyo.id(), "0.2", suyo.vigente(), suyo.otraUnidad())),
+                            congelado.pruebas())));
+
+            CalibrationEvaluation leida = otro.evaluation(snapshot, registro);
+
+            assertThat(suyo.uTipica()).isEqualTo("0.15");
+            assertThat(leida.parametros().getFirst().patrones().getFirst().uTipica()).isEqualByComparingTo("0.2");
+        }
+
+        @Test
+        @DisplayName("una plantilla congelada sin regla ni calculo se lee con los de siempre: aceptacion simple y GUM-1")
+        void reglaYCalculoPorDefecto() {
+            CalibrationSnapshot sinEllos = new CalibrationSnapshot("Metodo", List.of(), null, null);
+
+            assertThat(sinEllos.reglaDecision()).isEqualTo(CalibrationSnapshot.ACEPTACION_SIMPLE);
+            assertThat(sinEllos.calculo()).isEqualTo(CalibrationSnapshot.GUM_1);
+        }
+
+        @Test
         @DisplayName("los numeros como texto, sin exponente: una U de una millonesima no se escribe 5.8E-7")
         void sinExponente() {
             CalibrationResults resultados = CalibrationResults.of(
