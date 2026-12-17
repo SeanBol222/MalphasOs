@@ -375,8 +375,8 @@ describe('Editor de una calibración: guardas', () => {
             fixture,
             http,
             URL_UNIDADES_DE(magnitud.id),
-            { code: 'x' },
-            { status: 500, statusText: 'Server Error' },
+            { code: 'ERR_EQUIPMENT_011' },
+            { status: 404, statusText: 'Not Found' },
           );
         } else {
           await responderA(
@@ -389,7 +389,10 @@ describe('Editor de una calibración: guardas', () => {
       }
       await responderA(fixture, http, URL_TIPOS_PARA_CALIBRAR, TIPOS_PARA_CALIBRAR);
 
-      expect(raiz().querySelector('[role="alert"]')).not.toBeNull();
+      // El error que se dice es el del servidor, no uno genérico de haber leído una respuesta que no llegó.
+      expect(raiz().querySelector('[role="alert"]')?.textContent).toContain(
+        'Esa magnitud no existe en el catálogo metrológico.',
+      );
       // Sin las unidades no se puede guardar: un parametro con la unidad que no se ofrece se perderia.
       expect(raiz().querySelector<HTMLSelectElement>('#unidadNueva')!.options.length).toBe(1);
       expect(guardar().disabled).toBe(true);

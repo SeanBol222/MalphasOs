@@ -650,6 +650,32 @@ describe('Reglas de la plantilla de calibracion', () => {
       expect(editado.pruebas[0].empPorPunto).toBe(true);
     });
 
+    it('una unidad sin identificador no da un parámetro: se guardaría sin unidad', () => {
+      expect(
+        parametroDeTermometria(
+          { simbolo: '°C', magnitud: 'Temperatura', codigoMagnitud: 'temperatura' } as never,
+          [],
+        ),
+      ).toBeNull();
+    });
+
+    it('el EMP del parámetro es el más repetido entre los puntos que lo tienen, sin contar los vacíos', () => {
+      const editado = enEdicion({
+        id: 'p1',
+        nombre: 'Temperatura',
+        idUnidad: 'celsius',
+        pruebas: [
+          {
+            forma: 'EXACTITUD',
+            repeticiones: 1,
+            puntos: [{ valor: 10 }, { valor: 20, emp: null }, { valor: 30, emp: 0.5 }],
+          },
+        ],
+      } as never);
+
+      expect(editado.emp).toBe('0,5');
+    });
+
     it('la humedad relativa se llama así aunque su magnitud diga otra cosa, y el nombre se recorta', () => {
       const humedad = {
         id: 'hr',
