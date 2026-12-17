@@ -91,6 +91,11 @@ describe('Registro de un equipo en un area', () => {
     await abrir();
 
     expect(texto()).toContain('Urgencias');
+    // Con el área ya fijada, su bloque no se pinta y los demás se numeran desde 1.
+    const numeros = [...raiz().querySelectorAll('span[aria-hidden="true"].size-\\[26px\\]')].map(
+      (n) => n.textContent?.trim(),
+    );
+    expect(numeros[0]).toBe('1');
   });
 
   describe('El modelo se elige de lo general a lo concreto: tipo, marca y modelo', () => {
