@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/angular-query-experimental';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { proveerApiSimulado } from '../../../../testing/entorno';
@@ -106,11 +107,28 @@ describe('Ventana del informe técnico', () => {
       'Informe en PDF',
     );
     expect(texto(raiz())).not.toContain('técnico');
+    // Ni dice que es un borrador antes de saberlo.
+    expect(raiz().querySelector('[data-borrador]')).toBeNull();
 
     http.expectOne(urlReporte(ID_REPORTE)).flush(reporte({ calibracion: true }));
     http.expectOne(`${urlReporte(ID_REPORTE)}/document`).flush({ tardio: false });
     await asentar(fixture);
     expect(nombre()).toBe('Informe de calibración en PDF');
+  });
+
+  it('si el PDF vuelve a llegar, libera la dirección del anterior sin esperar a cerrar', async () => {
+    await abrir();
+    expect(liberadas).toEqual([]);
+    URL.createObjectURL = () => 'blob:prueba/2';
+
+    void TestBed.inject(QueryClient).invalidateQueries();
+    await asentar(fixture);
+    http.match(URL_PDF).forEach((p) => p.flush(PDF));
+    http.match(urlReporte(ID_REPORTE)).forEach((p) => p.flush(reporte()));
+    http.match(`${urlReporte(ID_REPORTE)}/document`).forEach((p) => p.flush({ tardio: false }));
+    await asentar(fixture);
+
+    expect(liberadas).toEqual(['blob:prueba/1']);
   });
 
   it('pide el PDF al abrirse y lo muestra en el visor, que llena la ventana', async () => {

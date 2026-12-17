@@ -122,6 +122,39 @@ describe('Historial de reportes, en una ventana', () => {
     expect(texto(retirado)).toContain('Retirado');
   });
 
+  it('un borrador de una orden sin fecha va en «Sin fecha»', async () => {
+    await abrir([
+      {
+        id: 'r9',
+        idOrdenTrabajo: 'o-desconocida',
+        estado: 'BORRADOR',
+        estadoActivo: true,
+        lecturas: [],
+      },
+    ]);
+
+    expect(texto(raiz())).toContain('Sin fecha');
+  });
+
+  it('cada reporte dice cuántas lecturas tiene, en singular y sin ninguna', async () => {
+    await abrir();
+
+    expect(texto(raiz())).toContain('Sin lecturas');
+    expect(texto(raiz())).toMatch(/1 lectura(?!s)/);
+    expect(texto(raiz())).toContain('4 lecturas');
+  });
+
+  it('los conteos cuentan cada estado por su lado', async () => {
+    await abrir([
+      ...REPORTES,
+      { ...(REPORTES[0] as object), id: 'r4', finalizado: '2023-01-06T09:00:00' },
+    ]);
+
+    const conteos = [...raiz().querySelectorAll('dl div')].map((d) => texto(d));
+    expect(conteos).toContain('Cerrados 2');
+    expect(conteos).toContain('En curso 1');
+  });
+
   it('el filtro deja ver solo un estado, con cuántos hay de cada uno', async () => {
     await abrir();
 

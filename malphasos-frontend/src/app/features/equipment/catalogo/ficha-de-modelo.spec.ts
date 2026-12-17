@@ -109,6 +109,12 @@ describe('Ficha tecnica de un modelo', () => {
     expect(TestBed.inject(Router).url).toBe('/catalogo/modelos');
   });
 
+  it('una ficha con resolución la trae puesta', async () => {
+    await abrir({ rango: '0 a 200 kg', resolucion: '0,05 kg' });
+
+    expect(campo('resolucion').value).toBe('0,05 kg');
+  });
+
   it('el rango y la resolución se abren con lo que tienen y viajan recortados (V67)', async () => {
     await abrir({ rango: '0 a 200 kg' });
     expect(campo('rango').value).toBe('0 a 200 kg');

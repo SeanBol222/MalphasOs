@@ -267,6 +267,12 @@ describe('Editor de una calibración', () => {
         'Los puntos sobre el alcance, de 0 a 30 °C: 10, 20, 30',
       );
       expect(regla.querySelectorAll('circle').length).toBe(3);
+      // Cada punto en su sitio, de 16 a 544: 10, 20 y 30 de 30.
+      expect([...regla.querySelectorAll('circle')].map((c) => c.getAttribute('cx'))).toEqual([
+        '192',
+        '368',
+        '544',
+      ]);
       expect(regla.textContent).toContain('No es el alcance del equipo.');
     });
 
@@ -532,6 +538,14 @@ describe('Editor de una calibración', () => {
   });
 
   describe('una calibración nueva', () => {
+    it('el nombre que trae de la ventana llega recortado', async () => {
+      await abrirNueva('BALANZAS', '  Báscula de piso  ');
+
+      expect(raiz().querySelector<HTMLInputElement>('#nombreCalibracion')!.value).toBe(
+        'Báscula de piso',
+      );
+    });
+
     it('una balanza nace con Masa en kg, la resolución en cero, cinco puntos, las cinco posiciones y la repetibilidad', async () => {
       await abrirNueva('BALANZAS');
 
@@ -568,6 +582,30 @@ describe('Editor de una calibración', () => {
       expect(prueba('EXACTITUD').querySelectorAll('tbody tr').length).toBe(5);
       expect(prueba('EXACTITUD').querySelector('[data-regla]')).toBeNull();
       expect(raiz().querySelector('[data-prueba="POSICIONES"]')).toBeNull();
+    });
+
+    it('mientras se crea, el botón dice «Guardando…» y no se puede volver a pulsar', async () => {
+      await abrirNueva('BALANZAS');
+      await escribir(raiz().querySelector<HTMLTextAreaElement>('#metodo')!, 'Contra pesas patrón');
+      await escribir(raiz().querySelector<HTMLInputElement>('#emp-0')!, '1');
+      await escribir(campo('Carga en kg', prueba('POSICIONES')), '60');
+      await pulsar(guardar());
+
+      const peticion = http.expectOne({ method: 'POST', url: URL_CALIBRACIONES });
+      const enviando = raiz().querySelector<HTMLButtonElement>('button[type="submit"]')!;
+      expect(enviando.textContent?.trim()).toBe('Guardando…');
+      expect(enviando.disabled).toBe(true);
+      peticion.flush({ ...BASCULA, familia: undefined });
+      await asentar(fixture);
+
+      await atenderRecargas(BASCULA);
+
+      // La ruta pasa a ser la suya: lo que llega de ella no rehace el formulario ni borra la confirmación.
+      fixture.componentRef.setInput('id', ID_BASCULA);
+      await atenderRecargas(BASCULA);
+      expect(raiz().querySelector('[data-confirmacion]')?.textContent).toContain(
+        'Calibración creada.',
+      );
     });
 
     it('guardar la crea con su familia y la dirección pasa a ser la suya', async () => {
@@ -613,6 +651,263 @@ describe('Editor de una calibración', () => {
       await elegir(raiz().querySelector<HTMLSelectElement>('#unidad-0')!, ID_G);
 
       expect(parametro(0).querySelector('h2')!.textContent).toContain('· g');
+      expect(parametro(0).querySelector('[data-aviso-unidad]')).toBeNull();
+    });
+  });
+
+  it('con una sola cosa por arreglar, el aviso la cuenta en singular', async () => {
+    await abrir();
+    expect(raiz().textContent).toContain('Todo listo para guardar.');
+
+    await escribir(raiz().querySelector<HTMLTextAreaElement>('#metodo')!, '');
+
+    expect(raiz().textContent).toContain('Para guardar falta 1 cosa.');
+  });
+
+  describe('lo que se pliega, el título y la unidad del parámetro nuevo', () => {
+    it('al pasar a otra calibración, la confirmación de la anterior se va', async () => {
+      await abrir();
+      await pulsar(guardar());
+      http
+        .expectOne({ method: 'PATCH', url: urlCalibracionDelCatalogo(ID_TERMOHIGROMETRO) })
+        .flush(TERMOHIGROMETRO);
+      await atenderRecargas();
+      expect(raiz().querySelector('[data-confirmacion]')).not.toBeNull();
+
+      fixture.componentRef.setInput('id', ID_BASCULA);
+      await asentar(fixture);
+      await responderA(fixture, http, urlCalibracionDelCatalogo(ID_BASCULA), BASCULA);
+      await responderA(fixture, http, urlPatronesDeLaCalibracion(ID_BASCULA), []);
+      await atenderRecargas(BASCULA);
+
+      expect(raiz().querySelector('[data-confirmacion]')).toBeNull();
+    });
+
+    it('el título es el nombre que se escribe', async () => {
+      await abrir();
+      await escribir(
+        raiz().querySelector<HTMLInputElement>('#nombreCalibracion')!,
+        'Termómetro de pared',
+      );
+
+      expect(raiz().querySelector('h1')?.textContent?.trim()).toBe('Termómetro de pared');
+    });
+
+    it('«Desplegar» y otra vez «Plegar» vuelven a plegar el parámetro', async () => {
+      await abrir();
+      const desplegar = parametro(1).querySelector<HTMLButtonElement>('[data-desplegar]')!;
+      await pulsar(desplegar);
+      expect(desplegar.textContent?.trim()).toBe('Plegar');
+
+      await pulsar(desplegar);
+      expect(desplegar.textContent?.trim()).toBe('Desplegar');
+    });
+
+    it('al quitar el otro, el que queda se ve desplegado aunque estuviera plegado', async () => {
+      await abrir();
+      expect(prueba('EXACTITUD', parametro(1))).toBeNull();
+
+      await pulsar(parametro(0).querySelector<HTMLButtonElement>('[data-quitar-parametro]')!);
+
+      expect(prueba('EXACTITUD', parametro(0))).not.toBeNull();
+    });
+
+    it('añadir un parámetro deja otra vez sin elegir la unidad del siguiente', async () => {
+      await abrir();
+      const unidad = raiz().querySelector<HTMLSelectElement>('#unidadNueva')!;
+      await elegir(unidad, ID_HR);
+      await pulsar(raiz().querySelector<HTMLButtonElement>('[data-anadir-parametro]')!);
+
+      expect(unidad.value).toBe('');
+    });
+
+    it('plegado, un parámetro sin guardar no dice nada de patrones', async () => {
+      await abrir();
+      await elegir(raiz().querySelector<HTMLSelectElement>('#unidadNueva')!, ID_HR);
+      await pulsar(raiz().querySelector<HTMLButtonElement>('[data-anadir-parametro]')!);
+      await pulsar(parametro(2).querySelector<HTMLButtonElement>('[data-desplegar]')!);
+
+      expect(parametro(2).querySelector('[data-resumen-patrones]')).toBeNull();
+      expect(parametro(1).querySelector('[data-resumen-patrones]')).not.toBeNull();
+    });
+
+    it('plegado, un patrón retirado se dice retirado', async () => {
+      const [, humedad] = TERMOHIGROMETRO.parametros as { id: string }[];
+      fixture.componentRef.setInput('id', ID_TERMOHIGROMETRO);
+      fixture.detectChanges();
+      await responderA(
+        fixture,
+        http,
+        urlCalibracionDelCatalogo(ID_TERMOHIGROMETRO),
+        TERMOHIGROMETRO,
+      );
+      await responderA(fixture, http, urlPatronesDeLaCalibracion(ID_TERMOHIGROMETRO), [
+        { idParametro: humedad.id, patrones: ['pat1'] },
+      ]);
+      await responderA(
+        fixture,
+        http,
+        URL_PATRONES,
+        PATRONES_CON_INCERTIDUMBRE.map((p) =>
+          p.id === 'pat1' ? { ...p, estadoActivo: false } : p,
+        ),
+      );
+      await responderALasUnidades(fixture, http);
+      await responderA(fixture, http, URL_TIPOS_PARA_CALIBRAR, TIPOS_PARA_CALIBRAR);
+
+      expect(parametro(1).querySelector('[data-resumen-patrones]')?.textContent).toContain(
+        'Juego de pesas clase F1 (retirado)',
+      );
+    });
+  });
+
+  describe('las pruebas que se añaden y los controles que se bloquean', () => {
+    const formas = (selector: string, dentro: ParentNode) =>
+      [...dentro.querySelectorAll(selector)].map((e) =>
+        e.getAttribute(selector.includes('data-forma') ? 'data-forma' : 'data-prueba'),
+      );
+
+    it('solo se ofrecen las pruebas que faltan, y en termometría nunca posiciones', async () => {
+      await abrir();
+      const presentes = formas('[data-prueba]', parametro(0));
+      const ofrecidas = formas('button[data-forma]', parametro(0));
+
+      expect(ofrecidas.filter((f) => presentes.includes(f))).toEqual([]);
+      expect(ofrecidas).not.toContain('POSICIONES');
+    });
+
+    it('un parámetro con una sola prueba no la deja quitar', async () => {
+      await abrir();
+      await pulsar(parametro(1).querySelector<HTMLButtonElement>('[data-desplegar]')!);
+
+      expect(parametro(1).querySelectorAll('[data-prueba]').length).toBe(1);
+      expect(parametro(1).querySelector('[data-quitar-prueba]')).toBeNull();
+    });
+
+    it('con las tres pruebas, no se ofrece añadir ninguna', async () => {
+      await abrir(BASCULA, PATRONES_DE_LA_BASCULA);
+
+      expect(parametro(0).querySelector('[data-anadir-prueba]')).toBeNull();
+    });
+
+    it('unas posiciones quitadas vuelven con dos posiciones y en su sitio, entre exactitud y repetibilidad', async () => {
+      await abrir(BASCULA, PATRONES_DE_LA_BASCULA);
+      await pulsar(
+        parametro(0).querySelector<HTMLButtonElement>(
+          'button[aria-label="Quitar la prueba de posiciones"]',
+        )!,
+      );
+      await pulsar(
+        parametro(0).querySelector<HTMLButtonElement>('button[data-forma="POSICIONES"]')!,
+      );
+
+      expect(formas('[data-prueba]', parametro(0))).toEqual([
+        'EXACTITUD',
+        'POSICIONES',
+        'REPETIBILIDAD',
+      ]);
+      expect(prueba('POSICIONES').querySelectorAll('tbody tr').length).toBe(2);
+    });
+
+    it('una repetibilidad de balanza con sus tres puntos no deja añadir otro', async () => {
+      await abrir(BASCULA, PATRONES_DE_LA_BASCULA);
+
+      expect(
+        prueba('REPETIBILIDAD').querySelector<HTMLButtonElement>('[data-anadir-punto]')!.disabled,
+      ).toBe(true);
+    });
+
+    it('unas posiciones con sus 200 no dejan añadir otra', async () => {
+      const [masa] = BASCULA.parametros as { pruebas: { forma: string; puntos: object[] }[] }[];
+      const [exactitud, posiciones, ...otras] = masa.pruebas;
+      const llenas = {
+        ...posiciones,
+        puntos: Array.from({ length: 200 }, (_, i) => ({
+          ...posiciones.puntos[0],
+          posicion: `Posición ${i + 1}`,
+        })),
+      };
+      await abrir(
+        { ...BASCULA, parametros: [{ ...masa, pruebas: [exactitud, llenas, ...otras] }] },
+        PATRONES_DE_LA_BASCULA,
+      );
+
+      expect(
+        prueba('POSICIONES').querySelector<HTMLButtonElement>('[data-anadir-punto]')!.disabled,
+      ).toBe(true);
+    });
+
+    it('sin unidad elegida no se puede añadir un parámetro', async () => {
+      await abrir();
+
+      expect(raiz().querySelector<HTMLButtonElement>('[data-anadir-parametro]')!.disabled).toBe(
+        true,
+      );
+    });
+
+    it('el nombre no deja escribir más de 120 caracteres, y en balanzas no se habla de puntos libres', async () => {
+      await abrir(BASCULA, PATRONES_DE_LA_BASCULA);
+
+      expect(
+        raiz().querySelector<HTMLInputElement>('#nombreCalibracion')!.getAttribute('maxlength'),
+      ).toBe('120');
+      expect(prueba('EXACTITUD').textContent).not.toContain('Sin nominal, el punto es libre');
+    });
+
+    it('retirada, sus tipos de equipo no se pueden guardar', async () => {
+      await abrir({ ...TERMOHIGROMETRO, activa: false });
+      expect(raiz().querySelector('[data-quitar-parametro]')).toBeNull();
+
+      expect(raiz().querySelector('[data-guardar-tipos]')).toBeNull();
+      // Ni ofrece añadir uno: el buscador es de una calibración vigente.
+      expect(raiz().querySelector('#anadirTipo')).toBeNull();
+    });
+
+    it('si retirarla falla, la pregunta se cierra y dice por qué', async () => {
+      await abrir();
+      await pulsar(boton('Retirar calibración'));
+      await pulsar(boton('Sí, retirar'));
+      // Mientras va, no se puede pulsar otra vez.
+      expect(boton('Sí, retirar').disabled).toBe(true);
+      http
+        .expectOne({ method: 'DELETE', url: urlCalibracionDelCatalogo(ID_TERMOHIGROMETRO) })
+        .flush({ code: 'ERR_EQUIPMENT_029' }, { status: 409, statusText: 'Conflict' });
+      await asentar(fixture);
+
+      expect(boton('Sí, retirar')).toBeUndefined();
+      expect(boton('Retirar calibración')).toBeTruthy();
+    });
+  });
+
+  describe('lo que trae la respuesta de guardar', () => {
+    it('si el servidor devuelve otros nombres, el formulario se rehace con los suyos', async () => {
+      await abrir();
+      await pulsar(guardar());
+      const [temperatura, ...resto] = TERMOHIGROMETRO.parametros as object[];
+      http
+        .expectOne({ method: 'PATCH', url: urlCalibracionDelCatalogo(ID_TERMOHIGROMETRO) })
+        .flush({
+          ...TERMOHIGROMETRO,
+          parametros: [{ ...temperatura, nombre: 'Temperatura ambiente' }, ...resto],
+        });
+      await atenderRecargas();
+
+      expect(raiz().querySelector<HTMLInputElement>('#nombre-0')?.value).toBe(
+        'Temperatura ambiente',
+      );
+    });
+
+    it('tras guardar con otra unidad, el aviso de unidad cambiada se va', async () => {
+      await abrir();
+      await elegir(raiz().querySelector<HTMLSelectElement>('#unidad-0')!, ID_HR);
+      expect(parametro(0).querySelector('[data-aviso-unidad]')).not.toBeNull();
+      await pulsar(guardar());
+      const [temperatura, ...resto] = TERMOHIGROMETRO.parametros as object[];
+      http
+        .expectOne({ method: 'PATCH', url: urlCalibracionDelCatalogo(ID_TERMOHIGROMETRO) })
+        .flush({ ...TERMOHIGROMETRO, parametros: [{ ...temperatura, idUnidad: ID_HR }, ...resto] });
+      await atenderRecargas();
+
       expect(parametro(0).querySelector('[data-aviso-unidad]')).toBeNull();
     });
   });
@@ -684,6 +979,18 @@ describe('Editor de una calibración', () => {
   });
 
   describe('los patrones de un parámetro', () => {
+    it('cada parámetro enseña los que admite él, no los de otro', async () => {
+      const [, humedad] = TERMOHIGROMETRO.parametros as { id: string }[];
+      await abrir(TERMOHIGROMETRO, [{ idParametro: humedad.id, patrones: ['pat1'] }]);
+
+      expect(parametro(0).querySelector('[data-patrones-admitidos]')?.textContent).toContain(
+        'Ningún patrón admitido',
+      );
+      expect(parametro(1).textContent).toContain(
+        'Juego de pesas clase F1 · sin incertidumbre en %HR',
+      );
+    });
+
     it('«Elegir patrones» abre la lista y guarda la del parámetro en su calibración', async () => {
       await abrir();
       const elegirPatrones =
@@ -706,6 +1013,9 @@ describe('Editor de una calibración', () => {
       expect([...peticion.request.body.patrones].sort()).toEqual(['pat1', 'pat2']);
       peticion.flush({ idParametro: ID_PARAMETRO_TEMPERATURA, patrones: ['pat1', 'pat2'] });
       await atenderRecargas();
+
+      // Guardada, la lista se cierra.
+      expect(parametro(0).querySelector('[data-guardar-patrones]')).toBeNull();
     });
   });
 
@@ -733,6 +1043,94 @@ describe('Editor de una calibración', () => {
       opcion.dispatchEvent(new MouseEvent('mousedown'));
       await asentar(fixture);
     }
+
+    it('un tipo retirado se dice retirado, y uno que el catálogo no da lleva «—» en sus reportes', async () => {
+      await abrir({
+        ...TERMOHIGROMETRO,
+        tipos: [
+          ...(TERMOHIGROMETRO.tipos as object[]),
+          { id: 't-viejo', nombre: 'Termómetro de mercurio', activo: false },
+        ],
+      });
+
+      expect(tipo('t-viejo')!.textContent).toContain('(retirado)');
+      expect(tipo('t-viejo')!.textContent).toContain('—');
+    });
+
+    it('añadir y quitar el añadido deja sin cambios; elegir vacía el buscador', async () => {
+      await abrir();
+      await buscar('termómetro');
+      await elegirTipo('Termómetro');
+      expect(buscador().value).toBe('');
+      expect(estado()).toBe('Un tipo por guardar.');
+
+      await pulsar(tipo('t-termometro')!.querySelector<HTMLButtonElement>('[data-quitar-tipo]')!);
+
+      expect(tipo('t-termometro')).toBeNull();
+      expect(estado()).toBe('Sin cambios por guardar.');
+    });
+
+    it('uno guardado que se quita vuelve al elegirlo, y el buscador lo dice', async () => {
+      await abrir();
+      await pulsar(tipo('t-analogo')!.querySelector<HTMLButtonElement>('[data-quitar-tipo]')!);
+      expect(estado()).toBe('Un tipo por guardar.');
+
+      await buscar('análogo');
+      expect(opcionesDelBuscador().join(' | ')).toContain('quitado sin guardar: vuelve a esta');
+      await elegirTipo('Termohigrómetro análogo');
+
+      expect(tipo('t-analogo')!.querySelector('[data-por-guardar]')).toBeNull();
+      expect(estado()).toBe('Sin cambios por guardar.');
+    });
+
+    it('guardar manda la lista y deja sin cambios', async () => {
+      await abrir();
+      await pulsar(tipo('t-analogo')!.querySelector<HTMLButtonElement>('[data-quitar-tipo]')!);
+      await pulsar(guardarTipos());
+
+      const peticion = http.expectOne({ method: 'PATCH' });
+      expect(peticion.request.body).toEqual({ tipos: ['t1'] });
+      peticion.flush({ ...TERMOHIGROMETRO, tipos: [(TERMOHIGROMETRO.tipos as object[])[0]] });
+      await atenderRecargas();
+
+      // Lo pendiente se vació: dice que se guardaron, y no queda nada que guardar.
+      expect(estado()).toBe('Tipos guardados.');
+      expect(guardarTipos().disabled).toBe(true);
+    });
+
+    it('un tipo con un solo reporte abierto lo dice en singular en el buscador', async () => {
+      fixture.componentRef.setInput('id', ID_TERMOHIGROMETRO);
+      await abrirLaCalibracion(fixture, http, TERMOHIGROMETRO, undefined, [
+        ...TIPOS_PARA_CALIBRAR,
+        { id: 't-uno', nombre: 'Termómetro de punzón', calibracion: null, borradoresAbiertos: 1 },
+      ]);
+      await buscar('punzón');
+
+      expect(opcionesDelBuscador().join(' | ')).toContain('tiene 1 reporte de calibración abierto');
+    });
+
+    it('sin el catálogo de tipos no se guarda, aunque haya un tipo quitado', async () => {
+      fixture.componentRef.setInput('id', ID_TERMOHIGROMETRO);
+      fixture.detectChanges();
+      await responderA(
+        fixture,
+        http,
+        urlCalibracionDelCatalogo(ID_TERMOHIGROMETRO),
+        TERMOHIGROMETRO,
+      );
+      await responderA(fixture, http, urlPatronesDeLaCalibracion(ID_TERMOHIGROMETRO), []);
+      await responderA(fixture, http, URL_PATRONES, PATRONES_CON_INCERTIDUMBRE);
+      await responderALasUnidades(fixture, http);
+      http
+        .expectOne(URL_TIPOS_PARA_CALIBRAR)
+        .flush(null, { status: 500, statusText: 'Internal Server Error' });
+      await asentar(fixture);
+
+      await pulsar(tipo('t-analogo')!.querySelector<HTMLButtonElement>('[data-quitar-tipo]')!);
+
+      expect(estado()).toBe('Un tipo por guardar.');
+      expect(guardarTipos().disabled).toBe(true);
+    });
 
     it('lista los guardados con sus reportes abiertos, y el que tiene alguno no sale', async () => {
       await abrir();

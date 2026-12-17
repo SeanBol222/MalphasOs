@@ -185,6 +185,13 @@ describe('Listado de personas', () => {
     expect(celdas('p4')[3]).toBe('—');
   });
 
+  it('las iniciales van en mayúscula aunque el nombre llegue en minúscula', async () => {
+    montar();
+    await responder(pagina([{ ...FILAS[0], primerNombre: 'laura', primerApellido: 'méndez' }]));
+
+    expect(celdas('p1')[0]).toMatch(/^LM /);
+  });
+
   it('las iniciales de la casa van en tinta y las del cliente en papel', async () => {
     montar();
     await responder();

@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/angular-query-experimental';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { proveerApiSimulado } from '../../../../testing/entorno';
@@ -101,6 +102,20 @@ describe('Ventana del documento de la hoja de vida', () => {
 
     fixture.destroy();
     expect(liberadas).toEqual(['blob:prueba/1']);
+  });
+
+  it('si el PDF vuelve a llegar, libera la dirección del anterior sin esperar a cerrar', async () => {
+    await abrir();
+    expect(liberadas).toEqual([]);
+    URL.createObjectURL = () => 'blob:prueba/2';
+
+    void TestBed.inject(QueryClient).invalidateQueries();
+    await asentar(fixture);
+    http.match(URL_PDF).forEach((p) => p.flush(new Blob(['%PDF-1.7 otra'])));
+    await asentar(fixture);
+
+    expect(liberadas).toEqual(['blob:prueba/1']);
+    expect(raiz().querySelector('[data-visor]')!.getAttribute('src')).toBe('blob:prueba/2');
   });
 
   it('si el PDF no se pudo generar lo dice, sin exportar', async () => {

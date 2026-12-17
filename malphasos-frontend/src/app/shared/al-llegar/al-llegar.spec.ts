@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ErrorHandler } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AlLlegar } from './al-llegar';
 
@@ -89,5 +89,29 @@ describe('appAlLlegar', () => {
 
     expect(observador.desconectado).toBe(true);
     expect(observador.observados.size).toBe(0);
+  });
+});
+
+describe('appAlLlegar sin IntersectionObserver', () => {
+  const original = globalThis.IntersectionObserver;
+
+  afterEach(() => {
+    (globalThis as { IntersectionObserver?: unknown }).IntersectionObserver = original;
+  });
+
+  it('un navegador sin él no rompe la pantalla: el botón sigue ahí para pulsarlo', async () => {
+    (globalThis as { IntersectionObserver?: unknown }).IntersectionObserver = undefined;
+    const errores: unknown[] = [];
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ErrorHandler, useValue: { handleError: (e: unknown) => errores.push(e) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(Anfitrion);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(errores).toEqual([]);
+    expect(fixture.nativeElement.querySelector('button')).not.toBeNull();
   });
 });

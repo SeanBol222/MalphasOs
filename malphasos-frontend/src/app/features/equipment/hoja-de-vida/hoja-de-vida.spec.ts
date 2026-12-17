@@ -585,4 +585,58 @@ describe('Hoja de vida', () => {
       expect(document.activeElement).toBe(boton);
     });
   });
+
+  it('una verificación metrológica de otra empresa se nombra así en el historial', async () => {
+    montar();
+    await abrir({
+      ...HOJA,
+      servicioTecnico: [
+        {
+          origen: 'EXTERNA',
+          fecha: '2026-05-02',
+          tipoServicio: 'VERIFICACION_METROLOGICA',
+          descripcion: 'Verificación de presión.',
+          empresaExterna: 'Laboratorio de ejemplo',
+          idIntervencionExterna: 'x9',
+          resultado: 'OPERATIVO',
+        },
+      ],
+    } as DatosDeHojaDeVida);
+
+    expect(raiz().textContent).toContain('Verificación metrológica');
+  });
+
+  it('nombra a todos los supervisores, y los cuidados no dejan renglones vacíos', async () => {
+    montar();
+    await abrir({
+      ...HOJA,
+      identificacion: { ...HOJA.identificacion, responsables: ['Laura Gómez', 'Pedro Díaz'] },
+      tecnica: { ...HOJA.tecnica, recomendacionesCuidado: '- No sumergir.\n\n- Guardar seco.' },
+    } as DatosDeHojaDeVida);
+
+    expect(raiz().textContent).toContain('Laura Gómez, Pedro Díaz');
+    expect(raiz().querySelectorAll('[data-cuidados] li')).toHaveLength(2);
+  });
+
+  it('sin equipment.write no se ofrece cambiar la foto', async () => {
+    // Con la historia adicional, la fila de acciones sí se pinta: la foto es la que falta.
+    montar(['equipment.read', 'report.read', 'equipment-history.write']);
+    await abrir();
+
+    expect(raiz().querySelector('[data-accion-foto]')).toBeNull();
+    http.match((p) => p.url.endsWith('/external-interventions')).forEach((p) => p.flush([]));
+  });
+
+  it('un servicio con restricciones se dice «Con restricciones», y sin permiso no se anota historia', async () => {
+    montar(['equipment.read', 'report.read', 'equipment.write']);
+    await abrir({
+      ...HOJA,
+      servicioTecnico: [{ ...HOJA.servicioTecnico![0], resultado: 'OPERATIVO_CON_RESTRICCIONES' }],
+    } as DatosDeHojaDeVida);
+
+    // En la línea del servicio y en el estado del equipo, no solo en la leyenda, que lo lleva escrito.
+    expect(raiz().querySelector('[data-tarjeta]')!.textContent).toContain('Con restricciones');
+    expect(raiz().querySelector('[data-tarjeta]')!.textContent).not.toContain('Sin anotar');
+    expect(raiz().querySelector('[data-accion-historia]')).toBeNull();
+  });
 });

@@ -82,6 +82,26 @@ describe('Puerta al API de la calibración de un reporte', () => {
     expect(caducado(CalibracionApi.clave(ID_REPORTE))).toBe(false);
   });
 
+  it('guardar caduca solo lo de ese reporte: otro reporte y las demás consultas se quedan', async () => {
+    sembrar();
+    const otro = ReporteApi.claveDetalle('otro-reporte');
+    const ajena = ['ordenes', 'lista'];
+    for (const clave of [otro, ajena]) {
+      cache.setQueryDefaults(clave, { gcTime: Infinity });
+      cache.setQueryData(clave, { id: 'x' });
+    }
+    const registro = TestBed.runInInjectionContext(() => api.registrarCondiciones());
+
+    registro.mutate({ id: ID_REPORTE, condiciones: { temperaturaInicial: 19.7 } });
+    await asentar();
+    http.expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) }).flush(calibracion());
+    await asentar();
+
+    expect(caducado(ReporteApi.claveDetalle(ID_REPORTE))).toBe(true);
+    expect(caducado(otro)).toBe(false);
+    expect(caducado(ajena)).toBe(false);
+  });
+
   it('las lecturas de un parámetro van a su ruta, con la tabla entera', async () => {
     sembrar();
     const registro = TestBed.runInInjectionContext(() => api.registrarParametro());

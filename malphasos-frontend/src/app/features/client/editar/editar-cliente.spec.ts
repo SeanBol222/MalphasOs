@@ -144,6 +144,19 @@ describe('Edicion de un cliente', () => {
     expect(aviso()?.textContent).toContain('Las siglas se recalcularán al guardar');
   });
 
+  it('sin cambiar la razón social no avisa, aunque sus siglas no salgan de ella', async () => {
+    await abrir({ ...CLIENTE, sigla: 'ZZZ' });
+
+    expect(raiz().querySelector('[data-siglas-cambiaran]')).toBeNull();
+  });
+
+  it('con la razón social borrada no avisa de siglas: aún no hay nombre del que sacarlas', async () => {
+    await abrir();
+    escribir('razonSocial', '   ');
+
+    expect(raiz().querySelector('[data-siglas-cambiaran]')).toBeNull();
+  });
+
   it('no avisa si la razón social nueva da las mismas siglas, con o sin número', async () => {
     // Corregir una tilde no cambia las siglas: el servidor conserva las que salen de la misma base.
     await abrir({ ...CLIENTE, razonSocial: 'Clinica Dermatologica del Norte', sigla: 'CDN2' });

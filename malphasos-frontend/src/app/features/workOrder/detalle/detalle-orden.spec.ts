@@ -821,6 +821,30 @@ describe('Ficha de una orden de trabajo', () => {
       await asentar(fixture);
     });
 
+    it('un borrador retirado no impide firmar el recibido al aprobar', async () => {
+      TestBed.resetTestingModule();
+      montar([...TODAS, 'client.read', 'work-order.approve']);
+      await abrir(ejecutada(), [
+        reporte({ estado: 'FINALIZADO' }),
+        reporte({ id: 'r9', estado: 'BORRADOR', estadoActivo: false }),
+      ]);
+
+      expect(raiz().querySelector('[data-tambien-recibe]')).not.toBeNull();
+      expect(raiz().querySelector('[data-sin-tambien-recibe]')).toBeNull();
+    });
+
+    it('con todo lo cerrado ya firmado, un borrador no se ofrece como recibido por firmar', async () => {
+      TestBed.resetTestingModule();
+      montar([...TODAS, 'client.read', 'work-order.approve']);
+      await abrir(ejecutada(), [
+        reporte({ estado: 'FINALIZADO', firmadoRecibe: '2026-12-15T11:00:00Z' }),
+        reporte({ id: 'r9', estado: 'BORRADOR' }),
+      ]);
+
+      expect(raiz().querySelector('[data-tambien-recibe]')).toBeNull();
+      expect(raiz().querySelector('[data-sin-tambien-recibe]')).toBeNull();
+    });
+
     it('«también recibe» nombra todos los cerrados que faltan por firmar, no solo el de la ruta (R2)', async () => {
       // Con ORDEN el servidor exige la lista entera de los que faltan: con uno solo responde 409, y la orden
       // quedaría aprobada sin el recibido.
@@ -1358,6 +1382,10 @@ describe('Ficha de una orden de trabajo', () => {
       expect(plano(fila(ID_EQUIPO).querySelector('[data-estado-del-reporte]'))).toBe(
         '✓ Firmado · 15 dic 2026',
       );
+      // Lo firmado ya no pide nada: pesa lo normal, y lo que falta pesa más.
+      expect(fila(ID_EQUIPO).querySelector('[data-estado-del-reporte]')!.classList).toContain(
+        'font-normal',
+      );
       expect(fila(ID_EQUIPO).querySelector('[data-firmar-reporte]')).toBeNull();
 
       const porFirmar = fila('ec2').querySelector('[data-estado-del-reporte]')!;
@@ -1371,6 +1399,112 @@ describe('Ficha de una orden de trabajo', () => {
 
       expect(plano(fila('ec3').querySelector('[data-estado-del-reporte]'))).toBe('Borrador');
       expect(fila('ec3').querySelector('[data-firmar-reporte]')).toBeNull();
+    });
+
+    it('firmar un área lleva solo los reportes de esa área, aunque otra también tenga por firmar', async () => {
+      await abrir(enEjecucion(), [
+        cerrado(ID_REPORTE, ID_EQUIPO),
+        cerrado('r2', 'ec2'),
+        cerrado('r3', 'ec3'),
+      ]);
+      area('Urgencias').querySelector<HTMLButtonElement>('[data-firmar-area]')!.click();
+      await asentar(fixture);
+
+      expect(ventana()!.querySelectorAll('[data-reportes-a-firmar] li')).toHaveLength(2);
+      expect(plano(ventana()?.querySelector('[data-reportes-a-firmar]'))).not.toContain(
+        'Balanza Kern PCB',
+      );
+    });
+
+    it('firmar un reporte lleva solo ese reporte, y su ventana no pide cerrar los demás', async () => {
+      await abrir(enEjecucion(), [
+        cerrado(ID_REPORTE, ID_EQUIPO),
+        cerrado('r2', 'ec2'),
+        reporte({ id: 'r3', idEquipoCliente: 'ec3', estado: 'BORRADOR' }),
+      ]);
+      fila('ec2').querySelector<HTMLButtonElement>('[data-firmar-reporte]')!.click();
+      await asentar(fixture);
+
+      expect(ventana()!.querySelectorAll('[data-reportes-a-firmar] li')).toHaveLength(1);
+      expect(ventana()!.querySelector('[data-falta-cerrar]')).toBeNull();
+    });
+
+    it('firmar la orden la nombra con su sede, y tras firmar uno lo dice en singular hasta abrir otra', async () => {
+      await abrir(enEjecucion(), [
+        cerrado(ID_REPORTE, ID_EQUIPO),
+        cerrado('r2', 'ec2'),
+        cerrado('r3', 'ec3'),
+      ]);
+      raiz().querySelector<HTMLButtonElement>('[data-firmar-orden]')!.click();
+      await asentar(fixture);
+      expect(plano(ventana()?.querySelector('[data-antetitulo]'))).toBe(
+        `Orden N.º 4F2A9C · ${SEDE.nombre}`,
+      );
+      ventana()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await asentar(fixture);
+
+      fila(ID_EQUIPO).querySelector<HTMLButtonElement>('[data-firmar-reporte]')!.click();
+      await asentar(fixture);
+      dibujar();
+      ventana()!.querySelector<HTMLButtonElement>('[data-confirmar-firma]')!.click();
+      await asentar(fixture);
+      http
+        .expectOne(`${urlReporte(ID_REPORTE)}/receipt-signature`)
+        .flush([cerrado(ID_REPORTE, ID_EQUIPO, FIRMADO)]);
+      const ahora = [
+        cerrado(ID_REPORTE, ID_EQUIPO, FIRMADO),
+        cerrado('r2', 'ec2'),
+        cerrado('r3', 'ec3'),
+      ];
+      await atenderRecarga(enEjecucion(), ahora);
+      expect(plano(raiz().querySelector('[data-firma-hecha]'))).toBe(
+        'Quien recibe firmó 1 reporte.',
+      );
+
+      fila('ec2').querySelector<HTMLButtonElement>('[data-firmar-reporte]')!.click();
+      await asentar(fixture);
+      expect(plano(raiz().querySelector('[data-firma-hecha]'))).toBe('');
+    });
+
+    it('si al firmar un área otra persona reabre uno de sus reportes, la ventana dice que falta cerrarlo en esta área', async () => {
+      await abrir(enEjecucion(), [
+        cerrado(ID_REPORTE, ID_EQUIPO),
+        cerrado('r2', 'ec2'),
+        cerrado('r3', 'ec3'),
+      ]);
+      area('Urgencias').querySelector<HTMLButtonElement>('[data-firmar-area]')!.click();
+      await asentar(fixture);
+      dibujar();
+      ventana()!.querySelector<HTMLButtonElement>('[data-confirmar-firma]')!.click();
+      await asentar(fixture);
+      http
+        .expectOne((p) => p.url.endsWith('/receipt-signature'))
+        .flush(
+          { code: 'ERR_SERVICE_REPORT_003', details: [] },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await asentar(fixture);
+
+      const ahora = [
+        cerrado(ID_REPORTE, ID_EQUIPO),
+        cerrado('r2', 'ec2'),
+        reporte({ id: 'r3', idEquipoCliente: 'ec3', estado: 'BORRADOR' }),
+      ];
+      http.match(urlReportesDeOrden(ID_ORDEN)).forEach((p) => p.flush(ahora));
+      await atenderRecarga(enEjecucion(), ahora);
+
+      expect(plano(ventana()!.querySelector('#firma-falta-cerrar'))).toBe(
+        'Falta cerrar 1 reporte en esta área: no se puede firmar hasta que se cierre.',
+      );
+      expect(ventana()!.querySelector<HTMLButtonElement>('[data-confirmar-firma]')!.disabled).toBe(
+        true,
+      );
+    });
+
+    it('una orden en ejecución sin equipos no tiene franja de firmas', async () => {
+      await abrir(enEjecucion({ equipos: [] }), []);
+
+      expect(franja()).toBeNull();
     });
 
     it('con todo firmado dice «✓ 3 de 3», sin botón de orden ni de área', async () => {
@@ -1660,6 +1794,8 @@ describe('Ficha de una orden de trabajo', () => {
         'Faltan 1 reportes por cerrar en la orden',
       );
       expect(ventana()!.querySelector<HTMLInputElement>('#recibe-nombre')!.value).toBe('Ana Pérez');
+      // Con la respuesta ya llegada, la ventana vuelve a poder cerrarse.
+      expect(ventana()!.querySelector('[data-cerrar]')?.getAttribute('aria-disabled')).toBeNull();
       // La lista y el botón de la orden ya dicen lo de ahora.
       expect(ventana()!.querySelectorAll('[data-reportes-a-firmar] li')).toHaveLength(2);
       expect(raiz().querySelector<HTMLButtonElement>('[data-firmar-orden]')!.disabled).toBe(true);
@@ -1688,6 +1824,9 @@ describe('Ficha de una orden de trabajo', () => {
       fixture.detectChanges();
       expect(ventana()).not.toBeNull();
       expect(ventana()!.querySelector('[data-cerrar]')?.getAttribute('aria-disabled')).toBe('true');
+      expect(ventana()!.querySelector<HTMLButtonElement>('[data-confirmar-firma]')!.disabled).toBe(
+        true,
+      );
       // Y tampoco un tic después, con la petición ya enviada.
       await asentar(fixture);
       ventana()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

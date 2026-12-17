@@ -122,6 +122,10 @@ describe('Alta de un cliente', () => {
     expect(texto()).toContain('El documento es obligatorio');
   });
 
+  it('sin razón social no se adelanta ninguna sigla', () => {
+    expect(raiz().querySelector('[data-sigla]')?.textContent).not.toContain('Su sigla será');
+  });
+
   it('los errores no aparecen antes de tocar el campo', () => {
     // Ensenar "es obligatorio" en un formulario recien abierto trata al usuario como si ya se
     // hubiera equivocado.
@@ -256,10 +260,16 @@ describe('Alta de un cliente', () => {
   it('un fallo del servidor se ensena traducido y con su detalle, y no se pierde lo escrito', async () => {
     rellenarValido();
     await enviar();
-    http.expectOne(URL).flush(
-      { code: 'ERR_CLIENT_005', message: 'Invalid client data', details: ['El documento ya existe'] },
-      { status: 400, statusText: 'Bad Request' },
-    );
+    http
+      .expectOne(URL)
+      .flush(
+        {
+          code: 'ERR_CLIENT_005',
+          message: 'Invalid client data',
+          details: ['El documento ya existe'],
+        },
+        { status: 400, statusText: 'Bad Request' },
+      );
     await asentar();
 
     const aviso = raiz().querySelector('[role="alert"]');

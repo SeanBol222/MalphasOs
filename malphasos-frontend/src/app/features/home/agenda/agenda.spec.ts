@@ -112,6 +112,15 @@ describe('Agenda del inicio', () => {
       expect(celda('2026-10-07').querySelector('button')).toBeNull();
     });
 
+    it('una orden sin el nombre de su cliente lo dice, en vez de quedar en blanco', async () => {
+      fixture.detectChanges();
+      await responder(SEMANA, [
+        { ...orden({ fechaMantenimiento: '2026-10-08' }), nombreCliente: undefined },
+      ]);
+
+      expect(celda('2026-10-08').textContent).toContain('Cliente no disponible');
+    });
+
     it('hoy se marca, y lo dice para quien no ve la marca', async () => {
       fixture.detectChanges();
       await responder(SEMANA, []);

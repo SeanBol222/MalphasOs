@@ -314,6 +314,10 @@ describe('Listado de órdenes de trabajo', () => {
 
     expect(raiz().querySelector('[data-ingeniero]')).toBeNull();
     expect(raiz().querySelector('#filtroIngeniero')).toBeNull();
+    // Tampoco en la tarjeta del teléfono, que pinta la orden por su lado.
+    expect(raiz().querySelector('[data-tarjeta]')!.textContent).not.toMatch(
+      /Sin asignar|No disponible|Ruiz/,
+    );
   });
 
   it('sin report.read no pide el avance', async () => {
@@ -518,6 +522,9 @@ describe('Listado de órdenes de trabajo', () => {
       expect(o2.querySelector('[data-aprobacion]')!.className).toContain('font-extrabold');
       expect(celda(o1, 'data-aprobacion')).toBe('Aprobada');
       expect(o1.querySelector('[data-aprobacion]')!.className).not.toContain('font-extrabold');
+      // Y la tarjeta del teléfono lo dice igual.
+      expect(raiz().querySelector('[data-tarjeta="o2"]')!.textContent).toContain('Por aprobar');
+      expect(raiz().querySelector('[data-tarjeta="o1"]')!.textContent).toContain('Aprobada');
     });
 
     it('una del historial, ejecutada antes del corte del servidor, no se dice aprobada', async () => {

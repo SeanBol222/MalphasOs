@@ -457,6 +457,24 @@ describe('Alta de un tipo de equipo', () => {
     await asentar(fixture);
   });
 
+  it('en una ventana, crear avisa a quien la abrió en vez de navegar', async () => {
+    fixture.componentRef.setInput('enVentana', true);
+    let terminado = 0;
+    fixture.componentInstance.terminado.subscribe(() => (terminado += 1));
+    rellenarObligatorios();
+    await enviar();
+
+    http.expectOne({ method: 'POST', url: URL_TIPOS }).flush({ id: 't9' });
+    for (let ronda = 0; ronda < 3; ronda += 1) {
+      await asentar(fixture);
+      http.match(() => true).forEach((p) => p.flush([]));
+    }
+    await asentar(fixture);
+
+    expect(terminado).toBe(1);
+    expect(TestBed.inject(Router).url).not.toBe('/catalogo');
+  });
+
   it('con los opcionales rellenos, los manda con su tipo', async () => {
     rellenarObligatorios();
     escribir('uso', ' Medir la presion arterial ');

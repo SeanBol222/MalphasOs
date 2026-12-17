@@ -85,7 +85,7 @@ describe('Edicion de un tipo de equipo', () => {
 
     const seccion = raiz().querySelector<HTMLButtonElement>('[data-seccion="verificacion"]')!;
     expect(seccion.getAttribute('aria-expanded')).toBe('false');
-    expect(seccion.textContent).toContain('1 magnitud');
+    expect(seccion.textContent).toMatch(/1 magnitud(?!es)/);
     expect(raiz().querySelector('#magnitud-1')).toBeNull();
     http.expectNone(URL_MAGNITUDES);
   });
@@ -221,6 +221,44 @@ describe('Edicion de un tipo de equipo', () => {
     ]);
   });
 
+  it('una verificación a medias no se guarda: falta el valor de un punto', async () => {
+    await abrir();
+    await abrirVerificacion();
+    escribirEn('#cuantos-1', '2');
+
+    raiz().querySelector('form')!.dispatchEvent(new Event('submit'));
+    await asentar(fixture);
+
+    http.expectNone({ method: 'PATCH', url: URL });
+    http.expectNone({ method: 'PATCH', url: `${URL}/verifications` });
+  });
+
+  it('un tipo retirado no ofrece elegir los patrones de su verificación', async () => {
+    await abrir({ ...TIPOS[0], estadoActivo: false });
+    await abrirVerificacion();
+
+    expect(raiz().querySelector('[data-patrones]')).toBeNull();
+  });
+
+  it('en una ventana, guardar avisa a quien la abrió en vez de navegar', async () => {
+    fixture.componentRef.setInput('enVentana', true);
+    let terminado = 0;
+    fixture.componentInstance.terminado.subscribe(() => (terminado += 1));
+    await abrir();
+
+    raiz().querySelector('form')!.dispatchEvent(new Event('submit'));
+    await asentar(fixture);
+    http.expectOne({ method: 'PATCH', url: URL }).flush(TIPOS[0]);
+    for (let ronda = 0; ronda < 3; ronda += 1) {
+      await asentar(fixture);
+      http.match(() => true).forEach((p) => p.flush([]));
+    }
+    await asentar(fixture);
+
+    expect(terminado).toBe(1);
+    expect(TestBed.inject(Router).url).not.toBe('/catalogo');
+  });
+
   it('ofrece los patrones del tipo desde su verificación', async () => {
     await abrir();
     await abrirVerificacion();
@@ -311,6 +349,20 @@ describe('Edicion de un tipo de equipo', () => {
       pulsar('No, volver');
       expect(raiz().querySelector('[data-confirmar-retiro]')).toBeNull();
       expect(raiz().querySelector('[data-botones]')).not.toBeNull();
+    });
+
+    it('si retirarlo falla, la pregunta se cierra', async () => {
+      await abrir();
+      pulsar('Retirar');
+      pulsar('Sí, retirar');
+      await asentar(fixture);
+
+      http
+        .expectOne({ method: 'DELETE', url: URL })
+        .flush({ code: 'ERR_EQUIPMENT_001' }, { status: 409, statusText: 'Conflict' });
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-confirmar-retiro]')).toBeNull();
     });
 
     it('«Sí, retirar» lo retira y vuelve a la lista', async () => {

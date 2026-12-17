@@ -9,6 +9,7 @@ import {
   RESUMENES,
   URL_CALIBRACIONES,
 } from '../../../../testing/plantilla-de-calibracion';
+import { AccionDelCatalogo } from './accion-del-catalogo';
 import { Calibraciones } from './calibraciones';
 
 @Component({ selector: 'app-pagina-falsa', template: '' })
@@ -126,6 +127,52 @@ describe('Calibraciones', () => {
       );
     });
 
+    it('sin el conteo de tipos, el pie dice solo cuántas calibraciones hay', async () => {
+      fixture.detectChanges();
+      await responderA(fixture, http, URL_CALIBRACIONES, RESUMENES);
+      http.expectOne(URL_CONTEOS).flush(null, { status: 500, statusText: 'Server Error' });
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-pie]')!.textContent!.trim()).toBe('4 calibraciones');
+    });
+
+    it('con una sola calibración de balanzas y una pesa, lo dice en singular', async () => {
+      const [balanza] = RESUMENES.filter((c) => c.familia === 'BALANZAS');
+      await abrir([{ ...balanza, patrones: 1 }]);
+
+      expect(raiz().querySelector('[data-pie]')!.textContent!.trim()).toMatch(/^1 calibración ·/);
+      expect(raiz().textContent).toMatch(/1 pesa(?!s)/);
+    });
+
+    it('duplicar pide un nombre propio, no vacío ni repetido, y lo manda recortado', async () => {
+      await abrir();
+      const [primera] = RESUMENES;
+      const duplicarla = [...raiz().querySelectorAll<HTMLButtonElement>('button')].find(
+        (b) => b.textContent?.trim() === 'Duplicar',
+      )!;
+      await pulsar(duplicarla);
+      const casilla = raiz().querySelector<HTMLInputElement>('#nombreDeLaCopia')!;
+      const duplicar = () =>
+        [...raiz().querySelectorAll<HTMLButtonElement>('[data-ventana-duplicar] button')].find(
+          (b) => b.textContent?.trim() === 'Duplicar y abrir la copia',
+        )!;
+
+      await escribir(casilla, '   ');
+      expect(duplicar().disabled).toBe(true);
+      await escribir(casilla, ` ${RESUMENES[1].nombre} `);
+      expect(duplicar().disabled).toBe(true);
+
+      await escribir(casilla, '  Copia nueva  ');
+      await pulsar(duplicar());
+      const peticion = http.expectOne((p) => p.method === 'POST' && p.url.endsWith('/copies'));
+      expect(peticion.request.url).toContain(`/${primera.id}/copies`);
+      expect(peticion.request.body).toEqual({ nombre: 'Copia nueva' });
+      peticion.flush({ ...primera, id: 'cal-copia' });
+      await asentar(fixture);
+      http.match(URL_CALIBRACIONES).forEach((p) => p.flush(RESUMENES));
+      await asentar(fixture);
+    });
+
     it('una familia sin calibraciones lo dice', async () => {
       await abrir(RESUMENES.filter((c) => c.familia === 'TERMOMETRIA'));
 
@@ -227,6 +274,14 @@ describe('Calibraciones', () => {
       expect(boton('Continuar').disabled).toBe(true);
     });
 
+    it('sin nombre no se continúa, aunque la familia esté elegida', async () => {
+      await abrirLaVentana();
+      await pulsar(familia('TERMOMETRIA'));
+      await escribir(nombre(), '   ');
+
+      expect(boton('Continuar').disabled).toBe(true);
+    });
+
     it('las tildes sí distinguen, como en el servidor: sin la suya es otro nombre', async () => {
       await abrirLaVentana();
       await pulsar(familia('TERMOMETRIA'));
@@ -323,5 +378,32 @@ describe('Calibraciones', () => {
       expect(document.activeElement).toBe(duplicar);
       http.expectNone({ method: 'POST' });
     });
+  });
+});
+
+describe('Calibraciones dentro del Catálogo', () => {
+  it('pone «Nueva calibración» arriba, que abre la ventana, y la quita al salir', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        ...proveerApiSimulado(),
+        provideRouter([{ path: 'catalogo/calibraciones/:id', component: PaginaFalsa }]),
+        AccionDelCatalogo,
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const accion = TestBed.inject(AccionDelCatalogo);
+    const fixture = TestBed.createComponent(Calibraciones);
+    fixture.detectChanges();
+    await responderA(fixture, http, URL_CALIBRACIONES, RESUMENES);
+    await responderA(fixture, http, URL_CONTEOS, { tipos: 247 });
+
+    expect(accion.accion()?.etiqueta).toBe('Nueva calibración');
+    accion.accion()!.pulsar();
+    await asentar(fixture);
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]')).not.toBeNull();
+
+    fixture.destroy();
+    expect(accion.accion()).toBeNull();
+    http.verify();
   });
 });

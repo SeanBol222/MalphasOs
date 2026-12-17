@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { proveerApiSimulado } from '../../../testing/entorno';
+import { QueryClient } from '@tanstack/angular-query-experimental';
+import { PersonaApi } from '../person/persona-api';
 import { ClienteApi } from './cliente-api';
 
 const URL = 'http://localhost:8081/v1/api/clients';
@@ -44,6 +46,21 @@ describe('Puerta al API de clientes', () => {
     await asentar();
 
     expect(lista.data()).toHaveLength(1);
+  });
+
+  it('dar de alta un cliente caduca también el resumen de personas, que dice sus clientes', async () => {
+    const cache = TestBed.inject(QueryClient);
+    const resumen = [...PersonaApi.CLAVE_RESUMEN, {}];
+    cache.setQueryDefaults(resumen, { gcTime: Infinity });
+    cache.setQueryData(resumen, {});
+    const alta = TestBed.runInInjectionContext(() => TestBed.inject(ClienteApi).crear());
+
+    alta.mutate({ razonSocial: 'Hospital', tipoIdentificacion: 'CC', documento: '1' });
+    await asentar();
+    http.expectOne({ method: 'POST', url: URL }).flush({ id: '1' });
+    await asentar();
+
+    expect(cache.getQueryState(resumen)?.isInvalidated).toBe(true);
   });
 
   afterEach(() => http.verify());

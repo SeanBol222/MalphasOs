@@ -17,6 +17,11 @@ describe('Los números de una calibración', () => {
     expect(leerNumero(' 20 ').valor).toBe(20);
   });
 
+  it('un espacio dentro de lo escrito no lo estropea: «19, 7» es 19,7', () => {
+    expect(leerNumero('19, 7')).toEqual({ valor: 19.7, error: null });
+    expect(leerNumero('− 0,5')).toEqual({ valor: -0.5, error: null });
+  });
+
   it('vacío no es un error: es una lectura que no se ha tomado', () => {
     expect(leerNumero('')).toEqual({ valor: null, error: null });
     expect(leerNumero(null)).toEqual({ valor: null, error: null });
@@ -47,6 +52,8 @@ describe('Los números de una calibración', () => {
     expect(impreso('130')).toBe('130');
     expect(impreso('0.0012')).toBe('0,0012');
     expect(impreso(undefined)).toBe('—');
+    expect(impreso('')).toBe('—');
+    expect(enCasilla(undefined)).toBe('');
     // La media y el error al último decimal de la U: con U «1,0», un error de cero es «0,0».
     expect(conSigno('0.0')).toBe('0,0');
   });
@@ -119,6 +126,8 @@ describe('Los números de una calibración', () => {
       ['18,2', '19,2'],
     ]);
     expect(bloquePegado('22,0\r\n\r\n22,2\r\n')).toEqual([['22,0'], [''], ['22,2']]);
+    // Una celda con un espacio dentro sigue siendo una celda: solo el tabulador separa columnas.
+    expect(bloquePegado('19, 7\t20,1')).toEqual([['19, 7', '20,1']]);
     expect(bloquePegado('')).toEqual([]);
     expect(bloquePegado(null)).toEqual([]);
   });

@@ -1,14 +1,19 @@
+import { TestBed } from '@angular/core/testing';
+import { FormBuilder } from '@angular/forms';
 import {
   aPeticion,
   enEdicion,
   escritoPeroInvalido,
   estructuraInicial,
+  familia,
   FAMILIAS,
+  grupoDePrueba,
   leerDecimal,
   LIMITES_GENERALES,
   limitesDeRepetibilidad,
   MAXIMO_DE_PARAMETROS,
   MAXIMO_DE_PUNTOS,
+  mismoNombre,
   parametroDeTermometria,
   ParametroEnEdicion,
   PlantillaEnEdicion,
@@ -613,6 +618,192 @@ describe('Reglas de la plantilla de calibracion', () => {
         ['Masa', true],
         [null, false],
       ]);
+    });
+
+    it('una prueba nueva nace con un punto; las posiciones, con las que les pasen', () => {
+      const fb = TestBed.inject(FormBuilder).nonNullable;
+
+      expect(grupoDePrueba(fb, 'EXACTITUD').controls.puntos.length).toBe(1);
+      expect(grupoDePrueba(fb, 'REPETIBILIDAD').controls.puntos.length).toBe(1);
+      expect(grupoDePrueba(fb, 'POSICIONES', { puntos: [{}, {}] }).controls.puntos.length).toBe(2);
+    });
+
+    it('con dos EMP que se repiten lo mismo, el del parámetro es el primero, y la prueba va por punto', () => {
+      const editado = enEdicion({
+        id: 'p1',
+        nombre: 'Temperatura',
+        idUnidad: 'celsius',
+        pruebas: [
+          {
+            forma: 'EXACTITUD',
+            repeticiones: 1,
+            puntos: [
+              { valor: 10, emp: 1, empInterpolado: true },
+              { valor: 20, emp: 2 },
+            ],
+          },
+        ],
+      });
+
+      expect(editado.emp).toBe('1');
+      expect(editado.pruebas[0].puntos.map((p) => p.empInterpolado)).toEqual([true, false]);
+      expect(editado.pruebas[0].empPorPunto).toBe(true);
+    });
+
+    it('una unidad sin identificador no da un parámetro: se guardaría sin unidad', () => {
+      expect(
+        parametroDeTermometria(
+          { simbolo: '°C', magnitud: 'Temperatura', codigoMagnitud: 'temperatura' } as never,
+          [],
+        ),
+      ).toBeNull();
+    });
+
+    it('el EMP del parámetro es el más repetido entre los puntos que lo tienen, sin contar los vacíos', () => {
+      const editado = enEdicion({
+        id: 'p1',
+        nombre: 'Temperatura',
+        idUnidad: 'celsius',
+        pruebas: [
+          {
+            forma: 'EXACTITUD',
+            repeticiones: 1,
+            puntos: [{ valor: 10 }, { valor: 20, emp: null }, { valor: 30, emp: 0.5 }],
+          },
+        ],
+      } as never);
+
+      expect(editado.emp).toBe('0,5');
+    });
+
+    it('la humedad relativa se llama así aunque su magnitud diga otra cosa, y el nombre se recorta', () => {
+      const humedad = {
+        id: 'hr',
+        simbolo: '%HR',
+        magnitud: 'Humedad',
+        codigoMagnitud: 'humedad_relativa',
+      };
+      expect(parametroDeTermometria(humedad, [])?.nombre).toBe('Humedad relativa');
+
+      const larga = {
+        id: 'x',
+        simbolo: 'x',
+        magnitud: 'M'.repeat(90),
+        codigoMagnitud: 'temperatura',
+      };
+      expect(parametroDeTermometria(larga, [])?.nombre).toHaveLength(80);
+    });
+
+    it('una repetibilidad nueva pide 10 lecturas; las demás, una', () => {
+      const fb = TestBed.inject(FormBuilder).nonNullable;
+
+      expect(grupoDePrueba(fb, 'REPETIBILIDAD').controls.repeticiones.value).toBe('10');
+      expect(grupoDePrueba(fb, 'EXACTITUD').controls.repeticiones.value).toBe('1');
+    });
+
+    it('en balanzas «Masa» es el único parámetro: dos ya no valen, aunque se llamen igual', () => {
+      const dos = plantilla(parametro('Masa', { emp: '1' }), parametro('Masa', { emp: '1' }));
+
+      expect(problemasDe(dos, 'BALANZAS')).toContain(
+        'En balanzas, básculas y grameras el único parámetro es «Masa».',
+      );
+    });
+
+    it('dos parámetros con el mismo nombre en otra caja también se repiten', () => {
+      expect(problemasDe(plantilla(parametro('temperatura'), parametro('Temperatura')))).toContain(
+        'Dos parámetros se llaman «Temperatura».',
+      );
+    });
+
+    it('la petición recorta el método, y fuera de su prueba no lleva repeticiones, carga ni posición', () => {
+      const peticion = aPeticion({
+        ...plantilla(
+          parametro('Temperatura', {
+            pruebas: [
+              prueba({
+                repeticiones: '3',
+                carga: '5',
+                puntos: [{ ...punto(), posicion: 'Centro' }],
+              }),
+            ],
+          }),
+        ),
+        metodo: '  Comparación directa  ',
+      });
+      const [exactitud] = peticion.parametros![0].pruebas!;
+
+      expect(peticion.metodo).toBe('Comparación directa');
+      expect(exactitud.repeticiones).toBe(1);
+      expect(exactitud.carga).toBeUndefined();
+      expect(exactitud.puntos![0].posicion).toBeUndefined();
+
+      // Y al revés: una posición no lleva valor nominal, aunque se haya escrito.
+      const posiciones = aPeticion(
+        plantilla(
+          parametro('Masa', {
+            pruebas: [
+              prueba({
+                forma: 'POSICIONES',
+                carga: '5',
+                puntos: [{ ...punto('10'), posicion: 'Centro' }],
+              }),
+            ],
+          }),
+        ),
+      ).parametros![0].pruebas![0];
+      expect(posiciones.puntos![0].valor).toBeUndefined();
+      expect(posiciones.puntos![0].posicion).toBe('Centro');
+    });
+
+    it('una prueba de posiciones con una sola posición pide dos', () => {
+      const una = plantilla(
+        parametro('Masa', {
+          pruebas: [
+            prueba({
+              forma: 'POSICIONES',
+              carga: '5',
+              puntos: [{ ...punto(''), posicion: 'Centro' }],
+            }),
+          ],
+        }),
+      );
+
+      expect(problemasDe(una)).toContain(
+        'La prueba de posiciones de «Masa» necesita al menos 2 posiciones.',
+      );
+    });
+
+    it('el resumen dice el rango de los EMP de cada punto', () => {
+      expect(
+        resumenDePrueba(prueba({ puntos: [punto('10', '0,5'), punto('20', '1')] }), '°C'),
+      ).toContain('EMP ±0,5 a ±1 °C');
+    });
+
+    it('la regla del alcance no se dibuja con todo en cero', () => {
+      expect(reglaDelAlcance([0, 0])).toBeNull();
+    });
+
+    it('una familia que no se conoce se trata como termometría, la que no dibuja plato', () => {
+      expect(familia('OTRA').codigo).toBe('TERMOMETRIA');
+      expect(familia(null).codigo).toBe('TERMOMETRIA');
+      expect(familia('BALANZAS').codigo).toBe('BALANZAS');
+    });
+
+    it('la termometría nace en °C aunque el catálogo dé antes otra unidad de temperatura', () => {
+      const unidades = [
+        { id: 'kelvin', simbolo: 'K', magnitud: 'Temperatura', codigoMagnitud: 'temperatura' },
+        { id: 'celsius', simbolo: '°C', magnitud: 'Temperatura', codigoMagnitud: 'temperatura' },
+      ];
+
+      expect(estructuraInicial('TERMOMETRIA', 'Termómetro', unidades).parametros[0].idUnidad).toBe(
+        'celsius',
+      );
+    });
+
+    it('dos nombres vacíos no son el mismo nombre: no hay calibración repetida sin nombre', () => {
+      expect(mismoNombre('', '')).toBe(false);
+      expect(mismoNombre('  ', null)).toBe(false);
+      expect(mismoNombre(' Báscula ', 'báscula')).toBe(true);
     });
 
     it('cada una ofrece solo las unidades de sus magnitudes', () => {

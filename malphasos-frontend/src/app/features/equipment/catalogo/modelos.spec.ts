@@ -616,6 +616,28 @@ describe('Modelos del catalogo', () => {
       expect(raiz().querySelector('#filtroTipoDeModelos')).not.toBeNull();
     });
 
+    const elegirEn = async (campo: string, texto: string) => {
+      const control = raiz().querySelector<HTMLInputElement>(`#${campo}`)!;
+      control.dispatchEvent(new Event('focus'));
+      control.value = texto;
+      control.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      return [...raiz().querySelectorAll<HTMLElement>(`#${campo}-lista [role="option"]`)];
+    };
+
+    it('la marca solo ofrece las vigentes, y el fabricante viaja al servidor', async () => {
+      await abrir();
+      raiz().querySelector<HTMLButtonElement>('[data-filtros]')!.click();
+      await responderAlCatalogo(fixture, http);
+
+      const marcas = await elegirEn('filtroMarcaDeModelos', 'marca');
+      expect(marcas.map((o) => o.textContent?.trim())).not.toContain('Marca retirada');
+
+      const [medtronic] = await elegirEn('filtroFabricanteDeModelos', 'medtronic');
+      medtronic.dispatchEvent(new MouseEvent('mousedown'));
+      expect((await responder())['idFabricante']).toBe(ID_FABRICANTE);
+    });
+
     it('tipo, INVIMA y retirados viajan al servidor, salen en fichas y la ficha los quita', async () => {
       await abrir();
       raiz().querySelector<HTMLButtonElement>('[data-filtros]')!.click();

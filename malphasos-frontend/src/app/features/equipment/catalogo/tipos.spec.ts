@@ -360,6 +360,9 @@ describe('Tipos de equipo', () => {
       expect(
         [...raiz().querySelectorAll('[data-ficha]')].map((f) => f.textContent?.trim()),
       ).toEqual(['Sin verificación', 'Con protocolo', 'Tipos: retirados']);
+
+      raiz().querySelector<HTMLButtonElement>('[data-ficha="protocolo"]')!.click();
+      expect((await responder())['conProtocolo']).toBeUndefined();
     });
 
     it('sin protocolo lo dice en rojo; sin verificación, en negro y sin negrita', async () => {

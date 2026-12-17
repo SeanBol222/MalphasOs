@@ -99,6 +99,7 @@ describe('Incertidumbres de un equipo patron', () => {
     expect(ficha).toContain('Kern');
     expect(ficha).toContain('Serie KF1-2024-118');
     expect(ficha).toContain('Certificado CAL-2026-0412');
+    expect(ficha).toContain('vence el 30 abr 2099');
     expect(filas().length).toBe(1);
     expect(campo('U en kg').value).toBe('0,002');
     expect(campo('k en kg').value).toBe('2');
