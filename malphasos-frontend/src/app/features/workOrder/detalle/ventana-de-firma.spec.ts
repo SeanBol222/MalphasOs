@@ -204,6 +204,21 @@ describe('La ventana de firma, montada sola', () => {
     expect(nombre.value).toBe('Beatriz Gómez');
   });
 
+  it('sin trazo no firma y lo dice, y al dibujar deja de decirlo', async () => {
+    await montar({ reportes: [UNO], supervisores: SUPERVISORES });
+    confirmar().click();
+    await asentar(fixture);
+    TestBed.inject(HttpTestingController).expectNone((p) => p.url.endsWith('/receipt-signature'));
+    expect(raiz().querySelector('[data-falta-trazo]')).not.toBeNull();
+
+    fixture.debugElement
+      .query(By.directive(LienzoDeFirma))
+      .componentInstance.cambio.emit('data:image/png;base64,iVBORw0KGgo=');
+    await asentar(fixture);
+
+    expect(raiz().querySelector('[data-falta-trazo]')).toBeNull();
+  });
+
   it('mientras se firma, quién recibe no se puede cambiar', async () => {
     await montar({ reportes: [UNO], supervisores: SUPERVISORES, supervisorPorDefecto: 's1' });
     fixture.debugElement

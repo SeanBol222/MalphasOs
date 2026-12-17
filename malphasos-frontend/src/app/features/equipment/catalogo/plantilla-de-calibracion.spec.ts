@@ -1,3 +1,5 @@
+import { TestBed } from '@angular/core/testing';
+import { FormBuilder } from '@angular/forms';
 import {
   aPeticion,
   enEdicion,
@@ -5,6 +7,7 @@ import {
   estructuraInicial,
   familia,
   FAMILIAS,
+  grupoDePrueba,
   leerDecimal,
   LIMITES_GENERALES,
   limitesDeRepetibilidad,
@@ -615,6 +618,35 @@ describe('Reglas de la plantilla de calibracion', () => {
         ['Masa', true],
         [null, false],
       ]);
+    });
+
+    it('una prueba nueva nace con un punto; las posiciones, con las que les pasen', () => {
+      const fb = TestBed.inject(FormBuilder).nonNullable;
+
+      expect(grupoDePrueba(fb, 'EXACTITUD').controls.puntos.length).toBe(1);
+      expect(grupoDePrueba(fb, 'REPETIBILIDAD').controls.puntos.length).toBe(1);
+      expect(grupoDePrueba(fb, 'POSICIONES', { puntos: [{}, {}] }).controls.puntos.length).toBe(2);
+    });
+
+    it('con dos EMP que se repiten lo mismo, el del parámetro es el primero, y la prueba va por punto', () => {
+      const editado = enEdicion({
+        id: 'p1',
+        nombre: 'Temperatura',
+        idUnidad: 'celsius',
+        pruebas: [
+          {
+            forma: 'EXACTITUD',
+            repeticiones: 1,
+            puntos: [
+              { valor: 10, emp: 1 },
+              { valor: 20, emp: 2 },
+            ],
+          },
+        ],
+      });
+
+      expect(editado.emp).toBe('1');
+      expect(editado.pruebas[0].empPorPunto).toBe(true);
     });
 
     it('una familia que no se conoce se trata como termometría, la que no dibuja plato', () => {

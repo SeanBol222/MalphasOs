@@ -1472,6 +1472,18 @@ describe('Ficha de un reporte de calibración', () => {
     expect(texto()).not.toContain('ZZZ999');
   });
 
+  it('«Ver informe» abre la ventana con el equipo y el número del reporte', async () => {
+    await abrir(deCalibracion({ numero: 'A1B2C3' }));
+    boton('Ver informe')!.click();
+    await asentar(fixture);
+
+    expect(raiz().querySelector('[role="dialog"]')?.textContent).toContain('N.º A1B2C3');
+    // El PDF que la ventana pide no hace falta aquí.
+    http.match((p) => p.responseType === 'blob').forEach((p) => p.flush(new Blob(['%PDF'])));
+    http.match((p) => p.url.endsWith('/document')).forEach((p) => p.flush({}));
+    await atenderTodo();
+  });
+
   it('elegir cómo queda el equipo deja cambios sin guardar', async () => {
     await abrir();
     radio('OPERATIVO_CON_RESTRICCIONES').click();
