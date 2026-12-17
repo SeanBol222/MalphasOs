@@ -2,7 +2,7 @@
 name: decisiones-tecnicas-malphasos
 description: Registro cronológico de decisiones técnicas tomadas al construir MalphasOS, con su justificación y en qué se apartan del proyecto original
 tags: [malphasos, decisiones, adr, "describe:malphasos"]
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Decisiones técnicas de MalphasOS
@@ -3629,7 +3629,7 @@ con subagentes. La pregunta era si QA mutaba todo el código en cada lote y si s
 - **Antes de cada versión (de cada tag) se hace una ronda completa** con todo lo construido desde la última etiqueta, incluida la lista de lo anotado sin mutar. **La primera cubrirá desde la 1.6.0.**
 - **Por qué no pierde nada**: lo anotado sin mutar no se descarta, se aplaza hasta la ronda completa.
 
-Va en dos o tres líneas en «Quién hace el trabajo» de `CONVENCIONES.md`. **Aún no hay una ronda completa hecha**: se cuenta como pendiente en [[hoja-de-ruta-producto]].
+Va en dos o tres líneas en «Quién hace el trabajo» de `CONVENCIONES.md`. **La primera se hizo el 2026-12-17**: ver «La primera ronda completa», al final. (Decía que aún no había ninguna: cierto hasta ese día.)
 
 ## El campo «Método de calibración» cortaba su última línea (2026-12-16, mergeado por `e2a34615`)
 
@@ -3732,3 +3732,29 @@ en un teléfono** ni el informe con la fila «Patrón», ni la captura por cuadr
 
 - **Quitar una decisión que no salió es más barato que mantenerla.** El patrón en cada toma llevó un lote entero (dos ramas, 26 commits), una media impresa más, un informe más y una fila de deuda; **no salió en ninguna versión**, y por eso se quitó
   entero, sin dejar el campo «por si acaso». Si lo hubiera usado algún reporte cerrado, habría que haber leído el campo para siempre.
+
+## La primera ronda completa antes de una versión (2026-12-17, mergeada por `2cfded29` y `36e152fe`)
+
+La que pide la regla del 2026-12-16: todo lo construido desde la `v1.6.0`, más lo que cada diseño anotó «sin mutar». Primero el servidor y después las pantallas, cada una con su inventario sacado de
+`git diff v1.6.0 main`. **Ningún defecto de producción.** Los dos merges solo traen pruebas. Las cifras son de `qa-tester`; el orquestador repitió la suite de pantallas.
+
+| | Servidor | Pantallas | Total |
+|---|---|---|---|
+| Mutaciones | 737 | 1167 | 1904 |
+| Ya morían con las pruebas que había | 650 | 788 | 1438 |
+| **Sobrevivían y ahora mueren** | 49 | 313 | **362** |
+| Equivalentes, inalcanzables, código muerto o rehechas | 36 | 65 | 101 |
+| Sin prueba | 2 | 1 | 3 |
+| Pruebas nuevas | 40 | 229 | 269 |
+
+**Las tres sin prueba**: dos estilos de la repetibilidad apilada, inalcanzables con 8 enteros y 6 decimales, y que el campo de la foto del equipo se vacíe para poder elegir otra vez el mismo archivo, que jsdom no puede comprobar.
+
+**Código sin llamadores que apareció**, sin retirar: `AmbientConditions.completa()`, `CalibrationRecord.diceLoMismoQue()`, `WorkOrderStandardsServicePort.standardsOf(UUID, ReadScope)` y `lecturasEsperadas` (`tipos.ts`, desde `V74`).
+
+**Lecciones**:
+
+- **Las pantallas tenían el hueco, no el cálculo.** Sobrevivía el 7 % de las mutaciones del servidor y el 27 % de las de pantallas: los lotes mutaban lo delicado, y lo delicado se buscaba en el servidor.
+- **Una prueba que lee el texto de toda la pantalla la sostiene otro trozo de la pantalla.** «Con restricciones» seguía verde con el rótulo roto, porque la leyenda de la hoja de vida también lo dice. El texto se busca en su fila.
+- **Una superviviente rápida no es una superviviente.** Compilar solo el archivo mutado deja las constantes viejas copiadas en otras clases, y elegir pocas pruebas deja fuera las que matan. Se confirma con la suite entera y compilación limpia.
+- **Un carril, un candado.** Dos tandas en el mismo carril se pisaron las copias de seguridad, y hubo que tirar 245 resultados. Y **no se mata un proceso por su nombre**: puede ser de otra sesión.
+- **Que un arnés diga «no compila» no es un resultado.** De las 18 que quedaron así, ninguna la cuidaba el compilador; rehechas, cuatro sobrevivían.
