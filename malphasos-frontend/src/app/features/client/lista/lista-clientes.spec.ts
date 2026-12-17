@@ -433,6 +433,24 @@ describe('Listado de clientes', () => {
       expect(raiz().querySelector('#filtroSupervisor')).toBeNull();
     });
 
+    it('las ciudades se ofrecen por nombre, aunque lleguen en otro orden', async () => {
+      montar(['client.read', 'equipment.read', 'location.read', 'person.read']);
+      await responder();
+      raiz().querySelector<HTMLButtonElement>('[data-filtros]')!.click();
+      await responderA(fixture, http, URL_CIUDADES, [
+        { id: 'ci7', nombre: 'Popayán' },
+        { id: 'ci8', nombre: 'Cartago' },
+        { id: 'ci1', nombre: 'Bogotá' },
+      ]);
+      await responderA(fixture, http, URL_PERSONAS, PERSONAS);
+
+      await escribirEn('filtroCiudad', 'o');
+      const ofrecidas = [...raiz().querySelectorAll('#filtroCiudad-lista [role="option"]')].map(
+        (o) => o.textContent?.trim(),
+      );
+      expect(ofrecidas).toEqual(['Bogotá', 'Cartago', 'Popayán']);
+    });
+
     it('elegir ciudad y supervisor los manda por identificador y los pone en fichas que se quitan', async () => {
       montar(['client.read', 'equipment.read', 'location.read', 'person.read']);
       await responder();
