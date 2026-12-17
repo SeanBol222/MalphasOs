@@ -122,6 +122,20 @@ describe('Historial de reportes, en una ventana', () => {
     expect(texto(retirado)).toContain('Retirado');
   });
 
+  it('un borrador de una orden sin fecha va en «Sin fecha»', async () => {
+    await abrir([
+      {
+        id: 'r9',
+        idOrdenTrabajo: 'o-desconocida',
+        estado: 'BORRADOR',
+        estadoActivo: true,
+        lecturas: [],
+      },
+    ]);
+
+    expect(texto(raiz())).toContain('Sin fecha');
+  });
+
   it('cada reporte dice cuántas lecturas tiene, en singular y sin ninguna', async () => {
     await abrir();
 

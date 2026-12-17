@@ -339,6 +339,23 @@ describe('Foto del equipo', () => {
     expect(encuadre()!.dataset['archivo']).toBe('primera.jpg');
   });
 
+  it('mientras se encuadra una foto, soltar otra no la sustituye; mientras sube, no se elige otra', async () => {
+    montar();
+    await abrir();
+    await elegir(new File(['una'], 'primera.jpg', { type: 'image/jpeg' }));
+    bloque().dispatchEvent(
+      evento('drop', 'dataTransfer', [new File(['otra'], 'segunda.jpg', { type: 'image/jpeg' })]),
+    );
+    await asentar(fixture);
+    expect(encuadre()!.dataset['archivo']).toBe('primera.jpg');
+
+    await guardarEncuadre();
+    const subida = http.expectOne({ method: 'PATCH', url: URL_FOTO });
+    expect(bloque().querySelector<HTMLInputElement>('input[type="file"]')!.disabled).toBe(true);
+    subida.flush({ imagen: FOTO });
+    await asentar(fixture);
+  });
+
   it('sin equipment.write, soltar una foto no hace nada', async () => {
     montar(undefined, ['equipment.read']);
     await abrir();

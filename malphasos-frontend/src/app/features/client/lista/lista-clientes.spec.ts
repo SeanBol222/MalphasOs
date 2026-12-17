@@ -255,6 +255,36 @@ describe('Listado de clientes', () => {
     expect(texto()).not.toContain('equipos instalados');
   });
 
+  it('sin equipment.read no dice los equipos aunque el servidor los cuente, y un cliente va en singular', async () => {
+    montar(['client.read']);
+    await responder(pagina(FILAS, 2, 0, { clientes: 1, sedes: 1, equipos: 9 }));
+
+    expect(texto()).toContain('1 cliente activo · 1 sede');
+    expect(texto()).not.toContain('equipos instalados');
+  });
+
+  it('cada recuadro de situación dice su número', async () => {
+    montar();
+    await responder();
+
+    const numeros = Object.fromEntries(
+      [...raiz().querySelectorAll('[data-situacion]')].map((r) => [
+        r.getAttribute('data-situacion'),
+        r.textContent?.replace(/\D+/g, ' ').trim(),
+      ]),
+    );
+    expect(numeros['FUERA_DE_SERVICIO']).not.toBe(numeros['TODOS']);
+  });
+
+  it('filtrando por situación sin resultados no invita a dar de alta el primero', async () => {
+    montar(['client.read', 'client.write', 'equipment.read']);
+    await responder();
+    raiz().querySelector<HTMLElement>('[data-situacion="SIN_EQUIPOS"]')!.click();
+    await responder(pagina([], 0, 0, { clientes: 0, sedes: 0, equipos: 0 }));
+
+    expect(texto()).not.toContain('Empiece dando de alta el primero');
+  });
+
   it('sin clientes no enseña una tabla vacía, sino que dice por dónde empezar', async () => {
     montar(['client.read', 'client.write', 'equipment.read']);
     await responder(pagina([], 0, 0, { clientes: 0, sedes: 0, equipos: 0 }));
@@ -433,6 +463,16 @@ describe('Listado de clientes', () => {
       const sinCiudad = await responder();
       expect(sinCiudad['idCiudad']).toBeUndefined();
       expect(sinCiudad['idSupervisor']).toBe('p1');
+
+      raiz().querySelector<HTMLButtonElement>('[data-ficha="supervisor"]')!.click();
+      expect((await responder())['idSupervisor']).toBeUndefined();
+
+      // «Retirados» también se dice en una ficha.
+      boton('Retirados').click();
+      await responder();
+      expect(
+        [...raiz().querySelectorAll('[data-ficha]')].map((f) => f.textContent?.trim()),
+      ).toEqual(['Clientes: retirados']);
     });
 
     it('«Nuevo cliente» abre la ventana con el formulario, que dice la sigla, y Escape la cierra', async () => {
