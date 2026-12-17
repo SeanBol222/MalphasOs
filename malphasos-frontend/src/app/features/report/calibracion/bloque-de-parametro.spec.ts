@@ -771,6 +771,69 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       expect(texto()).not.toContain('La calibración del catálogo cambió para este parámetro');
     });
 
+    it('si se borra todo mientras un guardado va de camino, su respuesta no vuelve a poner lo borrado', async () => {
+      await montar({ ...HUMEDAD, resolucion: 1 });
+      const x1 = casilla('Lectura del equipo en el punto X1 de Humedad relativa');
+      await escribir(x1, '31');
+      const enCamino = http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL));
+
+      // Mientras va, se borran la resolución y la lectura: no hay nada que mandar, y lo pendiente sigue.
+      const resolucion = raiz().querySelector<HTMLInputElement>(
+        `#parametro-${ID_HUMEDAD_CAL}-resolucion`,
+      )!;
+      resolucion.value = '';
+      resolucion.dispatchEvent(new Event('input'));
+      await escribir(x1, '');
+      http.expectNone(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL));
+
+      // Llega la respuesta del guardado de antes, con la lectura y la resolución que ya no se ven.
+      const [puntoX1, puntoX2] = HUMEDAD.pruebas![0].puntos!;
+      const guardado: ParametroDeCalibracion = {
+        ...HUMEDAD,
+        resolucion: 1,
+        pruebas: [
+          {
+            ...HUMEDAD.pruebas![0],
+            puntos: [{ ...puntoX1, lecturas: [{ secuencia: 1, valor: 31 }] }, puntoX2],
+          },
+        ],
+      };
+      enCamino.flush(calibracion({ parametros: [TEMPERATURA, guardado] }));
+      await asentar(fixture);
+
+      expect(x1.value).toBe('');
+      expect(resolucion.value).toBe('');
+
+      // Y tampoco cuando la captura le pasa el parámetro recién guardado, como hace al llegar la respuesta.
+      fixture.componentRef.setInput('parametro', guardado);
+      await asentar(fixture);
+      expect(x1.value).toBe('');
+      expect(resolucion.value).toBe('');
+    });
+
+    it('si se borra todo mientras un guardado va de camino y el servidor lo rechaza, el rechazo se dice', async () => {
+      await montar({ ...HUMEDAD, resolucion: 1 });
+      const x1 = casilla('Lectura del equipo en el punto X1 de Humedad relativa');
+      await escribir(x1, '31');
+      const enCamino = http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL));
+
+      const resolucion = raiz().querySelector<HTMLInputElement>(
+        `#parametro-${ID_HUMEDAD_CAL}-resolucion`,
+      )!;
+      resolucion.value = '';
+      resolucion.dispatchEvent(new Event('input'));
+      await escribir(x1, '');
+      http.expectNone(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL));
+
+      enCamino.flush(
+        { codigo: 'ERR_SERVICE_REPORT_002', mensaje: 'Lectura inválida' },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[role="alert"]')).not.toBeNull();
+    });
+
     it('una resolución de cero no se manda: el servidor la exige mayor que cero', async () => {
       await montar({ ...HUMEDAD, resolucion: 1 });
 
@@ -854,6 +917,33 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       );
     });
 
+    it('sin la resolución tampoco se borra una lectura del patrón sola: también es algo guardado', async () => {
+      const exactitud = TEMPERATURA.pruebas![0];
+      await montar({
+        ...TEMPERATURA,
+        // Sin resultado: con uno conforme, la prueba terminada llegaría plegada.
+        pruebas: [
+          {
+            ...exactitud,
+            puntos: [{ ...exactitud.puntos![0], lecturas: [], resultado: undefined }],
+          },
+        ],
+      });
+      expect(casilla('Lectura del patrón en el punto X1 de Temperatura').value).toBe('15,2');
+
+      const resolucion = raiz().querySelector<HTMLInputElement>(
+        `#parametro-${ID_TEMPERATURA_CAL}-resolucion`,
+      )!;
+      resolucion.value = '';
+      resolucion.dispatchEvent(new Event('input'));
+      await escribir(casilla('Lectura del patrón en el punto X1 de Temperatura'), '');
+
+      http.expectNone(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL));
+      expect(raiz().querySelector('[data-aviso]')?.textContent?.trim()).toBe(
+        'Para borrar las lecturas hace falta la resolución del equipo.',
+      );
+    });
+
     it('borrar las lecturas de un punto manda los demás sin él: la tabla entera sustituye a la anterior', async () => {
       await montar(MASA);
 
@@ -916,6 +1006,30 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
   });
 
   describe('las casillas mal escritas', () => {
+    it('una lectura del patrón mal escrita deja de contar si su punto pasa a tener nominal', async () => {
+      await montar(TEMPERATURA);
+      await escribir(casilla('Lectura del patrón en el punto X3 de Temperatura'), 'abc');
+      http.expectNone(urlParametro(ID_REPORTE, ID_TEMPERATURA_CAL));
+      expect(raiz().querySelector('[data-mal-escritas]')?.textContent).toContain(
+        'Lectura del patrón en el punto X3 de Temperatura',
+      );
+
+      // La plantilla le pone valor nominal: la casilla del patrón ya no se ve, y no puede impedir guardar.
+      const exactitud = TEMPERATURA.pruebas![0];
+      const [x1, x2, x3] = exactitud.puntos!;
+      fixture.componentRef.setInput('parametro', {
+        ...TEMPERATURA,
+        obsoleto: true,
+        pruebas: [
+          { ...exactitud, puntos: [x1, x2, { ...x3, valor: 30, referencia: 30 }] },
+          TEMPERATURA.pruebas![1],
+        ],
+      });
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-mal-escritas]')).toBeNull();
+    });
+
     it('en la exactitud, la lectura del equipo, la del patrón y la resolución también se marcan y se listan', async () => {
       await montar(TEMPERATURA);
       const lectura = casilla('Lectura del equipo en el punto X3 de Temperatura');
@@ -1393,6 +1507,32 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       });
       await asentar(fixture);
       expect(x1.value).toBe('31');
+    });
+
+    it('tras quedarse sin nada que mandar, lo que se escriba después no resucita el aviso de antes', async () => {
+      await montar({ ...HUMEDAD, resolucion: 1 });
+      const x1 = casilla('Lectura del equipo en el punto X1 de Humedad relativa');
+      await escribir(x1, '31');
+      http.expectOne(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL)).error(new ProgressEvent('error'));
+      await asentar(fixture);
+      expect(volverAGuardar()).not.toBeNull();
+
+      // Se borra todo —lecturas y resolución— y se sale de la casilla: no queda nada que mandar.
+      const resolucion = raiz().querySelector<HTMLInputElement>(
+        `#parametro-${ID_HUMEDAD_CAL}-resolucion`,
+      )!;
+      resolucion.value = '';
+      resolucion.dispatchEvent(new Event('input'));
+      await escribir(x1, '');
+      http.expectNone(urlParametro(ID_REPORTE, ID_HUMEDAD_CAL));
+      expect(raiz().querySelector('[role="alert"]')).toBeNull();
+
+      // Lo que se teclea después, sin salir todavía de la casilla, no trae de vuelta el fallo de red de antes.
+      x1.value = '32';
+      x1.dispatchEvent(new Event('input'));
+      await asentar(fixture);
+      expect(raiz().querySelector('[role="alert"]')).toBeNull();
+      expect(texto()).not.toContain('Lo escrito sigue aquí');
     });
 
     it('el aviso dice qué pasó y el botón nombra el parámetro para el lector de pantalla', async () => {
