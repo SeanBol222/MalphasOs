@@ -227,6 +227,14 @@ describe('Calibraciones', () => {
       expect(boton('Continuar').disabled).toBe(true);
     });
 
+    it('sin nombre no se continúa, aunque la familia esté elegida', async () => {
+      await abrirLaVentana();
+      await pulsar(familia('TERMOMETRIA'));
+      await escribir(nombre(), '   ');
+
+      expect(boton('Continuar').disabled).toBe(true);
+    });
+
     it('las tildes sí distinguen, como en el servidor: sin la suya es otro nombre', async () => {
       await abrirLaVentana();
       await pulsar(familia('TERMOMETRIA'));
