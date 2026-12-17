@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/angular-query-experimental';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { proveerApiSimulado } from '../../../../testing/entorno';
@@ -229,6 +230,29 @@ describe('Editar datos del equipo', () => {
     );
   });
 
+  it('se compró hoy vale: la fecha de hoy no es futura', async () => {
+    montar();
+    await abrir();
+    await escribir('editar-fecha', '2026-12-05');
+    await guardar();
+
+    expect(raiz().querySelector('[data-error-fecha]')).toBeNull();
+    expect(http.expectOne({ method: 'PATCH', url: URL }).request.body.fechaCompra).toBe(
+      '2026-12-05',
+    );
+  });
+
+  it('un campo mal escrito no se marca hasta que se sale de él o se intenta guardar', async () => {
+    montar();
+    await abrir();
+    await escribir('editar-valor', '-5');
+
+    expect(raiz().querySelector('[data-error-valor]')).toBeNull();
+    campo('editar-valor').dispatchEvent(new Event('blur'));
+    await asentar(fixture);
+    expect(raiz().querySelector('[data-error-valor]')).not.toBeNull();
+  });
+
   it('con serie provisional pide la de la placa, y la manda recortada', async () => {
     montar({ ...HOJA, identificacion: { ...HOJA.identificacion, serie: 'P:7A3E91' } });
     await abrir();
@@ -374,6 +398,56 @@ describe('Editar datos del equipo', () => {
       await asentar(fixture);
 
       expect(ventana()).toBeNull();
+    });
+
+    it('con serie provisional y corregible, la casilla nace vacía y la serie va solo en la identidad', async () => {
+      montar({ ...HOJA, identificacion: { ...HOJA.identificacion, serie: 'P:7A3E91' } });
+      await abrir(LIMPIO);
+      await responderCatalogo();
+      expect(campo('editar-serie').value).toBe('');
+
+      await escribir('editar-serie', 'SN-BIEN');
+      await guardar();
+      const identidad = http.expectOne({ method: 'PATCH', url: URL_IDENTIDAD });
+      expect(identidad.request.body.serie).toBe('SN-BIEN');
+      identidad.flush({ id: ID });
+      await asentar(fixture);
+      const datos = http.expectOne({ method: 'PATCH', url: URL });
+      expect(datos.request.body.serie).toBeUndefined();
+      datos.flush({ id: ID });
+      await asentar(fixture);
+    });
+
+    it('lo elegido no se pierde si el catálogo se vuelve a pedir', async () => {
+      montar();
+      await abrir(LIMPIO);
+      await responderCatalogo();
+      elegir('editar-modelo', 'mo2');
+      await asentar(fixture);
+
+      void TestBed.inject(QueryClient).invalidateQueries();
+      await asentar(fixture);
+      // Llega con un modelo más, que alguien registró mientras tanto.
+      for (const [recurso, filas] of Object.entries(CATALOGO)) {
+        const nuevas =
+          recurso === 'models'
+            ? [
+                ...filas,
+                {
+                  id: 'mo9',
+                  nombre: 'MX-900',
+                  idEquipo: 'q1',
+                  idFabricante: 'f1',
+                  estadoActivo: true,
+                },
+              ]
+            : filas;
+        http.match(`${API}/${recurso}`).forEach((p) => p.flush(nuevas));
+      }
+      http.match(URL_USO).forEach((p) => p.flush(LIMPIO));
+      await asentar(fixture);
+
+      expect(campo('editar-modelo').value).toBe('mo2');
     });
 
     it('una serie vacía viaja sin serie: el servidor le pone la provisional', async () => {

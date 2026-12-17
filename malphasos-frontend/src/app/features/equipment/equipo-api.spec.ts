@@ -5,6 +5,7 @@ import { QueryClient } from '@tanstack/angular-query-experimental';
 import { proveerApiSimulado } from '../../../testing/entorno';
 import { CatalogoApi } from './catalogo-api';
 import { EquipoApi } from './equipo-api';
+import { PersonaApi } from '../person/persona-api';
 
 /**
  * Lo que la ronda completa del 2026-12-17 encontró sin prueba en las puertas al API de los equipos y del
@@ -43,6 +44,41 @@ describe('Puerta al API de los equipos y del catálogo', () => {
     await asentar();
 
     expect(cache.getQueryState(hoja)?.isInvalidated).toBe(true);
+  });
+
+  it('quitar la foto de un equipo deja caducada su hoja de vida', async () => {
+    const hoja = [...EquipoApi.CLAVE_HOJA_DE_VIDA, 'e1'];
+    cache.setQueryDefaults(hoja, { gcTime: Infinity });
+    cache.setQueryData(hoja, {});
+    const quitar = TestBed.runInInjectionContext(() => TestBed.inject(EquipoApi).quitarFoto());
+
+    const hecho = quitar.mutateAsync('e1');
+    await asentar();
+    http.expectOne((p) => p.method === 'DELETE' && p.url.endsWith('/e1/photo')).flush(null);
+    await hecho;
+    await asentar();
+
+    expect(cache.getQueryState(hoja)?.isInvalidated).toBe(true);
+  });
+
+  it('el detalle de un patrón no se pide sin su identificador', async () => {
+    TestBed.runInInjectionContext(() => TestBed.inject(CatalogoApi).detallePatron(signal('')));
+    await asentar();
+
+    http.expectNone((p) => p.url.includes('/reference-standards/'));
+  });
+
+  it('el resumen de personas no depende del orden en que se marcan los tipos', async () => {
+    TestBed.runInInjectionContext(() => {
+      const api = TestBed.inject(PersonaApi);
+      api.resumen(signal({ tipos: ['SUPERVISOR', 'ADMIN'], tamano: 15 } as never));
+      api.resumen(signal({ tipos: ['ADMIN', 'SUPERVISOR'], tamano: 15 } as never));
+    });
+    await asentar();
+
+    // Una sola petición: las dos consultas son la misma clave.
+    http.expectOne((p) => p.url.endsWith('/persons/overview')).flush({ total: 0, filas: [] });
+    await asentar();
   });
 
   it('el recuento de equipos lleva el filtro de los dados de baja', async () => {
