@@ -9,6 +9,7 @@ import {
   RESUMENES,
   URL_CALIBRACIONES,
 } from '../../../../testing/plantilla-de-calibracion';
+import { AccionDelCatalogo } from './accion-del-catalogo';
 import { Calibraciones } from './calibraciones';
 
 @Component({ selector: 'app-pagina-falsa', template: '' })
@@ -124,6 +125,15 @@ describe('Calibraciones', () => {
       expect(raiz().querySelector('[data-pie]')!.textContent!.trim()).toBe(
         '4 calibraciones · 5 de 247 tipos de equipo se calibran',
       );
+    });
+
+    it('sin el conteo de tipos, el pie dice solo cuántas calibraciones hay', async () => {
+      fixture.detectChanges();
+      await responderA(fixture, http, URL_CALIBRACIONES, RESUMENES);
+      http.expectOne(URL_CONTEOS).flush(null, { status: 500, statusText: 'Server Error' });
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-pie]')!.textContent!.trim()).toBe('4 calibraciones');
     });
 
     it('con una sola calibración de balanzas y una pesa, lo dice en singular', async () => {
@@ -368,5 +378,32 @@ describe('Calibraciones', () => {
       expect(document.activeElement).toBe(duplicar);
       http.expectNone({ method: 'POST' });
     });
+  });
+});
+
+describe('Calibraciones dentro del Catálogo', () => {
+  it('pone «Nueva calibración» arriba, que abre la ventana, y la quita al salir', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        ...proveerApiSimulado(),
+        provideRouter([{ path: 'catalogo/calibraciones/:id', component: PaginaFalsa }]),
+        AccionDelCatalogo,
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const accion = TestBed.inject(AccionDelCatalogo);
+    const fixture = TestBed.createComponent(Calibraciones);
+    fixture.detectChanges();
+    await responderA(fixture, http, URL_CALIBRACIONES, RESUMENES);
+    await responderA(fixture, http, URL_CONTEOS, { tipos: 247 });
+
+    expect(accion.accion()?.etiqueta).toBe('Nueva calibración');
+    accion.accion()!.pulsar();
+    await asentar(fixture);
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]')).not.toBeNull();
+
+    fixture.destroy();
+    expect(accion.accion()).toBeNull();
+    http.verify();
   });
 });
