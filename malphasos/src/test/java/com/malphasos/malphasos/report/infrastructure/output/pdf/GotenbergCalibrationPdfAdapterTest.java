@@ -120,8 +120,7 @@ class GotenbergCalibrationPdfAdapterTest {
         // Cada parámetro cabe en su hoja, así que no se parte: sus dos pruebas van juntas.
         assertThat(donde(paginas, "1 · Temperatura")).containsExactly(2);
         assertThat(donde(paginas, "2 · Humedad relativa")).containsExactly(3);
-        // Con el patrón en cada toma, en renglones sus tomas van junto a las del equipo (2026-12-15).
-        assertThat(donde(paginas, "Lecturas del patrón y del equipo, de la 1 a la 10")).containsExactly(2, 3);
+        assertThat(donde(paginas, "Lecturas del equipo, de la 1 a la 10")).containsExactly(2, 3);
         assertThat(donde(paginas, "(continuación)")).isEmpty();
         assertThat(donde(paginas, "Resumen y cierre")).containsExactly(4);
         for (int pagina = 1; pagina <= 4; pagina++) {

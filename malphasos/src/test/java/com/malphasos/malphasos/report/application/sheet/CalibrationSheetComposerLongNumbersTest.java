@@ -114,7 +114,6 @@ class CalibrationSheetComposerLongNumbersTest {
         Prueba repetibilidad = repetibilidad(hoja);
         assertThat(repetibilidad.largos()).isTrue();
         assertThat(repetibilidad.columnas()).isNotNull();
-        assertThat(repetibilidad.tomas()).isNull();
         assertThat(repetibilidad.grafica().ancho()).isEqualTo(300);
         assertThat(repetibilidad.grafica().leyenda()).isEqualTo(CalibrationChart.LEYENDA);
         assertThat(repetibilidad.columnas().referencia()).isNull();
@@ -164,8 +163,7 @@ class CalibrationSheetComposerLongNumbersTest {
     void loQueCabe() {
         for (UnaCalibracion calibracion : List.of(UnaCalibracion.bascula(), UnaCalibracion.bascula().borrador(),
                 UnaCalibracion.analitica(), UnaCalibracion.analitica().borrador(), UnaCalibracion.deCincoKilos(),
-                UnaCalibracion.termohigrometro().conPlantilla(p -> UnaCalibracion.enFamilia(p, "TERMOMETRIA")),
-                UnaCalibracion.termohigrometroPorToma())) {
+                UnaCalibracion.termohigrometro().conPlantilla(p -> UnaCalibracion.enFamilia(p, "TERMOMETRIA")))) {
             CalibrationSheet hoja = hoja(calibracion);
             assertThat(hoja.parametros()).flatExtracting(CalibrationSheet.Parametro::pruebas)
                     .allSatisfy(p -> assertThat(p.largos()).as(p.nombre()).isFalse());
@@ -320,13 +318,13 @@ class CalibrationSheetComposerLongNumbersTest {
     }
 
     @Test
-    @DisplayName("una prueba con números largos nunca lleva tomas ni va en renglones")
+    @DisplayName("una repetibilidad con números largos nunca va en renglones")
     void soloEnColumnas() {
         Prueba apilada = repetibilidad(hoja(UnaCalibracion.cincoDecimales()));
 
         assertThatThrownBy(() -> new Prueba(apilada.nombre(), apilada.descripcion(), true, apilada.columnaPunto(),
                 apilada.columnaReferencia(), apilada.columnaLecturas(), apilada.columnasLectura(), apilada.filas(),
-                apilada.nota(), apilada.grafica(), null, null, null, true))
+                apilada.nota(), apilada.grafica(), null, null, true))
                 .isInstanceOf(IllegalArgumentException.class);
         // La forma de antes, sin la marca, nace sin números largos.
         assertThat(new Prueba(apilada.nombre(), apilada.descripcion(), true, apilada.columnaPunto(),
@@ -360,20 +358,8 @@ class CalibrationSheetComposerLongNumbersTest {
     }
 
     @Test
-    @DisplayName("QA: la marca de los números largos nunca va con las tomas, y sí con una exactitud o unas posiciones sin"
-            + " columnas")
-    void invarianteConTomas() {
-        Prueba tomas = hoja(UnaCalibracion.termohigrometroPorToma()).parametros().stream()
-                .flatMap(p -> p.pruebas().stream()).filter(p -> p.tomas() != null).findFirst().orElseThrow();
-
-        assertThatThrownBy(() -> new Prueba(tomas.nombre(), tomas.descripcion(), true, tomas.columnaPunto(),
-                tomas.columnaReferencia(), tomas.columnaLecturas(), tomas.columnasLectura(), tomas.filas(),
-                tomas.nota(), tomas.grafica(), null, null, tomas.tomas(), true))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThat(new Prueba(tomas.nombre(), tomas.descripcion(), true, tomas.columnaPunto(),
-                tomas.columnaReferencia(), tomas.columnaLecturas(), tomas.columnasLectura(), tomas.filas(),
-                tomas.nota(), tomas.grafica(), null, null, tomas.tomas(), false).tomas()).isNotNull();
-
+    @DisplayName("QA: la marca de los números largos va con una exactitud o unas posiciones sin columnas")
+    void invarianteSinColumnas() {
         Prueba exactitud = exactitud(hoja(UnaCalibracion.seisDecimales()));
         Prueba posiciones = posiciones(hoja(UnaCalibracion.seisDecimales()));
         assertThat(exactitud.largos()).isTrue();

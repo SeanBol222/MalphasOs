@@ -132,12 +132,9 @@ class CalibrationHtmlRendererTest {
         assertThat(exactitud.select("tbody tr").get(1).select("[data-conforme] .cg-ast").text()).isEqualTo("*");
 
         Element repetibilidad = humedad.select("table[data-partible]").get(1);
-        // El patrón leído en cada toma (2026-12-15): sus tomas y las del equipo en la celda, con su media de referencia.
-        assertThat(repetibilidad.select("thead th").eachText()).containsExactly("Punto", "Media del patrón",
-                "Lecturas del patrón y del equipo, de la 1 a la 10", "Media", "E", "s", "U", "EMP", "Conf.");
+        assertThat(repetibilidad.select("thead th").eachText()).containsExactly("Punto", "Patrón",
+                "Lecturas del equipo, de la 1 a la 10", "Media", "E", "s", "U", "EMP", "Conf.");
         assertThat(repetibilidad.select("tbody tr").get(0).select("[data-lecturas] > span")).hasSize(10);
-        assertThat(repetibilidad.select("tbody tr").get(0).select("[data-lecturas-patron] > span")).hasSize(10);
-        // La humedad, de dos cifras, cabe de diez en diez también con el patrón al lado.
         assertThat(repetibilidad.selectFirst("[data-lecturas]").attr("style"))
                 .isEqualTo("grid-template-columns: repeat(10, minmax(max-content, 1fr))");
 

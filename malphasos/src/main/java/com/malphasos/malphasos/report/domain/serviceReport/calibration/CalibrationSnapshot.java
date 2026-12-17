@@ -38,10 +38,7 @@ public record CalibrationSnapshot(
     /** La familia de las balanzas, básculas y grameras, con diseño propio del informe desde el lote B. */
     public static final String BALANZAS = "BALANZAS";
 
-    /**
-     * La de los termohigrómetros y termómetros, con diseño propio de la repetibilidad desde el patrón en cada toma
-     * (2026-12-15).
-     */
+    /** La de los termohigrómetros y termómetros, con diseño propio de la repetibilidad desde el 2026-12-15. */
     public static final String TERMOMETRIA = "TERMOMETRIA";
 
     public CalibrationSnapshot {
@@ -118,25 +115,14 @@ public record CalibrationSnapshot(
         }
 
         /**
-         * Si ese punto de esta prueba lleva <b>una</b> lectura del patrón (V71): libre —sin nominal—, fuera de una
-         * prueba de posiciones y de una sola lectura, es decir, de exactitud. El error se calcula contra ella; en los
-         * demás la referencia es el nominal, la carga o, en la repetibilidad, el patrón de cada toma
-         * ({@link #admitePatronPorToma}). Es la única definición de la regla: la usan la evaluación y el registro de
-         * lecturas.
+         * Si ese punto de esta prueba es libre (V71): sin nominal y fuera de una prueba de posiciones. Solo un punto
+         * libre lleva la lectura del patrón, <b>una por punto</b> también en la repetibilidad —el patrón se lee una vez
+         * y el equipo en cada toma, decidido por el usuario el 2026-12-16—, y el error se calcula contra ella; en los
+         * demás la referencia es el nominal o la carga. Es la única definición de la regla: la usan la evaluación y el
+         * registro de lecturas.
          */
         public boolean admiteLecturaPatron(Point punto) {
-            return !POSICIONES.equals(forma) && punto.valor() == null && repeticiones == 1;
-        }
-
-        /**
-         * Si en ese punto de esta prueba el patrón se lee <b>en cada toma</b>, al lado del equipo (decidido por el
-         * usuario el 2026-12-15): libre y de repetibilidad. El error es la media de las diferencias
-         * {@code equipo − patrón} de cada toma, y la desviación, la de esas diferencias. Corrige para la repetibilidad
-         * la regla de V71, una lectura del patrón por punto, que sigue en la exactitud. Es la única definición: la usan
-         * la evaluación, el registro de lecturas y el informe.
-         */
-        public boolean admitePatronPorToma(Point punto) {
-            return REPETIBILIDAD.equals(forma) && punto.valor() == null;
+            return !POSICIONES.equals(forma) && punto.valor() == null;
         }
     }
 

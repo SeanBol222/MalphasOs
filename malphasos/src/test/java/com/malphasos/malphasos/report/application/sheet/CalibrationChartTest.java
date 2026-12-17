@@ -164,7 +164,7 @@ class CalibrationChartTest {
     }
 
     @Test
-    @DisplayName("la de 340 × 200 bajo los resultados de las tomas: eje de 10 a 172, etiquetas en 192, bandas de hasta"
+    @DisplayName("la de 340 × 200 bajo los resultados de una repetibilidad con puntos libres: eje de 10 a 172, etiquetas en 192, bandas de hasta"
             + " 62 y la misma escala relativa; la de siempre sigue en 8, 128 y 144")
     void laAlta() {
         List<Entrada> entradas = List.of(
@@ -172,7 +172,7 @@ class CalibrationChartTest {
                 punto("X2", "1.10", "0.31", "3", true),
                 punto("X3", "1.05", "0.32", "3", true));
 
-        Grafica alta = CalibrationChart.of(entradas, Grafica.ANCHO_TOMAS, Grafica.Trazado.ALTO_TOMAS).orElseThrow();
+        Grafica alta = CalibrationChart.of(entradas, Grafica.ANCHO_GRANDE, Grafica.Trazado.GRANDE).orElseThrow();
         Grafica baja = CalibrationChart.of(entradas).orElseThrow();
 
         assertThat(alta.ancho()).isEqualTo(340);

@@ -105,14 +105,11 @@ class CalibrationSheetComposerTest {
 
             Prueba repetibilidad = temperatura.pruebas().get(1);
             assertThat(repetibilidad.repetibilidad()).isTrue();
-            // Con el patrón en cada toma (2026-12-15): sus tomas junto a las del equipo, y su media de referencia.
-            assertThat(repetibilidad.columnaLecturas()).isEqualTo("Lecturas del patrón y del equipo, de la 1 a la 10");
-            assertThat(repetibilidad.columnaReferencia()).isEqualTo("Media del patrón");
-            assertThat(repetibilidad.filas()).allSatisfy(f -> assertThat(f.conPatronPorToma()).isTrue());
+            assertThat(repetibilidad.columnaLecturas()).isEqualTo("Lecturas del equipo, de la 1 a la 10");
             assertThat(repetibilidad.filas()).extracting(CalibrationSheetComposerTest::repetibilidad).containsExactly(
-                    "X1 | 19,40 | 20,5 20,5 20,5 20,4 20,5 20,4 20,5 20,5 20,5 20,5 | 20,48 | +1,08 | 0,042 | ±0,31 | ±3 | Sí",
-                    "X2 | 21,40 | 22,5 22,5 22,5 22,5 22,5 22,5 22,5 22,5 22,5 22,5 | 22,50 | +1,10 | 0,00 | ±0,31 | ±3 | Sí",
-                    "X3 | 19,80 | 20,9 20,9 20,9 20,5 20,9 20,9 20,9 20,8 20,9 20,9 | 20,85 | +1,05 | 0,13 | ±0,32 | ±3 | Sí");
+                    "X1 | 19,4 | 20,5 20,5 20,5 20,4 20,5 20,4 20,5 20,5 20,5 20,5 | 20,48 | +1,08 | 0,042 | ±0,31 | ±3 | Sí",
+                    "X2 | 21,4 | 22,5 22,5 22,5 22,5 22,5 22,5 22,5 22,5 22,5 22,5 | 22,50 | +1,10 | 0,00 | ±0,31 | ±3 | Sí",
+                    "X3 | 19,8 | 20,9 20,9 20,9 20,5 20,9 20,9 20,9 20,8 20,9 20,9 | 20,85 | +1,05 | 0,13 | ±0,32 | ±3 | Sí");
         }
 
         @Test
@@ -129,9 +126,9 @@ class CalibrationSheetComposerTest {
 
             Prueba repetibilidad = prueba(hoja, 1, 1);
             assertThat(repetibilidad.filas()).extracting(CalibrationSheetComposerTest::repetibilidad).containsExactly(
-                    "X1 | 53,0 | 54 54 54 54 54 54 54 54 55 54 | 54,1 | +1,1 | 0,32 | ±2,1 | ±3 | Sí *",
-                    "X2 | 50,0 | 51 50 50 50 50 50 50 50 51 50 | 50,2 | +0,2 | 0,42 | ±2,1 | ±3 | Sí",
-                    "X3 | 48,0 | 49 49 49 49 49 49 49 49 49 49 | 49,0 | +1,0 | 0,0 | ±2,1 | ±3 | Sí *");
+                    "X1 | 53 | 54 54 54 54 54 54 54 54 55 54 | 54,1 | +1,1 | 0,32 | ±2,1 | ±3 | Sí *",
+                    "X2 | 50 | 51 50 50 50 50 50 50 50 51 50 | 50,2 | +0,2 | 0,42 | ±2,1 | ±3 | Sí",
+                    "X3 | 48 | 49 49 49 49 49 49 49 49 49 49 | 49,0 | +1,0 | 0,0 | ±2,1 | ±3 | Sí *");
             assertThat(repetibilidad.nota().texto()).isEqualTo("3 de 3 conformes, 2 con *.");
         }
 

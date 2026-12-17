@@ -117,20 +117,6 @@ public final class UnaCalibracion {
         return new PointRecord(punto.id(), patron == null ? null : d(patron), valores);
     }
 
-    /**
-     * Un punto libre de repetibilidad con el patrón leído en cada toma (2026-12-15): el mismo valor en todas, que es
-     * como se leía antes con una sola lectura del patrón, y da los mismos resultados.
-     */
-    private static PointRecord tomas(Point punto, String patron, String... lecturas) {
-        List<PointReading> valores = new ArrayList<>();
-        List<PointReading> patrones = new ArrayList<>();
-        for (int i = 0; i < lecturas.length; i++) {
-            valores.add(new PointReading(i + 1, d(lecturas[i])));
-            patrones.add(new PointReading(i + 1, d(patron)));
-        }
-        return new PointRecord(punto.id(), null, valores, patrones);
-    }
-
     private static String[] diez(String valor) {
         String[] todas = new String[10];
         Arrays.fill(todas, valor);
@@ -171,18 +157,18 @@ public final class UnaCalibracion {
                                 lectura(exT.get(0), "19.4", "20.4"), lectura(exT.get(1), "19.3", "20.4"),
                                 lectura(exT.get(2), "21.4", "22.4"), lectura(exT.get(3), "24.1", "25.5"),
                                 lectura(exT.get(4), "19.8", "20.8"),
-                                tomas(repT.get(0), "19.4",
+                                lectura(repT.get(0), "19.4",
                                         "20.5 20.5 20.5 20.4 20.5 20.4 20.5 20.5 20.5 20.5".split(" ")),
-                                tomas(repT.get(1), "21.4", diez("22.5")),
-                                tomas(repT.get(2), "19.8",
+                                lectura(repT.get(1), "21.4", diez("22.5")),
+                                lectura(repT.get(2), "19.8",
                                         "20.9 20.9 20.9 20.5 20.9 20.9 20.9 20.8 20.9 20.9".split(" ")))),
                         new ParameterRecord(humedad, HUMEDAD, d("1"), List.of(patronH), List.of(
                                 lectura(exH.get(0), "55", "54"), lectura(exH.get(1), "50", "48"),
                                 lectura(exH.get(2), "52", "50"), lectura(exH.get(3), "56", "55"),
                                 lectura(exH.get(4), "50", "49"),
-                                tomas(repH.get(0), "53", "54 54 54 54 54 54 54 54 55 54".split(" ")),
-                                tomas(repH.get(1), "50", "51 50 50 50 50 50 50 50 51 50".split(" ")),
-                                tomas(repH.get(2), "48", diez("49"))))));
+                                lectura(repH.get(0), "53", "54 54 54 54 54 54 54 54 55 54".split(" ")),
+                                lectura(repH.get(1), "50", "51 50 50 50 50 50 50 50 51 50".split(" ")),
+                                lectura(repH.get(2), "48", diez("49"))))));
 
         return new UnaCalibracion(
                 UUID.fromString("8c42f100-0000-4000-8000-000000000001"),
@@ -193,96 +179,6 @@ public final class UnaCalibracion {
                 plantilla, registro,
                 "Se estabilizaron el equipo y el patrón juntos en el mismo recinto y se tomaron, en cada parámetro,"
                         + " cinco puntos de exactitud y diez lecturas en tres puntos de repetibilidad.");
-    }
-
-    /**
-     * El termohigrómetro de las maquetas Gen-TH-2 y Gen-TH-3 (2026-12-15): de termometría, con el patrón leído en cada
-     * toma de la repetibilidad, que se mueve una décima entre toma y toma. La exactitud es la de
-     * {@link #termohigrometro()}.
-     */
-    public static UnaCalibracion termohigrometroPorToma() {
-        UnaCalibracion base = termohigrometro().conPlantilla(p -> enFamilia(p, CalibrationSnapshot.TERMOMETRIA));
-        List<Point> repT = base.plantilla.parametros().get(0).pruebas().get(1).puntos();
-        List<Point> repH = base.plantilla.parametros().get(1).pruebas().get(1).puntos();
-        java.util.Map<UUID, PointRecord> tomas = new java.util.HashMap<>();
-        tomas.put(repT.get(0).id(), tomasCon(repT.get(0), "19.4 19.4 19.4 19.3 19.4 19.4 19.5 19.4 19.4 19.4",
-                "20.5 20.5 20.5 20.4 20.5 20.4 20.5 20.5 20.5 20.5"));
-        tomas.put(repT.get(1).id(), tomasCon(repT.get(1), "21.4 21.4 21.5 21.4 21.4 21.4 21.4 21.4 21.3 21.4",
-                "22.5 22.5 22.5 22.5 22.5 22.5 22.5 22.5 22.5 22.5"));
-        tomas.put(repT.get(2).id(), tomasCon(repT.get(2), "19.8 19.8 19.8 19.7 19.8 19.8 19.8 19.8 19.8 19.9",
-                "20.9 20.9 20.9 20.5 20.9 20.9 20.9 20.8 20.9 20.9"));
-        tomas.put(repH.get(0).id(), tomasCon(repH.get(0), "53 53 53 52 53 53 54 53 53 53",
-                "54 54 54 54 54 54 54 54 55 54"));
-        tomas.put(repH.get(1).id(), tomasCon(repH.get(1), "50 50 51 50 50 50 50 50 49 50",
-                "51 50 50 50 50 50 50 50 51 50"));
-        tomas.put(repH.get(2).id(), tomasCon(repH.get(2), "48 48 48 47 48 48 48 48 48 49",
-                "49 49 49 49 49 49 49 49 49 49"));
-
-        return base.conRegistro(actual -> new CalibrationRecord(actual.condiciones(), actual.parametros().stream()
-                .map(p -> new ParameterRecord(p.idParametro(), p.idUnidad(), p.resolucion(), p.patrones(),
-                        p.puntos().stream().map(punto -> tomas.getOrDefault(punto.idPunto(), punto)).toList()))
-                .toList()));
-    }
-
-    /** Las tomas de un punto: lo que marcó el patrón y lo que marcó el equipo, separados por espacios y en orden. */
-    private static PointRecord tomasCon(Point punto, String patron, String equipo) {
-        String[] delPatron = patron.split(" ");
-        String[] delEquipo = equipo.split(" ");
-        List<PointReading> patrones = new ArrayList<>();
-        List<PointReading> lecturas = new ArrayList<>();
-        for (int i = 0; i < delPatron.length; i++) {
-            patrones.add(new PointReading(i + 1, d(delPatron[i])));
-        }
-        for (int i = 0; i < delEquipo.length; i++) {
-            lecturas.add(new PointReading(i + 1, d(delEquipo[i])));
-        }
-        return new PointRecord(punto.id(), null, lecturas, patrones);
-    }
-
-    /**
-     * La misma calibración con la temperatura en resolución de 0,001 y −80,255 en el patrón de cada toma de su
-     * repetibilidad; el equipo, de −80,111 a −80,120. Lo más ancho que se mide en renglones (2026-12-15).
-     */
-    public UnaCalibracion conLecturasAnchas() {
-        UUID grados = plantilla.parametros().get(0).idUnidad();
-        UnaCalibracion anchas = conRegistro(actual -> new CalibrationRecord(actual.condiciones(), actual.parametros()
-                .stream()
-                .map(p -> p.idUnidad().equals(grados)
-                        ? new ParameterRecord(p.idParametro(), p.idUnidad(), d("0.001"), p.patrones(), p.puntos())
-                        : p)
-                .toList()));
-        for (Point punto : plantilla.parametros().get(0).pruebas().get(1).puntos()) {
-            List<PointReading> patron = new ArrayList<>();
-            List<PointReading> equipo = new ArrayList<>();
-            for (int i = 1; i <= 10; i++) {
-                patron.add(new PointReading(i, d("-80.255")));
-                equipo.add(new PointReading(i, d("-80.1" + (10 + i))));
-            }
-            anchas = anchas.conTomas(punto.id(), patron, equipo);
-        }
-
-        return anchas;
-    }
-
-    /**
-     * La misma calibración con estas lecturas del patrón y del equipo en ese punto, por número de toma; si el punto no
-     * tenía nada registrado, se añade al parámetro de la plantilla al que pertenece.
-     */
-    public UnaCalibracion conTomas(UUID idPunto, List<PointReading> patron, List<PointReading> equipo) {
-        UUID suyo = plantilla.parametros().stream()
-                .filter(p -> p.punto(idPunto).isPresent()).map(Parameter::id).findFirst().orElse(null);
-        PointRecord nuevo = new PointRecord(idPunto, null, equipo, patron);
-        return conRegistro(actual -> new CalibrationRecord(actual.condiciones(), actual.parametros().stream()
-                .map(p -> {
-                    List<PointRecord> puntos = new ArrayList<>(p.puntos().stream()
-                            .map(punto -> punto.idPunto().equals(idPunto) ? nuevo : punto)
-                            .toList());
-                    if (p.idParametro().equals(suyo) && puntos.stream().noneMatch(x -> x.idPunto().equals(idPunto))) {
-                        puntos.add(nuevo);
-                    }
-                    return new ParameterRecord(p.idParametro(), p.idUnidad(), p.resolucion(), p.patrones(), puntos);
-                })
-                .toList()));
     }
 
     /** La balanza de la maqueta: masa con nominal, tres pesas, cinco posiciones y la resolución que cuenta en cero. */
@@ -738,23 +634,61 @@ public final class UnaCalibracion {
                                     for (int i = 0; i < valores.length; i++) {
                                         lecturas.add(new PointReading(i + 1, d(valores[i])));
                                     }
-                                    return new PointRecord(punto.idPunto(), punto.lecturaPatron(), lecturas,
-                                            punto.lecturasPatron());
+                                    return new PointRecord(punto.idPunto(), punto.lecturaPatron(), lecturas);
                                 })
                                 .toList()))
                 .toList()));
     }
 
     /**
-     * La misma calibración sin las lecturas del patrón por toma de ese punto: para un punto que la prueba pasa a tener
-     * con nominal, donde no caben y lo volverían obsoleto.
+     * La misma calibración con estas lecturas en ese punto, cada una con su número de toma: «1=40.0», «4=40.1». Para
+     * dejar huecos en medio, como un borrador a medias.
      */
-    public UnaCalibracion sinPatronPorToma(UUID idPunto) {
+    public UnaCalibracion conLecturasNumeradas(UUID idPunto, String... pares) {
+        List<PointReading> lecturas = new ArrayList<>();
+        for (String par : pares) {
+            String[] partes = par.split("=");
+            lecturas.add(new PointReading(Integer.parseInt(partes[0]), d(partes[1])));
+        }
         return conRegistro(actual -> new CalibrationRecord(actual.condiciones(), actual.parametros().stream()
                 .map(p -> new ParameterRecord(p.idParametro(), p.idUnidad(), p.resolucion(), p.patrones(),
                         p.puntos().stream()
                                 .map(punto -> punto.idPunto().equals(idPunto)
-                                        ? new PointRecord(punto.idPunto(), punto.lecturaPatron(), punto.lecturas())
+                                        ? new PointRecord(punto.idPunto(), punto.lecturaPatron(), lecturas)
+                                        : punto)
+                                .toList()))
+                .toList()));
+    }
+
+    /**
+     * La misma calibración con los puntos de la repetibilidad del primer parámetro libres —sin nominal— y el patrón
+     * leído una vez en cada uno, con estos valores en su orden (2026-12-16): una balanza calibrada por comparación. Las
+     * lecturas del equipo no cambian; un valor nulo deja el punto sin la lectura del patrón.
+     */
+    public UnaCalibracion conRepetibilidadLibre(String... patrones) {
+        List<Point> puntos = plantilla.parametros().get(0).pruebas().stream()
+                .filter(t -> Test.REPETIBILIDAD.equals(t.forma())).findFirst().orElseThrow().puntos();
+        UnaCalibracion libre = conPlantilla(p -> cambiarPruebas(p, Test.REPETIBILIDAD,
+                t -> new Test(t.id(), t.forma(), t.repeticiones(), t.carga(), t.puntos().stream()
+                        .map(punto -> puntos.stream().anyMatch(x -> x.id().equals(punto.id()))
+                                ? new Point(punto.id(), punto.orden(), null, null, punto.emp(), punto.empInterpolado())
+                                : punto)
+                        .toList())));
+        for (int i = 0; i < puntos.size(); i++) {
+            libre = libre.conLecturaPatron(puntos.get(i).id(), patrones[i]);
+        }
+
+        return libre;
+    }
+
+    /** La misma calibración con esta lectura del patrón en ese punto, que conserva sus lecturas del equipo. */
+    public UnaCalibracion conLecturaPatron(UUID idPunto, String patron) {
+        return conRegistro(actual -> new CalibrationRecord(actual.condiciones(), actual.parametros().stream()
+                .map(p -> new ParameterRecord(p.idParametro(), p.idUnidad(), p.resolucion(), p.patrones(),
+                        p.puntos().stream()
+                                .map(punto -> punto.idPunto().equals(idPunto)
+                                        ? new PointRecord(punto.idPunto(), patron == null ? null : d(patron),
+                                                punto.lecturas())
                                         : punto)
                                 .toList()))
                 .toList()));
