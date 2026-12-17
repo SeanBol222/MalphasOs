@@ -253,6 +253,26 @@ describe('Editar datos del equipo', () => {
     expect(raiz().querySelector('[data-error-valor]')).not.toBeNull();
   });
 
+  it('un valor con decimales no se acepta: es en pesos enteros', async () => {
+    montar();
+    await abrir();
+    await escribir('editar-valor', '1500.5');
+    await guardar();
+
+    http.expectNone({ method: 'PATCH', url: URL });
+    expect(texto(raiz().querySelector('[data-error-valor]'))).toBe(
+      'El valor es en pesos enteros y no puede ser negativo.',
+    );
+  });
+
+  it('con un solo reporte lo dice en singular, y la serie provisional no se enseña como serie', async () => {
+    montar({ ...HOJA, identificacion: { ...HOJA.identificacion, serie: 'P:7A3E91' } });
+    await abrir({ ...BLOQUEADO, reportes: 1 });
+
+    expect(texto(raiz().querySelector('[data-bloqueos]'))).toContain('1 reporte de servicio');
+    expect(raiz().querySelector('[data-serie]')).toBeNull();
+  });
+
   it('con serie provisional pide la de la placa, y la manda recortada', async () => {
     montar({ ...HOJA, identificacion: { ...HOJA.identificacion, serie: 'P:7A3E91' } });
     await abrir();
@@ -448,6 +468,49 @@ describe('Editar datos del equipo', () => {
       await asentar(fixture);
 
       expect(campo('editar-modelo').value).toBe('mo2');
+    });
+
+    it('ofrece solo los tipos y las marcas vigentes, por nombre, y espera a tener los fabricantes', async () => {
+      montar();
+      await abrir(LIMPIO);
+      const catalogo: Record<string, object[]> = {
+        ...CATALOGO,
+        'equipment-types': [
+          { id: 't2', nombre: 'Tensiómetro', estadoActivo: true },
+          { id: 't-viejo', nombre: 'Electrocardiógrafo', estadoActivo: false },
+          ...CATALOGO['equipment-types'],
+        ],
+        brands: [
+          ...CATALOGO['brands'],
+          { id: 'b-vieja', nombre: 'Marca retirada', estadoActivo: false },
+        ],
+        equipments: [
+          ...CATALOGO['equipments'],
+          { id: 'q3', idTipoEquipo: 't1', idMarca: 'b-vieja', estadoActivo: true },
+        ],
+        models: [
+          ...CATALOGO['models'],
+          { id: 'mo7', nombre: 'Viejo', idEquipo: 'q3', idFabricante: 'f1', estadoActivo: true },
+        ],
+      };
+      for (const [recurso, filas] of Object.entries(catalogo)) {
+        if (recurso !== 'manufacturers') {
+          http.expectOne(`${API}/${recurso}`).flush(filas);
+        }
+      }
+      await asentar(fixture);
+      // Sin los fabricantes todavía, el catálogo no está listo.
+      expect(raiz().querySelector('#editar-tipo')).toBeNull();
+
+      http.expectOne(`${API}/manufacturers`).flush(catalogo['manufacturers']);
+      await asentar(fixture);
+
+      const nombres = (id: string) =>
+        [...raiz().querySelectorAll<HTMLOptionElement>(`#${id} option`)]
+          .map((o) => o.textContent!.trim())
+          .slice(1);
+      expect(nombres('editar-tipo')).toEqual(['Monitor de signos vitales', 'Tensiómetro']);
+      expect(nombres('editar-marca')).not.toContain('Marca retirada');
     });
 
     it('una serie vacía viaja sin serie: el servidor le pone la provisional', async () => {

@@ -585,4 +585,24 @@ describe('Hoja de vida', () => {
       expect(document.activeElement).toBe(boton);
     });
   });
+
+  it('una verificación metrológica de otra empresa se nombra así en el historial', async () => {
+    montar();
+    await abrir({
+      ...HOJA,
+      servicioTecnico: [
+        {
+          origen: 'EXTERNA',
+          fecha: '2026-05-02',
+          tipoServicio: 'VERIFICACION_METROLOGICA',
+          descripcion: 'Verificación de presión.',
+          empresaExterna: 'Laboratorio de ejemplo',
+          idIntervencionExterna: 'x9',
+          resultado: 'OPERATIVO',
+        },
+      ],
+    } as DatosDeHojaDeVida);
+
+    expect(raiz().textContent).toContain('Verificación metrológica');
+  });
 });
