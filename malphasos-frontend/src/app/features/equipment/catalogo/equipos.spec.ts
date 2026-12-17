@@ -367,6 +367,34 @@ describe('Equipos del catalogo', () => {
     }
   });
 
+  it('la marca y el tipo del panel viajan al servidor, y la ficha del tipo lo quita', async () => {
+    await abrir();
+    raiz().querySelector<HTMLButtonElement>('[data-filtros]')!.click();
+    await asentar(fixture);
+    http.match(URL_TIPOS).forEach((p) => p.flush(TIPOS));
+    http.match(URL_MARCAS).forEach((p) => p.flush(MARCAS));
+    await asentar(fixture);
+    const elegirEn = async (campo: string, texto: string) => {
+      const control = raiz().querySelector<HTMLInputElement>(`#${campo}`)!;
+      control.dispatchEvent(new Event('focus'));
+      control.value = texto;
+      control.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      raiz()
+        .querySelector(`#${campo}-lista [role="option"]`)!
+        .dispatchEvent(new MouseEvent('mousedown'));
+      return responder();
+    };
+
+    expect((await elegirEn('filtroMarcaDeEquipos', 'welch'))['idMarca']).toBe(ID_MARCA);
+    expect((await elegirEn('filtroTipoDeEquipos', 'tensi'))['idTipo']).toBe(ID_TIPO);
+
+    raiz().querySelector<HTMLButtonElement>('[data-ficha="tipo"]')!.click();
+    const sinTipo = await responder();
+    expect(sinTipo['idTipo']).toBeUndefined();
+    expect(sinTipo['idMarca']).toBe(ID_MARCA);
+  });
+
   it('el panel de filtros manda los retirados al servidor y lo dice en una ficha (2026-12-06)', async () => {
     await abrir();
 
