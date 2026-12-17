@@ -2587,6 +2587,15 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       ).toContain('✓ Repetibilidad · 3 de 3 tomas');
     });
 
+    it('un cuadro de un punto libre no dice «nominal»: su referencia es la lectura del patrón', async () => {
+      // Con un EMP distinto en cada punto, cada cuadro dice el suyo: ahí cabría el «nominal».
+      await montar(conRepetibilidad([r1, { ...r2, emp: 2 }]));
+
+      expect(cuadro('R2').textContent).toContain('±2');
+      expect(cuadro('R1').textContent).not.toContain('nominal');
+      expect(cuadro('R2').textContent).not.toContain('nominal');
+    });
+
     it('con un solo punto, el título lo dice en singular', async () => {
       await montar(conRepetibilidad([r2]));
 
@@ -2612,6 +2621,14 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
     await montar(TEMPERATURA);
 
     expect(texto()).toContain('Cert. CC 485407 · vence 10 nov 2099 · U 0,3 °C (k = 2)');
+  });
+
+  it('un patrón copiado en otra unidad lo dice: hay que elegirlo otra vez', async () => {
+    await montar({ ...TEMPERATURA, patrones: [{ ...TEMPERATURA.patrones![0], otraUnidad: true }] });
+
+    expect(raiz().querySelector('[data-patron]')?.textContent).toContain(
+      'Se copió en otra unidad: hay que elegirlo otra vez',
+    );
   });
 
   it('el factor k del patrón es el suyo, no siempre 2', async () => {

@@ -666,6 +666,47 @@ describe('Ficha de un reporte de calibración', () => {
       await asentar(fixture);
     }
 
+    it('un parámetro que no es el primero empieza desplegado si ya tiene lecturas o la lectura del patrón', async () => {
+      const [x1, x2] = HUMEDAD.pruebas![0].puntos!;
+      const conLectura = (punto: typeof x1) =>
+        calibracion({
+          parametros: [
+            TEMPERATURA,
+            {
+              ...HUMEDAD,
+              resolucion: undefined,
+              resolucionAnterior: undefined,
+              pruebas: [{ ...HUMEDAD.pruebas![0], puntos: [punto, x2] }],
+            },
+          ],
+        });
+      const abrirHumedad = () =>
+        raiz().querySelector('button[aria-label="Abrir Humedad relativa"]');
+
+      await abrir(deCalibracion(), conLectura({ ...x1, lecturas: [{ secuencia: 1, valor: 31 }] }));
+      expect(abrirHumedad()).toBeNull();
+    });
+
+    it('un parámetro que no es el primero empieza desplegado si solo tiene la lectura del patrón', async () => {
+      const [x1, x2] = HUMEDAD.pruebas![0].puntos!;
+      await abrir(
+        deCalibracion(),
+        calibracion({
+          parametros: [
+            TEMPERATURA,
+            {
+              ...HUMEDAD,
+              resolucion: undefined,
+              resolucionAnterior: undefined,
+              pruebas: [{ ...HUMEDAD.pruebas![0], puntos: [{ ...x1, lecturaPatron: 29.6 }, x2] }],
+            },
+          ],
+        }),
+      );
+
+      expect(raiz().querySelector('button[aria-label="Abrir Humedad relativa"]')).toBeNull();
+    });
+
     it('cada uno reintenta solo lo suyo, y el otro sigue ofreciéndolo', async () => {
       await abrir(deCalibracion(), CON_DOS);
       await escribir(lectura('Lectura del equipo en el punto X3 de Temperatura'), '20,0');
@@ -955,7 +996,139 @@ describe('Ficha de un reporte de calibración', () => {
 
     http.expectNone(urlCondiciones(ID_REPORTE));
     expect(final.getAttribute('aria-invalid')).toBe('true');
+    expect(final.getAttribute('aria-describedby')).toBe('error-humedadFinal');
     expect(texto()).toContain('La humedad relativa va de 0 a 100');
+  });
+
+  it('las condiciones se rotulan con su unidad, y guardadas lo dicen', async () => {
+    await abrir();
+    expect(raiz().querySelector('label[for="condicion-presion"]')?.textContent?.trim()).toBe(
+      'Presión (hPa)',
+    );
+
+    const presion = raiz().querySelector<HTMLInputElement>('#condicion-presion')!;
+    presion.value = '752';
+    presion.dispatchEvent(new Event('input'));
+    presion.dispatchEvent(new Event('change', { bubbles: true }));
+    await asentar(fixture);
+    http.expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) }).flush(calibracion());
+    await atenderTodo();
+
+    expect(raiz().querySelector('[data-condiciones] [role="status"]')?.textContent?.trim()).toBe(
+      'Guardadas.',
+    );
+  });
+
+  it('cada parámetro se numera después de las condiciones', async () => {
+    await abrir(
+      deCalibracion(),
+      calibracion({ parametros: [TEMPERATURA, { ...HUMEDAD, resolucion: 1 }] }),
+    );
+    const numero = (id: string) =>
+      raiz().querySelector(`#parametro-${id} span[aria-hidden="true"]`)?.textContent?.trim();
+    const condiciones = raiz()
+      .querySelector('#seccion-condiciones span[aria-hidden="true"]')
+      ?.textContent?.trim();
+
+    expect([condiciones, numero(ID_TEMPERATURA_CAL), numero(ID_HUMEDAD_CAL)]).toEqual([
+      '2',
+      '3',
+      '4',
+    ]);
+  });
+
+  it('una humedad negativa se señala, y una de exactamente 100 se manda', async () => {
+    await abrir();
+    const final = raiz().querySelector<HTMLInputElement>('#condicion-humedadFinal')!;
+
+    final.value = '-1';
+    final.dispatchEvent(new Event('input'));
+    final.dispatchEvent(new Event('change', { bubbles: true }));
+    await asentar(fixture);
+    http.expectNone(urlCondiciones(ID_REPORTE));
+    expect(texto()).toContain('La humedad relativa va de 0 a 100');
+
+    final.value = '100';
+    final.dispatchEvent(new Event('input'));
+    final.dispatchEvent(new Event('change', { bubbles: true }));
+    await asentar(fixture);
+    const peticion = http.expectOne({ method: 'PATCH', url: urlCondiciones(ID_REPORTE) });
+    expect(peticion.request.body.humedadFinal).toBe(100);
+    expect(texto()).not.toContain('La humedad relativa va de 0 a 100');
+    peticion.flush(calibracion());
+    await atenderTodo();
+  });
+
+  describe('la ventana de los patrones de un parámetro', () => {
+    const ventana = () => raiz().querySelector<HTMLElement>('[data-ventana-de-patrones]');
+    /** La humedad con resolución, para que empiece desplegada y su botón se vea. */
+    const conHumedad = (cambios: Partial<typeof HUMEDAD> = {}) =>
+      calibracion({ parametros: [TEMPERATURA, { ...HUMEDAD, resolucion: 1, ...cambios }] });
+    const elegirPara = (nombre: string) =>
+      raiz().querySelector<HTMLButtonElement>(
+        `button[aria-label="Elegir el patrón de ${nombre}"]`,
+      )!;
+
+    it('ofrece los que el catálogo admite para ese parámetro, no los de otro', async () => {
+      await abrir(deCalibracion(), conHumedad());
+      elegirPara('Humedad relativa').click();
+      await atenderTodo();
+
+      expect(
+        [...ventana()!.querySelectorAll('[data-opcion]')].map((o) => o.getAttribute('data-opcion')),
+      ).toEqual(['pat-ta218b']);
+    });
+
+    it('al cerrarla, el foco vuelve al botón que la abrió', async () => {
+      await abrir(deCalibracion(), conHumedad());
+      const boton = elegirPara('Humedad relativa');
+      boton.focus();
+      boton.click();
+      await atenderTodo();
+
+      ventana()!.querySelector<HTMLButtonElement>('[data-cerrar]')!.click();
+      await asentar(fixture);
+
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(boton);
+    });
+
+    it('abierta, sigue a la calibración: si llega con el patrón ya puesto, sale marcado', async () => {
+      await abrir(deCalibracion(), conHumedad());
+      elegirPara('Humedad relativa').click();
+      await atenderTodo();
+      expect(
+        ventana()!.querySelector<HTMLInputElement>('[data-opcion="pat-ta218b"] input')!.checked,
+      ).toBe(false);
+
+      // Otra pestaña le pone el patrón: la calibración que llega ya lo trae.
+      servidos = {
+        ...servidos,
+        calibracion: conHumedad({ patrones: [TEMPERATURA.patrones![0]] }),
+      };
+      void TestBed.inject(QueryClient).invalidateQueries({
+        queryKey: CalibracionApi.clave(ID_REPORTE),
+      });
+      await atenderTodo();
+
+      expect(
+        ventana()!.querySelector<HTMLInputElement>('[data-opcion="pat-ta218b"] input')!.checked,
+      ).toBe(true);
+    });
+  });
+
+  it('el primer parámetro empieza desplegado aunque no tenga nada', async () => {
+    await abrir(
+      deCalibracion(),
+      calibracion({
+        parametros: [
+          { ...HUMEDAD, resolucion: undefined, resolucionAnterior: undefined },
+          TEMPERATURA,
+        ],
+      }),
+    );
+
+    expect(raiz().querySelector('button[aria-label="Abrir Humedad relativa"]')).toBeNull();
   });
 
   it('una condición mal escrita se señala al salir de la casilla, no a cada tecla', async () => {

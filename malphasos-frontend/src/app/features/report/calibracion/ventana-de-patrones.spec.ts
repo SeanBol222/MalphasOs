@@ -12,6 +12,7 @@ import {
   urlPatronesDelParametro,
 } from '../../../../testing/calibracion';
 import { ID_REPORTE } from '../../../../testing/reportes';
+import { fechaCorta, fechaIso } from '../../../core/fechas';
 import { VentanaDePatrones } from './ventana-de-patrones';
 
 describe('La ventana para elegir el patrón de un parámetro', () => {
@@ -231,6 +232,119 @@ describe('La ventana para elegir el patrón de un parámetro', () => {
       expect(opcion('pat-ta218b').querySelector('[data-actualizar]')).toBeNull();
       expect(usar().disabled).toBe(true);
     });
+  });
+
+  describe('por qué un patrón ya puesto no se puede volver a elegir', () => {
+    it('si el catálogo ya no lo admite para el parámetro, sigue en la lista y lo dice', async () => {
+      fixture.componentRef.setInput('admitidos', ['pat-sdl200']);
+      await asentar(fixture);
+
+      expect(opcion('pat-ta218b').textContent).toContain(
+        'El catálogo ya no lo admite para este parámetro',
+      );
+    });
+
+    it('si ya no está en el catálogo, lo dice', async () => {
+      fixture.componentRef.setInput(
+        'catalogo',
+        PATRONES_DE_CALIBRACION.filter((patron) => patron.id !== 'pat-ta218b'),
+      );
+      await asentar(fixture);
+
+      expect(opcion('pat-ta218b').textContent).toContain('Ya no está en el catálogo');
+    });
+
+    it('si se retiró del catálogo, lo dice', async () => {
+      fixture.componentRef.setInput(
+        'catalogo',
+        PATRONES_DE_CALIBRACION.map((patron) =>
+          patron.id === 'pat-sdl200' ? { ...patron, estadoActivo: false } : patron,
+        ),
+      );
+      await asentar(fixture);
+
+      expect(opcion('pat-sdl200').textContent).toContain('Retirado');
+      expect(casillaDe('pat-sdl200').disabled).toBe(true);
+    });
+  });
+
+  it('al abrirse, el foco está en «Cerrar»', () => {
+    expect(document.activeElement).toBe(raiz().querySelector('[data-cerrar]'));
+  });
+
+  it('los que se pueden usar van primero, y dentro de cada grupo por nombre', () => {
+    expect(
+      [...raiz().querySelectorAll('[data-opcion]')].map((o) => o.getAttribute('data-opcion')),
+    ).toEqual(['pat-ta218b', 'pat-sdl200', 'pat-sin-u', 'pat-vencido']);
+  });
+
+  it('uno vencido dice desde cuándo: «venció el»', () => {
+    expect(opcion('pat-vencido').textContent).toContain('venció el 04 jun 2000');
+  });
+
+  it('uno puesto que ya no llega se puede quitar: su casilla no se bloquea', async () => {
+    fixture.componentRef.setInput(
+      'catalogo',
+      PATRONES_DE_CALIBRACION.map((patron) =>
+        patron.id === 'pat-ta218b' ? { ...patron, estadoActivo: false } : patron,
+      ),
+    );
+    await asentar(fixture);
+
+    expect(opcion('pat-ta218b').textContent).toContain('Retirado');
+    expect(casillaDe('pat-ta218b').disabled).toBe(false);
+
+    // Desmarcado, se puede volver a marcar: es el que el reporte ya tiene.
+    await alternar('pat-ta218b');
+    expect(casillaDe('pat-ta218b').checked).toBe(false);
+    expect(casillaDe('pat-ta218b').disabled).toBe(false);
+  });
+
+  it('una copia en otra unidad no se «actualiza»: se vuelve a usar', async () => {
+    fixture.componentRef.setInput('parametro', {
+      ...TEMPERATURA,
+      patrones: [{ ...TEMPERATURA.patrones![0], otraUnidad: true, vigente: false }],
+    });
+    await asentar(fixture);
+
+    await alternar('pat-ta218b');
+
+    expect(opcion('pat-ta218b').querySelector('[data-actualizar]')).toBeNull();
+    expect(usar().textContent?.trim()).toBe('Usar este patrón');
+  });
+
+  it('un certificado que vence hoy todavía vale: dice «vence», no «venció el»', async () => {
+    const hoy = fechaIso(new Date());
+    fixture.componentRef.setInput(
+      'catalogo',
+      PATRONES_DE_CALIBRACION.map((patron) =>
+        patron.id === 'pat-sdl200' ? { ...patron, vencimientoCertificado: hoy } : patron,
+      ),
+    );
+    await asentar(fixture);
+
+    expect(opcion('pat-sdl200').textContent).toContain(`vence ${fechaCorta(hoy)}`);
+    expect(opcion('pat-sdl200').textContent).not.toContain('venció el');
+  });
+
+  it('la U de cada opción lleva su propio factor k', async () => {
+    fixture.componentRef.setInput(
+      'catalogo',
+      PATRONES_DE_CALIBRACION.map((patron) =>
+        patron.id === 'pat-sdl200'
+          ? {
+              ...patron,
+              incertidumbres: (patron.incertidumbres ?? []).map((u) => ({
+                ...u,
+                factorCobertura: 2.5,
+              })),
+            }
+          : patron,
+      ),
+    );
+    await asentar(fixture);
+
+    expect(opcion('pat-sdl200').textContent).toContain('(k = 2,5)');
   });
 
   it('dice que con varios patrones la incertidumbre usa el de mayor U/k', () => {
