@@ -4101,3 +4101,8 @@ firma no se emite y sigue diciendo «Sin firma todavía». Con el ratón de verd
 
 **Cómo se probó sin dejar rastro**: copia de la base antes; después se restauró en una base aparte, se compararon las 43 tablas por huella —solo habían cambiado el reporte y la imagen de la
 firma— y se devolvió justo eso, hasta que las huellas volvieron a coincidir. Corregida la [[hoja-de-ruta-producto]], que decía «sin ver en un navegador».
+
+## [2026-12-17] ingest | La primera ronda completa de mutaciones antes de una versión
+
+Todo lo construido desde la `v1.6.0`, servidor y pantallas: 1904 mutaciones, ningún defecto de producción, 362 reglas sin prueba ya cubiertas con 269 pruebas (`2cfded29` y `36e152fe`, solo pruebas). Servidor **3324** en 270
+XML; pantallas **2007** en 98 archivos. Detalle y lecciones en [[decisiones-tecnicas-malphasos]]; corregidas la [[hoja-de-ruta-producto]], el índice y la raíz, que la daban por pendiente. **No hay tag ni despliegue por esto.**

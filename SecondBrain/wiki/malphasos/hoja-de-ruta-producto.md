@@ -4,7 +4,7 @@ description: Que falta por construir en MalphasOS -backend y frontend- ordenado 
 tags: [malphasos, planificacion, hoja-de-ruta, "describe:malphasos"]
 source: Documentation/IEEE830/IEEE830.tex apartado 3.2 y Documentation/wiki/ (28 notas), contrastados contra malphasos/
 estado: estable
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Hoja de ruta del producto
@@ -856,7 +856,7 @@ formas, y RF-18 y RF-21 ya contaban.
 **Pendiente**:
 
 1. **La ronda completa de QA antes de la versión**: por la regla del usuario del 2026-12-16, antes de cada tag se muta todo lo construido desde la última etiqueta, incluido lo que cada diseño anotó como «sin mutar»
-   (la primera cubrirá desde la 1.6.0). **No hay ninguna hecha todavía.**
+   (la primera cubrirá desde la 1.6.0). **Hecha el 2026-12-17**, ver la sección siguiente. (Decía que no había ninguna.)
 2. **Sin ver en un navegador ni en un teléfono**: ni la captura por cuadros, ni el informe de termometría, ni la ventana de firma.
 3. **Dos filas de deuda abiertas**: el área congelada contra el área de hoy al firmar una orden ejecutada, y las medias impresas que pueden diferir del error en la última cifra. Ver [[deuda-tecnica-y-riesgos]].
 
@@ -872,7 +872,7 @@ las lecciones, en [[decisiones-tecnicas-malphasos]]. **No sube el marcador**: ni
 **Pendiente**:
 
 1. **La ronda completa de QA antes de la versión**, por la regla del usuario del 2026-12-16: antes de cada tag se muta todo lo construido desde la última etiqueta (la primera cubrirá desde la 1.6.0), incluida la lista de lo
-   que cada diseño anotó como «sin mutar». **No hay ninguna hecha todavía.** Los diseños de estos dos lotes **no traen esa lista** —QA mutó 22 reglas en el primero y 32 en el segundo—, de modo que hay que pedírsela a QA; la que
+   que cada diseño anotó como «sin mutar». **Hecha el 2026-12-17**, desde la 1.6.0 y sin defectos de producción: ver «La primera ronda completa» en [[decisiones-tecnicas-malphasos]]. **Queda de ella**: mirar en un navegador que la foto de un equipo deje elegir otra vez el mismo archivo, y retirar, si el usuario quiere, cuatro piezas de código sin llamadores. (Decía «no hay ninguna hecha todavía»: cierto hasta ese día.) Los diseños de estos dos lotes **no traen esa lista** —QA mutó 22 reglas en el primero y 32 en el segundo—, de modo que hay que pedírsela a QA; la que
    sí está escrita es la de los lotes del patrón en cada toma y de la firma desde la orden (ver [[decisiones-tecnicas-malphasos]]).
 2. **Visto en el navegador el 2026-12-16 por la noche**, con la calibración de ejemplo de desarrollo: la captura por cuadros,
    el cierre en su ventana, la firma desde la orden —con el trazo hecho a mano por el usuario— y el informe de termometría
