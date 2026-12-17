@@ -1210,6 +1210,61 @@ describe('Ficha de un reporte de calibración', () => {
   });
 
   describe('para cerrar', () => {
+    describe('el avance de una calibración', () => {
+      const avance = () => /(\d+) % de lo exigido/.exec(texto())?.[1];
+
+      it('cuenta la calibración por sus puntos completos', async () => {
+        await abrir(deCalibracion({ ...INGRESO }));
+
+        // Ingreso listo, sin procedimientos ni resultado, y 3 de 7 puntos: (1 + 3/7) / 4.
+        expect(avance()).toBe('36');
+      });
+
+      it('completa cuenta entera aunque falte lo del reporte', async () => {
+        await abrir(deCalibracion({ ...INGRESO }), COMPLETA);
+
+        expect(avance()).toBe('50');
+      });
+
+      it('con todos los puntos y algo que el servidor aún pide, no dice 100: se queda en 99', async () => {
+        await abrir(
+          deCalibracion({ ...INGRESO, procedimientos: 'Limpieza', resultado: 'OPERATIVO' }),
+          calibracion({
+            completo: false,
+            avance: { puntosCompletos: 7, puntosTotales: 7 },
+            faltantes: ['Condiciones ambientales: falta la humedad final'],
+          }),
+        );
+
+        expect(avance()).toBe('99');
+      });
+    });
+
+    it('sin la calibración no se cierra: falta «Calibración»', async () => {
+      const listo = deCalibracion({
+        ...INGRESO,
+        procedimientos: 'Limpieza',
+        resultado: 'OPERATIVO',
+      });
+      servidos = { reporte: listo, calibracion: COMPLETA, orden: DE_CALIBRACION };
+      pedidas = new Map();
+      fixture.detectChanges();
+      await responderA(fixture, http, urlReporte(ID_REPORTE), listo);
+      // La calibración no llega: el servidor falla.
+      await asentar(fixture);
+      http
+        .match(urlCalibracion(ID_REPORTE))
+        .forEach((p) => p.flush(null, { status: 500, statusText: 'Internal Server Error' }));
+      servidos = { ...servidos, calibracion: undefined as unknown as typeof COMPLETA };
+      await atenderTodo();
+
+      expect(raiz().querySelector<HTMLButtonElement>('[data-cerrar-calibracion]')?.disabled).toBe(
+        true,
+      );
+      // Y lo dice: la calibración no se pudo leer.
+      expect(raiz().querySelector('[role="alert"]')).not.toBeNull();
+    });
+
     it('lo que falta es la lista del servidor, y el botón espera', async () => {
       await abrir();
 
@@ -1347,6 +1402,13 @@ describe('Ficha de un reporte de calibración', () => {
       expect(alerta.textContent).toContain('Falta la humedad final');
       expect(alerta.textContent).not.toContain('Revise los datos del reporte.');
       expect(alerta.textContent).not.toContain('El resultado no vale');
+
+      // Al volver a revisar y abrirla otra vez, el porqué del intento anterior ya no está.
+      boton('Volver a revisar')!.click();
+      await atenderTodo();
+      raiz().querySelector<HTMLButtonElement>('[data-cerrar-calibracion]')!.click();
+      await atenderTodo();
+      expect(raiz().querySelector('[data-ventana-de-cierre] [role="alert"]')).toBeNull();
     });
 
     it('la ventana guarda el foco, y tras cerrar el foco va al título: el botón ya no existe', async () => {
@@ -1390,6 +1452,63 @@ describe('Ficha de un reporte de calibración', () => {
       expect(raiz().querySelector('[data-ventana-de-cierre]')).toBeNull();
       http.expectNone(urlCerrarReporte(ID_REPORTE));
     });
+  });
+
+  it('el título dice el código del equipo del reporte, no el de otro de la lista', async () => {
+    servidos = { reporte: deCalibracion(), calibracion: calibracion(), orden: DE_CALIBRACION };
+    pedidas = new Map();
+    fixture.detectChanges();
+    await responderA(fixture, http, urlReporte(ID_REPORTE), deCalibracion());
+    await asentar(fixture);
+    http.match(URL_EQUIPOS_DE_CLIENTE).forEach((p) =>
+      p.flush([
+        { ...EQUIPOS[0], id: 'otro-equipo', codigoInterno: 'ZZZ999' },
+        { ...EQUIPOS[0], codigoInterno: 'ABC123' },
+      ]),
+    );
+    await atenderTodo();
+
+    expect(texto()).toContain('ABC123');
+    expect(texto()).not.toContain('ZZZ999');
+  });
+
+  it('elegir cómo queda el equipo deja cambios sin guardar', async () => {
+    await abrir();
+    radio('OPERATIVO_CON_RESTRICCIONES').click();
+    await asentar(fixture);
+
+    expect(texto()).toContain('Hay cambios sin guardar.');
+  });
+
+  it('fuera de servicio, una calibración a medias no suma al avance', async () => {
+    await abrir(deCalibracion({ ...INGRESO, resultado: 'FUERA_DE_SERVICIO' }));
+
+    // Ingreso y resultado, sin procedimientos, y la calibración no cuenta: (1 + 0 + 1 + 0) / 4.
+    expect(/(\d+) % de lo exigido/.exec(texto())?.[1]).toBe('50');
+  });
+
+  it('lo que se encontró, plegado, cuenta los accesorios: «Sin accesorios» o «1 accesorio»', async () => {
+    await abrir(deCalibracion({ ...INGRESO }));
+    expect(raiz().querySelector('[data-ingreso-plegado]')?.textContent).toContain('Sin accesorios');
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        ...proveerApiSimulado(),
+        ...proveerSesionFalsa({ autoridades: TODAS }),
+        provideRouter([{ path: 'ordenes/:id', component: OrdenFalsa }]),
+      ],
+    });
+    fixture = TestBed.createComponent(DetalleReporte);
+    http = TestBed.inject(HttpTestingController);
+    fixture.componentRef.setInput('id', ID_REPORTE);
+    await abrir(
+      deCalibracion({
+        ...INGRESO,
+        accesorios: [{ nombre: 'Cable de poder' }] as ReporteDeServicio['accesorios'],
+      }),
+    );
+    expect(raiz().querySelector('[data-ingreso-plegado]')?.textContent).toMatch(/1 accesorio(?!s)/);
   });
 
   it('lo que se encontró, plegado, se despliega con un botón que lo dice y lleva el foco a su título', async () => {

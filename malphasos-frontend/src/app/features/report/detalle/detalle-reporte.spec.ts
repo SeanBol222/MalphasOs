@@ -825,6 +825,24 @@ describe('Ficha de un reporte de servicio', () => {
       expect(botonDeCierre().disabled).toBe(false);
     });
 
+    it('con pasos del protocolo, las lecturas que faltan también restan del avance', async () => {
+      const pasos = [
+        {
+          orden: 1,
+          idProtocolo: 'p1',
+          nombre: 'Limpieza',
+          descripcion: 'D',
+          estado: 'HECHO' as const,
+        },
+      ];
+      await abrir(
+        reporteCerrable({ pasos, lecturas: [lectura('pv1'), lectura('pv2')], patrones: [patron] }),
+      );
+
+      // Ingreso, pasos, resultado y patrón listos, y dos de tres lecturas: (4 + 2/3) / 5.
+      expect(panel()).toContain('93 %');
+    });
+
     it('un equipo fuera de servicio no la exige: no se le toman lecturas a uno que no enciende', async () => {
       await abrir(reporteCerrable({ resultado: 'FUERA_DE_SERVICIO' }));
 
@@ -848,7 +866,7 @@ describe('Ficha de un reporte de servicio', () => {
         }),
       );
 
-      expect(panel()).toContain('Verificación metrológica: 1 de 1 lectura');
+      expect(panel()).toMatch(/Verificación metrológica: 1 de 1 lectura(?!s)/);
       expect(botonDeCierre().disabled).toBe(false);
     });
   });
@@ -1398,6 +1416,21 @@ describe('Ficha de un reporte de servicio', () => {
 
     expect(raiz().textContent).toContain('Ana Ruiz');
     expect(raiz().querySelector('[data-recibido]')?.textContent).toContain('Luis Peña');
+  });
+
+  it('si quien firmó el recibido es un supervisor que la ficha no conoce, lo dice sin nombre', async () => {
+    await abrir(
+      reporte({
+        estado: 'FINALIZADO',
+        firmadoRecibe: '2026-12-15T11:00:00Z',
+        idPersonaRecibe: 'p-desconocida',
+      }),
+      orden({ estadoEjecucion: 'EN_EJECUCION', idIngeniero: ID_INGENIERO }),
+    );
+
+    expect(raiz().querySelector('[data-recibido]')?.textContent).toContain(
+      'Firmó el recibido un supervisor del cliente el',
+    );
   });
 
   it('el supervisor del cliente lo lee sin pedir la lista de personas, que respondería 403', async () => {

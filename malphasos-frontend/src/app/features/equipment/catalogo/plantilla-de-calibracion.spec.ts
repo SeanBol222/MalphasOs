@@ -3,12 +3,14 @@ import {
   enEdicion,
   escritoPeroInvalido,
   estructuraInicial,
+  familia,
   FAMILIAS,
   leerDecimal,
   LIMITES_GENERALES,
   limitesDeRepetibilidad,
   MAXIMO_DE_PARAMETROS,
   MAXIMO_DE_PUNTOS,
+  mismoNombre,
   parametroDeTermometria,
   ParametroEnEdicion,
   PlantillaEnEdicion,
@@ -613,6 +615,29 @@ describe('Reglas de la plantilla de calibracion', () => {
         ['Masa', true],
         [null, false],
       ]);
+    });
+
+    it('una familia que no se conoce se trata como termometría, la que no dibuja plato', () => {
+      expect(familia('OTRA').codigo).toBe('TERMOMETRIA');
+      expect(familia(null).codigo).toBe('TERMOMETRIA');
+      expect(familia('BALANZAS').codigo).toBe('BALANZAS');
+    });
+
+    it('la termometría nace en °C aunque el catálogo dé antes otra unidad de temperatura', () => {
+      const unidades = [
+        { id: 'kelvin', simbolo: 'K', magnitud: 'Temperatura', codigoMagnitud: 'temperatura' },
+        { id: 'celsius', simbolo: '°C', magnitud: 'Temperatura', codigoMagnitud: 'temperatura' },
+      ];
+
+      expect(estructuraInicial('TERMOMETRIA', 'Termómetro', unidades).parametros[0].idUnidad).toBe(
+        'celsius',
+      );
+    });
+
+    it('dos nombres vacíos no son el mismo nombre: no hay calibración repetida sin nombre', () => {
+      expect(mismoNombre('', '')).toBe(false);
+      expect(mismoNombre('  ', null)).toBe(false);
+      expect(mismoNombre(' Báscula ', 'báscula')).toBe(true);
     });
 
     it('cada una ofrece solo las unidades de sus magnitudes', () => {
