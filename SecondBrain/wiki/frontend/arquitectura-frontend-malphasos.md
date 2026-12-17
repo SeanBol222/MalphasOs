@@ -522,11 +522,20 @@ Mergeados por `c538b496` y `720edd3b`; las decisiones y las cifras de QA, en [[d
   adivina.
 - **Una ventana de cierre sirve a los tres tipos de reporte** (`VentanaDeCierre`): un solo resumen y una sola confirmación, y la firma ya no es cosa del reporte. La ficha de entrega (`EntregaDelEquipo`) se retiró; su
   formulario de quién recibe y su lienzo viven en `quien-recibe`, dentro de la ventana de la orden.
-- **Un cuadro por punto, no una tabla**: la captura de la repetibilidad con patrón por toma pinta un cuadro por punto (rejilla `repeat(auto-fit, minmax(230px, 1fr))`), cada uno una tabla con su nombre accesible y
+- **(Corregido el 2026-12-16 por la noche, por decisión del usuario: el patrón se lee una vez por punto, no en cada toma. El cuadro por punto se queda, con «Lectura del patrón» una vez arriba y la tabla Toma / Equipo debajo; pegar llena una sola columna y nunca escribe en el patrón; el foco sigue el DOM —patrón, toma 1, toma 2…— y el avance cuenta las lecturas del equipo. Lo que sigue describe lo de esa tarde.)** **Un cuadro por punto, no una tabla**: la captura de la repetibilidad con patrón por toma pinta un cuadro por punto (rejilla `repeat(auto-fit, minmax(230px, 1fr))`), cada uno una tabla con su nombre accesible y
   cada casilla con el suyo («Patrón, toma 3 del punto R1 de Temperatura»); el orden del foco es el del DOM, **un punto entero antes que el otro**. Pegar un bloque de dos columnas llena patrón y equipo desde esa
   casilla. **Lo que se muestra calculado viene del servidor**, como en el resto de la calibración: «—» hasta que el punto esté completo.
 - **Un reporte cerrado de antes se ve entero**: los cuadros con los valores y sin casillas; un hueco de pruebas que QA cubrió fue justo ese caso. Los botones de la ficha de la orden, en
   [[sistema-de-diseno-malphasos]].
+
+## Una medida no se prueba en jsdom: lo que se aprendió (2026-12-16, `e2a34615`)
+
+- **jsdom no calcula medidas**: las pruebas de Angular corren sin motor de maquetación, así que un campo que corta su última línea, un contador que queda a media pantalla o un texto que no cabe en su caja **pasan en
+  verde**. En Catálogo › Calibraciones, el campo «Método de calibración» (`cdkTextareaAutosize`) cortaba su última línea a cualquier ancho y el contador quedaba lejos del campo, y **ninguna prueba lo veía: se vio en el
+  navegador**. La prueba del arreglo solo fija las clases que se pusieron (`calibracion.spec.ts`); **que el resultado sea el que se quiere se mira**. Regla: un cambio que depende de una medida se ve en un navegador antes de
+  darse por hecho, y lo que se anota en el wiki como «verificado» dice si se vio o si solo se fijaron clases.
+- **`cdkTextareaAutosize` pone de alto solo el del texto**: con `border-box`, el relleno y el borde salen de ese alto y se comen la última línea. La caja tiene que ser la del contenido y el ancho, descontar los lados. Y
+  **un párrafo no pasa de `70ch`**: un contador o una nota de un campo que ocupe el ancho del formulario no puede ser un párrafo.
 
 ## Por dónde se empieza
 
