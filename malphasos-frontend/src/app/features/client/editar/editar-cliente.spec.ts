@@ -144,6 +144,12 @@ describe('Edicion de un cliente', () => {
     expect(aviso()?.textContent).toContain('Las siglas se recalcularán al guardar');
   });
 
+  it('sin cambiar la razón social no avisa, aunque sus siglas no salgan de ella', async () => {
+    await abrir({ ...CLIENTE, sigla: 'ZZZ' });
+
+    expect(raiz().querySelector('[data-siglas-cambiaran]')).toBeNull();
+  });
+
   it('con la razón social borrada no avisa de siglas: aún no hay nombre del que sacarlas', async () => {
     await abrir();
     escribir('razonSocial', '   ');
