@@ -4087,3 +4087,17 @@ la 1.6.0), con las listas de lo «sin mutar»; **los diseños de estos dos lotes
 
 **Una lección, ya en [[decisiones-tecnicas-malphasos]] y [[arquitectura-frontend-malphasos]].** Un defecto de medidas —un campo que corta su última línea, una hoja que Chromium encoge— no lo atrapa una prueba de clases ni de DOM: se mide
 en el motor que dibuja, o se mira. Y un golden por huella dice «cambió» sin decir dónde.
+
+## [2026-12-16] ingest | La calibración, llenada, cerrada y firmada en el navegador
+
+Con la calibración de ejemplo de desarrollo: se llenó, se cerró en su ventana, el usuario firmó el recibido desde la orden y se miraron las cuatro hojas del informe cerrado y firmado. Sin
+errores del servidor. Entre el PDF cerrado y el firmado solo cambia quién recibe.
+
+**Lo que salió de mirarlo**, en dos merges solo de pantallas: los rótulos «Media del equipo» y «Desviación (s)» se partían en dos líneas porque heredaban el ancho de la columna «Toma» (`560c07c8`);
+el aviso del cierre decía «Un punto es conforme… los marca con *», y el de «Escriba el nombre» no se iba al escribirlo (`e34df9f6`). Frontend: **1778** pruebas en 90 archivos.
+
+**Una herramienta que simula el ratón no puede firmar.** El recuadro llama a `setPointerCapture`, que lanza una `DOMException` con un puntero que el navegador no conoce: el trazo se pinta, pero la
+firma no se emite y sigue diciendo «Sin firma todavía». Con el ratón de verdad funciona. La firma la prueba una persona.
+
+**Cómo se probó sin dejar rastro**: copia de la base antes; después se restauró en una base aparte, se compararon las 43 tablas por huella —solo habían cambiado el reporte y la imagen de la
+firma— y se devolvió justo eso, hasta que las huellas volvieron a coincidir. Corregida la [[hoja-de-ruta-producto]], que decía «sin ver en un navegador».
