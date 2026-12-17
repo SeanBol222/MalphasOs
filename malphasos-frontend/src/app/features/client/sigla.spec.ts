@@ -37,4 +37,8 @@ describe('Si unas siglas vienen de una base', () => {
   it('sin siglas, no', () => {
     expect(vieneDe(undefined, 'CDN')).toBe(false);
   });
+
+  it('una sigla siempre empieza por letra, aunque la razón social empiece por número', () => {
+    expect(siglaBase('3M Colombia')).toMatch(/^[A-Z]/);
+  });
 });

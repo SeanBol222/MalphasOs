@@ -126,6 +126,14 @@ describe('Calibraciones', () => {
       );
     });
 
+    it('con una sola calibración de balanzas y una pesa, lo dice en singular', async () => {
+      const [balanza] = RESUMENES.filter((c) => c.familia === 'BALANZAS');
+      await abrir([{ ...balanza, patrones: 1 }]);
+
+      expect(raiz().querySelector('[data-pie]')!.textContent!.trim()).toMatch(/^1 calibración ·/);
+      expect(raiz().textContent).toMatch(/1 pesa(?!s)/);
+    });
+
     it('una familia sin calibraciones lo dice', async () => {
       await abrir(RESUMENES.filter((c) => c.familia === 'TERMOMETRIA'));
 

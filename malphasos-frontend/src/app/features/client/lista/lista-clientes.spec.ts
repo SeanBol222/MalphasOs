@@ -283,6 +283,10 @@ describe('Listado de clientes', () => {
     await responder(pagina([], 0, 0, { clientes: 0, sedes: 0, equipos: 0 }));
 
     expect(texto()).not.toContain('Empiece dando de alta el primero');
+
+    // «Quitar los filtros» quita también la situación.
+    boton('Quitar los filtros').click();
+    expect((await responder())['situacion']).toBeUndefined();
   });
 
   it('sin clientes no enseña una tabla vacía, sino que dice por dónde empezar', async () => {
