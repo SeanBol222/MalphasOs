@@ -288,6 +288,59 @@ describe('Editor de una calibración: guardas', () => {
       expect(ids()).toEqual(['p005', 'p002', 'p004', 'p001', 'p003']);
     });
 
+    const filtrar = async (texto: string) => {
+      await escribir(parametro(0).querySelector<HTMLInputElement>('input[type="search"]')!, texto);
+    };
+    const guardarPatrones = () =>
+      parametro(0).querySelector<HTMLButtonElement>('[data-guardar-patrones]')!;
+
+    it('plegada, resume solo los admitidos', async () => {
+      fixture.detectChanges();
+      await responderA(fixture, http, URL_PLANTILLA, PLANTILLA);
+      await responderA(fixture, http, URL_PATRONES_DE_PARAMETROS, [
+        { idParametro: ID_PARAMETRO_TEMPERATURA, patrones: ['p002'] },
+      ]);
+      await responderA(fixture, http, URL_PATRONES, [patron(1), patron(2), patron(3)]);
+      await responderALasUnidades(fixture, http);
+      await responderA(fixture, http, URL_TIPOS_PARA_CALIBRAR, TIPOS_PARA_CALIBRAR);
+
+      const admitidos = [...parametro(0).querySelectorAll('[data-admitido]')];
+      expect(admitidos).toHaveLength(1);
+      expect(admitidos[0].textContent).toContain('Patron 002');
+    });
+
+    it('un retirado solo se ofrece si ya estaba elegido, y un elegido se ve aunque no case', async () => {
+      await abrirConListados(
+        [patron(1), patron(2, { estadoActivo: false }), patron(3, { estadoActivo: false })],
+        ['p003'],
+      );
+      expect(ids()).toEqual(['p003', 'p001']);
+
+      await filtrar('patron 001');
+      expect(ids()).toEqual(['p003', 'p001']);
+    });
+
+    it('busca por la serie y sin tildes', async () => {
+      await abrirConListados(
+        [patron(1, { nombre: 'Termómetro de vidrio' }), patron(2, { serie: 'ZX-77' })],
+        [],
+      );
+
+      await filtrar('termometro');
+      expect(ids()).toEqual(['p001']);
+
+      await filtrar('zx-77');
+      expect(ids()).toEqual(['p002']);
+    });
+
+    it('guardar espera a que haya un cambio, también quitar uno', async () => {
+      await abrirConListados([patron(1), patron(2)], ['p001', 'p002']);
+      expect(guardarPatrones().disabled).toBe(true);
+
+      await pulsar(parametro(0).querySelector<HTMLInputElement>('li[data-patron="p002"] input')!);
+      expect(guardarPatrones().disabled).toBe(false);
+    });
+
     it('con cien elegidos no deja marcar otro, y lo dice', async () => {
       const todos = Array.from({ length: 101 }, (_, i) => patron(i));
 
