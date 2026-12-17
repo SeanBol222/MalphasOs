@@ -1055,7 +1055,11 @@ describe('Ficha de un reporte de calibración', () => {
       expect(ventana.querySelector('[data-conformes]')?.textContent?.trim()).toBe('2 de 3');
       expect(ventana.querySelector('[data-marcados]')?.textContent).toContain('1');
       expect(ventana.querySelector('[data-marcados]')?.textContent).toContain('temperatura');
-      expect(ventana.querySelector('[data-aviso-marcados]')).not.toBeNull();
+      expect(
+        ventana.querySelector('[data-aviso-marcados]')?.textContent?.replace(/\s+/g, ' ').trim(),
+      ).toBe(
+        'Un punto es conforme, pero su error más la incertidumbre pasa del EMP. El informe lo marca con *.',
+      );
       // Cerrar no pide la firma de quien recibe: se firma después, en la orden (2026-12-15).
       expect(ventana.querySelector('app-lienzo-de-firma')).toBeNull();
       expect(ventana.querySelector('[data-firma-en-la-orden]')?.textContent).toContain(
@@ -1070,6 +1074,34 @@ describe('Ficha de un reporte de calibración', () => {
       await atenderTodo();
 
       expect(raiz().querySelector('[data-ventana-de-cierre]')).toBeNull();
+    });
+
+    it('con varios puntos marcados, el aviso de la ventana habla en plural', async () => {
+      const todosMarcados = {
+        ...COMPLETA,
+        parametros: COMPLETA.parametros!.map((parametro) => ({
+          ...parametro,
+          pruebas: parametro.pruebas!.map((prueba) => ({
+            ...prueba,
+            puntos: prueba.puntos!.map((punto) => ({
+              ...punto,
+              resultado: punto.resultado && { ...punto.resultado, conforme: true, marcado: true },
+            })),
+          })),
+        })),
+      };
+      await abrir(
+        deCalibracion({ ...INGRESO, procedimientos: 'Limpieza', resultado: 'OPERATIVO' }),
+        todosMarcados,
+      );
+      raiz().querySelector<HTMLButtonElement>('[data-cerrar-calibracion]')!.click();
+      await atenderTodo();
+
+      expect(
+        raiz().querySelector('[data-aviso-marcados]')?.textContent?.replace(/\s+/g, ' ').trim(),
+      ).toMatch(
+        /^[2-9] puntos son conformes, pero su error más la incertidumbre pasa del EMP\. El informe los marca con \*\.$/,
+      );
     });
 
     it.each([
