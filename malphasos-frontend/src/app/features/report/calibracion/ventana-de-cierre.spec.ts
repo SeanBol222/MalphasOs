@@ -132,6 +132,19 @@ describe('La ventana de cierre de un reporte', () => {
       expect(raiz().querySelector('[data-trabajo] dd')?.textContent).toBe('Cambio de fusible');
     });
 
+    it('un patrón que sale en dos verificaciones se cuenta una vez', async () => {
+      await montar({
+        reporte: reporte({
+          lecturas: [{ valorEquipo: 1, conforme: true }] as ReporteDeServicio['lecturas'],
+          patrones: [{ id: 'pat1' }, { id: 'pat1' }] as ReporteDeServicio['patrones'],
+        }),
+      });
+
+      expect(raiz().querySelector('[data-verificacion]')?.textContent).toContain(
+        'Contra 1 patrón vigente',
+      );
+    });
+
     it('con una lectura sin juzgar dice «1 lectura», y nada de tolerancias', async () => {
       await montar({
         reporte: reporte({ lecturas: [{ valorEquipo: 1 }] as ReporteDeServicio['lecturas'] }),

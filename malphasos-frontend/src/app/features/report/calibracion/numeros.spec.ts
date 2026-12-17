@@ -53,6 +53,7 @@ describe('Los números de una calibración', () => {
     expect(impreso('0.0012')).toBe('0,0012');
     expect(impreso(undefined)).toBe('—');
     expect(impreso('')).toBe('—');
+    expect(enCasilla(undefined)).toBe('');
     // La media y el error al último decimal de la U: con U «1,0», un error de cero es «0,0».
     expect(conSigno('0.0')).toBe('0,0');
   });
