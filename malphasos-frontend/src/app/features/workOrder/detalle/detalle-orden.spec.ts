@@ -1660,6 +1660,8 @@ describe('Ficha de una orden de trabajo', () => {
         'Faltan 1 reportes por cerrar en la orden',
       );
       expect(ventana()!.querySelector<HTMLInputElement>('#recibe-nombre')!.value).toBe('Ana Pérez');
+      // Con la respuesta ya llegada, la ventana vuelve a poder cerrarse.
+      expect(ventana()!.querySelector('[data-cerrar]')?.getAttribute('aria-disabled')).toBeNull();
       // La lista y el botón de la orden ya dicen lo de ahora.
       expect(ventana()!.querySelectorAll('[data-reportes-a-firmar] li')).toHaveLength(2);
       expect(raiz().querySelector<HTMLButtonElement>('[data-firmar-orden]')!.disabled).toBe(true);
@@ -1688,6 +1690,9 @@ describe('Ficha de una orden de trabajo', () => {
       fixture.detectChanges();
       expect(ventana()).not.toBeNull();
       expect(ventana()!.querySelector('[data-cerrar]')?.getAttribute('aria-disabled')).toBe('true');
+      expect(ventana()!.querySelector<HTMLButtonElement>('[data-confirmar-firma]')!.disabled).toBe(
+        true,
+      );
       // Y tampoco un tic después, con la petición ya enviada.
       await asentar(fixture);
       ventana()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
