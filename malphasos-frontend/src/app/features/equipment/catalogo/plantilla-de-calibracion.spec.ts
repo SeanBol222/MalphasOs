@@ -710,6 +710,23 @@ describe('Reglas de la plantilla de calibracion', () => {
       expect(exactitud.repeticiones).toBe(1);
       expect(exactitud.carga).toBeUndefined();
       expect(exactitud.puntos![0].posicion).toBeUndefined();
+
+      // Y al revés: una posición no lleva valor nominal, aunque se haya escrito.
+      const posiciones = aPeticion(
+        plantilla(
+          parametro('Masa', {
+            pruebas: [
+              prueba({
+                forma: 'POSICIONES',
+                carga: '5',
+                puntos: [{ ...punto('10'), posicion: 'Centro' }],
+              }),
+            ],
+          }),
+        ),
+      ).parametros![0].pruebas![0];
+      expect(posiciones.puntos![0].valor).toBeUndefined();
+      expect(posiciones.puntos![0].posicion).toBe('Centro');
     });
 
     it('una prueba de posiciones con una sola posición pide dos', () => {

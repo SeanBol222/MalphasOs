@@ -776,6 +776,14 @@ describe('Editor de una calibración', () => {
       expect(ofrecidas).not.toContain('POSICIONES');
     });
 
+    it('un parámetro con una sola prueba no la deja quitar', async () => {
+      await abrir();
+      await pulsar(parametro(1).querySelector<HTMLButtonElement>('[data-desplegar]')!);
+
+      expect(parametro(1).querySelectorAll('[data-prueba]').length).toBe(1);
+      expect(parametro(1).querySelector('[data-quitar-prueba]')).toBeNull();
+    });
+
     it('con las tres pruebas, no se ofrece añadir ninguna', async () => {
       await abrir(BASCULA, PATRONES_DE_LA_BASCULA);
 
@@ -848,6 +856,7 @@ describe('Editor de una calibración', () => {
 
     it('retirada, sus tipos de equipo no se pueden guardar', async () => {
       await abrir({ ...TERMOHIGROMETRO, activa: false });
+      expect(raiz().querySelector('[data-quitar-parametro]')).toBeNull();
 
       expect(raiz().querySelector('[data-guardar-tipos]')).toBeNull();
     });
@@ -856,6 +865,8 @@ describe('Editor de una calibración', () => {
       await abrir();
       await pulsar(boton('Retirar calibración'));
       await pulsar(boton('Sí, retirar'));
+      // Mientras va, no se puede pulsar otra vez.
+      expect(boton('Sí, retirar').disabled).toBe(true);
       http
         .expectOne({ method: 'DELETE', url: urlCalibracionDelCatalogo(ID_TERMOHIGROMETRO) })
         .flush({ code: 'ERR_EQUIPMENT_029' }, { status: 409, statusText: 'Conflict' });
@@ -973,7 +984,9 @@ describe('Editor de una calibración', () => {
       expect(parametro(0).querySelector('[data-patrones-admitidos]')?.textContent).toContain(
         'Ningún patrón admitido',
       );
-      expect(parametro(1).textContent).toContain('Juego de pesas clase F1');
+      expect(parametro(1).textContent).toContain(
+        'Juego de pesas clase F1 · sin incertidumbre en %HR',
+      );
     });
 
     it('«Elegir patrones» abre la lista y guarda la del parámetro en su calibración', async () => {
@@ -1025,6 +1038,94 @@ describe('Editor de una calibración', () => {
       opcion.dispatchEvent(new MouseEvent('mousedown'));
       await asentar(fixture);
     }
+
+    it('un tipo retirado se dice retirado, y uno que el catálogo no da lleva «—» en sus reportes', async () => {
+      await abrir({
+        ...TERMOHIGROMETRO,
+        tipos: [
+          ...(TERMOHIGROMETRO.tipos as object[]),
+          { id: 't-viejo', nombre: 'Termómetro de mercurio', activo: false },
+        ],
+      });
+
+      expect(tipo('t-viejo')!.textContent).toContain('(retirado)');
+      expect(tipo('t-viejo')!.textContent).toContain('—');
+    });
+
+    it('añadir y quitar el añadido deja sin cambios; elegir vacía el buscador', async () => {
+      await abrir();
+      await buscar('termómetro');
+      await elegirTipo('Termómetro');
+      expect(buscador().value).toBe('');
+      expect(estado()).toBe('Un tipo por guardar.');
+
+      await pulsar(tipo('t-termometro')!.querySelector<HTMLButtonElement>('[data-quitar-tipo]')!);
+
+      expect(tipo('t-termometro')).toBeNull();
+      expect(estado()).toBe('Sin cambios por guardar.');
+    });
+
+    it('uno guardado que se quita vuelve al elegirlo, y el buscador lo dice', async () => {
+      await abrir();
+      await pulsar(tipo('t-analogo')!.querySelector<HTMLButtonElement>('[data-quitar-tipo]')!);
+      expect(estado()).toBe('Un tipo por guardar.');
+
+      await buscar('análogo');
+      expect(opcionesDelBuscador().join(' | ')).toContain('quitado sin guardar: vuelve a esta');
+      await elegirTipo('Termohigrómetro análogo');
+
+      expect(tipo('t-analogo')!.querySelector('[data-por-guardar]')).toBeNull();
+      expect(estado()).toBe('Sin cambios por guardar.');
+    });
+
+    it('guardar manda la lista y deja sin cambios', async () => {
+      await abrir();
+      await pulsar(tipo('t-analogo')!.querySelector<HTMLButtonElement>('[data-quitar-tipo]')!);
+      await pulsar(guardarTipos());
+
+      const peticion = http.expectOne({ method: 'PATCH' });
+      expect(peticion.request.body).toEqual({ tipos: ['t1'] });
+      peticion.flush({ ...TERMOHIGROMETRO, tipos: [(TERMOHIGROMETRO.tipos as object[])[0]] });
+      await atenderRecargas();
+
+      // Lo pendiente se vació: dice que se guardaron, y no queda nada que guardar.
+      expect(estado()).toBe('Tipos guardados.');
+      expect(guardarTipos().disabled).toBe(true);
+    });
+
+    it('un tipo con un solo reporte abierto lo dice en singular en el buscador', async () => {
+      fixture.componentRef.setInput('id', ID_TERMOHIGROMETRO);
+      await abrirLaCalibracion(fixture, http, TERMOHIGROMETRO, undefined, [
+        ...TIPOS_PARA_CALIBRAR,
+        { id: 't-uno', nombre: 'Termómetro de punzón', calibracion: null, borradoresAbiertos: 1 },
+      ]);
+      await buscar('punzón');
+
+      expect(opcionesDelBuscador().join(' | ')).toContain('tiene 1 reporte de calibración abierto');
+    });
+
+    it('sin el catálogo de tipos no se guarda, aunque haya un tipo quitado', async () => {
+      fixture.componentRef.setInput('id', ID_TERMOHIGROMETRO);
+      fixture.detectChanges();
+      await responderA(
+        fixture,
+        http,
+        urlCalibracionDelCatalogo(ID_TERMOHIGROMETRO),
+        TERMOHIGROMETRO,
+      );
+      await responderA(fixture, http, urlPatronesDeLaCalibracion(ID_TERMOHIGROMETRO), []);
+      await responderA(fixture, http, URL_PATRONES, PATRONES_CON_INCERTIDUMBRE);
+      await responderALasUnidades(fixture, http);
+      http
+        .expectOne(URL_TIPOS_PARA_CALIBRAR)
+        .flush(null, { status: 500, statusText: 'Internal Server Error' });
+      await asentar(fixture);
+
+      await pulsar(tipo('t-analogo')!.querySelector<HTMLButtonElement>('[data-quitar-tipo]')!);
+
+      expect(estado()).toBe('Un tipo por guardar.');
+      expect(guardarTipos().disabled).toBe(true);
+    });
 
     it('lista los guardados con sus reportes abiertos, y el que tiene alguno no sale', async () => {
       await abrir();
