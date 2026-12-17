@@ -134,6 +134,35 @@ describe('Calibraciones', () => {
       expect(raiz().textContent).toMatch(/1 pesa(?!s)/);
     });
 
+    it('duplicar pide un nombre propio, no vacío ni repetido, y lo manda recortado', async () => {
+      await abrir();
+      const [primera] = RESUMENES;
+      const duplicarla = [...raiz().querySelectorAll<HTMLButtonElement>('button')].find(
+        (b) => b.textContent?.trim() === 'Duplicar',
+      )!;
+      await pulsar(duplicarla);
+      const casilla = raiz().querySelector<HTMLInputElement>('#nombreDeLaCopia')!;
+      const duplicar = () =>
+        [...raiz().querySelectorAll<HTMLButtonElement>('[data-ventana-duplicar] button')].find(
+          (b) => b.textContent?.trim() === 'Duplicar y abrir la copia',
+        )!;
+
+      await escribir(casilla, '   ');
+      expect(duplicar().disabled).toBe(true);
+      await escribir(casilla, ` ${RESUMENES[1].nombre} `);
+      expect(duplicar().disabled).toBe(true);
+
+      await escribir(casilla, '  Copia nueva  ');
+      await pulsar(duplicar());
+      const peticion = http.expectOne((p) => p.method === 'POST' && p.url.endsWith('/copies'));
+      expect(peticion.request.url).toContain(`/${primera.id}/copies`);
+      expect(peticion.request.body).toEqual({ nombre: 'Copia nueva' });
+      peticion.flush({ ...primera, id: 'cal-copia' });
+      await asentar(fixture);
+      http.match(URL_CALIBRACIONES).forEach((p) => p.flush(RESUMENES));
+      await asentar(fixture);
+    });
+
     it('una familia sin calibraciones lo dice', async () => {
       await abrir(RESUMENES.filter((c) => c.familia === 'TERMOMETRIA'));
 
