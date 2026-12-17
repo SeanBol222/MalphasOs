@@ -597,6 +597,29 @@ describe('Tabla de verificación de un reporte', () => {
       );
     });
 
+    it('las lecturas de más de un punto salen por su número, aunque lleguen desordenadas', async () => {
+      fixture.componentRef.setInput('editable', false);
+      const medida = (secuencia: number, valorEquipo: number) => ({
+        id: `d${secuencia}`,
+        idVerificacion: ID_VERIFICACION,
+        idPuntoVerificacion: 'pv3',
+        secuencia,
+        valorPatron: 98,
+        valorEquipo,
+        unidad: 'mmHg',
+      });
+      await abrir([medida(3, 98.4), medida(1, 97.9), medida(2, 98.2)], conPuntos(85, 95, 98));
+
+      expect(numeros()).toEqual([
+        'Punto 1',
+        'Punto 2',
+        'Punto 3',
+        'Punto 3 · lectura 2',
+        'Punto 3 · lectura 3',
+      ]);
+      expect([2, 3, 4].map((i) => equipo(i).value)).toEqual(['97.9', '98.2', '98.4']);
+    });
+
     it('en un borrador, una segunda lectura en un punto ni se pinta ni se envía', async () => {
       // El servidor la rechazaría en cada guardado, y tras V74 ningún borrador la tiene: si llegara
       // una, el punto se queda con su lectura 1 y la tabla se sigue pudiendo guardar.
