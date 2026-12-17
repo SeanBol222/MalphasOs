@@ -156,6 +156,33 @@ describe('La ventana de firma, montada sola', () => {
     expect(nombre.getAttribute('aria-invalid')).toBe('true');
   });
 
+  it('otra persona sin cédula ni cargo los deja fuera de lo que se manda, no vacíos', async () => {
+    await montar({ reportes: [UNO], supervisores: SUPERVISORES });
+    persona().value = '';
+    persona().dispatchEvent(new Event('change'));
+    await asentar(fixture);
+    const nombre = raiz().querySelector<HTMLInputElement>('#recibe-nombre')!;
+    nombre.value = 'Ana Pérez';
+    nombre.dispatchEvent(new Event('input'));
+    fixture.debugElement
+      .query(By.directive(LienzoDeFirma))
+      .componentInstance.cambio.emit('data:image/png;base64,iVBORw0KGgo=');
+    fixture.detectChanges();
+
+    confirmar().click();
+    await asentar(fixture);
+
+    const peticion = TestBed.inject(HttpTestingController).expectOne((p) =>
+      p.url.endsWith('/r1/receipt-signature'),
+    );
+    // Sin clave, como el servidor la espera: un texto vacío no es «sin cédula».
+    expect(peticion.request.body.nombre).toBe('Ana Pérez');
+    expect(peticion.request.body.cedula).toBeUndefined();
+    expect(peticion.request.body.cargo).toBeUndefined();
+    peticion.flush([]);
+    await asentar(fixture);
+  });
+
   it('mientras se firma, quién recibe no se puede cambiar', async () => {
     await montar({ reportes: [UNO], supervisores: SUPERVISORES, supervisorPorDefecto: 's1' });
     fixture.debugElement
@@ -167,6 +194,7 @@ describe('La ventana de firma, montada sola', () => {
     await asentar(fixture);
 
     expect(persona().disabled).toBe(true);
+    expect(confirmar().textContent?.trim()).toBe('Firmando…');
     TestBed.inject(HttpTestingController)
       .expectOne((p) => p.url.endsWith('/r1/receipt-signature'))
       .flush([]);
