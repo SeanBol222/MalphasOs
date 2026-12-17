@@ -163,6 +163,17 @@ describe('Patrones de la orden', () => {
     expect(fila(ID_PATRON).classList).not.toContain('bg-ink');
   });
 
+  it('una orden que no es de calibración no pide el resumen de sus equipos: no lo pinta', async () => {
+    await abrir({
+      laOrden: orden({
+        estadoEjecucion: 'EN_EJECUCION',
+        equipos: [{ idEquipoCliente: 'ec1', idReporteServicio: 'r1' }],
+      }),
+    });
+
+    http.expectNone((r) => r.url === URL_RESUMEN_DE_EQUIPOS);
+  });
+
   it('sin cambios no deja guardar', async () => {
     await abrir({ elegidos: [ID_PATRON] });
 
