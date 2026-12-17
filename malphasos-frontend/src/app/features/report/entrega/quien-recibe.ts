@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FirmaDeRecibido } from '../../../core/api/tipos';
 import { LienzoDeFirma } from '../../../shared/lienzo-de-firma/lienzo-de-firma';
 
@@ -99,6 +99,13 @@ export class QuienRecibe {
       }
       const preferido = supervisores.find((s) => s.id === this.porDefecto()) ?? supervisores[0];
       this.persona.setValue(preferido?.id ?? '');
+    });
+
+    // El aviso se va en cuanto hay nombre, como el del trazo al dibujar, y no al volver a pulsar «Firmar».
+    this.formulario.controls.nombre.valueChanges.pipe(takeUntilDestroyed()).subscribe((nombre) => {
+      if (nombre.trim()) {
+        this.faltaNombre.set(false);
+      }
     });
 
     effect(() => {

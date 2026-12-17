@@ -1500,6 +1500,17 @@ describe('Ficha de una orden de trabajo', () => {
       expect(ventana()?.querySelector('[data-falta-nombre]')?.getAttribute('role')).toBe('alert');
       http.expectNone(`${urlReporte(ID_REPORTE)}/receipt-signature`);
 
+      // Unos espacios no son un nombre; en cuanto hay uno, el aviso se va sin volver a pulsar «Firmar».
+      nombre.value = '   ';
+      nombre.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(ventana()?.querySelector('[data-falta-nombre]')).not.toBeNull();
+      nombre.value = 'A';
+      nombre.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(ventana()?.querySelector('[data-falta-nombre]')).toBeNull();
+      expect(nombre.getAttribute('aria-invalid')).toBeNull();
+
       for (const [id, valor] of [
         ['#recibe-nombre', 'Ana Pérez'],
         ['#recibe-cedula', '1000000000'],
