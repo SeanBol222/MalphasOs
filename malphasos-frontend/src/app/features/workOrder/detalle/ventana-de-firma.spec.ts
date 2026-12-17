@@ -183,6 +183,27 @@ describe('La ventana de firma, montada sola', () => {
     await asentar(fixture);
   });
 
+  it('sin supervisor de la orden arranca en el primero de los que pueden recibir', async () => {
+    await montar({ reportes: [UNO], supervisores: SUPERVISORES });
+
+    expect(persona().value).toBe('s1');
+  });
+
+  it('lo que se teclea como quien recibe no lo pisa una recarga de la lista', async () => {
+    const escrito = { ...UNO, recibe: { nombre: 'Ana Pérez' } };
+    await montar({ reportes: [escrito], supervisores: SUPERVISORES });
+    const nombre = raiz().querySelector<HTMLInputElement>('#recibe-nombre')!;
+    nombre.value = 'Beatriz Gómez';
+    nombre.dispatchEvent(new Event('input'));
+    await asentar(fixture);
+
+    // Llega otra vez, con un objeto nuevo: lo que trae una recarga.
+    fixture.componentRef.setInput('reportes', [{ ...escrito, recibe: { nombre: 'Ana Pérez' } }]);
+    await asentar(fixture);
+
+    expect(nombre.value).toBe('Beatriz Gómez');
+  });
+
   it('mientras se firma, quién recibe no se puede cambiar', async () => {
     await montar({ reportes: [UNO], supervisores: SUPERVISORES, supervisorPorDefecto: 's1' });
     fixture.debugElement
