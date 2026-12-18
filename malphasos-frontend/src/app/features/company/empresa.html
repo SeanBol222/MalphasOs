@@ -11,7 +11,8 @@
     La empresa que presta el servicio. Con estos datos se arma el membrete de los documentos.
   </p>
 
-  @if (hayError()) {
+  <!-- Quien puede guardar lo lee en el panel, junto al botón; quien no, aquí. -->
+  @if (hayError() && !puedeEscribir()) {
     <div class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
       <p class="font-semibold">{{ mensajeDeError() }}</p>
     </div>
@@ -391,8 +392,19 @@
             class="pie-de-ventana flex items-center justify-between max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-10 md:mt-2 md:flex-col md:items-stretch md:p-0"
             data-guardar
           >
+            <!--
+              El aviso de un fallo del servidor, junto al botón y hermano de la línea de estado, nunca
+              dentro de ella. Sin color escrito: lo pone el pie de tinta.
+            -->
+            @if (hayError()) {
+              <div class="border-l-2 border-accent-500 pl-1.5" role="alert" data-aviso>
+                <p class="font-semibold">{{ mensajeDeError() }}</p>
+              </div>
+            }
             <p role="status">
-              @if (guardadoConExito()) {
+              @if (noGuardado()) {
+                <strong>No se guardó: revise los campos marcados.</strong>
+              } @else if (guardadoConExito()) {
                 <strong>Datos guardados.</strong>
               } @else if (cambiosSinGuardar()) {
                 <strong>Hay cambios sin guardar</strong>

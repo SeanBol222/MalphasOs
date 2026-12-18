@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
   signal,
 } from '@angular/core';
@@ -62,6 +63,7 @@ export class Empresa {
   private readonly api = inject(EmpresaApi);
   private readonly formBuilder = inject(FormBuilder);
   private readonly sesion = inject(Sesion);
+  private readonly anfitrion: ElementRef<HTMLElement> = inject(ElementRef);
 
   protected readonly empresa = this.api.consultar();
   private readonly ciudades = inject(UbicacionApi).listarCiudades();
@@ -75,6 +77,13 @@ export class Empresa {
 
   /** Se avisa al guardar con éxito; se borra en cuanto se vuelve a escribir. */
   protected readonly guardadoConExito = signal(false);
+
+  /**
+   * Se pulsó «Guardar cambios» con algo mal escrito (revisión de código, 2026-12-18): el botón está
+   * siempre a la vista y los mensajes van junto a cada campo, de modo que sin esto, con la página
+   * deslizada, nada cambiaba junto al botón. Se borra en cuanto se vuelve a escribir.
+   */
+  protected readonly noGuardado = signal(false);
 
   protected readonly formulario = this.formBuilder.nonNullable.group({
     // Con required solo, un nombre de espacios pasaba: el servidor lo rechazaría con un 400.
@@ -166,7 +175,10 @@ export class Empresa {
         this.formulario.disable();
       }
     });
-    this.formulario.valueChanges.subscribe(() => this.guardadoConExito.set(false));
+    this.formulario.valueChanges.subscribe(() => {
+      this.guardadoConExito.set(false);
+      this.noGuardado.set(false);
+    });
   }
 
   protected demasiadosTelefonos(): boolean {
@@ -181,6 +193,8 @@ export class Empresa {
   protected guardar(): void {
     if (this.formulario.invalid || this.demasiadosTelefonos()) {
       this.formulario.markAllAsTouched();
+      this.noGuardado.set(true);
+      this.enfocarElPrimeroMal();
 
       return;
     }
@@ -208,6 +222,16 @@ export class Empresa {
         },
       },
     );
+  }
+
+  /** El foco al primer campo que impide guardar, en el orden del formulario: ahí está su mensaje. */
+  private enfocarElPrimeroMal(): void {
+    const campos = Object.entries(this.formulario.controls);
+    const malo = campos.find(
+      ([nombre, control]) =>
+        control.invalid || (nombre === 'telefonos' && this.demasiadosTelefonos()),
+    );
+    this.anfitrion.nativeElement.querySelector<HTMLElement>(`#empresa-${malo?.[0]}`)?.focus();
   }
 
   protected elegirLogo(evento: Event): void {

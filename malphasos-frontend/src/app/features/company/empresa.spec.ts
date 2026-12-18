@@ -471,6 +471,61 @@ describe('Empresa', () => {
       expect(() => botonDe(raiz(), 'Quitar logo')).toThrow();
     });
 
+    it('un fallo del servidor al guardar se avisa en el panel, junto al botón y fuera de la línea de estado', async () => {
+      montar();
+      await abrir();
+      escribir('movil', '300 000 0000');
+      await asentar(fixture);
+      boton('Guardar cambios')!.click();
+      await asentar(fixture);
+      http
+        .expectOne({ method: 'PATCH', url: URL })
+        .flush(null, { status: 500, statusText: 'Internal Server Error' });
+      await asentar(fixture);
+
+      const avisos = raiz().querySelectorAll('[role="alert"]');
+      expect(avisos).toHaveLength(1);
+      const aviso = avisos[0];
+      expect(aviso.closest('[data-guardar]')).not.toBeNull();
+      expect(aviso.closest('[role="status"]')).toBeNull();
+      expect(aviso.querySelector('[role="status"]')).toBeNull();
+      expect(aviso.textContent?.trim()).not.toBe('');
+    });
+
+    it('guardar con el nombre en blanco lo dice junto al botón y lleva el foco al nombre', async () => {
+      montar();
+      await abrir();
+      escribir('nombre', '  ');
+      await asentar(fixture);
+      boton('Guardar cambios')!.click();
+      await asentar(fixture);
+
+      http.expectNone({ method: 'PATCH', url: URL });
+      expect(raiz().querySelector('[data-guardar] [role="status"]')?.textContent?.trim()).toBe(
+        'No se guardó: revise los campos marcados.',
+      );
+      expect(document.activeElement).toBe(campo('nombre'));
+
+      // Lo que se escribe después ya no es ese intento: la línea deja de decirlo.
+      escribir('nombre', 'Empresa de Ejemplo');
+      await asentar(fixture);
+      expect(raiz().querySelector('[data-guardar] [role="status"]')?.textContent?.trim()).toBe(
+        'Hay cambios sin guardar',
+      );
+    });
+
+    it('con demasiados teléfonos el foco va a los teléfonos', async () => {
+      montar();
+      await abrir();
+      escribir('telefonos', '1, 2, 3, 4, 5, 6');
+      await asentar(fixture);
+      boton('Guardar cambios')!.click();
+      await asentar(fixture);
+
+      http.expectNone({ method: 'PATCH', url: URL });
+      expect(document.activeElement).toBe(campo('telefonos'));
+    });
+
     it('sin company.write no hay pie para guardar', async () => {
       montar(['company.read']);
       await abrir();
