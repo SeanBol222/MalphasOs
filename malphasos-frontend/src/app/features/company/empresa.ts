@@ -75,6 +75,12 @@ export class Empresa {
   protected readonly puedeEscribir = computed(() => this.sesion.puede('company.write'));
   protected readonly configurada = computed(() => !!this.empresa.data());
 
+  /**
+   * Si lo guardado llegó, aunque sea «sin configurar» (nulo). Si la consulta falló, el formulario sale
+   * vacío, y guardarlo mandaría vacío todo lo que no se escribió, pisando lo guardado: no se deja.
+   */
+  protected readonly cargada = computed(() => this.empresa.data() !== undefined);
+
   /** Se avisa al guardar con éxito; se borra en cuanto se vuelve a escribir. */
   protected readonly guardadoConExito = signal(false);
 
@@ -191,6 +197,9 @@ export class Empresa {
   }
 
   protected guardar(): void {
+    if (!this.cargada()) {
+      return;
+    }
     if (this.formulario.invalid || this.demasiadosTelefonos()) {
       this.formulario.markAllAsTouched();
       this.noGuardado.set(true);

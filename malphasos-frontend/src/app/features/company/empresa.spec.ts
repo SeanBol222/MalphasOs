@@ -548,6 +548,29 @@ describe('Empresa', () => {
       expect(document.activeElement).toBe(campo('telefonos'));
     });
 
+    it('si no se pudo cargar lo guardado, no deja guardar el formulario vacío encima', async () => {
+      montar();
+      fixture.detectChanges();
+      await responderA(
+        fixture,
+        http,
+        URL,
+        { code: 'ERR' },
+        { status: 500, statusText: 'Internal Server Error' },
+      );
+      await responderA(fixture, http, URL_CIUDADES, CIUDADES);
+      escribir('nombre', 'Solo el nombre');
+      await asentar(fixture);
+
+      expect(boton('Guardar cambios')!.disabled).toBe(true);
+      expect(raiz().querySelector('[data-guardar] [role="status"]')?.textContent?.trim()).toBe(
+        'No se puede guardar: no se cargaron los datos de la empresa.',
+      );
+      boton('Guardar cambios')!.click();
+      await asentar(fixture);
+      http.expectNone({ method: 'PATCH', url: URL });
+    });
+
     it('sin company.write no hay pie para guardar', async () => {
       montar(['company.read']);
       await abrir();

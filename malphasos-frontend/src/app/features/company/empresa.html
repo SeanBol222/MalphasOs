@@ -412,7 +412,9 @@
               </div>
             }
             <p role="status">
-              @if (noGuardado()) {
+              @if (!cargada()) {
+                <strong>No se puede guardar: no se cargaron los datos de la empresa.</strong>
+              } @else if (noGuardado()) {
                 <strong>No se guardó: revise los campos marcados.</strong>
               } @else if (guardadoConExito()) {
                 <strong>Datos guardados.</strong>
@@ -423,7 +425,7 @@
             <button
               class="boton-fuerte min-h-tactil md:w-full"
               type="button"
-              [disabled]="guardado.isPending()"
+              [disabled]="guardado.isPending() || !cargada()"
               (click)="guardar()"
             >
               <svg icono="disquete"></svg>
