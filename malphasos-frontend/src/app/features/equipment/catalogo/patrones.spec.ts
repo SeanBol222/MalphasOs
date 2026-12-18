@@ -634,6 +634,13 @@ describe('Equipos patrón', () => {
     boton('No, volver').click();
     await asentar(fixture);
     expect(raiz().querySelector('[data-confirmar-retiro]')).toBeNull();
+    // Vuelve el pie de tinta, el mismo de antes de preguntar (QA, 2026-12-18).
+    esperarPieDeTinta(raiz().querySelector('[role="dialog"]')!, {
+      principal: 'Guardar cambios',
+      claros: ['Cancelar'],
+      disquete: true,
+      iconos: { Cancelar: 'x', 'Guardar cambios': 'disquete' },
+    });
 
     retirar.click();
     await asentar(fixture);
