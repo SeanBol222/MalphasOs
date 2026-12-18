@@ -10,9 +10,11 @@ import com.malphasos.malphasos.client.application.ports.output.ServiceAreaEquipm
 import com.malphasos.malphasos.client.application.services.serviceArea.commands.CreateServiceAreaCommand;
 import com.malphasos.malphasos.client.application.services.serviceArea.commands.DeactivateServiceAreaCommand;
 import com.malphasos.malphasos.client.domain.exception.ServiceAreaWithEquipmentException;
+import com.malphasos.malphasos.equipment.application.model.clientEquipment.RelocationOutcome;
 import com.malphasos.malphasos.equipment.application.ports.input.ClientEquipmentServicePort;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.DecommissionClientEquipmentCommand;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.RegisterClientEquipmentCommand;
+import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.RelocateManyClientEquipmentCommand;
 import com.malphasos.malphasos.equipment.domain.brand.Brand;
 import com.malphasos.malphasos.equipment.domain.equipment.Equipment;
 import com.malphasos.malphasos.equipment.domain.equipmentType.EquipmentType;
@@ -35,8 +37,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Cerrar un área con equipos (2026-12-18), contra un PostgreSQL real: el puerto que {@code client} declara y
- * {@code equipment} implementa, y el servicio de áreas preguntándole por él.
+ * Cerrar un área con equipos y pasar sus equipos a otra (2026-12-18), contra un PostgreSQL real: el puerto que
+ * {@code client} declara y {@code equipment} implementa, el servicio de áreas preguntándole por él, y el traslado
+ * por lote confirmando de verdad su transacción aunque rechace equipos por el camino.
  *
  * <p>Sin {@code @Transactional} en la clase, a propósito: cada caso de uso confirma su transacción como en la
  * aplicación. Por eso cada prueba borra, por identificador y en orden inverso, lo que insertó: vaciar tablas
@@ -234,5 +237,79 @@ class AreaCloseAndRelocationIntegrationTest {
         serviceAreaServicePort.deactivate(new DeactivateServiceAreaCommand(area));
 
         assertThat(abierta(area)).isFalse();
+    }
+
+    // ------------------------------------------------------------------------
+    // Pasar equipos a otra area, de punta a punta
+    // ------------------------------------------------------------------------
+
+    private UUID areaEnLaFila(UUID equipo) {
+        return jdbcTemplate.queryForObject(
+                "SELECT k_id_area_servicio FROM equipo_cliente WHERE k_id_equipo_cliente = ?", UUID.class, equipo);
+    }
+
+    /**
+     * Lo que los dobles no ven: que rechazar a uno dentro de la transacción no la marca para deshacerse. Si un
+     * rechazo cruzara un proxy transaccional, el lote entero se desharía al confirmar y los trasladados volverían
+     * a su área.
+     */
+    @Test
+    @DisplayName("un lote con rechazados confirma a los que pasan, que quedan en el area nueva de otra sede")
+    void loteConRechazadosConfirmaLosQuePasan() {
+        UUID cliente = unCliente();
+        UUID origen = unArea(unaSedeDe(cliente), "UCI");
+        UUID destino = unArea(unaSedeDe(cliente), "Urgencias");
+        UUID areaAjena = unArea(unaSedeDe(unCliente()), "UCI");
+        UUID modelo = unModelo();
+        UUID uno = unEquipoEn(origen, modelo);
+        UUID dos = unEquipoEn(origen, modelo);
+        UUID ajeno = unEquipoEn(areaAjena, modelo);
+        UUID noExiste = UUID.randomUUID();
+
+        RelocationOutcome resultado = clientEquipmentServicePort.relocateMany(
+                new RelocateManyClientEquipmentCommand(List.of(uno, ajeno, noExiste, dos), destino));
+
+        assertThat(resultado.trasladados()).containsExactly(uno, dos);
+        assertThat(resultado.rechazados()).containsExactly(
+                new RelocationOutcome.Rejection(ajeno, RelocationOutcome.Reason.CROSS_CLIENT),
+                new RelocationOutcome.Rejection(noExiste, RelocationOutcome.Reason.NOT_FOUND));
+        assertThat(areaEnLaFila(uno)).isEqualTo(destino);
+        assertThat(areaEnLaFila(dos)).isEqualTo(destino);
+        assertThat(areaEnLaFila(ajeno)).isEqualTo(areaAjena);
+    }
+
+    @Test
+    @DisplayName("pasar todos los equipos a otra area deja cerrar la de origen")
+    void pasarYCerrar() {
+        UUID sede = unaSedeDe(unCliente());
+        UUID origen = unArea(sede, "UCI");
+        UUID destino = unArea(sede, "Urgencias");
+        UUID modelo = unModelo();
+        List<UUID> ids = List.of(unEquipoEn(origen, modelo), unEquipoEn(origen, modelo));
+
+        assertThatThrownBy(() -> serviceAreaServicePort.deactivate(new DeactivateServiceAreaCommand(origen)))
+                .isInstanceOf(ServiceAreaWithEquipmentException.class);
+
+        clientEquipmentServicePort.relocateMany(new RelocateManyClientEquipmentCommand(ids, destino));
+        serviceAreaServicePort.deactivate(new DeactivateServiceAreaCommand(origen));
+
+        assertThat(abierta(origen)).isFalse();
+        assertThat(serviceAreaEquipmentPort.hasActiveEquipment(destino)).isTrue();
+    }
+
+    @Test
+    @DisplayName("los equipos de un area cerrada antes de la regla se pasan a una abierta")
+    void desdeUnAreaCerrada() {
+        UUID sede = unaSedeDe(unCliente());
+        UUID origen = unArea(sede, "UCI");
+        UUID destino = unArea(sede, "Urgencias");
+        UUID equipo = unEquipoEn(origen, unModelo());
+        jdbcTemplate.update("UPDATE area_servicio SET b_estado_activo = false WHERE k_id_area_servicio = ?", origen);
+
+        RelocationOutcome resultado = clientEquipmentServicePort.relocateMany(
+                new RelocateManyClientEquipmentCommand(List.of(equipo), destino));
+
+        assertThat(resultado.trasladados()).containsExactly(equipo);
+        assertThat(areaEnLaFila(equipo)).isEqualTo(destino);
     }
 }

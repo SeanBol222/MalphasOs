@@ -5,6 +5,11 @@ import com.malphasos.malphasos.client.infrastructure.input.security.ReadScopeRes
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.DecommissionClientEquipmentCommand;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.RegisterClientEquipmentCommand;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.RelocateClientEquipmentCommand;
+import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.RelocateManyClientEquipmentCommand;
+import com.malphasos.malphasos.equipment.application.model.clientEquipment.RelocationOutcome;
+import com.malphasos.malphasos.equipment.infrastructure.input.errors.EquipmentErrorCatalog;
+import com.malphasos.malphasos.equipment.infrastructure.input.model.request.RelocateManyRequest;
+import com.malphasos.malphasos.equipment.infrastructure.input.model.response.RelocateManyResponse;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.UpdateClientEquipmentCommand;
 import com.malphasos.malphasos.equipment.infrastructure.input.mapper.EquipmentRestMapper;
 import com.malphasos.malphasos.equipment.infrastructure.input.model.request.ClientEquipmentRegisterRequest;
@@ -149,6 +154,36 @@ public class ClientEquipmentRestAdapter {
 
         return mapper.toResponse(clientEquipmentServicePort.relocate(
                 new RelocateClientEquipmentCommand(id, idAreaServicio)));
+    }
+
+    @Operation(summary = "Trasladar varias unidades a un area de servicio",
+            description = "Equipo por equipo, con las reglas del traslado de uno: el que no existe, es de otro "
+                    + "cliente o esta en una orden sin ejecutar vuelve en rechazados, y los demas se trasladan. "
+                    + "Responde 200 aunque se rechacen todos. Un area de destino inexistente responde 404; una "
+                    + "cerrada, o una lista vacia, de mas de 500 o con repetidos, 400.")
+    @PreAuthorize("hasAuthority('equipment.assign')")
+    @PatchMapping("/client-equipments/service-area/{idAreaServicio}")
+    public RelocateManyResponse relocateMany(
+            @PathVariable UUID idAreaServicio, @Valid @RequestBody RelocateManyRequest request) {
+
+        RelocationOutcome resultado = clientEquipmentServicePort.relocateMany(
+                new RelocateManyClientEquipmentCommand(request.idsEquipos(), idAreaServicio));
+
+        return new RelocateManyResponse(resultado.trasladados(), resultado.rechazados().stream()
+                .map(rechazo -> {
+                    EquipmentErrorCatalog error = errorDe(rechazo.motivo());
+                    return new RelocateManyResponse.Rejected(rechazo.idEquipo(), error.getCode(), error.getMessage());
+                })
+                .toList());
+    }
+
+    /** El código de cada rechazo es el mismo que respondería el traslado de ese equipo solo. */
+    private static EquipmentErrorCatalog errorDe(RelocationOutcome.Reason motivo) {
+        return switch (motivo) {
+            case NOT_FOUND -> EquipmentErrorCatalog.CLIENT_EQUIPMENT_NOT_FOUND;
+            case CROSS_CLIENT -> EquipmentErrorCatalog.CROSS_CLIENT_RELOCATION;
+            case IN_UNEXECUTED_WORK_ORDER -> EquipmentErrorCatalog.RELOCATION_DURING_WORK_ORDER;
+        };
     }
 
     @Operation(summary = "Dar de baja una unidad", description = "No la borra: la deja inactiva.")

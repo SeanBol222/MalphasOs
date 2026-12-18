@@ -12,12 +12,14 @@ import com.malphasos.malphasos.equipment.application.ports.output.ClientEquipmen
 import com.malphasos.malphasos.equipment.application.ports.output.EquipmentPhotoPersistencePort;
 import com.malphasos.malphasos.equipment.application.ports.output.ExternalInterventionPersistencePort;
 import com.malphasos.malphasos.equipment.application.model.clientEquipment.ClientEquipmentUsage;
+import com.malphasos.malphasos.equipment.application.model.clientEquipment.RelocationOutcome;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.CorrectClientEquipmentCommand;
 import com.malphasos.malphasos.equipment.domain.exception.ClientEquipmentInUseException;
 import com.malphasos.malphasos.equipment.domain.exception.ClientEquipmentSerialTakenException;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.DecommissionClientEquipmentCommand;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.RegisterClientEquipmentCommand;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.RelocateClientEquipmentCommand;
+import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.RelocateManyClientEquipmentCommand;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.UpdateClientEquipmentCommand;
 import com.malphasos.malphasos.equipment.domain.clientEquipment.ClientEquipment;
 import com.malphasos.malphasos.equipment.domain.exception.ClientEquipmentNotFoundException;
@@ -25,12 +27,16 @@ import com.malphasos.malphasos.equipment.domain.exception.CrossClientRelocationE
 import com.malphasos.malphasos.equipment.domain.exception.RelocationDuringWorkOrderException;
 import com.malphasos.malphasos.equipment.domain.model.Model;
 import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPort;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Collection;
 import java.util.Set;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -175,11 +181,99 @@ public class ClientEquipmentService implements ClientEquipmentServicePort {
         // Las tres escrituras de abajo van sin restriccion: el alcance acota lecturas, y mover,
         // editar o dar de baja un equipo exige equipment.write.
         ClientEquipment unidad = findById(command.id(), ReadScope.unrestricted());
-        requireSameClient(unidad, command.idAreaServicio());
-        requireNotInUnexecutedWorkOrder(unidad, command.idAreaServicio());
-        unidad.relocateTo(command.idAreaServicio());
+        moveTo(unidad, command.idAreaServicio(), serviceAreaServicePort::findOwningClient);
 
         return persistAndPublish(unidad);
+    }
+
+    /** El tope de un traslado por lote: una sola petición no mueve más equipos que estos. */
+    static final int TRASLADO_MAXIMO = 500;
+
+    /**
+     * Traslada varios equipos a la misma área, equipo por equipo (2026-12-18, «Pasar equipos a otra área»).
+     *
+     * <p>El lote entero falla solo por lo que es del lote: el área de destino —que no exista, o que esté
+     * cerrada, comprobado primero, como en el traslado de uno— y la lista —vacía, con más de
+     * {@value #TRASLADO_MAXIMO}, con un nulo o con un repetido—. Cada equipo pasa por las mismas reglas del
+     * traslado de uno ({@link #moveTo}) y uno rechazado no impide trasladar a los demás: no existe, es de otro
+     * cliente, o está en una orden sin ejecutar. Uno que ya estaba en el área de destino cuenta como trasladado
+     * y no publica nada, porque no se movió.
+     *
+     * <p>Una sola transacción para todos los que pasan, y cada uno publica su evento después de guardarse, como
+     * el de uno. Los rechazos se deciden aquí dentro, sin cruzar ningún proxy transaccional, de modo que no
+     * marcan la transacción para deshacerse. El cliente de cada área se pregunta una vez por lote.
+     */
+    @Override
+    @Transactional
+    public RelocationOutcome relocateMany(RelocateManyClientEquipmentCommand command) {
+        UUID destino = command.idAreaServicio();
+        requireActiveServiceArea(destino);
+        List<UUID> ids = requireRelocationList(command.idsEquipos());
+
+        Map<UUID, UUID> clientes = new HashMap<>();
+        Function<UUID, UUID> clienteDelArea =
+                area -> clientes.computeIfAbsent(area, serviceAreaServicePort::findOwningClient);
+
+        List<UUID> trasladados = new ArrayList<>();
+        List<RelocationOutcome.Rejection> rechazados = new ArrayList<>();
+        for (UUID id : ids) {
+            RelocationOutcome.Reason motivo = relocateOne(id, destino, clienteDelArea);
+            if (motivo == null) {
+                trasladados.add(id);
+            } else {
+                rechazados.add(new RelocationOutcome.Rejection(id, motivo));
+            }
+        }
+
+        return new RelocationOutcome(trasladados, rechazados);
+    }
+
+    /** Traslada un equipo del lote; devuelve por qué no se pudo, o nulo si quedó en el área de destino. */
+    private RelocationOutcome.Reason relocateOne(UUID id, UUID destino, Function<UUID, UUID> clienteDelArea) {
+        try {
+            ClientEquipment unidad = findById(id, ReadScope.unrestricted());
+            moveTo(unidad, destino, clienteDelArea);
+            persistAndPublish(unidad);
+
+            return null;
+        } catch (ClientEquipmentNotFoundException e) {
+            return RelocationOutcome.Reason.NOT_FOUND;
+        } catch (CrossClientRelocationException e) {
+            return RelocationOutcome.Reason.CROSS_CLIENT;
+        } catch (RelocationDuringWorkOrderException e) {
+            return RelocationOutcome.Reason.IN_UNEXECUTED_WORK_ORDER;
+        }
+    }
+
+    /** La lista de un traslado por lote: de 1 a {@value #TRASLADO_MAXIMO} identificadores, sin nulos ni repetidos. */
+    private static List<UUID> requireRelocationList(List<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            throw new IllegalArgumentException("Hay que nombrar al menos un equipo para trasladar");
+        }
+        if (ids.size() > TRASLADO_MAXIMO) {
+            throw new IllegalArgumentException("No se trasladan mas de " + TRASLADO_MAXIMO
+                    + " equipos a la vez: llegaron " + ids.size());
+        }
+        // Con un recorrido y no con contains(null): las listas inmutables lanzan al preguntarles por un nulo.
+        if (ids.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("Un identificador de equipo del traslado llego vacio");
+        }
+        if (new HashSet<>(ids).size() != ids.size()) {
+            throw new IllegalArgumentException("Un equipo aparece dos veces en el traslado");
+        }
+
+        return ids;
+    }
+
+    /**
+     * Las reglas de trasladar una unidad, las mismas para una sola y para un lote: que el área de destino sea de
+     * su cliente y que la unidad no esté en una orden sin ejecutar. El área de destino abierta se comprueba antes,
+     * una vez por operación.
+     */
+    private void moveTo(ClientEquipment unidad, UUID destino, Function<UUID, UUID> clienteDelArea) {
+        requireSameClient(unidad, destino, clienteDelArea);
+        requireNotInUnexecutedWorkOrder(unidad, destino);
+        unidad.relocateTo(destino);
     }
 
     /**
@@ -271,9 +365,10 @@ public class ClientEquipmentService implements ClientEquipmentServicePort {
      * <p>El cliente de cada área lo responde {@code client} en una sola llamada: este módulo no
      * camina la jerarquía área → sede → cliente, que es interna de aquel contexto.
      */
-    private void requireSameClient(ClientEquipment unidad, UUID idAreaDestino) {
-        UUID clienteDestino = serviceAreaServicePort.findOwningClient(idAreaDestino);
-        UUID clienteActual = serviceAreaServicePort.findOwningClient(unidad.getIdAreaServicio());
+    private void requireSameClient(
+            ClientEquipment unidad, UUID idAreaDestino, Function<UUID, UUID> clienteDelArea) {
+        UUID clienteDestino = clienteDelArea.apply(idAreaDestino);
+        UUID clienteActual = clienteDelArea.apply(unidad.getIdAreaServicio());
 
         if (!Objects.equals(clienteActual, clienteDestino)) {
             throw new CrossClientRelocationException(

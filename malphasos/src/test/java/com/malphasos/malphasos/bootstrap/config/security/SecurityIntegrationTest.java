@@ -1405,6 +1405,39 @@ class SecurityIntegrationTest {
         }
     }
 
+    /**
+     * Pasar equipos a otra área por lote (2026-12-18, R24): {@code equipment.assign}, la misma del traslado de
+     * uno. La tienen los administradores y los ingenieros. Lleva cuerpo válido para que el 403 sea de la
+     * autoridad y no un 400 de la validación.
+     */
+    @Nested
+    @DisplayName("pasar equipos a otra area por lote")
+    class TrasladoPorLote {
+
+        private MockHttpServletRequestBuilder pasar() {
+            return patch("/v1/api/client-equipments/service-area/" + ID)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"idsEquipos\": [\"" + ID + "\"]}");
+        }
+
+        @Test
+        @DisplayName("equipment.assign, un administrador y un ingeniero pasan equipos")
+        void conEquipmentAssign() throws Exception {
+            autorizado(pasar().with(conRoles("equipment.assign")));
+            autorizado(pasar().with(comoElGrupo("admins")));
+            autorizado(pasar().with(comoElGrupo("engineers")));
+        }
+
+        @Test
+        @DisplayName("ni equipment.write, ni equipment.read, ni la cuenta de un cliente pasan equipos")
+        void losDemasNo() throws Exception {
+            prohibido(pasar().with(conRoles("equipment.write")));
+            prohibido(pasar().with(conRoles("equipment.read")));
+            prohibido(pasar().with(conRoles("service-area.write")));
+            prohibido(pasar().with(comoElGrupo("clients")));
+        }
+    }
+
     private static String unCliente() {
         return """
                {"documento":"900123456","tipoIdentificacion":"NIT_JURIDICO","razonSocial":"Hospital Central"}
