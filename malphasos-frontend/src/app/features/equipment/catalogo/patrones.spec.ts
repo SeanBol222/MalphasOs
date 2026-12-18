@@ -103,6 +103,17 @@ describe('Equipos patrón', () => {
     expect(ids()).toEqual(['p1', 'p3', 'p2']);
   });
 
+  it('el certificado y su laboratorio van en una sola caja, para que el laboratorio no se salga en un teléfono', async () => {
+    montar();
+    await abrir();
+
+    // En un teléfono la celda reparte a sus hijos en línea: con dos, el laboratorio no cabía.
+    const celda = raiz().querySelector('[data-patron="p1"] td[data-etiqueta="Certificado"]')!;
+    expect(celda.children).toHaveLength(1);
+    expect(celda.firstElementChild!.className.split(/\s+/)).toEqual(expect.arrayContaining(['block', 'min-w-0']));
+    expect(celda.textContent?.replace(/\s+/g, ' ').trim()).toBe('C-1 Metrología Andina');
+  });
+
   it('busca por nombre, marca, serie o certificado, sin tildes ni mayusculas', async () => {
     montar();
     await abrir();
