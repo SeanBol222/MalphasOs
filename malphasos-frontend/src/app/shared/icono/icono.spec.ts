@@ -60,6 +60,20 @@ describe('El icono de un botón', () => {
     expect(() => fixture.detectChanges()).toThrowError(/No hay ningún icono «disquet»/);
   });
 
+  it('los de Importar datos dibujan lo que dicen: la lupa es un círculo con su mango', () => {
+    const { fixture, svg } = montar();
+
+    fixture.componentInstance.nombre.set('lupa');
+    fixture.detectChanges();
+
+    expect([...svg.querySelectorAll('path')].map((p) => p.getAttribute('d'))).toEqual([
+      ...TRAZOS.lupa,
+    ]);
+    for (const nombre of ['bandeja', 'repetir', 'subir', 'archivo'] as const) {
+      expect(TRAZOS[nombre].length).toBeGreaterThan(0);
+    }
+  });
+
   it('ninguno es un chulo', () => {
     for (const trazos of Object.values(TRAZOS)) {
       for (const trazo of trazos) {

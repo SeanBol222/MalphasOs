@@ -18,6 +18,14 @@ export const TRAZOS = {
   descargar: ['M12 4v11M7 11l5 5 5-5M5 20h14'],
   llave: ['M4 15a4 4 0 1 0 8 0a4 4 0 1 0-8 0', 'M10.8 12.2L20 3M17 6l2 2M14 9l2 2'],
   salir: ['M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11'],
+  // Los de Administración › Importar datos (2026-12-18, cambio 7): cada acción con el suyo, y ninguno un
+  // chulo. La lupa valida, la flecha que entra en la bandeja aplica, las dos flechas en círculo vuelven a
+  // validar; la flecha que sale de la raya elige archivos, y la hoja con la esquina doblada es un archivo.
+  lupa: ['M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0', 'M20 20l-4-4'],
+  bandeja: ['M12 3v11M8 10l4 4 4-4M4 15v5h16v-5'],
+  repetir: ['M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5'],
+  subir: ['M12 16V5M7 9l5-5 5 5M5 20h14'],
+  archivo: ['M6 3h8l4 4v14H6zM14 3v4h4'],
 } as const;
 
 export type NombreDeIcono = keyof typeof TRAZOS;
