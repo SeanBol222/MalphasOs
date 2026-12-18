@@ -1,5 +1,6 @@
 package com.malphasos.malphasos.report.infrastructure.output;
 
+import static com.malphasos.malphasos.report.MismaCalibracion.assertDiceLoMismo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
@@ -1122,7 +1123,7 @@ class ServiceReportPersistenceAdapterTest {
             ServiceReport recuperado = adapter.findById(reporte.getId()).orElseThrow();
 
             // El contenido escribe los puntos por su identificador como texto: se compara lo que dicen, no su orden.
-            assertThat(recuperado.getCalibracion().diceLoMismoQue(reporte.getCalibracion())).isTrue();
+            assertDiceLoMismo(recuperado.getCalibracion(), reporte.getCalibracion());
             var parametroRecuperado = recuperado.getCalibracion().parametro(parametro).orElseThrow();
             assertThat(parametroRecuperado.punto(punto).orElseThrow().lecturaPatron()).isEqualByComparingTo("19.4");
             assertThat(parametroRecuperado.punto(soloPatron).orElseThrow().lecturaPatron())
@@ -1342,7 +1343,7 @@ class ServiceReportPersistenceAdapterTest {
             assertThat(guardado.puntos()).isEmpty();
             assertThat(guardado.resolucion()).isEqualByComparingTo("0.05");
             assertThat(guardado.patron(patron)).isPresent();
-            assertThat(recuperado.getCalibracion().diceLoMismoQue(reporte.getCalibracion())).isTrue();
+            assertDiceLoMismo(recuperado.getCalibracion(), reporte.getCalibracion());
         }
 
         @Test
@@ -1474,7 +1475,7 @@ class ServiceReportPersistenceAdapterTest {
 
             assertThat(recuperado.getDocumento().calibracion()).isEqualTo(foto);
             // El contenido escribe los puntos por su identificador como texto: se compara lo que dicen, no su orden.
-            assertThat(recuperado.getCalibracion().diceLoMismoQue(reporte.getCalibracion())).isTrue();
+            assertDiceLoMismo(recuperado.getCalibracion(), reporte.getCalibracion());
             assertThat(jdbcTemplate.queryForObject(
                             "SELECT t_documento ->> 'version' FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
                             String.class, reporte.getId()))

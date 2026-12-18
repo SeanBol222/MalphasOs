@@ -1,5 +1,6 @@
 package com.malphasos.malphasos.report.application.calibration;
 
+import static com.malphasos.malphasos.report.MismaCalibracion.assertDiceLoMismo;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.malphasos.malphasos.equipment.domain.calibrationTemplate.CalibrationShape;
@@ -354,7 +355,7 @@ class CalibrationResultsJsonTest {
 
         ServiceReport leido = mapper.toDomain(deAquellosDias);
 
-        assertThat(leido.getCalibracion().diceLoMismoQue(registro)).isTrue();
+        assertDiceLoMismo(leido.getCalibracion(), registro);
         assertThat(mapper.toEntity(leido, null).getContenido()).doesNotContain("lecturasPatron");
     }
 }

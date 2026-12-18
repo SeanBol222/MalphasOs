@@ -15,6 +15,9 @@ import java.util.UUID;
  *
  * <p><b>No guarda nada calculado.</b> El error, la desviación, la incertidumbre y la conformidad se
  * recalculan con {@link GumCalculator} cada vez que se piden.
+ *
+ * <p>El agregado decide si algo cambió parámetro a parámetro ({@link ParameterRecord#diceLoMismoQue}); la
+ * comparación de la sección entera no tenía uso en producción y se quitó el 2026-12-18.
  */
 public record CalibrationRecord(AmbientConditions condiciones, List<ParameterRecord> parametros) {
 
@@ -55,14 +58,5 @@ public record CalibrationRecord(AmbientConditions condiciones, List<ParameterRec
 
     public CalibrationRecord con(AmbientConditions nuevas) {
         return new CalibrationRecord(nuevas, parametros);
-    }
-
-    /** Si dice lo mismo que otra. */
-    public boolean diceLoMismoQue(CalibrationRecord otra) {
-        return condiciones.equals(otra.condiciones)
-                && parametros.size() == otra.parametros.size()
-                && parametros.stream().allMatch(p -> otra.parametro(p.idParametro())
-                        .map(p::diceLoMismoQue)
-                        .orElse(false));
     }
 }
