@@ -15,7 +15,7 @@ import {
   esperarPieDeTinta,
   pieDeTinta,
 } from '../../../../testing/pie-de-ventana';
-import { ResultadoDePasar, VentanaPasarEquipos } from './ventana-pasar-equipos';
+import { frasesDelResultado, ResultadoDePasar, VentanaPasarEquipos } from './ventana-pasar-equipos';
 
 const API = 'http://localhost:8081/v1/api';
 const URL_TRASLADO = `${API}/client-equipments/service-area/a2`;
@@ -369,5 +369,64 @@ describe('Ventana de pasar equipos a otra área', () => {
 
     expect(raiz().querySelector('[data-sin-equipos]')).not.toBeNull();
     expect(pasarBoton().getAttribute('aria-disabled')).toBe('true');
+  });
+});
+
+/** Lo que dicen la ficha de la sede y la del área al terminar (maqueta «Area-Pasar-Resultado»). */
+describe('El resultado de pasar equipos, en frases', () => {
+  const base: ResultadoDePasar = {
+    origen: 'Urgencias',
+    destino: 'Consulta externa',
+    pasaron: 32,
+    quedan: 2,
+    origenAbierta: true,
+    rechazados: [],
+    noEnviados: 0,
+    fallo: '',
+  };
+
+  it('dice cuántos pasaron y cuántos quedan, como la maqueta', () => {
+    expect(frasesDelResultado(base)).toEqual({
+      titular: '32 equipos pasaron de Urgencias a Consulta externa.',
+      queda: 'En Urgencias quedan 2.',
+      rechazos: [],
+      incompleto: '',
+    });
+  });
+
+  it('si el área quedó vacía y sigue abierta, dice que ya se puede cerrar', () => {
+    expect(frasesDelResultado({ ...base, pasaron: 34, quedan: 0 }).queda).toBe(
+      'Urgencias quedó sin equipos: ya se puede cerrar.',
+    );
+  });
+
+  it('una que ya estaba cerrada no se puede volver a cerrar: solo dice que quedó vacía', () => {
+    expect(frasesDelResultado({ ...base, quedan: 0, origenAbierta: false }).queda).toBe(
+      'Urgencias quedó sin equipos.',
+    );
+  });
+
+  it('en singular con uno, y «ningún» con cero', () => {
+    expect(frasesDelResultado({ ...base, pasaron: 1, quedan: 1 })).toMatchObject({
+      titular: '1 equipo pasó de Urgencias a Consulta externa.',
+      queda: 'En Urgencias queda 1.',
+    });
+    expect(frasesDelResultado({ ...base, pasaron: 0 }).titular).toBe(
+      'Ningún equipo pasó de Urgencias a Consulta externa.',
+    );
+  });
+
+  it('cada rechazado con su UID, su tipo y su porqué; y lo que no se llegó a mandar', () => {
+    const frases = frasesDelResultado({
+      ...base,
+      rechazados: [
+        { uid: '7D6E5F', nombre: 'Tensiómetro', motivo: 'está en una orden sin ejecutar' },
+      ],
+      noEnviados: 3,
+      fallo: 'Revise los datos del equipo.',
+    });
+
+    expect(frases.rechazos).toEqual(['7D6E5F · Tensiómetro: está en una orden sin ejecutar.']);
+    expect(frases.incompleto).toBe('3 no se llegaron a mandar. Revise los datos del equipo.');
   });
 });

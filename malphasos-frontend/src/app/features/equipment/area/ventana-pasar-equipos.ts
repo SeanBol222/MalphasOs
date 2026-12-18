@@ -54,6 +54,42 @@ export interface ResultadoDePasar {
 }
 
 /**
+ * El resultado en frases, como lo dicen la ficha de la sede y la del área al terminar: el titular («32 equipos
+ * pasaron de Urgencias a Consulta externa.»), lo que queda en el origen, cada rechazado con su porqué y, si una
+ * tanda no llegó a mandarse, cuántos y por qué.
+ */
+export function frasesDelResultado(resultado: ResultadoDePasar): {
+  readonly titular: string;
+  readonly queda: string;
+  readonly rechazos: readonly string[];
+  readonly incompleto: string;
+} {
+  const { origen, destino, pasaron, quedan } = resultado;
+  const titular =
+    pasaron === 0
+      ? `Ningún equipo pasó de ${origen} a ${destino}.`
+      : pasaron === 1
+        ? `1 equipo pasó de ${origen} a ${destino}.`
+        : `${pasaron} equipos pasaron de ${origen} a ${destino}.`;
+  let queda: string;
+  if (quedan > 0) {
+    queda = quedan === 1 ? `En ${origen} queda 1.` : `En ${origen} quedan ${quedan}.`;
+  } else if (resultado.origenAbierta) {
+    queda = `${origen} quedó sin equipos: ya se puede cerrar.`;
+  } else {
+    queda = `${origen} quedó sin equipos.`;
+  }
+  const rechazos = resultado.rechazados.map(
+    (rechazo) => `${rechazo.uid} · ${rechazo.nombre}: ${rechazo.motivo}.`,
+  );
+  const incompleto = resultado.noEnviados
+    ? `${resultado.noEnviados} no se llegaron a mandar. ${resultado.fallo}`.trim()
+    : '';
+
+  return { titular, queda, rechazos, incompleto };
+}
+
+/**
  * «Pasar equipos a otra área» (2026-12-18, cambio 16, maquetas «Area-Pasar» y «Area-Pasar-Movil»). Un área
  * con equipos activos no se cierra (cambio 15), y ninguna pantalla dejaba sacarlos: esta ventana elige
  * cuáles —vienen todos elegidos— y a qué área abierta del mismo cliente van, que puede ser de otra sede.
