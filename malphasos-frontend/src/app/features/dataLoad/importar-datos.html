@@ -1,187 +1,515 @@
-<div>
+<!--
+  Importar datos (2026-12-18, cambio 7 de la revisión antes de producción, maquetas «Importar»,
+  «Importar-Estados» e «Importar-Movil»): la cabecera con los tres pasos; a la izquierda, 1 Archivos y
+  2 Informe; a la derecha, en tinta, «Estado de la carga» con el botón que toca. En un teléfono el panel va
+  primero, después de la cabecera.
+-->
+<header class="superficie px-2 py-2 md:px-3 md:py-2.5">
+  <p class="text-xs font-bold tracking-[0.14em] text-accent-700 uppercase">Administración</p>
   <h1 class="titulo-pagina">Importar datos</h1>
-  <p class="mt-1 max-w-[720px] text-neutral-800">
-    Los datos de otro sistema, en el formato <code>malphasos-carga/1</code>: el catálogo y cada
-    cliente con su historial. Validar no escribe nada; aplicar escribe todo o nada.
+  <p class="mt-1 max-w-[760px] text-neutral-700">
+    Los datos de otro sistema, en el formato
+    <code class="font-semibold text-ink">malphasos-carga/1</code>: el catálogo y cada cliente con su
+    historial. Validar no escribe nada; aplicar escribe todo o nada.
   </p>
-</div>
+  <ol class="mt-2 flex gap-1" aria-label="Pasos de la carga" data-pasos>
+    @for (paso of pasos; track paso; let indice = $index) {
+      <li
+        class="flex-1 border-t-4 pt-1 text-sm md:text-[0.9375rem]"
+        [class.border-ink]="pasoEnCurso() === null || indice + 1 < pasoEnCurso()!"
+        [class.border-accent]="indice + 1 === pasoEnCurso()"
+        [class.font-extrabold]="indice + 1 === pasoEnCurso()"
+        [class.border-neutral-300]="pasoEnCurso() !== null && indice + 1 > pasoEnCurso()!"
+        [class.text-neutral-700]="pasoEnCurso() !== null && indice + 1 > pasoEnCurso()!"
+        [attr.aria-current]="indice + 1 === pasoEnCurso() ? 'step' : null"
+      >
+        {{ indice + 1 }} · {{ paso }}
+      </li>
+    }
+  </ol>
+</header>
 
-@if (hayError()) {
-  <div class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
-    <p class="font-semibold">{{ mensajeDeError() }}</p>
-  </div>
-}
-
-<section class="superficie mt-3 max-w-[720px]" aria-labelledby="importar-archivos">
-  <h2 id="importar-archivos" class="titulo-seccion">Archivos</h2>
-  <p class="mt-1 text-neutral-800">
-    El <code>.zip</code> que escribe el conversor, con todo dentro, o los
-    <code>.json</code> sueltos. Un cliente y su historial nombran el catálogo, así que se suben con
-    él aunque el catálogo ya esté cargado; lo que ya existe se reconoce y no se toca. Cada vez que
-    se eligen se suman a la lista.
-  </p>
-
-  <div class="mt-2 flex flex-wrap items-center gap-1.5">
-    <label
-      class="boton-secundario flex min-h-tactil cursor-pointer items-center"
-      for="importar-archivo"
-    >
-      {{ archivos().length ? 'Añadir archivos' : 'Elegir archivos' }}
-    </label>
-    <input
-      id="importar-archivo"
-      class="sr-only"
-      type="file"
-      accept="application/json,.json,application/zip,.zip"
-      multiple
-      [disabled]="validacion.isPending() || aplicacion.isPending()"
-      (change)="elegir($event)"
-    />
-    <button
-      class="boton-primario min-h-tactil"
-      type="button"
-      [disabled]="!puedeValidar()"
-      (click)="validar()"
-    >
-      {{ validacion.isPending() ? 'Validando…' : 'Validar' }}
-    </button>
-  </div>
-
-  @if (archivos().length) {
-    <ul class="mt-2 divide-y divide-neutral-200" aria-label="Archivos elegidos" data-archivos>
-      @for (archivo of archivos(); track $index) {
-        <li class="flex items-center justify-between gap-1.5 py-0.5">
-          <span class="break-all">{{ archivo.name }}</span>
-          <button
-            class="min-h-tactil px-1 underline"
-            type="button"
-            [attr.aria-label]="'Quitar ' + archivo.name"
-            [disabled]="validacion.isPending() || aplicacion.isPending()"
-            (click)="quitar($index)"
+<div class="mt-3 flex flex-wrap items-start gap-3">
+  <div class="flex min-w-0 flex-[999_1_35rem] flex-col gap-2.5">
+    <section class="superficie p-0" aria-labelledby="importar-archivos">
+      <h2
+        id="importar-archivos"
+        class="titulo-seccion flex items-center gap-1.5 border-b border-neutral-300 px-2 py-1.5 md:px-3"
+      >
+        <span
+          class="flex h-[1.75rem] w-[1.75rem] flex-none items-center justify-center bg-ink text-sm text-white"
+          aria-hidden="true"
+          >1</span
+        >
+        Archivos
+      </h2>
+      <div class="px-2 pt-2 pb-2.5 md:px-3">
+        <div
+          class="flex flex-wrap items-center gap-1.5 border-2 border-dashed border-neutral-500 bg-neutral-100 px-2"
+          [class.justify-center]="!archivos().length"
+          [class.py-3.5]="!archivos().length"
+          [class.text-center]="!archivos().length"
+          [class.justify-between]="archivos().length"
+          [class.py-1.5]="archivos().length"
+          data-elegir
+        >
+          <p
+            class="min-w-[11.25rem] text-sm text-neutral-700"
+            [class.basis-full]="!archivos().length"
+            [class.flex-1]="archivos().length"
           >
-            Quitar
-          </button>
-        </li>
-      }
-    </ul>
-  } @else {
-    <p class="mt-2 text-neutral-700">Todavía no se ha elegido ningún archivo.</p>
-  }
-</section>
+            El <b class="text-ink">.zip</b> que escribe el conversor, con todo dentro, o los
+            <b class="text-ink">.json</b> sueltos. Un cliente y su historial nombran el catálogo,
+            así que se suben con él aunque el catálogo ya esté cargado; lo que ya existe se reconoce
+            y no se toca. Los que se eligen se suman a la lista.
+          </p>
+          <label
+            class="boton-suave min-h-tactil has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+            [class.cursor-not-allowed]="validacion.isPending() || aplicacion.isPending()"
+          >
+            <svg icono="subir"></svg>
+            {{ archivos().length ? 'Añadir archivos' : 'Elegir archivos' }}
+            <input
+              id="importar-archivo"
+              class="sr-only"
+              type="file"
+              accept="application/json,.json,application/zip,.zip"
+              multiple
+              [disabled]="validacion.isPending() || aplicacion.isPending()"
+              (change)="elegir($event)"
+            />
+          </label>
+        </div>
 
-@if (informe(); as datos) {
-  <section class="superficie mt-3 max-w-[960px]" aria-labelledby="importar-informe" data-informe>
-    <h2 id="importar-informe" class="titulo-seccion">Informe</h2>
-
-    <p class="mt-1 text-lg font-bold" role="status" data-veredicto>
-      @if (aplicada()) {
-        Carga aplicada: los datos ya están en MalphasOS.
-      } @else if (rechazada()) {
-        MalphasOS rechazó la carga y no escribió nada.
-      } @else if (datos.valida) {
-        La carga es válida: se puede aplicar.
-      } @else {
-        La carga tiene errores: no se puede aplicar.
-      }
-    </p>
-
-    @if (datos.errores?.length) {
-      <h3 class="mt-2 font-bold">Errores ({{ datos.errores!.length }})</h3>
-      <div data-errores>
-        @for (grupo of erroresPorArchivo(); track $index) {
-          <h4 class="mt-1.5 break-all font-semibold" data-grupo>
-            {{ grupo.archivo ?? 'La carga entera' }} ({{ grupo.problemas.length }})
-          </h4>
-          <ul class="mt-0.5 space-y-1">
-            @for (problema of grupo.problemas; track $index) {
-              <li class="border-l-2 border-accent-700 pl-1.5">
-                @if (problema.ruta) {
-                  <span class="block text-sm text-neutral-700">{{ problema.ruta }}</span>
-                }
-                {{ problema.mensaje }}
+        @if (archivos().length) {
+          <ul class="mt-1" aria-label="Archivos elegidos" data-archivos>
+            @for (archivo of archivos(); track $index) {
+              <li
+                class="flex items-center gap-1 border-b border-neutral-200 py-0.5 last:border-b-0"
+              >
+                <svg class="flex-none text-neutral-700" icono="archivo"></svg>
+                <span class="min-w-0 flex-1 font-bold break-all" data-nombre>{{
+                  archivo.name
+                }}</span>
+                <span class="text-sm whitespace-nowrap text-neutral-700 tabular-nums" data-tamano>{{
+                  tamanoDeArchivo(archivo.size)
+                }}</span>
+                <button
+                  class="boton-plano min-h-tactil"
+                  type="button"
+                  [attr.aria-label]="'Quitar ' + archivo.name"
+                  [disabled]="validacion.isPending() || aplicacion.isPending()"
+                  (click)="quitar($index)"
+                >
+                  <svg icono="x"></svg>
+                  Quitar
+                </button>
               </li>
             }
           </ul>
+        } @else {
+          <p class="mt-1.5 text-neutral-700">Todavía no se ha elegido ningún archivo.</p>
         }
       </div>
-    }
+    </section>
 
-    @if (datos.avisos?.length) {
-      <h3 class="mt-2 font-bold">Avisos ({{ datos.avisos!.length }})</h3>
-      <div data-avisos>
-        @for (grupo of avisosPorArchivo(); track $index) {
-          <h4 class="mt-1.5 break-all font-semibold" data-grupo>
-            {{ grupo.archivo ?? 'La carga entera' }} ({{ grupo.problemas.length }})
-          </h4>
-          <ul class="mt-0.5 space-y-1">
-            @for (problema of grupo.problemas; track $index) {
-              <li class="border-l-2 border-ink pl-1.5">
-                @if (problema.ruta) {
-                  <span class="block text-sm text-neutral-700">{{ problema.ruta }}</span>
+    @if (informe(); as datos) {
+      <section class="superficie p-0" aria-labelledby="importar-informe" data-informe>
+        <h2
+          id="importar-informe"
+          class="titulo-seccion flex items-center gap-1.5 border-b border-neutral-300 px-2 py-1.5 md:px-3"
+        >
+          <span
+            class="flex h-[1.75rem] w-[1.75rem] flex-none items-center justify-center bg-ink text-sm text-white"
+            aria-hidden="true"
+            >2</span
+          >
+          {{ aplicacion.data() ? 'Informe de la carga' : 'Informe de la validación' }}
+        </h2>
+        <div class="px-2 pt-2 pb-2.5 md:px-3">
+          <dl
+            class="grid grid-cols-2 border border-neutral-300 md:grid-cols-4 [&>div]:border-neutral-300 [&>div]:px-2 [&>div]:py-1.5 max-md:[&>div:nth-child(even)]:border-l max-md:[&>div:nth-child(n+3)]:border-t md:[&>div+div]:border-l"
+            data-totales
+          >
+            <div>
+              <dt class="text-xs font-bold tracking-[0.1em] text-neutral-700 uppercase">
+                {{ aplicada() ? 'Entraron' : 'Entran' }}
+              </dt>
+              <dd
+                class="mt-0.5 text-2xl leading-tight font-extrabold tabular-nums md:text-[1.625rem]"
+                [class.text-neutral-700]="totales().nuevos === null"
+                data-total="nuevos"
+              >
+                {{ totales().nuevos === null ? '—' : numero(totales().nuevos!) }}
+              </dd>
+            </div>
+            <div>
+              <dt class="text-xs font-bold tracking-[0.1em] text-neutral-700 uppercase">
+                Ya estaban
+              </dt>
+              <dd
+                class="mt-0.5 text-2xl leading-tight font-extrabold tabular-nums md:text-[1.625rem]"
+                [class.text-neutral-700]="totales().existentes === null"
+                data-total="existentes"
+              >
+                {{ totales().existentes === null ? '—' : numero(totales().existentes!) }}
+              </dd>
+            </div>
+            <div>
+              <dt class="text-xs font-bold tracking-[0.1em] text-neutral-700 uppercase">Avisos</dt>
+              <dd
+                class="mt-0.5 text-2xl leading-tight font-extrabold tabular-nums md:text-[1.625rem]"
+                data-total="avisos"
+              >
+                {{ numero(totales().avisos) }}
+              </dd>
+            </div>
+            <div>
+              <dt
+                class="text-xs font-bold tracking-[0.1em] uppercase"
+                [class.text-accent-700]="totales().errores"
+                [class.text-neutral-700]="!totales().errores"
+              >
+                Errores
+              </dt>
+              <dd
+                class="mt-0.5 text-2xl leading-tight font-extrabold tabular-nums md:text-[1.625rem]"
+                [class.text-accent-700]="totales().errores"
+                data-total="errores"
+              >
+                {{ numero(totales().errores) }}
+              </dd>
+            </div>
+          </dl>
+
+          @if (datos.resumen?.length) {
+            <h3
+              class="mt-2 text-xs font-extrabold tracking-[0.12em] text-neutral-700 uppercase"
+              id="importar-secciones"
+            >
+              Registros por sección
+            </h3>
+            <table class="tabla mt-1 border-0" aria-labelledby="importar-secciones" data-resumen>
+              <thead>
+                <tr>
+                  <th scope="col">Sección</th>
+                  <th scope="col" class="text-right">{{ aplicada() ? 'Entraron' : 'Entran' }}</th>
+                  <th scope="col" class="text-right">Ya estaban</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (seccion of datos.resumen; track seccion.seccion) {
+                  <tr>
+                    <td>{{ nombreDeSeccion(seccion.seccion) }}</td>
+                    <td class="text-right font-bold tabular-nums">
+                      {{ numero(seccion.nuevos ?? 0) }}
+                    </td>
+                    <td class="text-right text-neutral-700 tabular-nums">
+                      {{ numero(seccion.existentes ?? 0) }}
+                    </td>
+                  </tr>
                 }
-                {{ problema.mensaje }}
-              </li>
-            }
-          </ul>
-        }
-      </div>
-    }
-
-    @if (datos.resumen?.length) {
-      <table class="tabla mt-2" data-resumen>
-        <caption class="sr-only">
-          Registros por sección
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Sección</th>
-            <th scope="col">{{ aplicada() ? 'Entraron' : 'Entran' }}</th>
-            <th scope="col">Ya estaban</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (seccion of datos.resumen; track seccion.seccion) {
-            <tr>
-              <td>{{ nombreDeSeccion(seccion.seccion) }}</td>
-              <td class="tabular-nums">{{ seccion.nuevos }}</td>
-              <td class="tabular-nums">{{ seccion.existentes }}</td>
-            </tr>
+              </tbody>
+            </table>
           }
-        </tbody>
-      </table>
+
+          @if (datos.errores?.length) {
+            <h3 class="mt-2 text-xs font-extrabold tracking-[0.12em] text-accent-700 uppercase">
+              Errores ({{ datos.errores!.length }})
+            </h3>
+            <div data-errores>
+              @for (grupo of erroresPorArchivo(); track $index) {
+                <h4 class="mt-1 text-sm font-bold break-all" data-grupo>
+                  {{ grupo.archivo ?? 'La carga entera' }}
+                  <span class="font-normal text-neutral-700">({{ grupo.problemas.length }})</span>
+                </h4>
+                <ul>
+                  @for (problema of grupo.problemas; track $index) {
+                    <li class="mt-0.5 border-l-2 border-accent-700 pl-1.5 text-sm">
+                      @if (problema.ruta) {
+                        <span class="block text-xs break-all text-neutral-700 tabular-nums">{{
+                          problema.ruta
+                        }}</span>
+                      }
+                      {{ problema.mensaje }}
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          }
+
+          @if (datos.avisos?.length) {
+            <h3 class="mt-2 text-xs font-extrabold tracking-[0.12em] text-neutral-700 uppercase">
+              Avisos ({{ datos.avisos!.length }})
+            </h3>
+            <div data-avisos>
+              @for (grupo of avisosPorArchivo(); track $index) {
+                <h4 class="mt-1 text-sm font-bold break-all" data-grupo>
+                  {{ grupo.archivo ?? 'La carga entera' }}
+                  <span class="font-normal text-neutral-700">({{ grupo.problemas.length }})</span>
+                </h4>
+                <ul>
+                  @for (problema of grupo.problemas; track $index) {
+                    <li class="mt-0.5 border-l-2 border-ink pl-1.5 text-sm">
+                      @if (problema.ruta) {
+                        <span class="block text-xs break-all text-neutral-700 tabular-nums">{{
+                          problema.ruta
+                        }}</span>
+                      }
+                      {{ problema.mensaje }}
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          }
+        </div>
+      </section>
+    }
+  </div>
+
+  <!-- El estado de la carga y el botón que toca, en tinta, como «Estado del equipo» de la hoja de vida. -->
+  <aside
+    class="flex min-w-0 flex-[1_1_21.25rem] flex-col bg-ink p-3 text-paper max-md:order-first md:sticky md:top-3"
+    aria-labelledby="importar-estado"
+    [attr.data-momento]="momento()"
+    data-estado-de-la-carga
+  >
+    <h2
+      id="importar-estado"
+      class="text-xs font-extrabold tracking-[0.14em] text-accent-400 uppercase"
+    >
+      Estado de la carga
+    </h2>
+    <div role="status">
+      <p class="mt-1 text-4xl leading-none font-extrabold" data-veredicto>
+        @switch (momento()) {
+          @case ('validando') {
+            Validando…
+          }
+          @case ('con-errores') {
+            Con errores
+          }
+          @case ('valida') {
+            Válida
+          }
+          @case ('confirmando') {
+            Válida
+          }
+          @case ('aplicando') {
+            Aplicando…
+          }
+          @case ('aplicada') {
+            Aplicada
+          }
+          @case ('rechazada') {
+            Rechazada
+          }
+          @default {
+            Sin validar
+          }
+        }
+      </p>
+      <p class="mt-1 text-sm text-neutral-400" data-explicacion>
+        @switch (momento()) {
+          @case ('sin-archivos') {
+            Elija los archivos de la carga.
+          }
+          @case ('con-archivos') {
+            Valide los archivos antes de aplicarlos.
+          }
+          @case ('validando') {
+            Validar no escribe nada.
+          }
+          @case ('con-errores') {
+            Corrija los archivos y vuelva a validar.
+          }
+          @case ('valida') {
+            Se puede aplicar.
+          }
+          @case ('confirmando') {
+            Entran {{ registrosNuevos() }}.
+          }
+          @case ('aplicando') {
+            Puede tardar alrededor de un minuto.
+          }
+          @case ('aplicada') {
+            Los datos ya están en MalphasOS.
+          }
+          @case ('rechazada') {
+            MalphasOS rechazó la carga y no escribió nada.
+          }
+        }
+      </p>
+    </div>
+
+    <div class="mt-2">
+      <div class="flex gap-0.5" role="img" [attr.aria-label]="barraEnPalabras()" data-tramos>
+        @for (tramo of tramos(); track $index) {
+          <span
+            class="h-1 flex-1"
+            [class.bg-paper]="tramo === 'hecho'"
+            [class.bg-accent-700]="tramo === 'en-curso'"
+            [class.bg-accent-400]="tramo === 'error'"
+            [class.bg-neutral-700]="tramo === 'pendiente'"
+            [attr.data-tramo]="tramo"
+          ></span>
+        }
+      </div>
+      <p class="mt-1 text-sm" data-paso>
+        @if (pasoEnCurso(); as paso) {
+          <!-- &ngsp; deja el espacio tras el punto: sin él, «3.Hay 1 error.» -->
+          <strong>Paso {{ paso }} de 3.</strong>&ngsp;
+          @switch (momento()) {
+            @case ('sin-archivos') {
+              Falta elegir los archivos.
+            }
+            @case ('con-archivos') {
+              Falta validar.
+            }
+            @case ('validando') {
+              Validando los archivos.
+            }
+            @case ('valida') {
+              Falta aplicar.
+            }
+            @case ('confirmando') {
+              Falta confirmar.
+            }
+            @case ('aplicando') {
+              Aplicando: no cierre la página.
+            }
+            @default {
+              <span class="text-accent-400">{{ hayErrores() }}</span>
+            }
+          }
+        } @else {
+          <strong>Los tres pasos, hechos.</strong>
+        }
+      </p>
+    </div>
+
+    @if (hayError()) {
+      <div class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-1.5 text-ink" role="alert">
+        <p class="font-semibold">{{ mensajeDeError() }}</p>
+      </div>
     }
 
-    @if (puedeAplicar()) {
-      <div class="mt-3 flex flex-wrap items-center gap-1.5">
-        @if (confirmando()) {
-          <button class="boton-primario min-h-tactil" type="button" (click)="aplicar()">
+    <!--
+      El botón que toca en cada momento: uno solo en rojo, y el resto claros. Apagado, en gris sin fondo: el
+      gris de los apagados sobre blanco no se lee sobre la tinta.
+    -->
+    <div class="mt-2 flex flex-col gap-1" data-acciones>
+      @switch (momento()) {
+        @case ('valida') {
+          <button
+            class="boton-fuerte min-h-tactil w-full disabled:text-neutral-500"
+            type="button"
+            (click)="confirmando.set(true)"
+          >
+            <svg icono="bandeja"></svg>
+            Aplicar
+          </button>
+          <button class="boton-claro min-h-tactil w-full" type="button" (click)="validar()">
+            <svg icono="repetir"></svg>
+            Volver a validar
+          </button>
+        }
+        @case ('confirmando') {
+          <button
+            class="boton-fuerte min-h-tactil w-full disabled:text-neutral-500"
+            type="button"
+            (click)="aplicar()"
+          >
+            <svg icono="bandeja"></svg>
             Confirmar y aplicar
           </button>
           <button
-            class="boton-secundario min-h-tactil"
+            class="boton-claro min-h-tactil w-full"
             type="button"
             (click)="confirmando.set(false)"
           >
+            <svg icono="x"></svg>
             Cancelar
           </button>
-        } @else {
-          <button class="boton-primario min-h-tactil" type="button" (click)="confirmando.set(true)">
-            Aplicar
+        }
+        @case ('aplicando') {
+          <button
+            class="boton-fuerte min-h-tactil w-full disabled:text-neutral-500"
+            type="button"
+            disabled
+          >
+            <svg icono="bandeja"></svg>
+            Aplicando…
           </button>
         }
-      </div>
-      @if (confirmando()) {
-        <p class="mt-2 border-l-2 border-ink bg-neutral-200 p-2" data-confirmacion>
-          Se escribe todo lo que el resumen cuenta como nuevo, en una sola operación. Si MalphasOS
-          rechaza algo, no se escribe nada. Una carga entera tarda alrededor de un minuto: no cierre
-          la página mientras se aplica.
-        </p>
+        @case ('aplicada') {
+          <a
+            class="boton-fuerte min-h-tactil w-full disabled:text-neutral-500"
+            routerLink="/clientes"
+          >
+            <svg icono="flecha"></svg>
+            Ir a Clientes
+          </a>
+          <button class="boton-claro min-h-tactil w-full" type="button" (click)="importarOtra()">
+            <svg icono="mas"></svg>
+            Importar otra carga
+          </button>
+        }
+        @default {
+          @if (momento() === 'con-errores' || momento() === 'rechazada') {
+            <button
+              class="boton-fuerte min-h-tactil w-full disabled:text-neutral-500"
+              type="button"
+              [disabled]="!puedeValidar()"
+              (click)="validar()"
+            >
+              <svg icono="repetir"></svg>
+              Volver a validar
+            </button>
+            <button
+              class="boton-fuerte min-h-tactil w-full disabled:text-neutral-500"
+              type="button"
+              disabled
+            >
+              <svg icono="bandeja"></svg>
+              Aplicar
+            </button>
+          } @else {
+            <button
+              class="boton-fuerte min-h-tactil w-full disabled:text-neutral-500"
+              type="button"
+              [disabled]="!puedeValidar()"
+              (click)="validar()"
+            >
+              <svg icono="lupa"></svg>
+              {{ validacion.isPending() ? 'Validando…' : 'Validar' }}
+            </button>
+          }
+        }
       }
-    }
-    @if (aplicacion.isPending()) {
-      <p class="mt-2 text-neutral-700" role="status">
-        Aplicando la carga… Puede tardar alrededor de un minuto.
-      </p>
-    }
-  </section>
-}
+    </div>
+
+    <p class="mt-2 border-t border-neutral-800 pt-2 text-sm text-neutral-400" data-nota>
+      @switch (momento()) {
+        @case ('confirmando') {
+          <span data-confirmacion>
+            <strong class="text-paper"
+              >Se escribe todo lo que el resumen cuenta como nuevo, en una sola operación.</strong
+            >
+            Si MalphasOS rechaza algo, no se escribe nada. Una carga entera tarda alrededor de un
+            minuto: no cierre la página mientras se aplica.
+          </span>
+        }
+        @case ('aplicada') {
+          Entraron {{ registrosNuevos() }}. El resumen queda a la vista hasta salir de la página.
+        }
+        @default {
+          Aplicar escribe todo lo nuevo en una sola operación; si MalphasOS rechaza algo, no escribe
+          nada. Tarda alrededor de un minuto: no cierre la página.
+        }
+      }
+    </p>
+  </aside>
+</div>
