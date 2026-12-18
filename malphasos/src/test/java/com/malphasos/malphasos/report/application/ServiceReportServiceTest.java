@@ -2903,4 +2903,95 @@ class ServiceReportServiceTest {
             verify(workOrderSchedulePdfPort, never()).render(any());
         }
     }
+
+    /**
+     * Los contactos de hoy de un informe cerrado (V76) con el alcance de quien pide (QA, 2026-12-18): el cliente se
+     * resuelve después de la guarda del alcance, nunca antes, y es el de la orden del informe. Cada prueba estuba
+     * {@code contactsOf} con {@code lenient()} para que, si la guarda faltara, no fallara por el camino equivocado.
+     */
+    @Nested
+    @DisplayName("Los contactos de hoy y el alcance (V76, QA)")
+    class ContactosDeHoyYAlcance {
+
+        private ServiceReport cerradoDeLaOrden() {
+            return ServiceReport.rehydrate(UUID.randomUUID(), ORDEN, EQUIPO, ReportState.FINALIZADO, null, null,
+                    "Limpieza", null, null, null, List.of(), null, null, List.of(), null, ServiceResult.OPERATIVO,
+                    java.time.LocalDateTime.of(2026, 10, 1, 9, 0), List.of(), List.of(), true,
+                    UnDocumento.CUALQUIERA, false);
+        }
+
+        private static ClientDocumentContactsPort.DocumentContactsOf contactos(String telefono, String correo) {
+            return new ClientDocumentContactsPort.DocumentContactsOf(List.of(telefono), List.of(correo));
+        }
+
+        @Test
+        @DisplayName("con alcance de otro cliente, el informe cerrado no existe y no se piden los contactos de nadie")
+        void documentoAjeno() {
+            ServiceReport reporte = cerradoDeLaOrden();
+            estubarReporte(reporte);
+            ReadScope deOtro = ReadScope.ofClients(List.of(UUID.randomUUID()));
+            lenient().when(clientDocumentContactsPort.contactsOf(any()))
+                    .thenReturn(Optional.of(contactos("6010000000", "otro@ejemplo.test")));
+
+            assertThatThrownBy(() -> service.document(reporte.getId(), deOtro))
+                    .isInstanceOf(ServiceReportNotFoundException.class);
+            verify(clientDocumentContactsPort, never()).contactsOf(any());
+        }
+
+        @Test
+        @DisplayName("con alcance de otro cliente, el PDF del informe cerrado no existe, no se convierte ni pide contactos")
+        void pdfAjeno() {
+            ServiceReport reporte = cerradoDeLaOrden();
+            estubarReporte(reporte);
+            ReadScope deOtro = ReadScope.ofClients(List.of(UUID.randomUUID()));
+            lenient().when(clientDocumentContactsPort.contactsOf(any()))
+                    .thenReturn(Optional.of(contactos("6010000000", "otro@ejemplo.test")));
+            lenient().when(reportPdfPort.render(any())).thenReturn(new byte[] {1});
+
+            assertThatThrownBy(() -> service.pdf(reporte.getId(), deOtro))
+                    .isInstanceOf(ServiceReportNotFoundException.class);
+            verify(clientDocumentContactsPort, never()).contactsOf(any());
+            verify(reportPdfPort, never()).render(any());
+        }
+
+        @Test
+        @DisplayName("el ZIP de la orden de otro cliente falla antes de pedir contactos")
+        void zipAjeno() {
+            ReadScope deOtro = ReadScope.ofClients(List.of(UUID.randomUUID()));
+            when(workOrderServicePort.findById(ORDEN, deOtro)).thenThrow(new WorkOrderNotFoundException(ORDEN));
+            lenient().when(serviceReportPersistencePort.findByWorkOrder(ORDEN))
+                    .thenReturn(List.of(cerradoDeLaOrden()));
+            lenient().when(clientDocumentContactsPort.contactsOf(any()))
+                    .thenReturn(Optional.of(contactos("6010000000", "otro@ejemplo.test")));
+            lenient().when(reportPdfPort.render(any())).thenReturn(new byte[] {1});
+
+            assertThatThrownBy(() -> service.pdfsOfWorkOrder(ORDEN, deOtro))
+                    .isInstanceOf(WorkOrderNotFoundException.class);
+            verify(clientDocumentContactsPort, never()).contactsOf(any());
+            verify(reportPdfPort, never()).render(any());
+        }
+
+        @Test
+        @DisplayName("los contactos de hoy son los del cliente de la orden del informe, también con alcance acotado a él")
+        void elClienteDeLaOrden() {
+            WorkOrder orden = unaOrdenEnEjecucion();
+            UUID suCliente = orden.getIdCliente();
+            when(workOrderServicePort.findById(ORDEN, ReadScope.unrestricted())).thenReturn(orden);
+            ServiceReport reporte = cerradoDeLaOrden();
+            estubarReporte(reporte);
+            // Cualquier otro cliente daria otros contactos: si se preguntara por el equivocado, se veria.
+            lenient().when(clientDocumentContactsPort.contactsOf(any()))
+                    .thenReturn(Optional.of(contactos("6019999999", "ajeno@ejemplo.test")));
+            when(clientDocumentContactsPort.contactsOf(eq(suCliente)))
+                    .thenReturn(Optional.of(contactos("6011111111", "suyo@ejemplo.test")));
+
+            ReportDocumentView vista = service.document(reporte.getId(), ReadScope.ofClients(List.of(suCliente)));
+
+            assertThat(vista.documento().cliente().telefonos()).containsExactly("6011111111");
+            assertThat(vista.documento().cliente().correosVisibles()).containsExactly("suyo@ejemplo.test");
+            verify(clientDocumentContactsPort).contactsOf(eq(suCliente));
+            verify(clientDocumentContactsPort, never()).contactsOf(org.mockito.ArgumentMatchers.argThat(
+                    id -> !suCliente.equals(id)));
+        }
+    }
 }
