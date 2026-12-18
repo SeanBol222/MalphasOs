@@ -4,13 +4,8 @@
   primero y el botón baja a un pie de tinta fijo, como el de las ventanas: el formulario es largo y guardar no
   obliga a bajar hasta el final.
 -->
-<!--
-  En un teléfono, lo que recibe el foco deja debajo el alto del pie fijo, para que al tabular no quede tapado.
--->
-<section
-  class="max-md:[&_button]:scroll-mb-14 max-md:[&_input]:scroll-mb-14 max-md:[&_textarea]:scroll-mb-14"
-  [class.max-md:pb-12]="puedeEscribir()"
->
+<!-- Lo que el pie fijo tapa lo deja libre el componente, que mide su alto (dejarSitioAlPieFijo). -->
+<section>
   <p class="text-xs font-bold tracking-[0.14em] text-accent-700 uppercase">Administración</p>
   <h1 class="titulo-pagina">Empresa</h1>
   <p class="mt-1 text-neutral-700">

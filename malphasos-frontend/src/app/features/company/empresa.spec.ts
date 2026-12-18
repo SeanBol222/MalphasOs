@@ -411,11 +411,51 @@ describe('Empresa', () => {
       }
       // R25: un solo botón rojo en toda la pantalla.
       expect(raiz().querySelectorAll('.boton-fuerte, .boton-primario')).toHaveLength(1);
-      // Y lo que el pie fijo tapa en un teléfono lo deja libre el relleno de abajo.
-      expect(raiz().querySelector('section')!.classList).toContain('max-md:pb-12');
     });
 
-    it('en un teléfono el pie fijo no tapa: las sugerencias de la ciudad van encima, el foco deja su alto y respeta la zona segura', async () => {
+    it('mientras el pie es fijo, la página deja debajo su alto medido, también con el aviso de un fallo', async () => {
+      const html = document.documentElement;
+      try {
+        montar();
+        await abrir();
+        const pie = raiz().querySelector<HTMLElement>('[data-guardar]')!;
+        const contenido = raiz().querySelector<HTMLElement>('section')!;
+        let alto = 72;
+        pie.getBoundingClientRect = () => ({ height: alto }) as DOMRect;
+
+        // jsdom no carga las hojas de estilo: lo fijo lo dice el estilo puesto a mano. Pasa al cambiar
+        // el ancho de la ventana, que es cuando el panel deja de caber al lado.
+        pie.style.position = 'fixed';
+        window.dispatchEvent(new Event('resize'));
+        expect(html.style.scrollPaddingBottom).toBe('80px');
+        expect(contenido.style.paddingBottom).toBe('80px');
+
+        // Con el aviso de un fallo el pie crece: se vuelve a medir tras cada pintada.
+        alto = 162;
+        escribir('movil', '300 000 0000');
+        await asentar(fixture);
+        expect(html.style.scrollPaddingBottom).toBe('170px');
+        expect(contenido.style.paddingBottom).toBe('170px');
+
+        // Cuando el pie deja de ser fijo —el panel cabe al lado—, no se deja nada.
+        pie.style.position = '';
+        window.dispatchEvent(new Event('resize'));
+        expect(html.style.scrollPaddingBottom).toBe('');
+        expect(contenido.style.paddingBottom).toBe('');
+
+        // Y al salir de la pantalla no queda nada puesto en la página.
+        alto = 72;
+        pie.style.position = 'fixed';
+        window.dispatchEvent(new Event('resize'));
+        expect(html.style.scrollPaddingBottom).toBe('80px');
+        fixture.destroy();
+        expect(html.style.scrollPaddingBottom).toBe('');
+      } finally {
+        html.style.scrollPaddingBottom = '';
+      }
+    });
+
+    it('en un teléfono el pie fijo no tapa: las sugerencias de la ciudad van encima y respeta la zona segura', async () => {
       montar();
       await abrir();
 
@@ -424,13 +464,6 @@ describe('Empresa', () => {
       expect(ciudad.contains(campo('ciudad'))).toBe(true);
       for (const clase of ['max-md:relative', 'max-md:z-[15]']) {
         expect(ciudad.classList).toContain(clase);
-      }
-      for (const clase of [
-        'max-md:[&_button]:scroll-mb-14',
-        'max-md:[&_input]:scroll-mb-14',
-        'max-md:[&_textarea]:scroll-mb-14',
-      ]) {
-        expect(raiz().querySelector('section')!.classList).toContain(clase);
       }
       expect(raiz().querySelector('[data-guardar]')!.classList).toContain(
         'max-md:pb-[calc(0.875rem+env(safe-area-inset-bottom))]',
@@ -581,7 +614,9 @@ describe('Empresa', () => {
       await abrir();
 
       expect(raiz().querySelector('[data-guardar]')).toBeNull();
-      expect(raiz().querySelector('section')!.classList).not.toContain('max-md:pb-12');
+      await asentar(fixture);
+      expect(raiz().querySelector('section')!.style.paddingBottom).toBe('');
+      expect(document.documentElement.style.scrollPaddingBottom).toBe('');
     });
   });
 

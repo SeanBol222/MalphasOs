@@ -1,7 +1,10 @@
 import {
+  afterEveryRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  DOCUMENT,
   effect,
   ElementRef,
   inject,
@@ -111,6 +114,9 @@ export class Empresa {
   private readonly formBuilder = inject(FormBuilder);
   private readonly sesion = inject(Sesion);
   private readonly anfitrion: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly documento = inject(DOCUMENT);
+  /** El relleno que se dejó por última vez para el pie fijo, para no reescribirlo en cada pintada. */
+  private rellenoDelPie = '';
 
   protected readonly empresa = this.api.consultar();
   private readonly ciudades = inject(UbicacionApi).listarCiudades();
@@ -231,6 +237,8 @@ export class Empresa {
         this.formulario.disable();
       }
     });
+    this.dejarSitioAlPieFijo();
+
     // Lo que se escribe después ya no está guardado, ni es el intento de antes: los dos avisos se van.
     // Lee lo escrito como señal, la misma que la vista del membrete, en vez de suscribirse otra vez.
     effect(() => {
@@ -240,6 +248,44 @@ export class Empresa {
         this.noGuardado.set(false);
       });
     });
+  }
+
+  /**
+   * Mientras «Guardar cambios» va en un pie fijo, la página deja debajo su alto (QA, 2026-12-18): un
+   * relleno al pie del contenido, para que lo último no quede tapado, y el de desplazamiento de la página,
+   * para que al tabular el campo enfocado quede entero por encima. Chrome no desliza un elemento que ya
+   * toca la ventana, así que un margen en el campo no servía: tiene que ser la página. El alto se mide —72
+   * px, y más del doble con el aviso de un fallo— después de cada pintada y al cambiar el ancho, y se
+   * quita al salir de la pantalla.
+   */
+  private dejarSitioAlPieFijo(): void {
+    const ventana = this.documento.defaultView;
+    const medir = () => this.medirElPie();
+    afterEveryRender({ read: medir });
+    ventana?.addEventListener('resize', medir);
+    inject(DestroyRef).onDestroy(() => {
+      ventana?.removeEventListener('resize', medir);
+      this.ponerRellenoDelPie('');
+    });
+  }
+
+  private medirElPie(): void {
+    const pie = this.anfitrion.nativeElement.querySelector<HTMLElement>('[data-guardar]');
+    const fijo = !!pie && getComputedStyle(pie).position === 'fixed';
+    const alto = fijo ? Math.ceil(pie.getBoundingClientRect().height) : 0;
+    this.ponerRellenoDelPie(alto ? `${alto + 8}px` : '');
+  }
+
+  private ponerRellenoDelPie(relleno: string): void {
+    if (relleno === this.rellenoDelPie) {
+      return;
+    }
+    this.rellenoDelPie = relleno;
+    this.documento.documentElement.style.scrollPaddingBottom = relleno;
+    const contenido = this.anfitrion.nativeElement.querySelector<HTMLElement>(':scope > section');
+    if (contenido) {
+      contenido.style.paddingBottom = relleno;
+    }
   }
 
   protected demasiadosTelefonos(): boolean {
