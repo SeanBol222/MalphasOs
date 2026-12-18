@@ -126,9 +126,15 @@
           >
           {{ aplicacion.data() ? 'Informe de la carga' : 'Informe de la validación' }}
         </h2>
-        <div class="px-2 pt-2 pb-2.5 md:px-3">
+        <!--
+          Los cuatro totales van en fila solo si caben, y si no en dos por dos (QA, 2026-12-18): de 768 a unos
+          880 px de pantalla un «Entran» de cinco cifras se salía de su celda. Lo decide el ancho de este
+          bloque, con una consulta de contenedor, no el de la pantalla; y la cifra encoge en lo muy estrecho y,
+          como último recurso, parte, de modo que seis cifras no se salen en ningún ancho.
+        -->
+        <div class="@container px-2 pt-2 pb-2.5 md:px-3">
           <dl
-            class="grid grid-cols-2 border border-neutral-300 md:grid-cols-4 [&>div]:border-neutral-300 [&>div]:px-2 [&>div]:py-1.5 max-md:[&>div:nth-child(even)]:border-l max-md:[&>div:nth-child(n+3)]:border-t md:[&>div+div]:border-l"
+            class="grid grid-cols-2 border border-neutral-300 @min-[40rem]:grid-cols-4 [&>div]:min-w-0 [&>div]:border-neutral-300 [&>div]:px-2 [&>div]:py-1.5 @max-[40rem]:[&>div:nth-child(even)]:border-l @max-[40rem]:[&>div:nth-child(n+3)]:border-t @min-[40rem]:[&>div+div]:border-l"
             data-totales
           >
             <div>
@@ -136,7 +142,7 @@
                 {{ aplicada() ? 'Entraron' : 'Entran' }}
               </dt>
               <dd
-                class="mt-0.5 text-2xl leading-tight font-extrabold tabular-nums md:text-[1.625rem]"
+                class="mt-0.5 text-xl leading-tight font-extrabold wrap-anywhere tabular-nums @min-[24rem]:text-2xl @min-[40rem]:text-[1.625rem]"
                 [class.text-neutral-700]="totales().nuevos === null"
                 data-total="nuevos"
               >
@@ -148,7 +154,7 @@
                 Ya estaban
               </dt>
               <dd
-                class="mt-0.5 text-2xl leading-tight font-extrabold tabular-nums md:text-[1.625rem]"
+                class="mt-0.5 text-xl leading-tight font-extrabold wrap-anywhere tabular-nums @min-[24rem]:text-2xl @min-[40rem]:text-[1.625rem]"
                 [class.text-neutral-700]="totales().existentes === null"
                 data-total="existentes"
               >
@@ -158,7 +164,7 @@
             <div>
               <dt class="text-xs font-bold tracking-[0.1em] text-neutral-700 uppercase">Avisos</dt>
               <dd
-                class="mt-0.5 text-2xl leading-tight font-extrabold tabular-nums md:text-[1.625rem]"
+                class="mt-0.5 text-xl leading-tight font-extrabold wrap-anywhere tabular-nums @min-[24rem]:text-2xl @min-[40rem]:text-[1.625rem]"
                 data-total="avisos"
               >
                 {{ numero(totales().avisos) }}
@@ -173,7 +179,7 @@
                 Errores
               </dt>
               <dd
-                class="mt-0.5 text-2xl leading-tight font-extrabold tabular-nums md:text-[1.625rem]"
+                class="mt-0.5 text-xl leading-tight font-extrabold wrap-anywhere tabular-nums @min-[24rem]:text-2xl @min-[40rem]:text-[1.625rem]"
                 [class.text-accent-700]="totales().errores"
                 data-total="errores"
               >

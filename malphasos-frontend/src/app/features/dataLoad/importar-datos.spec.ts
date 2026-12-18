@@ -564,6 +564,29 @@ describe('Importar datos', () => {
       expect(texto('[data-resumen] tbody')).toContain('10.178');
     });
 
+    it('van en fila solo si caben en el bloque, y si no en dos por dos; seis cifras no se salen', async () => {
+      await elegir('1-catalogo.json');
+      await validar({
+        ...VALIDA,
+        resumen: [{ seccion: 'reportes', nuevos: 999999, existentes: 0 }],
+      });
+
+      // jsdom no mide: se fija que la rejilla la decide el ancho del bloque (consulta de contenedor) y no
+      // el de la pantalla, y que cada cifra puede encoger y partir.
+      const totales = raiz().querySelector<HTMLElement>('[data-totales]')!;
+      expect(totales.parentElement!.classList).toContain('@container');
+      expect(totales.classList).toContain('grid-cols-2');
+      expect(totales.classList).toContain('@min-[40rem]:grid-cols-4');
+      expect([...totales.classList].filter((c) => /^(max-)?md:/.test(c))).toEqual([]);
+      expect(totales.classList).toContain('[&>div]:min-w-0');
+      expect(total('nuevos')).toBe('999.999');
+      for (const cifra of totales.querySelectorAll('dd')) {
+        expect(cifra.classList).toContain('wrap-anywhere');
+        expect(cifra.classList).toContain('text-xl');
+        expect([...cifra.classList].filter((c) => /^(max-)?md:/.test(c))).toEqual([]);
+      }
+    });
+
     it('con errores y sin resumen, lo que entra queda en raya y los errores en rojo', async () => {
       await elegir('2-cliente.json');
       await validar(CON_ERRORES);
