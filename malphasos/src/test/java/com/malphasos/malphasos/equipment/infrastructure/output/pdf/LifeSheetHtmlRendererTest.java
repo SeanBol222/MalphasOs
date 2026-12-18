@@ -270,4 +270,16 @@ class LifeSheetHtmlRendererTest {
         assertThat(telefonos.hasClass("hv-ancho")).isTrue();
         assertThat(telefonos.selectFirst("dd").text()).isEqualTo("601 000 0000");
     }
+
+    @Test
+    @DisplayName("QA: sin «Responsable» en el recuadro del cliente, el historial sigue diciendo quien hizo cada servicio")
+    void elHistorialConservaSuResponsable() {
+        Document documento = pintar(new UnaHojaDeVida().con(InterventionResult.OPERATIVO, UnaHojaDeVida.HOY));
+
+        Element linea = documento.selectFirst("tr.hv-fila");
+        assertThat(linea).isNotNull();
+        assertThat(linea.selectFirst(".hv-responsable")).isNotNull();
+        assertThat(linea.selectFirst(".hv-responsable").text()).contains("Ada Lovelace");
+        assertThat(linea.selectFirst(".hv-descripcion").text()).isEqualTo("Limpieza y verificación eléctrica");
+    }
 }

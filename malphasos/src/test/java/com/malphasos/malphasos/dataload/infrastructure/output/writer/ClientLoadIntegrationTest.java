@@ -144,6 +144,28 @@ class ClientLoadIntegrationTest {
 
     @Test
     @Transactional
+    @DisplayName("QA V76: los telefonos del cliente entran en el orden del archivo con su posicion, sin escoger, y salen los dos primeros")
+    void telefonosEnElOrdenDelArchivo() {
+        DataLoadFile conTres = cliente("\"6010000000\"", "\"6019999999\", \"6011111111\", \"6015555555\"");
+
+        assertThat(carga.apply(List.of(CATALOGO, conTres)).errores()).isEmpty();
+
+        Client cliente = elCliente();
+        assertThat(cliente.getTelefonos()).extracting(t -> t.getTelefono(), t -> t.getOrden(), t -> t.isEnDocumentos())
+                .containsExactly(tuple("6019999999", 1, false), tuple("6011111111", 2, false),
+                        tuple("6015555555", 3, false));
+        assertThat(cliente.getCorreos()).allSatisfy(c -> assertThat(c.isEnDocumentos()).isFalse());
+        assertThat(cliente.documentPhones()).extracting(t -> t.getTelefono())
+                .containsExactly("6019999999", "6011111111");
+        // Y en la base, que es lo que leera la proxima transaccion.
+        assertThat(jdbcTemplate.queryForList(
+                        "SELECT i_orden FROM telefono_cliente WHERE k_id_cliente = ? ORDER BY n_telefono_cliente",
+                        Integer.class, cliente.getId()))
+                .containsExactly(2, 3, 1);
+    }
+
+    @Test
+    @Transactional
     @DisplayName("el equipo sin serie recibe la provisional, y los dos su numero de hoja de vida")
     void losEquipos() {
         assertThat(carga.apply(List.of(CATALOGO, CLIENTE)).errores()).isEmpty();
