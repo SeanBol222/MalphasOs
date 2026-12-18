@@ -180,4 +180,28 @@ describe('La ventana de un alta de persona', () => {
       expect(raiz().querySelector('[data-cerrar]')!.hasAttribute('aria-disabled')).toBe(false);
     });
   });
+
+  it('con la contraseña a la vista, Escape no la cierra; la equis y «Listo» sí', async () => {
+    await registrarSupervisorSinResponder();
+    http.expectOne(`${URL_PERSONAS}/supervisors`).flush(CREDENCIALES);
+    await asentar(fixture);
+    http.expectOne(`${URL_CLIENTE}/supervisors/p9`).flush({ id: ID_CLIENTE });
+    await asentar(fixture);
+    http
+      .match(URL_CLIENTE)
+      .forEach((p) => p.flush({ id: ID_CLIENTE, razonSocial: 'Hospital Central' }));
+    await asentar(fixture);
+
+    escape();
+    expect(cerrada).not.toHaveBeenCalled();
+    expect(raiz().querySelector('[data-contrasena-generada]')).not.toBeNull();
+
+    raiz().querySelector<HTMLButtonElement>('[data-cerrar]')!.click();
+    expect(cerrada).toHaveBeenCalledTimes(1);
+
+    [...raiz().querySelectorAll<HTMLButtonElement>('button')]
+      .find((b) => b.textContent?.trim() === 'Listo')!
+      .click();
+    expect(cerrada).toHaveBeenCalledTimes(2);
+  });
 });

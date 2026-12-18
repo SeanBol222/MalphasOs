@@ -170,6 +170,12 @@ export class NuevaPersona {
    */
   protected readonly registrada = signal<Registrada | null>(null);
 
+  /**
+   * Se está enseñando la contraseña. La ventana no se cierra entonces con Escape: un Escape por reflejo
+   * la perdería y obligaría a restablecerla desde la ficha. La equis y «Listo» sí (revisión, 2026-12-18).
+   */
+  readonly ensenaContrasena = computed(() => this.registrada() !== null);
+
   protected readonly formulario = this.fb.nonNullable.group({
     cedula: ['', [Validators.required, Validators.maxLength(10)]],
     primerNombre: ['', Validators.required],

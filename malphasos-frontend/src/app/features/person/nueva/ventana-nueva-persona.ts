@@ -115,6 +115,11 @@ export class VentanaNuevaPersona {
       return;
     }
 
+    // Con la contraseña a la vista, Escape no: se cierra con la equis o con «Listo», a propósito.
+    if (this.formulario()?.ensenaContrasena()) {
+      return;
+    }
+
     this.cerrarSiSePuede();
   }
 
