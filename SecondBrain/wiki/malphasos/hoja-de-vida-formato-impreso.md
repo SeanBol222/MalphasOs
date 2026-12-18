@@ -4,7 +4,7 @@ description: Todo lo que hace falta para producir en la aplicación la hoja de v
 tags: [malphasos, hoja-de-vida, frontend, impresion, diseno, "describe:malphasos"]
 source: el lienzo de diseño «Hoja de vida de equipos — propuestas», propuesta C2; malphasos/.../equipment/application/services/lifeSheet/LifeSheetService.java
 estado: incompleto
-updated: 2026-12-11
+updated: 2026-12-18
 ---
 
 # La hoja de vida impresa: qué hace falta para producirla
@@ -519,7 +519,7 @@ Decidido por el usuario el 2026-12-11. La hoja de vida lleva **los mismos dos co
 de servicio: los dos primeros que el cliente tiene registrados y siguen vigentes, **sin que nadie los elija**; si
 se retira uno, sube el siguiente. Antes la hoja imprimía todos los vigentes. Lo hace `LifeSheetService` con
 `Client.documentEmails()`, y la regla del número vive en un solo sitio, `DocumentEmails.MAXIMO`. **Los teléfonos no
-se tocan**: nadie pidió limitarlos. La ficha del cliente marca en negrita cuáles son los dos. El porqué, el
+se tocan**: nadie pidió limitarlos. (**Falso desde el 2026-12-18, `V76`**: la hoja imprime como mucho dos teléfonos y dos correos, los que el cliente escoja o, sin elección, los dos primeros vigentes de cada clase; `DocumentEmails` se llama ahora `DocumentContacts`. Y **el PDF ya no imprime la fila «Responsable» del recuadro «Cliente»**, decidido por el usuario el 2026-12-17: la pantalla la conserva y el responsable de cada servicio del historial no se toca. «Teléfonos» ocupa todo el ancho del recuadro; QA midió con Gotenberg real que no deja hueco y que los saltos de página no cambian. Ver [[decisiones-tecnicas-malphasos]].) La ficha del cliente marca en negrita cuáles son los dos. El porqué, el
 relleno de las filas que ya estaban y lo que se aceptó romper, en [[decisiones-tecnicas-malphasos]] y
 [[esquema-bd-malphasos]].
 

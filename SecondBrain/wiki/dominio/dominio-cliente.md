@@ -4,7 +4,7 @@ description: client_hexagon — Client, Headquarter, ServiceArea, Manager. Patr�
 tags: [dominio, backend, gestion-clientes, "reusable:media", "describe:ambos"]
 source: Backend/sigma-bb/src/main/java/.../client_hexagon/
 estado: incompleto
-updated: 2026-12-11
+updated: 2026-12-18
 ---
 
 # Dominio Cliente (`client_hexagon`)
@@ -14,6 +14,15 @@ updated: 2026-12-11
 > **Y desde el 2026-12-11 (`V72`) cada correo del cliente lleva su posición**: el agregado la pone al añadirlo (la
 > mayor más uno, contando los retirados) y no se reutiliza. Los dos primeros vigentes son los únicos que salen en
 > sus informes, reportes y hojas de vida; el cliente puede tener más. Ver [[decisiones-tecnicas-malphasos]].
+> **Y desde el 2026-12-18 (`V76`) el cliente escoge qué dos teléfonos y qué dos correos salen en sus documentos**
+> (decidido por el usuario el 2026-12-17): `Client.chooseDocumentContacts`, con `telefono_cliente.i_orden` —la
+> posición, como la de los correos— y `b_en_documentos` en los dos contactos. Sin elección salen **los dos primeros
+> vigentes de cada clase**, por separado; escoge quien tiene `client.write`, por `PATCH /clients/{id}/document-contacts`;
+> no hay tope de contactos por cliente; escoger no emite evento; y las cinco escrituras de contactos bloquean la fila
+> del cliente. `DocumentEmails` se llama ahora `DocumentContacts`. Un informe ya cerrado imprime los de hoy. (Decía,
+> arriba, «los dos primeros vigentes son los únicos que salen» sin que nadie los elija, solo para los correos: cierto
+> hasta ese día.) Ver [[decisiones-tecnicas-malphasos]] y [[esquema-bd-malphasos]].
+>
 > Tiene **supervisores** —`supervisor_cliente`, con su cargo—, que son su única gente con cuenta: ven lo
 > de ese cliente y aprueban sus órdenes en todas sus sedes. Lo que sigue describe el original y cómo se
 > migró. Ver [[esquema-bd-malphasos]] y [[decisiones-tecnicas-malphasos]].
