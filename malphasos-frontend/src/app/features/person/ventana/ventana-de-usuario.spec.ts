@@ -4,7 +4,7 @@ import Keycloak from 'keycloak-js';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { KeycloakFalso, proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, atenderRefresco, responderA } from '../../../../testing/pantalla';
-import { botonDe, pieDeTinta } from '../../../../testing/pie-de-ventana';
+import { botonDe, esperarIconos, pieDeTinta } from '../../../../testing/pie-de-ventana';
 import { VentanaDeUsuario } from './ventana-de-usuario';
 
 const URL_YO = 'http://localhost:8081/v1/api/persons/me';
@@ -306,6 +306,8 @@ describe('Ventana de la sesión', () => {
         expect(botonDe(pie, texto).classList).toContain('boton-claro');
       }
       expect(pie.querySelector('.boton-fuerte, .boton-primario, .boton-secundario')).toBeNull();
+      // La llave para la contraseña; la salida, la misma que ya tenía «Cerrar sesión» (2026-12-18).
+      esperarIconos(pie, { 'Cambiar contraseña': 'llave', 'Cerrar sesión': 'salir' });
     });
 
     it('cerrar sesión le pide la salida a Keycloak', async () => {

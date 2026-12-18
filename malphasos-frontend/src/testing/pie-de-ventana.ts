@@ -60,8 +60,9 @@ export function pieDeTinta(dentro: ParentNode, principal: string): HTMLElement {
 }
 
 /**
- * Comprueba un pie de tinta: {@code principal} es el fuerte, en rojo; {@code claros} son claros; y si
- * {@code disquete}, el principal lleva el icono del disquete (y si no, no lo lleva).
+ * Comprueba un pie de tinta: {@code principal} es el fuerte, en rojo; {@code claros} son claros; si
+ * {@code disquete}, el principal lleva el icono del disquete (y si no, no lo lleva); y cada botón, el
+ * icono que dice {@code iconos}, obligatorio: un pie nuevo no puede olvidarlos.
  */
 export function esperarPieDeTinta(
   dentro: ParentNode,
@@ -75,7 +76,7 @@ export function esperarPieDeTinta(
     claros: string[];
     disquete?: boolean;
     /** El icono de cada botón del pie, por su texto exacto: todos los del pie, ni uno más. */
-    iconos?: Record<string, NombreDeIcono>;
+    iconos: Record<string, NombreDeIcono>;
   },
 ): HTMLElement {
   const pie = pieDeTinta(dentro, principal);
@@ -98,9 +99,7 @@ export function esperarPieDeTinta(
   expect(
     pie.querySelector('.boton-secundario, .boton-primario, .boton-suave, .boton-plano'),
   ).toBeNull();
-  if (iconos) {
-    esperarIconos(pie, iconos);
-  }
+  esperarIconos(pie, iconos);
 
   return pie;
 }

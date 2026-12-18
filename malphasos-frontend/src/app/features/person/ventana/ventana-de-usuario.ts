@@ -15,6 +15,7 @@ import { fechaCorta } from '../../../core/fechas';
 import { LienzoDeFirma } from '../../../shared/lienzo-de-firma/lienzo-de-firma';
 import { FirmaApi } from '../firma-api';
 import { nombreCompleto, PersonaApi } from '../persona-api';
+import { Icono } from '../../../shared/icono/icono';
 
 /** La autoridad que solo tiene el SuperUsuario: ningún grupo la concede. */
 const SUPER_USUARIO = 'super.admin.full';
@@ -38,7 +39,7 @@ const SUPER_USUARIO = 'super.admin.full';
  */
 @Component({
   selector: 'app-ventana-de-usuario',
-  imports: [CdkTrapFocus, LienzoDeFirma],
+  imports: [Icono, CdkTrapFocus, LienzoDeFirma],
   templateUrl: './ventana-de-usuario.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(keydown.escape)': 'cerrar.emit()' },
