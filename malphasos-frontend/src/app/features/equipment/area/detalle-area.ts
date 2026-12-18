@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AreaApi } from '../../client/area-api';
@@ -6,6 +16,9 @@ import { CatalogoApi } from '../catalogo-api';
 import { EquipoApi } from '../equipo-api';
 import { Sesion } from '../../../core/auth/sesion';
 import { traducirError } from '../../../core/errores/traducir';
+import { Icono } from '../../../shared/icono/icono';
+import { VentanaRegistrarEquipo } from '../lista/ventana-registrar-equipo';
+import { ResultadoDePasar, VentanaPasarEquipos, frasesDelResultado } from './ventana-pasar-equipos';
 
 /**
  * Un area de servicio con los equipos instalados en ella.
@@ -20,10 +33,14 @@ import { traducirError } from '../../../core/errores/traducir';
  * <p><b>Y es donde se pone la serie real</b> a un equipo que se registro sin ella (2026-11-03): el servidor
  * le dio una provisional, y quien lee la placa la cambia aqui. Solo la provisional se cambia: lo dice el
  * servidor en {@code serieProvisional}, y la pantalla no repite la regla.
+ *
+ * <p><b>Desde el 2026-12-18</b> (cambios 13 y 16) «Registrar equipo» abre la ventana de Equipos con esta área
+ * dada, y «Pasar equipos a otra área» abre la ventana que los saca a otra del mismo cliente; al terminar, la
+ * ficha dice cuántos pasaron. El resto de la pantalla no se rediseñó.
  */
 @Component({
   selector: 'app-detalle-area',
-  imports: [RouterLink, ReactiveFormsModule],
+  imports: [Icono, RouterLink, ReactiveFormsModule, VentanaPasarEquipos, VentanaRegistrarEquipo],
   templateUrl: './detalle-area.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -60,6 +77,20 @@ export class DetalleArea {
   });
 
   protected readonly cargando = computed(() => this.equipos.isPending());
+
+  /** Si tiene equipos activos: solo entonces hay algo que pasar a otra área. */
+  protected readonly hayActivos = computed(() =>
+    (this.equipos.data() ?? []).some((equipo) => equipo.estadoActivo),
+  );
+
+  /** La ventana abierta sobre la ficha, si hay una, y lo que tenía el foco al abrirla. */
+  protected readonly ventana = signal<'registrar' | 'pasar' | null>(null);
+  private devolverFocoA: HTMLElement | null = null;
+  private readonly injector = inject(Injector);
+  private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Lo que la ficha dice al terminar de pasar equipos (role="status"). */
+  protected readonly frases = signal<ReturnType<typeof frasesDelResultado> | null>(null);
 
   /**
    * Cada equipo con su modelo en palabras: «tipo · marca · fabricante».
@@ -118,6 +149,34 @@ export class DetalleArea {
     }
 
     this.edicion.mutate({ id, cambio: { serie } }, { onSuccess: () => this.poniendoSerie.set(null) });
+  }
+
+  protected abrir(ventana: 'registrar' | 'pasar'): void {
+    const activo = document.activeElement;
+    this.devolverFocoA = activo instanceof HTMLElement && activo !== document.body ? activo : null;
+    this.ventana.set(ventana);
+  }
+
+  /** Cierra la ventana y devuelve el foco a quien la abrió; si ya no está, a lo que la ficha dice. */
+  protected cerrarVentana(): void {
+    this.ventana.set(null);
+    const volver = this.devolverFocoA;
+    this.devolverFocoA = null;
+    afterNextRender(
+      () => {
+        if (volver?.isConnected) {
+          volver.focus();
+        } else {
+          this.anfitrion.nativeElement.querySelector<HTMLElement>('[data-resultado]')?.focus();
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected alPasar(resultado: ResultadoDePasar): void {
+    this.frases.set(frasesDelResultado(resultado));
+    this.cerrarVentana();
   }
 
   protected darDeBaja(id: string): void {

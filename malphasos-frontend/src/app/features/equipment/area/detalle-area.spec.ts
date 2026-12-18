@@ -1,12 +1,15 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, responderA } from '../../../../testing/pantalla';
 import { ID_MODELO, responderAlCatalogo } from '../../../../testing/catalogo';
+import { botonDe } from '../../../../testing/pie-de-ventana';
 import { DetalleArea } from './detalle-area';
+import { VentanaPasarEquipos } from './ventana-pasar-equipos';
 
 const ID_AREA = 'a1';
 const URL_AREA = `http://localhost:8081/v1/api/service-areas/${ID_AREA}`;
@@ -275,6 +278,117 @@ describe('Equipos de un area', () => {
       'Registrar equipo',
     );
     expect([...raiz().querySelectorAll('button')]).toHaveLength(0);
+  });
+
+  describe('Las ventanas sobre la ficha del área (2026-12-18, cambios 13 y 16)', () => {
+    const limpio = (el: Element | null | undefined) =>
+      el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+    function pulsarConFoco(boton: HTMLElement): void {
+      boton.focus();
+      boton.click();
+      fixture.detectChanges();
+    }
+
+    /** Lo que piden las ventanas al abrirse: estas pruebas miran la ficha, no lo de dentro. */
+    async function atenderVentana(): Promise<void> {
+      for (let vuelta = 0; vuelta < 3; vuelta += 1) {
+        await asentar(fixture);
+        for (const peticion of http.match((r) => r.method === 'GET')) {
+          const url = peticion.request.url;
+          if (url === URL_AREA) {
+            peticion.flush(AREA);
+          } else if (url.endsWith('/summary')) {
+            peticion.flush([]);
+          } else if (/\/(headquarters|clients)\/[^/]+$/.test(url)) {
+            peticion.flush({ id: url.split('/').pop(), nombre: 'Sede principal', idCliente: 'c1' });
+          } else if (url === URL_EQUIPOS) {
+            peticion.flush(INSTALADOS);
+          } else {
+            peticion.flush([]);
+          }
+        }
+      }
+      await asentar(fixture);
+    }
+
+    it('«Registrar equipo» abre la ventana de Equipos con esta área dada, y la página ya no se enlaza', async () => {
+      await abrir();
+      const registrar = botonDe(raiz(), 'Registrar equipo');
+
+      expect(raiz().querySelector('a[href="/areas/a1/equipos/nuevo"]')).toBeNull();
+      pulsarConFoco(registrar);
+      await atenderVentana();
+
+      const ventana = raiz().querySelector('[data-registrar][role="dialog"]')!;
+      expect(limpio(ventana.querySelector('[data-de-donde]'))).toBe('Urgencias');
+      expect(ventana.querySelector('[data-donde-con-candado]')).not.toBeNull();
+
+      botonDe(ventana, 'Cancelar').click();
+      await asentar(fixture);
+      expect(raiz().querySelector('[role="dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(botonDe(raiz(), 'Registrar equipo'));
+    });
+
+    it('«Pasar equipos a otra área» abre su ventana, y al terminar la ficha dice qué pasó', async () => {
+      await abrir();
+      const pasar = botonDe(raiz(), 'Pasar equipos a otra área');
+
+      expect(pasar.classList).toContain('boton-plano');
+      expect(pasar.querySelector('[data-icono="pasar"]')).not.toBeNull();
+      pulsarConFoco(pasar);
+      await atenderVentana();
+
+      const ventana = fixture.debugElement.query(By.directive(VentanaPasarEquipos));
+      expect(ventana.componentInstance.idArea()).toBe(ID_AREA);
+      ventana.componentInstance.pasados.emit({
+        origen: 'Urgencias',
+        destino: 'Consulta externa',
+        pasaron: 1,
+        quedan: 0,
+        origenAbierta: true,
+        rechazados: [],
+        noEnviados: 0,
+        fallo: '',
+      });
+      await asentar(fixture);
+
+      const estado = raiz().querySelector('[role="status"]')!;
+      expect(limpio(estado)).toBe(
+        '1 equipo pasó de Urgencias a Consulta externa. Urgencias quedó sin equipos: ya se puede cerrar.',
+      );
+      expect(estado.closest('[role="alert"]')).toBeNull();
+      expect(raiz().querySelector('[role="dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(botonDe(raiz(), 'Pasar equipos a otra área'));
+    });
+
+    it('sin equipos activos no se ofrece pasar; en un área cerrada con equipos sí, y registrar no', async () => {
+      await abrir([INSTALADOS[1]]);
+      expect(
+        [...raiz().querySelectorAll('button')].map((b) => b.textContent?.trim()),
+      ).not.toContain('Pasar equipos a otra área');
+
+      TestBed.resetTestingModule();
+      montar();
+      fixture.detectChanges();
+      await responderA(fixture, http, URL_AREA, { ...AREA, estadoActivo: false });
+      await responderA(fixture, http, URL_EQUIPOS, INSTALADOS);
+      await responderAlCatalogo(fixture, http);
+
+      const botones = [...raiz().querySelectorAll('button')].map((b) => b.textContent?.trim());
+      expect(botones).toContain('Pasar equipos a otra área');
+      expect(botones).not.toContain('Registrar equipo');
+    });
+
+    it('sin equipment.assign no se ofrece pasar', async () => {
+      TestBed.resetTestingModule();
+      montar(['equipment.read', 'equipment.write']);
+      await abrir();
+
+      expect(
+        [...raiz().querySelectorAll('button')].map((b) => b.textContent?.trim()),
+      ).not.toContain('Pasar equipos a otra área');
+    });
   });
 
   it('vuelve a la sede del area, que viene en la respuesta', async () => {
