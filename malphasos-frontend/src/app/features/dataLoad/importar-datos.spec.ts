@@ -333,6 +333,18 @@ describe('Importar datos', () => {
       expect(rojos()).toEqual([]);
     });
 
+    it('el «·» de cada paso no se lee en voz alta', () => {
+      const pasos = [...raiz().querySelectorAll('[data-pasos] li')];
+
+      expect(pasos).toHaveLength(3);
+      for (const paso of pasos) {
+        const separador = [...paso.querySelectorAll('span')].find(
+          (span) => span.textContent?.trim() === '·',
+        );
+        expect(separador?.getAttribute('aria-hidden')).toBe('true');
+      }
+    });
+
     it('con archivos: paso 2, y «Validar» es el único rojo', async () => {
       await elegir('1-catalogo.json');
 

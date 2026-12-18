@@ -23,7 +23,7 @@
         [class.text-neutral-700]="pasoEnCurso() !== null && indice + 1 > pasoEnCurso()!"
         [attr.aria-current]="indice + 1 === pasoEnCurso() ? 'step' : null"
       >
-        {{ indice + 1 }} · {{ paso }}
+        {{ indice + 1 }} <span aria-hidden="true">·</span> {{ paso }}
       </li>
     }
   </ol>
