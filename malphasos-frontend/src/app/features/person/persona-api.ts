@@ -26,9 +26,9 @@ import {
  *
  * <p><b>Tres altas y no una, y eso no es ruido del API: son tres hechos distintos.</b> Las tres crean
  * la persona y su cuenta en Keycloak, por lo que exigen correo y nombre de usuario; la contrasena
- * inicial la genera el servidor (2026-12-18). El tipo no viaja en el cuerpo: lo dice la ruta, de modo que no se puede pedir «un
- * ingeniero» y mandar «ADMIN» en el campo. Hasta V53 (2026-11-01) habia una cuarta, sin cuenta, para
- * los encargados del cliente.
+ * inicial la genera el servidor (2026-12-18). El tipo no viaja en el cuerpo: lo dice la ruta, de modo
+ * que no se puede pedir «un ingeniero» y mandar «ADMIN» en el campo. Hasta V53 (2026-11-01) habia una
+ * cuarta, sin cuenta, para los encargados del cliente.
  *
  * <p><b>Y quien puede usar cada una depende de QUE es esa persona</b>, que es la escalera de usuarios
  * del backend: la gente de la casa —ingenieros y administradores— exige {@code super.person.write}, y
