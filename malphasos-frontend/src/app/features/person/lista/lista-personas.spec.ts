@@ -107,6 +107,7 @@ describe('Listado de personas', () => {
   const raiz = () => fixture.nativeElement as HTMLElement;
   const texto = () => raiz().textContent?.replace(/\s+/g, ' ') ?? '';
   const fila = (id: string) => raiz().querySelector<HTMLTableRowElement>(`[data-persona="${id}"]`);
+  const tarjeta = (id: string) => raiz().querySelector<HTMLElement>(`[data-tarjeta="${id}"]`);
   const celdas = (id: string) =>
     [...(fila(id)?.querySelectorAll('td') ?? [])].map((td) =>
       td.textContent?.replace(/\s+/g, ' ').trim(),
@@ -168,6 +169,7 @@ describe('Listado de personas', () => {
       'Administrador',
       'De la casa',
       'Activa',
+      '',
     ]);
     expect(celdas('p3').slice(2, 4)).toEqual(['Supervisor del cliente', 'Clínica del Norte']);
     // Desde V53 toda persona tiene cuenta: la columna que lo decía salió.
@@ -206,8 +208,71 @@ describe('Listado de personas', () => {
     montar();
     await responder();
 
-    expect(fila('p1')!.querySelector('td:last-child')!.className).toContain('font-bold');
-    expect(fila('p2')!.querySelector('td:last-child')!.className).not.toContain('font-bold');
+    expect(fila('p1')!.querySelector('td:nth-last-child(2)')!.className).toContain('font-bold');
+    expect(fila('p2')!.querySelector('td:nth-last-child(2)')!.className).not.toContain('font-bold');
+  });
+
+  describe('La forma de Equipos (2026-12-18)', () => {
+    it('cada fila lleva una flecha que abre la persona, oculta al lector: el enlace es el nombre', async () => {
+      montar();
+      await responder();
+
+      const flecha = fila('p1')!.querySelector('td:last-child a')!;
+      expect(flecha.getAttribute('href')).toBe('/personas/p1');
+      expect(flecha.getAttribute('aria-hidden')).toBe('true');
+      expect(flecha.getAttribute('tabindex')).toBe('-1');
+      expect(flecha.querySelector('[data-icono="flecha"]')).not.toBeNull();
+    });
+
+    it('una persona retirada va en gris, en la tabla y en su tarjeta', async () => {
+      montar();
+      await responder();
+
+      expect(fila('p2')!.className).toContain('text-neutral-700');
+      expect(fila('p1')!.className).not.toContain('text-neutral-700');
+      expect(tarjeta('p2')!.querySelector('a')!.className).toContain('text-neutral-700');
+      expect(tarjeta('p1')!.querySelector('a')!.className).not.toContain('text-neutral-700');
+    });
+
+    it('el recuadro elegido va en tinta', async () => {
+      montar();
+      await responder();
+
+      expect(boton('Todas').className).toContain('bg-ink');
+      expect(boton('Ingenieros').className).not.toContain('bg-ink');
+    });
+
+    it('en un teléfono, una tarjeta por persona que la abre entera, con su función y su cliente', async () => {
+      montar();
+      await responder();
+
+      const supervisora = tarjeta('p3')!;
+      expect(supervisora.querySelector('a')!.getAttribute('href')).toBe('/personas/p3');
+      expect(supervisora.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        'CV Carolina Vélez Supervisor del cliente · Clínica del Norte 52887412 Activa',
+      );
+      // La tabla se esconde en un teléfono y las tarjetas en el escritorio: no conviven a la vista.
+      expect(raiz().querySelector('table')!.className).toContain('max-md:hidden');
+      expect(supervisora.parentElement!.className).toContain('md:hidden');
+    });
+
+    it('la gente de la casa lleva el filo de tinta en su tarjeta, la del cliente no', async () => {
+      montar();
+      await responder();
+
+      expect(tarjeta('p1')!.querySelector('a')!.className).toContain('border-l-ink');
+      expect(tarjeta('p3')!.querySelector('a')!.className).not.toContain('border-l-ink');
+    });
+
+    it('«Registrar persona» y «Ver más» llevan el formato nuevo, con icono', async () => {
+      montar();
+      await responder(pagina(tanda(0), 40));
+
+      expect(boton('Registrar persona').className).toContain('boton-fuerte');
+      expect(boton('Registrar persona').firstElementChild?.getAttribute('data-icono')).toBe('mas');
+      expect(verMas()!.className).toContain('boton-plano');
+      expect(verMas()!.firstElementChild?.getAttribute('data-icono')).toBe('mas');
+    });
   });
 
   describe('Filtrar', () => {
@@ -216,8 +281,10 @@ describe('Listado de personas', () => {
       await responder();
 
       expect(
-        [...raiz().querySelectorAll('[role="group"] button')].map((b) => b.textContent?.trim()),
-      ).toEqual(['Todas · 7', 'Ingenieros · 1', 'Administradores · 2', 'Supervisores · 4']);
+        [...raiz().querySelectorAll('[role="group"] button')].map((b) =>
+          b.textContent?.replace(/\s+/g, ' ').trim(),
+        ),
+      ).toEqual(['Todas 7', 'Ingenieros 1', 'Administradores 2', 'Supervisores 4']);
     });
 
     it('elegir una función la pide al servidor, y se marca pulsada', async () => {
@@ -275,7 +342,7 @@ describe('Listado de personas', () => {
       montar();
       await responder(pagina(tanda(0), 40));
       expect(ids()).toHaveLength(15);
-      expect(pintadas()).toBe('15 de 40');
+      expect(pintadas()).toBe('15 de 40 personas');
 
       verMas()!.click();
       expect((await responder(pagina(tanda(15), 40, 1)))['pagina']).toEqual(['1']);
@@ -285,7 +352,7 @@ describe('Listado de personas', () => {
 
       verMas()!.click();
       await responder(pagina(tanda(30, 10), 40, 2));
-      expect(pintadas()).toBe('40 de 40');
+      expect(pintadas()).toBe('40 de 40 personas');
       expect(verMas()).toBeNull();
     });
 
@@ -305,7 +372,7 @@ describe('Listado de personas', () => {
       montar();
       await responder(pagina(tanda(0), 15));
 
-      expect(pintadas()).toBe('15 de 15');
+      expect(pintadas()).toBe('15 de 15 personas');
       expect(verMas()).toBeNull();
     });
 
