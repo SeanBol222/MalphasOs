@@ -243,6 +243,98 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
     ).toBe('nominal 60');
   });
 
+  describe('en un teléfono, cada punto de la exactitud va en dos líneas (2026-12-17)', () => {
+    const clases = (elemento: Element | null | undefined) => elemento?.className.split(/\s+/) ?? [];
+    const celdaDe = (punto: string, marca: string) =>
+      fila(punto).querySelector(`[${marca}]`)?.closest('td');
+    const rotulos = (prueba: string) =>
+      [...raiz().querySelectorAll(`[data-prueba="${prueba}"] [data-rotulos-movil] span`)].map(
+        (rotulo) => rotulo.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+
+    it('la fila se parte sola, y las casillas dejan su ancho fijo para repartirse el renglón', async () => {
+      await montar(TEMPERATURA);
+
+      expect(clases(fila('X1'))).toEqual(
+        expect.arrayContaining(['max-sm:flex', 'max-sm:flex-wrap']),
+      );
+      for (const marca of ['data-lectura-patron', 'data-lectura']) {
+        const celda = clases(celdaDe('X1', marca));
+        // El ancho de 144 px es solo de la tabla: en un teléfono dejaba 46 px y «100,05» se veía «100,0».
+        expect(celda).toContain('sm:w-[9rem]');
+        expect(celda).not.toContain('w-[9rem]');
+        expect(celda).toEqual(
+          expect.arrayContaining(['max-sm:order-5', 'max-sm:grow', 'max-sm:basis-1/2']),
+        );
+      }
+      // El nombre cede su sitio: el error y el resultado no se parten ni bajan de línea.
+      expect(clases(fila('X1').querySelector('th'))).toEqual(
+        expect.arrayContaining(['max-sm:min-w-0', 'max-sm:flex-1']),
+      );
+      // Y el salto de línea va justo detrás del resultado, antes de las casillas.
+      expect(clases(fila('X1'))).toEqual(
+        expect.arrayContaining([
+          'max-sm:after:order-4',
+          'max-sm:after:basis-full',
+          "max-sm:after:content-['']",
+        ]),
+      );
+      expect(clases(fila('X1').querySelector('[data-error]'))).toContain('max-sm:order-3');
+      expect(clases(fila('X1').querySelector('[data-resultado]'))).toContain('max-sm:order-4');
+    });
+
+    it('la cabecera de la tabla se esconde y los rótulos van una vez, con su unidad', async () => {
+      await montar(TEMPERATURA);
+
+      const exactitud = raiz().querySelector('[data-prueba="EXACTITUD"]')!;
+      expect(clases(exactitud.querySelector('thead'))).toContain('max-sm:hidden');
+      expect(rotulos('EXACTITUD')).toEqual(['Lectura del patrón (°C)', 'Lectura del equipo (°C)']);
+      const linea = exactitud.querySelector('[data-rotulos-movil]')!;
+      expect(clases(linea)).toContain('sm:hidden');
+      // Cada casilla ya dice qué es: la línea es para quien mira, y no se lee dos veces.
+      expect(linea.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('con valores nominales, el nominal va en su recuadro al lado de la casilla', async () => {
+      await montar(HUMEDAD);
+
+      expect(rotulos('EXACTITUD')).toEqual(['Valor nominal (%HR)', 'Lectura del equipo (%HR)']);
+      const nominal = fila('X1').querySelector('[data-referencia-fija]')!;
+      expect(clases(nominal)).toEqual(
+        expect.arrayContaining(['max-sm:order-5', 'max-sm:grow', 'max-sm:basis-1/2']),
+      );
+      expect(clases(nominal.firstElementChild)).toEqual(
+        expect.arrayContaining(['max-sm:min-h-tactil', 'max-sm:border', 'max-sm:bg-neutral-100']),
+      );
+    });
+
+    it('en las posiciones hay una sola casilla, la carga se esconde y la posición va con su número', async () => {
+      await montar(MASA);
+
+      expect(rotulos('POSICIONES')).toEqual(['Indicación (kg)']);
+      const posiciones = raiz().querySelector('[data-prueba="POSICIONES"]')!;
+      const primera = posiciones.querySelector('tbody tr')!;
+      // La carga es la misma en todas y ya la dice la línea de arriba.
+      expect(clases(primera.querySelector('[data-referencia-fija]'))).toContain('max-sm:hidden');
+      expect(clases(primera.querySelectorAll('td')[0])).toEqual(
+        expect.arrayContaining([
+          'max-sm:order-1',
+          'max-sm:flex-1',
+          'max-sm:font-bold',
+          "max-sm:before:content-['·_']",
+        ]),
+      );
+      // El número no crece: la que llena la línea es la posición.
+      expect(clases(primera.querySelector('th'))).not.toContain('max-sm:flex-1');
+    });
+
+    it('«Conforme *» no se parte en dos líneas', async () => {
+      await montar(TEMPERATURA);
+
+      expect(clases(fila('X1').querySelector('[data-resultado]'))).toContain('whitespace-nowrap');
+    });
+  });
+
   describe('lo que se manda', () => {
     it('de un punto libre, su lectura del patrón y sus lecturas', async () => {
       await montar(TEMPERATURA);
