@@ -67,9 +67,9 @@ import { NuevaOrden } from '../nueva/nueva-orden';
           </button>
         </div>
 
-        <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div class="flex min-h-0 flex-1 flex-col">
           <app-nueva-orden
-            class="flex flex-1 flex-col"
+            class="flex min-h-0 flex-1 flex-col"
             [enVentana]="true"
             (cancelado)="cerrar.emit()"
           />

@@ -3,7 +3,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { asentar } from '../../../../testing/pantalla';
-import { esperarIconos, pieDeTinta } from '../../../../testing/pie-de-ventana';
+import { esperarIconos, esperarPieAlFondo, pieDeTinta } from '../../../../testing/pie-de-ventana';
 import {
   ID_PATRON,
   ID_TIPO,
@@ -301,6 +301,8 @@ describe('Patrones de la orden', () => {
       expect(cerrarVentana()!.classList).toContain('boton-claro');
       expect(pie.querySelector('.boton-fuerte, .boton-primario, .boton-secundario')).toBeNull();
       esperarIconos(pie, { Cerrar: 'x' });
+      // Fuera de lo que se desplaza, al fondo (2026-12-18).
+      esperarPieAlFondo(pie, raiz());
     });
 
     it('en lugar de volver a la orden, «Cerrar» al pie avisa de que se cierra', async () => {
@@ -346,8 +348,9 @@ describe('Patrones de la orden', () => {
       )!;
       expect(explicacion.classList).toContain('max-w-[720px]');
       expect(explicacion.classList).not.toContain('mt-1');
+      // Desde el 2026-12-18 ese contenido es lo que se desplaza: el pie queda fuera, debajo.
       expect([...explicacion.parentElement!.classList].sort()).toEqual(
-        ['flex-1', 'px-3', 'pt-1.5', 'pb-3'].sort(),
+        ['min-h-0', 'flex-1', 'overflow-y-auto', 'px-3', 'pt-1.5', 'pb-3'].sort(),
       );
     });
 

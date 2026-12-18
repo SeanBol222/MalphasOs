@@ -48,16 +48,15 @@ describe('Ventanas de clientes: foco y Escape', () => {
 
       expect(document.activeElement).toBe(raiz.querySelector('[data-cerrar]'));
 
-      // Lo que se desplaza es una columna flexible y lo de dentro crece: el pie llega al fondo de la
-      // ventana aunque haya poco que mostrar (2026-12-18, hallazgo de QA en «Añadir equipos»).
-      const desplazable = raiz.querySelector('[role="dialog"] .overflow-y-auto')!;
-      expect(desplazable.classList).toContain('flex');
-      expect(desplazable.classList).toContain('flex-col');
-      const dentro = desplazable.firstElementChild;
-      if (dentro) {
-        expect(dentro.classList).toContain('flex');
-        expect(dentro.classList).toContain('flex-1');
-        expect(dentro.classList).toContain('flex-col');
+      // Bajo la cabecera, una columna que crece y que no se desplaza ella misma: lo que se desplaza va
+      // dentro, junto al pie, y el pie llega al fondo aunque haya poco que mostrar (2026-12-18, QA).
+      const cuerpo = raiz.querySelector('[role="dialog"]')!.lastElementChild!;
+      const dentro = cuerpo.firstElementChild;
+      for (const el of dentro ? [cuerpo, dentro] : [cuerpo]) {
+        expect(el.className.split(' ')).toEqual(
+          expect.arrayContaining(['flex', 'min-h-0', 'flex-1', 'flex-col']),
+        );
+        expect(el.classList).not.toContain('overflow-y-auto');
       }
 
       raiz

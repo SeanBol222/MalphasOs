@@ -22,10 +22,10 @@ import { PatronesDeLaOrden } from './patrones-de-la-orden';
  *
  * <p>Mide lo que su contenido, como la de la captura de la calibración, y en un teléfono ocupa el alto
  * entero. El pie de «Cerrar» queda al fondo por construcción: del diálogo a la raíz de la página hay una
- * cadena de {@code flex-col} con {@code flex-1}, sin un {@code min-h-full} contra un padre sin alto. Lo que
- * se desplaza lleva el fondo de papel de la página, para que los bloques blancos se distingan, y un relleno
- * de desplazamiento del alto del pie (unos 5rem: dos de relleno, el botón y el borde), para que el pie fijo
- * no tape lo que tiene el foco.
+ * cadena de {@code flex-col} con {@code flex-1} y {@code min-h-0}, sin un {@code min-h-full} contra un
+ * padre sin alto. Desde el 2026-12-18 lo único que se desplaza es el cuerpo de la página, y el pie queda
+ * fuera, debajo: así la barra de desplazamiento no corre junto al pie y el pie no tapa lo que tiene el
+ * foco. El fondo de papel, para que los bloques blancos se distingan.
  */
 @Component({
   selector: 'app-ventana-patrones-de-la-orden',
@@ -84,12 +84,9 @@ import { PatronesDeLaOrden } from './patrones-de-la-orden';
           </button>
         </div>
 
-        <div
-          class="flex min-h-0 flex-1 scroll-pb-[5rem] flex-col overflow-y-auto bg-paper"
-          data-desplazable
-        >
+        <div class="flex min-h-0 flex-1 flex-col bg-paper">
           <app-patrones-de-la-orden
-            class="flex flex-1 flex-col"
+            class="flex min-h-0 flex-1 flex-col"
             [id]="id()"
             [enVentana]="true"
             (cerrado)="cerrar.emit()"

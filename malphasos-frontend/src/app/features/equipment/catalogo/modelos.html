@@ -80,111 +80,117 @@
   -->
   @if (puedeEscribir() && abierto()) {
     <app-ventana-de-alta titulo="Nuevo modelo" [ancha]="true" (cerrar)="cancelar()">
-      <form class="flex flex-1 flex-col gap-3" [formGroup]="formulario" (ngSubmit)="agregar()">
-        <section
-          class="flex flex-col gap-2 border-b border-neutral-200 pb-3"
-          data-columna="clasificacion"
-          aria-labelledby="modelo-formulario"
-        >
-          <div class="flex items-center gap-1.5">
-            <span
-              class="flex size-[26px] shrink-0 items-center justify-center bg-ink text-sm font-bold text-white"
-              aria-hidden="true"
-              >1</span
-            >
-            <div>
-              <h3 id="modelo-formulario" class="font-extrabold">Qué es</h3>
-              <p class="text-sm text-neutral-700">
-                Escribe para buscar y elige del catálogo. Si falta un tipo, una marca o un
-                fabricante, se registra primero en su pieza del catálogo.
-              </p>
+      <form class="flex min-h-0 flex-1 flex-col" [formGroup]="formulario" (ngSubmit)="agregar()">
+        <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
+          <section
+            class="flex flex-col gap-2 border-b border-neutral-200 pb-3"
+            data-columna="clasificacion"
+            aria-labelledby="modelo-formulario"
+          >
+            <div class="flex items-center gap-1.5">
+              <span
+                class="flex size-[26px] shrink-0 items-center justify-center bg-ink text-sm font-bold text-white"
+                aria-hidden="true"
+                >1</span
+              >
+              <div>
+                <h3 id="modelo-formulario" class="font-extrabold">Qué es</h3>
+                <p class="text-sm text-neutral-700">
+                  Escribe para buscar y elige del catálogo. Si falta un tipo, una marca o un
+                  fabricante, se registra primero en su pieza del catálogo.
+                </p>
+              </div>
             </div>
-          </div>
-          <!--
-            Se escriben y se eligen de lo que casa: «we» ofrece Welch Allyn. Al abrirlos sin escribir
-            ofrecen la lista entera, para recorrerla, encima del formulario. La marca espera al tipo, y las
-            que ya fabrican ese tipo salen primero.
-          -->
-          <div class="grid items-start gap-2 md:grid-cols-3">
-            <app-buscador
-              formControlName="idTipo"
-              campo="tipoDelModelo"
-              etiqueta="Tipo de equipo"
-              historial="tipoDeEquipo"
-              [todasAlAbrir]="true"
-              [opciones]="opcionesDeTipo()"
-            />
-            <app-buscador
-              formControlName="idMarca"
-              campo="marcaDelModelo"
-              etiqueta="Marca"
-              historial="marca"
-              [todasAlAbrir]="true"
-              [opciones]="opcionesDeMarca()"
-            />
-            <app-buscador
-              formControlName="idFabricante"
-              campo="fabricanteDelModelo"
-              etiqueta="Fabricante"
-              historial="fabricante"
-              [todasAlAbrir]="true"
-              [opciones]="opcionesDeFabricante()"
-            />
-          </div>
-        </section>
+            <!--
+              Se escriben y se eligen de lo que casa: «we» ofrece Welch Allyn. Al abrirlos sin escribir
+              ofrecen la lista entera, para recorrerla, encima del formulario. La marca espera al tipo, y las
+              que ya fabrican ese tipo salen primero.
+            -->
+            <div class="grid items-start gap-2 md:grid-cols-3">
+              <app-buscador
+                formControlName="idTipo"
+                campo="tipoDelModelo"
+                etiqueta="Tipo de equipo"
+                historial="tipoDeEquipo"
+                [todasAlAbrir]="true"
+                [opciones]="opcionesDeTipo()"
+              />
+              <app-buscador
+                formControlName="idMarca"
+                campo="marcaDelModelo"
+                etiqueta="Marca"
+                historial="marca"
+                [todasAlAbrir]="true"
+                [opciones]="opcionesDeMarca()"
+              />
+              <app-buscador
+                formControlName="idFabricante"
+                campo="fabricanteDelModelo"
+                etiqueta="Fabricante"
+                historial="fabricante"
+                [todasAlAbrir]="true"
+                [opciones]="opcionesDeFabricante()"
+              />
+            </div>
+          </section>
 
-        <section class="flex flex-col gap-2" data-columna="modelo" aria-labelledby="modelo-datos">
-          <div class="flex items-center gap-1.5">
-            <span
-              class="flex size-[26px] shrink-0 items-center justify-center bg-ink text-sm font-bold text-white"
-              aria-hidden="true"
-              >2</span
-            >
-            <h3 id="modelo-datos" class="font-extrabold">El modelo</h3>
-          </div>
-          <div class="grid items-start gap-2 md:grid-cols-2">
-            <div>
-              <label class="block font-semibold" for="nombreDelModelo">
-                Nombre del modelo <span class="text-accent-700" aria-hidden="true">*</span>
-              </label>
-              <input
-                id="nombreDelModelo"
-                class="campo mt-1 min-h-tactil w-full"
-                formControlName="nombre"
-                maxlength="50"
-                aria-required="true"
-                placeholder="IdeaPad 3"
-              />
+          <section class="flex flex-col gap-2" data-columna="modelo" aria-labelledby="modelo-datos">
+            <div class="flex items-center gap-1.5">
+              <span
+                class="flex size-[26px] shrink-0 items-center justify-center bg-ink text-sm font-bold text-white"
+                aria-hidden="true"
+                >2</span
+              >
+              <h3 id="modelo-datos" class="font-extrabold">El modelo</h3>
             </div>
-            <div>
-              <!-- Opcional, al contrario que el nombre: se tramita despues de dar de alta el modelo. -->
-              <label class="block font-semibold" for="invimaDelModelo">Registro INVIMA</label>
-              <input
-                id="invimaDelModelo"
-                class="campo mt-1 min-h-tactil w-full"
-                formControlName="invima"
-                maxlength="50"
-                placeholder="Opcional"
-              />
-              <p class="mt-1 text-sm text-neutral-700">Un registro puede cubrir varios modelos.</p>
+            <div class="grid items-start gap-2 md:grid-cols-2">
+              <div>
+                <label class="block font-semibold" for="nombreDelModelo">
+                  Nombre del modelo <span class="text-accent-700" aria-hidden="true">*</span>
+                </label>
+                <input
+                  id="nombreDelModelo"
+                  class="campo mt-1 min-h-tactil w-full"
+                  formControlName="nombre"
+                  maxlength="50"
+                  aria-required="true"
+                  placeholder="IdeaPad 3"
+                />
+              </div>
+              <div>
+                <!-- Opcional, al contrario que el nombre: se tramita despues de dar de alta el modelo. -->
+                <label class="block font-semibold" for="invimaDelModelo">Registro INVIMA</label>
+                <input
+                  id="invimaDelModelo"
+                  class="campo mt-1 min-h-tactil w-full"
+                  formControlName="invima"
+                  maxlength="50"
+                  placeholder="Opcional"
+                />
+                <p class="mt-1 text-sm text-neutral-700">
+                  Un registro puede cubrir varios modelos.
+                </p>
+              </div>
             </div>
-          </div>
-          @if (formulario.invalid && formulario.touched) {
-            <p class="font-semibold text-accent-700">
-              Elija el tipo, la marca y el fabricante, y escriba el nombre.
-            </p>
-          }
-        </section>
+          </section>
+        </div>
+
+        <!--
+          Lo que falta para crear, fuera de lo que se desplaza y justo encima del pie: se ve al pulsar
+          «Crear modelo» aunque el formulario esté desplazado (2026-12-18).
+        -->
+        @if (formulario.invalid && formulario.touched) {
+          <p class="shrink-0 px-3 py-1.5 font-semibold text-accent-700">
+            Elija el tipo, la marca y el fabricante, y escriba el nombre.
+          </p>
+        }
 
         <!--
           El pie, como en las demás ventanas: a la izquierda la leyenda de los obligatorios y a la derecha
           cancelar y el principal (2026-12-06, pedido por el usuario). De tinta y de borde a borde desde el
-          2026-12-17, como el de todas las ventanas.
+          2026-12-17, como el de todas las ventanas, y fuera de lo que se desplaza desde el 2026-12-18.
         -->
-        <div
-          class="pie-de-ventana -mx-3 -mb-3 mt-auto flex flex-wrap items-center justify-between"
-          data-botones
-        >
+        <div class="pie-de-ventana flex flex-wrap items-center justify-between" data-botones>
           <p class="text-sm">
             Los campos marcados con <span aria-hidden="true">*</span> son obligatorios.
           </p>

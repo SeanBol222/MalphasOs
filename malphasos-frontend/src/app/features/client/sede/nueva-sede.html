@@ -10,12 +10,15 @@
   cómo se llama y dónde está. La página y la ventana usan el mismo formulario.
 -->
 <form
-  [class]="enVentana() ? 'flex flex-1 flex-col' : 'superficie mt-3 max-w-[720px]'"
+  [class]="enVentana() ? 'flex min-h-0 flex-1 flex-col' : 'superficie mt-3 max-w-[720px]'"
   [formGroup]="formulario"
   (ngSubmit)="enviar()"
   novalidate
 >
-  <div class="flex flex-col gap-3" [class.p-3]="enVentana()">
+  <div
+    class="flex flex-col gap-3"
+    [class]="enVentana() ? 'min-h-0 flex-1 overflow-y-auto p-3' : ''"
+  >
     <p class="text-neutral-700">
       Los campos marcados con <span class="text-accent-700" aria-hidden="true">*</span> son
       obligatorios.
@@ -164,7 +167,7 @@
   <div
     [class]="
       enVentana()
-        ? 'pie-de-ventana sticky bottom-0 mt-auto flex justify-end max-md:grid max-md:grid-cols-2'
+        ? 'pie-de-ventana flex justify-end max-md:grid max-md:grid-cols-2'
         : 'mt-3 flex gap-2'
     "
   >

@@ -133,31 +133,43 @@ export function esperarIconos(pie: HTMLElement, iconos: Record<string, NombreDeI
 }
 
 /**
- * El pie queda al fondo de la ventana aunque lo de dentro sea poco (2026-12-18, hallazgo de QA en «Añadir
- * equipos»: el pie colgaba a media altura con una franja blanca debajo). Lo sostiene una cadena de
- * {@code flex-col} con {@code flex-1} desde lo que se desplaza hasta el pie, y el pie empujado hacia abajo
- * —{@code mt-auto}, o un hermano que crece—: un {@code min-h-full} contra un padre sin alto no vale nada.
+ * El pie queda al fondo de la ventana aunque lo de dentro sea poco, y fuera de lo que se desplaza.
  *
- * <p>{@code hasta} es donde empieza la cadena: lo que se desplaza en la ventana, o la raíz del componente
- * cuando el formulario se monta solo. Sin él, se toma lo que se desplaza y se exige que sea flex-col.
+ * <p>Dos hallazgos de QA lo explican. El 2026-12-18, en «Añadir equipos» el pie colgaba a media altura con
+ * una franja blanca debajo: un {@code min-h-full} contra un padre sin alto no vale nada, y lo que lo
+ * sostiene es una cadena de {@code flex-col} con {@code flex-1} y {@code min-h-0}. Y ese mismo día, con
+ * el contenido largo, el pie pegado ({@code sticky}) dentro de lo que se desplaza se quedaba 15 px corto
+ * por la derecha y la barra de desplazamiento corría blanca a su lado. Así que lo que se desplaza es un
+ * hermano del pie, que crece, y el pie va fuera, sin pegarse: como en las ventanas del reporte.
+ *
+ * <p>La cadena va desde el padre del pie hasta {@code hasta}, sin incluirlo: la raíz del componente cuando
+ * el formulario se monta solo, o, sin él, el diálogo.
  */
 export function esperarPieAlFondo(pie: HTMLElement, hasta?: Element): void {
-  const desde = hasta ?? pie.closest('.overflow-y-auto');
+  const padre = pie.parentElement!;
 
-  expect(desde, 'el pie está dentro de lo que se desplaza').not.toBeNull();
-  if (!hasta) {
-    expect(desde!.classList).toContain('flex');
-    expect(desde!.classList).toContain('flex-col');
-  }
-  for (let el = pie.parentElement; el && el !== desde; el = el.parentElement) {
+  expect(
+    padre.closest('.overflow-y-auto'),
+    'el pie no está dentro de lo que se desplaza',
+  ).toBeNull();
+  expect(pie.classList.contains('sticky'), 'el pie no va pegado').toBe(false);
+
+  const cuerpo = [...padre.children].find(
+    (hermano) => hermano !== pie && hermano.classList.contains('overflow-y-auto'),
+  );
+  expect(cuerpo, 'lo que se desplaza es un hermano del pie').toBeDefined();
+  expect(cuerpo!.classList).toContain('flex-1');
+  expect(cuerpo!.classList).toContain('min-h-0');
+  expect(cuerpo!.querySelector('.pie-de-ventana')).toBeNull();
+
+  const tope = hasta ?? pie.closest('[role="dialog"]');
+  expect(tope, 'la cadena llega a la ventana').not.toBeNull();
+  for (let el: HTMLElement | null = padre; el && el !== tope; el = el.parentElement) {
     const quien = `<${el.tagName.toLowerCase()} class="${el.className}">`;
 
-    expect(el.classList.contains('flex'), `${quien} es flex`).toBe(true);
-    expect(el.classList.contains('flex-col'), `${quien} es flex-col`).toBe(true);
-    expect(el.classList.contains('flex-1'), `${quien} crece`).toBe(true);
+    for (const clase of ['flex', 'flex-col', 'flex-1', 'min-h-0']) {
+      expect(el.classList.contains(clase), `${quien} lleva ${clase}`).toBe(true);
+    }
+    expect(el.classList.contains('overflow-y-auto'), `${quien} no se desplaza`).toBe(false);
   }
-  const empujado =
-    pie.classList.contains('mt-auto') ||
-    [...pie.parentElement!.children].some((h) => h !== pie && h.classList.contains('flex-1'));
-  expect(empujado, 'el pie va empujado al fondo').toBe(true);
 }

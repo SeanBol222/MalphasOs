@@ -8,6 +8,7 @@ import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
 import { asentar, elegirEnBuscador, responderA } from '../../../../testing/pantalla';
+import { esperarPieAlFondo } from '../../../../testing/pie-de-ventana';
 import {
   CLIENTES,
   ID_AREA,
@@ -2358,27 +2359,17 @@ describe('Ficha de una orden de trabajo', () => {
       expect(clases).toEqual(expect.arrayContaining(['max-h-full', 'self-start', 'max-md:h-full']));
       expect(clases).not.toContain('h-full');
 
-      // Lo desplazable lleva el fondo de la página y un relleno del alto del pie, que no tapa el foco.
+      // Lo que se desplaza es el cuerpo de la página, sobre papel; el pie de tinta queda fuera, debajo, y
+      // la cadena de flex-col con flex-1 y min-h-0 lo lleva al fondo (2026-12-18).
       const desplazable = ventana()!.querySelector<HTMLElement>('[data-desplazable]')!;
       expect(desplazable.className.split(' ')).toEqual(
-        expect.arrayContaining(['overflow-y-auto', 'bg-paper', 'scroll-pb-[5rem]']),
+        expect.arrayContaining(['overflow-y-auto', 'min-h-0', 'flex-1']),
       );
-
-      // Del diálogo a la raíz de la página, una cadena de flex-col con flex-1: el pie queda al fondo.
-      const pagina = desplazable.querySelector('app-patrones-de-la-orden')!;
-      expect(pagina.className.split(' ')).toEqual(
-        expect.arrayContaining(['flex', 'flex-1', 'flex-col']),
-      );
-      const raizDeLaPagina = pagina.firstElementChild!;
-      expect(raizDeLaPagina.className.split(' ')).toEqual(
-        expect.arrayContaining(['flex', 'flex-1', 'flex-col']),
-      );
-      const pie = ventana()!.querySelector('[data-cerrar-ventana]')!.parentElement!;
-      expect(pie.parentElement).toBe(raizDeLaPagina);
-      // Opaco, para que lo que pasa por debajo no se lea a través: desde el 2026-12-17, el pie de tinta.
-      expect(pie.className.split(' ')).toEqual(
-        expect.arrayContaining(['sticky', 'bottom-0', 'pie-de-ventana']),
-      );
+      expect(desplazable.closest('.bg-paper')).not.toBeNull();
+      const pie = ventana()!.querySelector<HTMLElement>('[data-cerrar-ventana]')!.parentElement!;
+      expect(pie.classList).toContain('pie-de-ventana');
+      expect(pie.parentElement).toBe(desplazable.parentElement);
+      esperarPieAlFondo(pie);
     });
 
     it('es más ancha en una orden de calibración, por sus bloques', async () => {
@@ -2626,15 +2617,18 @@ describe('Ficha de una orden de trabajo', () => {
       expect(document.activeElement).toBe(raiz().querySelector('h1'));
     });
 
-    it('lo que se desplaza es una columna flexible, para que el pie llegue al fondo (C3)', async () => {
+    it('bajo la cabecera, una columna flexible que llega al fondo; lo que se desplaza, junto al pie (C3)', async () => {
       await abrirLaFicha();
       await pulsarYResponder(botonElegir()!);
 
-      const desplazable = ventana()!.querySelector<HTMLElement>('[data-desplazable]')!;
-      expect(desplazable.parentElement).toBe(ventana());
-      expect(desplazable.className.split(' ')).toEqual(
+      // Desde el 2026-12-18 lo que se desplaza es el cuerpo de la página, no la columna de la ventana:
+      // el pie queda fuera y la barra de desplazamiento no corre a su lado.
+      const columna = ventana()!.lastElementChild!;
+      expect(columna.className.split(' ')).toEqual(
         expect.arrayContaining(['flex', 'flex-col', 'flex-1', 'min-h-0']),
       );
+      expect(columna.classList).not.toContain('overflow-y-auto');
+      expect(columna.querySelector('[data-desplazable]')!.classList).toContain('overflow-y-auto');
     });
   });
 

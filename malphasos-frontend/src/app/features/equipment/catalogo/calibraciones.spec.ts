@@ -4,7 +4,11 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { asentar, responderA } from '../../../../testing/pantalla';
-import { esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
+import {
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
 import {
   ID_BASCULA,
   RESUMENES,
@@ -190,6 +194,9 @@ describe('Calibraciones', () => {
           'Duplicar y abrir la copia': 'copiar',
         },
       });
+      esperarPieAlFondo(
+        pieDeTinta(raiz().querySelector('[data-ventana-duplicar]')!, 'Duplicar y abrir la copia'),
+      );
     });
 
     it('una familia sin calibraciones lo dice', async () => {
@@ -281,6 +288,7 @@ describe('Calibraciones', () => {
           Continuar: 'flecha',
         },
       });
+      esperarPieAlFondo(pieDeTinta(dialogo()!, 'Continuar'));
 
       expect(pie.textContent).toContain('Nada se guarda hasta «Guardar calibración».');
       expect(pie.querySelector(':scope > span')!.textContent).toContain('Nada se guarda');

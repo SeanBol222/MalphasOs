@@ -10,12 +10,15 @@
   equipo es, su identificación y la compra. La página y la ventana usan el mismo formulario.
 -->
 <form
-  [class]="enVentana() ? 'flex flex-1 flex-col' : 'superficie mt-3 max-w-[56rem]'"
+  [class]="enVentana() ? 'flex min-h-0 flex-1 flex-col' : 'superficie mt-3 max-w-[56rem]'"
   [formGroup]="formulario"
   (ngSubmit)="enviar()"
   novalidate
 >
-  <div class="flex flex-col gap-3" [class.p-3]="enVentana()">
+  <div
+    class="flex flex-col gap-3"
+    [class]="enVentana() ? 'min-h-0 flex-1 overflow-y-auto p-3' : ''"
+  >
     @if (mensajeDeError()) {
       <div class="border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
         <p class="font-semibold">{{ mensajeDeError() }}</p>
@@ -294,7 +297,7 @@
   -->
   <div
     class="flex flex-wrap items-center justify-between"
-    [class]="enVentana() ? 'pie-de-ventana sticky bottom-0 mt-auto' : 'mt-3 gap-2'"
+    [class]="enVentana() ? 'pie-de-ventana' : 'mt-3 gap-2'"
     data-botones
   >
     <p class="text-sm" [class.text-neutral-700]="!enVentana()">

@@ -75,42 +75,45 @@ import { Icono } from '../../../shared/icono/icono';
         </div>
 
         <form
-          class="min-h-0 flex-1 overflow-y-auto px-3 pb-3"
+          class="flex min-h-0 flex-1 flex-col"
           [formGroup]="formulario"
           (ngSubmit)="duplicar()"
           novalidate
         >
-          <label class="block text-sm font-semibold" for="nombreDeLaCopia"
-            >Nombre de la copia <span class="text-accent-700" aria-hidden="true">*</span></label
-          >
-          <input
-            id="nombreDeLaCopia"
-            class="campo mt-0.5 min-h-tactil w-full"
-            formControlName="nombre"
-            aria-required="true"
-            [attr.maxlength]="LARGO_DEL_NOMBRE_DE_LA_CALIBRACION"
-            [attr.aria-describedby]="repetido() ? 'copia-repetida' : null"
-          />
-          @if (repetido()) {
-            <p class="mt-0.5 text-sm font-semibold" id="copia-repetida" data-repetido>
-              Ya hay una calibración vigente con ese nombre. Elija otro.
-            </p>
-          }
+          <div class="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+            <label class="block text-sm font-semibold" for="nombreDeLaCopia"
+              >Nombre de la copia <span class="text-accent-700" aria-hidden="true">*</span></label
+            >
+            <input
+              id="nombreDeLaCopia"
+              class="campo mt-0.5 min-h-tactil w-full"
+              formControlName="nombre"
+              aria-required="true"
+              [attr.maxlength]="LARGO_DEL_NOMBRE_DE_LA_CALIBRACION"
+              [attr.aria-describedby]="repetido() ? 'copia-repetida' : null"
+            />
+            @if (repetido()) {
+              <p class="mt-0.5 text-sm font-semibold" id="copia-repetida" data-repetido>
+                Ya hay una calibración vigente con ese nombre. Elija otro.
+              </p>
+            }
 
-          <div class="mt-2 bg-[#f1f1f1] p-1.5 text-sm" data-que-se-copia>
-            <p>
-              <b>Se copia:</b> la familia, el método, los parámetros, las pruebas, los puntos con su
-              EMP y los patrones admitidos.
-            </p>
-            <p>
-              <b>No se copia:</b> los tipos de equipo. La copia nace sin ninguno y se le asocian
-              después.
-            </p>
+            <div class="mt-2 bg-[#f1f1f1] p-1.5 text-sm" data-que-se-copia>
+              <p>
+                <b>Se copia:</b> la familia, el método, los parámetros, las pruebas, los puntos con
+                su EMP y los patrones admitidos.
+              </p>
+              <p>
+                <b>No se copia:</b> los tipos de equipo. La copia nace sin ninguno y se le asocian
+                después.
+              </p>
+            </div>
           </div>
 
+          <!-- Lo que el servidor rechaza, fuera de lo que se desplaza y justo encima del pie (2026-12-18). -->
           @if (fallo()) {
             <div
-              class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-2"
+              class="shrink-0 border-l-2 border-accent-700 bg-accent-100 px-3 py-1.5"
               role="alert"
               data-fallo
             >
@@ -125,7 +128,7 @@ import { Icono } from '../../../shared/icono/icono';
             El pie de tinta de todas las ventanas (2026-12-17), abajo a la vista aunque el formulario se
             desplace, con «Cancelar» antes que el principal.
           -->
-          <div class="pie-de-ventana sticky -bottom-3 -mx-3 -mb-3 mt-2 flex flex-wrap justify-end">
+          <div class="pie-de-ventana flex flex-wrap justify-end">
             <button class="boton-claro min-h-tactil" type="button" (click)="cerrar.emit()">
               <svg icono="x"></svg>
               Cancelar

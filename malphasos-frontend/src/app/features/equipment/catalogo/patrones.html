@@ -79,301 +79,303 @@
           <span class="h-[1.75rem] w-px bg-neutral-300" aria-hidden="true"></span>
         </div>
       }
-    <div #formularioDePatron class="flex flex-1 flex-col gap-3">
-      <section class="flex flex-col gap-2 border-b border-neutral-200 pb-3" data-columna="aparato" aria-labelledby="patron-aparato">
-        <div class="flex items-center gap-1.5">
-          <span
-          class="flex size-[26px] shrink-0 items-center justify-center bg-ink text-sm font-bold text-white"
-          aria-hidden="true"
-          >1</span
-        >
-          <div>
-            <h3 id="patron-aparato" class="font-extrabold">El dispositivo</h3>
-            <p class="text-sm text-neutral-700">
-              Lo que lo identifica. Con la serie y el código se distingue de otro igual.
-            </p>
-          </div>
-        </div>
-        <div class="grid items-start gap-2 md:grid-cols-2">
-            <div>
-              <label class="block font-semibold" for="patronNombre">Nombre <span class="text-accent-700" aria-hidden="true">*</span></label>
-              <input
-                id="patronNombre"
-                class="campo mt-1 min-h-tactil w-full"
-                maxlength="120"
-                aria-required="true"
-                placeholder="Por ejemplo: juego de pesas clase F1"
-                [formControl]="formulario.controls.nombre"
-              />
-            </div>
-            <div>
-              <label class="block font-semibold" for="patronSerie">Serie <span class="text-accent-700" aria-hidden="true">*</span></label>
-              <input
-                id="patronSerie"
-                class="campo mt-1 min-h-tactil w-full"
-                maxlength="60"
-                aria-required="true"
-                [formControl]="formulario.controls.serie"
-              />
-              <p class="mt-0.5 text-sm text-neutral-700">Como sale en la placa o en el certificado.</p>
-            </div>
-        </div>
-        <div class="grid items-start gap-2 md:grid-cols-3">
-            <div>
-              <label class="block font-semibold" for="patronMarca">Marca</label>
-              <input
-                id="patronMarca"
-                class="campo mt-1 min-h-tactil w-full"
-                maxlength="80"
-                placeholder="Por ejemplo: Fluke"
-                [formControl]="formulario.controls.marca"
-              />
-            </div>
-            <div>
-              <label class="block font-semibold" for="patronModelo">Modelo</label>
-              <input
-                id="patronModelo"
-                class="campo mt-1 min-h-tactil w-full"
-                maxlength="80"
-                placeholder="Por ejemplo: 1524"
-                [formControl]="formulario.controls.modelo"
-              />
-            </div>
-            <div>
-              <label class="block font-semibold" for="patronCodigo">Código interno</label>
-              <input
-                id="patronCodigo"
-                class="campo mt-1 min-h-tactil w-full"
-                maxlength="40"
-                placeholder="Por ejemplo: PT-014"
-                [formControl]="formulario.controls.codigoInterno"
-              />
-              <p class="mt-0.5 text-sm text-neutral-700">Único: dos patrones no pueden tenerlo igual.</p>
-            </div>
-        </div>
-      </section>
-
-      <section class="flex flex-col gap-2 border-b border-neutral-200 pb-3" data-columna="calibracion" aria-labelledby="patron-calibracion">
-        <div class="flex items-center gap-1.5">
-          <span
-          class="flex size-[26px] shrink-0 items-center justify-center bg-ink text-sm font-bold text-white"
-          aria-hidden="true"
-          >2</span
-        >
-          <div>
-            <h3 id="patron-calibracion" class="font-extrabold">Su calibración</h3>
-            <p class="text-sm text-neutral-700">Sin certificado vigente no se ofrece en los reportes.</p>
-          </div>
-        </div>
-
-        <!-- Lo que dice el vencimiento escrito, con la fecha de hoy (2026-12-06). -->
-        @if (estadoDelVencimiento(); as estado) {
-          <div
-            class="flex flex-wrap items-center gap-1 border-l-[3px] p-1.5"
-            [class]="estado.urge ? 'border-accent-700 bg-accent-100' : 'border-ink bg-neutral-100'"
-            data-estado-certificado
+    <div #formularioDePatron class="flex min-h-0 flex-1 flex-col">
+      <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
+        <section class="flex flex-col gap-2 border-b border-neutral-200 pb-3" data-columna="aparato" aria-labelledby="patron-aparato">
+          <div class="flex items-center gap-1.5">
+            <span
+            class="flex size-[26px] shrink-0 items-center justify-center bg-ink text-sm font-bold text-white"
+            aria-hidden="true"
+            >1</span
           >
-            <span class="font-extrabold" [class.text-accent-700]="estado.urge">{{ estado.titulo }}</span
-            >&ngsp;<span class="text-sm text-neutral-800">{{ estado.detalle }}</span>
+            <div>
+              <h3 id="patron-aparato" class="font-extrabold">El dispositivo</h3>
+              <p class="text-sm text-neutral-700">
+                Lo que lo identifica. Con la serie y el código se distingue de otro igual.
+              </p>
+            </div>
           </div>
-        }
+          <div class="grid items-start gap-2 md:grid-cols-2">
+              <div>
+                <label class="block font-semibold" for="patronNombre">Nombre <span class="text-accent-700" aria-hidden="true">*</span></label>
+                <input
+                  id="patronNombre"
+                  class="campo mt-1 min-h-tactil w-full"
+                  maxlength="120"
+                  aria-required="true"
+                  placeholder="Por ejemplo: juego de pesas clase F1"
+                  [formControl]="formulario.controls.nombre"
+                />
+              </div>
+              <div>
+                <label class="block font-semibold" for="patronSerie">Serie <span class="text-accent-700" aria-hidden="true">*</span></label>
+                <input
+                  id="patronSerie"
+                  class="campo mt-1 min-h-tactil w-full"
+                  maxlength="60"
+                  aria-required="true"
+                  [formControl]="formulario.controls.serie"
+                />
+                <p class="mt-0.5 text-sm text-neutral-700">Como sale en la placa o en el certificado.</p>
+              </div>
+          </div>
+          <div class="grid items-start gap-2 md:grid-cols-3">
+              <div>
+                <label class="block font-semibold" for="patronMarca">Marca</label>
+                <input
+                  id="patronMarca"
+                  class="campo mt-1 min-h-tactil w-full"
+                  maxlength="80"
+                  placeholder="Por ejemplo: Fluke"
+                  [formControl]="formulario.controls.marca"
+                />
+              </div>
+              <div>
+                <label class="block font-semibold" for="patronModelo">Modelo</label>
+                <input
+                  id="patronModelo"
+                  class="campo mt-1 min-h-tactil w-full"
+                  maxlength="80"
+                  placeholder="Por ejemplo: 1524"
+                  [formControl]="formulario.controls.modelo"
+                />
+              </div>
+              <div>
+                <label class="block font-semibold" for="patronCodigo">Código interno</label>
+                <input
+                  id="patronCodigo"
+                  class="campo mt-1 min-h-tactil w-full"
+                  maxlength="40"
+                  placeholder="Por ejemplo: PT-014"
+                  [formControl]="formulario.controls.codigoInterno"
+                />
+                <p class="mt-0.5 text-sm text-neutral-700">Único: dos patrones no pueden tenerlo igual.</p>
+              </div>
+          </div>
+        </section>
 
-        <div class="grid items-start gap-2 md:grid-cols-2">
+        <section class="flex flex-col gap-2 border-b border-neutral-200 pb-3" data-columna="calibracion" aria-labelledby="patron-calibracion">
+          <div class="flex items-center gap-1.5">
+            <span
+            class="flex size-[26px] shrink-0 items-center justify-center bg-ink text-sm font-bold text-white"
+            aria-hidden="true"
+            >2</span
+          >
             <div>
-              <label class="block font-semibold" for="patronCertificado">Certificado de calibración <span class="text-accent-700" aria-hidden="true">*</span></label>
-              <input
-                id="patronCertificado"
-                class="campo mt-1 min-h-tactil w-full"
-                maxlength="80"
-                aria-required="true"
-                placeholder="Número del certificado"
-                [formControl]="formulario.controls.certificado"
-              />
+              <h3 id="patron-calibracion" class="font-extrabold">Su calibración</h3>
+              <p class="text-sm text-neutral-700">Sin certificado vigente no se ofrece en los reportes.</p>
             </div>
-            <!--
-              Sugiere las empresas que ya calibraron otros patrones, y admite otra (2026-12-06, pedido por
-              el usuario). No es el buscador común: ese no inventa valores, y aquí escribir una nueva es lo
-              normal la primera vez.
-            -->
-            <div class="relative">
-              <label class="block font-semibold" for="patronEmpresa">Empresa calibradora</label>
-              <input
-                id="patronEmpresa"
-                class="campo mt-1 min-h-tactil w-full"
-                maxlength="120"
-                autocomplete="off"
-                placeholder="Escriba o elija una ya usada"
-                role="combobox"
-                aria-autocomplete="list"
-                aria-controls="patronEmpresas"
-                [attr.aria-expanded]="sugerenciasDeEmpresa().length > 0"
-                [formControl]="formulario.controls.empresaCalibradora"
-                (focus)="empresaEnfocada.set(true)"
-                (blur)="empresaEnfocada.set(false)"
-                (keydown.escape)="empresaEnfocada.set(false)"
-              />
-              @if (sugerenciasDeEmpresa().length) {
-                <ul
-                  id="patronEmpresas"
-                  class="absolute inset-x-0 top-full z-10 border border-t-[3px] border-ink border-t-accent-700 bg-white shadow-lg"
-                  role="listbox"
-                  aria-label="Empresas usadas antes"
-                >
-                  <li class="px-1.5 pt-1 text-xs font-bold tracking-[0.08em] text-neutral-700 uppercase" aria-hidden="true">
-                    Usadas antes
-                  </li>
-                  @for (empresa of sugerenciasDeEmpresa(); track empresa) {
-                    <li
-                      class="min-h-tactil cursor-pointer px-1.5 py-1 hover:bg-neutral-100"
-                      role="option"
-                      aria-selected="false"
-                      data-empresa
-                      (mousedown)="$event.preventDefault(); elegirEmpresa(empresa)"
-                    >
-                      {{ empresa }}
-                    </li>
-                  }
-                </ul>
-              }
-            </div>
-        </div>
-        <div class="grid items-start gap-2 md:grid-cols-2">
-            <div>
-              <label class="block font-semibold" for="patronCalibrado">Calibrado el</label>
-              <input
-                id="patronCalibrado"
-                class="campo mt-1 min-h-tactil w-full"
-                type="date"
-                [formControl]="formulario.controls.fechaCalibracion"
-              />
-            </div>
-            <div>
-              <label class="block font-semibold" for="patronVence">Vence el <span class="text-accent-700" aria-hidden="true">*</span></label>
-              <input
-                id="patronVence"
-                class="campo mt-1 min-h-tactil w-full"
-                type="date"
-                aria-required="true"
-                [formControl]="formulario.controls.vencimientoCertificado"
-              />
-            </div>
-        </div>
+          </div>
 
-        @if (editado()) {
-          <div class="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              class="boton-secundario flex min-h-tactil items-center gap-0.5"
-              data-renovar
-              (click)="renovarCertificado()"
+          <!-- Lo que dice el vencimiento escrito, con la fecha de hoy (2026-12-06). -->
+          @if (estadoDelVencimiento(); as estado) {
+            <div
+              class="flex flex-wrap items-center gap-1 border-l-[3px] p-1.5"
+              [class]="estado.urge ? 'border-accent-700 bg-accent-100' : 'border-ink bg-neutral-100'"
+              data-estado-certificado
             >
-              Renovar el certificado <span aria-hidden="true">→</span>
-            </button>
-            <p class="flex-1 basis-[20rem] text-sm text-neutral-700">
-              Vacía el certificado y las fechas para escribir los del nuevo. Los reportes ya cerrados
-              conservan el anterior.
-            </p>
-          </div>
-        }
+              <span class="font-extrabold" [class.text-accent-700]="estado.urge">{{ estado.titulo }}</span
+              >&ngsp;<span class="text-sm text-neutral-800">{{ estado.detalle }}</span>
+            </div>
+          }
 
-        <!-- La incertidumbre del certificado, por unidad (V70, 2026-12-10): página propia. -->
-        @if (editado()) {
-          <div class="flex flex-wrap items-center gap-2">
-            @if (formulario.dirty) {
-              <!-- Salir por el enlace perdería lo escrito sin avisar: se apaga hasta guardar o cancelar. -->
+          <div class="grid items-start gap-2 md:grid-cols-2">
+              <div>
+                <label class="block font-semibold" for="patronCertificado">Certificado de calibración <span class="text-accent-700" aria-hidden="true">*</span></label>
+                <input
+                  id="patronCertificado"
+                  class="campo mt-1 min-h-tactil w-full"
+                  maxlength="80"
+                  aria-required="true"
+                  placeholder="Número del certificado"
+                  [formControl]="formulario.controls.certificado"
+                />
+              </div>
+              <!--
+                Sugiere las empresas que ya calibraron otros patrones, y admite otra (2026-12-06, pedido por
+                el usuario). No es el buscador común: ese no inventa valores, y aquí escribir una nueva es lo
+                normal la primera vez.
+              -->
+              <div class="relative">
+                <label class="block font-semibold" for="patronEmpresa">Empresa calibradora</label>
+                <input
+                  id="patronEmpresa"
+                  class="campo mt-1 min-h-tactil w-full"
+                  maxlength="120"
+                  autocomplete="off"
+                  placeholder="Escriba o elija una ya usada"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-controls="patronEmpresas"
+                  [attr.aria-expanded]="sugerenciasDeEmpresa().length > 0"
+                  [formControl]="formulario.controls.empresaCalibradora"
+                  (focus)="empresaEnfocada.set(true)"
+                  (blur)="empresaEnfocada.set(false)"
+                  (keydown.escape)="empresaEnfocada.set(false)"
+                />
+                @if (sugerenciasDeEmpresa().length) {
+                  <ul
+                    id="patronEmpresas"
+                    class="absolute inset-x-0 top-full z-10 border border-t-[3px] border-ink border-t-accent-700 bg-white shadow-lg"
+                    role="listbox"
+                    aria-label="Empresas usadas antes"
+                  >
+                    <li class="px-1.5 pt-1 text-xs font-bold tracking-[0.08em] text-neutral-700 uppercase" aria-hidden="true">
+                      Usadas antes
+                    </li>
+                    @for (empresa of sugerenciasDeEmpresa(); track empresa) {
+                      <li
+                        class="min-h-tactil cursor-pointer px-1.5 py-1 hover:bg-neutral-100"
+                        role="option"
+                        aria-selected="false"
+                        data-empresa
+                        (mousedown)="$event.preventDefault(); elegirEmpresa(empresa)"
+                      >
+                        {{ empresa }}
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
+          </div>
+          <div class="grid items-start gap-2 md:grid-cols-2">
+              <div>
+                <label class="block font-semibold" for="patronCalibrado">Calibrado el</label>
+                <input
+                  id="patronCalibrado"
+                  class="campo mt-1 min-h-tactil w-full"
+                  type="date"
+                  [formControl]="formulario.controls.fechaCalibracion"
+                />
+              </div>
+              <div>
+                <label class="block font-semibold" for="patronVence">Vence el <span class="text-accent-700" aria-hidden="true">*</span></label>
+                <input
+                  id="patronVence"
+                  class="campo mt-1 min-h-tactil w-full"
+                  type="date"
+                  aria-required="true"
+                  [formControl]="formulario.controls.vencimientoCertificado"
+                />
+              </div>
+          </div>
+
+          @if (editado()) {
+            <div class="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 class="boton-secundario flex min-h-tactil items-center gap-0.5"
-                disabled
-                data-incertidumbres-bloqueado
+                data-renovar
+                (click)="renovarCertificado()"
               >
-                Incertidumbres del certificado <span aria-hidden="true">→</span>
+                Renovar el certificado <span aria-hidden="true">→</span>
               </button>
-              <p class="flex-1 basis-[20rem] text-sm font-semibold text-neutral-700">
-                Guarde o cancele los cambios de este patrón antes de abrir sus incertidumbres: al salir
-                se perderían.
-              </p>
-            } @else {
-              <a
-                class="boton-secundario flex min-h-tactil items-center gap-0.5 no-underline"
-                [routerLink]="['/catalogo/patrones', editado()!.id, 'incertidumbres']"
-                data-incertidumbres
-              >
-                Incertidumbres del certificado <span aria-hidden="true">→</span>
-              </a>
               <p class="flex-1 basis-[20rem] text-sm text-neutral-700">
-                La U y el factor k de cada unidad, para el informe de calibración. Cambiar el número del
-                certificado las borra.
+                Vacía el certificado y las fechas para escribir los del nuevo. Los reportes ya cerrados
+                conservan el anterior.
               </p>
-            }
-          </div>
-        }
+            </div>
+          }
 
-        @if (formulario.touched && formulario.hasError('calibracionPosterior')) {
-          <p class="font-semibold text-accent-700">
-            La calibración no puede ser posterior al vencimiento de su certificado.
-          </p>
-        }
-        @if (faltaAlgoObligatorio()) {
-          <p class="font-semibold text-accent-700">
-            El nombre, la serie, el certificado y su vencimiento son obligatorios.
-          </p>
-        }
-      </section>
+          <!-- La incertidumbre del certificado, por unidad (V70, 2026-12-10): página propia. -->
+          @if (editado()) {
+            <div class="flex flex-wrap items-center gap-2">
+              @if (formulario.dirty) {
+                <!-- Salir por el enlace perdería lo escrito sin avisar: se apaga hasta guardar o cancelar. -->
+                <button
+                  type="button"
+                  class="boton-secundario flex min-h-tactil items-center gap-0.5"
+                  disabled
+                  data-incertidumbres-bloqueado
+                >
+                  Incertidumbres del certificado <span aria-hidden="true">→</span>
+                </button>
+                <p class="flex-1 basis-[20rem] text-sm font-semibold text-neutral-700">
+                  Guarde o cancele los cambios de este patrón antes de abrir sus incertidumbres: al salir
+                  se perderían.
+                </p>
+              } @else {
+                <a
+                  class="boton-secundario flex min-h-tactil items-center gap-0.5 no-underline"
+                  [routerLink]="['/catalogo/patrones', editado()!.id, 'incertidumbres']"
+                  data-incertidumbres
+                >
+                  Incertidumbres del certificado <span aria-hidden="true">→</span>
+                </a>
+                <p class="flex-1 basis-[20rem] text-sm text-neutral-700">
+                  La U y el factor k de cada unidad, para el informe de calibración. Cambiar el número del
+                  certificado las borra.
+                </p>
+              }
+            </div>
+          }
 
-      <!-- Plegado: se oculta sin quitarlo, para no perder lo escrito. -->
-      <section>
-        <button
-          class="flex min-h-tactil w-full items-center gap-1 text-left font-semibold"
-          type="button"
-          data-seccion="mide"
-          aria-controls="seccionMide"
-          [attr.aria-expanded]="mideAbierto()"
-          (click)="mideAbierto.set(!mideAbierto())"
-        >
-          <span class="inline-block w-[1em]" aria-hidden="true">{{ mideAbierto() ? '▾' : '▸' }}</span>
-          <span
-          class="flex size-[26px] shrink-0 items-center justify-center bg-ink text-sm font-bold text-white"
-          aria-hidden="true"
-          >3</span
-        >
-          <span class="grow font-extrabold"
-            >Lo que mide <span class="font-semibold text-neutral-700">· opcional</span></span
+          @if (formulario.touched && formulario.hasError('calibracionPosterior')) {
+            <p class="font-semibold text-accent-700">
+              La calibración no puede ser posterior al vencimiento de su certificado.
+            </p>
+          }
+          @if (faltaAlgoObligatorio()) {
+            <p class="font-semibold text-accent-700">
+              El nombre, la serie, el certificado y su vencimiento son obligatorios.
+            </p>
+          }
+        </section>
+
+        <!-- Plegado: se oculta sin quitarlo, para no perder lo escrito. -->
+        <section>
+          <button
+            class="flex min-h-tactil w-full items-center gap-1 text-left font-semibold"
+            type="button"
+            data-seccion="mide"
+            aria-controls="seccionMide"
+            [attr.aria-expanded]="mideAbierto()"
+            (click)="mideAbierto.set(!mideAbierto())"
           >
-          <span class="font-normal text-neutral-700">{{ resumenDeLoQueMide() }}</span>
-        </button>
-        <div id="seccionMide" class="pb-2" [hidden]="!mideAbierto()">
-          <p class="mb-1 text-sm text-neutral-700">
-            Se copian en el informe junto al patrón. Si mide varias cosas, sepárelas con punto y coma.
-          </p>
-          <div class="grid items-start gap-2 md:grid-cols-2">
-            <div>
-              <label class="block font-semibold" for="patronRango">Rango</label>
-              <input
-                id="patronRango"
-                class="campo mt-1 min-h-tactil w-full"
-                maxlength="120"
-                placeholder="Por ejemplo: 0 a 50 °C; 10 a 90 %HR"
-                [formControl]="formulario.controls.rango"
-              />
-            </div>
-            <div>
-              <label class="block font-semibold" for="patronResolucion">Resolución</label>
-              <input
-                id="patronResolucion"
-                class="campo mt-1 min-h-tactil w-full"
-                maxlength="80"
-                placeholder="Por ejemplo: 0,1 °C; 0,1 %HR"
-                [formControl]="formulario.controls.resolucion"
-              />
+            <span class="inline-block w-[1em]" aria-hidden="true">{{ mideAbierto() ? '▾' : '▸' }}</span>
+            <span
+            class="flex size-[26px] shrink-0 items-center justify-center bg-ink text-sm font-bold text-white"
+            aria-hidden="true"
+            >3</span
+          >
+            <span class="grow font-extrabold"
+              >Lo que mide <span class="font-semibold text-neutral-700">· opcional</span></span
+            >
+            <span class="font-normal text-neutral-700">{{ resumenDeLoQueMide() }}</span>
+          </button>
+          <div id="seccionMide" class="pb-2" [hidden]="!mideAbierto()">
+            <p class="mb-1 text-sm text-neutral-700">
+              Se copian en el informe junto al patrón. Si mide varias cosas, sepárelas con punto y coma.
+            </p>
+            <div class="grid items-start gap-2 md:grid-cols-2">
+              <div>
+                <label class="block font-semibold" for="patronRango">Rango</label>
+                <input
+                  id="patronRango"
+                  class="campo mt-1 min-h-tactil w-full"
+                  maxlength="120"
+                  placeholder="Por ejemplo: 0 a 50 °C; 10 a 90 %HR"
+                  [formControl]="formulario.controls.rango"
+                />
+              </div>
+              <div>
+                <label class="block font-semibold" for="patronResolucion">Resolución</label>
+                <input
+                  id="patronResolucion"
+                  class="campo mt-1 min-h-tactil w-full"
+                  maxlength="80"
+                  placeholder="Por ejemplo: 0,1 °C; 0,1 %HR"
+                  [formControl]="formulario.controls.resolucion"
+                />
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
       @if (confirmandoRetiro()) {
         <div
-          class="sticky -bottom-3 -mx-3 -mb-3 mt-auto flex flex-col gap-1.5 border-t-[3px] border-accent-700 bg-accent-100 px-3 pt-2 pb-3"
+          class="flex flex-col gap-1.5 border-t-[3px] border-accent-700 bg-accent-100 px-3 pt-2 pb-3"
           role="alert"
           data-confirmar-retiro
         >
@@ -399,7 +401,7 @@
       } @else {
         <!-- El pie de tinta de todas las ventanas (2026-12-17). -->
         <div
-          class="pie-de-ventana sticky -bottom-3 -mx-3 -mb-3 mt-auto flex flex-wrap items-center justify-between"
+          class="pie-de-ventana flex flex-wrap items-center justify-between"
           data-botones
         >
           <p class="text-sm">
