@@ -404,7 +404,7 @@
       @switch (momento()) {
         @case ('valida') {
           <button
-            class="boton-fuerte min-h-tactil w-full disabled:text-neutral-500"
+            class="boton-fuerte min-h-tactil w-full"
             type="button"
             (click)="pedirConfirmacion()"
           >
@@ -417,11 +417,7 @@
           </button>
         }
         @case ('confirmando') {
-          <button
-            class="boton-fuerte min-h-tactil w-full disabled:text-neutral-500"
-            type="button"
-            (click)="aplicar()"
-          >
+          <button class="boton-fuerte min-h-tactil w-full" type="button" (click)="aplicar()">
             <svg icono="bandeja"></svg>
             Confirmar y aplicar
           </button>
@@ -445,10 +441,7 @@
           </button>
         }
         @case ('aplicada') {
-          <a
-            class="boton-fuerte min-h-tactil w-full disabled:text-neutral-500"
-            routerLink="/clientes"
-          >
+          <a class="boton-fuerte min-h-tactil w-full" routerLink="/clientes">
             <svg icono="ir"></svg>
             Ir a Clientes
           </a>

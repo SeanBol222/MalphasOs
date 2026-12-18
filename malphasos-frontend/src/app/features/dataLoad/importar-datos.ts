@@ -50,8 +50,11 @@ export function tamanoDeArchivo(bytes: number): string {
   if (bytes < 1024) {
     return `${numero(bytes)} B`;
   }
-  if (bytes < 1024 * 1024) {
-    return `${numero(bytes / 1024)} KB`;
+  // Se decide la unidad por lo que se va a escribir, ya redondeado: 1.048.575 bytes son «1 MB» y no
+  // «1.024 KB».
+  const kilobytes = Math.round((bytes / 1024) * 10) / 10;
+  if (kilobytes < 1024) {
+    return `${numero(kilobytes)} KB`;
   }
 
   return `${numero(bytes / (1024 * 1024))} MB`;

@@ -617,6 +617,10 @@ describe('Cómo se nombra cada cosa del informe', () => {
     expect(tamanoDeArchivo(900)).toBe('900 B');
     expect(tamanoDeArchivo(512 * 1024)).toBe('512 KB');
     expect(tamanoDeArchivo(8.4 * 1024 * 1024)).toBe('8,4 MB');
+    // En el borde, la unidad la decide lo que se escribe, ya redondeado.
+    expect(tamanoDeArchivo(1048575)).toBe('1 MB');
+    expect(tamanoDeArchivo(1023)).toBe('1.023 B');
+    expect(tamanoDeArchivo(1024 * 1023.94)).toBe('1.023,9 KB');
   });
 
   it('los tramos de cada momento: los anteriores hechos, el suyo en curso o con errores', () => {
