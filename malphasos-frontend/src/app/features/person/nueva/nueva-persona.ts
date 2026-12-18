@@ -275,7 +275,12 @@ export class NuevaPersona {
     return this.formulario.valid;
   });
 
-  protected readonly enCurso = computed(
+  /**
+   * Registrando o nombrando en el cliente. Lo lee también la ventana: mientras tanto no se cierra, porque
+   * el servidor ya está creando la cuenta, y cerrar perdería la contraseña y dejaría sin nombrar al
+   * supervisor (revisión, 2026-12-18).
+   */
+  readonly enCurso = computed(
     () =>
       this.altaDeIngeniero.isPending() ||
       this.altaDeAdministrador.isPending() ||
@@ -291,6 +296,15 @@ export class NuevaPersona {
   );
   protected readonly mensajeDeError = computed(() => traducirError(this.fallo()));
   protected readonly detalles = computed(() => detallesDe(this.fallo()));
+
+  /** «Cancelar» en la ventana; mientras registra no hace nada, y el botón lo dice con aria-disabled. */
+  protected cancelar(): void {
+    if (this.enCurso()) {
+      return;
+    }
+
+    this.cancelado.emit();
+  }
 
   protected anadirCorreo(): void {
     this.correos.push(this.correoVacio(false));

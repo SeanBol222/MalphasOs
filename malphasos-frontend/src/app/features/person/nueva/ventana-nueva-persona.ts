@@ -57,7 +57,8 @@ import { Icono } from '../../../shared/icono/icono';
             type="button"
             aria-label="Cerrar"
             data-cerrar
-            (click)="cerrar.emit()"
+            [attr.aria-disabled]="ocupada() || null"
+            (click)="cerrarSiSePuede()"
           >
             <svg icono="x"></svg>
           </button>
@@ -89,6 +90,14 @@ export class VentanaNuevaPersona {
   protected readonly titulo = computed(() => RECETAS_DE_ALTA[this.clase()].titulo);
 
   private readonly cerrarBoton = viewChild.required<ElementRef<HTMLButtonElement>>('cerrarBoton');
+  private readonly formulario = viewChild(NuevaPersona);
+
+  /**
+   * Registrando: el servidor ya está creando la cuenta. Cerrar ahora destruiría el formulario antes de que
+   * llegue la contraseña y de nombrar al supervisor, así que ni la equis ni Escape cierran (revisión,
+   * 2026-12-18).
+   */
+  protected readonly ocupada = computed(() => this.formulario()?.enCurso() ?? false);
 
   constructor() {
     afterNextRender(() => this.cerrarBoton().nativeElement.focus());
@@ -103,6 +112,15 @@ export class VentanaNuevaPersona {
     const desde = evento.target as HTMLElement | null;
 
     if (desde?.getAttribute('aria-expanded') === 'true') {
+      return;
+    }
+
+    this.cerrarSiSePuede();
+  }
+
+  /** La equis y Escape: cierran, salvo mientras registra. */
+  protected cerrarSiSePuede(): void {
+    if (this.ocupada()) {
       return;
     }
 

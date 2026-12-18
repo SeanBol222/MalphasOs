@@ -446,7 +446,12 @@
     -->
     @if (enVentana()) {
       <div class="pie-de-ventana flex justify-end">
-        <button class="boton-claro min-h-tactil" type="button" (click)="cancelado.emit()">
+        <button
+          class="boton-claro min-h-tactil"
+          type="button"
+          [attr.aria-disabled]="enCurso() || null"
+          (click)="cancelar()"
+        >
           <svg icono="x"></svg>
           Cancelar
         </button>

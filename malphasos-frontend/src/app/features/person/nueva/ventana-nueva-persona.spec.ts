@@ -10,6 +10,14 @@ import { VentanaNuevaPersona } from './ventana-nueva-persona';
 
 const ID_CLIENTE = '33333333-3333-3333-3333-333333333333';
 const URL_CLIENTE = `http://localhost:8081/v1/api/clients/${ID_CLIENTE}`;
+const URL_PERSONAS = 'http://localhost:8081/v1/api/persons';
+
+/** Lo que responde un alta: la persona, su usuario y una contraseña de prueba, que no es de nadie. */
+const CREDENCIALES = {
+  persona: { identificador: 'p9', primerNombre: 'Grace', primerApellido: 'Hopper' },
+  nombreUsuario: 'ghopper',
+  passwordTemporal: 'Abcd-Efgh-Jkmn-Pqrs',
+};
 
 /** Las tres altas en una ventana sobre la lista (2026-12-18, cambio 4). */
 describe('La ventana de un alta de persona', () => {
@@ -42,6 +50,44 @@ describe('La ventana de un alta de persona', () => {
 
   const raiz = () => fixture.nativeElement as HTMLElement;
   const dialogo = () => raiz().querySelector<HTMLElement>('[role="dialog"]')!;
+
+  function escribir(id: string, valor: string): void {
+    const control = raiz().querySelector<HTMLInputElement>(`#${id}`)!;
+    control.value = valor;
+    control.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  function escape(): void {
+    dialogo().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+  }
+
+  function pulsarEnElPie(texto: string): HTMLButtonElement {
+    const boton = [...raiz().querySelectorAll<HTMLButtonElement>('.pie-de-ventana button')].find(
+      (b) => b.textContent?.trim() === texto,
+    )!;
+    boton.click();
+    fixture.detectChanges();
+
+    return boton;
+  }
+
+  /** Un supervisor con su cliente ya puesto, enviado y con el alta en vuelo, sin responder. */
+  async function registrarSupervisorSinResponder(): Promise<void> {
+    montar('supervisor', ID_CLIENTE);
+    await asentar(fixture);
+    http.expectOne(URL_CLIENTE).flush({ id: ID_CLIENTE, razonSocial: 'Hospital Central' });
+    await asentar(fixture);
+    escribir('cedula', '1010101010');
+    escribir('primerNombre', 'Grace');
+    escribir('primerApellido', 'Hopper');
+    escribir('nombreUsuario', 'ghopper');
+    escribir('correo-0', 'grace@armada.mil');
+    await asentar(fixture);
+    raiz().querySelector('form')!.dispatchEvent(new Event('submit'));
+    await asentar(fixture);
+  }
 
   it('es un diálogo modal con el título de su alta, y el foco entra por la equis', async () => {
     montar('administrador');
@@ -98,5 +144,40 @@ describe('La ventana de un alta de persona', () => {
       'Hospital Central',
     );
     expect(raiz().querySelector('#clienteElegido')).toBeNull();
+  });
+
+  describe('Mientras registra no se cierra (revisión, 2026-12-18)', () => {
+    it('ni Escape, ni la equis, ni «Cancelar»; al responder, se nombra y se ve la contraseña', async () => {
+      await registrarSupervisorSinResponder();
+      const alta = http.expectOne(`${URL_PERSONAS}/supervisors`);
+
+      escape();
+      raiz().querySelector<HTMLButtonElement>('[data-cerrar]')!.click();
+      const cancelar = pulsarEnElPie('Cancelar');
+
+      expect(cerrada).not.toHaveBeenCalled();
+      expect(cancelar.getAttribute('aria-disabled')).toBe('true');
+      expect(raiz().querySelector('[data-cerrar]')!.getAttribute('aria-disabled')).toBe('true');
+
+      alta.flush(CREDENCIALES);
+      await asentar(fixture);
+      // El nombramiento también está en vuelo: la equis sigue sin cerrar.
+      raiz().querySelector<HTMLButtonElement>('[data-cerrar]')!.click();
+      expect(cerrada).not.toHaveBeenCalled();
+
+      const nombramiento = http.expectOne(`${URL_CLIENTE}/supervisors/p9`);
+      expect(nombramiento.request.method).toBe('POST');
+      nombramiento.flush({ id: ID_CLIENTE });
+      await asentar(fixture);
+      http
+        .match(URL_CLIENTE)
+        .forEach((p) => p.flush({ id: ID_CLIENTE, razonSocial: 'Hospital Central' }));
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-registrada]')?.textContent).toContain('ghopper');
+      expect(raiz().querySelector('[data-contrasena-generada]')).not.toBeNull();
+      expect(cerrada).not.toHaveBeenCalled();
+      expect(raiz().querySelector('[data-cerrar]')!.hasAttribute('aria-disabled')).toBe(false);
+    });
   });
 });
