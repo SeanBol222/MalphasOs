@@ -1,5 +1,7 @@
 package com.malphasos.malphasos.person.application.ports.input;
 
+import com.malphasos.malphasos.person.application.model.account.PersonCredentials;
+import com.malphasos.malphasos.person.application.model.account.TemporaryCredentials;
 import com.malphasos.malphasos.person.application.model.request.PersonUseCaseRequest;
 import com.malphasos.malphasos.person.domain.exception.PersonNotFoundException;
 import com.malphasos.malphasos.person.domain.person.EmailPerson;
@@ -16,6 +18,10 @@ import java.util.UUID;
  * de alta además un usuario en el proveedor de identidad: desde V53 toda persona accede al sistema, y
  * el alta sin cuenta —que era para los encargados— salió con ellos.
  *
+ * <p>Desde el 2026-12-18 la contraseña temporal de una cuenta la genera el servicio, al dar de alta, al
+ * dar acceso y al restablecer: ninguna operación la recibe, y las cinco —las tres altas, «Dar acceso» y
+ * restablecer— la devuelven una vez.
+ *
  * <p>Todas las operaciones que reciben un identificador lanzan {@link PersonNotFoundException} si
  * no corresponde a ninguna persona.
  */
@@ -25,14 +31,14 @@ public interface PersonServicePort {
 
     List<Person> findAll();
 
-    /** Registra un ingeniero junto con su usuario en el proveedor de identidad. */
-    Person registerEngineer(PersonUseCaseRequest request);
+    /** Registra un ingeniero junto con su usuario en el proveedor de identidad, con una contraseña temporal. */
+    PersonCredentials registerEngineer(PersonUseCaseRequest request);
 
-    /** Registra un administrador junto con su usuario en el proveedor de identidad. */
-    Person registerAdmin(PersonUseCaseRequest request);
+    /** Registra un administrador junto con su usuario en el proveedor de identidad, con una contraseña temporal. */
+    PersonCredentials registerAdmin(PersonUseCaseRequest request);
 
-    /** Registra un representante legal de cliente junto con su usuario en el proveedor de identidad. */
-    Person registerSupervisor(PersonUseCaseRequest request);
+    /** Registra un supervisor de cliente junto con su usuario en el proveedor de identidad, con una contraseña temporal. */
+    PersonCredentials registerSupervisor(PersonUseCaseRequest request);
 
     Person update(UUID id, Person person);
 
@@ -56,19 +62,22 @@ public interface PersonServicePort {
     /** Hace de ese correo el de la cuenta y lo lleva a Keycloak (V40). */
     Person markPrimaryEmail(UUID personId, UUID emailId);
 
-    /** Pone una contraseña temporal en la cuenta de la persona, que tendrá que cambiar al entrar. */
-    void resetPassword(UUID personId, String temporaryPassword);
+    /**
+     * Pone en la cuenta de la persona una contraseña temporal generada, que tendrá que cambiar al entrar,
+     * y la devuelve con el nombre de usuario de la cuenta.
+     */
+    TemporaryCredentials resetPassword(UUID personId);
 
     /** El nombre de usuario de su cuenta, o vacío si no la tiene. */
     Optional<String> accountOf(UUID personId);
 
     /**
-     * Da cuenta a una ficha que no la tiene (2026-11-02), con una contraseña temporal. Su identificador
-     * pasa a ser el del usuario nuevo, que es el que Keycloak elige.
+     * Da cuenta a una ficha que no la tiene (2026-11-02), con una contraseña temporal generada. Su
+     * identificador pasa a ser el del usuario nuevo, que es el que Keycloak elige.
      *
-     * @return la persona con su identificador nuevo
+     * @return la persona con su identificador nuevo, y la cuenta con su contraseña temporal
      */
-    Person grantAccess(UUID personId, String userName, String temporaryPassword);
+    PersonCredentials grantAccess(UUID personId, String userName);
 
     /** Desactiva el teléfono sin borrarlo. */
     Person removePhone(UUID personId, UUID phoneId);

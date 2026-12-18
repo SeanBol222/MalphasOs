@@ -148,6 +148,21 @@ public class PersonIdentityAdapter implements PersonIdentityPort {
         }
     }
 
+    /** Cierra las sesiones del usuario; sus fallos se traducen como los de cualquier otra operación. */
+    @Override
+    public void closeSessions(String userId) {
+        try {
+            keycloakClient.realm(realm).users().get(userId).logout();
+
+        } catch (ProcessingException | WebApplicationException e) {
+            throw translateClientFailure(e, "cerrar las sesiones del usuario " + userId);
+
+        } catch (RuntimeException e) {
+            throw new KeycloakConnectionException(
+                    "No se pudieron cerrar las sesiones del usuario " + userId + " en Keycloak", e);
+        }
+    }
+
     @Override
     public Optional<String> findUserEmail(String userId) {
         return findUser(userId).map(UserRepresentation::getEmail);

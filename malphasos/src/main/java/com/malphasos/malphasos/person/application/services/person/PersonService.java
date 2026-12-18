@@ -1,5 +1,7 @@
 package com.malphasos.malphasos.person.application.services.person;
 
+import com.malphasos.malphasos.person.application.model.account.PersonCredentials;
+import com.malphasos.malphasos.person.application.model.account.TemporaryCredentials;
 import com.malphasos.malphasos.person.application.model.identity.PersonIdentityProfile;
 import com.malphasos.malphasos.person.application.model.identity.PersonIdentityRequest;
 import com.malphasos.malphasos.person.application.model.request.EmailPersonUseCaseRequest;
@@ -40,6 +42,7 @@ public class PersonService implements PersonServicePort {
 
     private final PersonPersistencePort personPersistencePort;
     private final PersonIdentityPort personIdentityPort;
+    private final TemporaryPasswordGenerator temporaryPasswordGenerator;
 
     @Override
     @Transactional(readOnly = true)
@@ -54,17 +57,17 @@ public class PersonService implements PersonServicePort {
     }
 
     @Override
-    public Person registerEngineer(PersonUseCaseRequest request) {
+    public PersonCredentials registerEngineer(PersonUseCaseRequest request) {
         return register(request, PersonType.ENGINEER, RoleType.ENGINEER);
     }
 
     @Override
-    public Person registerAdmin(PersonUseCaseRequest request) {
+    public PersonCredentials registerAdmin(PersonUseCaseRequest request) {
         return register(request, PersonType.ADMIN, RoleType.ADMIN);
     }
 
     @Override
-    public Person registerSupervisor(PersonUseCaseRequest request) {
+    public PersonCredentials registerSupervisor(PersonUseCaseRequest request) {
         return register(request, PersonType.SUPERVISOR, RoleType.SUPERVISOR);
     }
 
@@ -78,22 +81,40 @@ public class PersonService implements PersonServicePort {
      * <p>El identificador de la persona es el que asigna el proveedor de identidad, de modo que
      * ambos sistemas comparten la misma clave y no hace falta una tabla de correspondencia.
      *
+     * <p>La contraseña temporal la genera el sistema (2026-12-18) y solo sale de aquí si el alta
+     * terminó: si la persistencia falla, el usuario se borra y la excepción se lleva el fallo, no la
+     * contraseña. El nombre de usuario que se devuelve es el que Keycloak guardó ({@link #storedUserName}).
+     *
      * <p>En el original este método estaba escrito tres veces, una por rol, con cuerpos idénticos
      * salvo el valor del rol.
      */
-    private Person register(PersonUseCaseRequest request, PersonType tipoPersona, RoleType roleType) {
+    private PersonCredentials register(PersonUseCaseRequest request, PersonType tipoPersona, RoleType roleType) {
 
-        String userId = personIdentityPort.createUser(identityRequestFrom(request), roleType);
+        String temporal = temporaryPasswordGenerator.generate();
+        String userId = personIdentityPort.createUser(identityRequestFrom(request, temporal), roleType);
 
         try {
+            String userName = storedUserName(userId, request.nombreUsuario());
             Person person = personFrom(request, tipoPersona, UUID.fromString(userId));
 
-            return personPersistencePort.save(person);
+            return new PersonCredentials(
+                    personPersistencePort.save(person),
+                    new TemporaryCredentials(userName, temporal));
 
         } catch (RuntimeException failure) {
             rollbackUser(userId, failure);
             throw failure;
         }
+    }
+
+    /**
+     * El nombre de usuario tal como Keycloak lo guardó, que es con el que se entra: lo pasa a minúsculas, de
+     * modo que quien escribió {@code DPardo} entra como {@code dpardo}, y es el mismo que devuelve restablecer.
+     * Si Keycloak no lo devuelve, el escrito. Se pregunta dentro del bloque que deshace el usuario: si la
+     * consulta falla, el alta no queda a medias.
+     */
+    private String storedUserName(String userId, String typed) {
+        return personIdentityPort.findUserName(userId).orElse(typed);
     }
 
     /**
@@ -402,14 +423,26 @@ public class PersonService implements PersonServicePort {
     /**
      * Restablece la contraseña de una cuenta con una temporal (2026-10-17): es como se resuelve hoy una
      * contraseña olvidada, porque el realm no tiene servidor de correo para el «¿Olvidó su contraseña?».
+     * Desde el 2026-12-18 la genera el sistema y la devuelve con el nombre de usuario, que es lo que
+     * quien administra tiene que entregar.
      *
      * <p>No toca la base: la contraseña no se guarda aquí. Se rechaza a una persona retirada, cuya
      * cuenta está deshabilitada a propósito. Que Keycloak no la encuentre sí es un error, y llega a
-     * quien llama.
+     * quien llama: se pregunta por el usuario antes de generar nada, de modo que sin cuenta no hay
+     * contraseña que devolver.
+     *
+     * <p><b>Cierra también las sesiones abiertas de la cuenta</b> (decisión del usuario, 2026-12-18), después de
+     * poner la contraseña: el motivo de restablecerla puede ser sacar a alguien que ya está dentro, y una
+     * contraseña nueva no echa a quien entró con la vieja. <b>Si el cierre falla, falla la operación y la
+     * contraseña no se devuelve</b>, aunque ya esté puesta: quien restablece reintenta, el reintento genera
+     * otra y vuelve a cerrar. Devolverla sin el cierre haría creer que la cuenta quedó a salvo.
+     *
+     * <p>Sin {@code @Transactional}, como el alta y «Dar acceso»: hace dos llamadas HTTP a Keycloak y no
+     * hay por qué tener una conexión de la base ocupada mientras tanto. La ficha se lee con la transacción
+     * propia del adaptador, que mapea dentro de ella sus colecciones perezosas.
      */
     @Override
-    @Transactional(readOnly = true)
-    public void resetPassword(UUID personId, String temporaryPassword) {
+    public TemporaryCredentials resetPassword(UUID personId) {
         Person person = findOrFail(personId);
 
         if (!person.isEstadoActivo()) {
@@ -417,7 +450,16 @@ public class PersonService implements PersonServicePort {
                     "Esa persona esta retirada y su cuenta deshabilitada: no se le restablece la contrasena");
         }
 
-        personIdentityPort.resetPassword(person.getIdentificador().toString(), temporaryPassword);
+        String userId = person.getIdentificador().toString();
+        String userName = personIdentityPort.findUserName(userId)
+                .orElseThrow(() -> new KeycloakUserNotFoundException(
+                        "La persona " + userId + " no tiene cuenta en el proveedor de identidad"));
+
+        String temporal = temporaryPasswordGenerator.generate();
+        personIdentityPort.resetPassword(userId, temporal);
+        personIdentityPort.closeSessions(userId);
+
+        return new TemporaryCredentials(userName, temporal);
     }
 
     @Override
@@ -439,11 +481,14 @@ public class PersonService implements PersonServicePort {
      * queda marcado antes de crear el usuario para que los dos sistemas empiecen de acuerdo. Sin ningún
      * correo no hay cuenta que crear. Tampoco a una persona retirada, ni a quien ya tiene una.
      *
+     * <p>La contraseña temporal la genera el sistema (2026-12-18) y, como en el alta, solo se devuelve si
+     * la ficha tomó el identificador nuevo, con el nombre de usuario que Keycloak guardó.
+     *
      * <p>Sin {@code @Transactional}, como el alta: si lo llevara, el fallo al confirmar escaparía después
      * del bloque que deshace el usuario.
      */
     @Override
-    public Person grantAccess(UUID personId, String userName, String temporaryPassword) {
+    public PersonCredentials grantAccess(UUID personId, String userName) {
         Person person = findOrFail(personId);
 
         if (!person.isEstadoActivo()) {
@@ -460,18 +505,23 @@ public class PersonService implements PersonServicePort {
             personPersistencePort.save(person);
         }
 
+        String temporal = temporaryPasswordGenerator.generate();
         String userId = personIdentityPort.createUser(
                 PersonIdentityRequest.builder()
                         .userName(userName)
                         .email(correo.getCorreoPersona())
                         .firstName(person.getPrimerNombre())
                         .lastName(person.getPrimerApellido())
-                        .password(temporaryPassword)
+                        .password(temporal)
                         .build(),
                 groupRoleFor(person.getTipoPersona()));
 
         try {
-            return personPersistencePort.changeIdentifier(personId, UUID.fromString(userId));
+            String storedUserName = storedUserName(userId, userName);
+
+            return new PersonCredentials(
+                    personPersistencePort.changeIdentifier(personId, UUID.fromString(userId)),
+                    new TemporaryCredentials(storedUserName, temporal));
 
         } catch (RuntimeException failure) {
             rollbackUser(userId, failure);
@@ -604,7 +654,7 @@ public class PersonService implements PersonServicePort {
         return lista == null ? List.of() : lista;
     }
 
-    private PersonIdentityRequest identityRequestFrom(PersonUseCaseRequest request) {
+    private PersonIdentityRequest identityRequestFrom(PersonUseCaseRequest request, String temporaryPassword) {
         return PersonIdentityRequest.builder()
                 .userName(request.nombreUsuario())
                 .email(listaOVacia(request.emailPersonList()).stream()
@@ -614,7 +664,7 @@ public class PersonService implements PersonServicePort {
                                 "Se requiere al menos un correo para crear el usuario")))
                 .firstName(request.primerNombre())
                 .lastName(request.primerApellido())
-                .password(request.password())
+                .password(temporaryPassword)
                 .build();
     }
 }

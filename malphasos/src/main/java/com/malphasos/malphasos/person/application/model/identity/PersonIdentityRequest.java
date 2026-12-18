@@ -12,6 +12,9 @@ import lombok.Builder;
  * <p>En el proyecto original esta clase se llamaba {@code PersonIdentityResponse}, pese a viajar
  * hacia el proveedor y no venir de él. Se renombra porque el nombre describía lo contrario de su
  * función.
+ *
+ * <p>{@link #toString()} no lleva la contraseña: desde el 2026-12-18 la genera el sistema y se entrega una
+ * vez, y no debe acabar en ningún registro por imprimir el objeto.
  */
 @Builder
 public record PersonIdentityRequest(
@@ -20,4 +23,10 @@ public record PersonIdentityRequest(
         String firstName,
         String lastName,
         String password) {
+
+    @Override
+    public String toString() {
+        return "PersonIdentityRequest[userName=" + userName + ", email=" + email + ", firstName=" + firstName
+                + ", lastName=" + lastName + ", password=****]";
+    }
 }
