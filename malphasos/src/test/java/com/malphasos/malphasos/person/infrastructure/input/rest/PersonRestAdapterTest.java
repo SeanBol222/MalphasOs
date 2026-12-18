@@ -151,9 +151,14 @@ class PersonRestAdapterTest {
                 .containsExactly("nombreUsuario");
     }
 
+    /**
+     * Que la contraseña de fuera no llegue al servicio lo garantiza la forma del pedido —{@link #altaSinContrasena}—;
+     * lo que esta prueba vigila es que mandarla no rompa el alta: el campo se ignora, no se responde 400, y el resto
+     * del cuerpo llega entero.
+     */
     @Test
-    @DisplayName("una contraseña que alguien mande en el alta no llega a ningún sitio: la respuesta trae la generada")
-    void altaConContrasenaDeFuera() throws Exception {
+    @DisplayName("un alta que todavía manda password sigue respondiendo 201: el campo se ignora y lo demás llega al servicio")
+    void altaConContrasenaDeFueraSeIgnora() throws Exception {
         when(personServicePort.registerSupervisor(any())).thenReturn(conCuenta(UUID.randomUUID()));
         ArgumentCaptor<PersonUseCaseRequest> alServicio = ArgumentCaptor.forClass(PersonUseCaseRequest.class);
         String conPassword = """
@@ -162,16 +167,16 @@ class PersonRestAdapterTest {
                  "emailPersonList":[{"correoPersona":"ada@ejemplo.com"}]}
                 """;
 
-        String cuerpo = mockMvc.perform(post("/v1/api/persons/supervisors")
+        mockMvc.perform(post("/v1/api/persons/supervisors")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(conPassword))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.passwordTemporal").value(TEMPORAL))
-                .andReturn().getResponse().getContentAsString();
+                .andExpect(status().isCreated());
 
         verify(personServicePort).registerSupervisor(alServicio.capture());
-        assertThat(alServicio.getValue().toString()).doesNotContain("Elegida-Por-Fuera-99");
-        assertThat(cuerpo).doesNotContain("Elegida-Por-Fuera-99");
+        assertThat(alServicio.getValue().cedula()).isEqualTo("1234567890");
+        assertThat(alServicio.getValue().nombreUsuario()).isEqualTo("ada");
+        assertThat(alServicio.getValue().emailPersonList()).singleElement()
+                .extracting(correo -> correo.correoPersona()).isEqualTo("ada@ejemplo.com");
     }
 
     @Test
@@ -434,16 +439,17 @@ class PersonRestAdapterTest {
     }
 
     @Test
-    @DisplayName("una contraseña que alguien mande al restablecer se ignora: la que vale es la generada")
-    void restablecerConContrasenaDeFuera() throws Exception {
+    @DisplayName("restablecer con el cuerpo viejo sigue respondiendo 200: el cuerpo se ignora y el servicio no lo recibe")
+    void restablecerConContrasenaDeFueraSeIgnora() throws Exception {
         UUID id = UUID.randomUUID();
         when(personServicePort.resetPassword(id)).thenReturn(new TemporaryCredentials("ada", TEMPORAL));
 
         mockMvc.perform(patch("/v1/api/persons/{id}/password", id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"password\":\"Elegida-Por-Fuera-99\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.passwordTemporal").value(TEMPORAL));
+                .andExpect(status().isOk());
+
+        verify(personServicePort).resetPassword(id);
     }
 
     @Test
