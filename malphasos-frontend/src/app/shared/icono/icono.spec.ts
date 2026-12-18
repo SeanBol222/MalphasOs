@@ -88,10 +88,12 @@ describe('El icono de un botón', () => {
     expect(TRAZOS.ir).toEqual(['M5 12h14M13 6l6 6-6 6']);
   });
 
-  it('los de la ficha de una sede son los dibujos de su maqueta', () => {
+  it('los de la ficha de una sede son los dibujos de su maqueta: «desplegar» y «volver», los de Personas', () => {
     expect(TRAZOS.desplegar).toEqual(['M6 9l6 6 6-6']);
     expect(TRAZOS.pasar).toEqual(['M4 12h14M13 6l6 6-6 6M4 5v14']);
     expect(TRAZOS.volver).toEqual(['M19 12H5M11 6l-6 6 6 6']);
+    // «pasar» no es «ir»: es la misma flecha con la raya de donde salen los equipos.
+    expect(TRAZOS.pasar).not.toEqual(TRAZOS.ir);
   });
 
   it('un nombre por dibujo: ninguno repite los trazos de otro', () => {

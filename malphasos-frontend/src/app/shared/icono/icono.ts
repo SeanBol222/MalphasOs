@@ -48,9 +48,9 @@ export const TRAZOS = {
   // «Ir a Clientes» al terminar una carga: una flecha con asta, como en la maqueta; el galón «flecha»
   // es el de abrir algo de una lista.
   ir: ['M5 12h14M13 6l6 6-6 6'],
-  // Los de la ficha de una sede (2026-12-18, cambios 12 y 16), de sus maquetas: el galón que despliega
-  // «Nueva área» —abierto, el mismo girado—, la flecha que pasa equipos a otra área desde una raya, y la
-  // flecha con asta hacia atrás de «Volver al cliente».
+  // El de la ficha de una sede (2026-12-18, cambio 16): la flecha con asta que sale de una raya, «Pasar
+  // equipos a otra área». No es «ir»: lleva la raya de donde salen. «Nueva área» usa el «desplegar» de
+  // Personas —abierto, el mismo girado— y «Volver al cliente», su «volver»: un nombre por dibujo.
   pasar: ['M4 12h14M13 6l6 6-6 6M4 5v14'],
 } as const;
 
