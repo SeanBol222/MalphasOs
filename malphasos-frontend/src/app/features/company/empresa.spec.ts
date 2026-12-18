@@ -633,6 +633,34 @@ describe('Empresa', () => {
       http.expectNone({ method: 'PATCH', url: URL });
     });
 
+    it('todo lo de la vista parte aunque sea una palabra sin espacios, también en la cabecera', async () => {
+      montar();
+      await abrir({
+        ...EMPRESA,
+        direccion: 'Calle'.repeat(40),
+        correo: `${'servicio'.repeat(7)}@ejemplo.test`,
+      });
+
+      // jsdom no mide: se fija que cada elemento pueda partir en cualquier punto y encogerse en su fila.
+      const lineas = [...membrete().querySelectorAll<HTMLElement>('[data-membrete-linea]')];
+      expect(lineas.map((l) => l.getAttribute('data-membrete-linea'))).toEqual([
+        'nombre',
+        'direccion',
+        'telefonos',
+        'correo',
+      ]);
+      for (const linea of lineas) {
+        expect(linea.classList).toContain('wrap-anywhere');
+        expect(linea.classList).toContain('min-w-0');
+        expect(linea.classList).toContain('max-w-full');
+      }
+      expect(membrete().querySelector('[data-membrete-cierre]')!.classList).toContain('min-w-0');
+      expect(membrete().querySelector('[data-membrete-nombre]')!.classList).toContain(
+        'wrap-anywhere',
+      );
+      expect(membrete().querySelector('.break-words')).toBeNull();
+    });
+
     it('lleva el logo guardado, como adorno', async () => {
       montar();
       await abrir({ ...EMPRESA, logo: 'data:image/png;base64,iVBORw0KGgo=' });

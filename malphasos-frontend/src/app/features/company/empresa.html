@@ -354,7 +354,12 @@
           el documento donde salen todos sus datos —el encabezado, con el logo y el nombre, y el cierre
           «Servicio técnico»—, compuesto como lo compone el servidor (membreteDeLaHojaDeVida).
         -->
-        <div class="mt-1.5 bg-white text-ink" data-membrete>
+        <!--
+          Todo lo de la vista parte donde haga falta, aunque sea una palabra sin espacios (QA, 2026-12-18): un
+          correo largo se salía del recuadro y ensanchaba la página, y en un teléfono el pie fijo con ella.
+          En un elemento flex, break-words no baja el ancho mínimo; wrap-anywhere (overflow-wrap: anywhere) sí.
+        -->
+        <div class="mt-1.5 max-w-full min-w-0 bg-white text-ink" data-membrete>
           <div class="flex items-center gap-1.5 border border-neutral-800 bg-ink px-2 py-1.5">
             @if (membrete().logo; as logo) {
               <span class="flex h-5 w-5 flex-none items-center justify-center bg-white p-0.5">
@@ -363,7 +368,7 @@
             }
             <span class="min-w-0">
               <span
-                class="block text-xs font-extrabold tracking-[0.1em] break-words text-white uppercase"
+                class="block text-xs font-extrabold tracking-[0.1em] wrap-anywhere text-white uppercase"
                 data-membrete-nombre
                 >{{ membrete().nombre || 'Sin nombre todavía' }}</span
               >
@@ -373,25 +378,33 @@
             </span>
           </div>
           <address
-            class="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 px-2 py-1 text-xs leading-normal break-words text-neutral-800 not-italic"
+            class="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 px-2 py-1 text-xs leading-normal wrap-anywhere text-neutral-800 not-italic"
             data-membrete-cierre
           >
             <span class="text-[0.6875rem] font-extrabold tracking-[0.1em] text-accent-700 uppercase"
               >Servicio técnico</span
             >
             @if (membrete().nombre) {
-              <strong class="text-[0.8125rem] text-ink" data-membrete-linea="nombre">{{
-                membrete().nombre
-              }}</strong>
+              <strong
+                class="max-w-full min-w-0 text-[0.8125rem] wrap-anywhere text-ink"
+                data-membrete-linea="nombre"
+                >{{ membrete().nombre }}</strong
+              >
             }
             @if (membrete().direccion) {
-              <span data-membrete-linea="direccion">{{ membrete().direccion }}</span>
+              <span class="max-w-full min-w-0 wrap-anywhere" data-membrete-linea="direccion">{{
+                membrete().direccion
+              }}</span>
             }
             @if (membrete().telefonos) {
-              <span data-membrete-linea="telefonos">{{ membrete().telefonos }}</span>
+              <span class="max-w-full min-w-0 wrap-anywhere" data-membrete-linea="telefonos">{{
+                membrete().telefonos
+              }}</span>
             }
             @if (membrete().correo) {
-              <span data-membrete-linea="correo">{{ membrete().correo }}</span>
+              <span class="max-w-full min-w-0 wrap-anywhere" data-membrete-linea="correo">{{
+                membrete().correo
+              }}</span>
             }
           </address>
         </div>
