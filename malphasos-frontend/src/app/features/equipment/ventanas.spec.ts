@@ -4,7 +4,8 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { proveerApiSimulado } from '../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../testing/keycloak-falso';
-import { asentar } from '../../../testing/pantalla';
+import { asentar, responderA } from '../../../testing/pantalla';
+import { ID_MARCA, ID_MODELO, ID_TIPO, responderAlCatalogo } from '../../../testing/catalogo';
 import { VentanaDeAlta } from './catalogo/ventana-de-alta';
 import { VentanaRegistrarEquipo } from './lista/ventana-registrar-equipo';
 
@@ -22,6 +23,11 @@ describe('Ventanas de equipos: foco y Escape', () => {
   ][] = [
     ['alta del catálogo', VentanaDeAlta, { titulo: 'Nueva marca' }],
     ['registrar equipo', VentanaRegistrarEquipo, {}],
+    [
+      'registrar equipo con el área dada',
+      VentanaRegistrarEquipo,
+      { idArea: 'a1', deDonde: 'Urgencias · Sede principal' },
+    ],
   ];
 
   for (const [nombre, componente, entradas] of casos) {
@@ -69,4 +75,75 @@ describe('Ventanas de equipos: foco y Escape', () => {
       fixture.destroy();
     });
   }
+});
+
+describe('Registrar equipo con el área dada (2026-12-18, cambio 13)', () => {
+  const API = 'http://localhost:8081/v1/api';
+
+  it('dice de qué área y sede viene, y no se cierra mientras registra', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        ...proveerApiSimulado(),
+        ...proveerSesionFalsa({ autoridades: ['admin.full'] }),
+        provideRouter([]),
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(VentanaRegistrarEquipo);
+    fixture.componentRef.setInput('idArea', 'a1');
+    fixture.componentRef.setInput('deDonde', 'Urgencias · Sede principal');
+    let cerrada = 0;
+    let registrado = 0;
+    fixture.componentInstance.cerrar.subscribe(() => (cerrada += 1));
+    fixture.componentInstance.registrado.subscribe(() => (registrado += 1));
+    fixture.detectChanges();
+    await responderA(fixture, http, `${API}/service-areas/a1`, {
+      id: 'a1',
+      nombre: 'Urgencias',
+      idSede: 's1',
+      estadoActivo: true,
+    });
+    await responderA(fixture, http, `${API}/headquarters/s1`, {
+      id: 's1',
+      nombre: 'Sede principal',
+      idCliente: 'c1',
+    });
+    await responderA(fixture, http, `${API}/clients/c1`, {
+      id: 'c1',
+      razonSocial: 'Clínica de ejemplo S.A.S.',
+    });
+    await responderAlCatalogo(fixture, http);
+    const raiz = fixture.nativeElement as HTMLElement;
+
+    expect(raiz.querySelector('[data-de-donde]')?.textContent?.trim()).toBe(
+      'Urgencias · Sede principal',
+    );
+    for (const [id, valor] of [
+      ['idTipoElegido', ID_TIPO],
+      ['idMarcaElegida', ID_MARCA],
+      ['idModelo', ID_MODELO],
+    ]) {
+      const campo = raiz.querySelector<HTMLSelectElement>(`#${id}`)!;
+      campo.value = valor;
+      campo.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    }
+    raiz.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await asentar(fixture);
+    const alta = http.expectOne({ method: 'POST', url: `${API}/service-areas/a1/equipments` });
+
+    raiz
+      .querySelector('[role="dialog"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    raiz.querySelector<HTMLElement>('[data-cerrar]')!.click();
+    expect(raiz.querySelector('[data-cerrar]')!.getAttribute('aria-disabled')).toBe('true');
+    expect(cerrada).toBe(0);
+
+    alta.flush({ id: 'ec1' });
+    await asentar(fixture);
+    http.match(() => true).forEach((p) => p.flush([]));
+    await asentar(fixture);
+    expect(registrado).toBe(1);
+    fixture.destroy();
+  });
 });

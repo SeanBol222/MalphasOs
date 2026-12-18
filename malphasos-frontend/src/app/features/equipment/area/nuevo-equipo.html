@@ -47,6 +47,32 @@
       </div>
     }
 
+    @if (dondeConCandado()) {
+      <!--
+        Con el área dada, en la ventana (2026-12-18, maqueta «Sede-Registrar»): dónde se instala, con
+        candados. No son campos: no se eligen, se ven.
+      -->
+      <section class="flex flex-col gap-2 border-b border-neutral-200 pb-3" aria-labelledby="bloque-donde" data-donde-con-candado>
+        <div class="flex items-center gap-1.5">
+          <span class="flex size-[26px] shrink-0 items-center justify-center bg-ink text-sm font-bold text-white" aria-hidden="true">{{ numeroDe(1) }}</span>
+          <h2 class="font-extrabold" id="bloque-donde">Dónde está</h2>
+        </div>
+
+        <dl class="grid gap-2 sm:grid-cols-3">
+          @for (dato of datosConCandado(); track dato.etiqueta) {
+            <div class="min-w-0">
+              <dt class="font-semibold">{{ dato.etiqueta }}</dt>
+              <dd class="mt-1 flex min-h-tactil min-w-0 items-center gap-1 bg-[#f1f1f1] px-1.5">
+                <svg class="shrink-0" icono="candado"></svg>
+                <span class="min-w-0 truncate" [attr.title]="dato.valor">{{ dato.valor }}</span>
+              </dd>
+            </div>
+          }
+        </dl>
+        <p class="text-sm text-neutral-700">Viene del área: no hay que elegirla.</p>
+      </section>
+    }
+
     @if (!areaFijada()) {
       <section class="flex flex-col gap-2 border-b border-neutral-200 pb-3" aria-labelledby="bloque-donde">
         <div class="flex items-center gap-1.5">
@@ -310,7 +336,7 @@
       [class]="enVentana() ? '' : 'gap-2 max-md:grid max-md:grid-cols-2'"
     >
     @if (enVentana()) {
-      <button class="boton-claro min-h-tactil" type="button" (click)="cancelado.emit()">
+      <button class="boton-claro min-h-tactil" type="button" (click)="cancelar()">
         <svg icono="x"></svg>
         Cancelar
       </button>
