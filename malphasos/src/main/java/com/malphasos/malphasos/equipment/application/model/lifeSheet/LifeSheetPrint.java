@@ -52,9 +52,12 @@ public record LifeSheetPrint(
             String area) {
     }
 
+    /**
+     * Sin responsable desde el 2026-12-17 (pedido por el usuario): la hoja impresa no nombra a quien responde por el
+     * equipo en el cliente. La pantalla y el API lo conservan, y el historial sigue diciendo quién hizo cada servicio.
+     */
     public record Cliente(
-            String razonSocialYNit, String sedeYCiudad, String direccion, String responsable, String telefonos,
-            String correos) {
+            String razonSocialYNit, String sedeYCiudad, String direccion, String telefonos, String correos) {
     }
 
     /**

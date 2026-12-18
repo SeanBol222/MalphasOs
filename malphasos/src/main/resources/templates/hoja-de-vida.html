@@ -661,8 +661,11 @@
               </div>
               <div><dt>Sede · Ciudad</dt><dd th:text="${hoja.datosDelCliente.sedeYCiudad}">—</dd></div>
               <div><dt>Dirección</dt><dd th:text="${hoja.datosDelCliente.direccion}">—</dd></div>
-              <div><dt>Responsable</dt><dd th:text="${hoja.datosDelCliente.responsable}">—</dd></div>
-              <div><dt>Teléfonos</dt><dd th:text="${hoja.datosDelCliente.telefonos}">—</dd></div>
+              <!--
+                Sin «Responsable» desde el 2026-12-17 (pedido por el usuario). Los teléfonos ocupan el ancho que dejó,
+                para que el recuadro no tenga un hueco ni cambie de alto: siguen siendo cuatro filas.
+              -->
+              <div class="hv-ancho"><dt>Teléfonos</dt><dd th:text="${hoja.datosDelCliente.telefonos}">—</dd></div>
               <div class="hv-ancho"><dt>Correo</dt><dd th:text="${hoja.datosDelCliente.correos}">—</dd></div>
             </dl>
           </section>

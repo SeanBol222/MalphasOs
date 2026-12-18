@@ -93,7 +93,7 @@ public final class LifeSheetPrintComposer {
                         oRaya(id.cliente()) + " · " + oRaya(id.documentoCliente()),
                         oRaya(id.sede()) + " · " + oRaya(id.ciudadSede()),
                         oRaya(id.direccionSede()),
-                        lista(id.responsables()),
+                        // Sin el responsable del cliente (2026-12-17): la hoja impresa no lo lleva.
                         lista(id.telefonosCliente()),
                         lista(id.correosCliente())),
                 oRaya(tecnica.definicionTecnica()),
