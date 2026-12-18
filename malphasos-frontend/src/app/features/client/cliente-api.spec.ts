@@ -63,5 +63,54 @@ describe('Puerta al API de clientes', () => {
     expect(cache.getQueryState(resumen)?.isInvalidated).toBe(true);
   });
 
+  describe('Escoger los contactos de los documentos (V76)', () => {
+    const ID = 'cl-1';
+    const CONTACTOS = { idsTelefonos: ['t2'], idsCorreos: [] };
+
+    it('manda las dos listas a document-contacts, también la vacía', async () => {
+      const escoger = TestBed.runInInjectionContext(() =>
+        TestBed.inject(ClienteApi).escogerContactos(),
+      );
+
+      escoger.mutate({ id: ID, contactos: CONTACTOS });
+      await asentar();
+      const peticion = http.expectOne({ method: 'PATCH', url: `${URL}/${ID}/document-contacts` });
+
+      expect(peticion.request.body).toEqual({ idsTelefonos: ['t2'], idsCorreos: [] });
+      peticion.flush({ id: ID });
+      await asentar();
+    });
+
+    it('caduca el cliente, la hoja de vida de sus equipos y el documento de sus informes', async () => {
+      const cache = TestBed.inject(QueryClient);
+      const sembrada = [
+        ['clientes', ID],
+        ['hoja-de-vida', 'eq-1', 'datos'],
+        ['hoja-de-vida', 'eq-1', 'pdf'],
+        ['reportes', 'r-1', 'informe'],
+        ['reportes', 'r-1', 'pdf'],
+        // Lo que el informe no imprime no se vuelve a pedir: el reporte mismo y su avance.
+        ['reportes', 'r-1'],
+        ['reportes', 'avance'],
+      ];
+      for (const clave of sembrada) {
+        cache.setQueryDefaults(clave, { gcTime: Infinity });
+        cache.setQueryData(clave, {});
+      }
+      const escoger = TestBed.runInInjectionContext(() =>
+        TestBed.inject(ClienteApi).escogerContactos(),
+      );
+
+      escoger.mutate({ id: ID, contactos: CONTACTOS });
+      await asentar();
+      http.expectOne({ method: 'PATCH', url: `${URL}/${ID}/document-contacts` }).flush({ id: ID });
+      await asentar();
+
+      const caducada = (clave: unknown[]) => cache.getQueryState(clave)?.isInvalidated;
+      expect(sembrada.slice(0, 5).map(caducada)).toEqual([true, true, true, true, true]);
+      expect(sembrada.slice(5).map(caducada)).toEqual([false, false]);
+    });
+  });
+
   afterEach(() => http.verify());
 });
