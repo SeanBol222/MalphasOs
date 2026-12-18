@@ -26,6 +26,9 @@ export const TRAZOS = {
   repetir: ['M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5'],
   subir: ['M12 16V5M7 9l5-5 5 5M5 20h14'],
   archivo: ['M6 3h8l4 4v14H6zM14 3v4h4'],
+  // «Ir a Clientes» al terminar una carga: una flecha con asta, como en la maqueta; el galón «flecha»
+  // es el de abrir algo de una lista.
+  ir: ['M5 12h14M13 6l6 6-6 6'],
 } as const;
 
 export type NombreDeIcono = keyof typeof TRAZOS;

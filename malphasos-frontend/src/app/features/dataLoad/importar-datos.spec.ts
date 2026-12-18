@@ -450,7 +450,7 @@ describe('Importar datos', () => {
       const irAClientes = panel().querySelector<HTMLAnchorElement>('a.boton-fuerte')!;
       expect(irAClientes.textContent?.trim()).toBe('Ir a Clientes');
       expect(irAClientes.getAttribute('href')).toBe('/clientes');
-      expect(iconoDe('Ir a Clientes')).toBe('flecha');
+      expect(iconoDe('Ir a Clientes')).toBe('ir');
       expect(iconoDe('Importar otra carga')).toBe('mas');
 
       boton('Importar otra carga')!.click();
