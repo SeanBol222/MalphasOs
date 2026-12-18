@@ -9,6 +9,7 @@ import {
   esperarPieDeTinta,
   pieDeTinta,
 } from '../../../../testing/pie-de-ventana';
+import { botonPorDefecto, esperarCampoYLuegoElPie } from '../../../../testing/orden-del-pie';
 import {
   ID_BASCULA,
   RESUMENES,
@@ -296,6 +297,17 @@ describe('Calibraciones', () => {
       expect(boton('Continuar').disabled).toBe(true);
     });
 
+    it('«Continuar» pasó al final y sigue siendo el que envía Intro; el tabulador va del nombre a «Cancelar» y luego a «Continuar» (QA, 2026-12-18)', async () => {
+      await abrirLaVentana();
+      await escribir(nombre(), 'Báscula de piso, 40 a 120 kg (2)');
+      await pulsar(familia('BALANZAS'));
+
+      expect(nombre().form).not.toBeNull();
+      expect(botonPorDefecto(nombre().form!)).toBe(boton('Continuar'));
+      expect(boton('Continuar').disabled).toBe(false);
+      esperarCampoYLuegoElPie(dialogo()!, nombre(), [boton('Cancelar'), boton('Continuar')]);
+    });
+
     it('cada familia dice con qué nace, y la elegida se pone en tinta', async () => {
       await abrirLaVentana();
 
@@ -418,6 +430,24 @@ describe('Calibraciones', () => {
       expect(fallo.className.split(' ')).toEqual(
         expect.arrayContaining(['max-h-[35dvh]', 'overflow-y-auto', 'shrink-0']),
       );
+    });
+
+    it('«Duplicar y abrir la copia» pasó al final y sigue siendo el que envía Intro; el tabulador va del nombre a «Cancelar» y luego a él (QA, 2026-12-18)', async () => {
+      await abrirLaVentana();
+      await escribir(nombre(), 'Báscula análoga de piso, 20 a 120 kg');
+      const principal = boton('Duplicar y abrir la copia');
+
+      expect(botonPorDefecto(nombre().form!)).toBe(principal);
+      esperarCampoYLuegoElPie(dialogo()!, nombre(), [boton('Cancelar'), principal]);
+
+      nombre().form!.requestSubmit();
+      await asentar(fixture);
+      http
+        .expectOne({ method: 'POST', url: `${URL_CALIBRACIONES}/${ID_BASCULA}/copies` })
+        .flush({ id: 'cal-copia', nombre: 'Báscula análoga de piso, 20 a 120 kg' });
+      await asentar(fixture);
+      http.match(URL_CALIBRACIONES).forEach((p) => p.flush(RESUMENES));
+      await asentar(fixture);
     });
 
     it('«Cancelar» la cierra sin copiar y devuelve el foco a «Duplicar»', async () => {
