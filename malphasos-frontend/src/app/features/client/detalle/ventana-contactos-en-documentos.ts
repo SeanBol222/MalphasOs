@@ -108,17 +108,24 @@ const NOMBRE: Readonly<Record<Clase, { titulo: string; uno: string; varios: stri
           } @else {
             <div class="grid gap-x-3 gap-y-2.5 @xl:grid-cols-2">
               @for (bloque of bloques(); track bloque.clase) {
-                <fieldset class="min-w-0" [attr.data-clase]="bloque.clase">
-                  <legend class="contents">
-                    <span class="mb-1 flex items-baseline justify-between gap-1.5">
-                      <span
-                        class="text-xs font-extrabold tracking-[0.12em] text-neutral-700 uppercase"
-                        >{{ bloque.titulo }}</span
-                      >&ngsp;<span class="text-[0.8125rem] font-bold" data-cuenta>{{
-                        bloque.cuenta
-                      }}</span>
-                    </span>
-                  </legend>
+                <!-- Un grupo con nombre y no un fieldset: su leyenda no se deja maquetar en una fila. -->
+                <div
+                  class="min-w-0"
+                  role="group"
+                  [attr.aria-labelledby]="'grupo-' + bloque.clase"
+                  [attr.data-clase]="bloque.clase"
+                >
+                  <p
+                    class="mb-1 flex items-baseline justify-between gap-1.5"
+                    [id]="'grupo-' + bloque.clase"
+                  >
+                    <span
+                      class="text-xs font-extrabold tracking-[0.12em] text-neutral-700 uppercase"
+                      >{{ bloque.titulo }}</span
+                    >&ngsp;<span class="text-[0.8125rem] font-bold" data-cuenta>{{
+                      bloque.cuenta
+                    }}</span>
+                  </p>
 
                   @if (bloque.contactos.length) {
                     <ul class="flex flex-col gap-0.75">
@@ -173,7 +180,7 @@ const NOMBRE: Readonly<Record<Clase, { titulo: string; uno: string; varios: stri
                       Para escoger otro, quite antes uno.
                     </p>
                   }
-                </fieldset>
+                </div>
               }
             </div>
           }

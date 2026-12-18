@@ -112,6 +112,16 @@ describe('La ventana «Contactos en los documentos» (V76)', () => {
     expect(texto(caja('t3').querySelector('[data-nota]'))).toBe('Registrado 3.º');
   });
 
+  it('cada clase es un grupo que se nombra con su título y su cuenta', async () => {
+    await abrir();
+
+    const grupo = bloque('telefonos');
+    expect(grupo.getAttribute('role')).toBe('group');
+    expect(texto(raiz().querySelector(`#${grupo.getAttribute('aria-labelledby')}`))).toBe(
+      'Teléfonos 2 de 2',
+    );
+  });
+
   it('cada contacto es una caja entera con un cuadro, sin chulo; marcada, en tinta', async () => {
     await abrir();
 
