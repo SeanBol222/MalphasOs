@@ -29,6 +29,16 @@ export type NombreDeIcono = keyof typeof TRAZOS;
  *
  * <p>Por ahora solo lo usan los pies de las ventanas y los «Guardar» con disquete: los demás iconos de la
  * aplicación siguen escritos en su plantilla.
+ *
+ * <p>El proyecto no compila las plantillas con {@code strictTemplates}, así que nada avisa de dos errores:
+ * <ul>
+ *   <li>un nombre mal escrito, {@code icono="disquet"}: lo caza la pieza, que lanza un error con el nombre
+ *       en vez de pintar un cuadro vacío;
+ *   <li>olvidar {@code Icono} en los {@code imports} del componente: el {@code <svg icono="…">} se queda
+ *       como un SVG cualquiera, sin tamaño, sin trazos y sin {@code aria-hidden}, y la pieza no llega a
+ *       existir para quejarse. Lo delata la prueba del pie, porque {@code esperarIconos} exige el
+ *       {@code data-icono} que solo pone la pieza: toda ventana nueva con iconos necesita esa prueba.
+ * </ul>
  */
 @Component({
   selector: 'svg[icono]',
@@ -53,5 +63,15 @@ export type NombreDeIcono = keyof typeof TRAZOS;
 export class Icono {
   readonly icono = input.required<NombreDeIcono>();
 
-  protected readonly trazos = computed(() => TRAZOS[this.icono()]);
+  protected readonly trazos = computed(() => {
+    const nombre = this.icono();
+
+    if (!Object.hasOwn(TRAZOS, nombre)) {
+      throw new Error(
+        `No hay ningún icono «${nombre}». Los que hay: ${Object.keys(TRAZOS).join(', ')}.`,
+      );
+    }
+
+    return TRAZOS[nombre];
+  });
 }

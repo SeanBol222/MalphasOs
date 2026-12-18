@@ -131,6 +131,11 @@ export function esperarIconos(pie: HTMLElement, iconos: Record<string, NombreDeI
     expect(icono!.getAttribute('data-icono'), `el icono de «${texto(boton)}»`).toBe(
       iconos[texto(boton)],
     );
+    // El tamaño y el data-icono los pone la pieza común: si faltan, el componente no la importó y el
+    // <svg icono="…"> se quedó en un SVG vacío, cosa que la plantilla no avisa sin strictTemplates.
+    expect(icono!.getAttribute('viewBox'), `«${texto(boton)}»: ¿falta Icono en los imports?`).toBe(
+      '0 0 24 24',
+    );
     expect(icono!.getAttribute('aria-hidden')).toBe('true');
     expect(icono!.querySelector('title')).toBeNull();
     expect(boton.querySelectorAll('svg')).toHaveLength(1);

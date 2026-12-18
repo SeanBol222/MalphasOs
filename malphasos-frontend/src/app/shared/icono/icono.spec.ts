@@ -51,6 +51,15 @@ describe('El icono de un botón', () => {
     expect(trazos()).toEqual([...TRAZOS.firmar]);
   });
 
+  it('un nombre que no existe lanza un error que lo dice, en vez de pintar un cuadro vacío', () => {
+    const { fixture } = montar();
+
+    // Sin strictTemplates, icono="disquet" compila: la pieza es la única que puede avisar.
+    fixture.componentInstance.nombre.set('disquet' as NombreDeIcono);
+
+    expect(() => fixture.detectChanges()).toThrowError(/No hay ningún icono «disquet»/);
+  });
+
   it('ninguno es un chulo', () => {
     for (const trazos of Object.values(TRAZOS)) {
       for (const trazo of trazos) {
