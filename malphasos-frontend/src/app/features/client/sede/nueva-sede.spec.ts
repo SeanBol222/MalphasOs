@@ -243,7 +243,7 @@ describe('Alta de una sede', () => {
 
       expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
       expect(botonDe(raiz(), 'Guardar sede').classList).toContain('boton-primario');
-      expect(botonDe(raiz(), 'Guardar sede').querySelector('[data-disquete]')).toBeNull();
+      expect(botonDe(raiz(), 'Guardar sede').querySelector('[data-icono="disquete"]')).toBeNull();
     });
 
     it('en la ventana, guardar también lleva a la ficha de la sede', async () => {

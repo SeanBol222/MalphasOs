@@ -225,7 +225,7 @@ describe('Edicion de un cliente', () => {
 
     expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
     expect(botonDe(raiz(), 'Guardar cambios').classList).toContain('boton-primario');
-    expect(botonDe(raiz(), 'Guardar cambios').querySelector('[data-disquete]')).toBeNull();
+    expect(botonDe(raiz(), 'Guardar cambios').querySelector('[data-icono="disquete"]')).toBeNull();
   });
 
   it('sin pais, la clave no viaja', async () => {

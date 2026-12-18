@@ -1,0 +1,57 @@
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+
+/**
+ * Los trazos de los iconos de botón, por su nombre (2026-12-18). Donde la aplicación ya tenía un dibujo
+ * para la acción se reutiliza ese mismo: la X de cerrar, el más de las altas, la firma y la descarga de la
+ * ficha de la orden, el candado de lo congelado en el reporte, la flecha de ir a algo y la salida de la
+ * ventana del usuario. El disquete, la llave y las dos hojas se dibujaron para los pies de las ventanas.
+ * Nunca un chulo: al usuario no le gusta en los botones.
+ */
+export const TRAZOS = {
+  x: ['M6 6l12 12M18 6L6 18'],
+  mas: ['M12 5v14M5 12h14'],
+  disquete: ['M5 4h11l3 3v13H5zM8 4v5h7M8 20v-6h8v6'],
+  firmar: ['M4 20l1-5L16 4l4 4L9 19z', 'M4 20h16'],
+  candado: ['M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4'],
+  flecha: ['M9 6l6 6-6 6'],
+  copiar: ['M9 9h11v11H9zM15 9V4H4v11h5'],
+  descargar: ['M12 4v11M7 11l5 5 5-5M5 20h14'],
+  llave: ['M4 15a4 4 0 1 0 8 0a4 4 0 1 0-8 0', 'M10.8 12.2L20 3M17 6l2 2M14 9l2 2'],
+  salir: ['M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11'],
+} as const;
+
+export type NombreDeIcono = keyof typeof TRAZOS;
+
+/**
+ * El icono de un botón: {@code <svg icono="disquete"></svg>} delante del texto. Es decorativo —oculto al
+ * lector de pantalla, sin título—, de modo que el nombre del botón sigue siendo su texto; lo pone aquí y
+ * no cada plantilla. Del tamaño y el trazo de los botones de la ficha de la orden, en el color del texto.
+ *
+ * <p>Por ahora solo lo usan los pies de las ventanas y los «Guardar» con disquete: los demás iconos de la
+ * aplicación siguen escritos en su plantilla.
+ */
+@Component({
+  selector: 'svg[icono]',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    width: '18',
+    height: '18',
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '2',
+    'aria-hidden': 'true',
+    focusable: 'false',
+    '[attr.data-icono]': 'icono()',
+  },
+  template: `
+    @for (trazo of trazos(); track $index) {
+      <svg:path [attr.d]="trazo" />
+    }
+  `,
+})
+export class Icono {
+  readonly icono = input.required<NombreDeIcono>();
+
+  protected readonly trazos = computed(() => TRAZOS[this.icono()]);
+}

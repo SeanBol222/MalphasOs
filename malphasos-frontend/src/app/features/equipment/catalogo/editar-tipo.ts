@@ -21,6 +21,7 @@ import { ProtocolosDelTipo } from './protocolos-del-tipo';
 import { ConfiguracionDeVerificacion, Verificacion } from './verificacion';
 import { VerificacionEnCurso } from './panel-de-verificacion';
 import { AsignacionDeProtocolos } from '../../../core/api/tipos';
+import { Icono } from '../../../shared/icono/icono';
 
 /**
  * Edicion de un tipo de equipo.
@@ -31,7 +32,7 @@ import { AsignacionDeProtocolos } from '../../../core/api/tipos';
  */
 @Component({
   selector: 'app-editar-tipo',
-  imports: [ReactiveFormsModule, RouterLink, Buscador, ProtocolosDelTipo, Verificacion],
+  imports: [Icono, ReactiveFormsModule, RouterLink, Buscador, ProtocolosDelTipo, Verificacion],
   templateUrl: './editar-tipo.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -52,7 +52,7 @@ export function esperarPieDeTinta(
   expect(fuerte.classList).not.toContain('boton-primario');
   // Un solo botón rojo a la vez (R25).
   expect(pie.querySelectorAll('.boton-fuerte, .boton-primario')).toHaveLength(1);
-  expect(fuerte.querySelector('[data-disquete]') !== null).toBe(disquete);
+  expect(fuerte.querySelector('[data-icono="disquete"]') !== null).toBe(disquete);
 
   for (const texto of claros) {
     const claro = botonDe(pie, texto);

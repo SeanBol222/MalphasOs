@@ -15,6 +15,7 @@ import { UbicacionApi } from '../../location/ubicacion-api';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { Buscador, opcionesDe } from '../../../shared/buscador/buscador';
 import { siglaBase, vieneDe } from '../sigla';
+import { Icono } from '../../../shared/icono/icono';
 
 /**
  * Edicion de un cliente.
@@ -32,7 +33,7 @@ import { siglaBase, vieneDe } from '../sigla';
  */
 @Component({
   selector: 'app-editar-cliente',
-  imports: [ReactiveFormsModule, RouterLink, Buscador],
+  imports: [Icono, ReactiveFormsModule, RouterLink, Buscador],
   templateUrl: './editar-cliente.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

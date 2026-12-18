@@ -25,6 +25,7 @@ import { traducirError } from '../../../core/errores/traducir';
 import { HOY, fechaIso } from '../../../core/fechas';
 import { cascadaDeModelo } from '../cascada-de-modelo';
 import { EquipoApi } from '../equipo-api';
+import { Icono } from '../../../shared/icono/icono';
 
 /** Como el servidor: la serie que se pone al registrar sin ella empieza así, y nadie más la escribe. */
 const PREFIJO_PROVISIONAL = 'p:';
@@ -55,7 +56,7 @@ function esProvisional(serie: string | undefined): boolean {
   selector: 'app-editar-datos-del-equipo',
   // En un teléfono su botón se oculta y la abre la fila de la ficha: sin caja, no deja hueco.
   host: { class: 'max-md:contents' },
-  imports: [ReactiveFormsModule],
+  imports: [Icono, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <button
@@ -428,18 +429,7 @@ function esProvisional(serie: string | undefined): boolean {
                 [disabled]="enviando() || uso.isPending()"
                 data-guardar
               >
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  aria-hidden="true"
-                  data-disquete
-                >
-                  <path d="M5 4h11l3 3v13H5zM8 4v5h7M8 20v-6h8v6" />
-                </svg>
+                <svg icono="disquete"></svg>
                 {{ enviando() ? 'Guardando…' : 'Guardar cambios' }}
               </button>
             </div>

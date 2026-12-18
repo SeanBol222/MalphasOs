@@ -9,6 +9,7 @@ import {
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { ImageCropperComponent, ImageTransform } from 'ngx-image-cropper';
 import { LADO_MAYOR } from './reducir-foto';
+import { Icono } from '../icono/icono';
 
 /** Cuánto se puede acercar la foto, y de cuánto en cuánto con los botones. */
 export const ESCALA_MINIMA = 1;
@@ -32,7 +33,7 @@ export function escalaEntre(escala: number): number {
  */
 @Component({
   selector: 'app-encuadre-de-foto',
-  imports: [CdkTrapFocus, ImageCropperComponent],
+  imports: [Icono, CdkTrapFocus, ImageCropperComponent],
   template: `
     <div class="fixed inset-0 z-30 bg-ink/45" aria-hidden="true" (click)="cancelado.emit()"></div>
     <section
@@ -112,18 +113,7 @@ export function escalaEntre(escala: number): number {
           [disabled]="!lista() || guardando()"
           (click)="guardar()"
         >
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            aria-hidden="true"
-            data-disquete
-          >
-            <path d="M5 4h11l3 3v13H5zM8 4v5h7M8 20v-6h8v6" />
-          </svg>
+          <svg icono="disquete"></svg>
           {{ guardando() ? 'Recortando…' : 'Guardar' }}
         </button>
       </div>
