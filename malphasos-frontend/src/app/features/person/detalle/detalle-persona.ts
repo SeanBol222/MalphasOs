@@ -20,6 +20,7 @@ import { Sesion } from '../../../core/auth/sesion';
 import {
   ETIQUETA_DE_TIPO_DE_PERSONA,
   exigeEscalonDeArriba,
+  Persona,
   TipoDePersona,
 } from '../../../core/api/tipos';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
@@ -236,6 +237,11 @@ export class DetallePersona {
         if (this.credenciales() && this.credenciales()!.idPersona !== id) {
           this.credenciales.set(null);
         }
+        // Y nada de lo que estuviera abierto pasa a la otra persona, tampoco lo escrito en el editor.
+        if (this.abierto() !== null) {
+          this.abierto.set(null);
+        }
+        this.devolverFormulario();
       });
     });
 
@@ -262,16 +268,7 @@ export class DetallePersona {
         return;
       }
 
-      this.formulario.patchValue(
-        {
-          cedula: datos.cedula ?? '',
-          primerNombre: datos.primerNombre ?? '',
-          segundoNombre: datos.segundoNombre ?? '',
-          primerApellido: datos.primerApellido ?? '',
-          segundoApellido: datos.segundoApellido ?? '',
-        },
-        { emitEvent: false },
-      );
+      this.formulario.patchValue(valoresDe(datos), { emitEvent: false });
     });
   }
 
@@ -356,6 +353,10 @@ export class DetallePersona {
 
   /** Abre {@code que} y cierra lo que hubiera abierto: un solo rojo a la vez. */
   protected abrir(que: Exclude<Abierto, null>): void {
+    // Abrir otra cosa cierra el editor: lo escrito sin guardar se descarta.
+    if (this.abierto() === 'editar' && que !== 'editar') {
+      this.devolverFormulario();
+    }
     if (que === 'correo' || que === 'telefono') {
       this.contactoNuevo.reset();
     }
@@ -376,9 +377,22 @@ export class DetallePersona {
     const que = this.abierto();
 
     this.abierto.set(null);
+    if (que === 'editar') {
+      this.devolverFormulario();
+    }
     if (que) {
       this.enfocar(QUIEN_ABRE[que]);
     }
+  }
+
+  /**
+   * Deja el formulario de edición con lo que el servidor tiene y sin tocar, al cerrarse sin guardar por
+   * cualquier camino (revisión, 2026-12-18). Si se quedara sucio, el efecto que vuelca lo del servidor
+   * dejaría de hacerlo, y en la ficha de otra persona un «Guardar» mandaría los nombres de la anterior.
+   * Cambia los valores de los controles que hay; no crea controles nuevos.
+   */
+  private devolverFormulario(): void {
+    this.formulario.reset(valoresDe(this.persona.data()));
   }
 
   /** Lleva el foco a {@code selector} en cuanto la plantilla lo pinte. */
@@ -484,6 +498,17 @@ export class DetallePersona {
       onSuccess: () => void this.router.navigate(['/personas']),
     });
   }
+}
+
+/** Lo que el formulario de edición muestra de una persona; sin persona, todo vacío. */
+function valoresDe(datos: Persona | undefined) {
+  return {
+    cedula: datos?.cedula ?? '',
+    primerNombre: datos?.primerNombre ?? '',
+    segundoNombre: datos?.segundoNombre ?? '',
+    primerApellido: datos?.primerApellido ?? '',
+    segundoApellido: datos?.segundoApellido ?? '',
+  };
 }
 
 /** Lo que puede estar abierto en la ficha: uno a la vez. */

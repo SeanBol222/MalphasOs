@@ -369,6 +369,77 @@ describe('Ficha de una persona', () => {
     });
   });
 
+  describe('El editor se cierra limpio (revisión, 2026-12-18)', () => {
+    type ConFormulario = {
+      formulario: { controls: { primerNombre: unknown }; dirty: boolean };
+    };
+    const formulario = () => (fixture.componentInstance as unknown as ConFormulario).formulario;
+    const primerNombre = () => raiz().querySelector<HTMLInputElement>('#primerNombre');
+
+    it('abrir otra cosa con algo escrito lo descarta, y la ficha sigue volcando lo del servidor', async () => {
+      await abrir(persona({ tipoPersona: 'ENGINEER' }));
+      const control = formulario().controls.primerNombre;
+      pulsar('Editar datos');
+      escribir('primerNombre', 'Escrito sin guardar');
+
+      pulsar('Añadir correo', seccion('Correos'));
+      await asentar(fixture);
+
+      expect(primerNombre()).toBeNull();
+      expect(formulario().dirty).toBe(false);
+      // Los mismos controles, con otros valores: el formulario no se rehace.
+      expect(formulario().controls.primerNombre).toBe(control);
+
+      // El servidor cambia el nombre: la ficha lo recoge, porque el formulario no quedó sucio.
+      void TestBed.inject(QueryClient).invalidateQueries({ queryKey: ['personas'] });
+      await responderA(
+        fixture,
+        http,
+        `${URL}/${ID}`,
+        persona({ tipoPersona: 'ENGINEER', primerNombre: 'Grace Brewster' }),
+      );
+      pulsar('Editar datos');
+      await asentar(fixture);
+
+      expect(primerNombre()!.value).toBe('Grace Brewster');
+    });
+
+    it('«Cancelar» también lo deja como lo tiene el servidor', async () => {
+      await abrir();
+      pulsar('Editar datos');
+      escribir('primerNombre', 'Escrito sin guardar');
+
+      pulsar('Cancelar');
+      pulsar('Editar datos');
+      await asentar(fixture);
+
+      expect(primerNombre()!.value).toBe('Grace');
+      expect(formulario().dirty).toBe(false);
+    });
+
+    it('al pasar a otra persona en la misma ficha se cierra, y no lleva lo escrito de la anterior', async () => {
+      await abrir();
+      const control = formulario().controls.primerNombre;
+      pulsar('Editar datos');
+      escribir('primerNombre', 'Escrito sin guardar');
+
+      fixture.componentRef.setInput('id', 'p2');
+      await responderA(
+        fixture,
+        http,
+        `${URL}/p2`,
+        persona({ identificador: 'p2', primerNombre: 'Ada', primerApellido: 'Lovelace' }),
+      );
+      await responderA(fixture, http, `${URL}/p2/account`, { tieneCuenta: true });
+
+      expect(primerNombre(), 'el editor no sigue abierto').toBeNull();
+      pulsar('Editar datos');
+      await asentar(fixture);
+      expect(primerNombre()!.value).toBe('Ada');
+      expect(formulario().controls.primerNombre).toBe(control);
+    });
+  });
+
   describe('Correos y teléfonos', () => {
     const CON_CONTACTOS = persona({
       emailPersonList: [
