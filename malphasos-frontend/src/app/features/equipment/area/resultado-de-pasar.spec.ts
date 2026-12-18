@@ -10,6 +10,7 @@ const PASARON: ResultadoDePasar = {
   origenAbierta: true,
   rechazados: [{ uid: '7D6E5F', nombre: 'Tensiómetro', motivo: 'está en una orden sin ejecutar' }],
   noEnviados: 0,
+  sinConfirmar: 0,
   fallo: '',
 };
 

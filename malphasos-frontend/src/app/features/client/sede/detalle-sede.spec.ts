@@ -721,6 +721,7 @@ describe('Ficha de una sede', () => {
             { uid: '7D6E5F', nombre: 'Tensiómetro', motivo: 'está en una orden sin ejecutar' },
           ],
           noEnviados: 0,
+          sinConfirmar: 0,
           fallo: '',
         });
         await asentar(fixture);
@@ -746,6 +747,7 @@ describe('Ficha de una sede', () => {
           origenAbierta: false,
           rechazados: [],
           noEnviados: 0,
+          sinConfirmar: 0,
           fallo: '',
         };
         const sinRayosX = CONTEOS.filter((conteo) => conteo.idArea !== 'a4');

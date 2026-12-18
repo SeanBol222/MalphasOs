@@ -26,6 +26,7 @@ import {
   ResultadoDelTraslado,
 } from '../../core/api/tipos';
 import { SedeApi } from '../client/sede-api';
+import { rechazadoPorElServidor } from '../../core/errores/traducir';
 
 /**
  * La unica puerta al servidor para los equipos instalados en un area.
@@ -406,9 +407,12 @@ export class EquipoApi {
    * responde equipo por equipo —los que pasaron y los que no, con su código—. Solo los del mismo cliente y a
    * un área abierta: lo decide el servidor.
    *
-   * <p>El servidor acepta hasta 500 por llamada; con más, van en tandas y se suman. Si falla la primera no
-   * pasó nada y la mutación falla con ese error; si falla una de las siguientes, las anteriores ya pasaron, y
-   * la respuesta lo dice: lo que pasó, lo rechazado y, en {@code noEnviados}, lo que no se llegó a mandar.
+   * <p>El servidor acepta hasta 500 por llamada; con más, van en tandas y se suman. Si falla la primera, la
+   * mutación falla con ese error. Si falla una de las siguientes, las anteriores ya pasaron, y la respuesta lo
+   * dice. Y no todo fallo es un «no» (2026-12-18): solo 400, 404, 409 y 422 son una decisión del servidor, y
+   * entonces esa tanda y las que siguen van en {@code noEnviados}; sin red, con un 408, un 429 o un 5xx el
+   * servidor pudo haber hecho el traslado sin que llegara la respuesta, y esa tanda va en
+   * {@code sinConfirmar} —las siguientes, que sí no se mandaron, en {@code noEnviados}—.
    *
    * <p>Pasar equipos cambia lo que cuentan la sede, sus áreas, los listados de equipos y la hoja de vida de
    * cada uno. Se caduca todo sin esperar: la ventana se cierra con la respuesta y la ficha se pone al día
@@ -439,6 +443,7 @@ export class EquipoApi {
       trasladados: [],
       rechazados: [],
       noEnviados: [],
+      sinConfirmar: [],
       fallo: null,
     };
 
@@ -458,7 +463,13 @@ export class EquipoApi {
         if (desde === 0) {
           throw fallo;
         }
-        resultado.noEnviados.push(...idsEquipos.slice(desde));
+        const siguiente = desde + EquipoApi.TANDA_DEL_TRASLADO;
+        if (rechazadoPorElServidor(fallo)) {
+          resultado.noEnviados.push(...idsEquipos.slice(desde));
+        } else {
+          resultado.sinConfirmar.push(...tanda);
+          resultado.noEnviados.push(...idsEquipos.slice(siguiente));
+        }
         resultado.fallo = fallo;
 
         break;
@@ -498,11 +509,13 @@ export class EquipoApi {
 
 /**
  * Lo que respondió el traslado, sumado entre tandas: los que pasaron, los rechazados con su código, y, si una
- * tanda que no era la primera falló, los que no se llegaron a mandar y el fallo.
+ * tanda que no era la primera falló, los que no se llegaron a mandar, los que no se sabe si pasaron —la tanda
+ * que falló sin que el servidor decidiera— y el fallo.
  */
 export interface TrasladoEnTandas {
   readonly trasladados: string[];
   readonly rechazados: NonNullable<ResultadoDelTraslado['rechazados']>;
   readonly noEnviados: string[];
+  readonly sinConfirmar: string[];
   fallo: unknown;
 }

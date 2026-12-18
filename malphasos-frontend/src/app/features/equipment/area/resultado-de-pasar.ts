@@ -33,6 +33,9 @@ import { ResultadoDePasar, frasesDelResultado } from './ventana-pasar-equipos';
               }
             </ul>
           }
+          @if (dicho.sinConfirmar) {
+            <p class="mt-1 font-semibold" data-sin-confirmar>{{ dicho.sinConfirmar }}</p>
+          }
           @if (dicho.incompleto) {
             <p class="mt-1 font-semibold">{{ dicho.incompleto }}</p>
           }

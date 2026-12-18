@@ -118,10 +118,10 @@ describe('Ventana de pasar equipos a otra área', () => {
     throw new Error('La ventana no pidió lo esperado');
   }
 
-  async function abrir(): Promise<void> {
+  async function abrir(equipos: object[] = EQUIPOS, nombres: object = NOMBRES): Promise<void> {
     fixture.detectChanges();
     await responder((p) => p.url === `${API}/service-areas/a1`, AREA);
-    await responder((p) => p.url === `${API}/service-areas/a1/equipments`, EQUIPOS);
+    await responder((p) => p.url === `${API}/service-areas/a1/equipments`, equipos);
     await responder((p) => p.url === `${API}/headquarters/s1`, SEDE);
     await responder((p) => p.url === `${API}/clients/c1`, CLIENTE);
     await responder(
@@ -131,9 +131,38 @@ describe('Ventana de pasar equipos a otra área', () => {
     await responder(
       (p) =>
         p.url === `${API}/client-equipments/overview` &&
-        p.params.get('ids') === 'e1aaaa-1,e2bbbb-2,e3cccc-3',
-      NOMBRES,
+        (equipos !== EQUIPOS || p.params.get('ids') === 'e1aaaa-1,e2bbbb-2,e3cccc-3'),
+      nombres,
     );
+  }
+
+  /**
+   * Lo que se vuelve a pedir tras el traslado, que caduca la sede, sus áreas y los equipos: cada petición con
+   * la forma de su respuesta, no un comodín.
+   */
+  async function atenderRecargas(equipos: object[] = EQUIPOS): Promise<void> {
+    for (let vuelta = 0; vuelta < 3; vuelta += 1) {
+      await asentar(fixture);
+      for (const peticion of http.match(() => true)) {
+        const { url } = peticion.request;
+        if (url === `${API}/service-areas/a1`) {
+          peticion.flush(AREA);
+        } else if (url === `${API}/service-areas/a1/equipments`) {
+          peticion.flush(equipos);
+        } else if (url === `${API}/headquarters/s1`) {
+          peticion.flush(SEDE);
+        } else if (url === `${API}/clients/c1`) {
+          peticion.flush(CLIENTE);
+        } else if (url === `${API}/headquarters/summary`) {
+          peticion.flush(SEDES);
+        } else if (url === `${API}/client-equipments/overview`) {
+          peticion.flush(NOMBRES);
+        } else {
+          throw new Error(`Petición inesperada: ${peticion.request.method} ${url}`);
+        }
+      }
+    }
+    await asentar(fixture);
   }
 
   async function elegirDestino(): Promise<void> {
@@ -263,6 +292,7 @@ describe('Ventana de pasar equipos a otra área', () => {
           { uid: '0A9B8C', nombre: 'Bomba de infusión', motivo: 'está en una orden sin ejecutar' },
         ],
         noEnviados: 0,
+        sinConfirmar: 0,
         fallo: '',
       },
     ]);
@@ -312,6 +342,59 @@ describe('Ventana de pasar equipos a otra área', () => {
     );
     expect(resultados).toEqual([]);
     expect(cerrada).toBe(0);
+  });
+
+  describe('Lo que no decidió el servidor no se da por hecho (2026-12-18)', () => {
+    const NO_CONFIRMADO =
+      'No se pudo confirmar si pasaron: se actualizó la lista; revísela antes de volver a intentarlo.';
+
+    for (const [caso, cuerpo, opciones] of [
+      ['sin red (estado 0)', new ProgressEvent('error'), { status: 0, statusText: '' }],
+      ['con un 504 del proxy', null, { status: 504, statusText: 'Gateway Timeout' }],
+    ] as const) {
+      it(`si la primera tanda falla ${caso}, no dice que no pasó ninguno, y sigue abierta`, async () => {
+        await abrir();
+        await elegirDestino();
+        await enviar();
+        const traslado = http.expectOne({ method: 'PATCH', url: URL_TRASLADO });
+        if (cuerpo instanceof ProgressEvent) {
+          traslado.error(cuerpo, opciones);
+        } else {
+          traslado.flush(cuerpo, opciones);
+        }
+        await atenderRecargas();
+
+        expect(texto(raiz().querySelector('[role="alert"]'))).toBe(NO_CONFIRMADO);
+        expect(texto(raiz())).not.toContain('No pasó ningún equipo');
+        expect(resultados).toEqual([]);
+        expect(cerrada).toBe(0);
+      });
+    }
+
+    it('con 501 elegidos y la segunda tanda sin red, esa tanda queda sin confirmar, no sin mandar', async () => {
+      const muchos = Array.from({ length: 501 }, (_, i) => ({
+        id: `m${String(i).padStart(4, '0')}`,
+        codigoInterno: `M${String(i).padStart(5, '0')}`,
+        serie: `SN-${i}`,
+        estadoActivo: true,
+      }));
+      await abrir(muchos, { filas: [], pagina: 0, tamano: 0, total: 0 });
+      expect(botonPasar()).toBe('Pasar 501 equipos');
+      await elegirDestino();
+      await enviar();
+
+      const primera = http.expectOne({ method: 'PATCH', url: URL_TRASLADO });
+      expect(primera.request.body.idsEquipos).toHaveLength(500);
+      primera.flush({ trasladados: primera.request.body.idsEquipos, rechazados: [] });
+      await asentar(fixture);
+      const segunda = http.expectOne({ method: 'PATCH', url: URL_TRASLADO });
+      expect(segunda.request.body.idsEquipos).toEqual(['m0500']);
+      segunda.error(new ProgressEvent('error'), { status: 0, statusText: '' });
+      await atenderRecargas(muchos);
+
+      expect(resultados).toHaveLength(1);
+      expect(resultados[0]).toMatchObject({ pasaron: 500, sinConfirmar: 1, noEnviados: 0 });
+    });
   });
 
   it('el pie es de tinta: «Cancelar» claro y «Pasar N equipos» en rojo, cada uno con su icono', async () => {
@@ -382,6 +465,7 @@ describe('El resultado de pasar equipos, en frases', () => {
     origenAbierta: true,
     rechazados: [],
     noEnviados: 0,
+    sinConfirmar: 0,
     fallo: '',
   };
 
@@ -391,6 +475,7 @@ describe('El resultado de pasar equipos, en frases', () => {
       queda: 'En Urgencias quedan 2.',
       rechazos: [],
       incompleto: '',
+      sinConfirmar: '',
     });
   });
 
@@ -428,5 +513,19 @@ describe('El resultado de pasar equipos, en frases', () => {
 
     expect(frases.rechazos).toEqual(['7D6E5F · Tensiómetro: está en una orden sin ejecutar.']);
     expect(frases.incompleto).toBe('3 no se llegaron a mandar. Revise los datos del equipo.');
+  });
+
+  it('lo que no se pudo confirmar se dice, y entonces no afirma lo que queda (2026-12-18)', () => {
+    const uno = frasesDelResultado({ ...base, quedan: 1, sinConfirmar: 1 });
+    expect(uno.sinConfirmar).toBe(
+      'De 1 equipo no se pudo confirmar si pasó: se actualizó la lista; revísela antes de volver a intentarlo.',
+    );
+    expect(uno.queda).toBe('');
+
+    expect(frasesDelResultado({ ...base, quedan: 0, sinConfirmar: 7 }).sinConfirmar).toBe(
+      'De 7 equipos no se pudo confirmar si pasaron: se actualizó la lista; revísela antes de volver a intentarlo.',
+    );
+    expect(frasesDelResultado({ ...base, quedan: 0, sinConfirmar: 7 }).queda).toBe('');
+    expect(frasesDelResultado(base).sinConfirmar).toBe('');
   });
 });

@@ -19,7 +19,7 @@ import { AreaApi } from '../../client/area-api';
 import { ClienteApi } from '../../client/cliente-api';
 import { SedeApi } from '../../client/sede-api';
 import { EquipoApi, TrasladoEnTandas } from '../equipo-api';
-import { codigoDe, traducirError } from '../../../core/errores/traducir';
+import { codigoDe, rechazadoPorElServidor, traducirError } from '../../../core/errores/traducir';
 import { Buscador, opcionesDe } from '../../../shared/buscador/buscador';
 import { Icono } from '../../../shared/icono/icono';
 
@@ -29,6 +29,9 @@ const MOTIVO_DEL_RECHAZO: Readonly<Record<string, string>> = {
   ERR_EQUIPMENT_010: 'es de otro cliente',
   ERR_EQUIPMENT_021: 'está en una orden sin ejecutar',
 };
+
+/** Lo que se dice cuando no se sabe si el servidor hizo el traslado: la lista ya se pidió de nuevo. */
+const SE_ACTUALIZO_LA_LISTA = 'se actualizó la lista; revísela antes de volver a intentarlo.';
 
 /** Un equipo que no pasó: cómo se reconoce y por qué. */
 export interface EquipoQueNoPaso {
@@ -49,6 +52,8 @@ export interface ResultadoDePasar {
   readonly rechazados: readonly EquipoQueNoPaso[];
   /** Si una tanda que no era la primera falló: cuántos no se llegaron a mandar y por qué. */
   readonly noEnviados: number;
+  /** Los de una tanda que falló sin que el servidor decidiera: pudieron pasar o no (2026-12-18). */
+  readonly sinConfirmar: number;
   readonly fallo: string;
 }
 
@@ -62,6 +67,7 @@ export function frasesDelResultado(resultado: ResultadoDePasar): {
   readonly queda: string;
   readonly rechazos: readonly string[];
   readonly incompleto: string;
+  readonly sinConfirmar: string;
 } {
   const { origen, destino, pasaron, quedan } = resultado;
   const titular =
@@ -71,7 +77,10 @@ export function frasesDelResultado(resultado: ResultadoDePasar): {
         ? `1 equipo pasó de ${origen} a ${destino}.`
         : `${pasaron} equipos pasaron de ${origen} a ${destino}.`;
   let queda: string;
-  if (quedan > 0) {
+  if (resultado.sinConfirmar > 0) {
+    // Lo que queda depende de lo que no se pudo confirmar: no se afirma.
+    queda = '';
+  } else if (quedan > 0) {
     queda = quedan === 1 ? `En ${origen} queda 1.` : `En ${origen} quedan ${quedan}.`;
   } else if (resultado.origenAbierta) {
     queda = `${origen} quedó sin equipos: ya se puede cerrar.`;
@@ -85,7 +94,14 @@ export function frasesDelResultado(resultado: ResultadoDePasar): {
     ? `${resultado.noEnviados} no se llegaron a mandar. ${resultado.fallo}`.trim()
     : '';
 
-  return { titular, queda, rechazos, incompleto };
+  const sinConfirmar =
+    resultado.sinConfirmar === 1
+      ? `De 1 equipo no se pudo confirmar si pasó: ${SE_ACTUALIZO_LA_LISTA}`
+      : resultado.sinConfirmar
+        ? `De ${resultado.sinConfirmar} equipos no se pudo confirmar si pasaron: ${SE_ACTUALIZO_LA_LISTA}`
+        : '';
+
+  return { titular, queda, rechazos, incompleto, sinConfirmar };
 }
 
 /**
@@ -541,12 +557,20 @@ export class VentanaPasarEquipos {
         };
       }),
       noEnviados: respuesta.noEnviados.length,
+      sinConfirmar: respuesta.sinConfirmar.length,
       fallo: respuesta.fallo ? traducirError(respuesta.fallo) : '',
     });
   }
 
-  /** El servidor rechazó el traslado entero: el destino no existe o ya no está abierto, casi siempre. */
+  /**
+   * La primera tanda falló. Si el servidor decidió (400, 404, 409, 422), no pasó ninguno: el destino no
+   * existe o ya no está abierto, casi siempre. Si no —sin red, un 408, un 429, un 5xx—, no se sabe: pudo
+   * hacerlo sin que llegara la respuesta, y la lista ya se pidió de nuevo (2026-12-18).
+   */
   private porQueNoPasoNinguno(error: unknown): string {
+    if (!rechazadoPorElServidor(error)) {
+      return `No se pudo confirmar si pasaron: ${SE_ACTUALIZO_LA_LISTA}`;
+    }
     const codigo = codigoDe(error);
 
     if (codigo === 'ERR_EQUIPMENT_009') {

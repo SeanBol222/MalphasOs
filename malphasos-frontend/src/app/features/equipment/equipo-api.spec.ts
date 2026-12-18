@@ -131,6 +131,7 @@ describe('Puerta al API de los equipos y del catálogo', () => {
         trasladados: ['e1'],
         rechazados: [{ idEquipo: 'e2', codigo: 'ERR_EQUIPMENT_021', mensaje: 'In an open order' }],
         noEnviados: [],
+        sinConfirmar: [],
         fallo: null,
       });
     });
@@ -184,6 +185,41 @@ describe('Puerta al API de los equipos y del catálogo', () => {
       expect(resultado.trasladados).toHaveLength(500);
       expect(resultado.noEnviados).toEqual(todos.slice(500));
       expect(resultado.fallo).toMatchObject({ status: 400 });
+    });
+
+    it('una tanda posterior que falla sin respuesta del servidor queda sin confirmar, no sin mandar', async () => {
+      const todos = ids(501);
+      const hecho = pasar().mutateAsync({ idAreaDestino: 'destino', idsEquipos: todos });
+      await asentar();
+      http
+        .expectOne({ method: 'PATCH', url: URL_TRASLADO })
+        .flush({ trasladados: todos.slice(0, 500), rechazados: [] });
+      await asentar();
+      http
+        .expectOne({ method: 'PATCH', url: URL_TRASLADO })
+        .error(new ProgressEvent('error'), { status: 0, statusText: '' });
+      const resultado = await hecho;
+
+      expect(resultado.trasladados).toHaveLength(500);
+      expect(resultado.sinConfirmar).toEqual(['e500']);
+      expect(resultado.noEnviados).toEqual([]);
+    });
+
+    it('con un 504 en medio, esa tanda queda sin confirmar y las siguientes sin mandar', async () => {
+      const todos = ids(1001);
+      const hecho = pasar().mutateAsync({ idAreaDestino: 'destino', idsEquipos: todos });
+      await asentar();
+      http
+        .expectOne({ method: 'PATCH', url: URL_TRASLADO })
+        .flush({ trasladados: todos.slice(0, 500), rechazados: [] });
+      await asentar();
+      http
+        .expectOne({ method: 'PATCH', url: URL_TRASLADO })
+        .flush(null, { status: 504, statusText: 'Gateway Timeout' });
+      const resultado = await hecho;
+
+      expect(resultado.sinConfirmar).toEqual(todos.slice(500, 1000));
+      expect(resultado.noEnviados).toEqual(['e1000']);
     });
 
     it('caduca la sede y sus áreas, los equipos y su hoja de vida', async () => {

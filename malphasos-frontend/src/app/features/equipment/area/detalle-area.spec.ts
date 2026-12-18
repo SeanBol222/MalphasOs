@@ -351,6 +351,7 @@ describe('Equipos de un area', () => {
         origenAbierta: true,
         rechazados: [],
         noEnviados: 0,
+        sinConfirmar: 0,
         fallo: '',
       });
       await asentar(fixture);
@@ -374,6 +375,7 @@ describe('Equipos de un area', () => {
         origenAbierta: true,
         rechazados: [],
         noEnviados: 0,
+        sinConfirmar: 0,
         fallo: '',
       };
       // Lo que queda en el área cuando se van todos los activos: el de baja.
