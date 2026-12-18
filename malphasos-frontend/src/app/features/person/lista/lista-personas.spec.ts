@@ -483,6 +483,17 @@ describe('Listado de personas', () => {
       expect(opciones()).toEqual(['Ingeniero', 'Administrador', 'Supervisor']);
     });
 
+    it('sin person.write no ofrece la del cliente, aunque ofrezca las de la casa (QA)', async () => {
+      // Cada grupo del menú sigue a su propia autoridad: el del cliente no se pinta por estar el otro.
+      montar(['person.read', 'client.read', 'super.person.write']);
+      await responder();
+      boton('Registrar persona').click();
+      await asentar(fixture);
+
+      expect(opciones()).toEqual(['Ingeniero', 'Administrador']);
+      expect(raiz().querySelector('#altas-de-personas')?.textContent).not.toContain('Del cliente');
+    });
+
     it('cada alta se abre en una ventana sobre la lista, no en otra página (2026-12-18)', async () => {
       montar([...ADMIN, 'super.person.write']);
       await responder();

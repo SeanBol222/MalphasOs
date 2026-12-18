@@ -621,6 +621,25 @@ describe('Alta de una persona', () => {
       montar(clase, undefined, ['super.person.write', 'person.write'], true);
     }
 
+    it('el botón del pie también se apaga hasta tener lo obligatorio (QA)', async () => {
+      // La prueba de los bloques mira la página; el pie de la ventana es otro botón, y quitarle el
+      // apagado no rompía nada.
+      montarEnVentana('ingeniero');
+      await asentar(fixture);
+      const boton = () =>
+        raiz().querySelector<HTMLButtonElement>('.pie-de-ventana [data-registrar]')!;
+      expect(boton().disabled).toBe(true);
+
+      rellenarLoComun();
+      escribir('nombreUsuario', 'ghopper');
+      await asentar(fixture);
+      expect(boton().disabled, 'aún sin correo').toBe(true);
+
+      escribir('correo-0', 'grace@armada.mil');
+      await asentar(fixture);
+      expect(boton().disabled).toBe(false);
+    });
+
     it('el pie es de tinta: «Cancelar» claro y el principal en rojo, cada uno con su icono', async () => {
       montarEnVentana();
       await asentar(fixture);
