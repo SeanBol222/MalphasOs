@@ -194,9 +194,11 @@ describe('Listado de clientes', () => {
       '2',
       '9 Todos en servicio',
       '06 oct 2026',
+      // La flecha del final, que dice que la fila se abre (2026-12-18).
+      '',
     ]);
     // Sin ciudades, equipos ni servicios, raya y ceros, no huecos.
-    expect(celdas(filas()[1]).slice(2)).toEqual(['—', '1', '0 Sin equipos', '—']);
+    expect(celdas(filas()[1]).slice(2)).toEqual(['—', '1', '0 Sin equipos', '—', '']);
   });
 
   it('la cabecera resume los totales del servidor, que no cambian con la búsqueda', async () => {
@@ -250,7 +252,7 @@ describe('Listado de clientes', () => {
     );
 
     const cabeceras = [...raiz().querySelectorAll('th')].map((th) => th.textContent?.trim());
-    expect(cabeceras).toEqual(['Cliente', 'Documento', 'Ciudades', 'Sedes']);
+    expect(cabeceras).toEqual(['Cliente', 'Documento', 'Ciudades', 'Sedes', 'Abrir']);
     expect(texto()).toContain('2 clientes activos · 3 sedes');
     expect(texto()).not.toContain('equipos instalados');
   });
@@ -405,13 +407,15 @@ describe('Listado de clientes', () => {
       expect((await responder())['situacion']).toBeUndefined();
     });
 
-    it('un cliente con equipos fuera de servicio lo dice en rojo bajo su número', async () => {
+    it('un cliente con equipos fuera de servicio lo dice en negrita bajo su número, sin color nuevo', async () => {
       montar();
       await responder(pagina([{ ...FILAS[0], fueraDeServicio: 3 }], 1));
 
+      // Por peso y no por color, como en la maqueta «Clientes-Lista» (2026-12-18).
       const aviso = filas()[0].querySelectorAll('td')[4].querySelectorAll('span')[1];
       expect(aviso.textContent?.trim()).toBe('3 fuera de servicio');
-      expect(aviso.classList).toContain('text-accent-700');
+      expect(aviso.classList).toContain('font-bold');
+      expect(aviso.className).not.toContain('text-accent');
     });
 
     it('sin equipment.read no hay recuadros', async () => {
@@ -518,6 +522,90 @@ describe('Listado de clientes', () => {
       await asentar(fixture);
       expect(raiz().querySelector('[role="dialog"]')).toBeNull();
       expect(document.activeElement).toBe(abrir);
+    });
+  });
+
+  describe('La forma nueva (2026-12-18, cambio 14)', () => {
+    const RETIRADO = {
+      ...FILAS[0],
+      id: 'c9',
+      razonSocial: 'Consultorio antiguo de ejemplo',
+      sigla: 'CAE',
+      estadoActivo: false,
+    };
+
+    it('«Nuevo cliente» es rojo, con su icono, y es el único rojo de la lista', async () => {
+      montar(['client.read', 'client.write', 'equipment.read']);
+      await responder();
+
+      const nuevo = raiz().querySelector<HTMLButtonElement>('[data-nuevo-cliente]')!;
+      expect(nuevo.textContent?.trim()).toBe('Nuevo cliente');
+      expect(nuevo.classList).toContain('boton-fuerte');
+      expect(nuevo.firstElementChild?.getAttribute('data-icono')).toBe('mas');
+      expect(raiz().querySelectorAll('.boton-fuerte, .boton-primario')).toHaveLength(1);
+    });
+
+    it('cada fila acaba en una flecha que abre la ficha, escondida al lector: el enlace es el nombre', async () => {
+      montar();
+      await responder();
+
+      const flecha = filas()[0].querySelector<HTMLAnchorElement>('[data-flecha]')!;
+      expect(flecha.getAttribute('href')).toBe('/clientes/c1');
+      expect(flecha.getAttribute('aria-hidden')).toBe('true');
+      expect(flecha.getAttribute('tabindex')).toBe('-1');
+      expect(flecha.querySelector('[data-icono="flecha"]')).not.toBeNull();
+    });
+
+    it('un cliente retirado va en gris y dice «Retirado», en la fila y en su tarjeta', async () => {
+      montar();
+      await responder(pagina([FILAS[0], RETIRADO], 2));
+
+      const [activo, retirado] = filas();
+      expect(retirado.classList).toContain('text-neutral-700');
+      expect(activo.classList).not.toContain('text-neutral-700');
+      expect(retirado.querySelector('[data-retirado]')?.textContent?.trim()).toBe('Retirado');
+      expect(activo.querySelector('[data-retirado]')).toBeNull();
+
+      const tarjeta = raiz().querySelector('[data-tarjeta="c9"]')!;
+      expect(tarjeta.querySelector('[data-retirado]')?.textContent?.trim()).toBe('Retirado');
+      expect(tarjeta.className).toContain('border-l-neutral-400');
+      expect(raiz().querySelector('[data-tarjeta="c1"]')!.className).toContain('border-l-ink');
+    });
+
+    it('«Ver más» es plano y con su icono', async () => {
+      montar();
+      await responder(pagina(tanda(0), 40));
+
+      expect(verMas()!.classList).toContain('boton-plano');
+      expect(verMas()!.firstElementChild?.getAttribute('data-icono')).toBe('mas');
+    });
+
+    it('tabla o tarjetas lo decide el ancho de la lista, no el de la pantalla, y nada desliza la página', async () => {
+      montar();
+      await responder();
+
+      const lista = raiz().querySelector('[data-ancho-de-la-lista]')!;
+      expect(lista.classList).toContain('@container');
+      expect(raiz().querySelector('[data-envoltorio-de-la-tabla]')!.className).toBe(
+        'hidden overflow-x-auto @4xl:block',
+      );
+      expect(raiz().querySelector('[data-tarjeta]')!.closest('ul')!.classList).toContain(
+        '@4xl:hidden',
+      );
+      // Ninguna clase de pantalla decide la forma de la lista.
+      expect(lista.innerHTML).not.toMatch(/\b(max-)?md:hidden/);
+    });
+
+    it('una tarjeta dice equipos y sedes, y a la derecha los fuera de servicio o el último servicio', async () => {
+      montar();
+      await responder(pagina([{ ...FILAS[0], fueraDeServicio: 2 }, FILAS[1]], 2));
+
+      const texto = (id: string) =>
+        raiz().querySelector(`[data-tarjeta="${id}"]`)?.textContent?.replace(/\s+/g, ' ').trim();
+      expect(texto('c1')).toBe(
+        'CDN Clínica del Norte 900123456 · Bogotá · Chía 9 equipos · 2 sedes 2 fuera de servicio',
+      );
+      expect(texto('c2')).toBe('HSR Hospital San Rafael 860015888 · — 0 equipos · 1 sede —');
     });
   });
 
