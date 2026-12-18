@@ -18,6 +18,17 @@ export const TRAZOS = {
   descargar: ['M12 4v11M7 11l5 5 5-5M5 20h14'],
   llave: ['M4 15a4 4 0 1 0 8 0a4 4 0 1 0-8 0', 'M10.8 12.2L20 3M17 6l2 2M14 9l2 2'],
   salir: ['M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11'],
+  // Los de Administración › Importar datos (2026-12-18, cambio 7): cada acción con el suyo, y ninguno un
+  // chulo. La lupa valida, la flecha que entra en la bandeja aplica, las dos flechas en círculo vuelven a
+  // validar; la flecha que sale de la raya elige archivos, y la hoja con la esquina doblada es un archivo.
+  lupa: ['M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0', 'M20 20l-4-4'],
+  bandeja: ['M12 3v11M8 10l4 4 4-4M4 15v5h16v-5'],
+  repetir: ['M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5'],
+  subir: ['M12 16V5M7 9l5-5 5 5M5 20h14'],
+  archivo: ['M6 3h8l4 4v14H6zM14 3v4h4'],
+  // «Ir a Clientes» al terminar una carga: una flecha con asta, como en la maqueta; el galón «flecha»
+  // es el de abrir algo de una lista.
+  ir: ['M5 12h14M13 6l6 6-6 6'],
 } as const;
 
 export type NombreDeIcono = keyof typeof TRAZOS;
@@ -27,8 +38,9 @@ export type NombreDeIcono = keyof typeof TRAZOS;
  * lector de pantalla, sin título—, de modo que el nombre del botón sigue siendo su texto; lo pone aquí y
  * no cada plantilla. Del tamaño y el trazo de los botones de la ficha de la orden, en el color del texto.
  *
- * <p>Por ahora solo lo usan los pies de las ventanas y los «Guardar» con disquete: los demás iconos de la
- * aplicación siguen escritos en su plantilla.
+ * <p>Lo usan los pies de las ventanas, los «Guardar» con disquete y las pantallas rediseñadas desde el
+ * 2026-12-18 (Importar datos, por ejemplo): los iconos de las pantallas anteriores siguen escritos en su
+ * plantilla.
  *
  * <p>El proyecto no compila las plantillas con {@code strictTemplates}, así que nada avisa de dos errores:
  * <ul>
