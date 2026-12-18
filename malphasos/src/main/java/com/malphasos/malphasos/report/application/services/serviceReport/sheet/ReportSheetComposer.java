@@ -146,8 +146,8 @@ public final class ReportSheetComposer {
                 cliente.sede() + " · " + oRaya(cliente.ciudadSede()),
                 oRaya(cliente.direccionSede()),
                 unidos(cliente.responsables()),
-                unidos(cliente.telefonos()),
-                // Como mucho dos, también en un informe cerrado con más (V72).
+                // Como mucho dos de cada clase, también en un informe cerrado con más (V72, V76).
+                unidos(cliente.telefonosVisibles()),
                 unidos(cliente.correosVisibles()));
     }
 

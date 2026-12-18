@@ -199,6 +199,16 @@ public record ReportDocument(
         }
 
         /**
+         * Los teléfonos que se muestran: como mucho dos, gemelo de {@link #correosVisibles()} (V76). Un informe cerrado
+         * se imprime con los de hoy de su cliente, que ya son dos como mucho; esto cuida el caso en que el cliente no
+         * aparece y se imprime lo congelado, que antes de V76 eran todos los vigentes. El documento sigue guardando
+         * todos, y no empieza por {@code get}: no es parte del documento.
+         */
+        public List<String> telefonosVisibles() {
+            return DocumentContacts.primeros(telefonos);
+        }
+
+        /**
          * El mismo bloque con otros teléfonos y correos, y todo lo demás igual (V76): un informe cerrado se imprime
          * con los contactos que su cliente tiene escogidos hoy, decidido por el usuario el 2026-12-17. Lo usa quien
          * lo va a pintar o imprimir, sobre una copia: el documento guardado no se reescribe. Recibe argumentos, así

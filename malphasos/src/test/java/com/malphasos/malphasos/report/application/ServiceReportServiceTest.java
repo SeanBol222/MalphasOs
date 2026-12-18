@@ -1490,6 +1490,29 @@ class ServiceReportServiceTest {
         }
 
         @Test
+        @DisplayName("si su cliente no aparece, el PDF de uno cerrado con cuatro telefonos congelados imprime dos (V76)")
+        void pdfCerradoSinClienteConCuatroTelefonos() {
+            ReportDocument base = conContactosViejos();
+            ReportDocument.Cliente cliente = base.cliente();
+            ReportDocument congelado = base.conCliente(new ReportDocument.Cliente(cliente.nombre(), cliente.documento(),
+                    cliente.sede(), cliente.direccionSede(), cliente.ciudadSede(), cliente.area(), cliente.responsables(),
+                    List.of("6011111111", "6012222222", "6013333333", "6014444444"), cliente.correos()));
+            ServiceReport reporte = cerradoCon(congelado);
+            estubarReporte(reporte);
+            when(clientDocumentContactsPort.contactsOf(any())).thenReturn(Optional.empty());
+            when(reportPdfPort.render(any())).thenReturn(new byte[] {1});
+
+            service.pdf(reporte.getId(), ReadScope.unrestricted());
+
+            ArgumentCaptor<ReportSheet> hoja = ArgumentCaptor.forClass(ReportSheet.class);
+            verify(reportPdfPort).render(hoja.capture());
+            assertThat(hoja.getValue().cliente().telefono()).contains("6011111111", "6012222222")
+                    .doesNotContain("6013333333").doesNotContain("6014444444");
+            // Lo congelado sigue entero.
+            assertThat(reporte.getDocumento().cliente().telefonos()).hasSize(4);
+        }
+
+        @Test
         @DisplayName("un borrador no pregunta por los contactos de hoy: ya se compone con ellos (V76)")
         void borradorNoPregunta() {
             ServiceReport reporte = unReporte();
