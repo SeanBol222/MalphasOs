@@ -548,8 +548,10 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
     it('un nombre de posición largo se parte dentro de su sitio, sin empujar el error y el resultado', async () => {
       await montar(MASA);
 
-      const posicion = raiz().querySelector('[data-prueba="POSICIONES"] tbody tr td')!;
-      expect(clases(posicion)).toContain('max-sm:min-w-0');
+      const posicion = clases(raiz().querySelector('[data-prueba="POSICIONES"] tbody tr td'));
+      expect(posicion).toContain('max-sm:min-w-0');
+      // Cediendo, un nombre sin espacios se salía de su celda: se parte también por letras.
+      expect(posicion).toContain('max-sm:break-words');
     });
 
     it('un reporte cerrado se acomoda igual: los rótulos encima y cada punto en dos líneas', async () => {
