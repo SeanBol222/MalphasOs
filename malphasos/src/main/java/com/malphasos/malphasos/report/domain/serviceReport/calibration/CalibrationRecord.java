@@ -15,9 +15,6 @@ import java.util.UUID;
  *
  * <p><b>No guarda nada calculado.</b> El error, la desviación, la incertidumbre y la conformidad se
  * recalculan con {@link GumCalculator} cada vez que se piden.
- *
- * <p>El agregado decide si algo cambió parámetro a parámetro ({@link ParameterRecord#diceLoMismoQue}); la
- * comparación de la sección entera no tenía uso en producción y se quitó el 2026-12-18.
  */
 public record CalibrationRecord(AmbientConditions condiciones, List<ParameterRecord> parametros) {
 
