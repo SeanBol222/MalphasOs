@@ -5,7 +5,7 @@ import { proveerApiSimulado } from '../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../testing/keycloak-falso';
 import { botonDe, esperarPieDeTinta } from '../../../testing/pie-de-ventana';
 import { asentar, atenderRefresco, elegirEnBuscador, responderA } from '../../../testing/pantalla';
-import { Empresa, telefonosDe } from './empresa';
+import { Empresa, membreteDeLaHojaDeVida, telefonosDe } from './empresa';
 
 const URL = 'http://localhost:8081/v1/api/company';
 const URL_CIUDADES = 'http://localhost:8081/v1/api/cities';
@@ -585,33 +585,51 @@ describe('Empresa', () => {
     });
   });
 
-  /** La vista del membrete (cambio 6): lo escrito en este momento, sin pasar por el servidor. */
+  /**
+   * La vista del membrete, igual al papel (2026-12-18, decisión del usuario): lo que imprime la hoja de vida,
+   * compuesto como en el servidor, con lo escrito en este momento.
+   */
   describe('la vista del membrete', () => {
     const membrete = () => raiz().querySelector<HTMLElement>('[data-membrete]')!;
     const linea = (cual: string) =>
-      membrete().querySelector(`[data-membrete-${cual}]`)?.textContent?.trim();
+      membrete().querySelector(`[data-membrete-linea="${cual}"]`)?.textContent?.trim();
+    const nombreDeLaBanda = () =>
+      membrete().querySelector('[data-membrete-nombre]')?.textContent?.trim();
 
-    it('sale con lo guardado: el nombre, el NIT con la ciudad del catálogo y los teléfonos, sin «·» sueltos', async () => {
+    it('sale con lo guardado como en la hoja de vida: dirección y ciudad con coma, y sin el NIT', async () => {
       montar();
-      await abrir({ ...EMPRESA, idCiudad: BOGOTA });
+      await abrir({
+        ...EMPRESA,
+        direccion: 'Calle 00 N.º 00-00',
+        idCiudad: BOGOTA,
+        movil: '300 000 0000',
+        correo: 'servicio@ejemplo.test',
+      });
 
+      expect(nombreDeLaBanda()).toBe('Servicios Biomédicos de Ejemplo S.A.S.');
       expect(linea('nombre')).toBe('Servicios Biomédicos de Ejemplo S.A.S.');
-      expect(linea('identidad')).toBe('NIT 900.000.000-0 · Bogotá');
-      expect(linea('contacto')).toBe('601 000 0000 · 601 000 0001');
+      expect(linea('direccion')).toBe('Calle 00 N.º 00-00, Bogotá');
+      expect(linea('telefonos')).toBe('601 000 0000 · 601 000 0001 · Móvil 300 000 0000');
+      expect(linea('correo')).toBe('servicio@ejemplo.test');
+      expect(membrete().textContent).not.toContain('900.000.000-0');
+      expect(raiz().querySelector('[data-membrete-nota]')?.textContent).toContain(
+        'el NIT no se imprime en ningún documento',
+      );
     });
 
     it('cambia mientras se escribe, antes de guardar y sin llamar al servidor', async () => {
       montar();
       await abrir();
       escribir('nombre', 'Otra Empresa de Ejemplo Ltda.');
-      escribir('direccion', 'Calle 00 N.º 00-00');
+      escribir('direccion', '  Calle 00 N.º 00-00  ');
       escribir('telefonos', '601 111 1111');
       escribir('correo', 'servicio@ejemplo.test');
       await asentar(fixture);
 
-      expect(linea('nombre')).toBe('Otra Empresa de Ejemplo Ltda.');
-      expect(linea('identidad')).toBe('NIT 900.000.000-0 · Calle 00 N.º 00-00');
-      expect(linea('contacto')).toBe('601 111 1111 · servicio@ejemplo.test');
+      expect(nombreDeLaBanda()).toBe('Otra Empresa de Ejemplo Ltda.');
+      expect(linea('direccion')).toBe('Calle 00 N.º 00-00');
+      expect(linea('telefonos')).toBe('601 111 1111');
+      expect(linea('correo')).toBe('servicio@ejemplo.test');
       http.expectNone({ method: 'PATCH', url: URL });
     });
 
@@ -631,14 +649,76 @@ describe('Empresa', () => {
       await abrir(null);
 
       expect(membrete().querySelector('img')).toBeNull();
-      expect(linea('nombre')).toBe('Sin nombre todavía');
-      expect(membrete().querySelector('[data-membrete-identidad]')).toBeNull();
-      expect(membrete().querySelector('[data-membrete-contacto]')).toBeNull();
+      expect(nombreDeLaBanda()).toBe('Sin nombre todavía');
+      expect(membrete().querySelector('[data-membrete-linea]')).toBeNull();
     });
   });
 
   it('los teléfonos se separan por comas, sin los vacíos', () => {
     expect(telefonosDe(' 1 ,, 2 ,  ')).toEqual(['1', '2']);
     expect(telefonosDe('')).toEqual([]);
+  });
+});
+
+/**
+ * La gemela de LifeSheetPrintComposer.membrete (2026-12-18): los mismos casos, para que la vista del
+ * membrete diga lo que la hoja de vida imprime.
+ */
+describe('El membrete de la hoja de vida', () => {
+  const TODO = {
+    nombre: 'Empresa de Ejemplo S.A.S.',
+    logo: 'data:image/png;base64,AAAA',
+    direccion: 'Calle 00 N.º 00-00',
+    ciudad: 'Bogotá',
+    telefonos: ['601 000 0001', '601 000 0002'],
+    movil: '300 000 0000',
+    correo: 'servicio@ejemplo.test',
+  };
+
+  it('todo lleno: dirección y ciudad con coma, los fijos y el móvil con « · », el correo aparte', () => {
+    expect(membreteDeLaHojaDeVida(TODO)).toEqual({
+      nombre: 'Empresa de Ejemplo S.A.S.',
+      logo: 'data:image/png;base64,AAAA',
+      direccion: 'Calle 00 N.º 00-00, Bogotá',
+      telefonos: '601 000 0001 · 601 000 0002 · Móvil 300 000 0000',
+      correo: 'servicio@ejemplo.test',
+    });
+  });
+
+  it('sin celular, solo los fijos', () => {
+    expect(membreteDeLaHojaDeVida({ ...TODO, movil: undefined }).telefonos).toBe(
+      '601 000 0001 · 601 000 0002',
+    );
+    expect(membreteDeLaHojaDeVida({ ...TODO, movil: '   ' }).telefonos).toBe(
+      '601 000 0001 · 601 000 0002',
+    );
+  });
+
+  it('sin teléfonos fijos, solo el móvil, sin « · » delante', () => {
+    expect(membreteDeLaHojaDeVida({ ...TODO, telefonos: [] }).telefonos).toBe('Móvil 300 000 0000');
+  });
+
+  it('sin ciudad, la dirección sola, sin coma', () => {
+    expect(membreteDeLaHojaDeVida({ ...TODO, ciudad: undefined }).direccion).toBe(
+      'Calle 00 N.º 00-00',
+    );
+    expect(membreteDeLaHojaDeVida({ ...TODO, direccion: undefined }).direccion).toBe('Bogotá');
+  });
+
+  it('sin logo, nulo', () => {
+    expect(membreteDeLaHojaDeVida({ ...TODO, logo: undefined }).logo).toBeNull();
+  });
+
+  it('sin nada, ninguna línea y ningún separador suelto', () => {
+    expect(membreteDeLaHojaDeVida({})).toEqual({
+      nombre: '',
+      logo: null,
+      direccion: '',
+      telefonos: '',
+      correo: '',
+    });
+    expect(
+      membreteDeLaHojaDeVida({ telefonos: [], movil: '', direccion: ' ', ciudad: '' }),
+    ).toEqual({ nombre: '', logo: null, direccion: '', telefonos: '', correo: '' });
   });
 });

@@ -31,6 +31,52 @@ export function telefonosDe(texto: string): string[] {
     .filter(Boolean);
 }
 
+/** Lo que la hoja de vida imprime de la empresa, ya compuesto: cada campo es una línea del papel. */
+export interface MembreteImpreso {
+  readonly nombre: string;
+  readonly logo: string | null;
+  /** La dirección y la ciudad, separadas por coma. */
+  readonly direccion: string;
+  /** Los fijos y, al final, «Móvil » y el celular, separados por « · ». */
+  readonly telefonos: string;
+  readonly correo: string;
+}
+
+/** Los datos de la empresa tal como quedarían guardados, con la ciudad ya por su nombre. */
+export interface DatosDelMembrete {
+  readonly nombre?: string | null;
+  readonly logo?: string | null;
+  readonly direccion?: string | null;
+  readonly ciudad?: string | null;
+  readonly telefonos?: readonly string[] | null;
+  readonly movil?: string | null;
+  readonly correo?: string | null;
+}
+
+const conTexto = (parte: string | null | undefined): parte is string =>
+  !!parte && parte.trim() !== '';
+
+/**
+ * El membrete de la hoja de vida, compuesto como lo compone el servidor (2026-12-18, decisión del usuario:
+ * la vista «igual al papel»). <b>Es gemela de {@code LifeSheetPrintComposer.membrete}</b>, en
+ * {@code malphasos/.../equipment/application/services/lifeSheet/}: si una cambia, cambia la otra. El
+ * NIT no está: ningún documento lo imprime.
+ */
+export function membreteDeLaHojaDeVida(datos: DatosDelMembrete): MembreteImpreso {
+  const telefonos = [...(datos.telefonos ?? [])];
+  if (conTexto(datos.movil)) {
+    telefonos.push(`Móvil ${datos.movil}`);
+  }
+
+  return {
+    nombre: datos.nombre ?? '',
+    logo: datos.logo ?? null,
+    direccion: [datos.direccion, datos.ciudad].filter(conTexto).join(', '),
+    telefonos: telefonos.join(' · '),
+    correo: datos.correo ?? '',
+  };
+}
+
 /**
  * La empresa que presta el servicio (2026-10-17): el membrete de la hoja de vida y del informe, que un
  * administrador edita aquí, logo incluido.
@@ -135,22 +181,22 @@ export class Empresa {
 
   /**
    * El membrete que pinta el panel (cambio 6): lo que hay escrito en este momento, sin pasar por el
-   * servidor, para ver cómo saldrá antes de guardar. Lo que falta no deja un «·» suelto.
+   * servidor, compuesto como lo imprime la hoja de vida —los valores como quedarían guardados: recortados
+   * y sin los vacíos—.
    */
   protected readonly membrete = computed(() => {
     const valores = this.valores();
-    const nit = valores.nit.trim();
     const ciudad = this.opcionesDeCiudad().find((opcion) => opcion.id === valores.idCiudad);
 
-    return {
+    return membreteDeLaHojaDeVida({
       nombre: valores.nombre.trim(),
-      identidad: [nit && `NIT ${nit}`, valores.direccion.trim(), ciudad?.etiqueta ?? '']
-        .filter(Boolean)
-        .join(' · '),
-      contacto: [...telefonosDe(valores.telefonos), valores.movil.trim(), valores.correo.trim()]
-        .filter(Boolean)
-        .join(' · '),
-    };
+      logo: this.empresa.data()?.logo,
+      direccion: opcional(valores.direccion),
+      ciudad: ciudad?.etiqueta,
+      telefonos: telefonosDe(valores.telefonos),
+      movil: opcional(valores.movil),
+      correo: opcional(valores.correo),
+    });
   });
 
   protected readonly hayError = computed(
