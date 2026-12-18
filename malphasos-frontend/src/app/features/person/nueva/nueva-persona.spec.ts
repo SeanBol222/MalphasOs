@@ -72,6 +72,18 @@ describe('Alta de una persona', () => {
   const texto = () => raiz().textContent ?? '';
   const campo = (id: string) => raiz().querySelector<HTMLInputElement>(`#${id}`);
 
+  /** La contraseña, destapándola con «Mostrar»: desde el 2026-12-18 nace tapada. */
+  function contrasenaDestapada(): string | undefined {
+    const mostrar = raiz().querySelector<HTMLButtonElement>('[data-mostrar]');
+
+    if (mostrar?.textContent?.trim() === 'Mostrar') {
+      mostrar.click();
+      fixture.detectChanges();
+    }
+
+    return raiz().querySelector('[data-contrasena]')?.textContent?.trim();
+  }
+
   function escribir(id: string, valor: string): void {
     const control = campo(id)!;
     control.value = valor;
@@ -216,16 +228,16 @@ describe('Alta de una persona', () => {
 
     // No se va sola: la contraseña solo se enseña aquí, una vez.
     expect(viaje).not.toHaveBeenCalled();
-    expect(raiz().querySelector('[data-contrasena]')?.textContent?.trim()).toBe(
-      'Abcd-Efgh-Jkmn-Pqrs',
-    );
+    // Nace tapada: hasta «Mostrar» no está en el DOM.
+    expect(raiz().innerHTML).not.toContain('Abcd-Efgh-Jkmn-Pqrs');
+    expect(contrasenaDestapada()).toBe('Abcd-Efgh-Jkmn-Pqrs');
     expect(texto()).toContain('ghopper');
     expect(raiz().querySelector('form')).toBeNull();
 
     listo();
 
     expect(viaje).toHaveBeenCalledWith(['/personas']);
-    expect(raiz().querySelector('[data-contrasena]')).toBeNull();
+    expect(raiz().querySelector('[data-contrasena-generada]')).toBeNull();
   });
 
   describe('Un supervisor se registra para un cliente', () => {
@@ -291,9 +303,7 @@ describe('Alta de una persona', () => {
       expect(viaje).not.toHaveBeenCalled();
       expect(raiz().querySelector('button[type="submit"]')).toBeNull();
       // Ya tiene cuenta: su contraseña se enseña igual, o se perdería.
-      expect(raiz().querySelector('[data-contrasena]')?.textContent?.trim()).toBe(
-        'Abcd-Efgh-Jkmn-Pqrs',
-      );
+      expect(contrasenaDestapada()).toBe('Abcd-Efgh-Jkmn-Pqrs');
       expect(
         raiz().querySelector(`a[href="/clientes/${ID_CLIENTE}"]`),
         'enlaza la ficha para nombrarla desde ahí',
@@ -546,7 +556,7 @@ describe('Alta de una persona', () => {
         .click();
       await asentar(fixture);
 
-      expect(raiz().querySelector('[data-contrasena]')).toBeNull();
+      expect(raiz().querySelector('[data-contrasena-generada]')).toBeNull();
       expect(texto()).not.toContain('Abcd-Efgh-Jkmn-Pqrs');
       expect(campo('cedula')!.value).toBe('');
       expect(campo('nombreUsuario')!.value).toBe('');
@@ -566,7 +576,7 @@ describe('Alta de una persona', () => {
         .getAll()
         .map((mutacion) => JSON.stringify(mutacion.state.data ?? null));
       expect(guardadas.filter((dato) => dato.includes('Abcd-Efgh-Jkmn-Pqrs'))).toEqual([]);
-      expect(raiz().querySelector('[data-contrasena]')?.textContent).toBe('Abcd-Efgh-Jkmn-Pqrs');
+      expect(contrasenaDestapada()).toBe('Abcd-Efgh-Jkmn-Pqrs');
     });
   });
 
@@ -656,7 +666,7 @@ describe('Alta de una persona', () => {
       expect(registrada.textContent).toContain('Ingeniero registrado');
       expect(registrada.textContent).toContain('Grace Hopper');
       expect(registrada.textContent).toContain('ghopper');
-      expect(raiz().querySelector('[data-contrasena]')?.textContent).toBe('Abcd-Efgh-Jkmn-Pqrs');
+      expect(contrasenaDestapada()).toBe('Abcd-Efgh-Jkmn-Pqrs');
       expect(raiz().querySelector('form')).toBeNull();
       // El foco va al nombre de quien quedó registrado.
       expect(document.activeElement?.hasAttribute('data-registrada-nombre')).toBe(true);
@@ -669,7 +679,7 @@ describe('Alta de una persona', () => {
 
       expect(terminado).toHaveBeenCalledTimes(1);
       expect(viaje).not.toHaveBeenCalled();
-      expect(raiz().querySelector('[data-contrasena]')).toBeNull();
+      expect(raiz().querySelector('[data-contrasena-generada]')).toBeNull();
     });
   });
   describe('«Listo» y «Registrar otra persona» esperan al nombramiento (revisión, 2026-12-18)', () => {

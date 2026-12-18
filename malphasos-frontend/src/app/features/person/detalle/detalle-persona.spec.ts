@@ -72,6 +72,18 @@ describe('Ficha de una persona', () => {
     await responderA(fixture, http, `${URL}/${ID}/account`, cuenta);
   }
 
+  /** La contraseña, destapándola con «Mostrar»: desde el 2026-12-18 nace tapada. */
+  function contrasenaDestapada(): string | undefined {
+    const mostrar = raiz().querySelector<HTMLButtonElement>('[data-mostrar]');
+
+    if (mostrar?.textContent?.trim() === 'Mostrar') {
+      mostrar.click();
+      fixture.detectChanges();
+    }
+
+    return raiz().querySelector('[data-contrasena]')?.textContent?.trim();
+  }
+
   function pulsar(etiqueta: string, dentro: ParentNode = raiz()): void {
     const boton = [...dentro.querySelectorAll('button')].find(
       (b) => (b.textContent ?? '').trim() === etiqueta,
@@ -648,7 +660,8 @@ describe('Ficha de una persona', () => {
     // el servidor y la ficha la enseña una vez.
     const INGENIERA = persona({ tipoPersona: 'ENGINEER' });
     const acceso = () => raiz().querySelector('section[aria-labelledby="titulo-acceso"]');
-    const contrasena = () => raiz().querySelector('[data-contrasena]')?.textContent?.trim();
+    const contrasena = () => contrasenaDestapada();
+    const hayContrasena = () => raiz().querySelector('[data-contrasena-generada]') !== null;
 
     async function generar(): Promise<void> {
       pulsar('Restablecer contraseña');
@@ -686,6 +699,8 @@ describe('Ficha de una persona', () => {
       peticion.flush({ nombreUsuario: 'ghopper', passwordTemporal: 'Abcd-Efgh-Jkmn-Pqrs' });
       await asentar(fixture);
 
+      // Nace tapada: hasta «Mostrar» no está en el DOM; el usuario sí se ve.
+      expect(raiz().innerHTML).not.toContain('Abcd-Efgh-Jkmn-Pqrs');
       expect(contrasena()).toBe('Abcd-Efgh-Jkmn-Pqrs');
       expect(acceso()?.textContent).toContain('ghopper');
       expect(acceso()?.textContent).toContain('no se vuelve a mostrar');
@@ -722,7 +737,7 @@ describe('Ficha de una persona', () => {
       await responderA(fixture, http, `${URL}/p2`, persona({ identificador: 'p2' }));
       await responderA(fixture, http, `${URL}/p2/account`, { tieneCuenta: true });
 
-      expect(contrasena()).toBeUndefined();
+      expect(hayContrasena()).toBe(false);
       expect(texto()).not.toContain('Abcd-Efgh-Jkmn-Pqrs');
     });
 
@@ -741,7 +756,7 @@ describe('Ficha de una persona', () => {
       expect(raiz().querySelector('[role="alert"]')?.textContent).toContain(
         'rechazó la contraseña',
       );
-      expect(contrasena()).toBeUndefined();
+      expect(hayContrasena()).toBe(false);
     });
 
     it('a una persona retirada tampoco: su cuenta está deshabilitada', async () => {
@@ -877,9 +892,7 @@ describe('Ficha de una persona', () => {
       expect(acceso().textContent).toContain('ghopper');
       // «Crear la cuenta» ya no está: el foco va a lo que enseña la contraseña (revisión, 2026-12-18).
       expect(document.activeElement?.hasAttribute('data-credenciales')).toBe(true);
-      expect(raiz().querySelector('[data-contrasena]')?.textContent?.trim()).toBe(
-        'Abcd-Efgh-Jkmn-Pqrs',
-      );
+      expect(contrasenaDestapada()).toBe('Abcd-Efgh-Jkmn-Pqrs');
       http.match(`${URL}/p-nuevo/account`).forEach((p) => p.flush({ tieneCuenta: true }));
     });
 

@@ -4,20 +4,35 @@ import { ContrasenaGenerada } from './contrasena-generada';
 
 /** Una contraseña de prueba, con la forma de las que genera el servidor. No es de nadie. */
 const CONTRASENA = 'Abcd-Efgh-Jkmn-Pqrs';
+const OTRA = 'Wxyz-Tuvw-Qrst-Mnop';
 
 /**
- * La contraseña temporal recién generada, con «Copiar» (2026-12-18, cambio 2). El portapapeles se
- * sustituye en cada prueba y se devuelve el de verdad en {@code finally}.
+ * La contraseña temporal recién generada (2026-12-18, cambio 2): nace tapada, «Mostrar» la destapa y
+ * «Copiar» funciona tapada. El portapapeles se sustituye en cada prueba y se devuelve el de verdad en
+ * {@code finally}.
  */
 describe('La contraseña temporal generada', () => {
   let fixture: ComponentFixture<ContrasenaGenerada>;
 
   const raiz = () => fixture.nativeElement as HTMLElement;
   const estado = () => raiz().querySelector('[role="status"]')?.textContent?.trim();
+  const mostrar = () => raiz().querySelector<HTMLButtonElement>('[data-mostrar]')!;
+  const visible = () => raiz().querySelector('[data-contrasena]');
 
-  function montar(): void {
+  /** Todo lo que el DOM dice de la pieza: el texto y cada atributo de cada elemento. */
+  function todoElDom(): string {
+    const elementos = [raiz(), ...raiz().querySelectorAll('*')];
+
+    return [
+      raiz().textContent ?? '',
+      raiz().innerHTML,
+      ...elementos.flatMap((el) => [...el.attributes].map((a) => `${a.name}=${a.value}`)),
+    ].join('\n');
+  }
+
+  function montar(contrasena = CONTRASENA): void {
     fixture = TestBed.createComponent(ContrasenaGenerada);
-    fixture.componentRef.setInput('contrasena', CONTRASENA);
+    fixture.componentRef.setInput('contrasena', contrasena);
     fixture.detectChanges();
   }
 
@@ -46,22 +61,60 @@ describe('La contraseña temporal generada', () => {
     await asentar(fixture);
   }
 
-  it('enseña la contraseña tal cual, y que no se vuelve a mostrar', () => {
+  async function alternar(): Promise<void> {
+    mostrar().click();
+    await asentar(fixture);
+  }
+
+  it('nace tapada: la contraseña no está en ningún sitio del DOM, ni en el texto ni en un atributo', () => {
     montar();
 
-    expect(raiz().querySelector('[data-contrasena]')?.textContent).toBe(CONTRASENA);
-    expect(raiz().textContent).toContain('Désela ahora: no se vuelve a mostrar.');
-    // La línea de estado está desde el principio, vacía, para que el lector anuncie lo que entre.
-    expect(estado()).toBe('');
+    expect(todoElDom()).not.toContain(CONTRASENA);
+    expect(visible()).toBeNull();
+    // Puntos del mismo largo, para que el recuadro no salte al destaparla.
+    expect(raiz().querySelector('[data-contrasena-oculta] [aria-hidden="true"]')?.textContent).toBe(
+      '•'.repeat(CONTRASENA.length),
+    );
+    expect(mostrar().textContent?.trim()).toBe('Mostrar');
+    expect(mostrar().querySelector('[data-icono]')?.getAttribute('data-icono')).toBe('ojo');
   });
 
-  it('el traductor del navegador no la toca', () => {
+  it('tapada, el lector oye que hay una contraseña oculta y no los puntos', () => {
     montar();
 
-    expect(raiz().querySelector('[data-contrasena]')!.getAttribute('translate')).toBe('no');
+    const oculta = raiz().querySelector('[data-contrasena-oculta]')!;
+    expect(oculta.querySelector('.sr-only')?.textContent?.trim()).toBe('Contraseña oculta');
+    expect(oculta.querySelector('[aria-hidden="true"]')?.textContent).toMatch(/^•+$/);
+    expect(oculta.getAttribute('translate')).toBe('no');
   });
 
-  it('«Copiar» la pone en el portapapeles y lo dice en la línea de estado', async () => {
+  it('«Mostrar» la pinta y pasa a decir «Ocultar»; «Ocultar» la quita otra vez del DOM', async () => {
+    montar();
+
+    await alternar();
+    expect(visible()?.textContent).toBe(CONTRASENA);
+    expect(visible()?.getAttribute('translate')).toBe('no');
+    expect(mostrar().textContent?.trim()).toBe('Ocultar');
+    expect(mostrar().querySelector('[data-icono]')?.getAttribute('data-icono')).toBe('ojo-tachado');
+
+    await alternar();
+    expect(todoElDom()).not.toContain(CONTRASENA);
+    expect(mostrar().textContent?.trim()).toBe('Mostrar');
+  });
+
+  it('una contraseña nueva vuelve a nacer tapada', async () => {
+    montar();
+    await alternar();
+
+    fixture.componentRef.setInput('contrasena', OTRA);
+    await asentar(fixture);
+
+    expect(todoElDom()).not.toContain(OTRA);
+    expect(todoElDom()).not.toContain(CONTRASENA);
+    expect(mostrar().textContent?.trim()).toBe('Mostrar');
+  });
+
+  it('«Copiar» tapada manda el valor real al portapapeles sin destaparla', async () => {
     const escribir = vi.fn().mockResolvedValue(undefined);
 
     await conPortapapeles({ writeText: escribir }, async () => {
@@ -70,29 +123,41 @@ describe('La contraseña temporal generada', () => {
 
       expect(escribir).toHaveBeenCalledWith(CONTRASENA);
       expect(estado()).toBe('Copiada.');
+      expect(todoElDom()).not.toContain(CONTRASENA);
     });
   });
 
-  it('si el navegador no deja copiar, la deja seleccionada y lo dice', async () => {
+  it('si el navegador no deja copiar, la destapa, la deja seleccionada y lo dice', async () => {
     await conPortapapeles(
       { writeText: vi.fn().mockRejectedValue(new Error('NotAllowedError')) },
       async () => {
         montar();
         await copiar();
 
+        expect(visible()?.textContent).toBe(CONTRASENA);
         expect(window.getSelection()?.toString()).toBe(CONTRASENA);
-        expect(estado()).toBe('No se pudo copiar: quedó seleccionada para copiarla a mano.');
+        expect(estado()).toBe(
+          'No se pudo copiar: quedó a la vista y seleccionada, cópiela a mano.',
+        );
       },
     );
   });
 
-  it('sin portapapeles —una página sin HTTPS— también la deja seleccionada', async () => {
+  it('sin portapapeles —una página sin HTTPS— también la destapa y la deja seleccionada', async () => {
     await conPortapapeles(undefined, async () => {
       montar();
       await copiar();
 
       expect(window.getSelection()?.toString()).toBe(CONTRASENA);
     });
+  });
+
+  it('dice que no se vuelve a mostrar, y la línea de estado nace vacía', () => {
+    montar();
+
+    expect(raiz().textContent).toContain('Désela ahora: no se vuelve a mostrar.');
+    // La línea de estado está desde el principio, vacía, para que el lector anuncie lo que entre.
+    expect(estado()).toBe('');
   });
 
   it('no la escribe en la consola', async () => {

@@ -29,6 +29,13 @@ export const TRAZOS = {
   cuenta: ['M8 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0', 'M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1'],
   volver: ['M19 12H5M11 6l-6 6 6 6'],
   desplegar: ['M6 9l6 6 6-6'],
+  // Destapar y tapar la contraseña generada (2026-12-18, decisión del usuario).
+  ojo: ['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z', 'M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0'],
+  'ojo-tachado': [
+    'M2 12s3.5-7 10-7c2 0 3.7.6 5.1 1.5M22 12s-3.5 7-10 7c-2 0-3.7-.6-5.1-1.5',
+    'M9.9 9.9a3 3 0 0 0 4.2 4.2',
+    'M3 3l18 18',
+  ],
 } as const;
 
 export type NombreDeIcono = keyof typeof TRAZOS;
