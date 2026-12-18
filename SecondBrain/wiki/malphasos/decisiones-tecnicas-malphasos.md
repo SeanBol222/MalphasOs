@@ -3790,3 +3790,18 @@ en la revisión antes de producción.
 todos los anchos. (3) Para una tabla dentro de una página con barra lateral, la consulta es del contenedor (`@container`), como ya hace la recepción del equipo, no de la pantalla. (4) La sesión principal no revisa su propio cambio: lo que
 pasa de un texto o un rótulo va por el constructor, QA y el revisor.
 
+## La tabla de exactitud en teléfono, corregida (2026-12-17, mergeada por `df26d14b`)
+
+Corrige los defectos que la revisión posterior encontró en `79636d1d` (sección anterior). Pedida por el usuario; esta vez por el camino completo: diseño, `frontend-builder`, `code-reviewer` y `qa-tester`. Solo pantallas, un archivo
+de producción (`bloque-de-parametro.html`).
+
+- **Desde 640 px la tabla vuelve a ser la de antes de `79636d1d`**: `whitespace-nowrap` en el resultado queda solo bajo `max-sm:`. QA lo midió en Chromium en 15 casos y 8 anchos: idéntica, caja por caja. **La tableta (768 a 1000 px) queda como
+  estaba antes de todo, no mejor**: conserva las casillas angostas que ya tenía. Mejorarla es cambiar a consulta de contenedor, y queda para la ronda de arreglos antes de la versión.
+- **El nombre del punto ya no cede** (`min-w-0 flex-1` → `shrink-0 grow`): con base 0 el reparto del renglón lo contaba como ancho cero y por eso se montaba sobre «EMP». Si no cabe todo, baja el resultado, a la derecha (`ml-auto`, que
+  solo actúa cuando el resultado está solo en su línea: medido, 0 px en 262 filas y de 113 a 171 px en las 26 que bajan).
+- **La línea de rótulos no lleva tope** (`max-w-none`): heredaba `p { max-width: 70ch }`.
+- **Una prueba cuida la promesa**: compara, elemento por elemento, las clases de la tabla sin las de `max-sm:` contra las de antes. QA le halló dos huecos —el interior de las celdas y una clase atada a «no conforme»— y los cubrió.
+
+Pantallas: **2023** pruebas en 98 archivos; 22 mutaciones, todas mueren. **Sin revisar**: Safari, teléfonos reales y lector de pantalla. **Abiertos, para la ronda**: el lector de pantalla con la cabecera escondida, la celda «Serie» de la lista
+de patrones y los rótulos escritos dos veces.
+
