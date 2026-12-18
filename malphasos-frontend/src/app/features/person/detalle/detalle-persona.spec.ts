@@ -324,7 +324,7 @@ describe('Ficha de una persona', () => {
           .find((b) => b.textContent?.trim() === texto)
           ?.firstElementChild?.getAttribute('data-icono');
 
-      expect(icono('Editar datos')).toBe('editar');
+      expect(icono('Editar datos')).toBe('lapiz');
       expect(icono('Retirar')).toBe('retirar-persona');
       expect(icono('Restablecer contraseña')).toBe('llave');
       expect(icono('Añadir correo')).toBe('mas');
