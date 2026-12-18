@@ -4,7 +4,7 @@ description: Que falta por construir en MalphasOS -backend y frontend- ordenado 
 tags: [malphasos, planificacion, hoja-de-ruta, "describe:malphasos"]
 source: Documentation/IEEE830/IEEE830.tex apartado 3.2 y Documentation/wiki/ (28 notas), contrastados contra malphasos/
 estado: estable
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # Hoja de ruta del producto
@@ -879,10 +879,34 @@ las lecciones, en [[decisiones-tecnicas-malphasos]]. **No sube el marcador**: ni
    cerrado y firmado, hoja por hoja. La base se devolvió después a como estaba, comprobado tabla por tabla. **Queda sin ver**:
    un teléfono, y el informe de balanzas con una calibración real, porque en desarrollo no hay ninguna (se miró en PDF con
    datos de prueba). (Decía «sin ver en un navegador»: cierto hasta esa noche.)
-3. **La última versión sigue siendo la 1.6.0**: `main` la sobrepasa sin etiqueta nueva (`V66` a `V75` y toda la calibración). **No queda ninguna rama sin mergear** (`git branch --no-merged main`, comprobado el 2026-12-16).
+3. **La última versión sigue siendo la 1.6.0**: `main` la sobrepasa sin etiqueta nueva (`V66` a `V75` y toda la calibración). **No queda ninguna rama sin mergear** (`git branch --no-merged main`, comprobado el 2026-12-16). (**Falso desde el 2026-12-18**: ver «La ronda única de arreglos antes de la etiqueta», más abajo; decía `V66` a `V75`, hoy hasta `V76`.)
 4. **Deuda**: la marca de conformidad copiada una vez más, tres defectos nuevos sin arreglar y una fila reescrita; ver [[deuda-tecnica-y-riesgos]].
 
 **No hay tag ni despliegue por esto.**
+
+## La ronda única de arreglos antes de la etiqueta: primera ola (2026-12-18)
+
+El usuario terminó el 2026-12-17 una revisión de la aplicación y decidió que **se hace una sola ronda de arreglos antes de la
+etiqueta**: 16 cambios, más el código sin uso y dos hallazgos de la tabla de exactitud. Se construye por olas; el diseño y la lista
+viven fuera de git (`raw/`). **La primera ola entró el 2026-12-18** (seis merges: `37ec191b`, `be04d9fe`, `41bfba4c`, `eb17b301`,
+`9a97f9a3`, `79b4679a`); el detalle, en [[decisiones-tecnicas-malphasos]].
+
+| Entró | Qué |
+|---|---|
+| Código sin uso del servidor | Tres piezas borradas (decisión del usuario, 2026-12-18); la cuarta, de pantallas, sigue |
+| **`V76`** · contactos en los documentos | Se escogen qué 2 teléfonos y qué 2 correos del cliente salen en los documentos —también en los informes cerrados—; el PDF de la hoja de vida deja de imprimir el «Responsable» del cliente. **Solo el servidor**: la ventana para escoger no está construida |
+| Pie negro | Las 18 ventanas sobrepuestas, con iconos en los botones; solo pantallas |
+
+**Lo que falta de la ronda, sin unir y sin darlo por hecho**: la **contraseña temporal generada por el sistema** (construida y
+revisada, **no se une sola**: rompe la pantalla de Personas de hoy y entra junto con la pantalla nueva); y, **en construcción**,
+`feat/persons-redesign`, `feat/company-redesign`, `feat/data-load-redesign` y `feat/area-close-guard-and-relocation` (cerrar un área
+solo si no tiene equipos, y «Pasar equipos a otra área»). **Sin empezar a unirse**: el rediseño de Clientes y de Sedes y áreas, y
+la corrección de la tabla de exactitud para el lector de pantalla. Comprobado con `git branch --no-merged main` el 2026-12-18
+(ignorando la rama de esta pasada de wiki y las `worktree-agent-…`): además de las cuatro, `qa/generated-temporary-password` y
+`feat/generated-temporary-password`. **La última versión sigue siendo la 1.6.0** y no hay tag ni despliegue por esto.
+
+(Decía, en «Pendiente», que «**No queda ninguna rama sin mergear**», comprobado el 2026-12-16: **falso desde el 2026-12-18**, con las
+ramas de esta ronda sin unir; y que `main` sobrepasaba la 1.6.0 con `V66` a `V75`: son hasta `V76`.)
 
 ## Los dos correos de los documentos: queda decidir tres clientes (2026-12-11, `V72`)
 
@@ -890,7 +914,7 @@ las lecciones, en [[decisiones-tecnicas-malphasos]]. **No sube el marcador**: ni
 primeros vigentes por posición de registro. **Falta una decisión del usuario y no es de código**: de los **tres
 clientes que tienen más de dos** —con 4, 7 y 10 correos en desarrollo, contados el 2026-12-11— hay que decir cuáles
 dos van primero, y se arregla **en el archivo de carga** que está en `raw/`, no en el código, porque los correos
-entran en el orden del archivo. Ver [[decisiones-tecnicas-malphasos]].
+entran en el orden del archivo. Ver [[decisiones-tecnicas-malphasos]]. **Con `V76` (2026-12-18) esa decisión se podrá tomar también en pantalla**: el cliente escoge qué dos salen, cuando se construya la ventana; hasta entonces siguen saliendo los dos primeros.
 
 ## El orden propuesto
 

@@ -2,7 +2,7 @@
 name: decisiones-tecnicas-malphasos
 description: Registro cronológico de decisiones técnicas tomadas al construir MalphasOS, con su justificación y en qué se apartan del proyecto original
 tags: [malphasos, decisiones, adr, "describe:malphasos"]
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # Decisiones técnicas de MalphasOS
@@ -3749,7 +3749,7 @@ La que pide la regla del 2026-12-16: todo lo construido desde la `v1.6.0`, más 
 
 **Las tres sin prueba**: dos estilos de la repetibilidad apilada, inalcanzables con 8 enteros y 6 decimales, y que el campo de la foto del equipo se vacíe para poder elegir otra vez el mismo archivo, que jsdom no puede comprobar.
 
-**Código sin llamadores que apareció**, sin retirar: `AmbientConditions.completa()`, `CalibrationRecord.diceLoMismoQue()`, `WorkOrderStandardsServicePort.standardsOf(UUID, ReadScope)` y `lecturasEsperadas` (`tipos.ts`, desde `V74`).
+**Código sin llamadores que apareció**, sin retirar: `AmbientConditions.completa()`, `CalibrationRecord.diceLoMismoQue()`, `WorkOrderStandardsServicePort.standardsOf(UUID, ReadScope)` y `lecturasEsperadas` (`tipos.ts`, desde `V74`). **(Decía «sin retirar» hasta el 2026-12-18**: las tres del servidor se borraron ese día por `37ec191b` y `be04d9fe`, decidido por el usuario; `lecturasEsperadas` **sigue** hasta el lote de pantallas que la lleva. Ver «La primera ola de la ronda única de arreglos», al final.)
 
 **Lecciones**:
 
@@ -3805,3 +3805,72 @@ de producción (`bloque-de-parametro.html`).
 Pantallas: **2023** pruebas en 98 archivos; 22 mutaciones, todas mueren. **Sin revisar**: Safari, teléfonos reales y lector de pantalla. **Abiertos, para la ronda**: el lector de pantalla con la cabecera escondida, la celda «Serie» de la lista
 de patrones y los rótulos escritos dos veces.
 
+## La primera ola de la «ronda única de arreglos antes de la etiqueta» (2026-12-18)
+
+El usuario decidió el 2026-12-17, al terminar su revisión de la aplicación (`raw/docs/2026-12-17-revision-antes-de-produccion/cambios.md`, fuera de git), que se hace **una sola ronda de arreglos antes de la etiqueta** —16 cambios, más el código sin uso y dos hallazgos de la tabla de exactitud—; la sesión principal la diseñó (`raw/docs/2026-12-18-ronda-unica-antes-del-tag/design.md`, fuera de git) y se construye por olas. **Esta es la primera.** Entraron seis merges, todos del 2026-12-18, y **la última etiqueta sigue siendo la 1.6.0**.
+
+### Lo que entró, y lo que no
+
+| Lote | Merges | Qué es |
+|---|---|---|
+| B4 · código sin uso del servidor | `37ec191b`, `be04d9fe` | Se borran `AmbientConditions.completa()`, `CalibrationRecord.diceLoMismoQue(...)` y `WorkOrderStandardsServicePort.standardsOf(UUID, ReadScope)` con su implementación |
+| B2 · contactos en los documentos | `41bfba4c`, `eb17b301` | **`V76__client_document_contacts`**, qué dos teléfonos y qué dos correos del cliente salen en sus documentos, y la hoja de vida sin «Responsable» en el PDF |
+| F0 · pie negro | `9a97f9a3`, `79b4679a` | El pie de tinta en las 18 ventanas sobrepuestas (solo pantallas) |
+
+**Lo que NO entró** —no se da por hecho—: la **contraseña temporal generada por el sistema** (B1; ramas `feat/generated-temporary-password` y `qa/generated-temporary-password`, construidas y revisadas, **sin unir**); y **en construcción, sin unir**, `feat/area-close-guard-and-relocation` (cerrar un área y pasar equipos), `feat/company-redesign` y `feat/data-load-redesign`, y la de Personas (`feat/persons-redesign`). Comprobado con `git branch --no-merged main` el 2026-12-18 (ignorando la rama de esta pasada de wiki y las `worktree-agent-…`). **B1 no se une sola: rompe la pantalla de Personas de hoy** —manda un `{password}` que el servidor ya ignora y lee `persona.identificador` de una respuesta que ahora lo trae anidado, de modo que el alta de un supervisor desde un cliente no lo nombraría y «Dar acceso» navegaría a `/personas/undefined`—, así que entra **junto con la pantalla nueva**, una unión detrás de la otra, sin reconstruir ni etiquetar en medio (corrige el orden de olas que decía el diseño). **Tampoco están en `main`**: el rediseño de Clientes y de Sedes, la ventana de «Pasar equipos» y la corrección de la tabla de exactitud para el lector de pantalla (los dos últimos lotes de la ronda).
+
+### Código sin uso borrado (D19, usuario, 2026-12-18)
+
+Las tres piezas del servidor que la ronda de mutaciones del 2026-12-17 encontró sin llamadores se **borran**, con las pruebas que solo las ejercían a ellas. Sin migración ni cambio de contrato. La comparación que hacía `diceLoMismoQue` pasó a un ayudante de pruebas, `MismaCalibracion`, y se borró `WorkOrderStandardsServiceTest.consultar`, cubierta por `listaConLosAdmitidos`. **Solo esa:** `ParameterRecord`, `CalibrationStandardCopy` y `ReportAccessory` tienen la suya y sí se usan; y `WorkOrderStandardsRestAdapter` tiene un método propio que se llama igual que el borrado. La cuarta pieza, `lecturasEsperadas` de `tipos.ts`, es de pantallas y **sigue en el código**: la borra el lote F6.
+
+### Qué contactos del cliente salen en los documentos (D9, `V76`)
+
+**Decidido por el usuario el 2026-12-17.** Se escogen **qué 2 teléfonos y qué 2 correos** de un cliente salen en la hoja de vida, el informe técnico y el de calibración.
+
+1. **La elección es del cliente y vale para todos sus equipos.** Sin elección, salen **los dos primeros registrados que siguen vigentes**, por posición; se decide **por clase** (escoger teléfonos no obliga a escoger correos). Las dos listas vacías significan «nadie escoge» (A5, de la arquitecta): no se añadió un tercer estado «no imprimir ninguno» que nadie pidió.
+2. **No hay tope de contactos por cliente.** Se propuso y se retiró el mismo día, porque 12 de 108 clientes de desarrollo ya tienen más de dos y la carga real, que valida todo o nada, se habría rechazado.
+3. **Escoge quien tiene `client.write`.** Un ingeniero ve la hoja de vida sin el botón y el servidor responde 403 si lo intenta.
+4. **Los informes ya cerrados también siguen la regla al imprimirse** —**excepción deliberada a «un informe cerrado no cambia»**, solo para los teléfonos y correos del cliente, decidida por el usuario—. Lo demás del informe sigue congelado.
+5. **La hoja de vida en PDF deja de imprimir la fila «Responsable»** del recuadro «Cliente» (decisión del usuario, 2026-12-17). **Solo el PDF**: la pantalla y el API la conservan, y el responsable de cada servicio del historial no se toca, porque siempre tiene que salir quien hizo el servicio.
+
+**Cómo se hizo.**
+
+- **Esquema**: `V76` (ver [[esquema-bd-malphasos]]): `telefono_cliente.i_orden` y `b_en_documentos` en los dos contactos, con `CHECK` de `CASE`. Que no haya más de dos marcados lo cuida el dominio.
+- **Dominio y API**: `Client.chooseDocumentContacts`, `documentPhones()` y `documentEmails()` (los escogidos o los dos primeros vigentes, **decidido por clase**); `DocumentEmails` se llama ahora `DocumentContacts`, y el tope de 2 vive en un solo sitio. **Escoger no emite evento**, como `addEmail` y `addPhone`. `PATCH /v1/api/clients/{id}/document-contacts` con `client.write` (`idsTelefonos` e `idsCorreos`, de 0 a 2 cada una; `ERR_CLIENT_005` si hay más de dos, un repetido, uno ajeno o uno retirado; una lista ausente responde 400 con el código global de validación); `ContactResponse.enDocumentos` y `ClientResponse.telefonosEnDocumentos`. La pantalla sabe si alguien escogió mirando si algún contacto trae `enDocumentos: true`.
+- **Un informe cerrado no se reescribe (A4, de la arquitecta)**: `t_documento` **no se toca ni sube de versión**. Al leer el documento para pintarlo o imprimirlo, `ServiceReportService.documentOf` lo copia con los teléfonos y correos de hoy —`ReportDocument.conCliente(...)` y `Cliente.conContactos(...)`, que no empiezan por `get` para que Jackson no los tome por propiedades—, y los lee por un puerto nuevo, `ClientDocumentContactsPort` (`contactsOf(idCliente)`, que implementa `ClientDocumentContactsService`), con el cliente sacado de la orden del reporte. **Se leen una vez por orden y por llamada** (el ZIP de una orden con cuarenta informes leía cuarenta veces la orden y el cliente entero). **Si el cliente no aparece, salen los teléfonos congelados, recortados a dos** (`telefonosVisibles()`, gemelo de `correosVisibles()`). Las órdenes no imprimen contactos del cliente: no hay nada que cambiar ahí.
+- **El PDF guardado se regenera solo**: su huella es el SHA-256 del HTML (`StoredReportPdfAdapter`) y el HTML cambia con los contactos. **Lo que no hace**: el archivo viejo de un informe que nadie vuelve a pedir queda en disco con los contactos de antes —nunca se sirve—; fila abierta en [[deuda-tecnica-y-riesgos]].
+- **Las cinco escrituras de contactos bloquean la fila del cliente** (`findByIdForUpdate`): escoger un contacto mientras otra transacción lo retiraba podía revivirlo. No hay `lock_timeout`; ver la deuda.
+- **El formato de carga no cambia** (`contracts/carga/`): lo cargado nace sin elegir y `ClientWriter` sigue llamando `addPhone`, que ahora pone la posición.
+- **La hoja de vida en PDF**: «Teléfonos» ocupa todo el ancho del recuadro «Cliente», para no dejar hueco donde estaba el «Responsable».
+
+**Esto corrige** lo que decían cuatro notas desde el 2026-12-11 (`hoja-de-vida-formato-impreso`, `hoja-de-vida`, `dominio-reporte-servicio` y `dominio-cliente`, cada una con su traza): que **«los teléfonos no se tocan: nadie pidió limitarlos»** (falso desde `V76`: la hoja de vida y los informes imprimen como mucho dos), que un informe cerrado **«se recorta al exponer»** los correos congelados —«los dos primeros de lo que se congeló»— (desde `V76` imprime **los de hoy** del cliente) y que los dos correos salían «sin que nadie los elija» (ahora, los escogidos o, si nadie escoge, los dos primeros).
+
+**Efecto en lo ya cerrado, medido por QA** sobre una copia de la base de desarrollo: de **7527** informes cerrados, **2572** congelaron más de dos teléfonos y **1496** más de dos correos; **ahora imprimen los dos de hoy**. QA comprobó además que el orden que `V76` rellena en los teléfonos coincide con el que congeló el último informe cerrado de **107 de los 108** clientes (el otro no tiene teléfonos), y, con Gotenberg real, que la hoja de vida no deja hueco —el recuadro «Cliente» sale 21 pt más bajo con teléfonos largos— y que los saltos de página no cambian; el informe técnico cerrado con contactos de hoy sigue en 2 páginas.
+
+**Pendiente de esta línea, sin construir:** la ventana «Contactos en los documentos» (se abre desde la hoja de vida y desde la franja «En los documentos» de la ficha del cliente, solo con `client.write`) y el rediseño de la ficha y de la lista de clientes. **El contrato `client.contrato.ts` todavía no se regeneró tras `V76`**: lo hará el lote de pantallas de clientes, y es la única diferencia esperada de los 8 `npm run contrato:*`.
+
+### El pie negro en las 18 ventanas sobrepuestas (D5, usuario, 2026-12-17; D17 y D20, 2026-12-18)
+
+**Decidido por el usuario el 2026-12-17**: el pie de las ventanas sobrepuestas con botones finales es **negro** —el de las altas de personas, que le gustó—, y también el de los dos visores de PDF **en teléfono**, donde tienen pie. Son **18 ventanas**; no cambian el historial de reportes de un equipo (no tiene botones) ni la campanita (es un desplegable). **El 2026-12-18** contestó dos cosas: **«Guardar» lleva el disquete en todas partes** (D17, también en las páginas, aunque las maquetas de Personas, las altas y Empresa muestren el chulo) y **los botones del pie llevan icono, como en las maquetas: «Cancelar» con la X, nunca un chulo** (D20; el constructor había dejado «Cancelar» sin icono porque se le dijo que no añadiera los no nombrados). El detalle de lo construido está en [[arquitectura-frontend-malphasos]] y [[sistema-de-diseno-malphasos]].
+
+- **Clases comunes y no un componente (A2, de la arquitecta)**: `pie-de-ventana` y `boton-claro` en `styles.css`. Extraer el marco de las ventanas a un componente toca ~20 archivos con sus pruebas y no lo pidió nadie; las clases dejan un solo estilo sin ese riesgo. La deuda del marco copiado sigue abierta (la fila se actualizó).
+- **La estructura cambió respecto del diseño**: se desliza el cuerpo del formulario y el pie es su hermano, sin `sticky`; con la del diseño (se deslizaba el contenedor) la barra dejaba una franja blanca junto al pie.
+- **Elecciones del constructor, que el usuario ve en pantalla y puede cambiar**: en el catálogo (marcas, fabricantes, protocolos, combinaciones) los botones pasaron de la fila del campo a un pie al fondo; «Nueva calibración» y «Duplicar calibración» llevan «Cancelar» primero y el principal a la derecha; las dos ventanas del reporte sacaron los botones de la zona que se desliza a un pie fijo; la franja roja clara de confirmar un retiro (catálogo) se queda y reemplaza al pie mientras se confirma.
+- **Lo aprendido, para el wiki del frontend**: tres defectos solo se vieron **midiendo en un navegador aparte** —el pie a media ventana con poco contenido, la franja blanca junto a la barra y los rótulos en dos líneas— y uno solo **leyendo el CSS** —un `svg` es `display: block` con el preflight de Tailwind 4, y dentro de un botón que no es `inline-flex` el icono cae a su propia línea—. **Ninguna prueba de jsdom los ve.**
+
+### Qué muta QA en esta ola, y qué se queda sin mutar
+
+Por la regla de QA del 2026-12-16 (solo lo delicado, ~20 por lote). **Mutaciones de QA en la ola**: 46 y 4 de seguimiento en la contraseña y el código sin uso (**ramas sin unir en parte**), 36 en los contactos y 66 en el pie negro; **ningún defecto de producción abierto**. Cada lote cerró los huecos que halló: en los contactos, tres mutaciones con pruebas nuevas de QA y un test de concurrencia (tres de sus cuatro casos mueren al quitar el bloqueo; «escoger mientras se retira» es un caso de regresión, no una guarda); en el pie, 31 + 19 + 16 en tres pasadas, todas mueren salvo dos equivalentes. **Sin mutar, para la ronda completa antes de la versión**: el `null` de las listas, `CHK_correo_cliente_en_documentos`, `CHK_telefono_cliente_orden`, `UQ_telefono_cliente_orden`, la clase `hv-ancho` y el camino del cliente retirado en `ClientDocumentContactsService`.
+
+### Las cifras, medidas por `qa-tester` el 2026-12-18 sobre el árbol de `79b4679a`
+
+Esta pasada de wiki **no las recontó** (correr las baterías exige Docker y no se tocó; el servidor se construye con `JAVA_HOME=/usr/lib/jvm/java-21-openjdk` porque el Java por defecto de la máquina, el 27, rompe Lombok):
+
+- Servidor: **3421** elementos `<testcase` en **275** XML de Surefire, cero fallos, también en orden alfabético inverso.
+- Pantallas: **2095** pruebas en **100** archivos, cero fallos; `ng build` sin avisos.
+- Los 8 `npm run contrato:*` sin diferencias **salvo la esperada** de `client.contrato.ts`.
+- `V76` medida por esta pasada sobre la base de desarrollo, de solo lectura: 76 migraciones, 42 tablas, 58 foráneas, **77** `CHECK` (eran 74), 13 índices únicos parciales; ver [[esquema-bd-malphasos]].
+
+### Hallazgos anotados sin arreglar (entran en [[deuda-tecnica-y-riesgos]])
+
+El PDF guardado de un informe que nadie vuelve a pedir queda con los contactos de antes; no hay `lock_timeout`; el aviso de error del servidor arriba del cuerpo en siete formularios; el foco en radios y casillas `sr-only` que no los trae a la vista; dos rojos al confirmar un retiro en el catálogo; el rótulo «Teléfono» en singular del informe técnico. **Por decidir con el usuario** (H1 a H5 de su lista): arreglarlos o dejarlos. **Y una decisión del usuario del 2026-12-18 que aún no está en `main`** (D21): **restablecer la contraseña cierra también las sesiones abiertas de esa cuenta**; si el cierre falla, la operación falla y la contraseña no se devuelve; **vive en B1, sin unir**. QA lo comprobó en un Keycloak temporal: **antes del cambio restablecer no cerraba la sesión** —el token de refresco seguía dando acceso— y con `closeSessions` las sesiones bajan a 0 y refrescar responde 400 `invalid_grant`.
