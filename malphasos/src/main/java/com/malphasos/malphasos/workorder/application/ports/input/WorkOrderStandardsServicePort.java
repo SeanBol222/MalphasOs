@@ -15,8 +15,7 @@ public interface WorkOrderStandardsServicePort {
     /**
      * Los de cada tipo con equipos en la orden, vacíos si no lleva ninguno, si la orden cae en el alcance, con los
      * patrones entre los que se elige para cada tipo, en una sola consulta y una sola transacción: la orden se lee una
-     * vez y su tipo de servicio decide lo admitido de todos los tipos (lote 2, 2026-12-10). La lista sin lo admitido
-     * no la pedía nadie y se quitó el 2026-12-18.
+     * vez y su tipo de servicio decide lo admitido de todos los tipos (lote 2, 2026-12-10).
      */
     List<WorkOrderStandardsOffer> standardsWithAdmittedOf(UUID idOrdenTrabajo, ReadScope alcance);
 

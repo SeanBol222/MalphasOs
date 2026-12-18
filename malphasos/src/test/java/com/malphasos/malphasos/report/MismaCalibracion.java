@@ -6,13 +6,9 @@ import com.malphasos.malphasos.report.domain.serviceReport.calibration.Calibrati
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.ParameterRecord;
 
 /**
- * Que dos secciones de calibración dicen lo mismo, para las pruebas que la escriben y la vuelven a leer
- * (2026-12-18): las mismas condiciones y, por parámetro, lo que {@link ParameterRecord#diceLoMismoQue} compara,
- * sin contar el orden en que vuelven los parámetros ni los puntos.
- *
- * <p>Era {@code CalibrationRecord.diceLoMismoQue}, que ningún código de producción llamaba: el agregado compara
- * parámetro a parámetro. Se quitó con el resto del código sin uso (D19) y la comparación se quedó aquí, que es
- * donde se usaba.
+ * Que dos secciones de calibración dicen lo mismo, para las pruebas que la escriben y la vuelven a leer: las mismas
+ * condiciones y, por parámetro, lo que {@link ParameterRecord#diceLoMismoQue} compara, sin contar el orden en que
+ * vuelven los parámetros ni los puntos.
  */
 public final class MismaCalibracion {
 
