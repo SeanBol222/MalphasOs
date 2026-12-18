@@ -250,8 +250,8 @@
    * El pie de las ventanas sobrepuestas (2026-12-17, cambio 5 de la revisión antes de producción, maquetas
    * «Alta-Supervisor» y «Sede-Editar»): la franja de abajo con los botones finales va en tinta, y en ella
    * el principal es el fuerte, en rojo, y los demás son claros. Solo en la ventana: el mismo formulario
-   * puesto como página conserva su pie de siempre. El área táctil y la disposición —a la derecha, a medias
-   * en un teléfono— las pone cada pie, como hasta ahora.
+   * puesto como página conserva su pie de siempre. El área táctil y la disposición —a la derecha— las pone
+   * cada pie; el hueco, los colores y el reparto en un teléfono, esta clase (2026-12-18).
    */
   .pie-de-ventana {
     background-color: var(--color-ink);

@@ -103,7 +103,7 @@ describe('La ventana de firma, montada sola', () => {
     expect(confirmar().textContent?.trim()).toBe('Firmar el reporte');
   });
 
-  it('el pie es de tinta: «Cancelar» claro y la firma en rojo, a medias en un teléfono (2026-12-17)', async () => {
+  it('el pie es de tinta: «Cancelar» claro y la firma en rojo, sin reparto propio en un teléfono', async () => {
     await montar({ reportes: [UNO] });
 
     const pie = esperarPieDeTinta(raiz(), {
