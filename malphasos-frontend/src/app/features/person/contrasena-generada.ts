@@ -22,6 +22,9 @@ import { Icono } from '../../shared/icono/icono';
  * <p>«Copiar» usa el portapapeles. Si el navegador no lo deja —sin permiso, en una página sin HTTPS—, deja
  * la contraseña seleccionada para copiarla a mano y lo dice en la línea de estado, que va junto al
  * recuadro y nunca dentro de un aviso.
+ *
+ * <p>Con {@code translate="no"}: el traductor del navegador no debe tocarla —cambiaría letras o la
+ * mandaría a su servicio— (revisión, 2026-12-18).
  */
 @Component({
   selector: 'app-contrasena-generada',
@@ -40,6 +43,7 @@ import { Icono } from '../../shared/icono/icono';
           #texto
           class="mt-0.5 text-[1.375rem] font-extrabold tracking-[0.04em] break-all tabular-nums select-all"
           data-contrasena
+          translate="no"
           [textContent]="contrasena()"
         ></p>
       </div>

@@ -55,6 +55,12 @@ describe('La contraseña temporal generada', () => {
     expect(estado()).toBe('');
   });
 
+  it('el traductor del navegador no la toca', () => {
+    montar();
+
+    expect(raiz().querySelector('[data-contrasena]')!.getAttribute('translate')).toBe('no');
+  });
+
   it('«Copiar» la pone en el portapapeles y lo dice en la línea de estado', async () => {
     const escribir = vi.fn().mockResolvedValue(undefined);
 
