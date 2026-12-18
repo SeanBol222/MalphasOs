@@ -4,10 +4,12 @@ import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, atenderRefresco, responderA } from '../../../../testing/pantalla';
 import {
+  botonDe,
   esperarPieAlFondo,
   esperarPieDeTinta,
   pieDeTinta,
 } from '../../../../testing/pie-de-ventana';
+import { esperarCampoYLuegoElPie } from '../../../../testing/orden-del-pie';
 import { MARCAS, URL_MARCAS, buscarConLaLupa } from '../../../../testing/catalogo';
 import { Marcas, TANDA } from './marcas';
 
@@ -90,6 +92,17 @@ describe('Marcas del catalogo', () => {
     esperarPieAlFondo(pieDeTinta(raiz().querySelector('[role="dialog"]')!, 'Añadir'));
 
     expect(pie.querySelector('#marcaNueva')).toBeNull();
+  });
+
+  it('con el pie abajo, el tabulador va del nombre a «Cancelar» y luego a «Añadir» (QA, 2026-12-18)', async () => {
+    await abrir();
+    pulsar('Nueva marca');
+    const ventana = raiz().querySelector<HTMLElement>('[role="dialog"]')!;
+
+    esperarCampoYLuegoElPie(ventana, ventana.querySelector<HTMLElement>('#marcaNueva')!, [
+      botonDe(ventana, 'Cancelar'),
+      botonDe(ventana, 'Añadir'),
+    ]);
   });
 
   it('busca sin tildes ni mayusculas', async () => {

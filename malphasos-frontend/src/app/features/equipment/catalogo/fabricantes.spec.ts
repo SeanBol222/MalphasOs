@@ -4,10 +4,12 @@ import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, elegirEnBuscador, responderA } from '../../../../testing/pantalla';
 import {
+  botonDe,
   esperarPieAlFondo,
   esperarPieDeTinta,
   pieDeTinta,
 } from '../../../../testing/pie-de-ventana';
+import { botonPorDefecto, esperarCampoYLuegoElPie } from '../../../../testing/orden-del-pie';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
 import { FABRICANTES, URL_FABRICANTES, buscarConLaLupa } from '../../../../testing/catalogo';
 import { Fabricantes, TANDA } from './fabricantes';
@@ -97,6 +99,28 @@ describe('Fabricantes del catalogo', () => {
 
     // Sigue dentro del formulario: «Añadir» lo envía, y Intro en un campo también.
     expect(pie.closest('form')).not.toBeNull();
+  });
+
+  it('con el pie abajo, Intro en el nombre sigue enviando con «Añadir», y el tabulador va del campo a «Cancelar» y luego a «Añadir» (QA, 2026-12-18)', async () => {
+    await abrir();
+    pulsar('Nuevo fabricante');
+    const ventana = raiz().querySelector<HTMLElement>('[role="dialog"]')!;
+    const nombre = ventana.querySelector<HTMLInputElement>('#fabricanteNuevo')!;
+
+    expect(nombre.form).not.toBeNull();
+    expect(botonPorDefecto(nombre.form!)).toBe(botonDe(ventana, 'Añadir'));
+    esperarCampoYLuegoElPie(ventana, nombre, [
+      botonDe(ventana, 'Cancelar'),
+      botonDe(ventana, 'Añadir'),
+    ]);
+
+    escribir('fabricanteNuevo', 'Philips');
+    nombre.form!.requestSubmit();
+    await asentar(fixture);
+    http.expectOne({ method: 'POST', url: URL_FABRICANTES }).flush({ id: 'f3' });
+    await asentar(fixture);
+    http.match(() => true).forEach((p) => p.flush([]));
+    await asentar(fixture);
   });
 
   it('busca por el pais, y la cabecera invierte el orden por nombre', async () => {

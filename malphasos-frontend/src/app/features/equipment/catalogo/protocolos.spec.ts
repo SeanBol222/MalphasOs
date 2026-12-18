@@ -4,10 +4,12 @@ import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, atenderRefresco, responderA } from '../../../../testing/pantalla';
 import {
+  botonDe,
   esperarPieAlFondo,
   esperarPieDeTinta,
   pieDeTinta,
 } from '../../../../testing/pie-de-ventana';
+import { esperarCampoYLuegoElPie } from '../../../../testing/orden-del-pie';
 import { PROTOCOLOS, URL_PROTOCOLOS, buscarConLaLupa } from '../../../../testing/catalogo';
 import { Protocolos, TANDA } from './protocolos';
 
@@ -121,6 +123,18 @@ describe('Protocolos del catálogo', () => {
       },
     });
     esperarPieAlFondo(pieDeTinta(raiz().querySelector('[role="dialog"]')!, 'Crear protocolo'));
+  });
+
+  it('con el pie abajo, el tabulador va de los campos a «Cancelar» y luego a «Crear protocolo» (QA, 2026-12-18)', async () => {
+    montar();
+    await abrir();
+    await pulsar('Nuevo protocolo');
+    const ventana = raiz().querySelector<HTMLElement>('[role="dialog"]')!;
+
+    esperarCampoYLuegoElPie(ventana, ventana.querySelector<HTMLElement>('#protocoloDescripcion')!, [
+      botonDe(ventana, 'Cancelar'),
+      botonDe(ventana, 'Crear protocolo'),
+    ]);
   });
 
   it('crear avisa de los parecidos y manda nombre y descripción', async () => {
