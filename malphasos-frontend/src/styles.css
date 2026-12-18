@@ -264,9 +264,16 @@
       gap: 0.5rem;
     }
 
-    /* Ningún rótulo de un botón del pie se parte en dos líneas (QA, 2026-12-18). */
+    /*
+     * Ningún rótulo de un botón del pie se parte en dos líneas (QA, 2026-12-18). Y ninguno se sale de la
+     * ventana: si alguno fuera más ancho que la fila —ninguno lo es hoy a 320 px; el más largo, «Cargando
+     * el catálogo…», pide 220—, se recorta dentro del botón. Es el último recurso: antes baja a su fila.
+     */
     & :is(.boton-fuerte, .boton-claro) {
       white-space: nowrap;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
     }
 
     /*

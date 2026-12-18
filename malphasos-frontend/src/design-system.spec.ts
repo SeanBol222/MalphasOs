@@ -194,6 +194,10 @@ describe('Sistema de diseño', () => {
       // A 360 px las dos mitades dejaban 136 px por botón y «Guardar cambios» pasaba a dos líneas (QA).
       const pie = regla('pie-de-ventana');
       expect(pie).toContain('white-space: nowrap;');
+      // Y ninguno se sale de la ventana: como mucho, el ancho de la fila.
+      expect(pie).toMatch(
+        /white-space: nowrap;\s*min-width: 0;\s*max-width: 100%;\s*overflow: hidden;/,
+      );
       expect(pie).toContain('@media (width < 48rem)');
       expect(pie).toContain('flex-wrap: wrap;');
       expect(pie).toMatch(/& \.boton-claro \{\s*flex: 0 0 auto;/);
