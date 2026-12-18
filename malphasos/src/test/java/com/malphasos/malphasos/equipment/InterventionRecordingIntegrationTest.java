@@ -565,6 +565,47 @@ class InterventionRecordingIntegrationTest {
     }
 
     @Test
+    @DisplayName("un informe cerrado se pinta con los contactos escogidos hoy, y su documento guardado no cambia (V76)")
+    void cerradoConLosContactosDeHoy() {
+        Contexto contexto = unBorrador("CORRECTIVO");
+        unTelefono(contexto.cliente(), "6011111111", 1, true);
+        unTelefono(contexto.cliente(), "6012222222", 2, true);
+        unTelefono(contexto.cliente(), "6013333333", 3, true);
+        jdbcTemplate.update(
+                "INSERT INTO correo_cliente (k_id_correo_cliente, n_correo_cliente, k_id_cliente, i_orden)"
+                        + " VALUES (?, 'antes@ejemplo.test', ?, 1)",
+                UUID.randomUUID(), contexto.cliente());
+        llenarYCerrar(contexto.reporte(), ServiceResult.OPERATIVO);
+        String congelado = jdbcTemplate.queryForObject(
+                "SELECT t_documento::text FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                String.class, contexto.reporte());
+
+        // Despues del cierre el cliente escoge el tercer telefono y cambia de correo.
+        jdbcTemplate.update("UPDATE telefono_cliente SET b_en_documentos = true WHERE k_id_cliente = ?"
+                + " AND n_telefono_cliente = '6013333333'", contexto.cliente());
+        jdbcTemplate.update("UPDATE correo_cliente SET b_estado_activo = false WHERE k_id_cliente = ?",
+                contexto.cliente());
+        jdbcTemplate.update(
+                "INSERT INTO correo_cliente (k_id_correo_cliente, n_correo_cliente, k_id_cliente, i_orden)"
+                        + " VALUES (?, 'hoy@ejemplo.test', ?, 2)",
+                UUID.randomUUID(), contexto.cliente());
+
+        ReportDocumentView vista = serviceReportServicePort.document(contexto.reporte(), ReadScope.unrestricted());
+
+        assertThat(vista.documento().cliente().telefonos()).containsExactly("6013333333");
+        assertThat(vista.documento().cliente().correosVisibles()).containsExactly("hoy@ejemplo.test");
+        // Lo demas del bloque sigue siendo lo congelado.
+        assertThat(vista.documento().cliente().nombre()).isNotBlank();
+        // Y el documento guardado es el mismo, byte a byte: leerlo no lo reescribe.
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT t_documento::text FROM reporte_servicio WHERE k_id_reporte_servicio = ?",
+                        String.class, contexto.reporte()))
+                .isEqualTo(congelado)
+                .contains("6011111111", "6012222222", "antes@ejemplo.test")
+                .doesNotContain("6013333333", "hoy@ejemplo.test");
+    }
+
+    @Test
     @DisplayName("al cerrar un reporte, la cuarta seccion de la hoja de vida deja de estar vacia")
     void laCuartaSeccionSeLlenaAlCerrar() {
         Contexto contexto = unBorrador("CALIBRACION");

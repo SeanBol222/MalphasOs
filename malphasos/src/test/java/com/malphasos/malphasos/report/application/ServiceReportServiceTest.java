@@ -100,6 +100,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
+import com.malphasos.malphasos.client.application.ports.input.ClientDocumentContactsPort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -157,6 +158,8 @@ class ServiceReportServiceTest {
     @Mock private ServiceReportDrafts serviceReportDrafts;
     @Mock private com.malphasos.malphasos.person.application.ports.input.PersonCommunicationPort personCommunicationPort;
     @Mock private com.malphasos.malphasos.client.application.ports.input.ClientServicePort clientServicePort;
+    /** Sin estubar da vacío: un cerrado se pinta con lo que congeló. Ver el bloque de los contactos de hoy (V76). */
+    @Mock private com.malphasos.malphasos.client.application.ports.input.ClientDocumentContactsPort clientDocumentContactsPort;
 
     /** El reloj de la aplicacion: Bogota, como en produccion. */
     @Spy Clock reloj = Clock.system(ZoneId.of("America/Bogota"));
@@ -282,6 +285,15 @@ class ServiceReportServiceTest {
 
     private void estubarReporte(ServiceReport reporte) {
         when(serviceReportPersistencePort.findById(reporte.getId())).thenReturn(Optional.of(reporte));
+    }
+
+    /**
+     * La orden de un reporte que no es de {@link #ORDEN} —los de calibración de ejemplo traen la suya—: un cerrado
+     * pregunta por ella para saber de qué cliente son los contactos de hoy (V76).
+     */
+    private void estubarLaOrdenDe(ServiceReport reporte) {
+        lenient().when(workOrderServicePort.findById(reporte.getIdOrdenTrabajo(), ReadScope.unrestricted()))
+                .thenReturn(unaOrdenEnEjecucion());
     }
 
     /**
@@ -1408,6 +1420,90 @@ class ServiceReportServiceTest {
             verify(reportDocumentComposer, never()).compose(any(), any());
         }
 
+        /** Un documento congelado con tres teléfonos y tres correos: como los que se cerraban antes de V72 y V76. */
+        private ReportDocument conContactosViejos() {
+            ReportDocument base = UnDocumento.CUALQUIERA;
+            ReportDocument.Cliente cliente = base.cliente();
+            return base.conCliente(new ReportDocument.Cliente(cliente.nombre(), cliente.documento(), cliente.sede(),
+                    cliente.direccionSede(), cliente.ciudadSede(), cliente.area(), List.of("Grace Hopper"),
+                    List.of("6011111111", "6012222222", "6013333333"),
+                    List.of("uno@ejemplo.test", "dos@ejemplo.test", "tres@ejemplo.test")));
+        }
+
+        @Test
+        @DisplayName("uno cerrado se pinta con los contactos escogidos hoy de su cliente, sin tocar su documento (V76)")
+        void cerradoConLosContactosDeHoy() {
+            ReportDocument congelado = conContactosViejos();
+            ServiceReport reporte = cerradoCon(congelado);
+            estubarReporte(reporte);
+            UUID cliente = workOrderServicePort.findById(ORDEN, ReadScope.unrestricted()).getIdCliente();
+            when(clientDocumentContactsPort.contactsOf(cliente)).thenReturn(Optional.of(
+                    new ClientDocumentContactsPort.DocumentContactsOf(List.of("6019999999"), List.of("hoy@ejemplo.test"))));
+
+            ReportDocumentView vista = service.document(reporte.getId(), ReadScope.unrestricted());
+
+            assertThat(vista.congelado()).isTrue();
+            assertThat(vista.documento().cliente().telefonos()).containsExactly("6019999999");
+            assertThat(vista.documento().cliente().correosVisibles()).containsExactly("hoy@ejemplo.test");
+            // Lo demás sigue congelado: el bloque del cliente y el documento entero, salvo los contactos.
+            assertThat(vista.documento().cliente().responsables()).containsExactly("Grace Hopper");
+            assertThat(vista.documento().cliente().nombre()).isEqualTo(congelado.cliente().nombre());
+            assertThat(vista.documento().conCliente(congelado.cliente())).isEqualTo(congelado);
+            // Y el reporte conserva su documento: se pintó una copia, nada se guarda.
+            assertThat(reporte.getDocumento()).isSameAs(congelado);
+            assertThat(reporte.getDocumento().cliente().telefonos())
+                    .containsExactly("6011111111", "6012222222", "6013333333");
+            verify(serviceReportPersistencePort, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("si su cliente no aparece, uno cerrado se pinta con lo que congeló (V76)")
+        void cerradoSinCliente() {
+            ReportDocument congelado = conContactosViejos();
+            ServiceReport reporte = cerradoCon(congelado);
+            estubarReporte(reporte);
+            when(clientDocumentContactsPort.contactsOf(any())).thenReturn(Optional.empty());
+
+            ReportDocumentView vista = service.document(reporte.getId(), ReadScope.unrestricted());
+
+            assertThat(vista.documento()).isEqualTo(congelado);
+        }
+
+        @Test
+        @DisplayName("el PDF de uno cerrado imprime los contactos de hoy, también uno cerrado antes de V72 con más (V76)")
+        void pdfCerradoConLosContactosDeHoy() {
+            ServiceReport reporte = cerradoCon(conContactosViejos());
+            estubarReporte(reporte);
+            when(clientDocumentContactsPort.contactsOf(any())).thenReturn(Optional.of(
+                    new ClientDocumentContactsPort.DocumentContactsOf(List.of("6012222222", "6013333333"),
+                            List.of("tres@ejemplo.test"))));
+            when(reportPdfPort.render(any())).thenReturn(new byte[] {1});
+
+            service.pdf(reporte.getId(), ReadScope.unrestricted());
+
+            ArgumentCaptor<ReportSheet> hoja = ArgumentCaptor.forClass(ReportSheet.class);
+            verify(reportPdfPort).render(hoja.capture());
+            assertThat(hoja.getValue().cliente().telefono()).contains("6012222222", "6013333333")
+                    .doesNotContain("6011111111");
+            assertThat(hoja.getValue().cliente().correo()).contains("tres@ejemplo.test")
+                    .doesNotContain("uno@ejemplo.test");
+        }
+
+        @Test
+        @DisplayName("un borrador no pregunta por los contactos de hoy: ya se compone con ellos (V76)")
+        void borradorNoPregunta() {
+            ServiceReport reporte = unReporte();
+            estubarReporte(reporte);
+            EquipmentType tipo = unTipo(null, List.of());
+            estubarCadenaDelCatalogo(tipo);
+            when(reportDocumentComposer.compose(reporte, tipo))
+                    .thenReturn(new ReportDocumentComposer.Composed(UnDocumento.CUALQUIERA, null, null));
+
+            service.document(reporte.getId(), ReadScope.unrestricted());
+
+            verify(clientDocumentContactsPort, never()).contactsOf(any());
+        }
+
         @Test
         @DisplayName("un borrador se compone en vivo, y no guarda ningún logo: leer no escribe")
         void borradorEnVivo() {
@@ -2151,6 +2247,7 @@ class ServiceReportServiceTest {
         void calibracionCerrada() {
             ServiceReport reporte = UnaCalibracion.termohigrometro().ejemplo().vista().reporte();
             estubarReporte(reporte);
+            estubarLaOrdenDe(reporte);
             when(reportPdfPort.render(any())).thenReturn(new byte[] {1});
 
             ReportPdf pdf = service.pdf(reporte.getId(), ReadScope.unrestricted());
@@ -2178,6 +2275,7 @@ class ServiceReportServiceTest {
             ServiceReport reporte = calibracion.cerradoCon(
                     UnaCalibracion.conPrimerPuntoAlterado(calibracion.ejemplo().vista().documento()));
             estubarReporte(reporte);
+            estubarLaOrdenDe(reporte);
             when(reportPdfPort.render(any())).thenReturn(new byte[] {1});
 
             service.pdf(reporte.getId(), ReadScope.unrestricted());
@@ -2204,6 +2302,7 @@ class ServiceReportServiceTest {
             // La plantilla congelada y ningún resultado: lo que escribía el cierre antes de la versión 4.
             ServiceReport reporte = calibracion.cerradoCon(calibracion.documento());
             estubarReporte(reporte);
+            estubarLaOrdenDe(reporte);
             when(reportPdfPort.render(any())).thenReturn(new byte[] {1});
 
             ReportPdf pdf = service.pdf(reporte.getId(), ReadScope.unrestricted());
@@ -2386,6 +2485,7 @@ class ServiceReportServiceTest {
         @DisplayName("en el ZIP, un reporte de calibración lleva su informe de calibración y el resto el técnico (2026-12-11)")
         void conUnaCalibracion() {
             ServiceReport calibracion = UnaCalibracion.termohigrometro().ejemplo().vista().reporte();
+            estubarLaOrdenDe(calibracion);
             ServiceReport tecnico = cerrado(UUID.fromString("aaaaaa00-0000-0000-0000-000000000000"), UUID.randomUUID());
             when(serviceReportPersistencePort.findByWorkOrder(ORDEN)).thenReturn(List.of(tecnico, calibracion));
             when(reportPdfPort.render(any())).thenReturn(new byte[] {1});

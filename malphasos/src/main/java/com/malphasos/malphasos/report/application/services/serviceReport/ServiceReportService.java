@@ -7,6 +7,7 @@ import com.malphasos.malphasos.report.application.services.serviceReport.calibra
 import com.malphasos.malphasos.report.domain.exception.CalibrationNotApplicableException;
 import com.malphasos.malphasos.report.domain.exception.ReceiverNotSupervisorException;
 import com.malphasos.malphasos.client.domain.client.ClientSupervisor;
+import com.malphasos.malphasos.client.application.ports.input.ClientDocumentContactsPort;
 import com.malphasos.malphasos.client.application.ports.input.ClientServicePort;
 import com.malphasos.malphasos.client.application.ports.input.ClientOwnershipPort;
 import com.malphasos.malphasos.person.domain.person.PersonType;
@@ -142,6 +143,8 @@ public class ServiceReportService implements ServiceReportServicePort {
     private final PersonCommunicationPort personCommunicationPort;
     private final ClientOwnershipPort clientOwnershipPort;
     private final ClientServicePort clientServicePort;
+    /** Los contactos de hoy del cliente, que un informe cerrado imprime en lugar de los que congeló (V76). */
+    private final ClientDocumentContactsPort clientDocumentContactsPort;
     private final ClientEquipmentServicePort clientEquipmentServicePort;
     private final ModelServicePort modelServicePort;
     private final EquipmentServicePort equipmentServicePort;
@@ -790,7 +793,7 @@ public class ServiceReportService implements ServiceReportServicePort {
 
     private ReportDocumentView documentOf(ServiceReport reporte) {
         if (reporte.getDocumento() != null) {
-            ReportDocument documento = reporte.getDocumento();
+            ReportDocument documento = conContactosDeHoy(reporte);
 
             return new ReportDocumentView(reporte, documento,
                     imagen(documento.empresa() == null ? null : documento.empresa().huellaDelLogo()),
@@ -805,6 +808,26 @@ public class ServiceReportService implements ServiceReportServicePort {
         return new ReportDocumentView(
                 reporte, compuesto.documento(), compuesto.logo(), compuesto.firmaIngeniero(), firmaRecibe(reporte),
                 false, quienRecibe(reporte), aprobacionDe(reporte.getIdOrdenTrabajo()));
+    }
+
+    /**
+     * El documento congelado de un informe cerrado, con los teléfonos y correos que su cliente tiene escogidos hoy
+     * (V76): decidido por el usuario el 2026-12-17, también los cerrados siguen la regla al imprimirse. Es una copia:
+     * el reporte conserva su documento, que no se guarda ni se reescribe, y lo demás de él sigue congelado. Si el
+     * cliente no aparece, lo congelado.
+     *
+     * <p>El PDF guardado de un cerrado no se queda con los contactos de antes: su huella es la del HTML compuesto
+     * ({@code StoredReportPdfAdapter}), y el HTML cambia con ellos.
+     */
+    private ReportDocument conContactosDeHoy(ServiceReport reporte) {
+        ReportDocument congelado = reporte.getDocumento();
+        UUID idCliente = workOrderServicePort
+                .findById(reporte.getIdOrdenTrabajo(), ReadScope.unrestricted())
+                .getIdCliente();
+
+        return clientDocumentContactsPort.contactsOf(idCliente)
+                .map(hoy -> congelado.conCliente(congelado.cliente().conContactos(hoy.telefonos(), hoy.correos())))
+                .orElse(congelado);
     }
 
     /** La firma de quien recibe no se congela al cerrar: se lee del reporte, que la guarda desde que firma. */

@@ -134,6 +134,16 @@ public record ReportDocument(
                 huellaFirmaIngeniero, pasos, otros, calibracion, resultadosCalibracion);
     }
 
+    /**
+     * El mismo documento con otro bloque del cliente, y todo lo demás igual: un informe cerrado se pinta y se imprime
+     * con los contactos de hoy de su cliente (V76), sin reescribir lo que congeló. Una copia componente a componente,
+     * como {@link #conPatrones}, y tampoco una propiedad para Jackson.
+     */
+    public ReportDocument conCliente(Cliente otro) {
+        return new ReportDocument(version, orden, otro, equipo, verificaciones, empresa, ingeniero,
+                huellaFirmaIngeniero, pasos, patrones, calibracion, resultadosCalibracion);
+    }
+
     /** La ficha de un patrón elegido en una verificación, por los dos identificadores. Vacía si no está. */
     public java.util.Optional<UsedReferenceStandard> patron(UUID idVerificacion, UUID idEquipoPatron) {
         return patrones.stream()
@@ -186,6 +196,17 @@ public record ReportDocument(
          */
         public List<String> correosVisibles() {
             return DocumentContacts.primeros(correos);
+        }
+
+        /**
+         * El mismo bloque con otros teléfonos y correos, y todo lo demás igual (V76): un informe cerrado se imprime
+         * con los contactos que su cliente tiene escogidos hoy, decidido por el usuario el 2026-12-17. Lo usa quien
+         * lo va a pintar o imprimir, sobre una copia: el documento guardado no se reescribe. Recibe argumentos, así
+         * que Jackson no lo toma por una propiedad.
+         */
+        public Cliente conContactos(List<String> otrosTelefonos, List<String> otrosCorreos) {
+            return new Cliente(nombre, documento, sede, direccionSede, ciudadSede, area, responsables,
+                    otrosTelefonos, otrosCorreos);
         }
     }
 
