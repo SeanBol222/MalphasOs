@@ -51,6 +51,10 @@ describe('El icono de un botón', () => {
     expect(trazos()).toEqual([...TRAZOS.firmar]);
   });
 
+  it('el lápiz de «Cambiar logo» es la firma sin su raya', () => {
+    expect(TRAZOS.lapiz).toEqual([TRAZOS.firmar[0]]);
+  });
+
   it('un nombre que no existe lanza un error que lo dice, en vez de pintar un cuadro vacío', () => {
     const { fixture } = montar();
 

@@ -10,6 +10,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 export const TRAZOS = {
   x: ['M6 6l12 12M18 6L6 18'],
   mas: ['M12 5v14M5 12h14'],
+  // El lápiz de «Cambiar logo» en Administración › Empresa (2026-12-18): la firma sin su raya.
+  lapiz: ['M4 20l1-5L16 4l4 4L9 19z'],
   disquete: ['M5 4h11l3 3v13H5zM8 4v5h7M8 20v-6h8v6'],
   firmar: ['M4 20l1-5L16 4l4 4L9 19z', 'M4 20h16'],
   candado: ['M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4'],
