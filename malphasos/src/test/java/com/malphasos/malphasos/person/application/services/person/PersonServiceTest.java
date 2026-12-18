@@ -781,6 +781,14 @@ class PersonServiceTest {
     }
 
     @Test
+    @DisplayName("restablecer no abre transacción: no ocupa la base mientras habla dos veces con Keycloak")
+    void restablecerSinTransaccion() throws NoSuchMethodException {
+        assertThat(PersonService.class.getMethod("resetPassword", UUID.class)
+                        .getAnnotation(org.springframework.transaction.annotation.Transactional.class))
+                .isNull();
+    }
+
+    @Test
     @DisplayName("a una persona retirada no se le restablece: su cuenta está deshabilitada a propósito")
     void restablecerRetirada() {
         Person persona = ingenieraConDosCorreos().setEstadoActivo(false);

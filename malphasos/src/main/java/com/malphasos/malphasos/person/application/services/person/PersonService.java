@@ -419,9 +419,12 @@ public class PersonService implements PersonServicePort {
      * cuenta está deshabilitada a propósito. Que Keycloak no la encuentre sí es un error, y llega a
      * quien llama: se pregunta por el usuario antes de generar nada, de modo que sin cuenta no hay
      * contraseña que devolver.
+     *
+     * <p>Sin {@code @Transactional}, como el alta y «Dar acceso»: hace dos llamadas HTTP a Keycloak y no
+     * hay por qué tener una conexión de la base ocupada mientras tanto. La ficha se lee con la transacción
+     * propia del adaptador, que mapea dentro de ella sus colecciones perezosas.
      */
     @Override
-    @Transactional(readOnly = true)
     public TemporaryCredentials resetPassword(UUID personId) {
         Person person = findOrFail(personId);
 
