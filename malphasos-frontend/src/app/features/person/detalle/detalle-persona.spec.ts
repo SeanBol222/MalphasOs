@@ -6,6 +6,7 @@ import { QueryClient } from '@tanstack/angular-query-experimental';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, responderA } from '../../../../testing/pantalla';
+import { vigilarAlmacenes } from '../../../../testing/almacenes-vigilados';
 import { CuentaDePersona, Persona } from '../../../core/api/tipos';
 import { DetallePersona } from './detalle-persona';
 
@@ -488,6 +489,50 @@ describe('Ficha de una persona', () => {
       expect(primerNombre()!.value).toBe('Ada');
       expect(formulario().controls.primerNombre).toBe(control);
     });
+
+    it('escrito en una persona y sin guardar, «Guardar» en la siguiente no manda nada de la anterior (QA)', async () => {
+      // De extremo a extremo: el router reutiliza la ficha, y un PUT manda la persona entera.
+      await abrir(persona({ cedula: '1010101010' }));
+      pulsar('Editar datos');
+      escribir('cedula', '9999999999');
+      escribir('primerNombre', 'Escrito sin guardar');
+
+      fixture.componentRef.setInput('id', 'p2');
+      await responderA(
+        fixture,
+        http,
+        `${URL}/p2`,
+        persona({
+          identificador: 'p2',
+          cedula: '2020202020',
+          primerNombre: 'Ada',
+          primerApellido: 'Lovelace',
+        }),
+      );
+      await responderA(fixture, http, `${URL}/p2/account`, { tieneCuenta: true });
+
+      // Abierto o no el editor, se llega a «Guardar» como lo haría quien usa la ficha.
+      if (!botones().includes('Guardar')) {
+        pulsar('Editar datos');
+      }
+      raiz().querySelector('form')!.dispatchEvent(new Event('submit'));
+      fixture.detectChanges();
+      await asentar(fixture);
+
+      expect(http.match((r) => r.method === 'PUT' && r.url === `${URL}/${ID}`)).toEqual([]);
+      const guardado = http.expectOne((r) => r.method === 'PUT' && r.url === `${URL}/p2`);
+      expect(guardado.request.body).toMatchObject({
+        cedula: '2020202020',
+        primerNombre: 'Ada',
+        primerApellido: 'Lovelace',
+      });
+      expect(JSON.stringify(guardado.request.body)).not.toContain('Escrito sin guardar');
+      expect(JSON.stringify(guardado.request.body)).not.toContain('9999999999');
+      guardado.flush(persona({ identificador: 'p2', primerNombre: 'Ada' }));
+      await asentar(fixture);
+      http.match(`${URL}/p2`).forEach((p) => p.flush(persona({ identificador: 'p2' })));
+      http.match(`${URL}/p2/account`).forEach((p) => p.flush({ tieneCuenta: true }));
+    });
   });
 
   describe('Correos y teléfonos', () => {
@@ -779,6 +824,50 @@ describe('Ficha de una persona', () => {
       expect(texto()).not.toContain('Abcd-Efgh-Jkmn-Pqrs');
     });
 
+    it('al volver a la primera persona en la misma ficha, la contraseña no reaparece (R4, QA)', async () => {
+      // Ida y vuelta sin salir de la ficha: el filtro por persona de lo que se pinta no basta, porque
+      // al volver la persona vuelve a ser la misma. Lo generado tiene que haberse soltado al irse.
+      await abrir(INGENIERA);
+      await generar();
+      http
+        .expectOne(`${URL}/${ID}/password`)
+        .flush({ nombreUsuario: 'ghopper', passwordTemporal: 'Abcd-Efgh-Jkmn-Pqrs' });
+      await asentar(fixture);
+      expect(contrasena()).toBe('Abcd-Efgh-Jkmn-Pqrs');
+
+      fixture.componentRef.setInput('id', 'p2');
+      await responderA(fixture, http, `${URL}/p2`, persona({ identificador: 'p2' }));
+      await responderA(fixture, http, `${URL}/p2/account`, { tieneCuenta: true });
+
+      fixture.componentRef.setInput('id', ID);
+      await asentar(fixture);
+      http.match(`${URL}/${ID}`).forEach((p) => p.flush(INGENIERA));
+      await asentar(fixture);
+
+      expect(contrasena()).toBeUndefined();
+      expect(texto()).not.toContain('Abcd-Efgh-Jkmn-Pqrs');
+      expect(botones()).toContain('Restablecer contraseña');
+    });
+
+    it('no la escribe en el almacenamiento del navegador ni en la dirección (R4, QA)', async () => {
+      const almacenes = vigilarAlmacenes();
+
+      try {
+        await abrir(INGENIERA);
+        await generar();
+        http
+          .expectOne(`${URL}/${ID}/password`)
+          .flush({ nombreUsuario: 'ghopper', passwordTemporal: 'Abcd-Efgh-Jkmn-Pqrs' });
+        await asentar(fixture);
+
+        expect(contrasena()).toBe('Abcd-Efgh-Jkmn-Pqrs');
+        expect(almacenes.escrito()).not.toContain('Abcd-Efgh-Jkmn-Pqrs');
+        expect(TestBed.inject(Router).url).not.toContain('Abcd');
+      } finally {
+        almacenes.quitar();
+      }
+    });
+
     it('si el servidor no puede, lo explica y no enseña ninguna', async () => {
       await abrir(INGENIERA);
       await generar();
@@ -901,6 +990,51 @@ describe('Ficha de una persona', () => {
 
       expect(navegar).toHaveBeenCalledWith(['/personas', 'p-nuevo'], { replaceUrl: true });
       expect(raiz().querySelector('#nombreUsuarioNuevo')).toBeNull();
+    });
+
+    it('la contraseña de la cuenta nueva no se queda en la caché de mutaciones (R4, QA)', async () => {
+      // La de restablecer ya tenía su prueba; la de «Dar acceso» sobrevivía a quitarle gcTime y reset().
+      await abrir(CON_CORREO, SIN_CUENTA);
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      await crearCuenta('ghopper');
+      http.expectOne(`${URL}/${ID}/account`).flush({
+        persona: persona({ identificador: 'p-nuevo' }),
+        nombreUsuario: 'ghopper',
+        passwordTemporal: 'Abcd-Efgh-Jkmn-Pqrs',
+      });
+      await asentar(fixture);
+      http.match(`${URL}/${ID}`).forEach((p) => p.flush(CON_CORREO));
+      await asentar(fixture);
+
+      const guardadas = TestBed.inject(QueryClient)
+        .getMutationCache()
+        .getAll()
+        .map((mutacion) => JSON.stringify(mutacion.state.data ?? null));
+      expect(guardadas.filter((dato) => dato.includes('Abcd-Efgh-Jkmn-Pqrs'))).toEqual([]);
+    });
+
+    it('la contraseña de la cuenta nueva no viaja en la dirección ni se guarda en el navegador (R4, QA)', async () => {
+      const almacenes = vigilarAlmacenes();
+
+      try {
+        await abrir(CON_CORREO, SIN_CUENTA);
+        const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        await crearCuenta('ghopper');
+        http.expectOne(`${URL}/${ID}/account`).flush({
+          persona: persona({ identificador: 'p-nuevo' }),
+          nombreUsuario: 'ghopper',
+          passwordTemporal: 'Abcd-Efgh-Jkmn-Pqrs',
+        });
+        await asentar(fixture);
+        http.match(`${URL}/${ID}`).forEach((p) => p.flush(CON_CORREO));
+        await asentar(fixture);
+
+        expect(navegar).toHaveBeenCalledTimes(1);
+        expect(JSON.stringify(navegar.mock.calls)).not.toContain('Abcd');
+        expect(almacenes.escrito()).not.toContain('Abcd-Efgh-Jkmn-Pqrs');
+      } finally {
+        almacenes.quitar();
+      }
     });
 
     it('la ficha con el identificador nuevo enseña el usuario y la contraseña generada', async () => {

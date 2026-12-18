@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { asentar } from '../../../testing/pantalla';
+import { vigilarAlmacenes } from '../../../testing/almacenes-vigilados';
 import { ContrasenaGenerada } from './contrasena-generada';
 
 /** Una contraseña de prueba, con la forma de las que genera el servidor. No es de nadie. */
@@ -241,6 +242,42 @@ describe('La contraseña temporal generada', () => {
         expect(JSON.stringify(espia.mock.calls)).not.toContain(CONTRASENA);
       }
     } finally {
+      consola.forEach((espia) => espia.mockRestore());
+    }
+  });
+
+  it('ni cuando se copia bien ni cuando el navegador lo rechaza, ni en el almacenamiento (R4, QA)', async () => {
+    // La prueba de arriba recorre solo el camino sin portapapeles: un registro en el camino que copia
+    // bien sobrevivía.
+    const consola = [
+      vi.spyOn(console, 'log'),
+      vi.spyOn(console, 'info'),
+      vi.spyOn(console, 'warn'),
+      vi.spyOn(console, 'error'),
+      vi.spyOn(console, 'debug'),
+    ];
+    const almacenes = vigilarAlmacenes();
+
+    try {
+      await conPortapapeles({ writeText: vi.fn().mockResolvedValue(undefined) }, async () => {
+        montar();
+        await copiar();
+        expect(estado()).toBe('Copiada.');
+      });
+      await conPortapapeles(
+        { writeText: vi.fn().mockRejectedValue(new Error('NotAllowedError')) },
+        async () => {
+          montar();
+          await copiar();
+        },
+      );
+
+      for (const espia of consola) {
+        expect(JSON.stringify(espia.mock.calls)).not.toContain(CONTRASENA);
+      }
+      expect(almacenes.escrito()).not.toContain(CONTRASENA);
+    } finally {
+      almacenes.quitar();
       consola.forEach((espia) => espia.mockRestore());
     }
   });
