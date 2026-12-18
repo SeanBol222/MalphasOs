@@ -5,6 +5,7 @@ import com.malphasos.malphasos.client.application.ports.output.ClientPersistence
 import com.malphasos.malphasos.client.application.services.client.commands.AddClientEmailCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.AddClientPhoneCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.AppointSupervisorCommand;
+import com.malphasos.malphasos.client.application.services.client.commands.ChooseDocumentContactsCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.CreateClientCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.DeactivateClientCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.RemoveClientEmailCommand;
@@ -154,6 +155,13 @@ public class ClientService implements ClientServicePort {
     @Transactional
     public Client removePhone(RemoveClientPhoneCommand command) {
         return applyTo(command.idCliente(), cliente -> cliente.removePhone(command.idTelefono()));
+    }
+
+    @Override
+    @Transactional
+    public Client chooseDocumentContacts(ChooseDocumentContactsCommand command) {
+        return applyTo(command.idCliente(),
+                cliente -> cliente.chooseDocumentContacts(command.idsTelefonos(), command.idsCorreos()));
     }
 
     /**

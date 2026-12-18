@@ -19,10 +19,14 @@ public record ClientResponse(
         @Schema(description = "Sus correos en el orden de registro; los anteriores a V72, en el orden en que los"
                 + " imprimia su ultimo informe. Tambien los retirados (V72)")
         List<ContactResponse> correos,
-        @Schema(description = "Los correos que salen en sus informes y hojas de vida: los dos primeros vigentes de "
-                + "correos, por su identificador; como mucho 2, y nadie los elige (V72)")
+        @Schema(description = "Los correos que salen en sus informes y hojas de vida, por su identificador y como "
+                + "mucho 2: los escogidos o, si no hay ninguno escogido, los dos primeros vigentes de correos (V72, V76)")
         List<UUID> correosEnDocumentos,
+        @Schema(description = "Sus telefonos en el orden de registro (V76). Tambien los retirados")
         List<ContactResponse> telefonos,
+        @Schema(description = "Los telefonos que salen en sus informes y hojas de vida, con la misma regla que "
+                + "correosEnDocumentos (V76)")
+        List<UUID> telefonosEnDocumentos,
         @Schema(description = "Quienes lo supervisan: tienen cuenta, ven lo de este cliente y aprueban sus ordenes")
         List<SupervisorResponse> supervisores) {
 

@@ -1375,6 +1375,36 @@ class SecurityIntegrationTest {
         }
     }
 
+    /**
+     * Escoger qué contactos de un cliente salen en sus documentos (V76): solo {@code client.write}, es decir los
+     * administradores. Un ingeniero ve la hoja de vida y no lo cambia (R13).
+     */
+    @Nested
+    @DisplayName("escoger los contactos de los documentos")
+    class ContactosEnDocumentos {
+
+        private MockHttpServletRequestBuilder escoger() {
+            return patch("/v1/api/clients/" + ID + "/document-contacts")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"idsTelefonos\": [], \"idsCorreos\": []}");
+        }
+
+        @Test
+        @DisplayName("client.write escoge")
+        void clientWriteEscoge() throws Exception {
+            autorizado(escoger().with(conRoles("client.write")));
+            autorizado(escoger().with(comoElGrupo("admins")));
+        }
+
+        @Test
+        @DisplayName("ni client.read, ni un ingeniero, ni la cuenta de un cliente escogen")
+        void losDemasNo() throws Exception {
+            prohibido(escoger().with(conRoles("client.read")));
+            prohibido(escoger().with(comoElGrupo("engineers")));
+            prohibido(escoger().with(comoElGrupo("clients")));
+        }
+    }
+
     private static String unCliente() {
         return """
                {"documento":"900123456","tipoIdentificacion":"NIT_JURIDICO","razonSocial":"Hospital Central"}

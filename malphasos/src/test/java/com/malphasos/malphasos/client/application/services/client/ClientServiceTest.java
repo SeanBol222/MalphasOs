@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import com.malphasos.malphasos.client.application.ports.output.ClientPersistencePort;
 import com.malphasos.malphasos.client.application.services.client.commands.AddClientEmailCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.AppointSupervisorCommand;
+import com.malphasos.malphasos.client.application.services.client.commands.ChooseDocumentContactsCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.CreateClientCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.UpdateClientCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.DeactivateClientCommand;
@@ -297,5 +298,51 @@ class ClientServiceTest {
 
         verify(persistencePort, never()).save(any());
         verifyNoInteractions(dispatcher);
+    }
+
+    @Test
+    @DisplayName("escoger los contactos de los documentos aplica la eleccion al cliente y lo guarda (V76)")
+    void escogerContactos() {
+        UUID id = UUID.randomUUID();
+        Client cliente = unCliente(id);
+        UUID telefono = cliente.addPhone("6011111111").getId();
+        cliente.addPhone("6012222222");
+        when(persistencePort.findById(id)).thenReturn(Optional.of(cliente));
+        when(persistencePort.save(any(Client.class))).thenAnswer(i -> i.getArgument(0));
+
+        Client guardado = service().chooseDocumentContacts(
+                new ChooseDocumentContactsCommand(id, List.of(telefono), List.of()));
+
+        ArgumentCaptor<Client> aGuardar = ArgumentCaptor.forClass(Client.class);
+        verify(persistencePort).save(aGuardar.capture());
+        assertThat(aGuardar.getValue().documentPhones()).singleElement()
+                .satisfies(t -> assertThat(t.getId()).isEqualTo(telefono));
+        assertThat(guardado.documentPhones()).hasSize(1);
+        // Sin evento: es contabilidad interna del cliente, como anadir un contacto.
+        assertThat(despachados()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("una eleccion que no vale no guarda nada (V76)")
+    void eleccionInvalidaNoGuarda() {
+        UUID id = UUID.randomUUID();
+        when(persistencePort.findById(id)).thenReturn(Optional.of(unCliente(id)));
+
+        assertThatThrownBy(() -> service().chooseDocumentContacts(
+                        new ChooseDocumentContactsCommand(id, List.of(UUID.randomUUID()), List.of())))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        verify(persistencePort, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("escoger en un cliente que no existe responde que no existe (V76)")
+    void escogerEnClienteInexistente() {
+        UUID id = UUID.randomUUID();
+        when(persistencePort.findById(id)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service().chooseDocumentContacts(
+                        new ChooseDocumentContactsCommand(id, List.of(), List.of())))
+                .isInstanceOf(ClientNotFoundException.class);
     }
 }

@@ -3,6 +3,7 @@ package com.malphasos.malphasos.client.application.ports.input;
 import com.malphasos.malphasos.client.application.services.client.commands.AddClientEmailCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.AddClientPhoneCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.AppointSupervisorCommand;
+import com.malphasos.malphasos.client.application.services.client.commands.ChooseDocumentContactsCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.CreateClientCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.DeactivateClientCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.RemoveClientEmailCommand;
@@ -50,6 +51,12 @@ public interface ClientServicePort {
     Client addPhone(AddClientPhoneCommand command);
 
     Client removePhone(RemoveClientPhoneCommand command);
+
+    /**
+     * Escoge qué teléfonos y qué correos salen en sus documentos (V76): como mucho dos de cada clase, vigentes y de
+     * este cliente. Reemplaza la elección entera.
+     */
+    Client chooseDocumentContacts(ChooseDocumentContactsCommand command);
 
     /**
      * Nombra supervisora a una persona, o le cambia el cargo si ya lo era. Debe existir en el módulo de

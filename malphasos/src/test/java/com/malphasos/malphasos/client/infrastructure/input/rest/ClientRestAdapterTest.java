@@ -18,11 +18,13 @@ import com.malphasos.malphasos.client.application.ports.input.HeadquarterService
 import com.malphasos.malphasos.client.application.ports.input.ServiceAreaServicePort;
 import com.malphasos.malphasos.client.application.services.headquarter.commands.CreateHeadquarterCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.AppointSupervisorCommand;
+import com.malphasos.malphasos.client.application.services.client.commands.ChooseDocumentContactsCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.RemoveSupervisorCommand;
 import com.malphasos.malphasos.client.domain.exception.SupervisorPersonTypeException;
 import com.malphasos.malphasos.client.domain.client.Client;
 import com.malphasos.malphasos.client.domain.client.EmailClient;
 import com.malphasos.malphasos.client.domain.client.IdentificationType;
+import com.malphasos.malphasos.client.domain.client.PhoneClient;
 import com.malphasos.malphasos.client.domain.exception.ClientNotFoundException;
 import com.malphasos.malphasos.client.domain.headquarter.Address;
 import com.malphasos.malphasos.client.domain.headquarter.Headquarter;
@@ -323,6 +325,8 @@ class ClientRestAdapterTest {
                 .contains("/v1/api/headquarters")
                 .contains("/v1/api/service-areas")
                 .contains("/v1/api/clients/{id}/supervisors/{idPersona}")
+                // Los contactos de los documentos, de V76.
+                .contains("/v1/api/clients/{id}/document-contacts")
                 // El resumen de sedes del rediseño, del 2026-10-11.
                 .contains("/v1/api/headquarters/summary");
     }
@@ -348,5 +352,114 @@ class ClientRestAdapterTest {
         ArgumentCaptor<java.util.Collection<UUID>> pedidos = ArgumentCaptor.forClass(java.util.Collection.class);
         verify(personCommunicationPort, org.mockito.Mockito.times(1)).namesOf(pedidos.capture());
         org.assertj.core.api.Assertions.assertThat(pedidos.getValue()).containsExactlyInAnyOrder(luis, ana);
+    }
+
+    @Test
+    @DisplayName("los telefonos van por posicion, y aparte los que salen en los documentos; sin eleccion, los dos primeros (V76)")
+    void telefonosEnDocumentosSinEleccion() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID primero = UUID.randomUUID();
+        UUID segundo = UUID.randomUUID();
+        UUID tercero = UUID.randomUUID();
+        Client cliente = Client.rehydrate(id, "900123456", IdentificationType.NIT_JURIDICO, "Hospital Central",
+                "CLI", null, true, List.of(), List.of(
+                        PhoneClient.rehydrate(tercero, "6013333333", 3, true, false),
+                        PhoneClient.rehydrate(primero, "6011111111", 1, true, false),
+                        PhoneClient.rehydrate(segundo, "6012222222", 2, true, false)),
+                List.of());
+        when(clientServicePort.findById(id, ReadScope.unrestricted())).thenReturn(cliente);
+
+        mockMvc.perform(get("/v1/api/clients/" + id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.telefonos[*].id").value(org.hamcrest.Matchers.contains(
+                        primero.toString(), segundo.toString(), tercero.toString())))
+                .andExpect(jsonPath("$.telefonos[*].enDocumentos").value(org.hamcrest.Matchers.contains(
+                        false, false, false)))
+                .andExpect(jsonPath("$.telefonosEnDocumentos").value(org.hamcrest.Matchers.contains(
+                        primero.toString(), segundo.toString())));
+    }
+
+    @Test
+    @DisplayName("escoger los contactos de los documentos responde 200 con el cliente y lo escogido marcado (V76)")
+    void escogerContactos() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID primero = UUID.randomUUID();
+        UUID tercero = UUID.randomUUID();
+        UUID correo = UUID.randomUUID();
+        Client escogido = Client.rehydrate(id, "900123456", IdentificationType.NIT_JURIDICO, "Hospital Central",
+                "CLI", null, true,
+                List.of(EmailClient.rehydrate(UUID.randomUUID(), "a@ejemplo.test", 1, true, false),
+                        EmailClient.rehydrate(correo, "b@ejemplo.test", 2, true, true)),
+                List.of(PhoneClient.rehydrate(primero, "6011111111", 1, true, false),
+                        PhoneClient.rehydrate(UUID.randomUUID(), "6012222222", 2, true, false),
+                        PhoneClient.rehydrate(tercero, "6013333333", 3, true, true)),
+                List.of());
+        when(clientServicePort.chooseDocumentContacts(any())).thenReturn(escogido);
+
+        mockMvc.perform(patch("/v1/api/clients/" + id + "/document-contacts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idsTelefonos\": [\"" + tercero + "\"], \"idsCorreos\": [\"" + correo + "\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.telefonosEnDocumentos").value(org.hamcrest.Matchers.contains(tercero.toString())))
+                .andExpect(jsonPath("$.correosEnDocumentos").value(org.hamcrest.Matchers.contains(correo.toString())))
+                .andExpect(jsonPath("$.telefonos[2].enDocumentos").value(true))
+                .andExpect(jsonPath("$.correos[1].enDocumentos").value(true));
+
+        ArgumentCaptor<ChooseDocumentContactsCommand> comando = ArgumentCaptor.forClass(ChooseDocumentContactsCommand.class);
+        verify(clientServicePort).chooseDocumentContacts(comando.capture());
+        // El cliente sale de la ruta, nunca del cuerpo.
+        assertThat(comando.getValue()).isEqualTo(new ChooseDocumentContactsCommand(id, List.of(tercero), List.of(correo)));
+    }
+
+    @Test
+    @DisplayName("dos listas vacias llegan como dos listas vacias: nadie escoge (V76)")
+    void escogerNada() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(clientServicePort.chooseDocumentContacts(any())).thenReturn(unCliente(id));
+
+        mockMvc.perform(patch("/v1/api/clients/" + id + "/document-contacts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idsTelefonos\": [], \"idsCorreos\": []}"))
+                .andExpect(status().isOk());
+
+        verify(clientServicePort).chooseDocumentContacts(new ChooseDocumentContactsCommand(id, List.of(), List.of()));
+    }
+
+    @Test
+    @DisplayName("una eleccion que el cliente no admite responde 400 ERR_CLIENT_005 (V76)")
+    void eleccionInvalida() throws Exception {
+        when(clientServicePort.chooseDocumentContacts(any()))
+                .thenThrow(new IllegalArgumentException("En los documentos salen como mucho 2 telefonos"));
+
+        mockMvc.perform(patch("/v1/api/clients/" + UUID.randomUUID() + "/document-contacts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idsTelefonos\": [\"" + UUID.randomUUID() + "\", \"" + UUID.randomUUID() + "\", \""
+                                + UUID.randomUUID() + "\"], \"idsCorreos\": []}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ERR_CLIENT_005"));
+    }
+
+    @Test
+    @DisplayName("escoger en un cliente que no existe responde 404 ERR_CLIENT_001 (V76)")
+    void escogerEnClienteInexistente() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(clientServicePort.chooseDocumentContacts(any())).thenThrow(new ClientNotFoundException(id));
+
+        mockMvc.perform(patch("/v1/api/clients/" + id + "/document-contacts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idsTelefonos\": [], \"idsCorreos\": []}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("ERR_CLIENT_001"));
+    }
+
+    @Test
+    @DisplayName("sin una de las dos listas responde 400 sin llegar al servicio (V76)")
+    void listaQueFalta() throws Exception {
+        mockMvc.perform(patch("/v1/api/clients/" + UUID.randomUUID() + "/document-contacts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idsTelefonos\": []}"))
+                .andExpect(status().isBadRequest());
+
+        verify(clientServicePort, never()).chooseDocumentContacts(any());
     }
 }

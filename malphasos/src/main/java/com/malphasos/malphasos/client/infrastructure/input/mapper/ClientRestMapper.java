@@ -2,6 +2,7 @@ package com.malphasos.malphasos.client.infrastructure.input.mapper;
 
 import com.malphasos.malphasos.client.domain.client.Client;
 import com.malphasos.malphasos.client.domain.client.EmailClient;
+import com.malphasos.malphasos.client.domain.client.PhoneClient;
 import com.malphasos.malphasos.client.domain.headquarter.Headquarter;
 import com.malphasos.malphasos.client.domain.serviceArea.ServiceArea;
 import com.malphasos.malphasos.client.infrastructure.input.model.response.ClientResponse;
@@ -51,13 +52,15 @@ public class ClientRestMapper {
                 .estadoActivo(cliente.isEstadoActivo())
                 .correos(cliente.getCorreos().stream()
                         .map(correo -> new ContactResponse(
-                                correo.getId(), correo.getCorreo(), correo.isEstadoActivo()))
+                                correo.getId(), correo.getCorreo(), correo.isEstadoActivo(), correo.isEnDocumentos()))
                         .toList())
                 .correosEnDocumentos(cliente.documentEmails().stream().map(EmailClient::getId).toList())
                 .telefonos(cliente.getTelefonos().stream()
                         .map(telefono -> new ContactResponse(
-                                telefono.getId(), telefono.getTelefono(), telefono.isEstadoActivo()))
+                                telefono.getId(), telefono.getTelefono(), telefono.isEstadoActivo(),
+                                telefono.isEnDocumentos()))
                         .toList())
+                .telefonosEnDocumentos(cliente.documentPhones().stream().map(PhoneClient::getId).toList())
                 .supervisores(cliente.getSupervisores().stream()
                         .map(supervisor -> new ClientResponse.SupervisorResponse(
                                 supervisor.idPersona(), nombres.get(supervisor.idPersona()), supervisor.cargo()))
