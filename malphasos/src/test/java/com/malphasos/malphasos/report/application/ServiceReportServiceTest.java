@@ -2482,6 +2482,28 @@ class ServiceReportServiceTest {
         }
 
         @Test
+        @DisplayName("en el ZIP los contactos de hoy del cliente se leen una vez para todos los informes de la orden (V76)")
+        void contactosUnaVezPorOrden() {
+            ServiceReport uno = cerrado(UUID.fromString("aaaaaa00-0000-0000-0000-000000000000"), UUID.randomUUID());
+            ServiceReport dos = cerrado(UUID.fromString("bbbbbb00-0000-0000-0000-000000000000"), UUID.randomUUID());
+            ServiceReport tres = cerrado(UUID.fromString("cccccc00-0000-0000-0000-000000000000"), UUID.randomUUID());
+            when(serviceReportPersistencePort.findByWorkOrder(ORDEN)).thenReturn(List.of(uno, dos, tres));
+            when(reportPdfPort.render(any())).thenReturn(new byte[] {1});
+            estubarResumen(sinPeriodicidad());
+            UUID cliente = workOrderServicePort.findById(ORDEN, ReadScope.unrestricted()).getIdCliente();
+            when(clientDocumentContactsPort.contactsOf(cliente)).thenReturn(Optional.of(
+                    new ClientDocumentContactsPort.DocumentContactsOf(List.of("6019999999"), List.of())));
+
+            service.pdfsOfWorkOrder(ORDEN, ReadScope.unrestricted());
+
+            verify(clientDocumentContactsPort, org.mockito.Mockito.times(1)).contactsOf(any());
+            ArgumentCaptor<ReportSheet> hojas = ArgumentCaptor.forClass(ReportSheet.class);
+            verify(reportPdfPort, org.mockito.Mockito.times(3)).render(hojas.capture());
+            assertThat(hojas.getAllValues()).extracting(hoja -> hoja.cliente().telefono())
+                    .containsOnly("6019999999");
+        }
+
+        @Test
         @DisplayName("en el ZIP, un reporte de calibración lleva su informe de calibración y el resto el técnico (2026-12-11)")
         void conUnaCalibracion() {
             ServiceReport calibracion = UnaCalibracion.termohigrometro().ejemplo().vista().reporte();

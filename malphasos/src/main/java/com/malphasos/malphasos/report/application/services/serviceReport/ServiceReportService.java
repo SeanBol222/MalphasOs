@@ -788,12 +788,12 @@ public class ServiceReportService implements ServiceReportServicePort {
     @Override
     @Transactional(readOnly = true)
     public ReportDocumentView document(UUID id, ReadScope alcance) {
-        return documentOf(findById(id, alcance));
+        return documentOf(findById(id, alcance), new ContactosDeHoy());
     }
 
-    private ReportDocumentView documentOf(ServiceReport reporte) {
+    private ReportDocumentView documentOf(ServiceReport reporte, ContactosDeHoy contactos) {
         if (reporte.getDocumento() != null) {
-            ReportDocument documento = conContactosDeHoy(reporte);
+            ReportDocument documento = conContactosDeHoy(reporte, contactos);
 
             return new ReportDocumentView(reporte, documento,
                     imagen(documento.empresa() == null ? null : documento.empresa().huellaDelLogo()),
@@ -819,15 +819,37 @@ public class ServiceReportService implements ServiceReportServicePort {
      * <p>El PDF guardado de un cerrado no se queda con los contactos de antes: su huella es la del HTML compuesto
      * ({@code StoredReportPdfAdapter}), y el HTML cambia con ellos.
      */
-    private ReportDocument conContactosDeHoy(ServiceReport reporte) {
+    private ReportDocument conContactosDeHoy(ServiceReport reporte, ContactosDeHoy contactos) {
         ReportDocument congelado = reporte.getDocumento();
-        UUID idCliente = workOrderServicePort
-                .findById(reporte.getIdOrdenTrabajo(), ReadScope.unrestricted())
-                .getIdCliente();
 
-        return clientDocumentContactsPort.contactsOf(idCliente)
+        return contactos.deLaOrden(reporte.getIdOrdenTrabajo())
                 .map(hoy -> congelado.conCliente(congelado.cliente().conContactos(hoy.telefonos(), hoy.correos())))
                 .orElse(congelado);
+    }
+
+    /**
+     * Los contactos de hoy de los clientes que una llamada imprime, leídos una vez por orden y por cliente (V76): el
+     * ZIP de una orden con cuarenta informes cerrados leía cuarenta veces la orden y el cliente entero. Vive lo que la
+     * llamada; una nueva vuelve a leer, porque la elección puede haber cambiado.
+     */
+    private final class ContactosDeHoy {
+
+        private final Map<UUID, UUID> clientePorOrden = new HashMap<>();
+        private final Map<UUID, Optional<ClientDocumentContactsPort.DocumentContactsOf>> porCliente =
+                new HashMap<>();
+
+        /** Una orden que quien llama ya tiene: su cliente no se vuelve a preguntar. */
+        ContactosDeHoy conLaOrden(WorkOrder orden) {
+            clientePorOrden.put(orden.getId(), orden.getIdCliente());
+            return this;
+        }
+
+        Optional<ClientDocumentContactsPort.DocumentContactsOf> deLaOrden(UUID idOrden) {
+            UUID idCliente = clientePorOrden.computeIfAbsent(idOrden,
+                    id -> workOrderServicePort.findById(id, ReadScope.unrestricted()).getIdCliente());
+
+            return porCliente.computeIfAbsent(idCliente, clientDocumentContactsPort::contactsOf);
+        }
     }
 
     /** La firma de quien recibe no se congela al cerrar: se lee del reporte, que la guarda desde que firma. */
@@ -846,7 +868,8 @@ public class ServiceReportService implements ServiceReportServicePort {
      */
     @Override
     public ReportPdf pdf(UUID id, ReadScope alcance) {
-        Supplier<ReportPdf> porConvertir = lectura.execute(estado -> porConvertir(findById(id, alcance)));
+        Supplier<ReportPdf> porConvertir =
+                lectura.execute(estado -> porConvertir(findById(id, alcance), new ContactosDeHoy()));
 
         return porConvertir.get();
     }
@@ -861,8 +884,8 @@ public class ServiceReportService implements ServiceReportServicePort {
      * {@link CalibrationSource}: lo congelado al cerrar, o lo calculado hoy en un borrador. Es el único sitio que lo
      * decide, para el PDF suelto y para el ZIP.
      */
-    private InformeImprimible imprimible(ServiceReport reporte) {
-        ReportDocumentView vista = documentOf(reporte);
+    private InformeImprimible imprimible(ServiceReport reporte, ContactosDeHoy contactos) {
+        ReportDocumentView vista = documentOf(reporte, contactos);
         String numero = vista.reporte().numero();
         CalibrationSnapshot calibracion = vista.documento().calibracion();
         if (calibracion == null) {
@@ -915,7 +938,9 @@ public class ServiceReportService implements ServiceReportServicePort {
         if (WorkOrderScheduleComposer.applies(documento)) {
             archivos.add(cronogramaDe(orden, documento, cerrados));
         }
-        cerrados.forEach(reporte -> archivos.add(porConvertir(reporte)));
+        // Todos los informes de la orden son del mismo cliente: sus contactos se leen una vez.
+        ContactosDeHoy contactos = new ContactosDeHoy().conLaOrden(orden);
+        cerrados.forEach(reporte -> archivos.add(porConvertir(reporte, contactos)));
 
         return new ArchivoPorConvertir("informes-orden-" + orden.numero() + ".zip", archivos);
     }
@@ -939,8 +964,8 @@ public class ServiceReportService implements ServiceReportServicePort {
     }
 
     /** Un informe, suelto o del ZIP: compuesto ya, convertido cuando se pida. */
-    private Supplier<ReportPdf> porConvertir(ServiceReport reporte) {
-        InformeImprimible informe = imprimible(reporte);
+    private Supplier<ReportPdf> porConvertir(ServiceReport reporte, ContactosDeHoy contactos) {
+        InformeImprimible informe = imprimible(reporte, contactos);
 
         return () -> new ReportPdf(informe.nombre(), reportPdfPort.render(informe.hoja()));
     }
