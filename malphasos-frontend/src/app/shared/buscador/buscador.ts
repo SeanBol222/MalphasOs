@@ -1,9 +1,13 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
+  ElementRef,
   forwardRef,
+  inject,
+  Injector,
   input,
   output,
   signal,
@@ -169,6 +173,8 @@ export class Buscador implements ControlValueAccessor, Validator {
   private readonly valor = signal('');
 
   private escribiendo = false;
+  private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private alCambiar: (valor: string) => void = () => {};
   private alTocar: () => void = () => {};
 
@@ -333,6 +339,7 @@ export class Buscador implements ControlValueAccessor, Validator {
         const siguiente = (this.resaltada() + paso + sugerencias.length) % sugerencias.length;
 
         this.resaltada.set(siguiente);
+        this.traerALaVista(siguiente);
       }
 
       return;
@@ -350,6 +357,35 @@ export class Buscador implements ControlValueAccessor, Validator {
       this.abierto.set(false);
       this.resaltada.set(-1);
     }
+  }
+
+  /**
+   * Trae a la vista la opción resaltada con las flechas (QA, 2026-12-18): sin esto, la activa podía
+   * quedar por debajo de lo que la lista enseña y el {@code scrollTop} no se movía. Desliza solo la lista
+   * —ni la página ni la ventana que la contiene— y no mueve el foco, que sigue en el campo. No usa
+   * {@code scrollIntoView}, que desliza también cualquier contenedor de fuera.
+   */
+  private traerALaVista(indice: number): void {
+    afterNextRender(
+      () => {
+        const lista = this.anfitrion.nativeElement.querySelector<HTMLElement>('[role="listbox"]');
+        const opcion = lista?.querySelectorAll<HTMLElement>('[role="option"]')[indice];
+
+        if (!opcion || !lista) {
+          return;
+        }
+
+        const arriba = opcion.getBoundingClientRect().top - lista.getBoundingClientRect().top;
+        const abajo = arriba + opcion.offsetHeight - lista.clientHeight;
+
+        if (arriba < 0) {
+          lista.scrollTop += arriba;
+        } else if (abajo > 0) {
+          lista.scrollTop += abajo;
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   private fijar(id: string): void {
