@@ -21,6 +21,7 @@ import { Buscador, Opcion, opcionesDe } from '../../../shared/buscador/buscador'
 import { ColumnaOrdenable, Sentido, invertido } from './columna-ordenable';
 import { ConsultaDeModelos } from '../../../core/api/tipos';
 import { AlLlegar } from '../../../shared/al-llegar/al-llegar';
+import { Icono } from '../../../shared/icono/icono';
 
 /** Cuántos modelos trae cada tanda: los primeros al abrir y otros tantos al bajar (2026-12-04). */
 export const TAMANO_DE_TANDA = 15;
@@ -51,6 +52,7 @@ export const ESPERA_DEL_BUSCADOR_MS = 300;
 @Component({
   selector: 'app-modelos',
   imports: [
+    Icono,
     ReactiveFormsModule,
     RouterLink,
     CabeceraDePieza,

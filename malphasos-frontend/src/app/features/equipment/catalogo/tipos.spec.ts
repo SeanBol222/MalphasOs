@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar } from '../../../../testing/pantalla';
+import { esperarPieAlFondo, pieDeTinta } from '../../../../testing/pie-de-ventana';
 import { ID_TIPO, TIPOS, URL_TIPOS, buscarConLaLupa } from '../../../../testing/catalogo';
 import { ESPERA_DEL_BUSCADOR_MS, TAMANO_DE_TANDA, TiposDeEquipo } from './tipos';
 
@@ -184,6 +185,8 @@ describe('Tipos de equipo', () => {
     await asentar(fixture);
     await responderLoDemas();
     expect(ventana()?.querySelector('h2')?.textContent?.trim()).toBe('Nuevo tipo de equipo');
+    // El pie llega al fondo de la ventana aunque el formulario sea corto (2026-12-18).
+    esperarPieAlFondo(pieDeTinta(ventana()!, 'Crear tipo'));
     ventana()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await asentar(fixture);
     expect(ventana()).toBeNull();
@@ -192,6 +195,9 @@ describe('Tipos de equipo', () => {
     await asentar(fixture);
     await responderLoDemas();
     expect(ventana()?.querySelector('h2')?.textContent?.trim()).toBe('Editar tipo de equipo');
+    expect(ventana()!.querySelector('app-editar-tipo')!.className.split(' ')).toEqual(
+      expect.arrayContaining(['flex', 'flex-1', 'flex-col']),
+    );
     ventana()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await asentar(fixture);
     expect(ventana()).toBeNull();

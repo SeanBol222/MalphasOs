@@ -6,6 +6,12 @@ import { proveerApiSimulado } from '../../../../testing/entorno';
 import { asentar, responderA } from '../../../../testing/pantalla';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
 import {
+  botonDe,
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
+import {
   ID_MMHG,
   ID_PRESION,
   ID_TIPO,
@@ -257,6 +263,37 @@ describe('Edicion de un tipo de equipo', () => {
 
     expect(terminado).toBe(1);
     expect(TestBed.inject(Router).url).not.toBe('/catalogo');
+  });
+
+  it('en una ventana el pie es de tinta: «Cancelar» claro y «Guardar cambios» con el disquete (2026-12-17)', async () => {
+    fixture.componentRef.setInput('enVentana', true);
+    await abrir();
+
+    esperarPieDeTinta(raiz(), {
+      principal: 'Guardar cambios',
+      claros: ['Cancelar'],
+      disquete: true,
+      iconos: {
+        Cancelar: 'x',
+        'Guardar cambios': 'disquete',
+      },
+    });
+    esperarPieAlFondo(pieDeTinta(raiz(), 'Guardar cambios'), raiz());
+  });
+
+  it('en la página el pie es el de siempre, y «Guardar» lleva también el disquete (D17)', async () => {
+    await abrir();
+
+    expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
+    expect(botonDe(raiz(), 'Guardar cambios').classList).toContain('boton-primario');
+    // Con el disquete delante: un botón con icono en la página es flex, o el SVG, que el preflight
+    // pone en bloque, sale en su propia línea encima del texto (revisión, 2026-12-18).
+    expect(botonDe(raiz(), 'Guardar cambios').className.split(' ')).toEqual(
+      expect.arrayContaining(['flex', 'items-center', 'gap-1']),
+    );
+    expect(
+      botonDe(raiz(), 'Guardar cambios').querySelector('[data-icono="disquete"]'),
+    ).not.toBeNull();
   });
 
   it('ofrece los patrones del tipo desde su verificación', async () => {

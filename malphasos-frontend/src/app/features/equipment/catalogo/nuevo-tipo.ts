@@ -20,6 +20,7 @@ import { AsignacionDeProtocolos } from '../../../core/api/tipos';
 import { tecnologiasAutorizadas } from './tecnologias';
 import { ConfiguracionDeModelos, MarcasYModelos, PiezaElegida } from './marcas-y-modelos';
 import { normalizar } from '../../../core/texto';
+import { Icono } from '../../../shared/icono/icono';
 
 /**
  * Alta de un tipo de equipo, la unica pieza del catalogo con ficha tecnica.
@@ -34,7 +35,15 @@ import { normalizar } from '../../../core/texto';
  */
 @Component({
   selector: 'app-nuevo-tipo',
-  imports: [ReactiveFormsModule, RouterLink, Buscador, Verificacion, ProtocolosDelTipo, MarcasYModelos],
+  imports: [
+    Icono,
+    ReactiveFormsModule,
+    RouterLink,
+    Buscador,
+    Verificacion,
+    ProtocolosDelTipo,
+    MarcasYModelos,
+  ],
   templateUrl: './nuevo-tipo.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

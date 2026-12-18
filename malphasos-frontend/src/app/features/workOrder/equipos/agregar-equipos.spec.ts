@@ -6,6 +6,11 @@ import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, responderA } from '../../../../testing/pantalla';
 import {
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
+import {
   AREAS,
   EQUIPOS,
   ID_AREA,
@@ -465,6 +470,44 @@ describe('Añadir equipos a una orden', () => {
 
       expect(raiz().querySelector('h1')).toBeNull();
       expect(texto()).toContain('áreas de la sede de esta orden');
+    });
+
+    it('el pie es de tinta, con la cuenta de lo marcado legible sobre él (2026-12-17)', async () => {
+      enVentana();
+      await abrir();
+      casillas()[0].click();
+      fixture.detectChanges();
+
+      const pie = esperarPieDeTinta(raiz(), {
+        principal: 'Añadir 1 equipo',
+        claros: ['Cancelar'],
+        iconos: {
+          Cancelar: 'x',
+          'Añadir 1 equipo': 'mas',
+        },
+      });
+      esperarPieAlFondo(pieDeTinta(raiz(), 'Añadir 1 equipo'), raiz());
+      const cuenta = pie.querySelector('[data-cuenta]')!;
+
+      // Hija directa del pie y sin color propio: el gris claro y el papel del número los pone el pie.
+      expect(cuenta.parentElement).toBe(pie);
+      expect(cuenta.querySelector('strong')!.classList).not.toContain('text-ink');
+    });
+
+    it('sin nada marcado, el botón apagado sigue en el pie, sin rojo propio', async () => {
+      enVentana();
+      await abrir();
+
+      const pie = esperarPieDeTinta(raiz(), {
+        principal: 'Marque los equipos',
+        claros: ['Cancelar'],
+        iconos: {
+          Cancelar: 'x',
+          'Marque los equipos': 'mas',
+        },
+      });
+
+      expect(pie.querySelector<HTMLButtonElement>('.boton-fuerte')!.disabled).toBe(true);
     });
 
     it('«Cancelar» avisa, en vez de llevar a la orden, que ya está detrás', async () => {

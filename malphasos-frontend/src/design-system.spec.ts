@@ -145,6 +145,73 @@ describe('Sistema de diseño', () => {
       }
     });
 
+    it('el pie de las ventanas es de tinta, y lo que va en él se lee con AA (cambio 5)', () => {
+      expect(regla('pie-de-ventana')).toContain('background-color: var(--color-ink);');
+      expect(regla('pie-de-ventana')).toContain('color: var(--color-paper);');
+      // El claro: letra de papel sobre la tinta, 14,9:1.
+      expect(regla('boton-claro')).toContain('color: var(--color-paper);');
+      expect(regla('boton-claro')).toContain('background-color: transparent;');
+      expect(contraste(TOKENS['--color-paper'], TOKENS['--color-ink'])).toBeGreaterThanOrEqual(
+        AA_TEXTO,
+      );
+      // El rojo del principal sostiene su letra blanca también aquí: el relleno es el mismo.
+      expect(contraste('#ffffff', TOKENS['--color-accent-700'])).toBeGreaterThanOrEqual(AA_TEXTO);
+    });
+
+    it('un botón apagado en el pie se sigue leyendo sobre la tinta, y con el gris de siempre no', () => {
+      // Sobre blanco el apagado es neutral-700; sobre la tinta da 2,55:1, y por eso el pie lo cambia.
+      expect(regla('pie-de-ventana')).toContain('color: var(--color-neutral-500);');
+      expect(regla('boton-claro')).toContain('color: var(--color-neutral-500);');
+      expect(
+        contraste(TOKENS['--color-neutral-500'], TOKENS['--color-ink']),
+      ).toBeGreaterThanOrEqual(AA_TEXTO);
+      expect(contraste(TOKENS['--color-neutral-700'], TOKENS['--color-ink'])).toBeLessThan(
+        AA_NO_TEXTO,
+      );
+    });
+
+    it('lo que acompaña a los botones en el pie se lee con AA, y el gris y el rojo de siempre no', () => {
+      // La leyenda de los obligatorios, la cuenta de lo marcado, un aviso: neutral-400, 8,27:1.
+      expect(regla('pie-de-ventana')).toContain('color: var(--color-neutral-400);');
+      expect(
+        contraste(TOKENS['--color-neutral-400'], TOKENS['--color-ink']),
+      ).toBeGreaterThanOrEqual(AA_TEXTO);
+      // El asterisco: accent-500, 5,26:1. El accent-700 de las etiquetas da 2,32:1 sobre la tinta.
+      expect(regla('pie-de-ventana')).toContain('color: var(--color-accent-500);');
+      expect(contraste(TOKENS['--color-accent-500'], TOKENS['--color-ink'])).toBeGreaterThanOrEqual(
+        AA_TEXTO,
+      );
+      expect(contraste(TOKENS['--color-accent-700'], TOKENS['--color-ink'])).toBeLessThan(
+        AA_NO_TEXTO,
+      );
+    });
+
+    it('un solo hueco entre los botones del pie, el de la maqueta: 8 px', () => {
+      expect(regla('pie-de-ventana')).toContain('gap: 0.5rem;');
+    });
+
+    it('en el pie ningún rótulo se parte, y en un teléfono el principal toma lo que «Cancelar» deja', () => {
+      // A 360 px las dos mitades dejaban 136 px por botón y «Guardar cambios» pasaba a dos líneas (QA).
+      const pie = regla('pie-de-ventana');
+      expect(pie).toContain('white-space: nowrap;');
+      // Y ninguno se sale de la ventana: como mucho, el ancho de la fila.
+      expect(pie).toMatch(
+        /white-space: nowrap;\s*min-width: 0;\s*max-width: 100%;\s*overflow: hidden;/,
+      );
+      expect(pie).toContain('@media (width < 48rem)');
+      expect(pie).toContain('flex-wrap: wrap;');
+      expect(pie).toMatch(/& \.boton-claro \{\s*flex: 0 0 auto;/);
+      // El grupo de los botones toma la fila entera, también donde la plantilla no lo dice.
+      expect(pie).toMatch(/& > div \{\s*flex: 1 1 100%;\s*justify-content: flex-end;/);
+      expect(pie).toMatch(/& \.boton-fuerte,[^{]*:only-child \{\s*flex: 1 0 auto;/);
+    });
+
+    it('el foco en acento se ve sobre la tinta del pie', () => {
+      expect(contraste(TOKENS['--color-accent'], TOKENS['--color-ink'])).toBeGreaterThanOrEqual(
+        AA_NO_TEXTO,
+      );
+    });
+
     it('ninguna pieza común fija el área táctil: se escribe en cada control', () => {
       // Si min-height viviera dentro de .boton-primario, las pruebas que buscan min-h-tactil en
       // cada control dejarian de demostrar nada.
@@ -154,6 +221,7 @@ describe('Sistema de diseño', () => {
         'boton-suave',
         'boton-plano',
         'boton-fuerte',
+        'boton-claro',
         'campo',
       ]) {
         expect(regla(clase)).not.toContain('min-height');

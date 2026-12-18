@@ -27,7 +27,7 @@ describe('Ventanas de clientes: foco y Escape', () => {
   ];
 
   for (const [nombre, componente, entradas] of casos) {
-    it(`${nombre}: el foco empieza en la cruz y Escape la cierra`, async () => {
+    it(`${nombre}: el foco empieza en la cruz, Escape la cierra y lo de dentro la llena`, async () => {
       TestBed.configureTestingModule({
         providers: [
           ...proveerApiSimulado(),
@@ -47,6 +47,17 @@ describe('Ventanas de clientes: foco y Escape', () => {
       const raiz = fixture.nativeElement as HTMLElement;
 
       expect(document.activeElement).toBe(raiz.querySelector('[data-cerrar]'));
+
+      // Bajo la cabecera, una columna que crece y que no se desplaza ella misma: lo que se desplaza va
+      // dentro, junto al pie, y el pie llega al fondo aunque haya poco que mostrar (2026-12-18, QA).
+      const cuerpo = raiz.querySelector('[role="dialog"]')!.lastElementChild!;
+      const dentro = cuerpo.firstElementChild;
+      for (const el of dentro ? [cuerpo, dentro] : [cuerpo]) {
+        expect(el.className.split(' ')).toEqual(
+          expect.arrayContaining(['flex', 'min-h-0', 'flex-1', 'flex-col']),
+        );
+        expect(el.classList).not.toContain('overflow-y-auto');
+      }
 
       raiz
         .querySelector('[role="dialog"]')!

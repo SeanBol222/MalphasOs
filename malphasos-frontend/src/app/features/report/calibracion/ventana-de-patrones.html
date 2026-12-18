@@ -112,30 +112,41 @@
           </label>
         }
       </fieldset>
+    </div>
 
-      @if (fallo()) {
-        <div class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">
-          <p class="font-semibold">{{ mensajeDeError() }}</p>
-          @for (detalle of detalles(); track detalle) {
-            <p class="text-sm">{{ detalle }}</p>
-          }
-        </div>
-      }
-
-      <div class="mt-2 flex flex-wrap justify-end gap-1">
-        <button class="boton-secundario min-h-tactil" type="button" (click)="cerrar.emit()">
-          Cancelar
-        </button>
-        <button
-          class="boton-primario min-h-tactil"
-          type="button"
-          data-usar
-          [disabled]="!hayCambios() || enviando()"
-          (click)="aplicar()"
-        >
-          {{ enviando() ? 'Guardando…' : textoDelBoton() }}
-        </button>
+    <!--
+      Lo que el servidor rechaza va justo encima del pie, fuera de lo que se desplaza: con muchos patrones,
+      al final de lo que se desplaza nadie lo vería al pulsar el botón (revisión de código, 2026-12-18).
+    -->
+    @if (fallo()) {
+      <div
+        class="max-h-[35dvh] shrink-0 overflow-y-auto border-l-2 border-accent-700 bg-accent-100 px-3 py-1.5"
+        role="alert"
+        data-error-de-patrones
+      >
+        <p class="font-semibold">{{ mensajeDeError() }}</p>
+        @for (detalle of detalles(); track detalle) {
+          <p class="text-sm">{{ detalle }}</p>
+        }
       </div>
+    }
+
+    <!-- El pie de tinta de todas las ventanas (2026-12-17), fuera de lo que se desplaza. -->
+    <div class="pie-de-ventana flex flex-wrap justify-end">
+      <button class="boton-claro min-h-tactil" type="button" (click)="cerrar.emit()">
+        <svg icono="x"></svg>
+        Cancelar
+      </button>
+      <button
+        class="boton-fuerte min-h-tactil"
+        type="button"
+        data-usar
+        [disabled]="!hayCambios() || enviando()"
+        (click)="aplicar()"
+      >
+        <svg icono="flecha"></svg>
+        {{ enviando() ? 'Guardando…' : textoDelBoton() }}
+      </button>
     </div>
   </div>
 </div>

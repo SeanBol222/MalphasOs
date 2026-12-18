@@ -10,12 +10,15 @@
   equipo es, su identificación y la compra. La página y la ventana usan el mismo formulario.
 -->
 <form
-  [class]="enVentana() ? 'flex min-h-full flex-col' : 'superficie mt-3 max-w-[56rem]'"
+  [class]="enVentana() ? 'flex min-h-0 flex-1 flex-col' : 'superficie mt-3 max-w-[56rem]'"
   [formGroup]="formulario"
   (ngSubmit)="enviar()"
   novalidate
 >
-  <div class="flex flex-col gap-3" [class.p-3]="enVentana()">
+  <div
+    class="flex flex-col gap-3"
+    [class]="enVentana() ? 'min-h-0 flex-1 overflow-y-auto p-3' : ''"
+  >
     @if (mensajeDeError()) {
       <div class="border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
         <p class="font-semibold">{{ mensajeDeError() }}</p>
@@ -290,20 +293,25 @@
   <!--
     En la ventana, los botones quedan abajo a la vista aunque el formulario se desplace. La leyenda de los
     obligatorios va a su izquierda desde el 2026-12-06 (pedido por el usuario), como en «Nuevo modelo».
+    Desde el 2026-12-17 ese pie es de tinta, como el de todas las ventanas; en la página, el de siempre.
   -->
   <div
-    class="flex flex-wrap items-center justify-between gap-2"
-    [class]="
-      enVentana() ? 'sticky bottom-0 mt-auto border-t border-neutral-300 bg-white p-3' : 'mt-3'
-    "
+    class="flex flex-wrap items-center justify-between"
+    [class]="enVentana() ? 'pie-de-ventana' : 'mt-3 gap-2'"
     data-botones
   >
-    <p class="text-sm text-neutral-700">
-      Los campos marcados con <span class="text-accent-700" aria-hidden="true">*</span> son obligatorios.
+    <p class="text-sm" [class.text-neutral-700]="!enVentana()">
+      Los campos marcados con
+      <span [class.text-accent-700]="!enVentana()" aria-hidden="true">*</span>
+      son obligatorios.
     </p>
-    <div class="flex gap-2 max-md:grid max-md:w-full max-md:grid-cols-2">
+    <div
+      class="flex max-md:w-full"
+      [class]="enVentana() ? '' : 'gap-2 max-md:grid max-md:grid-cols-2'"
+    >
     @if (enVentana()) {
-      <button class="boton-secundario min-h-tactil" type="button" (click)="cancelado.emit()">
+      <button class="boton-claro min-h-tactil" type="button" (click)="cancelado.emit()">
+        <svg icono="x"></svg>
         Cancelar
       </button>
     } @else {
@@ -315,7 +323,15 @@
       </a>
     }
 
-    <button class="boton-primario min-h-tactil" type="submit" [disabled]="enviando()">
+    <button
+      class="min-h-tactil"
+      [class]="enVentana() ? 'boton-fuerte' : 'boton-primario'"
+      type="submit"
+      [disabled]="enviando()"
+    >
+      @if (enVentana()) {
+        <svg icono="mas"></svg>
+      }
       {{ enviando() ? 'Guardando…' : 'Registrar equipo' }}
     </button>
     </div>

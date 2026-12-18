@@ -12,6 +12,7 @@ import {
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { Buscador, opcionesDe } from '../../../shared/buscador/buscador';
 import { siglaBase } from '../sigla';
+import { Icono } from '../../../shared/icono/icono';
 
 /**
  * Alta de un cliente. Cierra la mitad de escritura de RF-08.
@@ -31,7 +32,7 @@ import { siglaBase } from '../sigla';
  */
 @Component({
   selector: 'app-nuevo-cliente',
-  imports: [ReactiveFormsModule, RouterLink, Buscador],
+  imports: [Icono, ReactiveFormsModule, RouterLink, Buscador],
   templateUrl: './nuevo-cliente.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

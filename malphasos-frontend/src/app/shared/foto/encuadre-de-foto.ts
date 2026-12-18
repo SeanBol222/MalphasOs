@@ -9,6 +9,7 @@ import {
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { ImageCropperComponent, ImageTransform } from 'ngx-image-cropper';
 import { LADO_MAYOR } from './reducir-foto';
+import { Icono } from '../icono/icono';
 
 /** Cuánto se puede acercar la foto, y de cuánto en cuánto con los botones. */
 export const ESCALA_MINIMA = 1;
@@ -32,7 +33,7 @@ export function escalaEntre(escala: number): number {
  */
 @Component({
   selector: 'app-encuadre-de-foto',
-  imports: [CdkTrapFocus, ImageCropperComponent],
+  imports: [Icono, CdkTrapFocus, ImageCropperComponent],
   template: `
     <div class="fixed inset-0 z-30 bg-ink/45" aria-hidden="true" (click)="cancelado.emit()"></div>
     <section
@@ -101,16 +102,19 @@ export function escalaEntre(escala: number): number {
         </button>
       </div>
 
-      <div class="flex flex-wrap justify-end gap-1.5">
-        <button class="boton-secundario min-h-tactil" type="button" (click)="cancelado.emit()">
+      <!-- El pie de tinta de todas las ventanas (2026-12-17), de borde a borde. -->
+      <div class="pie-de-ventana -mx-2 -mb-2 flex flex-wrap justify-end md:-mx-3 md:-mb-3">
+        <button class="boton-claro min-h-tactil" type="button" (click)="cancelado.emit()">
+          <svg icono="x"></svg>
           Cancelar
         </button>
         <button
-          class="boton-primario min-h-tactil"
+          class="boton-fuerte min-h-tactil"
           type="button"
           [disabled]="!lista() || guardando()"
           (click)="guardar()"
         >
+          <svg icono="disquete"></svg>
           {{ guardando() ? 'Recortando…' : 'Guardar' }}
         </button>
       </div>

@@ -6,6 +6,12 @@ import { proveerApiSimulado } from '../../../../testing/entorno';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
 import { asentar, elegirEnBuscador, responderA } from '../../../../testing/pantalla';
 import {
+  botonDe,
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
+import {
   CLIENTES,
   ID_CLIENTE,
   ID_ORDEN,
@@ -234,6 +240,31 @@ describe('Programar una orden de trabajo', () => {
     await asentar(fixture);
     http.match(() => true).forEach((p) => p.flush([]));
     await asentar(fixture);
+  });
+
+  describe('El pie (2026-12-17, cambio 5)', () => {
+    it('en la ventana es de tinta: «Cancelar» claro y «Programar» en rojo, sin disquete', async () => {
+      fixture.componentRef.setInput('enVentana', true);
+      await abrir();
+
+      esperarPieDeTinta(raiz(), {
+        principal: 'Programar',
+        claros: ['Cancelar'],
+        iconos: {
+          Cancelar: 'x',
+          Programar: 'mas',
+        },
+      });
+      esperarPieAlFondo(pieDeTinta(raiz(), 'Programar'), raiz());
+    });
+
+    it('en la página es el de siempre', async () => {
+      await abrir();
+
+      expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
+      expect(botonDe(raiz(), 'Programar').classList).toContain('boton-primario');
+      expect(botonDe(raiz(), 'Programar').querySelector('svg')).toBeNull();
+    });
   });
 
   describe('Un correctivo no lleva periodicidad (V69, 2026-12-09)', () => {

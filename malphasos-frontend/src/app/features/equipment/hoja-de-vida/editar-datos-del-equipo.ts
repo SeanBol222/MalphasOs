@@ -25,6 +25,7 @@ import { traducirError } from '../../../core/errores/traducir';
 import { HOY, fechaIso } from '../../../core/fechas';
 import { cascadaDeModelo } from '../cascada-de-modelo';
 import { EquipoApi } from '../equipo-api';
+import { Icono } from '../../../shared/icono/icono';
 
 /** Como el servidor: la serie que se pone al registrar sin ella empieza así, y nadie más la escribe. */
 const PREFIJO_PROVISIONAL = 'p:';
@@ -55,7 +56,7 @@ function esProvisional(serie: string | undefined): boolean {
   selector: 'app-editar-datos-del-equipo',
   // En un teléfono su botón se oculta y la abre la fila de la ficha: sin caja, no deja hueco.
   host: { class: 'max-md:contents' },
-  imports: [ReactiveFormsModule],
+  imports: [Icono, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <button
@@ -412,21 +413,24 @@ function esProvisional(serie: string | undefined): boolean {
               }
             </div>
 
-            <div class="flex flex-wrap justify-end gap-1.5 border-t border-neutral-300 p-3 pt-2">
+            <!-- El pie de tinta de todas las ventanas (2026-12-17). -->
+            <div class="pie-de-ventana flex flex-wrap justify-end">
               <button
-                class="boton-secundario min-h-tactil"
+                class="boton-claro min-h-tactil"
                 type="button"
                 data-cancelar
                 (click)="cerrar()"
               >
+                <svg icono="x"></svg>
                 Cancelar
               </button>
               <button
-                class="boton-primario min-h-tactil"
+                class="boton-fuerte min-h-tactil"
                 type="submit"
                 [disabled]="enviando() || uso.isPending()"
                 data-guardar
               >
+                <svg icono="disquete"></svg>
                 {{ enviando() ? 'Guardando…' : 'Guardar cambios' }}
               </button>
             </div>

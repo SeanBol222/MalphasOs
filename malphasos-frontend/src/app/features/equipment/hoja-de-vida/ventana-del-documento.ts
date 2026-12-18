@@ -15,6 +15,7 @@ import { HojaDeVida } from '../../../core/api/tipos';
 import { traducirError } from '../../../core/errores/traducir';
 import { VisorPdf } from '../../../shared/visor-pdf/visor-pdf';
 import { EquipoApi } from '../equipo-api';
+import { Icono } from '../../../shared/icono/icono';
 
 /**
  * La hoja de vida en PDF, en una ventana sobre la ficha (2026-12-05, diseño aprobado por el usuario), como la
@@ -29,7 +30,7 @@ import { EquipoApi } from '../equipo-api';
  */
 @Component({
   selector: 'app-ventana-del-documento',
-  imports: [VisorPdf],
+  imports: [Icono, VisorPdf],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fixed inset-0 z-50 flex justify-center bg-ink/75 px-2 py-4 text-ink md:py-4">
@@ -112,15 +113,19 @@ import { EquipoApi } from '../equipo-api';
           }
         </div>
 
-        <!-- En un teléfono, exportar va abajo, a todo el ancho, a mano con el pulgar. -->
+        <!--
+          En un teléfono, exportar va abajo, a todo el ancho, a mano con el pulgar, en el pie de tinta de todas
+          las ventanas (2026-12-17). En un ordenador no hay pie: el botón va en la cabecera.
+        -->
         @if (pdf.data(); as hoja) {
-          <div class="border-t border-neutral-300 p-2 md:hidden">
+          <div class="pie-de-ventana md:hidden">
             <a
-              class="boton-primario flex min-h-tactil w-full items-center justify-center gap-1"
+              class="boton-fuerte flex min-h-tactil w-full items-center justify-center gap-1"
               [href]="direccion()"
               [attr.download]="hoja.nombre"
               data-exportar-movil
             >
+              <svg icono="descargar"></svg>
               Exportar PDF
             </a>
           </div>

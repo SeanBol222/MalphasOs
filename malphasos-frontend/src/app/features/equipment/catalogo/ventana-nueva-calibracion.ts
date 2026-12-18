@@ -19,6 +19,7 @@ import {
   LARGO_DEL_NOMBRE_DE_LA_CALIBRACION,
   mismoNombre,
 } from './plantilla-de-calibracion';
+import { Icono } from '../../../shared/icono/icono';
 
 /**
  * «Nueva calibración» (V75, maqueta «Cal-A-Nueva» del 2026-12-14): el nombre y la familia, que no cambia
@@ -30,7 +31,7 @@ import {
  */
 @Component({
   selector: 'app-ventana-nueva-calibracion',
-  imports: [CdkTrapFocus, ReactiveFormsModule],
+  imports: [Icono, CdkTrapFocus, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fixed inset-0 z-50 flex justify-center bg-ink/75 px-2 pt-6 pb-2 text-ink md:py-4">
@@ -73,84 +74,92 @@ import {
         </div>
 
         <form
-          class="min-h-0 flex-1 overflow-y-auto px-3 pb-3"
+          class="flex min-h-0 flex-1 flex-col"
           [formGroup]="formulario"
           (ngSubmit)="continuar()"
           novalidate
         >
-          <p class="text-sm text-neutral-700">
-            Los campos con <span class="text-accent-700" aria-hidden="true">*</span> son
-            obligatorios.
-          </p>
-
-          <label class="mt-1.5 block text-sm font-semibold" for="nuevaCalibracionNombre"
-            >Nombre <span class="text-accent-700" aria-hidden="true">*</span></label
-          >
-          <input
-            id="nuevaCalibracionNombre"
-            class="campo mt-0.5 min-h-tactil w-full"
-            formControlName="nombre"
-            aria-required="true"
-            aria-describedby="nueva-calibracion-ayuda"
-            [attr.maxlength]="LARGO_DEL_NOMBRE_DE_LA_CALIBRACION"
-          />
-          <p class="mt-0.5 text-sm text-neutral-700" id="nueva-calibracion-ayuda">
-            Con el alcance, para distinguirla de las demás de su familia.
-          </p>
-          @if (repetido()) {
-            <p class="mt-0.5 text-sm font-semibold" role="status" data-repetido>
-              Ya hay una calibración vigente con ese nombre. Elija otro.
+          <div class="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+            <p class="text-sm text-neutral-700">
+              Los campos con <span class="text-accent-700" aria-hidden="true">*</span> son
+              obligatorios.
             </p>
-          }
 
-          <p class="mt-2 text-sm font-semibold" id="familia-nueva">
-            Familia <span class="text-accent-700" aria-hidden="true">*</span>
-          </p>
-          <!--
-            Dos recuadros que se ponen en tinta al elegirlos, como «Resolución también en cero»: siguen siendo
-            botones de radio —las flechas cambian de uno a otro— y el foco se dibuja en el recuadro.
-          -->
-          <div
-            class="mt-0.5 flex flex-col gap-1"
-            role="radiogroup"
-            aria-labelledby="familia-nueva"
-            aria-describedby="familia-nueva-aviso"
-            aria-required="true"
-          >
-            @for (familia of FAMILIAS; track familia.codigo) {
-              <label
-                class="block cursor-pointer border-2 border-ink px-2 py-1.5 has-[:checked]:bg-ink has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
-                [attr.data-familia]="familia.codigo"
-              >
-                <input
-                  class="sr-only"
-                  type="radio"
-                  formControlName="familia"
-                  [value]="familia.codigo"
-                />
-                <b class="block text-lg">{{ familia.nombre }}</b>
-                <span class="block text-sm">{{ familia.nace }}</span>
-              </label>
+            <label class="mt-1.5 block text-sm font-semibold" for="nuevaCalibracionNombre"
+              >Nombre <span class="text-accent-700" aria-hidden="true">*</span></label
+            >
+            <input
+              id="nuevaCalibracionNombre"
+              class="campo mt-0.5 min-h-tactil w-full"
+              formControlName="nombre"
+              aria-required="true"
+              aria-describedby="nueva-calibracion-ayuda"
+              [attr.maxlength]="LARGO_DEL_NOMBRE_DE_LA_CALIBRACION"
+            />
+            <p class="mt-0.5 text-sm text-neutral-700" id="nueva-calibracion-ayuda">
+              Con el alcance, para distinguirla de las demás de su familia.
+            </p>
+            @if (repetido()) {
+              <p class="mt-0.5 text-sm font-semibold" role="status" data-repetido>
+                Ya hay una calibración vigente con ese nombre. Elija otro.
+              </p>
             }
-          </div>
-          <p class="mt-1 text-sm" id="familia-nueva-aviso">
-            <b>La familia no se puede cambiar después</b>: decide el diseño del informe.
-          </p>
 
-          <div class="mt-2 flex flex-wrap items-center gap-2 border-t-2 border-ink pt-2">
-            <button
-              class="boton-primario min-h-tactil"
-              type="submit"
-              [disabled]="!puedeContinuar()"
+            <p class="mt-2 text-sm font-semibold" id="familia-nueva">
+              Familia <span class="text-accent-700" aria-hidden="true">*</span>
+            </p>
+            <!--
+              Dos recuadros que se ponen en tinta al elegirlos, como «Resolución también en cero»: siguen siendo
+              botones de radio —las flechas cambian de uno a otro— y el foco se dibuja en el recuadro.
+            -->
+            <div
+              class="mt-0.5 flex flex-col gap-1"
+              role="radiogroup"
+              aria-labelledby="familia-nueva"
+              aria-describedby="familia-nueva-aviso"
+              aria-required="true"
             >
-              Continuar
-            </button>
-            <button class="boton-secundario min-h-tactil" type="button" (click)="cerrar.emit()">
-              Cancelar
-            </button>
-            <span class="text-sm text-neutral-700"
-              >Nada se guarda hasta «Guardar calibración».</span
-            >
+              @for (familia of FAMILIAS; track familia.codigo) {
+                <label
+                  class="block cursor-pointer border-2 border-ink px-2 py-1.5 has-[:checked]:bg-ink has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+                  [attr.data-familia]="familia.codigo"
+                >
+                  <input
+                    class="sr-only"
+                    type="radio"
+                    formControlName="familia"
+                    [value]="familia.codigo"
+                  />
+                  <b class="block text-lg">{{ familia.nombre }}</b>
+                  <span class="block text-sm">{{ familia.nace }}</span>
+                </label>
+              }
+            </div>
+            <p class="mt-1 text-sm" id="familia-nueva-aviso">
+              <b>La familia no se puede cambiar después</b>: decide el diseño del informe.
+            </p>
+          </div>
+
+          <!--
+            El pie de tinta de todas las ventanas (2026-12-17), abajo a la vista aunque el formulario se
+            desplace: el aviso a la izquierda y los botones a la derecha, «Cancelar» antes que el principal.
+          -->
+          <div class="pie-de-ventana flex flex-wrap items-center justify-between">
+            <span class="text-sm">Nada se guarda hasta «Guardar calibración».</span>
+            <div class="flex flex-wrap">
+              <button class="boton-claro min-h-tactil" type="button" (click)="cerrar.emit()">
+                <svg icono="x"></svg>
+                Cancelar
+              </button>
+              <button
+                class="boton-fuerte min-h-tactil"
+                type="submit"
+                [disabled]="!puedeContinuar()"
+              >
+                <svg icono="flecha"></svg>
+                Continuar
+              </button>
+            </div>
           </div>
         </form>
       </div>

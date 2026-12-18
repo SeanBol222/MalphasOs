@@ -17,6 +17,7 @@ import { VentanaDeAlta } from './ventana-de-alta';
 import { OrdenMovil } from './orden-movil';
 import { ColumnaOrdenable, Sentido, compararEn, invertido } from './columna-ordenable';
 import { AlLlegar } from '../../../shared/al-llegar/al-llegar';
+import { Icono } from '../../../shared/icono/icono';
 
 /** Cuántas marcas se pintan de una vez: las primeras al abrir y otras tantas al bajar (2026-12-04). */
 export const TANDA = 15;
@@ -38,6 +39,7 @@ export const TANDA = 15;
 @Component({
   selector: 'app-marcas',
   imports: [
+    Icono,
     ReactiveFormsModule,
     CabeceraDePieza,
     ColumnaOrdenable,

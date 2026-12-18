@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { Calibracion, ReporteDeServicio } from '../../../core/api/tipos';
+import { Icono } from '../../../shared/icono/icono';
 
 /** Lo que el informe imprime del resultado: se guardan tres valores y se imprimen dos. */
 const APTITUD: Readonly<Record<string, string>> = {
@@ -97,7 +98,7 @@ export function resumenDelReporte(reporte: ReporteDeServicio | undefined) {
  */
 @Component({
   selector: 'app-ventana-de-cierre',
-  imports: [CdkTrapFocus],
+  imports: [Icono, CdkTrapFocus],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fixed inset-0 z-50 flex justify-center bg-ink/75 px-2 pt-6 pb-2 text-ink md:py-4">
@@ -256,15 +257,6 @@ export function resumenDelReporte(reporte: ReporteDeServicio | undefined) {
             }
           }
 
-          @if (error()) {
-            <div class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">
-              <p class="font-semibold">{{ error() }}</p>
-              @for (detalle of detalles(); track detalle) {
-                <p class="text-sm">{{ detalle }}</p>
-              }
-            </div>
-          }
-
           <p class="mt-2 text-sm text-neutral-700">
             @if (esCalibracion()) {
               Al cerrar, el informe se congela con las lecturas, el patrón y su certificado de hoy,
@@ -282,31 +274,53 @@ export function resumenDelReporte(reporte: ReporteDeServicio | undefined) {
             La firma de quien recibe se pide después, en la orden: de este reporte, de toda el área
             o de toda la orden.
           </p>
-          <div class="mt-2 flex flex-wrap justify-end gap-1">
-            <button
-              class="boton-secundario min-h-tactil"
-              type="button"
-              [attr.aria-disabled]="enviando() || null"
-              (click)="salir()"
-            >
-              Volver a revisar
-            </button>
-            <button
-              class="boton-primario min-h-tactil"
-              type="button"
-              data-confirmar-cierre
-              [disabled]="enviando()"
-              (click)="confirmar.emit()"
-            >
-              {{
-                enviando()
-                  ? 'Cerrando…'
-                  : esCalibracion()
-                    ? 'Cerrar la calibración'
-                    : 'Cerrar el reporte'
-              }}
-            </button>
+        </div>
+
+        <!--
+          Lo que el servidor rechaza va justo encima del pie, fuera de lo que se desplaza: con una
+          calibración larga, en un teléfono, al final de lo que se desplaza nadie lo vería al pulsar
+          «Cerrar» (revisión de código, 2026-12-18).
+        -->
+        @if (error()) {
+          <div
+            class="max-h-[35dvh] shrink-0 overflow-y-auto border-l-2 border-accent-700 bg-accent-100 px-3 py-1.5"
+            role="alert"
+            data-error-del-cierre
+          >
+            <p class="font-semibold">{{ error() }}</p>
+            @for (detalle of detalles(); track detalle) {
+              <p class="text-sm">{{ detalle }}</p>
+            }
           </div>
+        }
+
+        <!-- El pie de tinta de todas las ventanas (2026-12-17), fuera de lo que se desplaza. -->
+        <div class="pie-de-ventana flex flex-wrap justify-end">
+          <button
+            class="boton-claro min-h-tactil"
+            type="button"
+            [attr.aria-disabled]="enviando() || null"
+            (click)="salir()"
+          >
+            <svg icono="x"></svg>
+            Volver a revisar
+          </button>
+          <button
+            class="boton-fuerte min-h-tactil"
+            type="button"
+            data-confirmar-cierre
+            [disabled]="enviando()"
+            (click)="confirmar.emit()"
+          >
+            <svg icono="candado"></svg>
+            {{
+              enviando()
+                ? 'Cerrando…'
+                : esCalibracion()
+                  ? 'Cerrar la calibración'
+                  : 'Cerrar el reporte'
+            }}
+          </button>
         </div>
       </div>
     </div>

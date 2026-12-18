@@ -71,9 +71,9 @@ import { EditarCliente } from '../editar/editar-cliente';
           </button>
         </div>
 
-        <div class="min-h-0 flex-1 overflow-y-auto">
+        <div class="flex min-h-0 flex-1 flex-col">
           <app-editar-cliente
-            class="block min-h-full"
+            class="flex min-h-0 flex-1 flex-col"
             [id]="id()"
             [enVentana]="true"
             (cancelado)="cerrar.emit()"

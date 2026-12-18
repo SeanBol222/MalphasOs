@@ -11,6 +11,12 @@ import {
   sugerenciasDe,
 } from '../../../../testing/pantalla';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
+import {
+  botonDe,
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
 import { NuevaSede } from './nueva-sede';
 
 const ID_CLIENTE = '11111111-1111-1111-1111-111111111111';
@@ -224,6 +230,37 @@ describe('Alta de una sede', () => {
       cancelar.click();
 
       expect(cancelado).toBe(true);
+    });
+
+    it('en la ventana el pie es de tinta: «Cancelar» claro y «Guardar sede» en rojo con el disquete', async () => {
+      fixture.componentRef.setInput('enVentana', true);
+      await abrir();
+
+      esperarPieDeTinta(raiz(), {
+        principal: 'Guardar sede',
+        claros: ['Cancelar'],
+        disquete: true,
+        iconos: {
+          Cancelar: 'x',
+          'Guardar sede': 'disquete',
+        },
+      });
+      esperarPieAlFondo(pieDeTinta(raiz(), 'Guardar sede'), raiz());
+    });
+
+    it('en la página el pie es el de siempre, y «Guardar» lleva también el disquete (D17)', async () => {
+      await abrir();
+
+      expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
+      expect(botonDe(raiz(), 'Guardar sede').classList).toContain('boton-primario');
+      // Con el disquete delante: un botón con icono en la página es flex, o el SVG, que el preflight
+      // pone en bloque, sale en su propia línea encima del texto (revisión, 2026-12-18).
+      expect(botonDe(raiz(), 'Guardar sede').className.split(' ')).toEqual(
+        expect.arrayContaining(['flex', 'items-center', 'gap-1']),
+      );
+      expect(
+        botonDe(raiz(), 'Guardar sede').querySelector('[data-icono="disquete"]'),
+      ).not.toBeNull();
     });
 
     it('en la ventana, guardar también lleva a la ficha de la sede', async () => {

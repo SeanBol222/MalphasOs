@@ -4,6 +4,11 @@ import { HttpTestingController, TestRequest } from '@angular/common/http/testing
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, elegirEnBuscador, escribirEnBuscador } from '../../../../testing/pantalla';
+import {
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
 import {
   MARCAS,
@@ -234,6 +239,25 @@ describe('Modelos del catalogo', () => {
 
     pulsar('Cancelar');
     expect(raiz().querySelector('form')).toBeNull();
+  });
+
+  it('el pie es de tinta, con la leyenda de los obligatorios legible sobre él (2026-12-17)', async () => {
+    await abrir();
+    await abrirElAlta();
+
+    const pie = esperarPieDeTinta(raiz().querySelector('[role="dialog"]')!, {
+      principal: 'Crear modelo',
+      claros: ['Cancelar'],
+      iconos: {
+        Cancelar: 'x',
+        'Crear modelo': 'mas',
+      },
+    });
+    esperarPieAlFondo(pieDeTinta(raiz().querySelector('[role="dialog"]')!, 'Crear modelo'));
+
+    // Hija directa del pie: el gris claro y el asterisco los pone .pie-de-ventana.
+    expect(pie.querySelector(':scope > p')!.textContent).toContain('son obligatorios');
+    expect(pie.querySelector(':scope > p > span[aria-hidden="true"]')!.textContent).toBe('*');
   });
 
   it('el alta va en dos bloques numerados, qué es y el modelo, con los botones al pie (2026-12-06)', async () => {

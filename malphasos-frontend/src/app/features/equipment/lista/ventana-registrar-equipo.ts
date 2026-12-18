@@ -64,9 +64,9 @@ import { NuevoEquipo } from '../area/nuevo-equipo';
           </button>
         </div>
 
-        <div class="min-h-0 flex-1 overflow-y-auto">
+        <div class="flex min-h-0 flex-1 flex-col">
           <app-nuevo-equipo
-            class="block min-h-full"
+            class="flex min-h-0 flex-1 flex-col"
             [enVentana]="true"
             (registrado)="registrado.emit()"
             (cancelado)="cerrar.emit()"

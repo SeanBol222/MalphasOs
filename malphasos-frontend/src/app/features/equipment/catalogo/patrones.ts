@@ -19,6 +19,7 @@ import { ACTIVOS_O_RETIRADOS, Segmento, Segmentos } from './segmentos';
 import { VentanaDeAlta } from './ventana-de-alta';
 import { OrdenMovil } from './orden-movil';
 import { ColumnaOrdenable, Sentido, compararEn, invertido } from './columna-ordenable';
+import { Icono } from '../../../shared/icono/icono';
 
 /** Cuántos días antes del vencimiento se avisa. Es el umbral de RF-41, que todavía no se construye. */
 export const DIAS_DE_AVISO = 30;
@@ -71,6 +72,7 @@ const opcional = (valor: string) => valor.trim() || undefined;
 @Component({
   selector: 'app-patrones',
   imports: [
+    Icono,
     ReactiveFormsModule,
     CabeceraDePieza,
     ColumnaOrdenable,

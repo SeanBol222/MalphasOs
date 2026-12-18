@@ -3,6 +3,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar } from '../../../../testing/pantalla';
+import { esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
 import {
   ADMITIDOS_DE_CALIBRACION,
   calibracion,
@@ -57,6 +58,21 @@ describe('La ventana para elegir el patrón de un parámetro', () => {
     expect(casillaDe('pat-sdl200').disabled).toBe(false);
     // Nada que cambiar todavía.
     expect(usar().disabled).toBe(true);
+  });
+
+  it('el pie es de tinta, fuera de lo que se desplaza: «Cancelar» claro y el botón de usar en rojo (2026-12-17)', async () => {
+    await alternar('pat-sdl200');
+
+    const pie = esperarPieDeTinta(raiz(), {
+      principal: 'Usar estos 2 patrones',
+      claros: ['Cancelar'],
+      iconos: {
+        Cancelar: 'x',
+        'Usar estos 2 patrones': 'flecha',
+      },
+    });
+
+    expect(pie.closest('.overflow-y-auto')).toBeNull();
   });
 
   it('no deja elegir uno vencido ni uno sin U para la unidad, y dice dónde arreglarlo', async () => {
@@ -388,6 +404,16 @@ describe('La ventana para elegir el patrón de un parámetro', () => {
     expect(raiz().querySelector('[role="alert"]')?.textContent).toContain(
       'El patrón no declara U en °C',
     );
+    // A la vista aunque la lista se haya desplazado: fuera de lo que se desplaza, justo encima del pie,
+    // y sin una línea de estado dentro (2026-12-18).
+    const aviso = raiz().querySelector<HTMLElement>('[data-error-de-patrones]')!;
+    expect(aviso.parentElement!.closest('.overflow-y-auto')).toBeNull();
+    // Con un tope de alto y su propio desplazamiento: con muchos detalles no saca el pie de la pantalla.
+    expect(aviso.className.split(' ')).toEqual(
+      expect.arrayContaining(['max-h-[35dvh]', 'overflow-y-auto', 'shrink-0']),
+    );
+    expect(aviso.nextElementSibling!.classList).toContain('pie-de-ventana');
+    expect(aviso.querySelector('[role="status"]')).toBeNull();
   });
 
   afterEach(() => http.verify());

@@ -3,6 +3,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
+import {
+  botonDe,
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
 import { EditarCliente } from './editar-cliente';
 
 const ID = '11111111-1111-1111-1111-111111111111';
@@ -206,6 +212,37 @@ describe('Edicion de un cliente', () => {
     [...raiz().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Cancelar')!.click();
 
     expect(cancelado).toBe(true);
+  });
+
+  it('en la ventana el pie es de tinta: «Cancelar» claro y «Guardar cambios» en rojo con el disquete', async () => {
+    fixture.componentRef.setInput('enVentana', true);
+    await abrir();
+
+    esperarPieDeTinta(raiz(), {
+      principal: 'Guardar cambios',
+      claros: ['Cancelar'],
+      disquete: true,
+      iconos: {
+        Cancelar: 'x',
+        'Guardar cambios': 'disquete',
+      },
+    });
+    esperarPieAlFondo(pieDeTinta(raiz(), 'Guardar cambios'), raiz());
+  });
+
+  it('en la página el pie es el de siempre, y «Guardar» lleva también el disquete (D17)', async () => {
+    await abrir();
+
+    expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
+    expect(botonDe(raiz(), 'Guardar cambios').classList).toContain('boton-primario');
+    // Con el disquete delante: un botón con icono en la página es flex, o el SVG, que el preflight
+    // pone en bloque, sale en su propia línea encima del texto (revisión, 2026-12-18).
+    expect(botonDe(raiz(), 'Guardar cambios').className.split(' ')).toEqual(
+      expect.arrayContaining(['flex', 'items-center', 'gap-1']),
+    );
+    expect(
+      botonDe(raiz(), 'Guardar cambios').querySelector('[data-icono="disquete"]'),
+    ).not.toBeNull();
   });
 
   it('sin pais, la clave no viaja', async () => {

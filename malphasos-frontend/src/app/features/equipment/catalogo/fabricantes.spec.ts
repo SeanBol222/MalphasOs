@@ -3,6 +3,11 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, elegirEnBuscador, responderA } from '../../../../testing/pantalla';
+import {
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
 import { FABRICANTES, URL_FABRICANTES, buscarConLaLupa } from '../../../../testing/catalogo';
 import { Fabricantes, TANDA } from './fabricantes';
@@ -74,6 +79,24 @@ describe('Fabricantes del catalogo', () => {
 
     pulsar('Cancelar');
     expect(raiz().querySelector('form')).toBeNull();
+  });
+
+  it('el alta lleva el pie de tinta, dentro del formulario: «Cancelar» claro y «Añadir» en rojo (2026-12-17)', async () => {
+    await abrir();
+    pulsar('Nuevo fabricante');
+
+    const pie = esperarPieDeTinta(raiz().querySelector('[role="dialog"]')!, {
+      principal: 'Añadir',
+      claros: ['Cancelar'],
+      iconos: {
+        Cancelar: 'x',
+        Añadir: 'mas',
+      },
+    });
+    esperarPieAlFondo(pieDeTinta(raiz().querySelector('[role="dialog"]')!, 'Añadir'));
+
+    // Sigue dentro del formulario: «Añadir» lo envía, y Intro en un campo también.
+    expect(pie.closest('form')).not.toBeNull();
   });
 
   it('busca por el pais, y la cabecera invierte el orden por nombre', async () => {

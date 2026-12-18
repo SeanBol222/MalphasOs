@@ -5,6 +5,7 @@ import { LienzoDeFirma } from '../../../shared/lienzo-de-firma/lienzo-de-firma';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar } from '../../../../testing/pantalla';
+import { esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
 import { escritoEnTodos, ReporteParaFirmar, VentanaDeFirma } from './ventana-de-firma';
 
 /**
@@ -100,6 +101,23 @@ describe('La ventana de firma, montada sola', () => {
 
     expect(plano('[data-cuantos]')).toBe('La firma para 1 reporte cerrado:');
     expect(confirmar().textContent?.trim()).toBe('Firmar el reporte');
+  });
+
+  it('el pie es de tinta: «Cancelar» claro y la firma en rojo, sin reparto propio en un teléfono', async () => {
+    await montar({ reportes: [UNO] });
+
+    const pie = esperarPieDeTinta(raiz(), {
+      principal: 'Firmar el reporte',
+      claros: ['Cancelar'],
+      iconos: {
+        Cancelar: 'x',
+        'Firmar el reporte': 'firmar',
+      },
+    });
+
+    // En un teléfono el reparto lo pone .pie-de-ventana: «Cancelar» con su ancho y firmar con el resto.
+    expect(confirmar().classList).not.toContain('max-md:flex-[2]');
+    expect(pie.querySelector('.boton-claro')!.classList).not.toContain('max-md:flex-1');
   });
 
   it('sin reportes que firmar lo dice y no deja firmar', async () => {

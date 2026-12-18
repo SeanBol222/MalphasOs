@@ -7,6 +7,7 @@ import { SedeApi } from '../sede-api';
 import { UbicacionApi } from '../../location/ubicacion-api';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { Buscador, opcionesDe } from '../../../shared/buscador/buscador';
+import { Icono } from '../../../shared/icono/icono';
 
 /**
  * Alta de una sede de un cliente.
@@ -25,7 +26,7 @@ import { Buscador, opcionesDe } from '../../../shared/buscador/buscador';
  */
 @Component({
   selector: 'app-nueva-sede',
-  imports: [ReactiveFormsModule, RouterLink, Buscador],
+  imports: [Icono, ReactiveFormsModule, RouterLink, Buscador],
   templateUrl: './nueva-sede.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

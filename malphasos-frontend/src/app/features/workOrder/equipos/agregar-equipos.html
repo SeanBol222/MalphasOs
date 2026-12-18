@@ -1,15 +1,12 @@
 <!--
   En una ventana sobre la ficha de la orden desde el 2026-12-09 (diseño aprobado por el usuario): sin el
   título de la página, que lo pone la ventana; el aviso y el buscador quedan fijos arriba, las áreas se
-  desplazan y el pie, fijo abajo, dice cuántos van marcados.
+  desplazan y el pie, fijo abajo, dice cuántos van marcados. Desde el 2026-12-18 solo se desplazan las
+  áreas: el aviso y el pie quedan fuera de esa zona, y la barra de desplazamiento no corre junto al pie.
 -->
-<div [class]="enVentana() ? 'flex min-h-full flex-col' : ''">
+<div [class]="enVentana() ? 'flex min-h-0 flex-1 flex-col' : ''">
   <div
-    [class]="
-      enVentana()
-        ? 'sticky top-0 z-10 border-b border-neutral-200 bg-white px-3 pt-1.5 pb-1.5'
-        : ''
-    "
+    [class]="enVentana() ? 'shrink-0 border-b border-neutral-200 bg-white px-3 pt-1.5 pb-1.5' : ''"
   >
     @if (!enVentana()) {
       <h1 class="titulo-pagina">Añadir equipos a la orden</h1>
@@ -73,7 +70,7 @@
     }
   </div>
 
-  <div [class]="enVentana() ? 'flex-1 px-3 pb-1.5' : ''">
+  <div [class]="enVentana() ? 'min-h-0 flex-1 overflow-y-auto px-3 pb-1.5' : ''">
     @if (orden.isPending() || areas.isPending()) {
       <p class="mt-3 text-neutral-700" role="status">Cargando las áreas de la sede…</p>
     } @else if (sinNada()) {
@@ -222,19 +219,20 @@
       Fija al pie de la ventana: con muchas areas abiertas, añadir o volver no obliga a bajar hasta el
       final (2026-12-03, pedido por el usuario). Lleva el fondo de la pagina y una linea arriba para que lo
       que pasa por debajo no se lea a traves, y se estira hasta los bordes del contenido. Dice cuántos van
-      marcados y en cuántas áreas (2026-12-09).
+      marcados y en cuántas áreas (2026-12-09). En la ventana es el pie de tinta de todas (2026-12-17), con
+      la cuenta en claro; en la página, la barra de siempre.
     -->
     <div
       [class]="
         enVentana()
-          ? 'sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t border-neutral-300 bg-white px-3 py-2'
+          ? 'pie-de-ventana flex flex-wrap items-center'
           : 'sticky bottom-0 z-10 -mx-2 mt-3 flex flex-wrap items-center gap-2 border-t border-neutral-300 bg-paper px-2 py-2 md:-mx-6 md:px-6'
       "
       data-barra-de-acciones
     >
-      <p class="text-neutral-700 max-md:w-full" data-cuenta>
+      <p class="max-md:w-full" [class.text-neutral-700]="!enVentana()" data-cuenta>
         @if (cuantos()) {
-          <strong class="text-ink"
+          <strong [class.text-ink]="!enVentana()"
             >{{ cuantos() }} {{ cuantos() === 1 ? 'equipo marcado' : 'equipos marcados' }}</strong
           >
           en {{ areasConMarcados() }} {{ areasConMarcados() === 1 ? 'área' : 'áreas' }}
@@ -243,9 +241,13 @@
         }
       </p>
 
-      <div class="flex flex-wrap gap-2 md:ml-auto max-md:w-full max-md:[&>*]:flex-1">
+      <div
+        class="flex flex-wrap md:ml-auto max-md:w-full"
+        [class]="enVentana() ? '' : 'gap-2 max-md:[&>*]:flex-1'"
+      >
         @if (enVentana()) {
-          <button class="boton-secundario min-h-tactil" type="button" (click)="cancelado.emit()">
+          <button class="boton-claro min-h-tactil" type="button" (click)="cancelado.emit()">
+            <svg icono="x"></svg>
             Cancelar
           </button>
         } @else {
@@ -258,11 +260,15 @@
         }
 
         <button
-          class="boton-primario min-h-tactil"
+          class="min-h-tactil"
+          [class]="enVentana() ? 'boton-fuerte' : 'boton-primario'"
           type="button"
           [disabled]="enviando() || cuantos() === 0 || sinNada()"
           (click)="agregar()"
         >
+          @if (enVentana()) {
+            <svg icono="mas"></svg>
+          }
           @if (enviando()) {
             Añadiendo…
           } @else if (cuantos() === 0) {

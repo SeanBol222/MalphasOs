@@ -5,6 +5,12 @@ import { provideRouter, Router } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { asentar, responderA } from '../../../../testing/pantalla';
 import {
+  botonDe,
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
+import {
   EQUIPOS,
   ID_EQUIPO,
   ID_FABRICANTE,
@@ -354,6 +360,27 @@ describe('Registro de un equipo en un area', () => {
       expect(TestBed.inject(Router).url).toBe('/');
     });
 
+    it('el pie es de tinta, con la leyenda de los obligatorios legible sobre él (2026-12-17)', async () => {
+      await abrir();
+
+      const pie = esperarPieDeTinta(raiz(), {
+        principal: 'Registrar equipo',
+        claros: ['Cancelar'],
+        iconos: {
+          Cancelar: 'x',
+          'Registrar equipo': 'mas',
+        },
+      });
+      esperarPieAlFondo(pieDeTinta(raiz(), 'Registrar equipo'), raiz());
+      const leyenda = pie.querySelector('p')!;
+
+      expect(leyenda.textContent).toContain('son obligatorios');
+      // Hija directa del pie y sin color propio: el gris claro y el asterisco los pone .pie-de-ventana.
+      expect(leyenda.parentElement).toBe(pie);
+      expect(leyenda.classList).not.toContain('text-neutral-700');
+      expect(leyenda.querySelector('span')!.classList).not.toContain('text-accent-700');
+    });
+
     it('«Cancelar» avisa en vez de enlazar', async () => {
       let cancelado = false;
       fixture.componentInstance.cancelado.subscribe(() => (cancelado = true));
@@ -366,6 +393,16 @@ describe('Registro de un equipo en un area', () => {
       expect(cancelado).toBe(true);
       expect(raiz().querySelector('a[href="/equipos"]')).toBeNull();
     });
+  });
+
+  it('en la página el pie es el de siempre', async () => {
+    await abrir();
+
+    expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
+    expect(botonDe(raiz(), 'Registrar equipo').classList).toContain('boton-primario');
+    // Los iconos del pie son de la ventana: en la página el botón sigue sin el suyo.
+    expect(botonDe(raiz(), 'Registrar equipo').querySelector('svg')).toBeNull();
+    expect(raiz().querySelector('[data-botones] p')!.classList).toContain('text-neutral-700');
   });
 
   it('un fallo del API se ensena traducido, con el codigo real del modulo', async () => {

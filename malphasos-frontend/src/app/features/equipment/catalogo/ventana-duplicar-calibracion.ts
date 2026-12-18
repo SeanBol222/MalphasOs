@@ -17,6 +17,7 @@ import { Router } from '@angular/router';
 import { PlantillaDeCalibracionApi } from '../plantilla-de-calibracion-api';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { LARGO_DEL_NOMBRE_DE_LA_CALIBRACION, mismoNombre } from './plantilla-de-calibracion';
+import { Icono } from '../../../shared/icono/icono';
 
 /**
  * «Duplicar» una calibración (V75, maqueta «Cal-A-Duplicar» del 2026-12-14): pide el nombre de la copia,
@@ -31,7 +32,7 @@ import { LARGO_DEL_NOMBRE_DE_LA_CALIBRACION, mismoNombre } from './plantilla-de-
  */
 @Component({
   selector: 'app-ventana-duplicar-calibracion',
-  imports: [CdkTrapFocus, ReactiveFormsModule],
+  imports: [Icono, CdkTrapFocus, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fixed inset-0 z-50 flex justify-center bg-ink/75 px-2 pt-6 pb-2 text-ink md:py-4">
@@ -74,42 +75,45 @@ import { LARGO_DEL_NOMBRE_DE_LA_CALIBRACION, mismoNombre } from './plantilla-de-
         </div>
 
         <form
-          class="min-h-0 flex-1 overflow-y-auto px-3 pb-3"
+          class="flex min-h-0 flex-1 flex-col"
           [formGroup]="formulario"
           (ngSubmit)="duplicar()"
           novalidate
         >
-          <label class="block text-sm font-semibold" for="nombreDeLaCopia"
-            >Nombre de la copia <span class="text-accent-700" aria-hidden="true">*</span></label
-          >
-          <input
-            id="nombreDeLaCopia"
-            class="campo mt-0.5 min-h-tactil w-full"
-            formControlName="nombre"
-            aria-required="true"
-            [attr.maxlength]="LARGO_DEL_NOMBRE_DE_LA_CALIBRACION"
-            [attr.aria-describedby]="repetido() ? 'copia-repetida' : null"
-          />
-          @if (repetido()) {
-            <p class="mt-0.5 text-sm font-semibold" id="copia-repetida" data-repetido>
-              Ya hay una calibración vigente con ese nombre. Elija otro.
-            </p>
-          }
+          <div class="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+            <label class="block text-sm font-semibold" for="nombreDeLaCopia"
+              >Nombre de la copia <span class="text-accent-700" aria-hidden="true">*</span></label
+            >
+            <input
+              id="nombreDeLaCopia"
+              class="campo mt-0.5 min-h-tactil w-full"
+              formControlName="nombre"
+              aria-required="true"
+              [attr.maxlength]="LARGO_DEL_NOMBRE_DE_LA_CALIBRACION"
+              [attr.aria-describedby]="repetido() ? 'copia-repetida' : null"
+            />
+            @if (repetido()) {
+              <p class="mt-0.5 text-sm font-semibold" id="copia-repetida" data-repetido>
+                Ya hay una calibración vigente con ese nombre. Elija otro.
+              </p>
+            }
 
-          <div class="mt-2 bg-[#f1f1f1] p-1.5 text-sm" data-que-se-copia>
-            <p>
-              <b>Se copia:</b> la familia, el método, los parámetros, las pruebas, los puntos con su
-              EMP y los patrones admitidos.
-            </p>
-            <p>
-              <b>No se copia:</b> los tipos de equipo. La copia nace sin ninguno y se le asocian
-              después.
-            </p>
+            <div class="mt-2 bg-[#f1f1f1] p-1.5 text-sm" data-que-se-copia>
+              <p>
+                <b>Se copia:</b> la familia, el método, los parámetros, las pruebas, los puntos con
+                su EMP y los patrones admitidos.
+              </p>
+              <p>
+                <b>No se copia:</b> los tipos de equipo. La copia nace sin ninguno y se le asocian
+                después.
+              </p>
+            </div>
           </div>
 
+          <!-- Lo que el servidor rechaza, fuera de lo que se desplaza y justo encima del pie (2026-12-18). -->
           @if (fallo()) {
             <div
-              class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-2"
+              class="max-h-[35dvh] shrink-0 overflow-y-auto border-l-2 border-accent-700 bg-accent-100 px-3 py-1.5"
               role="alert"
               data-fallo
             >
@@ -120,12 +124,18 @@ import { LARGO_DEL_NOMBRE_DE_LA_CALIBRACION, mismoNombre } from './plantilla-de-
             </div>
           }
 
-          <div class="mt-2 flex flex-wrap items-center gap-2 border-t-2 border-ink pt-2">
-            <button class="boton-primario min-h-tactil" type="submit" [disabled]="!puedeDuplicar()">
-              {{ copia.isPending() ? 'Duplicando…' : 'Duplicar y abrir la copia' }}
-            </button>
-            <button class="boton-secundario min-h-tactil" type="button" (click)="cerrar.emit()">
+          <!--
+            El pie de tinta de todas las ventanas (2026-12-17), abajo a la vista aunque el formulario se
+            desplace, con «Cancelar» antes que el principal.
+          -->
+          <div class="pie-de-ventana flex flex-wrap justify-end">
+            <button class="boton-claro min-h-tactil" type="button" (click)="cerrar.emit()">
+              <svg icono="x"></svg>
               Cancelar
+            </button>
+            <button class="boton-fuerte min-h-tactil" type="submit" [disabled]="!puedeDuplicar()">
+              <svg icono="copiar"></svg>
+              {{ copia.isPending() ? 'Duplicando…' : 'Duplicar y abrir la copia' }}
             </button>
           </div>
         </form>

@@ -35,70 +35,81 @@
   @if (puedeEscribir() && abierto()) {
     <!-- En una ventana desde el 2026-12-06, como las altas de las demás pantallas. -->
     <app-ventana-de-alta [titulo]="'Nuevo protocolo'" [ancha]="false" (cerrar)="cancelar()">
-      <section class="superficie mt-2 max-w-[720px]" aria-labelledby="protocolo-nuevo">
-        <h3 id="protocolo-nuevo" class="titulo-seccion">Protocolo nuevo</h3>
+      <div class="flex min-h-0 flex-1 flex-col">
+        <div class="min-h-0 flex-1 overflow-y-auto p-3">
+          <section class="superficie mt-2 max-w-[720px]" aria-labelledby="protocolo-nuevo">
+            <h3 id="protocolo-nuevo" class="titulo-seccion">Protocolo nuevo</h3>
 
-        <label class="mt-1.5 block font-semibold" for="protocoloNombre">
-          Nombre <span class="text-accent-700" aria-hidden="true">*</span>
-        </label>
-        <input
-          id="protocoloNombre"
-          class="campo mt-1 min-h-tactil w-full"
-          maxlength="120"
-          aria-required="true"
-          [formControl]="nuevo.controls.nombre"
-        />
+            <label class="mt-1.5 block font-semibold" for="protocoloNombre">
+              Nombre <span class="text-accent-700" aria-hidden="true">*</span>
+            </label>
+            <input
+              id="protocoloNombre"
+              class="campo mt-1 min-h-tactil w-full"
+              maxlength="120"
+              aria-required="true"
+              [formControl]="nuevo.controls.nombre"
+            />
 
-        @if (parecidos().length) {
-          <div class="mt-1.5 border-l-2 border-ink bg-neutral-100 p-1.5" role="status">
-            <p class="font-semibold">
-              @if (mismoNombre()) {
-                Ya existe «{{ mismoNombre()!.nombre }}». No hace falta crearlo otra vez.
-              } @else {
-                Ya existen protocolos parecidos:
-              }
-            </p>
-            <ul class="mt-0.5 list-disc pl-3">
-              @for (protocolo of parecidos(); track protocolo.id) {
-                <li>
-                  <span class="font-bold">{{ protocolo.nombre }}</span> —
-                  {{ protocolo.descripcion }}
-                </li>
-              }
-            </ul>
-          </div>
-        }
+            @if (parecidos().length) {
+              <div class="mt-1.5 border-l-2 border-ink bg-neutral-100 p-1.5" role="status">
+                <p class="font-semibold">
+                  @if (mismoNombre()) {
+                    Ya existe «{{ mismoNombre()!.nombre }}». No hace falta crearlo otra vez.
+                  } @else {
+                    Ya existen protocolos parecidos:
+                  }
+                </p>
+                <ul class="mt-0.5 list-disc pl-3">
+                  @for (protocolo of parecidos(); track protocolo.id) {
+                    <li>
+                      <span class="font-bold">{{ protocolo.nombre }}</span> —
+                      {{ protocolo.descripcion }}
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
 
-        <label class="mt-1.5 block font-semibold" for="protocoloDescripcion">
-          Qué hay que hacer <span class="text-accent-700" aria-hidden="true">*</span>
-        </label>
-        <textarea
-          id="protocoloDescripcion"
-          class="campo mt-1 min-h-tactil w-full p-1"
-          rows="3"
-          maxlength="500"
-          aria-required="true"
-          [formControl]="nuevo.controls.descripcion"
-        ></textarea>
+            <label class="mt-1.5 block font-semibold" for="protocoloDescripcion">
+              Qué hay que hacer <span class="text-accent-700" aria-hidden="true">*</span>
+            </label>
+            <textarea
+              id="protocoloDescripcion"
+              class="campo mt-1 min-h-tactil w-full p-1"
+              rows="3"
+              maxlength="500"
+              aria-required="true"
+              [formControl]="nuevo.controls.descripcion"
+            ></textarea>
 
-        @if (nuevo.invalid && nuevo.touched) {
-          <p class="mt-1 font-semibold text-accent-700">
-            El nombre y lo que hay que hacer son obligatorios.
-          </p>
-        }
-
-        <button
-          class="boton-primario mt-2 min-h-tactil"
-          type="button"
-          [disabled]="alta.isPending() || !!mismoNombre()"
-          (click)="crear()"
-        >
-          {{ alta.isPending() ? 'Creando…' : 'Crear protocolo' }}
-        </button>
-        <button class="boton-secundario mt-2 min-h-tactil" type="button" (click)="cancelar()">
-          Cancelar
-        </button>
-      </section>
+            @if (nuevo.invalid && nuevo.touched) {
+              <p class="mt-1 font-semibold text-accent-700">
+                El nombre y lo que hay que hacer son obligatorios.
+              </p>
+            }
+          </section>
+        </div>
+        <!--
+          El pie de tinta de todas las ventanas (2026-12-17): los botones salen de la fila de los campos y
+          van abajo, «Cancelar» antes que el principal.
+        -->
+        <div class="pie-de-ventana flex flex-wrap justify-end">
+          <button class="boton-claro min-h-tactil" type="button" (click)="cancelar()">
+            <svg icono="x"></svg>
+            Cancelar
+          </button>
+          <button
+            class="boton-fuerte min-h-tactil"
+            type="button"
+            [disabled]="alta.isPending() || !!mismoNombre()"
+            (click)="crear()"
+          >
+            <svg icono="mas"></svg>
+            {{ alta.isPending() ? 'Creando…' : 'Crear protocolo' }}
+          </button>
+        </div>
+      </div>
     </app-ventana-de-alta>
   }
 
