@@ -235,6 +235,11 @@ describe('Edicion de un cliente', () => {
 
     expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
     expect(botonDe(raiz(), 'Guardar cambios').classList).toContain('boton-primario');
+    // Con el disquete delante: un botón con icono en la página es flex, o el SVG, que el preflight
+    // pone en bloque, sale en su propia línea encima del texto (revisión, 2026-12-18).
+    expect(botonDe(raiz(), 'Guardar cambios').className.split(' ')).toEqual(
+      expect.arrayContaining(['flex', 'items-center', 'gap-1']),
+    );
     expect(
       botonDe(raiz(), 'Guardar cambios').querySelector('[data-icono="disquete"]'),
     ).not.toBeNull();

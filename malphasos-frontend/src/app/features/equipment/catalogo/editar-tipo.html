@@ -377,7 +377,9 @@
         }
         <button
           class="min-h-tactil"
-          [class]="enVentana() ? 'boton-fuerte' : 'boton-primario'"
+          [class]="
+            enVentana() ? 'boton-fuerte' : 'boton-primario flex items-center justify-center gap-1'
+          "
           type="submit"
           [disabled]="enviando()"
         >
