@@ -3758,3 +3758,20 @@ La que pide la regla del 2026-12-16: todo lo construido desde la `v1.6.0`, más 
 - **Una superviviente rápida no es una superviviente.** Compilar solo el archivo mutado deja las constantes viejas copiadas en otras clases, y elegir pocas pruebas deja fuera las que matan. Se confirma con la suite entera y compilación limpia.
 - **Un carril, un candado.** Dos tandas en el mismo carril se pisaron las copias de seguridad, y hubo que tirar 245 resultados. Y **no se mata un proceso por su nombre**: puede ser de otra sesión.
 - **Que un arnés diga «no compila» no es un resultado.** De las 18 que quedaron así, ninguna la cuidaba el compilador; rehechas, cuatro sobrevivían.
+
+## La exactitud de la calibración en un teléfono: cada punto en dos líneas (2026-12-17, mergeado por `79636d1d`)
+
+Solo pantallas, sin servidor ni contrato. **Se vio al revisar lo nuevo a 360 px antes de la versión**, no en ninguna prueba: en la tabla de exactitud la casilla quedaba en unos 46 px, «100,05» se veía «100,0» y «1000,05»,
+«1000,»; en la prueba de posiciones «Resultado» se salía por la derecha, también a 393 px. El número se guardaba entero, pero no se podía comprobar lo escrito.
+
+**Decidido por el usuario sobre la maqueta** (lienzo de calibración, página «Captura»): por debajo de 640 px cada punto va en dos líneas —arriba el nombre, el error y el resultado; abajo las casillas a todo el ancho, o dos a
+medias—, los rótulos de las casillas van una vez encima, la columna «Carga» de las posiciones sale y «Conforme *» no se parte. Desde 640 px la tabla es la de antes.
+
+**Cómo**: la misma tabla con sus celdas reacomodadas (`max-sm:flex`, `order`), sin duplicar casillas —dos casillas del mismo control habrían roto las pruebas que las cuentan—. **El salto entre las dos líneas es el `::after` de la
+fila**, de ancho completo y colocado tras el resultado: el primer intento, solo con anchos, dejaba bajar «No conforme» a la línea de la casilla, y se vio con una página de prueba hecha con el CSS construido y casos extremos (el número
+más largo que admite el sistema, 8 enteros y 6 decimales).
+
+En el mismo merge, dos detalles de teléfono: los estados del ingreso que bajan de renglón ya no se pegan, y el laboratorio del certificado en la lista de patrones ya no se sale de la tarjeta. Pantallas: **2014** pruebas en 98
+archivos (siete nuevas, que fallan contra las plantillas de antes). **Lo hizo la sesión principal, sin subagentes**, y es más que un texto o un rótulo: queda anotado. **Sin ver**: las balanzas con una calibración real (no hay
+ninguna en desarrollo) y la ventana de cierre de una calibración en un teléfono.
+
