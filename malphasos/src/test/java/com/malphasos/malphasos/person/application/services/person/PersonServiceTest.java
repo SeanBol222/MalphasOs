@@ -787,6 +787,10 @@ class PersonServiceTest {
         TemporaryCredentials credenciales = service().resetPassword(persona.getIdentificador());
 
         verify(identityPort).resetPassword(eq(userId), aKeycloak.capture());
+        // Las sesiones se cierran después de poner la contraseña, y las de la misma cuenta (2026-12-18).
+        InOrder orden = Mockito.inOrder(identityPort);
+        orden.verify(identityPort).resetPassword(eq(userId), any());
+        orden.verify(identityPort).closeSessions(userId);
         assertThat(credenciales.userName()).isEqualTo("ada");
         assertThat(credenciales.temporaryPassword())
                 .matches("[^-]{4}-[^-]{4}-[^-]{4}-[^-]{4}")
@@ -821,6 +825,33 @@ class PersonServiceTest {
         assertThatThrownBy(() -> service().resetPassword(persona.getIdentificador()))
                 .isInstanceOf(KeycloakUserNotFoundException.class);
         verify(identityPort, never()).resetPassword(any(), any());
+        verify(identityPort, never()).closeSessions(any());
+    }
+
+    @Test
+    @DisplayName("si no se pueden cerrar las sesiones, restablecer falla y no devuelve la contraseña, aunque ya esté puesta")
+    void restablecerSinCerrarSesiones() {
+        Person persona = ingenieraConDosCorreos();
+        String userId = persona.getIdentificador().toString();
+        when(persistencePort.findById(persona.getIdentificador())).thenReturn(Optional.of(persona));
+        // La cuenta existe: lo que falla es el cierre, no la comprobación de antes.
+        when(identityPort.findUserName(userId)).thenReturn(Optional.of("ada"));
+        doThrow(new KeycloakConnectionException("keycloak caido")).when(identityPort).closeSessions(userId);
+
+        assertThatThrownBy(() -> service().resetPassword(persona.getIdentificador()))
+                .isInstanceOf(KeycloakConnectionException.class);
+        verify(identityPort).resetPassword(eq(userId), any());
+    }
+
+    @Test
+    @DisplayName("las altas y «Dar acceso» no cierran sesiones: la cuenta es nueva y no tiene ninguna")
+    void crearCuentaNoCierraSesiones() {
+        when(identityPort.createUser(any(), any())).thenReturn(UUID.randomUUID().toString());
+        when(persistencePort.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        service().registerSupervisor(validRequest());
+
+        verify(identityPort, never()).closeSessions(any());
     }
 
     @Test

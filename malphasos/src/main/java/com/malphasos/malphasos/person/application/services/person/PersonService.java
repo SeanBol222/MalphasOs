@@ -431,6 +431,12 @@ public class PersonService implements PersonServicePort {
      * quien llama: se pregunta por el usuario antes de generar nada, de modo que sin cuenta no hay
      * contraseña que devolver.
      *
+     * <p><b>Cierra también las sesiones abiertas de la cuenta</b> (decisión del usuario, 2026-12-18), después de
+     * poner la contraseña: el motivo de restablecerla puede ser sacar a alguien que ya está dentro, y una
+     * contraseña nueva no echa a quien entró con la vieja. <b>Si el cierre falla, falla la operación y la
+     * contraseña no se devuelve</b>, aunque ya esté puesta: quien restablece reintenta, el reintento genera
+     * otra y vuelve a cerrar. Devolverla sin el cierre haría creer que la cuenta quedó a salvo.
+     *
      * <p>Sin {@code @Transactional}, como el alta y «Dar acceso»: hace dos llamadas HTTP a Keycloak y no
      * hay por qué tener una conexión de la base ocupada mientras tanto. La ficha se lee con la transacción
      * propia del adaptador, que mapea dentro de ella sus colecciones perezosas.
@@ -451,6 +457,7 @@ public class PersonService implements PersonServicePort {
 
         String temporal = temporaryPasswordGenerator.generate();
         personIdentityPort.resetPassword(userId, temporal);
+        personIdentityPort.closeSessions(userId);
 
         return new TemporaryCredentials(userName, temporal);
     }

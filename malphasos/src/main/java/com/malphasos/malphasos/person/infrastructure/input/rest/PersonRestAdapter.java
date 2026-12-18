@@ -153,8 +153,9 @@ public class PersonRestAdapter {
     @Operation(
             summary = "Restablecer la contraseña",
             description = "Sin cuerpo. Pone en su cuenta una contraseña temporal que genera el sistema y la "
-                    + "devuelve con el nombre de usuario: al entrar, la persona tendrá que cambiarla. 404 si "
-                    + "la persona no tiene cuenta.")
+                    + "devuelve con el nombre de usuario: al entrar, la persona tendrá que cambiarla. Cierra "
+                    + "además las sesiones abiertas de la cuenta; si no puede cerrarlas, falla y no devuelve la "
+                    + "contraseña. 404 si la persona no tiene cuenta.")
     @PreAuthorize("@personWriteGuard.canWrite(#id, authentication)")
     @PatchMapping("/{id}/password")
     public ResponseEntity<TemporaryPasswordResponse> resetPassword(
