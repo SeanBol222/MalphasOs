@@ -2020,6 +2020,59 @@
         },
         "type" : "object"
       },
+      "RelocateManyRequest" : {
+        "properties" : {
+          "idsEquipos" : {
+            "description" : "De 1 a 500 equipos, sin repetir",
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "idsEquipos" ],
+        "type" : "object"
+      },
+      "RelocateManyResponse" : {
+        "properties" : {
+          "rechazados" : {
+            "description" : "Los que no se trasladaron, y por que",
+            "items" : {
+              "$ref" : "#/components/schemas/RelocationRejectedResponse"
+            },
+            "type" : "array"
+          },
+          "trasladados" : {
+            "description" : "Los que quedaron en el area de destino, tambien los que ya estaban en ella",
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "rechazados", "trasladados" ],
+        "type" : "object"
+      },
+      "RelocationRejectedResponse" : {
+        "properties" : {
+          "codigo" : {
+            "description" : "No existe (006), es de otro cliente (010) o esta en una orden sin ejecutar (021)",
+            "enum" : [ "ERR_EQUIPMENT_006", "ERR_EQUIPMENT_010", "ERR_EQUIPMENT_021" ],
+            "type" : "string"
+          },
+          "idEquipo" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "mensaje" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "codigo", "idEquipo", "mensaje" ],
+        "type" : "object"
+      },
       "StandardUncertaintyRequest" : {
         "properties" : {
           "factorCobertura" : {
@@ -3762,6 +3815,95 @@
         },
         "summary" : "Listar los equipos instalados, con su ubicacion y su ultimo servicio",
         "tags" : [ "EquipmentOverview" ]
+      }
+    },
+    "/v1/api/client-equipments/service-area/{idAreaServicio}" : {
+      "patch" : {
+        "description" : "Equipo por equipo, con las reglas del traslado de uno: el que no existe, es de otro cliente o esta en una orden sin ejecutar vuelve en rechazados, y los demas se trasladan. Responde 200 aunque se rechacen todos. Un area de destino inexistente responde 404; una cerrada, o una lista vacia, de mas de 500 o con repetidos, 400.",
+        "operationId" : "relocateMany",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "idAreaServicio",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RelocateManyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RelocateManyResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Trasladar varias unidades a un area de servicio",
+        "tags" : [ "ClientEquipment" ]
       }
     },
     "/v1/api/client-equipments/summary" : {

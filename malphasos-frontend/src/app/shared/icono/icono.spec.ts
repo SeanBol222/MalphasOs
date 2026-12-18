@@ -51,6 +51,10 @@ describe('El icono de un botón', () => {
     expect(trazos()).toEqual([...TRAZOS.firmar]);
   });
 
+  it('el lápiz de «Cambiar logo» es la firma sin su raya', () => {
+    expect(TRAZOS.lapiz).toEqual([TRAZOS.firmar[0]]);
+  });
+
   it('un nombre que no existe lanza un error que lo dice, en vez de pintar un cuadro vacío', () => {
     const { fixture } = montar();
 
@@ -58,6 +62,30 @@ describe('El icono de un botón', () => {
     fixture.componentInstance.nombre.set('disquet' as NombreDeIcono);
 
     expect(() => fixture.detectChanges()).toThrowError(/No hay ningún icono «disquet»/);
+  });
+
+  it('los de Importar datos dibujan lo que dicen: la lupa es un círculo con su mango', () => {
+    const { fixture, svg } = montar();
+
+    fixture.componentInstance.nombre.set('lupa');
+    fixture.detectChanges();
+
+    expect([...svg.querySelectorAll('path')].map((p) => p.getAttribute('d'))).toEqual([
+      ...TRAZOS.lupa,
+    ]);
+  });
+
+  it('los de Importar datos son los dibujos de su maqueta', () => {
+    // La lupa de la maqueta es un círculo de radio 7 en (11, 11): aquí, el mismo círculo escrito como
+    // trazo, porque la pieza solo pinta trazos.
+    expect(TRAZOS.lupa).toEqual(['M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0', 'M20 20l-4-4']);
+    expect(TRAZOS.bandeja).toEqual(['M12 3v11M8 10l4 4 4-4M4 15v5h16v-5']);
+    expect(TRAZOS.repetir).toEqual([
+      'M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5',
+    ]);
+    expect(TRAZOS.subir).toEqual(['M12 16V5M7 9l5-5 5 5M5 20h14']);
+    expect(TRAZOS.archivo).toEqual(['M6 3h8l4 4v14H6zM14 3v4h4']);
+    expect(TRAZOS.ir).toEqual(['M5 12h14M13 6l6 6-6 6']);
   });
 
   it('ninguno es un chulo', () => {

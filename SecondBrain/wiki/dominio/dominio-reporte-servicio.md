@@ -4,7 +4,7 @@ description: El modulo de reportes de servicio de MalphasOS, backend completo el
 tags: [dominio, reportes, esquema, mantenimiento, "describe:malphasos"]
 source: malphasos/src/main/java/com/malphasos/malphasos/report/, malphasos/src/main/resources/db/migration/V9__service_report.sql y malphasos-frontend/src/app/features/report/
 estado: estable
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 # Reportes de servicio — el módulo completo
@@ -811,6 +811,13 @@ cliente puede tener más; el tope es de lo que se imprime. El orden lo da `corre
   retirar el recorte devuelve cada documento tal como se congeló. En desarrollo, **1496** de los **7527** informes
   con documento congelaron más de dos correos (máximo 10), medido el 2026-12-11.
 
+> **Corregido el 2026-12-18 (`V76`)**: lo de arriba sobre los correos del informe cerrado —«se recorta al exponer» los
+> dos primeros de lo que se congeló— **ya no es lo que pasa**. Decidido por el usuario el 2026-12-17: **un informe ya
+> cerrado imprime los teléfonos y correos que su cliente tiene escogidos hoy** (los escogidos o, si nadie escogió, los
+> dos primeros vigentes de cada clase; ver «Los contactos del cliente: qué dos salen», más abajo). `t_documento` sigue
+> sin reescribirse ni subir de versión. Lo que esa sección decía de
+> «lo que se muestra de este campo» pasa de los correos a **los teléfonos y los correos**.
+
 ## Una calibración compartida: lo que cambia para el reporte (2026-12-15, `V75`)
 
 **El reporte no cambia de lógica**, a propósito (decisión E9, ver [[decisiones-tecnicas-malphasos]]): conoce el **tipo** del equipo, no la calibración, y sigue pidiendo `templateOf(idTipo)`, que conserva
@@ -945,3 +952,23 @@ restablece lo de `V71`**: un punto libre (sin nominal y fuera de posiciones) lle
 - **La captura**: un cuadro por punto con «Lectura del patrón» **una vez** y debajo las tomas del equipo; el avance cuenta las del equipo («7 de 10»); sin el patrón, el resultado dice «Falta el patrón»; pegar llena hacia abajo
   una sola columna y nunca escribe en el patrón.
 - **Sin ver en un navegador ni en papel** el informe con la fila «Patrón», ni la captura.
+
+## Los contactos del cliente: qué dos salen, también en un informe cerrado (2026-12-18, `V76`)
+
+Decidido por el usuario el 2026-12-17 y construido el 2026-12-18 (`41bfba4c`, `eb17b301`); el esquema y la regla de elegir, en
+[[esquema-bd-malphasos]] y [[decisiones-tecnicas-malphasos]]. Lo que cambia para el reporte:
+
+- **Un informe cerrado ya no imprime lo que congeló en los teléfonos y correos del cliente**: **excepción deliberada a
+  «un informe cerrado no cambia»**, solo para ese bloque. `t_documento` **no se reescribe ni sube de versión**; al leer el
+  documento para pintarlo o imprimirlo, `ServiceReportService.documentOf` lo copia con los contactos de hoy
+  (`ReportDocument.conCliente`, `Cliente.conContactos`), que lee por un puerto nuevo, `ClientDocumentContactsPort`
+  —`contactsOf(idCliente)`, que implementa `client`, el módulo del que `report` ya dependía—, con el cliente sacado de la orden del
+  reporte. **Se leen una vez por orden y por llamada**; el ZIP de una orden con cuarenta informes leía cuarenta veces.
+- **Si el cliente no aparece**, salen los teléfonos congelados recortados a dos (`telefonosVisibles()`, gemelo de
+  `correosVisibles()`).
+- **El PDF guardado se regenera solo**, porque su huella es el SHA-256 del HTML. El de un informe que nadie vuelve a pedir
+  queda en disco con los contactos de antes y nunca se sirve; fila abierta en [[deuda-tecnica-y-riesgos]].
+- **Medido por QA** sobre una copia de la base de desarrollo: de **7527** informes cerrados, **2572** congelaron más de dos
+  teléfonos y **1496** más de dos correos; ahora imprimen los dos de hoy.
+- **Las órdenes no imprimen contactos del cliente**: la orden y su ZIP no cambian. El informe técnico sigue rotulando «Teléfono»
+  en singular aunque pueda imprimir dos (deuda abierta).

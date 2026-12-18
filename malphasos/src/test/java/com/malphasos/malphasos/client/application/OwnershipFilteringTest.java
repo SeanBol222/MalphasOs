@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.malphasos.malphasos.client.application.ports.output.ClientPersistencePort;
 import com.malphasos.malphasos.client.application.ports.output.HeadquarterPersistencePort;
+import com.malphasos.malphasos.client.application.ports.output.ServiceAreaEquipmentPort;
 import com.malphasos.malphasos.client.application.ports.output.ServiceAreaPersistencePort;
 import com.malphasos.malphasos.client.application.services.client.ClientService;
 import com.malphasos.malphasos.client.application.services.headquarter.HeadquarterService;
@@ -60,6 +61,7 @@ class OwnershipFilteringTest {
     @Mock private PersonCommunicationPort personCommunicationPort;
     @Mock private CityServicePort cityServicePort;
     @Mock private EventDispatcherPort dispatcher;
+    @Mock private ServiceAreaEquipmentPort areaEquipmentPort;
 
     /** Alcance de un representante que solo representa al cliente {@code MIO}. */
     private static final ReadScope SOLO_MIO = ReadScope.ofClients(Set.of(MIO));
@@ -73,7 +75,7 @@ class OwnershipFilteringTest {
     }
 
     private ServiceAreaService areas() {
-        return new ServiceAreaService(areaPort, headquarterPort, dispatcher);
+        return new ServiceAreaService(areaPort, headquarterPort, dispatcher, areaEquipmentPort);
     }
 
     private Client unCliente(UUID id) {

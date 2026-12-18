@@ -1,12 +1,25 @@
-<section>
-  <h2 class="titulo-seccion">Empresa</h2>
-  <p class="text-neutral-700">
-    La empresa que presta el servicio: el membrete de la hoja de vida y del informe de
-    mantenimiento. Un informe ya cerrado conserva los datos que tenía al cerrarse.
+<!--
+  La empresa en cuatro bloques numerados y, a la derecha, en tinta, «Guardar cambios» (2026-12-18, cambio 6
+  de la revisión antes de producción, maquetas «Empresa» y «Empresa-Movil»). En un teléfono el panel va
+  primero y el botón baja a un pie de tinta fijo, como el de las ventanas: el formulario es largo y guardar no
+  obliga a bajar hasta el final.
+
+  Cuándo el panel cabe al lado lo decide el ancho del contenido y no el de la pantalla (QA, 2026-12-18): con
+  el menú lateral, a 1024 px el contenido tiene mucho menos. Es una consulta de contenedor sobre esta sección:
+  por debajo de 58rem —los 34 de los bloques, el hueco y los 22,5 del panel— el panel baja y «Guardar
+  cambios» va en el pie fijo, también entre 768 y unos 1270 px, donde antes quedaba al final de la página.
+  Lo que el pie fijo tapa lo deja libre el componente, que mide su alto (dejarSitioAlPieFijo).
+-->
+<section class="@container" (focusin)="alEnfocar($event)">
+  <p class="text-xs font-bold tracking-[0.14em] text-accent-700 uppercase">Administración</p>
+  <h1 class="titulo-pagina">Empresa</h1>
+  <p class="mt-1 text-neutral-700">
+    La empresa que presta el servicio. Con estos datos se arma el membrete de los documentos.
   </p>
 
-  @if (hayError()) {
-    <div class="mt-1 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
+  <!-- Quien puede guardar lo lee en el panel, junto al botón; quien no, aquí. -->
+  @if (hayError() && !puedeEscribir()) {
+    <div class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
       <p class="font-semibold">{{ mensajeDeError() }}</p>
     </div>
   }
@@ -21,234 +34,437 @@
       </p>
     }
 
-    <section class="superficie mt-3 max-w-[720px]" aria-labelledby="empresa-datos">
-      <h3 id="empresa-datos" class="titulo-seccion">Datos de la empresa</h3>
-      <fieldset class="mt-1.5">
-        <legend class="font-bold">Identificación y contacto</legend>
-        <div class="mt-1 grid gap-1.5 md:grid-cols-2">
-          <div>
-            <label class="block font-semibold" for="empresa-nombre"
-              >Nombre o razón social
-              <span class="text-accent-700" aria-hidden="true">*</span></label
-            >
-            <input
-              id="empresa-nombre"
-              class="campo mt-1 min-h-tactil w-full"
-              maxlength="160"
-              aria-required="true"
-              [formControl]="formulario.controls.nombre"
-            />
-          </div>
-          <div>
-            <label class="block font-semibold" for="empresa-nit">NIT</label>
-            <input
-              id="empresa-nit"
-              class="campo mt-1 min-h-tactil w-full"
-              maxlength="30"
-              [formControl]="formulario.controls.nit"
-            />
-          </div>
-          <div>
-            <label class="block font-semibold" for="empresa-direccion">Dirección</label>
-            <input
-              id="empresa-direccion"
-              class="campo mt-1 min-h-tactil w-full"
-              maxlength="200"
-              [formControl]="formulario.controls.direccion"
-            />
-          </div>
-          <div>
-            <app-buscador
-              campo="empresa-ciudad"
-              etiqueta="Ciudad"
-              historial="ciudad"
-              [opcional]="true"
-              avisoSinCatalogo="No se pudo cargar la lista de ciudades. Puede guardar sin ciudad y elegirla después."
-              [opciones]="opcionesDeCiudad()"
-              [formControl]="formulario.controls.idCiudad"
-            />
-          </div>
-          <div>
-            <label class="block font-semibold" for="empresa-telefonos">Teléfonos fijos</label>
-            <input
-              id="empresa-telefonos"
-              class="campo mt-1 min-h-tactil w-full"
-              aria-describedby="empresa-telefonos-ayuda"
-              [formControl]="formulario.controls.telefonos"
-            />
-            <p id="empresa-telefonos-ayuda" class="mt-0.5 text-sm text-neutral-700">
-              Separados por comas, hasta cinco
-            </p>
-          </div>
-          <div>
-            <label class="block font-semibold" for="empresa-movil">Móvil</label>
-            <input
-              id="empresa-movil"
-              class="campo mt-1 min-h-tactil w-full"
-              maxlength="30"
-              [formControl]="formulario.controls.movil"
-            />
-          </div>
-          <div>
-            <label class="block font-semibold" for="empresa-correo">Correo</label>
-            <input
-              id="empresa-correo"
-              class="campo mt-1 min-h-tactil w-full"
-              maxlength="120"
-              type="email"
-              [formControl]="formulario.controls.correo"
-            />
-          </div>
-        </div>
-      </fieldset>
-
-      <fieldset class="mt-2">
-        <legend class="font-bold">Lo que imprimen los documentos</legend>
-        <div class="mt-1 grid gap-1.5 md:grid-cols-2">
-          <div class="md:col-span-2">
-            <label class="block font-semibold" for="empresa-garantia">Política de garantía</label>
-            <textarea
-              id="empresa-garantia"
-              class="campo mt-1 w-full"
-              rows="4"
-              maxlength="2000"
-              aria-describedby="empresa-garantia-ayuda"
-              [formControl]="formulario.controls.garantia"
-            ></textarea>
-            <p id="empresa-garantia-ayuda" class="mt-0.5 text-sm text-neutral-700">
-              Cierra el informe técnico. Sin texto, el informe no la lleva.
-            </p>
-          </div>
-          <div class="md:col-span-2">
-            <label class="block font-semibold" for="empresa-aclaracion"
-              >Aclaración del proceso</label
-            >
-            <textarea
-              id="empresa-aclaracion"
-              class="campo mt-1 w-full"
-              rows="4"
-              maxlength="2000"
-              aria-describedby="empresa-aclaracion-ayuda"
-              [formControl]="formulario.controls.aclaracion"
-            ></textarea>
-            <p id="empresa-aclaracion-ayuda" class="mt-0.5 text-sm text-neutral-700">
-              Va en el informe técnico, antes de las observaciones. Sin texto, no se imprime.
-            </p>
-          </div>
-          <div class="md:col-span-2">
-            <label class="block font-semibold" for="empresa-aclaracionCalibracion"
-              >Aclaración del informe de calibración</label
-            >
-            <textarea
-              id="empresa-aclaracionCalibracion"
-              class="campo mt-1 w-full"
-              rows="4"
-              maxlength="2000"
-              aria-describedby="empresa-aclaracionCalibracion-ayuda"
-              [formControl]="formulario.controls.aclaracionCalibracion"
-            ></textarea>
-            <p id="empresa-aclaracionCalibracion-ayuda" class="mt-0.5 text-sm text-neutral-700">
-              Va en el informe de calibración, en lugar de la aclaración del proceso; ese informe
-              tampoco lleva la garantía. Sin texto, no se imprime.
-            </p>
-          </div>
-          <div>
-            <label class="block font-semibold" for="empresa-codigoHojaDeVida"
-              >Código del formato de la hoja de vida</label
-            >
-            <input
-              id="empresa-codigoHojaDeVida"
-              class="campo mt-1 min-h-tactil w-full"
-              maxlength="40"
-              [formControl]="formulario.controls.codigoHojaDeVida"
-            />
-          </div>
-          <div>
-            <label class="block font-semibold" for="empresa-codigoInforme"
-              >Código del formato del informe técnico</label
-            >
-            <input
-              id="empresa-codigoInforme"
-              class="campo mt-1 min-h-tactil w-full"
-              maxlength="40"
-              [formControl]="formulario.controls.codigoInforme"
-            />
-          </div>
-        </div>
-      </fieldset>
-
-      @if (formulario.touched && formulario.controls.nombre.invalid) {
-        <p class="mt-1 font-semibold text-accent-700">El nombre es obligatorio.</p>
-      }
-      @if (demasiadosTelefonos()) {
-        <p class="mt-1 font-semibold text-accent-700">Caben hasta cinco teléfonos fijos.</p>
-      }
-      @if (guardadoConExito()) {
-        <p class="mt-1 font-semibold" role="status">Datos guardados.</p>
-      }
-
-      @if (puedeEscribir()) {
-        <div class="mt-2 flex flex-wrap gap-1.5">
-          <button
-            class="boton-primario min-h-tactil"
-            type="button"
-            [disabled]="guardado.isPending()"
-            (click)="guardar()"
+    <div class="mt-3 flex flex-wrap items-start gap-3">
+      <div class="flex min-w-0 flex-[999_1_34rem] flex-col gap-2.5">
+        <section class="superficie p-0" aria-labelledby="empresa-identificacion">
+          <h2
+            id="empresa-identificacion"
+            class="titulo-seccion flex items-center gap-1.5 border-b border-neutral-300 px-2 py-1.5 md:px-3"
           >
-            {{ guardado.isPending() ? 'Guardando…' : 'Guardar datos' }}
-          </button>
-        </div>
-      }
-    </section>
-
-    <section class="superficie mt-3 max-w-[720px]" aria-labelledby="empresa-logo">
-      <h3 id="empresa-logo" class="titulo-seccion">Logo</h3>
-      @if (empresa.data()?.logo; as logo) {
-        <img
-          class="mt-1 max-h-[96px] max-w-[240px] border border-neutral-300 bg-white p-1"
-          data-logo
-          [src]="logo"
-          alt="Logo actual de la empresa"
-        />
-      } @else {
-        <p class="mt-1 text-neutral-700" data-sin-logo>
-          Sin logo: el membrete de los documentos es el nombre de la empresa.
-        </p>
-      }
-
-      @if (puedeEscribir()) {
-        @if (configurada()) {
-          <div class="mt-2 flex flex-wrap items-center gap-1.5">
-            <label
-              class="boton-secundario flex min-h-tactil cursor-pointer items-center"
-              for="empresa-archivo"
+            <span
+              class="flex h-[1.75rem] w-[1.75rem] flex-none items-center justify-center bg-ink text-sm text-white"
+              aria-hidden="true"
+              >1</span
             >
-              {{ empresa.data()?.logo ? 'Cambiar logo' : 'Subir logo' }}
-            </label>
-            <input
-              id="empresa-archivo"
-              class="sr-only"
-              type="file"
-              accept="image/png,image/jpeg,image/svg+xml"
-              [disabled]="subida.isPending()"
-              (change)="elegirLogo($event)"
-            />
-            @if (empresa.data()?.logo) {
-              <button
-                class="min-h-tactil px-1 underline"
-                type="button"
-                [disabled]="retiroDelLogo.isPending()"
-                (click)="retiroDelLogo.mutate()"
+            Identificación
+          </h2>
+          <div class="px-2 pt-2 pb-2.5 md:px-3">
+            <div class="flex flex-wrap items-center gap-2" data-bloque-logo>
+              <div
+                class="flex h-12 w-12 flex-none items-center justify-center border border-neutral-300 bg-neutral-100"
               >
-                Quitar logo
-              </button>
-            }
+                @if (empresa.data()?.logo; as logo) {
+                  <img
+                    class="max-h-full max-w-full object-contain p-1"
+                    data-logo
+                    [src]="logo"
+                    alt="Logo actual de la empresa"
+                  />
+                } @else {
+                  <span class="text-sm text-neutral-700">Sin logo</span>
+                }
+              </div>
+              <div class="min-w-[12.5rem] flex-1">
+                <h3 class="text-xs font-extrabold tracking-[0.12em] text-neutral-700 uppercase">
+                  Logo
+                </h3>
+                @if (!empresa.data()?.logo) {
+                  <p class="mt-0.5 text-sm text-neutral-700" data-sin-logo>
+                    Sin logo: el membrete de los documentos es el nombre de la empresa.
+                  </p>
+                }
+                @if (puedeEscribir()) {
+                  @if (configurada()) {
+                    <div class="mt-1 flex flex-wrap gap-1">
+                      <label
+                        class="boton-suave min-h-tactil has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+                        [class.cursor-not-allowed]="subida.isPending()"
+                      >
+                        <svg [icono]="empresa.data()?.logo ? 'lapiz' : 'mas'"></svg>
+                        {{ empresa.data()?.logo ? 'Cambiar logo' : 'Subir logo' }}
+                        <input
+                          id="empresa-archivo"
+                          class="sr-only"
+                          type="file"
+                          accept="image/png,image/jpeg,image/svg+xml"
+                          [disabled]="subida.isPending()"
+                          (change)="elegirLogo($event)"
+                        />
+                      </label>
+                      @if (empresa.data()?.logo) {
+                        <button
+                          class="boton-plano min-h-tactil"
+                          type="button"
+                          [disabled]="retiroDelLogo.isPending()"
+                          (click)="quitarLogo()"
+                        >
+                          <svg icono="x"></svg>
+                          Quitar<span class="sr-only"> logo</span>
+                        </button>
+                      }
+                    </div>
+                    <p class="mt-1 text-sm text-neutral-700">PNG, JPG o SVG de hasta 512 KB.</p>
+                  } @else {
+                    <p class="mt-1 text-sm text-neutral-700">
+                      Guarde primero los datos de la empresa.
+                    </p>
+                  }
+                }
+              </div>
+            </div>
+
+            <div
+              class="mt-2 grid gap-x-2 gap-y-1.5 border-t border-neutral-300 pt-2 md:grid-cols-2"
+            >
+              <div class="min-w-0">
+                <label class="block font-semibold" for="empresa-nombre"
+                  >Nombre o razón social
+                  <span class="text-accent-700" aria-hidden="true">*</span></label
+                >
+                <input
+                  id="empresa-nombre"
+                  class="campo mt-0.5 min-h-tactil w-full"
+                  maxlength="160"
+                  aria-required="true"
+                  [formControl]="formulario.controls.nombre"
+                />
+                @if (formulario.touched && formulario.controls.nombre.invalid) {
+                  <p class="mt-0.5 font-semibold text-accent-700">El nombre es obligatorio.</p>
+                }
+              </div>
+              <div class="min-w-0">
+                <label class="block font-semibold" for="empresa-nit">NIT</label>
+                <input
+                  id="empresa-nit"
+                  class="campo mt-0.5 min-h-tactil w-full"
+                  maxlength="30"
+                  [formControl]="formulario.controls.nit"
+                />
+              </div>
+            </div>
           </div>
-          <p class="mt-1 text-sm text-neutral-700">PNG, JPG o SVG de hasta 512 KB.</p>
-        } @else {
-          <p class="mt-1 text-sm text-neutral-700">Guarde primero los datos de la empresa.</p>
+        </section>
+
+        <section class="superficie p-0" aria-labelledby="empresa-contacto">
+          <h2
+            id="empresa-contacto"
+            class="titulo-seccion flex items-center gap-1.5 border-b border-neutral-300 px-2 py-1.5 md:px-3"
+          >
+            <span
+              class="flex h-[1.75rem] w-[1.75rem] flex-none items-center justify-center bg-ink text-sm text-white"
+              aria-hidden="true"
+              >2</span
+            >
+            Contacto
+          </h2>
+          <div class="grid gap-x-2 gap-y-1.5 px-2 pt-2 pb-2.5 md:grid-cols-2 md:px-3">
+            <div class="min-w-0">
+              <label class="block font-semibold" for="empresa-direccion">Dirección</label>
+              <input
+                id="empresa-direccion"
+                class="campo mt-0.5 min-h-tactil w-full"
+                maxlength="200"
+                [formControl]="formulario.controls.direccion"
+              />
+            </div>
+            <!--
+              En un teléfono, las sugerencias de la ciudad pasan por encima del pie fijo (z-10): si no,
+              las últimas quedaban debajo y no se podían tocar. Por debajo del menú abierto (z-20).
+            -->
+            <div class="min-w-0 @max-[58rem]:relative @max-[58rem]:z-[15]" data-ciudad>
+              <app-buscador
+                campo="empresa-ciudad"
+                etiqueta="Ciudad"
+                historial="ciudad"
+                [opcional]="true"
+                avisoSinCatalogo="No se pudo cargar la lista de ciudades. Puede guardar sin ciudad y elegirla después."
+                [opciones]="opcionesDeCiudad()"
+                [formControl]="formulario.controls.idCiudad"
+              />
+            </div>
+            <div class="min-w-0">
+              <label class="block font-semibold" for="empresa-telefonos">Teléfonos fijos</label>
+              <input
+                id="empresa-telefonos"
+                class="campo mt-0.5 min-h-tactil w-full"
+                aria-describedby="empresa-telefonos-ayuda"
+                [formControl]="formulario.controls.telefonos"
+              />
+              <p id="empresa-telefonos-ayuda" class="mt-0.5 text-sm text-neutral-700">
+                Separados por comas, hasta cinco.
+              </p>
+              @if (demasiadosTelefonos()) {
+                <p class="mt-0.5 font-semibold text-accent-700">
+                  Caben hasta cinco teléfonos fijos.
+                </p>
+              }
+            </div>
+            <div class="min-w-0">
+              <label class="block font-semibold" for="empresa-movil">Móvil</label>
+              <input
+                id="empresa-movil"
+                class="campo mt-0.5 min-h-tactil w-full"
+                maxlength="30"
+                [formControl]="formulario.controls.movil"
+              />
+            </div>
+            <div class="min-w-0">
+              <label class="block font-semibold" for="empresa-correo">Correo</label>
+              <input
+                id="empresa-correo"
+                class="campo mt-0.5 min-h-tactil w-full"
+                maxlength="120"
+                type="email"
+                [formControl]="formulario.controls.correo"
+              />
+            </div>
+          </div>
+        </section>
+
+        <section class="superficie p-0" aria-labelledby="empresa-documentos">
+          <h2
+            id="empresa-documentos"
+            class="titulo-seccion flex items-center gap-1.5 border-b border-neutral-300 px-2 py-1.5 md:px-3"
+          >
+            <span
+              class="flex h-[1.75rem] w-[1.75rem] flex-none items-center justify-center bg-ink text-sm text-white"
+              aria-hidden="true"
+              >3</span
+            >
+            Lo que imprimen los documentos
+          </h2>
+          <div class="flex flex-col gap-2 px-2 pt-2 pb-2.5 md:px-3">
+            <div>
+              <label class="block font-semibold" for="empresa-garantia">Política de garantía</label>
+              <textarea
+                id="empresa-garantia"
+                class="campo mt-0.5 w-full py-1"
+                rows="3"
+                maxlength="2000"
+                aria-describedby="empresa-garantia-ayuda"
+                [formControl]="formulario.controls.garantia"
+              ></textarea>
+              <div class="mt-0.5 flex justify-between gap-1.5 text-sm text-neutral-700">
+                <p id="empresa-garantia-ayuda">Sale al pie del informe técnico.</p>
+                <span class="whitespace-nowrap tabular-nums" data-cuenta="garantia"
+                  >{{ largo('garantia') }} de 2000</span
+                >
+              </div>
+            </div>
+            <div>
+              <label class="block font-semibold" for="empresa-aclaracion"
+                >Aclaración del proceso</label
+              >
+              <textarea
+                id="empresa-aclaracion"
+                class="campo mt-0.5 w-full py-1"
+                rows="3"
+                maxlength="2000"
+                aria-describedby="empresa-aclaracion-ayuda"
+                [formControl]="formulario.controls.aclaracion"
+              ></textarea>
+              <div class="mt-0.5 flex justify-between gap-1.5 text-sm text-neutral-700">
+                <p id="empresa-aclaracion-ayuda">Sale en el informe técnico de mantenimiento.</p>
+                <span class="whitespace-nowrap tabular-nums" data-cuenta="aclaracion"
+                  >{{ largo('aclaracion') }} de 2000</span
+                >
+              </div>
+            </div>
+            <div>
+              <label class="block font-semibold" for="empresa-aclaracionCalibracion"
+                >Aclaración del informe de calibración</label
+              >
+              <textarea
+                id="empresa-aclaracionCalibracion"
+                class="campo mt-0.5 w-full py-1"
+                rows="3"
+                maxlength="2000"
+                aria-describedby="empresa-aclaracionCalibracion-ayuda"
+                [formControl]="formulario.controls.aclaracionCalibracion"
+              ></textarea>
+              <div class="mt-0.5 flex justify-between gap-1.5 text-sm text-neutral-700">
+                <p id="empresa-aclaracionCalibracion-ayuda">
+                  Solo la imprime el informe de calibración.
+                </p>
+                <span class="whitespace-nowrap tabular-nums" data-cuenta="aclaracionCalibracion"
+                  >{{ largo('aclaracionCalibracion') }} de 2000</span
+                >
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="superficie p-0" aria-labelledby="empresa-codigos">
+          <h2
+            id="empresa-codigos"
+            class="titulo-seccion flex items-center gap-1.5 border-b border-neutral-300 px-2 py-1.5 md:px-3"
+          >
+            <span
+              class="flex h-[1.75rem] w-[1.75rem] flex-none items-center justify-center bg-ink text-sm text-white"
+              aria-hidden="true"
+              >4</span
+            >
+            Códigos de formato
+          </h2>
+          <div class="px-2 pt-2 pb-2.5 md:px-3">
+            <div class="grid gap-x-2 gap-y-1.5 md:grid-cols-2">
+              <div class="min-w-0">
+                <label class="block font-semibold" for="empresa-codigoHojaDeVida"
+                  >Código del formato de la hoja de vida</label
+                >
+                <input
+                  id="empresa-codigoHojaDeVida"
+                  class="campo mt-0.5 min-h-tactil w-full"
+                  maxlength="40"
+                  [formControl]="formulario.controls.codigoHojaDeVida"
+                />
+              </div>
+              <div class="min-w-0">
+                <label class="block font-semibold" for="empresa-codigoInforme"
+                  >Código del formato del informe técnico</label
+                >
+                <input
+                  id="empresa-codigoInforme"
+                  class="campo mt-0.5 min-h-tactil w-full"
+                  maxlength="40"
+                  [formControl]="formulario.controls.codigoInforme"
+                />
+              </div>
+            </div>
+            <p class="mt-1 text-sm text-neutral-700">
+              El informe de calibración no lleva código de formato.
+            </p>
+          </div>
+        </section>
+      </div>
+
+      <aside
+        class="flex min-w-0 flex-[1_1_22.5rem] flex-col bg-ink p-3 text-paper max-md:order-first @min-[58rem]:sticky @min-[58rem]:top-3"
+        aria-labelledby="empresa-membrete"
+        data-panel
+      >
+        <h2
+          id="empresa-membrete"
+          class="text-xs font-extrabold tracking-[0.14em] text-accent-400 uppercase"
+        >
+          Así sale en los documentos
+        </h2>
+        <!--
+          Igual al papel (2026-12-18, decisión del usuario): lo que la hoja de vida imprime de la empresa, que es
+          el documento donde salen todos sus datos —el encabezado, con el logo y el nombre, y el cierre
+          «Servicio técnico»—, compuesto como lo compone el servidor (membreteDeLaHojaDeVida).
+        -->
+        <!--
+          Todo lo de la vista parte donde haga falta, aunque sea una palabra sin espacios (QA, 2026-12-18): un
+          correo largo se salía del recuadro y ensanchaba la página, y en un teléfono el pie fijo con ella.
+          En un elemento flex, break-words no baja el ancho mínimo; wrap-anywhere (overflow-wrap: anywhere) sí.
+        -->
+        <div class="mt-1.5 max-w-full min-w-0 bg-white text-ink" data-membrete>
+          <div class="flex items-center gap-1.5 border border-neutral-800 bg-ink px-2 py-1.5">
+            @if (membrete().logo; as logo) {
+              <span class="flex h-5 w-5 flex-none items-center justify-center bg-white p-0.5">
+                <img class="max-h-full max-w-full object-contain" [src]="logo" alt="" />
+              </span>
+            }
+            <span class="min-w-0">
+              <span
+                class="block text-xs font-extrabold tracking-[0.1em] wrap-anywhere text-white uppercase"
+                data-membrete-nombre
+                >{{ membrete().nombre || 'Sin nombre todavía' }}</span
+              >
+              <span class="block text-lg leading-tight font-extrabold text-white"
+                >Hoja de vida</span
+              >
+            </span>
+          </div>
+          <address
+            class="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 px-2 py-1 text-xs leading-normal wrap-anywhere text-neutral-800 not-italic"
+            data-membrete-cierre
+          >
+            <span class="text-[0.6875rem] font-extrabold tracking-[0.1em] text-accent-700 uppercase"
+              >Servicio técnico</span
+            >
+            @if (membrete().nombre) {
+              <strong
+                class="max-w-full min-w-0 text-[0.8125rem] wrap-anywhere text-ink"
+                data-membrete-linea="nombre"
+                >{{ membrete().nombre }}</strong
+              >
+            }
+            @if (membrete().direccion) {
+              <span class="max-w-full min-w-0 wrap-anywhere" data-membrete-linea="direccion">{{
+                membrete().direccion
+              }}</span>
+            }
+            @if (membrete().telefonos) {
+              <span class="max-w-full min-w-0 wrap-anywhere" data-membrete-linea="telefonos">{{
+                membrete().telefonos
+              }}</span>
+            }
+            @if (membrete().correo) {
+              <span class="max-w-full min-w-0 wrap-anywhere" data-membrete-linea="correo">{{
+                membrete().correo
+              }}</span>
+            }
+          </address>
+        </div>
+        <p
+          class="mt-1.5 text-sm text-neutral-400"
+          [class]="
+            puedeEscribir()
+              ? '@min-[58rem]:border-b @min-[58rem]:border-neutral-800 @min-[58rem]:pb-2'
+              : ''
+          "
+          data-membrete-nota
+        >
+          Es el encabezado y el cierre de la hoja de vida. En los informes y en las órdenes sale el
+          logo y el nombre; el NIT no se imprime en ningún documento. Un informe ya cerrado conserva
+          los datos que tenía al cerrarse.
+        </p>
+
+        @if (puedeEscribir()) {
+          <!--
+            Con el panel al lado, el pie del panel; si no cabe, un pie de tinta fijo abajo, como el de las
+            ventanas. Es el mismo elemento en los dos sitios, para que «Guardar cambios» exista una vez. Fijo,
+            va de borde a borde en un teléfono y, desde 768 px, desde el menú lateral (15,5rem) para no tapar
+            su pie.
+          -->
+          <div
+            class="pie-de-ventana right-0 flex items-center justify-between max-md:left-0 md:left-[15.5rem] @max-[58rem]:fixed @max-[58rem]:bottom-0 @max-[58rem]:z-10 @max-[58rem]:pb-[calc(0.875rem+env(safe-area-inset-bottom))] @min-[58rem]:mt-2 @min-[58rem]:flex-col @min-[58rem]:items-stretch @min-[58rem]:p-0"
+            data-guardar
+          >
+            <!--
+              El aviso de un fallo del servidor, junto al botón y hermano de la línea de estado, nunca
+              dentro de ella. Sin color escrito: lo pone el pie de tinta.
+            -->
+            @if (hayError()) {
+              <div class="border-l-2 border-accent-500 pl-1.5" role="alert" data-aviso>
+                <p class="font-semibold">{{ mensajeDeError() }}</p>
+              </div>
+            }
+            <p role="status">
+              @if (!cargada()) {
+                <strong>No se puede guardar: no se cargaron los datos de la empresa.</strong>
+              } @else if (noGuardado()) {
+                <strong>No se guardó: revise los campos marcados.</strong>
+              } @else if (guardadoConExito()) {
+                <strong>Datos guardados.</strong>
+              } @else if (cambiosSinGuardar()) {
+                <strong>Hay cambios sin guardar</strong>
+              }
+            </p>
+            <button
+              class="boton-fuerte min-h-tactil @min-[58rem]:w-full"
+              type="button"
+              [disabled]="guardado.isPending() || !cargada()"
+              (click)="guardar()"
+            >
+              <svg icono="disquete"></svg>
+              {{ guardado.isPending() ? 'Guardando…' : 'Guardar cambios' }}
+            </button>
+          </div>
         }
-      }
-    </section>
+      </aside>
+    </div>
   }
 </section>

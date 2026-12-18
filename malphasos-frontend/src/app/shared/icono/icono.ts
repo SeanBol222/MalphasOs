@@ -10,6 +10,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 export const TRAZOS = {
   x: ['M6 6l12 12M18 6L6 18'],
   mas: ['M12 5v14M5 12h14'],
+  // El lápiz de «Cambiar logo» en Administración › Empresa (2026-12-18): la firma sin su raya.
+  lapiz: ['M4 20l1-5L16 4l4 4L9 19z'],
   disquete: ['M5 4h11l3 3v13H5zM8 4v5h7M8 20v-6h8v6'],
   firmar: ['M4 20l1-5L16 4l4 4L9 19z', 'M4 20h16'],
   candado: ['M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4'],
@@ -36,6 +38,17 @@ export const TRAZOS = {
     'M9.9 9.9a3 3 0 0 0 4.2 4.2',
     'M3 3l18 18',
   ],
+  // Los de Administración › Importar datos (2026-12-18, cambio 7): cada acción con el suyo, y ninguno un
+  // chulo. La lupa valida, la flecha que entra en la bandeja aplica, las dos flechas en círculo vuelven a
+  // validar; la flecha que sale de la raya elige archivos, y la hoja con la esquina doblada es un archivo.
+  lupa: ['M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0', 'M20 20l-4-4'],
+  bandeja: ['M12 3v11M8 10l4 4 4-4M4 15v5h16v-5'],
+  repetir: ['M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5'],
+  subir: ['M12 16V5M7 9l5-5 5 5M5 20h14'],
+  archivo: ['M6 3h8l4 4v14H6zM14 3v4h4'],
+  // «Ir a Clientes» al terminar una carga: una flecha con asta, como en la maqueta; el galón «flecha»
+  // es el de abrir algo de una lista.
+  ir: ['M5 12h14M13 6l6 6-6 6'],
 } as const;
 
 export type NombreDeIcono = keyof typeof TRAZOS;
@@ -45,8 +58,9 @@ export type NombreDeIcono = keyof typeof TRAZOS;
  * lector de pantalla, sin título—, de modo que el nombre del botón sigue siendo su texto; lo pone aquí y
  * no cada plantilla. Del tamaño y el trazo de los botones de la ficha de la orden, en el color del texto.
  *
- * <p>Lo usan los pies de las ventanas, los «Guardar» con disquete y, desde el 2026-12-18, los botones de
- * Personas: los demás iconos de la aplicación siguen escritos en su plantilla.
+ * <p>Lo usan los pies de las ventanas, los «Guardar» con disquete y las pantallas rediseñadas desde el
+ * 2026-12-18 (Importar datos, por ejemplo): los iconos de las pantallas anteriores siguen escritos en su
+ * plantilla.
  *
  * <p>El proyecto no compila las plantillas con {@code strictTemplates}, así que nada avisa de dos errores:
  * <ul>

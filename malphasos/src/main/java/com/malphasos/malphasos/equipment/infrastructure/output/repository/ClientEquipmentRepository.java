@@ -20,4 +20,7 @@ public interface ClientEquipmentRepository extends JpaRepository<ClientEquipment
     boolean existsByCodigo(@Param("codigo") String codigo);
 
     boolean existsByIdModeloAndSerieAndIdNot(UUID idModelo, String serie, UUID id);
+
+    /** Si el área tiene algún equipo vigente: lo que impide cerrarla (2026-12-18). */
+    boolean existsByIdAreaServicioAndEstadoActivoTrue(UUID idAreaServicio);
 }

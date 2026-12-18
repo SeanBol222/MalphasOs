@@ -4,7 +4,7 @@ description: El manual de marca traducido a decisiones de interfaz: tokens, cont
 tags: [frontend, diseno, marca, accesibilidad, "describe:malphasos"]
 source: Documentation/FrontendDesign/BrandManual/ y DeclaracionDeDisenoFrontend.tex
 estado: estable
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 # Sistema de diseño de MalphasOS
@@ -198,6 +198,18 @@ que cierra una etapa: firmar un área o la orden, ejecutarla). Los tres llevan i
 - **El relleno del fuerte es `accent-700`**, no `accent`: es la segunda extensión propia de abajo, aplicada otra vez, porque `#EC3013` no alcanza AA como relleno.
 - **Ninguna de las tres fija el área táctil**: `min-height` se escribe en cada control (44 px), como con las demás piezas comunes. La prueba de `design-system.spec.ts` lo exige para las seis clases, y otra comprueba el
   fondo, el peso del apagado y el contraste.
+
+## El pie negro de las ventanas sobrepuestas (2026-12-18)
+
+Decidido por el usuario el 2026-12-17: el pie de abajo, con los botones finales, **es de tinta en las 18 ventanas sobrepuestas** (el de las altas de personas gustó y se generaliza), y en los dos visores de PDF **solo en teléfono**. **Dos clases comunes nuevas** en `styles.css`, más la que ya existía:
+
+- **`pie-de-ventana`**: fondo `ink`, un solo hueco de 8 px entre botones, y lo que acompaña a los botones —la leyenda de los obligatorios, la cuenta de lo marcado— en `neutral-400` (**8,27:1** sobre la tinta), con el asterisco en `accent-500` (**5,26:1**: el `accent-700` de las etiquetas da 2,32:1 sobre negro, por eso lo que va en el pie no lleva su color escrito).
+- **`boton-claro`**: el que no es el principal sobre la tinta —sin fondo, letra de papel y filo `neutral-700`—. «Cancelar» no puede ser el secundario blanco con borde de tinta: sobre el negro sería un bloque blanco más pesado que el principal.
+- **`boton-fuerte`** (de la sección anterior) es el principal del pie, en rojo. **Un solo rojo a la vez** por pantalla o ventana; «Patrones de la orden» y la ventana del usuario no tienen botón rojo.
+- **Un apagado sobre la tinta va en gris sin fondo, `neutral-500` (5,75:1)**: el `neutral-700` de sobre blanco da 2,55:1 sobre la tinta y no se lee. (Corrige, para el pie, «`neutral-700`» de la sección de los botones de la ficha de la orden, que sigue valiendo sobre blanco.)
+- **Todo botón del pie lleva icono** —ver [[arquitectura-frontend-malphasos]] para la pieza `shared/icono/icono.ts`— y **nunca un chulo**: «Guardar» con el disquete.
+- **El rótulo de un botón del pie no se parte** (`white-space: nowrap`); en teléfono «Cancelar» conserva su ancho y el principal toma el resto.
+- El contraste del `boton-claro` y del apagado sobre negro está medido y lo fija `design-system.spec.ts`.
 
 ## Las dos extensiones propias
 

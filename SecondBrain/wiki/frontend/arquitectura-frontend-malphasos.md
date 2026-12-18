@@ -4,7 +4,7 @@ description: Como se construye el frontend de MalphasOS -Angular, por modulo de 
 tags: [frontend, arquitectura, angular, "describe:malphasos"]
 source: Documentation/FrontendDesign/DeclaracionDeDisenoFrontend.tex
 estado: estable
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 # Arquitectura del frontend de MalphasOS
@@ -536,6 +536,19 @@ Mergeados por `c538b496` y `720edd3b`; las decisiones y las cifras de QA, en [[d
   darse por hecho, y lo que se anota en el wiki como «verificado» dice si se vio o si solo se fijaron clases.
 - **`cdkTextareaAutosize` pone de alto solo el del texto**: con `border-box`, el relleno y el borde salen de ese alto y se comen la última línea. La caja tiene que ser la del contenido y el ancho, descontar los lados. Y
   **un párrafo no pasa de `70ch`**: un contador o una nota de un campo que ocupe el ancho del formulario no puede ser un párrafo.
+
+## El pie negro de las ventanas sobrepuestas: lo que se aprendió (2026-12-18, `9a97f9a3` y `79b4679a`)
+
+Pedido por el usuario el 2026-12-17 (cambio 5 de su revisión antes de producción): **las 18 ventanas sobrepuestas con botones finales llevan un pie de tinta** —las 16 de la lista, más los dos visores de PDF, **solo en teléfono**, que es donde tienen pie—. Solo pantallas, sin contrato nuevo. La estética, en [[sistema-de-diseno-malphasos]]; aquí, lo que cambia al construir una ventana.
+
+- **La estructura de una ventana cambia** (corrige la que describe la sección anterior para las ventanas con pie): en modo ventana **se desliza el cuerpo del formulario** (`min-h-0 flex-1 overflow-y-auto`) y **el pie es su hermano**, sin `sticky`. Antes se deslizaba el contenedor entero y la barra de desplazamiento dejaba una franja blanca junto al pie de tinta; medido en Chromium, ahora hay **una sola zona de desplazamiento por ventana** y el pie queda pegado al fondo. Las ventanas nuevas de los lotes que siguen (Personas, Sedes y áreas) se construyen así. (Decía «un pie fijo, además, necesita un `scroll-padding-bottom` del alto del pie»: sigue valiendo para los pies que no son de esta estructura.)
+- **Un aviso de error del servidor va entre el cuerpo y el pie**, con tope de alto (`max-h-[35dvh]`), en las ventanas del reporte (cerrar y patrones), «Firmar» y «Duplicar calibración»; **en siete formularios sigue arriba del cuerpo** y queda fuera de la vista si se está al final (ver [[deuda-tecnica-y-riesgos]]).
+- **Las clases son comunes, el marco no**: `pie-de-ventana`, `boton-claro` y `boton-fuerte` viven en `styles.css`; extraer el marco a un componente se dejó fuera a propósito (decisión A2 del diseño de la ronda), y sigue siendo la deuda de «el marco copiado».
+- **Todo botón del pie lleva icono, y nunca un chulo** (decisiones del usuario del 2026-12-18): «Cancelar» con la X, «Guardar» con el disquete **también en las páginas**, y la pieza común `shared/icono/icono.ts` (`<svg icono="nombre">`; hay que importar `Icono` en el componente; **un nombre inexistente lanza un error**, así que una errata no pinta un recuadro vacío). La tabla de qué icono lleva cada botón la fijó la arquitecta: X en «Cancelar» y en «Cerrar» de una ventana, disquete en «Guardar», más en «Registrar», «Añadir», «Crear» y «Programar», el de firmar en «Firmar», candado en «Cerrar el reporte», flecha en «Elegir», dos hojas en «Duplicar», el de descargar en «Exportar PDF», llave en «Cambiar contraseña» y el del menú en «Cerrar sesión». (Decía que «Cancelar» no llevaba icono y que «Guardar» llevaba el chulo en las maquetas de Personas, las altas y Empresa: valió el 2026-12-17 y hasta la respuesta del usuario del 2026-12-18.)
+- **Un botón con icono es `inline-flex`.** Con el preflight de Tailwind 4 un `svg` es `display: block`, y dentro de un botón que no es `inline-flex` el icono cae a su propia línea: **solo se vio leyendo el CSS**, ninguna prueba de jsdom lo ve.
+- **En teléfono los botones del pie ya no van a medias**: «Cancelar» con su ancho y el principal con el resto; si el principal no cabe al lado, baja a su fila, y «Cancelar» queda a la derecha; ningún rótulo se parte en dos líneas.
+- **Ayudantes de prueba nuevos**: `src/testing/pie-de-ventana.ts` (`esperarPieDeTinta` con los iconos, `esperarIconos`, `esperarPieAlFondo`) y `src/testing/orden-del-pie.ts`.
+- **Lo que enseñó medir en un navegador aparte** (Chromium sin cabeza, a 1440, 768, 360 y 320 px, 460 botones de pie): tres defectos —el pie a media ventana con poco contenido, la franja blanca junto a la barra y los rótulos en dos líneas— **solo se vieron midiendo**, y el del icono, **solo leyendo el CSS**; ninguna prueba de jsdom los veía. Es la regla de «una medida no se prueba en jsdom» (sección anterior) dicha otra vez. Resultado de QA: sin franja blanca, una sola zona de desplazamiento por ventana, ningún rótulo en dos líneas con los textos de hoy, foco visible a 3,95:1 y las páginas idénticas a `main` salvo el disquete.
 
 ## Por dónde se empieza
 
