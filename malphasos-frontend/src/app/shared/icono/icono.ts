@@ -38,8 +38,9 @@ export type NombreDeIcono = keyof typeof TRAZOS;
  * lector de pantalla, sin título—, de modo que el nombre del botón sigue siendo su texto; lo pone aquí y
  * no cada plantilla. Del tamaño y el trazo de los botones de la ficha de la orden, en el color del texto.
  *
- * <p>Por ahora solo lo usan los pies de las ventanas y los «Guardar» con disquete: los demás iconos de la
- * aplicación siguen escritos en su plantilla.
+ * <p>Lo usan los pies de las ventanas, los «Guardar» con disquete y las pantallas rediseñadas desde el
+ * 2026-12-18 (Importar datos, por ejemplo): los iconos de las pantallas anteriores siguen escritos en su
+ * plantilla.
  *
  * <p>El proyecto no compila las plantillas con {@code strictTemplates}, así que nada avisa de dos errores:
  * <ul>
