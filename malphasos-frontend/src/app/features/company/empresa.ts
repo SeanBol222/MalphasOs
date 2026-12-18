@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -122,7 +123,10 @@ export class Empresa {
     return this.formulario.getRawValue();
   });
 
-  /** Si lo que hay en el formulario difiere de lo guardado: lo que alguien escribió y no ha guardado. */
+  /**
+   * Si alguien escribió algo desde que se llenó el formulario ({@code dirty}): no compara con lo
+   * guardado, de modo que escribir y volver a dejar lo de antes sigue contando como cambio.
+   */
   protected readonly cambiosSinGuardar = computed(() => {
     this.valores();
 
@@ -181,9 +185,14 @@ export class Empresa {
         this.formulario.disable();
       }
     });
-    this.formulario.valueChanges.subscribe(() => {
-      this.guardadoConExito.set(false);
-      this.noGuardado.set(false);
+    // Lo que se escribe después ya no está guardado, ni es el intento de antes: los dos avisos se van.
+    // Lee lo escrito como señal, la misma que la vista del membrete, en vez de suscribirse otra vez.
+    effect(() => {
+      this.escrito();
+      untracked(() => {
+        this.guardadoConExito.set(false);
+        this.noGuardado.set(false);
+      });
     });
   }
 
