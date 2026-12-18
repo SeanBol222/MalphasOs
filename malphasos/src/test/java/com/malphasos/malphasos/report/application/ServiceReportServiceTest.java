@@ -2289,6 +2289,33 @@ class ServiceReportServiceTest {
         }
 
         @Test
+        @DisplayName("un cerrado de calibración se imprime con los contactos escogidos hoy de su cliente, como el técnico (V76)")
+        void calibracionCerradaConLosContactosDeHoy() {
+            ServiceReport reporte = UnaCalibracion.termohigrometro().ejemplo().vista().reporte();
+            estubarReporte(reporte);
+            estubarLaOrdenDe(reporte);
+            UUID cliente = workOrderServicePort.findById(reporte.getIdOrdenTrabajo(), ReadScope.unrestricted())
+                    .getIdCliente();
+            when(clientDocumentContactsPort.contactsOf(cliente)).thenReturn(Optional.of(
+                    new ClientDocumentContactsPort.DocumentContactsOf(List.of("6019999999", "6018888888"),
+                            List.of("hoy@ejemplo.test"))));
+            when(reportPdfPort.render(any())).thenReturn(new byte[] {1});
+
+            service.pdf(reporte.getId(), ReadScope.unrestricted());
+
+            ArgumentCaptor<PrintableReport> hoja = ArgumentCaptor.forClass(PrintableReport.class);
+            verify(reportPdfPort).render(hoja.capture());
+            assertThat(hoja.getValue()).isInstanceOfSatisfying(CalibrationSheet.class, calibracion -> {
+                assertThat(calibracion.cliente().telefono()).contains("6019999999", "6018888888");
+                assertThat(calibracion.cliente().correo()).isEqualTo("hoy@ejemplo.test");
+                // Y lo calculado sigue siendo lo congelado: solo cambian los contactos.
+                assertThat(calibracion.estado().conformes()).isEqualTo("16 de 16");
+            });
+            // El reporte conserva lo que congeló.
+            assertThat(reporte.getDocumento().cliente().telefonos()).doesNotContain("6019999999");
+        }
+
+        @Test
         @DisplayName("un cerrado de calibración imprime el texto que congeló su cierre, sin recalcular ni redondear (2026-12-11)")
         void calibracionCerradaImprimeLoCongelado() {
             // Años después, con el texto congelado del primer punto alterado: calcular daría +1,00 y ±0,31.
