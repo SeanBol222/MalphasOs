@@ -118,32 +118,50 @@ describe('La contraseña temporal generada', () => {
     expect(visible()!.textContent).toBe(CONTRASENA);
   });
 
-  it('tapada, los puntos van en los mismos grupos y cada uno mide lo que su grupo de letras', async () => {
-    // Se mide en un lienzo, fuera del DOM; aquí uno falso que da 10 px por carácter.
+  it('tapada, nada de la página depende de qué letras tiene: solo de su largo (revisión, 2026-12-18)', () => {
+    // Un ancho medido de las letras reales dejaba en el DOM una pista de cuáles eran anchas o angostas.
+    const tapada = (contrasena: string) => {
+      montar(contrasena);
+      const html = raiz().querySelector('[data-contrasena-generada]')!.outerHTML;
+      fixture.destroy();
+
+      return html;
+    };
+
+    // Con un lienzo que sí mide —la W ancha, la i angosta—, por si algo volviera a medir el valor.
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = (() => ({
       font: '',
       letterSpacing: '',
-      measureText: (texto: string) => ({ width: texto.length * 10 }),
+      measureText: (texto: string) => ({
+        width: [...texto].reduce(
+          (suma, c) => suma + ('Wm'.includes(c) ? 20 : 'il'.includes(c) ? 4 : 10),
+          0,
+        ),
+      }),
     })) as unknown as typeof original;
 
     try {
-      montar();
-      await asentar(fixture);
-
-      const puntos = [...raiz().querySelectorAll<HTMLElement>('[data-grupo-de-puntos]')];
-      expect(puntos.map((p) => p.textContent?.trim())).toEqual(['•••••', '•••••', '•••••', '••••']);
-      expect(puntos.map((p) => p.style.width)).toEqual(['50px', '50px', '50px', '40px']);
-      expect(
-        raiz().querySelector('[data-contrasena-oculta]')!.querySelectorAll('wbr'),
-      ).toHaveLength(3);
-      expect(raiz().querySelector('[data-contrasena-oculta]')!.className).not.toContain(
-        'break-all',
-      );
-      expect(todoElDom()).not.toContain(CONTRASENA);
+      expect(tapada('Abcd-Efgh-Jkmn-Pqrs')).toBe(tapada('WWWW-iiii-mmmm-llll'));
     } finally {
       HTMLCanvasElement.prototype.getContext = original;
     }
+  });
+
+  it('en letra de ancho fijo, tapada y destapada, con los puntos en los mismos grupos', async () => {
+    // Cada carácter ocupa lo mismo que un punto: las dos parten en las mismas líneas sin medir nada.
+    montar();
+
+    const oculta = raiz().querySelector<HTMLElement>('[data-contrasena-oculta]')!;
+    const puntos = [...oculta.querySelectorAll<HTMLElement>('[data-grupo-de-puntos]')];
+    expect(oculta.classList).toContain('font-mono');
+    expect(puntos.map((p) => p.textContent?.trim())).toEqual(['•••••', '•••••', '•••••', '••••']);
+    expect(puntos.every((p) => !p.hasAttribute('style'))).toBe(true);
+    expect(oculta.querySelectorAll('wbr')).toHaveLength(3);
+    expect(oculta.className).not.toContain('break-all');
+
+    await alternar();
+    expect(visible()!.classList).toContain('font-mono');
   });
 
   it('una contraseña nueva vuelve a nacer tapada', async () => {
