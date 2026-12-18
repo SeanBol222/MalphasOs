@@ -224,6 +224,26 @@ describe('Listado de personas', () => {
       expect(flecha.querySelector('[data-icono="flecha"]')).not.toBeNull();
     });
 
+    it('tabla o tarjetas lo decide el ancho de la lista, no el de la pantalla, y la página no se desliza', async () => {
+      // A 768-950 px, con el menú lateral, la tabla no cabía y la página se corría de lado (QA, 2026-12-18).
+      montar();
+      await responder();
+
+      const tabla = raiz().querySelector('table')!;
+      const envoltorio = tabla.parentElement!;
+      expect(envoltorio.hasAttribute('data-envoltorio-de-la-tabla')).toBe(true);
+      expect([...envoltorio.classList]).toEqual(
+        expect.arrayContaining(['hidden', '@2xl:block', 'overflow-x-auto']),
+      );
+      expect(envoltorio.closest('.\\@container')).not.toBeNull();
+      expect(tarjeta('p1')!.closest('ul')!.closest('.\\@container')).toBe(
+        envoltorio.closest('.\\@container'),
+      );
+      // Nada decide por el ancho de la pantalla.
+      expect(tabla.className).not.toMatch(/(^|\s)(max-)?md:hidden/);
+      expect(tarjeta('p1')!.closest('ul')!.className).not.toMatch(/(^|\s)(max-)?md:hidden/);
+    });
+
     it('una persona retirada va en gris, en la tabla y en su tarjeta', async () => {
       montar();
       await responder();
@@ -252,8 +272,7 @@ describe('Listado de personas', () => {
         'CV Carolina Vélez Supervisor del cliente · Clínica del Norte 52887412 Activa',
       );
       // La tabla se esconde en un teléfono y las tarjetas en el escritorio: no conviven a la vista.
-      expect(raiz().querySelector('table')!.className).toContain('max-md:hidden');
-      expect(supervisora.parentElement!.className).toContain('md:hidden');
+      expect(supervisora.parentElement!.classList).toContain('@2xl:hidden');
     });
 
     it('la gente de la casa lleva el filo de tinta en su tarjeta, la del cliente no', async () => {

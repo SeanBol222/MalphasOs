@@ -88,202 +88,217 @@
   </div>
 } @else {
   <!--
+    Lo que cabe se decide por el ancho de la LISTA, no el de la pantalla (QA, 2026-12-18): con el menú
+    lateral, a 768 px la lista tiene el espacio de un teléfono. Es una consulta de contenedor, como en la
+    recepción del equipo.
+  -->
+  <div class="@container" data-ancho-de-la-lista>
+    <!--
     Un recuadro por función, que dice cuántas hay y filtra al pulsarlo, como los de Equipos: en una fila
     en el escritorio, de dos en dos en un teléfono. El elegido va en tinta. Los mismos cuatro de antes.
   -->
-  <div
-    class="mt-3 grid grid-cols-2 border border-neutral-300 bg-white md:grid-cols-4"
-    role="group"
-    aria-label="Ver solo"
-  >
-    @for (opcion of FILTROS; track opcion.clave) {
-      <!-- Los filos entre recuadros: a la izquierda del segundo de cada fila, y encima de la segunda fila. -->
-      <button
-        type="button"
-        class="min-w-0 border-neutral-300 px-2 py-1.5 text-left max-md:py-1 max-md:[&:nth-child(even)]:border-l max-md:[&:nth-child(n+3)]:border-t md:[&:not(:first-child)]:border-l"
-        [class]="filtro() === opcion.clave ? 'bg-ink text-paper' : 'bg-white'"
-        [attr.aria-pressed]="filtro() === opcion.clave"
-        [attr.data-filtro]="opcion.clave"
-        (click)="filtro.set(opcion.clave)"
-      >
-        <span
-          class="block text-[0.6875rem] font-bold tracking-[0.12em] uppercase"
-          [class]="filtro() === opcion.clave ? 'text-accent-400' : 'text-neutral-700'"
-          >{{ opcion.etiqueta }}</span
-        >&ngsp;<span
-          class="mt-0.5 block text-[1.625rem] leading-[1.1] font-black tabular-nums max-md:text-[1.375rem]"
-          >{{ cuantas()[opcion.clave] }}</span
-        >
-      </button>
-    }
-  </div>
-
-  <div class="mt-2" role="search" aria-label="Filtrar personas">
-    <label
-      class="flex min-h-6 min-w-0 items-center gap-1.5 border border-b-2 border-neutral-500 border-b-accent-700 bg-white px-2"
+    <div
+      class="mt-3 grid grid-cols-2 border border-neutral-300 bg-white md:grid-cols-4"
+      role="group"
+      aria-label="Ver solo"
     >
-      <svg
-        class="shrink-0 text-neutral-700"
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        aria-hidden="true"
-      >
-        <circle cx="11" cy="11" r="7" />
-        <path d="M20 20l-4-4" />
-      </svg>
-      <span class="sr-only">Buscar personas</span>
-      <input
-        id="buscarPersonas"
-        class="min-w-0 flex-1 bg-transparent outline-none"
-        type="search"
-        placeholder="Nombre o cédula"
-        [formControl]="buscador"
-      />
-    </label>
-  </div>
-
-  @if (!filas().length) {
-    <p class="superficie mt-3 text-neutral-800">No hay personas que coincidan.</p>
-  } @else {
-    <!-- En el escritorio, la tabla; desde el 2026-12-18 ya no se desliza de lado en un teléfono. -->
-    <table class="tabla mt-3 max-md:hidden">
-      <caption class="sr-only">
-        Personas registradas
-      </caption>
-      <thead>
-        <tr>
-          <th scope="col">Persona</th>
-          <th scope="col">Cédula</th>
-          <th scope="col">Función</th>
-          @if (veClientes()) {
-            <th scope="col">Cliente</th>
-          }
-          <th scope="col">Estado</th>
-          <th scope="col"><span class="sr-only">Abrir</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (fila of filas(); track fila.id) {
-          <!-- Una persona retirada va en gris: se ve sin leer el estado. -->
-          <tr [attr.data-persona]="fila.id" [class.text-neutral-700]="!fila.estadoActivo">
-            <td>
-              <span class="flex items-center gap-1.5">
-                <!-- Tinta para la gente de la casa, papel para la del cliente: se ve de un vistazo. -->
-                <span
-                  class="flex size-[36px] shrink-0 items-center justify-center text-sm font-bold"
-                  [class]="fila.deLaCasa ? 'bg-ink text-white' : 'bg-neutral-200 text-ink'"
-                  aria-hidden="true"
-                  >{{ fila.iniciales }}</span
-                >&ngsp;<span class="min-w-0">
-                  <a
-                    class="block font-bold underline"
-                    [class.text-neutral-700]="!fila.estadoActivo"
-                    [routerLink]="['/personas', fila.id]"
-                    >{{ fila.nombre }}</a
-                  >&ngsp;
-                  @if (fila.correo) {
-                    <span class="block text-sm break-all text-neutral-700">{{ fila.correo }}</span>
-                  }
-                </span>
-              </span>
-            </td>
-            <td class="tabular-nums">{{ fila.cedula }}</td>
-            <td>{{ fila.oficios }}</td>
-            @if (veClientes()) {
-              <td [class.text-neutral-800]="fila.estadoActivo">{{ fila.cliente }}</td>
-            }
-            <!-- El manual: el estado por peso tipografico, nunca por un color nuevo. -->
-            <td [class.font-bold]="fila.estadoActivo">
-              {{ fila.estadoActivo ? 'Activa' : 'Retirada' }}
-            </td>
-            <!-- La flecha dice que la fila se abre; el enlace con nombre es el del nombre. -->
-            <td class="w-[3rem] text-right text-neutral-700">
-              <a
-                class="inline-flex min-h-tactil items-center"
-                tabindex="-1"
-                aria-hidden="true"
-                [routerLink]="['/personas', fila.id]"
-                ><svg icono="flecha"></svg
-              ></a>
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
-
-    <!--
-      En un teléfono, una tarjeta por persona (2026-12-18): la tarjeta entera es el enlace. La gente de la
-      casa lleva el filo de tinta, la del cliente uno gris.
-    -->
-    <ul class="mt-3 flex flex-col gap-1 md:hidden" aria-label="Personas registradas">
-      @for (fila of filas(); track fila.id) {
-        <li [attr.data-tarjeta]="fila.id">
-          <a
-            class="flex items-start gap-1.5 border border-l-[3px] border-neutral-300 bg-white px-2 py-1.5 no-underline"
-            [class.border-l-ink]="fila.deLaCasa"
-            [class.text-neutral-700]="!fila.estadoActivo"
-            [routerLink]="['/personas', fila.id]"
-          >
-            <span
-              class="flex size-[36px] shrink-0 items-center justify-center text-sm font-bold"
-              [class]="fila.deLaCasa ? 'bg-ink text-white' : 'bg-neutral-200 text-ink'"
-              aria-hidden="true"
-              >{{ fila.iniciales }}</span
-            >&ngsp;<span class="min-w-0 flex-1">
-              <span class="block font-extrabold underline [overflow-wrap:anywhere]">{{
-                fila.nombre
-              }}</span>
-              <span class="block text-sm">
-                {{ fila.oficios }}
-                @if (veClientes() && !fila.deLaCasa && fila.cliente !== '—') {
-                  · {{ fila.cliente }}
-                }
-              </span>
-              <span class="mt-0.5 flex justify-between gap-1 text-[0.8125rem] text-neutral-700">
-                <span class="tabular-nums">{{ fila.cedula }}</span
-                >&ngsp;<span
-                  [class.font-bold]="fila.estadoActivo"
-                  [class.text-ink]="fila.estadoActivo"
-                  >{{ fila.estadoActivo ? 'Activa' : 'Retirada' }}</span
-                >
-              </span>
-            </span>
-          </a>
-        </li>
-      }
-    </ul>
-
-    <!--
-      Por tandas (2026-12-04): al acercarse al final, appAlLlegar pide la siguiente al servidor; el botón
-      queda para el teclado y el lector de pantalla, y dice cuántas trae.
-    -->
-    <div class="mt-1.5 flex flex-wrap items-center justify-between gap-2">
-      <span class="text-sm text-neutral-700 tabular-nums" aria-live="polite" data-pintadas
-        >{{ rango() }} personas</span
-      >
-      @if (listado.hasNextPage()) {
+      @for (opcion of FILTROS; track opcion.clave) {
+        <!-- Los filos entre recuadros: a la izquierda del segundo de cada fila, y encima de la segunda fila. -->
         <button
           type="button"
-          class="boton-plano min-h-tactil"
-          data-ver-mas
-          [disabled]="listado.isFetchingNextPage()"
-          (appAlLlegar)="verMas()"
-          (click)="verMas()"
+          class="min-w-0 border-neutral-300 px-2 py-1.5 text-left max-md:py-1 max-md:[&:nth-child(even)]:border-l max-md:[&:nth-child(n+3)]:border-t md:[&:not(:first-child)]:border-l"
+          [class]="filtro() === opcion.clave ? 'bg-ink text-paper' : 'bg-white'"
+          [attr.aria-pressed]="filtro() === opcion.clave"
+          [attr.data-filtro]="opcion.clave"
+          (click)="filtro.set(opcion.clave)"
         >
-          <svg icono="mas"></svg>
-          {{
-            listado.isFetchingNextPage()
-              ? 'Cargando…'
-              : 'Ver ' + (faltan() < TAMANO_DE_TANDA ? faltan() : TAMANO_DE_TANDA) + ' más'
-          }}
+          <span
+            class="block text-[0.6875rem] font-bold tracking-[0.12em] uppercase"
+            [class]="filtro() === opcion.clave ? 'text-accent-400' : 'text-neutral-700'"
+            >{{ opcion.etiqueta }}</span
+          >&ngsp;<span
+            class="mt-0.5 block text-[1.625rem] leading-[1.1] font-black tabular-nums max-md:text-[1.375rem]"
+            >{{ cuantas()[opcion.clave] }}</span
+          >
         </button>
       }
     </div>
-  }
+
+    <div class="mt-2" role="search" aria-label="Filtrar personas">
+      <label
+        class="flex min-h-6 min-w-0 items-center gap-1.5 border border-b-2 border-neutral-500 border-b-accent-700 bg-white px-2"
+      >
+        <svg
+          class="shrink-0 text-neutral-700"
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-4-4" />
+        </svg>
+        <span class="sr-only">Buscar personas</span>
+        <input
+          id="buscarPersonas"
+          class="min-w-0 flex-1 bg-transparent outline-none"
+          type="search"
+          placeholder="Nombre o cédula"
+          [formControl]="buscador"
+        />
+      </label>
+    </div>
+
+    @if (!filas().length) {
+      <p class="superficie mt-3 text-neutral-800">No hay personas que coincidan.</p>
+    } @else {
+      <!--
+      La tabla solo donde de verdad cabe —pide unos 661 px—, que es desde 42rem de lista; por debajo, las
+      tarjetas. El envoltorio que se desliza es la red: si un dato muy largo la ensanchara, se desliza la
+      tabla y nunca la página.
+    -->
+      <div class="mt-3 hidden overflow-x-auto @2xl:block" data-envoltorio-de-la-tabla>
+        <table class="tabla">
+          <caption class="sr-only">
+            Personas registradas
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Persona</th>
+              <th scope="col">Cédula</th>
+              <th scope="col">Función</th>
+              @if (veClientes()) {
+                <th scope="col">Cliente</th>
+              }
+              <th scope="col">Estado</th>
+              <th scope="col"><span class="sr-only">Abrir</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (fila of filas(); track fila.id) {
+              <!-- Una persona retirada va en gris: se ve sin leer el estado. -->
+              <tr [attr.data-persona]="fila.id" [class.text-neutral-700]="!fila.estadoActivo">
+                <td>
+                  <span class="flex items-center gap-1.5">
+                    <!-- Tinta para la gente de la casa, papel para la del cliente: se ve de un vistazo. -->
+                    <span
+                      class="flex size-[36px] shrink-0 items-center justify-center text-sm font-bold"
+                      [class]="fila.deLaCasa ? 'bg-ink text-white' : 'bg-neutral-200 text-ink'"
+                      aria-hidden="true"
+                      >{{ fila.iniciales }}</span
+                    >&ngsp;<span class="min-w-0">
+                      <a
+                        class="block font-bold underline"
+                        [class.text-neutral-700]="!fila.estadoActivo"
+                        [routerLink]="['/personas', fila.id]"
+                        >{{ fila.nombre }}</a
+                      >&ngsp;
+                      @if (fila.correo) {
+                        <span class="block text-sm break-all text-neutral-700">{{
+                          fila.correo
+                        }}</span>
+                      }
+                    </span>
+                  </span>
+                </td>
+                <td class="tabular-nums">{{ fila.cedula }}</td>
+                <td>{{ fila.oficios }}</td>
+                @if (veClientes()) {
+                  <td [class.text-neutral-800]="fila.estadoActivo">{{ fila.cliente }}</td>
+                }
+                <!-- El manual: el estado por peso tipografico, nunca por un color nuevo. -->
+                <td [class.font-bold]="fila.estadoActivo">
+                  {{ fila.estadoActivo ? 'Activa' : 'Retirada' }}
+                </td>
+                <!-- La flecha dice que la fila se abre; el enlace con nombre es el del nombre. -->
+                <td class="w-[3rem] text-right text-neutral-700">
+                  <a
+                    class="inline-flex min-h-tactil items-center"
+                    tabindex="-1"
+                    aria-hidden="true"
+                    [routerLink]="['/personas', fila.id]"
+                    ><svg icono="flecha"></svg
+                  ></a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!--
+      En un teléfono, una tarjeta por persona (2026-12-18): la tarjeta entera es el enlace. La gente de la
+      casa lleva el filo de tinta, la del cliente uno gris.
+    -->
+      <ul class="mt-3 flex flex-col gap-1 @2xl:hidden" aria-label="Personas registradas">
+        @for (fila of filas(); track fila.id) {
+          <li [attr.data-tarjeta]="fila.id">
+            <a
+              class="flex items-start gap-1.5 border border-l-[3px] border-neutral-300 bg-white px-2 py-1.5 no-underline"
+              [class.border-l-ink]="fila.deLaCasa"
+              [class.text-neutral-700]="!fila.estadoActivo"
+              [routerLink]="['/personas', fila.id]"
+            >
+              <span
+                class="flex size-[36px] shrink-0 items-center justify-center text-sm font-bold"
+                [class]="fila.deLaCasa ? 'bg-ink text-white' : 'bg-neutral-200 text-ink'"
+                aria-hidden="true"
+                >{{ fila.iniciales }}</span
+              >&ngsp;<span class="min-w-0 flex-1">
+                <span class="block font-extrabold underline [overflow-wrap:anywhere]">{{
+                  fila.nombre
+                }}</span>
+                <span class="block text-sm">
+                  {{ fila.oficios }}
+                  @if (veClientes() && !fila.deLaCasa && fila.cliente !== '—') {
+                    · {{ fila.cliente }}
+                  }
+                </span>
+                <span class="mt-0.5 flex justify-between gap-1 text-[0.8125rem] text-neutral-700">
+                  <span class="tabular-nums">{{ fila.cedula }}</span
+                  >&ngsp;<span
+                    [class.font-bold]="fila.estadoActivo"
+                    [class.text-ink]="fila.estadoActivo"
+                    >{{ fila.estadoActivo ? 'Activa' : 'Retirada' }}</span
+                  >
+                </span>
+              </span>
+            </a>
+          </li>
+        }
+      </ul>
+
+      <!--
+      Por tandas (2026-12-04): al acercarse al final, appAlLlegar pide la siguiente al servidor; el botón
+      queda para el teclado y el lector de pantalla, y dice cuántas trae.
+    -->
+      <div class="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-sm text-neutral-700 tabular-nums" aria-live="polite" data-pintadas
+          >{{ rango() }} personas</span
+        >
+        @if (listado.hasNextPage()) {
+          <button
+            type="button"
+            class="boton-plano min-h-tactil"
+            data-ver-mas
+            [disabled]="listado.isFetchingNextPage()"
+            (appAlLlegar)="verMas()"
+            (click)="verMas()"
+          >
+            <svg icono="mas"></svg>
+            {{
+              listado.isFetchingNextPage()
+                ? 'Cargando…'
+                : 'Ver ' + (faltan() < TAMANO_DE_TANDA ? faltan() : TAMANO_DE_TANDA) + ' más'
+            }}
+          </button>
+        }
+      </div>
+    }
+  </div>
 }
 
 @if (alta(); as clase) {
