@@ -444,6 +444,87 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
           'td: px-0.5 py-0.5 text-neutral-700 text-right', // pendiente
         ]);
       });
+
+      /*
+       * Las dos de arriba miran solo las celdas, y con resultados pendientes o conformes: una clase sin prefijo
+       * dentro de una celda (en la casilla, en el nominal) o puesta solo a un «No conforme» no las hacía fallar,
+       * y las dos cambian la tabla desde 640 px. Esta mira todo lo que hay dentro del cuerpo de la tabla.
+       */
+      it('también por dentro de las celdas, y con un resultado no conforme', async () => {
+        const resultado = (conforme: boolean, marcado: boolean, error: string) => ({
+          media: 0,
+          error: Number(error),
+          lecturas: 1,
+          uRepetibilidad: 0,
+          uPatron: 0.15,
+          uResolucion: 0.0289,
+          uResolucionEnCero: 0,
+          uCombinada: 0.153,
+          uExpandida: 0.3,
+          conforme,
+          marcado,
+          impreso: { media: '100.05', error, uExpandida: '0.30' },
+        });
+        const [x1, x2] = TEMPERATURA.pruebas![0].puntos!;
+        await montar({
+          ...TEMPERATURA,
+          pruebas: [
+            {
+              ...TEMPERATURA.pruebas![0],
+              puntos: [
+                {
+                  ...x1,
+                  emp: 0.5,
+                  empInterpolado: true,
+                  resultado: resultado(false, false, '-12.3'),
+                },
+                {
+                  ...x2,
+                  lecturaPatron: undefined,
+                  valor: 21.4,
+                  referencia: 21.4,
+                  resultado: resultado(true, true, '0.4'),
+                },
+              ],
+            },
+          ],
+        });
+
+        const cuerpo = raiz().querySelector('[data-prueba="EXACTITUD"] tbody')!;
+        // Las clases del estado de un formulario (ng-pristine…) las pone Angular, no la plantilla.
+        const dentro = [...cuerpo.querySelectorAll('*')].map(
+          (elemento) =>
+            `${elemento.tagName.toLowerCase()}: ${desdeSm(elemento)
+              .filter((clase) => !clase.startsWith('ng-'))
+              .join(' ')}`,
+        );
+        const CAMPO = 'input: campo min-h-tactil px-1 tabular-nums text-right w-full';
+        expect(dentro).toEqual([
+          FILA,
+          NOMBRE,
+          CASILLA, // la lectura del patrón…
+          CAMPO, // …y su casilla, alineada a la derecha
+          NUMERO, // el EMP
+          CASILLA,
+          'div: flex gap-0.5',
+          CAMPO, // la lectura del equipo
+          ERROR,
+          'td: font-black px-0.5 py-0.5 text-accent-700 text-right', // No conforme
+          FILA,
+          NOMBRE,
+          NUMERO, // la referencia fija…
+          // …con el recuadro del teléfono, que no estaba antes de `79636d1d` y desde 640 px no lleva ninguna clase
+          // (en Chromium la tabla mide lo mismo con él y sin él)
+          'span: ',
+          'span: text-neutral-700', // «nominal»
+          NUMERO,
+          CASILLA,
+          'div: flex gap-0.5',
+          CAMPO,
+          ERROR,
+          'td: font-bold px-0.5 py-0.5 text-right', // Conforme *
+        ]);
+      });
     });
 
     it('con puntos libres y nominales mezclados, el rótulo es «Referencia» y cada punto lleva lo suyo a la izquierda', async () => {
