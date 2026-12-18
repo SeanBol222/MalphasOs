@@ -10,6 +10,13 @@ import {
   responderA,
   sugerenciasDe,
 } from '../../../../testing/pantalla';
+import {
+  botonDe,
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
+import { esperarCampoYLuegoElPie } from '../../../../testing/orden-del-pie';
 import { EditarSede } from './editar-sede';
 
 const ID = 's1';
@@ -127,6 +134,104 @@ describe('Edicion de una sede', () => {
     await enviar();
 
     http.expectNone({ method: 'PATCH', url: URL });
+  });
+
+  describe('En la ventana sobre la ficha de la sede (2026-12-18, cambio 11)', () => {
+    beforeEach(() => fixture.componentRef.setInput('enVentana', true));
+
+    it('no pone su título y trae los dos bloques de la maqueta', async () => {
+      await abrir();
+
+      expect(raiz().querySelector('h1')).toBeNull();
+      expect([...raiz().querySelectorAll('h2')].map((h) => h.textContent?.trim())).toEqual([
+        'Cómo se llama',
+        'Dónde queda',
+      ]);
+    });
+
+    it('el pie es de tinta: «Cancelar» claro y «Guardar cambios» en rojo con el disquete', async () => {
+      await abrir();
+
+      esperarPieDeTinta(raiz(), {
+        principal: 'Guardar cambios',
+        claros: ['Cancelar'],
+        disquete: true,
+        iconos: { Cancelar: 'x', 'Guardar cambios': 'disquete' },
+      });
+      esperarPieAlFondo(pieDeTinta(raiz(), 'Guardar cambios'), raiz());
+      esperarCampoYLuegoElPie(raiz(), raiz().querySelector<HTMLElement>('#numero')!, [
+        botonDe(raiz(), 'Cancelar'),
+        botonDe(raiz(), 'Guardar cambios'),
+      ]);
+    });
+
+    it('«Cancelar» avisa en vez de enlazar', async () => {
+      let cancelado = 0;
+      fixture.componentInstance.cancelado.subscribe(() => (cancelado += 1));
+      await abrir();
+
+      expect(raiz().querySelector('form a')).toBeNull();
+      botonDe(raiz(), 'Cancelar').click();
+      expect(cancelado).toBe(1);
+    });
+
+    it('al guardar avisa y no navega: la ficha queda debajo', async () => {
+      let guardado = 0;
+      fixture.componentInstance.guardado.subscribe(() => (guardado += 1));
+      await abrir();
+      escribir('nombre', 'Sede Principal');
+      await enviar();
+      http.expectOne({ method: 'PATCH', url: URL }).flush(SEDE);
+      await asentar(fixture);
+      await atenderRefresco(fixture, http, URL, SEDE);
+
+      expect(guardado).toBe(1);
+      expect(TestBed.inject(Router).url).toBe('/');
+    });
+
+    it('mientras guarda, el botón trabaja sin soltar el foco, no manda dos veces y «Cancelar» no la cierra', async () => {
+      let cancelado = 0;
+      fixture.componentInstance.cancelado.subscribe(() => (cancelado += 1));
+      await abrir();
+      await enviar();
+      const guardar = botonDe(raiz(), 'Guardando…');
+
+      expect(guardar.getAttribute('aria-disabled')).toBe('true');
+      expect(guardar.hasAttribute('disabled')).toBe(false);
+      await enviar();
+      botonDe(raiz(), 'Cancelar').click();
+      expect(cancelado).toBe(0);
+
+      http.expectOne({ method: 'PATCH', url: URL }).flush(SEDE);
+      await asentar(fixture);
+      await atenderRefresco(fixture, http, URL, SEDE);
+    });
+
+    it('lo que el servidor rechaza sale entre el formulario y el pie, fuera de lo que se desplaza', async () => {
+      await abrir();
+      await enviar();
+      http
+        .expectOne({ method: 'PATCH', url: URL })
+        .flush({ code: 'ERR_CLIENT_006', details: [] }, { status: 404, statusText: 'Not Found' });
+      await asentar(fixture);
+
+      const aviso = raiz().querySelector<HTMLElement>('[role="alert"]')!;
+      expect(aviso.textContent).toContain('Esa ciudad no existe.');
+      expect(aviso.nextElementSibling).toBe(pieDeTinta(raiz(), 'Guardar cambios'));
+      expect(aviso.className.split(' ')).toEqual(
+        expect.arrayContaining(['max-h-[35dvh]', 'overflow-y-auto', 'shrink-0']),
+      );
+    });
+  });
+
+  it('en la página «Guardar cambios» lleva también el disquete (D17)', async () => {
+    await abrir();
+
+    expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
+    expect(botonDe(raiz(), 'Guardar cambios').classList).toContain('boton-primario');
+    expect(
+      botonDe(raiz(), 'Guardar cambios').querySelector('[data-icono="disquete"]'),
+    ).not.toBeNull();
   });
 
   afterEach(() => http.verify());

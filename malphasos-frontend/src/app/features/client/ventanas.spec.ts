@@ -8,6 +8,7 @@ import { asentar } from '../../../testing/pantalla';
 import { VentanaEditarCliente } from './detalle/ventana-editar-cliente';
 import { VentanaNuevaSede } from './detalle/ventana-nueva-sede';
 import { VentanaNuevoCliente } from './lista/ventana-nuevo-cliente';
+import { VentanaEditarSede } from './sede/ventana-editar-sede';
 
 /**
  * El marco de las ventanas de clientes, montado solo: al abrirse el foco va a la cruz, para que el
@@ -24,6 +25,7 @@ describe('Ventanas de clientes: foco y Escape', () => {
     ['editar cliente', VentanaEditarCliente, { id: 'c1' }],
     ['nueva sede', VentanaNuevaSede, { id: 'c1' }],
     ['nuevo cliente', VentanaNuevoCliente, {}],
+    ['editar sede', VentanaEditarSede, { id: 's1' }],
   ];
 
   for (const [nombre, componente, entradas] of casos) {
@@ -71,4 +73,64 @@ describe('Ventanas de clientes: foco y Escape', () => {
       fixture.destroy();
     });
   }
+});
+
+describe('Ventana de editar una sede (2026-12-18, cambio 11)', () => {
+  it('no se cierra mientras guarda: ni Escape, ni la equis, ni «Cancelar»', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        ...proveerApiSimulado(),
+        ...proveerSesionFalsa({ autoridades: ['admin.full'] }),
+        provideRouter([]),
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(VentanaEditarSede);
+    fixture.componentRef.setInput('id', 's1');
+    fixture.componentRef.setInput('delCliente', 'Clínica de ejemplo S.A.S.');
+    let cerrada = 0;
+    fixture.componentInstance.cerrar.subscribe(() => (cerrada += 1));
+    fixture.detectChanges();
+    await asentar(fixture);
+    http.expectOne('http://localhost:8081/v1/api/headquarters/s1').flush({
+      id: 's1',
+      nombre: 'Sede principal',
+      idCiudad: 'ci1',
+      calle: '1',
+      carrera: '2',
+      numero: '3-4',
+      estadoActivo: true,
+    });
+    http
+      .expectOne('http://localhost:8081/v1/api/cities')
+      .flush([{ id: 'ci1', nombre: 'Bogotá', idPais: 'co' }]);
+    await asentar(fixture);
+    const raiz = fixture.nativeElement as HTMLElement;
+
+    expect(raiz.querySelector('[data-del-cliente]')?.textContent?.trim()).toBe(
+      'Clínica de ejemplo S.A.S.',
+    );
+    raiz.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await asentar(fixture);
+    const guardando = http.expectOne({
+      method: 'PATCH',
+      url: 'http://localhost:8081/v1/api/headquarters/s1',
+    });
+
+    raiz
+      .querySelector('[role="dialog"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    raiz.querySelector<HTMLElement>('[data-cerrar]')!.click();
+    [...raiz.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Cancelar')!.click();
+    expect(raiz.querySelector('[data-cerrar]')!.getAttribute('aria-disabled')).toBe('true');
+    expect(cerrada).toBe(0);
+
+    guardando.flush({ id: 's1' });
+    await asentar(fixture);
+    http.match(() => true).forEach((p) => p.flush({}));
+    await asentar(fixture);
+    raiz.querySelector<HTMLElement>('[data-cerrar]')!.click();
+    expect(cerrada).toBe(1);
+    fixture.destroy();
+  });
 });
