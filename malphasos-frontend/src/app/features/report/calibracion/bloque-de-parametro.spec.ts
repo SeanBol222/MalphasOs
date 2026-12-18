@@ -333,6 +333,121 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
 
       expect(clases(fila('X1').querySelector('[data-resultado]'))).toContain('whitespace-nowrap');
     });
+
+    it('con puntos libres y nominales mezclados, el rótulo es «Referencia» y cada punto lleva lo suyo a la izquierda', async () => {
+      const [h1, h2] = HUMEDAD.pruebas![0].puntos!;
+      await montar({
+        ...HUMEDAD,
+        resolucion: 1,
+        pruebas: [
+          {
+            ...HUMEDAD.pruebas![0],
+            puntos: [{ ...h1, valor: undefined, referencia: undefined }, h2],
+          },
+        ],
+      });
+
+      // Es lo que dice la cabecera de la tabla en escritorio: ni «Lectura del patrón» ni «Valor nominal».
+      expect(rotulos('EXACTITUD')).toEqual(['Referencia (%HR)', 'Lectura del equipo (%HR)']);
+      expect(clases(celdaDe('X1', 'data-lectura-patron'))).toEqual(
+        expect.arrayContaining(['max-sm:order-5', 'max-sm:basis-1/2']),
+      );
+      const nominal = fila('X2').querySelector('[data-referencia-fija]')!;
+      expect(clases(nominal)).toEqual(
+        expect.arrayContaining(['max-sm:order-5', 'max-sm:basis-1/2']),
+      );
+      // El recuadro gris dice que es un nominal: debajo de «Referencia», sin eso no se distingue.
+      expect(nominal.firstElementChild?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        'nominal 60',
+      );
+    });
+
+    it('con un EMP distinto en cada punto, el EMP va en la línea del nombre y dice que lo es', async () => {
+      await montar(HUMEDAD);
+
+      const emp = [...fila('X2').querySelectorAll('td')].find(
+        (celda) => celda.textContent?.trim() === '±5 †',
+      );
+      // Sin la cabecera, «±5 †» suelto no se entiende: «EMP » lo pone delante, y va antes del error.
+      expect(clases(emp)).toEqual(
+        expect.arrayContaining(['max-sm:order-2', "max-sm:before:content-['EMP_']"]),
+      );
+    });
+
+    /*
+     * jsdom no mide. Estas clases se midieron en un Chromium sin cabeza (QA, 2026-12-17, a 320, 360, 393 y 639 px),
+     * quitándolas una a una: cada una mueve o cambia algo en pantalla y ninguna otra prueba se enteraba. Que el
+     * resultado sea el de la maqueta se mira en un navegador; esto solo impide que una se pierda sin que nadie lo vea.
+     */
+    it('las clases de teléfono que se midieron en un navegador siguen en su sitio', async () => {
+      await montar(HUMEDAD);
+
+      expect(clases(fila('X1'))).toEqual(
+        expect.arrayContaining(['max-sm:items-center', 'max-sm:py-0.5']),
+      );
+      expect(clases(raiz().querySelector('[data-prueba="EXACTITUD"] tbody'))).toContain(
+        'max-sm:block',
+      );
+      // El recuadro gris del nominal, alto como una casilla y con el número a la derecha, como lo escrito.
+      expect(clases(fila('X1').querySelector('[data-referencia-fija]')?.firstElementChild)).toEqual(
+        [
+          'max-sm:flex',
+          'max-sm:min-h-tactil',
+          'max-sm:items-center',
+          'max-sm:justify-end',
+          'max-sm:gap-0.5',
+          'max-sm:border',
+          'max-sm:border-neutral-300',
+          'max-sm:bg-neutral-100',
+          'max-sm:px-1',
+        ],
+      );
+      const emp = [...fila('X1').querySelectorAll('td')].find(
+        (celda) => celda.textContent?.trim() === '±3',
+      );
+      expect(clases(emp)).toContain('max-sm:text-neutral-700');
+      // El «· » que separa el resultado del error, en gris y sin negrita aunque el resultado la lleve.
+      expect(clases(fila('X1').querySelector('[data-resultado]'))).toEqual(
+        expect.arrayContaining([
+          'max-sm:pl-0',
+          'max-sm:before:font-normal',
+          'max-sm:before:text-neutral-700',
+          "max-sm:before:content-['·_']",
+        ]),
+      );
+      // La línea de los rótulos, con el filete de la cabecera que sustituye, y cada rótulo sobre su casilla.
+      const linea = raiz().querySelector('[data-prueba="EXACTITUD"] [data-rotulos-movil]')!;
+      expect(clases(linea).sort()).toEqual([
+        'border-b-2',
+        'border-ink',
+        'flex',
+        'font-bold',
+        'pb-0.5',
+        'sm:hidden',
+        'text-neutral-700',
+        'text-right',
+        'text-xs',
+      ]);
+      const [patron, equipo] = [...linea.children];
+      expect(clases(patron)).toEqual(expect.arrayContaining(['basis-1/2', 'px-0.5']));
+      expect(clases(equipo)).toEqual(expect.arrayContaining(['grow', 'basis-1/2', 'px-0.5']));
+    });
+
+    it('un nombre de posición largo se parte dentro de su sitio, sin empujar el error y el resultado', async () => {
+      await montar(MASA);
+
+      const posicion = raiz().querySelector('[data-prueba="POSICIONES"] tbody tr td')!;
+      expect(clases(posicion)).toContain('max-sm:min-w-0');
+    });
+
+    it('un reporte cerrado se acomoda igual: los rótulos encima y cada punto en dos líneas', async () => {
+      await montar(TEMPERATURA, { editable: false });
+
+      expect(rotulos('EXACTITUD')).toEqual(['Lectura del patrón (°C)', 'Lectura del equipo (°C)']);
+      expect(clases(fila('X1'))).toEqual(
+        expect.arrayContaining(['max-sm:flex', 'max-sm:flex-wrap', 'max-sm:after:order-4']),
+      );
+    });
   });
 
   describe('lo que se manda', () => {
