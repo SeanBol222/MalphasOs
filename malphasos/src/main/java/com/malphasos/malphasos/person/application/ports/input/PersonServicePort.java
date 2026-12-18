@@ -19,7 +19,8 @@ import java.util.UUID;
  * el alta sin cuenta —que era para los encargados— salió con ellos.
  *
  * <p>Desde el 2026-12-18 la contraseña temporal de una cuenta la genera el servicio, al dar de alta, al
- * dar acceso y al restablecer: ninguna operación la recibe, y las cuatro la devuelven una vez.
+ * dar acceso y al restablecer: ninguna operación la recibe, y las cinco —las tres altas, «Dar acceso» y
+ * restablecer— la devuelven una vez.
  *
  * <p>Todas las operaciones que reciben un identificador lanzan {@link PersonNotFoundException} si
  * no corresponde a ninguna persona.

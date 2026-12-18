@@ -1,8 +1,8 @@
 package com.malphasos.malphasos.person.infrastructure.input.rest;
 
+import com.malphasos.malphasos.person.application.model.account.PersonCredentials;
 import com.malphasos.malphasos.person.application.ports.input.PersonServicePort;
 import com.malphasos.malphasos.person.infrastructure.input.mapper.PersonRestMapper;
-import com.malphasos.malphasos.person.application.model.account.PersonCredentials;
 import com.malphasos.malphasos.person.infrastructure.input.model.request.AccountGrantRequest;
 import com.malphasos.malphasos.person.infrastructure.input.model.request.PersonRegisterRequest;
 import com.malphasos.malphasos.person.infrastructure.input.model.request.PersonUpdateRequest;
@@ -41,8 +41,8 @@ import org.springframework.web.bind.annotation.RestController;
  * <p>Los métodos declaran el tipo concreto que devuelven y no {@code Object} ni {@code List<?>} como
  * en el original: sin eso, la documentación de OpenAPI no puede describir la respuesta.
  *
- * <p>Las cuatro operaciones que crean o restablecen una cuenta —las tres altas y «Dar acceso», más
- * restablecer— devuelven la contraseña temporal que el sistema genera (2026-12-18), con
+ * <p>Las cinco operaciones que crean una cuenta o restablecen su contraseña —las tres altas, «Dar
+ * acceso» y restablecer— devuelven la contraseña temporal que el sistema genera (2026-12-18), con
  * {@code Cache-Control: no-store}: se muestra una vez y ningún intermediario debe guardarla.
  */
 @RestController
