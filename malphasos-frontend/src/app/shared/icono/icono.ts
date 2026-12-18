@@ -18,6 +18,17 @@ export const TRAZOS = {
   descargar: ['M12 4v11M7 11l5 5 5-5M5 20h14'],
   llave: ['M4 15a4 4 0 1 0 8 0a4 4 0 1 0-8 0', 'M10.8 12.2L20 3M17 6l2 2M14 9l2 2'],
   salir: ['M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11'],
+  // Los de Personas (2026-12-18, maquetas «Persona-B» y «Personas-Lista»): editar, retirar y reactivar a
+  // una persona, usar un correo para su cuenta, volver al listado y abrir el menú de las altas.
+  editar: ['M4 20l1-5L16 4l4 4L9 19z'],
+  'retirar-persona': [
+    'M5.5 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0',
+    'M3 21v-1a6 6 0 0 1 6-6h1a6 6 0 0 1 6 6v1M16 8h6',
+  ],
+  reactivar: ['M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5'],
+  cuenta: ['M8 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0', 'M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1'],
+  volver: ['M19 12H5M11 6l-6 6 6 6'],
+  desplegar: ['M6 9l6 6 6-6'],
 } as const;
 
 export type NombreDeIcono = keyof typeof TRAZOS;
@@ -27,8 +38,8 @@ export type NombreDeIcono = keyof typeof TRAZOS;
  * lector de pantalla, sin título—, de modo que el nombre del botón sigue siendo su texto; lo pone aquí y
  * no cada plantilla. Del tamaño y el trazo de los botones de la ficha de la orden, en el color del texto.
  *
- * <p>Por ahora solo lo usan los pies de las ventanas y los «Guardar» con disquete: los demás iconos de la
- * aplicación siguen escritos en su plantilla.
+ * <p>Lo usan los pies de las ventanas, los «Guardar» con disquete y, desde el 2026-12-18, los botones de
+ * Personas: los demás iconos de la aplicación siguen escritos en su plantilla.
  *
  * <p>El proyecto no compila las plantillas con {@code strictTemplates}, así que nada avisa de dos errores:
  * <ul>

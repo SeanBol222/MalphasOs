@@ -227,6 +227,148 @@ describe('Ficha de una persona', () => {
     await asentar(fixture);
   });
 
+  describe('La distribución B (2026-12-18)', () => {
+    const cajas = () =>
+      [...raiz().querySelectorAll('[data-cajas] > div')].map((caja) => [
+        caja.querySelector('dt')?.textContent?.trim(),
+        caja.querySelector('dd')?.textContent?.trim(),
+      ]);
+    const rojos = () =>
+      [...raiz().querySelectorAll('.boton-fuerte, .boton-primario')].map((b) =>
+        b.textContent?.trim(),
+      );
+    const conCorreo = () =>
+      persona({
+        tipoPersona: 'ENGINEER',
+        emailPersonList: [
+          { idCorreoPersona: 'c1', correoPersona: 'grace@armada.mil', estadoActivo: true },
+        ],
+      });
+
+    it('la cabecera lleva la función encima del nombre y cuatro cajas: estado, función, cédula y usuario', async () => {
+      await abrir(persona({ tipoPersona: 'ENGINEER' }));
+
+      expect(raiz().querySelector('header')?.textContent).toContain('Persona · Ingeniero');
+      expect(raiz().querySelector('h1')?.textContent?.trim()).toBe('Grace Hopper');
+      expect(cajas()).toEqual([
+        ['Estado', 'Activa'],
+        ['Función', 'Ingeniero'],
+        ['Cédula', '1010101010'],
+        ['Usuario', 'grace'],
+      ]);
+    });
+
+    it('sin cuenta, la caja del usuario lo dice', async () => {
+      await abrir(persona(), { tieneCuenta: false });
+
+      expect(cajas()[3]).toEqual(['Usuario', 'Sin cuenta']);
+    });
+
+    it('un solo botón rojo a la vez, abra lo que se abra (R25)', async () => {
+      await abrir(conCorreo());
+      expect(rojos()).toEqual(['Editar datos']);
+
+      const casos: [string, ParentNode | undefined, string][] = [
+        ['Retirar', raiz().querySelector('[data-acciones]')!, 'Confirmar retiro'],
+        ['Restablecer contraseña', undefined, 'Generar contraseña'],
+        ['Añadir correo', seccion('Correos'), 'Añadir'],
+        ['Añadir teléfono', seccion('Teléfonos'), 'Añadir'],
+        ['Editar datos', undefined, 'Guardar'],
+      ];
+      for (const [abre, dentro, rojo] of casos) {
+        pulsar(abre, dentro);
+        await asentar(fixture);
+
+        expect(rojos(), abre).toEqual([rojo]);
+        // Mientras otra cosa pide confirmar, «Editar datos» pasa a suave, sin rojo.
+        if (abre !== 'Editar datos') {
+          expect(raiz().querySelector('[data-editar]')!.className, abre).toContain('boton-suave');
+        }
+      }
+    });
+
+    it('abrir una cosa cierra la que estaba abierta', async () => {
+      await abrir(conCorreo());
+      pulsar('Añadir correo', seccion('Correos'));
+      pulsar('Restablecer contraseña');
+      await asentar(fixture);
+
+      expect(raiz().querySelector('#correoNuevo')).toBeNull();
+      expect(botones()).toContain('Generar contraseña');
+    });
+
+    it('mientras se editan los datos, «Retirar» se apaga', async () => {
+      await abrir();
+      pulsar('Editar datos');
+
+      expect(raiz().querySelector<HTMLButtonElement>('[data-retirar]')!.disabled).toBe(true);
+      expect(botones()).not.toContain('Editar datos');
+    });
+
+    it('cada botón lleva su icono, «Guardar» el disquete, y ninguno un chulo', async () => {
+      await abrir(conCorreo());
+      const icono = (texto: string) =>
+        [...raiz().querySelectorAll('button, a')]
+          .find((b) => b.textContent?.trim() === texto)
+          ?.firstElementChild?.getAttribute('data-icono');
+
+      expect(icono('Editar datos')).toBe('editar');
+      expect(icono('Retirar')).toBe('retirar-persona');
+      expect(icono('Restablecer contraseña')).toBe('llave');
+      expect(icono('Añadir correo')).toBe('mas');
+      expect(icono('Volver al listado')).toBe('volver');
+
+      pulsar('Editar datos');
+      expect(icono('Guardar')).toBe('disquete');
+      expect(icono('Cancelar')).toBe('x');
+      expect(raiz().querySelector('path[d^="M5 12l5 5"]')).toBeNull();
+    });
+
+    it('una persona retirada lleva «Reactivar» en rojo y ninguna franja de acceso', async () => {
+      await abrir(persona({ estadoActivo: false }));
+
+      expect(rojos()).toEqual(['Reactivar']);
+      expect(cajas()[0]).toEqual(['Estado', 'Retirada']);
+      expect(raiz().querySelector('section[aria-labelledby="titulo-acceso"]')).toBeNull();
+    });
+
+    it('la franja de acceso dice con qué usuario y con qué correo entra', async () => {
+      await abrir(
+        persona({
+          emailPersonList: [
+            {
+              idCorreoPersona: 'c1',
+              correoPersona: 'grace@armada.mil',
+              estadoActivo: true,
+              principal: true,
+            },
+          ],
+        }),
+      );
+      const franja = raiz().querySelector('section[aria-labelledby="titulo-acceso"]')!;
+
+      expect(franja.className).toContain('bg-ink');
+      expect(franja.textContent).toContain('Entra como grace');
+      expect(franja.textContent).toContain('Correo de la cuenta: grace@armada.mil');
+    });
+
+    it('al abrir algo el foco va a lo primero de ello, y al cancelar vuelve al botón que lo abrió', async () => {
+      await abrir(conCorreo());
+
+      pulsar('Restablecer contraseña');
+      await asentar(fixture);
+      expect(document.activeElement?.textContent?.trim()).toBe('Generar contraseña');
+
+      pulsar('Cancelar', raiz().querySelector('section[aria-labelledby="titulo-acceso"]')!);
+      await asentar(fixture);
+      expect(document.activeElement?.textContent?.trim()).toBe('Restablecer contraseña');
+
+      pulsar('Añadir correo', seccion('Correos'));
+      await asentar(fixture);
+      expect(document.activeElement?.id).toBe('correoNuevo');
+    });
+  });
+
   describe('Correos y teléfonos', () => {
     const CON_CONTACTOS = persona({
       emailPersonList: [
