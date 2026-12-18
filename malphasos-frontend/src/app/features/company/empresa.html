@@ -4,7 +4,13 @@
   primero y el botón baja a un pie de tinta fijo, como el de las ventanas: el formulario es largo y guardar no
   obliga a bajar hasta el final.
 -->
-<section [class.max-md:pb-12]="puedeEscribir()">
+<!--
+  En un teléfono, lo que recibe el foco deja debajo el alto del pie fijo, para que al tabular no quede tapado.
+-->
+<section
+  class="max-md:[&_button]:scroll-mb-14 max-md:[&_input]:scroll-mb-14 max-md:[&_textarea]:scroll-mb-14"
+  [class.max-md:pb-12]="puedeEscribir()"
+>
   <p class="text-xs font-bold tracking-[0.14em] text-accent-700 uppercase">Administración</p>
   <h1 class="titulo-pagina">Empresa</h1>
   <p class="mt-1 text-neutral-700">
@@ -161,7 +167,11 @@
                 [formControl]="formulario.controls.direccion"
               />
             </div>
-            <div class="min-w-0">
+            <!--
+              En un teléfono, las sugerencias de la ciudad pasan por encima del pie fijo (z-10): si no,
+              las últimas quedaban debajo y no se podían tocar. Por debajo del menú abierto (z-20).
+            -->
+            <div class="min-w-0 max-md:relative max-md:z-[15]" data-ciudad>
               <app-buscador
                 campo="empresa-ciudad"
                 etiqueta="Ciudad"
@@ -389,7 +399,7 @@
             ventanas. Es el mismo elemento en los dos sitios, para que «Guardar cambios» exista una vez.
           -->
           <div
-            class="pie-de-ventana flex items-center justify-between max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-10 md:mt-2 md:flex-col md:items-stretch md:p-0"
+            class="pie-de-ventana flex items-center justify-between max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-10 max-md:pb-[calc(0.875rem+env(safe-area-inset-bottom))] md:mt-2 md:flex-col md:items-stretch md:p-0"
             data-guardar
           >
             <!--

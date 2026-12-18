@@ -410,6 +410,28 @@ describe('Empresa', () => {
       expect(raiz().querySelector('section')!.classList).toContain('max-md:pb-12');
     });
 
+    it('en un teléfono el pie fijo no tapa: las sugerencias de la ciudad van encima, el foco deja su alto y respeta la zona segura', async () => {
+      montar();
+      await abrir();
+
+      // jsdom no calcula capas ni medidas: se fijan las clases, y el resultado se mira en el navegador.
+      const ciudad = raiz().querySelector('[data-ciudad]')!;
+      expect(ciudad.contains(campo('ciudad'))).toBe(true);
+      for (const clase of ['max-md:relative', 'max-md:z-[15]']) {
+        expect(ciudad.classList).toContain(clase);
+      }
+      for (const clase of [
+        'max-md:[&_button]:scroll-mb-14',
+        'max-md:[&_input]:scroll-mb-14',
+        'max-md:[&_textarea]:scroll-mb-14',
+      ]) {
+        expect(raiz().querySelector('section')!.classList).toContain(clase);
+      }
+      expect(raiz().querySelector('[data-guardar]')!.classList).toContain(
+        'max-md:pb-[calc(0.875rem+env(safe-area-inset-bottom))]',
+      );
+    });
+
     it('el pie dice si hay cambios sin guardar, y deja de decirlo al guardarlos', async () => {
       montar();
       await abrir();
