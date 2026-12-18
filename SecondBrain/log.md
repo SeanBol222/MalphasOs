@@ -4112,3 +4112,8 @@ XML; pantallas **2007** en 98 archivos. Detalle y lecciones en [[decisiones-tecn
 Revisión a 360 px de lo construido desde la 1.6.0: la casilla de la exactitud cortaba los números. Cada punto pasa a dos líneas en teléfono, sobre maqueta aprobada (`79636d1d`), con dos detalles más. Pantallas: **2014** pruebas. Ver
 [[decisiones-tecnicas-malphasos]]. **No hay tag ni despliegue por esto.**
 
+## [2026-12-17] ingest | La tabla de exactitud en teléfono, revisada por QA y el revisor
+
+Revisión posterior al merge `79636d1d`, pedida por el usuario: una regresión de 768 a 900 px y dos defectos de teléfono, confirmados midiendo en Chromium, **sin arreglar**; cinco pruebas nuevas (`8954c070`), pantallas en **2019**. Ver
+[[decisiones-tecnicas-malphasos]].
+

@@ -3775,3 +3775,18 @@ En el mismo merge, dos detalles de teléfono: los estados del ingreso que bajan 
 archivos (siete nuevas, que fallan contra las plantillas de antes). **Lo hizo la sesión principal, sin subagentes**, y es más que un texto o un rótulo: queda anotado. **Sin ver**: las balanzas con una calibración real (no hay
 ninguna en desarrollo) y la ventana de cierre de una calibración en un teléfono.
 
+## La tabla de exactitud en teléfono, revisada después de unirla (2026-12-17, pruebas por `8954c070`)
+
+El cambio de `79636d1d` lo hizo la sesión principal sin subagentes, y el usuario pidió que `qa-tester` y `code-reviewer` lo revisaran después. **Encontraron lo que la sesión principal no vio**, y nada se arregló todavía: queda para decidir
+en la revisión antes de producción.
+
+- **Regresión de 768 a unos 900 px.** El cambio mira el ancho de la pantalla (`max-sm:`), no el de la tabla; con la barra lateral, a esos anchos la tabla tiene el espacio de un teléfono y sigue en columnas. Y el `whitespace-nowrap` del
+  resultado, que vale en todos los anchos, ensancha su columna: a 820 px la casilla pasó de 99 a 75 px y «100,05», que cabía, se corta (medido por QA en Chromium, antes y después). Desde 1000 px es igual que antes.
+- **A 360 px, con EMP distinto por punto**, el nombre del punto se encoge hasta montarse sobre «EMP».
+- **De 584 a 639 px** la línea de rótulos se queda en 500 px por la regla general `p { max-width: 70ch }` y queda corrida respecto a las casillas.
+- **Las siete pruebas del cambio cuidaban poco**: de 87 mutaciones, 47 morían y 33 no; QA añadió cinco pruebas y las pantallas quedan en **2019** en 98 archivos. Siete mutaciones eran clases que no hacen nada.
+
+**Lecciones.** (1) «Solo en teléfono» no se comprueba a un ancho de teléfono y a uno de escritorio: se mide en los cortes y entre ellos, y con la barra lateral puesta. (2) Una clase sin prefijo dentro de un cambio «solo de teléfono» cambia
+todos los anchos. (3) Para una tabla dentro de una página con barra lateral, la consulta es del contenedor (`@container`), como ya hace la recepción del equipo, no de la pantalla. (4) La sesión principal no revisa su propio cambio: lo que
+pasa de un texto o un rótulo va por el constructor, QA y el revisor.
+
