@@ -1037,6 +1037,27 @@ class PersonServiceTest {
     }
 
     @Test
+    @DisplayName("si preguntar por el usuario recién creado falla, dar acceso lo borra y la ficha no cambia de identificador (QA)")
+    void darAccesoConsultaFallida() {
+        Person persona = supervisoraSinCuenta();
+        UUID viejo = persona.getIdentificador();
+        UUID nuevo = UUID.randomUUID();
+        when(persistencePort.findById(viejo)).thenReturn(Optional.of(persona));
+        // Sin cuenta antes de crearla; la consulta del usuario recién creado es la que falla.
+        when(identityPort.findUserName(viejo.toString())).thenReturn(Optional.empty());
+        when(identityPort.findUserName(nuevo.toString())).thenThrow(new KeycloakConnectionException("keycloak caido"));
+        when(persistencePort.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(identityPort.createUser(any(), any())).thenReturn(nuevo.toString());
+        // Si la guarda faltara, la ficha tomaría el identificador nuevo sin fallar: que no sea eso lo que la rechace.
+        Mockito.lenient().when(persistencePort.changeIdentifier(any(), any())).thenReturn(persona);
+
+        assertThatThrownBy(() -> service().grantAccess(viejo, "grace"))
+                .isInstanceOf(KeycloakConnectionException.class);
+        verify(identityPort).deleteUser(nuevo.toString());
+        verify(persistencePort, never()).changeIdentifier(any(), any());
+    }
+
+    @Test
     @DisplayName("la cuenta de una persona es su nombre de usuario, o nada si no la tiene")
     void cuentaDeUnaPersona() {
         Person persona = supervisoraSinCuenta();
