@@ -121,21 +121,22 @@
           }
         </div>
       }
+    </div>
 
-      <div class="mt-2 flex flex-wrap justify-end gap-1">
-        <button class="boton-secundario min-h-tactil" type="button" (click)="cerrar.emit()">
-          Cancelar
-        </button>
-        <button
-          class="boton-primario min-h-tactil"
-          type="button"
-          data-usar
-          [disabled]="!hayCambios() || enviando()"
-          (click)="aplicar()"
-        >
-          {{ enviando() ? 'Guardando…' : textoDelBoton() }}
-        </button>
-      </div>
+    <!-- El pie de tinta de todas las ventanas (2026-12-17), fuera de lo que se desplaza. -->
+    <div class="pie-de-ventana flex flex-wrap justify-end gap-1">
+      <button class="boton-claro min-h-tactil" type="button" (click)="cerrar.emit()">
+        Cancelar
+      </button>
+      <button
+        class="boton-fuerte min-h-tactil"
+        type="button"
+        data-usar
+        [disabled]="!hayCambios() || enviando()"
+        (click)="aplicar()"
+      >
+        {{ enviando() ? 'Guardando…' : textoDelBoton() }}
+      </button>
     </div>
   </div>
 </div>

@@ -282,31 +282,33 @@ export function resumenDelReporte(reporte: ReporteDeServicio | undefined) {
             La firma de quien recibe se pide después, en la orden: de este reporte, de toda el área
             o de toda la orden.
           </p>
-          <div class="mt-2 flex flex-wrap justify-end gap-1">
-            <button
-              class="boton-secundario min-h-tactil"
-              type="button"
-              [attr.aria-disabled]="enviando() || null"
-              (click)="salir()"
-            >
-              Volver a revisar
-            </button>
-            <button
-              class="boton-primario min-h-tactil"
-              type="button"
-              data-confirmar-cierre
-              [disabled]="enviando()"
-              (click)="confirmar.emit()"
-            >
-              {{
-                enviando()
-                  ? 'Cerrando…'
-                  : esCalibracion()
-                    ? 'Cerrar la calibración'
-                    : 'Cerrar el reporte'
-              }}
-            </button>
-          </div>
+        </div>
+
+        <!-- El pie de tinta de todas las ventanas (2026-12-17), fuera de lo que se desplaza. -->
+        <div class="pie-de-ventana flex flex-wrap justify-end gap-1">
+          <button
+            class="boton-claro min-h-tactil"
+            type="button"
+            [attr.aria-disabled]="enviando() || null"
+            (click)="salir()"
+          >
+            Volver a revisar
+          </button>
+          <button
+            class="boton-fuerte min-h-tactil"
+            type="button"
+            data-confirmar-cierre
+            [disabled]="enviando()"
+            (click)="confirmar.emit()"
+          >
+            {{
+              enviando()
+                ? 'Cerrando…'
+                : esCalibracion()
+                  ? 'Cerrar la calibración'
+                  : 'Cerrar el reporte'
+            }}
+          </button>
         </div>
       </div>
     </div>

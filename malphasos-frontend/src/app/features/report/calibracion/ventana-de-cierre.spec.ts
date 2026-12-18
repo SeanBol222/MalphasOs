@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { asentar } from '../../../../testing/pantalla';
+import { botonDe, esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
 import { calibracion, HUMEDAD, TEMPERATURA } from '../../../../testing/calibracion';
 import { Calibracion, ReporteDeServicio } from '../../../core/api/tipos';
 import { resumenDeConformidad, VentanaDeCierre } from './ventana-de-cierre';
@@ -185,6 +186,16 @@ describe('La ventana de cierre de un reporte', () => {
       expect(confirmar().textContent?.trim()).toBe('Cerrando…');
     });
 
+    it('en el pie de tinta, los dos se apagan en gris sin fondo (2026-12-17)', () => {
+      const pie = esperarPieDeTinta(raiz(), {
+        principal: 'Cerrando…',
+        claros: ['Volver a revisar'],
+      });
+
+      expect(confirmar().disabled).toBe(true);
+      expect(botonDe(pie, 'Volver a revisar').getAttribute('aria-disabled')).toBe('true');
+    });
+
     it('ni Escape ni la equis la cierran, y la equis lo dice', () => {
       const equis = raiz().querySelector<HTMLButtonElement>('[data-cerrar]')!;
       expect(equis.getAttribute('aria-disabled')).toBe('true');
@@ -196,6 +207,17 @@ describe('La ventana de cierre de un reporte', () => {
 
       expect(cerradas).toBe(0);
     });
+  });
+
+  it('el pie es de tinta, fuera de lo que se desplaza: «Volver a revisar» claro y cerrar en rojo (2026-12-17)', async () => {
+    await montar({ esCalibracion: true, calibracion: juzgada('Humedad', [[true, false]]) });
+
+    const pie = esperarPieDeTinta(raiz(), {
+      principal: 'Cerrar la calibración',
+      claros: ['Volver a revisar'],
+    });
+
+    expect(pie.closest('.overflow-y-auto')).toBeNull();
   });
 
   it('sin enviar, Escape la cierra', async () => {

@@ -138,11 +138,14 @@ import { ReporteApi } from '../reporte-api';
           }
         </div>
 
-        <!-- En un teléfono, exportar va abajo, a todo el ancho, a mano con el pulgar. -->
+        <!--
+          En un teléfono, exportar va abajo, a todo el ancho, a mano con el pulgar, en el pie de tinta de todas
+          las ventanas (2026-12-17). En un ordenador no hay pie: el botón va en la cabecera.
+        -->
         @if (pdf.data(); as informe) {
-          <div class="border-t border-neutral-300 p-2 md:hidden">
+          <div class="pie-de-ventana md:hidden">
             <a
-              class="boton-primario flex min-h-tactil w-full items-center justify-center gap-1"
+              class="boton-fuerte flex min-h-tactil w-full items-center justify-center gap-1"
               [href]="direccion()"
               [attr.download]="informe.nombre"
               data-exportar-movil
