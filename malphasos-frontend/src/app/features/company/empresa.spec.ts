@@ -404,11 +404,30 @@ describe('Empresa', () => {
         disquete: true,
         iconos: { 'Guardar cambios': 'disquete' },
       });
-      // En el escritorio es el pie del panel de la derecha; en un teléfono se fija al fondo de la pantalla.
+      // Con el panel al lado es el pie del panel; si el panel no cabe —por el ancho del contenido, no
+      // de la pantalla—, se fija al fondo: de borde a borde en un teléfono y desde el menú lateral en
+      // adelante.
       expect(pie.closest('aside')).not.toBeNull();
-      for (const clase of ['max-md:fixed', 'max-md:inset-x-0', 'max-md:bottom-0']) {
+      expect(raiz().querySelector('section')!.classList).toContain('@container');
+      for (const clase of [
+        '@max-[58rem]:fixed',
+        '@max-[58rem]:bottom-0',
+        'right-0',
+        'max-md:left-0',
+        'md:left-[15.5rem]',
+        '@min-[58rem]:flex-col',
+        '@min-[58rem]:p-0',
+      ]) {
         expect(pie.classList).toContain(clase);
       }
+      // Ningún cambio de forma del pie depende ya del ancho de la pantalla.
+      expect(
+        [...pie.classList].filter((c) => /^(max-)?md:(fixed|bottom|flex-col|p-|mt-)/.test(c)),
+      ).toEqual([]);
+      expect(botonDe(pie, 'Guardar cambios').classList).toContain('@min-[58rem]:w-full');
+      const panel = pie.closest('aside')!;
+      expect(panel.classList).toContain('@min-[58rem]:sticky');
+      expect(panel.classList).not.toContain('md:sticky');
       // R25: un solo botón rojo en toda la pantalla.
       expect(raiz().querySelectorAll('.boton-fuerte, .boton-primario')).toHaveLength(1);
     });
@@ -455,18 +474,18 @@ describe('Empresa', () => {
       }
     });
 
-    it('en un teléfono el pie fijo no tapa: las sugerencias de la ciudad van encima y respeta la zona segura', async () => {
+    it('con el pie fijo no tapa: las sugerencias de la ciudad van encima y respeta la zona segura', async () => {
       montar();
       await abrir();
 
       // jsdom no calcula capas ni medidas: se fijan las clases, y el resultado se mira en el navegador.
       const ciudad = raiz().querySelector('[data-ciudad]')!;
       expect(ciudad.contains(campo('ciudad'))).toBe(true);
-      for (const clase of ['max-md:relative', 'max-md:z-[15]']) {
+      for (const clase of ['@max-[58rem]:relative', '@max-[58rem]:z-[15]']) {
         expect(ciudad.classList).toContain(clase);
       }
       expect(raiz().querySelector('[data-guardar]')!.classList).toContain(
-        'max-md:pb-[calc(0.875rem+env(safe-area-inset-bottom))]',
+        '@max-[58rem]:pb-[calc(0.875rem+env(safe-area-inset-bottom))]',
       );
     });
 

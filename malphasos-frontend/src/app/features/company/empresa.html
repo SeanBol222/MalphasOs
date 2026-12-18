@@ -3,9 +3,14 @@
   de la revisión antes de producción, maquetas «Empresa» y «Empresa-Movil»). En un teléfono el panel va
   primero y el botón baja a un pie de tinta fijo, como el de las ventanas: el formulario es largo y guardar no
   obliga a bajar hasta el final.
+
+  Cuándo el panel cabe al lado lo decide el ancho del contenido y no el de la pantalla (QA, 2026-12-18): con
+  el menú lateral, a 1024 px el contenido tiene mucho menos. Es una consulta de contenedor sobre esta sección:
+  por debajo de 58rem —los 34 de los bloques, el hueco y los 22,5 del panel— el panel baja y «Guardar
+  cambios» va en el pie fijo, también entre 768 y unos 1270 px, donde antes quedaba al final de la página.
+  Lo que el pie fijo tapa lo deja libre el componente, que mide su alto (dejarSitioAlPieFijo).
 -->
-<!-- Lo que el pie fijo tapa lo deja libre el componente, que mide su alto (dejarSitioAlPieFijo). -->
-<section>
+<section class="@container">
   <p class="text-xs font-bold tracking-[0.14em] text-accent-700 uppercase">Administración</p>
   <h1 class="titulo-pagina">Empresa</h1>
   <p class="mt-1 text-neutral-700">
@@ -166,7 +171,7 @@
               En un teléfono, las sugerencias de la ciudad pasan por encima del pie fijo (z-10): si no,
               las últimas quedaban debajo y no se podían tocar. Por debajo del menú abierto (z-20).
             -->
-            <div class="min-w-0 max-md:relative max-md:z-[15]" data-ciudad>
+            <div class="min-w-0 @max-[58rem]:relative @max-[58rem]:z-[15]" data-ciudad>
               <app-buscador
                 campo="empresa-ciudad"
                 etiqueta="Ciudad"
@@ -334,7 +339,7 @@
       </div>
 
       <aside
-        class="flex min-w-0 flex-[1_1_22.5rem] flex-col bg-ink p-3 text-paper max-md:order-first md:sticky md:top-3"
+        class="flex min-w-0 flex-[1_1_22.5rem] flex-col bg-ink p-3 text-paper max-md:order-first @min-[58rem]:sticky @min-[58rem]:top-3"
         aria-labelledby="empresa-membrete"
         data-panel
       >
@@ -405,9 +410,11 @@
         </div>
         <p
           class="mt-1.5 text-sm text-neutral-400"
-          [class.md:border-b]="puedeEscribir()"
-          [class.md:border-neutral-800]="puedeEscribir()"
-          [class.md:pb-2]="puedeEscribir()"
+          [class]="
+            puedeEscribir()
+              ? '@min-[58rem]:border-b @min-[58rem]:border-neutral-800 @min-[58rem]:pb-2'
+              : ''
+          "
           data-membrete-nota
         >
           Es el encabezado y el cierre de la hoja de vida. En los informes y en las órdenes sale el
@@ -417,11 +424,13 @@
 
         @if (puedeEscribir()) {
           <!--
-            En el escritorio, el pie del panel; en un teléfono, un pie de tinta fijo abajo, como el de las
-            ventanas. Es el mismo elemento en los dos sitios, para que «Guardar cambios» exista una vez.
+            Con el panel al lado, el pie del panel; si no cabe, un pie de tinta fijo abajo, como el de las
+            ventanas. Es el mismo elemento en los dos sitios, para que «Guardar cambios» exista una vez. Fijo,
+            va de borde a borde en un teléfono y, desde 768 px, desde el menú lateral (15,5rem) para no tapar
+            su pie.
           -->
           <div
-            class="pie-de-ventana flex items-center justify-between max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-10 max-md:pb-[calc(0.875rem+env(safe-area-inset-bottom))] md:mt-2 md:flex-col md:items-stretch md:p-0"
+            class="pie-de-ventana right-0 flex items-center justify-between max-md:left-0 md:left-[15.5rem] @max-[58rem]:fixed @max-[58rem]:bottom-0 @max-[58rem]:z-10 @max-[58rem]:pb-[calc(0.875rem+env(safe-area-inset-bottom))] @min-[58rem]:mt-2 @min-[58rem]:flex-col @min-[58rem]:items-stretch @min-[58rem]:p-0"
             data-guardar
           >
             <!--
@@ -445,7 +454,7 @@
               }
             </p>
             <button
-              class="boton-fuerte min-h-tactil md:w-full"
+              class="boton-fuerte min-h-tactil @min-[58rem]:w-full"
               type="button"
               [disabled]="guardado.isPending() || !cargada()"
               (click)="guardar()"
