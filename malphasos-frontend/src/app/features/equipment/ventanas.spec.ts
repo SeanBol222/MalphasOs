@@ -8,6 +8,7 @@ import { asentar, responderA } from '../../../testing/pantalla';
 import { ID_MARCA, ID_MODELO, ID_TIPO, responderAlCatalogo } from '../../../testing/catalogo';
 import { VentanaDeAlta } from './catalogo/ventana-de-alta';
 import { VentanaRegistrarEquipo } from './lista/ventana-registrar-equipo';
+import { VentanaPasarEquipos } from './area/ventana-pasar-equipos';
 
 /**
  * El marco de las ventanas de equipos, montado solo: al abrirse el foco va a la cruz, para que el
@@ -28,6 +29,7 @@ describe('Ventanas de equipos: foco y Escape', () => {
       VentanaRegistrarEquipo,
       { idArea: 'a1', deDonde: 'Urgencias · Sede principal' },
     ],
+    ['pasar equipos a otra área', VentanaPasarEquipos, { idArea: 'a1' }],
   ];
 
   for (const [nombre, componente, entradas] of casos) {

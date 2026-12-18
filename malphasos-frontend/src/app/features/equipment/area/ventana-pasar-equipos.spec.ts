@@ -1,0 +1,373 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpRequest } from '@angular/common/http';
+import { HttpTestingController } from '@angular/common/http/testing';
+import { proveerApiSimulado } from '../../../../testing/entorno';
+import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
+import {
+  asentar,
+  elegirEnBuscador,
+  escribirEnBuscador,
+  sugerenciasDe,
+} from '../../../../testing/pantalla';
+import {
+  botonDe,
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
+import { ResultadoDePasar, VentanaPasarEquipos } from './ventana-pasar-equipos';
+
+const API = 'http://localhost:8081/v1/api';
+const URL_TRASLADO = `${API}/client-equipments/service-area/a2`;
+
+// Datos inventados, como los de la maqueta.
+const AREA = { id: 'a1', nombre: 'Urgencias', idSede: 's1', estadoActivo: true };
+const SEDE = { id: 's1', nombre: 'Sede principal', idCliente: 'c1', estadoActivo: true };
+const CLIENTE = { id: 'c1', razonSocial: 'Clínica de ejemplo S.A.S.', estadoActivo: true };
+const SEDES = [
+  {
+    id: 's1',
+    nombre: 'Sede principal',
+    idCliente: 'c1',
+    abierta: true,
+    areas: [
+      { id: 'a1', nombre: 'Urgencias', abierta: true },
+      { id: 'a2', nombre: 'Consulta externa', abierta: true },
+      { id: 'a3', nombre: 'Rayos X', abierta: false },
+    ],
+  },
+  {
+    id: 's2',
+    nombre: 'Sede norte',
+    idCliente: 'c1',
+    abierta: true,
+    areas: [{ id: 'a4', nombre: 'Laboratorio', abierta: true }],
+  },
+  {
+    id: 's3',
+    nombre: 'Sede vieja',
+    idCliente: 'c1',
+    abierta: false,
+    areas: [{ id: 'a5', nombre: 'Bodega', abierta: true }],
+  },
+];
+const EQUIPOS = [
+  { id: 'e1aaaa-1', codigoInterno: 'A1B2C3', serie: 'SN-0001', estadoActivo: true },
+  { id: 'e2bbbb-2', codigoInterno: 'D4E5F6', serie: 'SN-0002', estadoActivo: true },
+  { id: 'e3cccc-3', codigoInterno: '0A9B8C', serie: 'P:0A9B8C', estadoActivo: true },
+  { id: 'e4dddd-4', codigoInterno: '7D6E5F', serie: 'SN-0004', estadoActivo: false },
+];
+const NOMBRES = {
+  filas: [
+    { id: 'e1aaaa-1', tipoEquipo: 'Desfibrilador', marca: 'Marca A', modelo: 'Modelo 000' },
+    { id: 'e2bbbb-2', tipoEquipo: 'Monitor de signos vitales', marca: 'Marca B', modelo: 'M100' },
+    { id: 'e3cccc-3', tipoEquipo: 'Bomba de infusión', marca: 'Marca C', modelo: 'M200' },
+  ],
+  pagina: 0,
+  tamano: 3,
+  total: 3,
+};
+
+/** «Pasar equipos a otra área» (2026-12-18, cambio 16, maquetas «Area-Pasar» y «Area-Pasar-Movil»). */
+describe('Ventana de pasar equipos a otra área', () => {
+  let fixture: ComponentFixture<VentanaPasarEquipos>;
+  let http: HttpTestingController;
+  let desinstalarAlmacenamiento: () => void;
+  let cerrada: number;
+  let resultados: ResultadoDePasar[];
+
+  beforeEach(() => {
+    desinstalarAlmacenamiento = instalarAlmacenamiento();
+    TestBed.configureTestingModule({ providers: proveerApiSimulado() });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(VentanaPasarEquipos);
+    fixture.componentRef.setInput('idArea', 'a1');
+    cerrada = 0;
+    resultados = [];
+    fixture.componentInstance.cerrar.subscribe(() => (cerrada += 1));
+    fixture.componentInstance.pasados.subscribe((r) => resultados.push(r));
+  });
+
+  afterEach(() => {
+    try {
+      http.verify();
+    } finally {
+      desinstalarAlmacenamiento();
+    }
+  });
+
+  const raiz = () => fixture.nativeElement as HTMLElement;
+  const texto = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const fila = (id: string) => raiz().querySelector<HTMLElement>(`[data-equipo="${id}"]`)!;
+  const pasarBoton = () => pieDeTinta(raiz(), botonPasar()).querySelector('.boton-fuerte')!;
+  const botonPasar = () => texto(raiz().querySelector('.pie-de-ventana .boton-fuerte'));
+
+  /** Responde a la primera petición que case y deja asentar. */
+  async function responder(casa: (p: HttpRequest<unknown>) => boolean, cuerpo: unknown) {
+    for (let vuelta = 0; vuelta < 20; vuelta += 1) {
+      fixture.detectChanges();
+      const pendientes = http.match(casa);
+      if (pendientes.length) {
+        pendientes.forEach((p) => p.flush(cuerpo as object));
+        await asentar(fixture);
+
+        return;
+      }
+      await new Promise((seguir) => setTimeout(seguir, 0));
+    }
+    throw new Error('La ventana no pidió lo esperado');
+  }
+
+  async function abrir(): Promise<void> {
+    fixture.detectChanges();
+    await responder((p) => p.url === `${API}/service-areas/a1`, AREA);
+    await responder((p) => p.url === `${API}/service-areas/a1/equipments`, EQUIPOS);
+    await responder((p) => p.url === `${API}/headquarters/s1`, SEDE);
+    await responder((p) => p.url === `${API}/clients/c1`, CLIENTE);
+    await responder(
+      (p) => p.url === `${API}/headquarters/summary` && p.params.get('idCliente') === 'c1',
+      SEDES,
+    );
+    await responder(
+      (p) =>
+        p.url === `${API}/client-equipments/overview` &&
+        p.params.get('ids') === 'e1aaaa-1,e2bbbb-2,e3cccc-3',
+      NOMBRES,
+    );
+  }
+
+  async function elegirDestino(): Promise<void> {
+    await elegirEnBuscador(fixture, 'areaDestino', 'Consulta externa');
+    await asentar(fixture);
+  }
+
+  async function enviar(): Promise<void> {
+    raiz().querySelector('form')!.dispatchEvent(new Event('submit'));
+    await asentar(fixture);
+  }
+
+  it('dice de qué área y sede salen, y trae elegidos todos los activos: los de baja no salen', async () => {
+    await abrir();
+
+    expect(texto(raiz().querySelector('[data-de-donde]'))).toBe('Urgencias · Sede principal');
+    expect(texto(raiz().querySelector('[data-cuenta]'))).toBe('3 de 3 elegidos');
+    expect(raiz().querySelectorAll('[data-equipo]')).toHaveLength(3);
+    expect(fila('e4dddd-4')).toBeNull();
+    for (const id of ['e1aaaa-1', 'e2bbbb-2', 'e3cccc-3']) {
+      expect(fila(id).querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(
+        true,
+      );
+      expect(fila(id).querySelector('[data-cuadro]')!.classList).toContain('bg-ink');
+    }
+  });
+
+  it('cada fila dice el UID en rojo, el tipo, la marca y el modelo y la serie', async () => {
+    await abrir();
+
+    const uid = fila('e1aaaa-1').querySelector('[data-uid]')!;
+    expect(texto(uid)).toBe('A1B2C3');
+    expect(uid.classList).toContain('text-accent-700');
+    expect(texto(fila('e1aaaa-1'))).toContain('Desfibrilador');
+    expect(texto(fila('e1aaaa-1'))).toContain('Marca A · Modelo 000');
+    expect(texto(fila('e1aaaa-1'))).toContain('SN-0001');
+    // Un cuadro y no un chulo.
+    expect(fila('e1aaaa-1').querySelector('svg')).toBeNull();
+  });
+
+  it('una fila se quita y se vuelve a poner, y la cuenta y el botón lo siguen', async () => {
+    await abrir();
+    fila('e2bbbb-2').querySelector<HTMLInputElement>('input')!.click();
+    fixture.detectChanges();
+
+    expect(texto(raiz().querySelector('[data-cuenta]'))).toBe('2 de 3 elegidos');
+    expect(fila('e2bbbb-2').querySelector('[data-cuadro]')!.classList).toContain('bg-white');
+    expect(fila('e2bbbb-2').classList).toContain('bg-neutral-100');
+    expect(botonPasar()).toBe('Pasar 2 equipos');
+
+    botonDe(raiz(), 'Quitar todos').click();
+    fixture.detectChanges();
+    expect(texto(raiz().querySelector('[data-cuenta]'))).toBe('0 de 3 elegidos');
+    expect(botonPasar()).toBe('Pasar 0 equipos');
+
+    botonDe(raiz(), 'Elegir todos').click();
+    fixture.detectChanges();
+    expect(texto(raiz().querySelector('[data-cuenta]'))).toBe('3 de 3 elegidos');
+  });
+
+  it('el destino viene con la sede de origen y ofrece sus áreas abiertas, sin la de origen', async () => {
+    await abrir();
+
+    expect(raiz().querySelector<HTMLInputElement>('#sedeDestino')!.value).toBe('Sede principal');
+    await escribirEnBuscador(fixture, 'areaDestino', '');
+    expect(sugerenciasDe(fixture, 'areaDestino')).toEqual(['Consulta externa']);
+  });
+
+  it('solo ofrece sedes abiertas del cliente, y otra sede trae sus áreas y borra el área elegida', async () => {
+    await abrir();
+    await elegirDestino();
+    await escribirEnBuscador(fixture, 'sedeDestino', '');
+    expect(sugerenciasDe(fixture, 'sedeDestino')).toEqual(['Sede principal', 'Sede norte']);
+
+    await elegirEnBuscador(fixture, 'sedeDestino', 'Sede norte');
+    await asentar(fixture);
+
+    expect(raiz().querySelector<HTMLInputElement>('#areaDestino')!.value).toBe('');
+    await escribirEnBuscador(fixture, 'areaDestino', '');
+    expect(sugerenciasDe(fixture, 'areaDestino')).toEqual(['Laboratorio']);
+  });
+
+  it('el botón se apaga sin destino y con cero elegidos, y apagado no manda nada', async () => {
+    await abrir();
+
+    expect(pasarBoton().getAttribute('aria-disabled')).toBe('true');
+    await enviar();
+    http.expectNone({ method: 'PATCH', url: URL_TRASLADO });
+
+    await elegirDestino();
+    expect(pasarBoton().hasAttribute('aria-disabled')).toBe(false);
+
+    botonDe(raiz(), 'Quitar todos').click();
+    fixture.detectChanges();
+    expect(pasarBoton().getAttribute('aria-disabled')).toBe('true');
+    await enviar();
+    http.expectNone({ method: 'PATCH', url: URL_TRASLADO });
+  });
+
+  it('pasa los elegidos, en el orden de la lista, y dice cuántos pasaron, cuántos quedan y cuáles no', async () => {
+    await abrir();
+    fila('e2bbbb-2').querySelector<HTMLInputElement>('input')!.click();
+    fixture.detectChanges();
+    await elegirDestino();
+    await enviar();
+
+    const peticion = http.expectOne({ method: 'PATCH', url: URL_TRASLADO });
+    expect(peticion.request.body).toEqual({ idsEquipos: ['e1aaaa-1', 'e3cccc-3'] });
+    peticion.flush({
+      trasladados: ['e1aaaa-1'],
+      rechazados: [
+        { idEquipo: 'e3cccc-3', codigo: 'ERR_EQUIPMENT_021', mensaje: 'In an open order' },
+      ],
+    });
+    await asentar(fixture);
+    http.match(() => true).forEach((p) => p.flush([]));
+    await asentar(fixture);
+
+    expect(resultados).toEqual([
+      {
+        origen: 'Urgencias',
+        destino: 'Consulta externa',
+        pasaron: 1,
+        quedan: 2,
+        origenAbierta: true,
+        rechazados: [
+          { uid: '0A9B8C', nombre: 'Bomba de infusión', motivo: 'está en una orden sin ejecutar' },
+        ],
+        noEnviados: 0,
+        fallo: '',
+      },
+    ]);
+  });
+
+  it('traduce el porqué de cada rechazo por su código, no por el mensaje en inglés', async () => {
+    await abrir();
+    await elegirDestino();
+    await enviar();
+    http.expectOne({ method: 'PATCH', url: URL_TRASLADO }).flush({
+      trasladados: [],
+      rechazados: [
+        { idEquipo: 'e1aaaa-1', codigo: 'ERR_EQUIPMENT_006', mensaje: 'Not found' },
+        { idEquipo: 'e2bbbb-2', codigo: 'ERR_EQUIPMENT_010', mensaje: 'Other client' },
+      ],
+    });
+    await asentar(fixture);
+    http.match(() => true).forEach((p) => p.flush([]));
+    await asentar(fixture);
+
+    expect(resultados[0].rechazados.map((r) => r.motivo)).toEqual([
+      'ya no existe',
+      'es de otro cliente',
+    ]);
+    expect(resultados[0].pasaron).toBe(0);
+    expect(resultados[0].quedan).toBe(3);
+  });
+
+  it('si el destino se cerró entre tanto no pasó ninguno: lo dice encima del pie y sigue abierta', async () => {
+    await abrir();
+    await elegirDestino();
+    await enviar();
+    http
+      .expectOne({ method: 'PATCH', url: URL_TRASLADO })
+      .flush({ code: 'ERR_EQUIPMENT_007' }, { status: 400, statusText: 'Bad Request' });
+    await asentar(fixture);
+    http.match(() => true).forEach((p) => p.flush([]));
+    await asentar(fixture);
+
+    const aviso = raiz().querySelector<HTMLElement>('[role="alert"]')!;
+    expect(texto(aviso)).toBe(
+      'No pasó ningún equipo: el área de destino ya no está abierta. Elija otra.',
+    );
+    expect(aviso.nextElementSibling).toBe(raiz().querySelector('.pie-de-ventana'));
+    expect(aviso.className.split(' ')).toEqual(
+      expect.arrayContaining(['max-h-[35dvh]', 'overflow-y-auto', 'shrink-0']),
+    );
+    expect(resultados).toEqual([]);
+    expect(cerrada).toBe(0);
+  });
+
+  it('el pie es de tinta: «Cancelar» claro y «Pasar N equipos» en rojo, cada uno con su icono', async () => {
+    await abrir();
+
+    esperarPieDeTinta(raiz(), {
+      principal: 'Pasar 3 equipos',
+      claros: ['Cancelar'],
+      iconos: { Cancelar: 'x', 'Pasar 3 equipos': 'pasar' },
+    });
+    esperarPieAlFondo(pieDeTinta(raiz(), 'Pasar 3 equipos'));
+    botonDe(raiz(), 'Cancelar').click();
+    expect(cerrada).toBe(1);
+  });
+
+  it('un solo equipo se dice en singular', async () => {
+    await abrir();
+    botonDe(raiz(), 'Quitar todos').click();
+    fixture.detectChanges();
+    fila('e1aaaa-1').querySelector<HTMLInputElement>('input')!.click();
+    fixture.detectChanges();
+
+    expect(botonPasar()).toBe('Pasar 1 equipo');
+  });
+
+  it('mientras pasa no se cierra ni manda dos veces', async () => {
+    await abrir();
+    await elegirDestino();
+    await enviar();
+    const traslado = http.expectOne({ method: 'PATCH', url: URL_TRASLADO });
+
+    expect(botonPasar()).toBe('Pasando…');
+    await enviar();
+    raiz()
+      .querySelector('[role="dialog"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    raiz().querySelector<HTMLElement>('[data-cerrar]')!.click();
+    botonDe(raiz(), 'Cancelar').click();
+    expect(cerrada).toBe(0);
+
+    traslado.flush({ trasladados: ['e1aaaa-1', 'e2bbbb-2', 'e3cccc-3'], rechazados: [] });
+    await asentar(fixture);
+    http.match(() => true).forEach((p) => p.flush([]));
+    await asentar(fixture);
+    expect(resultados[0].quedan).toBe(0);
+  });
+
+  it('un área sin equipos activos lo dice, y no hay nada que pasar', async () => {
+    fixture.detectChanges();
+    await responder((p) => p.url === `${API}/service-areas/a1`, AREA);
+    await responder((p) => p.url === `${API}/service-areas/a1/equipments`, [EQUIPOS[3]]);
+    await responder((p) => p.url === `${API}/headquarters/s1`, SEDE);
+    await responder((p) => p.url === `${API}/clients/c1`, CLIENTE);
+    await responder((p) => p.url === `${API}/headquarters/summary`, SEDES);
+
+    expect(raiz().querySelector('[data-sin-equipos]')).not.toBeNull();
+    expect(pasarBoton().getAttribute('aria-disabled')).toBe('true');
+  });
+});
