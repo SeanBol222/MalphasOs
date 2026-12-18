@@ -256,15 +256,6 @@ export function resumenDelReporte(reporte: ReporteDeServicio | undefined) {
             }
           }
 
-          @if (error()) {
-            <div class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">
-              <p class="font-semibold">{{ error() }}</p>
-              @for (detalle of detalles(); track detalle) {
-                <p class="text-sm">{{ detalle }}</p>
-              }
-            </div>
-          }
-
           <p class="mt-2 text-sm text-neutral-700">
             @if (esCalibracion()) {
               Al cerrar, el informe se congela con las lecturas, el patrón y su certificado de hoy,
@@ -283,6 +274,24 @@ export function resumenDelReporte(reporte: ReporteDeServicio | undefined) {
             o de toda la orden.
           </p>
         </div>
+
+        <!--
+          Lo que el servidor rechaza va justo encima del pie, fuera de lo que se desplaza: con una
+          calibración larga, en un teléfono, al final de lo que se desplaza nadie lo vería al pulsar
+          «Cerrar» (revisión de código, 2026-12-18).
+        -->
+        @if (error()) {
+          <div
+            class="shrink-0 border-l-2 border-accent-700 bg-accent-100 px-3 py-1.5"
+            role="alert"
+            data-error-del-cierre
+          >
+            <p class="font-semibold">{{ error() }}</p>
+            @for (detalle of detalles(); track detalle) {
+              <p class="text-sm">{{ detalle }}</p>
+            }
+          </div>
+        }
 
         <!-- El pie de tinta de todas las ventanas (2026-12-17), fuera de lo que se desplaza. -->
         <div class="pie-de-ventana flex flex-wrap justify-end">

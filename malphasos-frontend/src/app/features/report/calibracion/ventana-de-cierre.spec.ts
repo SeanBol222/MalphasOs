@@ -220,6 +220,23 @@ describe('La ventana de cierre de un reporte', () => {
     expect(pie.closest('.overflow-y-auto')).toBeNull();
   });
 
+  it('lo que el servidor rechaza se ve encima del pie, fuera de lo que se desplaza (2026-12-18)', async () => {
+    await montar({
+      esCalibracion: true,
+      calibracion: juzgada('Humedad', [[true, false]]),
+      error: 'No se pudo cerrar el reporte.',
+      detalles: ['Faltan lecturas en Humedad'],
+    });
+
+    const aviso = raiz().querySelector<HTMLElement>('[data-error-del-cierre]')!;
+    expect(aviso.getAttribute('role')).toBe('alert');
+    expect(aviso.textContent).toContain('No se pudo cerrar el reporte.');
+    expect(aviso.textContent).toContain('Faltan lecturas en Humedad');
+    expect(aviso.closest('.overflow-y-auto')).toBeNull();
+    expect(aviso.nextElementSibling!.classList).toContain('pie-de-ventana');
+    expect(aviso.querySelector('[role="status"]')).toBeNull();
+  });
+
   it('sin enviar, Escape la cierra', async () => {
     await montar({ esCalibracion: true, calibracion: calibracion({ parametros: [HUMEDAD] }) });
 

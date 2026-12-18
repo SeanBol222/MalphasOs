@@ -400,6 +400,12 @@ describe('La ventana para elegir el patrón de un parámetro', () => {
     expect(raiz().querySelector('[role="alert"]')?.textContent).toContain(
       'El patrón no declara U en °C',
     );
+    // A la vista aunque la lista se haya desplazado: fuera de lo que se desplaza, justo encima del pie,
+    // y sin una línea de estado dentro (2026-12-18).
+    const aviso = raiz().querySelector<HTMLElement>('[data-error-de-patrones]')!;
+    expect(aviso.closest('.overflow-y-auto')).toBeNull();
+    expect(aviso.nextElementSibling!.classList).toContain('pie-de-ventana');
+    expect(aviso.querySelector('[role="status"]')).toBeNull();
   });
 
   afterEach(() => http.verify());
