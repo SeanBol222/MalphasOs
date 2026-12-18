@@ -4117,3 +4117,7 @@ Revisión a 360 px de lo construido desde la 1.6.0: la casilla de la exactitud c
 Revisión posterior al merge `79636d1d`, pedida por el usuario: una regresión de 768 a 900 px y dos defectos de teléfono, confirmados midiendo en Chromium, **sin arreglar**; cinco pruebas nuevas (`8954c070`), pantallas en **2019**. Ver
 [[decisiones-tecnicas-malphasos]].
 
+## [2026-12-17] ingest | La tabla de exactitud en teléfono, corregida
+
+Corregidos la regresión de tableta y los dos defectos de teléfono de `79636d1d`, por constructor, revisor y QA (`df26d14b`). Desde 640 px, idéntica a la de antes; medido en Chromium. Pantallas: **2023** pruebas. Ver [[decisiones-tecnicas-malphasos]].
+
