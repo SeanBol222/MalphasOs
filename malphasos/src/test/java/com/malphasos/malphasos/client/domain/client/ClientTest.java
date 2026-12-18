@@ -536,6 +536,15 @@ class ClientTest {
         }
 
         @Test
+        @DisplayName("QA: y al reves, escoger correos no obliga a escoger telefonos")
+        void porClaseAlReves() {
+            cliente.chooseDocumentContacts(List.of(), List.of(correo3));
+
+            assertThat(correosImpresos()).containsExactly("tres@ejemplo.test");
+            assertThat(telefonosImpresos()).containsExactly("6011111111", "6012222222");
+        }
+
+        @Test
         @DisplayName("la eleccion se reemplaza entera: lo que no se nombra deja de estar escogido")
         void reemplazaLaEleccion() {
             cliente.chooseDocumentContacts(List.of(tel1, tel2), List.of(correo1, correo2));
