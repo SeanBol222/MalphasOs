@@ -3,7 +3,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
-import { botonDe, esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
+import {
+  botonDe,
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
 import { EditarCliente } from './editar-cliente';
 
 const ID = '11111111-1111-1111-1111-111111111111';
@@ -222,6 +227,7 @@ describe('Edicion de un cliente', () => {
         'Guardar cambios': 'disquete',
       },
     });
+    esperarPieAlFondo(pieDeTinta(raiz(), 'Guardar cambios'), raiz());
   });
 
   it('en la página el pie es el de siempre, y «Guardar» lleva también el disquete (D17)', async () => {

@@ -5,7 +5,12 @@ import { provideRouter, Router } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { elegirEnBuscador, escribirEnBuscador, sugerenciasDe } from '../../../../testing/pantalla';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
-import { botonDe, esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
+import {
+  botonDe,
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
 import { NuevoClienteComponent } from './nuevo-cliente';
 
 const URL = 'http://localhost:8081/v1/api/clients';
@@ -295,6 +300,7 @@ describe('Alta de un cliente', () => {
           'Guardar cliente': 'disquete',
         },
       });
+      esperarPieAlFondo(pieDeTinta(raiz(), 'Guardar cliente'), raiz());
     });
 
     it('en la página es el de siempre, y «Guardar» lleva también el disquete (D17)', () => {

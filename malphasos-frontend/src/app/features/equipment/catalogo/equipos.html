@@ -61,7 +61,7 @@
   @if (puedeEscribir() && abierto()) {
     <!-- En una ventana desde el 2026-12-06, como las altas de las demás pantallas. -->
     <app-ventana-de-alta titulo="Nueva combinación de tipo y marca" (cerrar)="cancelar()">
-      <form class="flex min-h-full flex-col gap-3" [formGroup]="formulario" (ngSubmit)="agregar()">
+      <form class="flex flex-1 flex-col gap-3" [formGroup]="formulario" (ngSubmit)="agregar()">
         <div>
           <p class="text-neutral-700">
             Un tipo de una marca: la combinación sobre la que se crean los modelos.

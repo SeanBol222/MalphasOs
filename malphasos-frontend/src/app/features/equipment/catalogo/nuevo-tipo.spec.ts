@@ -5,7 +5,12 @@ import { provideRouter, Router } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { asentar, elegirEnBuscador, escribirEnBuscador, responderA } from '../../../../testing/pantalla';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
-import { botonDe, esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
+import {
+  botonDe,
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
 import {
   ID_CELSIUS,
   ID_MMHG,
@@ -488,6 +493,7 @@ describe('Alta de un tipo de equipo', () => {
         'Crear tipo': 'mas',
       },
     });
+    esperarPieAlFondo(pieDeTinta(raiz(), 'Crear tipo'), raiz());
 
     expect(pie.querySelector(':scope > p')!.classList).not.toContain('text-neutral-700');
   });

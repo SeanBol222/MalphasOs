@@ -131,3 +131,33 @@ export function esperarIconos(pie: HTMLElement, iconos: Record<string, NombreDeI
     expect(boton.hasAttribute('aria-labelledby')).toBe(false);
   }
 }
+
+/**
+ * El pie queda al fondo de la ventana aunque lo de dentro sea poco (2026-12-18, hallazgo de QA en «Añadir
+ * equipos»: el pie colgaba a media altura con una franja blanca debajo). Lo sostiene una cadena de
+ * {@code flex-col} con {@code flex-1} desde lo que se desplaza hasta el pie, y el pie empujado hacia abajo
+ * —{@code mt-auto}, o un hermano que crece—: un {@code min-h-full} contra un padre sin alto no vale nada.
+ *
+ * <p>{@code hasta} es donde empieza la cadena: lo que se desplaza en la ventana, o la raíz del componente
+ * cuando el formulario se monta solo. Sin él, se toma lo que se desplaza y se exige que sea flex-col.
+ */
+export function esperarPieAlFondo(pie: HTMLElement, hasta?: Element): void {
+  const desde = hasta ?? pie.closest('.overflow-y-auto');
+
+  expect(desde, 'el pie está dentro de lo que se desplaza').not.toBeNull();
+  if (!hasta) {
+    expect(desde!.classList).toContain('flex');
+    expect(desde!.classList).toContain('flex-col');
+  }
+  for (let el = pie.parentElement; el && el !== desde; el = el.parentElement) {
+    const quien = `<${el.tagName.toLowerCase()} class="${el.className}">`;
+
+    expect(el.classList.contains('flex'), `${quien} es flex`).toBe(true);
+    expect(el.classList.contains('flex-col'), `${quien} es flex-col`).toBe(true);
+    expect(el.classList.contains('flex-1'), `${quien} crece`).toBe(true);
+  }
+  const empujado =
+    pie.classList.contains('mt-auto') ||
+    [...pie.parentElement!.children].some((h) => h !== pie && h.classList.contains('flex-1'));
+  expect(empujado, 'el pie va empujado al fondo').toBe(true);
+}

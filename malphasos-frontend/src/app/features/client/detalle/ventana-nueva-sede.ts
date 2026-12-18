@@ -71,9 +71,9 @@ import { NuevaSede } from '../sede/nueva-sede';
           </button>
         </div>
 
-        <div class="min-h-0 flex-1 overflow-y-auto">
+        <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <app-nueva-sede
-            class="block min-h-full"
+            class="flex flex-1 flex-col"
             [id]="id()"
             [enVentana]="true"
             (cancelado)="cerrar.emit()"

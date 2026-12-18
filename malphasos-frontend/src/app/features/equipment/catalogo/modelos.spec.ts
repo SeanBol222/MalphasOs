@@ -4,7 +4,11 @@ import { HttpTestingController, TestRequest } from '@angular/common/http/testing
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, elegirEnBuscador, escribirEnBuscador } from '../../../../testing/pantalla';
-import { esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
+import {
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
 import {
   MARCAS,
@@ -249,6 +253,7 @@ describe('Modelos del catalogo', () => {
         'Crear modelo': 'mas',
       },
     });
+    esperarPieAlFondo(pieDeTinta(raiz().querySelector('[role="dialog"]')!, 'Crear modelo'));
 
     // Hija directa del pie: el gris claro y el asterisco los pone .pie-de-ventana.
     expect(pie.querySelector(':scope > p')!.textContent).toContain('son obligatorios');

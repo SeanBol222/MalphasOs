@@ -3,7 +3,11 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, atenderRefresco, responderA } from '../../../../testing/pantalla';
-import { esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
+import {
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
 import { PROTOCOLOS, URL_PROTOCOLOS, buscarConLaLupa } from '../../../../testing/catalogo';
 import { Protocolos, TANDA } from './protocolos';
 
@@ -116,6 +120,7 @@ describe('Protocolos del catálogo', () => {
         'Crear protocolo': 'mas',
       },
     });
+    esperarPieAlFondo(pieDeTinta(raiz().querySelector('[role="dialog"]')!, 'Crear protocolo'));
   });
 
   it('crear avisa de los parecidos y manda nombre y descripción', async () => {

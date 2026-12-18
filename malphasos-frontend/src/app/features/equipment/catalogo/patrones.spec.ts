@@ -4,7 +4,11 @@ import { provideRouter } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, responderA } from '../../../../testing/pantalla';
-import { esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
+import {
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
 import { buscarConLaLupa } from '../../../../testing/catalogo';
 import { HOY } from '../../../core/fechas';
 import { calibracionAntesDelVencimiento, Patrones } from './patrones';
@@ -401,6 +405,7 @@ describe('Equipos patrón', () => {
         'Registrar patrón': 'mas',
       },
     });
+    esperarPieAlFondo(pieDeTinta(ventana(), 'Registrar patrón'));
 
     boton('Cancelar').click();
     fixture.detectChanges();

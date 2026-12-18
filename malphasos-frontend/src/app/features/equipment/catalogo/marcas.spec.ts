@@ -3,7 +3,11 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, atenderRefresco, responderA } from '../../../../testing/pantalla';
-import { esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
+import {
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
 import { MARCAS, URL_MARCAS, buscarConLaLupa } from '../../../../testing/catalogo';
 import { Marcas, TANDA } from './marcas';
 
@@ -83,6 +87,7 @@ describe('Marcas del catalogo', () => {
         Añadir: 'mas',
       },
     });
+    esperarPieAlFondo(pieDeTinta(raiz().querySelector('[role="dialog"]')!, 'Añadir'));
 
     expect(pie.querySelector('#marcaNueva')).toBeNull();
   });

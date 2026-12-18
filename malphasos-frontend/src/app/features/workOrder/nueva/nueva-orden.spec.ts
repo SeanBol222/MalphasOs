@@ -5,7 +5,12 @@ import { provideRouter, Router } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
 import { asentar, elegirEnBuscador, responderA } from '../../../../testing/pantalla';
-import { botonDe, esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
+import {
+  botonDe,
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
 import {
   CLIENTES,
   ID_CLIENTE,
@@ -250,6 +255,7 @@ describe('Programar una orden de trabajo', () => {
           Programar: 'mas',
         },
       });
+      esperarPieAlFondo(pieDeTinta(raiz(), 'Programar'), raiz());
     });
 
     it('en la página es el de siempre', async () => {

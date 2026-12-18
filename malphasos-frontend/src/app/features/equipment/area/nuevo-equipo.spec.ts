@@ -4,7 +4,12 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { asentar, responderA } from '../../../../testing/pantalla';
-import { botonDe, esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
+import {
+  botonDe,
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
 import {
   EQUIPOS,
   ID_EQUIPO,
@@ -366,6 +371,7 @@ describe('Registro de un equipo en un area', () => {
           'Registrar equipo': 'mas',
         },
       });
+      esperarPieAlFondo(pieDeTinta(raiz(), 'Registrar equipo'), raiz());
       const leyenda = pie.querySelector('p')!;
 
       expect(leyenda.textContent).toContain('son obligatorios');

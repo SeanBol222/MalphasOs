@@ -11,7 +11,12 @@ import {
   sugerenciasDe,
 } from '../../../../testing/pantalla';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
-import { botonDe, esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
+import {
+  botonDe,
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
 import { NuevaSede } from './nueva-sede';
 
 const ID_CLIENTE = '11111111-1111-1111-1111-111111111111';
@@ -240,6 +245,7 @@ describe('Alta de una sede', () => {
           'Guardar sede': 'disquete',
         },
       });
+      esperarPieAlFondo(pieDeTinta(raiz(), 'Guardar sede'), raiz());
     });
 
     it('en la página el pie es el de siempre, y «Guardar» lleva también el disquete (D17)', async () => {

@@ -3,7 +3,11 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, elegirEnBuscador, responderA } from '../../../../testing/pantalla';
-import { esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
+import {
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
 import { FABRICANTES, URL_FABRICANTES, buscarConLaLupa } from '../../../../testing/catalogo';
 import { Fabricantes, TANDA } from './fabricantes';
@@ -89,6 +93,7 @@ describe('Fabricantes del catalogo', () => {
         Añadir: 'mas',
       },
     });
+    esperarPieAlFondo(pieDeTinta(raiz().querySelector('[role="dialog"]')!, 'Añadir'));
 
     // Sigue dentro del formulario: «Añadir» lo envía, y Intro en un campo también.
     expect(pie.closest('form')).not.toBeNull();

@@ -3,7 +3,7 @@
   título de la página, que lo pone la ventana; el aviso y el buscador quedan fijos arriba, las áreas se
   desplazan y el pie, fijo abajo, dice cuántos van marcados.
 -->
-<div [class]="enVentana() ? 'flex min-h-full flex-col' : ''">
+<div [class]="enVentana() ? 'flex flex-1 flex-col' : ''">
   <div
     [class]="
       enVentana()
@@ -228,7 +228,7 @@
     <div
       [class]="
         enVentana()
-          ? 'pie-de-ventana sticky bottom-0 z-10 flex flex-wrap items-center'
+          ? 'pie-de-ventana sticky bottom-0 z-10 mt-auto flex flex-wrap items-center'
           : 'sticky bottom-0 z-10 -mx-2 mt-3 flex flex-wrap items-center gap-2 border-t border-neutral-300 bg-paper px-2 py-2 md:-mx-6 md:px-6'
       "
       data-barra-de-acciones

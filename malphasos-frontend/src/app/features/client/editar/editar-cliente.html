@@ -10,7 +10,7 @@
     sus siglas. La página y la ventana usan el mismo formulario.
   -->
   <form
-    [class]="enVentana() ? 'flex min-h-full flex-col' : 'superficie mt-3 max-w-[720px]'"
+    [class]="enVentana() ? 'flex flex-1 flex-col' : 'superficie mt-3 max-w-[720px]'"
     [formGroup]="formulario"
     (ngSubmit)="enviar()"
     novalidate

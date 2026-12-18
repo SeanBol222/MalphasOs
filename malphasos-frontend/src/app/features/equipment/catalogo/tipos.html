@@ -203,7 +203,7 @@
   @if (creando()) {
     <app-ventana-de-alta titulo="Nuevo tipo de equipo" [ancha]="true" (cerrar)="creando.set(false)">
       <app-nuevo-tipo
-        class="block min-h-full"
+        class="flex flex-1 flex-col"
         [enVentana]="true"
         (terminado)="creando.set(false)"
       />
@@ -244,7 +244,7 @@
       </div>
       <app-editar-tipo
         #edicion
-        class="block min-h-full"
+        class="flex flex-1 flex-col"
         [id]="id"
         [enVentana]="true"
         (terminado)="editando.set(null)"

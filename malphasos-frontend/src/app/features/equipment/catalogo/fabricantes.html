@@ -43,7 +43,7 @@
   @if (puedeEscribir() && abierto()) {
     <!-- En una ventana desde el 2026-12-06, como las altas de las demás pantallas. -->
     <app-ventana-de-alta [titulo]="'Nuevo fabricante'" [ancha]="false" (cerrar)="cancelar()">
-      <form class="flex min-h-full flex-col gap-3" [formGroup]="formulario" (ngSubmit)="agregar()">
+      <form class="flex flex-1 flex-col gap-3" [formGroup]="formulario" (ngSubmit)="agregar()">
         <div class="mt-2 border-l-2 border-ink bg-neutral-100 p-2">
           <h3 class="font-bold">Nuevo fabricante</h3>
           <div class="mt-1 flex flex-wrap items-end gap-2">

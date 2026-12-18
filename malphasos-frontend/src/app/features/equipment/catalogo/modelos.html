@@ -80,7 +80,7 @@
   -->
   @if (puedeEscribir() && abierto()) {
     <app-ventana-de-alta titulo="Nuevo modelo" [ancha]="true" (cerrar)="cancelar()">
-      <form class="flex flex-col gap-3" [formGroup]="formulario" (ngSubmit)="agregar()">
+      <form class="flex flex-1 flex-col gap-3" [formGroup]="formulario" (ngSubmit)="agregar()">
         <section
           class="flex flex-col gap-2 border-b border-neutral-200 pb-3"
           data-columna="clasificacion"
@@ -182,7 +182,7 @@
           2026-12-17, como el de todas las ventanas.
         -->
         <div
-          class="pie-de-ventana -mx-3 -mb-3 flex flex-wrap items-center justify-between"
+          class="pie-de-ventana -mx-3 -mb-3 mt-auto flex flex-wrap items-center justify-between"
           data-botones
         >
           <p class="text-sm">

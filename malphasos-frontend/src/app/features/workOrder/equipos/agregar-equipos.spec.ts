@@ -5,7 +5,11 @@ import { provideRouter, Router } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, responderA } from '../../../../testing/pantalla';
-import { esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
+import {
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
 import {
   AREAS,
   EQUIPOS,
@@ -482,6 +486,7 @@ describe('Añadir equipos a una orden', () => {
           'Añadir 1 equipo': 'mas',
         },
       });
+      esperarPieAlFondo(pieDeTinta(raiz(), 'Añadir 1 equipo'), raiz());
       const cuenta = pie.querySelector('[data-cuenta]')!;
 
       // Hija directa del pie y sin color propio: el gris claro y el papel del número los pone el pie.

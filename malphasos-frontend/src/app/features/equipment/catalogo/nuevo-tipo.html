@@ -10,9 +10,7 @@
 -->
 <form
   [class]="
-    enVentana()
-      ? 'flex min-h-full flex-col gap-3'
-      : 'superficie mt-3 flex max-w-[960px] flex-col gap-3'
+    enVentana() ? 'flex flex-1 flex-col gap-3' : 'superficie mt-3 flex max-w-[960px] flex-col gap-3'
   "
   [formGroup]="formulario"
   (ngSubmit)="enviar()"

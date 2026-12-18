@@ -3,7 +3,11 @@ import { HttpTestingController, TestRequest } from '@angular/common/http/testing
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, elegirEnBuscador, escribirEnBuscador } from '../../../../testing/pantalla';
-import { esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
+import {
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
 import {
   EQUIPOS,
@@ -177,6 +181,7 @@ describe('Equipos del catalogo', () => {
         Combinar: 'mas',
       },
     });
+    esperarPieAlFondo(pieDeTinta(raiz().querySelector('[role="dialog"]')!, 'Combinar'));
 
     expect(pie.closest('form')).not.toBeNull();
   });

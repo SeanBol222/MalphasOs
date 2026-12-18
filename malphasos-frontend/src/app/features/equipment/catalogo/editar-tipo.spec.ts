@@ -5,7 +5,12 @@ import { provideRouter, Router } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { asentar, responderA } from '../../../../testing/pantalla';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
-import { botonDe, esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
+import {
+  botonDe,
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+  pieDeTinta,
+} from '../../../../testing/pie-de-ventana';
 import {
   ID_MMHG,
   ID_PRESION,
@@ -273,6 +278,7 @@ describe('Edicion de un tipo de equipo', () => {
         'Guardar cambios': 'disquete',
       },
     });
+    esperarPieAlFondo(pieDeTinta(raiz(), 'Guardar cambios'), raiz());
   });
 
   it('en la página el pie es el de siempre, y «Guardar» lleva también el disquete (D17)', async () => {

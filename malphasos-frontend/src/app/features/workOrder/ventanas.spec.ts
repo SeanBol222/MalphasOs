@@ -25,7 +25,7 @@ describe('Ventanas de órdenes: foco y Escape', () => {
   ];
 
   for (const [nombre, componente, entradas] of casos) {
-    it(`${nombre}: el foco empieza en la cruz y Escape la cierra`, async () => {
+    it(`${nombre}: el foco empieza en la cruz, Escape la cierra y lo de dentro la llena`, async () => {
       TestBed.configureTestingModule({
         providers: [
           ...proveerApiSimulado(),
@@ -45,6 +45,18 @@ describe('Ventanas de órdenes: foco y Escape', () => {
       const raiz = fixture.nativeElement as HTMLElement;
 
       expect(document.activeElement).toBe(raiz.querySelector('[data-cerrar]'));
+
+      // Lo que se desplaza es una columna flexible y lo de dentro crece: el pie llega al fondo de la
+      // ventana aunque haya poco que mostrar (2026-12-18, hallazgo de QA en «Añadir equipos»).
+      const desplazable = raiz.querySelector('[role="dialog"] .overflow-y-auto')!;
+      expect(desplazable.classList).toContain('flex');
+      expect(desplazable.classList).toContain('flex-col');
+      const dentro = desplazable.firstElementChild;
+      if (dentro) {
+        expect(dentro.classList).toContain('flex');
+        expect(dentro.classList).toContain('flex-1');
+        expect(dentro.classList).toContain('flex-col');
+      }
 
       raiz
         .querySelector('[role="dialog"]')!
