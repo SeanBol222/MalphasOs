@@ -8,14 +8,9 @@
             "example" : "juan.perez",
             "minLength" : 1,
             "type" : "string"
-          },
-          "password" : {
-            "description" : "Contraseña temporal; la persona tendrá que cambiarla al entrar",
-            "minLength" : 1,
-            "type" : "string"
           }
         },
-        "required" : [ "nombreUsuario", "password" ],
+        "required" : [ "nombreUsuario" ],
         "type" : "object"
       },
       "EmailPersonCreateRequest" : {
@@ -72,17 +67,6 @@
         },
         "type" : "object"
       },
-      "PasswordResetRequest" : {
-        "properties" : {
-          "password" : {
-            "description" : "Contraseña temporal; la persona tendrá que cambiarla al entrar",
-            "minLength" : 1,
-            "type" : "string"
-          }
-        },
-        "required" : [ "password" ],
-        "type" : "object"
-      },
       "PersonAccountResponse" : {
         "properties" : {
           "nombreUsuario" : {
@@ -92,6 +76,25 @@
           "tieneCuenta" : {
             "description" : "Si tiene usuario en el proveedor de identidad",
             "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "PersonCredentialsResponse" : {
+        "properties" : {
+          "nombreUsuario" : {
+            "description" : "Nombre de usuario de la cuenta en el proveedor de identidad",
+            "example" : "dpardo",
+            "type" : "string"
+          },
+          "passwordTemporal" : {
+            "description" : "Contraseña temporal generada; se muestra una vez y hay que cambiarla al entrar",
+            "example" : "K7mp-Q2xw-9FhT-b4Nz",
+            "type" : "string"
+          },
+          "persona" : {
+            "$ref" : "#/components/schemas/PersonResponse",
+            "description" : "La persona, como la devuelve cualquier otra operacion"
           }
         },
         "type" : "object"
@@ -233,12 +236,6 @@
             "minLength" : 1,
             "type" : "string"
           },
-          "password" : {
-            "description" : "Contrasena inicial",
-            "example" : "P@ssw0rd",
-            "minLength" : 1,
-            "type" : "string"
-          },
           "phonePersonList" : {
             "items" : {
               "$ref" : "#/components/schemas/PhonePersonCreateRequest"
@@ -274,7 +271,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "cedula", "emailPersonList", "nombreUsuario", "password", "primerApellido", "primerNombre" ],
+        "required" : [ "cedula", "emailPersonList", "nombreUsuario", "primerApellido", "primerNombre" ],
         "type" : "object"
       },
       "PersonResponse" : {
@@ -420,6 +417,21 @@
           }
         },
         "type" : "object"
+      },
+      "TemporaryPasswordResponse" : {
+        "properties" : {
+          "nombreUsuario" : {
+            "description" : "Nombre de usuario de la cuenta en el proveedor de identidad",
+            "example" : "dpardo",
+            "type" : "string"
+          },
+          "passwordTemporal" : {
+            "description" : "Contraseña temporal generada; se muestra una vez y hay que cambiarla al entrar",
+            "example" : "K7mp-Q2xw-9FhT-b4Nz",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
       }
     },
     "securitySchemes" : {
@@ -541,7 +553,7 @@
     },
     "/v1/api/persons/admins" : {
       "post" : {
-        "description" : "Crea la persona y su usuario en el proveedor de identidad.",
+        "description" : "Crea la persona y su usuario en el proveedor de identidad, con una contraseña temporal que genera el sistema y llega en la respuesta.",
         "operationId" : "registerAdmin",
         "requestBody" : {
           "content" : {
@@ -558,7 +570,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PersonResponse"
+                  "$ref" : "#/components/schemas/PersonCredentialsResponse"
                 }
               }
             },
@@ -631,7 +643,7 @@
     },
     "/v1/api/persons/engineers" : {
       "post" : {
-        "description" : "Crea la persona y su usuario en el proveedor de identidad.",
+        "description" : "Crea la persona y su usuario en el proveedor de identidad, con una contraseña temporal que genera el sistema y llega en la respuesta.",
         "operationId" : "registerEngineer",
         "requestBody" : {
           "content" : {
@@ -648,7 +660,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PersonResponse"
+                  "$ref" : "#/components/schemas/PersonCredentialsResponse"
                 }
               }
             },
@@ -1048,7 +1060,7 @@
     },
     "/v1/api/persons/supervisors" : {
       "post" : {
-        "description" : "Crea la persona y su usuario en el proveedor de identidad. Lo que ve lo decide a que clientes se le nombra supervisor, desde la ficha de cada uno.",
+        "description" : "Crea la persona y su usuario en el proveedor de identidad, con una contraseña temporal que genera el sistema y llega en la respuesta. Lo que ve lo decide a que clientes se le nombra supervisor, desde la ficha de cada uno.",
         "operationId" : "registerSupervisor",
         "requestBody" : {
           "content" : {
@@ -1065,7 +1077,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PersonResponse"
+                  "$ref" : "#/components/schemas/PersonCredentialsResponse"
                 }
               }
             },
@@ -1493,7 +1505,7 @@
         "tags" : [ "Person" ]
       },
       "post" : {
-        "description" : "Crea su usuario con una contraseña temporal y el correo de la ficha. El identificador de la persona cambia al del usuario nuevo, y la respuesta lo trae. 409 si ya tiene cuenta; 400 si no tiene correo o está retirada.",
+        "description" : "Crea su usuario con el correo de la ficha y una contraseña temporal que genera el sistema y llega en la respuesta. El identificador de la persona cambia al del usuario nuevo, y la respuesta lo trae. 409 si ya tiene cuenta; 400 si no tiene correo o está retirada.",
         "operationId" : "grantAccess",
         "parameters" : [ {
           "description" : "Identificador de la persona",
@@ -1520,7 +1532,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PersonResponse"
+                  "$ref" : "#/components/schemas/PersonCredentialsResponse"
                 }
               }
             },
@@ -1593,7 +1605,7 @@
     },
     "/v1/api/persons/{id}/password" : {
       "patch" : {
-        "description" : "Pone una contraseña temporal en su cuenta: al entrar, la persona tendrá que cambiarla. 400 si no cumple la política; 404 si la persona no tiene cuenta.",
+        "description" : "Sin cuerpo. Pone en su cuenta una contraseña temporal que genera el sistema y la devuelve con el nombre de usuario: al entrar, la persona tendrá que cambiarla. 404 si la persona no tiene cuenta.",
         "operationId" : "resetPassword",
         "parameters" : [ {
           "description" : "Identificador de la persona",
@@ -1605,18 +1617,15 @@
             "type" : "string"
           }
         } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/PasswordResetRequest"
-              }
-            }
-          },
-          "required" : true
-        },
         "responses" : {
           "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TemporaryPasswordResponse"
+                }
+              }
+            },
             "description" : "OK"
           },
           "400" : {
