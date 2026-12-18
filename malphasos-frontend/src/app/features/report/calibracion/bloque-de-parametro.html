@@ -523,10 +523,13 @@
                     el usuario): arriba su nombre, el error y el resultado; abajo, las casillas a todo el
                     ancho. En columnas la casilla medía unos 46 px y «100,05» se veía «100,0». La tabla
                     es la misma, sin copia: solo cambia cómo se acomodan sus celdas. Los rótulos de las
-                    casillas van una vez, aquí, porque la cabecera de la tabla no cabe.
+                    casillas van una vez, aquí, porque la cabecera de la tabla no cabe. La línea no
+                    lleva el tope de 70 caracteres de todo párrafo: de 584 a 639 px se quedaba en
+                    500 px y los rótulos no caían sobre sus casillas. Y van abajo, junto a ellas,
+                    aunque uno ocupe dos líneas y el otro una («Valor nominal (%HR)»).
                   -->
                   <p
-                    class="flex border-b-2 border-ink pb-0.5 text-right text-xs font-bold text-neutral-700 sm:hidden"
+                    class="flex max-w-none items-end border-b-2 border-ink pb-0.5 text-right text-xs font-bold text-neutral-700 sm:hidden"
                     aria-hidden="true"
                     data-rotulos-movil
                   >
@@ -601,18 +604,27 @@
                           class="border-b border-neutral-300 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:py-0.5 max-sm:after:order-4 max-sm:after:basis-full max-sm:after:content-['']"
                           [attr.data-punto]="punto.nombre"
                         >
+                          <!--
+                            El nombre del punto (X1, R1) o el número de la posición no se encogen por
+                            debajo de su texto: cediendo, a 360 px y con el EMP de cada punto, «X1» se
+                            montaba sobre «EMP». Si la línea no cabe, lo que baja es el resultado.
+                          -->
                           <th
-                            class="px-0.5 py-0.5 text-left font-bold max-sm:order-1"
+                            class="px-0.5 py-0.5 text-left font-bold max-sm:order-1 max-sm:shrink-0"
                             [class]="
-                              prueba.forma === 'POSICIONES' ? '' : 'max-sm:min-w-0 max-sm:flex-1'
+                              prueba.forma === 'POSICIONES' ? '' : 'max-sm:max-w-full max-sm:grow'
                             "
                             scope="row"
                           >
                             {{ punto.nombre }}
                           </th>
                           @if (prueba.forma === 'POSICIONES') {
+                            <!--
+                              La posición es la que cede: se parte por palabras y, si no tiene espacios,
+                              por letras, sin salirse de su sitio.
+                            -->
                             <td
-                              class="px-0.5 py-0.5 max-sm:order-1 max-sm:min-w-0 max-sm:flex-1 max-sm:font-bold max-sm:before:content-['·_']"
+                              class="px-0.5 py-0.5 max-sm:order-1 max-sm:min-w-0 max-sm:flex-1 max-sm:font-bold max-sm:break-words max-sm:before:content-['·_']"
                             >
                               {{ punto.punto.posicion }}
                             </td>
@@ -693,9 +705,14 @@
                           >
                             {{ impreso(punto).error }}
                           </td>
-                          <!-- «Conforme *» no se parte: el asterisco solo en otra línea no se entiende. -->
+                          <!--
+                            En un teléfono «Conforme *» no se parte: el asterisco solo en otra línea no se
+                            entiende. Solo ahí: en todos los anchos ensanchaba su columna y, de 768 a unos
+                            900 px, la casilla de la lectura volvía a cortar «100,05». Si baja a una línea
+                            propia, va a la derecha, donde estaba.
+                          -->
                           <td
-                            class="px-0.5 py-0.5 text-right whitespace-nowrap max-sm:order-4 max-sm:pl-0 max-sm:before:font-normal max-sm:before:text-neutral-700 max-sm:before:content-['·_']"
+                            class="px-0.5 py-0.5 text-right max-sm:order-4 max-sm:ml-auto max-sm:whitespace-nowrap max-sm:pl-0 max-sm:before:font-normal max-sm:before:text-neutral-700 max-sm:before:content-['·_']"
                             [class.font-bold]="v.estado === 'conforme'"
                             [class.font-black]="v.estado === 'no-conforme'"
                             [class.text-accent-700]="v.estado === 'no-conforme'"

@@ -267,10 +267,8 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
           expect.arrayContaining(['max-sm:order-5', 'max-sm:grow', 'max-sm:basis-1/2']),
         );
       }
-      // El nombre cede su sitio: el error y el resultado no se parten ni bajan de línea.
-      expect(clases(fila('X1').querySelector('th'))).toEqual(
-        expect.arrayContaining(['max-sm:min-w-0', 'max-sm:flex-1']),
-      );
+      // El nombre llena la línea y empuja el error y el resultado a la derecha, sin encogerse (ver abajo).
+      expect(clases(fila('X1').querySelector('th'))).toContain('max-sm:grow');
       // Y el salto de línea va justo detrás del resultado, antes de las casillas.
       expect(clases(fila('X1'))).toEqual(
         expect.arrayContaining([
@@ -324,14 +322,209 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
           "max-sm:before:content-['·_']",
         ]),
       );
-      // El número no crece: la que llena la línea es la posición.
-      expect(clases(primera.querySelector('th'))).not.toContain('max-sm:flex-1');
+      // El número no crece ni se encoge: la que llena la línea, y la que cede, es la posición.
+      const numero = clases(primera.querySelector('th'));
+      expect(numero).toContain('max-sm:shrink-0');
+      expect(numero).not.toContain('max-sm:flex-1');
+      expect(numero).not.toContain('max-sm:grow');
     });
 
-    it('«Conforme *» no se parte en dos líneas', async () => {
+    it('con el EMP de cada punto, el nombre no se encoge y, si la línea no cabe, el resultado baja a la derecha', async () => {
+      await montar(HUMEDAD);
+
+      // Cediendo hasta menos que su texto, a 360 px «X1» se montaba sobre «EMP».
+      const nombre = clases(fila('X2').querySelector('th'));
+      expect(nombre).toContain('max-sm:shrink-0');
+      expect(nombre).not.toContain('max-sm:min-w-0');
+      expect(nombre).not.toContain('max-sm:flex-1');
+      // Sin encogerse, un nombre más largo que la pantalla se saldría de ella: como mucho, la línea entera.
+      expect(nombre).toContain('max-sm:max-w-full');
+      // Lo que baja es el resultado, y se queda a la derecha, donde estaba.
+      expect(clases(fila('X2').querySelector('[data-resultado]'))).toContain('max-sm:ml-auto');
+    });
+
+    it('«Conforme *» no se parte en dos líneas en un teléfono, y desde 640 px sí puede, como antes', async () => {
       await montar(TEMPERATURA);
 
-      expect(clases(fila('X1').querySelector('[data-resultado]'))).toContain('whitespace-nowrap');
+      const resultado = clases(fila('X1').querySelector('[data-resultado]'));
+      expect(resultado).toContain('max-sm:whitespace-nowrap');
+      // En todos los anchos ensanchaba su columna: a 820 px la casilla de la lectura cortaba «100,05».
+      expect(resultado).not.toContain('whitespace-nowrap');
+    });
+
+    /*
+     * Lo que se le prometió al usuario: desde 640 px la tabla es la de antes de `79636d1d`. Las clases de cada
+     * elemento de la tabla, quitando las de teléfono (`max-sm:`) y leyendo las de `sm:` sin prefijo, tienen que
+     * ser exactamente las que tenía entonces; las de abajo están copiadas de esa plantilla, elemento por elemento.
+     * Así una clase nueva sin prefijo, una que falte o una de `sm:` que cambie el escritorio la hacen fallar.
+     */
+    describe('desde 640 px la tabla es la de antes', () => {
+      const desdeSm = (elemento: Element) =>
+        [...elemento.classList]
+          .filter((clase) => !clase.startsWith('max-sm:'))
+          .map((clase) => clase.replace(/^sm:/, ''))
+          .sort();
+      const tablaDe = (prueba: string) => {
+        const tabla = raiz().querySelector(`[data-prueba="${prueba}"] table`)!;
+        return [tabla, ...tabla.querySelectorAll('thead, tbody, tr, th, td')].map(
+          (elemento) => `${elemento.tagName.toLowerCase()}: ${desdeSm(elemento).join(' ')}`,
+        );
+      };
+      const CABECERA = 'th: border-b-2 border-ink px-0.5 py-0.5';
+      const CABECERA_DERECHA = 'th: border-b-2 border-ink px-0.5 py-0.5 text-right';
+      const FILA = 'tr: border-b border-neutral-300';
+      const NOMBRE = 'th: font-bold px-0.5 py-0.5 text-left';
+      const CASILLA = 'td: px-0.5 py-0.5 w-[9rem]';
+      const NUMERO = 'td: px-0.5 py-0.5 tabular-nums text-right';
+      const ERROR = 'td: font-bold px-0.5 py-0.5 tabular-nums text-right';
+
+      it('una exactitud con un punto libre, uno nominal y el EMP de cada punto', async () => {
+        const [h1, h2] = HUMEDAD.pruebas![0].puntos!;
+        await montar({
+          ...HUMEDAD,
+          resolucion: 1,
+          pruebas: [
+            {
+              ...HUMEDAD.pruebas![0],
+              puntos: [{ ...h1, valor: undefined, referencia: undefined }, h2],
+            },
+          ],
+        });
+
+        // Ninguno tiene lecturas: los dos resultados están pendientes, en gris (lo pone su propio enlace).
+        const pendiente = 'td: px-0.5 py-0.5 text-neutral-700 text-right';
+        expect(tablaDe('EXACTITUD')).toEqual([
+          'table: border-collapse text-sm w-full',
+          'thead: ',
+          'tr: font-bold text-left text-neutral-700 text-xs',
+          CABECERA,
+          ...Array(5).fill(CABECERA_DERECHA), // Referencia, EMP, Lectura del equipo, Error, Resultado
+          'tbody: ',
+          FILA,
+          NOMBRE,
+          CASILLA, // la lectura del patrón
+          NUMERO, // el EMP
+          CASILLA,
+          ERROR,
+          pendiente,
+          FILA,
+          NOMBRE,
+          NUMERO, // el nominal
+          NUMERO,
+          CASILLA,
+          ERROR,
+          pendiente,
+        ]);
+      });
+
+      it('las posiciones de una balanza', async () => {
+        await montar(MASA);
+
+        expect(tablaDe('POSICIONES')).toEqual([
+          'table: border-collapse text-sm w-full',
+          'thead: ',
+          'tr: font-bold text-left text-neutral-700 text-xs',
+          CABECERA, // N.º
+          CABECERA, // Posición
+          ...Array(4).fill(CABECERA_DERECHA), // Carga, Indicación, Error, Resultado
+          'tbody: ',
+          FILA,
+          NOMBRE,
+          'td: px-0.5 py-0.5', // la posición
+          NUMERO, // la carga
+          CASILLA,
+          ERROR,
+          'td: font-bold px-0.5 py-0.5 text-right', // conforme
+          FILA,
+          NOMBRE,
+          'td: px-0.5 py-0.5',
+          NUMERO,
+          CASILLA,
+          ERROR,
+          'td: px-0.5 py-0.5 text-neutral-700 text-right', // pendiente
+        ]);
+      });
+
+      /*
+       * Las dos de arriba miran solo las celdas, y con resultados pendientes o conformes: una clase sin prefijo
+       * dentro de una celda (en la casilla, en el nominal) o puesta solo a un «No conforme» no las hacía fallar,
+       * y las dos cambian la tabla desde 640 px. Esta mira todo lo que hay dentro del cuerpo de la tabla.
+       */
+      it('también por dentro de las celdas, y con un resultado no conforme', async () => {
+        const resultado = (conforme: boolean, marcado: boolean, error: string) => ({
+          media: 0,
+          error: Number(error),
+          lecturas: 1,
+          uRepetibilidad: 0,
+          uPatron: 0.15,
+          uResolucion: 0.0289,
+          uResolucionEnCero: 0,
+          uCombinada: 0.153,
+          uExpandida: 0.3,
+          conforme,
+          marcado,
+          impreso: { media: '100.05', error, uExpandida: '0.30' },
+        });
+        const [x1, x2] = TEMPERATURA.pruebas![0].puntos!;
+        await montar({
+          ...TEMPERATURA,
+          pruebas: [
+            {
+              ...TEMPERATURA.pruebas![0],
+              puntos: [
+                {
+                  ...x1,
+                  emp: 0.5,
+                  empInterpolado: true,
+                  resultado: resultado(false, false, '-12.3'),
+                },
+                {
+                  ...x2,
+                  lecturaPatron: undefined,
+                  valor: 21.4,
+                  referencia: 21.4,
+                  resultado: resultado(true, true, '0.4'),
+                },
+              ],
+            },
+          ],
+        });
+
+        const cuerpo = raiz().querySelector('[data-prueba="EXACTITUD"] tbody')!;
+        // Las clases del estado de un formulario (ng-pristine…) las pone Angular, no la plantilla.
+        const dentro = [...cuerpo.querySelectorAll('*')].map(
+          (elemento) =>
+            `${elemento.tagName.toLowerCase()}: ${desdeSm(elemento)
+              .filter((clase) => !clase.startsWith('ng-'))
+              .join(' ')}`,
+        );
+        const CAMPO = 'input: campo min-h-tactil px-1 tabular-nums text-right w-full';
+        expect(dentro).toEqual([
+          FILA,
+          NOMBRE,
+          CASILLA, // la lectura del patrón…
+          CAMPO, // …y su casilla, alineada a la derecha
+          NUMERO, // el EMP
+          CASILLA,
+          'div: flex gap-0.5',
+          CAMPO, // la lectura del equipo
+          ERROR,
+          'td: font-black px-0.5 py-0.5 text-accent-700 text-right', // No conforme
+          FILA,
+          NOMBRE,
+          NUMERO, // la referencia fija…
+          // …con el recuadro del teléfono, que no estaba antes de `79636d1d` y desde 640 px no lleva ninguna clase
+          // (en Chromium la tabla mide lo mismo con él y sin él)
+          'span: ',
+          'span: text-neutral-700', // «nominal»
+          NUMERO,
+          CASILLA,
+          'div: flex gap-0.5',
+          CAMPO,
+          ERROR,
+          'td: font-bold px-0.5 py-0.5 text-right', // Conforme *
+        ]);
+      });
     });
 
     it('con puntos libres y nominales mezclados, el rótulo es «Referencia» y cada punto lleva lo suyo a la izquierda', async () => {
@@ -417,11 +610,16 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       );
       // La línea de los rótulos, con el filete de la cabecera que sustituye, y cada rótulo sobre su casilla.
       const linea = raiz().querySelector('[data-prueba="EXACTITUD"] [data-rotulos-movil]')!;
+      // Sin «max-w-none», de 584 a 639 px el tope de 70 caracteres de todo párrafo la dejaba en 500 px y los
+      // rótulos quedaban corridos; con «items-end», el que ocupa una línea va abajo, junto a su casilla, como el
+      // que ocupa dos.
       expect(clases(linea).sort()).toEqual([
         'border-b-2',
         'border-ink',
         'flex',
         'font-bold',
+        'items-end',
+        'max-w-none',
         'pb-0.5',
         'sm:hidden',
         'text-neutral-700',
@@ -436,8 +634,10 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
     it('un nombre de posición largo se parte dentro de su sitio, sin empujar el error y el resultado', async () => {
       await montar(MASA);
 
-      const posicion = raiz().querySelector('[data-prueba="POSICIONES"] tbody tr td')!;
-      expect(clases(posicion)).toContain('max-sm:min-w-0');
+      const posicion = clases(raiz().querySelector('[data-prueba="POSICIONES"] tbody tr td'));
+      expect(posicion).toContain('max-sm:min-w-0');
+      // Cediendo, un nombre sin espacios se salía de su celda: se parte también por letras.
+      expect(posicion).toContain('max-sm:break-words');
     });
 
     it('un reporte cerrado se acomoda igual: los rótulos encima y cada punto en dos líneas', async () => {
