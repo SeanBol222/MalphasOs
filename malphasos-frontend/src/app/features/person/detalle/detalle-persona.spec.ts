@@ -489,6 +489,50 @@ describe('Ficha de una persona', () => {
       expect(primerNombre()!.value).toBe('Ada');
       expect(formulario().controls.primerNombre).toBe(control);
     });
+
+    it('escrito en una persona y sin guardar, «Guardar» en la siguiente no manda nada de la anterior (QA)', async () => {
+      // De extremo a extremo: el router reutiliza la ficha, y un PUT manda la persona entera.
+      await abrir(persona({ cedula: '1010101010' }));
+      pulsar('Editar datos');
+      escribir('cedula', '9999999999');
+      escribir('primerNombre', 'Escrito sin guardar');
+
+      fixture.componentRef.setInput('id', 'p2');
+      await responderA(
+        fixture,
+        http,
+        `${URL}/p2`,
+        persona({
+          identificador: 'p2',
+          cedula: '2020202020',
+          primerNombre: 'Ada',
+          primerApellido: 'Lovelace',
+        }),
+      );
+      await responderA(fixture, http, `${URL}/p2/account`, { tieneCuenta: true });
+
+      // Abierto o no el editor, se llega a «Guardar» como lo haría quien usa la ficha.
+      if (!botones().includes('Guardar')) {
+        pulsar('Editar datos');
+      }
+      raiz().querySelector('form')!.dispatchEvent(new Event('submit'));
+      fixture.detectChanges();
+      await asentar(fixture);
+
+      expect(http.match((r) => r.method === 'PUT' && r.url === `${URL}/${ID}`)).toEqual([]);
+      const guardado = http.expectOne((r) => r.method === 'PUT' && r.url === `${URL}/p2`);
+      expect(guardado.request.body).toMatchObject({
+        cedula: '2020202020',
+        primerNombre: 'Ada',
+        primerApellido: 'Lovelace',
+      });
+      expect(JSON.stringify(guardado.request.body)).not.toContain('Escrito sin guardar');
+      expect(JSON.stringify(guardado.request.body)).not.toContain('9999999999');
+      guardado.flush(persona({ identificador: 'p2', primerNombre: 'Ada' }));
+      await asentar(fixture);
+      http.match(`${URL}/p2`).forEach((p) => p.flush(persona({ identificador: 'p2' })));
+      http.match(`${URL}/p2/account`).forEach((p) => p.flush({ tieneCuenta: true }));
+    });
   });
 
   describe('Correos y teléfonos', () => {
