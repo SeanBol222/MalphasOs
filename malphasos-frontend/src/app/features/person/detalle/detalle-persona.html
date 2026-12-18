@@ -15,521 +15,609 @@
   }
 
   @if (persona.data(); as datos) {
-    <div class="flex flex-wrap items-start justify-between gap-2">
-      <div>
-        <h1 class="titulo-pagina">{{ nombre() }}</h1>
-        <p class="text-neutral-700" [class.font-semibold]="datos.estadoActivo">
-          {{ funciones() }} · {{ datos.estadoActivo ? 'Activa' : 'Retirada' }}
-        </p>
-      </div>
-
-      <div class="flex flex-wrap gap-2">
-        <!--
-          Los botones de escritura dependen del TIPO de esta persona, no de la ruta: tocar a alguien de
-          la casa exige super.person.write y a alguien del cliente person.write. Es la escalera del
-          backend, que la resuelve en un bean por la misma razon.
-        -->
-        @if (puedeEscribir() && datos.estadoActivo) {
-          @if (!editando()) {
-            <button
-              class="boton-secundario min-h-tactil"
-              type="button"
-              (click)="editando.set(true)"
-            >
-              Editar datos
-            </button>
-          }
-
-          @if (confirmandoBaja()) {
-            <button
-              class="boton-primario min-h-tactil"
-              type="button"
-              [disabled]="baja.isPending()"
-              (click)="retirar()"
-            >
-              Confirmar retiro
-            </button>
-            <button
-              class="boton-secundario min-h-tactil"
-              type="button"
-              (click)="confirmandoBaja.set(false)"
-            >
-              Cancelar
-            </button>
-          } @else {
-            <button
-              class="boton-secundario min-h-tactil"
-              type="button"
-              (click)="confirmandoBaja.set(true)"
-            >
-              Retirar
-            </button>
-          }
-        }
-
-        <!--
-          Una persona retirada no se edita, pero se puede reactivar (2026-11-22, pedido por el
-          usuario): vuelve la ficha y, si tiene cuenta, su acceso con la contraseña de antes. La misma
-          escalera que retirar.
-        -->
-        @if (puedeEscribir() && !datos.estadoActivo) {
-          <button
-            class="boton-primario min-h-tactil"
-            type="button"
-            [disabled]="reactivacion.isPending()"
-            (click)="reactivar()"
-          >
-            Reactivar
-          </button>
-        }
-      </div>
-    </div>
-
-    @if (confirmandoBaja()) {
-      <div class="mt-2 border-l-2 border-ink bg-neutral-200 p-2">
-        <p>
-          La persona queda retirada con su historia intacta y su cuenta de acceso se deshabilita.
-        </p>
-        <p class="mt-1">
-          <!--
-            El limite es real y heredado: el backend deshabilita la cuenta, pero un token ya emitido
-            sigue abriendo el API hasta que caduca. Decirlo aqui es mas honesto que dar a entender que
-            el acceso se corta en el acto.
-          -->
-          <span class="font-semibold">Si tiene una sesión abierta, seguirá valiendo unos minutos</span>
-          hasta que su credencial caduque.
-        </p>
-      </div>
-    }
-
-    @if (!puedeEscribir() && datos.estadoActivo) {
-      <p class="mt-2 text-neutral-700">
-        No tiene permiso para editar a esta persona: la gente de la casa está un escalón por encima.
-      </p>
-    }
-
-    <dl class="superficie mt-3 grid max-w-[720px] grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-      <dt class="font-semibold">Cédula</dt>
-      <dd>{{ datos.cedula }}</dd>
-
-      <dt class="font-semibold">Función</dt>
-      <dd>{{ funciones() }}</dd>
-    </dl>
-
-    @if (editando()) {
-      <form class="superficie mt-3 max-w-[720px]" [formGroup]="formulario" (ngSubmit)="guardar()">
-        <h2 class="titulo-seccion">Editar datos</h2>
-        <p class="text-neutral-700">
-          Los campos con <span aria-hidden="true">*</span> son obligatorios. La función no se cambia
-          aquí: cambiarla no movería la cuenta de grupo en el sistema de acceso, y quien dejara de ser
-          ingeniero conservaría sus permisos.
-        </p>
-
-        <label class="mt-2 block font-semibold" for="cedula">
-          Cédula <span aria-hidden="true">*</span>
-        </label>
-        <input
-          class="campo min-h-tactil w-full"
-          id="cedula"
-          type="text"
-          inputmode="numeric"
-          maxlength="10"
-          aria-required="true"
-          formControlName="cedula"
-        />
-
-        <div class="mt-2 grid gap-2 sm:grid-cols-2">
-          <div>
-            <label class="block font-semibold" for="primerNombre">
-              Primer nombre <span aria-hidden="true">*</span>
-            </label>
-            <input
-              class="campo min-h-tactil w-full"
-              id="primerNombre"
-              type="text"
-              aria-required="true"
-              formControlName="primerNombre"
-            />
+    <!--
+      La distribución B (2026-12-18), como la ficha de la orden: cabecera con filo de tinta, el nombre,
+      las acciones y cuatro cajas; debajo, la franja de tinta del acceso y los contactos lado a lado.
+    -->
+    <div class="flex flex-col gap-3">
+      <header class="border border-t-4 border-neutral-300 border-t-ink bg-white">
+        <div
+          class="flex flex-wrap items-start justify-between gap-x-2 gap-y-1.5 px-2.5 py-2.5 max-md:p-2"
+        >
+          <div class="min-w-0">
+            <p class="text-xs font-extrabold tracking-[0.14em] text-accent-700 uppercase">
+              Persona · {{ funciones() }}
+            </p>
+            <h1 class="titulo-pagina mt-0.5 [overflow-wrap:anywhere]">{{ nombre() }}</h1>
           </div>
-          <div>
-            <label class="block font-semibold" for="segundoNombre">Segundo nombre</label>
-            <input
-              class="campo min-h-tactil w-full"
-              id="segundoNombre"
-              type="text"
-              formControlName="segundoNombre"
-            />
-          </div>
-          <div>
-            <label class="block font-semibold" for="primerApellido">
-              Primer apellido <span aria-hidden="true">*</span>
-            </label>
-            <input
-              class="campo min-h-tactil w-full"
-              id="primerApellido"
-              type="text"
-              aria-required="true"
-              formControlName="primerApellido"
-            />
-          </div>
-          <div>
-            <label class="block font-semibold" for="segundoApellido">Segundo apellido</label>
-            <input
-              class="campo min-h-tactil w-full"
-              id="segundoApellido"
-              type="text"
-              formControlName="segundoApellido"
-            />
-          </div>
-        </div>
 
-        <div class="mt-2 flex flex-wrap gap-2">
-          <button
-            class="boton-primario min-h-tactil"
-            type="submit"
-            [disabled]="edicion.isPending()"
-          >
-            {{ edicion.isPending() ? 'Guardando…' : 'Guardar' }}
-          </button>
-          <button
-            class="boton-secundario min-h-tactil"
-            type="button"
-            (click)="editando.set(false)"
-          >
-            Cancelar
-          </button>
-        </div>
-      </form>
-    }
-
-    <section class="superficie mt-3 max-w-[640px]">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="titulo-seccion">Correos</h2>
-        @if (puedeEscribir() && datos.estadoActivo && anadiendo() !== 'correo') {
-          <button
-            class="min-h-tactil px-1 font-semibold underline"
-            type="button"
-            (click)="anadiendo.set('correo')"
-          >
-            Añadir correo
-          </button>
-        }
-      </div>
-
-      @if (!correos().length) {
-        <p class="text-neutral-700">Sin correos registrados.</p>
-      } @else {
-        <ul>
-          @for (correo of correos(); track correo.idCorreoPersona) {
-            <li
-              class="flex min-h-tactil flex-wrap items-center gap-2 border-b border-neutral-200"
-              [attr.data-correo-de-cuenta]="correo.principal ? '' : null"
-            >
-              <span class="grow" [class.font-bold]="correo.principal">
-                {{ correo.correoPersona }}
-                @if (correo.principal) {
-                  <!-- Por peso y en palabras, no por color: es la regla de los estados en el manual. -->
-                  <span class="ml-1 text-xs font-bold tracking-[0.14em] uppercase">
-                    Correo de la cuenta
-                  </span>
-                }
-              </span>
-              @if (puedeEscribir() && datos.estadoActivo) {
-                @if (correo.principal) {
-                  <span class="text-sm text-neutral-700">
-                    Para retirarlo, elija antes otro para la cuenta.
-                  </span>
-                } @else {
-                  <button
-                    class="min-h-tactil px-1 font-semibold underline"
-                    type="button"
-                    [attr.aria-label]="'Usar ' + correo.correoPersona + ' para la cuenta'"
-                    [disabled]="correoDeCuenta.isPending()"
-                    (click)="usarParaLaCuenta(correo.idCorreoPersona!)"
-                  >
-                    Usar para la cuenta
-                  </button>
-                  <!--
-                    Retirar y no borrar: apaga el estado y la fila se queda, como todo aqui. El API no
-                    admite mandar la lista completa, asi que cada uno es su propia llamada.
-                  -->
-                  <button
-                    class="min-h-tactil px-1 font-semibold underline"
-                    type="button"
-                    [attr.aria-label]="'Retirar ' + correo.correoPersona"
-                    [disabled]="bajaDeCorreo.isPending()"
-                    (click)="retirarCorreo(correo.idCorreoPersona!)"
-                  >
-                    Retirar
-                  </button>
-                }
-              }
-            </li>
-          }
-        </ul>
-      }
-
-      @if (anadiendo() === 'correo') {
-        <form class="mt-2" [formGroup]="contactoNuevo" (ngSubmit)="anadirCorreo()">
-          <label class="block font-semibold" for="correoNuevo">Correo</label>
-          <input
-            class="campo min-h-tactil w-full"
-            id="correoNuevo"
-            type="email"
-            autocomplete="off"
-            formControlName="correo"
-          />
-          <div class="mt-2 flex flex-wrap gap-2">
-            <button
-              class="boton-primario min-h-tactil"
-              type="submit"
-              [disabled]="altaDeCorreo.isPending()"
-            >
-              {{ altaDeCorreo.isPending() ? 'Añadiendo…' : 'Añadir' }}
-            </button>
-            <button
-              class="boton-secundario min-h-tactil"
-              type="button"
-              (click)="anadiendo.set(null)"
-            >
-              Cancelar
-            </button>
-          </div>
-        </form>
-      }
-    </section>
-
-    <section class="superficie mt-3 max-w-[640px]">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="titulo-seccion">Teléfonos</h2>
-        @if (puedeEscribir() && datos.estadoActivo && anadiendo() !== 'telefono') {
-          <button
-            class="min-h-tactil px-1 font-semibold underline"
-            type="button"
-            (click)="anadiendo.set('telefono')"
-          >
-            Añadir teléfono
-          </button>
-        }
-      </div>
-
-      @if (!telefonos().length) {
-        <p class="text-neutral-700">Sin teléfonos registrados.</p>
-      } @else {
-        <ul>
-          @for (telefono of telefonos(); track telefono.idTelefonoPersona) {
-            <li class="flex min-h-tactil flex-wrap items-center gap-2 border-b border-neutral-200">
-              <span class="grow">{{ telefono.telefonoPersona }}</span>
-              @if (puedeEscribir() && datos.estadoActivo) {
+          <div class="flex flex-wrap gap-1" data-acciones>
+            <!--
+              Los botones de escritura dependen del TIPO de esta persona, no de la ruta: tocar a alguien de
+              la casa exige super.person.write y a alguien del cliente person.write. Es la escalera del
+              backend, que la resuelve en un bean por la misma razon.
+            -->
+            @if (puedeEscribir() && datos.estadoActivo) {
+              <!-- Rojo mientras nada más pide confirmar; si algo se abre, el rojo es de eso (R25). -->
+              @if (abierto() !== 'editar') {
                 <button
-                  class="min-h-tactil px-1 font-semibold underline"
+                  class="min-h-tactil"
+                  [class]="abierto() === null ? 'boton-fuerte' : 'boton-suave'"
                   type="button"
-                  [disabled]="bajaDeTelefono.isPending()"
-                  (click)="retirarTelefono(telefono.idTelefonoPersona!)"
+                  data-editar
+                  (click)="abrir('editar')"
                 >
+                  <svg icono="lapiz"></svg>
+                  Editar datos
+                </button>
+              }
+
+              @if (abierto() === 'retirar') {
+                <button
+                  class="boton-fuerte min-h-tactil"
+                  type="button"
+                  [attr.aria-disabled]="baja.isPending() || null"
+                  data-confirmar-retiro
+                  (click)="retirar()"
+                >
+                  <svg icono="retirar-persona"></svg>
+                  Confirmar retiro
+                </button>
+                <button class="boton-plano min-h-tactil" type="button" (click)="cerrar()">
+                  <svg icono="x"></svg>
+                  Cancelar
+                </button>
+              } @else {
+                <button
+                  class="boton-plano min-h-tactil"
+                  type="button"
+                  [disabled]="abierto() === 'editar'"
+                  data-retirar
+                  (click)="abrir('retirar')"
+                >
+                  <svg icono="retirar-persona"></svg>
                   Retirar
                 </button>
               }
-            </li>
-          }
-        </ul>
+            }
+
+            <!--
+              Una persona retirada no se edita, pero se puede reactivar (2026-11-22, pedido por el
+              usuario): vuelve la ficha y, si tiene cuenta, su acceso con la contraseña de antes. La misma
+              escalera que retirar.
+            -->
+            @if (puedeEscribir() && !datos.estadoActivo) {
+              <button
+                class="boton-fuerte min-h-tactil"
+                type="button"
+                [attr.aria-disabled]="reactivacion.isPending() || null"
+                (click)="reactivar()"
+              >
+                <svg icono="repetir"></svg>
+                Reactivar
+              </button>
+            }
+          </div>
+        </div>
+
+        @if (abierto() === 'retirar') {
+          <div
+            class="mx-2.5 mb-2 border-l-2 border-ink bg-neutral-200 px-2 py-1 text-sm max-md:mx-2"
+          >
+            <p>
+              La persona queda retirada con su historia intacta y su cuenta de acceso se
+              deshabilita.
+            </p>
+            <p class="mt-0.5">
+              <!--
+                El limite es real y heredado: el backend deshabilita la cuenta, pero un token ya emitido
+                sigue abriendo el API hasta que caduca. Decirlo aqui es mas honesto que dar a entender que
+                el acceso se corta en el acto.
+              -->
+              <b>Si tiene una sesión abierta, seguirá valiendo unos minutos</b>
+              hasta que su credencial caduque.
+            </p>
+          </div>
+        }
+
+        <!-- Cuatro cajas: en una fila en el escritorio, de dos en dos en un teléfono. -->
+        <dl class="grid grid-cols-2 border-t border-neutral-300 md:grid-cols-4" data-cajas>
+          <div class="min-w-0 px-2 py-1.5">
+            <dt class="text-[0.6875rem] font-bold tracking-[0.1em] text-neutral-700 uppercase">
+              Estado
+            </dt>
+            <dd class="mt-0.5 font-bold">{{ datos.estadoActivo ? 'Activa' : 'Retirada' }}</dd>
+          </div>
+          <div class="min-w-0 border-l border-neutral-300 px-2 py-1.5">
+            <dt class="text-[0.6875rem] font-bold tracking-[0.1em] text-neutral-700 uppercase">
+              Función
+            </dt>
+            <dd class="mt-0.5 font-bold">{{ funciones() }}</dd>
+          </div>
+          <div class="min-w-0 border-neutral-300 px-2 py-1.5 max-md:border-t md:border-l">
+            <dt class="text-[0.6875rem] font-bold tracking-[0.1em] text-neutral-700 uppercase">
+              Cédula
+            </dt>
+            <dd class="mt-0.5 font-bold tabular-nums">{{ datos.cedula }}</dd>
+          </div>
+          <div class="min-w-0 border-l border-neutral-300 px-2 py-1.5 max-md:border-t">
+            <dt class="text-[0.6875rem] font-bold tracking-[0.1em] text-neutral-700 uppercase">
+              Usuario
+            </dt>
+            <dd class="mt-0.5 font-bold [overflow-wrap:anywhere]" data-caja-usuario>
+              {{ cuenta.data()?.nombreUsuario ?? (sinCuenta() ? 'Sin cuenta' : '—') }}
+            </dd>
+          </div>
+        </dl>
+      </header>
+
+      @if (!puedeEscribir() && datos.estadoActivo) {
+        <p class="text-neutral-700">
+          No tiene permiso para editar a esta persona: la gente de la casa está un escalón por
+          encima.
+        </p>
       }
 
-      @if (anadiendo() === 'telefono') {
-        <form class="mt-2" [formGroup]="contactoNuevo" (ngSubmit)="anadirTelefono()">
-          <label class="block font-semibold" for="telefonoNuevo">Teléfono</label>
-          <input
-            class="campo min-h-tactil w-full"
-            id="telefonoNuevo"
-            type="tel"
-            inputmode="tel"
-            formControlName="telefono"
-          />
-          <div class="mt-2 flex flex-wrap gap-2">
+      @if (abierto() === 'editar') {
+        <!-- Se abre bajo la cabecera, en su sitio (maqueta «Persona-Estados»). -->
+        <form
+          class="border border-neutral-300 bg-white px-2.5 py-2 max-md:px-2"
+          [formGroup]="formulario"
+          (ngSubmit)="guardar()"
+        >
+          <h2 class="text-xl font-extrabold">Editar datos</h2>
+          <p class="mt-1 text-neutral-700">
+            Los campos con <span class="text-accent-700" aria-hidden="true">*</span> son
+            obligatorios. La función no se cambia aquí: cambiarla no movería la cuenta de grupo en
+            el sistema de acceso, y quien dejara de ser ingeniero conservaría sus permisos.
+          </p>
+
+          <div class="mt-2 grid gap-x-2 gap-y-1.5 sm:grid-cols-2">
+            <div>
+              <label class="block text-sm font-semibold" for="cedula">
+                Cédula <span class="text-accent-700" aria-hidden="true">*</span>
+              </label>
+              <input
+                class="campo mt-0.5 min-h-tactil w-full"
+                id="cedula"
+                type="text"
+                inputmode="numeric"
+                maxlength="10"
+                aria-required="true"
+                formControlName="cedula"
+              />
+            </div>
+            <span class="max-sm:hidden" aria-hidden="true"></span>
+            <div>
+              <label class="block text-sm font-semibold" for="primerNombre">
+                Primer nombre <span class="text-accent-700" aria-hidden="true">*</span>
+              </label>
+              <input
+                class="campo mt-0.5 min-h-tactil w-full"
+                id="primerNombre"
+                type="text"
+                aria-required="true"
+                formControlName="primerNombre"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-semibold" for="segundoNombre">Segundo nombre</label>
+              <input
+                class="campo mt-0.5 min-h-tactil w-full"
+                id="segundoNombre"
+                type="text"
+                formControlName="segundoNombre"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-semibold" for="primerApellido">
+                Primer apellido <span class="text-accent-700" aria-hidden="true">*</span>
+              </label>
+              <input
+                class="campo mt-0.5 min-h-tactil w-full"
+                id="primerApellido"
+                type="text"
+                aria-required="true"
+                formControlName="primerApellido"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-semibold" for="segundoApellido">
+                Segundo apellido
+              </label>
+              <input
+                class="campo mt-0.5 min-h-tactil w-full"
+                id="segundoApellido"
+                type="text"
+                formControlName="segundoApellido"
+              />
+            </div>
+          </div>
+
+          <div class="mt-2 flex flex-wrap gap-1">
             <button
-              class="boton-primario min-h-tactil"
+              class="boton-fuerte min-h-tactil"
               type="submit"
-              [disabled]="altaDeTelefono.isPending()"
+              [attr.aria-disabled]="edicion.isPending() || null"
             >
-              {{ altaDeTelefono.isPending() ? 'Añadiendo…' : 'Añadir' }}
+              <svg icono="disquete"></svg>
+              {{ edicion.isPending() ? 'Guardando…' : 'Guardar' }}
             </button>
-            <button
-              class="boton-secundario min-h-tactil"
-              type="button"
-              (click)="anadiendo.set(null)"
-            >
+            <button class="boton-plano min-h-tactil" type="button" (click)="cerrar()">
+              <svg icono="x"></svg>
               Cancelar
             </button>
           </div>
         </form>
       }
-    </section>
 
-    @if (puedeEscribir() && datos.estadoActivo) {
-      <!--
-        Sin servidor de correo, una contraseña olvidada se resuelve aquí (2026-10-17): una temporal que
-        el sistema de acceso obliga a cambiar al entrar. La pide la misma escalera que editar a la persona.
-      -->
-      <section class="superficie mt-3 max-w-[640px]" aria-labelledby="titulo-acceso">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="titulo-acceso" class="titulo-seccion">Acceso</h2>
-          @if (sinCuenta()) {
-            @if (!dandoAcceso() && correos().length) {
+      @if (puedeEscribir() && datos.estadoActivo) {
+        <!--
+          La franja de tinta del acceso (2026-12-18). Sin servidor de correo, una contraseña olvidada se
+          resuelve aquí: una temporal que genera el sistema y que el sistema de acceso obliga a cambiar al
+          entrar. La pide la misma escalera que editar a la persona. Una persona retirada no la lleva.
+        -->
+        <section
+          class="flex flex-wrap items-center gap-x-3 gap-y-1.5 bg-ink px-3 py-2 text-paper max-md:px-2"
+          aria-labelledby="titulo-acceso"
+        >
+          <div class="min-w-0 flex-[999_1_17.5rem]">
+            <h2
+              id="titulo-acceso"
+              class="text-xs leading-normal font-extrabold tracking-[0.14em] text-accent-400 uppercase"
+            >
+              Acceso
+            </h2>
+
+            @if (credencialesDeEsta(); as nuevas) {
+              <!-- Lo que el servidor acaba de generar: se enseña una vez y se va al salir de la ficha. -->
+              <p class="mt-0.5 text-lg font-extrabold" tabindex="-1" data-credenciales>
+                {{ nuevas.motivo === 'acceso' ? 'Cuenta creada' : 'Contraseña temporal puesta' }}
+              </p>
+              <p class="text-sm text-neutral-300 [overflow-wrap:anywhere]" data-entra-como>
+                Entra como <b class="text-paper">{{ nuevas.usuario }}</b>
+              </p>
+              <app-contrasena-generada [contrasena]="nuevas.contrasena" />
+            } @else if (sinCuenta()) {
+              <!--
+                Las fichas que eran encargados hasta V53 (2026-11-02): supervisores sin cuenta, que no
+                pueden entrar ni aprobar desde la suya. Darles acceso cambia su identificador al de la
+                cuenta nueva.
+              -->
+              <p class="mt-0.5 text-lg font-extrabold" data-sin-cuenta>No tiene cuenta</p>
+              @if (correos().length) {
+                <p class="text-sm text-neutral-300">
+                  No puede entrar al sistema. Al darle acceso se escribe su usuario; la contraseña
+                  temporal la genera el sistema. Entrará con
+                  <b class="text-paper [overflow-wrap:anywhere]" data-correo-nuevo>{{
+                    correoDeLaCuentaNueva()
+                  }}</b>
+                  como correo de la cuenta.
+                </p>
+              } @else {
+                <p class="text-sm text-neutral-300">
+                  No puede entrar al sistema. Añada antes un correo: es el de la cuenta.
+                </p>
+              }
+
+              @if (abierto() === 'acceso') {
+                <form class="mt-1.5" [formGroup]="formularioDeCuentaNueva" (ngSubmit)="darAcceso()">
+                  <label class="block text-sm font-semibold" for="nombreUsuarioNuevo">
+                    Usuario <span class="text-accent-500" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    class="campo mt-0.5 min-h-tactil w-full max-w-[22rem] text-ink"
+                    id="nombreUsuarioNuevo"
+                    type="text"
+                    autocomplete="off"
+                    spellcheck="false"
+                    aria-required="true"
+                    formControlName="nombreUsuario"
+                  />
+                  @if (formularioDeCuentaNueva.touched && formularioDeCuentaNueva.invalid) {
+                    <p class="mt-0.5 text-sm font-semibold text-accent-400">Escriba un usuario.</p>
+                  }
+                  <div class="mt-1.5 flex flex-wrap gap-1">
+                    <button
+                      class="boton-fuerte min-h-tactil"
+                      type="submit"
+                      [attr.aria-disabled]="acceso.isPending() || null"
+                    >
+                      <svg icono="mas"></svg>
+                      {{ acceso.isPending() ? 'Creándola…' : 'Crear la cuenta' }}
+                    </button>
+                    <button class="boton-claro min-h-tactil" type="button" (click)="cerrar()">
+                      <svg icono="x"></svg>
+                      Cancelar
+                    </button>
+                  </div>
+                </form>
+              }
+            } @else {
+              @if (cuenta.data()?.nombreUsuario; as usuario) {
+                <!-- Un usuario largo parte dentro de su caja y no empuja el botón fuera (QA). -->
+                <p class="mt-0.5 text-lg font-extrabold [overflow-wrap:anywhere]" data-usuario>
+                  Entra como {{ usuario }}
+                </p>
+              }
+              @if (correoDeLaCuenta(); as correo) {
+                <p class="text-sm text-neutral-300 [overflow-wrap:anywhere]">
+                  Correo de la cuenta: {{ correo }}
+                </p>
+              }
+
+              @if (abierto() === 'restablecer') {
+                <p class="mt-1.5 text-sm" data-confirmar-restablecer>
+                  El sistema genera una contraseña temporal nueva.
+                  <b>La que tiene hoy deja de servir</b>, y se cierran las sesiones que tenga
+                  abiertas.
+                </p>
+                <div class="mt-1.5 flex flex-wrap gap-1">
+                  <button
+                    class="boton-fuerte min-h-tactil"
+                    type="button"
+                    [attr.aria-disabled]="restablecimiento.isPending() || null"
+                    data-generar
+                    (click)="restablecer()"
+                  >
+                    <svg icono="llave"></svg>
+                    {{ restablecimiento.isPending() ? 'Generándola…' : 'Generar contraseña' }}
+                  </button>
+                  <button class="boton-claro min-h-tactil" type="button" (click)="cerrar()">
+                    <svg icono="x"></svg>
+                    Cancelar
+                  </button>
+                </div>
+              }
+            }
+          </div>
+
+          @if (!credencialesDeEsta()) {
+            @if (sinCuenta()) {
+              @if (correos().length && abierto() !== 'acceso') {
+                <button
+                  class="boton-claro min-h-tactil"
+                  type="button"
+                  data-dar-acceso
+                  (click)="abrir('acceso')"
+                >
+                  <svg icono="llave"></svg>
+                  Dar acceso
+                </button>
+              }
+            } @else if (abierto() !== 'restablecer') {
               <button
-                class="min-h-tactil px-1 font-semibold underline"
+                class="boton-claro min-h-tactil"
                 type="button"
-                (click)="empezarADarAcceso()"
+                data-restablecer
+                (click)="abrir('restablecer')"
               >
-                Dar acceso
+                <svg icono="llave"></svg>
+                Restablecer contraseña
               </button>
             }
-          } @else if (!restableciendo()) {
-            <button
-              class="min-h-tactil px-1 font-semibold underline"
-              type="button"
-              (click)="empezarARestablecer()"
-            >
-              Restablecer contraseña
-            </button>
           }
-        </div>
-        @if (accesoDado()) {
-          <p class="mt-1 font-semibold" role="status">
-            Cuenta creada. Désele el usuario y la contraseña temporal: al entrar tendrá que
-            cambiarla.
-          </p>
-        }
-        @if (sinCuenta()) {
-          <!--
-            Las fichas que eran encargados hasta V53 (2026-11-02): supervisores sin cuenta, que no pueden
-            entrar ni aprobar desde la suya. Darles acceso cambia su identificador al de la cuenta nueva.
-          -->
-          <p class="font-semibold" data-sin-cuenta>No tiene cuenta: no puede entrar al sistema.</p>
-          @if (correos().length) {
-            <p class="text-neutral-700">
-              Désela con un usuario y una contraseña temporal. Entrará con
-              <span class="font-semibold" data-correo-nuevo>{{ correoDeLaCuentaNueva() }}</span>
-              como correo de la cuenta.
-            </p>
-          } @else {
-            <p class="text-neutral-700">Añada antes un correo: es el de la cuenta.</p>
-          }
-          @if (dandoAcceso()) {
-            <form class="mt-2" [formGroup]="formularioDeCuentaNueva" (ngSubmit)="darAcceso()">
-              <label class="block font-semibold" for="nombreUsuarioNuevo">
-                Usuario <span aria-hidden="true">*</span>
-              </label>
-              <input
-                class="campo min-h-tactil w-full"
-                id="nombreUsuarioNuevo"
-                type="text"
-                autocomplete="off"
-                spellcheck="false"
-                aria-required="true"
-                formControlName="nombreUsuario"
-              />
-              <label class="mt-2 block font-semibold" for="contrasenaDeLaCuentaNueva">
-                Contraseña temporal <span aria-hidden="true">*</span>
-              </label>
-              <input
-                class="campo min-h-tactil w-full"
-                id="contrasenaDeLaCuentaNueva"
-                type="text"
-                autocomplete="off"
-                spellcheck="false"
-                aria-required="true"
-                [attr.minlength]="largoMinimo"
-                formControlName="contrasena"
-              />
-              <p class="mt-1 text-neutral-700">
-                Al menos {{ largoMinimo }} caracteres, y distinta del usuario y del correo.
-              </p>
-              @if (formularioDeCuentaNueva.touched && formularioDeCuentaNueva.invalid) {
-                <p class="mt-1 font-semibold text-accent-700">
-                  Escriba un usuario y una contraseña de al menos {{ largoMinimo }} caracteres.
-                </p>
-              }
-              <div class="mt-2 flex flex-wrap gap-2">
-                <button
-                  class="boton-primario min-h-tactil"
-                  type="submit"
-                  [disabled]="acceso.isPending()"
-                >
-                  {{ acceso.isPending() ? 'Creándola…' : 'Crear la cuenta' }}
-                </button>
-                <button
-                  class="boton-secundario min-h-tactil"
-                  type="button"
-                  (click)="dandoAcceso.set(false)"
-                >
-                  Cancelar
-                </button>
-              </div>
-            </form>
-          }
-        } @else {
-          @if (cuenta.data()?.nombreUsuario; as usuario) {
-            <p data-usuario>
-              Entra como <span class="font-semibold">{{ usuario }}</span
-              >.
-            </p>
-          }
-          <p class="text-neutral-700">
-            Si olvidó su contraseña, póngale una temporal y désela: al entrar con ella tendrá que
-            elegir una nueva.
-          </p>
-          @if (restablecida()) {
-            <p class="mt-1 font-semibold" role="status">
-              Contraseña temporal puesta. Al entrar, tendrá que cambiarla.
-            </p>
-          }
-          @if (restableciendo()) {
-            <form class="mt-2" [formGroup]="formularioDeAcceso" (ngSubmit)="restablecer()">
-              <label class="block font-semibold" for="contrasenaTemporal">
-                Contraseña temporal <span aria-hidden="true">*</span>
-              </label>
-              <input
-                class="campo min-h-tactil w-full"
-                id="contrasenaTemporal"
-                type="text"
-                autocomplete="off"
-                spellcheck="false"
-                aria-required="true"
-                [attr.minlength]="largoMinimo"
-                formControlName="contrasenaTemporal"
-              />
-              <p class="mt-1 text-neutral-700">
-                Al menos {{ largoMinimo }} caracteres, y distinta del usuario y del correo.
-              </p>
-              @if (contrasenaTemporal.touched && contrasenaTemporal.invalid) {
-                <p class="mt-1 font-semibold text-accent-700">
-                  Escriba una contraseña de al menos {{ largoMinimo }} caracteres.
-                </p>
-              }
-              <div class="mt-2 flex flex-wrap gap-2">
-                <button
-                  class="boton-primario min-h-tactil"
-                  type="submit"
-                  [disabled]="restablecimiento.isPending()"
-                >
-                  {{ restablecimiento.isPending() ? 'Poniéndola…' : 'Poner contraseña temporal' }}
-                </button>
-                <button
-                  class="boton-secundario min-h-tactil"
-                  type="button"
-                  (click)="restableciendo.set(false)"
-                >
-                  Cancelar
-                </button>
-              </div>
-            </form>
-          }
-        }
-      </section>
-    }
+        </section>
+      }
 
-    <p class="mt-3">
-      <a class="font-semibold underline" routerLink="/personas">Volver al listado</a>
-    </p>
+      <!-- Los contactos, lado a lado; en una ventana estrecha, uno debajo del otro. -->
+      <div class="flex flex-wrap items-start gap-3">
+        <section class="min-w-0 flex-[1_1_23.75rem] border border-neutral-300 bg-white">
+          <div
+            class="flex flex-wrap items-center gap-x-1.5 border-b border-neutral-300 py-1 pr-1 pl-3 max-md:pl-2"
+            data-cabecera-de-contactos
+          >
+            <h2 class="text-xl font-extrabold">Correos</h2>
+            @if (puedeEscribir() && datos.estadoActivo) {
+              <button
+                class="boton-plano ml-auto min-h-tactil whitespace-nowrap"
+                type="button"
+                [disabled]="abierto() === 'correo'"
+                data-anadir-correo
+                (click)="abrir('correo')"
+              >
+                <svg icono="mas"></svg>
+                Añadir correo
+              </button>
+            }
+          </div>
+
+          <div class="px-3 pt-1 pb-1.5 max-md:px-2">
+            @if (!correos().length) {
+              <p class="py-1 text-neutral-700">Sin correos registrados.</p>
+            } @else {
+              <ul>
+                @for (correo of correos(); track correo.idCorreoPersona; let ultimo = $last) {
+                  <li
+                    class="flex min-h-tactil flex-wrap items-center gap-x-1 py-0.5"
+                    [class.border-b]="!ultimo"
+                    [class.border-neutral-200]="!ultimo"
+                    [attr.data-correo-de-cuenta]="correo.principal ? '' : null"
+                  >
+                    <span
+                      class="min-w-0 flex-1 [overflow-wrap:anywhere] max-md:basis-full"
+                      [class.font-bold]="correo.principal"
+                    >
+                      {{ correo.correoPersona }}
+                    </span>
+                    @if (correo.principal) {
+                      <!-- Por peso y en palabras, no por color: es la regla de los estados en el manual. -->
+                      <span
+                        class="text-[0.6875rem] font-bold tracking-[0.14em] text-neutral-700 uppercase"
+                      >
+                        Correo de la cuenta
+                      </span>
+                      @if (puedeEscribir() && datos.estadoActivo) {
+                        <span class="basis-full pb-0.5 text-sm text-neutral-700">
+                          Para retirarlo, elija antes otro para la cuenta.
+                        </span>
+                      }
+                    } @else if (puedeEscribir() && datos.estadoActivo) {
+                      <button
+                        class="boton-plano min-h-tactil"
+                        type="button"
+                        [attr.aria-label]="'Usar ' + correo.correoPersona + ' para la cuenta'"
+                        [disabled]="correoDeCuenta.isPending()"
+                        (click)="usarParaLaCuenta(correo.idCorreoPersona!)"
+                      >
+                        <svg icono="cuenta"></svg>
+                        Usar para la cuenta
+                      </button>
+                      <!--
+                        Retirar y no borrar: apaga el estado y la fila se queda, como todo aqui. El API no
+                        admite mandar la lista completa, asi que cada uno es su propia llamada.
+                      -->
+                      <button
+                        class="boton-plano min-h-tactil"
+                        type="button"
+                        [attr.aria-label]="'Retirar ' + correo.correoPersona"
+                        [disabled]="bajaDeCorreo.isPending()"
+                        (click)="retirarCorreo(correo.idCorreoPersona!)"
+                      >
+                        <svg icono="x"></svg>
+                        Retirar
+                      </button>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+
+            @if (abierto() === 'correo') {
+              <form
+                class="mt-1 border-t border-neutral-300 pt-1.5"
+                [formGroup]="contactoNuevo"
+                (ngSubmit)="anadirCorreo()"
+              >
+                <label class="block text-sm font-semibold" for="correoNuevo">
+                  Correo nuevo <span class="text-accent-700" aria-hidden="true">*</span>
+                </label>
+                <input
+                  class="campo mt-0.5 min-h-tactil w-full"
+                  id="correoNuevo"
+                  type="email"
+                  autocomplete="off"
+                  aria-required="true"
+                  formControlName="correo"
+                />
+                <div class="mt-1.5 flex flex-wrap gap-1">
+                  <button
+                    class="boton-fuerte min-h-tactil"
+                    type="submit"
+                    [attr.aria-disabled]="altaDeCorreo.isPending() || null"
+                  >
+                    <svg icono="mas"></svg>
+                    {{ altaDeCorreo.isPending() ? 'Añadiendo…' : 'Añadir' }}
+                  </button>
+                  <button class="boton-plano min-h-tactil" type="button" (click)="cerrar()">
+                    <svg icono="x"></svg>
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+            }
+          </div>
+        </section>
+
+        <section class="min-w-0 flex-[1_1_23.75rem] border border-neutral-300 bg-white">
+          <div
+            class="flex flex-wrap items-center gap-x-1.5 border-b border-neutral-300 py-1 pr-1 pl-3 max-md:pl-2"
+            data-cabecera-de-contactos
+          >
+            <h2 class="text-xl font-extrabold">Teléfonos</h2>
+            @if (puedeEscribir() && datos.estadoActivo) {
+              <button
+                class="boton-plano ml-auto min-h-tactil whitespace-nowrap"
+                type="button"
+                [disabled]="abierto() === 'telefono'"
+                data-anadir-telefono
+                (click)="abrir('telefono')"
+              >
+                <svg icono="mas"></svg>
+                Añadir teléfono
+              </button>
+            }
+          </div>
+
+          <div class="px-3 pt-1 pb-1.5 max-md:px-2">
+            @if (!telefonos().length) {
+              <p class="py-1 text-neutral-700">Sin teléfonos registrados.</p>
+            } @else {
+              <ul>
+                @for (
+                  telefono of telefonos();
+                  track telefono.idTelefonoPersona;
+                  let ultimo = $last
+                ) {
+                  <li
+                    class="flex min-h-tactil flex-wrap items-center gap-x-1 py-0.5"
+                    [class.border-b]="!ultimo"
+                    [class.border-neutral-200]="!ultimo"
+                  >
+                    <span class="min-w-0 flex-1 tabular-nums">{{ telefono.telefonoPersona }}</span>
+                    @if (puedeEscribir() && datos.estadoActivo) {
+                      <button
+                        class="boton-plano min-h-tactil"
+                        type="button"
+                        [attr.aria-label]="'Retirar ' + telefono.telefonoPersona"
+                        [disabled]="bajaDeTelefono.isPending()"
+                        (click)="retirarTelefono(telefono.idTelefonoPersona!)"
+                      >
+                        <svg icono="x"></svg>
+                        Retirar
+                      </button>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+
+            @if (abierto() === 'telefono') {
+              <form
+                class="mt-1 border-t border-neutral-300 pt-1.5"
+                [formGroup]="contactoNuevo"
+                (ngSubmit)="anadirTelefono()"
+              >
+                <label class="block text-sm font-semibold" for="telefonoNuevo">
+                  Teléfono nuevo <span class="text-accent-700" aria-hidden="true">*</span>
+                </label>
+                <input
+                  class="campo mt-0.5 min-h-tactil w-full"
+                  id="telefonoNuevo"
+                  type="tel"
+                  inputmode="tel"
+                  aria-required="true"
+                  formControlName="telefono"
+                />
+                <div class="mt-1.5 flex flex-wrap gap-1">
+                  <button
+                    class="boton-fuerte min-h-tactil"
+                    type="submit"
+                    [attr.aria-disabled]="altaDeTelefono.isPending() || null"
+                  >
+                    <svg icono="mas"></svg>
+                    {{ altaDeTelefono.isPending() ? 'Añadiendo…' : 'Añadir' }}
+                  </button>
+                  <button class="boton-plano min-h-tactil" type="button" (click)="cerrar()">
+                    <svg icono="x"></svg>
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+            }
+          </div>
+        </section>
+      </div>
+
+      <p>
+        <a
+          class="inline-flex min-h-tactil items-center gap-1 font-semibold underline"
+          routerLink="/personas"
+        >
+          <svg icono="volver"></svg>
+          Volver al listado
+        </a>
+      </p>
+    </div>
   }
 }

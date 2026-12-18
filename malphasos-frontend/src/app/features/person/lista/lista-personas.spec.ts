@@ -107,6 +107,7 @@ describe('Listado de personas', () => {
   const raiz = () => fixture.nativeElement as HTMLElement;
   const texto = () => raiz().textContent?.replace(/\s+/g, ' ') ?? '';
   const fila = (id: string) => raiz().querySelector<HTMLTableRowElement>(`[data-persona="${id}"]`);
+  const tarjeta = (id: string) => raiz().querySelector<HTMLElement>(`[data-tarjeta="${id}"]`);
   const celdas = (id: string) =>
     [...(fila(id)?.querySelectorAll('td') ?? [])].map((td) =>
       td.textContent?.replace(/\s+/g, ' ').trim(),
@@ -168,6 +169,7 @@ describe('Listado de personas', () => {
       'Administrador',
       'De la casa',
       'Activa',
+      '',
     ]);
     expect(celdas('p3').slice(2, 4)).toEqual(['Supervisor del cliente', 'Clínica del Norte']);
     // Desde V53 toda persona tiene cuenta: la columna que lo decía salió.
@@ -206,8 +208,116 @@ describe('Listado de personas', () => {
     montar();
     await responder();
 
-    expect(fila('p1')!.querySelector('td:last-child')!.className).toContain('font-bold');
-    expect(fila('p2')!.querySelector('td:last-child')!.className).not.toContain('font-bold');
+    expect(fila('p1')!.querySelector('td:nth-last-child(2)')!.className).toContain('font-bold');
+    expect(fila('p2')!.querySelector('td:nth-last-child(2)')!.className).not.toContain('font-bold');
+  });
+
+  describe('La forma de Equipos (2026-12-18)', () => {
+    it('cada fila lleva una flecha que abre la persona, oculta al lector: el enlace es el nombre', async () => {
+      montar();
+      await responder();
+
+      const flecha = fila('p1')!.querySelector('td:last-child a')!;
+      expect(flecha.getAttribute('href')).toBe('/personas/p1');
+      expect(flecha.getAttribute('aria-hidden')).toBe('true');
+      expect(flecha.getAttribute('tabindex')).toBe('-1');
+      expect(flecha.querySelector('[data-icono="flecha"]')).not.toBeNull();
+    });
+
+    it('tabla o tarjetas lo decide el ancho de la lista, no el de la pantalla, y la página no se desliza', async () => {
+      // A 768-950 px, con el menú lateral, la tabla no cabía y la página se corría de lado (QA, 2026-12-18).
+      montar();
+      await responder();
+
+      const tabla = raiz().querySelector('table')!;
+      const envoltorio = tabla.parentElement!;
+      expect(envoltorio.hasAttribute('data-envoltorio-de-la-tabla')).toBe(true);
+      expect([...envoltorio.classList]).toEqual(
+        expect.arrayContaining(['hidden', '@2xl:block', 'overflow-x-auto']),
+      );
+      expect(envoltorio.closest('.\\@container')).not.toBeNull();
+      expect(tarjeta('p1')!.closest('ul')!.closest('.\\@container')).toBe(
+        envoltorio.closest('.\\@container'),
+      );
+      // Nada decide por el ancho de la pantalla.
+      expect(tabla.className).not.toMatch(/(^|\s)(max-)?md:hidden/);
+      expect(tarjeta('p1')!.closest('ul')!.className).not.toMatch(/(^|\s)(max-)?md:hidden/);
+    });
+
+    it('una persona retirada va en gris, en la tabla y en su tarjeta', async () => {
+      montar();
+      await responder();
+
+      expect(fila('p2')!.className).toContain('text-neutral-700');
+      expect(fila('p1')!.className).not.toContain('text-neutral-700');
+      expect(tarjeta('p2')!.querySelector('a')!.className).toContain('text-neutral-700');
+      expect(tarjeta('p1')!.querySelector('a')!.className).not.toContain('text-neutral-700');
+    });
+
+    it('los recuadros se reparten por el ancho de la lista, y el rótulo no parte la palabra', async () => {
+      // «ADMINISTRADORES» se salía de su recuadro a 320 px y entre 768 y 950 (QA, 2026-12-18).
+      montar();
+      await responder();
+
+      const grupo = raiz().querySelector('[role="group"][aria-label="Ver solo"]')!;
+      expect([...grupo.classList]).toEqual(
+        expect.arrayContaining(['grid-cols-2', '@2xl:grid-cols-4']),
+      );
+      expect(grupo.closest('[data-ancho-de-la-lista]')).not.toBeNull();
+      const rotulo = boton('Administradores').querySelector('span')!;
+      expect([...rotulo.classList]).toEqual(
+        expect.arrayContaining([
+          'whitespace-nowrap',
+          'text-[0.625rem]',
+          'tracking-[0.04em]',
+          '@md:text-[0.6875rem]',
+          '@md:tracking-[0.12em]',
+        ]),
+      );
+      // Nada de esto decide por el ancho de la pantalla.
+      for (const el of [grupo, ...grupo.querySelectorAll('*')]) {
+        expect(el.className.toString()).not.toMatch(/(^|\s)(max-)?md:/);
+      }
+    });
+
+    it('el recuadro elegido va en tinta', async () => {
+      montar();
+      await responder();
+
+      expect(boton('Todas').className).toContain('bg-ink');
+      expect(boton('Ingenieros').className).not.toContain('bg-ink');
+    });
+
+    it('en un teléfono, una tarjeta por persona que la abre entera, con su función y su cliente', async () => {
+      montar();
+      await responder();
+
+      const supervisora = tarjeta('p3')!;
+      expect(supervisora.querySelector('a')!.getAttribute('href')).toBe('/personas/p3');
+      expect(supervisora.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        'CV Carolina Vélez Supervisor del cliente · Clínica del Norte 52887412 Activa',
+      );
+      // La tabla se esconde en un teléfono y las tarjetas en el escritorio: no conviven a la vista.
+      expect(supervisora.parentElement!.classList).toContain('@2xl:hidden');
+    });
+
+    it('la gente de la casa lleva el filo de tinta en su tarjeta, la del cliente no', async () => {
+      montar();
+      await responder();
+
+      expect(tarjeta('p1')!.querySelector('a')!.className).toContain('border-l-ink');
+      expect(tarjeta('p3')!.querySelector('a')!.className).not.toContain('border-l-ink');
+    });
+
+    it('«Registrar persona» y «Ver más» llevan el formato nuevo, con icono', async () => {
+      montar();
+      await responder(pagina(tanda(0), 40));
+
+      expect(boton('Registrar persona').className).toContain('boton-fuerte');
+      expect(boton('Registrar persona').firstElementChild?.getAttribute('data-icono')).toBe('mas');
+      expect(verMas()!.className).toContain('boton-plano');
+      expect(verMas()!.firstElementChild?.getAttribute('data-icono')).toBe('mas');
+    });
   });
 
   describe('Filtrar', () => {
@@ -216,8 +326,10 @@ describe('Listado de personas', () => {
       await responder();
 
       expect(
-        [...raiz().querySelectorAll('[role="group"] button')].map((b) => b.textContent?.trim()),
-      ).toEqual(['Todas · 7', 'Ingenieros · 1', 'Administradores · 2', 'Supervisores · 4']);
+        [...raiz().querySelectorAll('[role="group"] button')].map((b) =>
+          b.textContent?.replace(/\s+/g, ' ').trim(),
+        ),
+      ).toEqual(['Todas 7', 'Ingenieros 1', 'Administradores 2', 'Supervisores 4']);
     });
 
     it('elegir una función la pide al servidor, y se marca pulsada', async () => {
@@ -275,7 +387,7 @@ describe('Listado de personas', () => {
       montar();
       await responder(pagina(tanda(0), 40));
       expect(ids()).toHaveLength(15);
-      expect(pintadas()).toBe('15 de 40');
+      expect(pintadas()).toBe('15 de 40 personas');
 
       verMas()!.click();
       expect((await responder(pagina(tanda(15), 40, 1)))['pagina']).toEqual(['1']);
@@ -285,7 +397,7 @@ describe('Listado de personas', () => {
 
       verMas()!.click();
       await responder(pagina(tanda(30, 10), 40, 2));
-      expect(pintadas()).toBe('40 de 40');
+      expect(pintadas()).toBe('40 de 40 personas');
       expect(verMas()).toBeNull();
     });
 
@@ -305,7 +417,7 @@ describe('Listado de personas', () => {
       montar();
       await responder(pagina(tanda(0), 15));
 
-      expect(pintadas()).toBe('15 de 15');
+      expect(pintadas()).toBe('15 de 15 personas');
       expect(verMas()).toBeNull();
     });
 
@@ -324,8 +436,18 @@ describe('Listado de personas', () => {
   });
 
   describe('Registrar persona', () => {
-    const enlaces = () =>
-      [...raiz().querySelectorAll('#altas-de-personas a')].map((a) => a.getAttribute('href'));
+    const opciones = () =>
+      [...raiz().querySelectorAll('#altas-de-personas button')].map((b) => b.textContent?.trim());
+    const ventana = () => raiz().querySelector<HTMLElement>('[data-nueva-persona]');
+
+    async function elegir(opcion: string): Promise<void> {
+      boton('Registrar persona').click();
+      await asentar(fixture);
+      [...raiz().querySelectorAll<HTMLButtonElement>('#altas-de-personas button')]
+        .find((b) => b.textContent?.trim() === opcion)!
+        .click();
+      await asentar(fixture);
+    }
 
     it('despliega las altas que la escalera permite: un administrador, solo las del cliente', async () => {
       montar();
@@ -336,7 +458,20 @@ describe('Listado de personas', () => {
       await asentar(fixture);
 
       expect(boton('Registrar persona').getAttribute('aria-expanded')).toBe('true');
-      expect(enlaces()).toEqual(['/personas/nueva/supervisor']);
+      expect(opciones()).toEqual(['Supervisor']);
+    });
+
+    it('el menú abre hacia dentro de la pantalla: botón a la derecha, menú anclado a su borde derecho', async () => {
+      // A 360 px el menú quedaba cortado por la izquierda («iero», «nistrador»): QA, 2026-12-18.
+      montar();
+      await responder();
+      boton('Registrar persona').click();
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-menu-altas]')!.classList).toContain('ml-auto');
+      expect([...raiz().querySelector('#altas-de-personas')!.classList]).toEqual(
+        expect.arrayContaining(['absolute', 'right-0', 'max-w-[calc(100vw-2rem)]']),
+      );
     });
 
     it('con super.person.write ofrece también las de la casa', async () => {
@@ -345,14 +480,67 @@ describe('Listado de personas', () => {
       boton('Registrar persona').click();
       await asentar(fixture);
 
-      expect(enlaces()).toEqual([
-        '/personas/nueva/ingeniero',
-        '/personas/nueva/administrador',
-        '/personas/nueva/supervisor',
-      ]);
+      expect(opciones()).toEqual(['Ingeniero', 'Administrador', 'Supervisor']);
     });
 
-    it('Escape lo cierra', async () => {
+    it('sin person.write no ofrece la del cliente, aunque ofrezca las de la casa (QA)', async () => {
+      // Cada grupo del menú sigue a su propia autoridad: el del cliente no se pinta por estar el otro.
+      montar(['person.read', 'client.read', 'super.person.write']);
+      await responder();
+      boton('Registrar persona').click();
+      await asentar(fixture);
+
+      expect(opciones()).toEqual(['Ingeniero', 'Administrador']);
+      expect(raiz().querySelector('#altas-de-personas')?.textContent).not.toContain('Del cliente');
+    });
+
+    it('cada alta se abre en una ventana sobre la lista, no en otra página (2026-12-18)', async () => {
+      montar([...ADMIN, 'super.person.write']);
+      await responder();
+
+      await elegir('Ingeniero');
+
+      expect(ventana()?.getAttribute('role')).toBe('dialog');
+      expect(ventana()?.getAttribute('aria-modal')).toBe('true');
+      expect(ventana()?.querySelector('h2')?.textContent?.trim()).toBe('Registrar ingeniero');
+      // El menú se cierra, y la lista sigue detrás.
+      expect(raiz().querySelector('#altas-de-personas')).toBeNull();
+      expect(fila('p1')).not.toBeNull();
+      // El foco entra en la ventana.
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Cerrar');
+    });
+
+    it('la equis la cierra y el foco vuelve a «Registrar persona»', async () => {
+      montar();
+      await responder();
+      await elegir('Supervisor');
+
+      ventana()!.querySelector<HTMLButtonElement>('[data-cerrar]')!.click();
+      await asentar(fixture);
+
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(boton('Registrar persona'));
+    });
+
+    it('Escape la cierra, y «Cancelar» también', async () => {
+      montar();
+      await responder();
+      await elegir('Supervisor');
+
+      ventana()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await asentar(fixture);
+      expect(ventana()).toBeNull();
+
+      await elegir('Supervisor');
+      [...ventana()!.querySelectorAll<HTMLButtonElement>('.pie-de-ventana button')]
+        .find((b) => b.textContent?.trim() === 'Cancelar')!
+        .click();
+      await asentar(fixture);
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(boton('Registrar persona'));
+    });
+
+    it('Escape cierra el menú', async () => {
       montar();
       await responder();
       boton('Registrar persona').click();

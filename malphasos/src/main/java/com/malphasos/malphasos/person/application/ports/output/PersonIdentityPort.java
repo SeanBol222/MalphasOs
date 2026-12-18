@@ -99,6 +99,17 @@ public interface PersonIdentityPort {
     void resetPassword(String userId, String temporaryPassword);
 
     /**
+     * Cierra todas las sesiones abiertas del usuario (2026-12-18): quien estaba dentro tiene que volver a
+     * entrar. Se usa al restablecer la contraseña, porque restablecerla puede ser justo para sacar a alguien.
+     *
+     * <p>Como deshabilitar, no invalida los tokens de acceso ya emitidos —este servicio los valida solo por la
+     * firma—: caducan solos, en cinco minutos con el realm de desarrollo. Lo que corta es la renovación.
+     *
+     * @throws KeycloakUserNotFoundException si no hay ningún usuario con ese identificador
+     */
+    void closeSessions(String userId);
+
+    /**
      * Deja al usuario en el grupo que le corresponde, y en ninguno más.
      *
      * <p>Existe porque cambiar el tipo de una persona **no movía su cuenta de grupo**: quien dejaba

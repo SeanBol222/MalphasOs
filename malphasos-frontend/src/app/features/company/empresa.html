@@ -80,7 +80,7 @@
                         class="boton-suave min-h-tactil has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
                         [class.cursor-not-allowed]="subida.isPending()"
                       >
-                        <svg [icono]="empresa.data()?.logo ? 'lapiz' : 'mas'"></svg>
+                        <svg [icono]="empresa.data()?.logo ? 'lapiz' : 'subir'"></svg>
                         {{ empresa.data()?.logo ? 'Cambiar logo' : 'Subir logo' }}
                         <input
                           id="empresa-archivo"

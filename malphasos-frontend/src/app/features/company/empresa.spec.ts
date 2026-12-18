@@ -567,13 +567,13 @@ describe('Empresa', () => {
       expect(quitar.firstElementChild?.getAttribute('data-icono')).toBe('x');
     });
 
-    it('sin logo, el botón es «Subir logo», con el más', async () => {
+    it('sin logo, el botón es «Subir logo», con la flecha de subir', async () => {
       montar();
       await abrir();
 
       const subir = raiz().querySelector<HTMLLabelElement>('label:has(#empresa-archivo)')!;
       expect(subir.textContent?.trim()).toBe('Subir logo');
-      expect(subir.firstElementChild?.getAttribute('data-icono')).toBe('mas');
+      expect(subir.firstElementChild?.getAttribute('data-icono')).toBe('subir');
       expect(() => botonDe(raiz(), 'Quitar logo')).toThrow();
     });
 
