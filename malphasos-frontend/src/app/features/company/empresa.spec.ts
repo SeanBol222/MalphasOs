@@ -332,6 +332,11 @@ describe('Empresa', () => {
 
     expect(raiz().querySelector('[data-logo]')).toBeNull();
     expect(raiz().querySelector('[data-sin-logo]')).not.toBeNull();
+    // El botón pulsado ya no está: el foco queda en el que sube otro, y no en el principio de la página.
+    expect(document.activeElement).toBe(raiz().querySelector('#empresa-archivo'));
+    expect(raiz().querySelector('label:has(#empresa-archivo)')?.textContent?.trim()).toBe(
+      'Subir logo',
+    );
   });
 
   it('un logo rechazado se explica con el catálogo', async () => {

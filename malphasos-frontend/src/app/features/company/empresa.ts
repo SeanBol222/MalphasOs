@@ -243,6 +243,17 @@ export class Empresa {
     this.anfitrion.nativeElement.querySelector<HTMLElement>(`#empresa-${malo?.[0]}`)?.focus();
   }
 
+  /**
+   * Quitado el logo, su botón desaparece y el foco caería al principio de la página: va al que lo sube
+   * de nuevo, que es el mismo selector de archivos con otro rótulo.
+   */
+  protected quitarLogo(): void {
+    this.retiroDelLogo.mutate(undefined, {
+      onSuccess: () =>
+        this.anfitrion.nativeElement.querySelector<HTMLElement>('#empresa-archivo')?.focus(),
+    });
+  }
+
   protected elegirLogo(evento: Event): void {
     const campo = evento.target as HTMLInputElement;
     const archivo = campo.files?.[0];
