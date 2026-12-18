@@ -178,8 +178,8 @@ public class ClientEquipmentService implements ClientEquipmentServicePort {
     public ClientEquipment relocate(RelocateClientEquipmentCommand command) {
         requireActiveServiceArea(command.idAreaServicio());
 
-        // Las tres escrituras de abajo van sin restriccion: el alcance acota lecturas, y mover,
-        // editar o dar de baja un equipo exige equipment.write.
+        // La unidad se busca sin restriccion: el alcance acota lecturas, y trasladar exige
+        // equipment.assign, que solo tienen los ingenieros y los administradores.
         ClientEquipment unidad = findById(command.id(), ReadScope.unrestricted());
         moveTo(unidad, command.idAreaServicio(), serviceAreaServicePort::findOwningClient);
 
@@ -379,8 +379,8 @@ public class ClientEquipmentService implements ClientEquipmentServicePort {
     /**
      * Un equipo no se instala donde ya no se opera.
      *
-     * <p>Sin restricción de alcance: instalar un equipo exige {@code equipment.write}, que solo
-     * tienen los ingenieros y los administradores.
+     * <p>Sin restricción de alcance: el alcance acota lecturas, y instalar o trasladar un equipo —uno o un lote—
+     * exige {@code equipment.assign}, que solo tienen los ingenieros y los administradores.
      */
     private void requireActiveServiceArea(UUID idAreaServicio) {
         ServiceArea area = serviceAreaServicePort.findById(idAreaServicio, ReadScope.unrestricted());
