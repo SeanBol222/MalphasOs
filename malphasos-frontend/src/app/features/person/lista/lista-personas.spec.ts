@@ -416,6 +416,19 @@ describe('Listado de personas', () => {
       expect(opciones()).toEqual(['Supervisor']);
     });
 
+    it('el menú abre hacia dentro de la pantalla: botón a la derecha, menú anclado a su borde derecho', async () => {
+      // A 360 px el menú quedaba cortado por la izquierda («iero», «nistrador»): QA, 2026-12-18.
+      montar();
+      await responder();
+      boton('Registrar persona').click();
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-menu-altas]')!.classList).toContain('ml-auto');
+      expect([...raiz().querySelector('#altas-de-personas')!.classList]).toEqual(
+        expect.arrayContaining(['absolute', 'right-0', 'max-w-[calc(100vw-2rem)]']),
+      );
+    });
+
     it('con super.person.write ofrece también las de la casa', async () => {
       montar([...ADMIN, 'super.person.write']);
       await responder();

@@ -19,7 +19,11 @@
       ocultan porque el servidor las rechazaría con un 403. Desde el 2026-12-18 cada opción abre su
       alta en una ventana sobre la lista (cambio 4); las páginas siguen para un enlace guardado.
     -->
-    <div class="relative" (keydown.escape)="menuAbierto.set(false)">
+    <!--
+      ml-auto: si la cabecera se parte en un teléfono, el botón baja a su fila pegado a la derecha, y el
+      menú, anclado a su borde derecho, abre hacia dentro de la pantalla (QA, 2026-12-18).
+    -->
+    <div class="relative ml-auto" data-menu-altas (keydown.escape)="menuAbierto.set(false)">
       <button
         #registrarPersona
         class="boton-fuerte min-h-tactil"
@@ -35,7 +39,7 @@
       @if (menuAbierto()) {
         <div
           id="altas-de-personas"
-          class="absolute right-0 z-10 mt-1 w-[18rem] border border-ink bg-white shadow-[0_8px_24px_rgba(32,30,29,0.16)]"
+          class="absolute right-0 z-10 mt-1 w-[18rem] max-w-[calc(100vw-2rem)] border border-ink bg-white shadow-[0_8px_24px_rgba(32,30,29,0.16)]"
         >
           @if (puedeAltaDeLaCasa()) {
             <p class="px-2 pt-1.5 pb-0.5 text-xs tracking-[0.14em] text-neutral-700 uppercase">
