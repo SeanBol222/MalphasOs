@@ -170,16 +170,25 @@ const TITULO: Readonly<Record<AlcanceDeFirma, string>> = {
               hasta que {{ porCerrar() === 1 ? 'se cierre' : 'se cierren' }}.
             </p>
           }
-
-          @if (error(); as fallo) {
-            <div class="mt-1.5 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">
-              <p class="font-semibold">{{ fallo.mensaje }}</p>
-              @if (fallo.motivo) {
-                <p class="text-sm" data-motivo>{{ fallo.motivo }}</p>
-              }
-            </div>
-          }
         </div>
+
+        <!--
+          Lo que el servidor rechaza va justo encima del pie, fuera de lo que se desplaza, con un tope de
+          alto y su propio desplazamiento: al final de lo que se desplaza no se veía sin bajar (QA,
+          2026-12-18), y con muchos detalles no puede sacar el pie de la pantalla.
+        -->
+        @if (error(); as fallo) {
+          <div
+            class="max-h-[35dvh] shrink-0 overflow-y-auto border-l-2 border-accent-700 bg-accent-100 px-3 py-1.5"
+            role="alert"
+            data-error-de-firma
+          >
+            <p class="font-semibold">{{ fallo.mensaje }}</p>
+            @if (fallo.motivo) {
+              <p class="text-sm" data-motivo>{{ fallo.motivo }}</p>
+            }
+          </div>
+        }
 
         <!-- El pie de tinta de todas las ventanas (2026-12-17). -->
         <div class="pie-de-ventana flex justify-end">

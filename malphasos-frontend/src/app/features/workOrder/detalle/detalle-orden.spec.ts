@@ -1735,11 +1735,20 @@ describe('Ficha de una orden de trabajo', () => {
       http.match(urlReportesDeOrden(ID_ORDEN)).forEach((p) => p.flush(todos));
       await atenderRecarga(enEjecucion(), todos);
 
-      const alerta = ventana()!.querySelector('[role="alert"]')!;
+      const alerta = ventana()!.querySelector<HTMLElement>('[role="alert"]')!;
       expect(alerta.textContent).toContain('No se firmó ninguno');
       expect(alerta.querySelector('[data-motivo]')?.textContent).toContain(
         'La lista de reportes cambio',
       );
+      // A la vista sin desplazar: fuera de lo que se desplaza, justo encima del pie, con tope de alto y
+      // sin una línea de estado dentro (QA, 2026-12-18).
+      expect(alerta.hasAttribute('data-error-de-firma')).toBe(true);
+      expect(alerta.parentElement!.closest('.overflow-y-auto')).toBeNull();
+      expect(alerta.nextElementSibling!.classList).toContain('pie-de-ventana');
+      expect(alerta.className.split(' ')).toEqual(
+        expect.arrayContaining(['max-h-[35dvh]', 'overflow-y-auto', 'shrink-0']),
+      );
+      expect(alerta.querySelector('[role="status"]')).toBeNull();
     });
 
     it('si otra persona se adelantó, lo explica con el motivo, conserva lo escrito y refresca la lista', async () => {
