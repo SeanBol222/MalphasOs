@@ -108,12 +108,12 @@ public class LifeSheetService implements LifeSheetServicePort {
                         area.getNombre(),
                         unidad.isEstadoActivo(),
                         clientSupervisorPort.supervisorNamesOf(cliente.getId()),
-                        cliente.getTelefonos().stream()
-                                .filter(PhoneClient::isEstadoActivo)
+                        // Como mucho dos de cada clase, los escogidos o, si no hay ninguno, los primeros vigentes
+                        // (V72, V76): de aquí los toman también el informe que se compone, lo que se congela al
+                        // cerrarlo y el historial de la carga de datos.
+                        cliente.documentPhones().stream()
                                 .map(PhoneClient::getTelefono)
                                 .toList(),
-                        // Como mucho dos, los primeros vigentes (V72): de aquí los toman también el informe
-                        // que se compone, lo que se congela al cerrarlo y el historial de la carga de datos.
                         cliente.documentEmails().stream()
                                 .map(EmailClient::getCorreo)
                                 .toList(),

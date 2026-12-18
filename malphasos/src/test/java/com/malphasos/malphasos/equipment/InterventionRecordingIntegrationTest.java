@@ -532,6 +532,38 @@ class InterventionRecordingIntegrationTest {
                 .containsExactly("segundo@hospital.co", "tercero@hospital.co");
     }
 
+    private void unTelefono(UUID cliente, String telefono, int orden, boolean activo) {
+        jdbcTemplate.update(
+                """
+                INSERT INTO telefono_cliente (k_id_telefono_cliente, n_telefono_cliente, k_id_cliente, i_orden,
+                                              b_estado_activo)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                UUID.randomUUID(), telefono, cliente, orden, activo);
+    }
+
+    @Test
+    @DisplayName("la hoja de vida lleva los dos primeros telefonos vigentes, y si alguien escoge, los escogidos (V76)")
+    void telefonosEnLaHoja() {
+        Contexto contexto = unBorrador("PREVENTIVO");
+        // Escritos fuera de orden a proposito: manda la posicion. El primero esta retirado y el cuarto no cabe.
+        unTelefono(contexto.cliente(), "6014444444", 4, true);
+        unTelefono(contexto.cliente(), "6011111111", 1, false);
+        unTelefono(contexto.cliente(), "6013333333", 3, true);
+        unTelefono(contexto.cliente(), "6012222222", 2, true);
+
+        assertThat(lifeSheetServicePort.findByEquipment(contexto.equipo(), ReadScope.unrestricted())
+                        .identificacion().telefonosCliente())
+                .containsExactly("6012222222", "6013333333");
+
+        jdbcTemplate.update("UPDATE telefono_cliente SET b_en_documentos = true WHERE k_id_cliente = ?"
+                + " AND n_telefono_cliente = '6014444444'", contexto.cliente());
+
+        assertThat(lifeSheetServicePort.findByEquipment(contexto.equipo(), ReadScope.unrestricted())
+                        .identificacion().telefonosCliente())
+                .containsExactly("6014444444");
+    }
+
     @Test
     @DisplayName("al cerrar un reporte, la cuarta seccion de la hoja de vida deja de estar vacia")
     void laCuartaSeccionSeLlenaAlCerrar() {
