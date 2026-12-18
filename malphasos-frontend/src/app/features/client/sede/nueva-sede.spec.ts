@@ -11,6 +11,7 @@ import {
   sugerenciasDe,
 } from '../../../../testing/pantalla';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
+import { botonDe, esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
 import { NuevaSede } from './nueva-sede';
 
 const ID_CLIENTE = '11111111-1111-1111-1111-111111111111';
@@ -224,6 +225,25 @@ describe('Alta de una sede', () => {
       cancelar.click();
 
       expect(cancelado).toBe(true);
+    });
+
+    it('en la ventana el pie es de tinta: «Cancelar» claro y «Guardar sede» en rojo con el disquete', async () => {
+      fixture.componentRef.setInput('enVentana', true);
+      await abrir();
+
+      esperarPieDeTinta(raiz(), {
+        principal: 'Guardar sede',
+        claros: ['Cancelar'],
+        disquete: true,
+      });
+    });
+
+    it('en la página el pie es el de siempre', async () => {
+      await abrir();
+
+      expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
+      expect(botonDe(raiz(), 'Guardar sede').classList).toContain('boton-primario');
+      expect(botonDe(raiz(), 'Guardar sede').querySelector('[data-disquete]')).toBeNull();
     });
 
     it('en la ventana, guardar también lleva a la ficha de la sede', async () => {

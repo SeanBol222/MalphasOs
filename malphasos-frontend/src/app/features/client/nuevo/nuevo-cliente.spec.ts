@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { elegirEnBuscador, escribirEnBuscador, sugerenciasDe } from '../../../../testing/pantalla';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
+import { botonDe, esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
 import { NuevoClienteComponent } from './nuevo-cliente';
 
 const URL = 'http://localhost:8081/v1/api/clients';
@@ -278,6 +279,26 @@ describe('Alta de un cliente', () => {
     expect(aviso?.textContent).toContain('El documento ya existe');
     // Perder lo escrito obligaria a teclearlo todo otra vez por un error del servidor.
     expect(raiz().querySelector<HTMLInputElement>('#razonSocial')!.value).toBe('Hospital Central');
+  });
+
+  describe('El pie (2026-12-17, cambio 5)', () => {
+    it('en la ventana es de tinta: «Cancelar» claro y «Guardar cliente» en rojo con el disquete', () => {
+      fixture.componentRef.setInput('enVentana', true);
+      fixture.detectChanges();
+
+      esperarPieDeTinta(raiz(), {
+        principal: 'Guardar cliente',
+        claros: ['Cancelar'],
+        disquete: true,
+      });
+    });
+
+    it('en la página es el de siempre', () => {
+      expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
+      expect(botonDe(raiz(), 'Guardar cliente').classList).toContain('boton-primario');
+      expect(botonDe(raiz(), 'Guardar cliente').querySelector('[data-disquete]')).toBeNull();
+      expect(botonDe(raiz(), 'Cancelar').classList).toContain('boton-secundario');
+    });
   });
 
   describe('Lo que WCAG exige y no se ve', () => {

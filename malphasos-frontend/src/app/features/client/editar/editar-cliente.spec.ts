@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
+import { botonDe, esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
 import { EditarCliente } from './editar-cliente';
 
 const ID = '11111111-1111-1111-1111-111111111111';
@@ -206,6 +207,25 @@ describe('Edicion de un cliente', () => {
     [...raiz().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Cancelar')!.click();
 
     expect(cancelado).toBe(true);
+  });
+
+  it('en la ventana el pie es de tinta: «Cancelar» claro y «Guardar cambios» en rojo con el disquete', async () => {
+    fixture.componentRef.setInput('enVentana', true);
+    await abrir();
+
+    esperarPieDeTinta(raiz(), {
+      principal: 'Guardar cambios',
+      claros: ['Cancelar'],
+      disquete: true,
+    });
+  });
+
+  it('en la página el pie es el de siempre', async () => {
+    await abrir();
+
+    expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
+    expect(botonDe(raiz(), 'Guardar cambios').classList).toContain('boton-primario');
+    expect(botonDe(raiz(), 'Guardar cambios').querySelector('[data-disquete]')).toBeNull();
   });
 
   it('sin pais, la clave no viaja', async () => {
