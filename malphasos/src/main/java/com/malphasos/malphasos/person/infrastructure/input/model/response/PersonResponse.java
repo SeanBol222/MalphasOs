@@ -9,8 +9,8 @@ import lombok.Builder;
 /**
  * Persona tal como se devuelve al cliente.
  *
- * <p>No expone credenciales: el nombre de usuario y la contraseña solo viajan hacia el proveedor de
- * identidad al registrar, nunca de vuelta.
+ * <p>No expone credenciales. La contraseña temporal que el sistema genera al crear una cuenta
+ * (2026-12-18) viaja aparte y una sola vez, en {@link PersonCredentialsResponse}.
  */
 @Builder
 @Schema(name = "PersonResponse")

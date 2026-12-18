@@ -32,7 +32,7 @@ export interface paths {
         put?: never;
         /**
          * Registrar un administrador
-         * @description Crea la persona y su usuario en el proveedor de identidad.
+         * @description Crea la persona y su usuario en el proveedor de identidad, con una contraseña temporal que genera el sistema y llega en la respuesta.
          */
         post: operations["registerAdmin"];
         delete?: never;
@@ -52,7 +52,7 @@ export interface paths {
         put?: never;
         /**
          * Registrar un ingeniero
-         * @description Crea la persona y su usuario en el proveedor de identidad.
+         * @description Crea la persona y su usuario en el proveedor de identidad, con una contraseña temporal que genera el sistema y llega en la respuesta.
          */
         post: operations["registerEngineer"];
         delete?: never;
@@ -136,7 +136,7 @@ export interface paths {
         put?: never;
         /**
          * Registrar un supervisor de cliente
-         * @description Crea la persona y su usuario en el proveedor de identidad. Lo que ve lo decide a que clientes se le nombra supervisor, desde la ficha de cada uno.
+         * @description Crea la persona y su usuario en el proveedor de identidad, con una contraseña temporal que genera el sistema y llega en la respuesta. Lo que ve lo decide a que clientes se le nombra supervisor, desde la ficha de cada uno.
          */
         post: operations["registerSupervisor"];
         delete?: never;
@@ -182,7 +182,7 @@ export interface paths {
         put?: never;
         /**
          * Dar acceso a una persona sin cuenta
-         * @description Crea su usuario con una contraseña temporal y el correo de la ficha. El identificador de la persona cambia al del usuario nuevo, y la respuesta lo trae. 409 si ya tiene cuenta; 400 si no tiene correo o está retirada.
+         * @description Crea su usuario con el correo de la ficha y una contraseña temporal que genera el sistema y llega en la respuesta. El identificador de la persona cambia al del usuario nuevo, y la respuesta lo trae. 409 si ya tiene cuenta; 400 si no tiene correo o está retirada.
          */
         post: operations["grantAccess"];
         delete?: never;
@@ -206,7 +206,7 @@ export interface paths {
         head?: never;
         /**
          * Restablecer la contraseña
-         * @description Pone una contraseña temporal en su cuenta: al entrar, la persona tendrá que cambiarla. 400 si no cumple la política; 404 si la persona no tiene cuenta.
+         * @description Sin cuerpo. Pone en su cuenta una contraseña temporal que genera el sistema y la devuelve con el nombre de usuario: al entrar, la persona tendrá que cambiarla. Cierra además las sesiones abiertas de la cuenta; si no puede cerrarlas, falla y no devuelve la contraseña. 404 si la persona no tiene cuenta.
          */
         patch: operations["resetPassword"];
         trace?: never;
@@ -337,8 +337,6 @@ export interface components {
              * @example juan.perez
              */
             nombreUsuario: string;
-            /** @description Contraseña temporal; la persona tendrá que cambiarla al entrar */
-            password: string;
         };
         EmailPersonCreateRequest: {
             /**
@@ -363,15 +361,25 @@ export interface components {
             /** Format: date-time */
             timestamp?: string;
         };
-        PasswordResetRequest: {
-            /** @description Contraseña temporal; la persona tendrá que cambiarla al entrar */
-            password: string;
-        };
         PersonAccountResponse: {
             /** @description Su nombre de usuario, si tiene cuenta */
             nombreUsuario?: string;
             /** @description Si tiene usuario en el proveedor de identidad */
             tieneCuenta?: boolean;
+        };
+        PersonCredentialsResponse: {
+            /**
+             * @description Nombre de usuario de la cuenta en el proveedor de identidad
+             * @example dpardo
+             */
+            nombreUsuario?: string;
+            /**
+             * @description Contraseña temporal generada; se muestra una vez y hay que cambiarla al entrar
+             * @example K7mp-Q2xw-9FhT-b4Nz
+             */
+            passwordTemporal?: string;
+            /** @description La persona, como la devuelve cualquier otra operacion */
+            persona?: components["schemas"]["PersonResponse"];
         };
         PersonErrorResponse: {
             code?: string;
@@ -437,11 +445,6 @@ export interface components {
              * @example juan.perez
              */
             nombreUsuario: string;
-            /**
-             * @description Contrasena inicial
-             * @example P@ssw0rd
-             */
-            password: string;
             phonePersonList?: components["schemas"]["PhonePersonCreateRequest"][];
             /**
              * @description Primer apellido
@@ -539,6 +542,18 @@ export interface components {
             /** Format: uuid */
             idTelefonoPersona?: string;
             telefonoPersona?: string;
+        };
+        TemporaryPasswordResponse: {
+            /**
+             * @description Nombre de usuario de la cuenta en el proveedor de identidad
+             * @example dpardo
+             */
+            nombreUsuario?: string;
+            /**
+             * @description Contraseña temporal generada; se muestra una vez y hay que cambiarla al entrar
+             * @example K7mp-Q2xw-9FhT-b4Nz
+             */
+            passwordTemporal?: string;
         };
     };
     responses: never;
@@ -642,7 +657,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PersonResponse"];
+                    "*/*": components["schemas"]["PersonCredentialsResponse"];
                 };
             };
             /** @description Bad Request */
@@ -720,7 +735,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PersonResponse"];
+                    "*/*": components["schemas"]["PersonCredentialsResponse"];
                 };
             };
             /** @description Bad Request */
@@ -1069,7 +1084,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PersonResponse"];
+                    "*/*": components["schemas"]["PersonCredentialsResponse"];
                 };
             };
             /** @description Bad Request */
@@ -1460,7 +1475,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PersonResponse"];
+                    "*/*": components["schemas"]["PersonCredentialsResponse"];
                 };
             };
             /** @description Bad Request */
@@ -1529,18 +1544,16 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PasswordResetRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "*/*": components["schemas"]["TemporaryPasswordResponse"];
+                };
             };
             /** @description Bad Request */
             400: {

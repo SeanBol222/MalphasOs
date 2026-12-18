@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
+import { QueryClient } from '@tanstack/angular-query-experimental';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, responderA } from '../../../../testing/pantalla';
@@ -69,6 +70,18 @@ describe('Ficha de una persona', () => {
     fixture.detectChanges();
     await responderA(fixture, http, `${URL}/${ID}`, datos);
     await responderA(fixture, http, `${URL}/${ID}/account`, cuenta);
+  }
+
+  /** La contraseña, destapándola con «Mostrar»: desde el 2026-12-18 nace tapada. */
+  function contrasenaDestapada(): string | undefined {
+    const mostrar = raiz().querySelector<HTMLButtonElement>('[data-mostrar]');
+
+    if (mostrar?.textContent?.trim() === 'Mostrar') {
+      mostrar.click();
+      fixture.detectChanges();
+    }
+
+    return raiz().querySelector('[data-contrasena]')?.textContent?.trim();
   }
 
   function pulsar(etiqueta: string, dentro: ParentNode = raiz()): void {
@@ -224,6 +237,257 @@ describe('Ficha de una persona', () => {
     expect(viaje).toHaveBeenCalledWith(['/personas']);
     http.match(`${URL}/${ID}`).forEach((p) => p.flush(persona()));
     await asentar(fixture);
+  });
+
+  describe('La distribución B (2026-12-18)', () => {
+    const cajas = () =>
+      [...raiz().querySelectorAll('[data-cajas] > div')].map((caja) => [
+        caja.querySelector('dt')?.textContent?.trim(),
+        caja.querySelector('dd')?.textContent?.trim(),
+      ]);
+    const rojos = () =>
+      [...raiz().querySelectorAll('.boton-fuerte, .boton-primario')].map((b) =>
+        b.textContent?.trim(),
+      );
+    const conCorreo = () =>
+      persona({
+        tipoPersona: 'ENGINEER',
+        emailPersonList: [
+          { idCorreoPersona: 'c1', correoPersona: 'grace@armada.mil', estadoActivo: true },
+        ],
+      });
+
+    it('la cabecera lleva la función encima del nombre y cuatro cajas: estado, función, cédula y usuario', async () => {
+      await abrir(persona({ tipoPersona: 'ENGINEER' }));
+
+      expect(raiz().querySelector('header')?.textContent).toContain('Persona · Ingeniero');
+      expect(raiz().querySelector('h1')?.textContent?.trim()).toBe('Grace Hopper');
+      expect(cajas()).toEqual([
+        ['Estado', 'Activa'],
+        ['Función', 'Ingeniero'],
+        ['Cédula', '1010101010'],
+        ['Usuario', 'grace'],
+      ]);
+    });
+
+    it('sin cuenta, la caja del usuario lo dice', async () => {
+      await abrir(persona(), { tieneCuenta: false });
+
+      expect(cajas()[3]).toEqual(['Usuario', 'Sin cuenta']);
+    });
+
+    it('un solo botón rojo a la vez, abra lo que se abra (R25)', async () => {
+      await abrir(conCorreo());
+      expect(rojos()).toEqual(['Editar datos']);
+
+      const casos: [string, ParentNode | undefined, string][] = [
+        ['Retirar', raiz().querySelector('[data-acciones]')!, 'Confirmar retiro'],
+        ['Restablecer contraseña', undefined, 'Generar contraseña'],
+        ['Añadir correo', seccion('Correos'), 'Añadir'],
+        ['Añadir teléfono', seccion('Teléfonos'), 'Añadir'],
+        ['Editar datos', undefined, 'Guardar'],
+      ];
+      for (const [abre, dentro, rojo] of casos) {
+        pulsar(abre, dentro);
+        await asentar(fixture);
+
+        expect(rojos(), abre).toEqual([rojo]);
+        // Mientras otra cosa pide confirmar, «Editar datos» pasa a suave, sin rojo.
+        if (abre !== 'Editar datos') {
+          expect(raiz().querySelector('[data-editar]')!.className, abre).toContain('boton-suave');
+        }
+      }
+    });
+
+    it('abrir una cosa cierra la que estaba abierta', async () => {
+      await abrir(conCorreo());
+      pulsar('Añadir correo', seccion('Correos'));
+      pulsar('Restablecer contraseña');
+      await asentar(fixture);
+
+      expect(raiz().querySelector('#correoNuevo')).toBeNull();
+      expect(botones()).toContain('Generar contraseña');
+    });
+
+    it('mientras se editan los datos, «Retirar» se apaga', async () => {
+      await abrir();
+      pulsar('Editar datos');
+
+      expect(raiz().querySelector<HTMLButtonElement>('[data-retirar]')!.disabled).toBe(true);
+      expect(botones()).not.toContain('Editar datos');
+    });
+
+    it('cada botón lleva su icono, «Guardar» el disquete, y ninguno un chulo', async () => {
+      await abrir(conCorreo());
+      const icono = (texto: string) =>
+        [...raiz().querySelectorAll('button, a')]
+          .find((b) => b.textContent?.trim() === texto)
+          ?.firstElementChild?.getAttribute('data-icono');
+
+      expect(icono('Editar datos')).toBe('lapiz');
+      expect(icono('Retirar')).toBe('retirar-persona');
+      expect(icono('Restablecer contraseña')).toBe('llave');
+      expect(icono('Añadir correo')).toBe('mas');
+      expect(icono('Volver al listado')).toBe('volver');
+
+      pulsar('Editar datos');
+      expect(icono('Guardar')).toBe('disquete');
+      expect(icono('Cancelar')).toBe('x');
+      expect(raiz().querySelector('path[d^="M5 12l5 5"]')).toBeNull();
+    });
+
+    it('una persona retirada lleva «Reactivar» en rojo y ninguna franja de acceso', async () => {
+      await abrir(persona({ estadoActivo: false }));
+
+      expect(rojos()).toEqual(['Reactivar']);
+      expect(cajas()[0]).toEqual(['Estado', 'Retirada']);
+      expect(raiz().querySelector('section[aria-labelledby="titulo-acceso"]')).toBeNull();
+    });
+
+    it('la franja de acceso dice con qué usuario y con qué correo entra', async () => {
+      await abrir(
+        persona({
+          emailPersonList: [
+            {
+              idCorreoPersona: 'c1',
+              correoPersona: 'grace@armada.mil',
+              estadoActivo: true,
+              principal: true,
+            },
+          ],
+        }),
+      );
+      const franja = raiz().querySelector('section[aria-labelledby="titulo-acceso"]')!;
+
+      expect(franja.className).toContain('bg-ink');
+      expect(franja.textContent).toContain('Entra como grace');
+      expect(franja.textContent).toContain('Correo de la cuenta: grace@armada.mil');
+    });
+
+    it('«Añadir correo» y «Añadir teléfono» no parten: si no caben junto al título, bajan enteros', async () => {
+      // «Añadir teléfono» pasaba a dos líneas a 320 px (QA, 2026-12-18).
+      await abrir();
+
+      for (const titulo of ['Correos', 'Teléfonos']) {
+        const cabecera = seccion(titulo).querySelector('[data-cabecera-de-contactos]')!;
+        expect(cabecera.classList, titulo).toContain('flex-wrap');
+        expect(cabecera.querySelector('button')!.classList, titulo).toContain('whitespace-nowrap');
+      }
+    });
+
+    it('un nombre de usuario largo parte dentro de su caja, en la franja y en lo generado', async () => {
+      // Con 35 caracteres se salía 34 px a 320, y uno larguísimo sacaba el botón de la vista (QA).
+      const largo = 'usuario.de.nombre.larguisimo.sin.espacios.en.ningun.sitio';
+      await abrir(persona({ tipoPersona: 'ENGINEER' }), {
+        tieneCuenta: true,
+        nombreUsuario: largo,
+      });
+      const franja = raiz().querySelector('section[aria-labelledby="titulo-acceso"]')!;
+
+      expect(franja.querySelector('[data-usuario]')!.classList).toContain(
+        '[overflow-wrap:anywhere]',
+      );
+      expect(franja.querySelector('div')!.classList).toContain('min-w-0');
+
+      pulsar('Restablecer contraseña');
+      pulsar('Generar contraseña');
+      await asentar(fixture);
+      http
+        .expectOne(`${URL}/${ID}/password`)
+        .flush({ nombreUsuario: largo, passwordTemporal: 'Abcd-Efgh-Jkmn-Pqrs' });
+      await asentar(fixture);
+
+      const linea = franja.querySelector('[data-entra-como]')!;
+      expect(linea.textContent).toContain(largo);
+      expect(linea.classList).toContain('[overflow-wrap:anywhere]');
+    });
+
+    it('al abrir algo el foco va a lo primero de ello, y al cancelar vuelve al botón que lo abrió', async () => {
+      await abrir(conCorreo());
+
+      pulsar('Restablecer contraseña');
+      await asentar(fixture);
+      expect(document.activeElement?.textContent?.trim()).toBe('Generar contraseña');
+
+      pulsar('Cancelar', raiz().querySelector('section[aria-labelledby="titulo-acceso"]')!);
+      await asentar(fixture);
+      expect(document.activeElement?.textContent?.trim()).toBe('Restablecer contraseña');
+
+      pulsar('Añadir correo', seccion('Correos'));
+      await asentar(fixture);
+      expect(document.activeElement?.id).toBe('correoNuevo');
+    });
+  });
+
+  describe('El editor se cierra limpio (revisión, 2026-12-18)', () => {
+    type ConFormulario = {
+      formulario: { controls: { primerNombre: unknown }; dirty: boolean };
+    };
+    const formulario = () => (fixture.componentInstance as unknown as ConFormulario).formulario;
+    const primerNombre = () => raiz().querySelector<HTMLInputElement>('#primerNombre');
+
+    it('abrir otra cosa con algo escrito lo descarta, y la ficha sigue volcando lo del servidor', async () => {
+      await abrir(persona({ tipoPersona: 'ENGINEER' }));
+      const control = formulario().controls.primerNombre;
+      pulsar('Editar datos');
+      escribir('primerNombre', 'Escrito sin guardar');
+
+      pulsar('Añadir correo', seccion('Correos'));
+      await asentar(fixture);
+
+      expect(primerNombre()).toBeNull();
+      expect(formulario().dirty).toBe(false);
+      // Los mismos controles, con otros valores: el formulario no se rehace.
+      expect(formulario().controls.primerNombre).toBe(control);
+
+      // El servidor cambia el nombre: la ficha lo recoge, porque el formulario no quedó sucio.
+      void TestBed.inject(QueryClient).invalidateQueries({ queryKey: ['personas'] });
+      await responderA(
+        fixture,
+        http,
+        `${URL}/${ID}`,
+        persona({ tipoPersona: 'ENGINEER', primerNombre: 'Grace Brewster' }),
+      );
+      pulsar('Editar datos');
+      await asentar(fixture);
+
+      expect(primerNombre()!.value).toBe('Grace Brewster');
+    });
+
+    it('«Cancelar» también lo deja como lo tiene el servidor', async () => {
+      await abrir();
+      pulsar('Editar datos');
+      escribir('primerNombre', 'Escrito sin guardar');
+
+      pulsar('Cancelar');
+      pulsar('Editar datos');
+      await asentar(fixture);
+
+      expect(primerNombre()!.value).toBe('Grace');
+      expect(formulario().dirty).toBe(false);
+    });
+
+    it('al pasar a otra persona en la misma ficha se cierra, y no lleva lo escrito de la anterior', async () => {
+      await abrir();
+      const control = formulario().controls.primerNombre;
+      pulsar('Editar datos');
+      escribir('primerNombre', 'Escrito sin guardar');
+
+      fixture.componentRef.setInput('id', 'p2');
+      await responderA(
+        fixture,
+        http,
+        `${URL}/p2`,
+        persona({ identificador: 'p2', primerNombre: 'Ada', primerApellido: 'Lovelace' }),
+      );
+      await responderA(fixture, http, `${URL}/p2/account`, { tieneCuenta: true });
+
+      expect(primerNombre(), 'el editor no sigue abierto').toBeNull();
+      pulsar('Editar datos');
+      await asentar(fixture);
+      expect(primerNombre()!.value).toBe('Ada');
+      expect(formulario().controls.primerNombre).toBe(control);
+    });
   });
 
   describe('Correos y teléfonos', () => {
@@ -430,47 +694,94 @@ describe('Ficha de una persona', () => {
   });
 
   describe('Restablecer la contraseña (2026-10-17)', () => {
-    // Sin servidor de correo, es como se resuelve una contraseña olvidada.
+    // Sin servidor de correo, es como se resuelve una contraseña olvidada. Desde el 2026-12-18 la genera
+    // el servidor y la ficha la enseña una vez.
     const INGENIERA = persona({ tipoPersona: 'ENGINEER' });
     const acceso = () => raiz().querySelector('section[aria-labelledby="titulo-acceso"]');
+    const contrasena = () => contrasenaDestapada();
+    const hayContrasena = () => raiz().querySelector('[data-contrasena-generada]') !== null;
 
-    async function ponerTemporal(valor: string): Promise<void> {
+    async function generar(): Promise<void> {
       pulsar('Restablecer contraseña');
-      const campo = raiz().querySelector<HTMLInputElement>('#contrasenaTemporal')!;
-      campo.value = valor;
-      campo.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
-      pulsar('Poner contraseña temporal');
+      pulsar('Generar contraseña');
       await asentar(fixture);
     }
 
-    it('manda la temporal a su ruta y dice que tendrá que cambiarla', async () => {
+    it('pide confirmar antes, y dice que la de hoy deja de servir y se cierran sus sesiones', async () => {
+      await abrir(INGENIERA);
+      pulsar('Restablecer contraseña');
+
+      expect(acceso()?.textContent).toContain('La que tiene hoy deja de servir');
+      expect(acceso()?.textContent).toContain('se cierran las sesiones que tenga abiertas');
+      http.expectNone(`${URL}/${ID}/password`);
+    });
+
+    it('cancelar no pide nada', async () => {
+      await abrir(INGENIERA);
+      pulsar('Restablecer contraseña');
+      pulsar('Cancelar', acceso()!);
+      await asentar(fixture);
+
+      http.expectNone(`${URL}/${ID}/password`);
+      expect(botones()).toContain('Restablecer contraseña');
+    });
+
+    it('la pide sin cuerpo y enseña una vez el usuario y la contraseña que generó el servidor', async () => {
       await abrir(INGENIERA);
 
-      await ponerTemporal('temporal-de-doce');
+      await generar();
 
       const peticion = http.expectOne(`${URL}/${ID}/password`);
       expect(peticion.request.method).toBe('PATCH');
-      expect(peticion.request.body).toEqual({ password: 'temporal-de-doce' });
-      peticion.flush(null, { status: 204, statusText: 'No Content' });
+      expect(peticion.request.body).toBeNull();
+      peticion.flush({ nombreUsuario: 'ghopper', passwordTemporal: 'Abcd-Efgh-Jkmn-Pqrs' });
       await asentar(fixture);
 
-      expect(acceso()?.textContent).toContain('tendrá que cambiarla');
-      expect(raiz().querySelector('#contrasenaTemporal')).toBeNull();
+      // Nace tapada: hasta «Mostrar» no está en el DOM; el usuario sí se ve.
+      expect(raiz().innerHTML).not.toContain('Abcd-Efgh-Jkmn-Pqrs');
+      expect(contrasena()).toBe('Abcd-Efgh-Jkmn-Pqrs');
+      expect(acceso()?.textContent).toContain('ghopper');
+      expect(acceso()?.textContent).toContain('no se vuelve a mostrar');
+      expect(document.activeElement?.hasAttribute('data-credenciales')).toBe(true);
+      expect(botones()).not.toContain('Restablecer contraseña');
     });
 
-    it('una de once caracteres no llega: la política del sistema de acceso pide doce', async () => {
+    it('la contraseña no se queda en la caché de mutaciones: solo en la ficha (R4)', async () => {
       await abrir(INGENIERA);
+      await generar();
+      http
+        .expectOne(`${URL}/${ID}/password`)
+        .flush({ nombreUsuario: 'ghopper', passwordTemporal: 'Abcd-Efgh-Jkmn-Pqrs' });
+      await asentar(fixture);
 
-      await ponerTemporal('once-letras');
-
-      http.expectNone(`${URL}/${ID}/password`);
-      expect(acceso()?.textContent).toContain('al menos 12 caracteres');
+      const guardadas = TestBed.inject(QueryClient)
+        .getMutationCache()
+        .getAll()
+        .map((mutacion) => JSON.stringify(mutacion.state.data ?? null));
+      expect(guardadas.filter((dato) => dato.includes('Abcd-Efgh-Jkmn-Pqrs'))).toEqual([]);
+      expect(contrasena()).toBe('Abcd-Efgh-Jkmn-Pqrs');
     });
 
-    it('si el sistema de acceso la rechaza, lo explica', async () => {
+    it('al pasar a otra persona en la misma ficha la contraseña de la anterior se va', async () => {
+      // El router reutiliza la ficha al cambiar de persona: lo generado para una no pasa a la otra.
       await abrir(INGENIERA);
-      await ponerTemporal('temporal-de-doce');
+      await generar();
+      http
+        .expectOne(`${URL}/${ID}/password`)
+        .flush({ nombreUsuario: 'ghopper', passwordTemporal: 'Abcd-Efgh-Jkmn-Pqrs' });
+      await asentar(fixture);
+
+      fixture.componentRef.setInput('id', 'p2');
+      await responderA(fixture, http, `${URL}/p2`, persona({ identificador: 'p2' }));
+      await responderA(fixture, http, `${URL}/p2/account`, { tieneCuenta: true });
+
+      expect(hayContrasena()).toBe(false);
+      expect(texto()).not.toContain('Abcd-Efgh-Jkmn-Pqrs');
+    });
+
+    it('si el servidor no puede, lo explica y no enseña ninguna', async () => {
+      await abrir(INGENIERA);
+      await generar();
 
       http
         .expectOne(`${URL}/${ID}/password`)
@@ -483,6 +794,7 @@ describe('Ficha de una persona', () => {
       expect(raiz().querySelector('[role="alert"]')?.textContent).toContain(
         'rechazó la contraseña',
       );
+      expect(hayContrasena()).toBe(false);
     });
 
     it('a una persona retirada tampoco: su cuenta está deshabilitada', async () => {
@@ -511,10 +823,9 @@ describe('Ficha de una persona', () => {
     });
     const acceso = () => raiz().querySelector('section[aria-labelledby="titulo-acceso"]')!;
 
-    async function crearCuenta(usuario: string, contrasena: string): Promise<void> {
+    async function crearCuenta(usuario: string): Promise<void> {
       pulsar('Dar acceso', acceso());
       escribir('nombreUsuarioNuevo', usuario);
-      escribir('contrasenaDeLaCuentaNueva', contrasena);
       pulsar('Crear la cuenta', acceso());
       await asentar(fixture);
     }
@@ -573,40 +884,68 @@ describe('Ficha de una persona', () => {
       const router = TestBed.inject(Router);
       const navegar = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
-      await crearCuenta('  ghopper ', 'temporal-de-doce');
+      await crearCuenta('  ghopper ');
 
       const peticion = http.expectOne(`${URL}/${ID}/account`);
       expect(peticion.request.method).toBe('POST');
-      expect(peticion.request.body).toEqual({
+      // Sin contraseña desde el 2026-12-18: la genera el servidor.
+      expect(peticion.request.body).toEqual({ nombreUsuario: 'ghopper' });
+      peticion.flush({
+        persona: persona({ identificador: 'p-nuevo' }),
         nombreUsuario: 'ghopper',
-        password: 'temporal-de-doce',
+        passwordTemporal: 'Abcd-Efgh-Jkmn-Pqrs',
       });
-      peticion.flush(persona({ identificador: 'p-nuevo' }));
       await asentar(fixture);
       http.match(`${URL}/${ID}`).forEach((p) => p.flush(CON_CORREO));
       await asentar(fixture);
 
       expect(navegar).toHaveBeenCalledWith(['/personas', 'p-nuevo'], { replaceUrl: true });
-      expect(acceso().textContent).toContain('Cuenta creada');
       expect(raiz().querySelector('#nombreUsuarioNuevo')).toBeNull();
     });
 
-    it('sin usuario o con una contraseña corta no llega al servidor', async () => {
+    it('la ficha con el identificador nuevo enseña el usuario y la contraseña generada', async () => {
+      // El router reutiliza la ficha con el identificador nuevo: lo generado tiene que llegar a ella.
+      await abrir(CON_CORREO, SIN_CUENTA);
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      await crearCuenta('ghopper');
+      http.expectOne(`${URL}/${ID}/account`).flush({
+        persona: persona({ identificador: 'p-nuevo' }),
+        nombreUsuario: 'ghopper',
+        passwordTemporal: 'Abcd-Efgh-Jkmn-Pqrs',
+      });
+      await asentar(fixture);
+      http.match(`${URL}/${ID}`).forEach((p) => p.flush(CON_CORREO));
+
+      fixture.componentRef.setInput('id', 'p-nuevo');
+      await responderA(fixture, http, `${URL}/p-nuevo`, {
+        ...CON_CORREO,
+        identificador: 'p-nuevo',
+      });
+      await responderA(fixture, http, `${URL}/p-nuevo/account`, {
+        tieneCuenta: true,
+        nombreUsuario: 'ghopper',
+      });
+
+      expect(acceso().textContent).toContain('Cuenta creada');
+      expect(acceso().textContent).toContain('ghopper');
+      // «Crear la cuenta» ya no está: el foco va a lo que enseña la contraseña (revisión, 2026-12-18).
+      expect(document.activeElement?.hasAttribute('data-credenciales')).toBe(true);
+      expect(contrasenaDestapada()).toBe('Abcd-Efgh-Jkmn-Pqrs');
+      http.match(`${URL}/p-nuevo/account`).forEach((p) => p.flush({ tieneCuenta: true }));
+    });
+
+    it('sin usuario no llega al servidor', async () => {
       await abrir(CON_CORREO, SIN_CUENTA);
 
-      await crearCuenta('', 'temporal-de-doce');
-      escribir('nombreUsuarioNuevo', 'ghopper');
-      escribir('contrasenaDeLaCuentaNueva', 'once-letras');
-      pulsar('Crear la cuenta', acceso());
-      await asentar(fixture);
+      await crearCuenta('');
 
       http.expectNone((r) => r.method === 'POST');
-      expect(acceso().textContent).toContain('al menos 12 caracteres');
+      expect(acceso().textContent).toContain('Escriba un usuario');
     });
 
     it('si el usuario ya existe en el sistema de acceso, lo explica', async () => {
       await abrir(CON_CORREO, SIN_CUENTA);
-      await crearCuenta('ghopper', 'temporal-de-doce');
+      await crearCuenta('ghopper');
 
       http
         .expectOne((r) => r.method === 'POST')

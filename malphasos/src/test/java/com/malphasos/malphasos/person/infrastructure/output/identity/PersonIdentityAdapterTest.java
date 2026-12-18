@@ -583,6 +583,47 @@ class PersonIdentityAdapterTest {
     }
 
     @Test
+    @DisplayName("cerrar las sesiones de un usuario se lo pide a Keycloak sobre ese usuario (2026-12-18)")
+    void closeSessions() {
+        String userId = UUID.randomUUID().toString();
+        when(usersResource.get(userId)).thenReturn(userResource);
+
+        adapter.closeSessions(userId);
+
+        verify(usersResource).get(userId);
+        verify(userResource).logout();
+    }
+
+    @Test
+    @DisplayName("cerrar las sesiones de una cuenta que no existe lo dice como tal")
+    void closeSessionsNotFound() {
+        String userId = UUID.randomUUID().toString();
+        when(usersResource.get(userId)).thenReturn(userResource);
+        doThrow(new NotFoundException("HTTP 404")).when(userResource).logout();
+
+        assertThatThrownBy(() -> adapter.closeSessions(userId))
+                .isInstanceOf(KeycloakUserNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("cerrar las sesiones sin poder llegar a Keycloak es un fallo de conexión, y con el secreto mal, de autorización")
+    void closeSessionsUnreachable() {
+        String userId = UUID.randomUUID().toString();
+        when(usersResource.get(userId)).thenReturn(userResource);
+        doThrow(new ProcessingException(new java.net.ConnectException("conexion rechazada")))
+                .when(userResource).logout();
+
+        assertThatThrownBy(() -> adapter.closeSessions(userId))
+                .isInstanceOf(KeycloakConnectionException.class);
+
+        doThrow(new ProcessingException(new NotAuthorizedException("HTTP 401 Unauthorized")))
+                .when(userResource).logout();
+
+        assertThatThrownBy(() -> adapter.closeSessions(userId))
+                .isInstanceOf(KeycloakUnauthorizedException.class);
+    }
+
+    @Test
     @DisplayName("restablecer en una cuenta que no existe lo dice como tal")
     void resetPasswordNotFound() {
         String userId = UUID.randomUUID().toString();

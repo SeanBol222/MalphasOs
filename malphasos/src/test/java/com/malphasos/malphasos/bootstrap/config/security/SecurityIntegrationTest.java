@@ -14,6 +14,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.malphasos.malphasos.TestcontainersConfiguration;
+import com.malphasos.malphasos.person.application.model.account.PersonCredentials;
+import com.malphasos.malphasos.person.application.model.account.TemporaryCredentials;
 import com.malphasos.malphasos.person.application.ports.input.PersonServicePort;
 import com.malphasos.malphasos.person.domain.person.Person;
 import com.malphasos.malphasos.person.domain.person.PersonType;
@@ -94,11 +96,27 @@ class SecurityIntegrationTest {
     @BeforeEach
     void preparar() {
         laPersonaDelIdentificadorEsUnRepresentante();
+        lasOperacionesDeCuentaDevuelvenUna();
         elDecodificadorDevuelveLosRolesQuePideLaPeticion();
     }
 
     private void laPersonaDelIdentificadorEsUnRepresentante() {
         when(personServicePort.findById(any())).thenReturn(personaDeTipo(PersonType.SUPERVISOR));
+    }
+
+    /**
+     * Las altas, «Dar acceso» y restablecer devuelven la contraseña generada (2026-12-18). Sin estos
+     * estubados el doble devuelve {@code null}, el controlador no tiene qué responder y la petición muere
+     * con un 500 que {@code autorizado} leería como un fallo, no como un acceso concedido.
+     */
+    private void lasOperacionesDeCuentaDevuelvenUna() {
+        TemporaryCredentials cuenta = new TemporaryCredentials("sbolivar", "Abcd-Efgh-Jkmn-Pqrs");
+        PersonCredentials conCuenta = new PersonCredentials(personaDeTipo(PersonType.SUPERVISOR), cuenta);
+        when(personServicePort.registerEngineer(any())).thenReturn(conCuenta);
+        when(personServicePort.registerAdmin(any())).thenReturn(conCuenta);
+        when(personServicePort.registerSupervisor(any())).thenReturn(conCuenta);
+        when(personServicePort.grantAccess(any(), any())).thenReturn(conCuenta);
+        when(personServicePort.resetPassword(any())).thenReturn(cuenta);
     }
 
     /**
@@ -115,7 +133,6 @@ class SecurityIntegrationTest {
               "primerNombre": "Sean",
               "primerApellido": "Bolivar",
               "nombreUsuario": "sbolivar",
-              "password": "ContrasenaLarga123",
               "emailPersonList": [{"correoPersona": "sean@example.com"}]
             }
             """;
@@ -339,10 +356,7 @@ class SecurityIntegrationTest {
             // aquí, un administrador tomaría la cuenta de un ingeniero por la puerta de al lado.
             when(personServicePort.findById(any())).thenReturn(personaDeTipo(PersonType.ENGINEER));
 
-            prohibido(patch("/v1/api/persons/" + ID + "/password")
-                    .with(comoElGrupo("admins"))
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"password\":\"temporal-de-prueba\"}"));
+            prohibido(patch("/v1/api/persons/" + ID + "/password").with(comoElGrupo("admins")));
         }
 
         @Test
@@ -353,7 +367,7 @@ class SecurityIntegrationTest {
             prohibido(post("/v1/api/persons/" + ID + "/account")
                     .with(comoElGrupo("admins"))
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"nombreUsuario\":\"ada\",\"password\":\"temporal-de-prueba\"}"));
+                    .content("{\"nombreUsuario\":\"ada\"}"));
         }
 
         @Test
@@ -364,7 +378,7 @@ class SecurityIntegrationTest {
             autorizado(post("/v1/api/persons/" + ID + "/account")
                     .with(comoElGrupo("admins"))
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"nombreUsuario\":\"ada\",\"password\":\"temporal-de-prueba\"}"));
+                    .content("{\"nombreUsuario\":\"ada\"}"));
         }
 
         @Test
@@ -372,10 +386,7 @@ class SecurityIntegrationTest {
         void elAdministradorRestableceLaDelRepresentante() throws Exception {
             when(personServicePort.findById(any())).thenReturn(personaDeTipo(PersonType.SUPERVISOR));
 
-            autorizado(patch("/v1/api/persons/" + ID + "/password")
-                    .with(comoElGrupo("admins"))
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"password\":\"temporal-de-prueba\"}"));
+            autorizado(patch("/v1/api/persons/" + ID + "/password").with(comoElGrupo("admins")));
         }
 
         @Test
@@ -1453,7 +1464,7 @@ class SecurityIntegrationTest {
     private static String unSupervisor() {
         return """
                {"cedula":"1234567890","primerNombre":"Ada","primerApellido":"Lovelace",
-                "nombreUsuario":"ada","password":"secreto",
+                "nombreUsuario":"ada",
                 "emailPersonList":[{"correoPersona":"ada@hospital.com"}]}
                """;
     }

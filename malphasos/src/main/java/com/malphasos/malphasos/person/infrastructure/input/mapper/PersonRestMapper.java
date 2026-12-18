@@ -1,5 +1,7 @@
 package com.malphasos.malphasos.person.infrastructure.input.mapper;
 
+import com.malphasos.malphasos.person.application.model.account.PersonCredentials;
+import com.malphasos.malphasos.person.application.model.account.TemporaryCredentials;
 import com.malphasos.malphasos.person.application.model.request.PersonUseCaseRequest;
 import com.malphasos.malphasos.person.domain.person.EmailPerson;
 import com.malphasos.malphasos.person.domain.person.Person;
@@ -8,7 +10,9 @@ import com.malphasos.malphasos.person.infrastructure.input.model.request.EmailPe
 import com.malphasos.malphasos.person.infrastructure.input.model.request.PersonRegisterRequest;
 import com.malphasos.malphasos.person.infrastructure.input.model.request.PersonUpdateRequest;
 import com.malphasos.malphasos.person.infrastructure.input.model.request.PhonePersonCreateRequest;
+import com.malphasos.malphasos.person.infrastructure.input.model.response.PersonCredentialsResponse;
 import com.malphasos.malphasos.person.infrastructure.input.model.response.PersonResponse;
+import com.malphasos.malphasos.person.infrastructure.input.model.response.TemporaryPasswordResponse;
 import java.util.List;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -42,4 +46,16 @@ public interface PersonRestMapper {
     PersonResponse toResponse(Person person);
 
     List<PersonResponse> toResponseList(List<Person> persons);
+
+    /** A mano: los nombres del API y los de la aplicación no coinciden, y son tres campos. */
+    default PersonCredentialsResponse toCredentialsResponse(PersonCredentials credentials) {
+        return new PersonCredentialsResponse(
+                toResponse(credentials.person()),
+                credentials.credentials().userName(),
+                credentials.credentials().temporaryPassword());
+    }
+
+    default TemporaryPasswordResponse toTemporaryPasswordResponse(TemporaryCredentials credentials) {
+        return new TemporaryPasswordResponse(credentials.userName(), credentials.temporaryPassword());
+    }
 }

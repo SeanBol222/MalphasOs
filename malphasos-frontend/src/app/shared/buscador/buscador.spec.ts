@@ -333,6 +333,49 @@ describe('Campo de búsqueda', () => {
       expect(fixture.componentInstance.control.value).not.toBe('');
     });
 
+    it('la opción activa se trae a la vista dentro de la lista, sin mover el foco ni la página (QA, 2026-12-18)', async () => {
+      fixture.componentInstance.opciones.set(
+        ['Alemania', 'Argentina', 'Australia', 'Austria', 'Bolivia', 'Canadá'].map((etiqueta) => ({
+          id: etiqueta,
+          etiqueta,
+        })),
+      );
+      escribir('a');
+      entrada().focus();
+      const lista = raiz().querySelector<HTMLElement>('#pais-lista')!;
+      const opciones = [...lista.querySelectorAll<HTMLElement>('[role="option"]')];
+      // Una lista de 80 px de alto con opciones de 44: caben menos de dos.
+      Object.defineProperty(lista, 'clientHeight', { value: 80, configurable: true });
+      lista.getBoundingClientRect = () => ({ top: 100 }) as DOMRect;
+      opciones.forEach((opcion, i) => {
+        Object.defineProperty(opcion, 'offsetHeight', { value: 44, configurable: true });
+        opcion.getBoundingClientRect = () => ({ top: 100 + i * 44 - lista.scrollTop }) as DOMRect;
+      });
+      const pagina = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+
+      try {
+        teclear('ArrowDown');
+        teclear('ArrowDown');
+        teclear('ArrowDown');
+        await new Promise((r) => setTimeout(r));
+        fixture.detectChanges();
+
+        // La tercera (índice 2) empieza en 88 y acaba en 132: se desliza 52 para que se vea entera.
+        expect(lista.scrollTop).toBe(52);
+        expect(document.activeElement).toBe(entrada());
+        expect(pagina).not.toHaveBeenCalled();
+
+        // Y al subir, la que queda por encima vuelve a la vista.
+        teclear('ArrowUp');
+        teclear('ArrowUp');
+        await new Promise((r) => setTimeout(r));
+        fixture.detectChanges();
+        expect(lista.scrollTop).toBe(0);
+      } finally {
+        pagina.mockRestore();
+      }
+    });
+
     it('Escape cierra la lista sin elegir', () => {
       escribir('co');
 

@@ -1,20 +1,26 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
+  Injector,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { LARGO_MINIMO_DE_CONTRASENA } from '../contrasena';
+import { ContrasenaGenerada } from '../contrasena-generada';
+import { Icono } from '../../../shared/icono/icono';
 import { nombreCompleto, PersonaApi } from '../persona-api';
 import { Sesion } from '../../../core/auth/sesion';
 import {
   ETIQUETA_DE_TIPO_DE_PERSONA,
   exigeEscalonDeArriba,
+  Persona,
   TipoDePersona,
 } from '../../../core/api/tipos';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
@@ -39,13 +45,19 @@ import { detallesDe, traducirError } from '../../../core/errores/traducir';
  * sub-recurso: el API no admite mandar la lista completa. Retirar uno <b>no lo borra</b>, apaga su
  * estado; la ficha solo pinta los vigentes.
  *
+ * <p><b>Desde el 2026-12-18 con la distribución B</b> (cambio 1 de la revisión antes de producción,
+ * maquetas «Persona-B», «Persona-B-Movil» y «Persona-Estados»), como la ficha de la orden: una cabecera con
+ * el nombre, las acciones y cuatro cajas —estado, función, cédula y usuario—, una franja de tinta para el
+ * acceso y los correos y los teléfonos lado a lado. Los botones, sin borde y con icono, y un solo rojo a
+ * la vez. Los datos, las acciones y los permisos son los de antes.
+ *
  * <p><b>La edición es un `PUT` que manda la persona entera</b> —{@code person} se migró antes de que la
  * convención de solo `PATCH` se fijara—, así que el formulario envía también lo que no se tocó. Los
  * correos y los teléfonos no viajan en ese cuerpo: son sub-recursos con sus propias rutas.
  */
 @Component({
   selector: 'app-detalle-persona',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, ContrasenaGenerada, Icono],
   templateUrl: './detalle-persona.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -56,6 +68,8 @@ export class DetallePersona {
   private readonly sesion = inject(Sesion);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
+  private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly persona = this.api.detalle(this.id);
 
@@ -63,8 +77,14 @@ export class DetallePersona {
   protected readonly baja = this.api.retirar();
   protected readonly reactivacion = this.api.reactivar();
 
-  protected readonly editando = signal(false);
-  protected readonly confirmandoBaja = signal(false);
+  /**
+   * Lo que está abierto en la ficha, si hay algo (2026-12-18, distribución B): editar los datos, confirmar
+   * el retiro, confirmar el restablecimiento, dar acceso o añadir un correo o un teléfono.
+   *
+   * <p>Uno solo a la vez, porque cada uno trae su botón rojo y la ficha no lleva más que uno (R25): abrir
+   * uno cierra el que hubiera. Mientras algo está abierto, «Editar datos» pasa de rojo a suave.
+   */
+  protected readonly abierto = signal<Abierto>(null);
 
   /**
    * Si esta sesión puede escribir sobre <b>esta</b> persona.
@@ -113,25 +133,28 @@ export class DetallePersona {
 
   // --- La cuenta: restablecer la contraseña -------------------------------------
 
+  /**
+   * Desde el 2026-12-18 la contraseña temporal la genera el servidor: restablecer pide confirmar, porque
+   * la de hoy deja de servir y se cierran las sesiones abiertas de la cuenta, y después la enseña una vez.
+   */
   protected readonly restablecimiento = this.api.restablecerContrasena();
-  protected readonly restableciendo = signal(false);
-  protected readonly restablecida = signal(false);
-  protected readonly largoMinimo = LARGO_MINIMO_DE_CONTRASENA;
 
   /**
-   * Visible a propósito, no como puntos: quien la pone tiene que leerla para dársela a la persona, y
-   * solo vale para entrar una vez.
+   * La contraseña que el servidor acaba de generar, con la persona a la que pertenece (R4, 2026-12-18).
+   *
+   * <p>Vive aquí y en ningún otro sitio: la mutación la suelta en cuanto llega y no la guarda en caché. Se
+   * va al salir de la ficha, porque se va el componente, y al pasar a otra persona sin salir, porque el
+   * router reutiliza esta ficha y la de otra persona no debe heredarla. «Dar acceso» cambia el
+   * identificador de la persona, así que se apunta con el nuevo.
    */
-  protected readonly formularioDeAcceso = this.fb.nonNullable.group({
-    contrasenaTemporal: [
-      '',
-      [Validators.required, Validators.minLength(LARGO_MINIMO_DE_CONTRASENA)],
-    ],
-  });
+  protected readonly credenciales = signal<Credenciales | null>(null);
+  /** Las últimas a las que se llevó el foco: se enfoca una vez, no en cada recarga de la ficha. */
+  private credencialesEnfocadas: Credenciales | null = null;
+  protected readonly credencialesDeEsta = computed(() => {
+    const credenciales = this.credenciales();
 
-  protected get contrasenaTemporal() {
-    return this.formularioDeAcceso.controls.contrasenaTemporal;
-  }
+    return credenciales?.idPersona === this.id() ? credenciales : null;
+  });
 
   // --- La cuenta: darla a quien no la tiene (2026-11-02) ---------------------------
 
@@ -143,8 +166,11 @@ export class DetallePersona {
   protected readonly sinCuenta = computed(() => this.cuenta.data()?.tieneCuenta === false);
 
   protected readonly acceso = this.api.darAcceso();
-  protected readonly dandoAcceso = signal(false);
-  protected readonly accesoDado = signal(false);
+
+  /** El correo con el que entra hoy: el marcado como de la cuenta. */
+  protected readonly correoDeLaCuenta = computed(
+    () => this.correos().find((correo) => correo.principal)?.correoPersona,
+  );
 
   /** El correo con el que entrará: el de la cuenta si la ficha marca uno, si no el primero vigente. */
   protected readonly correoDeLaCuentaNueva = computed(
@@ -153,14 +179,10 @@ export class DetallePersona {
 
   protected readonly formularioDeCuentaNueva = this.fb.nonNullable.group({
     nombreUsuario: ['', Validators.required],
-    contrasena: ['', [Validators.required, Validators.minLength(LARGO_MINIMO_DE_CONTRASENA)]],
   });
 
   protected readonly altaDeTelefono = this.api.anadirTelefono();
   protected readonly bajaDeTelefono = this.api.retirarTelefono();
-
-  /** Cuál de los dos formularios de contacto está abierto, si hay alguno. */
-  protected readonly anadiendo = signal<'correo' | 'telefono' | null>(null);
 
   protected readonly contactoNuevo = this.fb.nonNullable.group({
     correo: ['', Validators.email],
@@ -207,6 +229,36 @@ export class DetallePersona {
   protected readonly detalles = computed(() => detallesDe(this.edicion.error()));
 
   constructor() {
+    // Otra persona en la misma ficha: lo generado para la anterior no se queda a la vista.
+    effect(() => {
+      const id = this.id();
+
+      untracked(() => {
+        if (this.credenciales() && this.credenciales()!.idPersona !== id) {
+          this.credenciales.set(null);
+        }
+        // Y nada de lo que estuviera abierto pasa a la otra persona, tampoco lo escrito en el editor.
+        if (this.abierto() !== null) {
+          this.abierto.set(null);
+        }
+        this.devolverFormulario();
+      });
+    });
+
+    // Lo generado, en cuanto se pinta: el botón que lo pidió ya no está («Generar contraseña», «Crear la
+    // cuenta»), así que el foco va a lo que lo enseña y el lector lo lee. Tras «Dar acceso» eso pasa
+    // cuando la navegación al identificador nuevo termina y llega su ficha (revisión, 2026-12-18).
+    effect(() => {
+      const nuevas = this.credencialesDeEsta();
+
+      if (!nuevas || !this.persona.data() || nuevas === this.credencialesEnfocadas) {
+        return;
+      }
+
+      this.credencialesEnfocadas = nuevas;
+      untracked(() => this.enfocar('[data-credenciales]'));
+    });
+
     // Vuelca lo que el servidor tiene, y solo mientras nadie haya escrito: cada recarga de la cache
     // -y hay una tras cada guardado- pisaria lo que la persona esta tecleando.
     effect(() => {
@@ -216,21 +268,17 @@ export class DetallePersona {
         return;
       }
 
-      this.formulario.patchValue(
-        {
-          cedula: datos.cedula ?? '',
-          primerNombre: datos.primerNombre ?? '',
-          segundoNombre: datos.segundoNombre ?? '',
-          primerApellido: datos.primerApellido ?? '',
-          segundoApellido: datos.segundoApellido ?? '',
-        },
-        { emitEvent: false },
-      );
+      this.formulario.patchValue(valoresDe(datos), { emitEvent: false });
     });
   }
 
   protected guardar(): void {
     const datos = this.persona.data();
+
+    // El botón va con aria-disabled mientras guarda, para no perder el foco: no basta para no reenviar.
+    if (this.edicion.isPending()) {
+      return;
+    }
 
     if (this.formulario.invalid || !datos) {
       this.formulario.markAllAsTouched();
@@ -257,13 +305,17 @@ export class DetallePersona {
       {
         onSuccess: () => {
           this.formulario.markAsPristine();
-          this.editando.set(false);
+          this.abierto.set(null);
         },
       },
     );
   }
 
   protected anadirCorreo(): void {
+    if (this.altaDeCorreo.isPending()) {
+      return;
+    }
+
     const correo = this.contactoNuevo.controls.correo.value.trim();
 
     if (!correo || this.contactoNuevo.controls.correo.invalid) {
@@ -279,6 +331,10 @@ export class DetallePersona {
   }
 
   protected anadirTelefono(): void {
+    if (this.altaDeTelefono.isPending()) {
+      return;
+    }
+
     const telefono = this.contactoNuevo.controls.telefono.value.trim();
 
     if (!telefono) {
@@ -295,36 +351,79 @@ export class DetallePersona {
     this.bajaDeCorreo.mutate({ idPersona: this.id(), idContacto });
   }
 
-  protected empezarARestablecer(): void {
-    this.restableciendo.set(true);
-    this.restablecida.set(false);
-    this.contrasenaTemporal.reset();
-    this.restablecimiento.reset();
+  /** Abre {@code que} y cierra lo que hubiera abierto: un solo rojo a la vez. */
+  protected abrir(que: Exclude<Abierto, null>): void {
+    // Abrir otra cosa cierra el editor: lo escrito sin guardar se descarta.
+    if (this.abierto() === 'editar' && que !== 'editar') {
+      this.devolverFormulario();
+    }
+    if (que === 'correo' || que === 'telefono') {
+      this.contactoNuevo.reset();
+    }
+    if (que === 'acceso') {
+      this.formularioDeCuentaNueva.reset();
+      this.acceso.reset();
+    }
+    if (que === 'restablecer') {
+      this.restablecimiento.reset();
+    }
+    this.abierto.set(que);
+    // El botón que lo abrió desaparece o se apaga: el foco va a lo primero de lo que se abrió.
+    this.enfocar(PRIMERO_DE[que]);
   }
 
-  protected restablecer(): void {
-    if (this.contrasenaTemporal.invalid) {
-      this.contrasenaTemporal.markAsTouched();
+  /** Cierra lo abierto y devuelve el foco al botón que lo abrió. */
+  protected cerrar(): void {
+    const que = this.abierto();
 
-      return;
+    this.abierto.set(null);
+    if (que === 'editar') {
+      this.devolverFormulario();
     }
+    if (que) {
+      this.enfocar(QUIEN_ABRE[que]);
+    }
+  }
 
-    this.restablecimiento.mutate(
-      { idPersona: this.id(), password: this.contrasenaTemporal.value },
-      {
-        onSuccess: () => {
-          this.restableciendo.set(false);
-          this.restablecida.set(true);
-          this.contrasenaTemporal.reset();
-        },
-      },
+  /**
+   * Deja el formulario de edición con lo que el servidor tiene y sin tocar, al cerrarse sin guardar por
+   * cualquier camino (revisión, 2026-12-18). Si se quedara sucio, el efecto que vuelca lo del servidor
+   * dejaría de hacerlo, y en la ficha de otra persona un «Guardar» mandaría los nombres de la anterior.
+   * Cambia los valores de los controles que hay; no crea controles nuevos.
+   */
+  private devolverFormulario(): void {
+    this.formulario.reset(valoresDe(this.persona.data()));
+  }
+
+  /** Lleva el foco a {@code selector} en cuanto la plantilla lo pinte. */
+  private enfocar(selector: string): void {
+    afterNextRender(
+      () => this.anfitrion.nativeElement.querySelector<HTMLElement>(selector)?.focus(),
+      { injector: this.injector },
     );
   }
 
-  protected empezarADarAcceso(): void {
-    this.dandoAcceso.set(true);
-    this.formularioDeCuentaNueva.reset();
-    this.acceso.reset();
+  /** Pide al servidor una contraseña nueva y la enseña una vez. */
+  protected restablecer(): void {
+    if (this.restablecimiento.isPending()) {
+      return;
+    }
+
+    const idPersona = this.id();
+
+    this.restablecimiento.mutate(idPersona, {
+      onSuccess: (respuesta) => {
+        this.abierto.set(null);
+        this.credenciales.set({
+          idPersona,
+          usuario: respuesta.nombreUsuario ?? '',
+          contrasena: respuesta.passwordTemporal ?? '',
+          motivo: 'restablecida',
+        });
+        // La mutación la soltaría a los cinco minutos; así se va ya, y solo queda en la señal.
+        this.restablecimiento.reset();
+      },
+    });
   }
 
   /**
@@ -339,19 +438,29 @@ export class DetallePersona {
       return;
     }
 
+    if (this.acceso.isPending()) {
+      return;
+    }
+
     const v = this.formularioDeCuentaNueva.getRawValue();
 
     this.acceso.mutate(
+      { idPersona: this.id(), acceso: { nombreUsuario: v.nombreUsuario.trim() } },
       {
-        idPersona: this.id(),
-        acceso: { nombreUsuario: v.nombreUsuario.trim(), password: v.contrasena },
-      },
-      {
-        onSuccess: (persona) => {
-          this.dandoAcceso.set(false);
-          this.accesoDado.set(true);
+        onSuccess: (respuesta) => {
+          // La persona llega anidada desde el 2026-12-18, junto al usuario y la contraseña generada.
+          const idNuevo = respuesta.persona?.identificador ?? this.id();
+
+          this.abierto.set(null);
           this.formularioDeCuentaNueva.reset();
-          void this.router.navigate(['/personas', persona.identificador], { replaceUrl: true });
+          this.credenciales.set({
+            idPersona: idNuevo,
+            usuario: respuesta.nombreUsuario ?? '',
+            contrasena: respuesta.passwordTemporal ?? '',
+            motivo: 'acceso',
+          });
+          this.acceso.reset();
+          void this.router.navigate(['/personas', idNuevo], { replaceUrl: true });
         },
       },
     );
@@ -367,18 +476,69 @@ export class DetallePersona {
 
   private cerrarContacto(): void {
     this.contactoNuevo.reset();
-    this.anadiendo.set(null);
+    this.abierto.set(null);
   }
 
   /** Se queda en la ficha: la consulta se recarga y aparecen otra vez los botones de editar. */
   protected reactivar(): void {
+    if (this.reactivacion.isPending()) {
+      return;
+    }
+
     this.reactivacion.mutate(this.id());
   }
 
   protected retirar(): void {
+    if (this.baja.isPending()) {
+      return;
+    }
+
     this.baja.mutate(this.id(), {
       // Se vuelve al listado: quedarse en la ficha de alguien retirado invita a seguir tocandola.
       onSuccess: () => void this.router.navigate(['/personas']),
     });
   }
+}
+
+/** Lo que el formulario de edición muestra de una persona; sin persona, todo vacío. */
+function valoresDe(datos: Persona | undefined) {
+  return {
+    cedula: datos?.cedula ?? '',
+    primerNombre: datos?.primerNombre ?? '',
+    segundoNombre: datos?.segundoNombre ?? '',
+    primerApellido: datos?.primerApellido ?? '',
+    segundoApellido: datos?.segundoApellido ?? '',
+  };
+}
+
+/** Lo que puede estar abierto en la ficha: uno a la vez. */
+type Abierto = 'editar' | 'retirar' | 'restablecer' | 'acceso' | 'correo' | 'telefono' | null;
+
+/** Lo primero de cada cosa que se abre, que es donde va el foco al abrirla. */
+const PRIMERO_DE: Readonly<Record<Exclude<Abierto, null>, string>> = {
+  editar: '#cedula',
+  retirar: '[data-confirmar-retiro]',
+  restablecer: '[data-generar]',
+  acceso: '#nombreUsuarioNuevo',
+  correo: '#correoNuevo',
+  telefono: '#telefonoNuevo',
+};
+
+/** El botón que abre cada cosa, que es adonde vuelve el foco al cerrarla. */
+const QUIEN_ABRE: Readonly<Record<Exclude<Abierto, null>, string>> = {
+  editar: '[data-editar]',
+  retirar: '[data-retirar]',
+  restablecer: '[data-restablecer]',
+  acceso: '[data-dar-acceso]',
+  correo: '[data-anadir-correo]',
+  telefono: '[data-anadir-telefono]',
+};
+
+/** Lo que el servidor acaba de generar para una persona: se enseña una vez y se olvida. */
+interface Credenciales {
+  readonly idPersona: string;
+  readonly usuario: string;
+  readonly contrasena: string;
+  /** Si se restableció la de una cuenta que ya existía o se dio una cuenta nueva. */
+  readonly motivo: 'restablecida' | 'acceso';
 }
