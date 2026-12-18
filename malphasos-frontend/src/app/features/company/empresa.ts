@@ -114,6 +114,26 @@ export class Empresa {
     return this.formulario.dirty;
   });
 
+  /**
+   * El membrete que pinta el panel (cambio 6): lo que hay escrito en este momento, sin pasar por el
+   * servidor, para ver cómo saldrá antes de guardar. Lo que falta no deja un «·» suelto.
+   */
+  protected readonly membrete = computed(() => {
+    const valores = this.valores();
+    const nit = valores.nit.trim();
+    const ciudad = this.opcionesDeCiudad().find((opcion) => opcion.id === valores.idCiudad);
+
+    return {
+      nombre: valores.nombre.trim(),
+      identidad: [nit && `NIT ${nit}`, valores.direccion.trim(), ciudad?.etiqueta ?? '']
+        .filter(Boolean)
+        .join(' · '),
+      contacto: [...telefonosDe(valores.telefonos), valores.movil.trim(), valores.correo.trim()]
+        .filter(Boolean)
+        .join(' · '),
+    };
+  });
+
   protected readonly hayError = computed(
     () =>
       this.empresa.isError() ||

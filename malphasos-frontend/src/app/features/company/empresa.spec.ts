@@ -480,6 +480,58 @@ describe('Empresa', () => {
     });
   });
 
+  /** La vista del membrete (cambio 6): lo escrito en este momento, sin pasar por el servidor. */
+  describe('la vista del membrete', () => {
+    const membrete = () => raiz().querySelector<HTMLElement>('[data-membrete]')!;
+    const linea = (cual: string) =>
+      membrete().querySelector(`[data-membrete-${cual}]`)?.textContent?.trim();
+
+    it('sale con lo guardado: el nombre, el NIT con la ciudad del catálogo y los teléfonos, sin «·» sueltos', async () => {
+      montar();
+      await abrir({ ...EMPRESA, idCiudad: BOGOTA });
+
+      expect(linea('nombre')).toBe('Servicios Biomédicos de Ejemplo S.A.S.');
+      expect(linea('identidad')).toBe('NIT 900.000.000-0 · Bogotá');
+      expect(linea('contacto')).toBe('601 000 0000 · 601 000 0001');
+    });
+
+    it('cambia mientras se escribe, antes de guardar y sin llamar al servidor', async () => {
+      montar();
+      await abrir();
+      escribir('nombre', 'Otra Empresa de Ejemplo Ltda.');
+      escribir('direccion', 'Calle 00 N.º 00-00');
+      escribir('telefonos', '601 111 1111');
+      escribir('correo', 'servicio@ejemplo.test');
+      await asentar(fixture);
+
+      expect(linea('nombre')).toBe('Otra Empresa de Ejemplo Ltda.');
+      expect(linea('identidad')).toBe('NIT 900.000.000-0 · Calle 00 N.º 00-00');
+      expect(linea('contacto')).toBe('601 111 1111 · servicio@ejemplo.test');
+      http.expectNone({ method: 'PATCH', url: URL });
+    });
+
+    it('lleva el logo guardado, como adorno', async () => {
+      montar();
+      await abrir({ ...EMPRESA, logo: 'data:image/png;base64,iVBORw0KGgo=' });
+
+      expect(membrete().querySelector('img')?.getAttribute('src')).toBe(
+        'data:image/png;base64,iVBORw0KGgo=',
+      );
+      // Decorativo: el logo ya tiene su nombre en el bloque 1.
+      expect(membrete().querySelector('img')?.getAttribute('alt')).toBe('');
+    });
+
+    it('sin logo ni datos dice que falta el nombre y no pinta líneas vacías', async () => {
+      montar();
+      await abrir(null);
+
+      expect(membrete().querySelector('img')).toBeNull();
+      expect(linea('nombre')).toBe('Sin nombre todavía');
+      expect(membrete().querySelector('[data-membrete-identidad]')).toBeNull();
+      expect(membrete().querySelector('[data-membrete-contacto]')).toBeNull();
+    });
+  });
+
   it('los teléfonos se separan por comas, sin los vacíos', () => {
     expect(telefonosDe(' 1 ,, 2 ,  ')).toEqual(['1', '2']);
     expect(telefonosDe('')).toEqual([]);

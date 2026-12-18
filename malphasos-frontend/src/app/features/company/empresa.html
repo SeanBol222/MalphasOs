@@ -338,6 +338,40 @@
         >
           Así sale en los documentos
         </h2>
+        <!--
+          La vista del membrete (lo único nuevo de verdad de esta pantalla): con lo que hay escrito ahora y el
+          logo guardado, sin tocar el servidor. Los datos de la empresa no viven en el código: sin nombre,
+          lo dice.
+        -->
+        <div class="mt-1.5 bg-white text-ink" data-membrete>
+          <div class="flex items-center gap-1.5 border border-neutral-800 bg-ink px-2 py-1.5">
+            @if (empresa.data()?.logo; as logo) {
+              <span class="flex h-5 w-5 flex-none items-center justify-center bg-white p-0.5">
+                <img class="max-h-full max-w-full object-contain" [src]="logo" alt="" />
+              </span>
+            }
+            <span class="min-w-0">
+              <span
+                class="block text-xs font-bold tracking-[0.1em] break-words text-neutral-300 uppercase"
+                data-membrete-nombre
+                >{{ membrete().nombre || 'Sin nombre todavía' }}</span
+              >
+              <span class="block text-lg leading-tight font-extrabold text-white"
+                >Informe técnico N.º 000000</span
+              >
+            </span>
+          </div>
+          @if (membrete().identidad || membrete().contacto) {
+            <div class="px-2 py-1 text-xs leading-normal break-words text-neutral-700">
+              @if (membrete().identidad) {
+                <p data-membrete-identidad>{{ membrete().identidad }}</p>
+              }
+              @if (membrete().contacto) {
+                <p data-membrete-contacto>{{ membrete().contacto }}</p>
+              }
+            </div>
+          }
+        </div>
         <p
           class="mt-1.5 text-sm text-neutral-400"
           [class.md:border-b]="puedeEscribir()"
