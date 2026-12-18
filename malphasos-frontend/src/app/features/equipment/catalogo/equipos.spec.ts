@@ -4,10 +4,12 @@ import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, elegirEnBuscador, escribirEnBuscador } from '../../../../testing/pantalla';
 import {
+  botonDe,
   esperarPieAlFondo,
   esperarPieDeTinta,
   pieDeTinta,
 } from '../../../../testing/pie-de-ventana';
+import { botonPorDefecto, esperarCampoYLuegoElPie } from '../../../../testing/orden-del-pie';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
 import {
   EQUIPOS,
@@ -184,6 +186,20 @@ describe('Equipos del catalogo', () => {
     esperarPieAlFondo(pieDeTinta(raiz().querySelector('[role="dialog"]')!, 'Combinar'));
 
     expect(pie.closest('form')).not.toBeNull();
+  });
+
+  it('con el pie abajo, Intro en un campo sigue enviando con «Combinar», y el tabulador va de los campos a «Cancelar» y luego a «Combinar» (QA, 2026-12-18)', async () => {
+    await abrir();
+    await abrirElAlta();
+    const ventana = raiz().querySelector<HTMLElement>('[role="dialog"]')!;
+    const marca = ventana.querySelector<HTMLInputElement>('#marcaDelEquipo')!;
+
+    expect(marca.form).not.toBeNull();
+    expect(botonPorDefecto(marca.form!)).toBe(botonDe(ventana, 'Combinar'));
+    esperarCampoYLuegoElPie(ventana, marca, [
+      botonDe(ventana, 'Cancelar'),
+      botonDe(ventana, 'Combinar'),
+    ]);
   });
 
   it('tipo y marca ofrecen su lista entera al hacer clic, solo con lo activo', async () => {

@@ -388,6 +388,32 @@ describe('Edicion de un tipo de equipo', () => {
       expect(raiz().querySelector('[data-botones]')).not.toBeNull();
     });
 
+    it('en una ventana la pregunta sustituye al pie de tinta, con un solo rojo, y «No, volver» devuelve el pie de tinta (QA, 2026-12-18)', async () => {
+      fixture.componentRef.setInput('enVentana', true);
+      await abrir();
+      // En la ventana, «Retirar» lo pone la lista junto a la equis y llama a esto.
+      fixture.componentInstance.pedirRetiro();
+      fixture.detectChanges();
+
+      const franja = raiz().querySelector<HTMLElement>('[data-confirmar-retiro]')!;
+      expect(franja.classList).toContain('bg-accent-100');
+      // Como el pie, fuera de lo que se desplaza: siempre a la vista (desde 841f431c).
+      expect(franja.closest('.overflow-y-auto')).toBeNull();
+      expect(raiz().querySelector('.overflow-y-auto')).not.toBeNull();
+      expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
+      expect(franja.querySelectorAll('.boton-primario, .boton-fuerte')).toHaveLength(1);
+
+      pulsar('No, volver');
+
+      expect(raiz().querySelector('[data-confirmar-retiro]')).toBeNull();
+      esperarPieDeTinta(raiz(), {
+        principal: 'Guardar cambios',
+        claros: ['Cancelar'],
+        disquete: true,
+        iconos: { Cancelar: 'x', 'Guardar cambios': 'disquete' },
+      });
+    });
+
     it('si retirarlo falla, la pregunta se cierra', async () => {
       await abrir();
       pulsar('Retirar');

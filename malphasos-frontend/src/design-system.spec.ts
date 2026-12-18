@@ -206,6 +206,15 @@ describe('Sistema de diseño', () => {
       expect(pie).toMatch(/& \.boton-fuerte,[^{]*:only-child \{\s*flex: 1 0 auto;/);
     });
 
+    it('el apagado del pie cubre también al botón que se apaga con aria-disabled (QA, 2026-12-18)', () => {
+      // Un botón que no debe perder el foco mientras trabaja se apaga con aria-disabled y no con
+      // disabled (WCAG 2.4.3), como «Volver a revisar» al cerrar un reporte. Sin esta parte del
+      // selector, un fuerte apagado así en el pie caería en el gris de siempre, neutral-700: 2,55:1.
+      expect(regla('pie-de-ventana')).toContain(
+        "& :is(.boton-fuerte, .boton-claro):is(:disabled, [aria-disabled='true']) {",
+      );
+    });
+
     it('el foco en acento se ve sobre la tinta del pie', () => {
       expect(contraste(TOKENS['--color-accent'], TOKENS['--color-ink'])).toBeGreaterThanOrEqual(
         AA_NO_TEXTO,
