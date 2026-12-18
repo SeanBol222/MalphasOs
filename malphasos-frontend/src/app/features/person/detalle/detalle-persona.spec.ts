@@ -364,6 +364,17 @@ describe('Ficha de una persona', () => {
       expect(franja.textContent).toContain('Correo de la cuenta: grace@armada.mil');
     });
 
+    it('«Añadir correo» y «Añadir teléfono» no parten: si no caben junto al título, bajan enteros', async () => {
+      // «Añadir teléfono» pasaba a dos líneas a 320 px (QA, 2026-12-18).
+      await abrir();
+
+      for (const titulo of ['Correos', 'Teléfonos']) {
+        const cabecera = seccion(titulo).querySelector('[data-cabecera-de-contactos]')!;
+        expect(cabecera.classList, titulo).toContain('flex-wrap');
+        expect(cabecera.querySelector('button')!.classList, titulo).toContain('whitespace-nowrap');
+      }
+    });
+
     it('un nombre de usuario largo parte dentro de su caja, en la franja y en lo generado', async () => {
       // Con 35 caracteres se salía 34 px a 320, y uno larguísimo sacaba el botón de la vista (QA).
       const largo = 'usuario.de.nombre.larguisimo.sin.espacios.en.ningun.sitio';

@@ -404,12 +404,13 @@
       <div class="flex flex-wrap items-start gap-3">
         <section class="min-w-0 flex-[1_1_23.75rem] border border-neutral-300 bg-white">
           <div
-            class="flex items-center gap-1.5 border-b border-neutral-300 py-1 pr-1 pl-3 max-md:pl-2"
+            class="flex flex-wrap items-center gap-x-1.5 border-b border-neutral-300 py-1 pr-1 pl-3 max-md:pl-2"
+            data-cabecera-de-contactos
           >
             <h2 class="text-xl font-extrabold">Correos</h2>
             @if (puedeEscribir() && datos.estadoActivo) {
               <button
-                class="boton-plano ml-auto min-h-tactil"
+                class="boton-plano ml-auto min-h-tactil whitespace-nowrap"
                 type="button"
                 [disabled]="abierto() === 'correo'"
                 data-anadir-correo
@@ -520,12 +521,13 @@
 
         <section class="min-w-0 flex-[1_1_23.75rem] border border-neutral-300 bg-white">
           <div
-            class="flex items-center gap-1.5 border-b border-neutral-300 py-1 pr-1 pl-3 max-md:pl-2"
+            class="flex flex-wrap items-center gap-x-1.5 border-b border-neutral-300 py-1 pr-1 pl-3 max-md:pl-2"
+            data-cabecera-de-contactos
           >
             <h2 class="text-xl font-extrabold">Teléfonos</h2>
             @if (puedeEscribir() && datos.estadoActivo) {
               <button
-                class="boton-plano ml-auto min-h-tactil"
+                class="boton-plano ml-auto min-h-tactil whitespace-nowrap"
                 type="button"
                 [disabled]="abierto() === 'telefono'"
                 data-anadir-telefono
