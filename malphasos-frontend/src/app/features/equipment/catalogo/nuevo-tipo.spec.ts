@@ -480,7 +480,14 @@ describe('Alta de un tipo de equipo', () => {
     fixture.componentRef.setInput('enVentana', true);
     fixture.detectChanges();
 
-    const pie = esperarPieDeTinta(raiz(), { principal: 'Crear tipo', claros: ['Cancelar'] });
+    const pie = esperarPieDeTinta(raiz(), {
+      principal: 'Crear tipo',
+      claros: ['Cancelar'],
+      iconos: {
+        Cancelar: 'x',
+        'Crear tipo': 'mas',
+      },
+    });
 
     expect(pie.querySelector(':scope > p')!.classList).not.toContain('text-neutral-700');
   });
@@ -488,6 +495,7 @@ describe('Alta de un tipo de equipo', () => {
   it('en la página el pie es el de siempre', () => {
     expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
     expect(botonDe(raiz(), 'Crear tipo').classList).toContain('boton-primario');
+    expect(botonDe(raiz(), 'Crear tipo').querySelector('svg')).toBeNull();
     expect(raiz().querySelector('[data-botones] p')!.classList).toContain('text-neutral-700');
   });
 

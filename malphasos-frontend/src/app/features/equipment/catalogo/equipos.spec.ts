@@ -172,6 +172,10 @@ describe('Equipos del catalogo', () => {
     const pie = esperarPieDeTinta(raiz().querySelector('[role="dialog"]')!, {
       principal: 'Combinar',
       claros: ['Cancelar'],
+      iconos: {
+        Cancelar: 'x',
+        Combinar: 'mas',
+      },
     });
 
     expect(pie.closest('form')).not.toBeNull();

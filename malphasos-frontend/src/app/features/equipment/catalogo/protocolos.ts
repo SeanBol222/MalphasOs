@@ -18,6 +18,7 @@ import { VentanaDeAlta } from './ventana-de-alta';
 import { OrdenMovil } from './orden-movil';
 import { ColumnaOrdenable, Sentido, compararEn, invertido } from './columna-ordenable';
 import { AlLlegar } from '../../../shared/al-llegar/al-llegar';
+import { Icono } from '../../../shared/icono/icono';
 
 /** Cuántos protocolos se pintan de una vez: los primeros al abrir y otros tantos al bajar (2026-12-04). */
 export const TANDA = 15;
@@ -41,6 +42,7 @@ export const TANDA = 15;
 @Component({
   selector: 'app-protocolos',
   imports: [
+    Icono,
     ReactiveFormsModule,
     CabeceraDePieza,
     ColumnaOrdenable,

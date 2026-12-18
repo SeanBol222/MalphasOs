@@ -268,6 +268,10 @@ describe('Edicion de un tipo de equipo', () => {
       principal: 'Guardar cambios',
       claros: ['Cancelar'],
       disquete: true,
+      iconos: {
+        Cancelar: 'x',
+        'Guardar cambios': 'disquete',
+      },
     });
   });
 

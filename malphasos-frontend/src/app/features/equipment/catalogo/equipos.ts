@@ -13,6 +13,7 @@ import { Sesion } from '../../../core/auth/sesion';
 import { traducirError } from '../../../core/errores/traducir';
 import { ConsultaDeEquiposDelCatalogo } from '../../../core/api/tipos';
 import { AlLlegar } from '../../../shared/al-llegar/al-llegar';
+import { Icono } from '../../../shared/icono/icono';
 
 /** Cuántos equipos trae cada tanda: los primeros al abrir y otros tantos al bajar (2026-12-04). */
 export const TAMANO_DE_TANDA = 15;
@@ -41,6 +42,7 @@ function alfabetico(opciones: readonly Opcion[]): readonly Opcion[] {
 @Component({
   selector: 'app-equipos-de-catalogo',
   imports: [
+    Icono,
     ReactiveFormsModule,
     CabeceraDePieza,
     ColumnaOrdenable,

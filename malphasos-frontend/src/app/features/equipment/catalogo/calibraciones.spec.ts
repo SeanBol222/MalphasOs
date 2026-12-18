@@ -185,6 +185,10 @@ describe('Calibraciones', () => {
       esperarPieDeTinta(raiz().querySelector('[data-ventana-duplicar]')!, {
         principal: 'Duplicar y abrir la copia',
         claros: ['Cancelar'],
+        iconos: {
+          Cancelar: 'x',
+          'Duplicar y abrir la copia': 'copiar',
+        },
       });
     });
 
@@ -269,7 +273,14 @@ describe('Calibraciones', () => {
     it('el pie es de tinta: el aviso en claro, «Cancelar» claro y «Continuar» en rojo (2026-12-17)', async () => {
       await abrirLaVentana();
 
-      const pie = esperarPieDeTinta(dialogo()!, { principal: 'Continuar', claros: ['Cancelar'] });
+      const pie = esperarPieDeTinta(dialogo()!, {
+        principal: 'Continuar',
+        claros: ['Cancelar'],
+        iconos: {
+          Cancelar: 'x',
+          Continuar: 'flecha',
+        },
+      });
 
       expect(pie.textContent).toContain('Nada se guarda hasta «Guardar calibración».');
       expect(pie.querySelector(':scope > span')!.textContent).toContain('Nada se guarda');

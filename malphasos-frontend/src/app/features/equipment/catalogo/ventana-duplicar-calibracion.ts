@@ -17,6 +17,7 @@ import { Router } from '@angular/router';
 import { PlantillaDeCalibracionApi } from '../plantilla-de-calibracion-api';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { LARGO_DEL_NOMBRE_DE_LA_CALIBRACION, mismoNombre } from './plantilla-de-calibracion';
+import { Icono } from '../../../shared/icono/icono';
 
 /**
  * «Duplicar» una calibración (V75, maqueta «Cal-A-Duplicar» del 2026-12-14): pide el nombre de la copia,
@@ -31,7 +32,7 @@ import { LARGO_DEL_NOMBRE_DE_LA_CALIBRACION, mismoNombre } from './plantilla-de-
  */
 @Component({
   selector: 'app-ventana-duplicar-calibracion',
-  imports: [CdkTrapFocus, ReactiveFormsModule],
+  imports: [Icono, CdkTrapFocus, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fixed inset-0 z-50 flex justify-center bg-ink/75 px-2 pt-6 pb-2 text-ink md:py-4">
@@ -126,9 +127,11 @@ import { LARGO_DEL_NOMBRE_DE_LA_CALIBRACION, mismoNombre } from './plantilla-de-
           -->
           <div class="pie-de-ventana sticky -bottom-3 -mx-3 -mb-3 mt-2 flex flex-wrap justify-end">
             <button class="boton-claro min-h-tactil" type="button" (click)="cerrar.emit()">
+              <svg icono="x"></svg>
               Cancelar
             </button>
             <button class="boton-fuerte min-h-tactil" type="submit" [disabled]="!puedeDuplicar()">
+              <svg icono="copiar"></svg>
               {{ copia.isPending() ? 'Duplicando…' : 'Duplicar y abrir la copia' }}
             </button>
           </div>

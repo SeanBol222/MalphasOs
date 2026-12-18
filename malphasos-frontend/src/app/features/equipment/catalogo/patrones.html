@@ -408,6 +408,7 @@
           </p>
           <div class="flex max-md:grid max-md:w-full max-md:grid-cols-2">
             <button class="boton-claro min-h-tactil" type="button" (click)="cancelar()">
+              <svg icono="x"></svg>
               Cancelar
             </button>
             <button
@@ -416,9 +417,7 @@
               [disabled]="alta.isPending() || cambio.isPending()"
               (click)="guardar()"
             >
-              @if (editado()) {
-                <svg icono="disquete"></svg>
-              }
+              <svg [icono]="editado() ? 'disquete' : 'mas'"></svg>
               {{ editado() ? 'Guardar cambios' : 'Registrar patrón' }}
             </button>
           </div>

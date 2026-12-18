@@ -78,6 +78,10 @@ describe('Marcas del catalogo', () => {
     const pie = esperarPieDeTinta(raiz().querySelector('[role="dialog"]')!, {
       principal: 'Añadir',
       claros: ['Cancelar'],
+      iconos: {
+        Cancelar: 'x',
+        Añadir: 'mas',
+      },
     });
 
     expect(pie.querySelector('#marcaNueva')).toBeNull();

@@ -190,6 +190,7 @@
           </p>
           <div class="flex max-md:grid max-md:w-full max-md:grid-cols-2">
             <button class="boton-claro min-h-tactil" type="button" (click)="cancelar()">
+              <svg icono="x"></svg>
               Cancelar
             </button>
             <button
@@ -197,6 +198,7 @@
               type="submit"
               [disabled]="creando() || !listasDelAlta()"
             >
+              <svg icono="mas"></svg>
               {{
                 creando() ? 'Creando…' : listasDelAlta() ? 'Crear modelo' : 'Cargando el catálogo…'
               }}

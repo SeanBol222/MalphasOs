@@ -94,6 +94,7 @@
         -->
         <div class="pie-de-ventana sticky -bottom-3 -mx-3 -mb-3 mt-auto flex flex-wrap justify-end">
           <button class="boton-claro min-h-tactil" type="button" (click)="cancelar()">
+            <svg icono="x"></svg>
             Cancelar
           </button>
           <button
@@ -102,6 +103,7 @@
             [disabled]="alta.isPending() || !!mismoNombre()"
             (click)="crear()"
           >
+            <svg icono="mas"></svg>
             {{ alta.isPending() ? 'Creando…' : 'Crear protocolo' }}
           </button>
         </div>

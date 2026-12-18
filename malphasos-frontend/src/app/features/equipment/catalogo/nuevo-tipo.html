@@ -279,6 +279,7 @@
     <div class="flex max-md:grid max-md:w-full max-md:grid-cols-2" [class.gap-2]="!enVentana()">
       @if (enVentana()) {
         <button class="boton-claro min-h-tactil" type="button" (click)="terminado.emit()">
+          <svg icono="x"></svg>
           Cancelar
         </button>
       } @else {
@@ -292,6 +293,9 @@
         type="submit"
         [disabled]="enviando()"
       >
+        @if (enVentana()) {
+          <svg icono="mas"></svg>
+        }
         {{ enviando() ? 'Guardando…' : 'Crear tipo' }}
       </button>
     </div>

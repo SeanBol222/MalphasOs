@@ -358,7 +358,10 @@
       </p>
       <div class="flex max-md:grid max-md:w-full max-md:grid-cols-2" [class.gap-2]="!enVentana()">
         @if (enVentana()) {
-          <button class="boton-claro min-h-tactil" type="button" (click)="salir()">Cancelar</button>
+          <button class="boton-claro min-h-tactil" type="button" (click)="salir()">
+            <svg icono="x"></svg>
+            Cancelar
+          </button>
         } @else {
           <a class="boton-secundario flex min-h-tactil items-center" routerLink="/catalogo">
             Cancelar

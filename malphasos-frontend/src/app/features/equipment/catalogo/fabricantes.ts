@@ -20,6 +20,7 @@ import { OrdenMovil } from './orden-movil';
 import { ColumnaOrdenable, Sentido, compararEn, invertido } from './columna-ordenable';
 import { Buscador, opcionesDe } from '../../../shared/buscador/buscador';
 import { AlLlegar } from '../../../shared/al-llegar/al-llegar';
+import { Icono } from '../../../shared/icono/icono';
 
 /** Cuántos fabricantes se pintan de una vez: los primeros al abrir y otros tantos al bajar (2026-12-04). */
 export const TANDA = 15;
@@ -43,6 +44,7 @@ export const TANDA = 15;
 @Component({
   selector: 'app-fabricantes',
   imports: [
+    Icono,
     ReactiveFormsModule,
     Buscador,
     CabeceraDePieza,

@@ -111,6 +111,10 @@ describe('Protocolos del catálogo', () => {
     esperarPieDeTinta(raiz().querySelector('[role="dialog"]')!, {
       principal: 'Crear protocolo',
       claros: ['Cancelar'],
+      iconos: {
+        Cancelar: 'x',
+        'Crear protocolo': 'mas',
+      },
     });
   });
 

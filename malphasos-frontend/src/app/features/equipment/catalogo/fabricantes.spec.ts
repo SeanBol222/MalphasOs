@@ -84,6 +84,10 @@ describe('Fabricantes del catalogo', () => {
     const pie = esperarPieDeTinta(raiz().querySelector('[role="dialog"]')!, {
       principal: 'Añadir',
       claros: ['Cancelar'],
+      iconos: {
+        Cancelar: 'x',
+        Añadir: 'mas',
+      },
     });
 
     // Sigue dentro del formulario: «Añadir» lo envía, y Intro en un campo también.

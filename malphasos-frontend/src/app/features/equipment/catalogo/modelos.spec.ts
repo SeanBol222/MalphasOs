@@ -244,6 +244,10 @@ describe('Modelos del catalogo', () => {
     const pie = esperarPieDeTinta(raiz().querySelector('[role="dialog"]')!, {
       principal: 'Crear modelo',
       claros: ['Cancelar'],
+      iconos: {
+        Cancelar: 'x',
+        'Crear modelo': 'mas',
+      },
     });
 
     // Hija directa del pie: el gris claro y el asterisco los pone .pie-de-ventana.

@@ -393,7 +393,14 @@ describe('Equipos patrón', () => {
     abrirAlta();
     const ventana = () => raiz().querySelector('[role="dialog"]')!;
 
-    esperarPieDeTinta(ventana(), { principal: 'Registrar patrón', claros: ['Cancelar'] });
+    esperarPieDeTinta(ventana(), {
+      principal: 'Registrar patrón',
+      claros: ['Cancelar'],
+      iconos: {
+        Cancelar: 'x',
+        'Registrar patrón': 'mas',
+      },
+    });
 
     boton('Cancelar').click();
     fixture.detectChanges();
@@ -403,6 +410,10 @@ describe('Equipos patrón', () => {
       principal: 'Guardar cambios',
       claros: ['Cancelar'],
       disquete: true,
+      iconos: {
+        Cancelar: 'x',
+        'Guardar cambios': 'disquete',
+      },
     });
   });
 

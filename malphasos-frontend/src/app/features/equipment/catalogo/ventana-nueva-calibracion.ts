@@ -19,6 +19,7 @@ import {
   LARGO_DEL_NOMBRE_DE_LA_CALIBRACION,
   mismoNombre,
 } from './plantilla-de-calibracion';
+import { Icono } from '../../../shared/icono/icono';
 
 /**
  * «Nueva calibración» (V75, maqueta «Cal-A-Nueva» del 2026-12-14): el nombre y la familia, que no cambia
@@ -30,7 +31,7 @@ import {
  */
 @Component({
   selector: 'app-ventana-nueva-calibracion',
-  imports: [CdkTrapFocus, ReactiveFormsModule],
+  imports: [Icono, CdkTrapFocus, ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fixed inset-0 z-50 flex justify-center bg-ink/75 px-2 pt-6 pb-2 text-ink md:py-4">
@@ -147,6 +148,7 @@ import {
             <span class="text-sm">Nada se guarda hasta «Guardar calibración».</span>
             <div class="flex flex-wrap">
               <button class="boton-claro min-h-tactil" type="button" (click)="cerrar.emit()">
+                <svg icono="x"></svg>
                 Cancelar
               </button>
               <button
@@ -154,6 +156,7 @@ import {
                 type="submit"
                 [disabled]="!puedeContinuar()"
               >
+                <svg icono="flecha"></svg>
                 Continuar
               </button>
             </div>
