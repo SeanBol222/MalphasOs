@@ -42,6 +42,16 @@ public class ClientPersistenceAdapter implements ClientPersistencePort {
         return clientRepository.findById(id).map(clientPersistenceMapper::toDomain);
     }
 
+    /**
+     * Con {@code @Transactional} sin más: se une a la del servicio, que es la que tiene que sostener el bloqueo hasta
+     * guardar. Los contactos se cargan después de tomarlo, así que son los que dejó quien lo tenía antes.
+     */
+    @Override
+    @Transactional
+    public Optional<Client> findByIdForUpdate(UUID id) {
+        return clientRepository.findByIdForUpdate(id).map(clientPersistenceMapper::toDomain);
+    }
+
     @Override
     @Transactional(readOnly = true)
     public List<Client> findAllByIds(Collection<UUID> ids) {

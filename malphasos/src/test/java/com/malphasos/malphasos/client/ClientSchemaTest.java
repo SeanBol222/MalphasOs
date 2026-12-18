@@ -223,6 +223,130 @@ class ClientSchemaTest {
         assertThatCode(() -> insertEmail(insertClient("CC"), "a@otro.com", 1, true)).doesNotThrowAnyException();
     }
 
+    private void insertPhone(UUID cliente, String telefono, Integer orden, boolean activo, boolean enDocumentos) {
+        jdbcTemplate.update(
+                """
+                INSERT INTO telefono_cliente (k_id_telefono_cliente, n_telefono_cliente, k_id_cliente, i_orden,
+                                              b_estado_activo, b_en_documentos)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                UUID.randomUUID(), telefono, cliente, orden, activo, enDocumentos);
+    }
+
+    @Test
+    @DisplayName("un telefono de cliente no entra sin su posicion (V76)")
+    void telefonoSinPosicion() {
+        UUID cliente = insertClient("NIT_juridico");
+
+        assertThatThrownBy(() -> insertPhone(cliente, "6011111111", null, true, false))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @DisplayName("la posicion de un telefono empieza en 1 (V76)")
+    void posicionDeTelefonoDesdeUno() {
+        UUID cliente = insertClient("NIT_juridico");
+
+        assertThatThrownBy(() -> insertPhone(cliente, "6010000000", 0, true, false))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatCode(() -> insertPhone(cliente, "6011111111", 1, true, false)).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("dos telefonos de un cliente no comparten posicion, aunque uno este retirado (V76)")
+    void posicionDeTelefonoUnicaConRetirados() {
+        UUID cliente = insertClient("NIT_juridico");
+        insertPhone(cliente, "6011111111", 1, false, false);
+
+        assertThatThrownBy(() -> insertPhone(cliente, "6012222222", 1, true, false))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatCode(() -> insertPhone(insertClient("CC"), "6013333333", 1, true, false))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("un telefono nace sin escoger para los documentos (V76)")
+    void telefonoNaceSinEscoger() {
+        UUID cliente = insertClient("NIT_juridico");
+        jdbcTemplate.update(
+                "INSERT INTO telefono_cliente (k_id_telefono_cliente, n_telefono_cliente, k_id_cliente, i_orden)"
+                        + " VALUES (?, '6011111111', ?, 1)",
+                UUID.randomUUID(), cliente);
+        insertEmail(cliente, "a@cliente.com", 1, true);
+
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT b_en_documentos FROM telefono_cliente WHERE k_id_cliente = ?", Boolean.class, cliente))
+                .isFalse();
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT b_en_documentos FROM correo_cliente WHERE k_id_cliente = ?", Boolean.class, cliente))
+                .isFalse();
+    }
+
+    @Test
+    @DisplayName("un telefono retirado no queda escogido para los documentos; uno vigente si (V76)")
+    void telefonoRetiradoNoEscogido() {
+        UUID cliente = insertClient("NIT_juridico");
+
+        assertThatThrownBy(() -> insertPhone(cliente, "6011111111", 1, false, true))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatCode(() -> insertPhone(cliente, "6012222222", 2, true, true)).doesNotThrowAnyException();
+        assertThatCode(() -> insertPhone(cliente, "6013333333", 3, false, false)).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("un correo retirado no queda escogido para los documentos; uno vigente si (V76)")
+    void correoRetiradoNoEscogido() {
+        UUID cliente = insertClient("NIT_juridico");
+        String sql = """
+                INSERT INTO correo_cliente (k_id_correo_cliente, n_correo_cliente, k_id_cliente, i_orden,
+                                            b_estado_activo, b_en_documentos)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """;
+
+        assertThatThrownBy(() -> jdbcTemplate.update(sql, UUID.randomUUID(), "a@cliente.com", cliente, 1, false, true))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatCode(() -> jdbcTemplate.update(sql, UUID.randomUUID(), "b@cliente.com", cliente, 2, true, true))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("la marca de los documentos no admite nulo: un CHECK con NULL pasaria (V76)")
+    void marcaNoNula() {
+        UUID cliente = insertClient("NIT_juridico");
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                        """
+                        INSERT INTO telefono_cliente (k_id_telefono_cliente, n_telefono_cliente, k_id_cliente, i_orden,
+                                                      b_en_documentos)
+                        VALUES (?, '6011111111', ?, 1, NULL)
+                        """,
+                        UUID.randomUUID(), cliente))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                        """
+                        INSERT INTO correo_cliente (k_id_correo_cliente, n_correo_cliente, k_id_cliente, i_orden,
+                                                    b_en_documentos)
+                        VALUES (?, 'a@cliente.com', ?, 1, NULL)
+                        """,
+                        UUID.randomUUID(), cliente))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @DisplayName("retirar un contacto escogido sin quitarle la marca lo rechaza el esquema (V76)")
+    void retirarEscogidoSinQuitarLaMarca() {
+        UUID cliente = insertClient("NIT_juridico");
+        insertPhone(cliente, "6011111111", 1, true, true);
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                        "UPDATE telefono_cliente SET b_estado_activo = false WHERE k_id_cliente = ?", cliente))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatCode(() -> jdbcTemplate.update(
+                        "UPDATE telefono_cliente SET b_estado_activo = false, b_en_documentos = false"
+                                + " WHERE k_id_cliente = ?", cliente))
+                .doesNotThrowAnyException();
+    }
+
     @Test
     @DisplayName("un cliente no tiene dos sedes con el mismo nombre")
     void sedeUnicaPorCliente() {

@@ -9,11 +9,16 @@ import com.malphasos.malphasos.client.domain.client.events.SupervisorPayload;
 import com.malphasos.malphasos.client.domain.client.events.SupervisorRemovedEvent;
 import com.malphasos.malphasos.shared.domain.events.AggregateRoot;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 
@@ -62,6 +67,7 @@ public class Client extends AggregateRoot {
      */
     private final List<EmailClient> correos;
 
+    /** Todos, también los retirados, ordenados por su posición (V76): en el orden de registro. */
     private final List<PhoneClient> telefonos;
 
     /** Quienes lo supervisan hoy, por persona, en el orden en que se nombraron. */
@@ -94,6 +100,7 @@ public class Client extends AggregateRoot {
         // lleva @OrderBy para que el orden no dependa de la persistencia (V72).
         this.correos.sort(Comparator.comparingInt(EmailClient::getOrden));
         this.telefonos = new ArrayList<>(telefonos);
+        this.telefonos.sort(Comparator.comparingInt(PhoneClient::getOrden));
         this.supervisores = new LinkedHashMap<>();
         supervisores.forEach(supervisor -> this.supervisores.put(supervisor.idPersona(), supervisor));
     }
@@ -276,7 +283,8 @@ public class Client extends AggregateRoot {
      * Retira un correo, dejándolo inactivo.
      *
      * <p>Falla si no existe. El original lo buscaba y, si no lo encontraba, no hacía nada y
-     * devolvía como si hubiera funcionado.
+     * devolvía como si hubiera funcionado. Si estaba escogido para los documentos deja de estarlo (V76), y si no
+     * queda ningún correo escogido vuelven a salir los dos primeros.
      */
     public void removeEmail(UUID idCorreo) {
         correos.stream()
@@ -287,14 +295,21 @@ public class Client extends AggregateRoot {
                 .deactivate();
     }
 
+    /**
+     * Agrega un teléfono de contacto, sin evento, como un correo.
+     *
+     * <p>Queda de último (V76), con la misma regla que {@link #addEmail}: su posición es la mayor del cliente más
+     * uno, contando los retirados, y no se reutiliza. Dos altas a la vez chocan con {@code UQ_telefono_cliente_orden}.
+     */
     public PhoneClient addPhone(String telefono) {
-        PhoneClient nuevo = PhoneClient.create(telefono);
+        int siguiente = telefonos.stream().mapToInt(PhoneClient::getOrden).max().orElse(0) + 1;
+        PhoneClient nuevo = PhoneClient.create(telefono, siguiente);
         telefonos.add(nuevo);
 
         return nuevo;
     }
 
-    /** Retira un teléfono, dejándolo inactivo. Falla si no existe. */
+    /** Retira un teléfono, dejándolo inactivo. Falla si no existe. Como un correo, pierde su marca (V76). */
     public void removePhone(UUID idTelefono) {
         telefonos.stream()
                 .filter(telefono -> telefono.getId().equals(idTelefono))
@@ -305,11 +320,72 @@ public class Client extends AggregateRoot {
     }
 
     /**
-     * Los correos que salen en sus documentos —informes y hojas de vida—: los dos primeros vigentes por su
-     * posición (V72). Nadie los elige: si se retira uno, sube el siguiente. Ver {@link DocumentEmails}.
+     * Escoge qué teléfonos y qué correos salen en sus documentos (V76, decidido por el usuario el 2026-12-17).
+     *
+     * <p>Reemplaza la elección entera: quedan escogidos los nombrados y dejan de estarlo los demás. Una lista vacía
+     * significa «nadie escoge» para esa clase de contacto, y vuelven a salir los dos primeros. Cada lista lleva como
+     * mucho {@link DocumentContacts#MAXIMO}, sin repetidos, y solo contactos vigentes de este cliente. Se comprueban
+     * las dos antes de tocar nada: o cambia todo lo pedido o nada.
+     *
+     * <p>No emite evento, como añadir o retirar un contacto: es contabilidad interna del cliente, y quien imprime
+     * lee la elección cuando imprime. Escoger lo que ya estaba escogido no cambia nada.
+     */
+    public void chooseDocumentContacts(List<UUID> idsTelefonos, List<UUID> idsCorreos) {
+        Set<UUID> telefonosEscogidos = validarEleccion(idsTelefonos, telefonos, PhoneClient::getId,
+                PhoneClient::isEstadoActivo, "telefono");
+        Set<UUID> correosEscogidos = validarEleccion(idsCorreos, correos, EmailClient::getId,
+                EmailClient::isEstadoActivo, "correo");
+
+        telefonos.forEach(telefono -> telefono.markForDocuments(telefonosEscogidos.contains(telefono.getId())));
+        correos.forEach(correo -> correo.markForDocuments(correosEscogidos.contains(correo.getId())));
+    }
+
+    private static <T> Set<UUID> validarEleccion(
+            List<UUID> ids, Collection<T> contactos, Function<T, UUID> idDe, Predicate<T> vigente,
+            String clase) {
+
+        if (ids == null) {
+            throw new IllegalArgumentException(
+                    "Hay que decir que " + clase + "s salen en los documentos; una lista vacia es que nadie escoge");
+        }
+        if (ids.size() > DocumentContacts.MAXIMO) {
+            throw new IllegalArgumentException("En los documentos salen como mucho " + DocumentContacts.MAXIMO + " "
+                    + clase + "s, y se escogieron " + ids.size());
+        }
+
+        Set<UUID> escogidos = new HashSet<>();
+        for (UUID id : ids) {
+            if (id == null || !escogidos.add(id)) {
+                throw new IllegalArgumentException("Un " + clase + " no se escoge dos veces ni sin identificador: " + id);
+            }
+            T contacto = contactos.stream()
+                    .filter(candidato -> idDe.apply(candidato).equals(id))
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "El cliente no tiene un " + clase + " con el identificador " + id));
+            if (!vigente.test(contacto)) {
+                throw new IllegalArgumentException(
+                        "Un " + clase + " retirado no sale en los documentos: " + id);
+            }
+        }
+
+        return escogidos;
+    }
+
+    /**
+     * Los correos que salen en sus documentos —informes y hojas de vida— (V76): los escogidos, y si no hay ninguno
+     * escogido, los dos primeros vigentes por su posición (V72): si se retira uno, sube el siguiente. Ver
+     * {@link DocumentContacts}.
      */
     public List<EmailClient> documentEmails() {
-        return DocumentEmails.primeros(correos.stream().filter(EmailClient::isEstadoActivo).toList());
+        return DocumentContacts.paraDocumentos(
+                correos.stream().filter(EmailClient::isEstadoActivo).toList(), EmailClient::isEnDocumentos);
+    }
+
+    /** Los teléfonos que salen en sus documentos, con la misma regla que {@link #documentEmails()} (V76). */
+    public List<PhoneClient> documentPhones() {
+        return DocumentContacts.paraDocumentos(
+                telefonos.stream().filter(PhoneClient::isEstadoActivo).toList(), PhoneClient::isEnDocumentos);
     }
 
     /** Los correos y teléfonos se entregan sin posibilidad de alterarlos desde fuera. */

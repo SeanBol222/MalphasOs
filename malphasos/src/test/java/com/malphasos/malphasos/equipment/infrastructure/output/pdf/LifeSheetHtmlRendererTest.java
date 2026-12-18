@@ -249,4 +249,25 @@ class LifeSheetHtmlRendererTest {
                 .endsWith("· De baja");
         assertThat(pintar(new UnaHojaDeVida()).selectFirst("[data-equipo]").text()).doesNotContain("De baja");
     }
+
+    @Test
+    @DisplayName("el recuadro del cliente no lleva «Responsable», y los teléfonos ocupan su ancho (2026-12-17)")
+    void clienteSinResponsable() {
+        Document documento = pintar(new UnaHojaDeVida());
+        Element cliente = documento.select("section.hv-tarjeta").stream()
+                .filter(tarjeta -> tarjeta.selectFirst("h2") != null && tarjeta.selectFirst("h2").text().equals("Cliente"))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(cliente.select("dt").eachText())
+                .containsExactly("Razón social · NIT", "Sede · Ciudad", "Dirección", "Teléfonos", "Correo");
+        // El responsable de la hoja no sale en el recuadro del cliente.
+        assertThat(cliente.text()).doesNotContain("Grace Hopper");
+        // Sin hueco: con la fila del responsable fuera, los teléfonos van a todo el ancho y el recuadro sigue en
+        // cuatro filas.
+        Element telefonos = cliente.select("dt").stream().filter(dt -> dt.text().equals("Teléfonos")).findFirst()
+                .orElseThrow().parent();
+        assertThat(telefonos.hasClass("hv-ancho")).isTrue();
+        assertThat(telefonos.selectFirst("dd").text()).isEqualTo("601 000 0000");
+    }
 }

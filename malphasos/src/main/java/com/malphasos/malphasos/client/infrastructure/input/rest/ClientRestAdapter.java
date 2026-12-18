@@ -5,6 +5,7 @@ import com.malphasos.malphasos.client.infrastructure.input.security.ReadScopeRes
 import com.malphasos.malphasos.client.application.services.client.commands.AddClientEmailCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.AddClientPhoneCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.AppointSupervisorCommand;
+import com.malphasos.malphasos.client.application.services.client.commands.ChooseDocumentContactsCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.CreateClientCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.DeactivateClientCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.RemoveClientEmailCommand;
@@ -15,6 +16,7 @@ import com.malphasos.malphasos.client.infrastructure.input.mapper.ClientRestMapp
 import com.malphasos.malphasos.client.infrastructure.input.model.request.ClientCreateRequest;
 import com.malphasos.malphasos.client.infrastructure.input.model.request.ClientUpdateRequest;
 import com.malphasos.malphasos.client.infrastructure.input.model.request.ContactRequest;
+import com.malphasos.malphasos.client.infrastructure.input.model.request.DocumentContactsRequest;
 import com.malphasos.malphasos.client.infrastructure.input.model.request.SupervisorRequest;
 import com.malphasos.malphasos.client.infrastructure.input.model.response.ClientResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -157,6 +159,21 @@ public class ClientRestAdapter {
     public ClientResponse removePhone(@PathVariable UUID id, @PathVariable UUID idTelefono) {
         return clientRestMapper.toResponse(
                 clientServicePort.removePhone(new RemoveClientPhoneCommand(id, idTelefono)));
+    }
+
+    @Operation(
+            summary = "Escoger que contactos salen en los documentos",
+            description = "Como mucho 2 telefonos y 2 correos, vigentes y de este cliente (V76). Reemplaza la "
+                    + "eleccion entera: quedan escogidos los nombrados y dejan de estarlo los demas. Una lista vacia "
+                    + "es que nadie escoge esa clase de contacto, y salen los dos primeros vigentes. Vale para la "
+                    + "hoja de vida y los informes, tambien los ya cerrados al imprimirse.")
+    @PreAuthorize("hasAuthority('client.write')")
+    @PatchMapping("/{id}/document-contacts")
+    public ClientResponse chooseDocumentContacts(
+            @PathVariable UUID id, @Valid @RequestBody DocumentContactsRequest request) {
+
+        return clientRestMapper.toResponse(clientServicePort.chooseDocumentContacts(
+                new ChooseDocumentContactsCommand(id, request.idsTelefonos(), request.idsCorreos())));
     }
 
     @Operation(

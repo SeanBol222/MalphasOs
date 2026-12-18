@@ -26,23 +26,38 @@ public class EmailClient {
 
     private boolean estadoActivo;
 
-    private EmailClient(UUID id, String correo, int orden, boolean estadoActivo) {
+    /**
+     * Si alguien lo escogió para salir en los documentos del cliente (V76). Lo pone {@link Client}, que cuida que no
+     * haya más de dos; un correo retirado no queda escogido.
+     */
+    private boolean enDocumentos;
+
+    private EmailClient(UUID id, String correo, int orden, boolean estadoActivo, boolean enDocumentos) {
         this.id = id;
         this.correo = correo;
         this.orden = orden;
         this.estadoActivo = estadoActivo;
+        this.enDocumentos = enDocumentos;
     }
 
     static EmailClient create(String correo, int orden) {
-        return new EmailClient(UUID.randomUUID(), validar(correo), validarOrden(orden), true);
+        return new EmailClient(UUID.randomUUID(), validar(correo), validarOrden(orden), true, false);
     }
 
-    public static EmailClient rehydrate(UUID id, String correo, int orden, boolean estadoActivo) {
-        return new EmailClient(id, correo, orden, estadoActivo);
+    public static EmailClient rehydrate(
+            UUID id, String correo, int orden, boolean estadoActivo, boolean enDocumentos) {
+        return new EmailClient(id, correo, orden, estadoActivo, enDocumentos);
     }
 
+    /** Retirarlo le quita también la marca de los documentos (V76): un correo retirado no se imprime. */
     void deactivate() {
         this.estadoActivo = false;
+        this.enDocumentos = false;
+    }
+
+    /** Lo escoge o lo deja de escoger para los documentos. Quién puede y cuántos lo decide {@link Client}. */
+    void markForDocuments(boolean escogido) {
+        this.enDocumentos = escogido;
     }
 
     private static String validar(String correo) {

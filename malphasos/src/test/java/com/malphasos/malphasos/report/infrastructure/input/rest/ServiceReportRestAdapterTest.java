@@ -788,6 +788,26 @@ class ServiceReportRestAdapterTest {
     }
 
     @Test
+    @DisplayName("un informe con cuatro telefonos congelados viaja con los dos primeros (V76)")
+    void elInformeConDosTelefonos() throws Exception {
+        ServiceReport reporte = unReporte();
+        ReportDocument base = UnDocumento.CUALQUIERA;
+        ReportDocument.Cliente cliente = base.cliente();
+        ReportDocument documento = base.conCliente(new ReportDocument.Cliente(cliente.nombre(), cliente.documento(),
+                cliente.sede(), cliente.direccionSede(), cliente.ciudadSede(), cliente.area(), cliente.responsables(),
+                List.of("6011111111", "6012222222", "6013333333", "6014444444"), cliente.correos()));
+        when(serviceReportServicePort.document(eq(reporte.getId()), any()))
+                .thenReturn(new ReportDocumentView(reporte, documento, null, null, null, true));
+
+        mockMvc.perform(get("/v1/api/reports/" + reporte.getId() + "/document"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cliente.telefonos.length()").value(2))
+                .andExpect(jsonPath("$.cliente.telefonos[0]").value("6011111111"))
+                .andExpect(jsonPath("$.cliente.telefonos[1]").value("6012222222"))
+                .andExpect(jsonPath("$.cliente.telefonosVisibles").doesNotExist());
+    }
+
+    @Test
     @DisplayName("el PDF se sirve en línea, con su tipo y el nombre con que se descarga (RF-17)")
     void elPdf() throws Exception {
         UUID id = UUID.randomUUID();

@@ -9,6 +9,8 @@ import com.malphasos.malphasos.client.domain.client.Client;
 import com.malphasos.malphasos.client.domain.client.ClientSupervisor;
 import com.malphasos.malphasos.client.domain.client.EmailClient;
 import com.malphasos.malphasos.client.domain.client.IdentificationType;
+import com.malphasos.malphasos.client.domain.client.PhoneClient;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -358,5 +360,81 @@ class ClientPersistenceAdapterTest {
         // esta. findAll() devuelve los clientes retirados, y esconderselos solo a su propio
         // supervisor seria incoherente con lo que ve cualquier otro.
         assertThat(adapter.findIdsSupervisedBy(persona)).containsExactly(guardado.getId());
+    }
+
+    @Test
+    @DisplayName("la posicion de cada telefono se guarda en i_orden y vuelve con el cliente (V76)")
+    void posicionDeLosTelefonos() {
+        Client cliente = unCliente();
+        cliente.addPhone("6011111111");
+        cliente.addPhone("6012222222");
+        Client guardado = adapter.save(cliente);
+
+        assertThat(jdbcTemplate.queryForList(
+                        "SELECT i_orden FROM telefono_cliente WHERE k_id_cliente = ? ORDER BY n_telefono_cliente",
+                        Integer.class, guardado.getId()))
+                .containsExactly(1, 2);
+        assertThat(adapter.findById(guardado.getId()).orElseThrow().getTelefonos())
+                .extracting(PhoneClient::getTelefono, PhoneClient::getOrden)
+                .containsExactly(tuple("6011111111", 1), tuple("6012222222", 2));
+    }
+
+    @Test
+    @DisplayName("la eleccion de los documentos se guarda y vuelve con el cliente, y se puede deshacer (V76)")
+    void eleccionDeLosDocumentos() {
+        Client cliente = unCliente();
+        cliente.addPhone("6011111111");
+        UUID segundo = cliente.addPhone("6012222222").getId();
+        cliente.addEmail("a@ejemplo.test");
+        UUID correo = cliente.addEmail("b@ejemplo.test").getId();
+        Client guardado = adapter.save(cliente);
+
+        Client recuperado = adapter.findById(guardado.getId()).orElseThrow();
+        recuperado.chooseDocumentContacts(List.of(segundo), List.of(correo));
+        adapter.save(recuperado);
+
+        Client conEleccion = adapter.findById(guardado.getId()).orElseThrow();
+        assertThat(conEleccion.documentPhones()).extracting(PhoneClient::getId).containsExactly(segundo);
+        assertThat(conEleccion.documentEmails()).extracting(EmailClient::getId).containsExactly(correo);
+        assertThat(jdbcTemplate.queryForList(
+                        "SELECT k_id_telefono_cliente FROM telefono_cliente WHERE k_id_cliente = ? AND b_en_documentos",
+                        UUID.class, guardado.getId()))
+                .containsExactly(segundo);
+
+        conEleccion.chooseDocumentContacts(List.of(), List.of());
+        adapter.save(conEleccion);
+
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM telefono_cliente WHERE k_id_cliente = ? AND b_en_documentos",
+                        Integer.class, guardado.getId()))
+                .isZero();
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM correo_cliente WHERE k_id_cliente = ? AND b_en_documentos",
+                        Integer.class, guardado.getId()))
+                .isZero();
+    }
+
+    @Test
+    @DisplayName("retirar un contacto escogido lo guarda retirado y sin marca, sin chocar con su CHECK (V76)")
+    void retirarUnEscogido() {
+        Client cliente = unCliente();
+        UUID telefono = cliente.addPhone("6011111111").getId();
+        UUID correo = cliente.addEmail("a@ejemplo.test").getId();
+        cliente.chooseDocumentContacts(List.of(telefono), List.of(correo));
+        Client guardado = adapter.save(cliente);
+
+        Client recuperado = adapter.findById(guardado.getId()).orElseThrow();
+        recuperado.removePhone(telefono);
+        recuperado.removeEmail(correo);
+        adapter.save(recuperado);
+
+        assertThat(jdbcTemplate.queryForMap(
+                        "SELECT b_estado_activo, b_en_documentos FROM telefono_cliente WHERE k_id_telefono_cliente = ?",
+                        telefono))
+                .containsEntry("b_estado_activo", false).containsEntry("b_en_documentos", false);
+        assertThat(jdbcTemplate.queryForMap(
+                        "SELECT b_estado_activo, b_en_documentos FROM correo_cliente WHERE k_id_correo_cliente = ?",
+                        correo))
+                .containsEntry("b_estado_activo", false).containsEntry("b_en_documentos", false);
     }
 }

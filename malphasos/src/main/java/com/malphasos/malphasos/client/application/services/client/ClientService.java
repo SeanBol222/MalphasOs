@@ -5,6 +5,7 @@ import com.malphasos.malphasos.client.application.ports.output.ClientPersistence
 import com.malphasos.malphasos.client.application.services.client.commands.AddClientEmailCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.AddClientPhoneCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.AppointSupervisorCommand;
+import com.malphasos.malphasos.client.application.services.client.commands.ChooseDocumentContactsCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.CreateClientCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.DeactivateClientCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.RemoveClientEmailCommand;
@@ -135,25 +136,32 @@ public class ClientService implements ClientServicePort {
     @Override
     @Transactional
     public Client addEmail(AddClientEmailCommand command) {
-        return applyTo(command.idCliente(), cliente -> cliente.addEmail(command.correo()));
+        return applyToContacts(command.idCliente(), cliente -> cliente.addEmail(command.correo()));
     }
 
     @Override
     @Transactional
     public Client removeEmail(RemoveClientEmailCommand command) {
-        return applyTo(command.idCliente(), cliente -> cliente.removeEmail(command.idCorreo()));
+        return applyToContacts(command.idCliente(), cliente -> cliente.removeEmail(command.idCorreo()));
     }
 
     @Override
     @Transactional
     public Client addPhone(AddClientPhoneCommand command) {
-        return applyTo(command.idCliente(), cliente -> cliente.addPhone(command.telefono()));
+        return applyToContacts(command.idCliente(), cliente -> cliente.addPhone(command.telefono()));
     }
 
     @Override
     @Transactional
     public Client removePhone(RemoveClientPhoneCommand command) {
-        return applyTo(command.idCliente(), cliente -> cliente.removePhone(command.idTelefono()));
+        return applyToContacts(command.idCliente(), cliente -> cliente.removePhone(command.idTelefono()));
+    }
+
+    @Override
+    @Transactional
+    public Client chooseDocumentContacts(ChooseDocumentContactsCommand command) {
+        return applyToContacts(command.idCliente(),
+                cliente -> cliente.chooseDocumentContacts(command.idsTelefonos(), command.idsCorreos()));
     }
 
     /**
@@ -200,6 +208,18 @@ public class ClientService implements ClientServicePort {
      */
     private Client applyTo(UUID id, Consumer<Client> cambio) {
         Client cliente = findById(id, ReadScope.unrestricted());
+        cambio.accept(cliente);
+
+        return persistAndPublish(cliente);
+    }
+
+    /**
+     * Como {@link #applyTo}, pero con la fila del cliente bloqueada hasta guardar (V76): las escrituras de sus
+     * contactos se ponen en fila, y cada una lee lo que dejó la anterior. Ver
+     * {@link ClientPersistencePort#findByIdForUpdate}.
+     */
+    private Client applyToContacts(UUID id, Consumer<Client> cambio) {
+        Client cliente = clientPersistencePort.findByIdForUpdate(id).orElseThrow(() -> new ClientNotFoundException(id));
         cambio.accept(cliente);
 
         return persistAndPublish(cliente);

@@ -20,6 +20,17 @@ public interface ClientPersistencePort {
     Optional<Client> findById(UUID id);
 
     /**
+     * El cliente, con su fila bloqueada hasta el final de la transacción en curso, para las escrituras de sus
+     * contactos (V76): escoger los de los documentos, añadir y retirar un teléfono o un correo.
+     *
+     * <p>Escoger marca y desmarca filas de otros contactos, y Hibernate escribe la fila entera: sin el bloqueo, un
+     * retiro simultáneo del contacto que se escoge quedaba deshecho con el valor viejo de {@code b_estado_activo}, dos
+     * elecciones a la vez podían dejar más de dos marcados, y dos altas a la vez chocaban con la posición. Con él, la
+     * segunda espera a la primera y lee lo que esta dejó. Las lecturas no lo toman.
+     */
+    Optional<Client> findByIdForUpdate(UUID id);
+
+    /**
      * Los clientes de esta lista, para resolver un listado acotado por dueño.
      *
      * <p>Una lista vacía devuelve una lista vacía, que es lo correcto: quien no representa a nadie

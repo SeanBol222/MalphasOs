@@ -28,8 +28,19 @@ public class PhoneClientEntity {
     @Column(name = "n_telefono_cliente", nullable = false)
     private String telefono;
 
+    /**
+     * Su posición entre los del cliente (V76), como la de los correos (V72). Sin {@code @OrderBy} en la colección:
+     * ordena el agregado. No se actualiza nunca: se pone al añadir el teléfono y no cambia, ni al retirarlo.
+     */
+    @Column(name = "i_orden", nullable = false, updatable = false)
+    private int orden;
+
     @Column(name = "b_estado_activo", nullable = false)
     private boolean estadoActivo;
+
+    /** Si alguien lo escogió para los documentos del cliente (V76). Un retirado no queda escogido. */
+    @Column(name = "b_en_documentos", nullable = false)
+    private boolean enDocumentos;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "k_id_cliente", nullable = false)
