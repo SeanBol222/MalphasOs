@@ -24,6 +24,9 @@ export const CATALOGO_CLIENT: Readonly<Record<string, string>> = {
   // 004, 009 y 010 eran de los encargados, que salieron con V53 (2026-11-01); 008, la sigla que ya
   // tenía otro cliente al corregirla a mano, salió el 2026-12-09: las siglas se recalculan solas.
   ERR_CLIENT_011: 'Solo una persona registrada como supervisor puede supervisar a un cliente.',
+  // Un área con equipos activos no se cierra (2026-12-18, cambio 15). La ficha de la sede lo dice en la
+  // fila del área, con el botón para pasarlos; esta frase es para cualquier otro sitio que lo reciba.
+  ERR_CLIENT_012: 'Esa área tiene equipos activos. Páselos a otra área antes de cerrarla.',
 };
 
 /**
@@ -77,6 +80,9 @@ export const CATALOGO_EQUIPMENT: Readonly<Record<string, string>> = {
   ERR_EQUIPMENT_019: 'Ya hay un equipo patrón vigente con ese código interno.',
   ERR_EQUIPMENT_020:
     'No se pudo generar el PDF de la hoja de vida: el servicio que lo convierte no respondió. Vuelva a intentarlo en un momento.',
+  // Un equipo en una orden sin ejecutar no se traslada; lo responde el traslado de uno y, equipo por
+  // equipo, el de varios (2026-12-18).
+  ERR_EQUIPMENT_021: 'Ese equipo está en una orden sin ejecutar: no se puede pasar a otra área.',
   // La plantilla de calibración (V70, 2026-12-10).
   ERR_EQUIPMENT_026:
     'Ese parámetro ya no está en la calibración. Recargue la página y vuelva a intentarlo.',

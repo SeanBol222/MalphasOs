@@ -47,6 +47,15 @@ describe('Traducir errores del API', () => {
     );
   });
 
+  it('los de cerrar un área con equipos y pasarlos a otra tienen su frase (2026-12-18)', () => {
+    expect(traducirError(fallo('ERR_CLIENT_012', [], 409))).toBe(
+      'Esa área tiene equipos activos. Páselos a otra área antes de cerrarla.',
+    );
+    expect(traducirError(fallo('ERR_EQUIPMENT_021', [], 409))).toBe(
+      'Ese equipo está en una orden sin ejecutar: no se puede pasar a otra área.',
+    );
+  });
+
   it('distingue "no existe" de "datos invalidos", que es lo que el backend se molesto en separar', () => {
     // Fundirlos en un "ha ocurrido un error" tiraria a la basura esa decision del servidor.
     expect(traducirError(fallo('ERR_CLIENT_001'))).not.toBe(traducirError(fallo('ERR_CLIENT_005')));
