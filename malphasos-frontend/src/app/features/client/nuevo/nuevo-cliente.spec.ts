@@ -290,13 +290,19 @@ describe('Alta de un cliente', () => {
         principal: 'Guardar cliente',
         claros: ['Cancelar'],
         disquete: true,
+        iconos: {
+          Cancelar: 'x',
+          'Guardar cliente': 'disquete',
+        },
       });
     });
 
     it('en la página es el de siempre, y «Guardar» lleva también el disquete (D17)', () => {
       expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
       expect(botonDe(raiz(), 'Guardar cliente').classList).toContain('boton-primario');
-      expect(botonDe(raiz(), 'Guardar cliente').querySelector('[data-icono="disquete"]')).not.toBeNull();
+      expect(
+        botonDe(raiz(), 'Guardar cliente').querySelector('[data-icono="disquete"]'),
+      ).not.toBeNull();
       expect(botonDe(raiz(), 'Cancelar').classList).toContain('boton-secundario');
     });
   });

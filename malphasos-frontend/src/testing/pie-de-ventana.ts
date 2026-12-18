@@ -1,4 +1,5 @@
 import { expect } from 'vitest';
+import { NombreDeIcono } from '../app/shared/icono/icono';
 
 /**
  * Lo que las pruebas de cada ventana comprueban de su pie (2026-12-17, cambio 5 de la revisión antes de
@@ -7,6 +8,10 @@ import { expect } from 'vitest';
  *
  * <p>Fija las clases, no las medidas: jsdom no calcula colores ni tamaños, y que el resultado se vea como
  * la maqueta se mira en el navegador.
+ *
+ * <p>Desde el 2026-12-18 (decisión del usuario) cada botón del pie lleva su icono a la izquierda del texto,
+ * como en las maquetas: decorativo, de modo que el nombre que lee un lector de pantalla sigue siendo el
+ * texto del botón. Nunca un chulo.
  */
 
 /** El botón o enlace cuyo texto es exactamente {@code texto}, dentro de {@code dentro}. */
@@ -64,7 +69,14 @@ export function esperarPieDeTinta(
     principal,
     claros,
     disquete = false,
-  }: { principal: string; claros: string[]; disquete?: boolean },
+    iconos,
+  }: {
+    principal: string;
+    claros: string[];
+    disquete?: boolean;
+    /** El icono de cada botón del pie, por su texto exacto: todos los del pie, ni uno más. */
+    iconos?: Record<string, NombreDeIcono>;
+  },
 ): HTMLElement {
   const pie = pieDeTinta(dentro, principal);
   const fuerte = botonDe(pie, principal);
@@ -86,6 +98,37 @@ export function esperarPieDeTinta(
   expect(
     pie.querySelector('.boton-secundario, .boton-primario, .boton-suave, .boton-plano'),
   ).toBeNull();
+  if (iconos) {
+    esperarIconos(pie, iconos);
+  }
 
   return pie;
+}
+
+/**
+ * Cada botón del pie empieza por el icono que se le pide, y no hay ninguno sin él: la lista nombra a todos
+ * los del pie por su texto exacto. El icono es decorativo —oculto al lector de pantalla, sin título— y
+ * el botón no tiene más nombre que su texto.
+ */
+export function esperarIconos(pie: HTMLElement, iconos: Record<string, NombreDeIcono>): void {
+  const botones = [...pie.querySelectorAll<HTMLElement>('button, a')];
+  const texto = (boton: HTMLElement) => boton.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+  expect(botones.map(texto).sort(), 'la lista nombra todos los botones del pie').toEqual(
+    Object.keys(iconos).sort(),
+  );
+  for (const boton of botones) {
+    const icono = boton.firstElementChild;
+
+    expect(icono?.tagName.toLowerCase(), `«${texto(boton)}» empieza por su icono`).toBe('svg');
+    expect(icono!.getAttribute('data-icono'), `el icono de «${texto(boton)}»`).toBe(
+      iconos[texto(boton)],
+    );
+    expect(icono!.getAttribute('aria-hidden')).toBe('true');
+    expect(icono!.querySelector('title')).toBeNull();
+    expect(boton.querySelectorAll('svg')).toHaveLength(1);
+    // El nombre accesible es el texto: nada lo sustituye ni lo amplía.
+    expect(boton.hasAttribute('aria-label'), `«${texto(boton)}» sin aria-label`).toBe(false);
+    expect(boton.hasAttribute('aria-labelledby')).toBe(false);
+  }
 }

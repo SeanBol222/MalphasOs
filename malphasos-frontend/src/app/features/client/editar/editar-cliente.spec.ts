@@ -217,6 +217,10 @@ describe('Edicion de un cliente', () => {
       principal: 'Guardar cambios',
       claros: ['Cancelar'],
       disquete: true,
+      iconos: {
+        Cancelar: 'x',
+        'Guardar cambios': 'disquete',
+      },
     });
   });
 
@@ -225,7 +229,9 @@ describe('Edicion de un cliente', () => {
 
     expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
     expect(botonDe(raiz(), 'Guardar cambios').classList).toContain('boton-primario');
-    expect(botonDe(raiz(), 'Guardar cambios').querySelector('[data-icono="disquete"]')).not.toBeNull();
+    expect(
+      botonDe(raiz(), 'Guardar cambios').querySelector('[data-icono="disquete"]'),
+    ).not.toBeNull();
   });
 
   it('sin pais, la clave no viaja', async () => {

@@ -276,7 +276,9 @@ describe('Edicion de un tipo de equipo', () => {
 
     expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
     expect(botonDe(raiz(), 'Guardar cambios').classList).toContain('boton-primario');
-    expect(botonDe(raiz(), 'Guardar cambios').querySelector('[data-icono="disquete"]')).not.toBeNull();
+    expect(
+      botonDe(raiz(), 'Guardar cambios').querySelector('[data-icono="disquete"]'),
+    ).not.toBeNull();
   });
 
   it('ofrece los patrones del tipo desde su verificación', async () => {
