@@ -409,8 +409,14 @@ describe('Calibraciones', () => {
         );
       await asentar(fixture);
 
-      expect(dialogo()!.querySelector('[data-fallo]')!.textContent).toContain(
-        'Ya hay una calibración vigente con ese nombre',
+      const fallo = dialogo()!.querySelector<HTMLElement>('[data-fallo]')!;
+      expect(fallo.textContent).toContain('Ya hay una calibración vigente con ese nombre');
+      // Encima del pie, fuera de lo que se desplaza, con un tope de alto y su propio desplazamiento:
+      // con muchos detalles no saca el pie de la pantalla (2026-12-18).
+      expect(fallo.parentElement!.closest('.overflow-y-auto')).toBeNull();
+      expect(fallo.nextElementSibling!.classList).toContain('pie-de-ventana');
+      expect(fallo.className.split(' ')).toEqual(
+        expect.arrayContaining(['max-h-[35dvh]', 'overflow-y-auto', 'shrink-0']),
       );
     });
 

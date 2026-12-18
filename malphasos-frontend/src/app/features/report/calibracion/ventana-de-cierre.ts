@@ -283,7 +283,7 @@ export function resumenDelReporte(reporte: ReporteDeServicio | undefined) {
         -->
         @if (error()) {
           <div
-            class="shrink-0 border-l-2 border-accent-700 bg-accent-100 px-3 py-1.5"
+            class="max-h-[35dvh] shrink-0 overflow-y-auto border-l-2 border-accent-700 bg-accent-100 px-3 py-1.5"
             role="alert"
             data-error-del-cierre
           >

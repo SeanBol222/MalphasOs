@@ -240,7 +240,11 @@ describe('La ventana de cierre de un reporte', () => {
     expect(aviso.getAttribute('role')).toBe('alert');
     expect(aviso.textContent).toContain('No se pudo cerrar el reporte.');
     expect(aviso.textContent).toContain('Faltan lecturas en Humedad');
-    expect(aviso.closest('.overflow-y-auto')).toBeNull();
+    expect(aviso.parentElement!.closest('.overflow-y-auto')).toBeNull();
+    // Con un tope de alto y su propio desplazamiento: con muchos detalles no saca el pie de la pantalla.
+    expect(aviso.className.split(' ')).toEqual(
+      expect.arrayContaining(['max-h-[35dvh]', 'overflow-y-auto', 'shrink-0']),
+    );
     expect(aviso.nextElementSibling!.classList).toContain('pie-de-ventana');
     expect(aviso.querySelector('[role="status"]')).toBeNull();
   });

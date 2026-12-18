@@ -407,7 +407,11 @@ describe('La ventana para elegir el patrón de un parámetro', () => {
     // A la vista aunque la lista se haya desplazado: fuera de lo que se desplaza, justo encima del pie,
     // y sin una línea de estado dentro (2026-12-18).
     const aviso = raiz().querySelector<HTMLElement>('[data-error-de-patrones]')!;
-    expect(aviso.closest('.overflow-y-auto')).toBeNull();
+    expect(aviso.parentElement!.closest('.overflow-y-auto')).toBeNull();
+    // Con un tope de alto y su propio desplazamiento: con muchos detalles no saca el pie de la pantalla.
+    expect(aviso.className.split(' ')).toEqual(
+      expect.arrayContaining(['max-h-[35dvh]', 'overflow-y-auto', 'shrink-0']),
+    );
     expect(aviso.nextElementSibling!.classList).toContain('pie-de-ventana');
     expect(aviso.querySelector('[role="status"]')).toBeNull();
   });
