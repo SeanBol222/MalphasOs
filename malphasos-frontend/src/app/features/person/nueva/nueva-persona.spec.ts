@@ -10,6 +10,9 @@ import {
   escribirEnBuscador,
   sugerenciasDe,
 } from '../../../../testing/pantalla';
+import { QueryClient } from '@tanstack/angular-query-experimental';
+import { botonDe, esperarPieAlFondo, esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
+import { botonPorDefecto, esperarCampoYLuegoElPie } from '../../../../testing/orden-del-pie';
 import { ClaseDeAlta, NuevaPersona } from './nueva-persona';
 
 const URL = 'http://localhost:8081/v1/api/persons';
@@ -41,6 +44,7 @@ describe('Alta de una persona', () => {
     clase: ClaseDeAlta,
     cliente?: string,
     autoridades: readonly string[] = ['super.person.write', 'person.write'],
+    enVentana = false,
   ): void {
     TestBed.configureTestingModule({
       providers: [
@@ -58,6 +62,7 @@ describe('Alta de una persona', () => {
     if (cliente) {
       fixture.componentRef.setInput('cliente', cliente);
     }
+    fixture.componentRef.setInput('enVentana', enVentana);
     fixture.detectChanges();
   }
 
@@ -83,9 +88,7 @@ describe('Alta de una persona', () => {
 
   /** «Listo», al final de un alta: cierra lo que enseña la contraseña. */
   function listo(): void {
-    [...raiz().querySelectorAll('button')]
-      .find((b) => b.textContent?.trim() === 'Listo')!
-      .click();
+    [...raiz().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Listo')!.click();
     fixture.detectChanges();
   }
 
@@ -187,10 +190,12 @@ describe('Alta de una persona', () => {
     enviar();
     await asentar(fixture);
 
-    http.expectOne(`${URL}/engineers`).flush(
-      { code: 'ERR_KEYCLOAK_001', message: 'Keycloak user already exists' },
-      { status: 409, statusText: 'Conflict' },
-    );
+    http
+      .expectOne(`${URL}/engineers`)
+      .flush(
+        { code: 'ERR_KEYCLOAK_001', message: 'Keycloak user already exists' },
+        { status: 409, statusText: 'Conflict' },
+      );
     await asentar(fixture);
 
     expect(texto()).toContain('ya existe en el sistema de acceso');
@@ -399,6 +404,272 @@ describe('Alta de una persona', () => {
 
       expect(raiz().querySelector('#clienteElegido')).toBeNull();
       http.expectNone(URL_CLIENTES);
+    });
+  });
+  describe('En bloques numerados, con el estado de cada uno (2026-12-18)', () => {
+    const bloques = () =>
+      [...raiz().querySelectorAll('section')].map((bloque) =>
+        [
+          bloque.querySelector('[aria-hidden="true"]')?.textContent?.trim(),
+          bloque.querySelector('h3')?.textContent?.trim(),
+          bloque.querySelector('[data-estado-bloque]')?.textContent?.trim(),
+        ].join(' · '),
+      );
+    const registrarBoton = () => raiz().querySelector<HTMLButtonElement>('[data-registrar]')!;
+
+    function rellenarTodo(): void {
+      rellenarLoComun();
+      escribir('nombreUsuario', 'ghopper');
+      escribir('correo-0', 'grace@armada.mil');
+    }
+
+    it('cada bloque dice a la derecha lo que le falta, y «Completo» cuando está', async () => {
+      montar('ingeniero');
+      await asentar(fixture);
+
+      expect(bloques()).toEqual([
+        '1 · Quién es · Faltan la cédula, el primer nombre y el primer apellido',
+        '2 · Cuenta de acceso · Falta el nombre de usuario',
+        '3 · Contacto · Falta un correo',
+      ]);
+
+      escribir('cedula', '1010101010');
+      escribir('primerNombre', 'Grace');
+      await asentar(fixture);
+      expect(bloques()[0]).toBe('1 · Quién es · Falta el primer apellido');
+
+      rellenarTodo();
+      await asentar(fixture);
+      expect(bloques()).toEqual([
+        '1 · Quién es · Completo',
+        '2 · Cuenta de acceso · Completo',
+        '3 · Contacto · Completo',
+      ]);
+    });
+
+    it('lo que falta va en rojo; «Completo», no', async () => {
+      montar('ingeniero');
+      await asentar(fixture);
+      const estado = (i: number) =>
+        raiz().querySelectorAll('section')[i].querySelector('[data-estado-bloque]')!;
+
+      expect(estado(1).className).toContain('text-accent-700');
+      escribir('nombreUsuario', 'ghopper');
+      await asentar(fixture);
+      expect(estado(1).className).not.toContain('text-accent-700');
+    });
+
+    it('un correo mal escrito lo dice su bloque', async () => {
+      montar('ingeniero');
+      escribir('correo-0', 'esto-no-es-un-correo');
+      await asentar(fixture);
+
+      expect(bloques()[2]).toBe('3 · Contacto · Un correo está mal escrito');
+    });
+
+    it('el supervisor con su cliente lleva cuatro: el del cliente es opcional', async () => {
+      montar('supervisor', ID_CLIENTE);
+      await asentar(fixture);
+      http.expectOne(URL_CLIENTE).flush({ id: ID_CLIENTE, razonSocial: 'Hospital Central' });
+      await asentar(fixture);
+
+      expect(bloques().map((b) => b.split(' · ').slice(0, 2).join(' · '))).toEqual([
+        '1 · Quién es',
+        '2 · Cliente y cargo',
+        '3 · Cuenta de acceso',
+        '4 · Contacto',
+      ]);
+      expect(bloques()[1]).toBe('2 · Cliente y cargo · Opcional');
+    });
+
+    it('el cliente ya puesto se ve con candado y no se elige', async () => {
+      montar('supervisor', ID_CLIENTE, ['person.write', 'client.read', 'client.write']);
+      await asentar(fixture);
+      http.expectOne(URL_CLIENTE).flush({ id: ID_CLIENTE, razonSocial: 'Hospital Central' });
+      await asentar(fixture);
+
+      const puesto = raiz().querySelector('[data-cliente-puesto]')!;
+      expect(puesto.textContent?.trim()).toBe('Hospital Central');
+      expect(puesto.querySelector('[data-icono="candado"]')).not.toBeNull();
+      expect(raiz().querySelector('#clienteElegido')).toBeNull();
+      http.expectNone(URL_CLIENTES);
+    });
+
+    it('el botón final se apaga hasta tener lo obligatorio', async () => {
+      montar('ingeniero');
+      await asentar(fixture);
+      expect(registrarBoton().disabled).toBe(true);
+
+      rellenarLoComun();
+      escribir('nombreUsuario', 'ghopper');
+      await asentar(fixture);
+      expect(registrarBoton().disabled, 'aún sin correo').toBe(true);
+
+      escribir('correo-0', 'grace@armada.mil');
+      await asentar(fixture);
+      expect(registrarBoton().disabled).toBe(false);
+      expect(registrarBoton().textContent?.trim()).toBe('Registrar ingeniero');
+
+      escribir('correo-0', 'mal');
+      await asentar(fixture);
+      expect(registrarBoton().disabled, 'con el correo mal escrito').toBe(true);
+    });
+
+    it('la contraseña no se escribe: un recuadro con candado dice que la genera el sistema', () => {
+      montar('administrador');
+
+      const recuadro = raiz().querySelector('[data-contrasena-del-sistema]')!;
+      expect(recuadro.textContent?.trim()).toBe('La genera el sistema al registrar');
+      expect(recuadro.querySelector('[data-icono="candado"]')).not.toBeNull();
+      expect(raiz().querySelector('input[type="password"]')).toBeNull();
+    });
+
+    it('lo obligatorio lleva su asterisco y aria-required', () => {
+      montar('ingeniero');
+
+      for (const id of ['cedula', 'primerNombre', 'primerApellido', 'nombreUsuario', 'correo-0']) {
+        expect(campo(id)!.getAttribute('aria-required'), id).toBe('true');
+      }
+      expect(campo('segundoNombre')!.hasAttribute('aria-required')).toBe(false);
+    });
+
+    it('«Registrar otra persona» vacía el formulario y olvida la contraseña', async () => {
+      montar('ingeniero');
+      rellenarTodo();
+      enviar();
+      await asentar(fixture);
+      http.expectOne(`${URL}/engineers`).flush(CREDENCIALES);
+      await asentar(fixture);
+
+      [...raiz().querySelectorAll('button')]
+        .find((b) => b.textContent?.trim() === 'Registrar otra persona')!
+        .click();
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-contrasena]')).toBeNull();
+      expect(texto()).not.toContain('Abcd-Efgh-Jkmn-Pqrs');
+      expect(campo('cedula')!.value).toBe('');
+      expect(campo('nombreUsuario')!.value).toBe('');
+      expect(registrarBoton().disabled).toBe(true);
+    });
+
+    it('la contraseña del alta no se queda en la caché de mutaciones (R4)', async () => {
+      montar('ingeniero');
+      rellenarTodo();
+      enviar();
+      await asentar(fixture);
+      http.expectOne(`${URL}/engineers`).flush(CREDENCIALES);
+      await asentar(fixture);
+
+      const guardadas = TestBed.inject(QueryClient)
+        .getMutationCache()
+        .getAll()
+        .map((mutacion) => JSON.stringify(mutacion.state.data ?? null));
+      expect(guardadas.filter((dato) => dato.includes('Abcd-Efgh-Jkmn-Pqrs'))).toEqual([]);
+      expect(raiz().querySelector('[data-contrasena]')?.textContent).toBe('Abcd-Efgh-Jkmn-Pqrs');
+    });
+  });
+
+  describe('Dentro de una ventana (2026-12-18)', () => {
+    function montarEnVentana(clase: ClaseDeAlta = 'supervisor'): void {
+      montar(clase, undefined, ['super.person.write', 'person.write'], true);
+    }
+
+    it('el pie es de tinta: «Cancelar» claro y el principal en rojo, cada uno con su icono', async () => {
+      montarEnVentana();
+      await asentar(fixture);
+
+      const pie = esperarPieDeTinta(raiz(), {
+        principal: 'Registrar supervisor',
+        claros: ['Cancelar'],
+        iconos: { Cancelar: 'x', 'Registrar supervisor': 'mas' },
+      });
+      esperarPieAlFondo(pie, raiz());
+    });
+
+    it('el tabulador pasa por los campos antes que por el pie, e Intro registra', async () => {
+      montarEnVentana('ingeniero');
+      await asentar(fixture);
+
+      esperarCampoYLuegoElPie(raiz(), campo('cedula')!, [
+        botonDe(raiz(), 'Cancelar'),
+        botonDe(raiz(), 'Registrar ingeniero'),
+      ]);
+      expect(botonPorDefecto(raiz().querySelector('form')!)).toBe(
+        botonDe(raiz(), 'Registrar ingeniero'),
+      );
+    });
+
+    it('sin título propio: lo pone la ventana', () => {
+      montarEnVentana();
+
+      expect(raiz().querySelector('h1')).toBeNull();
+    });
+
+    it('«Cancelar» avisa a quien la abrió', async () => {
+      montarEnVentana();
+      const cancelado = vi.fn();
+      fixture.componentInstance.cancelado.subscribe(cancelado);
+
+      botonDe(raiz(), 'Cancelar').click();
+
+      expect(cancelado).toHaveBeenCalledTimes(1);
+    });
+
+    it('lo que rechaza el servidor va justo encima del pie, fuera de lo que se desplaza', async () => {
+      montarEnVentana('ingeniero');
+      rellenarLoComun();
+      escribir('nombreUsuario', 'ghopper');
+      escribir('correo-0', 'grace@armada.mil');
+      enviar();
+      await asentar(fixture);
+      http
+        .expectOne(`${URL}/engineers`)
+        .flush(
+          { code: 'ERR_KEYCLOAK_001', message: 'Keycloak user already exists' },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await asentar(fixture);
+
+      const aviso = raiz().querySelector<HTMLElement>('[role="alert"]')!;
+      expect(aviso.nextElementSibling?.classList).toContain('pie-de-ventana');
+      expect([...aviso.classList]).toEqual(
+        expect.arrayContaining(['max-h-[35dvh]', 'overflow-y-auto', 'shrink-0']),
+      );
+      expect(aviso.closest('.overflow-y-auto:not([role="alert"])')).toBeNull();
+    });
+
+    it('al registrar, la misma ventana enseña el usuario y la contraseña, y «Listo» la cierra', async () => {
+      montarEnVentana('ingeniero');
+      const terminado = vi.fn();
+      fixture.componentInstance.terminado.subscribe(terminado);
+      const viaje = vi.spyOn(TestBed.inject(Router), 'navigate');
+      rellenarLoComun();
+      escribir('nombreUsuario', 'ghopper');
+      escribir('correo-0', 'grace@armada.mil');
+      enviar();
+      await asentar(fixture);
+      http.expectOne(`${URL}/engineers`).flush(CREDENCIALES);
+      await asentar(fixture);
+
+      const registrada = raiz().querySelector('[data-registrada]')!;
+      expect(registrada.textContent).toContain('Ingeniero registrado');
+      expect(registrada.textContent).toContain('Grace Hopper');
+      expect(registrada.textContent).toContain('ghopper');
+      expect(raiz().querySelector('[data-contrasena]')?.textContent).toBe('Abcd-Efgh-Jkmn-Pqrs');
+      expect(raiz().querySelector('form')).toBeNull();
+      // El foco va al nombre de quien quedó registrado.
+      expect(document.activeElement?.hasAttribute('data-registrada-nombre')).toBe(true);
+      // Un solo rojo: «Listo».
+      expect(
+        [...raiz().querySelectorAll('.boton-fuerte')].map((b) => b.textContent?.trim()),
+      ).toEqual(['Listo']);
+
+      listo();
+
+      expect(terminado).toHaveBeenCalledTimes(1);
+      expect(viaje).not.toHaveBeenCalled();
+      expect(raiz().querySelector('[data-contrasena]')).toBeNull();
     });
   });
 });

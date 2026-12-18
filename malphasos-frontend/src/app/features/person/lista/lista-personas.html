@@ -16,11 +16,12 @@
     <!--
       Un solo botón que despliega las altas, repartidas por la escalera del backend: la gente de la
       casa exige super.person.write y la del cliente person.write. No se ocultan por estética, se
-      ocultan porque el servidor las rechazaría con un 403. Es un desplegable de enlaces y no un
-      menú de aplicación: cada opción lleva a una página.
+      ocultan porque el servidor las rechazaría con un 403. Desde el 2026-12-18 cada opción abre su
+      alta en una ventana sobre la lista (cambio 4); las páginas siguen para un enlace guardado.
     -->
     <div class="relative" (keydown.escape)="menuAbierto.set(false)">
       <button
+        #registrarPersona
         class="boton-fuerte min-h-tactil"
         type="button"
         aria-controls="altas-de-personas"
@@ -40,18 +41,20 @@
             <p class="px-2 pt-1.5 pb-0.5 text-xs tracking-[0.14em] text-neutral-700 uppercase">
               De la casa · con cuenta
             </p>
-            <a
-              class="flex min-h-tactil items-center px-2 font-bold hover:bg-neutral-100"
-              routerLink="/personas/nueva/ingeniero"
+            <button
+              class="flex min-h-tactil w-full items-center px-2 text-left font-bold hover:bg-neutral-100"
+              type="button"
+              (click)="abrirAlta('ingeniero')"
             >
               Ingeniero
-            </a>
-            <a
-              class="flex min-h-tactil items-center px-2 font-bold hover:bg-neutral-100"
-              routerLink="/personas/nueva/administrador"
+            </button>
+            <button
+              class="flex min-h-tactil w-full items-center px-2 text-left font-bold hover:bg-neutral-100"
+              type="button"
+              (click)="abrirAlta('administrador')"
             >
               Administrador
-            </a>
+            </button>
           }
           @if (puedeAltaDelCliente()) {
             <p
@@ -59,12 +62,13 @@
             >
               Del cliente
             </p>
-            <a
-              class="flex min-h-tactil items-center px-2 font-bold hover:bg-neutral-100"
-              routerLink="/personas/nueva/supervisor"
+            <button
+              class="flex min-h-tactil w-full items-center px-2 text-left font-bold hover:bg-neutral-100"
+              type="button"
+              (click)="abrirAlta('supervisor')"
             >
               Supervisor
-            </a>
+            </button>
           }
         </div>
       }
@@ -276,4 +280,8 @@
       }
     </div>
   }
+}
+
+@if (alta(); as clase) {
+  <app-ventana-nueva-persona [clase]="clase" (cerrar)="cerrarAlta()" />
 }

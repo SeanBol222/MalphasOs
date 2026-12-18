@@ -1,34 +1,73 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
+  ElementRef,
   inject,
+  Injector,
   input,
+  output,
   signal,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { PersonaApi } from '../persona-api';
+import { scan } from 'rxjs';
+import { nombreCompleto, PersonaApi } from '../persona-api';
 import { ClienteApi } from '../../client/cliente-api';
 import { Sesion } from '../../../core/auth/sesion';
 import { Buscador, Opcion } from '../../../shared/buscador/buscador';
+import { Icono } from '../../../shared/icono/icono';
 import { ContrasenaGenerada } from '../contrasena-generada';
-import { nombreCompleto } from '../persona-api';
 import { CredencialesDePersona } from '../../../core/api/tipos';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 
 /** Las tres altas que el API ofrece, cada una con su puerta y su autoridad. */
 export type ClaseDeAlta = 'ingeniero' | 'administrador' | 'supervisor';
 
-interface Receta {
+export interface RecetaDeAlta {
   readonly titulo: string;
   readonly explicacion: string;
+  /** El botón final, que dice qué se registra. */
+  readonly boton: string;
+  /** Lo que dice el final del alta, sobre el nombre. */
+  readonly registrada: string;
   /** El segmento de la ruta del API. */
   readonly oficio: 'admins' | 'engineers' | 'supervisors';
   readonly autoridad: string;
 }
+
+/** Lo que cambia de una clase de alta a otra. Lo leen la página y la ventana, que pone el título. */
+export const RECETAS_DE_ALTA: Readonly<Record<ClaseDeAlta, RecetaDeAlta>> = {
+  ingeniero: {
+    titulo: 'Registrar ingeniero',
+    explicacion: 'Alguien de la empresa que ejecuta mantenimientos. Se le crea cuenta de acceso.',
+    boton: 'Registrar ingeniero',
+    registrada: 'Ingeniero registrado',
+    oficio: 'engineers',
+    autoridad: 'super.person.write',
+  },
+  administrador: {
+    titulo: 'Registrar administrador',
+    explicacion:
+      'Administra el sistema entero. Se le crea cuenta de acceso con todos los permisos de recurso.',
+    boton: 'Registrar administrador',
+    registrada: 'Administrador registrado',
+    oficio: 'admins',
+    autoridad: 'super.person.write',
+  },
+  supervisor: {
+    titulo: 'Registrar supervisor del cliente',
+    explicacion:
+      'La persona del cliente que revisa y aprueba el trabajo. Se le crea cuenta de acceso para consultar lo de los clientes que supervise.',
+    boton: 'Registrar supervisor',
+    registrada: 'Supervisor registrado',
+    oficio: 'supervisors',
+    autoridad: 'person.write',
+  },
+};
 
 /**
  * El alta de una persona, que son tres altas distintas en una sola pantalla.
@@ -47,16 +86,28 @@ interface Receta {
  * acceso» no se arregla tocando el formulario. El catálogo de errores los distingue, así que aquí basta
  * con enseñar lo que traduce.
  *
- * <p><b>Un supervisor se registra para un cliente.</b> Entrando desde la ficha del cliente, la ruta
- * trae {@code ?cliente=}; desde el listado se elige, sin obligar (2026-10-26, pedido por el usuario).
- * Creada la persona, se la nombra supervisora de ese cliente con el cargo escrito: sin eso la cuenta
- * entra y no ve nada, porque el filtrado por dueño acota sus lecturas a los clientes que supervisa. Son
- * dos llamadas sin transacción, y si la segunda falla la persona ya existe: se dice así y se enlaza la
- * ficha del cliente, en lugar de dejar el formulario listo para crearla otra vez.
+ * <p><b>Un supervisor se registra para un cliente.</b> Abierta con el cliente ya puesto —la ruta trae
+ * {@code ?cliente=}, o la ventana lo recibe desde la ficha del cliente—, se dice de cuál; desde el
+ * listado se elige, sin obligar (2026-10-26, pedido por el usuario). Creada la persona, se la nombra
+ * supervisora de ese cliente con el cargo escrito: sin eso la cuenta entra y no ve nada, porque el
+ * filtrado por dueño acota sus lecturas a los clientes que supervisa. Son dos llamadas sin transacción, y
+ * si la segunda falla la persona ya existe: se dice así y se enlaza la ficha del cliente, en lugar de
+ * dejar el formulario listo para crearla otra vez.
+ *
+ * <p><b>Desde el 2026-12-18 la contraseña temporal la genera el servidor</b> (cambio 2 de la revisión
+ * antes de producción): nadie la escribe, y al registrar se enseña una vez, con el usuario, en el mismo
+ * sitio del formulario. Vive solo en una señal: la mutación la suelta al llegar.
+ *
+ * <p><b>Y es una ventana sobre la lista</b> (cambio 4, maquetas «Alta-Supervisor», «Alta-Estados» y
+ * «Alta-Movil»): con {@code enVentana} el título lo pone la ventana, el cuerpo se desplaza y los botones
+ * van en el pie de tinta. Los campos van en bloques numerados —quién es, cliente y cargo (solo el
+ * supervisor), cuenta de acceso, contacto— y cada bloque dice a la derecha si está «Completo», si es
+ * «Opcional» o lo que le falta; el botón final se apaga hasta tener lo obligatorio. Las tres direcciones
+ * de las altas siguen sirviendo para un enlace guardado: ahí el mismo formulario es la página.
  */
 @Component({
   selector: 'app-nueva-persona',
-  imports: [ReactiveFormsModule, RouterLink, Buscador, ContrasenaGenerada],
+  imports: [ReactiveFormsModule, RouterLink, NgTemplateOutlet, Buscador, ContrasenaGenerada, Icono],
   templateUrl: './nueva-persona.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -64,47 +115,35 @@ export class NuevaPersona {
   /** Lo pone la ruta, no el usuario: cada clase de alta tiene su propia dirección. */
   readonly clase = input.required<ClaseDeAlta>();
 
-  /** El cliente que supervisará, si se entró desde su ficha. Llega por `?cliente=`. */
+  /** El cliente que supervisará, si se abrió desde su ficha. En la página llega por `?cliente=`. */
   readonly cliente = input<string>();
+
+  /** Dentro de una ventana: sin título propio, con el cuerpo que se desplaza y el pie de tinta. */
+  readonly enVentana = input(false);
+
+  /** «Cancelar» en la ventana: quien la abrió la cierra. */
+  readonly cancelado = output<void>();
+
+  /** «Listo» en la ventana, tras enseñar la contraseña: quien la abrió la cierra. */
+  readonly terminado = output<void>();
 
   private readonly api = inject(PersonaApi);
   private readonly clientes = inject(ClienteApi);
   private readonly sesion = inject(Sesion);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
+  private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
-  private static readonly RECETAS: Readonly<Record<ClaseDeAlta, Receta>> = {
-    ingeniero: {
-      titulo: 'Registrar ingeniero',
-      explicacion: 'Alguien de la empresa que ejecuta mantenimientos. Se le crea cuenta de acceso.',
-      oficio: 'engineers',
-      autoridad: 'super.person.write',
-    },
-    administrador: {
-      titulo: 'Registrar administrador',
-      explicacion:
-        'Administra el sistema entero. Se le crea cuenta de acceso con todos los permisos de recurso.',
-      oficio: 'admins',
-      autoridad: 'super.person.write',
-    },
-    supervisor: {
-      titulo: 'Registrar supervisor del cliente',
-      explicacion:
-        'La persona del cliente que revisa y aprueba el trabajo. Se le crea cuenta de acceso para consultar lo de los clientes que supervise.',
-      oficio: 'supervisors',
-      autoridad: 'person.write',
-    },
-  };
-
-  protected readonly receta = computed(() => NuevaPersona.RECETAS[this.clase()]);
+  protected readonly receta = computed(() => RECETAS_DE_ALTA[this.clase()]);
 
   protected readonly altaDeIngeniero = this.api.registrarConCuenta('engineers');
   protected readonly altaDeAdministrador = this.api.registrarConCuenta('admins');
   protected readonly altaDeSupervisor = this.api.registrarConCuenta('supervisors');
   protected readonly nombramiento = this.clientes.nombrarSupervisor();
 
-  /** El cliente de la ruta, que solo cuenta en el alta de un supervisor. */
-  private readonly clienteDeLaRuta = computed(() =>
+  /** El cliente ya puesto, que solo cuenta en el alta de un supervisor. */
+  protected readonly clienteDeLaRuta = computed(() =>
     this.clase() === 'supervisor' ? (this.cliente() ?? '') : '',
   );
   protected readonly clienteDelAlta = this.clientes.detalle(this.clienteDeLaRuta);
@@ -118,12 +157,16 @@ export class NuevaPersona {
       this.sesion.puede('client.write'),
   );
 
+  /** El bloque «Cliente y cargo»: solo el supervisor, y solo si hay cliente puesto o se puede elegir. */
+  protected readonly llevaCliente = computed(() => !!this.clienteDeLaRuta() || this.eligeCliente());
+
   /** La persona ya existe y falta nombrarla: el formulario no debe volver a enviarse. */
   protected readonly pendiente = signal(false);
 
   /**
    * Quién quedó registrado, con el usuario y la contraseña temporal que generó el servidor (2026-12-18).
-   * Se enseña una vez: vive solo en esta señal —la mutación la suelta al llegar— y se va con el componente.
+   * Se enseña una vez: vive solo en esta señal —la mutación la suelta al llegar— y se va con el componente
+   * o con «Registrar otra persona».
    */
   protected readonly registrada = signal<Registrada | null>(null);
 
@@ -137,13 +180,21 @@ export class NuevaPersona {
     // Vacío, el alta no nombra en ningún cliente.
     clienteElegido: '',
     cargo: ['', Validators.maxLength(80)],
-    correos: this.fb.array([this.correoVacio()]),
+    correos: this.fb.array([this.correoVacio(true)]),
     telefonos: this.fb.array([] as ReturnType<NuevaPersona['telefonoVacio']>[]),
   });
 
   /** Lo escrito, como señal: un formulario reactivo no lo es. */
   private readonly valores = toSignal(this.formulario.valueChanges, {
     initialValue: this.formulario.getRawValue(),
+  });
+
+  /**
+   * Cuenta los cambios del formulario —valor, validez, lo tocado—, para que lo que dependa de su estado
+   * se recalcule: el buscador del cliente cambia la validez sin cambiar el valor.
+   */
+  private readonly cambios = toSignal(this.formulario.events.pipe(scan((n) => n + 1, 0)), {
+    initialValue: 0,
   });
 
   /** Para qué cliente es el alta de un supervisor: el de la ruta, o el elegido. */
@@ -166,6 +217,21 @@ export class NuevaPersona {
       .map((c) => ({ id: c.id!, etiqueta: c.razonSocial! })),
   );
 
+  /** El nombre del cliente en el que quedó nombrada, para decirlo al terminar. */
+  protected readonly clienteNombrado = computed(() => {
+    const id = this.registrada()?.nombradoEn;
+
+    if (!id) {
+      return '';
+    }
+
+    return (
+      this.clienteDelAlta.data()?.razonSocial ??
+      this.opcionesDeCliente().find((opcion) => opcion.id === id)?.etiqueta ??
+      ''
+    );
+  });
+
   protected get correos(): FormArray {
     return this.formulario.get('correos') as FormArray;
   }
@@ -174,13 +240,47 @@ export class NuevaPersona {
     return this.formulario.get('telefonos') as FormArray;
   }
 
+  /**
+   * Lo que dice cada bloque a la derecha de su título: «Completo», «Opcional» o lo que le falta, que va en
+   * rojo. Es lo que explica por qué el botón final está apagado.
+   */
+  protected readonly estados = computed(() => {
+    this.cambios();
+    const c = this.formulario.controls;
+    const falta = (control: { value: string }) => !control.value.trim();
+
+    const quien = [
+      falta(c.cedula) ? 'la cédula' : '',
+      falta(c.primerNombre) ? 'el primer nombre' : '',
+      falta(c.primerApellido) ? 'el primer apellido' : '',
+    ].filter(Boolean);
+    const correos = this.correos.controls.map((grupo) => grupo.get('correoPersona')!);
+
+    return {
+      quien: lista(quien),
+      cliente: c.clienteElegido.invalid ? 'Elija un cliente de la lista' : null,
+      cuenta: falta(c.nombreUsuario) ? 'Falta el nombre de usuario' : null,
+      contacto: !(correos[0]?.value ?? '').trim()
+        ? 'Falta un correo'
+        : correos.some((correo) => correo.invalid)
+          ? 'Un correo está mal escrito'
+          : null,
+    };
+  });
+
+  /** Todo lo obligatorio está: solo entonces se enciende el botón final. */
+  protected readonly completo = computed(() => {
+    this.cambios();
+
+    return this.formulario.valid;
+  });
+
   protected readonly enCurso = computed(
     () =>
       this.altaDeIngeniero.isPending() ||
       this.altaDeAdministrador.isPending() ||
       this.altaDeSupervisor.isPending() ||
-      this.nombramiento.isPending() ||
-      this.pendiente(),
+      this.nombramiento.isPending(),
   );
 
   protected readonly hayError = computed(
@@ -192,26 +292,8 @@ export class NuevaPersona {
   protected readonly mensajeDeError = computed(() => traducirError(this.fallo()));
   protected readonly detalles = computed(() => detallesDe(this.fallo()));
 
-  constructor() {
-    /**
-     * El primer correo es obligatorio: con él se crea el usuario, lo exige el contrato.
-     *
-     * <p>Va en un efecto y no suelto en el constructor por la misma razón que antes de V53, cuando
-     * dependía de la clase de alta: un {@code input.required()} no se puede leer mientras el
-     * componente se construye. Se pone y se quita en la misma pasada, porque el router reutiliza el
-     * componente al cambiar de una clase de alta a otra.
-     */
-    effect(() => {
-      this.clase();
-      const primerCorreo = this.correos.at(0)?.get('correoPersona');
-
-      primerCorreo?.setValidators([Validators.required, Validators.email]);
-      primerCorreo?.updateValueAndValidity({ emitEvent: false });
-    });
-  }
-
   protected anadirCorreo(): void {
-    this.correos.push(this.correoVacio());
+    this.correos.push(this.correoVacio(false));
   }
 
   protected anadirTelefono(): void {
@@ -220,9 +302,21 @@ export class NuevaPersona {
 
   protected quitar(cual: 'correos' | 'telefonos', indice: number): void {
     (cual === 'correos' ? this.correos : this.telefonos).removeAt(indice);
+
+    // El primer correo es el de la cuenta, y es obligatorio: si se quitó el que lo era, lo es el nuevo.
+    if (cual === 'correos') {
+      const primero = this.correos.at(0)?.get('correoPersona');
+
+      primero?.setValidators([Validators.required, Validators.email]);
+      primero?.updateValueAndValidity();
+    }
   }
 
   protected registrar(): void {
+    if (this.enCurso()) {
+      return;
+    }
+
     if (this.formulario.invalid) {
       this.formulario.markAllAsTouched();
 
@@ -271,12 +365,34 @@ export class NuevaPersona {
     }
   }
 
-  /** «Listo»: a la ficha del cliente si se le nombró en uno, si no al listado. */
+  /**
+   * «Listo»: suelta la contraseña y, en la ventana, la cierra; en la página, va a la ficha del cliente si
+   * se la nombró en uno, si no al listado.
+   */
   protected terminar(): void {
     const nombradoEn = this.registrada()?.nombradoEn;
 
     this.registrada.set(null);
+
+    if (this.enVentana()) {
+      this.terminado.emit();
+
+      return;
+    }
+
     void this.router.navigate(nombradoEn ? ['/clientes', nombradoEn] : ['/personas']);
+  }
+
+  /** «Registrar otra persona»: el formulario vacío, de la misma clase, y la contraseña olvidada. */
+  protected otraPersona(): void {
+    this.registrada.set(null);
+    this.pendiente.set(false);
+    this.telefonos.clear();
+    while (this.correos.length > 1) {
+      this.correos.removeAt(1);
+    }
+    this.formulario.reset();
+    this.enfocar('#cedula');
   }
 
   /**
@@ -291,11 +407,13 @@ export class NuevaPersona {
       nombradoEn: null,
     });
     mutacion.reset();
+    // El formulario se va y en su sitio sale lo registrado: el foco, a su nombre.
+    this.enfocar('[data-registrada-nombre]');
   }
 
   /**
-   * Nombra a la persona recién creada supervisora del cliente de la ruta o del elegido, con su cargo,
-   * y vuelve a la ficha de ese cliente. Sin cliente, vuelve al listado de personas como las demás altas.
+   * Nombra a la persona recién creada supervisora del cliente de la ruta o del elegido, con su cargo.
+   * Si no se puede, la persona ya existe: se dice así, junto a su contraseña, que no se puede perder.
    */
   private nombrarEnSuCliente(idPersona: string | undefined): void {
     const idCliente = this.idCliente();
@@ -313,6 +431,14 @@ export class NuevaPersona {
     );
   }
 
+  /** Lleva el foco a {@code selector} en cuanto la plantilla lo pinte. */
+  private enfocar(selector: string): void {
+    afterNextRender(
+      () => this.anfitrion.nativeElement.querySelector<HTMLElement>(selector)?.focus(),
+      { injector: this.injector },
+    );
+  }
+
   private fallo(): unknown {
     return (
       this.altaDeIngeniero.error() ??
@@ -321,13 +447,30 @@ export class NuevaPersona {
     );
   }
 
-  private correoVacio() {
-    return this.fb.nonNullable.group({ correoPersona: ['', Validators.email] });
+  /** El primer correo es obligatorio: con él se crea el usuario, lo exige el contrato. */
+  private correoVacio(primero: boolean) {
+    return this.fb.nonNullable.group({
+      correoPersona: ['', primero ? [Validators.required, Validators.email] : Validators.email],
+    });
   }
 
   private telefonoVacio() {
     return this.fb.nonNullable.group({ telefonoPersona: '' });
   }
+}
+
+/** «Completo», o lo que falta: «Falta la cédula», «Faltan la cédula y el primer nombre». */
+function lista(faltan: readonly string[]): string | null {
+  if (!faltan.length) {
+    return null;
+  }
+
+  const juntas =
+    faltan.length === 1
+      ? faltan[0]
+      : `${faltan.slice(0, -1).join(', ')} y ${faltan[faltan.length - 1]}`;
+
+  return `${faltan.length === 1 ? 'Falta' : 'Faltan'} ${juntas}`;
 }
 
 /** Lo que se enseña al terminar un alta: una vez, y se olvida. */

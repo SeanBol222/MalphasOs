@@ -391,8 +391,18 @@ describe('Listado de personas', () => {
   });
 
   describe('Registrar persona', () => {
-    const enlaces = () =>
-      [...raiz().querySelectorAll('#altas-de-personas a')].map((a) => a.getAttribute('href'));
+    const opciones = () =>
+      [...raiz().querySelectorAll('#altas-de-personas button')].map((b) => b.textContent?.trim());
+    const ventana = () => raiz().querySelector<HTMLElement>('[data-nueva-persona]');
+
+    async function elegir(opcion: string): Promise<void> {
+      boton('Registrar persona').click();
+      await asentar(fixture);
+      [...raiz().querySelectorAll<HTMLButtonElement>('#altas-de-personas button')]
+        .find((b) => b.textContent?.trim() === opcion)!
+        .click();
+      await asentar(fixture);
+    }
 
     it('despliega las altas que la escalera permite: un administrador, solo las del cliente', async () => {
       montar();
@@ -403,7 +413,7 @@ describe('Listado de personas', () => {
       await asentar(fixture);
 
       expect(boton('Registrar persona').getAttribute('aria-expanded')).toBe('true');
-      expect(enlaces()).toEqual(['/personas/nueva/supervisor']);
+      expect(opciones()).toEqual(['Supervisor']);
     });
 
     it('con super.person.write ofrece también las de la casa', async () => {
@@ -412,14 +422,56 @@ describe('Listado de personas', () => {
       boton('Registrar persona').click();
       await asentar(fixture);
 
-      expect(enlaces()).toEqual([
-        '/personas/nueva/ingeniero',
-        '/personas/nueva/administrador',
-        '/personas/nueva/supervisor',
-      ]);
+      expect(opciones()).toEqual(['Ingeniero', 'Administrador', 'Supervisor']);
     });
 
-    it('Escape lo cierra', async () => {
+    it('cada alta se abre en una ventana sobre la lista, no en otra página (2026-12-18)', async () => {
+      montar([...ADMIN, 'super.person.write']);
+      await responder();
+
+      await elegir('Ingeniero');
+
+      expect(ventana()?.getAttribute('role')).toBe('dialog');
+      expect(ventana()?.getAttribute('aria-modal')).toBe('true');
+      expect(ventana()?.querySelector('h2')?.textContent?.trim()).toBe('Registrar ingeniero');
+      // El menú se cierra, y la lista sigue detrás.
+      expect(raiz().querySelector('#altas-de-personas')).toBeNull();
+      expect(fila('p1')).not.toBeNull();
+      // El foco entra en la ventana.
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Cerrar');
+    });
+
+    it('la equis la cierra y el foco vuelve a «Registrar persona»', async () => {
+      montar();
+      await responder();
+      await elegir('Supervisor');
+
+      ventana()!.querySelector<HTMLButtonElement>('[data-cerrar]')!.click();
+      await asentar(fixture);
+
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(boton('Registrar persona'));
+    });
+
+    it('Escape la cierra, y «Cancelar» también', async () => {
+      montar();
+      await responder();
+      await elegir('Supervisor');
+
+      ventana()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await asentar(fixture);
+      expect(ventana()).toBeNull();
+
+      await elegir('Supervisor');
+      [...ventana()!.querySelectorAll<HTMLButtonElement>('.pie-de-ventana button')]
+        .find((b) => b.textContent?.trim() === 'Cancelar')!
+        .click();
+      await asentar(fixture);
+      expect(ventana()).toBeNull();
+      expect(document.activeElement).toBe(boton('Registrar persona'));
+    });
+
+    it('Escape cierra el menú', async () => {
       montar();
       await responder();
       boton('Registrar persona').click();

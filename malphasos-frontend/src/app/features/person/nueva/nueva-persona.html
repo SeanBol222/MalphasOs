@@ -1,245 +1,512 @@
-<h1 class="titulo-pagina">{{ receta().titulo }}</h1>
-<p class="mt-1 max-w-[640px] text-neutral-800">{{ receta().explicacion }}</p>
-@if (clienteDelAlta.data(); as cliente) {
-  <p class="mt-1 max-w-[640px]">
-    Se nombrará supervisor de <strong>{{ cliente.razonSocial }}</strong
-    >.
-  </p>
-}
-
-@if (pendiente()) {
-  <div class="mt-3 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
-    <p class="font-semibold">
-      La persona quedó registrada, pero no se pudo nombrar supervisora del cliente.
-    </p>
-    <p class="mt-1">
-      Nómbrela desde la
-      <a class="font-semibold underline" [routerLink]="['/clientes', idCliente()]"
-        >ficha del cliente</a
-      >; no la vuelva a registrar.
-    </p>
-  </div>
+@if (!enVentana()) {
+  <p class="text-xs font-extrabold tracking-[0.14em] text-accent-700 uppercase">Personas</p>
+  <h1 class="titulo-pagina">{{ receta().titulo }}</h1>
 }
 
 @if (registrada(); as nueva) {
-  <div class="mt-3 max-w-[720px] bg-ink p-3 text-paper" data-registrada>
-    <p class="text-lg font-extrabold">{{ nueva.nombre }}</p>
-    <p class="text-sm text-neutral-300">
-      Entra como <b class="text-paper">{{ nueva.usuario }}</b>
+  <!--
+    Al registrar, en el mismo sitio del formulario (2026-12-18, maqueta «Alta-Estados»): quién quedó
+    registrado, con qué usuario entra y la contraseña temporal que generó el servidor, una sola vez.
+  -->
+  <div
+    class="bg-ink px-3 py-2.5 text-paper max-md:px-2"
+    [class]="enVentana() ? 'min-h-0 flex-1 overflow-y-auto' : 'mt-3 max-w-[720px]'"
+    data-registrada
+  >
+    <p class="text-xs font-extrabold tracking-[0.14em] text-accent-400 uppercase">
+      {{ receta().registrada }}
     </p>
-    <app-contrasena-generada [contrasena]="nueva.contrasena" />
-    <button class="boton-primario mt-2 min-h-tactil" type="button" (click)="terminar()">
-      Listo
-    </button>
-  </div>
-} @else if (hayError()) {
-  <div class="mt-3 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
-    <p class="font-semibold">{{ mensajeDeError() }}</p>
-    @if (detalles().length) {
-      <ul class="mt-1">
-        @for (detalle of detalles(); track detalle) {
-          <li>{{ detalle }}</li>
-        }
-      </ul>
-    }
-  </div>
-}
-
-@if (!registrada()) {
-<form class="superficie mt-3 max-w-[720px]" [formGroup]="formulario" (ngSubmit)="registrar()">
-  <p class="text-neutral-700">Los campos con <span aria-hidden="true">*</span> son obligatorios.</p>
-
-  <label class="mt-2 block font-semibold" for="cedula">Cédula <span aria-hidden="true">*</span></label>
-  <input
-    class="campo min-h-tactil w-full"
-    id="cedula"
-    type="text"
-    inputmode="numeric"
-    maxlength="10"
-    aria-required="true"
-    formControlName="cedula"
-  />
-
-  <div class="mt-2 grid gap-2 sm:grid-cols-2">
-    <div>
-      <label class="block font-semibold" for="primerNombre">
-        Primer nombre <span aria-hidden="true">*</span>
-      </label>
-      <input
-        class="campo min-h-tactil w-full"
-        id="primerNombre"
-        type="text"
-        aria-required="true"
-        formControlName="primerNombre"
-      />
-    </div>
-    <div>
-      <label class="block font-semibold" for="segundoNombre">Segundo nombre</label>
-      <input
-        class="campo min-h-tactil w-full"
-        id="segundoNombre"
-        type="text"
-        formControlName="segundoNombre"
-      />
-    </div>
-    <div>
-      <label class="block font-semibold" for="primerApellido">
-        Primer apellido <span aria-hidden="true">*</span>
-      </label>
-      <input
-        class="campo min-h-tactil w-full"
-        id="primerApellido"
-        type="text"
-        aria-required="true"
-        formControlName="primerApellido"
-      />
-    </div>
-    <div>
-      <label class="block font-semibold" for="segundoApellido">Segundo apellido</label>
-      <input
-        class="campo min-h-tactil w-full"
-        id="segundoApellido"
-        type="text"
-        formControlName="segundoApellido"
-      />
-    </div>
-  </div>
-
-  @if (eligeCliente()) {
-    <h2 class="titulo-seccion mt-3">Cliente</h2>
-    <p class="text-neutral-700">
-      Opcional. Si lo elige, se le nombra supervisor de ese cliente al registrarlo y su cuenta verá
-      lo de ese cliente; si no, se le puede nombrar después desde la ficha del cliente.
+    <p
+      class="mt-0.5 text-[1.625rem] leading-[1.1] font-black [overflow-wrap:anywhere]"
+      tabindex="-1"
+      data-registrada-nombre
+    >
+      {{ nueva.nombre }}
+    </p>
+    <p class="mt-0.5 text-sm text-neutral-300">
+      @if (nueva.nombradoEn && clienteNombrado(); as cliente) {
+        Supervisor de {{ cliente }} ·
+      }
+      entra como <b class="text-paper">{{ nueva.usuario }}</b>
     </p>
 
-    <div class="mt-2">
-      <app-buscador
-        formControlName="clienteElegido"
-        campo="clienteElegido"
-        etiqueta="Cliente"
-        historial="cliente"
-        [opciones]="opcionesDeCliente()"
-        [opcional]="true"
-        [rechazaSinCoincidencia]="true"
-        avisoSinCatalogo="No hay clientes registrados."
-      />
-    </div>
-  }
-
-  @if (pideCargo()) {
-    <label class="mt-2 block font-semibold" for="cargo">Cargo</label>
-    <input
-      class="campo min-h-tactil w-full"
-      id="cargo"
-      type="text"
-      maxlength="80"
-      placeholder="Ingeniero biomédico"
-      formControlName="cargo"
-    />
-    <p class="mt-1 text-neutral-700">Opcional. Es como se le nombra en los documentos.</p>
-  }
-
-  <!-- Toda persona tiene cuenta desde V53: hasta entonces el alta de un encargado no la llevaba. -->
-  <h2 class="titulo-seccion mt-3">Cuenta de acceso</h2>
-  <p class="text-neutral-700">
-    Con esto entra al sistema. El correo hace falta porque es con el que se crea la cuenta.
-  </p>
-
-  <label class="mt-2 block font-semibold" for="nombreUsuario">
-    Nombre de usuario <span aria-hidden="true">*</span>
-  </label>
-  <input
-    class="campo min-h-tactil w-full"
-    id="nombreUsuario"
-    type="text"
-    autocomplete="off"
-    aria-required="true"
-    formControlName="nombreUsuario"
-  />
-
-  <p class="mt-1 text-neutral-700">
-    La contraseña temporal la genera el sistema al registrar, y se muestra una sola vez al terminar
-    para dársela a la persona. Al entrar tendrá que elegir una propia.
-  </p>
-
-  <h2 class="titulo-seccion mt-3">Correos <span aria-hidden="true">*</span></h2>
-
-  <div formArrayName="correos">
-    @for (correo of correos.controls; track $index; let i = $index) {
-      <div class="mt-2 flex flex-wrap items-end gap-2" [formGroupName]="i">
-        <div class="grow">
-          <label class="block font-semibold" [for]="'correo-' + i">Correo {{ i + 1 }}</label>
-          <input
-            class="campo min-h-tactil w-full"
-            [id]="'correo-' + i"
-            type="email"
-            autocomplete="off"
-            formControlName="correoPersona"
-          />
-        </div>
-        @if (correos.length > 1) {
-          <button
-            class="boton-secundario min-h-tactil"
-            type="button"
-            (click)="quitar('correos', i)"
-          >
-            Quitar
-          </button>
-        }
+    @if (pendiente()) {
+      <div class="mt-2 border-l-2 border-accent-700 bg-accent-100 p-2 text-ink" role="alert">
+        <p class="font-semibold">
+          La persona quedó registrada, pero no se pudo nombrar supervisora del cliente.
+        </p>
+        <p class="mt-1">
+          Nómbrela desde la
+          <a class="font-semibold underline" [routerLink]="['/clientes', idCliente()]"
+            >ficha del cliente</a
+          >; no la vuelva a registrar.
+        </p>
       </div>
     }
-  </div>
-  <button
-    class="mt-2 min-h-tactil px-1 font-semibold underline"
-    type="button"
-    (click)="anadirCorreo()"
-  >
-    Añadir otro correo
-  </button>
 
-  <h2 class="titulo-seccion mt-3">Teléfonos</h2>
-  <div formArrayName="telefonos">
-    @for (telefono of telefonos.controls; track $index; let i = $index) {
-      <div class="mt-2 flex flex-wrap items-end gap-2" [formGroupName]="i">
-        <div class="grow">
-          <label class="block font-semibold" [for]="'telefono-' + i">Teléfono {{ i + 1 }}</label>
-          <input
-            class="campo min-h-tactil w-full"
-            [id]="'telefono-' + i"
-            type="tel"
-            inputmode="tel"
-            formControlName="telefonoPersona"
+    <app-contrasena-generada [contrasena]="nueva.contrasena" />
+
+    <div class="mt-2 flex flex-wrap gap-1">
+      <button class="boton-fuerte min-h-tactil" type="button" (click)="terminar()">
+        <svg icono="flecha"></svg>
+        Listo
+      </button>
+      <button class="boton-claro min-h-tactil" type="button" (click)="otraPersona()">
+        <svg icono="mas"></svg>
+        Registrar otra persona
+      </button>
+    </div>
+  </div>
+} @else {
+  <form
+    [class]="
+      enVentana()
+        ? 'flex min-h-0 flex-1 flex-col'
+        : 'mt-3 max-w-[720px] border border-neutral-300 bg-white'
+    "
+    [formGroup]="formulario"
+    (ngSubmit)="registrar()"
+    novalidate
+  >
+    <div [class]="enVentana() ? 'min-h-0 flex-1 overflow-y-auto' : ''">
+      <p class="px-3 pt-1.75 text-[0.9375rem] text-neutral-700 max-md:px-2">
+        {{ receta().explicacion }} Los campos con
+        <span class="text-accent-700" aria-hidden="true">*</span> son obligatorios.
+      </p>
+
+      <!-- 1 · Quién es -->
+      <section
+        class="border-b border-neutral-300 px-3 pt-2 pb-2.5 max-md:px-2"
+        aria-labelledby="bloque-quien"
+      >
+        <div class="mb-1.75 flex items-center gap-1.5">
+          <span
+            class="flex size-3.5 shrink-0 items-center justify-center bg-ink text-sm font-extrabold text-white"
+            aria-hidden="true"
+            >1</span
+          >
+          <h3
+            id="bloque-quien"
+            class="text-xl font-extrabold"
+            [attr.aria-level]="enVentana() ? 3 : 2"
+          >
+            Quién es
+          </h3>
+          <ng-container
+            *ngTemplateOutlet="
+              estadoDelBloque;
+              context: { $implicit: estados().quien, opcional: false }
+            "
           />
+        </div>
+
+        <div class="grid gap-x-2 gap-y-1.5 sm:grid-cols-2">
+          <div class="min-w-0">
+            <label class="mb-0.5 block text-sm font-semibold" for="cedula">
+              Cédula <span class="text-accent-700" aria-hidden="true">*</span>
+            </label>
+            <input
+              class="campo min-h-tactil w-full"
+              id="cedula"
+              type="text"
+              inputmode="numeric"
+              maxlength="10"
+              aria-required="true"
+              formControlName="cedula"
+            />
+          </div>
+          <span class="max-sm:hidden" aria-hidden="true"></span>
+          <div class="min-w-0">
+            <label class="mb-0.5 block text-sm font-semibold" for="primerNombre">
+              Primer nombre <span class="text-accent-700" aria-hidden="true">*</span>
+            </label>
+            <input
+              class="campo min-h-tactil w-full"
+              id="primerNombre"
+              type="text"
+              aria-required="true"
+              formControlName="primerNombre"
+            />
+          </div>
+          <div class="min-w-0">
+            <label class="mb-0.5 block text-sm font-semibold" for="segundoNombre">
+              Segundo nombre
+            </label>
+            <input
+              class="campo min-h-tactil w-full"
+              id="segundoNombre"
+              type="text"
+              formControlName="segundoNombre"
+            />
+          </div>
+          <div class="min-w-0">
+            <label class="mb-0.5 block text-sm font-semibold" for="primerApellido">
+              Primer apellido <span class="text-accent-700" aria-hidden="true">*</span>
+            </label>
+            <input
+              class="campo min-h-tactil w-full"
+              id="primerApellido"
+              type="text"
+              aria-required="true"
+              formControlName="primerApellido"
+            />
+          </div>
+          <div class="min-w-0">
+            <label class="mb-0.5 block text-sm font-semibold" for="segundoApellido">
+              Segundo apellido
+            </label>
+            <input
+              class="campo min-h-tactil w-full"
+              id="segundoApellido"
+              type="text"
+              formControlName="segundoApellido"
+            />
+          </div>
+        </div>
+      </section>
+
+      @if (llevaCliente()) {
+        <!-- 2 · Cliente y cargo, solo el supervisor -->
+        <section
+          class="border-b border-neutral-300 px-3 pt-2 pb-2.5 max-md:px-2"
+          aria-labelledby="bloque-cliente"
+        >
+          <div class="mb-1.75 flex items-center gap-1.5">
+            <span
+              class="flex size-3.5 shrink-0 items-center justify-center bg-ink text-sm font-extrabold text-white"
+              aria-hidden="true"
+              >2</span
+            >
+            <h3
+              id="bloque-cliente"
+              class="text-xl font-extrabold"
+              [attr.aria-level]="enVentana() ? 3 : 2"
+            >
+              Cliente y cargo
+            </h3>
+            <ng-container
+              *ngTemplateOutlet="
+                estadoDelBloque;
+                context: { $implicit: estados().cliente, opcional: true }
+              "
+            />
+          </div>
+
+          @if (eligeCliente()) {
+            <p class="mb-1.5 text-sm text-neutral-700">
+              Si lo elige, se le nombra supervisor de ese cliente al registrarlo; si no, después
+              desde la ficha del cliente.
+            </p>
+          } @else if (clienteDelAlta.data(); as cliente) {
+            <p class="mb-1.5 text-sm text-neutral-700">
+              Se nombrará supervisor de <b class="text-ink">{{ cliente.razonSocial }}</b> al
+              registrarlo.
+            </p>
+          }
+
+          <div class="grid gap-x-2 gap-y-1.5 sm:grid-cols-2">
+            @if (eligeCliente()) {
+              <div class="min-w-0">
+                <app-buscador
+                  formControlName="clienteElegido"
+                  campo="clienteElegido"
+                  etiqueta="Cliente"
+                  historial="cliente"
+                  [opciones]="opcionesDeCliente()"
+                  [opcional]="true"
+                  [rechazaSinCoincidencia]="true"
+                  avisoSinCatalogo="No hay clientes registrados."
+                />
+              </div>
+            } @else {
+              <!-- El cliente ya puesto: no se cambia aquí, y lo dice el candado. -->
+              <div class="min-w-0">
+                <span class="mb-0.5 block text-sm font-semibold" id="cliente-puesto">Cliente</span>
+                <div
+                  class="flex min-h-tactil items-center gap-1 border border-neutral-300 bg-[#f1f1f1] px-1.5 text-neutral-800"
+                  aria-labelledby="cliente-puesto"
+                  role="group"
+                  data-cliente-puesto
+                >
+                  <svg icono="candado"></svg>
+                  <span class="min-w-0 [overflow-wrap:anywhere]">{{
+                    clienteDelAlta.data()?.razonSocial ?? 'Cargando el cliente…'
+                  }}</span>
+                </div>
+              </div>
+            }
+
+            @if (pideCargo()) {
+              <div class="min-w-0">
+                <label class="mb-0.5 block text-sm font-semibold" for="cargo">Cargo</label>
+                <input
+                  class="campo min-h-tactil w-full"
+                  id="cargo"
+                  type="text"
+                  maxlength="80"
+                  placeholder="Ingeniero biomédico"
+                  aria-describedby="cargo-ayuda"
+                  formControlName="cargo"
+                />
+                <p class="mt-0.5 text-sm text-neutral-700" id="cargo-ayuda">
+                  Es como se le nombra en los documentos.
+                </p>
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+      <!-- Cuenta de acceso. Toda persona tiene cuenta desde V53. -->
+      <section
+        class="border-b border-neutral-300 px-3 pt-2 pb-2.5 max-md:px-2"
+        aria-labelledby="bloque-cuenta"
+      >
+        <div class="mb-1.75 flex items-center gap-1.5">
+          <span
+            class="flex size-3.5 shrink-0 items-center justify-center bg-ink text-sm font-extrabold text-white"
+            aria-hidden="true"
+            >{{ llevaCliente() ? 3 : 2 }}</span
+          >
+          <h3
+            id="bloque-cuenta"
+            class="text-xl font-extrabold"
+            [attr.aria-level]="enVentana() ? 3 : 2"
+          >
+            Cuenta de acceso
+          </h3>
+          <ng-container
+            *ngTemplateOutlet="
+              estadoDelBloque;
+              context: { $implicit: estados().cuenta, opcional: false }
+            "
+          />
+        </div>
+
+        <div class="grid gap-x-2 gap-y-1.5 sm:grid-cols-2">
+          <div class="min-w-0">
+            <label class="mb-0.5 block text-sm font-semibold" for="nombreUsuario">
+              Nombre de usuario <span class="text-accent-700" aria-hidden="true">*</span>
+            </label>
+            <input
+              class="campo min-h-tactil w-full"
+              id="nombreUsuario"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              aria-required="true"
+              formControlName="nombreUsuario"
+            />
+          </div>
+          <!-- La contraseña ya no se escribe (2026-12-18): la genera el sistema, y lo dice el candado. -->
+          <div class="min-w-0">
+            <span class="mb-0.5 block text-sm font-semibold">Contraseña temporal</span>
+            <p
+              class="flex min-h-tactil items-center gap-1 border border-neutral-300 bg-[#f1f1f1] px-1.5 text-[0.9375rem] text-neutral-700"
+              data-contrasena-del-sistema
+            >
+              <svg icono="candado"></svg>
+              La genera el sistema al registrar
+            </p>
+          </div>
+        </div>
+        <p class="mt-1.25 text-sm text-neutral-700">
+          Se muestra una sola vez al terminar, para dársela a la persona. Al entrar tendrá que
+          elegir una propia.
+        </p>
+      </section>
+
+      <!-- Contacto. El primer correo es el de la cuenta: con él se crea el usuario. -->
+      <section class="px-3 pt-2 pb-2.5 max-md:px-2" aria-labelledby="bloque-contacto">
+        <div class="mb-1.75 flex items-center gap-1.5">
+          <span
+            class="flex size-3.5 shrink-0 items-center justify-center bg-ink text-sm font-extrabold text-white"
+            aria-hidden="true"
+            >{{ llevaCliente() ? 4 : 3 }}</span
+          >
+          <h3
+            id="bloque-contacto"
+            class="text-xl font-extrabold"
+            [attr.aria-level]="enVentana() ? 3 : 2"
+          >
+            Contacto
+          </h3>
+          <ng-container
+            *ngTemplateOutlet="
+              estadoDelBloque;
+              context: { $implicit: estados().contacto, opcional: false }
+            "
+          />
+        </div>
+
+        <p class="text-xs font-extrabold tracking-[0.12em] text-neutral-700 uppercase">
+          Correos <span class="text-accent-700" aria-hidden="true">*</span>
+        </p>
+        <div formArrayName="correos">
+          @for (correo of correos.controls; track $index; let i = $index) {
+            <div class="mt-1 flex items-end gap-1" [formGroupName]="i">
+              <div class="min-w-0 flex-1">
+                <label class="mb-0.5 block text-sm font-semibold" [for]="'correo-' + i">
+                  Correo {{ i + 1 }}{{ i === 0 ? ' · el de la cuenta' : '' }}
+                </label>
+                <input
+                  class="campo min-h-tactil w-full"
+                  [id]="'correo-' + i"
+                  type="email"
+                  autocomplete="off"
+                  placeholder="nombre@dominio.com"
+                  [attr.aria-required]="i === 0 || null"
+                  formControlName="correoPersona"
+                />
+              </div>
+              @if (correos.length > 1) {
+                <button
+                  class="boton-plano min-h-tactil"
+                  type="button"
+                  [attr.aria-label]="'Quitar el correo ' + (i + 1)"
+                  (click)="quitar('correos', i)"
+                >
+                  <svg icono="x"></svg>
+                  Quitar
+                </button>
+              }
+            </div>
+          }
         </div>
         <button
-          class="boton-secundario min-h-tactil"
+          class="boton-plano -ml-1.5 mt-0.5 min-h-tactil"
           type="button"
-          (click)="quitar('telefonos', i)"
+          (click)="anadirCorreo()"
         >
-          Quitar
+          <svg icono="mas"></svg>
+          Añadir otro correo
         </button>
+
+        <p
+          class="mt-1.5 border-t border-neutral-300 pt-1.75 text-xs font-extrabold tracking-[0.12em] text-neutral-700 uppercase"
+        >
+          Teléfonos
+        </p>
+        <div formArrayName="telefonos">
+          @for (telefono of telefonos.controls; track $index; let i = $index) {
+            <div class="mt-1 flex items-end gap-1" [formGroupName]="i">
+              <div class="min-w-0 flex-1">
+                <label class="mb-0.5 block text-sm font-semibold" [for]="'telefono-' + i">
+                  Teléfono {{ i + 1 }}
+                </label>
+                <input
+                  class="campo min-h-tactil w-full"
+                  [id]="'telefono-' + i"
+                  type="tel"
+                  inputmode="tel"
+                  formControlName="telefonoPersona"
+                />
+              </div>
+              <button
+                class="boton-plano min-h-tactil"
+                type="button"
+                [attr.aria-label]="'Quitar el teléfono ' + (i + 1)"
+                (click)="quitar('telefonos', i)"
+              >
+                <svg icono="x"></svg>
+                Quitar
+              </button>
+            </div>
+          }
+        </div>
+        <button
+          class="boton-plano -ml-1.5 mt-0.5 min-h-tactil"
+          type="button"
+          (click)="anadirTelefono()"
+        >
+          <svg icono="mas"></svg>
+          Añadir teléfono
+        </button>
+      </section>
+    </div>
+
+    <!-- Lo que el servidor rechaza, fuera de lo que se desplaza y justo encima del pie. -->
+    @if (hayError()) {
+      <div
+        class="max-h-[35dvh] shrink-0 overflow-y-auto border-l-2 border-accent-700 bg-accent-100 px-3 py-1.5"
+        role="alert"
+        data-fallo
+      >
+        <p class="font-semibold">{{ mensajeDeError() }}</p>
+        @for (detalle of detalles(); track detalle) {
+          <p class="text-sm">{{ detalle }}</p>
+        }
       </div>
     }
-  </div>
-  <button
-    class="mt-2 min-h-tactil px-1 font-semibold underline"
-    type="button"
-    (click)="anadirTelefono()"
-  >
-    Añadir un teléfono
-  </button>
 
-  <div class="mt-3 flex flex-wrap gap-2">
-    <button
-      class="boton-primario min-h-tactil"
-      type="submit"
-      [disabled]="enCurso()"
-    >
-      {{ enCurso() ? 'Registrando…' : 'Registrar' }}
-    </button>
-    <a class="boton-secundario flex min-h-tactil items-center" routerLink="/personas">
-      Cancelar
-    </a>
-  </div>
-</form>
+    <!--
+      En la ventana, el pie de tinta de todas las ventanas, abajo a la vista aunque el cuerpo se desplace;
+      solo los dos botones. El final se apaga hasta tener lo obligatorio, y mientras registra no suelta el
+      foco (aria-disabled).
+    -->
+    @if (enVentana()) {
+      <div class="pie-de-ventana flex justify-end">
+        <button class="boton-claro min-h-tactil" type="button" (click)="cancelado.emit()">
+          <svg icono="x"></svg>
+          Cancelar
+        </button>
+        <button
+          class="boton-fuerte min-h-tactil"
+          type="submit"
+          data-registrar
+          [disabled]="!completo()"
+          [attr.aria-disabled]="enCurso() || null"
+        >
+          <svg icono="mas"></svg>
+          {{ enCurso() ? 'Registrando…' : receta().boton }}
+        </button>
+      </div>
+    } @else {
+      <div class="flex flex-wrap gap-1 px-3 pb-2.5 max-md:px-2">
+        <button
+          class="boton-fuerte min-h-tactil"
+          type="submit"
+          data-registrar
+          [disabled]="!completo()"
+          [attr.aria-disabled]="enCurso() || null"
+        >
+          <svg icono="mas"></svg>
+          {{ enCurso() ? 'Registrando…' : receta().boton }}
+        </button>
+        <a class="boton-plano min-h-tactil" routerLink="/personas">
+          <svg icono="x"></svg>
+          Cancelar
+        </a>
+      </div>
+    }
+  </form>
 }
+
+<!-- A la derecha del título de cada bloque: «Completo», «Opcional» o, en rojo, lo que le falta. -->
+<ng-template #estadoDelBloque let-falta let-opcional="opcional">
+  @if (falta) {
+    <span class="ml-auto text-right text-sm font-extrabold text-accent-700" data-estado-bloque>{{
+      falta
+    }}</span>
+  } @else if (opcional) {
+    <span class="ml-auto text-[0.8125rem] text-neutral-700" data-estado-bloque>Opcional</span>
+  } @else {
+    <span
+      class="ml-auto flex items-center gap-0.5 text-[0.8125rem] font-bold text-neutral-700"
+      data-estado-bloque
+    >
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="3"
+        aria-hidden="true"
+      >
+        <path d="M5 12l5 5 9-10" />
+      </svg>
+      Completo
+    </span>
+  }
+</ng-template>

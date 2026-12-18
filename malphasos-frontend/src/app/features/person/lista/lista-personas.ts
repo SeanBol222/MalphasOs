@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -15,6 +23,8 @@ import {
 import { traducirError } from '../../../core/errores/traducir';
 import { AlLlegar } from '../../../shared/al-llegar/al-llegar';
 import { Icono } from '../../../shared/icono/icono';
+import { ClaseDeAlta } from '../nueva/nueva-persona';
+import { VentanaNuevaPersona } from '../nueva/ventana-nueva-persona';
 
 /** Cuántas personas trae cada tanda: las primeras al abrir y otras tantas al bajar (2026-12-04). */
 export const TAMANO_DE_TANDA = 15;
@@ -52,7 +62,7 @@ export const ESPERA_DEL_BUSCADOR_MS = 300;
  */
 @Component({
   selector: 'app-lista-personas',
-  imports: [RouterLink, ReactiveFormsModule, AlLlegar, Icono],
+  imports: [RouterLink, ReactiveFormsModule, AlLlegar, Icono, VentanaNuevaPersona],
   templateUrl: './lista-personas.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -66,6 +76,25 @@ export class ListaPersonas {
   protected readonly puedeAltaDeLaCasa = computed(() => this.sesion.puede('super.person.write'));
   protected readonly puedeAltaDelCliente = computed(() => this.sesion.puede('person.write'));
   protected readonly menuAbierto = signal(false);
+
+  /** El alta abierta en su ventana, si hay alguna (2026-12-18). */
+  protected readonly alta = signal<ClaseDeAlta | null>(null);
+  private readonly registrarPersona = viewChild<ElementRef<HTMLButtonElement>>('registrarPersona');
+
+  /** Abre el alta en su ventana sobre la lista; el menú se cierra. */
+  protected abrirAlta(clase: ClaseDeAlta): void {
+    this.menuAbierto.set(false);
+    this.alta.set(clase);
+  }
+
+  /**
+   * Cierra la ventana y devuelve el foco a «Registrar persona», que es lo que la abrió: la opción del
+   * menú ya no existe. La lista se recarga sola, porque el alta la invalida.
+   */
+  protected cerrarAlta(): void {
+    this.alta.set(null);
+    this.registrarPersona()?.nativeElement.focus();
+  }
 
   protected readonly FILTROS = FILTROS;
   protected readonly filtro = signal<Filtro>('TODAS');
