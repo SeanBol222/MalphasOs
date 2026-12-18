@@ -105,6 +105,7 @@ export function escalaEntre(escala: number): number {
       <!-- El pie de tinta de todas las ventanas (2026-12-17), de borde a borde. -->
       <div class="pie-de-ventana -mx-2 -mb-2 flex flex-wrap justify-end md:-mx-3 md:-mb-3">
         <button class="boton-claro min-h-tactil" type="button" (click)="cancelado.emit()">
+          <svg icono="x"></svg>
           Cancelar
         </button>
         <button

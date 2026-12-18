@@ -15,6 +15,7 @@ import { HojaDeVida } from '../../../core/api/tipos';
 import { traducirError } from '../../../core/errores/traducir';
 import { VisorPdf } from '../../../shared/visor-pdf/visor-pdf';
 import { EquipoApi } from '../equipo-api';
+import { Icono } from '../../../shared/icono/icono';
 
 /**
  * La hoja de vida en PDF, en una ventana sobre la ficha (2026-12-05, diseño aprobado por el usuario), como la
@@ -29,7 +30,7 @@ import { EquipoApi } from '../equipo-api';
  */
 @Component({
   selector: 'app-ventana-del-documento',
-  imports: [VisorPdf],
+  imports: [Icono, VisorPdf],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fixed inset-0 z-50 flex justify-center bg-ink/75 px-2 py-4 text-ink md:py-4">
@@ -124,6 +125,7 @@ import { EquipoApi } from '../equipo-api';
               [attr.download]="hoja.nombre"
               data-exportar-movil
             >
+              <svg icono="descargar"></svg>
               Exportar PDF
             </a>
           </div>

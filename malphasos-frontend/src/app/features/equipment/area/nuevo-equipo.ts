@@ -18,6 +18,7 @@ import { cascadaDeModelo } from '../cascada-de-modelo';
 import { EquipoApi } from '../equipo-api';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { ModeloCreado, PanelDeModelo } from './panel-de-modelo';
+import { Icono } from '../../../shared/icono/icono';
 
 /**
  * Registro de un equipo en un area de servicio: el final de la cadena del catalogo.
@@ -54,7 +55,7 @@ import { ModeloCreado, PanelDeModelo } from './panel-de-modelo';
  */
 @Component({
   selector: 'app-nuevo-equipo',
-  imports: [ReactiveFormsModule, RouterLink, PanelDeModelo],
+  imports: [Icono, ReactiveFormsModule, RouterLink, PanelDeModelo],
   templateUrl: './nuevo-equipo.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

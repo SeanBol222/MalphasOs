@@ -35,6 +35,10 @@ describe('El pie del encuadre', () => {
       principal: 'Guardar',
       claros: ['Cancelar'],
       disquete: true,
+      iconos: {
+        Cancelar: 'x',
+        Guardar: 'disquete',
+      },
     });
 
     expect(pie.querySelector<HTMLButtonElement>('.boton-fuerte')!.disabled).toBe(true);

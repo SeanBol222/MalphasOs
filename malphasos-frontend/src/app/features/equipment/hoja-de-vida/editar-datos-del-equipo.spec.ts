@@ -160,6 +160,10 @@ describe('Editar datos del equipo', () => {
       principal: 'Guardar cambios',
       claros: ['Cancelar'],
       disquete: true,
+      iconos: {
+        Cancelar: 'x',
+        'Guardar cambios': 'disquete',
+      },
     });
   });
 

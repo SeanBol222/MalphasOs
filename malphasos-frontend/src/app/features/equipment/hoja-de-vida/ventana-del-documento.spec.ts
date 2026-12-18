@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { asentar } from '../../../../testing/pantalla';
+import { esperarIconos } from '../../../../testing/pie-de-ventana';
 import { HojaDeVida } from '../../../core/api/tipos';
 import { VentanaDelDocumento } from './ventana-del-documento';
 
@@ -96,6 +97,7 @@ describe('Ventana del documento de la hoja de vida', () => {
     expect(movil.classList).toContain('boton-fuerte');
     expect(movil.parentElement!.classList).toContain('pie-de-ventana');
     expect(movil.parentElement!.classList).toContain('md:hidden');
+    esperarIconos(movil.parentElement as HTMLElement, { 'Exportar PDF': 'descargar' });
     const escritorio = raiz().querySelector('[data-exportar]')!;
     expect(escritorio.classList).toContain('boton-primario');
     expect(escritorio.closest('.pie-de-ventana')).toBeNull();

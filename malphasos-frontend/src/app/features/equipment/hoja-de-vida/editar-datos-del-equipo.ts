@@ -421,6 +421,7 @@ function esProvisional(serie: string | undefined): boolean {
                 data-cancelar
                 (click)="cerrar()"
               >
+                <svg icono="x"></svg>
                 Cancelar
               </button>
               <button

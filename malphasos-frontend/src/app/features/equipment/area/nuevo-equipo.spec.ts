@@ -361,6 +361,10 @@ describe('Registro de un equipo en un area', () => {
       const pie = esperarPieDeTinta(raiz(), {
         principal: 'Registrar equipo',
         claros: ['Cancelar'],
+        iconos: {
+          Cancelar: 'x',
+          'Registrar equipo': 'mas',
+        },
       });
       const leyenda = pie.querySelector('p')!;
 
@@ -390,6 +394,8 @@ describe('Registro de un equipo en un area', () => {
 
     expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
     expect(botonDe(raiz(), 'Registrar equipo').classList).toContain('boton-primario');
+    // Los iconos del pie son de la ventana: en la página el botón sigue sin el suyo.
+    expect(botonDe(raiz(), 'Registrar equipo').querySelector('svg')).toBeNull();
     expect(raiz().querySelector('[data-botones] p')!.classList).toContain('text-neutral-700');
   });
 
