@@ -23,6 +23,7 @@ import {
   NuevaIntervencionExterna,
   NuevoEquipoDeCliente,
   ResumenDeEquipos,
+  ResultadoDelTraslado,
 } from '../../core/api/tipos';
 import { SedeApi } from '../client/sede-api';
 
@@ -397,6 +398,76 @@ export class EquipoApi {
     });
   }
 
+  /** Cuántos equipos acepta el servidor en un traslado: de 1 a 500. */
+  static readonly TANDA_DEL_TRASLADO = 500;
+
+  /**
+   * Pasa equipos a otra área (2026-12-18, cambio 16): {@code PATCH /client-equipments/service-area/{id}}, que
+   * responde equipo por equipo —los que pasaron y los que no, con su código—. Solo los del mismo cliente y a
+   * un área abierta: lo decide el servidor.
+   *
+   * <p>El servidor acepta hasta 500 por llamada; con más, van en tandas y se suman. Si falla la primera no
+   * pasó nada y la mutación falla con ese error; si falla una de las siguientes, las anteriores ya pasaron, y
+   * la respuesta lo dice: lo que pasó, lo rechazado y, en {@code noEnviados}, lo que no se llegó a mandar.
+   *
+   * <p>Pasar equipos cambia lo que cuentan la sede, sus áreas, los listados de equipos y la hoja de vida de
+   * cada uno. Se caduca todo sin esperar: la ventana se cierra con la respuesta y la ficha se pone al día
+   * detrás.
+   */
+  pasarEquipos() {
+    return injectMutation(() => ({
+      mutationFn: ({
+        idAreaDestino,
+        idsEquipos,
+      }: {
+        idAreaDestino: string;
+        idsEquipos: string[];
+      }) => this.trasladarEnTandas(idAreaDestino, idsEquipos),
+      onSettled: () => {
+        void this.queryClient.invalidateQueries({ queryKey: EquipoApi.CLAVE });
+        void this.queryClient.invalidateQueries({ queryKey: SedeApi.CLAVE });
+        void this.queryClient.invalidateQueries({ queryKey: EquipoApi.CLAVE_HOJA_DE_VIDA });
+      },
+    }));
+  }
+
+  private async trasladarEnTandas(
+    idAreaDestino: string,
+    idsEquipos: readonly string[],
+  ): Promise<TrasladoEnTandas> {
+    const resultado: TrasladoEnTandas = {
+      trasladados: [],
+      rechazados: [],
+      noEnviados: [],
+      fallo: null,
+    };
+
+    for (let desde = 0; desde < idsEquipos.length; desde += EquipoApi.TANDA_DEL_TRASLADO) {
+      const tanda = idsEquipos.slice(desde, desde + EquipoApi.TANDA_DEL_TRASLADO);
+
+      try {
+        const respuesta = await firstValueFrom(
+          this.http.patch<ResultadoDelTraslado>(
+            `${this.api}/client-equipments/service-area/${idAreaDestino}`,
+            { idsEquipos: tanda },
+          ),
+        );
+        resultado.trasladados.push(...(respuesta.trasladados ?? []));
+        resultado.rechazados.push(...(respuesta.rechazados ?? []));
+      } catch (fallo) {
+        if (desde === 0) {
+          throw fallo;
+        }
+        resultado.noEnviados.push(...idsEquipos.slice(desde));
+        resultado.fallo = fallo;
+
+        break;
+      }
+    }
+
+    return resultado;
+  }
+
   /** Da de baja el equipo. Como todo aqui, queda inactivo con su historia intacta. */
   darDeBaja() {
     return injectMutation(() => ({
@@ -423,4 +494,15 @@ export class EquipoApi {
       this.queryClient.invalidateQueries({ queryKey: SedeApi.CLAVE }),
     ]);
   }
+}
+
+/**
+ * Lo que respondió el traslado, sumado entre tandas: los que pasaron, los rechazados con su código, y, si una
+ * tanda que no era la primera falló, los que no se llegaron a mandar y el fallo.
+ */
+export interface TrasladoEnTandas {
+  readonly trasladados: string[];
+  readonly rechazados: NonNullable<ResultadoDelTraslado['rechazados']>;
+  readonly noEnviados: string[];
+  fallo: unknown;
 }

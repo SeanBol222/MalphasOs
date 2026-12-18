@@ -302,6 +302,13 @@ export type CambioDeEquipoDeCliente = equipos['schemas']['ClientEquipmentUpdateR
 /** Qué cita a un equipo, y si su modelo y su serie se pueden corregir (2026-12-05). */
 export type UsoDeEquipo = equipos['schemas']['ClientEquipmentUsageResponse'];
 export type IdentidadDeEquipo = equipos['schemas']['ClientEquipmentIdentityRequest'];
+/**
+ * Pasar varios equipos a otra área (2026-12-18, cambio 16): el servidor responde equipo por equipo, los
+ * que pasaron y los que no, con su código.
+ */
+export type TrasladoDeEquipos = equipos['schemas']['RelocateManyRequest'];
+export type ResultadoDelTraslado = equipos['schemas']['RelocateManyResponse'];
+export type EquipoRechazado = equipos['schemas']['RelocationRejectedResponse'];
 
 /**
  * La hoja de vida de un equipo instalado: las cuatro secciones que enumera RF-22 —identificacion,

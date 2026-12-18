@@ -96,6 +96,9 @@ export class SedeApi {
     return injectQuery(() => ({
       queryKey: SedeApi.claveDetalle(id()),
       queryFn: () => firstValueFrom(this.http.get<Sede>(`${this.url}/${id()}`)),
+      // Vacío mientras quien la pide no sabe aún de qué sede se trata —el alta de un equipo en un área,
+      // hasta que llega el área—: sin esto se pediría /headquarters/ a secas.
+      enabled: !!id(),
     }));
   }
 
