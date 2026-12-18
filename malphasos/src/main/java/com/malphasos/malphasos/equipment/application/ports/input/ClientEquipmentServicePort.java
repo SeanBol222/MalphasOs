@@ -1,10 +1,12 @@
 package com.malphasos.malphasos.equipment.application.ports.input;
 
 import com.malphasos.malphasos.equipment.application.model.clientEquipment.ClientEquipmentUsage;
+import com.malphasos.malphasos.equipment.application.model.clientEquipment.RelocationOutcome;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.CorrectClientEquipmentCommand;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.DecommissionClientEquipmentCommand;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.RegisterClientEquipmentCommand;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.RelocateClientEquipmentCommand;
+import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.RelocateManyClientEquipmentCommand;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.UpdateClientEquipmentCommand;
 import com.malphasos.malphasos.equipment.domain.clientEquipment.ClientEquipment;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
@@ -59,6 +61,17 @@ public interface ClientEquipmentServicePort {
      *     el área de destino es de otro cliente
      */
     ClientEquipment relocate(RelocateClientEquipmentCommand command);
+
+    /**
+     * Traslada varias unidades a la misma área, equipo por equipo (2026-12-18): con las reglas del traslado de
+     * uno, y un rechazado no impide trasladar a los demás.
+     *
+     * @throws com.malphasos.malphasos.client.domain.exception.ServiceAreaNotFoundException si el área de
+     *     destino no existe
+     * @throws IllegalArgumentException si el área de destino está cerrada, o la lista va vacía, pasa de 500,
+     *     trae un nulo o repite un equipo
+     */
+    RelocationOutcome relocateMany(RelocateManyClientEquipmentCommand command);
 
     ClientEquipment update(UpdateClientEquipmentCommand command);
 

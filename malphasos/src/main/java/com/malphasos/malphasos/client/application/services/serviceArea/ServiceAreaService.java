@@ -2,12 +2,14 @@ package com.malphasos.malphasos.client.application.services.serviceArea;
 
 import com.malphasos.malphasos.client.application.ports.input.ServiceAreaServicePort;
 import com.malphasos.malphasos.client.application.ports.output.HeadquarterPersistencePort;
+import com.malphasos.malphasos.client.application.ports.output.ServiceAreaEquipmentPort;
 import com.malphasos.malphasos.client.application.ports.output.ServiceAreaPersistencePort;
 import com.malphasos.malphasos.client.application.services.serviceArea.commands.CreateServiceAreaCommand;
 import com.malphasos.malphasos.client.application.services.serviceArea.commands.DeactivateServiceAreaCommand;
 import com.malphasos.malphasos.client.application.services.serviceArea.commands.RenameServiceAreaCommand;
 import com.malphasos.malphasos.client.domain.exception.HeadquarterNotFoundException;
 import com.malphasos.malphasos.client.domain.exception.ServiceAreaNotFoundException;
+import com.malphasos.malphasos.client.domain.exception.ServiceAreaWithEquipmentException;
 import com.malphasos.malphasos.shared.application.model.ReadScope;
 import com.malphasos.malphasos.client.domain.headquarter.Headquarter;
 import com.malphasos.malphasos.client.domain.serviceArea.ServiceArea;
@@ -24,6 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Un área no se abre en una sede cerrada: sería registrar actividad en un sitio que ya no opera.
  * El esquema no puede expresar esa regla —una clave foránea comprueba que la sede exista, no que
  * esté activa—, así que vive aquí.
+ *
+ * <p>Y desde el 2026-12-18, un área con equipos en servicio no se cierra. Los equipos los guarda
+ * {@code equipment}, así que la respuesta llega por {@link ServiceAreaEquipmentPort}, que aquel implementa.
  */
 @Service
 @RequiredArgsConstructor
@@ -32,6 +37,7 @@ public class ServiceAreaService implements ServiceAreaServicePort {
     private final ServiceAreaPersistencePort serviceAreaPersistencePort;
     private final HeadquarterPersistencePort headquarterPersistencePort;
     private final EventDispatcherPort eventDispatcherPort;
+    private final ServiceAreaEquipmentPort serviceAreaEquipmentPort;
 
     @Override
     @Transactional(readOnly = true)
@@ -103,10 +109,29 @@ public class ServiceAreaService implements ServiceAreaServicePort {
         return persistAndPublish(area);
     }
 
+    /**
+     * Cierra el área, si no le quedan equipos en servicio (2026-12-18).
+     *
+     * <p>El orden de las comprobaciones es parte del contrato: primero que exista; después, si ya estaba
+     * cerrada, no se hace nada <b>sin mirar sus equipos</b> —hay áreas cerradas antes de esta regla con equipos
+     * dentro, y cerrar otra vez no debe empezar a responder un conflicto—; y solo una abierta se rechaza por
+     * tenerlos. Los dados de baja no cuentan.
+     *
+     * <p>Entre mirar los equipos y cerrar alguien podría registrar uno: no se bloquea la fila, queda anotado.
+     */
     @Override
     @Transactional
     public void deactivate(DeactivateServiceAreaCommand command) {
         ServiceArea area = findById(command.id(), ReadScope.unrestricted());
+
+        if (!area.isEstadoActivo()) {
+            return;
+        }
+
+        if (serviceAreaEquipmentPort.hasActiveEquipment(area.getId())) {
+            throw new ServiceAreaWithEquipmentException(area.getId());
+        }
+
         area.deactivate();
 
         persistAndPublish(area);

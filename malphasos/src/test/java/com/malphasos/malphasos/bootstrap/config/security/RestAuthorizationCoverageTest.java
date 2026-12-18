@@ -361,14 +361,15 @@ class RestAuthorizationCoverageTest {
     }
 
     @Test
-    @DisplayName("equipment.assign protege dos operaciones, las dos del equipo del cliente")
+    @DisplayName("equipment.assign protege tres operaciones, las tres del equipo del cliente: vincular y trasladar uno o varios")
     void equipmentAssignProtegeSoloVincularYTrasladar() {
         List<String> operaciones = todasLasOperaciones().stream()
                 .filter(m -> ApiAuthority.EQUIPMENT_ASSIGN.equals(autoridadDe(m)))
                 .map(RestAuthorizationCoverageTest::nombre)
                 .toList();
 
-        assertThat(operaciones).hasSize(2).allMatch(n -> n.startsWith("ClientEquipmentRestAdapter#"));
+        // La tercera, el traslado por lote, del 2026-12-18 (R24).
+        assertThat(operaciones).hasSize(3).allMatch(n -> n.startsWith("ClientEquipmentRestAdapter#"));
     }
 
     @Test

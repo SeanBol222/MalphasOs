@@ -2,6 +2,7 @@ package com.malphasos.malphasos.client.infrastructure.input.rest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -26,6 +27,8 @@ import com.malphasos.malphasos.client.domain.client.EmailClient;
 import com.malphasos.malphasos.client.domain.client.IdentificationType;
 import com.malphasos.malphasos.client.domain.client.PhoneClient;
 import com.malphasos.malphasos.client.domain.exception.ClientNotFoundException;
+import com.malphasos.malphasos.client.domain.exception.ServiceAreaWithEquipmentException;
+import com.malphasos.malphasos.client.application.services.serviceArea.commands.DeactivateServiceAreaCommand;
 import com.malphasos.malphasos.client.domain.headquarter.Address;
 import com.malphasos.malphasos.client.domain.headquarter.Headquarter;
 import com.malphasos.malphasos.client.infrastructure.input.model.request.ClientCreateRequest;
@@ -461,5 +464,27 @@ class ClientRestAdapterTest {
                 .andExpect(status().isBadRequest());
 
         verify(clientServicePort, never()).chooseDocumentContacts(any());
+    }
+
+    @Test
+    @DisplayName("DELETE de un area sin equipos responde 204 y la cierra (2026-12-18)")
+    void cerrarArea() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        mockMvc.perform(delete("/v1/api/service-areas/" + id)).andExpect(status().isNoContent());
+
+        verify(serviceAreaServicePort).deactivate(new DeactivateServiceAreaCommand(id));
+    }
+
+    @Test
+    @DisplayName("DELETE de un area con equipos activos responde 409 con ERR_CLIENT_012 (2026-12-18)")
+    void cerrarAreaConEquipos() throws Exception {
+        UUID id = UUID.randomUUID();
+        doThrow(new ServiceAreaWithEquipmentException(id)).when(serviceAreaServicePort).deactivate(any());
+
+        mockMvc.perform(delete("/v1/api/service-areas/" + id))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ERR_CLIENT_012"))
+                .andExpect(jsonPath("$.message").value("The service area still has active equipment"));
     }
 }

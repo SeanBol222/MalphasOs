@@ -31,7 +31,10 @@ public enum ClientErrorCatalog {
     // cuando las siglas pasaron a recalcularse solas, y no se reusa.
     // V53: solo una persona SUPERVISOR supervisa a un cliente. Un conflicto. Era el
     // codigo de la regla gemela de los encargados (V46), que salio con ellos.
-    SUPERVISOR_PERSON_TYPE("ERR_CLIENT_011", "That person cannot supervise a client");
+    SUPERVISOR_PERSON_TYPE("ERR_CLIENT_011", "That person cannot supervise a client"),
+    // 2026-12-18: un area con equipos activos no se cierra. Un conflicto con el estado del area, no datos
+    // invalidos: el area existe y esta abierta, lo que choca es que aun tiene equipos.
+    SERVICE_AREA_WITH_EQUIPMENT("ERR_CLIENT_012", "The service area still has active equipment");
 
     private final String code;
     private final String message;

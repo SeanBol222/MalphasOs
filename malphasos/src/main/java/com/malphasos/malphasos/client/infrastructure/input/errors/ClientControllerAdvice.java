@@ -4,6 +4,7 @@ import com.malphasos.malphasos.client.domain.exception.ClientNotFoundException;
 import com.malphasos.malphasos.client.domain.exception.HeadquarterNotFoundException;
 import com.malphasos.malphasos.client.domain.exception.SupervisorPersonTypeException;
 import com.malphasos.malphasos.client.domain.exception.ServiceAreaNotFoundException;
+import com.malphasos.malphasos.client.domain.exception.ServiceAreaWithEquipmentException;
 import com.malphasos.malphasos.client.infrastructure.input.rest.ClientRestAdapter;
 import com.malphasos.malphasos.client.infrastructure.input.rest.HeadquarterRestAdapter;
 import com.malphasos.malphasos.client.infrastructure.input.rest.ServiceAreaRestAdapter;
@@ -56,6 +57,13 @@ public class ClientControllerAdvice {
     @ExceptionHandler(SupervisorPersonTypeException.class)
     public ClientErrorResponse handleSupervisorPersonType(SupervisorPersonTypeException ex) {
         return ClientErrorResponse.of(ClientErrorCatalog.SUPERVISOR_PERSON_TYPE, List.of(ex.getMessage()));
+    }
+
+    /** Un área con equipos activos no se cierra (2026-12-18). */
+    @ResponseStatus(HttpStatus.CONFLICT)
+    @ExceptionHandler(ServiceAreaWithEquipmentException.class)
+    public ClientErrorResponse handleServiceAreaWithEquipment(ServiceAreaWithEquipmentException ex) {
+        return ClientErrorResponse.of(ClientErrorCatalog.SERVICE_AREA_WITH_EQUIPMENT, List.of(ex.getMessage()));
     }
 
     /** La ciudad de una sede, que vive en el módulo de ubicación. */

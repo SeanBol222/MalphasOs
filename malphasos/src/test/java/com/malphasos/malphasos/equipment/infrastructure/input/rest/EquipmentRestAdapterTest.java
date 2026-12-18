@@ -16,6 +16,8 @@ import com.malphasos.malphasos.TestcontainersConfiguration;
 import com.malphasos.malphasos.client.domain.exception.ServiceAreaNotFoundException;
 import com.malphasos.malphasos.equipment.application.ports.input.*;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.RegisterClientEquipmentCommand;
+import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.RelocateManyClientEquipmentCommand;
+import com.malphasos.malphasos.equipment.application.model.clientEquipment.RelocationOutcome;
 import com.malphasos.malphasos.equipment.application.services.clientEquipment.commands.UpdateClientEquipmentCommand;
 import com.malphasos.malphasos.equipment.application.services.model.commands.CreateModelCommand;
 import com.malphasos.malphasos.equipment.domain.brand.Brand;
@@ -628,6 +630,106 @@ class EquipmentRestAdapterTest {
                 .andExpect(jsonPath("$.timestamp").exists());
     }
 
+    // ------------------------------------------------------------------------
+    // El traslado por lote (2026-12-18)
+    // ------------------------------------------------------------------------
+
+    private static String losEquipos(UUID... ids) {
+        StringBuilder json = new StringBuilder("{\"idsEquipos\":[");
+        for (int i = 0; i < ids.length; i++) {
+            json.append(i == 0 ? "" : ",").append('"').append(ids[i]).append('"');
+        }
+
+        return json.append("]}").toString();
+    }
+
+    @Test
+    @DisplayName("PATCH del traslado por lote responde 200 con los trasladados y cada rechazado con su codigo y su mensaje")
+    void trasladarPorLote() throws Exception {
+        UUID area = UUID.randomUUID();
+        UUID pasa = UUID.randomUUID();
+        UUID noExiste = UUID.randomUUID();
+        UUID ajeno = UUID.randomUUID();
+        UUID enOrden = UUID.randomUUID();
+        when(clientEquipmentServicePort.relocateMany(any())).thenReturn(new RelocationOutcome(List.of(pasa), List.of(
+                new RelocationOutcome.Rejection(noExiste, RelocationOutcome.Reason.NOT_FOUND),
+                new RelocationOutcome.Rejection(ajeno, RelocationOutcome.Reason.CROSS_CLIENT),
+                new RelocationOutcome.Rejection(enOrden, RelocationOutcome.Reason.IN_UNEXECUTED_WORK_ORDER))));
+
+        mockMvc.perform(patch("/v1/api/client-equipments/service-area/" + area)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(losEquipos(pasa, noExiste, ajeno, enOrden)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trasladados.length()").value(1))
+                .andExpect(jsonPath("$.trasladados[0]").value(pasa.toString()))
+                .andExpect(jsonPath("$.rechazados.length()").value(3))
+                .andExpect(jsonPath("$.rechazados[0].idEquipo").value(noExiste.toString()))
+                .andExpect(jsonPath("$.rechazados[0].codigo").value("ERR_EQUIPMENT_006"))
+                .andExpect(jsonPath("$.rechazados[0].mensaje").value("Client equipment not found"))
+                .andExpect(jsonPath("$.rechazados[1].idEquipo").value(ajeno.toString()))
+                .andExpect(jsonPath("$.rechazados[1].codigo").value("ERR_EQUIPMENT_010"))
+                .andExpect(jsonPath("$.rechazados[1].mensaje").value("Relocation across clients is not allowed"))
+                .andExpect(jsonPath("$.rechazados[2].idEquipo").value(enOrden.toString()))
+                .andExpect(jsonPath("$.rechazados[2].codigo").value("ERR_EQUIPMENT_021"))
+                .andExpect(jsonPath("$.rechazados[2].mensaje")
+                        .value("The unit is in a work order that has not been executed"));
+
+        verify(clientEquipmentServicePort).relocateMany(
+                new RelocateManyClientEquipmentCommand(List.of(pasa, noExiste, ajeno, enOrden), area));
+    }
+
+    @Test
+    @DisplayName("el traslado por lote responde 200 aunque se rechacen todos")
+    void trasladarPorLoteTodosRechazados() throws Exception {
+        UUID enOrden = UUID.randomUUID();
+        when(clientEquipmentServicePort.relocateMany(any())).thenReturn(new RelocationOutcome(List.of(), List.of(
+                new RelocationOutcome.Rejection(enOrden, RelocationOutcome.Reason.IN_UNEXECUTED_WORK_ORDER))));
+
+        mockMvc.perform(patch("/v1/api/client-equipments/service-area/" + UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(losEquipos(enOrden)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trasladados.length()").value(0))
+                .andExpect(jsonPath("$.rechazados[0].codigo").value("ERR_EQUIPMENT_021"));
+    }
+
+    @Test
+    @DisplayName("el traslado por lote a un area inexistente responde 404 con ERR_EQUIPMENT_009")
+    void trasladarPorLoteAreaInexistente() throws Exception {
+        UUID area = UUID.randomUUID();
+        when(clientEquipmentServicePort.relocateMany(any())).thenThrow(new ServiceAreaNotFoundException(area));
+
+        mockMvc.perform(patch("/v1/api/client-equipments/service-area/" + area)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(losEquipos(UUID.randomUUID())))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("ERR_EQUIPMENT_009"));
+    }
+
+    @Test
+    @DisplayName("el traslado por lote a un area cerrada, o con una lista invalida, responde 400 con ERR_EQUIPMENT_007")
+    void trasladarPorLoteInvalido() throws Exception {
+        when(clientEquipmentServicePort.relocateMany(any()))
+                .thenThrow(new IllegalArgumentException("Un equipo aparece dos veces en el traslado"));
+
+        mockMvc.perform(patch("/v1/api/client-equipments/service-area/" + UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(losEquipos()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ERR_EQUIPMENT_007"));
+    }
+
+    @Test
+    @DisplayName("el traslado por lote sin la lista responde 400 y no llega al servicio")
+    void trasladarPorLoteSinLista() throws Exception {
+        mockMvc.perform(patch("/v1/api/client-equipments/service-area/" + UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+
+        verify(clientEquipmentServicePort, never()).relocateMany(any());
+    }
+
     @Test
     @DisplayName("los siete recursos aparecen en el grupo de OpenAPI del modulo")
     void recursosDocumentados() throws Exception {
@@ -675,6 +777,8 @@ class EquipmentRestAdapterTest {
                 .contains("/v1/api/calibration-templates/{id}/equipment-types")
                 .contains("/v1/api/calibration-templates/{id}/reference-standards")
                 .contains("/v1/api/calibration-templates/{id}/parameters/{idParametro}/reference-standards")
+                // El traslado por lote, del 2026-12-18: cabe en el patron de las unidades, y por eso se nombra.
+                .contains("/v1/api/client-equipments/service-area/{idAreaServicio}")
                 // Las dos escrituras por tipo salieron con V75: que no vuelvan sin que nadie se entere.
                 .doesNotContain("/v1/api/equipment-types/{id}/calibration-parameters/{idParametro}/reference-standards");
     }
