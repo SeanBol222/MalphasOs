@@ -52,7 +52,9 @@ import tools.jackson.databind.json.JsonMapper;
  * en el cuerpo se descarte de verdad y que la que llega a Keycloak sea la que vuelve en la respuesta.
  *
  * <p>Comprueba también que ni la contraseña ni su forma escrita acaban en la salida del proceso (R2), y que
- * un alta que falla al guardar no la devuelve (R6).
+ * un alta que falla al guardar no la devuelve (R6). La salida se mira desde el comienzo de cada prueba: la
+ * captura acumula la de la clase entera, y MockMvc imprime la petición y la respuesta de una prueba que falla,
+ * de modo que sin ese corte un fallo ajeno tumbaría las demás.
  *
  * <p>La base la comparten otras clases: cada prueba usa cédulas y correos propios y borra lo que inserta.
  */
@@ -125,6 +127,7 @@ class GeneratedPasswordIntegrationTest {
     @Test
     @DisplayName("el alta descarta la contraseña que llega en el cuerpo: Keycloak recibe la generada y es la que se devuelve")
     void altaDescartaLaDeFuera(CapturedOutput salida) throws Exception {
+        int desde = salida.getAll().length();
         UUID enKeycloak = UUID.randomUUID();
         personas.add(enKeycloak);
         when(personIdentityPort.createUser(any(), any())).thenReturn(enKeycloak.toString());
@@ -151,12 +154,13 @@ class GeneratedPasswordIntegrationTest {
         // Una cuenta recién creada no tiene sesiones que cerrar: solo restablecer las cierra.
         verify(personIdentityPort, never()).closeSessions(anyString());
         // R2: ni la generada ni la de fuera quedan en la salida del proceso.
-        assertThat(salida.getAll()).doesNotContain(devuelta).doesNotContain(DE_FUERA);
+        assertThat(salida.getAll().substring(desde)).doesNotContain(devuelta).doesNotContain(DE_FUERA);
     }
 
     @Test
     @DisplayName("si el alta falla al guardar se borra el usuario de Keycloak y la respuesta no trae la contraseña")
     void altaFallidaNoDevuelveLaContrasena(CapturedOutput salida) throws Exception {
+        int desde = salida.getAll().length();
         // La cédula ya está en la base: el guardado choca con UQ_cedula después de crear el usuario.
         UUID existente = unaPersonaEnLaBase(PersonType.SUPERVISOR, null);
         String cedula = jdbcTemplate.queryForObject(
@@ -178,12 +182,13 @@ class GeneratedPasswordIntegrationTest {
                 .doesNotContain(generada)
                 .doesNotContain("passwordTemporal");
         verify(personIdentityPort).deleteUser(enKeycloak.toString());
-        assertThat(salida.getAll()).doesNotContain(generada);
+        assertThat(salida.getAll().substring(desde)).doesNotContain(generada);
     }
 
     @Test
     @DisplayName("restablecer descarta la contraseña que llega en el cuerpo: Keycloak recibe la generada y es la que se devuelve")
     void restablecerDescartaLaDeFuera(CapturedOutput salida) throws Exception {
+        int desde = salida.getAll().length();
         UUID persona = unaPersonaEnLaBase(PersonType.SUPERVISOR, "qa-reset-" + unico() + "@example.com");
         when(personIdentityPort.findUserName(persona.toString())).thenReturn(Optional.of("ghopper"));
 
@@ -203,7 +208,7 @@ class GeneratedPasswordIntegrationTest {
         String devuelta = cuerpo(resultado).path("passwordTemporal").asString();
 
         assertThat(aKeycloak.getValue()).isNotEqualTo(DE_FUERA).matches(FORMA).isEqualTo(devuelta);
-        assertThat(salida.getAll()).doesNotContain(devuelta).doesNotContain(DE_FUERA);
+        assertThat(salida.getAll().substring(desde)).doesNotContain(devuelta).doesNotContain(DE_FUERA);
     }
 
     @Test
@@ -225,6 +230,7 @@ class GeneratedPasswordIntegrationTest {
     @Test
     @DisplayName("dar acceso descarta la contraseña que llega en el cuerpo: Keycloak recibe la generada y es la que se devuelve")
     void darAccesoDescartaLaDeFuera(CapturedOutput salida) throws Exception {
+        int desde = salida.getAll().length();
         String correo = "qa-acceso-" + unico() + "@example.com";
         UUID persona = unaPersonaEnLaBase(PersonType.SUPERVISOR, correo);
         UUID enKeycloak = UUID.randomUUID();
@@ -248,12 +254,13 @@ class GeneratedPasswordIntegrationTest {
         assertThat(aKeycloak.getValue().password()).isNotEqualTo(DE_FUERA).matches(FORMA).isEqualTo(devuelta);
         assertThat(aKeycloak.getValue().email()).isEqualTo(correo);
         verify(personIdentityPort, never()).closeSessions(anyString());
-        assertThat(salida.getAll()).doesNotContain(devuelta).doesNotContain(DE_FUERA);
+        assertThat(salida.getAll().substring(desde)).doesNotContain(devuelta).doesNotContain(DE_FUERA);
     }
 
     @Test
     @DisplayName("si no se pueden cerrar las sesiones, restablecer falla y la respuesta no trae la contraseña ya puesta")
     void restablecerConCierreFallido(CapturedOutput salida) throws Exception {
+        int desde = salida.getAll().length();
         UUID persona = unaPersonaEnLaBase(PersonType.SUPERVISOR, "qa-cierre-" + unico() + "@example.com");
         when(personIdentityPort.findUserName(persona.toString())).thenReturn(Optional.of("ghopper"));
         doThrow(new KeycloakConnectionException("keycloak caido")).when(personIdentityPort).closeSessions(anyString());
@@ -268,6 +275,6 @@ class GeneratedPasswordIntegrationTest {
         assertThat(resultado.getResponse().getContentAsString())
                 .doesNotContain(puesta)
                 .doesNotContain("passwordTemporal");
-        assertThat(salida.getAll()).doesNotContain(puesta);
+        assertThat(salida.getAll().substring(desde)).doesNotContain(puesta);
     }
 }
