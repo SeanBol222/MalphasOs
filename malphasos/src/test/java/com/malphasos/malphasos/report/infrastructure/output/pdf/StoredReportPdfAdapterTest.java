@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.malphasos.malphasos.report.application.model.CalibrationSheet;
+import com.malphasos.malphasos.report.application.model.ReportDocumentView;
 import com.malphasos.malphasos.report.application.model.ReportSheet;
 import com.malphasos.malphasos.report.application.services.serviceReport.sheet.CalibrationSheetComposer;
 import com.malphasos.malphasos.report.application.sheet.UnaCalibracion;
@@ -21,6 +22,7 @@ import com.malphasos.malphasos.report.domain.serviceReport.ServiceResult;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -120,6 +122,40 @@ class StoredReportPdfAdapterTest {
 
         assertThat(adaptador.huella(hoja)).hasSize(64).isEqualTo(adaptador.huella(cerrado(new UnInforme())));
         verify(conversor, never()).render(any());
+    }
+
+    /**
+     * Un informe cerrado pintado con otros contactos de hoy de su cliente (V76), como lo hace el servicio: el mismo
+     * documento congelado con el bloque del cliente cambiado.
+     */
+    private static ReportSheet cerradoConContactos(List<String> telefonos, List<String> correos) {
+        ReportDocumentView vista = new UnInforme().cerrado(ServiceResult.OPERATIVO).vista();
+        ReportDocument congelado = vista.documento();
+        ReportDocument hoy = congelado.conCliente(congelado.cliente().conContactos(telefonos, correos));
+
+        return ReportSheetComposer.compose(new ReportDocumentView(vista.reporte(), hoy, vista.logo(),
+                vista.firmaIngeniero(), vista.firmaRecibe(), vista.congelado(), vista.recibe(), vista.aprobacion()));
+    }
+
+    @Test
+    @DisplayName("QA V76: otra eleccion de contactos del cliente cambia la huella, y el PDF guardado se regenera")
+    void otraEleccionDeContactos() throws IOException {
+        ReportSheet antes = cerradoConContactos(List.of("6011111111"), List.of("antes@ejemplo.test"));
+        ReportSheet otroTelefono = cerradoConContactos(List.of("6012222222"), List.of("antes@ejemplo.test"));
+        ReportSheet otroCorreo = cerradoConContactos(List.of("6011111111"), List.of("hoy@ejemplo.test"));
+
+        assertThat(adaptador.huella(antes))
+                .isEqualTo(adaptador.huella(cerradoConContactos(List.of("6011111111"), List.of("antes@ejemplo.test"))))
+                .isNotEqualTo(adaptador.huella(otroTelefono))
+                .isNotEqualTo(adaptador.huella(otroCorreo));
+
+        adaptador.render(antes);
+        byte[] regenerado = adaptador.render(otroTelefono);
+
+        assertThat(regenerado).isEqualTo(new byte[] {2});
+        verify(conversor, times(2)).render(any());
+        // Uno por informe: el de la eleccion vieja se borra al guardar el nuevo, no antes.
+        assertThat(guardados()).isEqualTo(1);
     }
 
     private static CalibrationSheet calibracion(UnaCalibracion calibracion) {
