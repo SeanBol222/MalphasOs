@@ -523,10 +523,13 @@
                     el usuario): arriba su nombre, el error y el resultado; abajo, las casillas a todo el
                     ancho. En columnas la casilla medía unos 46 px y «100,05» se veía «100,0». La tabla
                     es la misma, sin copia: solo cambia cómo se acomodan sus celdas. Los rótulos de las
-                    casillas van una vez, aquí, porque la cabecera de la tabla no cabe.
+                    casillas van una vez, aquí, porque la cabecera de la tabla no cabe. La línea no
+                    lleva el tope de 70 caracteres de todo párrafo: de 584 a 639 px se quedaba en
+                    500 px y los rótulos no caían sobre sus casillas. Y van abajo, junto a ellas,
+                    aunque uno ocupe dos líneas y el otro una («Valor nominal (%HR)»).
                   -->
                   <p
-                    class="flex border-b-2 border-ink pb-0.5 text-right text-xs font-bold text-neutral-700 sm:hidden"
+                    class="flex max-w-none items-end border-b-2 border-ink pb-0.5 text-right text-xs font-bold text-neutral-700 sm:hidden"
                     aria-hidden="true"
                     data-rotulos-movil
                   >

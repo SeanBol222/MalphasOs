@@ -529,11 +529,16 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       );
       // La línea de los rótulos, con el filete de la cabecera que sustituye, y cada rótulo sobre su casilla.
       const linea = raiz().querySelector('[data-prueba="EXACTITUD"] [data-rotulos-movil]')!;
+      // Sin «max-w-none», de 584 a 639 px el tope de 70 caracteres de todo párrafo la dejaba en 500 px y los
+      // rótulos quedaban corridos; con «items-end», el que ocupa una línea va abajo, junto a su casilla, como el
+      // que ocupa dos.
       expect(clases(linea).sort()).toEqual([
         'border-b-2',
         'border-ink',
         'flex',
         'font-bold',
+        'items-end',
+        'max-w-none',
         'pb-0.5',
         'sm:hidden',
         'text-neutral-700',
