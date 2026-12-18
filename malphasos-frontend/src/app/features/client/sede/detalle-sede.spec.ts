@@ -693,9 +693,9 @@ describe('Ficha de una sede', () => {
         expect(botonDe(acciones('a4'), 'Pasar equipos a otra área').classList).toContain(
           'boton-plano',
         );
-        // Una cerrada vacía no dice nada, y tampoco se vuelve a cerrar.
+        // Una cerrada vacía no dice nada y no ofrece ninguna acción: ni se vuelve a cerrar ni se renombra.
         expect(avisoDe('a2')).toBeNull();
-        expect(botonesDe(acciones('a2'))).not.toContain('Cerrar');
+        expect(botonesDe(acciones('a2'))).toEqual([]);
       });
     });
 
@@ -818,6 +818,14 @@ describe('Ficha de una sede', () => {
       await abrirCon(['client.read'], { ...SEDE, estadoActivo: false });
 
       expect(texto()).not.toContain('no se pueden abrir áreas nuevas');
+    });
+
+    it('un área cerrada no se renombra desde la ficha, tenga o no equipos (2026-12-18)', async () => {
+      await abrirCon(['client.read', 'service-area.write']);
+
+      expect(botonesDe(acciones('a2'))).toEqual([]);
+      expect(botonesDe(acciones('a4'))).toEqual([]);
+      expect(botonesDe(acciones('a1'))).toContain('Renombrar');
     });
 
     it('quien edita las áreas sin editar la sede toca las áreas y no la sede', async () => {

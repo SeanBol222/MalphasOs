@@ -475,7 +475,8 @@
                               Registrar equipo
                             </button>
                           }
-                          @if (editaAreas()) {
+                          <!-- Un área cerrada no se renombra desde aquí, tenga o no equipos (2026-12-18). -->
+                          @if (editaAreas() && area.abierta) {
                             <button
                               class="boton-plano min-h-tactil"
                               type="button"
