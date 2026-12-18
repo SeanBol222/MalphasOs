@@ -474,6 +474,33 @@ describe('Empresa', () => {
       }
     });
 
+    it('con el pie fijo, lo que recibe el foco se trae a la vista entero, y sin él no se toca', async () => {
+      const html = document.documentElement;
+      try {
+        montar();
+        await abrir();
+        const pie = raiz().querySelector<HTMLElement>('[data-guardar]')!;
+        pie.getBoundingClientRect = () => ({ height: 72 }) as DOMRect;
+        const area = raiz().querySelector<HTMLTextAreaElement>('#empresa-aclaracionCalibracion')!;
+        const llamadas: unknown[] = [];
+        area.scrollIntoView = (opciones?: boolean | ScrollIntoViewOptions) => {
+          llamadas.push(opciones);
+        };
+
+        // Sin pie fijo —el panel cabe al lado— no se mueve nada.
+        area.focus();
+        expect(llamadas).toEqual([]);
+        area.blur();
+
+        pie.style.position = 'fixed';
+        window.dispatchEvent(new Event('resize'));
+        area.focus();
+        expect(llamadas).toEqual([{ block: 'nearest' }]);
+      } finally {
+        html.style.scrollPaddingBottom = '';
+      }
+    });
+
     it('con el pie fijo no tapa: las sugerencias de la ciudad van encima y respeta la zona segura', async () => {
       montar();
       await abrir();

@@ -10,7 +10,7 @@
   cambios» va en el pie fijo, también entre 768 y unos 1270 px, donde antes quedaba al final de la página.
   Lo que el pie fijo tapa lo deja libre el componente, que mide su alto (dejarSitioAlPieFijo).
 -->
-<section class="@container">
+<section class="@container" (focusin)="alEnfocar($event)">
   <p class="text-xs font-bold tracking-[0.14em] text-accent-700 uppercase">Administración</p>
   <h1 class="titulo-pagina">Empresa</h1>
   <p class="mt-1 text-neutral-700">

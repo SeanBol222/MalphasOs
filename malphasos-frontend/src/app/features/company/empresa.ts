@@ -269,6 +269,20 @@ export class Empresa {
     });
   }
 
+  /**
+   * Mientras el pie es fijo, lo que recibe el foco se trae a la vista entero (QA, 2026-12-18): Chrome solo
+   * desliza un elemento enfocado si no está ya en parte a la vista, y esa comprobación ignora el relleno
+   * de desplazamiento, de modo que un área de texto alta asomando por encima del pie quedaba en parte
+   * debajo. Con «nearest» no se mueve nada si ya se ve entero, y sí respeta el relleno que deja el pie.
+   * Sin pie fijo no hace nada.
+   */
+  protected alEnfocar(evento: FocusEvent): void {
+    if (!this.rellenoDelPie || !(evento.target instanceof HTMLElement)) {
+      return;
+    }
+    evento.target.scrollIntoView?.({ block: 'nearest' });
+  }
+
   private medirElPie(): void {
     const pie = this.anfitrion.nativeElement.querySelector<HTMLElement>('[data-guardar]');
     const fijo = !!pie && getComputedStyle(pie).position === 'fixed';
