@@ -406,7 +406,7 @@
           <button
             class="boton-fuerte min-h-tactil w-full disabled:text-neutral-500"
             type="button"
-            (click)="confirmando.set(true)"
+            (click)="pedirConfirmacion()"
           >
             <svg icono="bandeja"></svg>
             Aplicar
@@ -428,7 +428,7 @@
           <button
             class="boton-claro min-h-tactil w-full"
             type="button"
-            (click)="confirmando.set(false)"
+            (click)="cancelarConfirmacion()"
           >
             <svg icono="x"></svg>
             Cancelar

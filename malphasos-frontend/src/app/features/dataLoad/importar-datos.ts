@@ -1,4 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  untracked,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { traducirError } from '../../core/errores/traducir';
 import { InformeDeCarga, ProblemaDeCarga } from '../../core/api/tipos';
@@ -161,6 +172,16 @@ export function porArchivo(
 })
 export class ImportarDatos {
   private readonly api = inject(CargaApi);
+  private readonly anfitrion: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly inyector = inject(Injector);
+
+  /**
+   * Adónde va el foco cuando un botón del panel se reemplaza por otro (revisión de código, 2026-12-18): el
+   * pulsado desaparece y el foco caía al principio de la página (WCAG 2.4.3). Va al botón principal del
+   * momento nuevo —o, al importar otra carga, al selector de archivos— en cuanto la carga deja de
+   * validar o aplicar: mientras tanto el botón está apagado y no puede tenerlo.
+   */
+  private readonly focoPedido = signal<'principal' | 'archivos' | null>(null);
 
   protected readonly validacion = this.api.validar();
   protected readonly aplicacion = this.api.aplicar();
@@ -261,6 +282,10 @@ export class ImportarDatos {
     return `${numero(cuantos)} ${cuantos === 1 ? 'registro nuevo' : 'registros nuevos'}`;
   });
 
+  constructor() {
+    this.enfocarCuandoToque();
+  }
+
   /**
    * Lo elegido se suma a lo que ya había (2026-11-08): el catálogo y el par de cada cliente viven en
    * carpetas distintas, y el diálogo del navegador elige de una sola. El mismo archivo dos veces no se
@@ -293,17 +318,55 @@ export class ImportarDatos {
     const archivos = this.archivos();
     this.confirmando.set(false);
     this.aplicacion.reset();
-    this.validacion.mutate(archivos);
+    this.validacion.mutate(archivos, { onSettled: () => this.focoPedido.set('principal') });
+  }
+
+  protected pedirConfirmacion(): void {
+    this.confirmando.set(true);
+    this.focoPedido.set('principal');
+  }
+
+  protected cancelarConfirmacion(): void {
+    this.confirmando.set(false);
+    this.focoPedido.set('principal');
   }
 
   protected aplicar(): void {
     this.confirmando.set(false);
-    this.aplicacion.mutate(this.archivos());
+    this.aplicacion.mutate(this.archivos(), {
+      onSettled: () => this.focoPedido.set('principal'),
+    });
   }
 
   /** Al terminar, otra carga desde cero: sin archivos y sin el informe de la anterior. */
   protected importarOtra(): void {
     this.cambiarArchivos([]);
+    this.focoPedido.set('archivos');
+  }
+
+  /** El pedido de foco se cumple cuando el panel ya pinta el momento nuevo, no antes. */
+  private enfocarCuandoToque(): void {
+    effect(() => {
+      const pedido = this.focoPedido();
+      const momento = this.momento();
+      if (!pedido || momento === 'validando' || momento === 'aplicando') {
+        return;
+      }
+      untracked(() => this.focoPedido.set(null));
+      afterNextRender(
+        () => {
+          const raiz = this.anfitrion.nativeElement;
+          const destino =
+            pedido === 'archivos'
+              ? raiz.querySelector<HTMLElement>('#importar-archivo')
+              : raiz.querySelector<HTMLElement>(
+                  '[data-acciones] .boton-fuerte:not(:disabled):not([aria-disabled="true"])',
+                );
+          destino?.focus();
+        },
+        { injector: this.inyector },
+      );
+    });
   }
 }
 

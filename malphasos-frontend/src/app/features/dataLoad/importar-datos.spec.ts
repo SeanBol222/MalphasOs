@@ -458,6 +458,47 @@ describe('Importar datos', () => {
       expect(boton('Validar')!.disabled).toBe(false);
     });
 
+    it('el foco pasa al botón nuevo cuando el pulsado desaparece, y nunca se queda en la página', async () => {
+      const activo = () => document.activeElement as HTMLElement;
+      await elegir('1-catalogo.json');
+      boton('Validar')!.click();
+      await asentar(fixture);
+      http.expectOne({ method: 'POST', url: `${URL}/validation` }).flush(VALIDA);
+      await asentar(fixture);
+      expect(activo()).toBe(boton('Aplicar'));
+
+      boton('Aplicar')!.click();
+      await asentar(fixture);
+      expect(activo()).toBe(boton('Confirmar y aplicar'));
+
+      boton('Cancelar')!.click();
+      await asentar(fixture);
+      expect(activo()).toBe(boton('Aplicar'));
+
+      boton('Volver a validar')!.click();
+      await asentar(fixture);
+      http.expectOne({ method: 'POST', url: `${URL}/validation` }).flush(CON_ERRORES);
+      await asentar(fixture);
+      expect(activo()).toBe(boton('Volver a validar'));
+
+      boton('Volver a validar')!.click();
+      await asentar(fixture);
+      http.expectOne({ method: 'POST', url: `${URL}/validation` }).flush(VALIDA);
+      await asentar(fixture);
+      boton('Aplicar')!.click();
+      await asentar(fixture);
+      boton('Confirmar y aplicar')!.click();
+      await asentar(fixture);
+      http.expectOne({ method: 'POST', url: URL }).flush(VALIDA);
+      await asentar(fixture);
+      expect(activo().textContent?.trim()).toBe('Ir a Clientes');
+      expect(activo().tagName).toBe('A');
+
+      boton('Importar otra carga')!.click();
+      await asentar(fixture);
+      expect(activo()).toBe(raiz().querySelector('#importar-archivo'));
+    });
+
     it('ningún botón lleva el chulo', async () => {
       await elegir('1-catalogo.json');
       await validar(VALIDA);
