@@ -4,6 +4,7 @@ import Keycloak from 'keycloak-js';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { KeycloakFalso, proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, atenderRefresco, responderA } from '../../../../testing/pantalla';
+import { botonDe, pieDeTinta } from '../../../../testing/pie-de-ventana';
 import { VentanaDeUsuario } from './ventana-de-usuario';
 
 const URL_YO = 'http://localhost:8081/v1/api/persons/me';
@@ -294,6 +295,17 @@ describe('Ventana de la sesión', () => {
       expect((TestBed.inject(Keycloak) as KeycloakFalso).entradasPedidas).toEqual([
         { action: 'UPDATE_PASSWORD' },
       ]);
+    });
+
+    it('los dos van en el pie de tinta, claros: ninguno es la acción principal y no hay rojo (2026-12-17)', async () => {
+      await abrirIngeniera(null);
+
+      const pie = pieDeTinta(raiz(), 'Cerrar sesión');
+
+      for (const texto of ['Cambiar contraseña', 'Cerrar sesión']) {
+        expect(botonDe(pie, texto).classList).toContain('boton-claro');
+      }
+      expect(pie.querySelector('.boton-fuerte, .boton-primario, .boton-secundario')).toBeNull();
     });
 
     it('cerrar sesión le pide la salida a Keycloak', async () => {
