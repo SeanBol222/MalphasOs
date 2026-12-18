@@ -87,9 +87,8 @@ class WorkOrderStandardsRestAdapterTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].admitidos[0]").value(menor.toString()))
                 .andExpect(jsonPath("$[0].admitidos[1]").value(mayor.toString()));
-        // Una llamada para todos los tipos: ni la lista por una parte ni lo admitido de cada tipo por otra.
+        // Una llamada para todos los tipos, y no lo admitido de cada tipo por separado.
         verify(workOrderStandardsServicePort).standardsWithAdmittedOf(orden, alcance);
-        verify(workOrderStandardsServicePort, never()).standardsOf(any(), any());
         verify(workOrderStandardsServicePort, never()).offerFor(any(), any(), any());
     }
 

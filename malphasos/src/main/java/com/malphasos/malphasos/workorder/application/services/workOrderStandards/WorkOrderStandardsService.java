@@ -55,12 +55,6 @@ public class WorkOrderStandardsService implements WorkOrderStandardsServicePort 
 
     @Override
     @Transactional(readOnly = true)
-    public List<WorkOrderStandards> standardsOf(UUID idOrdenTrabajo, ReadScope alcance) {
-        return porTipo(workOrderServicePort.findById(idOrdenTrabajo, alcance));
-    }
-
-    @Override
-    @Transactional(readOnly = true)
     public List<WorkOrderStandardsOffer> standardsWithAdmittedOf(UUID idOrdenTrabajo, ReadScope alcance) {
         WorkOrder orden = workOrderServicePort.findById(idOrdenTrabajo, alcance);
 
