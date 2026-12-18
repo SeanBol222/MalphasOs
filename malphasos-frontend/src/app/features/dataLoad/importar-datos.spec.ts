@@ -612,6 +612,121 @@ describe('Importar datos', () => {
       ).toBe('subir');
     });
   });
+
+  /** Casos que QA añadió al rediseño (2026-12-18). */
+  describe('bordes del panel y de los recuadros', () => {
+    const total = (cual: string) => raiz().querySelector(`[data-total="${cual}"]`)!;
+    const rotulo = (cual: string) => total(cual).previousElementSibling!;
+
+    it('con cero errores ni el número ni su rótulo van en rojo', async () => {
+      await elegir('1-catalogo.json');
+      await validar(VALIDA);
+
+      expect(total('errores').textContent?.trim()).toBe('0');
+      expect(total('errores').classList).not.toContain('text-accent-700');
+      expect(rotulo('errores').classList).not.toContain('text-accent-700');
+      expect(rotulo('errores').classList).toContain('text-neutral-700');
+    });
+
+    it('con errores, el rótulo «Errores» también va en rojo', async () => {
+      await elegir('2-cliente.json');
+      await validar(CON_ERRORES);
+
+      expect(rotulo('errores').classList).toContain('text-accent-700');
+      expect(rotulo('errores').classList).not.toContain('text-neutral-700');
+    });
+
+    it('la barra dice en palabras el paso real en cada momento', async () => {
+      const barra = () => raiz().querySelector('[data-tramos]')!.getAttribute('aria-label');
+
+      expect(barra()).toBe(
+        'Avance de la carga: elegir archivos, en curso; validar, pendiente; aplicar, pendiente.',
+      );
+      await elegir('1-catalogo.json');
+      expect(barra()).toBe(
+        'Avance de la carga: elegir archivos, hecho; validar, en curso; aplicar, pendiente.',
+      );
+      await validar(VALIDA);
+      expect(barra()).toBe(
+        'Avance de la carga: elegir archivos, hecho; validar, hecho; aplicar, en curso.',
+      );
+      boton('Aplicar')!.click();
+      await asentar(fixture);
+      boton('Confirmar y aplicar')!.click();
+      await asentar(fixture);
+      expect(barra()).toBe(
+        'Avance de la carga: elegir archivos, hecho; validar, hecho; aplicar, en curso.',
+      );
+      http
+        .expectOne({ method: 'POST', url: URL })
+        .flush(CON_ERRORES, { status: 422, statusText: 'Unprocessable Content' });
+      await asentar(fixture);
+      expect(barra()).toBe(
+        'Avance de la carga: elegir archivos, hecho; validar, hecho; aplicar, con errores.',
+      );
+      expect(texto('[data-paso]')).toBe('Paso 3 de 3. Hay 1 error.');
+    });
+
+    it('el paso de la cabecera sigue al momento: validar mientras valida, aplicar mientras aplica', async () => {
+      const paso = () =>
+        raiz().querySelector('[data-pasos] [aria-current="step"]')?.textContent?.trim();
+      await elegir('1-catalogo.json');
+      boton('Validar')!.click();
+      await asentar(fixture);
+      expect(paso()).toBe('2 · Validar');
+      expect(texto('[data-paso]')).toBe('Paso 2 de 3. Validando los archivos.');
+      http.expectOne({ method: 'POST', url: `${URL}/validation` }).flush(VALIDA);
+      await asentar(fixture);
+      boton('Aplicar')!.click();
+      await asentar(fixture);
+      expect(paso()).toBe('3 · Aplicar');
+      boton('Confirmar y aplicar')!.click();
+      await asentar(fixture);
+      expect(paso()).toBe('3 · Aplicar');
+      http.expectOne({ method: 'POST', url: URL }).flush(VALIDA);
+      await asentar(fixture);
+    });
+
+    it('un fallo del servidor al validar deja la carga con sus archivos: paso 2 y sin informe', async () => {
+      await elegir('1-catalogo.json');
+      boton('Validar')!.click();
+      await asentar(fixture);
+      http
+        .expectOne({ method: 'POST', url: `${URL}/validation` })
+        .flush(null, { status: 500, statusText: 'Internal Server Error' });
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-estado-de-la-carga]')!.getAttribute('data-momento')).toBe(
+        'con-archivos',
+      );
+      expect(texto('[data-veredicto]')).toBe('Sin validar');
+      expect(raiz().querySelector('[data-informe]')).toBeNull();
+      expect(boton('Aplicar')).toBeUndefined();
+    });
+
+    it('«Importar otra carga» lo reinicia todo: otra validación empieza sin confirmar ni aplicar', async () => {
+      await elegir('1-catalogo.json');
+      await validar(VALIDA);
+      boton('Aplicar')!.click();
+      await asentar(fixture);
+      boton('Confirmar y aplicar')!.click();
+      await asentar(fixture);
+      http.expectOne({ method: 'POST', url: URL }).flush(VALIDA);
+      await asentar(fixture);
+      boton('Importar otra carga')!.click();
+      await asentar(fixture);
+
+      expect(texto('[data-paso]')).toBe('Paso 1 de 3. Falta elegir los archivos.');
+      expect(boton('Validar')!.disabled).toBe(true);
+      await elegir('1-catalogo.json');
+      expect(texto('[data-archivos]')).toContain('1-catalogo.json');
+      await validar(VALIDA);
+      // Vuelve a pedir confirmación: lo de la carga anterior no se hereda.
+      expect(raiz().querySelector('[data-confirmacion]')).toBeNull();
+      expect(texto('[data-veredicto]')).toBe('Válida');
+      expect(texto('[data-informe] h2')).toContain('Informe de la validación');
+    });
+  });
 });
 
 describe('Cómo se nombra cada cosa del informe', () => {
@@ -636,6 +751,15 @@ describe('Cómo se nombra cada cosa del informe', () => {
     expect(porArchivo(undefined)).toEqual([]);
   });
 
+  it('el tamaño de un archivo cambia de unidad justo en 1024 y en 1024 × 1024', () => {
+    expect(tamanoDeArchivo(0)).toBe('0 B');
+    expect(tamanoDeArchivo(1023)).toBe('1.023 B');
+    expect(tamanoDeArchivo(1024)).toBe('1 KB');
+    expect(tamanoDeArchivo(1536)).toBe('1,5 KB');
+    expect(tamanoDeArchivo(1024 * 1024)).toBe('1 MB');
+    expect(tamanoDeArchivo(250 * 1024 * 1024)).toBe('250 MB');
+  });
+
   it('el tamaño de un archivo, con coma decimal', () => {
     expect(tamanoDeArchivo(900)).toBe('900 B');
     expect(tamanoDeArchivo(512 * 1024)).toBe('512 KB');
@@ -653,6 +777,12 @@ describe('Cómo se nombra cada cosa del informe', () => {
     expect(tramosDe('confirmando')).toEqual(['hecho', 'hecho', 'en-curso']);
     expect(tramosDe('rechazada')).toEqual(['hecho', 'hecho', 'error']);
     expect(tramosDe('aplicada')).toEqual(['hecho', 'hecho', 'hecho']);
+    expect(tramosDe('con-archivos')).toEqual(['hecho', 'en-curso', 'pendiente']);
+    expect(tramosDe('valida')).toEqual(['hecho', 'hecho', 'en-curso']);
+    expect(tramosDe('aplicando')).toEqual(['hecho', 'hecho', 'en-curso']);
+    expect(barraEnPalabras(tramosDe('rechazada'))).toBe(
+      'Avance de la carga: elegir archivos, hecho; validar, hecho; aplicar, con errores.',
+    );
     expect(barraEnPalabras(tramosDe('aplicada'))).toBe(
       'Avance de la carga: elegir archivos, hecho; validar, hecho; aplicar, hecho.',
     );
