@@ -182,6 +182,49 @@ class PersonServiceTest {
     }
 
     @Test
+    @DisplayName("el alta devuelve el usuario como lo guardó Keycloak, no como se escribió")
+    void altaDevuelveElUsuarioGuardado() {
+        String userId = UUID.randomUUID().toString();
+        when(identityPort.createUser(any(), any())).thenReturn(userId);
+        when(identityPort.findUserName(userId)).thenReturn(Optional.of("dpardo"));
+        when(persistencePort.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        PersonUseCaseRequest conMayusculas = PersonUseCaseRequest.builder()
+                .cedula("1234567890").primerNombre("Diana").primerApellido("Pardo")
+                .nombreUsuario("DPardo")
+                .emailPersonList(List.of(
+                        EmailPersonUseCaseRequest.builder().correoPersona("dpardo@malphasos.local").build()))
+                .build();
+
+        PersonCredentials creada = service().registerEngineer(conMayusculas);
+
+        assertThat(creada.credentials().userName()).isEqualTo("dpardo");
+    }
+
+    @Test
+    @DisplayName("si Keycloak no devuelve el usuario recién creado, el alta devuelve el escrito")
+    void altaSinUsuarioGuardado() {
+        String userId = UUID.randomUUID().toString();
+        when(identityPort.createUser(any(), any())).thenReturn(userId);
+        when(identityPort.findUserName(userId)).thenReturn(Optional.empty());
+        when(persistencePort.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        assertThat(service().registerEngineer(validRequest()).credentials().userName()).isEqualTo("ada");
+    }
+
+    @Test
+    @DisplayName("si preguntar por el usuario recién creado falla, el alta se deshace y no guarda nada")
+    void altaConsultaFallida() {
+        String userId = UUID.randomUUID().toString();
+        when(identityPort.createUser(any(), any())).thenReturn(userId);
+        when(identityPort.findUserName(userId)).thenThrow(new KeycloakConnectionException("keycloak caido"));
+
+        assertThatThrownBy(() -> service().registerEngineer(validRequest()))
+                .isInstanceOf(KeycloakConnectionException.class);
+        verify(identityPort).deleteUser(userId);
+        verify(persistencePort, never()).save(any());
+    }
+
+    @Test
     @DisplayName("cada alta lleva su propia contraseña: dos seguidas no comparten la misma")
     void cadaAltaSuContrasena() {
         when(identityPort.createUser(any(), any())).thenReturn(UUID.randomUUID().toString());
@@ -829,6 +872,7 @@ class PersonServiceTest {
         when(identityPort.findUserName(viejo.toString())).thenReturn(Optional.empty());
         when(persistencePort.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(identityPort.createUser(any(), any())).thenReturn(nuevo.toString());
+        when(identityPort.findUserName(nuevo.toString())).thenReturn(Optional.of("grace"));
         when(persistencePort.changeIdentifier(viejo, nuevo)).thenReturn(conCuenta);
         ArgumentCaptor<PersonIdentityRequest> aKeycloak = ArgumentCaptor.forClass(PersonIdentityRequest.class);
 
@@ -853,6 +897,22 @@ class PersonServiceTest {
         assertThat(persona.getEmailPersonList().get(1).isPrincipal()).isTrue();
         assertThat(persona.getEmailPersonList().get(0).isPrincipal()).isFalse();
         verify(identityPort, never()).deleteUser(any());
+    }
+
+    @Test
+    @DisplayName("dar acceso devuelve el usuario como lo guardó Keycloak, no como se escribió")
+    void darAccesoDevuelveElUsuarioGuardado() {
+        Person persona = supervisoraSinCuenta();
+        UUID viejo = persona.getIdentificador();
+        UUID nuevo = UUID.randomUUID();
+        when(persistencePort.findById(viejo)).thenReturn(Optional.of(persona));
+        when(identityPort.findUserName(viejo.toString())).thenReturn(Optional.empty());
+        when(persistencePort.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(identityPort.createUser(any(), any())).thenReturn(nuevo.toString());
+        when(identityPort.findUserName(nuevo.toString())).thenReturn(Optional.of("ghopper"));
+        when(persistencePort.changeIdentifier(viejo, nuevo)).thenReturn(new Person());
+
+        assertThat(service().grantAccess(viejo, "GHopper").credentials().userName()).isEqualTo("ghopper");
     }
 
     @Test

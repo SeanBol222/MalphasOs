@@ -83,7 +83,7 @@ public class PersonService implements PersonServicePort {
      *
      * <p>La contraseña temporal la genera el sistema (2026-12-18) y solo sale de aquí si el alta
      * terminó: si la persistencia falla, el usuario se borra y la excepción se lleva el fallo, no la
-     * contraseña.
+     * contraseña. El nombre de usuario que se devuelve es el que Keycloak guardó ({@link #storedUserName}).
      *
      * <p>En el original este método estaba escrito tres veces, una por rol, con cuerpos idénticos
      * salvo el valor del rol.
@@ -94,16 +94,27 @@ public class PersonService implements PersonServicePort {
         String userId = personIdentityPort.createUser(identityRequestFrom(request, temporal), roleType);
 
         try {
+            String userName = storedUserName(userId, request.nombreUsuario());
             Person person = personFrom(request, tipoPersona, UUID.fromString(userId));
 
             return new PersonCredentials(
                     personPersistencePort.save(person),
-                    new TemporaryCredentials(request.nombreUsuario(), temporal));
+                    new TemporaryCredentials(userName, temporal));
 
         } catch (RuntimeException failure) {
             rollbackUser(userId, failure);
             throw failure;
         }
+    }
+
+    /**
+     * El nombre de usuario tal como Keycloak lo guardó, que es con el que se entra: lo pasa a minúsculas, de
+     * modo que quien escribió {@code DPardo} entra como {@code dpardo}, y es el mismo que devuelve restablecer.
+     * Si Keycloak no lo devuelve, el escrito. Se pregunta dentro del bloque que deshace el usuario: si la
+     * consulta falla, el alta no queda a medias.
+     */
+    private String storedUserName(String userId, String typed) {
+        return personIdentityPort.findUserName(userId).orElse(typed);
     }
 
     /**
@@ -464,7 +475,7 @@ public class PersonService implements PersonServicePort {
      * correo no hay cuenta que crear. Tampoco a una persona retirada, ni a quien ya tiene una.
      *
      * <p>La contraseña temporal la genera el sistema (2026-12-18) y, como en el alta, solo se devuelve si
-     * la ficha tomó el identificador nuevo.
+     * la ficha tomó el identificador nuevo, con el nombre de usuario que Keycloak guardó.
      *
      * <p>Sin {@code @Transactional}, como el alta: si lo llevara, el fallo al confirmar escaparía después
      * del bloque que deshace el usuario.
@@ -499,9 +510,11 @@ public class PersonService implements PersonServicePort {
                 groupRoleFor(person.getTipoPersona()));
 
         try {
+            String storedUserName = storedUserName(userId, userName);
+
             return new PersonCredentials(
                     personPersistencePort.changeIdentifier(personId, UUID.fromString(userId)),
-                    new TemporaryCredentials(userName, temporal));
+                    new TemporaryCredentials(storedUserName, temporal));
 
         } catch (RuntimeException failure) {
             rollbackUser(userId, failure);
