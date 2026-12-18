@@ -618,6 +618,7 @@ describe('Ficha de una persona', () => {
       expect(contrasena()).toBe('Abcd-Efgh-Jkmn-Pqrs');
       expect(acceso()?.textContent).toContain('ghopper');
       expect(acceso()?.textContent).toContain('no se vuelve a mostrar');
+      expect(document.activeElement?.hasAttribute('data-credenciales')).toBe(true);
       expect(botones()).not.toContain('Restablecer contraseña');
     });
 
@@ -803,6 +804,8 @@ describe('Ficha de una persona', () => {
 
       expect(acceso().textContent).toContain('Cuenta creada');
       expect(acceso().textContent).toContain('ghopper');
+      // «Crear la cuenta» ya no está: el foco va a lo que enseña la contraseña (revisión, 2026-12-18).
+      expect(document.activeElement?.hasAttribute('data-credenciales')).toBe(true);
       expect(raiz().querySelector('[data-contrasena]')?.textContent?.trim()).toBe(
         'Abcd-Efgh-Jkmn-Pqrs',
       );

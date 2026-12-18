@@ -147,6 +147,8 @@ export class DetallePersona {
    * identificador de la persona, así que se apunta con el nuevo.
    */
   protected readonly credenciales = signal<Credenciales | null>(null);
+  /** Las últimas a las que se llevó el foco: se enfoca una vez, no en cada recarga de la ficha. */
+  private credencialesEnfocadas: Credenciales | null = null;
   protected readonly credencialesDeEsta = computed(() => {
     const credenciales = this.credenciales();
 
@@ -235,6 +237,20 @@ export class DetallePersona {
           this.credenciales.set(null);
         }
       });
+    });
+
+    // Lo generado, en cuanto se pinta: el botón que lo pidió ya no está («Generar contraseña», «Crear la
+    // cuenta»), así que el foco va a lo que lo enseña y el lector lo lee. Tras «Dar acceso» eso pasa
+    // cuando la navegación al identificador nuevo termina y llega su ficha (revisión, 2026-12-18).
+    effect(() => {
+      const nuevas = this.credencialesDeEsta();
+
+      if (!nuevas || !this.persona.data() || nuevas === this.credencialesEnfocadas) {
+        return;
+      }
+
+      this.credencialesEnfocadas = nuevas;
+      untracked(() => this.enfocar('[data-credenciales]'));
     });
 
     // Vuelca lo que el servidor tiene, y solo mientras nadie haya escrito: cada recarga de la cache
@@ -392,8 +408,6 @@ export class DetallePersona {
         });
         // La mutación la soltaría a los cinco minutos; así se va ya, y solo queda en la señal.
         this.restablecimiento.reset();
-        // «Generar contraseña» ya no está: el foco va a lo que la enseña, y el lector lo lee.
-        this.enfocar('[data-credenciales]');
       },
     });
   }
