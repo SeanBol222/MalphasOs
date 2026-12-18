@@ -331,15 +331,16 @@ class WorkOrderStandardsIntegrationTest {
         anadir(monitorUno);
         anadir(balanzaUno);
 
-        assertThat(patronesDeLaOrden.standardsOf(orden, ReadScope.unrestricted()))
+        assertThat(patronesDeLaOrden.standardsWithAdmittedOf(orden, ReadScope.unrestricted()))
+                .extracting(WorkOrderStandardsOffer::patrones)
                 .extracting(WorkOrderStandards::getIdTipoEquipo, WorkOrderStandards::getPatrones)
                 .containsExactlyInAnyOrder(tuple(monitor, Set.of()), tuple(balanza, Set.of(pesas)));
 
         ordenes.removeEquipment(new RemoveEquipmentFromWorkOrderCommand(orden, balanzaUno));
 
         assertThat(patronesEnLaOrden(balanza)).isEmpty();
-        assertThat(patronesDeLaOrden.standardsOf(orden, ReadScope.unrestricted()))
-                .extracting(WorkOrderStandards::getIdTipoEquipo).containsExactly(monitor);
+        assertThat(patronesDeLaOrden.standardsWithAdmittedOf(orden, ReadScope.unrestricted()))
+                .extracting(oferta -> oferta.patrones().getIdTipoEquipo()).containsExactly(monitor);
     }
 
     // --- Una orden de calibracion (2026-12-11) ---

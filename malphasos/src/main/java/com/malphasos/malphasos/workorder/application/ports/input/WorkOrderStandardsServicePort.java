@@ -12,12 +12,10 @@ import java.util.UUID;
 /** Los patrones que una orden lleva a su visita, por tipo de equipo (V60). */
 public interface WorkOrderStandardsServicePort {
 
-    /** Los de cada tipo con equipos en la orden, vacíos si no lleva ninguno, si la orden cae en el alcance. */
-    List<WorkOrderStandards> standardsOf(UUID idOrdenTrabajo, ReadScope alcance);
-
     /**
-     * Lo mismo, con los patrones entre los que se elige para cada tipo, en una sola consulta y una sola transacción:
-     * la orden se lee una vez y su tipo de servicio decide lo admitido de todos los tipos (lote 2, 2026-12-10).
+     * Los de cada tipo con equipos en la orden, vacíos si no lleva ninguno, si la orden cae en el alcance, con los
+     * patrones entre los que se elige para cada tipo, en una sola consulta y una sola transacción: la orden se lee una
+     * vez y su tipo de servicio decide lo admitido de todos los tipos (lote 2, 2026-12-10).
      */
     List<WorkOrderStandardsOffer> standardsWithAdmittedOf(UUID idOrdenTrabajo, ReadScope alcance);
 

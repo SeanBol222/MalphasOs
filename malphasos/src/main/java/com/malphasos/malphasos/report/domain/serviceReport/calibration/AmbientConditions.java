@@ -15,7 +15,7 @@ import java.util.List;
  * unidades no se guardan porque son las del informe: °C, %HR y hPa.
  *
  * <p>Cada valor es opcional mientras el reporte es un borrador, porque se toman en momentos distintos; las
- * cuatro primeras se exigen al cerrar y la presión no ({@link #completa()}).
+ * cuatro primeras se exigen al cerrar y la presión no ({@link #faltantes()}).
  */
 public record AmbientConditions(
         BigDecimal temperaturaInicial,
@@ -47,12 +47,6 @@ public record AmbientConditions(
     /** Sin ninguna: la de un reporte al que todavía no se le ha dicho nada. */
     public static AmbientConditions empty() {
         return new AmbientConditions(null, null, null, null, null);
-    }
-
-    /** Las cuatro que se exigen para cerrar. La presión es opcional. */
-    public boolean completa() {
-        return temperaturaInicial != null && temperaturaFinal != null && humedadInicial != null
-                && humedadFinal != null;
     }
 
     /** Cuáles de las cuatro obligatorias faltan, por su nombre, para decirlo en el error. */

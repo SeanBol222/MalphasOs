@@ -191,28 +191,6 @@ class WorkOrderStandardsServiceTest {
         verify(workOrderStandardsPersistencePort, never()).save(any());
     }
 
-    @Test
-    @DisplayName("consultarlos da uno por tipo con equipos en la orden, vacio si no lleva ninguno")
-    void consultar() {
-        when(workOrderServicePort.findById(ORDEN, ReadScope.unrestricted())).thenReturn(unaOrden(ExecutionState.CREADA));
-        UUID otroEquipo = UUID.randomUUID();
-        UUID otroTipo = UUID.randomUUID();
-        UUID patron = UUID.randomUUID();
-        when(workOrderReportsPort.activeReports(ORDEN)).thenReturn(List.of(
-                new WorkOrderReportsPort.ActiveReport(UUID.randomUUID(), EQUIPO, "ABC123", false),
-                new WorkOrderReportsPort.ActiveReport(UUID.randomUUID(), otroEquipo, "DEF456", false)));
-        when(clientEquipmentServicePort.equipmentTypesOf(List.of(EQUIPO, otroEquipo)))
-                .thenReturn(Map.of(EQUIPO, TIPO, otroEquipo, otroTipo));
-        when(workOrderStandardsPersistencePort.findByWorkOrder(ORDEN))
-                .thenReturn(List.of(WorkOrderStandards.rehydrate(ORDEN, TIPO, List.of(patron))));
-
-        assertThat(service.standardsOf(ORDEN, ReadScope.unrestricted()))
-                .extracting(WorkOrderStandards::getIdTipoEquipo, WorkOrderStandards::getPatrones)
-                .containsExactlyInAnyOrder(
-                        org.assertj.core.groups.Tuple.tuple(TIPO, Set.of(patron)),
-                        org.assertj.core.groups.Tuple.tuple(otroTipo, Set.of()));
-    }
-
     private static WorkOrder unaOrdenDe(ServiceType servicio) {
         return WorkOrder.rehydrate(ORDEN, UUID.randomUUID(), UUID.randomUUID(), LocalDate.now(), Periodicity.ANUAL,
                 servicio, ExecutionState.EN_EJECUCION, UUID.randomUUID(), true);

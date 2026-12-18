@@ -56,13 +56,4 @@ public record CalibrationRecord(AmbientConditions condiciones, List<ParameterRec
     public CalibrationRecord con(AmbientConditions nuevas) {
         return new CalibrationRecord(nuevas, parametros);
     }
-
-    /** Si dice lo mismo que otra. */
-    public boolean diceLoMismoQue(CalibrationRecord otra) {
-        return condiciones.equals(otra.condiciones)
-                && parametros.size() == otra.parametros.size()
-                && parametros.stream().allMatch(p -> otra.parametro(p.idParametro())
-                        .map(p::diceLoMismoQue)
-                        .orElse(false));
-    }
 }
