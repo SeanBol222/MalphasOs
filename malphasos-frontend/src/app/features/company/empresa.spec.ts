@@ -985,6 +985,41 @@ describe('Empresa', () => {
       expect(linea('direccion')).toBe('Calle 7');
     });
 
+    it('con dos campos mal, el foco va al primero en el orden del formulario', async () => {
+      montar();
+      await abrir();
+      escribir('telefonos', '1, 2, 3, 4, 5, 6');
+      escribir('nombre', '  ');
+      await asentar(fixture);
+      boton('Guardar cambios')!.click();
+      await asentar(fixture);
+
+      http.expectNone({ method: 'PATCH', url: URL });
+      expect(document.activeElement).toBe(campo('nombre'));
+    });
+
+    it('sin lo guardado cargado, guardar no manda nada aunque se llame sin pasar por el botón apagado', async () => {
+      montar();
+      fixture.detectChanges();
+      await responderA(
+        fixture,
+        http,
+        URL,
+        { code: 'ERR' },
+        { status: 500, statusText: 'Internal Server Error' },
+      );
+      await responderA(fixture, http, URL_CIUDADES, CIUDADES);
+      escribir('nombre', 'Solo el nombre');
+      await asentar(fixture);
+
+      // El botón apagado ya lo impide; esto prueba la segunda defensa, la de guardar(): sin ella saldría un
+      // PATCH con el nombre y todo lo demás vacío, que borraría lo que la empresa tenía guardado.
+      (fixture.componentInstance as unknown as { guardar(): void }).guardar();
+      await asentar(fixture);
+
+      http.expectNone({ method: 'PATCH', url: URL });
+    });
+
     it('sin company.write no hay pie ni aviso de cambios, y el membrete pinta lo guardado', async () => {
       montar(['company.read']);
       await abrir({ ...EMPRESA, direccion: 'Calle 9', idCiudad: BOGOTA });
