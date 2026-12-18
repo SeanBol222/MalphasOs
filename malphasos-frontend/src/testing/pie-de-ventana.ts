@@ -14,6 +14,31 @@ import { NombreDeIcono } from '../app/shared/icono/icono';
  * texto del botón. Nunca un chulo.
  */
 
+/** Lo que reparte el ancho de los botones de un grupo: una rejilla o un reparto entre los hijos. */
+const REPARTO_DE_GRUPO = /^([\w-]+:)*(grid|grid-cols-.+|\[&>\*\]:.+)$/;
+
+/** Lo que reparte el ancho de un botón: crecer, encoger, una base o una fracción del ancho. */
+const REPARTO_DE_BOTON =
+  /^([\w-]+:)*(flex-(\d+|auto|initial|none|\[.+\])|grow(-.+)?|shrink(-.+)?|basis-.+|w-(\d+\/\d+|\[.+\]|\d+))$/;
+
+/** Las utilidades de letra que no son de color: tamaño, alineación, corte y ajuste. */
+const LETRA_SIN_COLOR =
+  /^text-(xs|sm|base|lg|\d*xl|left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip|\[\d[\d.]*(px|rem|em)\])$/;
+
+/** Una utilidad que pone un color de fondo o de letra, de cualquier paleta o arbitrario. */
+function esColorEscrito(clase: string): boolean {
+  const sinVariante = clase.replace(/^([\w-]+:)*/, '');
+
+  if (sinVariante.startsWith('bg-')) {
+    return true;
+  }
+
+  return sinVariante.startsWith('text-') && !LETRA_SIN_COLOR.test(sinVariante);
+}
+
+/** Lo que se desplaza, con cualquiera de las utilidades que lo hacen. */
+const SE_DESPLAZA = '.overflow-auto, .overflow-y-auto, .overflow-scroll, .overflow-y-scroll';
+
 /** El botón o enlace cuyo texto es exactamente {@code texto}, dentro de {@code dentro}. */
 export function botonDe(dentro: ParentNode, texto: string): HTMLElement {
   const boton = [...dentro.querySelectorAll<HTMLElement>('button, a')].find(
@@ -47,20 +72,23 @@ export function pieDeTinta(dentro: ParentNode, principal: string): HTMLElement {
   expect(pisan, 'el pie no lleva utilidades de fondo, letra ni borde').toEqual([]);
 
   // En un teléfono el reparto lo pone la clase —«Cancelar» con su ancho, el principal con el resto, y
-  // nunca un rótulo en dos líneas—: dos mitades escritas a mano lo pisarían (QA, 2026-12-18).
-  const repartos = [pie, ...pie.querySelectorAll<HTMLElement>(':scope > div, button, a')].flatMap(
-    (el) =>
-      [...el.classList].filter((clase) => /^max-md:(grid|grid-cols-|flex-|\[&>\*\]:)/.test(clase)),
-  );
-  expect(repartos, 'el reparto de los botones en un teléfono lo pone .pie-de-ventana').toEqual([]);
+  // nunca un rótulo en dos líneas—: un reparto escrito a mano, con cualquier variante, lo pisaría (QA y
+  // revisión, 2026-12-18). Un botón solo puede ir a todo el ancho (w-full), que es lo que ya hace.
+  const grupos = [pie, ...pie.querySelectorAll<HTMLElement>(':scope > div')];
+  const botones = [...pie.querySelectorAll<HTMLElement>('button, a')];
+  const repartos = [
+    ...grupos.flatMap((el) => [...el.classList].filter((c) => REPARTO_DE_GRUPO.test(c))),
+    ...botones.flatMap((el) => [...el.classList].filter((c) => REPARTO_DE_BOTON.test(c))),
+  ];
+  expect(repartos, 'el reparto de los botones lo pone .pie-de-ventana').toEqual([]);
 
-  const acompanan = [...pie.querySelectorAll<HTMLElement>('*')].filter(
-    (el) => !el.closest('button, a') && !(el instanceof SVGElement),
+  // Ningún color escrito a mano en el pie, en lo que acompaña a los botones ni en los botones: cualquier
+  // utilidad de fondo, y de letra salvo las de tamaño, alineación y corte.
+  const pintados = [...pie.querySelectorAll<HTMLElement>('*')].filter(
+    (el) => !(el instanceof SVGElement),
   );
-  for (const el of acompanan) {
-    const colores = [...el.classList].filter((clase) =>
-      /^([\w-]+:)*(bg|text)-(ink|paper|white|black|neutral-\d+|accent(-\d+)?)$/.test(clase),
-    );
+  for (const el of pintados) {
+    const colores = [...el.classList].filter((clase) => esColorEscrito(clase));
     expect(colores, `«${el.textContent?.trim()}» no lleva color escrito a mano`).toEqual([]);
   }
 
@@ -161,14 +189,11 @@ export function esperarIconos(pie: HTMLElement, iconos: Record<string, NombreDeI
 export function esperarPieAlFondo(pie: HTMLElement, hasta?: Element): void {
   const padre = pie.parentElement!;
 
-  expect(
-    padre.closest('.overflow-y-auto'),
-    'el pie no está dentro de lo que se desplaza',
-  ).toBeNull();
+  expect(padre.closest(SE_DESPLAZA), 'el pie no está dentro de lo que se desplaza').toBeNull();
   expect(pie.classList.contains('sticky'), 'el pie no va pegado').toBe(false);
 
   const cuerpo = [...padre.children].find(
-    (hermano) => hermano !== pie && hermano.classList.contains('overflow-y-auto'),
+    (hermano) => hermano !== pie && hermano.matches(SE_DESPLAZA),
   );
   expect(cuerpo, 'lo que se desplaza es un hermano del pie').toBeDefined();
   expect(cuerpo!.classList).toContain('flex-1');
@@ -183,6 +208,6 @@ export function esperarPieAlFondo(pie: HTMLElement, hasta?: Element): void {
     for (const clase of ['flex', 'flex-col', 'flex-1', 'min-h-0']) {
       expect(el.classList.contains(clase), `${quien} lleva ${clase}`).toBe(true);
     }
-    expect(el.classList.contains('overflow-y-auto'), `${quien} no se desplaza`).toBe(false);
+    expect(el.matches(SE_DESPLAZA), `${quien} no se desplaza`).toBe(false);
   }
 }
