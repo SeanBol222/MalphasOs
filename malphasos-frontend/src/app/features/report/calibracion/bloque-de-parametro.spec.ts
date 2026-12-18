@@ -333,6 +333,55 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
 
       expect(clases(fila('X1').querySelector('[data-resultado]'))).toContain('whitespace-nowrap');
     });
+
+    it('con puntos libres y nominales mezclados, el rótulo es «Referencia» y cada punto lleva lo suyo a la izquierda', async () => {
+      const [h1, h2] = HUMEDAD.pruebas![0].puntos!;
+      await montar({
+        ...HUMEDAD,
+        resolucion: 1,
+        pruebas: [
+          {
+            ...HUMEDAD.pruebas![0],
+            puntos: [{ ...h1, valor: undefined, referencia: undefined }, h2],
+          },
+        ],
+      });
+
+      // Es lo que dice la cabecera de la tabla en escritorio: ni «Lectura del patrón» ni «Valor nominal».
+      expect(rotulos('EXACTITUD')).toEqual(['Referencia (%HR)', 'Lectura del equipo (%HR)']);
+      expect(clases(celdaDe('X1', 'data-lectura-patron'))).toEqual(
+        expect.arrayContaining(['max-sm:order-5', 'max-sm:basis-1/2']),
+      );
+      const nominal = fila('X2').querySelector('[data-referencia-fija]')!;
+      expect(clases(nominal)).toEqual(
+        expect.arrayContaining(['max-sm:order-5', 'max-sm:basis-1/2']),
+      );
+      // El recuadro gris dice que es un nominal: debajo de «Referencia», sin eso no se distingue.
+      expect(nominal.firstElementChild?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        'nominal 60',
+      );
+    });
+
+    it('con un EMP distinto en cada punto, el EMP va en la línea del nombre y dice que lo es', async () => {
+      await montar(HUMEDAD);
+
+      const emp = [...fila('X2').querySelectorAll('td')].find(
+        (celda) => celda.textContent?.trim() === '±5 †',
+      );
+      // Sin la cabecera, «±5 †» suelto no se entiende: «EMP » lo pone delante, y va antes del error.
+      expect(clases(emp)).toEqual(
+        expect.arrayContaining(['max-sm:order-2', "max-sm:before:content-['EMP_']"]),
+      );
+    });
+
+    it('un reporte cerrado se acomoda igual: los rótulos encima y cada punto en dos líneas', async () => {
+      await montar(TEMPERATURA, { editable: false });
+
+      expect(rotulos('EXACTITUD')).toEqual(['Lectura del patrón (°C)', 'Lectura del equipo (°C)']);
+      expect(clases(fila('X1'))).toEqual(
+        expect.arrayContaining(['max-sm:flex', 'max-sm:flex-wrap', 'max-sm:after:order-4']),
+      );
+    });
   });
 
   describe('lo que se manda', () => {
