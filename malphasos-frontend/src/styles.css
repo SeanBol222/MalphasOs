@@ -281,6 +281,14 @@
         flex-wrap: wrap;
       }
 
+      /*
+       * El grupo de los botones, cuando va junto a una leyenda o una cuenta, toma la fila entera: así el
+       * principal tiene lo que «Cancelar» deja en todas las ventanas, y no solo en las que lo escribían.
+       */
+      & > div {
+        flex: 1 1 100%;
+      }
+
       & .boton-claro {
         flex: 0 0 auto;
       }

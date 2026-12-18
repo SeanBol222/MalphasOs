@@ -197,6 +197,8 @@ describe('Sistema de diseño', () => {
       expect(pie).toContain('@media (width < 48rem)');
       expect(pie).toContain('flex-wrap: wrap;');
       expect(pie).toMatch(/& \.boton-claro \{\s*flex: 0 0 auto;/);
+      // El grupo de los botones toma la fila entera, también donde la plantilla no lo dice.
+      expect(pie).toMatch(/& > div \{\s*flex: 1 1 100%;/);
       expect(pie).toMatch(/& \.boton-fuerte,[^{]*:only-child \{\s*flex: 1 0 auto;/);
     });
 
