@@ -763,6 +763,272 @@ describe('Empresa', () => {
     });
   });
 
+  /** Casos que QA añadió al rediseño (2026-12-18): bordes de la vista del membrete y del pie de guardar. */
+  describe('bordes del membrete y del pie', () => {
+    const linea = (cual: string) =>
+      raiz().querySelector(`[data-membrete] [data-membrete-linea="${cual}"]`)?.textContent?.trim();
+    const nombreDeLaBanda = () =>
+      raiz().querySelector('[data-membrete] [data-membrete-nombre]')?.textContent?.trim();
+    const estado = () =>
+      raiz().querySelector('[data-guardar] [role="status"]')!.textContent?.trim();
+
+    /**
+     * Gemela de {@code MembreteGemeloTest} del servidor: los mismos casos con las mismas salidas, escritas a
+     * mano desde {@code LifeSheetPrintComposer.membrete}. Aquí entran por la pantalla, como los escribe
+     * alguien, con sus espacios; allí, por {@code CompanyDetails}, que es lo que se guarda.
+     */
+    const DOS_FIJOS = '601 000 0001, 601 000 0002';
+    for (const [caso, direccion, ciudad, telefonos, movil, correo, impresa] of [
+      [
+        'todo lleno',
+        'Calle 00 N.º 00-00',
+        'Bogotá',
+        DOS_FIJOS,
+        '300 000 0000',
+        'servicio@ejemplo.test',
+        [
+          'Calle 00 N.º 00-00, Bogotá',
+          '601 000 0001 · 601 000 0002 · Móvil 300 000 0000',
+          'servicio@ejemplo.test',
+        ],
+      ],
+      [
+        'sin móvil',
+        'Calle 00 N.º 00-00',
+        'Bogotá',
+        DOS_FIJOS,
+        '',
+        'servicio@ejemplo.test',
+        ['Calle 00 N.º 00-00, Bogotá', '601 000 0001 · 601 000 0002', 'servicio@ejemplo.test'],
+      ],
+      [
+        'sin fijos',
+        'Calle 00 N.º 00-00',
+        'Bogotá',
+        '',
+        '300 000 0000',
+        'servicio@ejemplo.test',
+        ['Calle 00 N.º 00-00, Bogotá', 'Móvil 300 000 0000', 'servicio@ejemplo.test'],
+      ],
+      [
+        'sin ciudad',
+        'Calle 00 N.º 00-00',
+        null,
+        DOS_FIJOS,
+        '300 000 0000',
+        '',
+        ['Calle 00 N.º 00-00', '601 000 0001 · 601 000 0002 · Móvil 300 000 0000', undefined],
+      ],
+      [
+        'sin dirección',
+        '',
+        'Bogotá',
+        DOS_FIJOS,
+        '',
+        '',
+        ['Bogotá', '601 000 0001 · 601 000 0002', undefined],
+      ],
+      [
+        'espacios en blanco',
+        '   ',
+        'Bogotá',
+        '  ,  601 1 ',
+        '   ',
+        '   ',
+        ['Bogotá', '601 1', undefined],
+      ],
+      [
+        'cinco fijos',
+        'Calle 1',
+        'Bogotá',
+        '1,2,3,4,5',
+        '300',
+        'a@b.test',
+        ['Calle 1, Bogotá', '1 · 2 · 3 · 4 · 5 · Móvil 300', 'a@b.test'],
+      ],
+      ['nada', '', null, '', '', '', [undefined, undefined, undefined]],
+    ] as const) {
+      it(`igual que el servidor, ${caso}`, async () => {
+        montar();
+        await abrir({
+          id: 'e1',
+          nombre: 'Empresa de Ejemplo S.A.S.',
+          nit: '900.000.000-0',
+          idCiudad: LIMA,
+        });
+        escribir('nombre', '  Empresa de Ejemplo S.A.S.  ');
+        escribir('direccion', direccion);
+        escribir('telefonos', telefonos);
+        escribir('movil', movil);
+        escribir('correo', correo);
+        if (ciudad) {
+          await elegirEnBuscador(fixture, 'empresa-ciudad', ciudad);
+        } else {
+          const ciudadDelCampo = campo('ciudad');
+          ciudadDelCampo.value = '';
+          ciudadDelCampo.dispatchEvent(new Event('input'));
+        }
+        await asentar(fixture);
+
+        expect(nombreDeLaBanda()).toBe('Empresa de Ejemplo S.A.S.');
+        expect(linea('nombre')).toBe('Empresa de Ejemplo S.A.S.');
+        expect([linea('direccion'), linea('telefonos'), linea('correo')]).toEqual(impresa);
+        expect(raiz().querySelector('[data-membrete]')!.textContent).not.toContain('900.000.000-0');
+        http.expectNone({ method: 'PATCH', url: URL });
+      });
+    }
+
+    it('cambiar la ciudad en el buscador cambia el membrete sin guardar ni llamar al servidor', async () => {
+      montar();
+      await abrir({ ...EMPRESA, direccion: 'Calle 9', idCiudad: BOGOTA });
+      expect(linea('direccion')).toBe('Calle 9, Bogotá');
+
+      await elegirEnBuscador(fixture, 'empresa-ciudad', 'Lima');
+      await asentar(fixture);
+
+      expect(linea('direccion')).toBe('Calle 9, Lima');
+      http.expectNone({ method: 'PATCH', url: URL });
+      expect(estado()).toBe('Hay cambios sin guardar');
+    });
+
+    it('vaciar el nombre vuelve a «Sin nombre todavía», y un nombre larguísimo sale entero', async () => {
+      montar();
+      await abrir();
+      escribir('nombre', '  ');
+      await asentar(fixture);
+      expect(nombreDeLaBanda()).toBe('Sin nombre todavía');
+      expect(linea('nombre')).toBeUndefined();
+
+      escribir('nombre', 'N'.repeat(160));
+      await asentar(fixture);
+      expect(nombreDeLaBanda()).toBe('N'.repeat(160));
+      // Puede partirse donde sea: una palabra de 160 letras no se sale del panel.
+      expect(raiz().querySelector('[data-membrete-nombre]')!.classList).toContain('wrap-anywhere');
+    });
+
+    it('mientras guarda, el botón se apaga, dice «Guardando…» y un segundo clic no manda otro PATCH', async () => {
+      montar();
+      await abrir();
+      escribir('movil', '300 1');
+      await asentar(fixture);
+      boton('Guardar cambios')!.click();
+      await asentar(fixture);
+
+      const guardando = boton('Guardando…')!;
+      expect(guardando.disabled).toBe(true);
+      guardando.click();
+      await asentar(fixture);
+      const peticion = http.expectOne({ method: 'PATCH', url: URL });
+      peticion.flush({ ...EMPRESA, movil: '300 1' });
+      await asentar(fixture);
+      await atenderRefresco(fixture, http, URL, { ...EMPRESA, movil: '300 1' });
+
+      expect(boton('Guardar cambios')!.disabled).toBe(false);
+    });
+
+    it('un guardado rechazado deja lo escrito y sigue diciendo que hay cambios sin guardar', async () => {
+      montar();
+      await abrir();
+      escribir('movil', '300 2');
+      await asentar(fixture);
+      boton('Guardar cambios')!.click();
+      await asentar(fixture);
+      http
+        .expectOne({ method: 'PATCH', url: URL })
+        .flush(
+          { code: 'ERR_COMPANY_002', message: 'Invalid service company data' },
+          { status: 400, statusText: 'Bad Request' },
+        );
+      await asentar(fixture);
+
+      expect(campo('movil').value).toBe('300 2');
+      expect(estado()).toBe('Hay cambios sin guardar');
+      expect(raiz().querySelector('[role="alert"]')).not.toBeNull();
+      // La línea de estado va junto al aviso, nunca dentro.
+      expect(raiz().querySelector('[role="alert"] [role="status"]')).toBeNull();
+    });
+
+    it('tras «Datos guardados.», volver a escribir lo cambia por «Hay cambios sin guardar»', async () => {
+      montar();
+      await abrir();
+      escribir('movil', '300 3');
+      await asentar(fixture);
+      boton('Guardar cambios')!.click();
+      await asentar(fixture);
+      http.expectOne({ method: 'PATCH', url: URL }).flush({ ...EMPRESA, movil: '300 3' });
+      await asentar(fixture);
+      await atenderRefresco(fixture, http, URL, { ...EMPRESA, movil: '300 3' });
+      expect(estado()).toBe('Datos guardados.');
+
+      escribir('movil', '300 4');
+      await asentar(fixture);
+      expect(estado()).toBe('Hay cambios sin guardar');
+    });
+
+    it('tras guardar, el membrete pinta lo que devolvió el servidor, no lo que se escribió', async () => {
+      montar();
+      await abrir();
+      escribir('nombre', 'nombre escrito a mano');
+      await asentar(fixture);
+      expect(nombreDeLaBanda()).toBe('nombre escrito a mano');
+      boton('Guardar cambios')!.click();
+      await asentar(fixture);
+      // El servidor puede devolver otra cosa (lo normalizado): el formulario se rellena sin emitir, y el
+      // membrete tiene que enterarse igual.
+      const guardada = { ...EMPRESA, nombre: 'Nombre Normalizado S.A.S.', direccion: 'Calle 7' };
+      http.expectOne({ method: 'PATCH', url: URL }).flush(guardada);
+      await asentar(fixture);
+      await atenderRefresco(fixture, http, URL, guardada);
+
+      expect(campo('nombre').value).toBe('Nombre Normalizado S.A.S.');
+      expect(nombreDeLaBanda()).toBe('Nombre Normalizado S.A.S.');
+      expect(linea('direccion')).toBe('Calle 7');
+    });
+
+    it('con dos campos mal, el foco va al primero en el orden del formulario', async () => {
+      montar();
+      await abrir();
+      escribir('telefonos', '1, 2, 3, 4, 5, 6');
+      escribir('nombre', '  ');
+      await asentar(fixture);
+      boton('Guardar cambios')!.click();
+      await asentar(fixture);
+
+      http.expectNone({ method: 'PATCH', url: URL });
+      expect(document.activeElement).toBe(campo('nombre'));
+    });
+
+    it('sin lo guardado cargado, guardar no manda nada aunque se llame sin pasar por el botón apagado', async () => {
+      montar();
+      fixture.detectChanges();
+      await responderA(
+        fixture,
+        http,
+        URL,
+        { code: 'ERR' },
+        { status: 500, statusText: 'Internal Server Error' },
+      );
+      await responderA(fixture, http, URL_CIUDADES, CIUDADES);
+      escribir('nombre', 'Solo el nombre');
+      await asentar(fixture);
+
+      // El botón apagado ya lo impide; esto prueba la segunda defensa, la de guardar(): sin ella saldría un
+      // PATCH con el nombre y todo lo demás vacío, que borraría lo que la empresa tenía guardado.
+      (fixture.componentInstance as unknown as { guardar(): void }).guardar();
+      await asentar(fixture);
+
+      http.expectNone({ method: 'PATCH', url: URL });
+    });
+
+    it('sin company.write no hay pie ni aviso de cambios, y el membrete pinta lo guardado', async () => {
+      montar(['company.read']);
+      await abrir({ ...EMPRESA, direccion: 'Calle 9', idCiudad: BOGOTA });
+
+      expect(raiz().querySelector('[data-guardar]')).toBeNull();
+      expect(linea('direccion')).toBe('Calle 9, Bogotá');
+    });
+  });
+
   it('los teléfonos se separan por comas, sin los vacíos', () => {
     expect(telefonosDe(' 1 ,, 2 ,  ')).toEqual(['1', '2']);
     expect(telefonosDe('')).toEqual([]);
