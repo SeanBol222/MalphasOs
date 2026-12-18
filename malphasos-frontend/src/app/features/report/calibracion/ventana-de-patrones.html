@@ -134,6 +134,7 @@
     <!-- El pie de tinta de todas las ventanas (2026-12-17), fuera de lo que se desplaza. -->
     <div class="pie-de-ventana flex flex-wrap justify-end">
       <button class="boton-claro min-h-tactil" type="button" (click)="cerrar.emit()">
+        <svg icono="x"></svg>
         Cancelar
       </button>
       <button
@@ -143,6 +144,7 @@
         [disabled]="!hayCambios() || enviando()"
         (click)="aplicar()"
       >
+        <svg icono="flecha"></svg>
         {{ enviando() ? 'Guardando…' : textoDelBoton() }}
       </button>
     </div>

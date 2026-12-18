@@ -14,6 +14,7 @@ import {
 import { traducirError } from '../../../core/errores/traducir';
 import { VisorPdf } from '../../../shared/visor-pdf/visor-pdf';
 import { ReporteApi } from '../reporte-api';
+import { Icono } from '../../../shared/icono/icono';
 
 /**
  * El informe técnico en PDF, en una ventana sobre el reporte (2026-12-06, pedido por el usuario): la misma
@@ -32,7 +33,7 @@ import { ReporteApi } from '../reporte-api';
  */
 @Component({
   selector: 'app-ventana-del-informe',
-  imports: [VisorPdf],
+  imports: [Icono, VisorPdf],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fixed inset-0 z-50 flex justify-center bg-ink/75 px-2 py-4 text-ink md:py-4">
@@ -150,6 +151,7 @@ import { ReporteApi } from '../reporte-api';
               [attr.download]="informe.nombre"
               data-exportar-movil
             >
+              <svg icono="descargar"></svg>
               Exportar PDF
             </a>
           </div>

@@ -190,6 +190,10 @@ describe('La ventana de cierre de un reporte', () => {
       const pie = esperarPieDeTinta(raiz(), {
         principal: 'Cerrando…',
         claros: ['Volver a revisar'],
+        iconos: {
+          'Volver a revisar': 'x',
+          'Cerrando…': 'candado',
+        },
       });
 
       expect(confirmar().disabled).toBe(true);
@@ -215,6 +219,10 @@ describe('La ventana de cierre de un reporte', () => {
     const pie = esperarPieDeTinta(raiz(), {
       principal: 'Cerrar la calibración',
       claros: ['Volver a revisar'],
+      iconos: {
+        'Volver a revisar': 'x',
+        'Cerrar la calibración': 'candado',
+      },
     });
 
     expect(pie.closest('.overflow-y-auto')).toBeNull();

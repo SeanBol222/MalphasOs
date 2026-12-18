@@ -66,6 +66,10 @@ describe('La ventana para elegir el patrón de un parámetro', () => {
     const pie = esperarPieDeTinta(raiz(), {
       principal: 'Usar estos 2 patrones',
       claros: ['Cancelar'],
+      iconos: {
+        Cancelar: 'x',
+        'Usar estos 2 patrones': 'flecha',
+      },
     });
 
     expect(pie.closest('.overflow-y-auto')).toBeNull();

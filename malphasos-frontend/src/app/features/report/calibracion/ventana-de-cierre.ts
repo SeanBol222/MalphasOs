@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { Calibracion, ReporteDeServicio } from '../../../core/api/tipos';
+import { Icono } from '../../../shared/icono/icono';
 
 /** Lo que el informe imprime del resultado: se guardan tres valores y se imprimen dos. */
 const APTITUD: Readonly<Record<string, string>> = {
@@ -97,7 +98,7 @@ export function resumenDelReporte(reporte: ReporteDeServicio | undefined) {
  */
 @Component({
   selector: 'app-ventana-de-cierre',
-  imports: [CdkTrapFocus],
+  imports: [Icono, CdkTrapFocus],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fixed inset-0 z-50 flex justify-center bg-ink/75 px-2 pt-6 pb-2 text-ink md:py-4">
@@ -301,6 +302,7 @@ export function resumenDelReporte(reporte: ReporteDeServicio | undefined) {
             [attr.aria-disabled]="enviando() || null"
             (click)="salir()"
           >
+            <svg icono="x"></svg>
             Volver a revisar
           </button>
           <button
@@ -310,6 +312,7 @@ export function resumenDelReporte(reporte: ReporteDeServicio | undefined) {
             [disabled]="enviando()"
             (click)="confirmar.emit()"
           >
+            <svg icono="candado"></svg>
             {{
               enviando()
                 ? 'Cerrando…'

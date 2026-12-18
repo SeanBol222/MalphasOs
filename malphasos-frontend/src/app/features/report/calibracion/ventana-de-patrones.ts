@@ -17,6 +17,7 @@ import { fechaCorta, fechaIso, HOY } from '../../../core/fechas';
 import { llegadaDelPatron } from '../../equipment/elegibilidad-de-patron';
 import { CalibracionApi } from './calibracion-api';
 import { conComa } from './numeros';
+import { Icono } from '../../../shared/icono/icono';
 
 /** Un patrón como lo ofrece la ventana: qué es, su U en la unidad del parámetro y si se puede elegir. */
 export interface OpcionDePatron {
@@ -53,7 +54,7 @@ export interface OpcionDePatron {
  */
 @Component({
   selector: 'app-ventana-de-patrones',
-  imports: [CdkTrapFocus],
+  imports: [Icono, CdkTrapFocus],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ventana-de-patrones.html',
 })

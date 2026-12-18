@@ -4,6 +4,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar } from '../../../../testing/pantalla';
+import { esperarIconos } from '../../../../testing/pie-de-ventana';
 import { ID_REPORTE, reporte, urlReporte } from '../../../../testing/reportes';
 import { InformeDeReporte, ReporteDeServicio } from '../../../core/api/tipos';
 import { VentanaDelInforme } from './ventana-del-informe';
@@ -156,6 +157,7 @@ describe('Ventana del informe técnico', () => {
     expect(movil.classList).toContain('boton-fuerte');
     expect(movil.parentElement!.classList).toContain('pie-de-ventana');
     expect(movil.parentElement!.classList).toContain('md:hidden');
+    esperarIconos(movil.parentElement as HTMLElement, { 'Exportar PDF': 'descargar' });
     const escritorio = raiz().querySelector('[data-exportar]')!;
     expect(escritorio.classList).toContain('boton-primario');
     expect(escritorio.closest('.pie-de-ventana')).toBeNull();
