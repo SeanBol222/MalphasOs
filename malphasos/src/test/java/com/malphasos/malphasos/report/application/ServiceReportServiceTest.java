@@ -2993,5 +2993,28 @@ class ServiceReportServiceTest {
             verify(clientDocumentContactsPort, never()).contactsOf(org.mockito.ArgumentMatchers.argThat(
                     id -> !suCliente.equals(id)));
         }
+
+        @Test
+        @DisplayName("la memoria de los contactos vive lo que una llamada: la siguiente descarga ve la eleccion nueva")
+        void laMemoriaNoPasaDeUnaLlamadaAOtra() {
+            ServiceReport reporte = cerradoDeLaOrden();
+            estubarReporte(reporte);
+            when(clientDocumentContactsPort.contactsOf(any())).thenReturn(
+                    Optional.of(contactos("6011111111", "antes@ejemplo.test")),
+                    Optional.of(contactos("6012222222", "despues@ejemplo.test")),
+                    Optional.of(contactos("6013333333", "luego@ejemplo.test")));
+            when(reportPdfPort.render(any())).thenReturn(new byte[] {1});
+
+            ReportDocumentView primera = service.document(reporte.getId(), ReadScope.unrestricted());
+            ReportDocumentView segunda = service.document(reporte.getId(), ReadScope.unrestricted());
+            service.pdf(reporte.getId(), ReadScope.unrestricted());
+
+            assertThat(primera.documento().cliente().telefonos()).containsExactly("6011111111");
+            assertThat(segunda.documento().cliente().telefonos()).containsExactly("6012222222");
+            assertThat(segunda.documento().cliente().correosVisibles()).containsExactly("despues@ejemplo.test");
+            ArgumentCaptor<ReportSheet> hoja = ArgumentCaptor.forClass(ReportSheet.class);
+            verify(reportPdfPort).render(hoja.capture());
+            assertThat(hoja.getValue().cliente().telefono()).contains("6013333333").doesNotContain("6012222222");
+        }
     }
 }
