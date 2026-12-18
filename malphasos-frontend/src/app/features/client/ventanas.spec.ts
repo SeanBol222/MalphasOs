@@ -9,6 +9,7 @@ import { VentanaEditarCliente } from './detalle/ventana-editar-cliente';
 import { VentanaNuevaSede } from './detalle/ventana-nueva-sede';
 import { VentanaNuevoCliente } from './lista/ventana-nuevo-cliente';
 import { VentanaEditarSede } from './sede/ventana-editar-sede';
+import { VentanaRenombrarArea } from './sede/ventana-renombrar-area';
 
 /**
  * El marco de las ventanas de clientes, montado solo: al abrirse el foco va a la cruz, para que el
@@ -26,6 +27,7 @@ describe('Ventanas de clientes: foco y Escape', () => {
     ['nueva sede', VentanaNuevaSede, { id: 'c1' }],
     ['nuevo cliente', VentanaNuevoCliente, {}],
     ['editar sede', VentanaEditarSede, { id: 's1' }],
+    ['renombrar área', VentanaRenombrarArea, { id: 'a1', nombre: 'Urgencias' }],
   ];
 
   for (const [nombre, componente, entradas] of casos) {
