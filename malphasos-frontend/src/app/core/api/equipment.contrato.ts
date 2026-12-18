@@ -253,6 +253,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/api/client-equipments/service-area/{idAreaServicio}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Trasladar varias unidades a un area de servicio
+         * @description Equipo por equipo, con las reglas del traslado de uno: el que no existe, es de otro cliente o esta en una orden sin ejecutar vuelve en rechazados, y los demas se trasladan. Responde 200 aunque se rechacen todos. Un area de destino inexistente responde 404; una cerrada, o una lista vacia, de mas de 500 o con repetidos, 400.
+         */
+        patch: operations["relocateMany"];
+        trace?: never;
+    };
     "/v1/api/client-equipments/summary": {
         parameters: {
             query?: never;
@@ -2044,6 +2064,26 @@ export interface components {
             /** Format: date */
             vencimientoCertificado?: string;
         };
+        RelocateManyRequest: {
+            /** @description De 1 a 500 equipos, sin repetir */
+            idsEquipos: string[];
+        };
+        RelocateManyResponse: {
+            /** @description Los que no se trasladaron, y por que */
+            rechazados: components["schemas"]["RelocationRejectedResponse"][];
+            /** @description Los que quedaron en el area de destino, tambien los que ya estaban en ella */
+            trasladados: string[];
+        };
+        RelocationRejectedResponse: {
+            /**
+             * @description No existe (006), es de otro cliente (010) o esta en una orden sin ejecutar (021)
+             * @enum {string}
+             */
+            codigo: "ERR_EQUIPMENT_006" | "ERR_EQUIPMENT_010" | "ERR_EQUIPMENT_021";
+            /** Format: uuid */
+            idEquipo: string;
+            mensaje: string;
+        };
         StandardUncertaintyRequest: {
             /** @description El factor de cobertura k del certificado, desde 1. Si no va, 2, que es lo usual */
             factorCobertura?: number;
@@ -3358,6 +3398,77 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["EquipmentOverviewResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+        };
+    };
+    relocateMany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                idAreaServicio: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RelocateManyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RelocateManyResponse"];
                 };
             };
             /** @description Bad Request */
