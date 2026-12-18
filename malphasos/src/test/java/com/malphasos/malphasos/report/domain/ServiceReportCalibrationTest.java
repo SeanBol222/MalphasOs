@@ -146,9 +146,8 @@ class ServiceReportCalibrationTest {
 
             reporte.recordConditions(parciales);
 
-            assertThat(parciales.completa()).isFalse();
             assertThat(parciales.faltantes()).containsExactly("temperatura final", "humedad final");
-            assertThat(condiciones().completa()).isTrue();
+            assertThat(condiciones().faltantes()).isEmpty();
         }
 
         @Test
