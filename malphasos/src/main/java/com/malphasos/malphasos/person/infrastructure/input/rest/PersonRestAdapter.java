@@ -2,12 +2,14 @@ package com.malphasos.malphasos.person.infrastructure.input.rest;
 
 import com.malphasos.malphasos.person.application.ports.input.PersonServicePort;
 import com.malphasos.malphasos.person.infrastructure.input.mapper.PersonRestMapper;
+import com.malphasos.malphasos.person.application.model.account.PersonCredentials;
 import com.malphasos.malphasos.person.infrastructure.input.model.request.AccountGrantRequest;
-import com.malphasos.malphasos.person.infrastructure.input.model.request.PasswordResetRequest;
 import com.malphasos.malphasos.person.infrastructure.input.model.request.PersonRegisterRequest;
 import com.malphasos.malphasos.person.infrastructure.input.model.request.PersonUpdateRequest;
 import com.malphasos.malphasos.person.infrastructure.input.model.response.PersonAccountResponse;
+import com.malphasos.malphasos.person.infrastructure.input.model.response.PersonCredentialsResponse;
 import com.malphasos.malphasos.person.infrastructure.input.model.response.PersonResponse;
+import com.malphasos.malphasos.person.infrastructure.input.model.response.TemporaryPasswordResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -15,6 +17,7 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -37,6 +40,10 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>Los métodos declaran el tipo concreto que devuelven y no {@code Object} ni {@code List<?>} como
  * en el original: sin eso, la documentación de OpenAPI no puede describir la respuesta.
+ *
+ * <p>Las cuatro operaciones que crean o restablecen una cuenta —las tres altas y «Dar acceso», más
+ * restablecer— devuelven la contraseña temporal que el sistema genera (2026-12-18), con
+ * {@code Cache-Control: no-store}: se muestra una vez y ningún intermediario debe guardarla.
  */
 @RestController
 @RequiredArgsConstructor
@@ -65,36 +72,39 @@ public class PersonRestAdapter {
 
     @Operation(
             summary = "Registrar un ingeniero",
-            description = "Crea la persona y su usuario en el proveedor de identidad.")
+            description = "Crea la persona y su usuario en el proveedor de identidad, con una contraseña "
+                    + "temporal que genera el sistema y llega en la respuesta.")
     @PreAuthorize("hasAuthority('super.person.write')")
     @PostMapping("/engineers")
-    public ResponseEntity<PersonResponse> registerEngineer(
+    public ResponseEntity<PersonCredentialsResponse> registerEngineer(
             @Valid @RequestBody PersonRegisterRequest request) {
 
-        return created(personServicePort.registerEngineer(personRestMapper.toUseCaseRequest(request)));
+        return withAccount(personServicePort.registerEngineer(personRestMapper.toUseCaseRequest(request)));
     }
 
     @Operation(
             summary = "Registrar un administrador",
-            description = "Crea la persona y su usuario en el proveedor de identidad.")
+            description = "Crea la persona y su usuario en el proveedor de identidad, con una contraseña "
+                    + "temporal que genera el sistema y llega en la respuesta.")
     @PreAuthorize("hasAuthority('super.person.write')")
     @PostMapping("/admins")
-    public ResponseEntity<PersonResponse> registerAdmin(
+    public ResponseEntity<PersonCredentialsResponse> registerAdmin(
             @Valid @RequestBody PersonRegisterRequest request) {
 
-        return created(personServicePort.registerAdmin(personRestMapper.toUseCaseRequest(request)));
+        return withAccount(personServicePort.registerAdmin(personRestMapper.toUseCaseRequest(request)));
     }
 
     @Operation(
             summary = "Registrar un supervisor de cliente",
-            description = "Crea la persona y su usuario en el proveedor de identidad. Lo que ve lo decide "
+            description = "Crea la persona y su usuario en el proveedor de identidad, con una contraseña "
+                    + "temporal que genera el sistema y llega en la respuesta. Lo que ve lo decide "
                     + "a que clientes se le nombra supervisor, desde la ficha de cada uno.")
     @PreAuthorize("hasAuthority('person.write')")
     @PostMapping("/supervisors")
-    public ResponseEntity<PersonResponse> registerSupervisor(
+    public ResponseEntity<PersonCredentialsResponse> registerSupervisor(
             @Valid @RequestBody PersonRegisterRequest request) {
 
-        return created(personServicePort.registerSupervisor(personRestMapper.toUseCaseRequest(request)));
+        return withAccount(personServicePort.registerSupervisor(personRestMapper.toUseCaseRequest(request)));
     }
 
     @Operation(summary = "Actualizar los datos de una persona")
@@ -133,25 +143,26 @@ public class PersonRestAdapter {
         return personRestMapper.toResponse(personServicePort.reactivate(id));
     }
 
-    private ResponseEntity<PersonResponse> created(
-            com.malphasos.malphasos.person.domain.person.Person person) {
-
-        return ResponseEntity.status(HttpStatus.CREATED).body(personRestMapper.toResponse(person));
+    /** 201 con la persona y su cuenta recién creada, sin que nadie guarde la contraseña por el camino. */
+    private ResponseEntity<PersonCredentialsResponse> withAccount(PersonCredentials credentials) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .cacheControl(CacheControl.noStore())
+                .body(personRestMapper.toCredentialsResponse(credentials));
     }
 
     @Operation(
             summary = "Restablecer la contraseña",
-            description = "Pone una contraseña temporal en su cuenta: al entrar, la persona tendrá que "
-                    + "cambiarla. 400 si no cumple la política; 404 si la persona no tiene cuenta.")
+            description = "Sin cuerpo. Pone en su cuenta una contraseña temporal que genera el sistema y la "
+                    + "devuelve con el nombre de usuario: al entrar, la persona tendrá que cambiarla. 404 si "
+                    + "la persona no tiene cuenta.")
     @PreAuthorize("@personWriteGuard.canWrite(#id, authentication)")
     @PatchMapping("/{id}/password")
-    public ResponseEntity<Void> resetPassword(
-            @Parameter(description = "Identificador de la persona") @PathVariable UUID id,
-            @Valid @RequestBody PasswordResetRequest request) {
+    public ResponseEntity<TemporaryPasswordResponse> resetPassword(
+            @Parameter(description = "Identificador de la persona") @PathVariable UUID id) {
 
-        personServicePort.resetPassword(id, request.password());
-
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(personRestMapper.toTemporaryPasswordResponse(personServicePort.resetPassword(id)));
     }
 
     @Operation(
@@ -169,15 +180,16 @@ public class PersonRestAdapter {
 
     @Operation(
             summary = "Dar acceso a una persona sin cuenta",
-            description = "Crea su usuario con una contraseña temporal y el correo de la ficha. El "
-                    + "identificador de la persona cambia al del usuario nuevo, y la respuesta lo trae. "
-                    + "409 si ya tiene cuenta; 400 si no tiene correo o está retirada.")
+            description = "Crea su usuario con el correo de la ficha y una contraseña temporal que genera "
+                    + "el sistema y llega en la respuesta. El identificador de la persona cambia al del "
+                    + "usuario nuevo, y la respuesta lo trae. 409 si ya tiene cuenta; 400 si no tiene correo "
+                    + "o está retirada.")
     @PreAuthorize("@personWriteGuard.canWrite(#id, authentication)")
     @PostMapping("/{id}/account")
-    public ResponseEntity<PersonResponse> grantAccess(
+    public ResponseEntity<PersonCredentialsResponse> grantAccess(
             @Parameter(description = "Identificador de la persona") @PathVariable UUID id,
             @Valid @RequestBody AccountGrantRequest request) {
 
-        return created(personServicePort.grantAccess(id, request.nombreUsuario(), request.password()));
+        return withAccount(personServicePort.grantAccess(id, request.nombreUsuario()));
     }
 }

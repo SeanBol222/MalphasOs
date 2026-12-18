@@ -12,10 +12,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import tools.jackson.databind.json.JsonMapper;
+import com.malphasos.malphasos.person.application.model.account.PersonCredentials;
+import com.malphasos.malphasos.person.application.model.account.TemporaryCredentials;
+import com.malphasos.malphasos.person.application.model.request.PersonUseCaseRequest;
 import com.malphasos.malphasos.person.application.ports.input.PersonServicePort;
 import com.malphasos.malphasos.person.domain.exception.KeycloakConnectionException;
 import com.malphasos.malphasos.person.domain.exception.KeycloakEmailInUseException;
@@ -30,7 +34,9 @@ import com.malphasos.malphasos.person.domain.person.EmailPerson;
 import com.malphasos.malphasos.person.domain.person.Person;
 import com.malphasos.malphasos.person.domain.person.PersonType;
 import com.malphasos.malphasos.person.infrastructure.input.model.request.EmailPersonCreateRequest;
+import com.malphasos.malphasos.person.infrastructure.input.model.request.AccountGrantRequest;
 import com.malphasos.malphasos.person.infrastructure.input.model.request.PersonRegisterRequest;
+import java.lang.reflect.RecordComponent;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -40,6 +46,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -73,13 +80,19 @@ class PersonRestAdapterTest {
                 .build();
     }
 
+    /** Una contraseña inventada, con la forma de las que genera el sistema. */
+    private static final String TEMPORAL = "Abcd-Efgh-Jkmn-Pqrs";
+
+    private PersonCredentials conCuenta(UUID id) {
+        return new PersonCredentials(samplePerson(id), new TemporaryCredentials("ada", TEMPORAL));
+    }
+
     private PersonRegisterRequest validRegisterRequest() {
         return PersonRegisterRequest.builder()
                 .cedula("1234567890")
                 .primerNombre("Ada")
                 .primerApellido("Lovelace")
                 .nombreUsuario("ada")
-                .password("secreto")
                 .emailPersonList(List.of(
                         EmailPersonCreateRequest.builder().correoPersona("ada@ejemplo.com").build()))
                 .phonePersonList(List.of())
@@ -109,15 +122,56 @@ class PersonRestAdapterTest {
     }
 
     @Test
-    @DisplayName("registrar un ingeniero responde 201")
+    @DisplayName("registrar un ingeniero responde 201 con la persona, su usuario y la contraseña temporal, sin caché")
     void registerEngineerReturnsCreated() throws Exception {
-        when(personServicePort.registerEngineer(any())).thenReturn(samplePerson(UUID.randomUUID()));
+        UUID id = UUID.randomUUID();
+        when(personServicePort.registerEngineer(any())).thenReturn(conCuenta(id));
 
         mockMvc.perform(post("/v1/api/persons/engineers")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(jsonMapper.writeValueAsString(validRegisterRequest())))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.identificador").isNotEmpty());
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.persona.identificador").value(id.toString()))
+                .andExpect(jsonPath("$.nombreUsuario").value("ada"))
+                .andExpect(jsonPath("$.passwordTemporal").value(TEMPORAL));
+    }
+
+    @Test
+    @DisplayName("el alta ya no lleva contraseña: ni el pedido ni el caso de uso tienen dónde ponerla (2026-12-18)")
+    void altaSinContrasena() {
+        assertThat(PersonRegisterRequest.class.getRecordComponents())
+                .extracting(RecordComponent::getName)
+                .doesNotContain("password");
+        assertThat(PersonUseCaseRequest.class.getRecordComponents())
+                .extracting(RecordComponent::getName)
+                .doesNotContain("password");
+        assertThat(AccountGrantRequest.class.getRecordComponents())
+                .extracting(RecordComponent::getName)
+                .containsExactly("nombreUsuario");
+    }
+
+    @Test
+    @DisplayName("una contraseña que alguien mande en el alta no llega a ningún sitio: la respuesta trae la generada")
+    void altaConContrasenaDeFuera() throws Exception {
+        when(personServicePort.registerSupervisor(any())).thenReturn(conCuenta(UUID.randomUUID()));
+        ArgumentCaptor<PersonUseCaseRequest> alServicio = ArgumentCaptor.forClass(PersonUseCaseRequest.class);
+        String conPassword = """
+                {"cedula":"1234567890","primerNombre":"Ada","primerApellido":"Lovelace",
+                 "nombreUsuario":"ada","password":"Elegida-Por-Fuera-99",
+                 "emailPersonList":[{"correoPersona":"ada@ejemplo.com"}]}
+                """;
+
+        String cuerpo = mockMvc.perform(post("/v1/api/persons/supervisors")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(conPassword))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.passwordTemporal").value(TEMPORAL))
+                .andReturn().getResponse().getContentAsString();
+
+        verify(personServicePort).registerSupervisor(alServicio.capture());
+        assertThat(alServicio.getValue().toString()).doesNotContain("Elegida-Por-Fuera-99");
+        assertThat(cuerpo).doesNotContain("Elegida-Por-Fuera-99");
     }
 
     @Test
@@ -125,15 +179,17 @@ class PersonRestAdapterTest {
     void allRegistrationRoutesShareTheSameVersion() throws Exception {
         // El original repartia estas tres operaciones entre /vi/, /v1/ y /v2/, la primera por un
         // error tipografico.
-        when(personServicePort.registerEngineer(any())).thenReturn(samplePerson(UUID.randomUUID()));
-        when(personServicePort.registerAdmin(any())).thenReturn(samplePerson(UUID.randomUUID()));
-        when(personServicePort.registerSupervisor(any())).thenReturn(samplePerson(UUID.randomUUID()));
+        when(personServicePort.registerEngineer(any())).thenReturn(conCuenta(UUID.randomUUID()));
+        when(personServicePort.registerAdmin(any())).thenReturn(conCuenta(UUID.randomUUID()));
+        when(personServicePort.registerSupervisor(any())).thenReturn(conCuenta(UUID.randomUUID()));
 
         for (String ruta : List.of("engineers", "admins", "supervisors")) {
             mockMvc.perform(post("/v1/api/persons/" + ruta)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(jsonMapper.writeValueAsString(validRegisterRequest())))
-                    .andExpect(status().isCreated());
+                    .andExpect(status().isCreated())
+                    .andExpect(header().string("Cache-Control", "no-store"))
+                    .andExpect(jsonPath("$.passwordTemporal").value(TEMPORAL));
         }
     }
 
@@ -145,7 +201,6 @@ class PersonRestAdapterTest {
                 .primerNombre("Ada")
                 .primerApellido("Lovelace")
                 .nombreUsuario("ada")
-                .password("secreto")
                 .emailPersonList(List.of())
                 .build();
 
@@ -364,38 +419,40 @@ class PersonRestAdapterTest {
     // --- Restablecer la contraseña (2026-10-17) ---------------------------------------------
 
     @Test
-    @DisplayName("restablecer la contraseña es un PATCH que responde 204 y no devuelve la contraseña")
+    @DisplayName("restablecer la contraseña es un PATCH sin cuerpo que responde 200 con el usuario y la generada, sin caché (2026-12-18)")
     void restablecer() throws Exception {
         UUID id = UUID.randomUUID();
+        when(personServicePort.resetPassword(id)).thenReturn(new TemporaryCredentials("ada", TEMPORAL));
+
+        mockMvc.perform(patch("/v1/api/persons/{id}/password", id))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.nombreUsuario").value("ada"))
+                .andExpect(jsonPath("$.passwordTemporal").value(TEMPORAL));
+
+        verify(personServicePort).resetPassword(id);
+    }
+
+    @Test
+    @DisplayName("una contraseña que alguien mande al restablecer se ignora: la que vale es la generada")
+    void restablecerConContrasenaDeFuera() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(personServicePort.resetPassword(id)).thenReturn(new TemporaryCredentials("ada", TEMPORAL));
 
         mockMvc.perform(patch("/v1/api/persons/{id}/password", id)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"password\":\"temporal-de-prueba\"}"))
-                .andExpect(status().isNoContent());
-
-        verify(personServicePort).resetPassword(id, "temporal-de-prueba");
+                        .content("{\"password\":\"Elegida-Por-Fuera-99\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.passwordTemporal").value(TEMPORAL));
     }
 
     @Test
-    @DisplayName("sin contraseña no llega al servicio")
-    void restablecerSinContrasena() throws Exception {
-        mockMvc.perform(patch("/v1/api/persons/{id}/password", UUID.randomUUID())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"password\":\" \"}"))
-                .andExpect(status().isBadRequest());
-
-        verify(personServicePort, never()).resetPassword(any(), any());
-    }
-
-    @Test
-    @DisplayName("una contraseña que la política rechaza responde 400 con su propio código")
+    @DisplayName("si Keycloak rechaza la generada responde como hoy ese rechazo: 400 con su propio código")
     void restablecerRechazada() throws Exception {
         UUID id = UUID.randomUUID();
-        doThrow(new KeycloakPasswordRejectedException("corta", null)).when(personServicePort).resetPassword(eq(id), any());
+        when(personServicePort.resetPassword(id)).thenThrow(new KeycloakPasswordRejectedException("rechazada", null));
 
-        mockMvc.perform(patch("/v1/api/persons/{id}/password", id)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"password\":\"corta\"}"))
+        mockMvc.perform(patch("/v1/api/persons/{id}/password", id))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("ERR_KEYCLOAK_006"));
     }
@@ -404,11 +461,9 @@ class PersonRestAdapterTest {
     @DisplayName("una persona cuya cuenta no está en Keycloak responde 404 con su código, no 500")
     void restablecerSinCuenta() throws Exception {
         UUID id = UUID.randomUUID();
-        doThrow(new KeycloakUserNotFoundException("no esta")).when(personServicePort).resetPassword(eq(id), any());
+        when(personServicePort.resetPassword(id)).thenThrow(new KeycloakUserNotFoundException("no esta"));
 
-        mockMvc.perform(patch("/v1/api/persons/{id}/password", id)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"password\":\"temporal-de-prueba\"}"))
+        mockMvc.perform(patch("/v1/api/persons/{id}/password", id))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("ERR_KEYCLOAK_007"));
     }
@@ -433,43 +488,46 @@ class PersonRestAdapterTest {
     }
 
     @Test
-    @DisplayName("dar acceso responde 201 con la persona y su identificador nuevo")
+    @DisplayName("dar acceso responde 201 con la persona, su identificador nuevo y la contraseña generada, sin caché")
     void darAcceso() throws Exception {
         UUID viejo = UUID.randomUUID();
         UUID nuevo = UUID.randomUUID();
-        when(personServicePort.grantAccess(viejo, "ada", "temporal-de-prueba")).thenReturn(samplePerson(nuevo));
+        when(personServicePort.grantAccess(viejo, "ada")).thenReturn(conCuenta(nuevo));
 
         mockMvc.perform(post("/v1/api/persons/{id}/account", viejo)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"nombreUsuario\":\"ada\",\"password\":\"temporal-de-prueba\"}"))
+                        .content("{\"nombreUsuario\":\"ada\"}"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.identificador").value(nuevo.toString()));
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.persona.identificador").value(nuevo.toString()))
+                .andExpect(jsonPath("$.nombreUsuario").value("ada"))
+                .andExpect(jsonPath("$.passwordTemporal").value(TEMPORAL));
     }
 
     @Test
-    @DisplayName("dar acceso sin usuario o sin contraseña no llega al servicio")
+    @DisplayName("dar acceso sin usuario no llega al servicio")
     void darAccesoIncompleto() throws Exception {
         mockMvc.perform(post("/v1/api/persons/{id}/account", UUID.randomUUID())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"nombreUsuario\":\" \",\"password\":\"temporal-de-prueba\"}"))
+                        .content("{\"nombreUsuario\":\" \"}"))
                 .andExpect(status().isBadRequest());
         mockMvc.perform(post("/v1/api/persons/{id}/account", UUID.randomUUID())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"nombreUsuario\":\"ada\"}"))
+                        .content("{}"))
                 .andExpect(status().isBadRequest());
 
-        verify(personServicePort, never()).grantAccess(any(), any(), any());
+        verify(personServicePort, never()).grantAccess(any(), any());
     }
 
     @Test
     @DisplayName("dar acceso a quien ya tiene cuenta responde 409 con su propio código")
     void darAccesoAQuienYaTiene() throws Exception {
         UUID id = UUID.randomUUID();
-        when(personServicePort.grantAccess(eq(id), any(), any())).thenThrow(new PersonAlreadyHasAccountException(id));
+        when(personServicePort.grantAccess(eq(id), any())).thenThrow(new PersonAlreadyHasAccountException(id));
 
         mockMvc.perform(post("/v1/api/persons/{id}/account", id)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"nombreUsuario\":\"ada\",\"password\":\"temporal-de-prueba\"}"))
+                        .content("{\"nombreUsuario\":\"ada\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("ERR_PERSON_005"));
     }

@@ -10,6 +10,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.malphasos.malphasos.person.application.model.account.PersonCredentials;
+import com.malphasos.malphasos.person.application.model.account.TemporaryCredentials;
 import com.malphasos.malphasos.person.application.model.identity.PersonIdentityProfile;
 import com.malphasos.malphasos.person.application.model.identity.PersonIdentityRequest;
 import com.malphasos.malphasos.person.application.model.request.EmailPersonUseCaseRequest;
@@ -50,8 +52,11 @@ class PersonServiceTest {
     @Mock private PersonPersistencePort persistencePort;
     @Mock private PersonIdentityPort identityPort;
 
+    /** El de verdad: lo que se prueba es que la contraseña que va a Keycloak es la que se devuelve. */
+    private final TemporaryPasswordGenerator generator = new TemporaryPasswordGenerator();
+
     private PersonService service() {
-        return new PersonService(persistencePort, identityPort);
+        return new PersonService(persistencePort, identityPort, generator);
     }
 
     private PersonUseCaseRequest validRequest() {
@@ -60,7 +65,6 @@ class PersonServiceTest {
                 .primerNombre("Ada")
                 .primerApellido("Lovelace")
                 .nombreUsuario("ada")
-                .password("secreto")
                 .emailPersonList(List.of(
                         EmailPersonUseCaseRequest.builder().correoPersona("ada@malphasos.local").build()))
                 .phonePersonList(List.of(
@@ -90,12 +94,11 @@ class PersonServiceTest {
                 .primerNombre("Ada")
                 .primerApellido("Lovelace")
                 .nombreUsuario("ada")
-                .password("secreto")
                 .emailPersonList(List.of(
                         EmailPersonUseCaseRequest.builder().correoPersona("ada@malphasos.local").build()))
                 .build();
 
-        Person creada = service().registerSupervisor(sinTelefonos);
+        Person creada = service().registerSupervisor(sinTelefonos).person();
 
         assertThat(creada.getPhonePersonList()).isEmpty();
         assertThat(creada.getEmailPersonList()).hasSize(1);
@@ -110,7 +113,6 @@ class PersonServiceTest {
                 .primerNombre("Ada")
                 .primerApellido("Lovelace")
                 .nombreUsuario("ada")
-                .password("secreto")
                 .build();
 
         assertThatThrownBy(() -> service().registerEngineer(sinCorreos))
@@ -138,7 +140,7 @@ class PersonServiceTest {
         when(identityPort.createUser(any(), any())).thenReturn(keycloakId.toString());
         when(persistencePort.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        Person created = service().registerEngineer(validRequest());
+        Person created = service().registerEngineer(validRequest()).person();
 
         assertThat(created.getIdentificador()).isEqualTo(keycloakId);
         assertThat(created.getTipoPersona()).isEqualTo(PersonType.ENGINEER);
@@ -160,6 +162,36 @@ class PersonServiceTest {
         verify(identityPort, org.mockito.Mockito.times(3)).createUser(any(), role.capture());
         assertThat(role.getAllValues())
                 .containsExactly(RoleType.ENGINEER, RoleType.ADMIN, RoleType.SUPERVISOR);
+    }
+
+    @Test
+    @DisplayName("el alta genera la contraseña: la que recibe Keycloak es la que se devuelve, con su usuario (2026-12-18)")
+    void altaGeneraLaContrasena() {
+        when(identityPort.createUser(any(), any())).thenReturn(UUID.randomUUID().toString());
+        when(persistencePort.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        ArgumentCaptor<PersonIdentityRequest> aKeycloak = ArgumentCaptor.forClass(PersonIdentityRequest.class);
+
+        PersonCredentials creada = service().registerAdmin(validRequest());
+
+        verify(identityPort).createUser(aKeycloak.capture(), eq(RoleType.ADMIN));
+        assertThat(aKeycloak.getValue().password())
+                .isNotBlank()
+                .matches("[^-]{4}-[^-]{4}-[^-]{4}-[^-]{4}")
+                .isEqualTo(creada.credentials().temporaryPassword());
+        assertThat(creada.credentials().userName()).isEqualTo("ada");
+    }
+
+    @Test
+    @DisplayName("cada alta lleva su propia contraseña: dos seguidas no comparten la misma")
+    void cadaAltaSuContrasena() {
+        when(identityPort.createUser(any(), any())).thenReturn(UUID.randomUUID().toString());
+        when(persistencePort.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        PersonCredentials una = service().registerSupervisor(validRequest());
+        PersonCredentials otra = service().registerSupervisor(validRequest());
+
+        assertThat(una.credentials().temporaryPassword())
+                .isNotEqualTo(otra.credentials().temporaryPassword());
     }
 
     @Test
@@ -203,7 +235,6 @@ class PersonServiceTest {
                 .primerNombre("Ada")
                 .primerApellido("Lovelace")
                 .nombreUsuario("ada")
-                .password("secreto")
                 .emailPersonList(List.of())
                 .phonePersonList(List.of())
                 .build();
@@ -609,13 +640,13 @@ class PersonServiceTest {
         ArgumentCaptor<PersonIdentityRequest> aKeycloak = ArgumentCaptor.forClass(PersonIdentityRequest.class);
         PersonUseCaseRequest dosCorreos = PersonUseCaseRequest.builder()
                 .cedula("1234567890").primerNombre("Ada").primerApellido("Lovelace")
-                .nombreUsuario("ada").password("secreto")
+                .nombreUsuario("ada")
                 .emailPersonList(List.of(
                         EmailPersonUseCaseRequest.builder().correoPersona("primero@x.local").build(),
                         EmailPersonUseCaseRequest.builder().correoPersona("segundo@x.local").build()))
                 .build();
 
-        Person creada = service().registerEngineer(dosCorreos);
+        Person creada = service().registerEngineer(dosCorreos).person();
 
         verify(identityPort).createUser(aKeycloak.capture(), any());
         assertThat(creada.primaryEmail()).get().extracting(EmailPerson::getCorreoPersona)
@@ -702,15 +733,51 @@ class PersonServiceTest {
     // --- Restablecer la contraseña (2026-10-17) ---------------------------------------------
 
     @Test
-    @DisplayName("restablecer la contraseña la pone en la cuenta y no toca la base")
+    @DisplayName("restablecer genera la contraseña, la pone en la cuenta, la devuelve con el usuario y no toca la base")
     void restablecerContrasena() {
         Person persona = ingenieraConDosCorreos();
+        String userId = persona.getIdentificador().toString();
         when(persistencePort.findById(persona.getIdentificador())).thenReturn(Optional.of(persona));
+        when(identityPort.findUserName(userId)).thenReturn(Optional.of("ada"));
+        ArgumentCaptor<String> aKeycloak = ArgumentCaptor.forClass(String.class);
 
-        service().resetPassword(persona.getIdentificador(), "temporal-de-prueba");
+        TemporaryCredentials credenciales = service().resetPassword(persona.getIdentificador());
 
-        verify(identityPort).resetPassword(persona.getIdentificador().toString(), "temporal-de-prueba");
+        verify(identityPort).resetPassword(eq(userId), aKeycloak.capture());
+        assertThat(credenciales.userName()).isEqualTo("ada");
+        assertThat(credenciales.temporaryPassword())
+                .matches("[^-]{4}-[^-]{4}-[^-]{4}-[^-]{4}")
+                .isEqualTo(aKeycloak.getValue());
         verify(persistencePort, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("dos restablecimientos seguidos ponen dos contraseñas distintas: la segunda sustituye a la primera")
+    void restablecerDosVeces() {
+        Person persona = ingenieraConDosCorreos();
+        String userId = persona.getIdentificador().toString();
+        when(persistencePort.findById(persona.getIdentificador())).thenReturn(Optional.of(persona));
+        when(identityPort.findUserName(userId)).thenReturn(Optional.of("ada"));
+
+        TemporaryCredentials primera = service().resetPassword(persona.getIdentificador());
+        TemporaryCredentials segunda = service().resetPassword(persona.getIdentificador());
+
+        assertThat(segunda.temporaryPassword()).isNotEqualTo(primera.temporaryPassword());
+        InOrder orden = Mockito.inOrder(identityPort);
+        orden.verify(identityPort).resetPassword(userId, primera.temporaryPassword());
+        orden.verify(identityPort).resetPassword(userId, segunda.temporaryPassword());
+    }
+
+    @Test
+    @DisplayName("a una persona sin cuenta no se le genera ni se le pone nada: responde como hoy, cuenta no encontrada")
+    void restablecerSinCuenta() {
+        Person persona = ingenieraConDosCorreos();
+        when(persistencePort.findById(persona.getIdentificador())).thenReturn(Optional.of(persona));
+        when(identityPort.findUserName(persona.getIdentificador().toString())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service().resetPassword(persona.getIdentificador()))
+                .isInstanceOf(KeycloakUserNotFoundException.class);
+        verify(identityPort, never()).resetPassword(any(), any());
     }
 
     @Test
@@ -719,7 +786,7 @@ class PersonServiceTest {
         Person persona = ingenieraConDosCorreos().setEstadoActivo(false);
         when(persistencePort.findById(persona.getIdentificador())).thenReturn(Optional.of(persona));
 
-        assertThatThrownBy(() -> service().resetPassword(persona.getIdentificador(), "temporal-de-prueba"))
+        assertThatThrownBy(() -> service().resetPassword(persona.getIdentificador()))
                 .isInstanceOf(IllegalArgumentException.class);
         verifyNoInteractions(identityPort);
     }
@@ -757,13 +824,17 @@ class PersonServiceTest {
         when(persistencePort.changeIdentifier(viejo, nuevo)).thenReturn(conCuenta);
         ArgumentCaptor<PersonIdentityRequest> aKeycloak = ArgumentCaptor.forClass(PersonIdentityRequest.class);
 
-        Person resultado = service().grantAccess(viejo, "grace", "temporal-de-prueba");
+        PersonCredentials resultado = service().grantAccess(viejo, "grace");
 
-        assertThat(resultado).isSameAs(conCuenta);
+        assertThat(resultado.person()).isSameAs(conCuenta);
         verify(identityPort).createUser(aKeycloak.capture(), eq(RoleType.SUPERVISOR));
         assertThat(aKeycloak.getValue().userName()).isEqualTo("grace");
         assertThat(aKeycloak.getValue().email()).isEqualTo("grace@vigente.local");
-        assertThat(aKeycloak.getValue().password()).isEqualTo("temporal-de-prueba");
+        // La contraseña la genera el sistema: la que recibe Keycloak es la que se devuelve (2026-12-18).
+        assertThat(aKeycloak.getValue().password())
+                .matches("[^-]{4}-[^-]{4}-[^-]{4}-[^-]{4}")
+                .isEqualTo(resultado.credentials().temporaryPassword());
+        assertThat(resultado.credentials().userName()).isEqualTo("grace");
         assertThat(aKeycloak.getValue().firstName()).isEqualTo("Grace");
         assertThat(aKeycloak.getValue().lastName()).isEqualTo("Hopper");
         // El correo de la cuenta queda marcado ANTES de crear el usuario: los dos sistemas empiezan de acuerdo.
@@ -788,7 +859,7 @@ class PersonServiceTest {
         when(identityPort.createUser(any(), any())).thenReturn(nuevo.toString());
         ArgumentCaptor<PersonIdentityRequest> aKeycloak = ArgumentCaptor.forClass(PersonIdentityRequest.class);
 
-        service().grantAccess(persona.getIdentificador(), "grace", "temporal-de-prueba");
+        service().grantAccess(persona.getIdentificador(), "grace");
 
         verify(identityPort).createUser(aKeycloak.capture(), any());
         assertThat(aKeycloak.getValue().email()).isEqualTo("grace@cuenta.local");
@@ -804,7 +875,7 @@ class PersonServiceTest {
         when(persistencePort.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(identityPort.createUser(any(), any())).thenReturn(UUID.randomUUID().toString());
 
-        service().grantAccess(persona.getIdentificador(), "grace", "temporal-de-prueba");
+        service().grantAccess(persona.getIdentificador(), "grace");
 
         verify(identityPort).createUser(any(), eq(RoleType.ENGINEER));
     }
@@ -816,7 +887,7 @@ class PersonServiceTest {
         when(persistencePort.findById(persona.getIdentificador())).thenReturn(Optional.of(persona));
         when(identityPort.findUserName(persona.getIdentificador().toString())).thenReturn(Optional.of("grace"));
 
-        assertThatThrownBy(() -> service().grantAccess(persona.getIdentificador(), "grace", "temporal-de-prueba"))
+        assertThatThrownBy(() -> service().grantAccess(persona.getIdentificador(), "grace"))
                 .isInstanceOf(PersonAlreadyHasAccountException.class);
         verify(identityPort, never()).createUser(any(), any());
         verify(persistencePort, never()).save(any());
@@ -830,7 +901,7 @@ class PersonServiceTest {
         // Estubado para que no sea «ya tiene cuenta» lo que la rechace.
         Mockito.lenient().when(identityPort.findUserName(any())).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service().grantAccess(persona.getIdentificador(), "grace", "temporal-de-prueba"))
+        assertThatThrownBy(() -> service().grantAccess(persona.getIdentificador(), "grace"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("retirada");
         verify(identityPort, never()).createUser(any(), any());
@@ -844,7 +915,7 @@ class PersonServiceTest {
         when(persistencePort.findById(persona.getIdentificador())).thenReturn(Optional.of(persona));
         when(identityPort.findUserName(any())).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service().grantAccess(persona.getIdentificador(), "grace", "temporal-de-prueba"))
+        assertThatThrownBy(() -> service().grantAccess(persona.getIdentificador(), "grace"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("correo");
         verify(identityPort, never()).createUser(any(), any());
@@ -861,7 +932,7 @@ class PersonServiceTest {
         when(identityPort.createUser(any(), any())).thenReturn(nuevo.toString());
         when(persistencePort.changeIdentifier(any(), any())).thenThrow(new IllegalStateException("la base fallo"));
 
-        assertThatThrownBy(() -> service().grantAccess(persona.getIdentificador(), "grace", "temporal-de-prueba"))
+        assertThatThrownBy(() -> service().grantAccess(persona.getIdentificador(), "grace"))
                 .hasMessage("la base fallo");
         verify(identityPort).deleteUser(nuevo.toString());
     }

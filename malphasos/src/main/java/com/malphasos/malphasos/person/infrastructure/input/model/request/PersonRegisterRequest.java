@@ -16,6 +16,8 @@ import lombok.Builder;
  * discrepar del rol que se asigna en el proveedor de identidad.
  *
  * <p>Se exige al menos un correo porque el usuario se crea con él como identificador.
+ *
+ * <p>No lleva contraseña desde el 2026-12-18: la genera el sistema y llega en la respuesta.
  */
 @Builder
 @Schema(name = "PersonRegisterRequest", description = "Alta de una persona con acceso al sistema")
@@ -46,10 +48,6 @@ public record PersonRegisterRequest(
         @Schema(description = "Nombre de usuario en el proveedor de identidad", example = "juan.perez")
         @NotBlank(message = "El nombre de usuario es obligatorio")
         String nombreUsuario,
-
-        @Schema(description = "Contrasena inicial", example = "P@ssw0rd")
-        @NotBlank(message = "La contrasena es obligatoria")
-        String password,
 
         @Schema(description = "Al menos un correo: con el se crea el usuario")
         @NotEmpty(message = "Se requiere al menos un correo")

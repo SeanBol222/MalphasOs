@@ -7,7 +7,8 @@ import lombok.Builder;
  * Datos necesarios para registrar una persona con acceso al sistema.
  *
  * <p>Reúne lo que va al modelo de dominio y lo que va al proveedor de identidad: el nombre de
- * usuario y la contraseña no se persisten con la persona, solo sirven para crear su usuario.
+ * usuario no se persiste con la persona, solo sirve para crear su usuario. La contraseña no viaja
+ * desde el 2026-12-18: la genera el servicio.
  */
 @Builder
 public record PersonUseCaseRequest(
@@ -17,7 +18,6 @@ public record PersonUseCaseRequest(
         String primerApellido,
         String segundoApellido,
         String nombreUsuario,
-        String password,
         List<EmailPersonUseCaseRequest> emailPersonList,
         List<PhonePersonUseCaseRequest> phonePersonList) {
 }
