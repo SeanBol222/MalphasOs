@@ -9,6 +9,7 @@ import { ETIQUETA_DE_TIPO_DE_SERVICIO, FilaDeResumenDeEquipos } from '../../../c
 import { PatronesDeUnTipo } from './patrones-de-un-tipo';
 import { ParametroDeLaOrden, PatronesDeUnTipoCalibrado } from './patrones-de-un-tipo-calibrado';
 import { pidePatrones } from './se-verifica';
+import { Icono } from '../../../shared/icono/icono';
 
 /** Un tipo de la orden con su bloque: el de hoy, o el de un tipo que se calibra. */
 interface Bloque {
@@ -39,7 +40,7 @@ interface Bloque {
  */
 @Component({
   selector: 'app-patrones-de-la-orden',
-  imports: [RouterLink, PatronesDeUnTipo, PatronesDeUnTipoCalibrado],
+  imports: [Icono, RouterLink, PatronesDeUnTipo, PatronesDeUnTipoCalibrado],
   templateUrl: './patrones-de-la-orden.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -474,7 +474,14 @@ describe('Añadir equipos a una orden', () => {
       casillas()[0].click();
       fixture.detectChanges();
 
-      const pie = esperarPieDeTinta(raiz(), { principal: 'Añadir 1 equipo', claros: ['Cancelar'] });
+      const pie = esperarPieDeTinta(raiz(), {
+        principal: 'Añadir 1 equipo',
+        claros: ['Cancelar'],
+        iconos: {
+          Cancelar: 'x',
+          'Añadir 1 equipo': 'mas',
+        },
+      });
       const cuenta = pie.querySelector('[data-cuenta]')!;
 
       // Hija directa del pie y sin color propio: el gris claro y el papel del número los pone el pie.
@@ -489,6 +496,10 @@ describe('Añadir equipos a una orden', () => {
       const pie = esperarPieDeTinta(raiz(), {
         principal: 'Marque los equipos',
         claros: ['Cancelar'],
+        iconos: {
+          Cancelar: 'x',
+          'Marque los equipos': 'mas',
+        },
       });
 
       expect(pie.querySelector<HTMLButtonElement>('.boton-fuerte')!.disabled).toBe(true);

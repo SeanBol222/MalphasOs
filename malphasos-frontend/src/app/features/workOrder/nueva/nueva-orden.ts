@@ -25,6 +25,7 @@ import {
 } from '../../../core/api/tipos';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { fechaCorta } from '../../../core/fechas';
+import { Icono } from '../../../shared/icono/icono';
 
 /**
  * Programa una orden de trabajo: para quien, donde, cuando y de que clase.
@@ -47,7 +48,7 @@ const MESES_DE: Readonly<Record<string, number>> = {
 
 @Component({
   selector: 'app-nueva-orden',
-  imports: [ReactiveFormsModule, RouterLink, Buscador],
+  imports: [Icono, ReactiveFormsModule, RouterLink, Buscador],
   templateUrl: './nueva-orden.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

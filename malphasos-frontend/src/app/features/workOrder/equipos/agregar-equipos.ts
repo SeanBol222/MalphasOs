@@ -21,6 +21,7 @@ import { environment } from '../../../../environments/environment';
 import { EquipoDeCliente } from '../../../core/api/tipos';
 import { traducirError } from '../../../core/errores/traducir';
 import { normalizar } from '../../../core/texto';
+import { Icono } from '../../../shared/icono/icono';
 
 /**
  * Elegir los equipos de una orden: por área de la sede, varios a la vez.
@@ -56,7 +57,7 @@ import { normalizar } from '../../../core/texto';
  */
 @Component({
   selector: 'app-agregar-equipos',
-  imports: [RouterLink],
+  imports: [Icono, RouterLink],
   templateUrl: './agregar-equipos.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

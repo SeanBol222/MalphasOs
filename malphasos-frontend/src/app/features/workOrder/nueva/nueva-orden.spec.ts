@@ -242,7 +242,14 @@ describe('Programar una orden de trabajo', () => {
       fixture.componentRef.setInput('enVentana', true);
       await abrir();
 
-      esperarPieDeTinta(raiz(), { principal: 'Programar', claros: ['Cancelar'] });
+      esperarPieDeTinta(raiz(), {
+        principal: 'Programar',
+        claros: ['Cancelar'],
+        iconos: {
+          Cancelar: 'x',
+          Programar: 'mas',
+        },
+      });
     });
 
     it('en la página es el de siempre', async () => {
@@ -250,6 +257,7 @@ describe('Programar una orden de trabajo', () => {
 
       expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
       expect(botonDe(raiz(), 'Programar').classList).toContain('boton-primario');
+      expect(botonDe(raiz(), 'Programar').querySelector('svg')).toBeNull();
     });
   });
 

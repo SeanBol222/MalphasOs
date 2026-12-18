@@ -250,6 +250,7 @@
       >
         @if (enVentana()) {
           <button class="boton-claro min-h-tactil" type="button" (click)="cancelado.emit()">
+            <svg icono="x"></svg>
             Cancelar
           </button>
         } @else {
@@ -268,6 +269,9 @@
           [disabled]="enviando() || cuantos() === 0 || sinNada()"
           (click)="agregar()"
         >
+          @if (enVentana()) {
+            <svg icono="mas"></svg>
+          }
           @if (enviando()) {
             Añadiendo…
           } @else if (cuantos() === 0) {

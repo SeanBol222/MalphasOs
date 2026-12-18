@@ -106,7 +106,14 @@ describe('La ventana de firma, montada sola', () => {
   it('el pie es de tinta: «Cancelar» claro y la firma en rojo, a medias en un teléfono (2026-12-17)', async () => {
     await montar({ reportes: [UNO] });
 
-    const pie = esperarPieDeTinta(raiz(), { principal: 'Firmar el reporte', claros: ['Cancelar'] });
+    const pie = esperarPieDeTinta(raiz(), {
+      principal: 'Firmar el reporte',
+      claros: ['Cancelar'],
+      iconos: {
+        Cancelar: 'x',
+        'Firmar el reporte': 'firmar',
+      },
+    });
 
     expect(confirmar().classList).toContain('max-md:flex-[2]');
     expect(pie.querySelector('.boton-claro')!.classList).toContain('max-md:flex-1');

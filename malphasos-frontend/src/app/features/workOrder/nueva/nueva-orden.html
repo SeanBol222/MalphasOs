@@ -237,6 +237,7 @@
   >
     @if (enVentana()) {
       <button class="boton-claro min-h-tactil" type="button" (click)="cancelado.emit()">
+        <svg icono="x"></svg>
         Cancelar
       </button>
     }
@@ -246,6 +247,9 @@
       type="submit"
       [disabled]="enviando()"
     >
+      @if (enVentana()) {
+        <svg icono="mas"></svg>
+      }
       {{ enviando() ? 'Programando…' : 'Programar' }}
     </button>
 

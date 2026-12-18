@@ -16,6 +16,7 @@ import { ReporteApi } from '../../report/reporte-api';
 import { QuienEscrito, QuienRecibe, SupervisorQueRecibe } from '../../report/entrega/quien-recibe';
 import { AlcanceDeFirma } from '../../../core/api/tipos';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
+import { Icono } from '../../../shared/icono/icono';
 
 /** Un reporte cerrado que la firma va a cubrir, como lo lista la ventana. */
 export interface ReporteParaFirmar {
@@ -64,7 +65,7 @@ const TITULO: Readonly<Record<AlcanceDeFirma, string>> = {
  */
 @Component({
   selector: 'app-ventana-de-firma',
-  imports: [CdkTrapFocus, QuienRecibe],
+  imports: [Icono, CdkTrapFocus, QuienRecibe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fixed inset-0 z-50 flex justify-center bg-ink/75 p-1 text-ink md:px-2 md:py-4">
@@ -188,6 +189,7 @@ const TITULO: Readonly<Record<AlcanceDeFirma, string>> = {
             [attr.aria-disabled]="ocupada() || null"
             (click)="salir()"
           >
+            <svg icono="x"></svg>
             Cancelar
           </button>
           <button
@@ -198,6 +200,7 @@ const TITULO: Readonly<Record<AlcanceDeFirma, string>> = {
             [attr.aria-describedby]="porCerrar() ? 'firma-falta-cerrar' : null"
             (click)="firmar()"
           >
+            <svg icono="firmar"></svg>
             {{ ocupada() ? 'Firmando…' : textoDelBoton() }}
           </button>
         </div>

@@ -3,7 +3,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { asentar } from '../../../../testing/pantalla';
-import { pieDeTinta } from '../../../../testing/pie-de-ventana';
+import { esperarIconos, pieDeTinta } from '../../../../testing/pie-de-ventana';
 import {
   ID_PATRON,
   ID_TIPO,
@@ -300,6 +300,7 @@ describe('Patrones de la orden', () => {
 
       expect(cerrarVentana()!.classList).toContain('boton-claro');
       expect(pie.querySelector('.boton-fuerte, .boton-primario, .boton-secundario')).toBeNull();
+      esperarIconos(pie, { Cerrar: 'x' });
     });
 
     it('en lugar de volver a la orden, «Cerrar» al pie avisa de que se cierra', async () => {
