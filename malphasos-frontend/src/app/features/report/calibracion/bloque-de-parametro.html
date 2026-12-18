@@ -693,9 +693,13 @@
                           >
                             {{ impreso(punto).error }}
                           </td>
-                          <!-- «Conforme *» no se parte: el asterisco solo en otra línea no se entiende. -->
+                          <!--
+                            En un teléfono «Conforme *» no se parte: el asterisco solo en otra línea no se
+                            entiende. Solo ahí: en todos los anchos ensanchaba su columna y, de 768 a unos
+                            900 px, la casilla de la lectura volvía a cortar «100,05».
+                          -->
                           <td
-                            class="px-0.5 py-0.5 text-right whitespace-nowrap max-sm:order-4 max-sm:pl-0 max-sm:before:font-normal max-sm:before:text-neutral-700 max-sm:before:content-['·_']"
+                            class="px-0.5 py-0.5 text-right max-sm:order-4 max-sm:whitespace-nowrap max-sm:pl-0 max-sm:before:font-normal max-sm:before:text-neutral-700 max-sm:before:content-['·_']"
                             [class.font-bold]="v.estado === 'conforme'"
                             [class.font-black]="v.estado === 'no-conforme'"
                             [class.text-accent-700]="v.estado === 'no-conforme'"

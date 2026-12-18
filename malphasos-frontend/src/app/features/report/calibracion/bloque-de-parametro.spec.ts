@@ -328,10 +328,107 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       expect(clases(primera.querySelector('th'))).not.toContain('max-sm:flex-1');
     });
 
-    it('«Conforme *» no se parte en dos líneas', async () => {
+    it('«Conforme *» no se parte en dos líneas en un teléfono, y desde 640 px sí puede, como antes', async () => {
       await montar(TEMPERATURA);
 
-      expect(clases(fila('X1').querySelector('[data-resultado]'))).toContain('whitespace-nowrap');
+      const resultado = clases(fila('X1').querySelector('[data-resultado]'));
+      expect(resultado).toContain('max-sm:whitespace-nowrap');
+      // En todos los anchos ensanchaba su columna: a 820 px la casilla de la lectura cortaba «100,05».
+      expect(resultado).not.toContain('whitespace-nowrap');
+    });
+
+    /*
+     * Lo que se le prometió al usuario: desde 640 px la tabla es la de antes de `79636d1d`. Las clases de cada
+     * elemento de la tabla, quitando las de teléfono (`max-sm:`) y leyendo las de `sm:` sin prefijo, tienen que
+     * ser exactamente las que tenía entonces; las de abajo están copiadas de esa plantilla, elemento por elemento.
+     * Así una clase nueva sin prefijo, una que falte o una de `sm:` que cambie el escritorio la hacen fallar.
+     */
+    describe('desde 640 px la tabla es la de antes', () => {
+      const desdeSm = (elemento: Element) =>
+        [...elemento.classList]
+          .filter((clase) => !clase.startsWith('max-sm:'))
+          .map((clase) => clase.replace(/^sm:/, ''))
+          .sort();
+      const tablaDe = (prueba: string) => {
+        const tabla = raiz().querySelector(`[data-prueba="${prueba}"] table`)!;
+        return [tabla, ...tabla.querySelectorAll('thead, tbody, tr, th, td')].map(
+          (elemento) => `${elemento.tagName.toLowerCase()}: ${desdeSm(elemento).join(' ')}`,
+        );
+      };
+      const CABECERA = 'th: border-b-2 border-ink px-0.5 py-0.5';
+      const CABECERA_DERECHA = 'th: border-b-2 border-ink px-0.5 py-0.5 text-right';
+      const FILA = 'tr: border-b border-neutral-300';
+      const NOMBRE = 'th: font-bold px-0.5 py-0.5 text-left';
+      const CASILLA = 'td: px-0.5 py-0.5 w-[9rem]';
+      const NUMERO = 'td: px-0.5 py-0.5 tabular-nums text-right';
+      const ERROR = 'td: font-bold px-0.5 py-0.5 tabular-nums text-right';
+
+      it('una exactitud con un punto libre, uno nominal y el EMP de cada punto', async () => {
+        const [h1, h2] = HUMEDAD.pruebas![0].puntos!;
+        await montar({
+          ...HUMEDAD,
+          resolucion: 1,
+          pruebas: [
+            {
+              ...HUMEDAD.pruebas![0],
+              puntos: [{ ...h1, valor: undefined, referencia: undefined }, h2],
+            },
+          ],
+        });
+
+        // Ninguno tiene lecturas: los dos resultados están pendientes, en gris (lo pone su propio enlace).
+        const pendiente = 'td: px-0.5 py-0.5 text-neutral-700 text-right';
+        expect(tablaDe('EXACTITUD')).toEqual([
+          'table: border-collapse text-sm w-full',
+          'thead: ',
+          'tr: font-bold text-left text-neutral-700 text-xs',
+          CABECERA,
+          ...Array(5).fill(CABECERA_DERECHA), // Referencia, EMP, Lectura del equipo, Error, Resultado
+          'tbody: ',
+          FILA,
+          NOMBRE,
+          CASILLA, // la lectura del patrón
+          NUMERO, // el EMP
+          CASILLA,
+          ERROR,
+          pendiente,
+          FILA,
+          NOMBRE,
+          NUMERO, // el nominal
+          NUMERO,
+          CASILLA,
+          ERROR,
+          pendiente,
+        ]);
+      });
+
+      it('las posiciones de una balanza', async () => {
+        await montar(MASA);
+
+        expect(tablaDe('POSICIONES')).toEqual([
+          'table: border-collapse text-sm w-full',
+          'thead: ',
+          'tr: font-bold text-left text-neutral-700 text-xs',
+          CABECERA, // N.º
+          CABECERA, // Posición
+          ...Array(4).fill(CABECERA_DERECHA), // Carga, Indicación, Error, Resultado
+          'tbody: ',
+          FILA,
+          NOMBRE,
+          'td: px-0.5 py-0.5', // la posición
+          NUMERO, // la carga
+          CASILLA,
+          ERROR,
+          'td: font-bold px-0.5 py-0.5 text-right', // conforme
+          FILA,
+          NOMBRE,
+          'td: px-0.5 py-0.5',
+          NUMERO,
+          CASILLA,
+          ERROR,
+          'td: px-0.5 py-0.5 text-neutral-700 text-right', // pendiente
+        ]);
+      });
     });
 
     it('con puntos libres y nominales mezclados, el rótulo es «Referencia» y cada punto lleva lo suyo a la izquierda', async () => {
