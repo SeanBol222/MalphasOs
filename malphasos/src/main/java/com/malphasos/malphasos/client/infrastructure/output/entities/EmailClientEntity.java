@@ -38,6 +38,10 @@ public class EmailClientEntity {
     @Column(name = "b_estado_activo", nullable = false)
     private boolean estadoActivo;
 
+    /** Si alguien lo escogió para los documentos del cliente (V76). Un retirado no queda escogido. */
+    @Column(name = "b_en_documentos", nullable = false)
+    private boolean enDocumentos;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "k_id_cliente", nullable = false)
     private ClientEntity cliente;

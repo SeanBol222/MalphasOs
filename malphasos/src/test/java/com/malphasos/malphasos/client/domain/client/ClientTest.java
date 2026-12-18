@@ -12,6 +12,7 @@ import com.malphasos.malphasos.client.domain.client.events.SupervisorRemovedEven
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -148,8 +149,8 @@ class ClientTest {
     @DisplayName("la posicion de un correo retirado no se reutiliza: el siguiente cuenta tambien los retirados")
     void posicionDeRetiradoNoSeReutiliza() {
         Client cliente = conCorreos(
-                EmailClient.rehydrate(UUID.randomUUID(), "a@hospital.com", 1, true),
-                EmailClient.rehydrate(UUID.randomUUID(), "b@hospital.com", 2, false));
+                EmailClient.rehydrate(UUID.randomUUID(), "a@hospital.com", 1, true, false),
+                EmailClient.rehydrate(UUID.randomUUID(), "b@hospital.com", 2, false, false));
 
         // La mayor de los vigentes es 1, la de todos es 2: si contara solo los vigentes, chocaria con el
         // retirado en UQ_correo_cliente_orden.
@@ -162,8 +163,8 @@ class ClientTest {
         // Un hueco no lo deja el agregado, pero la base lo admite (una fila escrita a mano): contar las filas
         // daria 3, que ya es del segundo, y la escritura chocaria con UQ_correo_cliente_orden.
         Client cliente = conCorreos(
-                EmailClient.rehydrate(UUID.randomUUID(), "a@hospital.com", 1, true),
-                EmailClient.rehydrate(UUID.randomUUID(), "b@hospital.com", 3, true));
+                EmailClient.rehydrate(UUID.randomUUID(), "a@hospital.com", 1, true, false),
+                EmailClient.rehydrate(UUID.randomUUID(), "b@hospital.com", 3, true, false));
 
         assertThat(cliente.addEmail("c@hospital.com").getOrden()).isEqualTo(4);
     }
@@ -189,9 +190,9 @@ class ClientTest {
     @DisplayName("un cliente rehidratado entrega sus correos por posicion, no en el orden en que llegaron")
     void rehidratadoOrdenaPorPosicion() {
         Client cliente = conCorreos(
-                EmailClient.rehydrate(UUID.randomUUID(), "c@hospital.com", 3, true),
-                EmailClient.rehydrate(UUID.randomUUID(), "a@hospital.com", 1, true),
-                EmailClient.rehydrate(UUID.randomUUID(), "b@hospital.com", 2, true));
+                EmailClient.rehydrate(UUID.randomUUID(), "c@hospital.com", 3, true, false),
+                EmailClient.rehydrate(UUID.randomUUID(), "a@hospital.com", 1, true, false),
+                EmailClient.rehydrate(UUID.randomUUID(), "b@hospital.com", 2, true, false));
 
         assertThat(cliente.getCorreos()).extracting(EmailClient::getCorreo)
                 .containsExactly("a@hospital.com", "b@hospital.com", "c@hospital.com");
@@ -210,9 +211,9 @@ class ClientTest {
     @DisplayName("en sus documentos salen los dos primeros correos vigentes por posicion (V72)")
     void correosDeLosDocumentos() {
         Client cliente = conCorreos(
-                EmailClient.rehydrate(UUID.randomUUID(), "c@hospital.com", 3, true),
-                EmailClient.rehydrate(UUID.randomUUID(), "a@hospital.com", 1, true),
-                EmailClient.rehydrate(UUID.randomUUID(), "b@hospital.com", 2, true));
+                EmailClient.rehydrate(UUID.randomUUID(), "c@hospital.com", 3, true, false),
+                EmailClient.rehydrate(UUID.randomUUID(), "a@hospital.com", 1, true, false),
+                EmailClient.rehydrate(UUID.randomUUID(), "b@hospital.com", 2, true, false));
 
         assertThat(cliente.documentEmails()).extracting(EmailClient::getCorreo)
                 .containsExactly("a@hospital.com", "b@hospital.com");
@@ -412,5 +413,295 @@ class ClientTest {
 
         assertThat(uno.hasPendingEvents()).isFalse();
         assertThat(uno).isEqualTo(otro).hasSameHashCodeAs(otro);
+    }
+
+    /** Los teléfonos y correos que salen en sus documentos, escogidos o los dos primeros (V76, 2026-12-17). */
+    @Nested
+    @DisplayName("contactos en los documentos (V76)")
+    class ContactosEnDocumentos {
+
+        private Client cliente;
+
+        private UUID tel1;
+        private UUID tel2;
+        private UUID tel3;
+        private UUID telRetirado;
+        private UUID correo1;
+        private UUID correo2;
+        private UUID correo3;
+
+        /** Tres teléfonos vigentes y uno retirado, y tres correos, todos sin escoger. */
+        @org.junit.jupiter.api.BeforeEach
+        void unClienteConContactos() {
+            cliente = unCliente();
+            tel1 = cliente.addPhone("6011111111").getId();
+            tel2 = cliente.addPhone("6012222222").getId();
+            telRetirado = cliente.addPhone("6019999999").getId();
+            tel3 = cliente.addPhone("6013333333").getId();
+            cliente.removePhone(telRetirado);
+            correo1 = cliente.addEmail("uno@ejemplo.test").getId();
+            correo2 = cliente.addEmail("dos@ejemplo.test").getId();
+            correo3 = cliente.addEmail("tres@ejemplo.test").getId();
+            cliente.pullEvents();
+        }
+
+        private List<String> telefonosImpresos() {
+            return cliente.documentPhones().stream().map(PhoneClient::getTelefono).toList();
+        }
+
+        private List<String> correosImpresos() {
+            return cliente.documentEmails().stream().map(EmailClient::getCorreo).toList();
+        }
+
+        @Test
+        @DisplayName("cada telefono nuevo queda de ultimo, contando los retirados, como los correos")
+        void telefonosNumerados() {
+            assertThat(cliente.getTelefonos()).extracting(PhoneClient::getOrden).containsExactly(1, 2, 3, 4);
+
+            assertThat(cliente.addPhone("6014444444").getOrden()).isEqualTo(5);
+        }
+
+        @Test
+        @DisplayName("la posicion de un telefono retirado no se reutiliza")
+        void posicionDeTelefonoRetiradoNoSeReutiliza() {
+            Client otro = Client.rehydrate(UUID.randomUUID(), "900123456", IdentificationType.NIT_JURIDICO,
+                    "Hospital", "HOS", null, true, List.of(),
+                    List.of(PhoneClient.rehydrate(UUID.randomUUID(), "6011111111", 1, true, false),
+                            PhoneClient.rehydrate(UUID.randomUUID(), "6012222222", 2, false, false)),
+                    List.of());
+
+            assertThat(otro.addPhone("6013333333").getOrden()).isEqualTo(3);
+        }
+
+        @Test
+        @DisplayName("un cliente rehidratado entrega sus telefonos por posicion, no en el orden en que llegaron")
+        void telefonosRehidratadosPorPosicion() {
+            Client otro = Client.rehydrate(UUID.randomUUID(), "900123456", IdentificationType.NIT_JURIDICO,
+                    "Hospital", "HOS", null, true, List.of(),
+                    List.of(PhoneClient.rehydrate(UUID.randomUUID(), "tercero", 3, true, false),
+                            PhoneClient.rehydrate(UUID.randomUUID(), "primero", 1, true, false),
+                            PhoneClient.rehydrate(UUID.randomUUID(), "segundo", 2, true, false)),
+                    List.of());
+
+            assertThat(otro.getTelefonos()).extracting(PhoneClient::getTelefono)
+                    .containsExactly("primero", "segundo", "tercero");
+            assertThat(otro.documentPhones()).extracting(PhoneClient::getTelefono)
+                    .containsExactly("primero", "segundo");
+        }
+
+        @ParameterizedTest
+        @ValueSource(ints = {0, -1})
+        @DisplayName("la posicion de un telefono empieza en 1, como CHK_telefono_cliente_orden")
+        void posicionDeTelefonoDesdeUno(int orden) {
+            assertThatThrownBy(() -> PhoneClient.create("6011111111", orden))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("empieza en 1");
+        }
+
+        @Test
+        @DisplayName("sin ninguno escogido salen los dos primeros vigentes de cada clase, saltando el retirado")
+        void sinEleccionLosDosPrimeros() {
+            assertThat(telefonosImpresos()).containsExactly("6011111111", "6012222222");
+            assertThat(correosImpresos()).containsExactly("uno@ejemplo.test", "dos@ejemplo.test");
+        }
+
+        @Test
+        @DisplayName("escoger deja marcados los nombrados y salen ellos, por su posicion")
+        void escoger() {
+            cliente.chooseDocumentContacts(List.of(tel3, tel1), List.of(correo3));
+
+            assertThat(telefonosImpresos()).containsExactly("6011111111", "6013333333");
+            assertThat(correosImpresos()).containsExactly("tres@ejemplo.test");
+            assertThat(cliente.getTelefonos()).filteredOn(PhoneClient::isEnDocumentos)
+                    .extracting(PhoneClient::getId).containsExactly(tel1, tel3);
+            assertThat(cliente.getCorreos()).filteredOn(EmailClient::isEnDocumentos)
+                    .extracting(EmailClient::getId).containsExactly(correo3);
+        }
+
+        @Test
+        @DisplayName("escoger uno solo imprime ese solo, aunque haya otros vigentes")
+        void escogerUnoSolo() {
+            cliente.chooseDocumentContacts(List.of(tel2), List.of());
+
+            assertThat(telefonosImpresos()).containsExactly("6012222222");
+        }
+
+        @Test
+        @DisplayName("se decide por clase: escoger telefonos no obliga a escoger correos")
+        void porClase() {
+            cliente.chooseDocumentContacts(List.of(tel3), List.of());
+
+            assertThat(telefonosImpresos()).containsExactly("6013333333");
+            assertThat(correosImpresos()).containsExactly("uno@ejemplo.test", "dos@ejemplo.test");
+        }
+
+        @Test
+        @DisplayName("la eleccion se reemplaza entera: lo que no se nombra deja de estar escogido")
+        void reemplazaLaEleccion() {
+            cliente.chooseDocumentContacts(List.of(tel1, tel2), List.of(correo1, correo2));
+
+            cliente.chooseDocumentContacts(List.of(tel3), List.of(correo3));
+
+            assertThat(cliente.getTelefonos()).filteredOn(PhoneClient::isEnDocumentos)
+                    .extracting(PhoneClient::getId).containsExactly(tel3);
+            assertThat(cliente.getCorreos()).filteredOn(EmailClient::isEnDocumentos)
+                    .extracting(EmailClient::getId).containsExactly(correo3);
+        }
+
+        @Test
+        @DisplayName("dos listas vacias es que nadie escoge: vuelven los dos primeros (A5)")
+        void listasVaciasVuelvenLosPrimeros() {
+            cliente.chooseDocumentContacts(List.of(tel3), List.of(correo3));
+
+            cliente.chooseDocumentContacts(List.of(), List.of());
+
+            assertThat(cliente.getTelefonos()).noneMatch(PhoneClient::isEnDocumentos);
+            assertThat(cliente.getCorreos()).noneMatch(EmailClient::isEnDocumentos);
+            assertThat(telefonosImpresos()).containsExactly("6011111111", "6012222222");
+            assertThat(correosImpresos()).containsExactly("uno@ejemplo.test", "dos@ejemplo.test");
+        }
+
+        @Test
+        @DisplayName("no se escogen mas de dos de una clase")
+        void masDeDos() {
+            assertThatThrownBy(() -> cliente.chooseDocumentContacts(List.of(tel1, tel2, tel3), List.of()))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("como mucho 2");
+            assertThatThrownBy(() -> cliente.chooseDocumentContacts(List.of(), List.of(correo1, correo2, correo3)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("como mucho 2");
+        }
+
+        @Test
+        @DisplayName("el mismo contacto no se escoge dos veces")
+        void repetido() {
+            assertThatThrownBy(() -> cliente.chooseDocumentContacts(List.of(tel1, tel1), List.of()))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("dos veces");
+            assertThatThrownBy(() -> cliente.chooseDocumentContacts(List.of(), List.of(correo2, correo2)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("dos veces");
+        }
+
+        @Test
+        @DisplayName("un contacto retirado no se escoge")
+        void retiradoNoSeEscoge() {
+            assertThatThrownBy(() -> cliente.chooseDocumentContacts(List.of(telRetirado), List.of()))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("retirado");
+
+            cliente.removeEmail(correo2);
+            assertThatThrownBy(() -> cliente.chooseDocumentContacts(List.of(), List.of(correo2)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("retirado");
+        }
+
+        @Test
+        @DisplayName("un contacto de otro cliente, o el telefono nombrado como correo, no se escoge")
+        void ajeno() {
+            assertThatThrownBy(() -> cliente.chooseDocumentContacts(List.of(UUID.randomUUID()), List.of()))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("no tiene un telefono");
+            // Los identificadores de una clase no valen en la otra.
+            assertThatThrownBy(() -> cliente.chooseDocumentContacts(List.of(), List.of(tel1)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("no tiene un correo");
+        }
+
+        @Test
+        @DisplayName("las dos listas son obligatorias")
+        void listasObligatorias() {
+            assertThatThrownBy(() -> cliente.chooseDocumentContacts(null, List.of()))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> cliente.chooseDocumentContacts(List.of(), null))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        @DisplayName("si una de las dos listas no vale no cambia nada, tampoco la otra")
+        void todoONada() {
+            cliente.chooseDocumentContacts(List.of(tel1), List.of(correo1));
+
+            // Los telefonos valen y los correos no: los telefonos tampoco cambian.
+            assertThatThrownBy(() -> cliente.chooseDocumentContacts(List.of(tel3), List.of(UUID.randomUUID())))
+                    .isInstanceOf(IllegalArgumentException.class);
+
+            assertThat(cliente.getTelefonos()).filteredOn(PhoneClient::isEnDocumentos)
+                    .extracting(PhoneClient::getId).containsExactly(tel1);
+            assertThat(cliente.getCorreos()).filteredOn(EmailClient::isEnDocumentos)
+                    .extracting(EmailClient::getId).containsExactly(correo1);
+        }
+
+        @Test
+        @DisplayName("retirar un contacto escogido le quita la marca, y salen los que quedan escogidos (R8)")
+        void retirarUnEscogido() {
+            cliente.chooseDocumentContacts(List.of(tel2, tel3), List.of(correo3));
+
+            cliente.removePhone(tel3);
+
+            assertThat(cliente.getTelefonos()).filteredOn(t -> t.getId().equals(tel3)).singleElement()
+                    .satisfies(t -> assertThat(t.isEnDocumentos()).isFalse());
+            assertThat(telefonosImpresos()).containsExactly("6012222222");
+        }
+
+        @Test
+        @DisplayName("retirar el unico escogido devuelve los dos primeros vigentes (R9)")
+        void retirarElUnicoEscogido() {
+            cliente.chooseDocumentContacts(List.of(), List.of(correo3));
+
+            cliente.removeEmail(correo3);
+
+            assertThat(cliente.getCorreos()).noneMatch(EmailClient::isEnDocumentos);
+            assertThat(correosImpresos()).containsExactly("uno@ejemplo.test", "dos@ejemplo.test");
+        }
+
+        @Test
+        @DisplayName("escoger no emite evento, como anadir o retirar un contacto, cambie algo o no")
+        void sinEvento() {
+            cliente.chooseDocumentContacts(List.of(tel1), List.of(correo1));
+            cliente.chooseDocumentContacts(List.of(tel1), List.of(correo1));
+
+            assertThat(cliente.hasPendingEvents()).isFalse();
+        }
+
+        @Test
+        @DisplayName("un cliente sin telefonos no imprime ninguno, y se le puede escoger nada")
+        void sinTelefonos() {
+            Client vacio = unCliente();
+
+            vacio.chooseDocumentContacts(List.of(), List.of());
+
+            assertThat(vacio.documentPhones()).isEmpty();
+            assertThat(vacio.documentEmails()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("con uno solo vigente sale ese, y con diez correos salen dos")
+        void unoYDiez() {
+            Client otro = unCliente();
+            otro.addPhone("6015555555");
+            for (int i = 1; i <= 10; i++) {
+                otro.addEmail("correo" + i + "@ejemplo.test");
+            }
+
+            assertThat(otro.documentPhones()).extracting(PhoneClient::getTelefono).containsExactly("6015555555");
+            assertThat(otro.documentEmails()).extracting(EmailClient::getCorreo)
+                    .containsExactly("correo1@ejemplo.test", "correo2@ejemplo.test");
+        }
+
+        @Test
+        @DisplayName("rehidratar con mas de dos marcados, como podria dejarlo una carrera, imprime dos")
+        void masDeDosMarcadosSeRecortan() {
+            Client otro = Client.rehydrate(UUID.randomUUID(), "900123456", IdentificationType.NIT_JURIDICO,
+                    "Hospital", "HOS", null, true, List.of(),
+                    List.of(PhoneClient.rehydrate(UUID.randomUUID(), "a", 1, true, false),
+                            PhoneClient.rehydrate(UUID.randomUUID(), "b", 2, true, true),
+                            PhoneClient.rehydrate(UUID.randomUUID(), "c", 3, true, true),
+                            PhoneClient.rehydrate(UUID.randomUUID(), "d", 4, true, true)),
+                    List.of());
+
+            assertThat(otro.documentPhones()).extracting(PhoneClient::getTelefono).containsExactly("b", "c");
+            assertThat(otro.hasPendingEvents()).isFalse();
+        }
     }
 }

@@ -1,6 +1,6 @@
 package com.malphasos.malphasos.report.domain.serviceReport;
 
-import com.malphasos.malphasos.client.domain.client.DocumentEmails;
+import com.malphasos.malphasos.client.domain.client.DocumentContacts;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationResults;
 import com.malphasos.malphasos.report.domain.serviceReport.calibration.CalibrationSnapshot;
 import java.math.BigDecimal;
@@ -185,7 +185,7 @@ public record ReportDocument(
          * no se guarda con él.
          */
         public List<String> correosVisibles() {
-            return DocumentEmails.primeros(correos);
+            return DocumentContacts.primeros(correos);
         }
     }
 

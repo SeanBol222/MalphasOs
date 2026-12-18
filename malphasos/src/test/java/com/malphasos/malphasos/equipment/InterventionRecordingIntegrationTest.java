@@ -470,13 +470,13 @@ class InterventionRecordingIntegrationTest {
                 "INSERT INTO supervisor_cliente (k_identificador, k_id_cliente, b_estado_activo) VALUES (?, ?, false)",
                 relevado, contexto.cliente());
         jdbcTemplate.update(
-                "INSERT INTO telefono_cliente (k_id_telefono_cliente, n_telefono_cliente, k_id_cliente) VALUES (?, '3001112233', ?)",
+                "INSERT INTO telefono_cliente (k_id_telefono_cliente, n_telefono_cliente, k_id_cliente, i_orden) VALUES (?, '3001112233', ?, 1)",
                 UUID.randomUUID(), contexto.cliente());
         jdbcTemplate.update(
                 """
                 INSERT INTO telefono_cliente (k_id_telefono_cliente, n_telefono_cliente, k_id_cliente,
-                                              b_estado_activo)
-                VALUES (?, '6010000000', ?, false)
+                                              b_estado_activo, i_orden)
+                VALUES (?, '6010000000', ?, false, 2)
                 """,
                 UUID.randomUUID(), contexto.cliente());
         jdbcTemplate.update(

@@ -136,10 +136,10 @@ class ClientRestAdapterTest {
         // Llegan desordenados, como podria devolverlos la base: manda la posicion.
         Client cliente = Client.rehydrate(id, "900123456", IdentificationType.NIT_JURIDICO, "Hospital Central",
                 "CLI", null, true, List.of(
-                        EmailClient.rehydrate(cuarto, "d@hospital.co", 4, true),
-                        EmailClient.rehydrate(segundo, "b@hospital.co", 2, true),
-                        EmailClient.rehydrate(retirado, "a@hospital.co", 1, false),
-                        EmailClient.rehydrate(tercero, "c@hospital.co", 3, true)),
+                        EmailClient.rehydrate(cuarto, "d@hospital.co", 4, true, false),
+                        EmailClient.rehydrate(segundo, "b@hospital.co", 2, true, false),
+                        EmailClient.rehydrate(retirado, "a@hospital.co", 1, false, false),
+                        EmailClient.rehydrate(tercero, "c@hospital.co", 3, true, false)),
                 List.of(), List.of());
         when(clientServicePort.findById(id, ReadScope.unrestricted())).thenReturn(cliente);
 

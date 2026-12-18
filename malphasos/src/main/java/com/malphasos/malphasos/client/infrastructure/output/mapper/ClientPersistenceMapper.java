@@ -30,12 +30,14 @@ public class ClientPersistenceMapper {
     public Client toDomain(ClientEntity entity) {
         List<EmailClient> correos = entity.getCorreos().stream()
                 .map(correo -> EmailClient.rehydrate(
-                        correo.getId(), correo.getCorreo(), correo.getOrden(), correo.isEstadoActivo()))
+                        correo.getId(), correo.getCorreo(), correo.getOrden(), correo.isEstadoActivo(),
+                        correo.isEnDocumentos()))
                 .toList();
 
         List<PhoneClient> telefonos = entity.getTelefonos().stream()
                 .map(telefono -> PhoneClient.rehydrate(
-                        telefono.getId(), telefono.getTelefono(), telefono.isEstadoActivo()))
+                        telefono.getId(), telefono.getTelefono(), telefono.getOrden(), telefono.isEstadoActivo(),
+                        telefono.isEnDocumentos()))
                 .toList();
 
         // Solo los supervisores activos: el agregado responde "quien supervisa hoy a este cliente",
@@ -105,6 +107,7 @@ public class ClientPersistenceMapper {
                     });
 
             fila.setEstadoActivo(correo.isEstadoActivo());
+            fila.setEnDocumentos(correo.isEnDocumentos());
         }
     }
 
@@ -117,6 +120,8 @@ public class ClientPersistenceMapper {
                         PhoneClientEntity nueva = new PhoneClientEntity();
                         nueva.setId(telefono.getId());
                         nueva.setTelefono(telefono.getTelefono());
+                        // La posición no cambia una vez puesta (V76): solo se escribe al insertar.
+                        nueva.setOrden(telefono.getOrden());
                         nueva.setCliente(entity);
                         entity.getTelefonos().add(nueva);
 
@@ -124,6 +129,7 @@ public class ClientPersistenceMapper {
                     });
 
             fila.setEstadoActivo(telefono.isEstadoActivo());
+            fila.setEnDocumentos(telefono.isEnDocumentos());
         }
     }
 
