@@ -518,8 +518,41 @@
                       <span class="text-neutral-700"> (de la calibración del catálogo)</span>
                     </p>
                   }
-                  <table class="w-full border-collapse text-sm" [attr.aria-label]="prueba.titulo">
-                    <thead>
+                  <!--
+                    En un teléfono cada punto va en dos líneas (2026-12-17, sobre la maqueta que aprobó
+                    el usuario): arriba su nombre, el error y el resultado; abajo, las casillas a todo el
+                    ancho. En columnas la casilla medía unos 46 px y «100,05» se veía «100,0». La tabla
+                    es la misma, sin copia: solo cambia cómo se acomodan sus celdas. Los rótulos de las
+                    casillas van una vez, aquí, porque la cabecera de la tabla no cabe.
+                  -->
+                  <p
+                    class="flex border-b-2 border-ink pb-0.5 text-right text-xs font-bold text-neutral-700 sm:hidden"
+                    aria-hidden="true"
+                    data-rotulos-movil
+                  >
+                    @if (prueba.forma !== 'POSICIONES') {
+                      <span class="min-w-0 basis-1/2 px-0.5"
+                        >{{
+                          prueba.todosLibres
+                            ? 'Lectura del patrón'
+                            : prueba.hayLibres
+                              ? 'Referencia'
+                              : 'Valor nominal'
+                        }}
+                        ({{ unidad() }})</span
+                      >
+                    }
+                    <span class="min-w-0 grow basis-1/2 px-0.5"
+                      >{{ prueba.forma === 'POSICIONES' ? 'Indicación' : 'Lectura del equipo' }} ({{
+                        unidad()
+                      }})</span
+                    >
+                  </p>
+                  <table
+                    class="w-full border-collapse text-sm max-sm:block"
+                    [attr.aria-label]="prueba.titulo"
+                  >
+                    <thead class="max-sm:hidden">
                       <tr class="text-left text-xs font-bold text-neutral-700">
                         <th class="border-b-2 border-ink px-0.5 py-0.5" scope="col">
                           {{ prueba.forma === 'POSICIONES' ? 'N.º' : 'Punto' }}
@@ -556,20 +589,44 @@
                         </th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody class="max-sm:block">
                       @for (punto of prueba.puntos; track punto.punto.id) {
                         @let v = veredicto(prueba, punto);
-                        <tr class="border-b border-neutral-300" [attr.data-punto]="punto.nombre">
-                          <th class="px-0.5 py-0.5 text-left font-bold" scope="row">
+                        <!--
+                          El salto entre las dos líneas es el «after» de la fila: ocupa todo el ancho y
+                          va justo detrás del resultado. Sin él, una casilla sube a la línea del nombre
+                          cuando cabe, o el resultado baja a la de las casillas cuando es largo.
+                        -->
+                        <tr
+                          class="border-b border-neutral-300 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:py-0.5 max-sm:after:order-4 max-sm:after:basis-full max-sm:after:content-['']"
+                          [attr.data-punto]="punto.nombre"
+                        >
+                          <th
+                            class="px-0.5 py-0.5 text-left font-bold max-sm:order-1"
+                            [class]="
+                              prueba.forma === 'POSICIONES' ? '' : 'max-sm:min-w-0 max-sm:flex-1'
+                            "
+                            scope="row"
+                          >
                             {{ punto.nombre }}
                           </th>
                           @if (prueba.forma === 'POSICIONES') {
-                            <td class="px-0.5 py-0.5">{{ punto.punto.posicion }}</td>
-                            <td class="px-0.5 py-0.5 text-right tabular-nums" data-referencia-fija>
+                            <td
+                              class="px-0.5 py-0.5 max-sm:order-1 max-sm:min-w-0 max-sm:flex-1 max-sm:font-bold max-sm:before:content-['·_']"
+                            >
+                              {{ punto.punto.posicion }}
+                            </td>
+                            <!-- La carga es la misma en todas: en un teléfono ya la dice la línea de arriba. -->
+                            <td
+                              class="px-0.5 py-0.5 text-right tabular-nums max-sm:hidden"
+                              data-referencia-fija
+                            >
                               {{ punto.referenciaFija }}
                             </td>
                           } @else if (punto.libre) {
-                            <td class="w-[9rem] px-0.5 py-0.5">
+                            <td
+                              class="px-0.5 py-0.5 sm:w-[9rem] max-sm:order-5 max-sm:min-w-0 max-sm:grow max-sm:basis-1/2"
+                            >
                               <input
                                 class="campo min-h-tactil w-full px-1 text-right tabular-nums"
                                 type="text"
@@ -585,17 +642,30 @@
                             </td>
                           } @else {
                             <!-- Con puntos libres en la misma prueba, la columna es «Referencia»: se dice qué es. -->
-                            <td class="px-0.5 py-0.5 text-right tabular-nums" data-referencia-fija>
-                              @if (prueba.hayLibres) {
-                                <span class="text-neutral-700">nominal</span>
-                              }
-                              {{ punto.referenciaFija }}
+                            <td
+                              class="px-0.5 py-0.5 text-right tabular-nums max-sm:order-5 max-sm:min-w-0 max-sm:grow max-sm:basis-1/2"
+                              data-referencia-fija
+                            >
+                              <span
+                                class="max-sm:flex max-sm:min-h-tactil max-sm:items-center max-sm:justify-end max-sm:gap-0.5 max-sm:border max-sm:border-neutral-300 max-sm:bg-neutral-100 max-sm:px-1"
+                              >
+                                @if (prueba.hayLibres) {
+                                  <span class="text-neutral-700">nominal</span>
+                                }
+                                {{ punto.referenciaFija }}
+                              </span>
                             </td>
                           }
                           @if (!empUniforme()) {
-                            <td class="px-0.5 py-0.5 text-right tabular-nums">{{ punto.emp }}</td>
+                            <td
+                              class="px-0.5 py-0.5 text-right tabular-nums max-sm:order-2 max-sm:text-neutral-700 max-sm:before:content-['EMP_']"
+                            >
+                              {{ punto.emp }}
+                            </td>
                           }
-                          <td class="w-[9rem] px-0.5 py-0.5">
+                          <td
+                            class="px-0.5 py-0.5 sm:w-[9rem] max-sm:order-5 max-sm:min-w-0 max-sm:grow max-sm:basis-1/2"
+                          >
                             <div class="flex gap-0.5">
                               @for (i of indices(prueba.repeticiones); track i) {
                                 <input
@@ -617,11 +687,15 @@
                               }
                             </div>
                           </td>
-                          <td class="px-0.5 py-0.5 text-right font-bold tabular-nums" data-error>
+                          <td
+                            class="px-0.5 py-0.5 text-right font-bold tabular-nums max-sm:order-3"
+                            data-error
+                          >
                             {{ impreso(punto).error }}
                           </td>
+                          <!-- «Conforme *» no se parte: el asterisco solo en otra línea no se entiende. -->
                           <td
-                            class="px-0.5 py-0.5 text-right"
+                            class="px-0.5 py-0.5 text-right whitespace-nowrap max-sm:order-4 max-sm:pl-0 max-sm:before:font-normal max-sm:before:text-neutral-700 max-sm:before:content-['·_']"
                             [class.font-bold]="v.estado === 'conforme'"
                             [class.font-black]="v.estado === 'no-conforme'"
                             [class.text-accent-700]="v.estado === 'no-conforme'"

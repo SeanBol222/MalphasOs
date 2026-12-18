@@ -39,7 +39,7 @@
     <tbody class="@max-2xl:flex @max-2xl:flex-col @max-2xl:gap-1">
       @for (verificacion of VERIFICACIONES; track verificacion.clave) {
         <tr
-          class="@max-2xl:flex @max-2xl:flex-wrap @max-2xl:border @max-2xl:border-neutral-300 @max-2xl:bg-white @max-2xl:p-1.5"
+          class="@max-2xl:flex @max-2xl:flex-wrap @max-2xl:gap-y-0.5 @max-2xl:border @max-2xl:border-neutral-300 @max-2xl:bg-white @max-2xl:p-1.5"
           [formGroupName]="verificacion.clave"
           [attr.data-ingreso]="verificacion.clave"
         >

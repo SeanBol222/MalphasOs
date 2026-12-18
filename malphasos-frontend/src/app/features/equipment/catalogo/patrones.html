@@ -499,11 +499,17 @@
                   &ngsp;<span class="block text-sm text-neutral-700">Cód. {{ fila.patron.codigoInterno }}</span>
                 }
               </td>
+              <!--
+                En una sola caja: en un teléfono la celda reparte a sus hijos en línea, y el nombre del
+                laboratorio, que no se puede partir, se salía del margen. Así va debajo del número.
+              -->
               <td data-etiqueta="Certificado" class="tabular-nums">
-                <span class="block">{{ fila.patron.certificado }}</span>
-                @if (fila.patron.empresaCalibradora) {
-                  &ngsp;<span class="block text-sm text-neutral-700">{{ fila.patron.empresaCalibradora }}</span>
-                }
+                <span class="block min-w-0">
+                  <span class="block">{{ fila.patron.certificado }}</span>
+                  @if (fila.patron.empresaCalibradora) {
+                    &ngsp;<span class="block text-sm text-neutral-700">{{ fila.patron.empresaCalibradora }}</span>
+                  }
+                </span>
               </td>
               <td data-etiqueta="Vence" class="whitespace-nowrap tabular-nums">
                 <span class="block">{{ fila.vence }}</span>&ngsp;<span

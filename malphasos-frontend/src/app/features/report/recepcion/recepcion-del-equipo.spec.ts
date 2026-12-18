@@ -55,6 +55,15 @@ describe('Recepción del equipo', () => {
     expect(raiz().querySelectorAll('[data-ingreso="fisico"] input[type="radio"]')).toHaveLength(3);
   });
 
+  it('en una caja estrecha, los estados que bajan a otro renglón no se pegan a los de arriba', async () => {
+    await abrir();
+
+    // A 360 px «No aplica» cae debajo de «Conforme» y «No conforme», sin aire entre los recuadros.
+    for (const filaDelIngreso of raiz().querySelectorAll('[data-ingreso]')) {
+      expect(filaDelIngreso.className.split(/\s+/)).toContain('@max-2xl:gap-y-0.5');
+    }
+  });
+
   /** Confirma lo escrito en un campo de texto, como al salir de él: es lo que dispara el guardado. */
   const confirmar = (id: string) => campo(id).dispatchEvent(new Event('change', { bubbles: true }));
   const estado = () => raiz().querySelector('[data-estado-guardado]')?.textContent?.trim();
