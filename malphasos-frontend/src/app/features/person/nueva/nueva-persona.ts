@@ -9,6 +9,7 @@ import {
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -134,6 +135,7 @@ export class NuevaPersona {
   private readonly fb = inject(FormBuilder);
   private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly cuerpo = viewChild<ElementRef<HTMLElement>>('cuerpo');
 
   protected readonly receta = computed(() => RECETAS_DE_ALTA[this.clase()]);
 
@@ -470,6 +472,39 @@ export class NuevaPersona {
         onSuccess: () => this.registrada.update((r) => (r ? { ...r, nombradoEn: idCliente } : r)),
         onError: () => this.pendiente.set(true),
       },
+    );
+  }
+
+  /**
+   * En la ventana, la lista de sugerencias del cliente cuelga del campo dentro del cuerpo que se desliza,
+   * y su parte de abajo quedaba bajo el pie: se veían 7 de 10 clientes a 1440×900 y 2 a 320×640 (QA,
+   * 2026-12-18). Al abrirse o cambiar, el cuerpo se desliza lo justo para enseñarla entera, sin subir el
+   * campo por encima del borde de arriba; si aun así no cabe, la lista se desliza por dentro.
+   */
+  protected mostrarSugerencias(): void {
+    if (!this.enVentana()) {
+      return;
+    }
+
+    afterNextRender(
+      () => {
+        const cuerpo = this.cuerpo()?.nativeElement;
+        const lista = cuerpo?.querySelector<HTMLElement>('#clienteElegido-lista');
+        const campo = cuerpo?.querySelector<HTMLElement>('#clienteElegido');
+
+        if (!cuerpo || !lista || !campo) {
+          return;
+        }
+
+        const visto = cuerpo.getBoundingClientRect();
+        const sobra = lista.getBoundingClientRect().bottom - visto.bottom;
+        const hastaArriba = campo.getBoundingClientRect().top - visto.top;
+
+        if (sobra > 0 && hastaArriba > 0) {
+          cuerpo.scrollTop += Math.min(sobra, hastaArriba);
+        }
+      },
+      { injector: this.injector },
     );
   }
 

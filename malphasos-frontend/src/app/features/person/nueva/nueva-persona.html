@@ -87,7 +87,7 @@
     (ngSubmit)="registrar()"
     novalidate
   >
-    <div [class]="enVentana() ? 'min-h-0 flex-1 overflow-y-auto' : ''">
+    <div #cuerpo [class]="enVentana() ? 'min-h-0 flex-1 overflow-y-auto' : ''" data-cuerpo>
       <p class="px-3 pt-1.75 text-[0.9375rem] text-neutral-700 max-md:px-2">
         {{ receta().explicacion }} Los campos con
         <span class="text-accent-700" aria-hidden="true">*</span> son obligatorios.
@@ -225,7 +225,16 @@
 
           <div class="grid gap-x-2 gap-y-1.5 sm:grid-cols-2">
             @if (eligeCliente()) {
-              <div class="min-w-0">
+              <!--
+                En la ventana, la lista de sugerencias quedaba en parte bajo el pie (QA, 2026-12-18): al
+                abrirse, el cuerpo se desliza lo justo para que se vea entera.
+              -->
+              <div
+                class="min-w-0"
+                (focusin)="mostrarSugerencias()"
+                (input)="mostrarSugerencias()"
+                (keydown)="mostrarSugerencias()"
+              >
                 <app-buscador
                   formControlName="clienteElegido"
                   campo="clienteElegido"

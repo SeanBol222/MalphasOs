@@ -786,4 +786,55 @@ describe('Alta de una persona', () => {
       expect(raiz().querySelector('[data-registrada]')).not.toBeNull();
     });
   });
+
+  describe('La lista de clientes en la ventana (QA, 2026-12-18)', () => {
+    const QUIEN_NOMBRA = ['person.write', 'client.read', 'client.write'];
+
+    /** Rectángulos falsos: el cuerpo enseña de 0 a 400, y la lista acaba en 520. */
+    async function abrirLaLista(campoArriba: number): Promise<HTMLElement> {
+      montar('supervisor', undefined, QUIEN_NOMBRA, true);
+      await asentar(fixture);
+      http.expectOne(URL_CLIENTES).flush(CLIENTES);
+      await asentar(fixture);
+      const cuerpo = raiz().querySelector<HTMLElement>('[data-cuerpo]')!;
+      const rect = (el: Element) => {
+        if (el === cuerpo) return { top: 0, bottom: 400 };
+        if (el.id === 'clienteElegido-lista') return { top: 330, bottom: 520 - cuerpo.scrollTop };
+        if (el.id === 'clienteElegido') return { top: campoArriba, bottom: campoArriba + 44 };
+        return { top: 0, bottom: 0 };
+      };
+      const espia = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: HTMLElement) {
+          return rect(this) as DOMRect;
+        });
+
+      try {
+        await escribirEnBuscador(fixture, 'clienteElegido', 'a');
+        // En el navegador el «input» de escribir sube hasta el envoltorio; el de la prueba, no.
+        raiz()
+          .querySelector('#clienteElegido')!
+          .dispatchEvent(new Event('input', { bubbles: true }));
+        await asentar(fixture);
+      } finally {
+        espia.mockRestore();
+      }
+
+      return cuerpo;
+    }
+
+    it('al abrirse, el cuerpo se desliza lo justo para que la lista se vea entera', async () => {
+      const cuerpo = await abrirLaLista(300);
+
+      expect(sugerenciasDe(fixture, 'clienteElegido').length).toBeGreaterThan(0);
+      // Sobraban 120 px por debajo, y el campo estaba a 300 del borde de arriba: se desliza 120.
+      expect(cuerpo.scrollTop).toBe(120);
+    });
+
+    it('sin subir el campo por encima del borde de arriba', async () => {
+      const cuerpo = await abrirLaLista(50);
+
+      expect(cuerpo.scrollTop).toBe(50);
+    });
+  });
 });
