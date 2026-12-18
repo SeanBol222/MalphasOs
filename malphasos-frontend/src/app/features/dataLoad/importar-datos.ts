@@ -332,6 +332,10 @@ export class ImportarDatos {
   }
 
   protected aplicar(): void {
+    // El botón ya está apagado cuando no toca; esto es la defensa por si alguien lo llama igual.
+    if (!this.puedeAplicar()) {
+      return;
+    }
     this.confirmando.set(false);
     this.aplicacion.mutate(this.archivos(), {
       onSettled: () => this.focoPedido.set('principal'),

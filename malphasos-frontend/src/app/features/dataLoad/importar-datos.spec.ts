@@ -134,6 +134,17 @@ describe('Importar datos', () => {
     expect(boton('Aplicar')).toBeUndefined();
   });
 
+  it('aplicar con errores no llega al servidor aunque se llame sin el botón', async () => {
+    await elegir('2-cliente.json');
+    await validar(CON_ERRORES);
+
+    fixture.componentInstance['aplicar']();
+    await asentar(fixture);
+
+    http.expectNone({ method: 'POST', url: URL });
+    expect(texto('[data-veredicto]')).toBe('Con errores');
+  });
+
   it('cancelar la confirmación no aplica nada', async () => {
     await elegir('1-catalogo.json');
     await validar(VALIDA);
