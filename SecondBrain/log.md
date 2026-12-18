@@ -4106,3 +4106,9 @@ firma— y se devolvió justo eso, hasta que las huellas volvieron a coincidir. 
 
 Todo lo construido desde la `v1.6.0`, servidor y pantallas: 1904 mutaciones, ningún defecto de producción, 362 reglas sin prueba ya cubiertas con 269 pruebas (`2cfded29` y `36e152fe`, solo pruebas). Servidor **3324** en 270
 XML; pantallas **2007** en 98 archivos. Detalle y lecciones en [[decisiones-tecnicas-malphasos]]; corregidas la [[hoja-de-ruta-producto]], el índice y la raíz, que la daban por pendiente. **No hay tag ni despliegue por esto.**
+
+## [2026-12-17] ingest | La exactitud de la calibración en un teléfono
+
+Revisión a 360 px de lo construido desde la 1.6.0: la casilla de la exactitud cortaba los números. Cada punto pasa a dos líneas en teléfono, sobre maqueta aprobada (`79636d1d`), con dos detalles más. Pantallas: **2014** pruebas. Ver
+[[decisiones-tecnicas-malphasos]]. **No hay tag ni despliegue por esto.**
+
