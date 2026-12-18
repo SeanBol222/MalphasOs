@@ -247,6 +247,56 @@
   }
 
   /*
+   * El pie de las ventanas sobrepuestas (2026-12-17, cambio 5 de la revisión antes de producción, maquetas
+   * «Alta-Supervisor» y «Sede-Editar»): la franja de abajo con los botones finales va en tinta, y en ella
+   * el principal es el fuerte, en rojo, y los demás son claros. Solo en la ventana: el mismo formulario
+   * puesto como página conserva su pie de siempre. El área táctil y la disposición —a la derecha, a medias
+   * en un teléfono— las pone cada pie, como hasta ahora.
+   */
+  .pie-de-ventana {
+    background-color: var(--color-ink);
+    color: var(--color-paper);
+    padding: 0.875rem 1.5rem;
+
+    /*
+     * Un apagado sobre la tinta va en gris sin fondo, como sobre blanco; pero el gris de allí, neutral-700,
+     * da 2,55:1 sobre la tinta y no se lee. neutral-500 da 5,75:1.
+     */
+    & :is(.boton-fuerte, .boton-claro):is(:disabled, [aria-disabled='true']) {
+      background-color: transparent;
+      color: var(--color-neutral-500);
+    }
+  }
+
+  /*
+   * El botón que no es el principal sobre la tinta del pie: sin fondo, con la letra clara y un filo gris.
+   * «Cancelar» no puede ser el secundario de siempre, blanco con borde de tinta: sobre el negro sería un
+   * bloque blanco que pesa más que el principal.
+   */
+  .boton-claro {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--color-neutral-700);
+    background-color: transparent;
+    color: var(--color-paper);
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover:not(:disabled, [aria-disabled='true']) {
+      background-color: var(--color-neutral-800);
+    }
+
+    &:disabled,
+    &[aria-disabled='true'] {
+      color: var(--color-neutral-500);
+      cursor: not-allowed;
+    }
+  }
+
+  /*
    * Una superficie blanca sobre el papel: cada bloque de una ficha o de un formulario. Es lo que separa
    * en la maqueta un bloque de otro sin dibujar cajas de mas. Una tabla dentro pierde su propio borde.
    */
