@@ -274,7 +274,7 @@
               <p class="mt-0.5 text-lg font-extrabold" tabindex="-1" data-credenciales>
                 {{ nuevas.motivo === 'acceso' ? 'Cuenta creada' : 'Contraseña temporal puesta' }}
               </p>
-              <p class="text-sm text-neutral-300">
+              <p class="text-sm text-neutral-300 [overflow-wrap:anywhere]" data-entra-como>
                 Entra como <b class="text-paper">{{ nuevas.usuario }}</b>
               </p>
               <app-contrasena-generada [contrasena]="nuevas.contrasena" />
@@ -335,7 +335,10 @@
               }
             } @else {
               @if (cuenta.data()?.nombreUsuario; as usuario) {
-                <p class="mt-0.5 text-lg font-extrabold" data-usuario>Entra como {{ usuario }}</p>
+                <!-- Un usuario largo parte dentro de su caja y no empuja el botón fuera (QA). -->
+                <p class="mt-0.5 text-lg font-extrabold [overflow-wrap:anywhere]" data-usuario>
+                  Entra como {{ usuario }}
+                </p>
               }
               @if (correoDeLaCuenta(); as correo) {
                 <p class="text-sm text-neutral-300 [overflow-wrap:anywhere]">

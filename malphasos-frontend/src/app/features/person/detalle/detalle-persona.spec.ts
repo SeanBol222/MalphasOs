@@ -364,6 +364,33 @@ describe('Ficha de una persona', () => {
       expect(franja.textContent).toContain('Correo de la cuenta: grace@armada.mil');
     });
 
+    it('un nombre de usuario largo parte dentro de su caja, en la franja y en lo generado', async () => {
+      // Con 35 caracteres se salía 34 px a 320, y uno larguísimo sacaba el botón de la vista (QA).
+      const largo = 'usuario.de.nombre.larguisimo.sin.espacios.en.ningun.sitio';
+      await abrir(persona({ tipoPersona: 'ENGINEER' }), {
+        tieneCuenta: true,
+        nombreUsuario: largo,
+      });
+      const franja = raiz().querySelector('section[aria-labelledby="titulo-acceso"]')!;
+
+      expect(franja.querySelector('[data-usuario]')!.classList).toContain(
+        '[overflow-wrap:anywhere]',
+      );
+      expect(franja.querySelector('div')!.classList).toContain('min-w-0');
+
+      pulsar('Restablecer contraseña');
+      pulsar('Generar contraseña');
+      await asentar(fixture);
+      http
+        .expectOne(`${URL}/${ID}/password`)
+        .flush({ nombreUsuario: largo, passwordTemporal: 'Abcd-Efgh-Jkmn-Pqrs' });
+      await asentar(fixture);
+
+      const linea = franja.querySelector('[data-entra-como]')!;
+      expect(linea.textContent).toContain(largo);
+      expect(linea.classList).toContain('[overflow-wrap:anywhere]');
+    });
+
     it('al abrir algo el foco va a lo primero de ello, y al cancelar vuelve al botón que lo abrió', async () => {
       await abrir(conCorreo());
 

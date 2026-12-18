@@ -670,6 +670,10 @@ describe('Alta de una persona', () => {
       expect(raiz().querySelector('form')).toBeNull();
       // El foco va al nombre de quien quedó registrado.
       expect(document.activeElement?.hasAttribute('data-registrada-nombre')).toBe(true);
+      // Un usuario largo parte dentro de su línea (QA, 2026-12-18).
+      expect(registrada.querySelector('[data-entra-como]')!.classList).toContain(
+        '[overflow-wrap:anywhere]',
+      );
       // Un solo rojo: «Listo».
       expect(
         [...raiz().querySelectorAll('.boton-fuerte')].map((b) => b.textContent?.trim()),
