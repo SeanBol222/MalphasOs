@@ -1605,7 +1605,7 @@
     },
     "/v1/api/persons/{id}/password" : {
       "patch" : {
-        "description" : "Sin cuerpo. Pone en su cuenta una contraseña temporal que genera el sistema y la devuelve con el nombre de usuario: al entrar, la persona tendrá que cambiarla. 404 si la persona no tiene cuenta.",
+        "description" : "Sin cuerpo. Pone en su cuenta una contraseña temporal que genera el sistema y la devuelve con el nombre de usuario: al entrar, la persona tendrá que cambiarla. Cierra además las sesiones abiertas de la cuenta; si no puede cerrarlas, falla y no devuelve la contraseña. 404 si la persona no tiene cuenta.",
         "operationId" : "resetPassword",
         "parameters" : [ {
           "description" : "Identificador de la persona",
