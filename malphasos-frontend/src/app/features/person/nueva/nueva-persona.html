@@ -46,16 +46,35 @@
 
     <app-contrasena-generada [contrasena]="nueva.contrasena" />
 
+    <!--
+      Los dos esperan a que vuelva el nombramiento en el cliente (revisión, 2026-12-18): «Listo» no sabría
+      adónde ir, y un fallo que llegara después no lo vería nadie. aria-disabled, para no perder el foco.
+    -->
     <div class="mt-2 flex flex-wrap gap-1">
-      <button class="boton-fuerte min-h-tactil" type="button" (click)="terminar()">
+      <button
+        class="boton-fuerte min-h-tactil"
+        type="button"
+        [attr.aria-disabled]="nombramiento.isPending() || null"
+        (click)="terminar()"
+      >
         <svg icono="flecha"></svg>
         Listo
       </button>
-      <button class="boton-claro min-h-tactil" type="button" (click)="otraPersona()">
+      <button
+        class="boton-claro min-h-tactil"
+        type="button"
+        [attr.aria-disabled]="nombramiento.isPending() || null"
+        (click)="otraPersona()"
+      >
         <svg icono="mas"></svg>
         Registrar otra persona
       </button>
     </div>
+    <p class="mt-1 text-sm text-neutral-300" role="status" data-nombrando>
+      @if (nombramiento.isPending()) {
+        Nombrándolo supervisor de {{ nombreDelCliente() }}: espere un momento.
+      }
+    </p>
   </div>
 } @else {
   <form

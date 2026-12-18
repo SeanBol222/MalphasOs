@@ -672,4 +672,104 @@ describe('Alta de una persona', () => {
       expect(raiz().querySelector('[data-contrasena]')).toBeNull();
     });
   });
+  describe('«Listo» y «Registrar otra persona» esperan al nombramiento (revisión, 2026-12-18)', () => {
+    const pulsarTexto = (texto: string) => {
+      const boton = [...raiz().querySelectorAll<HTMLButtonElement>('button')].find(
+        (b) => b.textContent?.trim() === texto,
+      )!;
+      boton.click();
+      fixture.detectChanges();
+
+      return boton;
+    };
+
+    /** Un supervisor de Hospital Central: el alta respondida y el nombramiento en vuelo. */
+    async function altaConNombramientoEnVuelo(enVentana = false) {
+      montar('supervisor', ID_CLIENTE, ['super.person.write', 'person.write'], enVentana);
+      await asentar(fixture);
+      http.expectOne(URL_CLIENTE).flush({ id: ID_CLIENTE, razonSocial: 'Hospital Central' });
+      await asentar(fixture);
+      rellenarLoComun();
+      escribir('nombreUsuario', 'ghopper');
+      escribir('correo-0', 'grace@armada.mil');
+      enviar();
+      await asentar(fixture);
+      http.expectOne(`${URL}/supervisors`).flush(CREDENCIALES);
+      await asentar(fixture);
+
+      return http.expectOne(`${URL_CLIENTE}/supervisors/p9`);
+    }
+
+    it('en la página, «Listo» antes de que vuelva no navega, y después lleva al cliente', async () => {
+      const nombramiento = await altaConNombramientoEnVuelo();
+      const viaje = vi.spyOn(TestBed.inject(Router), 'navigate');
+
+      const boton = pulsarTexto('Listo');
+
+      expect(boton.getAttribute('aria-disabled')).toBe('true');
+      expect(viaje).not.toHaveBeenCalled();
+      expect(raiz().querySelector('[data-nombrando]')?.textContent?.trim()).toBe(
+        'Nombrándolo supervisor de Hospital Central: espere un momento.',
+      );
+
+      nombramiento.flush({ id: ID_CLIENTE });
+      await asentar(fixture);
+      http
+        .match(URL_CLIENTE)
+        .forEach((p) => p.flush({ id: ID_CLIENTE, razonSocial: 'Hospital Central' }));
+      await asentar(fixture);
+      expect(raiz().querySelector('[data-nombrando]')?.textContent?.trim()).toBe('');
+      pulsarTexto('Listo');
+
+      expect(viaje).toHaveBeenCalledWith(['/clientes', ID_CLIENTE]);
+    });
+
+    it('en la ventana, «Listo» antes de que falle no la cierra, y el aviso del fallo se ve', async () => {
+      const nombramiento = await altaConNombramientoEnVuelo(true);
+      const terminado = vi.fn();
+      fixture.componentInstance.terminado.subscribe(terminado);
+
+      pulsarTexto('Listo');
+      nombramiento.flush({ code: 'ERR_CLIENT_001' }, { status: 500, statusText: 'Server Error' });
+      await asentar(fixture);
+
+      expect(terminado).not.toHaveBeenCalled();
+      expect(texto()).toContain('La persona quedó registrada, pero no se pudo nombrar');
+      expect(raiz().querySelector('[data-contrasena-generada]')).not.toBeNull();
+    });
+
+    it('«Registrar otra persona» antes de que falle no hace nada, y el fallo no pasa a la siguiente alta', async () => {
+      const nombramiento = await altaConNombramientoEnVuelo();
+
+      pulsarTexto('Registrar otra persona');
+      expect(raiz().querySelector('form')).toBeNull();
+
+      nombramiento.flush({ code: 'ERR_CLIENT_001' }, { status: 500, statusText: 'Server Error' });
+      await asentar(fixture);
+      expect(texto()).toContain('La persona quedó registrada, pero no se pudo nombrar');
+
+      pulsarTexto('Registrar otra persona');
+      await asentar(fixture);
+      expect(raiz().querySelector('form')).not.toBeNull();
+      expect(texto()).not.toContain('no se pudo nombrar');
+
+      // La siguiente alta sale bien: ningún aviso falso de la anterior.
+      rellenarLoComun();
+      escribir('nombreUsuario', 'ahopper');
+      escribir('correo-0', 'otra@armada.mil');
+      enviar();
+      await asentar(fixture);
+      http.expectOne(`${URL}/supervisors`).flush(CREDENCIALES);
+      await asentar(fixture);
+      http.expectOne(`${URL_CLIENTE}/supervisors/p9`).flush({ id: ID_CLIENTE });
+      await asentar(fixture);
+      http
+        .match(URL_CLIENTE)
+        .forEach((p) => p.flush({ id: ID_CLIENTE, razonSocial: 'Hospital Central' }));
+      await asentar(fixture);
+
+      expect(texto()).not.toContain('no se pudo nombrar');
+      expect(raiz().querySelector('[data-registrada]')).not.toBeNull();
+    });
+  });
 });

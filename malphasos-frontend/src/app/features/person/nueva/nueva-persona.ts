@@ -217,6 +217,17 @@ export class NuevaPersona {
       .map((c) => ({ id: c.id!, etiqueta: c.razonSocial! })),
   );
 
+  /** El nombre del cliente del alta, ya puesto o elegido: para decir en cuál se la está nombrando. */
+  protected readonly nombreDelCliente = computed(() => {
+    const id = this.idCliente();
+
+    return (
+      this.clienteDelAlta.data()?.razonSocial ??
+      this.opcionesDeCliente().find((opcion) => opcion.id === id)?.etiqueta ??
+      'su cliente'
+    );
+  });
+
   /** El nombre del cliente en el que quedó nombrada, para decirlo al terminar. */
   protected readonly clienteNombrado = computed(() => {
     const id = this.registrada()?.nombradoEn;
@@ -384,6 +395,11 @@ export class NuevaPersona {
    * se la nombró en uno, si no al listado.
    */
   protected terminar(): void {
+    // Hasta que vuelva el nombramiento no se sabe adónde ir ni si hay que avisar de que falló.
+    if (this.nombramiento.isPending()) {
+      return;
+    }
+
     const nombradoEn = this.registrada()?.nombradoEn;
 
     this.registrada.set(null);
@@ -399,6 +415,12 @@ export class NuevaPersona {
 
   /** «Registrar otra persona»: el formulario vacío, de la misma clase, y la contraseña olvidada. */
   protected otraPersona(): void {
+    if (this.nombramiento.isPending()) {
+      return;
+    }
+
+    // El nombramiento anterior no debe avisar de nada sobre el formulario nuevo.
+    this.nombramiento.reset();
     this.registrada.set(null);
     this.pendiente.set(false);
     this.telefonos.clear();
