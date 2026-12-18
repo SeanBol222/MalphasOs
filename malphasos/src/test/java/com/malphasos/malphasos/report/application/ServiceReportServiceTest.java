@@ -2554,6 +2554,24 @@ class ServiceReportServiceTest {
         }
 
         @Test
+        @DisplayName("QA: en el ZIP la orden no se vuelve a leer por cada informe para saber su cliente (V76)")
+        void laOrdenUnaVezPorZip() {
+            ServiceReport uno = cerrado(UUID.fromString("aaaaaa00-0000-0000-0000-000000000000"), UUID.randomUUID());
+            ServiceReport dos = cerrado(UUID.fromString("bbbbbb00-0000-0000-0000-000000000000"), UUID.randomUUID());
+            ServiceReport tres = cerrado(UUID.fromString("cccccc00-0000-0000-0000-000000000000"), UUID.randomUUID());
+            when(serviceReportPersistencePort.findByWorkOrder(ORDEN)).thenReturn(List.of(uno, dos, tres));
+            when(reportPdfPort.render(any())).thenReturn(new byte[] {1});
+            estubarResumen(sinPeriodicidad());
+            org.mockito.Mockito.clearInvocations(workOrderServicePort);
+
+            service.pdfsOfWorkOrder(ORDEN, ReadScope.unrestricted());
+
+            // Una sola: la que comprueba el alcance y trae la orden. Los tres informes la reutilizan.
+            verify(workOrderServicePort, org.mockito.Mockito.atMost(1)).findById(ORDEN, ReadScope.unrestricted());
+            verify(reportPdfPort, org.mockito.Mockito.times(3)).render(any());
+        }
+
+        @Test
         @DisplayName("en el ZIP, un reporte de calibración lleva su informe de calibración y el resto el técnico (2026-12-11)")
         void conUnaCalibracion() {
             ServiceReport calibracion = UnaCalibracion.termohigrometro().ejemplo().vista().reporte();
