@@ -267,10 +267,8 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
           expect.arrayContaining(['max-sm:order-5', 'max-sm:grow', 'max-sm:basis-1/2']),
         );
       }
-      // El nombre cede su sitio: el error y el resultado no se parten ni bajan de línea.
-      expect(clases(fila('X1').querySelector('th'))).toEqual(
-        expect.arrayContaining(['max-sm:min-w-0', 'max-sm:flex-1']),
-      );
+      // El nombre llena la línea y empuja el error y el resultado a la derecha, sin encogerse (ver abajo).
+      expect(clases(fila('X1').querySelector('th'))).toContain('max-sm:grow');
       // Y el salto de línea va justo detrás del resultado, antes de las casillas.
       expect(clases(fila('X1'))).toEqual(
         expect.arrayContaining([
@@ -324,8 +322,25 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
           "max-sm:before:content-['·_']",
         ]),
       );
-      // El número no crece: la que llena la línea es la posición.
-      expect(clases(primera.querySelector('th'))).not.toContain('max-sm:flex-1');
+      // El número no crece ni se encoge: la que llena la línea, y la que cede, es la posición.
+      const numero = clases(primera.querySelector('th'));
+      expect(numero).toContain('max-sm:shrink-0');
+      expect(numero).not.toContain('max-sm:flex-1');
+      expect(numero).not.toContain('max-sm:grow');
+    });
+
+    it('con el EMP de cada punto, el nombre no se encoge y, si la línea no cabe, el resultado baja a la derecha', async () => {
+      await montar(HUMEDAD);
+
+      // Cediendo hasta menos que su texto, a 360 px «X1» se montaba sobre «EMP».
+      const nombre = clases(fila('X2').querySelector('th'));
+      expect(nombre).toContain('max-sm:shrink-0');
+      expect(nombre).not.toContain('max-sm:min-w-0');
+      expect(nombre).not.toContain('max-sm:flex-1');
+      // Sin encogerse, un nombre más largo que la pantalla se saldría de ella: como mucho, la línea entera.
+      expect(nombre).toContain('max-sm:max-w-full');
+      // Lo que baja es el resultado, y se queda a la derecha, donde estaba.
+      expect(clases(fila('X2').querySelector('[data-resultado]'))).toContain('max-sm:ml-auto');
     });
 
     it('«Conforme *» no se parte en dos líneas en un teléfono, y desde 640 px sí puede, como antes', async () => {

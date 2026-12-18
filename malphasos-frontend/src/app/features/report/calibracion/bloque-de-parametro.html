@@ -601,10 +601,15 @@
                           class="border-b border-neutral-300 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:py-0.5 max-sm:after:order-4 max-sm:after:basis-full max-sm:after:content-['']"
                           [attr.data-punto]="punto.nombre"
                         >
+                          <!--
+                            El nombre del punto (X1, R1) o el número de la posición no se encogen por
+                            debajo de su texto: cediendo, a 360 px y con el EMP de cada punto, «X1» se
+                            montaba sobre «EMP». Si la línea no cabe, lo que baja es el resultado.
+                          -->
                           <th
-                            class="px-0.5 py-0.5 text-left font-bold max-sm:order-1"
+                            class="px-0.5 py-0.5 text-left font-bold max-sm:order-1 max-sm:shrink-0"
                             [class]="
-                              prueba.forma === 'POSICIONES' ? '' : 'max-sm:min-w-0 max-sm:flex-1'
+                              prueba.forma === 'POSICIONES' ? '' : 'max-sm:max-w-full max-sm:grow'
                             "
                             scope="row"
                           >
@@ -696,10 +701,11 @@
                           <!--
                             En un teléfono «Conforme *» no se parte: el asterisco solo en otra línea no se
                             entiende. Solo ahí: en todos los anchos ensanchaba su columna y, de 768 a unos
-                            900 px, la casilla de la lectura volvía a cortar «100,05».
+                            900 px, la casilla de la lectura volvía a cortar «100,05». Si baja a una línea
+                            propia, va a la derecha, donde estaba.
                           -->
                           <td
-                            class="px-0.5 py-0.5 text-right max-sm:order-4 max-sm:whitespace-nowrap max-sm:pl-0 max-sm:before:font-normal max-sm:before:text-neutral-700 max-sm:before:content-['·_']"
+                            class="px-0.5 py-0.5 text-right max-sm:order-4 max-sm:ml-auto max-sm:whitespace-nowrap max-sm:pl-0 max-sm:before:font-normal max-sm:before:text-neutral-700 max-sm:before:content-['·_']"
                             [class.font-bold]="v.estado === 'conforme'"
                             [class.font-black]="v.estado === 'no-conforme'"
                             [class.text-accent-700]="v.estado === 'no-conforme'"
