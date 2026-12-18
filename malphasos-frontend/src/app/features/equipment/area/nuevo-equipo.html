@@ -293,16 +293,16 @@
     Desde el 2026-12-17 ese pie es de tinta, como el de todas las ventanas; en la página, el de siempre.
   -->
   <div
-    class="flex flex-wrap items-center justify-between gap-2"
-    [class]="enVentana() ? 'pie-de-ventana sticky bottom-0 mt-auto' : 'mt-3'"
+    class="flex flex-wrap items-center justify-between"
+    [class]="enVentana() ? 'pie-de-ventana sticky bottom-0 mt-auto' : 'mt-3 gap-2'"
     data-botones
   >
-    <p class="text-sm" [class]="enVentana() ? 'text-neutral-400' : 'text-neutral-700'">
+    <p class="text-sm" [class.text-neutral-700]="!enVentana()">
       Los campos marcados con
-      <span [class]="enVentana() ? 'text-accent-500' : 'text-accent-700'" aria-hidden="true">*</span>
+      <span [class.text-accent-700]="!enVentana()" aria-hidden="true">*</span>
       son obligatorios.
     </p>
-    <div class="flex gap-2 max-md:grid max-md:w-full max-md:grid-cols-2">
+    <div class="flex max-md:grid max-md:w-full max-md:grid-cols-2" [class.gap-2]="!enVentana()">
     @if (enVentana()) {
       <button class="boton-claro min-h-tactil" type="button" (click)="cancelado.emit()">
         Cancelar

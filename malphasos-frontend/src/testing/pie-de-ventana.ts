@@ -22,12 +22,33 @@ export function botonDe(dentro: ParentNode, texto: string): HTMLElement {
   return boton;
 }
 
-/** El pie de tinta que contiene al botón {@code principal}; falla si el botón no está en uno. */
+/**
+ * El pie de tinta que contiene al botón {@code principal}; falla si el botón no está en uno, o si algo
+ * puede estropear la tinta: una utilidad de fondo, de color de letra o de borde en el propio pie gana a
+ * la clase común —las utilidades van después en la cascada— y el pie saldría, por ejemplo, blanco con la
+ * letra clara sin que la clase lo dijera. Lo mismo un color escrito a mano en lo que acompaña a los
+ * botones: el color lo pone la clase, medido.
+ */
 export function pieDeTinta(dentro: ParentNode, principal: string): HTMLElement {
   const pie = botonDe(dentro, principal).closest<HTMLElement>('.pie-de-ventana');
 
   if (!pie) {
     throw new Error(`«${principal}» no está en un pie de tinta`);
+  }
+
+  const pisan = [...pie.classList].filter((clase) =>
+    /^([\w-]+:)*(bg|text|border)(-|$)/.test(clase),
+  );
+  expect(pisan, 'el pie no lleva utilidades de fondo, letra ni borde').toEqual([]);
+
+  const acompanan = [...pie.querySelectorAll<HTMLElement>('*')].filter(
+    (el) => !el.closest('button, a') && !(el instanceof SVGElement),
+  );
+  for (const el of acompanan) {
+    const colores = [...el.classList].filter((clase) =>
+      /^([\w-]+:)*(bg|text)-(ink|paper|white|black|neutral-\d+|accent(-\d+)?)$/.test(clase),
+    );
+    expect(colores, `«${el.textContent?.trim()}» no lleva color escrito a mano`).toEqual([]);
   }
 
   return pie;

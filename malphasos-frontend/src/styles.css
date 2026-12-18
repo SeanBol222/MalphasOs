@@ -257,6 +257,30 @@
     background-color: var(--color-ink);
     color: var(--color-paper);
     padding: 0.875rem 1.5rem;
+    /* Un solo hueco entre botones, el de la maqueta: 8 px, también dentro del grupo de los botones. */
+    gap: 0.5rem;
+
+    & > div {
+      gap: 0.5rem;
+    }
+
+    /*
+     * Lo que acompaña a los botones —la leyenda de los obligatorios, la cuenta de lo marcado, un aviso— va
+     * en gris claro, neutral-400 (8,27:1 sobre la tinta), y lo que destaca dentro, en papel. El asterisco,
+     * en accent-500 (5,26:1): el accent-700 de las etiquetas da 2,32:1 sobre la tinta. Por eso lo que va en
+     * el pie no lleva su color escrito: una utilidad ganaría a esta regla.
+     */
+    & > :is(p, span) {
+      color: var(--color-neutral-400);
+    }
+
+    & > p strong {
+      color: var(--color-paper);
+    }
+
+    & > p > span[aria-hidden='true'] {
+      color: var(--color-accent-500);
+    }
 
     /*
      * Un apagado sobre la tinta va en gris sin fondo, como sobre blanco; pero el gris de allí, neutral-700,

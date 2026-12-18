@@ -181,7 +181,7 @@ const TITULO: Readonly<Record<AlcanceDeFirma, string>> = {
         </div>
 
         <!-- El pie de tinta de todas las ventanas (2026-12-17). -->
-        <div class="pie-de-ventana flex justify-end gap-1">
+        <div class="pie-de-ventana flex justify-end">
           <button
             class="boton-claro min-h-tactil max-md:flex-1"
             type="button"

@@ -482,7 +482,7 @@ describe('Alta de un tipo de equipo', () => {
 
     const pie = esperarPieDeTinta(raiz(), { principal: 'Crear tipo', claros: ['Cancelar'] });
 
-    expect(pie.querySelector('p')!.classList).toContain('text-neutral-400');
+    expect(pie.querySelector(':scope > p')!.classList).not.toContain('text-neutral-700');
   });
 
   it('en la página el pie es el de siempre', () => {

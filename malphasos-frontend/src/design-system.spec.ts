@@ -170,6 +170,26 @@ describe('Sistema de diseño', () => {
       );
     });
 
+    it('lo que acompaña a los botones en el pie se lee con AA, y el gris y el rojo de siempre no', () => {
+      // La leyenda de los obligatorios, la cuenta de lo marcado, un aviso: neutral-400, 8,27:1.
+      expect(regla('pie-de-ventana')).toContain('color: var(--color-neutral-400);');
+      expect(
+        contraste(TOKENS['--color-neutral-400'], TOKENS['--color-ink']),
+      ).toBeGreaterThanOrEqual(AA_TEXTO);
+      // El asterisco: accent-500, 5,26:1. El accent-700 de las etiquetas da 2,32:1 sobre la tinta.
+      expect(regla('pie-de-ventana')).toContain('color: var(--color-accent-500);');
+      expect(contraste(TOKENS['--color-accent-500'], TOKENS['--color-ink'])).toBeGreaterThanOrEqual(
+        AA_TEXTO,
+      );
+      expect(contraste(TOKENS['--color-accent-700'], TOKENS['--color-ink'])).toBeLessThan(
+        AA_NO_TEXTO,
+      );
+    });
+
+    it('un solo hueco entre los botones del pie, el de la maqueta: 8 px', () => {
+      expect(regla('pie-de-ventana')).toContain('gap: 0.5rem;');
+    });
+
     it('el foco en acento se ve sobre la tinta del pie', () => {
       expect(contraste(TOKENS['--color-accent'], TOKENS['--color-ink'])).toBeGreaterThanOrEqual(
         AA_NO_TEXTO,

@@ -272,7 +272,7 @@ describe('Calibraciones', () => {
       const pie = esperarPieDeTinta(dialogo()!, { principal: 'Continuar', claros: ['Cancelar'] });
 
       expect(pie.textContent).toContain('Nada se guarda hasta «Guardar calibración».');
-      expect(pie.querySelector('span')!.classList).toContain('text-neutral-400');
+      expect(pie.querySelector(':scope > span')!.textContent).toContain('Nada se guarda');
       // Apagado hasta tener nombre y familia: en el gris que se lee sobre la tinta.
       expect(boton('Continuar').disabled).toBe(true);
     });

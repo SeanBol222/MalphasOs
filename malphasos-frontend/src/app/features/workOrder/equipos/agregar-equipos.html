@@ -228,18 +228,14 @@
     <div
       [class]="
         enVentana()
-          ? 'pie-de-ventana sticky bottom-0 z-10 flex flex-wrap items-center gap-2'
+          ? 'pie-de-ventana sticky bottom-0 z-10 flex flex-wrap items-center'
           : 'sticky bottom-0 z-10 -mx-2 mt-3 flex flex-wrap items-center gap-2 border-t border-neutral-300 bg-paper px-2 py-2 md:-mx-6 md:px-6'
       "
       data-barra-de-acciones
     >
-      <p
-        class="max-md:w-full"
-        [class]="enVentana() ? 'text-neutral-400' : 'text-neutral-700'"
-        data-cuenta
-      >
+      <p class="max-md:w-full" [class.text-neutral-700]="!enVentana()" data-cuenta>
         @if (cuantos()) {
-          <strong [class]="enVentana() ? 'text-paper' : 'text-ink'"
+          <strong [class.text-ink]="!enVentana()"
             >{{ cuantos() }} {{ cuantos() === 1 ? 'equipo marcado' : 'equipos marcados' }}</strong
           >
           en {{ areasConMarcados() }} {{ areasConMarcados() === 1 ? 'área' : 'áreas' }}
@@ -248,7 +244,10 @@
         }
       </p>
 
-      <div class="flex flex-wrap gap-2 md:ml-auto max-md:w-full max-md:[&>*]:flex-1">
+      <div
+        class="flex flex-wrap md:ml-auto max-md:w-full max-md:[&>*]:flex-1"
+        [class.gap-2]="!enVentana()"
+      >
         @if (enVentana()) {
           <button class="boton-claro min-h-tactil" type="button" (click)="cancelado.emit()">
             Cancelar

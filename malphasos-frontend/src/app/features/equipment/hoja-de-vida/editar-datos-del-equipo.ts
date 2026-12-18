@@ -414,7 +414,7 @@ function esProvisional(serie: string | undefined): boolean {
             </div>
 
             <!-- El pie de tinta de todas las ventanas (2026-12-17). -->
-            <div class="pie-de-ventana flex flex-wrap justify-end gap-1.5">
+            <div class="pie-de-ventana flex flex-wrap justify-end">
               <button
                 class="boton-claro min-h-tactil"
                 type="button"

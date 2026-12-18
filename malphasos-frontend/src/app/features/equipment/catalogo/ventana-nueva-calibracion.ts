@@ -142,12 +142,10 @@ import {
             desplace: el aviso a la izquierda y los botones a la derecha, «Cancelar» antes que el principal.
           -->
           <div
-            class="pie-de-ventana sticky -bottom-3 -mx-3 -mb-3 mt-2 flex flex-wrap items-center justify-between gap-2"
+            class="pie-de-ventana sticky -bottom-3 -mx-3 -mb-3 mt-2 flex flex-wrap items-center justify-between"
           >
-            <span class="text-sm text-neutral-400"
-              >Nada se guarda hasta «Guardar calibración».</span
-            >
-            <div class="flex flex-wrap gap-2">
+            <span class="text-sm">Nada se guarda hasta «Guardar calibración».</span>
+            <div class="flex flex-wrap">
               <button class="boton-claro min-h-tactil" type="button" (click)="cerrar.emit()">
                 Cancelar
               </button>

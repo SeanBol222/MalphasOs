@@ -399,14 +399,14 @@
       } @else {
         <!-- El pie de tinta de todas las ventanas (2026-12-17). -->
         <div
-          class="pie-de-ventana sticky -bottom-3 -mx-3 -mb-3 mt-auto flex flex-wrap items-center justify-between gap-2"
+          class="pie-de-ventana sticky -bottom-3 -mx-3 -mb-3 mt-auto flex flex-wrap items-center justify-between"
           data-botones
         >
-          <p class="text-sm text-neutral-400">
-            Los campos marcados con <span class="text-accent-500" aria-hidden="true">*</span> son
+          <p class="text-sm">
+            Los campos marcados con <span aria-hidden="true">*</span> son
             obligatorios.
           </p>
-          <div class="flex gap-2 max-md:grid max-md:w-full max-md:grid-cols-2">
+          <div class="flex max-md:grid max-md:w-full max-md:grid-cols-2">
             <button class="boton-claro min-h-tactil" type="button" (click)="cancelar()">
               Cancelar
             </button>

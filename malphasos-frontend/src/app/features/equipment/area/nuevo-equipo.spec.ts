@@ -365,8 +365,10 @@ describe('Registro de un equipo en un area', () => {
       const leyenda = pie.querySelector('p')!;
 
       expect(leyenda.textContent).toContain('son obligatorios');
-      expect(leyenda.classList).toContain('text-neutral-400');
-      expect(leyenda.querySelector('span')!.classList).toContain('text-accent-500');
+      // Hija directa del pie y sin color propio: el gris claro y el asterisco los pone .pie-de-ventana.
+      expect(leyenda.parentElement).toBe(pie);
+      expect(leyenda.classList).not.toContain('text-neutral-700');
+      expect(leyenda.querySelector('span')!.classList).not.toContain('text-accent-700');
     });
 
     it('«Cancelar» avisa en vez de enlazar', async () => {

@@ -246,8 +246,9 @@ describe('Modelos del catalogo', () => {
       claros: ['Cancelar'],
     });
 
-    expect(pie.querySelector('p')!.classList).toContain('text-neutral-400');
-    expect(pie.querySelector('p span')!.classList).toContain('text-accent-500');
+    // Hija directa del pie: el gris claro y el asterisco los pone .pie-de-ventana.
+    expect(pie.querySelector(':scope > p')!.textContent).toContain('son obligatorios');
+    expect(pie.querySelector(':scope > p > span[aria-hidden="true"]')!.textContent).toBe('*');
   });
 
   it('el alta va en dos bloques numerados, qué es y el modelo, con los botones al pie (2026-12-06)', async () => {

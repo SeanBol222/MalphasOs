@@ -228,11 +228,11 @@
     de todas las ventanas (2026-12-17); en la página, el pie de siempre.
   -->
   <div
-    class="flex gap-2"
+    class="flex"
     [class]="
       enVentana()
         ? 'pie-de-ventana sticky bottom-0 mt-auto justify-end max-md:grid max-md:grid-cols-2'
-        : 'mt-3'
+        : 'mt-3 gap-2'
     "
   >
     @if (enVentana()) {

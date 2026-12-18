@@ -477,8 +477,9 @@ describe('Añadir equipos a una orden', () => {
       const pie = esperarPieDeTinta(raiz(), { principal: 'Añadir 1 equipo', claros: ['Cancelar'] });
       const cuenta = pie.querySelector('[data-cuenta]')!;
 
-      expect(cuenta.classList).toContain('text-neutral-400');
-      expect(cuenta.querySelector('strong')!.classList).toContain('text-paper');
+      // Hija directa del pie y sin color propio: el gris claro y el papel del número los pone el pie.
+      expect(cuenta.parentElement).toBe(pie);
+      expect(cuenta.querySelector('strong')!.classList).not.toContain('text-ink');
     });
 
     it('sin nada marcado, el botón apagado sigue en el pie, sin rojo propio', async () => {
