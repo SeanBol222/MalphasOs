@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -49,22 +50,44 @@ import { Icono } from '../../shared/icono/icono';
         <p class="text-[0.6875rem] font-bold tracking-[0.1em] text-neutral-700 uppercase">
           Contraseña temporal
         </p>
+        <!--
+          Por grupos (QA, 2026-12-18): cada grupo con el guion que lo cierra es un bloque que no se parte,
+          así que la línea solo se corta después de un guion, nunca dentro de un grupo. Tapada, cada grupo
+          de puntos mide lo que mediría el suyo de letras —se mide en un lienzo, fuera del DOM—, y el
+          recuadro tiene las mismas líneas tapado y destapado.
+        -->
         @if (visible()) {
           <p
             #texto
-            class="mt-0.5 text-[1.375rem] font-extrabold tracking-[0.04em] break-all tabular-nums select-all"
+            class="mt-0.5 text-[1.375rem] font-extrabold tracking-[0.04em] tabular-nums select-all"
             data-contrasena
             translate="no"
-            [textContent]="contrasena()"
-          ></p>
+          >
+            @for (grupo of grupos(); track $index; let ultimo = $last) {
+              <span class="inline-block max-w-full [overflow-wrap:anywhere]">{{ grupo }}</span>
+              @if (!ultimo) {
+                <wbr />
+              }
+            }
+          </p>
         } @else {
           <!-- Tapada: puntos del mismo largo para el ojo, y para el lector solo que está oculta. -->
           <p
-            class="mt-0.5 text-[1.375rem] font-extrabold tracking-[0.04em] break-all tabular-nums"
+            #puntos
+            class="mt-0.5 text-[1.375rem] font-extrabold tracking-[0.04em] tabular-nums"
             data-contrasena-oculta
             translate="no"
           >
-            <span aria-hidden="true">{{ puntos() }}</span>
+            <span aria-hidden="true">
+              @for (grupo of grupos(); track $index; let ultimo = $last) {
+                <span class="inline-block max-w-full overflow-hidden" data-grupo-de-puntos>{{
+                  '•'.repeat(grupo.length)
+                }}</span>
+                @if (!ultimo) {
+                  <wbr />
+                }
+              }
+            </span>
             <span class="sr-only">Contraseña oculta</span>
           </p>
         }
@@ -103,11 +126,22 @@ export class ContrasenaGenerada {
     return '';
   });
 
-  /** Lo que se ve tapada: tantos puntos como caracteres, para que el recuadro no cambie de ancho. */
-  protected readonly puntos = computed(() => '•'.repeat(this.contrasena().length));
+  /**
+   * La contraseña en grupos, cada uno con el guion que lo cierra: «Abcd-Efgh-Jkmn-Pqrs» da «Abcd-»,
+   * «Efgh-», «Jkmn-» y «Pqrs». Solo se parte entre grupos. Sin guiones, un solo grupo.
+   */
+  protected readonly grupos = computed(() => this.contrasena().match(/[^-]*-|[^-]+$/g) ?? []);
+
+  private readonly puntos = viewChild<ElementRef<HTMLElement>>('puntos');
+  private lienzo: CanvasRenderingContext2D | null | undefined;
 
   private readonly texto = viewChild<ElementRef<HTMLElement>>('texto');
   private readonly injector = inject(Injector);
+
+  constructor() {
+    // Tapada, cada grupo de puntos toma el ancho de su grupo de letras, para que el recuadro no salte.
+    afterRenderEffect(() => this.igualarPuntos(this.puntos()?.nativeElement, this.grupos()));
+  }
 
   protected alternar(): void {
     this.visible.update((visible) => !visible);
@@ -124,6 +158,34 @@ export class ContrasenaGenerada {
       afterNextRender(() => this.seleccionar(), { injector: this.injector });
       this.estado.set('No se pudo copiar: quedó a la vista y seleccionada, cópiela a mano.');
     }
+  }
+
+  /**
+   * Da a cada grupo de puntos el ancho que tendría su grupo de letras, con la letra y el espaciado del
+   * propio párrafo. Se mide en un lienzo que no está en el DOM: la contraseña no se pinta en ningún sitio.
+   * Sin lienzo (el entorno de pruebas) los puntos se quedan con su ancho.
+   */
+  private igualarPuntos(parrafo: HTMLElement | undefined, grupos: readonly string[]): void {
+    if (!parrafo) {
+      return;
+    }
+
+    if (this.lienzo === undefined) {
+      this.lienzo = document.createElement('canvas').getContext('2d');
+    }
+    const lienzo = this.lienzo;
+
+    if (!lienzo) {
+      return;
+    }
+
+    const estilo = getComputedStyle(parrafo);
+    lienzo.font = `${estilo.fontWeight} ${estilo.fontSize} ${estilo.fontFamily}`;
+    lienzo.letterSpacing = estilo.letterSpacing === 'normal' ? '0px' : estilo.letterSpacing;
+
+    parrafo.querySelectorAll<HTMLElement>('[data-grupo-de-puntos]').forEach((puntos, i) => {
+      puntos.style.width = `${Math.ceil(lienzo.measureText(grupos[i] ?? '').width)}px`;
+    });
   }
 
   private seleccionar(): void {

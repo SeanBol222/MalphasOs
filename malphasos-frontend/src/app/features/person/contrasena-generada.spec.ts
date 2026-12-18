@@ -102,6 +102,50 @@ describe('La contraseña temporal generada', () => {
     expect(mostrar().textContent?.trim()).toBe('Mostrar');
   });
 
+  it('solo se parte después de un guion: cada grupo es un bloque que no se corta', async () => {
+    // A 320 px se veía «Abcd-Efgh-Jkmn-P» / «qrs» (QA, 2026-12-18).
+    montar();
+    await alternar();
+
+    const grupos = [...visible()!.querySelectorAll(':scope > span')];
+    expect(grupos.map((g) => g.textContent)).toEqual(['Abcd-', 'Efgh-', 'Jkmn-', 'Pqrs']);
+    for (const grupo of grupos) {
+      expect(grupo.classList).toContain('inline-block');
+    }
+    // Entre grupos, y solo ahí, se puede partir.
+    expect(visible()!.querySelectorAll('wbr')).toHaveLength(3);
+    expect(visible()!.className).not.toContain('break-all');
+    expect(visible()!.textContent).toBe(CONTRASENA);
+  });
+
+  it('tapada, los puntos van en los mismos grupos y cada uno mide lo que su grupo de letras', async () => {
+    // Se mide en un lienzo, fuera del DOM; aquí uno falso que da 10 px por carácter.
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = (() => ({
+      font: '',
+      letterSpacing: '',
+      measureText: (texto: string) => ({ width: texto.length * 10 }),
+    })) as unknown as typeof original;
+
+    try {
+      montar();
+      await asentar(fixture);
+
+      const puntos = [...raiz().querySelectorAll<HTMLElement>('[data-grupo-de-puntos]')];
+      expect(puntos.map((p) => p.textContent?.trim())).toEqual(['•••••', '•••••', '•••••', '••••']);
+      expect(puntos.map((p) => p.style.width)).toEqual(['50px', '50px', '50px', '40px']);
+      expect(
+        raiz().querySelector('[data-contrasena-oculta]')!.querySelectorAll('wbr'),
+      ).toHaveLength(3);
+      expect(raiz().querySelector('[data-contrasena-oculta]')!.className).not.toContain(
+        'break-all',
+      );
+      expect(todoElDom()).not.toContain(CONTRASENA);
+    } finally {
+      HTMLCanvasElement.prototype.getContext = original;
+    }
+  });
+
   it('una contraseña nueva vuelve a nacer tapada', async () => {
     montar();
     await alternar();
