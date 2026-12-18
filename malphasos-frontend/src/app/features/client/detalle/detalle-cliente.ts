@@ -1,4 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  signal,
+} from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ClienteApi } from '../cliente-api';
@@ -6,13 +17,16 @@ import { SedeApi } from '../sede-api';
 import { UbicacionApi } from '../../location/ubicacion-api';
 import { EquipoApi } from '../../equipment/equipo-api';
 import { nombreCompleto, PersonaApi } from '../../person/persona-api';
+import { VentanaNuevaPersona } from '../../person/nueva/ventana-nueva-persona';
 import { Sesion } from '../../../core/auth/sesion';
 import { fechaCorta } from '../../../core/fechas';
 import { conteoDe, contar } from '../conteos';
-import { ETIQUETA_DE_IDENTIFICACION, TipoIdentificacion } from '../../../core/api/tipos';
+import { Contacto, ETIQUETA_DE_IDENTIFICACION, TipoIdentificacion } from '../../../core/api/tipos';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
+import { Icono } from '../../../shared/icono/icono';
 import { VentanaEditarCliente } from './ventana-editar-cliente';
 import { VentanaNuevaSede } from './ventana-nueva-sede';
+import { VentanaContactosEnDocumentos } from './ventana-contactos-en-documentos';
 
 /**
  * Un cliente con todo lo suyo: sus datos, sus correos y sus telefonos.
@@ -23,9 +37,15 @@ import { VentanaNuevaSede } from './ventana-nueva-sede';
  * <p>Y sus sedes, que es por donde se entra a las areas de servicio y a los equipos: la ficha del
  * cliente es la raiz de todo lo que cuelga de el.
  *
- * <p><b>Rehecha el 2026-10-11 con el rediseño</b> —la maqueta «A-Cliente»—: cabecera con la sigla y
- * cuatro cifras, las sedes como tarjetas con sus áreas y sus equipos, y a un lado los supervisores y
- * el contacto. Las cifras salen de los dos resúmenes del servidor, sumados en {@link contar}.
+ * <p><b>Rehecha el 2026-10-11 con el rediseño</b> —la maqueta «A-Cliente»— y <b>otra vez el
+ * 2026-12-18</b> (cambio 10 de la revisión antes de producción, maquetas «Cliente» y «Cliente-Movil»),
+ * como la ficha de una persona: cabecera con filo de tinta y cuatro cajas de cifras; la franja de tinta
+ * «En los documentos», con los teléfonos y correos que se imprimen y «Escoger contactos» (cambio 9); las
+ * sedes en tarjetas, y los supervisores y el contacto con botones sin borde y con icono. Un solo rojo a la
+ * vez: «Editar cliente», hasta que algo de la ficha se abre y el rojo pasa a eso. No cambia datos ni
+ * permisos.
+ *
+ * <p>Las cifras salen de los dos resúmenes del servidor, sumados en {@link contar}.
  *
  * <p><b>El identificador entra por la ruta como una senal de entrada</b>, no leyendo el snapshot del
  * router. Asi, navegar de un cliente a otro sin destruir el componente vuelve a consultar en vez de
@@ -33,7 +53,16 @@ import { VentanaNuevaSede } from './ventana-nueva-sede';
  */
 @Component({
   selector: 'app-detalle-cliente',
-  imports: [ReactiveFormsModule, RouterLink, VentanaEditarCliente, VentanaNuevaSede],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    NgTemplateOutlet,
+    Icono,
+    VentanaEditarCliente,
+    VentanaNuevaSede,
+    VentanaContactosEnDocumentos,
+    VentanaNuevaPersona,
+  ],
   templateUrl: './detalle-cliente.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -43,14 +72,16 @@ export class DetalleCliente {
 
   private readonly api = inject(ClienteApi);
   private readonly router = inject(Router);
+  private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly cliente = this.api.detalle(this.id);
 
   /**
-   * La ventana abierta sobre la ficha, si hay una (2026-12-09, diseño aprobado por el usuario): «Editar»
-   * y «Nueva sede» ya no navegan, se abren encima, como «Nuevo cliente» sobre el listado.
+   * La ventana abierta sobre la ficha, si hay una: «Editar cliente» y «Nueva sede» (2026-12-09),
+   * «Escoger contactos» y el alta de un supervisor con el cliente ya puesto (2026-12-18).
    */
-  protected readonly ventana = signal<'editar' | 'sede' | null>(null);
+  protected readonly ventana = signal<Ventana>(null);
   private devolverFocoA: HTMLElement | null = null;
 
   /** Lo que la ventana dice arriba, porque tapa la ficha: de qué cliente se trata, con sus siglas. */
@@ -60,7 +91,7 @@ export class DetalleCliente {
     return [datos?.razonSocial, datos?.sigla].filter(Boolean).join(' · ');
   });
 
-  protected abrirVentana(cual: 'editar' | 'sede'): void {
+  protected abrirVentana(cual: Exclude<Ventana, null>): void {
     const activo = document.activeElement;
     this.devolverFocoA = activo instanceof HTMLElement && activo !== document.body ? activo : null;
     this.ventana.set(cual);
@@ -80,7 +111,8 @@ export class DetalleCliente {
   /**
    * Quien edita el cliente y quien lo retira, con la autoridad que el servidor exige a cada cosa. El
    * supervisor de un cliente solo lee: no se le ofrece lo que el servidor le rechazaría
-   * (2026-10-26, pedido por el usuario).
+   * (2026-10-26, pedido por el usuario). Escoger los contactos de los documentos es editar el cliente
+   * (V76): {@code client.write}.
    */
   protected readonly editaCliente = computed(() => this.sesion.puede('client.write'));
   protected readonly retiraCliente = computed(() => this.sesion.puede('client.delete'));
@@ -94,13 +126,35 @@ export class DetalleCliente {
   );
   private readonly personas = inject(PersonaApi).listar(this.vePersonas);
 
-  /** Las cuatro cifras de la cabecera. */
-  protected readonly cifras = computed(() => {
-    return conteoDe(
+  /**
+   * Las cajas de la cabecera: las mismas cifras de antes. Los equipos, solo para quien puede leerlos.
+   */
+  protected readonly cajas = computed(() => {
+    const cifras = conteoDe(
       contar(this.resumenDeSedes.data() ?? [], this.equipos.data() ?? [], 'idCliente'),
       this.id(),
     );
+    const cajas = [
+      { etiqueta: 'Sedes abiertas', valor: cifras.sedes },
+      { etiqueta: 'Áreas de servicio', valor: cifras.areas },
+    ];
+
+    return this.veEquipos()
+      ? [
+          ...cajas,
+          { etiqueta: 'Equipos instalados', valor: cifras.equipos },
+          { etiqueta: 'Fuera de servicio', valor: cifras.fueraDeServicio },
+        ]
+      : cajas;
   });
+
+  /**
+   * Los filos entre cajas. Con cuatro, en una fila desde 42rem de cabecera y de dos en dos por debajo:
+   * a la izquierda de la segunda de cada fila y encima de la segunda fila. Con dos, siempre de dos en dos.
+   */
+  protected readonly FILOS_DE_CUATRO =
+    '@max-2xl:[&:nth-child(even)]:border-l @max-2xl:[&:nth-child(n+3)]:border-t @2xl:[&:not(:first-child)]:border-l';
+  protected readonly FILOS_DE_DOS = '[&:nth-child(even)]:border-l';
 
   /** Las sedes como tarjetas: dirección, ciudad, áreas abiertas y equipos en servicio. */
   protected readonly tarjetas = computed(() => {
@@ -145,29 +199,49 @@ export class DetalleCliente {
   });
 
   /**
-   * Los correos y los teléfonos vigentes, que son los únicos que se pueden quitar.
+   * Los correos y los teléfonos vigentes, que son los únicos que se pueden retirar, cada uno diciendo si
+   * sale en los documentos.
    *
    * <p>El servidor devuelve también los retirados, con {@code estadoActivo} en falso, y la ficha los
-   * pintaba igual que a los demás, con su «Quitar»: un correo quitado seguía en la lista y quitarlo otra
-   * vez no hacía nada visible (2026-12-11). Un contacto retirado no le dice nada a quien mira la ficha.
+   * pintaba igual que a los demás: un correo quitado seguía en la lista y quitarlo otra vez no hacía nada
+   * visible (2026-12-11). Un contacto retirado no le dice nada a quien mira la ficha.
+   *
+   * <p>Los que salen los dice el servidor —{@code correosEnDocumentos} y {@code telefonosEnDocumentos}:
+   * los escogidos o, si nadie escogió esa clase, los dos primeros vigentes (V72, V76)— y no se deducen
+   * aquí, para que la ficha no pueda contradecir a los documentos.
    */
-  protected readonly correos = computed(() => {
-    const datos = this.cliente.data();
-    // Los que salen en los informes, los reportes y las hojas de vida los dice el servidor (V72): los
-    // dos primeros vigentes por orden de registro. Se marcan con su lista y no contando posiciones
-    // aquí, para que la ficha no pueda contradecir a los documentos si la regla cambia.
-    const enDocumentos = new Set(datos?.correosEnDocumentos ?? []);
-
-    return (datos?.correos ?? [])
-      .filter((correo) => correo.estadoActivo !== false)
-      .map((correo) => ({ ...correo, enDocumentos: enDocumentos.has(correo.id ?? '') }));
-  });
-  protected readonly hayCorreosEnDocumentos = computed(() =>
-    this.correos().some((correo) => correo.enDocumentos),
+  protected readonly correos = computed(() =>
+    conSalida(this.cliente.data()?.correos, this.cliente.data()?.correosEnDocumentos),
   );
   protected readonly telefonos = computed(() =>
-    (this.cliente.data()?.telefonos ?? []).filter((telefono) => telefono.estadoActivo !== false),
+    conSalida(this.cliente.data()?.telefonos, this.cliente.data()?.telefonosEnDocumentos),
   );
+
+  /**
+   * La franja «En los documentos»: lo que se imprime hoy de cada clase y por qué. Alguien escogió una
+   * clase si alguno de sus vigentes trae {@code enDocumentos}.
+   */
+  protected readonly enDocumentos = computed(() => {
+    const valores = (contactos: readonly ConSalida[]) =>
+      contactos.filter((contacto) => contacto.sale).map((contacto) => contacto.valor ?? '');
+    const escogio = (contactos: readonly ConSalida[]) =>
+      contactos.some((contacto) => contacto.enDocumentos);
+    const telefonos = escogio(this.telefonos());
+    const correos = escogio(this.correos());
+
+    return {
+      telefonos: valores(this.telefonos()).join(' · ') || 'Sin teléfonos',
+      correos: valores(this.correos()).join(' · ') || 'Sin correos',
+      porque:
+        telefonos && correos
+          ? 'Los escogió alguien.'
+          : telefonos
+            ? 'Los teléfonos los escogió alguien; de los correos salen los dos primeros registrados.'
+            : correos
+              ? 'Los correos los escogió alguien; de los teléfonos salen los dos primeros registrados.'
+              : 'Nadie los ha escogido: salen los dos primeros registrados.',
+    };
+  });
 
   /**
    * Quién puede cambiar los supervisores: hace falta escribir sobre el cliente y poder leer personas,
@@ -207,6 +281,13 @@ export class DetalleCliente {
     Validators.maxLength(80),
   ]);
 
+  /**
+   * Lo que está abierto en la ficha, si hay algo (2026-12-18, como en la ficha de una persona): confirmar
+   * el retiro, añadir un correo o un teléfono, o cambiar el cargo de un supervisor. Uno a la vez: abrir
+   * uno cierra el que hubiera. Mientras algo está abierto, «Editar cliente» pasa de rojo a suave.
+   */
+  protected readonly abierto = signal<Abierto>(null);
+
   /** De quién se está cambiando el cargo, o nulo. Uno a la vez: el campo es uno solo. */
   protected readonly editandoCargoDe = signal<string | null>(null);
   protected readonly cargoEditado = inject(FormBuilder).nonNullable.control('', [
@@ -227,14 +308,6 @@ export class DetalleCliente {
   protected readonly telefonoNuevo = inject(FormBuilder).nonNullable.control('', [
     Validators.required,
   ]);
-
-  /**
-   * Si se esta pidiendo confirmacion para retirar.
-   *
-   * <p>No se usa {@code confirm()} del navegador: bloquea el hilo, no se puede dar estilo, no
-   * respeta el manual de marca y no hay forma de probarlo. La confirmacion es parte de la pantalla.
-   */
-  protected readonly confirmandoBaja = signal(false);
 
   protected readonly mensajeDeError = computed(() =>
     traducirError(
@@ -289,7 +362,40 @@ export class DetalleCliente {
     return tipo ? ETIQUETA_DE_IDENTIFICACION[tipo] : '';
   }
 
+  /** Abre {@code que} y cierra lo que hubiera abierto: un solo rojo a la vez. */
+  protected abrir(que: Exclude<Abierto, null>): void {
+    if (que === 'correo') {
+      this.correoNuevo.reset();
+    }
+    if (que === 'telefono') {
+      this.telefonoNuevo.reset();
+    }
+    if (que !== 'cargo') {
+      this.editandoCargoDe.set(null);
+    }
+    this.abierto.set(que);
+    // El botón que lo abrió desaparece o se apaga: el foco va a lo primero de lo que se abrió.
+    this.enfocar(PRIMERO_DE[que]);
+  }
+
+  /** Cierra lo abierto y devuelve el foco al botón que lo abrió. */
+  protected cerrar(): void {
+    const que = this.abierto();
+    const deQuien = this.editandoCargoDe();
+
+    this.abierto.set(null);
+    this.editandoCargoDe.set(null);
+    if (que === 'cargo' && deQuien) {
+      this.enfocar(`[data-cambiar-cargo="${deQuien}"]`);
+    } else if (que && que !== 'cargo') {
+      this.enfocar(QUIEN_ABRE[que]);
+    }
+  }
+
   protected agregarCorreo(): void {
+    if (this.altaDeCorreo.isPending()) {
+      return;
+    }
     if (this.correoNuevo.invalid) {
       this.correoNuevo.markAsTouched();
 
@@ -298,11 +404,14 @@ export class DetalleCliente {
 
     this.altaDeCorreo.mutate(
       { id: this.id(), valor: this.correoNuevo.value },
-      { onSuccess: () => this.correoNuevo.reset() },
+      { onSuccess: () => this.cerrar() },
     );
   }
 
   protected agregarTelefono(): void {
+    if (this.altaDeTelefono.isPending()) {
+      return;
+    }
     if (this.telefonoNuevo.invalid) {
       this.telefonoNuevo.markAsTouched();
 
@@ -311,7 +420,7 @@ export class DetalleCliente {
 
     this.altaDeTelefono.mutate(
       { id: this.id(), valor: this.telefonoNuevo.value },
-      { onSuccess: () => this.telefonoNuevo.reset() },
+      { onSuccess: () => this.cerrar() },
     );
   }
 
@@ -337,17 +446,19 @@ export class DetalleCliente {
   protected editarCargo(supervisor: { id: string; cargo: string | null }): void {
     this.cargoEditado.setValue(supervisor.cargo ?? '');
     this.editandoCargoDe.set(supervisor.id);
+    this.abierto.set('cargo');
+    this.enfocar(PRIMERO_DE.cargo);
   }
 
   protected guardarCargo(): void {
     const idPersona = this.editandoCargoDe();
-    if (!idPersona || this.cargoEditado.invalid) {
+    if (!idPersona || this.cargoEditado.invalid || this.cambioDeCargo.isPending()) {
       return;
     }
 
     this.cambioDeCargo.mutate(
       { id: this.id(), idPersona, cargo: this.cargoEditado.value },
-      { onSuccess: () => this.editandoCargoDe.set(null) },
+      { onSuccess: () => this.cerrar() },
     );
   }
 
@@ -364,10 +475,56 @@ export class DetalleCliente {
   }
 
   protected retirar(): void {
+    if (this.baja.isPending()) {
+      return;
+    }
     this.baja.mutate(this.id(), {
       // Se vuelve al listado: quedarse en la ficha de alguien a quien se acaba de retirar invita a
       // seguir editandolo.
       onSuccess: () => void this.router.navigate(['/clientes']),
     });
   }
+
+  /** Lleva el foco a {@code selector} en cuanto la plantilla lo pinte. */
+  private enfocar(selector: string): void {
+    afterNextRender(
+      () => this.anfitrion.nativeElement.querySelector<HTMLElement>(selector)?.focus(),
+      { injector: this.injector },
+    );
+  }
+}
+
+/** Las ventanas que se abren sobre la ficha. */
+type Ventana = 'editar' | 'sede' | 'contactos' | 'supervisor' | null;
+
+/** Lo que puede estar abierto en la ficha misma: uno a la vez. */
+type Abierto = 'retirar' | 'correo' | 'telefono' | 'cargo' | null;
+
+/** Lo primero de cada cosa que se abre, que es donde va el foco al abrirla. */
+const PRIMERO_DE: Readonly<Record<Exclude<Abierto, null>, string>> = {
+  retirar: '[data-confirmar-retiro]',
+  correo: '#correoNuevo',
+  telefono: '#telefonoNuevo',
+  cargo: '[data-cargo-editado]',
+};
+
+/** El botón que abre cada cosa, que es adonde vuelve el foco al cerrarla. */
+const QUIEN_ABRE: Readonly<Record<Exclude<Abierto, null | 'cargo'>, string>> = {
+  retirar: '[data-retirar-cliente]',
+  correo: '[data-anadir-correo]',
+  telefono: '[data-anadir-telefono]',
+};
+
+/** Un contacto vigente, con si sale hoy en los documentos. */
+type ConSalida = Contacto & { readonly sale: boolean };
+
+function conSalida(
+  contactos: readonly Contacto[] | undefined,
+  enDocumentos: readonly string[] | undefined,
+): ConSalida[] {
+  const salen = new Set(enDocumentos ?? []);
+
+  return (contactos ?? [])
+    .filter((contacto) => contacto.estadoActivo !== false)
+    .map((contacto) => ({ ...contacto, sale: salen.has(contacto.id ?? '') }));
 }

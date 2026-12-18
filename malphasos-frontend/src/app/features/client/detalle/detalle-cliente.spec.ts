@@ -197,8 +197,9 @@ describe('Ficha de un cliente', () => {
   }
 
   function pulsar(etiqueta: string): void {
-    const boton = [...raiz().querySelectorAll('button')].find((b) =>
-      (b.textContent ?? '').includes(etiqueta),
+    // Texto exacto: «Añadir» no es «Añadir correo», ni «Retirar» el «Retirar» de otra sección.
+    const boton = [...raiz().querySelectorAll('button')].find(
+      (b) => b.textContent?.replace(/\s+/g, ' ').trim() === etiqueta,
     );
 
     if (!boton) {
@@ -278,9 +279,9 @@ describe('Ficha de un cliente', () => {
     };
 
     const quitar = () =>
-      [...raiz().querySelectorAll('button')]
-        .map((b) => b.getAttribute('aria-label') ?? '')
-        .filter((etiqueta) => etiqueta.startsWith('Quitar '));
+      [...raiz().querySelectorAll('[data-correos] button, [data-telefonos] button')].map(
+        (b) => b.getAttribute('aria-label') ?? '',
+      );
 
     it('no se ven ni se ofrecen para quitar: ni correos ni teléfonos', async () => {
       await abrir(CON_RETIRADOS);
@@ -289,7 +290,7 @@ describe('Ficha de un cliente', () => {
       expect(texto()).not.toContain('6019999999');
       expect(texto()).toContain('contacto@hospital.co');
       expect(texto()).toContain('6011234567');
-      expect(quitar()).toEqual(['Quitar contacto@hospital.co', 'Quitar 6011234567']);
+      expect(quitar()).toEqual(['Retirar contacto@hospital.co', 'Retirar 6011234567']);
     });
 
     it('si todos están retirados, la ficha dice que no hay ninguno', async () => {
@@ -305,77 +306,282 @@ describe('Ficha de un cliente', () => {
     });
   });
 
-  describe('Los correos que salen en los documentos (V72)', () => {
-    // El primero está retirado: si la ficha contara posiciones en vez de leer correosEnDocumentos,
-    // marcaría c0 y c1. El servidor dice c1 y c2, y c3 queda sin marcar aunque esté vigente.
-    const CON_TRES = {
+  describe('Lo que sale en los documentos (V72, V76)', () => {
+    // Datos inventados. Los teléfonos los escogió alguien —t1 y t3, con enDocumentos—; los correos no, y
+    // salen los dos primeros vigentes, que dice el servidor: el primero está retirado, así que si la ficha
+    // contara posiciones marcaría c0.
+    const CON_ELECCION = {
       ...CLIENTE,
+      telefonos: [
+        { id: 't1', valor: '601 000 0001', estadoActivo: true, enDocumentos: true },
+        { id: 't2', valor: '601 000 0002', estadoActivo: true, enDocumentos: false },
+        { id: 't3', valor: '300 000 0003', estadoActivo: true, enDocumentos: true },
+      ],
+      telefonosEnDocumentos: ['t1', 't3'],
       correos: [
-        { id: 'c0', valor: 'viejo@hospital.co', estadoActivo: false },
-        { id: 'c1', valor: 'contacto@hospital.co', estadoActivo: true },
-        { id: 'c2', valor: 'compras@hospital.co', estadoActivo: true },
-        { id: 'c3', valor: 'gerencia@hospital.co', estadoActivo: true },
+        { id: 'c0', valor: 'viejo@clinica-ejemplo.test', estadoActivo: false },
+        { id: 'c1', valor: 'contacto@clinica-ejemplo.test', estadoActivo: true },
+        { id: 'c2', valor: 'compras@clinica-ejemplo.test', estadoActivo: true },
+        { id: 'c3', valor: 'gerencia@clinica-ejemplo.test', estadoActivo: true },
       ],
       correosEnDocumentos: ['c1', 'c2'],
     };
 
-    const marcados = () =>
-      [...raiz().querySelectorAll('[data-en-documentos]')].map((m) =>
-        m.textContent?.replace('(sale en los documentos)', '').trim(),
+    const franja = () => raiz().querySelector<HTMLElement>('[data-en-documentos]')!;
+    const linea = (dato: string) =>
+      franja().querySelector(`[data-${dato}]`)?.textContent?.replace(/\s+/g, ' ').trim();
+    const salen = () =>
+      [...raiz().querySelectorAll('[data-sale]')].map((s) =>
+        s.closest('[data-contacto]')?.getAttribute('data-contacto'),
       );
-    const correo = (valor: string) =>
-      [...raiz().querySelectorAll('#contacto ~ ul li span')].find((s) =>
-        s.textContent?.trim().startsWith(valor),
-      )!;
+    const valor = (id: string) =>
+      raiz().querySelector(`[data-contacto="${id}"] [data-valor]`) as HTMLElement;
 
-    it('marca los que dice el servidor, en negrita, y no enseña el retirado', async () => {
-      await abrir(CON_TRES);
+    it('la franja dice los teléfonos y los correos que se imprimen, los que dice el servidor, y por qué', async () => {
+      await abrir(CON_ELECCION);
 
-      expect(marcados()).toEqual(['contacto@hospital.co', 'compras@hospital.co']);
-      expect(correo('contacto@hospital.co').className).toContain('font-bold');
-      expect(correo('compras@hospital.co').className).toContain('font-bold');
-      expect(correo('gerencia@hospital.co').className).not.toContain('font-bold');
-      expect(texto()).not.toContain('viejo@hospital.co');
+      expect(linea('telefonos-en-documentos')).toBe('601 000 0001 · 300 000 0003');
+      expect(linea('correos-en-documentos')).toBe(
+        'contacto@clinica-ejemplo.test · compras@clinica-ejemplo.test',
+      );
+      expect(linea('por-que')).toBe(
+        'Los teléfonos los escogió alguien; de los correos salen los dos primeros registrados. Es lo que sale impreso en sus hojas de vida e informes.',
+      );
     });
 
-    it('la marca es de peso, no de color: los marcados y el que no, con las mismas clases de color', async () => {
-      await abrir(CON_TRES);
+    it('si nadie escogió ninguna clase lo dice, y un cliente sin teléfonos no deja la línea vacía', async () => {
+      await abrir({
+        ...CON_ELECCION,
+        telefonos: [],
+        telefonosEnDocumentos: [],
+      });
 
-      const sinPeso = (s: Element) =>
-        s.className
+      expect(linea('telefonos-en-documentos')).toBe('Sin teléfonos');
+      expect(linea('por-que')).toContain(
+        'Nadie los ha escogido: salen los dos primeros registrados.',
+      );
+    });
+
+    it('en Contacto, cada uno que sale lo dice debajo en palabras y va en negrita, sin otro color', async () => {
+      await abrir(CON_ELECCION);
+
+      expect(salen()).toEqual(['c1', 'c2', 't1', 't3']);
+      expect(raiz().querySelector('[data-sale]')?.textContent?.trim()).toBe(
+        'Sale en los documentos',
+      );
+      expect(valor('c1').className).toContain('font-bold');
+      expect(valor('c3').className).not.toContain('font-bold');
+      const sinPeso = (el: HTMLElement) =>
+        el.className
           .split(/\s+/)
           .filter((c) => c !== 'font-bold')
           .join(' ');
-
-      expect(sinPeso(correo('contacto@hospital.co'))).toBe(sinPeso(correo('gerencia@hospital.co')));
+      expect(sinPeso(valor('c1'))).toBe(sinPeso(valor('c3')));
+      expect(texto()).not.toContain('viejo@clinica-ejemplo.test');
     });
 
-    it('explica la regla en una frase, y quien no ve la negrita la oye en cada correo', async () => {
-      await abrir(CON_TRES);
+    it('un correo larguísimo se parte dentro de su fila, y la franja también lo parte', async () => {
+      await abrir(CON_ELECCION);
 
-      expect(raiz().querySelector('[data-regla-correos]')?.textContent?.trim()).toBe(
-        'Los dos primeros correos activos salen en los reportes de servicio, los informes y las hojas de vida.',
+      expect(valor('c1').className).toContain('[overflow-wrap:anywhere]');
+      expect(valor('c1').parentElement!.className).toContain('min-w-0');
+      expect(franja().querySelector('[data-correos-en-documentos]')!.className).toContain(
+        '[overflow-wrap:anywhere]',
       );
-      const ocultos = [...raiz().querySelectorAll('[data-en-documentos] .sr-only')];
-      expect(ocultos.map((o) => o.textContent?.trim())).toEqual([
-        '(sale en los documentos)',
-        '(sale en los documentos)',
-      ]);
-      expect(correo('gerencia@hospital.co').querySelector('.sr-only')).toBeNull();
     });
 
-    it('sin correosEnDocumentos no marca ninguno ni explica nada', async () => {
-      await abrir({ ...CON_TRES, correosEnDocumentos: [] });
+    it('quien edita el cliente escoge desde la franja: se abre la ventana, y al cerrarla el foco vuelve', async () => {
+      await abrir(CON_ELECCION);
+      const escoger = franja().querySelector<HTMLButtonElement>('[data-escoger-contactos]')!;
 
-      expect(marcados()).toEqual([]);
-      expect(raiz().querySelector('[data-regla-correos]')).toBeNull();
-      expect(raiz().querySelector('#contacto ~ ul .font-bold')).toBeNull();
-      expect(texto()).not.toContain('sale en los documentos');
+      expect(escoger.textContent?.trim()).toBe('Escoger contactos');
+      expect(escoger.classList).toContain('boton-claro');
+      escoger.focus();
+      escoger.click();
+      await asentar();
+      http.match(URL).forEach((p) => p.flush(CON_ELECCION));
+      await asentar();
+
+      const ventana = raiz().querySelector<HTMLElement>('[data-contactos-en-documentos]')!;
+      expect(ventana.getAttribute('role')).toBe('dialog');
+      expect(ventana.querySelector('[data-del-cliente]')?.textContent?.trim()).toBe(
+        'Cliente · Hospital Central',
+      );
+
+      ventana.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await asentar();
+
+      expect(raiz().querySelector('[data-contactos-en-documentos]')).toBeNull();
+      expect(document.activeElement).toBe(escoger);
+    });
+
+    it('quien solo lee ve qué sale, sin el botón de escoger', async () => {
+      TestBed.resetTestingModule();
+      montar(['client.read']);
+      fixture.detectChanges();
+      await responder(URL, CON_ELECCION);
+      await responder(URL_SEDES, SEDES);
+      http.match((r) => r.url === URL_RESUMEN_SEDES).forEach((p) => p.flush(RESUMEN_SEDES));
+      await asentar();
+
+      expect(linea('telefonos-en-documentos')).toBe('601 000 0001 · 300 000 0003');
+      expect(franja().querySelector('[data-escoger-contactos]')).toBeNull();
+    });
+  });
+
+  describe('Un solo rojo y los botones nuevos (cambio 10)', () => {
+    const CON_TODO = [
+      'client.read',
+      'client.write',
+      'client.delete',
+      'person.read',
+      'person.write',
+      'location.read',
+    ];
+
+    async function abrirConTodo(): Promise<void> {
+      TestBed.resetTestingModule();
+      montar(CON_TODO);
+      await abrir();
+      http.match(URL_PERSONAS).forEach((p) => p.flush([]));
+      await asentar();
+    }
+
+    const rojos = () =>
+      [...raiz().querySelectorAll('.boton-fuerte, .boton-primario')].map((b) =>
+        b.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+
+    it('el único rojo es «Editar cliente»; «Nueva sede» y «Registrar» van planos, sin fondo', async () => {
+      await abrirConTodo();
+
+      expect(rojos()).toEqual(['Editar cliente']);
+      expect(raiz().querySelector('[data-nueva-sede-abrir]')!.classList).toContain('boton-plano');
+      expect(raiz().querySelector('[data-registrar-supervisor]')!.classList).toContain(
+        'boton-plano',
+      );
+      // Ninguno de los botones de antes, blanco con borde o rojo de relleno.
+      expect(raiz().querySelector('.boton-secundario, .boton-primario')).toBeNull();
+    });
+
+    it('cada botón empieza por su icono, y ninguno es un chulo', async () => {
+      await abrirConTodo();
+
+      for (const boton of raiz().querySelectorAll<HTMLButtonElement>('button')) {
+        const icono = boton.firstElementChild;
+        expect(icono?.getAttribute('data-icono'), boton.textContent?.trim()).toBeTruthy();
+      }
+    });
+
+    it('al pedir confirmar el retiro, el rojo pasa a «Confirmar retiro» y el foco va a él', async () => {
+      await abrirConTodo();
+      pulsar('Retirar');
+      await asentar();
+
+      expect(rojos()).toEqual(['Confirmar retiro']);
+      expect(raiz().querySelector('[data-editar-cliente-abrir]')!.classList).toContain(
+        'boton-suave',
+      );
+      expect(document.activeElement).toBe(raiz().querySelector('[data-confirmar-retiro]'));
+
+      pulsar('Cancelar');
+      await asentar();
+      expect(rojos()).toEqual(['Editar cliente']);
+      expect(document.activeElement).toBe(raiz().querySelector('[data-retirar-cliente]'));
+    });
+
+    it('al añadir un teléfono, el rojo pasa a «Añadir»', async () => {
+      await abrirConTodo();
+      raiz().querySelector<HTMLButtonElement>('[data-anadir-telefono]')!.click();
+      await asentar();
+
+      expect(rojos()).toEqual(['Añadir']);
+    });
+  });
+
+  describe('Registrar un supervisor abre el alta sobre la ficha (cambio 4)', () => {
+    const CREDENCIALES = {
+      persona: { identificador: 'p9', primerNombre: 'Ada', primerApellido: 'Ejemplo' },
+      nombreUsuario: 'aejemplo',
+      passwordTemporal: 'Abcd-Efgh-Jkmn-Pqrs',
+    };
+    const CON_EL_NUEVO = {
+      ...CLIENTE,
+      supervisores: [...CLIENTE.supervisores, { idPersona: 'p9', nombre: 'Ada Ejemplo' }],
+    };
+
+    function escribirEn(id: string, valor: string): void {
+      const campo = raiz().querySelector<HTMLInputElement>(`#${id}`)!;
+      campo.value = valor;
+      campo.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    /** Lo que la ficha vuelve a pedir tras nombrar: el cliente ya con el supervisor nuevo. */
+    async function atenderTodo(cliente: object): Promise<void> {
+      for (let i = 0; i < 4; i += 1) {
+        http.match(URL).forEach((p) => p.flush(cliente));
+        http.match(URL_SEDES).forEach((p) => p.flush(SEDES));
+        http.match((r) => r.url === URL_RESUMEN_SEDES).forEach((p) => p.flush(RESUMEN_SEDES));
+        http.match(URL_PAISES).forEach((p) => p.flush(PAISES));
+        http.match((r) => r.url.startsWith(URL_PERSONAS)).forEach((p) => p.flush([]));
+        await asentar();
+      }
+    }
+
+    it('con el cliente ya puesto; al terminar la ficha nombra al supervisor nuevo y el foco vuelve', async () => {
+      TestBed.resetTestingModule();
+      montar(['client.read', 'client.write', 'person.read', 'person.write', 'location.read']);
+      await abrir();
+      await atenderTodo(CLIENTE);
+
+      const registrar = raiz().querySelector<HTMLButtonElement>('[data-registrar-supervisor]')!;
+      expect(registrar.textContent?.trim()).toBe('Registrar');
+      registrar.focus();
+      registrar.click();
+      await atenderTodo(CLIENTE);
+
+      const ventana = raiz().querySelector<HTMLElement>('[data-nueva-persona]')!;
+      expect(ventana.getAttribute('role')).toBe('dialog');
+      expect(ventana.querySelector('[data-cliente-puesto]')?.textContent?.trim()).toBe(
+        'Hospital Central',
+      );
+      // Una ventana sobre la ficha, no una página: la dirección no cambió.
+      expect(TestBed.inject(Router).url).toBe('/');
+
+      escribirEn('cedula', '1000000009');
+      escribirEn('primerNombre', 'Ada');
+      escribirEn('primerApellido', 'Ejemplo');
+      escribirEn('nombreUsuario', 'aejemplo');
+      escribirEn('correo-0', 'ada@clinica-ejemplo.test');
+      await asentar();
+      ventana.querySelector('form')!.dispatchEvent(new Event('submit'));
+      await asentar();
+
+      http.expectOne({ method: 'POST', url: `${URL_PERSONAS}/supervisors` }).flush(CREDENCIALES);
+      await asentar();
+      http.expectOne({ method: 'POST', url: `${URL}/supervisors/p9` }).flush(CON_EL_NUEVO);
+      await atenderTodo(CON_EL_NUEVO);
+
+      [...ventana.querySelectorAll<HTMLButtonElement>('button')]
+        .find((b) => b.textContent?.trim() === 'Listo')!
+        .click();
+      await asentar();
+
+      expect(raiz().querySelector('[data-nueva-persona]')).toBeNull();
+      expect(
+        [...raiz().querySelectorAll('[data-supervisor]')].map((li) =>
+          li.textContent?.replace(/\s+/g, ' ').trim(),
+        ),
+      ).toContain('Ada Ejemplo Sin cargo Cargo Retirar');
+      expect(document.activeElement).toBe(registrar);
     });
   });
 
   it('anadir un correo manda el cuerpo que el contrato declara y refresca la ficha', async () => {
     await abrir();
+    raiz().querySelector<HTMLButtonElement>('[data-anadir-correo]')!.click();
+    await asentar();
 
     const campo = raiz().querySelector<HTMLInputElement>('#correoNuevo')!;
     campo.value = 'nuevo@hospital.co';
@@ -396,10 +602,16 @@ describe('Ficha de un cliente', () => {
     await asentar();
     // La invalidacion alcanza tambien a las sedes, porque su clave cuelga de la del cliente.
     await atenderRecargas();
+
+    // El formulario se cierra y el foco vuelve a «Añadir correo».
+    expect(raiz().querySelector('#correoNuevo')).toBeNull();
+    expect(document.activeElement).toBe(raiz().querySelector('[data-anadir-correo]'));
   });
 
   it('un correo mal escrito no llega al servidor', async () => {
     await abrir();
+    raiz().querySelector<HTMLButtonElement>('[data-anadir-correo]')!.click();
+    await asentar();
 
     const campo = raiz().querySelector<HTMLInputElement>('#correoNuevo')!;
     campo.value = 'no-es-un-correo';
@@ -412,14 +624,10 @@ describe('Ficha de un cliente', () => {
     expect(texto()).toContain('nombre@dominio');
   });
 
-  it('quitar un telefono llama al sub-recurso con su identificador', async () => {
+  it('retirar un telefono llama al sub-recurso con su identificador', async () => {
     await abrir();
 
-    // El ultimo "Quitar" es el del telefono; el primero, el del correo.
-    const quitar = [...raiz().querySelectorAll('button')].filter((b) =>
-      (b.textContent ?? '').includes('Quitar'),
-    );
-    quitar[quitar.length - 1].click();
+    raiz().querySelector<HTMLButtonElement>('button[aria-label="Retirar 6011234567"]')!.click();
     await asentar();
 
     http.expectOne({ method: 'DELETE', url: `${URL}/phones/t1` }).flush(null);
@@ -454,9 +662,7 @@ describe('Ficha de un cliente', () => {
     it('un cliente ya retirado no ofrece retirarse otra vez', async () => {
       await abrir({ ...CLIENTE, estadoActivo: false });
 
-      expect(
-        [...raiz().querySelectorAll('button')].map((b) => b.textContent?.trim()),
-      ).not.toContain('Retirar');
+      expect(raiz().querySelector('[data-retirar-cliente]')).toBeNull();
     });
   });
 
@@ -495,8 +701,9 @@ describe('Ficha de un cliente', () => {
 
       expect(texto()).toContain('contacto@hospital.co');
       expect(texto()).toContain('6011234567');
-      expect(botones()).not.toContain('Quitar');
-      expect(botones()).not.toContain('Añadir');
+      expect(botones()).not.toContain('Retirar');
+      expect(botones()).not.toContain('Añadir correo');
+      expect(botones()).not.toContain('Añadir teléfono');
       expect(raiz().querySelector('#correoNuevo')).toBeNull();
       expect(raiz().querySelector('#telefonoNuevo')).toBeNull();
     });
@@ -514,7 +721,7 @@ describe('Ficha de un cliente', () => {
       await abrir();
 
       expect(raiz().querySelector('[data-editar-cliente-abrir]')).not.toBeNull();
-      expect(botones()).not.toContain('Retirar');
+      expect(raiz().querySelector('[data-retirar-cliente]')).toBeNull();
     });
   });
 
@@ -630,11 +837,19 @@ describe('Ficha de un cliente', () => {
   });
 
   describe('Lo que WCAG exige y no se ve', () => {
-    it('los dos campos de contacto tienen etiqueta asociada', async () => {
+    it('los dos campos de contacto tienen etiqueta asociada, y se marcan obligatorios', async () => {
       await abrir();
 
-      for (const id of ['correoNuevo', 'telefonoNuevo']) {
-        expect(raiz().querySelector(`label[for="${id}"]`)).toBeTruthy();
+      for (const [boton, id] of [
+        ['data-anadir-correo', 'correoNuevo'],
+        ['data-anadir-telefono', 'telefonoNuevo'],
+      ]) {
+        raiz().querySelector<HTMLButtonElement>(`[${boton}]`)!.click();
+        await asentar();
+        expect(raiz().querySelector(`label[for="${id}"]`)?.textContent).toContain('*');
+        expect(raiz().querySelector(`#${id}`)?.getAttribute('aria-required')).toBe('true');
+        // Y el foco entra en el campo al abrirlo.
+        expect(document.activeElement?.id).toBe(id);
       }
     });
 
@@ -711,10 +926,8 @@ describe('Ficha de un cliente', () => {
       // Al otro el servidor no lo nombra —no tiene ficha—: no se inventa su nombre, y sin cargo se dice.
       expect(supervisores[0]).toContain('Carolina Vélez Ingeniera biomédica');
       expect(supervisores[1]).toContain('Supervisor Sin cargo');
-      // El alta lleva el cliente, para nombrar a la persona al crearla.
-      expect(
-        raiz().querySelector(`a[href="/personas/nueva/supervisor?cliente=${ID}"]`),
-      ).not.toBeNull();
+      // «Registrar» abre el alta de un supervisor sobre la ficha (2026-12-18).
+      expect(raiz().querySelector('[data-registrar-supervisor]')).not.toBeNull();
     });
 
     it('sin equipment.read ni person.read no pide ni pinta lo que no puede leer', async () => {
@@ -723,7 +936,7 @@ describe('Ficha de un cliente', () => {
       expect(cifra('Equipos instalados')).toBeUndefined();
       expect(http.match((r) => r.url === URL_CONTEOS)).toHaveLength(0);
       expect(http.match(URL_PERSONAS)).toHaveLength(0);
-      expect(raiz().querySelector('a[href^="/personas/nueva/supervisor"]')).toBeNull();
+      expect(raiz().querySelector('[data-registrar-supervisor]')).toBeNull();
     });
   });
 
@@ -893,7 +1106,7 @@ describe('Ficha de un cliente', () => {
       expect(raiz().querySelector('button[aria-label^="Retirar a"]')).toBeNull();
       expect(raiz().querySelector('button[aria-label^="Cambiar el cargo"]')).toBeNull();
       // Registrar uno nuevo sin poder nombrarlo dejaría una cuenta que no ve nada.
-      expect(raiz().querySelector('a[href^="/personas/nueva/supervisor"]')).toBeNull();
+      expect(raiz().querySelector('[data-registrar-supervisor]')).toBeNull();
     });
   });
 

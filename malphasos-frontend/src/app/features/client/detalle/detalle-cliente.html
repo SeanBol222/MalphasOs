@@ -15,436 +15,635 @@
   }
 
   @if (cliente.data(); as datos) {
-    <header class="superficie">
-      <div class="flex flex-wrap items-start gap-2">
-        <!-- La sigla en grande: encabeza el número de todas sus hojas de vida, HV-CDN-7A3E91. -->
-        <span
-          class="flex size-11 shrink-0 items-center justify-center border-2 border-ink text-2xl font-extrabold tracking-[0.04em]"
-          aria-hidden="true"
-          >{{ datos.sigla }}</span
-        >
-        <div class="min-w-0 flex-[1_1_22rem]">
-          <!-- El estado por peso tipografico, no por color. Lo manda el manual de marca. -->
-          <p class="text-sm font-bold tracking-[0.14em] text-accent-700 uppercase">
-            Cliente {{ datos.estadoActivo ? 'activo' : 'retirado' }} ·
-            {{ etiqueta(datos.tipoIdentificacion) }}
-          </p>
-          <h1 class="titulo-pagina mt-1">{{ datos.razonSocial }}</h1>
-          <p class="mt-1 text-neutral-800 tabular-nums">
-            {{ datos.documento }} · {{ pais() }} · Sigla {{ datos.sigla }}
-          </p>
-        </div>
-
-        <div class="flex flex-wrap gap-1">
-          @if (editaCliente()) {
-            <!-- En una ventana sobre la ficha desde el 2026-12-09; la ruta /editar sigue existiendo. -->
-            <button
-              class="boton-secundario min-h-tactil"
-              type="button"
-              data-editar-cliente-abrir
-              (click)="abrirVentana('editar')"
-            >
-              Editar
-            </button>
-          }
-
-          @if (datos.estadoActivo && retiraCliente()) {
-            @if (confirmandoBaja()) {
-              <button
-                class="boton-primario min-h-tactil"
-                type="button"
-                [disabled]="baja.isPending()"
-                (click)="retirar()"
-              >
-                {{ baja.isPending() ? 'Retirando…' : 'Confirmar retiro' }}
-              </button>
-              <button
-                class="boton-secundario min-h-tactil"
-                type="button"
-                (click)="confirmandoBaja.set(false)"
-              >
-                Cancelar
-              </button>
-            } @else {
-              <button
-                class="boton-secundario min-h-tactil"
-                type="button"
-                (click)="confirmandoBaja.set(true)"
-              >
-                Retirar
-              </button>
-            }
-          }
-        </div>
-      </div>
-
-      @if (confirmandoBaja()) {
-        <p class="mt-2 border-l-2 border-ink bg-neutral-200 p-2">
-          El cliente deja de estar activo y sigue en el listado con su historia. No se borra nada.
-        </p>
-      }
-
-      <dl
-        class="mt-3 grid grid-cols-2 gap-2 border-t border-neutral-200 pt-2 sm:grid-cols-4"
-        aria-label="Cifras del cliente"
-      >
-        <div>
-          <dt class="text-sm text-neutral-700">Sedes abiertas</dt>
-          <dd class="text-3xl font-extrabold tabular-nums">{{ cifras().sedes }}</dd>
-        </div>
-        <div>
-          <dt class="text-sm text-neutral-700">Áreas de servicio</dt>
-          <dd class="text-3xl font-extrabold tabular-nums">{{ cifras().areas }}</dd>
-        </div>
-        @if (veEquipos()) {
-          <div>
-            <dt class="text-sm text-neutral-700">Equipos instalados</dt>
-            <dd class="text-3xl font-extrabold tabular-nums">{{ cifras().equipos }}</dd>
+    <!--
+      Rehecha el 2026-12-18 (cambio 10, maquetas «Cliente» y «Cliente-Movil»), como la ficha de una
+      persona: cabecera con filo de tinta y cuatro cajas, la franja de tinta de lo que sale en los
+      documentos, las sedes en tarjetas y, al lado, supervisores y contacto.
+    -->
+    <div class="flex flex-col gap-3">
+      <header class="@container border border-t-4 border-neutral-300 border-t-ink bg-white">
+        <div class="flex flex-wrap items-start gap-2 px-3 py-2.5 max-md:p-2">
+          <!-- La sigla en grande: encabeza el número de todas sus hojas de vida, HV-CDN-7A3E91. -->
+          <span
+            class="flex size-[3.5rem] shrink-0 items-center justify-center border-2 border-ink text-xl font-black tracking-[0.04em] @2xl:size-[4.5rem] @2xl:text-[1.625rem]"
+            aria-hidden="true"
+            >{{ datos.sigla }}</span
+          >
+          <div class="min-w-0 flex-[999_1_17.5rem]">
+            <!-- El estado por peso tipografico, no por color. Lo manda el manual de marca. -->
+            <p class="text-xs font-extrabold tracking-[0.14em] text-accent-700 uppercase">
+              Cliente {{ datos.estadoActivo ? 'activo' : 'retirado' }} ·
+              {{ etiqueta(datos.tipoIdentificacion) }}
+            </p>
+            <h1 class="titulo-pagina mt-0.5 [overflow-wrap:anywhere]">{{ datos.razonSocial }}</h1>
+            <p class="mt-0.5 text-neutral-700 tabular-nums">
+              {{ datos.documento }} · {{ pais() }} · Sigla {{ datos.sigla }}
+            </p>
           </div>
-          <div>
-            <dt class="text-sm text-neutral-700">Fuera de servicio</dt>
-            <dd class="text-3xl font-extrabold tabular-nums">{{ cifras().fueraDeServicio }}</dd>
-          </div>
-        }
-      </dl>
-    </header>
 
-    <div class="mt-3 flex flex-wrap items-start gap-3">
-      <section class="flex min-w-0 flex-[2_1_34rem] flex-col gap-2" aria-labelledby="sedes">
-        <div class="flex flex-wrap items-center gap-2">
-          <h2 id="sedes" class="titulo-seccion">Sedes</h2>
-          @if (editaCliente()) {
-            <!-- En una ventana sobre la ficha desde el 2026-12-09; la ruta /sedes/nueva sigue existiendo. -->
-            <button
-              class="boton-primario ml-auto min-h-tactil"
-              type="button"
-              data-nueva-sede-abrir
-              (click)="abrirVentana('sede')"
-            >
-              Nueva sede
-            </button>
-          }
-        </div>
-
-        @if (sedes.isPending()) {
-          <p class="text-neutral-700" role="status">Cargando las sedes…</p>
-        } @else if (!tarjetas().length) {
-          <p class="superficie text-neutral-800">
+          <div class="flex flex-wrap gap-1" data-acciones>
             @if (editaCliente()) {
-              Este cliente no tiene sedes. Abra la primera para poder registrar sus equipos.
-            } @else {
-              Este cliente todavía no tiene sedes registradas.
+              <!-- Rojo mientras nada más pide confirmar; si algo se abre, el rojo es de eso (R25). -->
+              <button
+                class="min-h-tactil"
+                [class]="abierto() === null ? 'boton-fuerte' : 'boton-suave'"
+                type="button"
+                data-editar-cliente-abrir
+                (click)="abrirVentana('editar')"
+              >
+                <svg icono="lapiz"></svg>
+                Editar cliente
+              </button>
             }
-          </p>
-        } @else {
-          <ul class="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-2">
-            @for (sede of tarjetas(); track sede.id) {
-              <li [attr.data-sede]="sede.id">
-                <a
-                  class="flex h-full flex-col gap-1.5 border border-neutral-300 bg-white p-2 hover:border-ink"
-                  [routerLink]="['/sedes', sede.id]"
+
+            @if (datos.estadoActivo && retiraCliente()) {
+              @if (abierto() === 'retirar') {
+                <button
+                  class="boton-fuerte min-h-tactil"
+                  type="button"
+                  [attr.aria-disabled]="baja.isPending() || null"
+                  data-confirmar-retiro
+                  (click)="retirar()"
                 >
-                  <span class="flex items-baseline gap-1">
-                    <span class="text-lg font-extrabold underline">{{ sede.nombre }}</span>
-                    <!-- Igual que en el listado: el estado por peso, no por color. -->
-                    <span
-                      class="ml-auto text-sm text-neutral-800"
-                      [class.font-bold]="!sede.abierta"
-                      >{{ sede.abierta ? 'Abierta' : 'Cerrada' }}</span
-                    >
-                  </span>
-                  <span class="text-sm text-neutral-800">
-                    {{ sede.direccion }}
-                    @if (sede.ciudad) {
-                      <span class="block">{{ sede.ciudad }}</span>
-                    }
-                  </span>
-                  <span
-                    class="mt-auto flex gap-3 border-t border-neutral-200 pt-1 text-sm text-neutral-700"
-                  >
-                    <span
-                      ><strong class="text-lg text-ink tabular-nums">{{ sede.areas }}</strong>
-                      {{ sede.areas === 1 ? 'área' : 'áreas' }}</span
-                    >
-                    @if (veEquipos()) {
-                      <span
-                        ><strong class="text-lg text-ink tabular-nums">{{ sede.equipos }}</strong>
-                        {{ sede.equipos === 1 ? 'equipo' : 'equipos' }}</span
-                      >
-                    }
-                  </span>
-                </a>
-              </li>
+                  <svg icono="x"></svg>
+                  {{ baja.isPending() ? 'Retirando…' : 'Confirmar retiro' }}
+                </button>
+                <button class="boton-plano min-h-tactil" type="button" (click)="cerrar()">
+                  <svg icono="x"></svg>
+                  Cancelar
+                </button>
+              } @else {
+                <button
+                  class="boton-plano min-h-tactil"
+                  type="button"
+                  data-retirar-cliente
+                  (click)="abrir('retirar')"
+                >
+                  <svg icono="x"></svg>
+                  Retirar
+                </button>
+              }
             }
-          </ul>
+          </div>
+        </div>
+
+        @if (abierto() === 'retirar') {
+          <p class="mx-3 mb-2 border-l-2 border-ink bg-neutral-200 px-2 py-1 text-sm max-md:mx-2">
+            El cliente deja de estar activo y sigue en el listado con su historia. No se borra nada.
+          </p>
+        }
+
+        <!--
+          Las cajas: en una fila si la cabecera tiene 42rem, de dos en dos si no. Por el ancho de la
+          cabecera y no el de la pantalla: con el menú lateral, una tableta le deja el de un teléfono.
+        -->
+        <dl
+          class="grid grid-cols-2 border-t border-neutral-300"
+          [class]="cajas().length === 4 ? '@2xl:grid-cols-4' : ''"
+          aria-label="Cifras del cliente"
+          data-cajas
+        >
+          @for (caja of cajas(); track caja.etiqueta) {
+            <div
+              class="min-w-0 border-neutral-300 px-2 py-1.5 @2xl:px-2.5"
+              [class]="cajas().length === 4 ? FILOS_DE_CUATRO : FILOS_DE_DOS"
+            >
+              <dt class="text-[0.6875rem] font-bold tracking-[0.1em] text-neutral-700 uppercase">
+                {{ caja.etiqueta }}
+              </dt>
+              <dd class="mt-0.5 text-2xl leading-[1.1] font-black tabular-nums @2xl:text-[1.75rem]">
+                {{ caja.valor }}
+              </dd>
+            </div>
+          }
+        </dl>
+      </header>
+
+      <!--
+        Lo que el cliente imprime hoy en sus hojas de vida y sus informes (V76): como mucho dos teléfonos y
+        dos correos, y por qué esos. Lo ve todo el que ve la ficha; escoger, solo quien edita el cliente.
+      -->
+      <section
+        class="flex flex-wrap items-center gap-x-3 gap-y-1.5 bg-ink px-3 py-2 text-paper max-md:px-2"
+        aria-labelledby="titulo-en-documentos"
+        data-en-documentos
+      >
+        <div class="min-w-0 flex-[999_1_18.75rem]">
+          <h2
+            id="titulo-en-documentos"
+            class="text-xs leading-normal font-extrabold tracking-[0.14em] text-accent-400 uppercase"
+          >
+            En los documentos
+          </h2>
+          <p
+            class="mt-0.5 text-[1.0625rem] font-extrabold tabular-nums [overflow-wrap:anywhere]"
+            data-telefonos-en-documentos
+          >
+            {{ enDocumentos().telefonos }}
+          </p>
+          <p class="text-[0.9375rem] [overflow-wrap:anywhere]" data-correos-en-documentos>
+            {{ enDocumentos().correos }}
+          </p>
+          <p class="mt-0.5 text-[0.8125rem] text-neutral-300" data-por-que>
+            {{ enDocumentos().porque }} Es lo que sale impreso en sus hojas de vida e informes.
+          </p>
+        </div>
+        @if (editaCliente()) {
+          <button
+            class="boton-claro min-h-tactil"
+            type="button"
+            data-escoger-contactos
+            (click)="abrirVentana('contactos')"
+          >
+            <svg icono="lapiz"></svg>
+            Escoger contactos
+          </button>
         }
       </section>
 
-      <aside class="flex min-w-0 flex-[1_1_18rem] flex-col gap-3">
-        <!--
-          Los supervisores son lo que decide qué ve cada cuenta del cliente y quién aprueba sus órdenes,
-          en todas sus sedes (V53). La persona se crea en Personas, con su cuenta; aquí se nombra, se le
-          pone el cargo con que sale en los documentos y se retira.
-        -->
-        <section class="superficie" aria-labelledby="supervisores">
-          <h2 id="supervisores" class="titulo-seccion">Supervisores</h2>
-          <p class="mt-0.5 text-sm text-neutral-800">
-            Consultan lo de este cliente y aprueban sus órdenes, en todas sus sedes.
-          </p>
-          <ul>
-            @for (supervisor of supervisores(); track supervisor.id) {
-              <li class="mt-1" data-supervisor>
-                @if (editandoCargoDe() === supervisor.id) {
-                  <span class="block font-semibold">{{ supervisor.nombre }}</span>
-                  <label class="sr-only" [for]="'cargo-' + supervisor.id">Cargo</label>
-                  <div class="mt-0.5 flex gap-1">
+      <div class="flex flex-wrap items-start gap-3">
+        <section
+          class="min-w-0 flex-[999_1_35rem] border border-neutral-300 bg-white"
+          aria-labelledby="sedes"
+        >
+          <div
+            class="flex flex-wrap items-center gap-x-1.5 border-b border-neutral-300 py-1 pr-1 pl-3 max-md:pl-2"
+          >
+            <h2 id="sedes" class="text-xl font-extrabold">Sedes</h2>
+            @if (editaCliente()) {
+              <!-- En una ventana sobre la ficha desde el 2026-12-09; la ruta /sedes/nueva sigue existiendo. -->
+              <button
+                class="boton-plano ml-auto min-h-tactil whitespace-nowrap"
+                type="button"
+                data-nueva-sede-abrir
+                (click)="abrirVentana('sede')"
+              >
+                <svg icono="mas"></svg>
+                Nueva sede
+              </button>
+            }
+          </div>
+
+          <div class="px-3 pt-1.5 pb-2 max-md:px-2">
+            @if (sedes.isPending()) {
+              <p class="text-neutral-700" role="status">Cargando las sedes…</p>
+            } @else if (!tarjetas().length) {
+              <p class="py-1 text-neutral-800">
+                @if (editaCliente()) {
+                  Este cliente no tiene sedes. Abra la primera para poder registrar sus equipos.
+                } @else {
+                  Este cliente todavía no tiene sedes registradas.
+                }
+              </p>
+            } @else {
+              <ul class="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-1.5">
+                @for (sede of tarjetas(); track sede.id) {
+                  <li [attr.data-sede]="sede.id">
+                    <!-- Filo de tinta si está abierta, gris si está cerrada. -->
+                    <a
+                      class="flex h-full flex-col gap-0.75 border border-l-[3px] border-neutral-300 bg-white px-2 py-1.75 no-underline hover:border-ink"
+                      [class]="
+                        sede.abierta ? 'border-l-ink' : 'border-l-neutral-400 text-neutral-700'
+                      "
+                      [routerLink]="['/sedes', sede.id]"
+                    >
+                      <span class="flex items-baseline gap-1">
+                        <span
+                          class="min-w-0 text-lg font-extrabold underline [overflow-wrap:anywhere]"
+                          >{{ sede.nombre }}</span
+                        >
+                        <!-- Igual que en el listado: el estado por peso, no por color. -->
+                        <span class="ml-auto text-[0.8125rem]" [class.font-bold]="!sede.abierta">{{
+                          sede.abierta ? 'Abierta' : 'Cerrada'
+                        }}</span>
+                      </span>
+                      <span class="text-sm text-neutral-700">
+                        {{ sede.direccion }}
+                        @if (sede.ciudad) {
+                          <span class="block">{{ sede.ciudad }}</span>
+                        }
+                      </span>
+                      <span
+                        class="mt-auto flex gap-2.5 border-t border-neutral-200 pt-1 text-sm text-neutral-700"
+                      >
+                        <span
+                          ><strong class="text-lg tabular-nums">{{ sede.areas }}</strong>
+                          {{ sede.areas === 1 ? 'área' : 'áreas' }}</span
+                        >
+                        @if (veEquipos()) {
+                          <span
+                            ><strong class="text-lg tabular-nums">{{ sede.equipos }}</strong>
+                            {{ sede.equipos === 1 ? 'equipo' : 'equipos' }}</span
+                          >
+                        }
+                      </span>
+                    </a>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        </section>
+
+        <div class="flex min-w-0 flex-[1_1_27.5rem] flex-col gap-3">
+          <!--
+            Los supervisores son lo que decide qué ve cada cuenta del cliente y quién aprueba sus órdenes,
+            en todas sus sedes (V53). Aquí se nombra a uno ya registrado, se le pone el cargo con que sale en
+            los documentos y se retira; «Registrar» abre el alta de un supervisor sobre la ficha, con este
+            cliente ya puesto (2026-12-18, cambio 4).
+          -->
+          <section class="border border-neutral-300 bg-white" aria-labelledby="supervisores">
+            <div
+              class="flex flex-wrap items-center gap-x-1.5 border-b border-neutral-300 py-1 pr-1 pl-3 max-md:pl-2"
+            >
+              <h2 id="supervisores" class="text-xl font-extrabold">Supervisores</h2>
+              @if (registraPersonas() && nombraSupervisores()) {
+                <button
+                  class="boton-plano ml-auto min-h-tactil whitespace-nowrap"
+                  type="button"
+                  data-registrar-supervisor
+                  (click)="abrirVentana('supervisor')"
+                >
+                  <svg icono="mas"></svg>
+                  Registrar
+                </button>
+              }
+            </div>
+
+            <div class="px-3 pt-1.5 pb-2 max-md:px-2">
+              <p class="text-sm text-neutral-700">
+                Consultan lo de este cliente y aprueban sus órdenes, en todas sus sedes.
+              </p>
+              <ul>
+                @for (supervisor of supervisores(); track supervisor.id; let ultimo = $last) {
+                  <li
+                    class="py-0.75"
+                    [class.border-b]="!ultimo"
+                    [class.border-neutral-200]="!ultimo"
+                    data-supervisor
+                  >
+                    @if (abierto() === 'cargo' && editandoCargoDe() === supervisor.id) {
+                      <span class="block font-bold">{{ supervisor.nombre }}</span>
+                      <label
+                        class="mt-0.5 block text-sm font-semibold"
+                        [for]="'cargo-' + supervisor.id"
+                        >Cargo</label
+                      >
+                      <input
+                        [id]="'cargo-' + supervisor.id"
+                        class="campo mt-0.5 min-h-tactil w-full"
+                        maxlength="80"
+                        placeholder="Sin cargo"
+                        data-cargo-editado
+                        [formControl]="cargoEditado"
+                      />
+                      <div class="mt-1 flex flex-wrap gap-1">
+                        <button
+                          class="boton-fuerte min-h-tactil"
+                          type="button"
+                          [attr.aria-disabled]="cambioDeCargo.isPending() || null"
+                          (click)="guardarCargo()"
+                        >
+                          <svg icono="disquete"></svg>
+                          {{ cambioDeCargo.isPending() ? 'Guardando…' : 'Guardar' }}
+                        </button>
+                        <button class="boton-plano min-h-tactil" type="button" (click)="cerrar()">
+                          <svg icono="x"></svg>
+                          Cancelar
+                        </button>
+                      </div>
+                    } @else {
+                      <div class="flex min-h-tactil flex-wrap items-center gap-x-1">
+                        <span class="min-w-0 flex-1">
+                          <span class="block font-bold [overflow-wrap:anywhere]">{{
+                            supervisor.nombre
+                          }}</span>
+                          <span class="block text-sm text-neutral-700" data-cargo>
+                            {{ supervisor.cargo ?? 'Sin cargo' }}
+                          </span>
+                        </span>
+                        @if (nombraSupervisores()) {
+                          <button
+                            class="boton-plano min-h-tactil"
+                            type="button"
+                            [attr.aria-label]="'Cambiar el cargo de ' + supervisor.nombre"
+                            [attr.data-cambiar-cargo]="supervisor.id"
+                            (click)="editarCargo(supervisor)"
+                          >
+                            <svg icono="lapiz"></svg>
+                            Cargo
+                          </button>
+                          <button
+                            class="boton-plano min-h-tactil"
+                            type="button"
+                            [attr.aria-label]="
+                              'Retirar a ' + supervisor.nombre + ' como supervisor'
+                            "
+                            [disabled]="retiroDeSupervisor.isPending()"
+                            (click)="retirarSupervisor(supervisor.id)"
+                          >
+                            <svg icono="x"></svg>
+                            Retirar
+                          </button>
+                        }
+                      </div>
+                    }
+                  </li>
+                } @empty {
+                  <li class="py-1 text-sm text-neutral-800">
+                    Ninguno: sus órdenes no se pueden aprobar hasta nombrar uno.
+                  </li>
+                }
+              </ul>
+              @if (nombraSupervisores() && candidatos().length) {
+                <div
+                  class="mt-1 flex flex-wrap items-end gap-1 border-t border-neutral-300 pt-1.5"
+                  data-nombrar
+                >
+                  <div class="min-w-0 flex-[1_1_12rem]">
+                    <label class="block text-sm font-semibold" for="supervisorElegido">
+                      Nombrar a alguien ya registrado
+                    </label>
+                    <select
+                      id="supervisorElegido"
+                      class="campo mt-0.5 min-h-tactil w-full"
+                      [formControl]="supervisorElegido"
+                    >
+                      <option value="" disabled>Elija una persona…</option>
+                      @for (candidato of candidatos(); track candidato.id) {
+                        <option [value]="candidato.id">{{ candidato.nombre }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="min-w-0 flex-[1_1_10rem]">
+                    <label class="block text-sm font-semibold" for="cargoNuevo">Cargo</label>
                     <input
-                      [id]="'cargo-' + supervisor.id"
-                      class="campo min-h-tactil min-w-0 grow"
+                      id="cargoNuevo"
+                      class="campo mt-0.5 min-h-tactil w-full"
                       maxlength="80"
-                      placeholder="Sin cargo"
-                      [formControl]="cargoEditado"
+                      placeholder="Ingeniero biomédico"
+                      [formControl]="cargoNuevo"
                     />
+                  </div>
+                  <button
+                    class="boton-plano min-h-tactil"
+                    type="button"
+                    [disabled]="nombramiento.isPending()"
+                    (click)="nombrar()"
+                  >
+                    <svg icono="mas"></svg>
+                    Nombrar
+                  </button>
+                </div>
+              }
+            </div>
+          </section>
+
+          <section class="border border-neutral-300 bg-white" aria-labelledby="contacto">
+            <div class="border-b border-neutral-300 py-1 pr-1 pl-3 max-md:pl-2">
+              <h2 id="contacto" class="flex min-h-tactil items-center text-xl font-extrabold">
+                Contacto
+              </h2>
+            </div>
+
+            <div class="px-3 pt-1 pb-2 max-md:px-2">
+              <div class="flex flex-wrap items-center justify-between gap-x-1">
+                <h3 class="text-xs font-extrabold tracking-[0.12em] text-neutral-700 uppercase">
+                  Correos
+                </h3>
+                @if (editaCliente()) {
+                  <button
+                    class="boton-plano min-h-tactil whitespace-nowrap"
+                    type="button"
+                    [disabled]="abierto() === 'correo'"
+                    data-anadir-correo
+                    (click)="abrir('correo')"
+                  >
+                    <svg icono="mas"></svg>
+                    Añadir correo
+                  </button>
+                }
+              </div>
+              @if (!correos().length) {
+                <p class="py-1 text-sm text-neutral-800">Sin correos registrados.</p>
+              } @else {
+                <ul data-correos>
+                  @for (correo of correos(); track correo.id; let ultimo = $last) {
+                    <ng-container
+                      *ngTemplateOutlet="
+                        filaDeContacto;
+                        context: {
+                          $implicit: correo,
+                          ultimo,
+                          clase: 'correo',
+                        }
+                      "
+                    />
+                  }
+                </ul>
+              }
+              @if (abierto() === 'correo') {
+                <form
+                  class="mt-1 border-t border-neutral-300 pt-1.5"
+                  (submit)="$event.preventDefault(); agregarCorreo()"
+                  novalidate
+                >
+                  <label class="block text-sm font-semibold" for="correoNuevo">
+                    Correo nuevo <span class="text-accent-700" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="correoNuevo"
+                    class="campo mt-0.5 min-h-tactil w-full"
+                    type="email"
+                    inputmode="email"
+                    autocomplete="off"
+                    [formControl]="correoNuevo"
+                    [attr.aria-invalid]="correoNuevo.invalid && correoNuevo.touched ? 'true' : null"
+                    [attr.aria-describedby]="
+                      correoNuevo.invalid && correoNuevo.touched ? 'correoNuevo-error' : null
+                    "
+                    aria-required="true"
+                  />
+                  @if (correoNuevo.invalid && correoNuevo.touched) {
+                    <p class="mt-0.5 text-sm font-semibold text-accent-700" id="correoNuevo-error">
+                      Escriba un correo con la forma nombre&#64;dominio.
+                    </p>
+                  }
+                  <div class="mt-1.5 flex flex-wrap gap-1">
                     <button
-                      class="boton-secundario min-h-tactil"
-                      type="button"
-                      [disabled]="cambioDeCargo.isPending()"
-                      (click)="guardarCargo()"
+                      class="boton-fuerte min-h-tactil"
+                      type="submit"
+                      [attr.aria-disabled]="altaDeCorreo.isPending() || null"
                     >
-                      Guardar
+                      <svg icono="mas"></svg>
+                      {{ altaDeCorreo.isPending() ? 'Añadiendo…' : 'Añadir' }}
                     </button>
-                    <button
-                      class="min-h-tactil text-sm font-semibold underline"
-                      type="button"
-                      (click)="editandoCargoDe.set(null)"
-                    >
+                    <button class="boton-plano min-h-tactil" type="button" (click)="cerrar()">
+                      <svg icono="x"></svg>
                       Cancelar
                     </button>
                   </div>
-                } @else {
-                  <div class="flex items-center gap-1">
-                    <span class="min-w-0 grow">
-                      <span class="block font-semibold">{{ supervisor.nombre }}</span>
-                      <span class="block text-sm text-neutral-800" data-cargo>
-                        {{ supervisor.cargo ?? 'Sin cargo' }}
-                      </span>
-                    </span>
-                    @if (nombraSupervisores()) {
-                      <button
-                        class="min-h-tactil min-w-tactil text-sm font-semibold underline"
-                        type="button"
-                        [attr.aria-label]="'Cambiar el cargo de ' + supervisor.nombre"
-                        (click)="editarCargo(supervisor)"
-                      >
-                        Cargo
-                      </button>
-                      <button
-                        class="min-h-tactil min-w-tactil text-sm font-semibold underline"
-                        type="button"
-                        [attr.aria-label]="'Retirar a ' + supervisor.nombre + ' como supervisor'"
-                        [disabled]="retiroDeSupervisor.isPending()"
-                        (click)="retirarSupervisor(supervisor.id)"
-                      >
-                        Retirar
-                      </button>
-                    }
-                  </div>
+                </form>
+              }
+
+              <div
+                class="mt-1 flex flex-wrap items-center justify-between gap-x-1 border-t border-neutral-300 pt-0.75"
+              >
+                <h3 class="text-xs font-extrabold tracking-[0.12em] text-neutral-700 uppercase">
+                  Teléfonos
+                </h3>
+                @if (editaCliente()) {
+                  <button
+                    class="boton-plano min-h-tactil whitespace-nowrap"
+                    type="button"
+                    [disabled]="abierto() === 'telefono'"
+                    data-anadir-telefono
+                    (click)="abrir('telefono')"
+                  >
+                    <svg icono="mas"></svg>
+                    Añadir teléfono
+                  </button>
                 }
-              </li>
-            } @empty {
-              <li class="mt-1 text-sm text-neutral-800">
-                Ninguno: sus órdenes no se pueden aprobar hasta nombrar uno.
-              </li>
-            }
-          </ul>
-          @if (nombraSupervisores() && candidatos().length) {
-            <label class="mt-1.5 block text-sm font-semibold" for="supervisorElegido">
-              Nombrar a un supervisor ya registrado
-            </label>
-            <select
-              id="supervisorElegido"
-              class="campo mt-0.5 min-h-tactil w-full"
-              [formControl]="supervisorElegido"
-            >
-              <option value="" disabled>Elegir…</option>
-              @for (candidato of candidatos(); track candidato.id) {
-                <option [value]="candidato.id">{{ candidato.nombre }}</option>
-              }
-            </select>
-            <label class="mt-1 block text-sm font-semibold" for="cargoNuevo">Cargo</label>
-            <div class="mt-0.5 flex gap-1">
-              <input
-                id="cargoNuevo"
-                class="campo min-h-tactil min-w-0 grow"
-                maxlength="80"
-                placeholder="Ingeniero biomédico"
-                [formControl]="cargoNuevo"
-              />
-              <button
-                class="boton-secundario min-h-tactil"
-                type="button"
-                [disabled]="nombramiento.isPending()"
-                (click)="nombrar()"
-              >
-                Nombrar
-              </button>
-            </div>
-          }
-          @if (registraPersonas() && nombraSupervisores()) {
-            <a
-              class="mt-1.5 inline-block text-sm font-semibold underline"
-              routerLink="/personas/nueva/supervisor"
-              [queryParams]="{ cliente: id() }"
-            >
-              Registrar supervisor nuevo
-            </a>
-          }
-        </section>
-
-        <section class="superficie" aria-labelledby="contacto">
-          <h2 id="contacto" class="titulo-seccion">Contacto</h2>
-
-          <h3 class="mt-1.5 text-xs tracking-[0.08em] text-neutral-700 uppercase">Correos</h3>
-          @if (!correos().length) {
-            <p class="text-sm text-neutral-800">Sin correos registrados.</p>
-          } @else {
-            <!--
-              Los que salen en los documentos van en negrita, por peso y no por color, como manda el
-              manual de marca; y lo dicen también en palabras, para quien no ve la negrita (V72).
-            -->
-            @if (hayCorreosEnDocumentos()) {
-              <p class="text-sm text-neutral-800" data-regla-correos>
-                Los dos primeros correos activos salen en los reportes de servicio, los informes y
-                las hojas de vida.
-              </p>
-            }
-            <ul>
-              @for (correo of correos(); track correo.id) {
-                <li class="flex items-center gap-1 text-sm">
-                  <span
-                    class="min-w-0 grow break-all"
-                    [class.font-bold]="correo.enDocumentos"
-                    [attr.data-en-documentos]="correo.enDocumentos ? '' : null"
-                    >{{ correo.valor }}
-                    @if (correo.enDocumentos) {
-                      <span class="sr-only">(sale en los documentos)</span>
-                    }
-                  </span>
-                  @if (editaCliente()) {
-                    <button
-                      class="min-h-tactil min-w-tactil font-semibold underline"
-                      type="button"
-                      [attr.aria-label]="'Quitar ' + correo.valor"
-                      [disabled]="bajaDeCorreo.isPending()"
-                      (click)="quitarCorreo(correo.id!)"
-                    >
-                      Quitar
-                    </button>
+              </div>
+              @if (!telefonos().length) {
+                <p class="py-1 text-sm text-neutral-800">Sin teléfonos registrados.</p>
+              } @else {
+                <ul data-telefonos>
+                  @for (telefono of telefonos(); track telefono.id; let ultimo = $last) {
+                    <ng-container
+                      *ngTemplateOutlet="
+                        filaDeContacto;
+                        context: {
+                          $implicit: telefono,
+                          ultimo,
+                          clase: 'telefono',
+                        }
+                      "
+                    />
                   }
-                </li>
+                </ul>
               }
-            </ul>
-          }
-          @if (editaCliente()) {
-            <div class="mt-1 flex gap-1">
-              <label class="sr-only" for="correoNuevo">Añadir un correo</label>
-              <input
-                id="correoNuevo"
-                class="campo min-h-tactil min-w-0 flex-1 text-sm"
-                type="email"
-                inputmode="email"
-                placeholder="Añadir un correo"
-                [formControl]="correoNuevo"
-                [attr.aria-invalid]="correoNuevo.invalid && correoNuevo.touched ? 'true' : null"
-                [attr.aria-describedby]="
-                  correoNuevo.invalid && correoNuevo.touched ? 'correoNuevo-error' : null
-                "
-                aria-required="true"
-              />
-              <button
-                class="boton-secundario min-h-tactil"
-                type="button"
-                [disabled]="altaDeCorreo.isPending()"
-                (click)="agregarCorreo()"
-              >
-                Añadir
-              </button>
-            </div>
-            @if (correoNuevo.invalid && correoNuevo.touched) {
-              <p class="mt-1 text-sm font-semibold text-accent-700" id="correoNuevo-error">
-                Escriba un correo con la forma nombre&#64;dominio.
-              </p>
-            }
-          }
-
-          <h3
-            class="mt-2 border-t border-neutral-200 pt-1.5 text-xs tracking-[0.08em] text-neutral-700 uppercase"
-          >
-            Teléfonos
-          </h3>
-          @if (!telefonos().length) {
-            <p class="text-sm text-neutral-800">Sin teléfonos registrados.</p>
-          } @else {
-            <ul>
-              @for (telefono of telefonos(); track telefono.id) {
-                <li class="flex items-center gap-1 text-sm tabular-nums">
-                  <span class="grow">{{ telefono.valor }}</span>
-                  @if (editaCliente()) {
-                    <button
-                      class="min-h-tactil min-w-tactil font-semibold underline"
-                      type="button"
-                      [attr.aria-label]="'Quitar ' + telefono.valor"
-                      [disabled]="bajaDeTelefono.isPending()"
-                      (click)="quitarTelefono(telefono.id!)"
+              @if (abierto() === 'telefono') {
+                <form
+                  class="mt-1 border-t border-neutral-300 pt-1.5"
+                  (submit)="$event.preventDefault(); agregarTelefono()"
+                  novalidate
+                >
+                  <label class="block text-sm font-semibold" for="telefonoNuevo">
+                    Teléfono nuevo <span class="text-accent-700" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="telefonoNuevo"
+                    class="campo mt-0.5 min-h-tactil w-full"
+                    type="tel"
+                    inputmode="tel"
+                    [formControl]="telefonoNuevo"
+                    [attr.aria-invalid]="
+                      telefonoNuevo.invalid && telefonoNuevo.touched ? 'true' : null
+                    "
+                    [attr.aria-describedby]="
+                      telefonoNuevo.invalid && telefonoNuevo.touched ? 'telefonoNuevo-error' : null
+                    "
+                    aria-required="true"
+                  />
+                  @if (telefonoNuevo.invalid && telefonoNuevo.touched) {
+                    <p
+                      class="mt-0.5 text-sm font-semibold text-accent-700"
+                      id="telefonoNuevo-error"
                     >
-                      Quitar
-                    </button>
+                      El teléfono es obligatorio.
+                    </p>
                   }
-                </li>
+                  <div class="mt-1.5 flex flex-wrap gap-1">
+                    <button
+                      class="boton-fuerte min-h-tactil"
+                      type="submit"
+                      [attr.aria-disabled]="altaDeTelefono.isPending() || null"
+                    >
+                      <svg icono="mas"></svg>
+                      {{ altaDeTelefono.isPending() ? 'Añadiendo…' : 'Añadir' }}
+                    </button>
+                    <button class="boton-plano min-h-tactil" type="button" (click)="cerrar()">
+                      <svg icono="x"></svg>
+                      Cancelar
+                    </button>
+                  </div>
+                </form>
               }
-            </ul>
-          }
-          @if (editaCliente()) {
-            <div class="mt-1 flex gap-1">
-              <label class="sr-only" for="telefonoNuevo">Añadir un teléfono</label>
-              <input
-                id="telefonoNuevo"
-                class="campo min-h-tactil min-w-0 flex-1 text-sm"
-                inputmode="tel"
-                placeholder="Añadir un teléfono"
-                [formControl]="telefonoNuevo"
-                [attr.aria-invalid]="telefonoNuevo.invalid && telefonoNuevo.touched ? 'true' : null"
-                [attr.aria-describedby]="
-                  telefonoNuevo.invalid && telefonoNuevo.touched ? 'telefonoNuevo-error' : null
-                "
-                aria-required="true"
-              />
-              <button
-                class="boton-secundario min-h-tactil"
-                type="button"
-                [disabled]="altaDeTelefono.isPending()"
-                (click)="agregarTelefono()"
-              >
-                Añadir
-              </button>
             </div>
-            @if (telefonoNuevo.invalid && telefonoNuevo.touched) {
-              <p class="mt-1 text-sm font-semibold text-accent-700" id="telefonoNuevo-error">
-                El teléfono es obligatorio.
-              </p>
-            }
-          }
-        </section>
+          </section>
+        </div>
+      </div>
 
-        <a class="font-semibold underline" routerLink="/clientes">Volver al listado</a>
-      </aside>
+      <p>
+        <a
+          class="inline-flex min-h-tactil items-center gap-1 font-semibold underline"
+          routerLink="/clientes"
+        >
+          <svg icono="volver"></svg>
+          Volver al listado
+        </a>
+      </p>
     </div>
+
+    <!--
+      Una fila de contacto: el valor, si sale en los documentos —por peso y en palabras, no por color— y
+      «Retirar» para quien edita el cliente. Retirar apaga el estado y la fila se queda en el servidor.
+    -->
+    <ng-template #filaDeContacto let-contacto let-ultimo="ultimo" let-clase="clase">
+      <li
+        class="flex min-h-tactil flex-wrap items-center gap-x-1 py-0.5"
+        [class.border-b]="!ultimo"
+        [class.border-neutral-200]="!ultimo"
+        [attr.data-contacto]="contacto.id"
+      >
+        <span class="min-w-0 flex-1">
+          <span
+            class="block tabular-nums [overflow-wrap:anywhere]"
+            [class.font-bold]="contacto.sale"
+            data-valor
+            >{{ contacto.valor }}</span
+          >
+          @if (contacto.sale) {
+            <span
+              class="block text-xs font-bold tracking-[0.08em] text-neutral-700 uppercase"
+              data-sale
+              >Sale en los documentos</span
+            >
+          }
+        </span>
+        @if (editaCliente()) {
+          <button
+            class="boton-plano min-h-tactil"
+            type="button"
+            [attr.aria-label]="'Retirar ' + contacto.valor"
+            [disabled]="clase === 'correo' ? bajaDeCorreo.isPending() : bajaDeTelefono.isPending()"
+            (click)="clase === 'correo' ? quitarCorreo(contacto.id) : quitarTelefono(contacto.id)"
+          >
+            <svg icono="x"></svg>
+            Retirar
+          </button>
+        }
+      </li>
+    </ng-template>
   }
 }
 
-@if (ventana() === 'editar') {
-  <app-ventana-editar-cliente [id]="id()" [delCliente]="delCliente()" (cerrar)="cerrarVentana()" />
-}
-@if (ventana() === 'sede') {
-  <app-ventana-nueva-sede [id]="id()" [delCliente]="delCliente()" (cerrar)="cerrarVentana()" />
+@switch (ventana()) {
+  @case ('editar') {
+    <app-ventana-editar-cliente
+      [id]="id()"
+      [delCliente]="delCliente()"
+      (cerrar)="cerrarVentana()"
+    />
+  }
+  @case ('sede') {
+    <app-ventana-nueva-sede [id]="id()" [delCliente]="delCliente()" (cerrar)="cerrarVentana()" />
+  }
+  @case ('contactos') {
+    <app-ventana-contactos-en-documentos [idCliente]="id()" (cerrar)="cerrarVentana()" />
+  }
+  @case ('supervisor') {
+    <app-ventana-nueva-persona clase="supervisor" [cliente]="id()" (cerrar)="cerrarVentana()" />
+  }
 }
