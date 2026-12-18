@@ -271,12 +271,12 @@ describe('Edicion de un tipo de equipo', () => {
     });
   });
 
-  it('en la página el pie es el de siempre, sin disquete', async () => {
+  it('en la página el pie es el de siempre, y «Guardar» lleva también el disquete (D17)', async () => {
     await abrir();
 
     expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
     expect(botonDe(raiz(), 'Guardar cambios').classList).toContain('boton-primario');
-    expect(botonDe(raiz(), 'Guardar cambios').querySelector('[data-icono="disquete"]')).toBeNull();
+    expect(botonDe(raiz(), 'Guardar cambios').querySelector('[data-icono="disquete"]')).not.toBeNull();
   });
 
   it('ofrece los patrones del tipo desde su verificación', async () => {

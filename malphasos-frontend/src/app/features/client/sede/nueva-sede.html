@@ -184,9 +184,7 @@
       type="submit"
       [disabled]="enviando()"
     >
-      @if (enVentana()) {
-        <svg icono="disquete"></svg>
-      }
+      <svg icono="disquete"></svg>
       {{ enviando() ? 'Guardando…' : 'Guardar sede' }}
     </button>
   </div>

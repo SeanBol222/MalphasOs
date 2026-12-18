@@ -220,12 +220,12 @@ describe('Edicion de un cliente', () => {
     });
   });
 
-  it('en la página el pie es el de siempre', async () => {
+  it('en la página el pie es el de siempre, y «Guardar» lleva también el disquete (D17)', async () => {
     await abrir();
 
     expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
     expect(botonDe(raiz(), 'Guardar cambios').classList).toContain('boton-primario');
-    expect(botonDe(raiz(), 'Guardar cambios').querySelector('[data-icono="disquete"]')).toBeNull();
+    expect(botonDe(raiz(), 'Guardar cambios').querySelector('[data-icono="disquete"]')).not.toBeNull();
   });
 
   it('sin pais, la clave no viaja', async () => {
