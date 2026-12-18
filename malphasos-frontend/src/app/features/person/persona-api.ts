@@ -13,6 +13,8 @@ import {
   AccesoNuevo,
   CambioDePersona,
   ConsultaDePersonas,
+  ContrasenaRestablecida,
+  CredencialesDePersona,
   CuentaDePersona,
   NuevoUsuario,
   Persona,
@@ -23,8 +25,8 @@ import {
  * La unica puerta al modulo de personas.
  *
  * <p><b>Tres altas y no una, y eso no es ruido del API: son tres hechos distintos.</b> Las tres crean
- * la persona y su cuenta en Keycloak, por lo que exigen correo, nombre de usuario y contrasena
- * inicial. El tipo no viaja en el cuerpo: lo dice la ruta, de modo que no se puede pedir «un
+ * la persona y su cuenta en Keycloak, por lo que exigen correo y nombre de usuario; la contrasena
+ * inicial la genera el servidor (2026-12-18). El tipo no viaja en el cuerpo: lo dice la ruta, de modo que no se puede pedir «un
  * ingeniero» y mandar «ADMIN» en el campo. Hasta V53 (2026-11-01) habia una cuarta, sin cuenta, para
  * los encargados del cliente.
  *
@@ -137,8 +139,9 @@ export class PersonaApi {
   registrarConCuenta(oficio: 'admins' | 'engineers' | 'supervisors') {
     return injectMutation(() => ({
       mutationFn: (usuario: NuevoUsuario) =>
-        firstValueFrom(this.http.post<Persona>(`${this.url}/${oficio}`, usuario)),
+        firstValueFrom(this.http.post<CredencialesDePersona>(`${this.url}/${oficio}`, usuario)),
       onSuccess: () => this.invalidar(),
+      ...SIN_GUARDAR_LA_CONTRASENA,
     }));
   }
 
@@ -221,11 +224,18 @@ export class PersonaApi {
    * Pone una contraseña temporal en la cuenta de la persona (2026-10-17): al entrar con ella, Keycloak
    * le obliga a cambiarla. Es como se resuelve una contraseña olvidada sin servidor de correo. No toca
    * la ficha, así que no invalida nada.
+   *
+   * <p><b>Desde el 2026-12-18 la genera el servidor</b>: la petición va sin cuerpo y la respuesta trae el
+   * usuario y la contraseña, que la pantalla enseña una vez. Y cierra las sesiones que la cuenta tenga
+   * abiertas: si no puede cerrarlas, falla y no la devuelve.
    */
   restablecerContrasena() {
     return injectMutation(() => ({
-      mutationFn: ({ idPersona, password }: { idPersona: string; password: string }) =>
-        firstValueFrom(this.http.patch<void>(`${this.url}/${idPersona}/password`, { password })),
+      mutationFn: (idPersona: string) =>
+        firstValueFrom(
+          this.http.patch<ContrasenaRestablecida>(`${this.url}/${idPersona}/password`, null),
+        ),
+      ...SIN_GUARDAR_LA_CONTRASENA,
     }));
   }
 
@@ -242,15 +252,19 @@ export class PersonaApi {
   }
 
   /**
-   * Da cuenta a una ficha que no la tiene (2026-11-02), con una contraseña temporal. <b>El
-   * identificador de la persona cambia</b> al del usuario que crea Keycloak, que no deja elegirlo: la
-   * respuesta trae la persona con el nuevo, y la ficha vieja deja de existir con ese nombre.
+   * Da cuenta a una ficha que no la tiene (2026-11-02), con una contraseña temporal que desde el
+   * 2026-12-18 genera el servidor. <b>El identificador de la persona cambia</b> al del usuario que crea
+   * Keycloak, que no deja elegirlo: la respuesta trae la persona con el nuevo —anidada, en
+   * {@code persona}—, y la ficha vieja deja de existir con ese nombre.
    */
   darAcceso() {
     return injectMutation(() => ({
       mutationFn: ({ idPersona, acceso }: { idPersona: string; acceso: AccesoNuevo }) =>
-        firstValueFrom(this.http.post<Persona>(`${this.url}/${idPersona}/account`, acceso)),
+        firstValueFrom(
+          this.http.post<CredencialesDePersona>(`${this.url}/${idPersona}/account`, acceso),
+        ),
       onSuccess: () => this.invalidar(),
+      ...SIN_GUARDAR_LA_CONTRASENA,
     }));
   }
 
@@ -316,6 +330,13 @@ export class PersonaApi {
     void this.queryClient.invalidateQueries({ queryKey: PersonaApi.CLAVE });
   }
 }
+
+/**
+ * Las tres operaciones que devuelven una contraseña temporal no la dejan en la caché de mutaciones
+ * (2026-12-18): con {@code gcTime: 0}, en cuanto la pantalla la copia a su señal y suelta la mutación, se
+ * va. Por defecto TanStack la guardaría cinco minutos después de cerrar la pantalla.
+ */
+const SIN_GUARDAR_LA_CONTRASENA = { gcTime: 0 } as const;
 
 /** El nombre completo de una persona, tal como se escribe en un documento. */
 export function nombreCompleto(persona: Persona): string {

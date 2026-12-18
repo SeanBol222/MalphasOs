@@ -437,8 +437,9 @@ export const ETIQUETA_DE_TIPO_DE_SERVICIO: Readonly<Record<TipoDeServicio, strin
  * hasta el <b>2026-10-02</b>.)
  *
  * <p><b>Desde V53 toda persona tiene cuenta</b>: el API tiene tres altas, y las tres crean ademas el
- * usuario en Keycloak, con correo, nombre de usuario y contrasena inicial. Hasta entonces habia una
- * cuarta, sin cuenta, para los encargados.
+ * usuario en Keycloak, con correo y nombre de usuario. Hasta entonces habia una cuarta, sin cuenta, para
+ * los encargados. La contrasena inicial la escribia quien registraba hasta el 2026-12-18; desde entonces
+ * la genera el servidor y llega en la respuesta ({@link CredencialesDePersona}).
  *
  * <p><b>Y quien puede crear a quien depende de QUE es esa persona</b>, que es la «escalera de
  * usuarios» del backend: la gente de la casa -ingenieros y administradores- exige
@@ -465,6 +466,15 @@ export interface ConsultaDePersonas {
   readonly tamano: number;
 }
 export type AccesoNuevo = personas['schemas']['AccountGrantRequest'];
+
+/**
+ * Lo que vuelve de un alta y de «Dar acceso» (2026-12-18): la persona, el usuario que guardó Keycloak y la
+ * contraseña temporal que generó el sistema. La contraseña se enseña una vez y no se guarda en ningún
+ * sitio del navegador: ni en la caché de consultas, ni en el almacenamiento, ni en la dirección.
+ */
+export type CredencialesDePersona = personas['schemas']['PersonCredentialsResponse'];
+/** Lo que vuelve de restablecer una contraseña (2026-12-18): el usuario y la temporal generada. */
+export type ContrasenaRestablecida = personas['schemas']['TemporaryPasswordResponse'];
 
 /** Sale del tipo de la PETICION: en la respuesta es opcional y ese undefined se colaria al cuerpo. */
 export type TipoDePersona = NonNullable<CambioDePersona['tipoPersona']>;

@@ -14,7 +14,9 @@ import { PersonaApi } from '../persona-api';
 import { ClienteApi } from '../../client/cliente-api';
 import { Sesion } from '../../../core/auth/sesion';
 import { Buscador, Opcion } from '../../../shared/buscador/buscador';
-import { LARGO_MINIMO_DE_CONTRASENA } from '../contrasena';
+import { ContrasenaGenerada } from '../contrasena-generada';
+import { nombreCompleto } from '../persona-api';
+import { CredencialesDePersona } from '../../../core/api/tipos';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 
 /** Las tres altas que el API ofrece, cada una con su puerta y su autoridad. */
@@ -54,7 +56,7 @@ interface Receta {
  */
 @Component({
   selector: 'app-nueva-persona',
-  imports: [ReactiveFormsModule, RouterLink, Buscador],
+  imports: [ReactiveFormsModule, RouterLink, Buscador, ContrasenaGenerada],
   templateUrl: './nueva-persona.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -95,7 +97,6 @@ export class NuevaPersona {
   };
 
   protected readonly receta = computed(() => NuevaPersona.RECETAS[this.clase()]);
-  protected readonly largoMinimo = LARGO_MINIMO_DE_CONTRASENA;
 
   protected readonly altaDeIngeniero = this.api.registrarConCuenta('engineers');
   protected readonly altaDeAdministrador = this.api.registrarConCuenta('admins');
@@ -120,6 +121,12 @@ export class NuevaPersona {
   /** La persona ya existe y falta nombrarla: el formulario no debe volver a enviarse. */
   protected readonly pendiente = signal(false);
 
+  /**
+   * Quién quedó registrado, con el usuario y la contraseña temporal que generó el servidor (2026-12-18).
+   * Se enseña una vez: vive solo en esta señal —la mutación la suelta al llegar— y se va con el componente.
+   */
+  protected readonly registrada = signal<Registrada | null>(null);
+
   protected readonly formulario = this.fb.nonNullable.group({
     cedula: ['', [Validators.required, Validators.maxLength(10)]],
     primerNombre: ['', Validators.required],
@@ -127,7 +134,6 @@ export class NuevaPersona {
     primerApellido: ['', Validators.required],
     segundoApellido: '',
     nombreUsuario: ['', Validators.required],
-    password: ['', [Validators.required, Validators.minLength(LARGO_MINIMO_DE_CONTRASENA)]],
     // Vacío, el alta no nombra en ningún cliente.
     clienteElegido: '',
     cargo: ['', Validators.maxLength(80)],
@@ -233,7 +239,6 @@ export class NuevaPersona {
       primerApellido: v.primerApellido.trim(),
       segundoApellido: v.segundoApellido.trim() || undefined,
       nombreUsuario: v.nombreUsuario.trim(),
-      password: v.password,
       emailPersonList: v.correos
         .map((c) => (c.correoPersona ?? '').trim())
         .filter(Boolean)
@@ -244,21 +249,48 @@ export class NuevaPersona {
         .map((telefonoPersona) => ({ telefonoPersona })),
     };
 
-    const alVolver = { onSuccess: () => void this.router.navigate(['/personas']) };
-
     switch (this.clase()) {
       case 'ingeniero':
-        this.altaDeIngeniero.mutate(alta, alVolver);
+        this.altaDeIngeniero.mutate(alta, {
+          onSuccess: (respuesta) => this.apuntar(respuesta, this.altaDeIngeniero),
+        });
         break;
       case 'administrador':
-        this.altaDeAdministrador.mutate(alta, alVolver);
+        this.altaDeAdministrador.mutate(alta, {
+          onSuccess: (respuesta) => this.apuntar(respuesta, this.altaDeAdministrador),
+        });
         break;
       case 'supervisor':
         this.altaDeSupervisor.mutate(alta, {
-          onSuccess: (persona) => this.nombrarEnSuCliente(persona.identificador),
+          onSuccess: (respuesta) => {
+            this.apuntar(respuesta, this.altaDeSupervisor);
+            this.nombrarEnSuCliente(respuesta.persona?.identificador);
+          },
         });
         break;
     }
+  }
+
+  /** «Listo»: a la ficha del cliente si se le nombró en uno, si no al listado. */
+  protected terminar(): void {
+    const nombradoEn = this.registrada()?.nombradoEn;
+
+    this.registrada.set(null);
+    void this.router.navigate(nombradoEn ? ['/clientes', nombradoEn] : ['/personas']);
+  }
+
+  /**
+   * Copia lo que devolvió el alta a la señal y suelta la mutación, que lo guardaría cinco minutos: la
+   * contraseña no queda en ningún otro sitio.
+   */
+  private apuntar(respuesta: CredencialesDePersona, mutacion: { reset: () => void }): void {
+    this.registrada.set({
+      nombre: respuesta.persona ? nombreCompleto(respuesta.persona) : '',
+      usuario: respuesta.nombreUsuario ?? '',
+      contrasena: respuesta.passwordTemporal ?? '',
+      nombradoEn: null,
+    });
+    mutacion.reset();
   }
 
   /**
@@ -269,15 +301,13 @@ export class NuevaPersona {
     const idCliente = this.idCliente();
 
     if (!idCliente || !idPersona) {
-      void this.router.navigate(['/personas']);
-
       return;
     }
 
     this.nombramiento.mutate(
       { id: idCliente, idPersona, cargo: this.formulario.controls.cargo.value },
       {
-        onSuccess: () => void this.router.navigate(['/clientes', idCliente]),
+        onSuccess: () => this.registrada.update((r) => (r ? { ...r, nombradoEn: idCliente } : r)),
         onError: () => this.pendiente.set(true),
       },
     );
@@ -298,4 +328,13 @@ export class NuevaPersona {
   private telefonoVacio() {
     return this.fb.nonNullable.group({ telefonoPersona: '' });
   }
+}
+
+/** Lo que se enseña al terminar un alta: una vez, y se olvida. */
+interface Registrada {
+  readonly nombre: string;
+  readonly usuario: string;
+  readonly contrasena: string;
+  /** El cliente en el que se la nombró supervisora, si se la nombró. */
+  readonly nombradoEn: string | null;
 }

@@ -19,6 +19,19 @@
       >; no la vuelva a registrar.
     </p>
   </div>
+}
+
+@if (registrada(); as nueva) {
+  <div class="mt-3 max-w-[720px] bg-ink p-3 text-paper" data-registrada>
+    <p class="text-lg font-extrabold">{{ nueva.nombre }}</p>
+    <p class="text-sm text-neutral-300">
+      Entra como <b class="text-paper">{{ nueva.usuario }}</b>
+    </p>
+    <app-contrasena-generada [contrasena]="nueva.contrasena" />
+    <button class="boton-primario mt-2 min-h-tactil" type="button" (click)="terminar()">
+      Listo
+    </button>
+  </div>
 } @else if (hayError()) {
   <div class="mt-3 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
     <p class="font-semibold">{{ mensajeDeError() }}</p>
@@ -32,6 +45,7 @@
   </div>
 }
 
+@if (!registrada()) {
 <form class="superficie mt-3 max-w-[720px]" [formGroup]="formulario" (ngSubmit)="registrar()">
   <p class="text-neutral-700">Los campos con <span aria-hidden="true">*</span> son obligatorios.</p>
 
@@ -143,21 +157,9 @@
     formControlName="nombreUsuario"
   />
 
-  <label class="mt-2 block font-semibold" for="password">
-    Contraseña temporal <span aria-hidden="true">*</span>
-  </label>
-  <input
-    class="campo min-h-tactil w-full"
-    id="password"
-    type="password"
-    autocomplete="new-password"
-    [attr.minlength]="largoMinimo"
-    aria-required="true"
-    formControlName="password"
-  />
   <p class="mt-1 text-neutral-700">
-    Al menos {{ largoMinimo }} caracteres, y distinta del usuario y del correo. Es temporal: désela
-    a la persona, y al entrar por primera vez tendrá que elegir una propia.
+    La contraseña temporal la genera el sistema al registrar, y se muestra una sola vez al terminar
+    para dársela a la persona. Al entrar tendrá que elegir una propia.
   </p>
 
   <h2 class="titulo-seccion mt-3">Correos <span aria-hidden="true">*</span></h2>
@@ -240,3 +242,4 @@
     </a>
   </div>
 </form>
+}

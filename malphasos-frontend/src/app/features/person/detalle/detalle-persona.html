@@ -374,7 +374,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 id="titulo-acceso" class="titulo-seccion">Acceso</h2>
           @if (sinCuenta()) {
-            @if (!dandoAcceso() && correos().length) {
+            @if (!dandoAcceso() && correos().length && !credencialesDeEsta()) {
               <button
                 class="min-h-tactil px-1 font-semibold underline"
                 type="button"
@@ -383,7 +383,7 @@
                 Dar acceso
               </button>
             }
-          } @else if (!restableciendo()) {
+          } @else if (!restableciendo() && !credencialesDeEsta()) {
             <button
               class="min-h-tactil px-1 font-semibold underline"
               type="button"
@@ -393,13 +393,21 @@
             </button>
           }
         </div>
-        @if (accesoDado()) {
-          <p class="mt-1 font-semibold" role="status">
-            Cuenta creada. Désele el usuario y la contraseña temporal: al entrar tendrá que
-            cambiarla.
-          </p>
-        }
-        @if (sinCuenta()) {
+        @if (credencialesDeEsta(); as nuevas) {
+          <!--
+            Lo que el servidor acaba de generar (2026-12-18): se enseña una vez, sobre tinta, y se va al
+            salir de la ficha.
+          -->
+          <div class="mt-2 bg-ink p-2 text-paper" data-credenciales>
+            <p class="text-lg font-extrabold">
+              {{ nuevas.motivo === 'acceso' ? 'Cuenta creada' : 'Contraseña temporal puesta' }}
+            </p>
+            <p class="text-sm text-neutral-300">
+              Entra como <b class="text-paper">{{ nuevas.usuario }}</b>
+            </p>
+            <app-contrasena-generada [contrasena]="nuevas.contrasena" />
+          </div>
+        } @else if (sinCuenta()) {
           <!--
             Las fichas que eran encargados hasta V53 (2026-11-02): supervisores sin cuenta, que no pueden
             entrar ni aprobar desde la suya. Darles acceso cambia su identificador al de la cuenta nueva.
@@ -407,7 +415,7 @@
           <p class="font-semibold" data-sin-cuenta>No tiene cuenta: no puede entrar al sistema.</p>
           @if (correos().length) {
             <p class="text-neutral-700">
-              Désela con un usuario y una contraseña temporal. Entrará con
+              Désela con un usuario; la contraseña temporal la genera el sistema. Entrará con
               <span class="font-semibold" data-correo-nuevo>{{ correoDeLaCuentaNueva() }}</span>
               como correo de la cuenta.
             </p>
@@ -428,32 +436,14 @@
                 aria-required="true"
                 formControlName="nombreUsuario"
               />
-              <label class="mt-2 block font-semibold" for="contrasenaDeLaCuentaNueva">
-                Contraseña temporal <span aria-hidden="true">*</span>
-              </label>
-              <input
-                class="campo min-h-tactil w-full"
-                id="contrasenaDeLaCuentaNueva"
-                type="text"
-                autocomplete="off"
-                spellcheck="false"
-                aria-required="true"
-                [attr.minlength]="largoMinimo"
-                formControlName="contrasena"
-              />
-              <p class="mt-1 text-neutral-700">
-                Al menos {{ largoMinimo }} caracteres, y distinta del usuario y del correo.
-              </p>
               @if (formularioDeCuentaNueva.touched && formularioDeCuentaNueva.invalid) {
-                <p class="mt-1 font-semibold text-accent-700">
-                  Escriba un usuario y una contraseña de al menos {{ largoMinimo }} caracteres.
-                </p>
+                <p class="mt-1 font-semibold text-accent-700">Escriba un usuario.</p>
               }
               <div class="mt-2 flex flex-wrap gap-2">
                 <button
                   class="boton-primario min-h-tactil"
                   type="submit"
-                  [disabled]="acceso.isPending()"
+                  [attr.aria-disabled]="acceso.isPending() || null"
                 >
                   {{ acceso.isPending() ? 'Creándola…' : 'Crear la cuenta' }}
                 </button>
@@ -475,54 +465,30 @@
             </p>
           }
           <p class="text-neutral-700">
-            Si olvidó su contraseña, póngale una temporal y désela: al entrar con ella tendrá que
-            elegir una nueva.
+            Si olvidó su contraseña, el sistema le genera una temporal para dársela: al entrar con ella
+            tendrá que elegir una nueva.
           </p>
-          @if (restablecida()) {
-            <p class="mt-1 font-semibold" role="status">
-              Contraseña temporal puesta. Al entrar, tendrá que cambiarla.
-            </p>
-          }
           @if (restableciendo()) {
-            <form class="mt-2" [formGroup]="formularioDeAcceso" (ngSubmit)="restablecer()">
-              <label class="block font-semibold" for="contrasenaTemporal">
-                Contraseña temporal <span aria-hidden="true">*</span>
-              </label>
-              <input
-                class="campo min-h-tactil w-full"
-                id="contrasenaTemporal"
-                type="text"
-                autocomplete="off"
-                spellcheck="false"
-                aria-required="true"
-                [attr.minlength]="largoMinimo"
-                formControlName="contrasenaTemporal"
-              />
-              <p class="mt-1 text-neutral-700">
-                Al menos {{ largoMinimo }} caracteres, y distinta del usuario y del correo.
-              </p>
-              @if (contrasenaTemporal.touched && contrasenaTemporal.invalid) {
-                <p class="mt-1 font-semibold text-accent-700">
-                  Escriba una contraseña de al menos {{ largoMinimo }} caracteres.
-                </p>
-              }
-              <div class="mt-2 flex flex-wrap gap-2">
-                <button
-                  class="boton-primario min-h-tactil"
-                  type="submit"
-                  [disabled]="restablecimiento.isPending()"
-                >
-                  {{ restablecimiento.isPending() ? 'Poniéndola…' : 'Poner contraseña temporal' }}
-                </button>
-                <button
-                  class="boton-secundario min-h-tactil"
-                  type="button"
-                  (click)="restableciendo.set(false)"
-                >
-                  Cancelar
-                </button>
-              </div>
-            </form>
+            <p class="mt-1" data-confirmar-restablecer>
+              <b>La que tiene hoy deja de servir</b>, y se cierran las sesiones que tenga abiertas.
+            </p>
+            <div class="mt-2 flex flex-wrap gap-2">
+              <button
+                class="boton-primario min-h-tactil"
+                type="button"
+                [attr.aria-disabled]="restablecimiento.isPending() || null"
+                (click)="restablecer()"
+              >
+                {{ restablecimiento.isPending() ? 'Generándola…' : 'Generar contraseña' }}
+              </button>
+              <button
+                class="boton-secundario min-h-tactil"
+                type="button"
+                (click)="restableciendo.set(false)"
+              >
+                Cancelar
+              </button>
+            </div>
           }
         }
       </section>

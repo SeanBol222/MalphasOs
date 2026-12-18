@@ -6,10 +6,11 @@ import {
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { LARGO_MINIMO_DE_CONTRASENA } from '../contrasena';
+import { ContrasenaGenerada } from '../contrasena-generada';
 import { nombreCompleto, PersonaApi } from '../persona-api';
 import { Sesion } from '../../../core/auth/sesion';
 import {
@@ -45,7 +46,7 @@ import { detallesDe, traducirError } from '../../../core/errores/traducir';
  */
 @Component({
   selector: 'app-detalle-persona',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, ContrasenaGenerada],
   templateUrl: './detalle-persona.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -113,25 +114,27 @@ export class DetallePersona {
 
   // --- La cuenta: restablecer la contraseña -------------------------------------
 
+  /**
+   * Desde el 2026-12-18 la contraseña temporal la genera el servidor: restablecer pide confirmar, porque
+   * la de hoy deja de servir y se cierran las sesiones abiertas de la cuenta, y después la enseña una vez.
+   */
   protected readonly restablecimiento = this.api.restablecerContrasena();
   protected readonly restableciendo = signal(false);
-  protected readonly restablecida = signal(false);
-  protected readonly largoMinimo = LARGO_MINIMO_DE_CONTRASENA;
 
   /**
-   * Visible a propósito, no como puntos: quien la pone tiene que leerla para dársela a la persona, y
-   * solo vale para entrar una vez.
+   * La contraseña que el servidor acaba de generar, con la persona a la que pertenece (R4, 2026-12-18).
+   *
+   * <p>Vive aquí y en ningún otro sitio: la mutación la suelta en cuanto llega y no la guarda en caché. Se
+   * va al salir de la ficha, porque se va el componente, y al pasar a otra persona sin salir, porque el
+   * router reutiliza esta ficha y la de otra persona no debe heredarla. «Dar acceso» cambia el
+   * identificador de la persona, así que se apunta con el nuevo.
    */
-  protected readonly formularioDeAcceso = this.fb.nonNullable.group({
-    contrasenaTemporal: [
-      '',
-      [Validators.required, Validators.minLength(LARGO_MINIMO_DE_CONTRASENA)],
-    ],
-  });
+  protected readonly credenciales = signal<Credenciales | null>(null);
+  protected readonly credencialesDeEsta = computed(() => {
+    const credenciales = this.credenciales();
 
-  protected get contrasenaTemporal() {
-    return this.formularioDeAcceso.controls.contrasenaTemporal;
-  }
+    return credenciales?.idPersona === this.id() ? credenciales : null;
+  });
 
   // --- La cuenta: darla a quien no la tiene (2026-11-02) ---------------------------
 
@@ -144,7 +147,6 @@ export class DetallePersona {
 
   protected readonly acceso = this.api.darAcceso();
   protected readonly dandoAcceso = signal(false);
-  protected readonly accesoDado = signal(false);
 
   /** El correo con el que entrará: el de la cuenta si la ficha marca uno, si no el primero vigente. */
   protected readonly correoDeLaCuentaNueva = computed(
@@ -153,7 +155,6 @@ export class DetallePersona {
 
   protected readonly formularioDeCuentaNueva = this.fb.nonNullable.group({
     nombreUsuario: ['', Validators.required],
-    contrasena: ['', [Validators.required, Validators.minLength(LARGO_MINIMO_DE_CONTRASENA)]],
   });
 
   protected readonly altaDeTelefono = this.api.anadirTelefono();
@@ -207,6 +208,17 @@ export class DetallePersona {
   protected readonly detalles = computed(() => detallesDe(this.edicion.error()));
 
   constructor() {
+    // Otra persona en la misma ficha: lo generado para la anterior no se queda a la vista.
+    effect(() => {
+      const id = this.id();
+
+      untracked(() => {
+        if (this.credenciales() && this.credenciales()!.idPersona !== id) {
+          this.credenciales.set(null);
+        }
+      });
+    });
+
     // Vuelca lo que el servidor tiene, y solo mientras nadie haya escrito: cada recarga de la cache
     // -y hay una tras cada guardado- pisaria lo que la persona esta tecleando.
     effect(() => {
@@ -297,28 +309,30 @@ export class DetallePersona {
 
   protected empezarARestablecer(): void {
     this.restableciendo.set(true);
-    this.restablecida.set(false);
-    this.contrasenaTemporal.reset();
     this.restablecimiento.reset();
   }
 
+  /** Pide al servidor una contraseña nueva y la enseña una vez. */
   protected restablecer(): void {
-    if (this.contrasenaTemporal.invalid) {
-      this.contrasenaTemporal.markAsTouched();
-
+    if (this.restablecimiento.isPending()) {
       return;
     }
 
-    this.restablecimiento.mutate(
-      { idPersona: this.id(), password: this.contrasenaTemporal.value },
-      {
-        onSuccess: () => {
-          this.restableciendo.set(false);
-          this.restablecida.set(true);
-          this.contrasenaTemporal.reset();
-        },
+    const idPersona = this.id();
+
+    this.restablecimiento.mutate(idPersona, {
+      onSuccess: (respuesta) => {
+        this.restableciendo.set(false);
+        this.credenciales.set({
+          idPersona,
+          usuario: respuesta.nombreUsuario ?? '',
+          contrasena: respuesta.passwordTemporal ?? '',
+          motivo: 'restablecida',
+        });
+        // La mutación la soltaría a los cinco minutos; así se va ya, y solo queda en la señal.
+        this.restablecimiento.reset();
       },
-    );
+    });
   }
 
   protected empezarADarAcceso(): void {
@@ -339,19 +353,29 @@ export class DetallePersona {
       return;
     }
 
+    if (this.acceso.isPending()) {
+      return;
+    }
+
     const v = this.formularioDeCuentaNueva.getRawValue();
 
     this.acceso.mutate(
+      { idPersona: this.id(), acceso: { nombreUsuario: v.nombreUsuario.trim() } },
       {
-        idPersona: this.id(),
-        acceso: { nombreUsuario: v.nombreUsuario.trim(), password: v.contrasena },
-      },
-      {
-        onSuccess: (persona) => {
+        onSuccess: (respuesta) => {
+          // La persona llega anidada desde el 2026-12-18, junto al usuario y la contraseña generada.
+          const idNuevo = respuesta.persona?.identificador ?? this.id();
+
           this.dandoAcceso.set(false);
-          this.accesoDado.set(true);
           this.formularioDeCuentaNueva.reset();
-          void this.router.navigate(['/personas', persona.identificador], { replaceUrl: true });
+          this.credenciales.set({
+            idPersona: idNuevo,
+            usuario: respuesta.nombreUsuario ?? '',
+            contrasena: respuesta.passwordTemporal ?? '',
+            motivo: 'acceso',
+          });
+          this.acceso.reset();
+          void this.router.navigate(['/personas', idNuevo], { replaceUrl: true });
         },
       },
     );
@@ -381,4 +405,13 @@ export class DetallePersona {
       onSuccess: () => void this.router.navigate(['/personas']),
     });
   }
+}
+
+/** Lo que el servidor acaba de generar para una persona: se enseña una vez y se olvida. */
+interface Credenciales {
+  readonly idPersona: string;
+  readonly usuario: string;
+  readonly contrasena: string;
+  /** Si se restableció la de una cuenta que ya existía o se dio una cuenta nueva. */
+  readonly motivo: 'restablecida' | 'acceso';
 }

@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
+import { QueryClient } from '@tanstack/angular-query-experimental';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, responderA } from '../../../../testing/pantalla';
@@ -430,47 +431,90 @@ describe('Ficha de una persona', () => {
   });
 
   describe('Restablecer la contraseña (2026-10-17)', () => {
-    // Sin servidor de correo, es como se resuelve una contraseña olvidada.
+    // Sin servidor de correo, es como se resuelve una contraseña olvidada. Desde el 2026-12-18 la genera
+    // el servidor y la ficha la enseña una vez.
     const INGENIERA = persona({ tipoPersona: 'ENGINEER' });
     const acceso = () => raiz().querySelector('section[aria-labelledby="titulo-acceso"]');
+    const contrasena = () => raiz().querySelector('[data-contrasena]')?.textContent?.trim();
 
-    async function ponerTemporal(valor: string): Promise<void> {
+    async function generar(): Promise<void> {
       pulsar('Restablecer contraseña');
-      const campo = raiz().querySelector<HTMLInputElement>('#contrasenaTemporal')!;
-      campo.value = valor;
-      campo.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
-      pulsar('Poner contraseña temporal');
+      pulsar('Generar contraseña');
       await asentar(fixture);
     }
 
-    it('manda la temporal a su ruta y dice que tendrá que cambiarla', async () => {
+    it('pide confirmar antes, y dice que la de hoy deja de servir y se cierran sus sesiones', async () => {
+      await abrir(INGENIERA);
+      pulsar('Restablecer contraseña');
+
+      expect(acceso()?.textContent).toContain('La que tiene hoy deja de servir');
+      expect(acceso()?.textContent).toContain('se cierran las sesiones que tenga abiertas');
+      http.expectNone(`${URL}/${ID}/password`);
+    });
+
+    it('cancelar no pide nada', async () => {
+      await abrir(INGENIERA);
+      pulsar('Restablecer contraseña');
+      pulsar('Cancelar', acceso()!);
+      await asentar(fixture);
+
+      http.expectNone(`${URL}/${ID}/password`);
+      expect(botones()).toContain('Restablecer contraseña');
+    });
+
+    it('la pide sin cuerpo y enseña una vez el usuario y la contraseña que generó el servidor', async () => {
       await abrir(INGENIERA);
 
-      await ponerTemporal('temporal-de-doce');
+      await generar();
 
       const peticion = http.expectOne(`${URL}/${ID}/password`);
       expect(peticion.request.method).toBe('PATCH');
-      expect(peticion.request.body).toEqual({ password: 'temporal-de-doce' });
-      peticion.flush(null, { status: 204, statusText: 'No Content' });
+      expect(peticion.request.body).toBeNull();
+      peticion.flush({ nombreUsuario: 'ghopper', passwordTemporal: 'Abcd-Efgh-Jkmn-Pqrs' });
       await asentar(fixture);
 
-      expect(acceso()?.textContent).toContain('tendrá que cambiarla');
-      expect(raiz().querySelector('#contrasenaTemporal')).toBeNull();
+      expect(contrasena()).toBe('Abcd-Efgh-Jkmn-Pqrs');
+      expect(acceso()?.textContent).toContain('ghopper');
+      expect(acceso()?.textContent).toContain('no se vuelve a mostrar');
+      expect(botones()).not.toContain('Restablecer contraseña');
     });
 
-    it('una de once caracteres no llega: la política del sistema de acceso pide doce', async () => {
+    it('la contraseña no se queda en la caché de mutaciones: solo en la ficha (R4)', async () => {
       await abrir(INGENIERA);
+      await generar();
+      http
+        .expectOne(`${URL}/${ID}/password`)
+        .flush({ nombreUsuario: 'ghopper', passwordTemporal: 'Abcd-Efgh-Jkmn-Pqrs' });
+      await asentar(fixture);
 
-      await ponerTemporal('once-letras');
-
-      http.expectNone(`${URL}/${ID}/password`);
-      expect(acceso()?.textContent).toContain('al menos 12 caracteres');
+      const guardadas = TestBed.inject(QueryClient)
+        .getMutationCache()
+        .getAll()
+        .map((mutacion) => JSON.stringify(mutacion.state.data ?? null));
+      expect(guardadas.filter((dato) => dato.includes('Abcd-Efgh-Jkmn-Pqrs'))).toEqual([]);
+      expect(contrasena()).toBe('Abcd-Efgh-Jkmn-Pqrs');
     });
 
-    it('si el sistema de acceso la rechaza, lo explica', async () => {
+    it('al pasar a otra persona en la misma ficha la contraseña de la anterior se va', async () => {
+      // El router reutiliza la ficha al cambiar de persona: lo generado para una no pasa a la otra.
       await abrir(INGENIERA);
-      await ponerTemporal('temporal-de-doce');
+      await generar();
+      http
+        .expectOne(`${URL}/${ID}/password`)
+        .flush({ nombreUsuario: 'ghopper', passwordTemporal: 'Abcd-Efgh-Jkmn-Pqrs' });
+      await asentar(fixture);
+
+      fixture.componentRef.setInput('id', 'p2');
+      await responderA(fixture, http, `${URL}/p2`, persona({ identificador: 'p2' }));
+      await responderA(fixture, http, `${URL}/p2/account`, { tieneCuenta: true });
+
+      expect(contrasena()).toBeUndefined();
+      expect(texto()).not.toContain('Abcd-Efgh-Jkmn-Pqrs');
+    });
+
+    it('si el servidor no puede, lo explica y no enseña ninguna', async () => {
+      await abrir(INGENIERA);
+      await generar();
 
       http
         .expectOne(`${URL}/${ID}/password`)
@@ -483,6 +527,7 @@ describe('Ficha de una persona', () => {
       expect(raiz().querySelector('[role="alert"]')?.textContent).toContain(
         'rechazó la contraseña',
       );
+      expect(contrasena()).toBeUndefined();
     });
 
     it('a una persona retirada tampoco: su cuenta está deshabilitada', async () => {
@@ -511,10 +556,9 @@ describe('Ficha de una persona', () => {
     });
     const acceso = () => raiz().querySelector('section[aria-labelledby="titulo-acceso"]')!;
 
-    async function crearCuenta(usuario: string, contrasena: string): Promise<void> {
+    async function crearCuenta(usuario: string): Promise<void> {
       pulsar('Dar acceso', acceso());
       escribir('nombreUsuarioNuevo', usuario);
-      escribir('contrasenaDeLaCuentaNueva', contrasena);
       pulsar('Crear la cuenta', acceso());
       await asentar(fixture);
     }
@@ -573,40 +617,68 @@ describe('Ficha de una persona', () => {
       const router = TestBed.inject(Router);
       const navegar = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
-      await crearCuenta('  ghopper ', 'temporal-de-doce');
+      await crearCuenta('  ghopper ');
 
       const peticion = http.expectOne(`${URL}/${ID}/account`);
       expect(peticion.request.method).toBe('POST');
-      expect(peticion.request.body).toEqual({
+      // Sin contraseña desde el 2026-12-18: la genera el servidor.
+      expect(peticion.request.body).toEqual({ nombreUsuario: 'ghopper' });
+      peticion.flush({
+        persona: persona({ identificador: 'p-nuevo' }),
         nombreUsuario: 'ghopper',
-        password: 'temporal-de-doce',
+        passwordTemporal: 'Abcd-Efgh-Jkmn-Pqrs',
       });
-      peticion.flush(persona({ identificador: 'p-nuevo' }));
       await asentar(fixture);
       http.match(`${URL}/${ID}`).forEach((p) => p.flush(CON_CORREO));
       await asentar(fixture);
 
       expect(navegar).toHaveBeenCalledWith(['/personas', 'p-nuevo'], { replaceUrl: true });
-      expect(acceso().textContent).toContain('Cuenta creada');
       expect(raiz().querySelector('#nombreUsuarioNuevo')).toBeNull();
     });
 
-    it('sin usuario o con una contraseña corta no llega al servidor', async () => {
+    it('la ficha con el identificador nuevo enseña el usuario y la contraseña generada', async () => {
+      // El router reutiliza la ficha con el identificador nuevo: lo generado tiene que llegar a ella.
+      await abrir(CON_CORREO, SIN_CUENTA);
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      await crearCuenta('ghopper');
+      http.expectOne(`${URL}/${ID}/account`).flush({
+        persona: persona({ identificador: 'p-nuevo' }),
+        nombreUsuario: 'ghopper',
+        passwordTemporal: 'Abcd-Efgh-Jkmn-Pqrs',
+      });
+      await asentar(fixture);
+      http.match(`${URL}/${ID}`).forEach((p) => p.flush(CON_CORREO));
+
+      fixture.componentRef.setInput('id', 'p-nuevo');
+      await responderA(fixture, http, `${URL}/p-nuevo`, {
+        ...CON_CORREO,
+        identificador: 'p-nuevo',
+      });
+      await responderA(fixture, http, `${URL}/p-nuevo/account`, {
+        tieneCuenta: true,
+        nombreUsuario: 'ghopper',
+      });
+
+      expect(acceso().textContent).toContain('Cuenta creada');
+      expect(acceso().textContent).toContain('ghopper');
+      expect(raiz().querySelector('[data-contrasena]')?.textContent?.trim()).toBe(
+        'Abcd-Efgh-Jkmn-Pqrs',
+      );
+      http.match(`${URL}/p-nuevo/account`).forEach((p) => p.flush({ tieneCuenta: true }));
+    });
+
+    it('sin usuario no llega al servidor', async () => {
       await abrir(CON_CORREO, SIN_CUENTA);
 
-      await crearCuenta('', 'temporal-de-doce');
-      escribir('nombreUsuarioNuevo', 'ghopper');
-      escribir('contrasenaDeLaCuentaNueva', 'once-letras');
-      pulsar('Crear la cuenta', acceso());
-      await asentar(fixture);
+      await crearCuenta('');
 
       http.expectNone((r) => r.method === 'POST');
-      expect(acceso().textContent).toContain('al menos 12 caracteres');
+      expect(acceso().textContent).toContain('Escriba un usuario');
     });
 
     it('si el usuario ya existe en el sistema de acceso, lo explica', async () => {
       await abrir(CON_CORREO, SIN_CUENTA);
-      await crearCuenta('ghopper', 'temporal-de-doce');
+      await crearCuenta('ghopper');
 
       http
         .expectOne((r) => r.method === 'POST')

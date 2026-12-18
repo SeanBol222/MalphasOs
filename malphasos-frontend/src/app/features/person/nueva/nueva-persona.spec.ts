@@ -23,6 +23,13 @@ const CLIENTES = [
   { id: 'c-otro', razonSocial: 'Laboratorio Sur', estadoActivo: true },
 ];
 
+/** Lo que responde un alta desde el 2026-12-18: la persona, su usuario y la contraseña generada. */
+const CREDENCIALES = {
+  persona: { identificador: 'p9', primerNombre: 'Grace', primerApellido: 'Hopper' },
+  nombreUsuario: 'ghopper',
+  passwordTemporal: 'Abcd-Efgh-Jkmn-Pqrs',
+};
+
 @Component({ selector: 'app-listado-falso', template: '' })
 class ListadoFalso {}
 
@@ -74,6 +81,14 @@ describe('Alta de una persona', () => {
     fixture.detectChanges();
   }
 
+  /** «Listo», al final de un alta: cierra lo que enseña la contraseña. */
+  function listo(): void {
+    [...raiz().querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === 'Listo')!
+      .click();
+    fixture.detectChanges();
+  }
+
   function enviar(): void {
     raiz().querySelector('form')!.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
@@ -92,7 +107,8 @@ describe('Alta de una persona', () => {
       montar(clase);
 
       expect(campo('nombreUsuario'), clase).not.toBeNull();
-      expect(campo('password'), clase).not.toBeNull();
+      // La contraseña no se escribe desde el 2026-12-18: la genera el servidor.
+      expect(raiz().querySelector('input[type="password"]'), clase).toBeNull();
       // Y ninguna ofrece elegir el tipo: lo dice la ruta.
       expect(raiz().querySelectorAll('select'), clase).toHaveLength(0);
     }
@@ -103,7 +119,6 @@ describe('Alta de una persona', () => {
     montar('ingeniero');
     rellenarLoComun();
     escribir('nombreUsuario', 'ghopper');
-    escribir('password', 'contrasena-de-12');
     escribir('correo-0', 'grace@armada.mil');
 
     enviar();
@@ -114,7 +129,8 @@ describe('Alta de una persona', () => {
     expect(peticion.request.body.tipoPersona).toBeUndefined();
     expect(peticion.request.body.nombreUsuario).toBe('ghopper');
     expect(peticion.request.body.emailPersonList).toEqual([{ correoPersona: 'grace@armada.mil' }]);
-    peticion.flush({ identificador: 'p9' });
+    expect(peticion.request.body.password).toBeUndefined();
+    peticion.flush(CREDENCIALES);
     await asentar(fixture);
   });
 
@@ -122,7 +138,6 @@ describe('Alta de una persona', () => {
     montar('administrador');
     rellenarLoComun();
     escribir('nombreUsuario', 'jefe');
-    escribir('password', 'contrasena-de-12');
 
     enviar();
     await asentar(fixture);
@@ -131,40 +146,11 @@ describe('Alta de una persona', () => {
     http.expectNone(`${URL}/admins`);
   });
 
-  it('una contraseña corta no llega al servidor', async () => {
-    montar('ingeniero');
-    rellenarLoComun();
-    escribir('nombreUsuario', 'ghopper');
-    escribir('password', 'corta');
-    escribir('correo-0', 'grace@armada.mil');
-
-    enviar();
-    await asentar(fixture);
-
-    http.expectNone(`${URL}/engineers`);
-  });
-
-  it('una contraseña de once caracteres no llega: el sistema de acceso exige doce', async () => {
-    // La política del realm es length(12). Con ocho, como exigía el alta hasta el 2026-10-17, esta
-    // contraseña pasaba el formulario y la rechazaba Keycloak.
-    montar('ingeniero');
-    rellenarLoComun();
-    escribir('nombreUsuario', 'ghopper');
-    escribir('password', 'once-letras');
-    escribir('correo-0', 'grace@armada.mil');
-
-    enviar();
-    await asentar(fixture);
-
-    http.expectNone(`${URL}/engineers`);
-  });
-
   it('los campos opcionales vacíos se mandan ausentes, no en blanco', async () => {
     // Una cadena vacía no es «no tiene segundo nombre», es un segundo nombre en blanco.
     montar('supervisor');
     rellenarLoComun();
     escribir('nombreUsuario', 'ghopper');
-    escribir('password', 'contrasena-de-12');
     escribir('correo-0', 'grace@armada.mil');
 
     enviar();
@@ -174,7 +160,7 @@ describe('Alta de una persona', () => {
     expect(peticion.request.body.segundoNombre).toBeUndefined();
     expect(peticion.request.body.segundoApellido).toBeUndefined();
     expect(peticion.request.body.phonePersonList).toEqual([]);
-    peticion.flush({ identificador: 'p9' });
+    peticion.flush(CREDENCIALES);
     await asentar(fixture);
   });
 
@@ -197,7 +183,6 @@ describe('Alta de una persona', () => {
     montar('ingeniero');
     rellenarLoComun();
     escribir('nombreUsuario', 'ghopper');
-    escribir('password', 'contrasena-de-12');
     escribir('correo-0', 'grace@armada.mil');
     enviar();
     await asentar(fixture);
@@ -212,20 +197,30 @@ describe('Alta de una persona', () => {
     expect(texto()).not.toContain('Keycloak user already exists');
   });
 
-  it('al registrar vuelve al listado', async () => {
+  it('al registrar enseña una vez el usuario y la contraseña generada, y «Listo» vuelve al listado', async () => {
     montar('administrador');
     const viaje = vi.spyOn(TestBed.inject(Router), 'navigate');
     rellenarLoComun();
     escribir('nombreUsuario', 'jefe');
-    escribir('password', 'contrasena-de-12');
     escribir('correo-0', 'jefe@casa.local');
     enviar();
     await asentar(fixture);
 
-    http.expectOne(`${URL}/admins`).flush({ identificador: 'p9' });
+    http.expectOne(`${URL}/admins`).flush(CREDENCIALES);
     await asentar(fixture);
 
+    // No se va sola: la contraseña solo se enseña aquí, una vez.
+    expect(viaje).not.toHaveBeenCalled();
+    expect(raiz().querySelector('[data-contrasena]')?.textContent?.trim()).toBe(
+      'Abcd-Efgh-Jkmn-Pqrs',
+    );
+    expect(texto()).toContain('ghopper');
+    expect(raiz().querySelector('form')).toBeNull();
+
+    listo();
+
     expect(viaje).toHaveBeenCalledWith(['/personas']);
+    expect(raiz().querySelector('[data-contrasena]')).toBeNull();
   });
 
   describe('Un supervisor se registra para un cliente', () => {
@@ -233,7 +228,6 @@ describe('Alta de una persona', () => {
     function rellenarConCuenta(): void {
       rellenarLoComun();
       escribir('nombreUsuario', 'ghopper');
-      escribir('password', 'contrasena-de-12');
       escribir('correo-0', 'grace@armada.mil');
     }
 
@@ -250,7 +244,7 @@ describe('Alta de una persona', () => {
       escribir('cargo', '  Ingeniero biomédico ');
       enviar();
       await asentar(fixture);
-      http.expectOne(`${URL}/supervisors`).flush({ identificador: 'p9' });
+      http.expectOne(`${URL}/supervisors`).flush(CREDENCIALES);
       await asentar(fixture);
 
       // Hasta que no se nombra no se sale: salir antes dejaba la cuenta sin nada que ver.
@@ -266,6 +260,7 @@ describe('Alta de una persona', () => {
         .match(URL_CLIENTE)
         .forEach((p) => p.flush({ id: ID_CLIENTE, razonSocial: 'Hospital Central' }));
       await asentar(fixture);
+      listo();
 
       expect(viaje).toHaveBeenCalledWith(['/clientes', ID_CLIENTE]);
     });
@@ -279,7 +274,7 @@ describe('Alta de una persona', () => {
       rellenarConCuenta();
       enviar();
       await asentar(fixture);
-      http.expectOne(`${URL}/supervisors`).flush({ identificador: 'p9' });
+      http.expectOne(`${URL}/supervisors`).flush(CREDENCIALES);
       await asentar(fixture);
 
       http
@@ -289,7 +284,11 @@ describe('Alta de una persona', () => {
 
       expect(texto()).toContain('La persona quedó registrada');
       expect(viaje).not.toHaveBeenCalled();
-      expect(raiz().querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
+      expect(raiz().querySelector('button[type="submit"]')).toBeNull();
+      // Ya tiene cuenta: su contraseña se enseña igual, o se perdería.
+      expect(raiz().querySelector('[data-contrasena]')?.textContent?.trim()).toBe(
+        'Abcd-Efgh-Jkmn-Pqrs',
+      );
       expect(
         raiz().querySelector(`a[href="/clientes/${ID_CLIENTE}"]`),
         'enlaza la ficha para nombrarla desde ahí',
@@ -303,10 +302,11 @@ describe('Alta de una persona', () => {
       enviar();
       await asentar(fixture);
 
-      http.expectOne(`${URL}/supervisors`).flush({ identificador: 'p9' });
+      http.expectOne(`${URL}/supervisors`).flush(CREDENCIALES);
       await asentar(fixture);
 
       http.expectNone((r) => r.url.includes('/clients/'));
+      listo();
       expect(viaje).toHaveBeenCalledWith(['/personas']);
     });
 
@@ -316,7 +316,7 @@ describe('Alta de una persona', () => {
       enviar();
       await asentar(fixture);
 
-      http.expectOne(`${URL}/engineers`).flush({ identificador: 'p9' });
+      http.expectOne(`${URL}/engineers`).flush(CREDENCIALES);
       await asentar(fixture);
 
       http.expectNone((r) => r.url.includes('/clients/'));
@@ -343,18 +343,18 @@ describe('Alta de una persona', () => {
 
       rellenarLoComun();
       escribir('nombreUsuario', 'ghopper');
-      escribir('password', 'contrasena-de-12');
       escribir('correo-0', 'grace@armada.mil');
       await elegirEnBuscador(fixture, 'clienteElegido', 'Hospital Central');
       enviar();
       await asentar(fixture);
-      http.expectOne(`${URL}/supervisors`).flush({ identificador: 'p9' });
+      http.expectOne(`${URL}/supervisors`).flush(CREDENCIALES);
       await asentar(fixture);
 
       http.expectOne(`${URL_CLIENTE}/supervisors/p9`).flush({ id: ID_CLIENTE });
       await asentar(fixture);
       http.match(URL_CLIENTES).forEach((p) => p.flush(CLIENTES));
       await asentar(fixture);
+      listo();
 
       expect(viaje).toHaveBeenCalledWith(['/clientes', ID_CLIENTE]);
     });
@@ -366,7 +366,6 @@ describe('Alta de una persona', () => {
       await asentar(fixture);
       rellenarLoComun();
       escribir('nombreUsuario', 'ghopper');
-      escribir('password', 'contrasena-de-12');
       escribir('correo-0', 'grace@armada.mil');
       await escribirEnBuscador(fixture, 'clienteElegido', 'Hospital Inventado');
       enviar();
@@ -383,14 +382,14 @@ describe('Alta de una persona', () => {
       http.expectOne(URL_CLIENTES).flush(CLIENTES);
       rellenarLoComun();
       escribir('nombreUsuario', 'ghopper');
-      escribir('password', 'contrasena-de-12');
       escribir('correo-0', 'grace@armada.mil');
       enviar();
       await asentar(fixture);
-      http.expectOne(`${URL}/supervisors`).flush({ identificador: 'p9' });
+      http.expectOne(`${URL}/supervisors`).flush(CREDENCIALES);
       await asentar(fixture);
 
       http.expectNone((r) => r.url.includes('/supervisors/'));
+      listo();
       expect(viaje).toHaveBeenCalledWith(['/personas']);
     });
 
