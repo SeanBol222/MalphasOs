@@ -17,6 +17,8 @@ import { FotoDelEquipo } from './foto-del-equipo';
 import { HistorialExterno } from './historial-externo';
 import { HistorialDeReportes } from '../../report/historial/historial-de-reportes';
 import { VentanaDelDocumento } from './ventana-del-documento';
+import { VentanaContactosEnDocumentos } from '../../client/detalle/ventana-contactos-en-documentos';
+import { Icono } from '../../../shared/icono/icono';
 
 const RIESGO: Readonly<Record<string, string>> = { I: 'I', IIA: 'IIa', IIB: 'IIb', III: 'III' };
 
@@ -73,6 +75,8 @@ function juntos(...partes: (string | null | undefined)[]): string {
     EditarDatosDelEquipo,
     HistorialDeReportes,
     VentanaDelDocumento,
+    VentanaContactosEnDocumentos,
+    Icono,
   ],
   templateUrl: './hoja-de-vida.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -94,7 +98,14 @@ export class HojaDeVida {
   /** Los reportes del equipo se abren con report.read, que el historial de la ficha enlaza. */
   protected readonly leeReportes = computed(() => this.sesion.puede('report.read'));
 
-  protected readonly hoja = inject(EquipoApi).hojaDeVida(this.id);
+  /**
+   * Quien escoge qué teléfonos y correos del cliente salen en sus documentos (V76, 2026-12-18): es editar
+   * el cliente, {@code client.write}. Los demás ven la línea «En los documentos», sin el botón.
+   */
+  protected readonly escogeContactos = computed(() => this.sesion.puede('client.write'));
+
+  private readonly equipos = inject(EquipoApi);
+  protected readonly hoja = this.equipos.hojaDeVida(this.id);
   protected readonly mensajeDeError = computed(() => traducirError(this.hoja.error()));
 
   private readonly identificacion = computed(() => this.hoja.data()?.identificacion ?? {});
@@ -105,6 +116,32 @@ export class HojaDeVida {
   protected readonly tipo = computed(() => this.tecnica().tipoEquipo ?? 'equipo');
   protected readonly foto = computed(() => this.identificacion().foto ?? null);
   protected readonly retirado = computed(() => this.identificacion().estadoActivo === false);
+
+  /**
+   * Lo que el cliente imprime en esta hoja y en sus informes: como mucho dos teléfonos y dos correos, los
+   * que alguien escogió o, si nadie, los dos primeros registrados. Lo decide el servidor (V76), que ya los
+   * manda así en la hoja.
+   */
+  protected readonly enDocumentos = computed(() => {
+    const i = this.identificacion();
+
+    return {
+      telefonos: (i.telefonosCliente ?? []).join(' · ') || 'Sin teléfonos',
+      correos: (i.correosCliente ?? []).join(' · ') || 'Sin correos',
+    };
+  });
+
+  /**
+   * El cliente del equipo, para abrir la ventana de sus contactos: la hoja de vida no trae su identificador
+   * y la fila del listado de equipos sí. Solo se pide a quien puede escoger.
+   */
+  private readonly filaDelEquipo = this.equipos.resumenDe(
+    computed(() => (this.escogeContactos() ? [this.id()] : [])),
+  );
+  protected readonly idCliente = computed(
+    () =>
+      this.filaDelEquipo.data()?.filas?.find((fila) => fila.id === this.id())?.idCliente ?? null,
+  );
 
   /** La franja de arriba: de quién es y dónde está. */
   protected readonly dondeSeEncuentra = computed(() => {
@@ -280,6 +317,22 @@ export class HojaDeVida {
   private recordarFoco(): void {
     const activo = document.activeElement;
     this.devolverFocoA = activo instanceof HTMLElement && activo !== document.body ? activo : null;
+  }
+
+  /** La ventana de los contactos del cliente en los documentos (V76, 2026-12-18). */
+  protected readonly contactosAbiertos = signal(false);
+
+  protected abrirContactos(): void {
+    if (!this.idCliente()) {
+      return;
+    }
+    this.recordarFoco();
+    this.contactosAbiertos.set(true);
+  }
+
+  protected cerrarContactos(): void {
+    this.contactosAbiertos.set(false);
+    this.devolverFocoA?.focus();
   }
 
   /** La ventana de los reportes del equipo, y lo que tenía el foco al abrirla para devolvérselo. */

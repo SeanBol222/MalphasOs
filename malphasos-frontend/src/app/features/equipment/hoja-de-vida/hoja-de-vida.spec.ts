@@ -559,6 +559,85 @@ describe('Hoja de vida', () => {
     });
   });
 
+  describe('los contactos del cliente en los documentos (V76, 2026-12-18)', () => {
+    const URL_RESUMEN = `${API}/overview`;
+    const ID_CLIENTE = 'cl-1';
+    const URL_CLIENTE = `http://localhost:8081/v1/api/clients/${ID_CLIENTE}`;
+    // Datos inventados: ningún teléfono ni correo de un cliente real.
+    const CON_CONTACTOS = {
+      ...HOJA,
+      identificacion: {
+        ...HOJA.identificacion,
+        telefonosCliente: ['601 000 0001', '300 000 0003'],
+        correosCliente: ['mantenimiento@clinica-ejemplo.test', 'biomedica@clinica-ejemplo.test'],
+      },
+    } as DatosDeHojaDeVida;
+
+    const linea = (dato: string) =>
+      texto(raiz().querySelector(`[data-en-documentos] [data-${dato}]`));
+
+    it('«Dónde se encuentra» dice qué teléfonos y correos salen; sin client.write, sin botón ni consulta', async () => {
+      montar();
+      await abrir(CON_CONTACTOS);
+
+      expect(linea('telefonos')).toBe('601 000 0001 · 300 000 0003');
+      expect(linea('correos')).toBe(
+        'mantenimiento@clinica-ejemplo.test · biomedica@clinica-ejemplo.test',
+      );
+      expect(raiz().querySelector('[data-escoger-contactos]')).toBeNull();
+      http.expectNone((peticion) => peticion.url === URL_RESUMEN);
+    });
+
+    it('un cliente sin teléfonos no deja la línea vacía', async () => {
+      montar();
+      await abrir({
+        ...CON_CONTACTOS,
+        identificacion: { ...CON_CONTACTOS.identificacion, telefonosCliente: [] },
+      } as DatosDeHojaDeVida);
+
+      expect(linea('telefonos')).toBe('Sin teléfonos');
+    });
+
+    it('con client.write, «Escoger contactos», plano, abre la ventana del cliente del equipo y devuelve el foco', async () => {
+      montar(['equipment.read', 'report.read', 'client.read', 'client.write']);
+      await abrir(CON_CONTACTOS);
+
+      const escoger = raiz().querySelector<HTMLButtonElement>('[data-escoger-contactos]')!;
+      expect(texto(escoger)).toBe('Escoger contactos');
+      expect(escoger.classList).toContain('boton-plano');
+      expect(escoger.classList).not.toContain('boton-suave');
+      // Hasta saber de qué cliente es, no abre nada.
+      expect(escoger.getAttribute('aria-disabled')).toBe('true');
+
+      const fila = http.expectOne((peticion) => peticion.url === URL_RESUMEN);
+      expect(fila.request.params.get('ids')).toBe(ID);
+      fila.flush({ filas: [{ id: ID, idCliente: ID_CLIENTE }], total: 1 });
+      await asentar(fixture);
+      expect(escoger.hasAttribute('aria-disabled')).toBe(false);
+
+      escoger.focus();
+      escoger.click();
+      await asentar(fixture);
+      http.expectOne(URL_CLIENTE).flush({
+        id: ID_CLIENTE,
+        razonSocial: 'Clínica de Ejemplo S.A.S.',
+        telefonos: [],
+        correos: [],
+      });
+      await asentar(fixture);
+
+      const ventana = raiz().querySelector<HTMLElement>('[data-contactos-en-documentos]')!;
+      expect(texto(ventana.querySelector('[data-del-cliente]'))).toBe(
+        'Cliente · Clínica de Ejemplo S.A.S.',
+      );
+      ventana.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-contactos-en-documentos]')).toBeNull();
+      expect(document.activeElement).toBe(escoger);
+    });
+  });
+
   describe('los reportes, en una ventana (2026-12-05)', () => {
     const URL_REPORTES = 'http://localhost:8081/v1/api/reports';
     const URL_ORDENES = 'http://localhost:8081/v1/api/work-orders';
