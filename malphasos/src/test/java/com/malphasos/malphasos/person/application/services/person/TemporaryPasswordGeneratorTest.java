@@ -2,7 +2,15 @@ package com.malphasos.malphasos.person.application.services.person;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Random;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -69,5 +77,35 @@ class TemporaryPasswordGeneratorTest {
             generator.generate().replace("-", "").chars().forEach(usados::add);
         }
         assertThat(usados).hasSize(57);
+    }
+
+    @Test
+    @DisplayName("el azar es un SecureRandom: ningún campo es un Random corriente ni una semilla fija (QA, 2026-12-18)")
+    void usaSecureRandom() throws Exception {
+        List<Field> azares = Arrays.stream(TemporaryPasswordGenerator.class.getDeclaredFields())
+                .filter(campo -> Random.class.isAssignableFrom(campo.getType()))
+                .toList();
+
+        assertThat(azares).as("el generador guarda su fuente de azar en un campo").isNotEmpty();
+        for (Field campo : azares) {
+            campo.setAccessible(true);
+            Object valor = Modifier.isStatic(campo.getModifiers()) ? campo.get(null) : campo.get(generator);
+            assertThat(valor).as("el campo %s", campo.getName()).isExactlyInstanceOf(SecureRandom.class);
+        }
+    }
+
+    @Test
+    @DisplayName("y no saca el azar de otra fuente: ni Random, ni ThreadLocalRandom, ni Math.random (QA, 2026-12-18)")
+    void noUsaOtroAzar() throws Exception {
+        String ruta = "src/main/java/com/malphasos/malphasos/person/application/services/person/"
+                + "TemporaryPasswordGenerator.java";
+        Path fuente = Files.exists(Path.of(ruta)) ? Path.of(ruta) : Path.of("malphasos", ruta);
+        String codigo = Files.readString(fuente);
+
+        assertThat(codigo)
+                .doesNotContain("ThreadLocalRandom")
+                .doesNotContain("Math.random")
+                .doesNotContainPattern("(?<!Secure)Random\\s*\\(")
+                .doesNotContain("setSeed");
     }
 }
