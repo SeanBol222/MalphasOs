@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { detallesDe, traducirError } from './traducir';
+import { codigoDe, detallesDe, rechazadoPorElServidor, traducirError } from './traducir';
 import { MENSAJE_DE_RESPALDO } from './catalogos';
 
 /** Un fallo con la forma exacta en que el backend devuelve sus errores. */
@@ -80,5 +80,25 @@ describe('Traducir errores del API', () => {
       'El documento es obligatorio',
     ]);
     expect(detallesDe(new Error('nada'))).toEqual([]);
+  });
+});
+
+describe('Leer un fallo del API (2026-12-18)', () => {
+  it('codigoDe da el código del API, o nada si no es un fallo del API o no lo trae', () => {
+    expect(codigoDe(fallo('ERR_CLIENT_012', [], 409))).toBe('ERR_CLIENT_012');
+    expect(codigoDe(new HttpErrorResponse({ status: 0, error: new ProgressEvent('error') }))).toBe(
+      '',
+    );
+    expect(codigoDe(new Error('otra cosa'))).toBe('');
+  });
+
+  it('solo 400, 404, 409 y 422 son una decisión del servidor', () => {
+    for (const status of [400, 404, 409, 422]) {
+      expect(rechazadoPorElServidor(fallo('X', [], status)), String(status)).toBe(true);
+    }
+    for (const status of [0, 401, 403, 408, 429, 500, 502, 504]) {
+      expect(rechazadoPorElServidor(fallo('X', [], status)), String(status)).toBe(false);
+    }
+    expect(rechazadoPorElServidor(new Error('red'))).toBe(false);
   });
 });

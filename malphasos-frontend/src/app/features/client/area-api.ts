@@ -9,6 +9,7 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AreaDeServicio, CambioDeArea, NuevaArea } from '../../core/api/tipos';
 import { SedeApi } from './sede-api';
+import { codigoDe } from '../../core/errores/traducir';
 import { EquipoApi } from '../equipment/equipo-api';
 
 /**
@@ -109,7 +110,7 @@ export class AreaApi {
     return (
       fallo instanceof HttpErrorResponse &&
       fallo.status === 409 &&
-      (fallo.error as { code?: string } | null)?.code === 'ERR_CLIENT_012'
+      codigoDe(fallo) === 'ERR_CLIENT_012'
     );
   }
 

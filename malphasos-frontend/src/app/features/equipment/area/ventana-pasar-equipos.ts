@@ -13,14 +13,13 @@ import {
   viewChild,
 } from '@angular/core';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { AreaApi } from '../../client/area-api';
 import { ClienteApi } from '../../client/cliente-api';
 import { SedeApi } from '../../client/sede-api';
 import { EquipoApi, TrasladoEnTandas } from '../equipo-api';
-import { traducirError } from '../../../core/errores/traducir';
+import { codigoDe, traducirError } from '../../../core/errores/traducir';
 import { Buscador, opcionesDe } from '../../../shared/buscador/buscador';
 import { Icono } from '../../../shared/icono/icono';
 
@@ -548,8 +547,7 @@ export class VentanaPasarEquipos {
 
   /** El servidor rechazó el traslado entero: el destino no existe o ya no está abierto, casi siempre. */
   private porQueNoPasoNinguno(error: unknown): string {
-    const codigo =
-      error instanceof HttpErrorResponse ? (error.error as { code?: string } | null)?.code : '';
+    const codigo = codigoDe(error);
 
     if (codigo === 'ERR_EQUIPMENT_009') {
       return 'No pasó ningún equipo: el área de destino ya no existe. Elija otra.';
