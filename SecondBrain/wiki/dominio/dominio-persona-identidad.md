@@ -4,7 +4,7 @@ description: person_hexagon — Person + integración con Keycloak Admin API par
 tags: [dominio, backend, identidad, keycloak, "reusable:alta", "describe:ambos"]
 source: Backend/sigma-bb/src/main/java/.../person_hexagon/
 estado: incompleto
-updated: 2026-11-01
+updated: 2026-12-18
 ---
 
 # Dominio Persona e Identidad (`person_hexagon`)
@@ -13,6 +13,12 @@ updated: 2026-11-01
 > `SUPER_ADMIN`— y **toda persona tiene cuenta**: `SUPERVISOR` va al grupo `clients`, y el alta sin
 > cuenta (`POST /persons`) salió con los encargados. Las tablas de abajo con `MANAGER` y `CEO_CLIENT`
 > describen lo que había.
+>
+> **Y desde el 2026-12-18 la contraseña temporal la genera el sistema** (decidido por el usuario el 2026-12-17): nadie la escribe. El contrato **rompe el anterior**: `PATCH /persons/{id}/password` sin cuerpo →
+> 200 `{nombreUsuario, passwordTemporal}`; `POST /persons/{id}/account` con `{nombreUsuario}` y las tres altas sin `password` → 201 `{persona, nombreUsuario, passwordTemporal}`; las cinco respuestas con
+> `Cache-Control: no-store`. La genera `TemporaryPasswordGenerator` (16 caracteres de un alfabeto sin parecidos, en cuatro grupos, con `SecureRandom`); `PasswordResetRequest` se borró y la respuesta de
+> las altas es `PersonCredentialsResponse`, con la persona anidada. **Restablecer cierra además las sesiones abiertas de la cuenta** (`PersonIdentityPort.closeSessions`; si falla, la operación falla).
+> (Decía que el cuerpo de «Dar acceso», de restablecer y de las altas llevaba `password`: cierto hasta ese día; si se manda uno ahora, se ignora.) Ver [[decisiones-tecnicas-malphasos]] y [[modelo-de-permisos]].
 
 ## Modelo de dominio
 
