@@ -3,12 +3,14 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
+import { QueryClient } from '@tanstack/angular-query-experimental';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, atenderRefresco, responderA } from '../../../../testing/pantalla';
 import { botonDe } from '../../../../testing/pie-de-ventana';
 import { DetalleSede } from './detalle-sede';
-import { VentanaPasarEquipos } from '../../equipment/area/ventana-pasar-equipos';
+import { ResultadoDePasar, VentanaPasarEquipos } from '../../equipment/area/ventana-pasar-equipos';
+import { EquipoApi } from '../../equipment/equipo-api';
 
 const API = 'http://localhost:8081/v1/api';
 const ID = 's1';
@@ -733,6 +735,86 @@ describe('Ficha de una sede', () => {
         expect(document.activeElement).toBe(estado.querySelector('[data-resultado]'));
         // Una línea de estado, nunca dentro de un aviso de error.
         expect(estado.closest('[role="alert"]')).toBeNull();
+      });
+
+      describe('El foco al terminar, se refresquen los recuentos antes o después de cerrar', () => {
+        const SACADOS: ResultadoDePasar = {
+          origen: 'Rayos X',
+          destino: 'Urgencias',
+          pasaron: 11,
+          quedan: 0,
+          origenAbierta: false,
+          rechazados: [],
+          noEnviados: 0,
+          fallo: '',
+        };
+        const sinRayosX = CONTEOS.filter((conteo) => conteo.idArea !== 'a4');
+        const pasarDeRayosX = () => botonDe(acciones('a4'), 'Pasar equipos a otra área');
+
+        async function abrirLaVentanaDeRayosX(): Promise<void> {
+          await abrirConTodo();
+          pulsar(pasarDeRayosX());
+          await atenderVentana();
+        }
+
+        /** Lo que hace el traslado al terminar: los recuentos se piden de nuevo. */
+        async function refrescarRecuentos(conteos: object): Promise<void> {
+          void TestBed.inject(QueryClient).invalidateQueries({
+            queryKey: EquipoApi.CLAVE_RESUMEN,
+          });
+          await asentar(fixture);
+          await atenderRefresco(fixture, http, `${URL_CONTEOS}?idCliente=${ID_CLIENTE}`, conteos);
+        }
+
+        function terminar(resultado: ResultadoDePasar): void {
+          fixture.debugElement
+            .query(By.directive(VentanaPasarEquipos))
+            .componentInstance.pasados.emit(resultado);
+        }
+
+        const resultado = () => raiz().querySelector('[data-resultado]');
+
+        it('sin equipos que queden, cerrando primero: el foco va a la línea de resultado y se queda', async () => {
+          await abrirLaVentanaDeRayosX();
+          terminar(SACADOS);
+          await asentar(fixture);
+
+          expect(document.activeElement).toBe(resultado());
+          await refrescarRecuentos(sinRayosX);
+
+          expect(raiz().querySelector('[data-acciones="a4"] button')).toBeNull();
+          expect(document.activeElement).toBe(resultado());
+        });
+
+        it('sin equipos que queden, refrescando primero: también a la línea de resultado', async () => {
+          await abrirLaVentanaDeRayosX();
+          await refrescarRecuentos(sinRayosX);
+          expect(raiz().querySelector('[data-acciones="a4"] button')).toBeNull();
+
+          terminar(SACADOS);
+          await asentar(fixture);
+
+          expect(document.activeElement).toBe(resultado());
+          expect(document.activeElement).not.toBe(document.body);
+        });
+
+        it('si quedan equipos el botón sigue, y el foco vuelve a él en los dos órdenes', async () => {
+          const quedanDos = sinRayosX.concat({ ...CONTEOS[1], equipos: 2 });
+          await abrirLaVentanaDeRayosX();
+          terminar({ ...SACADOS, pasaron: 9, quedan: 2 });
+          await asentar(fixture);
+          await refrescarRecuentos(quedanDos);
+
+          expect(document.activeElement).toBe(pasarDeRayosX());
+
+          pulsar(pasarDeRayosX());
+          await atenderVentana();
+          await refrescarRecuentos(quedanDos);
+          terminar({ ...SACADOS, pasaron: 0, quedan: 2 });
+          await asentar(fixture);
+
+          expect(document.activeElement).toBe(pasarDeRayosX());
+        });
       });
 
       it('desde un área cerrada con equipos también, y sin equipment.assign no se ofrece', async () => {

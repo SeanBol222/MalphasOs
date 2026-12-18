@@ -157,14 +157,22 @@ export class DetalleArea {
     this.ventana.set(ventana);
   }
 
-  /** Cierra la ventana y devuelve el foco a quien la abrió; si ya no está, a lo que la ficha dice. */
-  protected cerrarVentana(): void {
+  /**
+   * Cierra la ventana y devuelve el foco a quien la abrió; si ya no está, o no va a seguir estando, a lo que
+   * la ficha dice del resultado.
+   *
+   * <p>Tras pasar equipos, «Pasar equipos a otra área» solo existe mientras el área tenga alguno. Si no quedó
+   * ninguno ({@code quienAbrioSigue} en falso), el botón se irá cuando los recuentos se refresquen, que puede
+   * ser antes o después de cerrar: el destino se decide por lo que respondió el servidor y no por lo que hay
+   * en la página en ese instante, o el foco acabaría en el {@code body} (2026-12-18).
+   */
+  protected cerrarVentana(quienAbrioSigue = true): void {
     this.ventana.set(null);
     const volver = this.devolverFocoA;
     this.devolverFocoA = null;
     afterNextRender(
       () => {
-        if (volver?.isConnected) {
+        if (quienAbrioSigue && volver?.isConnected) {
           volver.focus();
         } else {
           this.anfitrion.nativeElement.querySelector<HTMLElement>('[data-resultado]')?.focus();
@@ -176,7 +184,7 @@ export class DetalleArea {
 
   protected alPasar(resultado: ResultadoDePasar): void {
     this.frases.set(frasesDelResultado(resultado));
-    this.cerrarVentana();
+    this.cerrarVentana(resultado.quedan > 0);
   }
 
   protected darDeBaja(id: string): void {

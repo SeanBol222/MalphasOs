@@ -3,13 +3,15 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
+import { QueryClient } from '@tanstack/angular-query-experimental';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, responderA } from '../../../../testing/pantalla';
 import { ID_MODELO, responderAlCatalogo } from '../../../../testing/catalogo';
 import { botonDe } from '../../../../testing/pie-de-ventana';
 import { DetalleArea } from './detalle-area';
-import { VentanaPasarEquipos } from './ventana-pasar-equipos';
+import { ResultadoDePasar, VentanaPasarEquipos } from './ventana-pasar-equipos';
+import { EquipoApi } from '../equipo-api';
 
 const ID_AREA = 'a1';
 const URL_AREA = `http://localhost:8081/v1/api/service-areas/${ID_AREA}`;
@@ -359,7 +361,73 @@ describe('Equipos de un area', () => {
       );
       expect(estado.closest('[role="alert"]')).toBeNull();
       expect(raiz().querySelector('[role="dialog"]')).toBeNull();
-      expect(document.activeElement).toBe(botonDe(raiz(), 'Pasar equipos a otra área'));
+      // No quedó ninguno: el botón que la abrió se irá con la lista refrescada, y el foco va a lo dicho.
+      expect(document.activeElement).toBe(estado.querySelector('[data-resultado]'));
+    });
+
+    describe('El foco al terminar, se refresque la lista antes o después de cerrar', () => {
+      const VACIA: ResultadoDePasar = {
+        origen: 'Urgencias',
+        destino: 'Consulta externa',
+        pasaron: 1,
+        quedan: 0,
+        origenAbierta: true,
+        rechazados: [],
+        noEnviados: 0,
+        fallo: '',
+      };
+      // Lo que queda en el área cuando se van todos los activos: el de baja.
+      const SOLO_DE_BAJA = [INSTALADOS[1]];
+
+      async function abrirLaVentana(): Promise<void> {
+        await abrir();
+        pulsarConFoco(botonDe(raiz(), 'Pasar equipos a otra área'));
+        await atenderVentana();
+      }
+
+      async function refrescarLista(equipos: object): Promise<void> {
+        void TestBed.inject(QueryClient).invalidateQueries({ queryKey: EquipoApi.CLAVE });
+        await asentar(fixture);
+        for (const peticion of http.match(URL_EQUIPOS)) {
+          peticion.flush(equipos);
+        }
+        await asentar(fixture);
+        http.match(() => true).forEach((p) => p.flush([]));
+        await asentar(fixture);
+      }
+
+      function terminar(resultado: ResultadoDePasar): void {
+        fixture.debugElement
+          .query(By.directive(VentanaPasarEquipos))
+          .componentInstance.pasados.emit(resultado);
+      }
+
+      const resultado = () => raiz().querySelector('[data-resultado]');
+      const pasar = () =>
+        [...raiz().querySelectorAll('button')].find(
+          (b) => b.textContent?.trim() === 'Pasar equipos a otra área',
+        );
+
+      it('sin equipos que queden, cerrando primero: a la línea de resultado, y se queda', async () => {
+        await abrirLaVentana();
+        terminar(VACIA);
+        await asentar(fixture);
+        expect(document.activeElement).toBe(resultado());
+
+        await refrescarLista(SOLO_DE_BAJA);
+        expect(pasar()).toBeUndefined();
+        expect(document.activeElement).toBe(resultado());
+      });
+
+      it('sin equipos que queden, refrescando primero: también a la línea de resultado', async () => {
+        await abrirLaVentana();
+        await refrescarLista(SOLO_DE_BAJA);
+        expect(pasar()).toBeUndefined();
+
+        terminar(VACIA);
+        await asentar(fixture);
+        expect(document.activeElement).toBe(resultado());
+      });
     });
 
     it('sin equipos activos no se ofrece pasar; en un área cerrada con equipos sí, y registrar no', async () => {
