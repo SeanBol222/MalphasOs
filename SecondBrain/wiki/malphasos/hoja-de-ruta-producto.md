@@ -906,7 +906,27 @@ la corrección de la tabla de exactitud para el lector de pantalla. Comprobado c
 `feat/generated-temporary-password`. **La última versión sigue siendo la 1.6.0** y no hay tag ni despliegue por esto.
 
 (Decía, en «Pendiente», que «**No queda ninguna rama sin mergear**», comprobado el 2026-12-16: **falso desde el 2026-12-18**, con las
-ramas de esta ronda sin unir; y que `main` sobrepasaba la 1.6.0 con `V66` a `V75`: son hasta `V76`.)
+ramas de esta ronda sin unir; y que `main` sobrepasaba la 1.6.0 con `V66` a `V75`: son hasta `V76`.) **La lista de arriba valió por la mañana
+del 2026-12-18**: la contraseña generada, Personas, Empresa, Importar datos y el cierre de áreas entraron esa tarde (siguiente sección).
+
+## La ronda única de arreglos antes de la etiqueta: segunda ola (2026-12-18, por la tarde)
+
+Entraron **ocho merges**, todos del 2026-12-18 (`ccea0475`, `846348d8`, `f5d81abb`, `c0f1cf79`, `d079e325`, `b41ab125`, `1afc7e77`, `6c0aef13`); el
+detalle, las decisiones fechadas y las cifras están en [[decisiones-tecnicas-malphasos]]. **No hay migración nueva: `V76` sigue siendo la última.**
+
+| Entró | Qué |
+|---|---|
+| Cerrar un área y pasar equipos | **Un área con equipos activos no se cierra** (409 `ERR_CLIENT_012`; decidido por el usuario el 2026-12-17, «B y C juntas») y **el traslado de varios equipos a un área** (`equipment.assign`, equipo por equipo). Solo servidor |
+| Contraseña temporal generada | La genera el sistema al restablecer, en «Dar acceso» y en las tres altas (contrato nuevo, que rompe el anterior); **restablecer cierra además las sesiones abiertas**. Entró **junto con Personas**, para que `main` no pasara por un estado con la pantalla rota |
+| Personas | Ficha con la distribución B, lista con recuadros que filtran y tarjetas, y **las tres altas en una ventana** sobre la lista; la contraseña nace tapada, con «Mostrar» |
+| Empresa | Cuatro bloques y un panel «Así sale en los documentos» con la vista del membrete, **igual al papel** (decisión del usuario, 2026-12-18) |
+| Importar datos | Cabecera de tres pasos y panel «Estado de la carga» con barra de tres tramos; botones con su icono, sin chulo |
+
+**Lo que todavía no entró**, comprobado con `git branch --no-merged main` el 2026-12-18 por la tarde (ignorando la rama de esta pasada de wiki y las `worktree-agent-…`):
+`feat/clients-redesign` (Clientes, con la ventana para escoger los contactos de los documentos) y `feat/sites-and-areas-redesign` (Sedes y áreas, con la ventana «Pasar equipos a otra área» y el
+cierre de un área en tres casos), las dos en construcción. **Hasta que entre la de Sedes, cerrar un área con equipos desde la pantalla de hoy muestra un error genérico**: el servidor ya lo rechaza.
+Quedan además la corrección de la tabla de exactitud para el lector de pantalla y el borrado de `lecturasEsperadas`. **La última versión sigue siendo la 1.6.0.** Quedan por decidir con el
+usuario, al verlo en pantalla, las diferencias que cada constructor tomó respecto de las maquetas (ver la sección en [[decisiones-tecnicas-malphasos]]) y la regla de cerrar una **sede**, que no se hizo.
 
 ## Los dos correos de los documentos: queda decidir tres clientes (2026-12-11, `V72`)
 
@@ -914,7 +934,7 @@ ramas de esta ronda sin unir; y que `main` sobrepasaba la 1.6.0 con `V66` a `V75
 primeros vigentes por posición de registro. **Falta una decisión del usuario y no es de código**: de los **tres
 clientes que tienen más de dos** —con 4, 7 y 10 correos en desarrollo, contados el 2026-12-11— hay que decir cuáles
 dos van primero, y se arregla **en el archivo de carga** que está en `raw/`, no en el código, porque los correos
-entran en el orden del archivo. Ver [[decisiones-tecnicas-malphasos]]. **Con `V76` (2026-12-18) esa decisión se podrá tomar también en pantalla**: el cliente escoge qué dos salen, cuando se construya la ventana; hasta entonces siguen saliendo los dos primeros.
+entran en el orden del archivo. Ver [[decisiones-tecnicas-malphasos]]. **Con `V76` (2026-12-18) esa decisión se podrá tomar también en pantalla**: el cliente escoge qué dos salen, cuando se construya la ventana (`feat/clients-redesign`, aún sin unir el 2026-12-18 por la tarde); hasta entonces siguen saliendo los dos primeros.
 
 ## El orden propuesto
 

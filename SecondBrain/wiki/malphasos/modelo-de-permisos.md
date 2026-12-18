@@ -3,7 +3,7 @@ name: modelo-de-permisos
 description: Las 22 autoridades del API, la expansion en dos escalones que separa al super usuario del administrador, la escalera de quien puede crear a quien, y la unica excepcion a la autoridad literal
 tags: [malphasos, seguridad, keycloak, autorizacion, "reusable:media", "describe:malphasos"]
 estado: estable
-updated: 2026-12-15
+updated: 2026-12-18
 ---
 
 # Modelo de permisos de MalphasOS
@@ -189,6 +189,15 @@ Los **correos y teléfonos delegan igual**. Cuelgan de `/persons/{personId}/…`
 
 Es la única alta que **no crea usuario**. Aceptaba cualquier `PersonType`, incluido `SUPER_ADMIN`: no daba acceso —sin cuenta no se entra— pero permitía escribir una fila que dice ser algo que no es, y saltarse la escalera que las otras puertas imponen. Ahora solo admite `MANAGER`, que es justo para lo que sirve.
 
+## Lo que añadió la segunda ola de la ronda única (2026-12-18)
+
+Ninguna autoridad nueva: el vocabulario sigue como estaba. Cambia **quién puede qué** en tres sitios, todos con una autoridad literal por operación.
+
+- **Quién cierra un área de servicio**: `service-area.write`, como antes, **pero ya no basta con tenerla**: el servidor responde 409 `ERR_CLIENT_012` si el área tiene equipos activos (la regla es del servicio de `client`, que lo sabe por `ServiceAreaEquipmentPort`; no es de permisos). Cerrar un área ya cerrada responde 204 sin mirar nada.
+- **Quién traslada equipos**: `equipment.assign` —**administradores e ingenieros**—, y lo mismo para el traslado de uno que para el de varios (`PATCH /client-equipments/service-area/{idAreaServicio}`). Quien tiene el alcance acotado a un cliente no tiene `equipment.assign` hoy, y por eso el traslado **no mira el alcance de lectura de quien lo pide**: es una suposición, no una guarda, y está anotada en [[deuda-tecnica-y-riesgos]]. La pantalla oculta el botón sin la autoridad; el servidor autoriza.
+- **La contraseña temporal ya no la escribe nadie**: la genera el servidor al restablecer, en «Dar acceso» y en las tres altas, y **quién puede pedirla es quien ya podía** —`PersonWriteGuard.canWrite` para restablecer y «Dar acceso»; `super.person.write` o `person.write` según el tipo del alta—. Quien administra a una persona **conoce su contraseña temporal** hasta que ella la cambia en su primer inicio de sesión (Keycloak la obliga a cambiarla): es la misma exposición que antes, ahora sin que quien la entrega pueda elegir una débil. Las cinco respuestas llevan `Cache-Control: no-store`.
+- **Restablecer cierra además las sesiones abiertas de la cuenta** (decisión del usuario, 2026-12-18; `PersonIdentityPort.closeSessions`). Es lo que cierra, en parte, la fila de abajo de los tokens. Ver [[decisiones-tecnicas-malphasos]].
+
 ## Lo que este modelo todavía no hace
 
 - ~~**No hay filtrado por dueño.**~~ **Construido el 2026-10-04** en cuatro tandas, y era la mayor deuda abierta del proyecto: hasta ese día un representante legal con `client.read` leía **todos** los clientes del sistema. Van **18 lecturas acotadas** en cuatro módulos, con el alcance viajando como argumento del caso de uso. Ver [[filtrado-por-dueno]].
@@ -196,6 +205,7 @@ Es la única alta que **no crea usuario**. Aceptaba cualquier `PersonType`, incl
   Este punto decía además, y es lo que conviene corregir con constancia, que «implementarlo exige decidir **cómo se ata una cuenta de Keycloak a un cliente del dominio**». **Esa decisión estaba tomada desde la migración de `person`** y escrita en el javadoc de `PersonService.register`: el identificador de una persona es el que asigna Keycloak, de modo que el `sub` del token **es** la llave de la tabla `persona`. No hizo falta ninguna migración. La frase se repitió en tres notas durante casi un mes, y la lección es que **un bloqueo sobrevive a su causa**: una nota que dice «esto exige decidir X» hay que releerla cuando X se haya decidido en otra parte.
 
   Y decía que **ninguna clase fuera de `bootstrap/config` toca `Authentication`**, verificado el 2026-09-08. **Dejó de ser cierto el 2026-09-13**, cuando la escalera de usuarios trajo `PersonWriteGuard` a `person/infrastructure/input/security/`, y nadie volvió a contar; hoy son **dos**, con `ReadScopeResolver` en `client`. Lo que sí sigue en pie es la parte que importa: **ninguna clase de `application` ni de `domain` la toca**, y por eso el alcance entra como parámetro.
+- **Retirar el acceso o restablecer la contraseña no invalida los tokens de acceso ya emitidos**: siguen abriendo el API hasta que caducan (300 s en el realm de desarrollo). **Desde el 2026-12-18 restablecer sí cierra las sesiones de la cuenta**, de modo que el token de refresco deja de servir (comprobado por QA contra un Keycloak real: refrescar responde 400 `invalid_grant`), pero el de acceso en curso vive hasta caducar. (Esta línea no existía aquí: la decía solo el `CONVENCIONES.md` de la raíz.)
 - **No es verificable que el realm que Keycloak importa coincida con el JSON del repositorio.** Las pruebas leen el archivo versionado subiendo directorios desde el módulo; una edición hecha a mano en la consola de administración no la ve nadie. El contrato es con el archivo, no con el servidor.
 
 ## Reutilizable
