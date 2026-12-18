@@ -88,6 +88,18 @@ describe('El icono de un botón', () => {
     expect(TRAZOS.ir).toEqual(['M5 12h14M13 6l6 6-6 6']);
   });
 
+  it('los de la ficha de una sede son los dibujos de su maqueta', () => {
+    expect(TRAZOS.desplegar).toEqual(['M6 9l6 6 6-6']);
+    expect(TRAZOS.pasar).toEqual(['M4 12h14M13 6l6 6-6 6M4 5v14']);
+    expect(TRAZOS.volver).toEqual(['M19 12H5M11 6l-6 6 6 6']);
+  });
+
+  it('un nombre por dibujo: ninguno repite los trazos de otro', () => {
+    const dibujos = Object.values(TRAZOS).map((trazos) => trazos.join(' '));
+
+    expect(new Set(dibujos).size).toBe(dibujos.length);
+  });
+
   it('ninguno es un chulo', () => {
     for (const trazos of Object.values(TRAZOS)) {
       for (const trazo of trazos) {

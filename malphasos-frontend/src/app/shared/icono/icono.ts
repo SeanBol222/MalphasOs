@@ -31,6 +31,12 @@ export const TRAZOS = {
   // «Ir a Clientes» al terminar una carga: una flecha con asta, como en la maqueta; el galón «flecha»
   // es el de abrir algo de una lista.
   ir: ['M5 12h14M13 6l6 6-6 6'],
+  // Los de la ficha de una sede (2026-12-18, cambios 12 y 16), de sus maquetas: el galón que despliega
+  // «Nueva área» —abierto, el mismo girado—, la flecha que pasa equipos a otra área desde una raya, y la
+  // flecha con asta hacia atrás de «Volver al cliente».
+  desplegar: ['M6 9l6 6 6-6'],
+  pasar: ['M4 12h14M13 6l6 6-6 6M4 5v14'],
+  volver: ['M19 12H5M11 6l-6 6 6 6'],
 } as const;
 
 export type NombreDeIcono = keyof typeof TRAZOS;
