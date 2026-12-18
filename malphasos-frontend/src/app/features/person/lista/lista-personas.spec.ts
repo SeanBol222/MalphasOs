@@ -254,6 +254,32 @@ describe('Listado de personas', () => {
       expect(tarjeta('p1')!.querySelector('a')!.className).not.toContain('text-neutral-700');
     });
 
+    it('los recuadros se reparten por el ancho de la lista, y el rótulo no parte la palabra', async () => {
+      // «ADMINISTRADORES» se salía de su recuadro a 320 px y entre 768 y 950 (QA, 2026-12-18).
+      montar();
+      await responder();
+
+      const grupo = raiz().querySelector('[role="group"][aria-label="Ver solo"]')!;
+      expect([...grupo.classList]).toEqual(
+        expect.arrayContaining(['grid-cols-2', '@2xl:grid-cols-4']),
+      );
+      expect(grupo.closest('[data-ancho-de-la-lista]')).not.toBeNull();
+      const rotulo = boton('Administradores').querySelector('span')!;
+      expect([...rotulo.classList]).toEqual(
+        expect.arrayContaining([
+          'whitespace-nowrap',
+          'text-[0.625rem]',
+          'tracking-[0.04em]',
+          '@md:text-[0.6875rem]',
+          '@md:tracking-[0.12em]',
+        ]),
+      );
+      // Nada de esto decide por el ancho de la pantalla.
+      for (const el of [grupo, ...grupo.querySelectorAll('*')]) {
+        expect(el.className.toString()).not.toMatch(/(^|\s)(max-)?md:/);
+      }
+    });
+
     it('el recuadro elegido va en tinta', async () => {
       montar();
       await responder();
