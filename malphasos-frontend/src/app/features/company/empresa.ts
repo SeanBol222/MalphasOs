@@ -6,11 +6,13 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Sesion } from '../../core/auth/sesion';
 import { traducirError } from '../../core/errores/traducir';
 import { Empresa as DatosGuardados } from '../../core/api/tipos';
 import { Buscador, opcionesDe } from '../../shared/buscador/buscador';
+import { Icono } from '../../shared/icono/icono';
 import { UbicacionApi } from '../location/ubicacion-api';
 import { EmpresaApi } from './empresa-api';
 
@@ -44,10 +46,15 @@ export function telefonosDe(texto: string): string[] {
  *
  * <p>Desde el 2026-12-11 (V73) el informe de calibración tiene su propia aclaración: la del proceso habla de
  * un mantenimiento, y en un informe de calibración es justo el texto que está mal.
+ *
+ * <p>Desde el 2026-12-18 (cambio 6 de la revisión antes de producción, maquetas «Empresa» y «Empresa-Movil»)
+ * el formulario va en cuatro bloques numerados, con el logo en el primero, y «Guardar cambios» en un panel
+ * de tinta a la derecha; en un teléfono, en un pie de tinta fijo. Solo cambia cómo se ve: los campos, sus
+ * límites, los permisos y lo que se manda al servidor son los de antes.
  */
 @Component({
   selector: 'app-empresa',
-  imports: [ReactiveFormsModule, Buscador],
+  imports: [ReactiveFormsModule, Buscador, Icono],
   templateUrl: './empresa.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -84,6 +91,27 @@ export class Empresa {
     aclaracionCalibracion: ['', [Validators.maxLength(2000)]],
     codigoHojaDeVida: ['', [Validators.maxLength(40)]],
     codigoInforme: ['', [Validators.maxLength(40)]],
+  });
+
+  /**
+   * Lo escrito, como señal: un formulario reactivo no lo es, y un computed sobre getRawValue() no se
+   * recalcularía nunca. Llenar el formulario con lo guardado no emite —ver {@link llenar}—, así que eso
+   * se cuenta aparte, en {@code llenado}.
+   */
+  private readonly escrito = toSignal(this.formulario.valueChanges);
+  private readonly llenado = signal(0);
+  protected readonly valores = computed(() => {
+    this.escrito();
+    this.llenado();
+
+    return this.formulario.getRawValue();
+  });
+
+  /** Si lo que hay en el formulario difiere de lo guardado: lo que alguien escribió y no ha guardado. */
+  protected readonly cambiosSinGuardar = computed(() => {
+    this.valores();
+
+    return this.formulario.dirty;
   });
 
   protected readonly hayError = computed(
@@ -123,6 +151,11 @@ export class Empresa {
 
   protected demasiadosTelefonos(): boolean {
     return telefonosDe(this.formulario.controls.telefonos.value).length > MAXIMO_TELEFONOS;
+  }
+
+  /** Cuántos caracteres lleva un texto largo, para su contador: «98 de 2000». */
+  protected largo(campo: 'garantia' | 'aclaracion' | 'aclaracionCalibracion'): number {
+    return this.valores()[campo].length;
   }
 
   protected guardar(): void {
@@ -188,5 +221,6 @@ export class Empresa {
       },
       { emitEvent: false },
     );
+    this.llenado.update((veces) => veces + 1);
   }
 }

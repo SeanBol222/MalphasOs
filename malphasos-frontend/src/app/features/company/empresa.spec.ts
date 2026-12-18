@@ -3,6 +3,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 import { proveerApiSimulado } from '../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../testing/keycloak-falso';
+import { botonDe, esperarPieDeTinta } from '../../../testing/pie-de-ventana';
 import { asentar, atenderRefresco, elegirEnBuscador, responderA } from '../../../testing/pantalla';
 import { Empresa, telefonosDe } from './empresa';
 
@@ -92,7 +93,7 @@ describe('Empresa', () => {
     expect(campo('ciudad').value).toBe('Bogotá');
 
     await elegirEnBuscador(fixture, 'empresa-ciudad', 'Lima');
-    boton('Guardar datos')!.click();
+    boton('Guardar cambios')!.click();
     await asentar(fixture);
 
     const guardado = http.expectOne({ method: 'PATCH', url: URL });
@@ -110,7 +111,7 @@ describe('Empresa', () => {
     garantia.value = '  Nueva política de garantía.  ';
     garantia.dispatchEvent(new Event('input'));
     await asentar(fixture);
-    boton('Guardar datos')!.click();
+    boton('Guardar cambios')!.click();
     await asentar(fixture);
 
     const guardado = http.expectOne({ method: 'PATCH', url: URL });
@@ -145,7 +146,7 @@ describe('Empresa', () => {
       aclaracionCalibracion().dispatchEvent(new Event('input'));
     };
 
-    it('se explica junto al campo, sin asterisco, y la del proceso dice que es del técnico', async () => {
+    it('dice bajo el campo en qué informe sale, sin asterisco, y la del proceso que es del técnico', async () => {
       montar();
       await abrir();
 
@@ -155,9 +156,9 @@ describe('Empresa', () => {
       expect(
         raiz().querySelector(`#${aclaracionCalibracion().getAttribute('aria-describedby')}`)
           ?.textContent,
-      ).toContain('en lugar de la aclaración del proceso');
+      ).toContain('Solo la imprime el informe de calibración.');
       expect(raiz().querySelector('#empresa-aclaracion-ayuda')?.textContent).toContain(
-        'Va en el informe técnico',
+        'Sale en el informe técnico de mantenimiento.',
       );
     });
 
@@ -166,7 +167,7 @@ describe('Empresa', () => {
       await abrir();
       escribirAclaracion('  Calibración por comparación directa.  ');
       await asentar(fixture);
-      boton('Guardar datos')!.click();
+      boton('Guardar cambios')!.click();
       await asentar(fixture);
 
       const guardado = http.expectOne({ method: 'PATCH', url: URL });
@@ -187,7 +188,7 @@ describe('Empresa', () => {
       await abrir();
       escribirAclaracion('   ');
       await asentar(fixture);
-      boton('Guardar datos')!.click();
+      boton('Guardar cambios')!.click();
       await asentar(fixture);
 
       const guardado = http.expectOne({ method: 'PATCH', url: URL });
@@ -206,7 +207,7 @@ describe('Empresa', () => {
       await abrir();
       escribirAclaracion('é'.repeat(2000));
       await asentar(fixture);
-      boton('Guardar datos')!.click();
+      boton('Guardar cambios')!.click();
       await asentar(fixture);
 
       const guardado = http.expectOne({ method: 'PATCH', url: URL });
@@ -222,7 +223,7 @@ describe('Empresa', () => {
       await abrir();
       escribirAclaracion('x'.repeat(2001));
       await asentar(fixture);
-      boton('Guardar datos')!.click();
+      boton('Guardar cambios')!.click();
       await asentar(fixture);
 
       http.expectNone({ method: 'PATCH', url: URL });
@@ -236,7 +237,7 @@ describe('Empresa', () => {
     cache.setQueryDefaults(['hoja-de-vida'], { gcTime: Infinity });
     cache.setQueryData(['hoja-de-vida', 'cualquier-equipo'], { empresa: EMPRESA });
     await abrir();
-    boton('Guardar datos')!.click();
+    boton('Guardar cambios')!.click();
     await asentar(fixture);
 
     http.expectOne({ method: 'PATCH', url: URL }).flush(EMPRESA);
@@ -268,7 +269,7 @@ describe('Empresa', () => {
     await abrir();
     escribir('nombre', '  ');
     await asentar(fixture);
-    boton('Guardar datos')!.click();
+    boton('Guardar cambios')!.click();
     await asentar(fixture);
 
     http.expectNone({ method: 'PATCH', url: URL });
@@ -280,7 +281,7 @@ describe('Empresa', () => {
     await abrir();
     escribir('telefonos', '1, 2, 3, 4, 5, 6');
     await asentar(fixture);
-    boton('Guardar datos')!.click();
+    boton('Guardar cambios')!.click();
     await asentar(fixture);
 
     http.expectNone({ method: 'PATCH', url: URL });
@@ -357,8 +358,126 @@ describe('Empresa', () => {
     await abrir();
 
     expect(campo('nombre').disabled).toBe(true);
-    expect(boton('Guardar datos')).toBeUndefined();
+    expect(boton('Guardar cambios')).toBeUndefined();
     expect(raiz().querySelector('#empresa-archivo')).toBeNull();
+  });
+
+  /**
+   * La forma nueva (2026-12-18, cambio 6 de la revisión antes de producción, maquetas «Empresa» y
+   * «Empresa-Movil»): cuatro bloques numerados y «Guardar cambios» en tinta. Solo cambia cómo se ve.
+   */
+  describe('en cuatro bloques, con «Guardar cambios» en tinta', () => {
+    const titulos = () =>
+      [...raiz().querySelectorAll('h2')].map((h) => h.textContent?.replace(/\s+/g, ' ').trim());
+
+    it('lleva la cabecera de Administración y los cuatro bloques en su orden, cada uno con su número', async () => {
+      montar();
+      await abrir();
+
+      expect(raiz().querySelector('h1')?.textContent?.trim()).toBe('Empresa');
+      expect(raiz().textContent).toContain('Administración');
+      expect(titulos()).toEqual([
+        '1 Identificación',
+        '2 Contacto',
+        '3 Lo que imprimen los documentos',
+        '4 Códigos de formato',
+        'Así sale en los documentos',
+      ]);
+      // El logo va en el primer bloque, junto al nombre, y no aparte al final.
+      const identificacion = raiz().querySelector('#empresa-identificacion')!.closest('section')!;
+      expect(identificacion.querySelector('#empresa-archivo')).not.toBeNull();
+      expect(identificacion.querySelector('#empresa-nombre')).not.toBeNull();
+    });
+
+    it('«Guardar cambios» es el único rojo, con el disquete, en un pie de tinta que en un teléfono queda fijo abajo', async () => {
+      montar();
+      await abrir();
+
+      const pie = esperarPieDeTinta(raiz(), {
+        principal: 'Guardar cambios',
+        claros: [],
+        disquete: true,
+        iconos: { 'Guardar cambios': 'disquete' },
+      });
+      // En el escritorio es el pie del panel de la derecha; en un teléfono se fija al fondo de la pantalla.
+      expect(pie.closest('aside')).not.toBeNull();
+      for (const clase of ['max-md:fixed', 'max-md:inset-x-0', 'max-md:bottom-0']) {
+        expect(pie.classList).toContain(clase);
+      }
+      // R25: un solo botón rojo en toda la pantalla.
+      expect(raiz().querySelectorAll('.boton-fuerte, .boton-primario')).toHaveLength(1);
+      // Y lo que el pie fijo tapa en un teléfono lo deja libre el relleno de abajo.
+      expect(raiz().querySelector('section')!.classList).toContain('max-md:pb-12');
+    });
+
+    it('el pie dice si hay cambios sin guardar, y deja de decirlo al guardarlos', async () => {
+      montar();
+      await abrir();
+      const estado = () => raiz().querySelector('[data-guardar] [role="status"]')!;
+
+      expect(estado().textContent?.trim()).toBe('');
+
+      escribir('movil', '300 000 0000');
+      await asentar(fixture);
+      expect(estado().textContent?.trim()).toBe('Hay cambios sin guardar');
+
+      boton('Guardar cambios')!.click();
+      await asentar(fixture);
+      const guardada = { ...EMPRESA, movil: '300 000 0000' };
+      http.expectOne({ method: 'PATCH', url: URL }).flush(guardada);
+      await asentar(fixture);
+      await atenderRefresco(fixture, http, URL, guardada);
+
+      expect(estado().textContent?.trim()).toBe('Datos guardados.');
+    });
+
+    it('cada texto largo cuenta sus caracteres mientras se escribe', async () => {
+      montar();
+      await abrir();
+      const cuenta = (campo: string) =>
+        raiz().querySelector(`[data-cuenta="${campo}"]`)?.textContent?.trim();
+
+      expect(cuenta('garantia')).toBe('29 de 2000');
+      expect(cuenta('aclaracion')).toBe('0 de 2000');
+
+      const aclaracion = raiz().querySelector<HTMLTextAreaElement>('#empresa-aclaracion')!;
+      aclaracion.value = 'Doce letras';
+      aclaracion.dispatchEvent(new Event('input'));
+      await asentar(fixture);
+
+      expect(cuenta('aclaracion')).toBe('11 de 2000');
+    });
+
+    it('el logo se cambia con el lápiz y se quita con la X; sin logo se sube con el más', async () => {
+      montar();
+      await abrir({ ...EMPRESA, logo: 'data:image/png;base64,iVBORw0KGgo=' });
+
+      const cambiar = raiz().querySelector<HTMLLabelElement>('label:has(#empresa-archivo)')!;
+      expect(cambiar.textContent?.trim()).toBe('Cambiar logo');
+      expect(cambiar.classList).toContain('boton-suave');
+      expect(cambiar.firstElementChild?.getAttribute('data-icono')).toBe('lapiz');
+      const quitar = botonDe(raiz(), 'Quitar logo');
+      expect(quitar.classList).toContain('boton-plano');
+      expect(quitar.firstElementChild?.getAttribute('data-icono')).toBe('x');
+    });
+
+    it('sin logo, el botón es «Subir logo», con el más', async () => {
+      montar();
+      await abrir();
+
+      const subir = raiz().querySelector<HTMLLabelElement>('label:has(#empresa-archivo)')!;
+      expect(subir.textContent?.trim()).toBe('Subir logo');
+      expect(subir.firstElementChild?.getAttribute('data-icono')).toBe('mas');
+      expect(() => botonDe(raiz(), 'Quitar logo')).toThrow();
+    });
+
+    it('sin company.write no hay pie para guardar', async () => {
+      montar(['company.read']);
+      await abrir();
+
+      expect(raiz().querySelector('[data-guardar]')).toBeNull();
+      expect(raiz().querySelector('section')!.classList).not.toContain('max-md:pb-12');
+    });
   });
 
   it('los teléfonos se separan por comas, sin los vacíos', () => {
