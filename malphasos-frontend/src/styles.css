@@ -291,9 +291,12 @@
       /*
        * El grupo de los botones, cuando va junto a una leyenda o una cuenta, toma la fila entera: así el
        * principal tiene lo que «Cancelar» deja en todas las ventanas, y no solo en las que lo escribían.
+       * Y alinea a la derecha, como los pies sin leyenda: si el principal baja a su fila, «Cancelar» queda
+       * a la derecha en todas, como en la maqueta (QA, 2026-12-18).
        */
       & > div {
         flex: 1 1 100%;
+        justify-content: flex-end;
       }
 
       & .boton-claro {
