@@ -89,6 +89,18 @@ describe('Ventana del documento de la hoja de vida', () => {
     }
   });
 
+  it('en un teléfono exporta desde un pie de tinta, en rojo; arriba, en el escritorio, no cambia', async () => {
+    await abrir();
+
+    const movil = raiz().querySelector('[data-exportar-movil]')!;
+    expect(movil.classList).toContain('boton-fuerte');
+    expect(movil.parentElement!.classList).toContain('pie-de-ventana');
+    expect(movil.parentElement!.classList).toContain('md:hidden');
+    const escritorio = raiz().querySelector('[data-exportar]')!;
+    expect(escritorio.classList).toContain('boton-primario');
+    expect(escritorio.closest('.pie-de-ventana')).toBeNull();
+  });
+
   it('Escape y la equis la cierran, y al cerrarse libera el PDF', async () => {
     await abrir();
 

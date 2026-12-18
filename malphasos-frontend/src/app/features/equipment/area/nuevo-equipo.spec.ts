@@ -4,6 +4,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { asentar, responderA } from '../../../../testing/pantalla';
+import { botonDe, esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
 import {
   EQUIPOS,
   ID_EQUIPO,
@@ -354,6 +355,20 @@ describe('Registro de un equipo en un area', () => {
       expect(TestBed.inject(Router).url).toBe('/');
     });
 
+    it('el pie es de tinta, con la leyenda de los obligatorios legible sobre él (2026-12-17)', async () => {
+      await abrir();
+
+      const pie = esperarPieDeTinta(raiz(), {
+        principal: 'Registrar equipo',
+        claros: ['Cancelar'],
+      });
+      const leyenda = pie.querySelector('p')!;
+
+      expect(leyenda.textContent).toContain('son obligatorios');
+      expect(leyenda.classList).toContain('text-neutral-400');
+      expect(leyenda.querySelector('span')!.classList).toContain('text-accent-500');
+    });
+
     it('«Cancelar» avisa en vez de enlazar', async () => {
       let cancelado = false;
       fixture.componentInstance.cancelado.subscribe(() => (cancelado = true));
@@ -366,6 +381,14 @@ describe('Registro de un equipo en un area', () => {
       expect(cancelado).toBe(true);
       expect(raiz().querySelector('a[href="/equipos"]')).toBeNull();
     });
+  });
+
+  it('en la página el pie es el de siempre', async () => {
+    await abrir();
+
+    expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
+    expect(botonDe(raiz(), 'Registrar equipo').classList).toContain('boton-primario');
+    expect(raiz().querySelector('[data-botones] p')!.classList).toContain('text-neutral-700');
   });
 
   it('un fallo del API se ensena traducido, con el codigo real del modulo', async () => {

@@ -412,9 +412,10 @@ function esProvisional(serie: string | undefined): boolean {
               }
             </div>
 
-            <div class="flex flex-wrap justify-end gap-1.5 border-t border-neutral-300 p-3 pt-2">
+            <!-- El pie de tinta de todas las ventanas (2026-12-17). -->
+            <div class="pie-de-ventana flex flex-wrap justify-end gap-1.5">
               <button
-                class="boton-secundario min-h-tactil"
+                class="boton-claro min-h-tactil"
                 type="button"
                 data-cancelar
                 (click)="cerrar()"
@@ -422,11 +423,23 @@ function esProvisional(serie: string | undefined): boolean {
                 Cancelar
               </button>
               <button
-                class="boton-primario min-h-tactil"
+                class="boton-fuerte min-h-tactil"
                 type="submit"
                 [disabled]="enviando() || uso.isPending()"
                 data-guardar
               >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
+                  data-disquete
+                >
+                  <path d="M5 4h11l3 3v13H5zM8 4v5h7M8 20v-6h8v6" />
+                </svg>
                 {{ enviando() ? 'Guardando…' : 'Guardar cambios' }}
               </button>
             </div>

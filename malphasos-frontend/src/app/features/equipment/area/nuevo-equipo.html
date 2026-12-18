@@ -290,20 +290,21 @@
   <!--
     En la ventana, los botones quedan abajo a la vista aunque el formulario se desplace. La leyenda de los
     obligatorios va a su izquierda desde el 2026-12-06 (pedido por el usuario), como en «Nuevo modelo».
+    Desde el 2026-12-17 ese pie es de tinta, como el de todas las ventanas; en la página, el de siempre.
   -->
   <div
     class="flex flex-wrap items-center justify-between gap-2"
-    [class]="
-      enVentana() ? 'sticky bottom-0 mt-auto border-t border-neutral-300 bg-white p-3' : 'mt-3'
-    "
+    [class]="enVentana() ? 'pie-de-ventana sticky bottom-0 mt-auto' : 'mt-3'"
     data-botones
   >
-    <p class="text-sm text-neutral-700">
-      Los campos marcados con <span class="text-accent-700" aria-hidden="true">*</span> son obligatorios.
+    <p class="text-sm" [class]="enVentana() ? 'text-neutral-400' : 'text-neutral-700'">
+      Los campos marcados con
+      <span [class]="enVentana() ? 'text-accent-500' : 'text-accent-700'" aria-hidden="true">*</span>
+      son obligatorios.
     </p>
     <div class="flex gap-2 max-md:grid max-md:w-full max-md:grid-cols-2">
     @if (enVentana()) {
-      <button class="boton-secundario min-h-tactil" type="button" (click)="cancelado.emit()">
+      <button class="boton-claro min-h-tactil" type="button" (click)="cancelado.emit()">
         Cancelar
       </button>
     } @else {
@@ -315,7 +316,12 @@
       </a>
     }
 
-    <button class="boton-primario min-h-tactil" type="submit" [disabled]="enviando()">
+    <button
+      class="min-h-tactil"
+      [class]="enVentana() ? 'boton-fuerte' : 'boton-primario'"
+      type="submit"
+      [disabled]="enviando()"
+    >
       {{ enviando() ? 'Guardando…' : 'Registrar equipo' }}
     </button>
     </div>

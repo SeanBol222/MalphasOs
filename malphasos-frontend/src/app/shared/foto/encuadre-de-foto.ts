@@ -101,16 +101,29 @@ export function escalaEntre(escala: number): number {
         </button>
       </div>
 
-      <div class="flex flex-wrap justify-end gap-1.5">
-        <button class="boton-secundario min-h-tactil" type="button" (click)="cancelado.emit()">
+      <!-- El pie de tinta de todas las ventanas (2026-12-17), de borde a borde. -->
+      <div class="pie-de-ventana -mx-2 -mb-2 flex flex-wrap justify-end gap-1.5 md:-mx-3 md:-mb-3">
+        <button class="boton-claro min-h-tactil" type="button" (click)="cancelado.emit()">
           Cancelar
         </button>
         <button
-          class="boton-primario min-h-tactil"
+          class="boton-fuerte min-h-tactil"
           type="button"
           [disabled]="!lista() || guardando()"
           (click)="guardar()"
         >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+            data-disquete
+          >
+            <path d="M5 4h11l3 3v13H5zM8 4v5h7M8 20v-6h8v6" />
+          </svg>
           {{ guardando() ? 'Recortando…' : 'Guardar' }}
         </button>
       </div>

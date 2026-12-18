@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { asentar } from '../../../../testing/pantalla';
+import { esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
 import { HojaDeVida } from '../../../core/api/tipos';
 import { HOY } from '../../../core/fechas';
 import { EditarDatosDelEquipo } from './editar-datos-del-equipo';
@@ -149,6 +150,17 @@ describe('Editar datos del equipo', () => {
     expect(texto(raiz().querySelector('[data-serie]'))).toBe('SN-2041-7788');
     // Una serie real no tiene campo: no se corrige.
     expect(raiz().querySelector('#editar-serie')).toBeNull();
+  });
+
+  it('el pie es de tinta: «Cancelar» claro y «Guardar cambios» en rojo con el disquete (2026-12-17)', async () => {
+    montar();
+    await abrir();
+
+    esperarPieDeTinta(ventana()!, {
+      principal: 'Guardar cambios',
+      claros: ['Cancelar'],
+      disquete: true,
+    });
   });
 
   it('el foco entra en el primer campo al abrir', async () => {
