@@ -222,19 +222,24 @@
       Fija al pie de la ventana: con muchas areas abiertas, añadir o volver no obliga a bajar hasta el
       final (2026-12-03, pedido por el usuario). Lleva el fondo de la pagina y una linea arriba para que lo
       que pasa por debajo no se lea a traves, y se estira hasta los bordes del contenido. Dice cuántos van
-      marcados y en cuántas áreas (2026-12-09).
+      marcados y en cuántas áreas (2026-12-09). En la ventana es el pie de tinta de todas (2026-12-17), con
+      la cuenta en claro; en la página, la barra de siempre.
     -->
     <div
       [class]="
         enVentana()
-          ? 'sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t border-neutral-300 bg-white px-3 py-2'
+          ? 'pie-de-ventana sticky bottom-0 z-10 flex flex-wrap items-center gap-2'
           : 'sticky bottom-0 z-10 -mx-2 mt-3 flex flex-wrap items-center gap-2 border-t border-neutral-300 bg-paper px-2 py-2 md:-mx-6 md:px-6'
       "
       data-barra-de-acciones
     >
-      <p class="text-neutral-700 max-md:w-full" data-cuenta>
+      <p
+        class="max-md:w-full"
+        [class]="enVentana() ? 'text-neutral-400' : 'text-neutral-700'"
+        data-cuenta
+      >
         @if (cuantos()) {
-          <strong class="text-ink"
+          <strong [class]="enVentana() ? 'text-paper' : 'text-ink'"
             >{{ cuantos() }} {{ cuantos() === 1 ? 'equipo marcado' : 'equipos marcados' }}</strong
           >
           en {{ areasConMarcados() }} {{ areasConMarcados() === 1 ? 'área' : 'áreas' }}
@@ -245,7 +250,7 @@
 
       <div class="flex flex-wrap gap-2 md:ml-auto max-md:w-full max-md:[&>*]:flex-1">
         @if (enVentana()) {
-          <button class="boton-secundario min-h-tactil" type="button" (click)="cancelado.emit()">
+          <button class="boton-claro min-h-tactil" type="button" (click)="cancelado.emit()">
             Cancelar
           </button>
         } @else {
@@ -258,7 +263,8 @@
         }
 
         <button
-          class="boton-primario min-h-tactil"
+          class="min-h-tactil"
+          [class]="enVentana() ? 'boton-fuerte' : 'boton-primario'"
           type="button"
           [disabled]="enviando() || cuantos() === 0 || sinNada()"
           (click)="agregar()"

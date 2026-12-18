@@ -2375,8 +2375,9 @@ describe('Ficha de una orden de trabajo', () => {
       );
       const pie = ventana()!.querySelector('[data-cerrar-ventana]')!.parentElement!;
       expect(pie.parentElement).toBe(raizDeLaPagina);
+      // Opaco, para que lo que pasa por debajo no se lea a través: desde el 2026-12-17, el pie de tinta.
       expect(pie.className.split(' ')).toEqual(
-        expect.arrayContaining(['sticky', 'bottom-0', 'bg-white']),
+        expect.arrayContaining(['sticky', 'bottom-0', 'pie-de-ventana']),
       );
     });
 

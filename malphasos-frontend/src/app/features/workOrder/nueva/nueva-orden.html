@@ -223,22 +223,26 @@
   </p>
   </div>
 
-  <!-- En la ventana, los botones quedan abajo a la vista aunque el formulario se desplace. -->
+  <!--
+    En la ventana, los botones quedan abajo a la vista aunque el formulario se desplace, en el pie de tinta
+    de todas las ventanas (2026-12-17); en la página, el pie de siempre.
+  -->
   <div
     class="flex gap-2"
     [class]="
       enVentana()
-        ? 'sticky bottom-0 mt-auto justify-end border-t border-neutral-300 bg-white p-3 max-md:grid max-md:grid-cols-2'
+        ? 'pie-de-ventana sticky bottom-0 mt-auto justify-end max-md:grid max-md:grid-cols-2'
         : 'mt-3'
     "
   >
     @if (enVentana()) {
-      <button class="boton-secundario min-h-tactil" type="button" (click)="cancelado.emit()">
+      <button class="boton-claro min-h-tactil" type="button" (click)="cancelado.emit()">
         Cancelar
       </button>
     }
     <button
-      class="boton-primario min-h-tactil"
+      class="min-h-tactil"
+      [class]="enVentana() ? 'boton-fuerte' : 'boton-primario'"
       type="submit"
       [disabled]="enviando()"
     >

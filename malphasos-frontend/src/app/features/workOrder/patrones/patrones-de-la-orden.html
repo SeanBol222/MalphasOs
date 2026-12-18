@@ -111,13 +111,15 @@
     }
   </div>
 
-  <!-- Sale también mientras carga o si algo falla: la ventana siempre se puede cerrar desde el pie. -->
+  <!--
+    Sale también mientras carga o si algo falla: la ventana siempre se puede cerrar desde el pie, que es de
+    tinta como el de todas las ventanas (2026-12-17). «Cerrar» no es una acción principal —cada tipo se
+    guarda en su bloque—, así que va claro y el pie no lleva rojo.
+  -->
   @if (enVentana()) {
-    <div
-      class="sticky bottom-0 z-10 flex justify-end border-t border-neutral-300 bg-white px-3 py-2 max-md:[&>*]:flex-1"
-    >
+    <div class="pie-de-ventana sticky bottom-0 z-10 flex justify-end max-md:[&>*]:flex-1">
       <button
-        class="boton-secundario min-h-tactil"
+        class="boton-claro min-h-tactil"
         type="button"
         data-cerrar-ventana
         (click)="cerrado.emit()"

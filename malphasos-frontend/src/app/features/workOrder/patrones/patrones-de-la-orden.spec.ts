@@ -3,6 +3,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { asentar } from '../../../../testing/pantalla';
+import { pieDeTinta } from '../../../../testing/pie-de-ventana';
 import {
   ID_PATRON,
   ID_TIPO,
@@ -290,6 +291,15 @@ describe('Patrones de la orden', () => {
       expect(raiz().querySelector('[data-subtitulo]')).toBeNull();
       expect(texto()).toContain('Los patrones que el ingeniero lleva a la visita');
       expect(nombres()).toEqual(['Juego de pesas clase F1', 'Pesa de 20 kg']);
+    });
+
+    it('el pie es de tinta y «Cerrar» va claro: no es una acción principal, y no hay rojo (2026-12-17)', async () => {
+      await abrir();
+
+      const pie = pieDeTinta(raiz(), 'Cerrar');
+
+      expect(cerrarVentana()!.classList).toContain('boton-claro');
+      expect(pie.querySelector('.boton-fuerte, .boton-primario, .boton-secundario')).toBeNull();
     });
 
     it('en lugar de volver a la orden, «Cerrar» al pie avisa de que se cierra', async () => {

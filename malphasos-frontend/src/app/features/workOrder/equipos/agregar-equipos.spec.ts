@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, responderA } from '../../../../testing/pantalla';
+import { esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
 import {
   AREAS,
   EQUIPOS,
@@ -465,6 +466,31 @@ describe('Añadir equipos a una orden', () => {
 
       expect(raiz().querySelector('h1')).toBeNull();
       expect(texto()).toContain('áreas de la sede de esta orden');
+    });
+
+    it('el pie es de tinta, con la cuenta de lo marcado legible sobre él (2026-12-17)', async () => {
+      enVentana();
+      await abrir();
+      casillas()[0].click();
+      fixture.detectChanges();
+
+      const pie = esperarPieDeTinta(raiz(), { principal: 'Añadir 1 equipo', claros: ['Cancelar'] });
+      const cuenta = pie.querySelector('[data-cuenta]')!;
+
+      expect(cuenta.classList).toContain('text-neutral-400');
+      expect(cuenta.querySelector('strong')!.classList).toContain('text-paper');
+    });
+
+    it('sin nada marcado, el botón apagado sigue en el pie, sin rojo propio', async () => {
+      enVentana();
+      await abrir();
+
+      const pie = esperarPieDeTinta(raiz(), {
+        principal: 'Marque los equipos',
+        claros: ['Cancelar'],
+      });
+
+      expect(pie.querySelector<HTMLButtonElement>('.boton-fuerte')!.disabled).toBe(true);
     });
 
     it('«Cancelar» avisa, en vez de llevar a la orden, que ya está detrás', async () => {

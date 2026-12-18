@@ -180,11 +180,10 @@ const TITULO: Readonly<Record<AlcanceDeFirma, string>> = {
           }
         </div>
 
-        <div
-          class="flex justify-end gap-1 px-2 pt-1 pb-2 max-md:border-t max-md:border-neutral-300 max-md:pt-1.5 md:px-3"
-        >
+        <!-- El pie de tinta de todas las ventanas (2026-12-17). -->
+        <div class="pie-de-ventana flex justify-end gap-1">
           <button
-            class="boton-secundario min-h-tactil max-md:flex-1"
+            class="boton-claro min-h-tactil max-md:flex-1"
             type="button"
             [attr.aria-disabled]="ocupada() || null"
             (click)="salir()"
@@ -192,7 +191,7 @@ const TITULO: Readonly<Record<AlcanceDeFirma, string>> = {
             Cancelar
           </button>
           <button
-            class="boton-primario min-h-tactil max-md:flex-[2]"
+            class="boton-fuerte min-h-tactil max-md:flex-[2]"
             type="button"
             data-confirmar-firma
             [disabled]="ocupada() || !reportes().length || porCerrar() > 0"
