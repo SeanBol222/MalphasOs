@@ -1,21 +1,27 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, atenderRefresco, responderA } from '../../../../testing/pantalla';
+import { botonDe } from '../../../../testing/pie-de-ventana';
 import { DetalleSede } from './detalle-sede';
+import { VentanaPasarEquipos } from '../../equipment/area/ventana-pasar-equipos';
 
+const API = 'http://localhost:8081/v1/api';
 const ID = 's1';
 const ID_CLIENTE = '11111111-1111-1111-1111-111111111111';
 const ID_CIUDAD = '22222222-2222-2222-2222-222222222222';
 
-const URL = `http://localhost:8081/v1/api/headquarters/${ID}`;
-const URL_CIUDADES = 'http://localhost:8081/v1/api/cities';
+const URL = `${API}/headquarters/${ID}`;
+const URL_CIUDADES = `${API}/cities`;
 const URL_AREAS = `${URL}/service-areas`;
-const URL_AREA = 'http://localhost:8081/v1/api/service-areas';
-const URL_CLIENTE = `http://localhost:8081/v1/api/clients/${ID_CLIENTE}`;
+const URL_AREA = `${API}/service-areas`;
+const URL_CLIENTE = `${API}/clients/${ID_CLIENTE}`;
+const URL_CONTEOS = `${API}/client-equipments/summary`;
+const URL_ORDENES = `${API}/work-orders`;
 const CLIENTE = { id: ID_CLIENTE, razonSocial: 'Hospital Central', estadoActivo: true };
 
 const SEDE = {
@@ -31,18 +37,67 @@ const SEDE = {
 
 const CIUDADES = [{ id: ID_CIUDAD, nombre: 'Bogotá', idPais: 'co', estadoActivo: true }];
 
+// Datos inventados: un área abierta con equipos, una cerrada vacía, una abierta vacía y una cerrada con
+// equipos, como la que hay en desarrollo con 11.
 const AREAS = [
   { id: 'a1', nombre: 'Urgencias', idSede: ID, estadoActivo: true },
   { id: 'a2', nombre: 'Bodega vieja', idSede: ID, estadoActivo: false },
+  { id: 'a3', nombre: 'Almacén', idSede: ID, estadoActivo: true },
+  { id: 'a4', nombre: 'Rayos X', idSede: ID, estadoActivo: false },
+];
+const CONTEOS = [
+  { idArea: 'a1', idSede: ID, idCliente: ID_CLIENTE, equipos: 34, fueraDeServicio: 0 },
+  { idArea: 'a4', idSede: ID, idCliente: ID_CLIENTE, equipos: 11, fueraDeServicio: 1 },
+  // De otra sede del mismo cliente: no cuenta en esta.
+  { idArea: 'otra', idSede: 'otra', idCliente: ID_CLIENTE, equipos: 7, fueraDeServicio: 0 },
+];
+const ORDENES = [
+  {
+    id: 'o1',
+    idSede: ID,
+    estadoActivo: true,
+    estadoEjecucion: 'EN_EJECUCION',
+    fechaMantenimiento: '2026-10-06',
+    tipoServicio: 'PREVENTIVO',
+    equipos: [{ idEquipo: 'e1' }, { idEquipo: 'e2' }],
+  },
+  {
+    id: 'o2',
+    idSede: ID,
+    estadoActivo: true,
+    estadoEjecucion: 'EJECUTADA',
+    fechaMantenimiento: '2026-09-01',
+  },
+  {
+    id: 'o3',
+    idSede: ID,
+    estadoActivo: false,
+    estadoEjecucion: 'CREADA',
+    fechaMantenimiento: '2026-11-01',
+  },
+  {
+    id: 'o4',
+    idSede: 'otra',
+    estadoActivo: true,
+    estadoEjecucion: 'CREADA',
+    fechaMantenimiento: '2026-11-01',
+  },
 ];
 
-/** Lo que un administrador trae y hace visible toda la pantalla. */
+/** Lo que un administrador trae y hace visible toda la pantalla, sin equipos ni órdenes. */
 const AUTORIDADES = [
   'client.read',
   'client.write',
   // Las áreas se editan con la suya desde el 2026-10-26, como en el servidor.
   'service-area.write',
   'location.read',
+];
+const TODO = [
+  ...AUTORIDADES,
+  'equipment.read',
+  'equipment.assign',
+  'work-order.read',
+  'work-order.write',
 ];
 
 @Component({ selector: 'app-ficha-cliente-falsa', template: '' })
@@ -69,6 +124,19 @@ describe('Ficha de una sede', () => {
 
   const raiz = () => fixture.nativeElement as HTMLElement;
   const texto = () => raiz().textContent ?? '';
+  const limpio = (el: Element | null | undefined) =>
+    el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const fila = (id: string) => raiz().querySelector<HTMLElement>(`[data-area="${id}"]`)!;
+  const acciones = (id: string) => raiz().querySelector<HTMLElement>(`[data-acciones="${id}"]`)!;
+  const avisoDe = (id: string) => raiz().querySelector<HTMLElement>(`[data-aviso-de="${id}"]`);
+  const cabecera = () => raiz().querySelector<HTMLElement>('[data-acciones-de-la-sede]')!;
+  const botonesDe = (dentro: Element) =>
+    [...dentro.querySelectorAll('button, a')].map((b) => limpio(b));
+  /** Fuera de las ventanas: lo que se ve en la ficha. */
+  const rojosDeLaFicha = () =>
+    [...raiz().querySelectorAll('.boton-fuerte, .boton-primario')].filter(
+      (b) => !b.closest('[role="dialog"]'),
+    );
 
   async function abrir(
     sede: object = SEDE,
@@ -85,18 +153,56 @@ describe('Ficha de una sede', () => {
     await asentar(fixture);
   }
 
-  function pulsar(etiqueta: string): void {
-    const boton = [...raiz().querySelectorAll('button')].find((b) =>
-      (b.textContent ?? '').includes(etiqueta),
-    );
+  /** Con equipos y órdenes: los conteos se piden por el cliente de la sede, que llega con ella. */
+  async function abrirConTodo(autoridades: readonly string[] = TODO): Promise<void> {
+    TestBed.resetTestingModule();
+    montar(autoridades);
+    await abrir();
+    const conteos = http.match((r) => r.url === URL_CONTEOS);
+    expect(conteos.map((r) => r.request.params.get('idCliente'))).toEqual([ID_CLIENTE]);
+    conteos.forEach((p) => p.flush(CONTEOS));
+    http.match(URL_ORDENES).forEach((p) => p.flush(ORDENES));
+    await asentar(fixture);
+  }
 
-    if (!boton) {
-      throw new Error(`No hay ningun boton que diga "${etiqueta}"`);
-    }
-
+  /** Pulsa con el foco puesto, como una persona: el foco tiene que volver a él al cerrar. */
+  function pulsar(boton: HTMLElement): void {
+    boton.focus();
     boton.click();
     fixture.detectChanges();
   }
+
+  /**
+   * Responde a lo que piden las ventanas al abrirse —el área, sus equipos, el catálogo—: estas pruebas
+   * miran la ficha, y lo de dentro de cada ventana tiene las suyas.
+   */
+  async function atenderVentana(): Promise<void> {
+    for (let vuelta = 0; vuelta < 3; vuelta += 1) {
+      await asentar(fixture);
+      for (const peticion of http.match((r) => r.method === 'GET')) {
+        const url = peticion.request.url;
+        if (/\/service-areas\/[^/]+$/.test(url)) {
+          peticion.flush({ ...AREAS[0], id: url.split('/').pop() });
+        } else if (url === URL) {
+          peticion.flush(SEDE);
+        } else if (url === URL_CLIENTE) {
+          peticion.flush(CLIENTE);
+        } else if (url === URL_CIUDADES) {
+          peticion.flush(CIUDADES);
+        } else {
+          peticion.flush([]);
+        }
+      }
+    }
+    await asentar(fixture);
+  }
+
+  afterEach(() => {
+    // El nombre del cliente se pide cuando llega la sede y casi ninguna prueba lo mira: se responde
+    // aqui para no repetirlo en cada una. Lo que si importa de el tiene su propia prueba.
+    http.match(URL_CLIENTE).forEach((p) => p.flush(CLIENTE));
+    http.verify();
+  });
 
   it('ensena el nombre, la ciudad en palabras y la direccion legible', async () => {
     await abrir();
@@ -129,28 +235,153 @@ describe('Ficha de una sede', () => {
     expect(texto()).toContain('No disponible');
   });
 
-  it('vuelve al cliente del que es, sin que la ruta tenga que arrastrarlo', async () => {
+  it('vuelve al cliente del que es, con la flecha de volver', async () => {
     await abrir();
 
-    const enlaces = [...raiz().querySelectorAll('a')].map((a) => a.getAttribute('href'));
+    const volver = [...raiz().querySelectorAll('a')].find(
+      (a) => limpio(a) === 'Volver al cliente',
+    )!;
+    expect(volver.getAttribute('href')).toBe(`/clientes/${ID_CLIENTE}`);
+    expect(volver.querySelector('[data-icono="volver"]')).not.toBeNull();
+  });
 
-    expect(enlaces).toContain(`/clientes/${ID_CLIENTE}`);
+  it('nombra al cliente arriba, enlazado a su ficha', async () => {
+    await abrir();
+
+    const enlace = raiz().querySelector('header p a');
+    expect(enlace?.textContent?.trim()).toBe('Hospital Central');
+    expect(enlace?.getAttribute('href')).toBe(`/clientes/${ID_CLIENTE}`);
+  });
+
+  it('el estado se dice en palabras, con el mismo color abierta y cerrada', async () => {
+    await abrir({ ...SEDE, estadoActivo: false });
+    const cerrada = raiz().querySelector('header p')!;
+
+    expect(cerrada.textContent).toContain('Sede cerrada');
+    const clases = cerrada.className;
+    http.match(URL_CLIENTE).forEach((p) => p.flush(CLIENTE));
+    TestBed.resetTestingModule();
+    montar();
+    await abrir();
+    expect(raiz().querySelector('header p')!.className).toBe(clases);
+  });
+
+  it('ya no tiene encargados (V53): ni sección, ni columna, ni los pide', async () => {
+    // Quien responde por el cliente es su supervisor, en todas sus sedes, y se nombra en su ficha.
+    await abrir();
+
+    expect(raiz().querySelector('section[aria-labelledby="encargados"]')).toBeNull();
+    expect(texto()).not.toContain('Encargado');
+    expect(http.match((r) => r.url.includes('/managers'))).toHaveLength(0);
+  });
+
+  it('un fallo del API se ensena traducido, con el codigo real de la sede', async () => {
+    await abrir(
+      { code: 'ERR_CLIENT_002', message: 'Headquarter not found', details: [] },
+      { status: 404, statusText: 'Not Found' },
+    );
+
+    const aviso = raiz().querySelector('[role="alert"]');
+
+    expect(aviso?.textContent).toContain('Esa sede no existe');
+    expect(aviso?.textContent).not.toContain('not found');
+  });
+
+  describe('La cabecera (maqueta «Sede», 2026-12-17)', () => {
+    it('lleva el filo negro y tres cajas: áreas abiertas, equipos instalados y órdenes abiertas', async () => {
+      await abrirConTodo();
+
+      expect(raiz().querySelector('header')!.className.split(' ')).toEqual(
+        expect.arrayContaining(['border-t-4', 'border-t-ink']),
+      );
+      const caja = (nombre: string) => limpio(raiz().querySelector(`[data-caja="${nombre}"] dd`));
+      // Dos áreas abiertas de cuatro; 34 + 11 equipos de esta sede, no los 7 de otra; una orden abierta.
+      expect(caja('areas')).toBe('2');
+      expect(caja('equipos')).toBe('45');
+      expect(caja('ordenes')).toBe('1');
+    });
+
+    it('sin equipment.read ni work-order.read solo queda la caja de las áreas', async () => {
+      await abrir();
+
+      expect(raiz().querySelectorAll('[data-caja]')).toHaveLength(1);
+      expect(raiz().querySelector('[data-caja="areas"]')).not.toBeNull();
+    });
+
+    it('un solo rojo, «Editar sede»; «Nueva orden aquí» y «Cerrar sede» son planos, con su icono', async () => {
+      await abrirConTodo();
+
+      expect(rojosDeLaFicha().map((b) => limpio(b))).toEqual(['Editar sede']);
+      const iconos = [...cabecera().querySelectorAll('button, a')].map((b) => [
+        limpio(b),
+        b.querySelector('svg')?.getAttribute('data-icono'),
+      ]);
+      expect(iconos).toEqual([
+        ['Editar sede', 'lapiz'],
+        ['Nueva orden aquí', 'mas'],
+        ['Cerrar sede', 'x'],
+      ]);
+      expect(botonDe(cabecera(), 'Nueva orden aquí').classList).toContain('boton-plano');
+      expect(botonDe(cabecera(), 'Cerrar sede').classList).toContain('boton-plano');
+    });
+
+    it('«Nueva orden aquí» lleva al alta con el cliente y la sede puestos', async () => {
+      await abrirConTodo();
+
+      expect(botonDe(cabecera(), 'Nueva orden aquí').getAttribute('href')).toBe(
+        `/ordenes/nueva?cliente=${ID_CLIENTE}&sede=${ID}`,
+      );
+    });
+  });
+
+  describe('«Editar sede» es una ventana sobre la ficha (cambio 11)', () => {
+    it('abre la ventana con el cliente encima del título, y al cerrarla el foco vuelve al botón', async () => {
+      await abrir();
+      const editar = botonDe(cabecera(), 'Editar sede');
+      pulsar(editar);
+      await atenderVentana();
+
+      const ventana = raiz().querySelector('[data-editar-sede][role="dialog"]')!;
+      expect(limpio(ventana.querySelector('[data-del-cliente]'))).toBe('Hospital Central');
+      // La página sigue existiendo para un enlace guardado, pero la ficha ya no lleva a ella.
+      expect(raiz().querySelector(`a[href="/sedes/${ID}/editar"]`)).toBeNull();
+
+      ventana.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[role="dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(botonDe(cabecera(), 'Editar sede'));
+    });
   });
 
   describe('Cerrar una sede no es un clic', () => {
-    it('el primer clic pide confirmacion y avisa de la consecuencia real', async () => {
+    it('el primer clic pide confirmacion, avisa de la consecuencia real y el rojo pasa a confirmar', async () => {
       await abrir();
-      pulsar('Cerrar sede');
+      pulsar(botonDe(cabecera(), 'Cerrar sede'));
+      await asentar(fixture);
 
       http.expectNone({ method: 'DELETE', url: URL });
       // La consecuencia no es cosmetica: el backend no deja abrir areas en una sede cerrada.
       expect(texto()).toContain('no se pueden abrir áreas');
+      expect(rojosDeLaFicha().map((b) => limpio(b))).toEqual(['Confirmar cierre']);
+      expect(botonDe(cabecera(), 'Editar sede').classList).toContain('boton-suave');
+      expect(document.activeElement).toBe(botonDe(cabecera(), 'Confirmar cierre'));
+    });
+
+    it('cancelar devuelve el foco a «Cerrar sede» y el rojo a «Editar sede»', async () => {
+      await abrir();
+      pulsar(botonDe(cabecera(), 'Cerrar sede'));
+      pulsar(botonDe(cabecera(), 'Cancelar'));
+      await asentar(fixture);
+
+      expect(document.activeElement).toBe(botonDe(cabecera(), 'Cerrar sede'));
+      expect(rojosDeLaFicha().map((b) => limpio(b))).toEqual(['Editar sede']);
     });
 
     it('confirmar cierra y vuelve a la ficha del cliente', async () => {
       await abrir();
-      pulsar('Cerrar sede');
-      pulsar('Confirmar cierre');
+      pulsar(botonDe(cabecera(), 'Cerrar sede'));
+      pulsar(botonDe(cabecera(), 'Confirmar cierre'));
       await asentar(fixture);
 
       http.expectOne({ method: 'DELETE', url: URL }).flush(null);
@@ -167,127 +398,395 @@ describe('Ficha de una sede', () => {
     it('una sede ya cerrada no ofrece cerrarse otra vez', async () => {
       await abrir({ ...SEDE, estadoActivo: false });
 
-      expect(
-        [...raiz().querySelectorAll('button')].map((b) => b.textContent?.trim()),
-      ).not.toContain('Cerrar sede');
+      expect(botonesDe(cabecera())).not.toContain('Cerrar sede');
     });
-  });
-
-  it('ya no tiene encargados (V53): ni sección, ni columna, ni los pide', async () => {
-    // Quien responde por el cliente es su supervisor, en todas sus sedes, y se nombra en su ficha.
-    await abrir();
-
-    expect(raiz().querySelector('section[aria-labelledby="encargados"]')).toBeNull();
-    expect(texto()).not.toContain('Encargado');
-    expect(http.match((r) => r.url.includes('/managers'))).toHaveLength(0);
   });
 
   describe('Sus areas de servicio', () => {
-    it('las lista, y dice para que sirven', async () => {
+    it('las lista: la cerrada lo dice, en gris', async () => {
       await abrir();
 
-      expect(texto()).toContain('Urgencias');
-      // Que los equipos cuelgan del area y no de la sede no es evidente, y de ello depende que
-      // alguien entienda por que tiene que crear un area antes de registrar un equipo.
-      expect(texto()).toContain('Los equipos se registran en un área');
+      expect(limpio(fila('a1').querySelector('td'))).toBe('Urgencias');
+      expect(limpio(fila('a2').querySelector('td'))).toBe('Bodega vieja Cerrada');
+      expect(fila('a2').querySelector('a')!.classList).toContain('text-neutral-700');
     });
 
-    it('anadir un area manda el nombre y refresca la lista', async () => {
+    it('en lo estrecho la tabla pasa a tarjetas, medido por el contenido y no por la pantalla', async () => {
       await abrir();
 
-      const campo = raiz().querySelector<HTMLInputElement>('#areaNueva')!;
-      campo.value = 'Quirófanos';
-      campo.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
-      pulsar('Añadir');
-      await asentar(fixture);
-
-      const alta = http.expectOne({ method: 'POST', url: URL_AREAS });
-
-      expect(alta.request.body).toEqual({ nombre: 'Quirófanos' });
-      alta.flush({ id: 'a3' });
-      await asentar(fixture);
-      await atenderRefresco(fixture, http, URL, SEDE);
-      await atenderRefresco(fixture, http, URL_AREAS, AREAS);
+      expect(raiz().querySelector('.\\@container')).not.toBeNull();
+      const tabla = raiz().querySelector('table')!;
+      expect(tabla.classList).toContain('@max-[40rem]:block');
+      expect(tabla.getAttribute('role')).toBe('table');
+      expect(fila('a1').getAttribute('role')).toBe('row');
+      expect(fila('a1').classList).toContain('@max-[40rem]:flex');
+      // Ningún nombre largo sin espacios se sale de su caja.
+      expect(fila('a1').querySelector('a')!.classList).toContain('[overflow-wrap:anywhere]');
     });
 
-    it('un area sin nombre no llega al servidor', async () => {
-      await abrir();
-      pulsar('Añadir');
-      await asentar(fixture);
+    it('cada acción es un botón plano con su icono, y ninguno es rojo', async () => {
+      await abrirConTodo();
 
-      http.expectNone({ method: 'POST', url: URL_AREAS });
-      expect(texto()).toContain('El nombre del área es obligatorio');
+      const iconos = [...acciones('a1').querySelectorAll('button')].map((b) => [
+        limpio(b),
+        b.querySelector('svg')?.getAttribute('data-icono'),
+        b.classList.contains('boton-plano'),
+      ]);
+      expect(iconos).toEqual([
+        ['Registrar equipo', 'mas', true],
+        ['Renombrar', 'lapiz', true],
+        ['Cerrar', 'x', true],
+      ]);
+      // Cada uno dice de qué área es, para quien no ve la fila.
+      expect(botonDe(acciones('a1'), 'Cerrar').getAttribute('aria-label')).toBe('Cerrar Urgencias');
     });
 
-    it('renombrar un area manda un PATCH a su propia ruta', async () => {
-      await abrir();
-      pulsar('Renombrar');
+    it('cada área dice sus equipos activos', async () => {
+      await abrirConTodo();
 
-      const campo = raiz().querySelector<HTMLInputElement>('#area-a1')!;
-
-      // Llega con el nombre actual puesto: renombrar no es escribirlo de nuevo desde cero.
-      expect(campo.value).toBe('Urgencias');
-
-      campo.value = 'Urgencias adultos';
-      campo.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
-      pulsar('Guardar');
-      await asentar(fixture);
-
-      const cambio = http.expectOne({ method: 'PATCH', url: `${URL_AREA}/a1` });
-
-      expect(cambio.request.body).toEqual({ nombre: 'Urgencias adultos' });
-      cambio.flush({ id: 'a1' });
-      await asentar(fixture);
-      await atenderRefresco(fixture, http, URL, SEDE);
-      await atenderRefresco(fixture, http, URL_AREAS, AREAS);
+      expect(limpio(fila('a1').querySelector('[data-equipos] b'))).toBe('34');
+      expect(limpio(fila('a3').querySelector('[data-equipos] b'))).toBe('0');
     });
 
-    it('cerrar un area llama a su propia ruta', async () => {
-      await abrir();
-      // Solo el area abierta ofrece cerrarse; la cerrada ya no.
-      const cerrar = [...raiz().querySelectorAll('button')].filter(
-        (b) => b.textContent?.trim() === 'Cerrar',
+    describe('«Nueva área» es un botón con desplegable (cambio 12)', () => {
+      const nuevaArea = () => raiz().querySelector<HTMLElement>('[data-nueva-area]')!;
+      const campo = () => raiz().querySelector<HTMLInputElement>('#areaNueva');
+
+      it('el campo no está a la vista hasta pulsarlo; al pulsarlo se despliega y el foco va a él', async () => {
+        await abrir();
+
+        expect(campo()).toBeNull();
+        expect(nuevaArea().getAttribute('aria-expanded')).toBe('false');
+        expect(nuevaArea().getAttribute('aria-controls')).toBe('nueva-area');
+
+        pulsar(nuevaArea());
+        await asentar(fixture);
+
+        expect(nuevaArea().getAttribute('aria-expanded')).toBe('true');
+        expect(raiz().querySelector('#nueva-area')).not.toBeNull();
+        expect(document.activeElement).toBe(campo());
+        expect(campo()!.getAttribute('aria-required')).toBe('true');
+        // El rojo pasa a «Añadir área».
+        expect(rojosDeLaFicha().map((b) => limpio(b))).toEqual(['Añadir área']);
+      });
+
+      it('añadir un área manda el nombre, recoge el campo, lo dice y devuelve el foco', async () => {
+        await abrir();
+        pulsar(nuevaArea());
+        campo()!.value = 'Quirófanos';
+        campo()!.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        pulsar(botonDe(raiz().querySelector('#nueva-area')!, 'Añadir área'));
+        await asentar(fixture);
+
+        const alta = http.expectOne({ method: 'POST', url: URL_AREAS });
+
+        expect(alta.request.body).toEqual({ nombre: 'Quirófanos' });
+        alta.flush({ id: 'a5' });
+        await asentar(fixture);
+        await atenderRefresco(fixture, http, URL, SEDE);
+        await atenderRefresco(fixture, http, URL_AREAS, AREAS);
+
+        expect(campo()).toBeNull();
+        expect(limpio(raiz().querySelector('[role="status"]'))).toBe(
+          'Se añadió el área Quirófanos.',
+        );
+        expect(document.activeElement).toBe(nuevaArea());
+      });
+
+      it('un área sin nombre, o de espacios, no llega al servidor', async () => {
+        await abrir();
+        pulsar(nuevaArea());
+        campo()!.value = '   ';
+        campo()!.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        pulsar(botonDe(raiz().querySelector('#nueva-area')!, 'Añadir área'));
+        await asentar(fixture);
+
+        http.expectNone({ method: 'POST', url: URL_AREAS });
+        expect(texto()).toContain('El nombre del área es obligatorio');
+        expect(campo()!.getAttribute('aria-invalid')).toBe('true');
+      });
+
+      it('«Cancelar» y Escape lo recogen y el foco vuelve a «Nueva área»', async () => {
+        await abrir();
+        pulsar(nuevaArea());
+        pulsar(botonDe(raiz().querySelector('#nueva-area')!, 'Cancelar'));
+        await asentar(fixture);
+
+        expect(campo()).toBeNull();
+        expect(document.activeElement).toBe(nuevaArea());
+
+        pulsar(nuevaArea());
+        await asentar(fixture);
+        campo()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await asentar(fixture);
+        expect(campo()).toBeNull();
+        expect(nuevaArea().getAttribute('aria-expanded')).toBe('false');
+      });
+
+      it('en una sede cerrada no se ofrece, porque el backend lo rechaza', async () => {
+        // No es una limitacion de la pantalla: la regla es del servidor, y ofrecer el formulario
+        // prometeria algo que el servidor niega.
+        await abrir({ ...SEDE, estadoActivo: false });
+
+        expect(raiz().querySelector('[data-nueva-area]')).toBeNull();
+        expect(texto()).toContain('no se pueden abrir áreas nuevas');
+      });
+    });
+
+    it('«Renombrar» abre su ventana con el nombre de hoy, y al cerrarla el foco vuelve', async () => {
+      await abrirConTodo();
+      const renombrar = botonDe(acciones('a1'), 'Renombrar');
+      pulsar(renombrar);
+      await atenderVentana();
+
+      const ventana = raiz().querySelector('[data-renombrar-area]')!;
+      expect(ventana.querySelector<HTMLInputElement>('#nombre-del-area')!.value).toBe('Urgencias');
+      expect(limpio(ventana.querySelector('[data-de-donde]'))).toBe(
+        'Sede Norte · Hospital Central',
       );
+      expect(limpio(ventana.querySelector('[data-ayuda]'))).toContain('Sus 34 equipos');
 
-      expect(cerrar).toHaveLength(1);
-
-      cerrar[0].click();
+      botonDe(ventana, 'Cancelar').click();
       await asentar(fixture);
-
-      http.expectOne({ method: 'DELETE', url: `${URL_AREA}/a1` }).flush(null);
-      await asentar(fixture);
-      await atenderRefresco(fixture, http, URL, SEDE);
-      await atenderRefresco(fixture, http, URL_AREAS, AREAS);
+      expect(raiz().querySelector('[data-renombrar-area]')).toBeNull();
+      expect(document.activeElement).toBe(botonDe(acciones('a1'), 'Renombrar'));
     });
 
-    it('en una sede cerrada no se ofrece anadir areas, porque el backend lo rechaza', async () => {
-      // No es una limitacion de la pantalla: la regla es del servidor, y ofrecer el formulario
-      // prometeria algo que el servidor niega.
-      await abrir({ ...SEDE, estadoActivo: false });
+    it('«Registrar equipo» abre la ventana de Equipos con el área dada, y solo en las abiertas', async () => {
+      await abrirConTodo();
 
-      expect(raiz().querySelector('#areaNueva')).toBeNull();
-      expect(texto()).toContain('no se pueden abrir áreas nuevas');
+      expect(botonesDe(acciones('a3'))).toContain('Registrar equipo');
+      expect(botonesDe(acciones('a2'))).not.toContain('Registrar equipo');
+      // La página sigue para un enlace guardado, pero la ficha ya no lleva a ella.
+      expect(raiz().querySelector('a[href="/areas/a1/equipos/nuevo"]')).toBeNull();
+
+      pulsar(botonDe(acciones('a1'), 'Registrar equipo'));
+      await atenderVentana();
+
+      const ventana = raiz().querySelector('[data-registrar][role="dialog"]')!;
+      expect(limpio(ventana.querySelector('[data-de-donde]'))).toBe('Urgencias · Sede Norte');
+      expect(ventana.querySelector('[data-donde-con-candado]')).not.toBeNull();
+
+      botonDe(ventana, 'Cancelar').click();
+      await asentar(fixture);
+      expect(document.activeElement).toBe(botonDe(acciones('a1'), 'Registrar equipo'));
+    });
+
+    describe('«Cerrar» un área, en sus tres casos (cambios 12 y 15)', () => {
+      it('con equipos no llama a cerrar: dice por qué en su fila y ofrece pasarlos', async () => {
+        await abrirConTodo();
+        pulsar(botonDe(acciones('a1'), 'Cerrar'));
+        await asentar(fixture);
+
+        http.expectNone({ method: 'DELETE', url: `${URL_AREA}/a1` });
+        expect(limpio(avisoDe('a1'))).toBe(
+          'No se puede cerrar Urgencias: tiene 34 equipos. Páselos primero a otra área. Un equipo en un área cerrada no puede entrar en órdenes nuevas.',
+        );
+        expect(botonesDe(acciones('a1'))).toEqual(['Pasar equipos a otra área', 'Entendido']);
+        expect(botonDe(acciones('a1'), 'Pasar equipos a otra área').classList).toContain(
+          'boton-fuerte',
+        );
+        expect(
+          botonDe(acciones('a1'), 'Pasar equipos a otra área')
+            .querySelector('[data-icono]')!
+            .getAttribute('data-icono'),
+        ).toBe('pasar');
+        expect(rojosDeLaFicha().map((b) => limpio(b))).toEqual(['Pasar equipos a otra área']);
+        expect(document.activeElement).toBe(botonDe(acciones('a1'), 'Pasar equipos a otra área'));
+      });
+
+      it('«Entendido» lo quita y el foco vuelve a «Cerrar»', async () => {
+        await abrirConTodo();
+        pulsar(botonDe(acciones('a1'), 'Cerrar'));
+        pulsar(botonDe(acciones('a1'), 'Entendido'));
+        await asentar(fixture);
+
+        expect(avisoDe('a1')).toBeNull();
+        expect(document.activeElement).toBe(botonDe(acciones('a1'), 'Cerrar'));
+      });
+
+      it('sin equipment.assign el aviso solo deja «Entendido», sin rojo', async () => {
+        await abrirConTodo(TODO.filter((a) => a !== 'equipment.assign'));
+        pulsar(botonDe(acciones('a1'), 'Cerrar'));
+        await asentar(fixture);
+
+        expect(botonesDe(acciones('a1'))).toEqual(['Entendido']);
+        expect(rojosDeLaFicha().map((b) => limpio(b))).toEqual(['Editar sede']);
+      });
+
+      it('sin equipos pide confirmar en su fila, y dice que no se puede volver a abrir', async () => {
+        await abrirConTodo();
+        pulsar(botonDe(acciones('a3'), 'Cerrar'));
+        await asentar(fixture);
+
+        http.expectNone({ method: 'DELETE', url: `${URL_AREA}/a3` });
+        expect(limpio(avisoDe('a3'))).toBe(
+          '¿Cerrar el área Almacén? No se puede volver a abrir. No tiene equipos.',
+        );
+        expect(botonesDe(acciones('a3'))).toEqual(['Confirmar cierre', 'Cancelar']);
+        expect(rojosDeLaFicha().map((b) => limpio(b))).toEqual(['Confirmar cierre']);
+        expect(document.activeElement).toBe(botonDe(acciones('a3'), 'Confirmar cierre'));
+      });
+
+      it('confirmado, la cierra, lo dice y caduca la sede, sus áreas y los equipos', async () => {
+        await abrirConTodo();
+        pulsar(botonDe(acciones('a3'), 'Cerrar'));
+        pulsar(botonDe(acciones('a3'), 'Confirmar cierre'));
+        await asentar(fixture);
+
+        http.expectOne({ method: 'DELETE', url: `${URL_AREA}/a3` }).flush(null);
+        await asentar(fixture);
+        await atenderRefresco(fixture, http, URL, SEDE);
+        await atenderRefresco(fixture, http, URL_AREAS, AREAS);
+        await atenderRefresco(fixture, http, `${URL_CONTEOS}?idCliente=${ID_CLIENTE}`, CONTEOS);
+        await atenderRefresco(fixture, http, URL_ORDENES, ORDENES);
+
+        expect(avisoDe('a3')).toBeNull();
+        expect(limpio(raiz().querySelector('[role="status"]'))).toBe('Se cerró el área Almacén.');
+      });
+
+      it('sin saber cuántos equipos tiene (sin equipment.read) pide confirmar, sin decir que no tiene', async () => {
+        await abrir();
+        pulsar(botonDe(acciones('a1'), 'Cerrar'));
+        await asentar(fixture);
+
+        expect(limpio(avisoDe('a1'))).toBe(
+          '¿Cerrar el área Urgencias? No se puede volver a abrir.',
+        );
+        pulsar(botonDe(acciones('a1'), 'Cancelar'));
+      });
+
+      it('si aun así el servidor responde que tiene equipos (409), dice lo mismo que el primer caso', async () => {
+        await abrirConTodo();
+        pulsar(botonDe(acciones('a3'), 'Cerrar'));
+        pulsar(botonDe(acciones('a3'), 'Confirmar cierre'));
+        await asentar(fixture);
+
+        http
+          .expectOne({ method: 'DELETE', url: `${URL_AREA}/a3` })
+          .flush(
+            { code: 'ERR_CLIENT_012', message: 'The service area still has active equipment' },
+            { status: 409, statusText: 'Conflict' },
+          );
+        await asentar(fixture);
+        // Los conteos eran viejos: se piden otra vez, y ahora tiene uno.
+        await atenderRefresco(fixture, http, `${URL_CONTEOS}?idCliente=${ID_CLIENTE}`, [
+          ...CONTEOS,
+          { idArea: 'a3', idSede: ID, idCliente: ID_CLIENTE, equipos: 1, fueraDeServicio: 0 },
+        ]);
+
+        expect(limpio(avisoDe('a3'))).toContain('No se puede cerrar Almacén: tiene 1 equipo.');
+        expect(botonesDe(acciones('a3'))).toEqual(['Pasar equipos a otra área', 'Entendido']);
+        // No es un error de la pantalla: el aviso está en la fila, no arriba.
+        expect(raiz().querySelector('[role="alert"]')).toBeNull();
+      });
+
+      it('un área cerrada con equipos dice por qué y solo ofrece pasarlos', async () => {
+        await abrirConTodo();
+
+        expect(limpio(avisoDe('a4'))).toBe(
+          'Esta área se cerró con 11 equipos adentro. Mientras sigan aquí no pueden entrar en órdenes nuevas.',
+        );
+        expect(botonesDe(acciones('a4'))).toEqual(['Pasar equipos a otra área']);
+        expect(botonDe(acciones('a4'), 'Pasar equipos a otra área').classList).toContain(
+          'boton-plano',
+        );
+        // Una cerrada vacía no dice nada, y tampoco se vuelve a cerrar.
+        expect(avisoDe('a2')).toBeNull();
+        expect(botonesDe(acciones('a2'))).not.toContain('Cerrar');
+      });
+    });
+
+    describe('«Pasar equipos a otra área» (cambio 16)', () => {
+      it('desde el aviso de «Cerrar» abre la ventana del área, y al terminar la ficha dice qué pasó', async () => {
+        await abrirConTodo();
+        pulsar(botonDe(acciones('a1'), 'Cerrar'));
+        pulsar(botonDe(acciones('a1'), 'Pasar equipos a otra área'));
+        await atenderVentana();
+
+        const ventana = fixture.debugElement.query(By.directive(VentanaPasarEquipos));
+        expect(ventana.componentInstance.idArea()).toBe('a1');
+
+        ventana.componentInstance.pasados.emit({
+          origen: 'Urgencias',
+          destino: 'Consulta externa',
+          pasaron: 32,
+          quedan: 2,
+          origenAbierta: true,
+          rechazados: [
+            { uid: '7D6E5F', nombre: 'Tensiómetro', motivo: 'está en una orden sin ejecutar' },
+          ],
+          noEnviados: 0,
+          fallo: '',
+        });
+        await asentar(fixture);
+
+        expect(raiz().querySelector('[data-pasar-equipos]')).toBeNull();
+        expect(avisoDe('a1')).toBeNull();
+        const estado = raiz().querySelector('[role="status"]')!;
+        expect(limpio(estado)).toBe(
+          '32 equipos pasaron de Urgencias a Consulta externa. En Urgencias quedan 2. No pasó: 7D6E5F · Tensiómetro: está en una orden sin ejecutar.',
+        );
+        // El botón que la abrió se fue con el aviso: el foco va a lo que la ficha dice.
+        expect(document.activeElement).toBe(estado.querySelector('[data-resultado]'));
+        // Una línea de estado, nunca dentro de un aviso de error.
+        expect(estado.closest('[role="alert"]')).toBeNull();
+      });
+
+      it('desde un área cerrada con equipos también, y sin equipment.assign no se ofrece', async () => {
+        await abrirConTodo();
+        pulsar(botonDe(acciones('a4'), 'Pasar equipos a otra área'));
+        await atenderVentana();
+
+        expect(
+          fixture.debugElement.query(By.directive(VentanaPasarEquipos)).componentInstance.idArea(),
+        ).toBe('a4');
+        raiz()
+          .querySelector('[data-pasar-equipos]')!
+          .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await asentar(fixture);
+        expect(document.activeElement).toBe(botonDe(acciones('a4'), 'Pasar equipos a otra área'));
+
+        http.match(URL_CLIENTE).forEach((p) => p.flush(CLIENTE));
+        TestBed.resetTestingModule();
+        await abrirConTodo(TODO.filter((a) => a !== 'equipment.assign'));
+        expect(botonesDe(acciones('a4'))).toEqual([]);
+        expect(avisoDe('a4')).not.toBeNull();
+      });
     });
   });
 
-  it('un fallo del API se ensena traducido, con el codigo real de la sede', async () => {
-    await abrir(
-      { code: 'ERR_CLIENT_002', message: 'Headquarter not found', details: [] },
-      { status: 404, statusText: 'Not Found' },
-    );
+  describe('Las órdenes de esta sede, en la franja oscura', () => {
+    it('lista las abiertas de esta sede: ni ejecutadas, ni anuladas, ni de otra', async () => {
+      await abrirConTodo();
 
-    const aviso = raiz().querySelector('[role="alert"]');
+      const franja = raiz().querySelector('section[aria-labelledby="ordenes-sede"]')!;
+      expect(franja.classList).toContain('bg-ink');
+      expect([...franja.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+        '/ordenes/o1',
+      ]);
+      expect(limpio(franja.querySelector('a'))).toBe(
+        'En ejecución · 06 oct 2026 Preventivo · 2 equipos',
+      );
+    });
 
-    expect(aviso?.textContent).toContain('Esa sede no existe');
-    expect(aviso?.textContent).not.toContain('not found');
+    it('sin work-order.* ni equipment.* no pide ni pinta órdenes, conteos ni el alta', async () => {
+      await abrir();
+
+      expect(http.match(URL_ORDENES)).toHaveLength(0);
+      expect(http.match((r) => r.url === URL_CONTEOS)).toHaveLength(0);
+      expect(raiz().querySelector('section[aria-labelledby="ordenes-sede"]')).toBeNull();
+      expect(texto()).not.toContain('Nueva orden aquí');
+      expect(texto()).not.toContain('Registrar equipo');
+    });
   });
 
   describe('Quien solo lee, como el supervisor del cliente (2026-10-26)', () => {
     // No se le ofrece lo que el servidor le rechazaría: la sede pide client.write, y sus áreas,
     // service-area.write.
-    const botones = () => [...raiz().querySelectorAll('button')].map((b) => b.textContent?.trim());
+    const botones = () => [...raiz().querySelectorAll('button')].map((b) => limpio(b));
 
     async function abrirCon(autoridades: readonly string[], sede: object = SEDE): Promise<void> {
       TestBed.resetTestingModule();
@@ -302,7 +801,7 @@ describe('Ficha de una sede', () => {
     it('no tiene Editar ni Cerrar sede', async () => {
       await abrirCon(['client.read']);
 
-      expect(raiz().querySelector(`a[href="/sedes/${ID}/editar"]`)).toBeNull();
+      expect(botones()).not.toContain('Editar sede');
       expect(botones()).not.toContain('Cerrar sede');
     });
 
@@ -312,8 +811,7 @@ describe('Ficha de una sede', () => {
       expect(texto()).toContain(AREAS[0].nombre);
       expect(botones()).not.toContain('Renombrar');
       expect(botones()).not.toContain('Cerrar');
-      expect(botones()).not.toContain('Añadir área');
-      expect(raiz().querySelector('#areaNueva')).toBeNull();
+      expect(botones()).not.toContain('Nueva área');
     });
 
     it('en una sede cerrada no le explica por qué no puede abrir áreas: no podría de todos modos', async () => {
@@ -326,150 +824,9 @@ describe('Ficha de una sede', () => {
       await abrirCon(['client.read', 'service-area.write']);
 
       expect(botones()).toContain('Renombrar');
-      expect(raiz().querySelector('#areaNueva')).not.toBeNull();
-      expect(raiz().querySelector(`a[href="/sedes/${ID}/editar"]`)).toBeNull();
+      expect(botones()).toContain('Nueva área');
+      expect(botones()).not.toContain('Editar sede');
       expect(botones()).not.toContain('Cerrar sede');
     });
-  });
-
-  it('el estado se dice en palabras, con el mismo color abierta y cerrada', async () => {
-    await abrir({ ...SEDE, estadoActivo: false });
-    const cerrada = raiz().querySelector('header p')!;
-
-    expect(cerrada.textContent).toContain('Sede cerrada');
-    const clases = cerrada.className;
-    http.match(URL_CLIENTE).forEach((p) => p.flush(CLIENTE));
-    TestBed.resetTestingModule();
-    montar();
-    await abrir();
-    expect(raiz().querySelector('header p')!.className).toBe(clases);
-  });
-
-  describe('Lo que trajo el rediseño (2026-10-11)', () => {
-    const URL_CONTEOS = 'http://localhost:8081/v1/api/client-equipments/summary';
-    const URL_ORDENES = 'http://localhost:8081/v1/api/work-orders';
-    const TODO = [
-      ...AUTORIDADES,
-      'equipment.read',
-      'equipment.assign',
-      'work-order.read',
-      'work-order.write',
-    ];
-
-    async function abrirConTodo(): Promise<void> {
-      TestBed.resetTestingModule();
-      montar(TODO);
-      await abrir();
-      const conteos = http.match((r) => r.url === URL_CONTEOS);
-      // Los conteos se piden por el cliente de la sede, que llega con ella.
-      expect(conteos.map((r) => r.request.params.get('idCliente'))).toEqual([ID_CLIENTE]);
-      conteos.forEach((p) =>
-        p.flush([
-          { idArea: 'a1', idSede: ID, idCliente: ID_CLIENTE, equipos: 4, fueraDeServicio: 0 },
-        ]),
-      );
-      http.match(URL_ORDENES).forEach((p) =>
-        p.flush([
-          {
-            id: 'o1',
-            idSede: ID,
-            estadoActivo: true,
-            estadoEjecucion: 'EN_EJECUCION',
-            fechaMantenimiento: '2026-10-06',
-          },
-          {
-            id: 'o2',
-            idSede: ID,
-            estadoActivo: true,
-            estadoEjecucion: 'EJECUTADA',
-            fechaMantenimiento: '2026-09-01',
-          },
-          {
-            id: 'o3',
-            idSede: ID,
-            estadoActivo: false,
-            estadoEjecucion: 'CREADA',
-            fechaMantenimiento: '2026-11-01',
-          },
-          {
-            id: 'o4',
-            idSede: 'otra',
-            estadoActivo: true,
-            estadoEjecucion: 'CREADA',
-            fechaMantenimiento: '2026-11-01',
-          },
-        ]),
-      );
-      await asentar(fixture);
-    }
-
-    const fila = (id: string) => raiz().querySelector(`[data-area="${id}"]`)!;
-    const celdas = (id: string) =>
-      [...fila(id).querySelectorAll('td')].map((td) => td.textContent?.replace(/\s+/g, ' ').trim());
-
-    it('nombra al cliente arriba, enlazado a su ficha', async () => {
-      await abrir();
-
-      const enlace = raiz().querySelector('header p a');
-      expect(enlace?.textContent?.trim()).toBe('Hospital Central');
-      expect(enlace?.getAttribute('href')).toBe(`/clientes/${ID_CLIENTE}`);
-    });
-
-    it('cada área dice sus equipos', async () => {
-      await abrirConTodo();
-
-      expect(celdas('a1').slice(0, 2)).toEqual(['Urgencias', '4']);
-      expect(celdas('a2').slice(0, 2)).toEqual(['Bodega vieja Cerrada', '0']);
-    });
-
-    it('las celdas de cada área van centradas a lo alto, con sus botones (2026-12-03)', async () => {
-      await abrirConTodo();
-
-      // La tabla común alinea arriba; aquí los botones son más altos que el nombre y desparejaban la fila.
-      expect(fila('a1').classList).toContain('[&>td]:align-middle');
-    });
-
-    it('registrar un equipo se ofrece en las áreas abiertas, y solo con equipment.assign', async () => {
-      await abrirConTodo();
-
-      expect(fila('a1').querySelector('a[href="/areas/a1/equipos/nuevo"]')).not.toBeNull();
-      expect(fila('a2').querySelector('a[href="/areas/a2/equipos/nuevo"]')).toBeNull();
-    });
-
-    it('cuenta las órdenes abiertas de esta sede: ni ejecutadas, ni anuladas, ni de otra', async () => {
-      await abrirConTodo();
-
-      const bloque = raiz().querySelector('section[aria-labelledby="ordenes-sede"]')!;
-      expect(bloque.querySelector('p')?.textContent?.trim()).toBe('1');
-      expect([...bloque.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
-        '/ordenes/o1',
-      ]);
-    });
-
-    it('«Nueva orden aquí» lleva al alta con el cliente y la sede puestos', async () => {
-      await abrirConTodo();
-
-      const enlace = [...raiz().querySelectorAll('a')].find(
-        (a) => a.textContent?.trim() === 'Nueva orden aquí',
-      );
-      expect(enlace?.getAttribute('href')).toBe(`/ordenes/nueva?cliente=${ID_CLIENTE}&sede=${ID}`);
-    });
-
-    it('sin work-order.* ni equipment.* no pide ni pinta órdenes, conteos ni el alta', async () => {
-      await abrir();
-
-      expect(http.match(URL_ORDENES)).toHaveLength(0);
-      expect(http.match((r) => r.url === URL_CONTEOS)).toHaveLength(0);
-      expect(raiz().querySelector('section[aria-labelledby="ordenes-sede"]')).toBeNull();
-      expect(texto()).not.toContain('Nueva orden aquí');
-      expect(texto()).not.toContain('Registrar equipo');
-    });
-  });
-
-  afterEach(() => {
-    // El nombre del cliente se pide cuando llega la sede y casi ninguna prueba lo mira: se responde
-    // aqui para no repetirlo en cada una. Lo que si importa de el tiene su propia prueba.
-    http.match(URL_CLIENTE).forEach((p) => p.flush(CLIENTE));
-    http.verify();
   });
 });

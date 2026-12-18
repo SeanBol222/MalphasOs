@@ -8,270 +8,607 @@
   }
 
   @if (sede.data(); as datos) {
-    <header class="superficie">
-      <div class="flex flex-wrap items-start gap-2">
-        <div class="min-w-0 flex-[1_1_22rem]">
-          <!-- El estado por peso tipografico y en palabras, no por color. -->
-          <p class="text-sm font-bold tracking-[0.14em] text-accent-700 uppercase">
-            Sede {{ datos.estadoActivo ? 'abierta' : 'cerrada' }}
-            @if (nombreDelCliente()) {
-              ·
-              <a class="underline" [routerLink]="['/clientes', datos.idCliente]">{{
-                nombreDelCliente()
-              }}</a>
-            }
-          </p>
-          <h1 class="titulo-pagina mt-1">{{ datos.nombre }}</h1>
-          <p class="mt-1 text-neutral-800">{{ direccion() }} · {{ ciudad() }}</p>
-        </div>
-
-        <div class="flex flex-wrap gap-1">
-          @if (editaSede()) {
-            <a
-              class="boton-secundario flex min-h-tactil items-center"
-              [routerLink]="['/sedes', id(), 'editar']"
+    <!-- Lo que cambia de forma con el espacio se mide por el contenido, no por la pantalla (R27). -->
+    <div class="@container flex flex-col gap-3">
+      <!-- La cabecera con filo negro y sus tres cajas (maqueta «Sede», 2026-12-17). -->
+      <header class="border border-t-4 border-neutral-300 border-t-ink bg-white">
+        <div
+          class="flex flex-wrap items-start gap-2 px-3 py-2.5 @max-[40rem]:px-2 @max-[40rem]:py-2"
+        >
+          <div class="min-w-0 flex-[999_1_17.5rem]">
+            <!-- El estado por peso tipografico y en palabras, no por color. -->
+            <p
+              class="text-xs font-extrabold tracking-[0.14em] [overflow-wrap:anywhere] text-accent-700 uppercase"
             >
-              Editar
-            </a>
-          }
+              Sede {{ datos.estadoActivo ? 'abierta' : 'cerrada' }}
+              @if (nombreDelCliente()) {
+                ·
+                <a class="text-accent-700" [routerLink]="['/clientes', datos.idCliente]">{{
+                  nombreDelCliente()
+                }}</a>
+              }
+            </p>
+            <h1
+              class="mt-0.5 text-[2.375rem] leading-[1.05] font-black tracking-[-0.02em] [overflow-wrap:anywhere] @max-[40rem]:text-[1.75rem]"
+            >
+              {{ datos.nombre }}
+            </h1>
+            <p class="mt-0.75 [overflow-wrap:anywhere] text-neutral-700">
+              {{ direccion() }} · {{ ciudad() }}
+            </p>
+          </div>
 
-          @if (datos.estadoActivo) {
-            <!-- Quien no edita la sede tampoco la cierra: lo protege la misma autoridad. -->
-            @if (editaSede() && confirmandoCierre()) {
+          <div class="flex flex-wrap gap-1" data-acciones-de-la-sede>
+            @if (editaSede()) {
+              <!-- Rojo mientras nada más pide confirmar; si algo se abre, el rojo es de eso (R25). -->
               <button
-                class="boton-primario min-h-tactil"
+                class="min-h-tactil"
+                [class]="rojoEnCabecera() ? 'boton-fuerte' : 'boton-suave'"
                 type="button"
-                [disabled]="cierre.isPending()"
-                (click)="cerrar()"
+                data-editar-sede
+                (click)="abrir({ tipo: 'editar' })"
               >
-                {{ cierre.isPending() ? 'Cerrando…' : 'Confirmar cierre' }}
-              </button>
-              <button
-                class="boton-secundario min-h-tactil"
-                type="button"
-                (click)="confirmandoCierre.set(false)"
-              >
-                Cancelar
-              </button>
-            } @else if (editaSede()) {
-              <button
-                class="boton-secundario min-h-tactil"
-                type="button"
-                (click)="confirmandoCierre.set(true)"
-              >
-                Cerrar sede
+                <svg icono="lapiz"></svg>
+                Editar sede
               </button>
             }
-            @if (programaOrdenes()) {
-              <!-- El alta de la orden con el cliente y la sede ya puestos: se pueden cambiar. -->
-              <a
-                class="boton-primario flex min-h-tactil items-center"
-                routerLink="/ordenes/nueva"
-                [queryParams]="{ cliente: datos.idCliente, sede: datos.id }"
-              >
-                Nueva orden aquí
-              </a>
+
+            @if (datos.estadoActivo) {
+              @if (programaOrdenes()) {
+                <!-- El alta de la orden con el cliente y la sede ya puestos: se pueden cambiar. -->
+                <a
+                  class="boton-plano min-h-tactil"
+                  routerLink="/ordenes/nueva"
+                  [queryParams]="{ cliente: datos.idCliente, sede: datos.id }"
+                >
+                  <svg icono="mas"></svg>
+                  Nueva orden aquí
+                </a>
+              }
+              <!-- Quien no edita la sede tampoco la cierra: lo protege la misma autoridad. -->
+              @if (editaSede() && confirmandoCierre()) {
+                <span class="contents" (keydown.escape)="cancelarCierreDeSede()">
+                  <button
+                    class="boton-fuerte min-h-tactil"
+                    type="button"
+                    aria-describedby="cierre-de-sede"
+                    data-confirmar-cierre-sede
+                    [attr.aria-disabled]="cierre.isPending() || null"
+                    (click)="cerrar()"
+                  >
+                    <svg icono="x"></svg>
+                    {{ cierre.isPending() ? 'Cerrando…' : 'Confirmar cierre' }}
+                  </button>
+                  <button
+                    class="boton-plano min-h-tactil"
+                    type="button"
+                    (click)="cancelarCierreDeSede()"
+                  >
+                    <svg icono="x"></svg>
+                    Cancelar
+                  </button>
+                </span>
+              } @else if (editaSede()) {
+                <button
+                  class="boton-plano min-h-tactil"
+                  type="button"
+                  data-cerrar-sede
+                  (click)="pedirCierreDeSede()"
+                >
+                  <svg icono="x"></svg>
+                  Cerrar sede
+                </button>
+              }
             }
-          }
+          </div>
         </div>
+
+        @if (confirmandoCierre()) {
+          <p class="mx-3 mb-2.5 border-l-2 border-ink bg-neutral-200 p-2" id="cierre-de-sede">
+            La sede queda cerrada con su historia intacta. Mientras esté cerrada no se pueden abrir
+            áreas de servicio en ella.
+          </p>
+        }
+
+        <dl class="flex border-t border-neutral-300" data-cajas>
+          <div
+            class="min-w-0 flex-1 px-2 py-1.5 @max-[40rem]:px-1.5 @max-[40rem]:py-1.25"
+            data-caja="areas"
+          >
+            <dt
+              class="text-[0.6875rem] font-bold tracking-[0.1em] text-neutral-700 uppercase [overflow-wrap:anywhere]"
+            >
+              Áreas de servicio
+            </dt>
+            <dd
+              class="mt-0.25 text-[1.75rem] leading-[1.1] font-black tabular-nums @max-[40rem]:text-[1.375rem]"
+            >
+              {{ areas.isSuccess() ? areasAbiertas() : '—' }}
+            </dd>
+          </div>
+          @if (veEquipos()) {
+            <div
+              class="min-w-0 flex-1 border-l border-neutral-300 px-2 py-1.5 @max-[40rem]:px-1.5 @max-[40rem]:py-1.25"
+              data-caja="equipos"
+            >
+              <dt
+                class="text-[0.6875rem] font-bold tracking-[0.1em] text-neutral-700 uppercase [overflow-wrap:anywhere]"
+              >
+                Equipos instalados
+              </dt>
+              <dd
+                class="mt-0.25 text-[1.75rem] leading-[1.1] font-black tabular-nums @max-[40rem]:text-[1.375rem]"
+              >
+                {{ equiposInstalados() }}
+              </dd>
+            </div>
+          }
+          @if (veOrdenes()) {
+            <div
+              class="min-w-0 flex-1 border-l border-neutral-300 px-2 py-1.5 @max-[40rem]:px-1.5 @max-[40rem]:py-1.25"
+              data-caja="ordenes"
+            >
+              <dt
+                class="text-[0.6875rem] font-bold tracking-[0.1em] text-neutral-700 uppercase [overflow-wrap:anywhere]"
+              >
+                Órdenes abiertas
+              </dt>
+              <dd
+                class="mt-0.25 text-[1.75rem] leading-[1.1] font-black tabular-nums @max-[40rem]:text-[1.375rem]"
+              >
+                {{ ordenesAbiertas().length }}
+              </dd>
+            </div>
+          }
+        </dl>
+      </header>
+
+      @if (veOrdenes()) {
+        <!-- La franja oscura: lo que está abierto en esta sede ahora mismo. -->
+        <section
+          class="bg-ink px-3 py-2.25 text-paper @max-[40rem]:px-2 @max-[40rem]:py-2"
+          aria-labelledby="ordenes-sede"
+        >
+          <h2
+            id="ordenes-sede"
+            class="text-xs font-extrabold tracking-[0.14em] text-accent-400 uppercase"
+          >
+            Órdenes de esta sede
+          </h2>
+          <div class="mt-1">
+            @for (orden of ordenesAbiertas(); track orden.id) {
+              <a
+                class="flex min-h-tactil items-center justify-between gap-1.5 border-t border-neutral-800 py-0.5 font-bold text-white"
+                [routerLink]="['/ordenes', orden.id]"
+              >
+                <span class="min-w-0 [overflow-wrap:anywhere]">
+                  {{ orden.enEjecucion ? 'En ejecución' : 'Programada' }} · {{ orden.fecha }}
+                  @if (orden.detalle) {
+                    <span class="block text-[0.8125rem] font-normal text-neutral-300">{{
+                      orden.detalle
+                    }}</span>
+                  }
+                </span>
+                <svg class="shrink-0" icono="ir"></svg>
+              </a>
+            } @empty {
+              <p class="text-sm text-neutral-300">Ninguna abierta por ahora.</p>
+            }
+          </div>
+        </section>
+      }
+
+      <!--
+        Lo que la ficha dice al terminar algo, como una línea de estado: nace vacía, para que el lector de
+        pantalla anuncie lo que entre (WCAG 4.1.3). Va sola, nunca dentro de un aviso de error.
+      -->
+      <div role="status">
+        @if (frases(); as dicho) {
+          <div
+            class="border border-l-4 border-neutral-300 border-l-ink bg-white px-2 py-1.5 [overflow-wrap:anywhere]"
+            tabindex="-1"
+            data-resultado
+          >
+            <p>
+              <b>{{ dicho.titular }}</b> {{ dicho.queda }}
+            </p>
+            @if (dicho.rechazos.length) {
+              <p class="mt-1 font-semibold">
+                {{ dicho.rechazos.length === 1 ? 'No pasó:' : 'No pasaron:' }}
+              </p>
+              <ul class="list-disc pl-3">
+                @for (rechazo of dicho.rechazos; track $index) {
+                  <li>{{ rechazo }}</li>
+                }
+              </ul>
+            }
+            @if (dicho.incompleto) {
+              <p class="mt-1 font-semibold">{{ dicho.incompleto }}</p>
+            }
+          </div>
+        } @else if (hecho()) {
+          <p
+            class="border border-l-4 border-neutral-300 border-l-ink bg-white px-2 py-1.5 [overflow-wrap:anywhere]"
+            tabindex="-1"
+            data-resultado
+          >
+            {{ hecho() }}
+          </p>
+        }
       </div>
 
-      @if (confirmandoCierre()) {
-        <p class="mt-2 border-l-2 border-ink bg-neutral-200 p-2">
-          La sede queda cerrada con su historia intacta. Mientras esté cerrada no se pueden abrir
-          áreas de servicio en ella.
-        </p>
-      }
-    </header>
-
-    <div class="mt-3 flex flex-wrap items-start gap-3">
-      <section class="flex min-w-0 flex-[2_1_34rem] flex-col gap-2" aria-labelledby="areas">
-        <div class="flex flex-wrap items-baseline gap-2">
+      <section class="border border-neutral-300 bg-white" aria-labelledby="areas">
+        <div
+          class="flex flex-wrap items-center gap-1.5 border-b border-neutral-300 py-1.25 pr-1.75 pl-3 @max-[40rem]:pl-2"
+        >
           <h2 id="areas" class="titulo-seccion">Áreas de servicio</h2>
-          <span class="text-sm text-neutral-800"
-            >Los equipos se registran en un área, no en la sede</span
-          >
+          <!-- Quien solo lee las areas no tiene nada que abrir aqui. -->
+          @if (editaAreas() && datos.estadoActivo) {
+            <button
+              class="boton-plano ml-auto min-h-tactil"
+              type="button"
+              aria-controls="nueva-area"
+              [attr.aria-expanded]="desplegandoArea()"
+              data-nueva-area
+              (click)="alternarNuevaArea()"
+            >
+              <svg icono="mas"></svg>
+              Nueva área
+              <svg
+                class="transition-transform"
+                [class.rotate-180]="desplegandoArea()"
+                icono="desplegar"
+              ></svg>
+            </button>
+          }
         </div>
 
-        @if (areas.isPending()) {
-          <p class="text-neutral-700" role="status">Cargando las áreas…</p>
-        } @else {
-          <div class="border border-neutral-300 bg-white">
-            @if (!filasDeAreas().length) {
-              <p class="p-2 text-neutral-800">Esta sede no tiene áreas de servicio todavía.</p>
+        @if (editaAreas() && datos.estadoActivo && desplegandoArea()) {
+          <!-- El campo de «Nueva área», desplegado (maqueta «Sede-Estados»). Escape lo recoge. -->
+          <div
+            class="border-b border-neutral-300 bg-neutral-100 px-3 py-1.75 @max-[40rem]:px-2"
+            id="nueva-area"
+            (keydown.escape)="cancelarNuevaArea()"
+          >
+            <label class="block font-semibold" for="areaNueva"
+              >Nombre del área nueva
+              <span class="text-accent-700" aria-hidden="true">*</span></label
+            >
+            <div class="mt-0.5 flex flex-wrap gap-1">
+              <input
+                id="areaNueva"
+                class="campo min-h-tactil min-w-0 flex-[1_1_13.75rem]"
+                placeholder="Por ejemplo: Rayos X"
+                [formControl]="areaNueva"
+                maxlength="50"
+                aria-required="true"
+                aria-describedby="areaNueva-ayuda"
+                [attr.aria-invalid]="areaNuevaMala() || null"
+                (keydown.enter)="$event.preventDefault(); agregarArea()"
+              />
+              <button
+                class="boton-fuerte min-h-tactil"
+                type="button"
+                [attr.aria-disabled]="altaDeArea.isPending() || null"
+                (click)="agregarArea()"
+              >
+                <svg icono="mas"></svg>
+                {{ altaDeArea.isPending() ? 'Añadiendo…' : 'Añadir área' }}
+              </button>
+              <button class="boton-plano min-h-tactil" type="button" (click)="cancelarNuevaArea()">
+                <svg icono="x"></svg>
+                Cancelar
+              </button>
+            </div>
+            @if (areaNuevaMala()) {
+              <p class="mt-0.75 text-sm font-semibold text-accent-700" id="areaNueva-ayuda">
+                El nombre del área es obligatorio y no pasa de 50 caracteres.
+              </p>
             } @else {
-              <table class="tabla border-0">
-                <caption class="sr-only">
-                  Áreas de servicio de la sede
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Área</th>
+              <p class="mt-0.75 text-sm text-neutral-700" id="areaNueva-ayuda">
+                Hasta 50 caracteres.
+              </p>
+            }
+            @if (falloDelAlta()) {
+              <p class="mt-1 border-l-2 border-accent-700 bg-accent-100 p-1.5" role="alert">
+                {{ falloDelAlta() }}
+              </p>
+            }
+          </div>
+        } @else if (editaAreas() && !datos.estadoActivo) {
+          <!-- No es una limitacion de la pantalla: el backend rechaza abrir un area en una sede
+               cerrada. Ofrecer el formulario prometeria algo que el servidor niega. -->
+          <p class="border-b border-neutral-300 px-3 py-1.5 text-neutral-800 @max-[40rem]:px-2">
+            La sede está cerrada: no se pueden abrir áreas nuevas mientras lo esté.
+          </p>
+        }
+
+        <div class="px-3 pt-1 pb-2 @max-[40rem]:px-2">
+          @if (areas.isPending()) {
+            <p class="py-1 text-neutral-700" role="status">Cargando las áreas…</p>
+          } @else if (!filasDeAreas().length) {
+            <p class="py-1 text-neutral-800">Esta sede no tiene áreas de servicio todavía.</p>
+          } @else {
+            <!--
+              Una tabla en lo ancho y tarjetas en lo estrecho (maqueta «Sede-Movil»): las mismas celdas
+              reacomodadas por el ancho del contenido. Los roles van escritos porque al cambiar el display
+              los navegadores le quitan a la tabla los suyos.
+            -->
+            <table class="w-full border-collapse text-[0.9375rem] @max-[40rem]:block" role="table">
+              <caption class="sr-only">
+                Áreas de servicio de la sede
+              </caption>
+              <thead class="@max-[40rem]:sr-only" role="rowgroup">
+                <tr class="border-b-2 border-ink" role="row">
+                  <th
+                    class="px-2 py-1.25 text-left text-[0.6875rem] font-bold tracking-[0.12em] text-neutral-700 uppercase"
+                    scope="col"
+                    role="columnheader"
+                  >
+                    Área
+                  </th>
+                  @if (veEquipos()) {
+                    <th
+                      class="px-2 py-1.25 text-right text-[0.6875rem] font-bold tracking-[0.12em] text-neutral-700 uppercase"
+                      scope="col"
+                      role="columnheader"
+                    >
+                      Equipos
+                    </th>
+                  }
+                  <th class="px-2 py-1.25" scope="col" role="columnheader">
+                    <span class="sr-only">Acciones</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="@max-[40rem]:block" role="rowgroup">
+                @for (area of filasDeAreas(); track area.id) {
+                  @let aviso = avisoDe(area);
+                  @let conEquiposCerrada = cerradaConEquipos(area);
+                  <tr
+                    class="@max-[40rem]:flex @max-[40rem]:flex-wrap @max-[40rem]:items-baseline @max-[40rem]:justify-between @max-[40rem]:gap-x-1 @max-[40rem]:py-1.25"
+                    [class.border-b]="!aviso && !conEquiposCerrada"
+                    [class.border-neutral-200]="!aviso && !conEquiposCerrada"
+                    role="row"
+                    [attr.data-area]="area.id"
+                  >
+                    <td
+                      class="min-w-0 px-2 py-1.25 align-middle @max-[40rem]:flex-1 @max-[40rem]:p-0"
+                      role="cell"
+                    >
+                      <!-- El area enlaza a sus equipos: es lo que se viene a hacer con ella. -->
+                      <a
+                        class="font-bold [overflow-wrap:anywhere] underline"
+                        [class.text-neutral-700]="!area.abierta"
+                        [routerLink]="['/areas', area.id]"
+                        >{{ area.nombre }}</a
+                      >&ngsp;
+                      @if (!area.abierta) {
+                        <span class="ml-1 text-[0.8125rem] font-bold text-neutral-700"
+                          >Cerrada</span
+                        >
+                      }
+                    </td>
                     @if (veEquipos()) {
-                      <th scope="col" class="text-right">Equipos</th>
+                      <td
+                        class="px-2 py-1.25 text-right align-middle font-bold tabular-nums @max-[40rem]:p-0 @max-[40rem]:text-sm @max-[40rem]:font-normal @max-[40rem]:text-neutral-700"
+                        role="cell"
+                        data-equipos
+                      >
+                        <b class="text-ink">{{ area.equipos ?? '—' }}</b
+                        ><span class="@min-[40rem]:hidden">
+                          {{ area.equipos === 1 ? 'equipo' : 'equipos' }}</span
+                        >
+                      </td>
                     }
-                    <th scope="col"><span class="sr-only">Acciones</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (area of filasDeAreas(); track area.id) {
-                    <!--
-                      Centradas a lo alto (2026-12-03, pedido por el usuario): los botones de acción son
-                      más altos que el nombre y el número, y alineados arriba quedaban desparejos.
-                    -->
-                    <tr class="[&>td]:align-middle" [attr.data-area]="area.id">
-                      @if (renombrando() === area.id) {
-                        <td [attr.colspan]="2 + (veEquipos() ? 1 : 0)">
-                          <span class="flex flex-wrap items-center gap-1">
-                            <label class="sr-only" [attr.for]="'area-' + area.id"
-                              >Nuevo nombre del área</label
-                            >
-                            <input
-                              class="campo min-h-tactil min-w-0 flex-1"
-                              [id]="'area-' + area.id"
-                              [formControl]="nombreEditado"
-                              maxlength="50"
-                            />
+                    <td
+                      class="px-2 py-0.5 text-right align-middle @max-[40rem]:-ml-1.5 @max-[40rem]:basis-full @max-[40rem]:p-0 @max-[40rem]:text-left"
+                      role="cell"
+                      [attr.data-acciones]="area.id"
+                      (keydown.escape)="aviso && cancelarAvisoDeArea(area)"
+                    >
+                      <span
+                        class="inline-flex flex-wrap justify-end gap-0.25 @max-[40rem]:justify-start"
+                      >
+                        @if (aviso?.caso === 'confirmar') {
+                          <button
+                            class="boton-fuerte min-h-tactil"
+                            type="button"
+                            [attr.aria-describedby]="'aviso-' + area.id"
+                            [attr.aria-disabled]="cierreDeArea.isPending() || null"
+                            (click)="confirmarCierreDeArea(area)"
+                          >
+                            <svg icono="x"></svg>
+                            {{ cierreDeArea.isPending() ? 'Cerrando…' : 'Confirmar cierre' }}
+                          </button>
+                          <button
+                            class="boton-plano min-h-tactil"
+                            type="button"
+                            (click)="cancelarAvisoDeArea(area)"
+                          >
+                            <svg icono="x"></svg>
+                            Cancelar
+                          </button>
+                        } @else if (aviso?.caso === 'con-equipos') {
+                          @if (registraEquipos()) {
                             <button
-                              class="boton-primario min-h-tactil"
+                              class="boton-fuerte min-h-tactil"
                               type="button"
-                              [disabled]="cambioDeArea.isPending()"
-                              (click)="renombrar(area.id)"
+                              [attr.aria-describedby]="'aviso-' + area.id"
+                              (click)="abrir({ tipo: 'pasar', area })"
                             >
-                              Guardar
+                              <svg icono="pasar"></svg>
+                              Pasar equipos a otra área
                             </button>
-                            <button
-                              class="boton-secundario min-h-tactil"
-                              type="button"
-                              (click)="renombrando.set(null)"
-                            >
-                              Cancelar
-                            </button>
-                          </span>
-                        </td>
-                      } @else {
-                        <td>
-                          <!-- El area enlaza a sus equipos: es lo que se viene a hacer con ella. -->
-                          <a class="font-bold underline" [routerLink]="['/areas', area.id]">{{
-                            area.nombre
-                          }}</a
-                          >&ngsp;
-                          @if (!area.abierta) {
-                            <span class="block text-sm font-bold text-neutral-800">Cerrada</span>
                           }
-                        </td>
-                        @if (veEquipos()) {
-                          <td class="text-right font-bold tabular-nums">{{ area.equipos }}</td>
-                        }
-                        <td class="whitespace-nowrap text-right">
-                          @if (registraEquipos() && area.abierta) {
-                            <a
-                              class="inline-flex min-h-tactil items-center px-1 font-bold underline"
-                              [routerLink]="['/areas', area.id, 'equipos', 'nuevo']"
+                          <button
+                            class="boton-plano min-h-tactil"
+                            type="button"
+                            [attr.aria-describedby]="'aviso-' + area.id"
+                            (click)="cancelarAvisoDeArea(area)"
+                          >
+                            <svg icono="x"></svg>
+                            Entendido
+                          </button>
+                        } @else if (conEquiposCerrada) {
+                          @if (registraEquipos()) {
+                            <button
+                              class="boton-plano min-h-tactil"
+                              type="button"
+                              [attr.aria-label]="'Pasar equipos a otra área, desde ' + area.nombre"
+                              [attr.aria-describedby]="'aviso-' + area.id"
+                              (click)="abrir({ tipo: 'pasar', area })"
                             >
+                              <svg icono="pasar"></svg>
+                              Pasar equipos a otra área
+                            </button>
+                          }
+                        } @else {
+                          @if (registraEquipos() && area.abierta) {
+                            <button
+                              class="boton-plano min-h-tactil"
+                              type="button"
+                              [attr.aria-label]="'Registrar equipo en ' + area.nombre"
+                              (click)="abrir({ tipo: 'registrar', area })"
+                            >
+                              <svg icono="mas"></svg>
                               Registrar equipo
-                            </a>
+                            </button>
                           }
                           @if (editaAreas()) {
                             <button
-                              class="min-h-tactil px-1 underline"
+                              class="boton-plano min-h-tactil"
                               type="button"
                               [attr.aria-label]="'Renombrar ' + area.nombre"
-                              (click)="empezarARenombrar(area.id, area.nombre)"
+                              (click)="abrir({ tipo: 'renombrar', area })"
                             >
+                              <svg icono="lapiz"></svg>
                               Renombrar
                             </button>
                           }
                           @if (editaAreas() && area.abierta) {
                             <button
-                              class="min-h-tactil px-1 underline"
+                              class="boton-plano min-h-tactil"
                               type="button"
                               [attr.aria-label]="'Cerrar ' + area.nombre"
-                              [disabled]="cierreDeArea.isPending()"
-                              (click)="cerrarArea(area.id)"
+                              data-cerrar-area
+                              (click)="pedirCierreDeArea(area)"
                             >
+                              <svg icono="x"></svg>
                               Cerrar
                             </button>
                           }
-                        </td>
-                      }
+                        }
+                      </span>
+                    </td>
+                  </tr>
+
+                  @if (aviso || conEquiposCerrada) {
+                    <tr
+                      class="border-b border-neutral-200 @max-[40rem]:block @max-[40rem]:pb-1.25"
+                      role="row"
+                      [attr.data-aviso-de]="area.id"
+                    >
+                      <td
+                        class="px-2 pb-1.25 @max-[40rem]:block @max-[40rem]:p-0"
+                        role="cell"
+                        [attr.colspan]="veEquipos() ? 3 : 2"
+                      >
+                        <p
+                          class="border-l-2 border-ink bg-neutral-200 px-1.75 py-1.25 text-[0.9375rem] [overflow-wrap:anywhere]"
+                          [id]="'aviso-' + area.id"
+                        >
+                          @if (aviso?.caso === 'confirmar') {
+                            <b>¿Cerrar el área {{ area.nombre }}? No se puede volver a abrir.</b>
+                            @if (area.equipos === 0) {
+                              No tiene equipos.
+                            }
+                          } @else if (aviso?.caso === 'con-equipos') {
+                            <b
+                              >No se puede cerrar {{ area.nombre }}:
+                              {{
+                                area.equipos
+                                  ? 'tiene ' + equiposEnPalabras(area.equipos) + '.'
+                                  : 'tiene equipos activos.'
+                              }}</b
+                            >
+                            Páselos primero a otra área. Un equipo en un área cerrada no puede
+                            entrar en órdenes nuevas.
+                          } @else if (area.equipos === 1) {
+                            Esta área se cerró con 1 equipo adentro. Mientras siga aquí no puede
+                            entrar en órdenes nuevas.
+                          } @else {
+                            Esta área se cerró con {{ area.equipos }} equipos adentro. Mientras
+                            sigan aquí no pueden entrar en órdenes nuevas.
+                          }
+                        </p>
+                      </td>
                     </tr>
                   }
-                </tbody>
-              </table>
-            }
-
-            <!-- Quien solo lee las areas no tiene nada que abrir aqui. -->
-            @if (editaAreas() && datos.estadoActivo) {
-              <div
-                class="flex flex-wrap gap-1 border-t border-neutral-300 bg-neutral-100 px-2 py-1.5"
-              >
-                <label class="sr-only" for="areaNueva">Nombre del área nueva</label>
-                <input
-                  id="areaNueva"
-                  class="campo min-h-tactil min-w-0 flex-[1_1_15rem]"
-                  placeholder="Nombre del área nueva, por ejemplo: Rayos X"
-                  [formControl]="areaNueva"
-                  maxlength="50"
-                  [attr.aria-invalid]="areaNueva.invalid && areaNueva.touched ? 'true' : null"
-                  [attr.aria-describedby]="
-                    areaNueva.invalid && areaNueva.touched ? 'areaNueva-error' : null
-                  "
-                  aria-required="true"
-                />
-                <button
-                  class="boton-secundario min-h-tactil"
-                  type="button"
-                  [disabled]="altaDeArea.isPending()"
-                  (click)="agregarArea()"
-                >
-                  Añadir área
-                </button>
-              </div>
-              @if (areaNueva.invalid && areaNueva.touched) {
-                <p class="px-2 pb-1.5 text-sm font-semibold text-accent-700" id="areaNueva-error">
-                  El nombre del área es obligatorio y no pasa de 50 caracteres.
-                </p>
-              }
-            } @else if (editaAreas()) {
-              <!-- No es una limitacion de la pantalla: el backend rechaza abrir un area en una sede
-                   cerrada. Ofrecer el formulario prometeria algo que el servidor niega. -->
-              <p class="border-t border-neutral-300 px-2 py-1.5 text-neutral-800">
-                La sede está cerrada: no se pueden abrir áreas nuevas mientras lo esté.
-              </p>
-            }
-          </div>
-        }
+                }
+              </tbody>
+            </table>
+          }
+        </div>
       </section>
 
-      <aside class="flex min-w-0 flex-[1_1_18rem] flex-col gap-3">
-        @if (veOrdenes()) {
-          <!-- El bloque oscuro de la maqueta: lo que está abierto en esta sede ahora mismo. -->
-          <section class="bg-ink p-3 text-paper" aria-labelledby="ordenes-sede">
-            <h2
-              id="ordenes-sede"
-              class="text-xs font-bold tracking-[0.14em] text-accent-400 uppercase"
-            >
-              Órdenes abiertas en esta sede
-            </h2>
-            <p class="mt-1 text-5xl font-extrabold tabular-nums">{{ ordenesAbiertas().length }}</p>
-            @for (orden of ordenesAbiertas(); track orden.id) {
-              <a
-                class="mt-1 flex min-h-tactil items-center font-bold text-white underline"
-                [routerLink]="['/ordenes', orden.id]"
-              >
-                {{ orden.enEjecucion ? 'En ejecución' : 'Programada' }} · {{ orden.fecha }} →
-              </a>
-            } @empty {
-              <p class="mt-1 text-sm text-neutral-300">Ninguna por ahora.</p>
-            }
-          </section>
-        }
-
-        <a class="font-semibold underline" [routerLink]="['/clientes', datos.idCliente]">
+      <p>
+        <a
+          class="inline-flex min-h-tactil items-center gap-1 font-semibold"
+          [routerLink]="['/clientes', datos.idCliente]"
+        >
+          <svg icono="volver"></svg>
           Volver al cliente
         </a>
-      </aside>
+      </p>
     </div>
+
+    @switch (ventana()?.tipo) {
+      @case ('editar') {
+        <app-ventana-editar-sede
+          [id]="id()"
+          [delCliente]="nombreDelCliente()"
+          (cerrar)="cerrarVentana()"
+          (guardada)="cerrarVentana()"
+        />
+      }
+      @case ('renombrar') {
+        @if (ventana(); as abierta) {
+          @if (abierta.tipo === 'renombrar') {
+            <app-ventana-renombrar-area
+              [id]="abierta.area.id"
+              [nombre]="abierta.area.nombre"
+              [equipos]="abierta.area.equipos"
+              [deDonde]="sedeYCliente()"
+              (cerrar)="cerrarVentana()"
+              (renombrada)="cerrarVentana()"
+            />
+          }
+        }
+      }
+      @case ('registrar') {
+        @if (ventana(); as abierta) {
+          @if (abierta.tipo === 'registrar') {
+            <app-ventana-registrar-equipo
+              [idArea]="abierta.area.id"
+              [deDonde]="abierta.area.nombre + ' · ' + datos.nombre"
+              (cerrar)="cerrarVentana()"
+              (registrado)="cerrarVentana()"
+            />
+          }
+        }
+      }
+      @case ('pasar') {
+        @if (ventana(); as abierta) {
+          @if (abierta.tipo === 'pasar') {
+            <app-ventana-pasar-equipos
+              [idArea]="abierta.area.id"
+              (cerrar)="cerrarVentana()"
+              (pasados)="alPasar($event)"
+            />
+          }
+        }
+      }
+    }
   }
 }
