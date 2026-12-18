@@ -377,6 +377,15 @@ describe('Importar datos', () => {
       expect(iconoDe('Aplicar')).toBe('bandeja');
     });
 
+    it('no válida sin ningún error listado no dice «Hay 0 errores.»', async () => {
+      await elegir('2-cliente.json');
+      await validar({ valida: false, errores: [], avisos: [], resumen: [] });
+
+      expect(texto('[data-veredicto]')).toBe('Con errores');
+      expect(texto('[data-paso]')).toBe('Paso 2 de 3. No se puede aplicar.');
+      expect(boton('Aplicar')!.disabled).toBe(true);
+    });
+
     it('válida: paso 3, «Aplicar» con la bandeja en rojo y «Volver a validar» claro', async () => {
       await elegir('1-catalogo.json');
       await validar(VALIDA);

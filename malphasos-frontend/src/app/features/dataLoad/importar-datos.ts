@@ -268,9 +268,15 @@ export class ImportarDatos {
     };
   });
 
-  /** Los errores, en palabras: «Hay 2 errores.». */
+  /**
+   * Los errores, en palabras: «Hay 2 errores.». Si el servidor dice que no vale sin listar ninguno, no
+   * se inventa un «Hay 0 errores.»: se dice lo que sí es cierto.
+   */
   protected readonly hayErrores = computed(() => {
     const cuantos = this.totales().errores;
+    if (cuantos === 0) {
+      return 'No se puede aplicar.';
+    }
 
     return `Hay ${numero(cuantos)} ${cuantos === 1 ? 'error' : 'errores'}.`;
   });
