@@ -259,20 +259,28 @@
 
   <!--
     El pie, como en «Nuevo modelo»: la leyenda de los obligatorios a la izquierda y los botones a la
-    derecha. En la ventana se queda abajo a la vista aunque el formulario se desplace.
+    derecha. En la ventana se queda abajo a la vista aunque el formulario se desplace, y desde el
+    2026-12-17 es de tinta, como el de todas las ventanas; en la página, el de siempre.
   -->
   <div
-    class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-neutral-300 bg-white pt-3"
-    [class]="enVentana() ? 'sticky -bottom-3 -mx-3 -mb-3 px-3 pb-3' : ''"
+    class="mt-auto flex flex-wrap items-center justify-between gap-2"
+    [class]="
+      enVentana()
+        ? 'pie-de-ventana sticky -bottom-3 -mx-3 -mb-3'
+        : 'border-t border-neutral-300 bg-white pt-3'
+    "
     data-botones
   >
-    <p class="text-sm text-neutral-700">
-      Los campos marcados con <span class="text-accent-700" aria-hidden="true">*</span> son
-      obligatorios.
+    <p class="text-sm" [class]="enVentana() ? 'text-neutral-400' : 'text-neutral-700'">
+      Los campos marcados con
+      <span [class]="enVentana() ? 'text-accent-500' : 'text-accent-700'" aria-hidden="true"
+        >*</span
+      >
+      son obligatorios.
     </p>
     <div class="flex gap-2 max-md:grid max-md:w-full max-md:grid-cols-2">
       @if (enVentana()) {
-        <button class="boton-secundario min-h-tactil" type="button" (click)="terminado.emit()">
+        <button class="boton-claro min-h-tactil" type="button" (click)="terminado.emit()">
           Cancelar
         </button>
       } @else {
@@ -280,7 +288,12 @@
           Cancelar
         </a>
       }
-      <button class="boton-primario min-h-tactil" type="submit" [disabled]="enviando()">
+      <button
+        class="min-h-tactil"
+        [class]="enVentana() ? 'boton-fuerte' : 'boton-primario'"
+        type="submit"
+        [disabled]="enviando()"
+      >
         {{ enviando() ? 'Guardando…' : 'Crear tipo' }}
       </button>
     </div>

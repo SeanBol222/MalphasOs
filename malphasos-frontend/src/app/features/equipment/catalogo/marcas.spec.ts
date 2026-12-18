@@ -3,6 +3,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, atenderRefresco, responderA } from '../../../../testing/pantalla';
+import { esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
 import { MARCAS, URL_MARCAS, buscarConLaLupa } from '../../../../testing/catalogo';
 import { Marcas, TANDA } from './marcas';
 
@@ -68,6 +69,18 @@ describe('Marcas del catalogo', () => {
 
     pulsar('Cancelar');
     expect(raiz().querySelector('#marcaNueva')).toBeNull();
+  });
+
+  it('el alta lleva el pie de tinta: «Cancelar» claro y «Añadir» en rojo, debajo de los campos (2026-12-17)', async () => {
+    await abrir();
+    pulsar('Nueva marca');
+
+    const pie = esperarPieDeTinta(raiz().querySelector('[role="dialog"]')!, {
+      principal: 'Añadir',
+      claros: ['Cancelar'],
+    });
+
+    expect(pie.querySelector('#marcaNueva')).toBeNull();
   });
 
   it('busca sin tildes ni mayusculas', async () => {

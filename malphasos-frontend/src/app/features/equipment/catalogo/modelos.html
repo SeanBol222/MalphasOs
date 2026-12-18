@@ -178,22 +178,23 @@
 
         <!--
           El pie, como en las demás ventanas: a la izquierda la leyenda de los obligatorios y a la derecha
-          cancelar y el principal (2026-12-06, pedido por el usuario).
+          cancelar y el principal (2026-12-06, pedido por el usuario). De tinta y de borde a borde desde el
+          2026-12-17, como el de todas las ventanas.
         -->
         <div
-          class="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-300 pt-3"
+          class="pie-de-ventana -mx-3 -mb-3 flex flex-wrap items-center justify-between gap-2"
           data-botones
         >
-          <p class="text-sm text-neutral-700">
-            Los campos marcados con <span class="text-accent-700" aria-hidden="true">*</span> son
+          <p class="text-sm text-neutral-400">
+            Los campos marcados con <span class="text-accent-500" aria-hidden="true">*</span> son
             obligatorios.
           </p>
           <div class="flex gap-2 max-md:grid max-md:w-full max-md:grid-cols-2">
-            <button class="boton-secundario min-h-tactil" type="button" (click)="cancelar()">
+            <button class="boton-claro min-h-tactil" type="button" (click)="cancelar()">
               Cancelar
             </button>
             <button
-              class="boton-primario min-h-tactil"
+              class="boton-fuerte min-h-tactil"
               type="submit"
               [disabled]="creando() || !listasDelAlta()"
             >

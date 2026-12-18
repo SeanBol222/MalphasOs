@@ -61,49 +61,55 @@
   @if (puedeEscribir() && abierto()) {
     <!-- En una ventana desde el 2026-12-06, como las altas de las demás pantallas. -->
     <app-ventana-de-alta titulo="Nueva combinación de tipo y marca" (cerrar)="cancelar()">
-      <div>
-        <p class="text-neutral-700">
-          Un tipo de una marca: la combinación sobre la que se crean los modelos.
-        </p>
-        <form
-          class="mt-2 flex flex-wrap items-end gap-2"
-          [formGroup]="formulario"
-          (ngSubmit)="agregar()"
-        >
-          <!--
+      <form class="flex min-h-full flex-col gap-3" [formGroup]="formulario" (ngSubmit)="agregar()">
+        <div>
+          <p class="text-neutral-700">
+            Un tipo de una marca: la combinación sobre la que se crean los modelos.
+          </p>
+          <div class="mt-2 flex flex-wrap items-end gap-2">
+            <!--
           Se escriben y se eligen de lo que casa, o se recorren enteros al hacer clic, como en el alta
           de un modelo. En un telefono cada campo ocupa todo el ancho; desde 640 px van lado a lado,
           con 240 px como minimo (la escala es de 8 px: min-w-60 serian 480).
         -->
-          <app-buscador
-            class="w-full sm:w-auto sm:min-w-[15rem] sm:flex-1"
-            formControlName="idTipoEquipo"
-            campo="tipoDelEquipo"
-            etiqueta="Tipo"
-            historial="tipoDeEquipo"
-            [todasAlAbrir]="true"
-            [opciones]="opcionesDeTipo()"
-          />
-          <app-buscador
-            class="w-full sm:w-auto sm:min-w-[15rem] sm:flex-1"
-            formControlName="idMarca"
-            campo="marcaDelEquipo"
-            etiqueta="Marca"
-            historial="marca"
-            [todasAlAbrir]="true"
-            [opciones]="opcionesDeMarca()"
-          />
-          <button class="boton-primario min-h-tactil" type="submit" [disabled]="alta.isPending()">
-            Combinar
-          </button>
-          <button class="boton-secundario min-h-tactil" type="button" (click)="cancelar()">
+            <app-buscador
+              class="w-full sm:w-auto sm:min-w-[15rem] sm:flex-1"
+              formControlName="idTipoEquipo"
+              campo="tipoDelEquipo"
+              etiqueta="Tipo"
+              historial="tipoDeEquipo"
+              [todasAlAbrir]="true"
+              [opciones]="opcionesDeTipo()"
+            />
+            <app-buscador
+              class="w-full sm:w-auto sm:min-w-[15rem] sm:flex-1"
+              formControlName="idMarca"
+              campo="marcaDelEquipo"
+              etiqueta="Marca"
+              historial="marca"
+              [todasAlAbrir]="true"
+              [opciones]="opcionesDeMarca()"
+            />
+          </div>
+          @if (formulario.invalid && formulario.touched) {
+            <p class="mt-1 font-semibold text-accent-700">Elija un tipo y una marca.</p>
+          }
+        </div>
+        <!--
+          El pie de tinta de todas las ventanas (2026-12-17): los botones salen de la fila de los campos y
+          van abajo, «Cancelar» antes que el principal.
+        -->
+        <div
+          class="pie-de-ventana sticky -bottom-3 -mx-3 -mb-3 mt-auto flex flex-wrap justify-end gap-2"
+        >
+          <button class="boton-claro min-h-tactil" type="button" (click)="cancelar()">
             Cancelar
           </button>
-        </form>
-        @if (formulario.invalid && formulario.touched) {
-          <p class="mt-1 font-semibold text-accent-700">Elija un tipo y una marca.</p>
-        }
-      </div>
+          <button class="boton-fuerte min-h-tactil" type="submit" [disabled]="alta.isPending()">
+            Combinar
+          </button>
+        </div>
+      </form>
     </app-ventana-de-alta>
   }
 

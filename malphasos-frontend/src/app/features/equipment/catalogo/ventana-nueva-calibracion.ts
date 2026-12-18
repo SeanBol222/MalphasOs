@@ -137,20 +137,28 @@ import {
             <b>La familia no se puede cambiar después</b>: decide el diseño del informe.
           </p>
 
-          <div class="mt-2 flex flex-wrap items-center gap-2 border-t-2 border-ink pt-2">
-            <button
-              class="boton-primario min-h-tactil"
-              type="submit"
-              [disabled]="!puedeContinuar()"
-            >
-              Continuar
-            </button>
-            <button class="boton-secundario min-h-tactil" type="button" (click)="cerrar.emit()">
-              Cancelar
-            </button>
-            <span class="text-sm text-neutral-700"
+          <!--
+            El pie de tinta de todas las ventanas (2026-12-17), abajo a la vista aunque el formulario se
+            desplace: el aviso a la izquierda y los botones a la derecha, «Cancelar» antes que el principal.
+          -->
+          <div
+            class="pie-de-ventana sticky -bottom-3 -mx-3 -mb-3 mt-2 flex flex-wrap items-center justify-between gap-2"
+          >
+            <span class="text-sm text-neutral-400"
               >Nada se guarda hasta «Guardar calibración».</span
             >
+            <div class="flex flex-wrap gap-2">
+              <button class="boton-claro min-h-tactil" type="button" (click)="cerrar.emit()">
+                Cancelar
+              </button>
+              <button
+                class="boton-fuerte min-h-tactil"
+                type="submit"
+                [disabled]="!puedeContinuar()"
+              >
+                Continuar
+              </button>
+            </div>
           </div>
         </form>
       </div>

@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { asentar, responderA } from '../../../../testing/pantalla';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
+import { botonDe, esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
 import {
   ID_MMHG,
   ID_PRESION,
@@ -257,6 +258,25 @@ describe('Edicion de un tipo de equipo', () => {
 
     expect(terminado).toBe(1);
     expect(TestBed.inject(Router).url).not.toBe('/catalogo');
+  });
+
+  it('en una ventana el pie es de tinta: «Cancelar» claro y «Guardar cambios» con el disquete (2026-12-17)', async () => {
+    fixture.componentRef.setInput('enVentana', true);
+    await abrir();
+
+    esperarPieDeTinta(raiz(), {
+      principal: 'Guardar cambios',
+      claros: ['Cancelar'],
+      disquete: true,
+    });
+  });
+
+  it('en la página el pie es el de siempre, sin disquete', async () => {
+    await abrir();
+
+    expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
+    expect(botonDe(raiz(), 'Guardar cambios').classList).toContain('boton-primario');
+    expect(botonDe(raiz(), 'Guardar cambios').querySelector('[data-disquete]')).toBeNull();
   });
 
   it('ofrece los patrones del tipo desde su verificación', async () => {

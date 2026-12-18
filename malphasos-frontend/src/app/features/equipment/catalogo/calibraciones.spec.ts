@@ -4,6 +4,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { asentar, responderA } from '../../../../testing/pantalla';
+import { esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
 import {
   ID_BASCULA,
   RESUMENES,
@@ -173,6 +174,20 @@ describe('Calibraciones', () => {
       await asentar(fixture);
     });
 
+    it('la ventana de duplicar lleva el pie de tinta: «Cancelar» claro y duplicar en rojo (2026-12-17)', async () => {
+      await abrir();
+      await pulsar(
+        [...raiz().querySelectorAll<HTMLButtonElement>('button')].find(
+          (b) => b.textContent?.trim() === 'Duplicar',
+        )!,
+      );
+
+      esperarPieDeTinta(raiz().querySelector('[data-ventana-duplicar]')!, {
+        principal: 'Duplicar y abrir la copia',
+        claros: ['Cancelar'],
+      });
+    });
+
     it('una familia sin calibraciones lo dice', async () => {
       await abrir(RESUMENES.filter((c) => c.familia === 'TERMOMETRIA'));
 
@@ -249,6 +264,17 @@ describe('Calibraciones', () => {
       expect(boton('Continuar').disabled).toBe(true);
       await pulsar(familia('BALANZAS'));
       expect(boton('Continuar').disabled).toBe(false);
+    });
+
+    it('el pie es de tinta: el aviso en claro, «Cancelar» claro y «Continuar» en rojo (2026-12-17)', async () => {
+      await abrirLaVentana();
+
+      const pie = esperarPieDeTinta(dialogo()!, { principal: 'Continuar', claros: ['Cancelar'] });
+
+      expect(pie.textContent).toContain('Nada se guarda hasta «Guardar calibración».');
+      expect(pie.querySelector('span')!.classList).toContain('text-neutral-400');
+      // Apagado hasta tener nombre y familia: en el gris que se lee sobre la tinta.
+      expect(boton('Continuar').disabled).toBe(true);
     });
 
     it('cada familia dice con qué nace, y la elegida se pone en tinta', async () => {

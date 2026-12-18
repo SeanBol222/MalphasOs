@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { asentar, elegirEnBuscador, escribirEnBuscador, responderA } from '../../../../testing/pantalla';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
+import { botonDe, esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
 import {
   ID_CELSIUS,
   ID_MMHG,
@@ -473,6 +474,21 @@ describe('Alta de un tipo de equipo', () => {
 
     expect(terminado).toBe(1);
     expect(TestBed.inject(Router).url).not.toBe('/catalogo');
+  });
+
+  it('en una ventana el pie es de tinta: «Cancelar» claro y «Crear tipo» en rojo (2026-12-17)', () => {
+    fixture.componentRef.setInput('enVentana', true);
+    fixture.detectChanges();
+
+    const pie = esperarPieDeTinta(raiz(), { principal: 'Crear tipo', claros: ['Cancelar'] });
+
+    expect(pie.querySelector('p')!.classList).toContain('text-neutral-400');
+  });
+
+  it('en la página el pie es el de siempre', () => {
+    expect(raiz().querySelector('.pie-de-ventana')).toBeNull();
+    expect(botonDe(raiz(), 'Crear tipo').classList).toContain('boton-primario');
+    expect(raiz().querySelector('[data-botones] p')!.classList).toContain('text-neutral-700');
   });
 
   it('con los opcionales rellenos, los manda con su tipo', async () => {

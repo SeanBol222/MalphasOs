@@ -120,12 +120,18 @@ import { LARGO_DEL_NOMBRE_DE_LA_CALIBRACION, mismoNombre } from './plantilla-de-
             </div>
           }
 
-          <div class="mt-2 flex flex-wrap items-center gap-2 border-t-2 border-ink pt-2">
-            <button class="boton-primario min-h-tactil" type="submit" [disabled]="!puedeDuplicar()">
-              {{ copia.isPending() ? 'Duplicando…' : 'Duplicar y abrir la copia' }}
-            </button>
-            <button class="boton-secundario min-h-tactil" type="button" (click)="cerrar.emit()">
+          <!--
+            El pie de tinta de todas las ventanas (2026-12-17), abajo a la vista aunque el formulario se
+            desplace, con «Cancelar» antes que el principal.
+          -->
+          <div
+            class="pie-de-ventana sticky -bottom-3 -mx-3 -mb-3 mt-2 flex flex-wrap justify-end gap-2"
+          >
+            <button class="boton-claro min-h-tactil" type="button" (click)="cerrar.emit()">
               Cancelar
+            </button>
+            <button class="boton-fuerte min-h-tactil" type="submit" [disabled]="!puedeDuplicar()">
+              {{ copia.isPending() ? 'Duplicando…' : 'Duplicar y abrir la copia' }}
             </button>
           </div>
         </form>

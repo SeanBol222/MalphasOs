@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, responderA } from '../../../../testing/pantalla';
+import { esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
 import { buscarConLaLupa } from '../../../../testing/catalogo';
 import { HOY } from '../../../core/fechas';
 import { calibracionAntesDelVencimiento, Patrones } from './patrones';
@@ -384,6 +385,25 @@ describe('Equipos patrón', () => {
 
     expect(raiz().querySelector('[role="dialog"] h2')?.textContent?.trim()).toBe('Manómetro');
     expect(boton('Guardar cambios')).toBeDefined();
+  });
+
+  it('el pie es de tinta: al registrar, «Registrar patrón» en rojo; al corregir, «Guardar cambios» con el disquete (2026-12-17)', async () => {
+    montar();
+    await abrir();
+    abrirAlta();
+    const ventana = () => raiz().querySelector('[role="dialog"]')!;
+
+    esperarPieDeTinta(ventana(), { principal: 'Registrar patrón', claros: ['Cancelar'] });
+
+    boton('Cancelar').click();
+    fixture.detectChanges();
+    await abrirFicha('Manómetro');
+
+    esperarPieDeTinta(ventana(), {
+      principal: 'Guardar cambios',
+      claros: ['Cancelar'],
+      disquete: true,
+    });
   });
 
   it('dice si el certificado escrito está vigente, por vencer o vencido, con la fecha de hoy', async () => {

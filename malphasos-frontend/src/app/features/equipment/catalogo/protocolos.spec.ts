@@ -3,6 +3,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, atenderRefresco, responderA } from '../../../../testing/pantalla';
+import { esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
 import { PROTOCOLOS, URL_PROTOCOLOS, buscarConLaLupa } from '../../../../testing/catalogo';
 import { Protocolos, TANDA } from './protocolos';
 
@@ -100,6 +101,17 @@ describe('Protocolos del catálogo', () => {
 
     await pulsar('Cancelar');
     expect(raiz().querySelector('#protocoloNombre')).toBeNull();
+  });
+
+  it('el alta lleva el pie de tinta: «Cancelar» claro y «Crear protocolo» en rojo (2026-12-17)', async () => {
+    montar();
+    await abrir();
+    await pulsar('Nuevo protocolo');
+
+    esperarPieDeTinta(raiz().querySelector('[role="dialog"]')!, {
+      principal: 'Crear protocolo',
+      claros: ['Cancelar'],
+    });
   });
 
   it('crear avisa de los parecidos y manda nombre y descripción', async () => {

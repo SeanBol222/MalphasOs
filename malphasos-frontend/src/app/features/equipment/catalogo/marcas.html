@@ -31,42 +31,52 @@
   @if (puedeEscribir() && abierto()) {
     <!-- En una ventana desde el 2026-12-06, como las altas de las demás pantallas. -->
     <app-ventana-de-alta [titulo]="'Nueva marca'" [ancha]="false" (cerrar)="cancelar()">
-      <div class="mt-2 border-l-2 border-ink bg-neutral-100 p-2">
-        <h3 class="font-bold">Nueva marca</h3>
-        <div class="mt-1 flex flex-wrap items-end gap-2">
-          <div class="grow">
-            <label class="block font-semibold" for="marcaNueva">
-              Nombre <span class="text-accent-700" aria-hidden="true">*</span>
-            </label>
-            <input
-              id="marcaNueva"
-              class="campo mt-1 min-h-tactil w-full"
-              [formControl]="nombreNuevo"
-              maxlength="50"
-              [attr.aria-invalid]="nombreNuevo.invalid && nombreNuevo.touched ? 'true' : null"
-              [attr.aria-describedby]="
-                nombreNuevo.invalid && nombreNuevo.touched ? 'marcaNueva-error' : null
-              "
-              aria-required="true"
-            />
+      <div class="flex min-h-full flex-col gap-3">
+        <div class="mt-2 border-l-2 border-ink bg-neutral-100 p-2">
+          <h3 class="font-bold">Nueva marca</h3>
+          <div class="mt-1 flex flex-wrap items-end gap-2">
+            <div class="grow">
+              <label class="block font-semibold" for="marcaNueva">
+                Nombre <span class="text-accent-700" aria-hidden="true">*</span>
+              </label>
+              <input
+                id="marcaNueva"
+                class="campo mt-1 min-h-tactil w-full"
+                [formControl]="nombreNuevo"
+                maxlength="50"
+                [attr.aria-invalid]="nombreNuevo.invalid && nombreNuevo.touched ? 'true' : null"
+                [attr.aria-describedby]="
+                  nombreNuevo.invalid && nombreNuevo.touched ? 'marcaNueva-error' : null
+                "
+                aria-required="true"
+              />
+            </div>
           </div>
+          @if (nombreNuevo.invalid && nombreNuevo.touched) {
+            <p class="mt-1 font-semibold text-accent-700" id="marcaNueva-error">
+              El nombre es obligatorio y no pasa de 50 caracteres.
+            </p>
+          }
+        </div>
+        <!--
+          El pie de tinta de todas las ventanas (2026-12-17): los botones salen de la fila de los campos y
+          van abajo, «Cancelar» antes que el principal.
+        -->
+        <div
+          class="pie-de-ventana sticky -bottom-3 -mx-3 -mb-3 mt-auto flex flex-wrap justify-end gap-2"
+        >
+          <button class="boton-claro min-h-tactil" type="button" (click)="cancelar()">
+            Cancelar
+          </button>
           <button
-            class="boton-primario min-h-tactil"
+            class="boton-fuerte min-h-tactil"
             type="button"
             [disabled]="alta.isPending()"
             (click)="agregar()"
           >
             Añadir
           </button>
-          <button class="boton-secundario min-h-tactil" type="button" (click)="cancelar()">
-            Cancelar
-          </button>
         </div>
-        @if (nombreNuevo.invalid && nombreNuevo.touched) {
-          <p class="mt-1 font-semibold text-accent-700" id="marcaNueva-error">
-            El nombre es obligatorio y no pasa de 50 caracteres.
-          </p>
-        }
       </div>
     </app-ventana-de-alta>
   }
