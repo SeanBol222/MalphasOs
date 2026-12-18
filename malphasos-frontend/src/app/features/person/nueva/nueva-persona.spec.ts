@@ -11,6 +11,7 @@ import {
   sugerenciasDe,
 } from '../../../../testing/pantalla';
 import { QueryClient } from '@tanstack/angular-query-experimental';
+import { vigilarAlmacenes } from '../../../../testing/almacenes-vigilados';
 import { botonDe, esperarPieAlFondo, esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
 import { botonPorDefecto, esperarCampoYLuegoElPie } from '../../../../testing/orden-del-pie';
 import { ClaseDeAlta, NuevaPersona } from './nueva-persona';
@@ -561,6 +562,41 @@ describe('Alta de una persona', () => {
       expect(campo('cedula')!.value).toBe('');
       expect(campo('nombreUsuario')!.value).toBe('');
       expect(registrarBoton().disabled).toBe(true);
+    });
+
+    it('la contraseña del alta no se guarda en el navegador ni viaja en la dirección al terminar (R4, QA)', async () => {
+      const almacenes = vigilarAlmacenes();
+
+      try {
+        // El supervisor nombrado en su cliente es el camino que navega al terminar, a la ficha del cliente.
+        montar('supervisor', ID_CLIENTE);
+        await asentar(fixture);
+        http.expectOne(URL_CLIENTE).flush({ id: ID_CLIENTE, razonSocial: 'Hospital Central' });
+        await asentar(fixture);
+        const viaje = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        rellenarTodo();
+        enviar();
+        await asentar(fixture);
+        http.expectOne(`${URL}/supervisors`).flush(CREDENCIALES);
+        await asentar(fixture);
+        http.expectOne(`${URL_CLIENTE}/supervisors/p9`).flush({});
+        await asentar(fixture);
+        http
+          .match(URL_CLIENTE)
+          .forEach((p) => p.flush({ id: ID_CLIENTE, razonSocial: 'Hospital Central' }));
+        await asentar(fixture);
+
+        expect(contrasenaDestapada()).toBe('Abcd-Efgh-Jkmn-Pqrs');
+        expect(almacenes.escrito()).not.toContain('Abcd-Efgh-Jkmn-Pqrs');
+
+        listo();
+
+        expect(viaje).toHaveBeenCalledWith(['/clientes', ID_CLIENTE]);
+        expect(JSON.stringify(viaje.mock.calls)).not.toContain('Abcd');
+        expect(almacenes.escrito()).not.toContain('Abcd-Efgh-Jkmn-Pqrs');
+      } finally {
+        almacenes.quitar();
+      }
     });
 
     it('la contraseña del alta no se queda en la caché de mutaciones (R4)', async () => {
