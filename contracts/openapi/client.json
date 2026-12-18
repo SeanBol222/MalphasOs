@@ -277,7 +277,7 @@
             "type" : "array"
           },
           "correosEnDocumentos" : {
-            "description" : "Los correos que salen en sus informes y hojas de vida: los dos primeros vigentes de correos, por su identificador; como mucho 2, y nadie los elige (V72)",
+            "description" : "Los correos que salen en sus informes y hojas de vida, por su identificador y como mucho 2: los escogidos o, si no hay ninguno escogido, los dos primeros vigentes de correos (V72, V76)",
             "items" : {
               "format" : "uuid",
               "type" : "string"
@@ -314,8 +314,17 @@
             "type" : "array"
           },
           "telefonos" : {
+            "description" : "Sus telefonos en el orden de registro (V76). Tambien los retirados",
             "items" : {
               "$ref" : "#/components/schemas/ContactResponse"
+            },
+            "type" : "array"
+          },
+          "telefonosEnDocumentos" : {
+            "description" : "Los telefonos que salen en sus informes y hojas de vida, con la misma regla que correosEnDocumentos (V76)",
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
             },
             "type" : "array"
           },
@@ -385,6 +394,10 @@
       },
       "ContactResponse" : {
         "properties" : {
+          "enDocumentos" : {
+            "description" : "Si alguien lo escogio para salir en los documentos (V76). Que salga lo dice correosEnDocumentos o telefonosEnDocumentos: sin ninguno escogido salen los dos primeros",
+            "type" : "boolean"
+          },
           "estadoActivo" : {
             "type" : "boolean"
           },
@@ -396,6 +409,28 @@
             "type" : "string"
           }
         },
+        "type" : "object"
+      },
+      "DocumentContactsRequest" : {
+        "properties" : {
+          "idsCorreos" : {
+            "description" : "De 0 a 2 correos del cliente, vigentes y sin repetir (V76)",
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "idsTelefonos" : {
+            "description" : "De 0 a 2 telefonos del cliente, vigentes y sin repetir (V76)",
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "idsCorreos", "idsTelefonos" ],
         "type" : "object"
       },
       "EquipmentErrorResponse" : {
@@ -1218,6 +1253,85 @@
           }
         },
         "summary" : "Cambiar los datos de un cliente",
+        "tags" : [ "Client" ]
+      }
+    },
+    "/v1/api/clients/{id}/document-contacts" : {
+      "patch" : {
+        "description" : "Como mucho 2 telefonos y 2 correos, vigentes y de este cliente (V76). Reemplaza la eleccion entera: quedan escogidos los nombrados y dejan de estarlo los demas. Una lista vacia es que nadie escoge esa clase de contacto, y salen los dos primeros vigentes. Vale para la hoja de vida y los informes, tambien los ya cerrados al imprimirse.",
+        "operationId" : "chooseDocumentContacts",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DocumentContactsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClientResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClientErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClientErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "summary" : "Escoger que contactos salen en los documentos",
         "tags" : [ "Client" ]
       }
     },
