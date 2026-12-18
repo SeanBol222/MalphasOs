@@ -242,8 +242,8 @@
       </p>
 
       <div
-        class="flex flex-wrap md:ml-auto max-md:w-full max-md:[&>*]:flex-1"
-        [class.gap-2]="!enVentana()"
+        class="flex flex-wrap md:ml-auto max-md:w-full"
+        [class]="enVentana() ? '' : 'gap-2 max-md:[&>*]:flex-1'"
       >
         @if (enVentana()) {
           <button class="boton-claro min-h-tactil" type="button" (click)="cancelado.emit()">

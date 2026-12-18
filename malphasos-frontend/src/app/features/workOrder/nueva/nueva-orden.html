@@ -227,12 +227,7 @@
     En la ventana, los botones quedan abajo a la vista aunque el formulario se desplace, en el pie de tinta
     de todas las ventanas (2026-12-17); en la página, el pie de siempre.
   -->
-  <div
-    class="flex"
-    [class]="
-      enVentana() ? 'pie-de-ventana justify-end max-md:grid max-md:grid-cols-2' : 'mt-3 gap-2'
-    "
-  >
+  <div class="flex" [class]="enVentana() ? 'pie-de-ventana justify-end' : 'mt-3 gap-2'">
     @if (enVentana()) {
       <button class="boton-claro min-h-tactil" type="button" (click)="cancelado.emit()">
         <svg icono="x"></svg>

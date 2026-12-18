@@ -164,13 +164,7 @@
   </div>
 
   <!-- En la ventana, los botones quedan abajo a la vista aunque el formulario se desplace. -->
-  <div
-    [class]="
-      enVentana()
-        ? 'pie-de-ventana flex justify-end max-md:grid max-md:grid-cols-2'
-        : 'mt-3 flex gap-2'
-    "
-  >
+  <div [class]="enVentana() ? 'pie-de-ventana flex justify-end' : 'mt-3 flex gap-2'">
     @if (enVentana()) {
       <button class="boton-claro min-h-tactil" type="button" (click)="cancelado.emit()">
         <svg icono="x"></svg>

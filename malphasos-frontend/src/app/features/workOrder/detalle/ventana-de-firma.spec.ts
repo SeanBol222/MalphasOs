@@ -115,8 +115,9 @@ describe('La ventana de firma, montada sola', () => {
       },
     });
 
-    expect(confirmar().classList).toContain('max-md:flex-[2]');
-    expect(pie.querySelector('.boton-claro')!.classList).toContain('max-md:flex-1');
+    // En un teléfono el reparto lo pone .pie-de-ventana: «Cancelar» con su ancho y firmar con el resto.
+    expect(confirmar().classList).not.toContain('max-md:flex-[2]');
+    expect(pie.querySelector('.boton-claro')!.classList).not.toContain('max-md:flex-1');
   });
 
   it('sin reportes que firmar lo dice y no deja firmar', async () => {

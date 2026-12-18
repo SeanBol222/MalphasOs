@@ -305,7 +305,10 @@
       <span [class.text-accent-700]="!enVentana()" aria-hidden="true">*</span>
       son obligatorios.
     </p>
-    <div class="flex max-md:grid max-md:w-full max-md:grid-cols-2" [class.gap-2]="!enVentana()">
+    <div
+      class="flex max-md:w-full"
+      [class]="enVentana() ? '' : 'gap-2 max-md:grid max-md:grid-cols-2'"
+    >
     @if (enVentana()) {
       <button class="boton-claro min-h-tactil" type="button" (click)="cancelado.emit()">
         <svg icono="x"></svg>

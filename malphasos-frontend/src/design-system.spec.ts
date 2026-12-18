@@ -190,6 +190,16 @@ describe('Sistema de diseño', () => {
       expect(regla('pie-de-ventana')).toContain('gap: 0.5rem;');
     });
 
+    it('en el pie ningún rótulo se parte, y en un teléfono el principal toma lo que «Cancelar» deja', () => {
+      // A 360 px las dos mitades dejaban 136 px por botón y «Guardar cambios» pasaba a dos líneas (QA).
+      const pie = regla('pie-de-ventana');
+      expect(pie).toContain('white-space: nowrap;');
+      expect(pie).toContain('@media (width < 48rem)');
+      expect(pie).toContain('flex-wrap: wrap;');
+      expect(pie).toMatch(/& \.boton-claro \{\s*flex: 0 0 auto;/);
+      expect(pie).toMatch(/& \.boton-fuerte,[^{]*:only-child \{\s*flex: 1 0 auto;/);
+    });
+
     it('el foco en acento se ve sobre la tinta del pie', () => {
       expect(contraste(TOKENS['--color-accent'], TOKENS['--color-ink'])).toBeGreaterThanOrEqual(
         AA_NO_TEXTO,

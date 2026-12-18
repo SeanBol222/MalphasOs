@@ -46,6 +46,14 @@ export function pieDeTinta(dentro: ParentNode, principal: string): HTMLElement {
   );
   expect(pisan, 'el pie no lleva utilidades de fondo, letra ni borde').toEqual([]);
 
+  // En un teléfono el reparto lo pone la clase —«Cancelar» con su ancho, el principal con el resto, y
+  // nunca un rótulo en dos líneas—: dos mitades escritas a mano lo pisarían (QA, 2026-12-18).
+  const repartos = [pie, ...pie.querySelectorAll<HTMLElement>(':scope > div, button, a')].flatMap(
+    (el) =>
+      [...el.classList].filter((clase) => /^max-md:(grid|grid-cols-|flex-|\[&>\*\]:)/.test(clase)),
+  );
+  expect(repartos, 'el reparto de los botones en un teléfono lo pone .pie-de-ventana').toEqual([]);
+
   const acompanan = [...pie.querySelectorAll<HTMLElement>('*')].filter(
     (el) => !el.closest('button, a') && !(el instanceof SVGElement),
   );

@@ -264,6 +264,33 @@
       gap: 0.5rem;
     }
 
+    /* Ningún rótulo de un botón del pie se parte en dos líneas (QA, 2026-12-18). */
+    & :is(.boton-fuerte, .boton-claro) {
+      white-space: nowrap;
+    }
+
+    /*
+     * En un teléfono, como en las maquetas de teléfono: «Cancelar» con su ancho y el principal con el
+     * resto, en vez de dos mitades que partían «Guardar cambios» a 360 px. Si el principal no cabe entero
+     * al lado, baja a su propia fila, a todo el ancho: nunca se parte ni se corta. Un botón solo ocupa
+     * la fila.
+     */
+    @media (width < 48rem) {
+      &,
+      & > div {
+        flex-wrap: wrap;
+      }
+
+      & .boton-claro {
+        flex: 0 0 auto;
+      }
+
+      & .boton-fuerte,
+      & :is(.boton-fuerte, .boton-claro):only-child {
+        flex: 1 0 auto;
+      }
+    }
+
     /*
      * Lo que acompaña a los botones —la leyenda de los obligatorios, la cuenta de lo marcado, un aviso— va
      * en gris claro, neutral-400 (8,27:1 sobre la tinta), y lo que destaca dentro, en papel. El asterisco,
