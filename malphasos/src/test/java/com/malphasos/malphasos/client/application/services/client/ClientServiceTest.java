@@ -11,11 +11,14 @@ import static org.mockito.Mockito.when;
 
 import com.malphasos.malphasos.client.application.ports.output.ClientPersistencePort;
 import com.malphasos.malphasos.client.application.services.client.commands.AddClientEmailCommand;
+import com.malphasos.malphasos.client.application.services.client.commands.AddClientPhoneCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.AppointSupervisorCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.ChooseDocumentContactsCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.CreateClientCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.UpdateClientCommand;
 import com.malphasos.malphasos.client.application.services.client.commands.DeactivateClientCommand;
+import com.malphasos.malphasos.client.application.services.client.commands.RemoveClientEmailCommand;
+import com.malphasos.malphasos.client.application.services.client.commands.RemoveClientPhoneCommand;
 import com.malphasos.malphasos.client.domain.client.Client;
 import com.malphasos.malphasos.client.domain.client.IdentificationType;
 import com.malphasos.malphasos.client.domain.exception.ClientNotFoundException;
@@ -260,7 +263,7 @@ class ClientServiceTest {
     @DisplayName("agregar un correo guarda el cliente pero no publica nada")
     void agregarCorreo() {
         UUID id = UUID.randomUUID();
-        when(persistencePort.findById(id)).thenReturn(Optional.of(unCliente(id)));
+        when(persistencePort.findByIdForUpdate(id)).thenReturn(Optional.of(unCliente(id)));
         when(persistencePort.save(any(Client.class))).thenAnswer(i -> i.getArgument(0));
 
         service().addEmail(new AddClientEmailCommand(id, "contacto@hospital.com"));
@@ -307,7 +310,7 @@ class ClientServiceTest {
         Client cliente = unCliente(id);
         UUID telefono = cliente.addPhone("6011111111").getId();
         cliente.addPhone("6012222222");
-        when(persistencePort.findById(id)).thenReturn(Optional.of(cliente));
+        when(persistencePort.findByIdForUpdate(id)).thenReturn(Optional.of(cliente));
         when(persistencePort.save(any(Client.class))).thenAnswer(i -> i.getArgument(0));
 
         Client guardado = service().chooseDocumentContacts(
@@ -326,7 +329,7 @@ class ClientServiceTest {
     @DisplayName("una eleccion que no vale no guarda nada (V76)")
     void eleccionInvalidaNoGuarda() {
         UUID id = UUID.randomUUID();
-        when(persistencePort.findById(id)).thenReturn(Optional.of(unCliente(id)));
+        when(persistencePort.findByIdForUpdate(id)).thenReturn(Optional.of(unCliente(id)));
 
         assertThatThrownBy(() -> service().chooseDocumentContacts(
                         new ChooseDocumentContactsCommand(id, List.of(UUID.randomUUID()), List.of())))
@@ -339,10 +342,52 @@ class ClientServiceTest {
     @DisplayName("escoger en un cliente que no existe responde que no existe (V76)")
     void escogerEnClienteInexistente() {
         UUID id = UUID.randomUUID();
-        when(persistencePort.findById(id)).thenReturn(Optional.empty());
+        when(persistencePort.findByIdForUpdate(id)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service().chooseDocumentContacts(
                         new ChooseDocumentContactsCommand(id, List.of(), List.of())))
                 .isInstanceOf(ClientNotFoundException.class);
+    }
+
+    /**
+     * Las escrituras de los contactos leen el cliente con su fila bloqueada (V76), y solo ellas: sin el bloqueo, un
+     * retiro simultáneo del contacto que se escoge quedaba deshecho. Lo que pasa con dos transacciones de verdad lo
+     * prueba {@code ClientContactsConcurrencyTest}; aquí, que cada una toma el camino bloqueado.
+     */
+    @org.junit.jupiter.params.ParameterizedTest(name = "{0}")
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+        "anadir correo", "retirar correo", "anadir telefono", "retirar telefono", "escoger"})
+    @DisplayName("cada escritura de contactos lee el cliente bloqueado, no con la lectura de siempre (V76)")
+    void contactosConLaFilaBloqueada(String escritura) {
+        UUID id = UUID.randomUUID();
+        Client cliente = unCliente(id);
+        UUID correo = cliente.addEmail("uno@ejemplo.test").getId();
+        UUID telefono = cliente.addPhone("6011111111").getId();
+        when(persistencePort.findByIdForUpdate(id)).thenReturn(Optional.of(cliente));
+        when(persistencePort.save(any(Client.class))).thenAnswer(i -> i.getArgument(0));
+
+        switch (escritura) {
+            case "anadir correo" -> service().addEmail(new AddClientEmailCommand(id, "dos@ejemplo.test"));
+            case "retirar correo" -> service().removeEmail(new RemoveClientEmailCommand(id, correo));
+            case "anadir telefono" -> service().addPhone(new AddClientPhoneCommand(id, "6012222222"));
+            case "retirar telefono" -> service().removePhone(new RemoveClientPhoneCommand(id, telefono));
+            default -> service().chooseDocumentContacts(
+                    new ChooseDocumentContactsCommand(id, List.of(telefono), List.of(correo)));
+        }
+
+        verify(persistencePort).findByIdForUpdate(id);
+        verify(persistencePort, never()).findById(any());
+    }
+
+    @Test
+    @DisplayName("cambiar los datos del cliente no bloquea su fila: solo las escrituras de contactos (V76)")
+    void loDemasNoBloquea() {
+        UUID id = UUID.randomUUID();
+        when(persistencePort.findById(id)).thenReturn(Optional.of(unCliente(id)));
+        when(persistencePort.save(any(Client.class))).thenAnswer(i -> i.getArgument(0));
+
+        service().deactivate(new DeactivateClientCommand(id));
+
+        verify(persistencePort, never()).findByIdForUpdate(any());
     }
 }
