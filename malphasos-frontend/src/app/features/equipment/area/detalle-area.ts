@@ -1,14 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  ElementRef,
-  Injector,
-  afterNextRender,
-  computed,
-  inject,
-  input,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AreaApi } from '../../client/area-api';
@@ -18,7 +8,9 @@ import { Sesion } from '../../../core/auth/sesion';
 import { traducirError } from '../../../core/errores/traducir';
 import { Icono } from '../../../shared/icono/icono';
 import { VentanaRegistrarEquipo } from '../lista/ventana-registrar-equipo';
-import { ResultadoDePasar, VentanaPasarEquipos, frasesDelResultado } from './ventana-pasar-equipos';
+import { ResultadoDePasar, VentanaPasarEquipos } from './ventana-pasar-equipos';
+import { ResultadoDePasarEquipos } from './resultado-de-pasar';
+import { FocoQueVuelve } from '../../../shared/foco/foco-que-vuelve';
 
 /**
  * Un area de servicio con los equipos instalados en ella.
@@ -40,7 +32,14 @@ import { ResultadoDePasar, VentanaPasarEquipos, frasesDelResultado } from './ven
  */
 @Component({
   selector: 'app-detalle-area',
-  imports: [Icono, RouterLink, ReactiveFormsModule, VentanaPasarEquipos, VentanaRegistrarEquipo],
+  imports: [
+    Icono,
+    RouterLink,
+    ReactiveFormsModule,
+    ResultadoDePasarEquipos,
+    VentanaPasarEquipos,
+    VentanaRegistrarEquipo,
+  ],
   templateUrl: './detalle-area.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -85,12 +84,10 @@ export class DetalleArea {
 
   /** La ventana abierta sobre la ficha, si hay una, y lo que tenía el foco al abrirla. */
   protected readonly ventana = signal<'registrar' | 'pasar' | null>(null);
-  private devolverFocoA: HTMLElement | null = null;
-  private readonly injector = inject(Injector);
-  private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly foco = new FocoQueVuelve();
 
   /** Lo que la ficha dice al terminar de pasar equipos (role="status"). */
-  protected readonly frases = signal<ReturnType<typeof frasesDelResultado> | null>(null);
+  protected readonly resultado = signal<ResultadoDePasar | null>(null);
 
   /**
    * Cada equipo con su modelo en palabras: «tipo · marca · fabricante».
@@ -152,8 +149,7 @@ export class DetalleArea {
   }
 
   protected abrir(ventana: 'registrar' | 'pasar'): void {
-    const activo = document.activeElement;
-    this.devolverFocoA = activo instanceof HTMLElement && activo !== document.body ? activo : null;
+    this.foco.recordar();
     this.ventana.set(ventana);
   }
 
@@ -168,22 +164,11 @@ export class DetalleArea {
    */
   protected cerrarVentana(quienAbrioSigue = true): void {
     this.ventana.set(null);
-    const volver = this.devolverFocoA;
-    this.devolverFocoA = null;
-    afterNextRender(
-      () => {
-        if (quienAbrioSigue && volver?.isConnected) {
-          volver.focus();
-        } else {
-          this.anfitrion.nativeElement.querySelector<HTMLElement>('[data-resultado]')?.focus();
-        }
-      },
-      { injector: this.injector },
-    );
+    this.foco.devolver(quienAbrioSigue);
   }
 
   protected alPasar(resultado: ResultadoDePasar): void {
-    this.frases.set(frasesDelResultado(resultado));
+    this.resultado.set(resultado);
     this.cerrarVentana(resultado.quedan > 0);
   }
 

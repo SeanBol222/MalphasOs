@@ -43,32 +43,8 @@
       </div>
     </div>
 
-    <!--
-      Lo que la ficha dice al terminar de pasar equipos: una línea de estado que nace vacía, aparte de los
-      avisos de error (WCAG 4.1.3).
-    -->
-    <div class="mt-2" role="status">
-      @if (frases(); as dicho) {
-        <div
-          class="border border-l-4 border-neutral-300 border-l-ink bg-white px-2 py-1.5 [overflow-wrap:anywhere]"
-          tabindex="-1"
-          data-resultado
-        >
-          <p><b>{{ dicho.titular }}</b> {{ dicho.queda }}</p>
-          @if (dicho.rechazos.length) {
-            <p class="mt-1 font-semibold">{{ dicho.rechazos.length === 1 ? 'No pasó:' : 'No pasaron:' }}</p>
-            <ul class="list-disc pl-3">
-              @for (rechazo of dicho.rechazos; track $index) {
-                <li>{{ rechazo }}</li>
-              }
-            </ul>
-          }
-          @if (dicho.incompleto) {
-            <p class="mt-1 font-semibold">{{ dicho.incompleto }}</p>
-          }
-        </div>
-      }
-    </div>
+    <!-- Lo que la ficha dice al terminar de pasar equipos: una línea de estado, nunca dentro de un aviso. -->
+    <app-resultado-de-pasar class="mt-2 block" [resultado]="resultado()" />
 
     <section class="superficie mt-3">
       <h2 class="titulo-seccion">Equipos instalados</h2>

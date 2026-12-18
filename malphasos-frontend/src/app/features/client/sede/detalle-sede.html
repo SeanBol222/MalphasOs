@@ -197,45 +197,8 @@
           </div>
         </section>
       }
-
-      <!--
-        Lo que la ficha dice al terminar algo, como una línea de estado: nace vacía, para que el lector de
-        pantalla anuncie lo que entre (WCAG 4.1.3). Va sola, nunca dentro de un aviso de error.
-      -->
-      <div role="status">
-        @if (frases(); as dicho) {
-          <div
-            class="border border-l-4 border-neutral-300 border-l-ink bg-white px-2 py-1.5 [overflow-wrap:anywhere]"
-            tabindex="-1"
-            data-resultado
-          >
-            <p>
-              <b>{{ dicho.titular }}</b> {{ dicho.queda }}
-            </p>
-            @if (dicho.rechazos.length) {
-              <p class="mt-1 font-semibold">
-                {{ dicho.rechazos.length === 1 ? 'No pasó:' : 'No pasaron:' }}
-              </p>
-              <ul class="list-disc pl-3">
-                @for (rechazo of dicho.rechazos; track $index) {
-                  <li>{{ rechazo }}</li>
-                }
-              </ul>
-            }
-            @if (dicho.incompleto) {
-              <p class="mt-1 font-semibold">{{ dicho.incompleto }}</p>
-            }
-          </div>
-        } @else if (hecho()) {
-          <p
-            class="border border-l-4 border-neutral-300 border-l-ink bg-white px-2 py-1.5 [overflow-wrap:anywhere]"
-            tabindex="-1"
-            data-resultado
-          >
-            {{ hecho() }}
-          </p>
-        }
-      </div>
+      <!-- Lo que la ficha dice al terminar algo: una línea de estado, nunca dentro de un aviso. -->
+      <app-resultado-de-pasar [resultado]="resultado()" [mensaje]="hecho()" />
 
       <section class="border border-neutral-300 bg-white" aria-labelledby="areas">
         <div

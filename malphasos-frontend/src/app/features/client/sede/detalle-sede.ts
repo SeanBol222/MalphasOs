@@ -26,11 +26,9 @@ import { Icono } from '../../../shared/icono/icono';
 import { VentanaEditarSede } from './ventana-editar-sede';
 import { VentanaRenombrarArea } from './ventana-renombrar-area';
 import { VentanaRegistrarEquipo } from '../../equipment/lista/ventana-registrar-equipo';
-import {
-  ResultadoDePasar,
-  VentanaPasarEquipos,
-  frasesDelResultado,
-} from '../../equipment/area/ventana-pasar-equipos';
+import { ResultadoDePasar, VentanaPasarEquipos } from '../../equipment/area/ventana-pasar-equipos';
+import { ResultadoDePasarEquipos } from '../../equipment/area/resultado-de-pasar';
+import { FocoQueVuelve } from '../../../shared/foco/foco-que-vuelve';
 
 /** Un área como fila de la tabla. {@code equipos} es nulo si no se sabe: sin {@code equipment.read}. */
 export interface FilaDeArea {
@@ -86,6 +84,7 @@ interface AvisoDeArea {
   imports: [
     Icono,
     ReactiveFormsModule,
+    ResultadoDePasarEquipos,
     RouterLink,
     VentanaEditarSede,
     VentanaPasarEquipos,
@@ -158,15 +157,10 @@ export class DetalleSede {
 
   /** La ventana abierta sobre la ficha, si hay una, y lo que tenía el foco al abrirla. */
   protected readonly ventana = signal<Ventana | null>(null);
-  private devolverFocoA: HTMLElement | null = null;
+  private readonly foco = new FocoQueVuelve();
 
   /** Lo que la ficha dice al terminar de pasar equipos (role="status"). */
   protected readonly resultado = signal<ResultadoDePasar | null>(null);
-  protected readonly frases = computed(() => {
-    const resultado = this.resultado();
-
-    return resultado ? frasesDelResultado(resultado) : null;
-  });
   /** Lo que la ficha dice al terminar una acción sin ventana: «Se cerró el área Almacén.» */
   protected readonly hecho = signal('');
 
@@ -420,8 +414,7 @@ export class DetalleSede {
   // --- Las ventanas ------------------------------------------------------------------------------
 
   protected abrir(ventana: Ventana): void {
-    const activo = document.activeElement;
-    this.devolverFocoA = activo instanceof HTMLElement && activo !== document.body ? activo : null;
+    this.foco.recordar();
     this.ventana.set(ventana);
   }
 
@@ -436,18 +429,7 @@ export class DetalleSede {
    */
   protected cerrarVentana(quienAbrioSigue = true): void {
     this.ventana.set(null);
-    const volver = this.devolverFocoA;
-    this.devolverFocoA = null;
-    afterNextRender(
-      () => {
-        if (quienAbrioSigue && volver?.isConnected) {
-          volver.focus();
-        } else {
-          this.anfitrion.nativeElement.querySelector<HTMLElement>('[data-resultado]')?.focus();
-        }
-      },
-      { injector: this.injector },
-    );
+    this.foco.devolver(quienAbrioSigue);
   }
 
   protected alPasar(resultado: ResultadoDePasar): void {
