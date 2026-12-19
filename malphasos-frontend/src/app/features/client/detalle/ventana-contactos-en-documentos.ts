@@ -122,9 +122,13 @@ const NOMBRE: Readonly<Record<Clase, { titulo: string; uno: string; varios: stri
                     <span
                       class="text-xs font-extrabold tracking-[0.12em] text-neutral-700 uppercase"
                       >{{ bloque.titulo }}</span
-                    >&ngsp;<span class="text-[0.8125rem] font-bold" data-cuenta>{{
-                      bloque.cuenta
-                    }}</span>
+                    >&ngsp;<!--
+                      Una línea de estado: al marcar el segundo, el lector oye «2 de 2» y que los demás
+                      se apagan; no está dentro de ningún aviso.
+                    --><span class="text-[0.8125rem] font-bold" role="status" data-cuenta
+                      ><span aria-hidden="true">{{ bloque.cuenta }}</span
+                      ><span class="sr-only">{{ bloque.cuentaHablada }}</span></span
+                    >
                   </p>
 
                   @if (bloque.contactos.length) {
@@ -136,22 +140,23 @@ const NOMBRE: Readonly<Record<Clase, { titulo: string; uno: string; varios: stri
                             ventana, así que enfocarla con el teclado trae la caja a la vista.
                           -->
                           <label
-                            class="group relative flex min-h-[3.25rem] cursor-pointer items-center gap-1.5 border border-neutral-500 bg-white px-1.75 py-0.75 has-[:checked]:border-2 has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:disabled]:cursor-not-allowed has-[:disabled]:border-dashed has-[:disabled]:border-neutral-400 has-[:disabled]:bg-neutral-100 has-[:disabled]:text-neutral-700 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+                            class="group relative flex min-h-[3.25rem] cursor-pointer items-center gap-1.5 border border-neutral-500 bg-white px-1.75 py-0.75 has-[:checked]:border-2 has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-aria-disabled:cursor-not-allowed has-aria-disabled:border-dashed has-aria-disabled:border-neutral-400 has-aria-disabled:bg-neutral-100 has-aria-disabled:text-neutral-700 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
                             [attr.data-contacto]="contacto.id"
                           >
                             <input
                               class="sr-only"
                               type="checkbox"
                               [checked]="contacto.marcado"
-                              [disabled]="contacto.apagado"
+                              [attr.aria-disabled]="contacto.apagado || null"
                               [attr.aria-describedby]="
                                 contacto.apagado ? 'lleno-' + bloque.clase : null
                               "
+                              (click)="noMarcarSiApagada(contacto.apagado, $event)"
                               (change)="alternar(bloque.clase, contacto.id)"
                             />
                             <!-- El cuadro: lleno si sale, vacío si no. Sin chulo, a pedido del usuario. -->
                             <span
-                              class="size-[1.375rem] shrink-0 border-2 border-ink group-has-[:checked]:border-white group-has-[:checked]:bg-white group-has-[:disabled]:border-neutral-400"
+                              class="size-[1.375rem] shrink-0 border-2 border-ink group-has-[:checked]:border-white group-has-[:checked]:bg-white group-has-aria-disabled:border-neutral-400"
                               aria-hidden="true"
                               data-cuadro
                             ></span>
@@ -332,6 +337,17 @@ export class VentanaContactosEnDocumentos {
     afterNextRender(() => this.cerrarBoton().nativeElement.focus());
   }
 
+  /**
+   * Una caja apagada sigue alcanzable —aria-disabled, no disabled—, así que su clic no puede cambiarla. Es
+   * un método y no una expresión en la plantilla: un manejador que devuelve {@code false} hace que Angular
+   * cancele el clic también en las cajas que no están apagadas.
+   */
+  protected noMarcarSiApagada(apagada: boolean, evento: Event): void {
+    if (apagada) {
+      evento.preventDefault();
+    }
+  }
+
   protected alternar(clase: Clase, id: string): void {
     const actuales = this.elegidos()[clase];
     const siguientes = actuales.includes(id)
@@ -385,19 +401,22 @@ function bloque(clase: Clase, contactos: readonly Contacto[], elegidos: readonly
   const cuantos = elegidos.length;
   const lleno = cuantos >= MAXIMO_EN_DOCUMENTOS && total > MAXIMO_EN_DOCUMENTOS;
   const sobran = Math.max(cuantos - MAXIMO_EN_DOCUMENTOS, 0);
+  /** Cuántos escogidos, de cuántos pueden salir: «1 de 2», «1 de 1»; o que no se ha escogido ninguno. */
+  const cuenta = !total
+    ? ''
+    : cuantos
+      ? `${cuantos} de ${Math.min(MAXIMO_EN_DOCUMENTOS, total)}`
+      : 'Sin escoger';
 
   return {
     clase,
     titulo: nombre.titulo,
     /** Cuántos hay que quitar antes de guardar, si lo guardado trae más de dos. */
     sobran,
-    /** Cuántos escogidos, de cuántos pueden salir: «1 de 2», «1 de 1»; o que no se ha escogido ninguno. */
-    cuenta: !total
-      ? ''
-      : cuantos
-        ? `${cuantos} de ${Math.min(MAXIMO_EN_DOCUMENTOS, total)}`
-        : 'Sin escoger',
+    cuenta,
     lleno,
+    /** Lo que oye el lector de pantalla en la línea de estado: la cuenta y, si se llenó, por qué. */
+    cuentaHablada: lleno && cuantos ? `${cuenta}. Para escoger otro, quite antes uno.` : cuenta,
     explicacion: explicacion(nombre, total, cuantos),
     contactos: contactos.map((contacto, indice) => {
       const marcado = elegidos.includes(contacto.id!);

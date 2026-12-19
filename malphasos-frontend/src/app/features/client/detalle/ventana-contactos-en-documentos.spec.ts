@@ -73,6 +73,9 @@ describe('La ventana «Contactos en los documentos» (V76)', () => {
   const ofrecidos = (clase: 'telefonos' | 'correos') =>
     [...bloque(clase).querySelectorAll('[data-valor]')].map((v) => v.textContent?.trim());
   const texto = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim();
+  /** Lo que se ve del contador de una clase (lo que oye el lector va aparte, en su sr-only). */
+  const cuenta = (clase: 'telefonos' | 'correos') =>
+    texto(bloque(clase).querySelector('[data-cuenta] [aria-hidden="true"]'));
   const guardar = () => raiz().querySelector<HTMLButtonElement>('[data-guardar]')!;
 
   async function marcar(id: string): Promise<void> {
@@ -118,9 +121,9 @@ describe('La ventana «Contactos en los documentos» (V76)', () => {
 
     const grupo = bloque('telefonos');
     expect(grupo.getAttribute('role')).toBe('group');
-    expect(texto(raiz().querySelector(`#${grupo.getAttribute('aria-labelledby')}`))).toBe(
-      'Teléfonos 2 de 2',
-    );
+    const nombre = raiz().querySelector(`#${grupo.getAttribute('aria-labelledby')}`)!;
+    expect(texto(nombre.firstElementChild)).toBe('Teléfonos');
+    expect(nombre.querySelector('[data-cuenta]')).not.toBeNull();
   });
 
   it('cada contacto es una caja entera con un cuadro, sin chulo; marcada, en tinta', async () => {
@@ -143,15 +146,17 @@ describe('La ventana «Contactos en los documentos» (V76)', () => {
     it('con dos teléfonos marcados, los demás teléfonos se apagan diciendo por qué', async () => {
       await abrir();
 
-      expect(texto(bloque('telefonos').querySelector('[data-cuenta]'))).toBe('2 de 2');
-      expect(casilla('t2').disabled).toBe(true);
-      expect(casilla('t4').disabled).toBe(true);
-      expect(casilla('t1').disabled).toBe(false);
+      expect(cuenta('telefonos')).toBe('2 de 2');
+      // Apagadas con aria-disabled y no con disabled: siguen en el orden del teclado y su porqué se oye.
+      expect(casilla('t2').getAttribute('aria-disabled')).toBe('true');
+      expect(casilla('t4').getAttribute('aria-disabled')).toBe('true');
+      expect(casilla('t2').disabled).toBe(false);
+      expect(casilla('t1').getAttribute('aria-disabled')).toBeNull();
       const porque = bloque('telefonos').querySelector('[data-lleno]')!;
       expect(texto(porque)).toBe('Para escoger otro, quite antes uno.');
       expect(casilla('t2').getAttribute('aria-describedby')).toBe(porque.id);
       // Los correos van aparte: dos teléfonos no apagan ningún correo.
-      expect(casilla('c1').disabled).toBe(false);
+      expect(casilla('c1').getAttribute('aria-disabled')).toBeNull();
       expect(bloque('correos').querySelector('[data-lleno]')).toBeNull();
     });
 
@@ -160,20 +165,35 @@ describe('La ventana «Contactos en los documentos» (V76)', () => {
 
       await marcar('t1');
 
-      expect(texto(bloque('telefonos').querySelector('[data-cuenta]'))).toBe('1 de 2');
-      expect(casilla('t2').disabled).toBe(false);
+      expect(cuenta('telefonos')).toBe('1 de 2');
+      expect(casilla('t2').getAttribute('aria-disabled')).toBeNull();
       expect(bloque('telefonos').querySelector('[data-lleno]')).toBeNull();
+    });
+
+    it('el contador es una línea de estado, que dice además que los demás se apagaron', async () => {
+      await abrir();
+
+      const estado = bloque('telefonos').querySelector('[data-cuenta]')!;
+      const oido = () => texto(estado.querySelector('.sr-only'));
+      expect(estado.getAttribute('role')).toBe('status');
+      expect(estado.closest('[role="alert"]')).toBeNull();
+      expect(cuenta('telefonos')).toBe('2 de 2');
+      expect(oido()).toBe('2 de 2. Para escoger otro, quite antes uno.');
+
+      await marcar('t1');
+      expect(oido()).toBe('1 de 2');
     });
 
     it('un tercero no se puede marcar: nunca se manda más de dos', async () => {
       await abrir();
 
-      // Aunque llegara un clic a la caja apagada, no cuenta.
+      // Sigue alcanzable con el teclado, pero pulsarla no la marca.
       caja('t2').click();
+      casilla('t2').click();
       await asentar(fixture);
 
       expect(casilla('t2').checked).toBe(false);
-      expect(texto(bloque('telefonos').querySelector('[data-cuenta]'))).toBe('2 de 2');
+      expect(cuenta('telefonos')).toBe('2 de 2');
     });
   });
 
@@ -184,7 +204,7 @@ describe('La ventana «Contactos en los documentos» (V76)', () => {
       await marcar('t3');
       await marcar('t2');
       await marcar('t4');
-      expect(texto(bloque('telefonos').querySelector('[data-cuenta]'))).toContain('2 de 2');
+      expect(cuenta('telefonos')).toContain('2 de 2');
 
       // Otro usuario retira t4: la consulta del cliente se rehace sin él.
       void TestBed.inject(QueryClient).invalidateQueries({ queryKey: ['clientes'] });
@@ -196,9 +216,9 @@ describe('La ventana «Contactos en los documentos» (V76)', () => {
       };
       await responderA(fixture, http, URL, sinT4);
 
-      expect(texto(bloque('telefonos').querySelector('[data-cuenta]'))).toContain('1 de 2');
+      expect(cuenta('telefonos')).toContain('1 de 2');
       expect(raiz().querySelector('[data-contacto="t4"]')).toBeNull();
-      expect(casilla('t1').disabled).toBe(false);
+      expect(casilla('t1').getAttribute('aria-disabled')).toBeNull();
       expect(bloque('telefonos').querySelector('[data-lleno]')).toBeNull();
 
       guardar().click();
@@ -251,7 +271,7 @@ describe('La ventana «Contactos en los documentos» (V76)', () => {
     it('sin escoger ninguno dice que salen los dos primeros, y los señala', async () => {
       await abrir();
 
-      expect(texto(bloque('correos').querySelector('[data-cuenta]'))).toBe('Sin escoger');
+      expect(cuenta('correos')).toBe('Sin escoger');
       expect(texto(bloque('correos').querySelector('[data-explicacion]'))).toBe(
         'Nadie ha escogido: salen los dos primeros registrados.',
       );
@@ -268,7 +288,7 @@ describe('La ventana «Contactos en los documentos» (V76)', () => {
       await marcar('t1');
       await marcar('t3');
 
-      expect(texto(bloque('telefonos').querySelector('[data-cuenta]'))).toBe('Sin escoger');
+      expect(cuenta('telefonos')).toBe('Sin escoger');
       expect(texto(bloque('telefonos').querySelector('[data-explicacion]'))).toBe(
         'Nadie ha escogido: salen los dos primeros registrados.',
       );
