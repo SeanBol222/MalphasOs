@@ -354,6 +354,28 @@ describe('Ventana de pasar equipos a otra área', () => {
     expect(cerrada).toBe(0);
   });
 
+  it('si el área de destino ya no existe (404 ERR_EQUIPMENT_009), lo dice encima del pie y sigue abierta', async () => {
+    await abrir();
+    await elegirDestino();
+    await enviar();
+    http
+      .expectOne({ method: 'PATCH', url: URL_TRASLADO })
+      .flush({ code: 'ERR_EQUIPMENT_009' }, { status: 404, statusText: 'Not Found' });
+    // El resumen refrescado ya no trae «Consulta externa».
+    await atenderRecargas(
+      EQUIPOS,
+      SEDES.map((sede) => ({ ...sede, areas: sede.areas.filter((area) => area.id !== 'a2') })),
+    );
+
+    const aviso = raiz().querySelector<HTMLElement>('[role="alert"]')!;
+    expect(texto(aviso)).toBe(
+      'No pasó ningún equipo: el área de destino ya no existe. Elija otra.',
+    );
+    expect(aviso.nextElementSibling).toBe(raiz().querySelector('.pie-de-ventana'));
+    expect(resultados).toEqual([]);
+    expect(cerrada).toBe(0);
+  });
+
   describe('Los elegidos siguen a la lista cuando se refresca (2026-12-18)', () => {
     async function refrescarLista(equipos: object[]): Promise<void> {
       void TestBed.inject(QueryClient).invalidateQueries({ queryKey: EquipoApi.CLAVE });
