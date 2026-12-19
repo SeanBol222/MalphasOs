@@ -71,9 +71,9 @@ public class ClaudeCertificateReaderAdapter implements CertificateReaderPort {
             - serie: el número de serie del equipo calibrado, no el del patrón del laboratorio.
             - certificado: el número del certificado. laboratorio: quien calibró. fechaCalibracion: la fecha de la \
             calibración en formato AAAA-MM-DD. rango y resolucion: como los escribe el documento.
-            - puntos: cada punto de calibración que declare una incertidumbre expandida. unidad es uno de los \
-            símbolos de la lista que se te da, o OTRA si la del documento no está en ella; unidadComoAparece, la \
-            unidad como la escribe el documento. incertidumbre y factorCobertura son números escritos con punto \
+            - puntos: cada punto de calibración que declare una incertidumbre expandida. unidad es una de las \
+            unidades de la lista que se te da, copiada entera con su magnitud entre paréntesis, u OTRA si la del \
+            documento no está en ella; unidadComoAparece, la unidad como la escribe el documento. incertidumbre y factorCobertura son números escritos con punto \
             decimal, o null si no aparecen. esRelativa es true si la incertidumbre viene como porcentaje de la \
             lectura o del valor medido.
             - esCertificadoDeCalibracion es false si el documento no es un certificado de calibración.
@@ -158,7 +158,7 @@ public class ClaudeCertificateReaderAdapter implements CertificateReaderPort {
         DocumentBlockParam documento = DocumentBlockParam.builder()
                 .source(Base64PdfSource.builder().data(Base64.getEncoder().encodeToString(pdf)).build())
                 .build();
-        String simbolos = unidades.stream().map(UnitOption::simbolo).collect(Collectors.joining(" | "));
+        String etiquetas = unidades.stream().map(UnitOption::etiqueta).collect(Collectors.joining(" | "));
 
         return MessageCreateParams.builder()
                 .model(modelo)
@@ -172,7 +172,7 @@ public class ClaudeCertificateReaderAdapter implements CertificateReaderPort {
                 .addUserMessageOfContentBlockParams(List.of(
                         ContentBlockParam.ofDocument(documento),
                         ContentBlockParam.ofText(TextBlockParam.builder()
-                                .text("Lee este certificado. Símbolos de unidad que puedes usar: " + simbolos
+                                .text("Lee este certificado. Unidades que puedes usar, escritas tal cual: " + etiquetas
                                         + " | " + CertificateExtraction.OTRA)
                                 .build())))
                 .build();

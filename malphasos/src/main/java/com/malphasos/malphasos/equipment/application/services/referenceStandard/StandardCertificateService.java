@@ -167,9 +167,7 @@ public class StandardCertificateService implements StandardCertificateServicePor
     private void leer(CertificateReading lectura, ReferenceStandard patron, byte[] contenido, int paginas) {
         long inicio = System.nanoTime();
         try {
-            List<UnitOption> unidades = metrologyCatalogPersistencePort.findAllActiveUnits().stream()
-                    .map(unidad -> new UnitOption(unidad.id(), unidad.simbolo()))
-                    .toList();
+            List<UnitOption> unidades = unidadesParaLeer();
             CertificateExtraction leido = certificateReaderPort.read(contenido, unidades);
             Optional<CertificateProposal> propuesta = CertificateProposalRule.propose(
                     leido, patron.getSerie(), unidades, paginas, LocalDate.now(reloj));
@@ -309,6 +307,20 @@ public class StandardCertificateService implements StandardCertificateServicePor
                 .orElseThrow(() -> new CertificateFileNotFoundException(huella));
 
         return new CertificatePdf(archivo, contenido);
+    }
+
+    /**
+     * Las unidades vigentes, cada una con su magnitud en la etiqueta: el símbolo solo no identifica una unidad (V10
+     * siembra «%» en dos magnitudes).
+     */
+    private List<UnitOption> unidadesParaLeer() {
+        Map<UUID, String> magnitudes = new HashMap<>();
+        metrologyCatalogPersistencePort.findAllMagnitudes()
+                .forEach(magnitud -> magnitudes.put(magnitud.id(), magnitud.nombre()));
+
+        return metrologyCatalogPersistencePort.findAllActiveUnits().stream()
+                .map(unidad -> UnitOption.of(unidad.id(), unidad.simbolo(), magnitudes.get(unidad.magnitudId())))
+                .toList();
     }
 
     /** El archivo, si no estaba, y la lectura, juntos. Devuelve el archivo tal como quedó guardado (R4). */

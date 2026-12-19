@@ -40,7 +40,9 @@ class ClaudeCertificateReaderAdapterTest {
     private static final String CLAVE_INVENTADA = "clave-de-prueba-" + UUID.randomUUID();
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final List<UnitOption> UNIDADES =
-            List.of(new UnitOption(UUID.randomUUID(), "°C"), new UnitOption(UUID.randomUUID(), "%HR"));
+            List.of(UnitOption.of(UUID.randomUUID(), "°C", "Temperatura"),
+                    UnitOption.of(UUID.randomUUID(), "%", "Humedad relativa"),
+                    UnitOption.of(UUID.randomUUID(), "%", "Concentración"));
 
     private HttpServer servidor;
     private final List<String> cuerpos = new CopyOnWriteArrayList<>();
@@ -144,7 +146,9 @@ class ClaudeCertificateReaderAdapterTest {
         assertThat(contenido.get(0).get("source").get("type").asString()).isEqualTo("base64");
         assertThat(contenido.get(0).get("source").get("media_type").asString()).isEqualTo("application/pdf");
         assertThat(Base64.getDecoder().decode(contenido.get(0).get("source").get("data").asString())).isEqualTo(pdf);
-        assertThat(contenido.get(1).get("text").asString()).contains("°C", "%HR", "OTRA");
+        // Cada unidad con su magnitud: «%» solo no diría cuál de las dos es.
+        assertThat(contenido.get(1).get("text").asString())
+                .contains("°C (Temperatura)", "% (Humedad relativa)", "% (Concentración)", "OTRA");
 
         JsonNode formato = cuerpo.get("output_config").get("format");
         assertThat(formato.get("type").asString()).isEqualTo("json_schema");

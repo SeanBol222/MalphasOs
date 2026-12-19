@@ -162,13 +162,27 @@ public final class CertificateProposalRule {
         return propuestas;
     }
 
-    private static UUID idDeLaUnidad(String simbolo, List<UnitOption> unidades) {
-        if (simbolo == null || CertificateExtraction.OTRA.equals(simbolo.strip())) {
+    /**
+     * La unidad de la respuesta, si es una y solo una de las ofrecidas: por su etiqueta, o por su símbolo si la IA lo
+     * devolvió solo. Una respuesta que casa con dos —«%» es humedad relativa y concentración— o con ninguna queda sin
+     * unidad, y el grupo, dudoso: no se adivina.
+     */
+    static UUID idDeLaUnidad(String respuesta, List<UnitOption> unidades) {
+        if (respuesta == null || CertificateExtraction.OTRA.equals(respuesta.strip())) {
             return null;
         }
 
-        return unidades.stream().filter(u -> u.simbolo().equals(simbolo.strip())).map(UnitOption::id).findFirst()
-                .orElse(null);
+        String buscada = respuesta.strip();
+        List<UUID> porEtiqueta = unidades.stream().filter(u -> u.etiqueta().equals(buscada)).map(UnitOption::id)
+                .distinct().toList();
+        if (!porEtiqueta.isEmpty()) {
+            return porEtiqueta.size() == 1 ? porEtiqueta.getFirst() : null;
+        }
+
+        List<UUID> porSimbolo = unidades.stream().filter(u -> u.simbolo().equals(buscada)).map(UnitOption::id)
+                .distinct().toList();
+
+        return porSimbolo.size() == 1 ? porSimbolo.getFirst() : null;
     }
 
     private static CertificateProposal.Uncertainty deUnGrupo(UUID idUnidad, List<Point> grupo, int paginas) {

@@ -23,7 +23,9 @@ class CertificateProposalRuleTest {
     private static final LocalDate HOY = LocalDate.of(2026, 12, 19);
     private static final UUID CELSIUS = UUID.randomUUID();
     private static final UUID HUMEDAD = UUID.randomUUID();
-    private static final List<UnitOption> UNIDADES = List.of(new UnitOption(CELSIUS, "°C"), new UnitOption(HUMEDAD, "%HR"));
+    private static final UUID CONCENTRACION = UUID.randomUUID();
+    private static final List<UnitOption> UNIDADES = List.of(UnitOption.of(CELSIUS, "°C", "Temperatura"),
+            UnitOption.of(HUMEDAD, "%HR", "Humedad relativa"));
 
     private static Field alta(String valor, int pagina) {
         return new Field(valor, pagina, Confidence.ALTA);
@@ -346,6 +348,37 @@ class CertificateProposalRuleTest {
                 assertThat(u.dudoso()).isTrue();
             });
             assertThat(us.getFirst().unidadLeida()).isEqualTo("mmHg");
+        }
+
+        @Test
+        @DisplayName("«%» es de dos unidades: solo, queda sin unidad y dudoso; con su magnitud, es la suya")
+        void unSimboloDeDosUnidades() {
+            List<UnitOption> conDosPorCiento = List.of(UnitOption.of(HUMEDAD, "%", "Humedad relativa"),
+                    UnitOption.of(CONCENTRACION, "%", "Concentración"));
+
+            List<CertificateProposal.Uncertainty> us = CertificateProposalRule.propose(conPuntos(
+                    new Point("%", "%", "50 %", "1.5", "2", false, 2, Confidence.ALTA),
+                    new Point("% (Humedad relativa)", "%HR", "60 %HR", "2.0", "2", false, 2, Confidence.ALTA),
+                    new Point("% (Concentración)", "%", "21 %", "0.5", "2", false, 2, Confidence.ALTA)),
+                    "TH-0000", conDosPorCiento, 3, HOY).orElseThrow().incertidumbres();
+
+            assertThat(us).hasSize(3);
+            assertThat(us.get(0).idUnidad()).isNull();
+            assertThat(us.get(0).dudoso()).isTrue();
+            assertThat(us.get(1).idUnidad()).isEqualTo(HUMEDAD);
+            assertThat(us.get(1).dudoso()).isFalse();
+            assertThat(us.get(2).idUnidad()).isEqualTo(CONCENTRACION);
+        }
+
+        @Test
+        @DisplayName("una etiqueta o un símbolo que no está en la lista: sin unidad y dudoso")
+        void unaUnidadQueNoEsta() {
+            CertificateProposal.Uncertainty u = proponer(conPuntos(
+                    new Point("°C (Humedad relativa)", "°C", "1", "0.1", "2", false, 2, Confidence.ALTA)))
+                    .incertidumbres().getFirst();
+
+            assertThat(u.idUnidad()).isNull();
+            assertThat(u.dudoso()).isTrue();
         }
 
         @Test

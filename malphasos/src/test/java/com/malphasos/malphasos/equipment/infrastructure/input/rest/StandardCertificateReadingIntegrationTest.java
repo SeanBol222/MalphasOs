@@ -20,6 +20,7 @@ import com.malphasos.malphasos.equipment.domain.referenceStandard.CertificateExt
 import com.malphasos.malphasos.equipment.domain.referenceStandard.CertificateExtraction.Field;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.CertificateFile;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.CertificateReadingFailure;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.UnitOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -67,10 +68,12 @@ class StandardCertificateReadingIntegrationTest {
                         """.formatted(System.nanoTime())))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         patron = UUID.fromString(JsonPath.read(creado, "$.id"));
-        unidad = jdbc.queryForObject("SELECT k_id_unidad_medida FROM unidad_medida WHERE b_estado_activo"
-                + " ORDER BY n_simbolo_unidad LIMIT 1", UUID.class);
-        simbolo = jdbc.queryForObject("SELECT n_simbolo_unidad FROM unidad_medida WHERE k_id_unidad_medida = ?",
-                String.class, unidad);
+        // El «%» de la humedad relativa, que V10 siembra junto a otro «%», el de concentración.
+        unidad = jdbc.queryForObject("SELECT u.k_id_unidad_medida FROM unidad_medida u JOIN magnitud m USING"
+                + " (k_id_magnitud) WHERE m.n_codigo_magnitud = 'humedad_relativa' AND u.n_simbolo_unidad = '%'",
+                UUID.class);
+        simbolo = "% (" + jdbc.queryForObject("SELECT n_nombre_magnitud FROM magnitud WHERE n_codigo_magnitud ="
+                + " 'humedad_relativa'", String.class) + ")";
         when(lector.available()).thenReturn(true);
         when(lector.model()).thenReturn("modelo-de-prueba");
     }
@@ -97,7 +100,7 @@ class StandardCertificateReadingIntegrationTest {
                 new Field("LE-2026-0412", 1, Confidence.ALTA), new Field("Laboratorio de ejemplo", 1, Confidence.ALTA),
                 new Field("2026-11-12", 1, Confidence.ALTA), new Field("10 a 50", 1, Confidence.ALTA),
                 new Field("0,1", 1, Confidence.BAJA),
-                List.of(new CertificateExtraction.Point(simbolo, simbolo, "40", "0.30", "2", false, 1, Confidence.ALTA)),
+                List.of(new CertificateExtraction.Point(simbolo, "%HR", "40", "0.30", "2", false, 1, Confidence.ALTA)),
                 1200, 300);
     }
 
@@ -185,5 +188,31 @@ class StandardCertificateReadingIntegrationTest {
                         .file(new MockMultipartFile("archivo", "c.pdf", "application/pdf", sinLeer))
                         .param("leer", "false"))
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("con el catálogo como lo siembra V10, cada unidad va con su magnitud y «%» solo no se adivina")
+    void elPorCientoDeDosMagnitudes() throws Exception {
+        CertificateExtraction conDosPorCiento = new CertificateExtraction(true, new Field("X", 1, Confidence.ALTA),
+                new Field("LE-1", 1, Confidence.ALTA), Field.VACIO, Field.VACIO, Field.VACIO, Field.VACIO,
+                List.of(new CertificateExtraction.Point("%", "%", "50 %", "1.5", "2", false, 1, Confidence.ALTA),
+                        new CertificateExtraction.Point(simbolo, "%HR", "60 %HR", "2.0", "2", false, 1,
+                                Confidence.ALTA)),
+                10, 10);
+        when(lector.read(any(), any())).thenReturn(conDosPorCiento);
+
+        subir(PdfDePrueba.conPaginas(1, "por-ciento-" + UUID.randomUUID()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.propuesta.incertidumbres[0].idUnidad").isEmpty())
+                .andExpect(jsonPath("$.propuesta.incertidumbres[0].dudoso").value(true))
+                .andExpect(jsonPath("$.propuesta.incertidumbres[1].idUnidad").value(unidad.toString()))
+                .andExpect(jsonPath("$.propuesta.incertidumbres[1].dudoso").value(false));
+
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<List<UnitOption>> ofrecidas = org.mockito.ArgumentCaptor.forClass(List.class);
+        org.mockito.Mockito.verify(lector).read(any(), ofrecidas.capture());
+        List<String> etiquetas = ofrecidas.getValue().stream().map(UnitOption::etiqueta).toList();
+        assertThat(etiquetas).doesNotHaveDuplicates().contains(simbolo);
+        assertThat(etiquetas).filteredOn(e -> e.startsWith("% (")).hasSizeGreaterThanOrEqualTo(2);
     }
 }
