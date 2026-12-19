@@ -3,7 +3,6 @@ package com.malphasos.malphasos.equipment.infrastructure.output.certificate;
 import com.malphasos.malphasos.equipment.application.ports.output.CertificatePdfPort;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfInvalidException;
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.File;
 import java.io.IOException;
@@ -196,7 +195,7 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
         }
         try {
             Thread.ofVirtual().start(() -> escribir(hijo, pdf));
-            Lectura lectura = new Lectura(hijo, maximoDeSalida(pdf.length, conCopia));
+            Lectura lectura = new Lectura(hijo, conCopia, pdf.length);
             Thread lector = Thread.ofVirtual().start(lectura);
 
             if (!hijo.waitFor(tiempo.toMillis(), TimeUnit.MILLISECONDS)) {
@@ -206,17 +205,18 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
             if (!lector.join(Duration.ofSeconds(5))) {
                 throw new Fallo("SALIDA_SIN_FIN");
             }
-            if (lectura.demasiado) {
-                throw new Fallo("SALIDA_DEMASIADO_GRANDE");
-            }
+            // Sin memoria, la JVM del hijo escribe su aviso en la salida: ese motivo va antes que la salida rota.
             int salida = hijo.exitValue();
             if (salida == SALIDA_SIN_MEMORIA) {
                 throw new Fallo("SIN_MEMORIA");
             }
+            if (lectura.fallo != null) {
+                throw new Fallo(lectura.fallo);
+            }
             if (salida != 0) {
                 throw new Fallo("SALIO_CON_" + salida);
             }
-            return leerRespuesta(lectura.bytes(), conCopia, pdf.length);
+            return lectura.respuesta;
         } catch (InterruptedException interrumpido) {
             Thread.currentThread().interrupt();
             throw new Fallo("INTERRUMPIDO");
@@ -235,9 +235,12 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
         }
     }
 
-    /** La respuesta más grande que se admite: la cabecera y, si se pidió, una copia de hasta cuatro veces el PDF. */
-    static long maximoDeSalida(int largoDelPdf, boolean conCopia) {
-        return CertificateInspectionChild.CABECERA + (conCopia ? 4L * largoDelPdf + 1024 * 1024 : 0);
+    /** Lo más que se admite de la copia sin restricciones; una mayor no cabría en una petición a la API de lectura. */
+    static final long COPIA_MAXIMA = 24L * 1024 * 1024;
+
+    /** La copia más grande que se admite: el doble del PDF y un mega, y nunca más de {@link #COPIA_MAXIMA}. */
+    static long maximoDeCopia(int largoDelPdf) {
+        return Math.min(2L * largoDelPdf + 1024 * 1024, COPIA_MAXIMA);
     }
 
     /**
@@ -360,76 +363,86 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
         }
     }
 
-    /**
-     * La respuesta del hijo, leída como una entrada no fiable: la cabecera exacta, un resultado conocido, de 1 a 31
-     * páginas si abre, ninguna marca desconocida, una copia solo si se pidió y el documento estaba cifrado, del largo
-     * que dice y sin nada detrás.
-     */
+    /** La respuesta del hijo ya entera, como la lee {@link #leerRespuesta(InputStream, boolean, int)}. */
     static Respuesta leerRespuesta(byte[] salida, boolean conCopia, int largoDelPdf) throws Fallo {
-        if (salida.length < CertificateInspectionChild.CABECERA || salida.length > maximoDeSalida(largoDelPdf,
-                conCopia)) {
-            throw new Fallo("SALIDA_ROTA");
-        }
-        try (DataInputStream datos = new DataInputStream(new ByteArrayInputStream(salida))) {
-            byte[] magia = datos.readNBytes(CertificateInspectionChild.MAGIA.length);
-            if (!Arrays.equals(magia, CertificateInspectionChild.MAGIA)) {
-                throw new Fallo("SALIDA_ROTA");
-            }
-            int resultado = datos.readUnsignedByte();
-            int paginas = datos.readInt();
-            int marcas = datos.readUnsignedByte();
-            int largo = datos.readInt();
-            boolean cifrado = marcas == CertificateInspectionChild.CIFRADO;
-
-            boolean resultadoConocido = resultado >= CertificateInspectionChild.ABRE
-                    && resultado <= CertificateInspectionChild.SIN_PAGINAS;
-            boolean paginasValidas = resultado == CertificateInspectionChild.ABRE
-                    ? paginas >= 1 && paginas <= CertificateInspectionChild.MAXIMO_PAGINAS_CONTADAS
-                    : paginas == 0;
-            boolean copiaEsperada = conCopia && cifrado && resultado == CertificateInspectionChild.ABRE;
-            boolean largoValido = copiaEsperada ? largo > 0 : largo == 0;
-            if (!resultadoConocido || !paginasValidas || (marcas & ~CertificateInspectionChild.CIFRADO) != 0
-                    || !largoValido || largo != salida.length - CertificateInspectionChild.CABECERA) {
-                throw new Fallo("SALIDA_ROTA");
-            }
-            return new Respuesta(resultado, paginas, cifrado, datos.readNBytes(largo));
+        try {
+            return leerRespuesta(new ByteArrayInputStream(salida), conCopia, largoDelPdf);
         } catch (IOException noSeLee) {
             throw new Fallo("SALIDA_ROTA");
         }
     }
 
-    /** Lee la salida del hijo hasta su fin o hasta pasar del tope, y entonces lo mata. */
+    /**
+     * La respuesta del hijo, leída como una entrada no fiable y a medida que llega: la cabecera exacta, un resultado
+     * conocido, de 1 a 31 páginas si abre, ninguna marca desconocida y una copia solo si se pidió y el documento estaba
+     * cifrado, de hasta {@link #maximoDeCopia(int)}. La copia se lee en un arreglo de su largo exacto, que se reserva
+     * solo después de comprobarlo, y detrás no puede venir nada.
+     */
+    static Respuesta leerRespuesta(InputStream salida, boolean conCopia, int largoDelPdf) throws Fallo, IOException {
+        byte[] cabecera = salida.readNBytes(CertificateInspectionChild.CABECERA);
+        if (cabecera.length < CertificateInspectionChild.CABECERA) {
+            throw new Fallo("SALIDA_ROTA");
+        }
+        DataInputStream datos = new DataInputStream(new ByteArrayInputStream(cabecera));
+        byte[] magia = datos.readNBytes(CertificateInspectionChild.MAGIA.length);
+        int resultado = datos.readUnsignedByte();
+        int paginas = datos.readInt();
+        int marcas = datos.readUnsignedByte();
+        int largo = datos.readInt();
+        boolean cifrado = marcas == CertificateInspectionChild.CIFRADO;
+
+        boolean resultadoConocido = resultado >= CertificateInspectionChild.ABRE
+                && resultado <= CertificateInspectionChild.SIN_PAGINAS;
+        boolean paginasValidas = resultado == CertificateInspectionChild.ABRE
+                ? paginas >= 1 && paginas <= CertificateInspectionChild.MAXIMO_PAGINAS_CONTADAS
+                : paginas == 0;
+        boolean copiaEsperada = conCopia && cifrado && resultado == CertificateInspectionChild.ABRE;
+        if (!Arrays.equals(magia, CertificateInspectionChild.MAGIA) || !resultadoConocido || !paginasValidas
+                || (marcas & ~CertificateInspectionChild.CIFRADO) != 0 || (copiaEsperada ? largo <= 0 : largo != 0)) {
+            throw new Fallo("SALIDA_ROTA");
+        }
+        if (largo > maximoDeCopia(largoDelPdf)) {
+            throw new Fallo("COPIA_DEMASIADO_GRANDE");
+        }
+
+        byte[] copia = new byte[largo];
+        if (salida.readNBytes(copia, 0, largo) < largo) {
+            throw new Fallo("SALIDA_ROTA");
+        }
+        if (salida.read() != -1) {
+            throw new Fallo("SALIDA_DEMASIADO_GRANDE");
+        }
+        return new Respuesta(resultado, paginas, cifrado, copia);
+    }
+
+    /**
+     * Lee la respuesta del hijo mientras llega; si no es lo que tiene que ser —también si sigue escribiendo pasada la
+     * copia— lo mata en ese momento, sin esperar a su tiempo máximo.
+     */
     private static final class Lectura implements Runnable {
         private final Process hijo;
-        private final long maximo;
-        private final ByteArrayOutputStream leido = new ByteArrayOutputStream();
-        private volatile boolean demasiado;
+        private final boolean conCopia;
+        private final int largoDelPdf;
+        private volatile Respuesta respuesta;
+        private volatile String fallo;
 
-        Lectura(Process hijo, long maximo) {
+        Lectura(Process hijo, boolean conCopia, int largoDelPdf) {
             this.hijo = hijo;
-            this.maximo = maximo;
+            this.conCopia = conCopia;
+            this.largoDelPdf = largoDelPdf;
         }
 
         @Override
         public void run() {
-            byte[] trozo = new byte[64 * 1024];
             try (InputStream salida = hijo.getInputStream()) {
-                int n;
-                while ((n = salida.read(trozo)) >= 0) {
-                    if (leido.size() + (long) n > maximo) {
-                        demasiado = true;
-                        hijo.destroyForcibly();
-                        return;
-                    }
-                    leido.write(trozo, 0, n);
-                }
+                respuesta = leerRespuesta(salida, conCopia, largoDelPdf);
+            } catch (Fallo rota) {
+                fallo = rota.codigo;
+                hijo.destroyForcibly();
             } catch (IOException cortada) {
-                // El hijo murió a media respuesta: lo que se leyó no pasa la comprobación.
+                fallo = "SALIDA_ROTA";
+                hijo.destroyForcibly();
             }
-        }
-
-        byte[] bytes() {
-            return leido.toByteArray();
         }
     }
 }

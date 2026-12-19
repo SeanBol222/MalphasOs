@@ -187,6 +187,35 @@ class IsolatedCertificateInspectorTest {
     }
 
     @Nested
+    class UnHijoQueSePortaMal {
+
+        @Test
+        @DisplayName("una copia de 30 MB por un PDF de 10 MB se rechaza sin leerla, y la lectura queda fallida")
+        void copiaDeTreintaMegas() {
+            IsolatedCertificateInspector conCopiaGrande =
+                    HijosFalsos.inspector(HijosFalsos.ConCopiaGrande.class, Duration.ofSeconds(20));
+            long inicio = System.nanoTime();
+
+            assertThatThrownBy(() -> conCopiaGrande.withoutRestrictions(new byte[10 * 1024 * 1024]))
+                    .isInstanceOf(CertificatePdfInvalidException.class)
+                    .hasMessageEndingWith("no se pudo preparar para leerlo");
+            assertThat((System.nanoTime() - inicio) / 1_000_000L).isLessThan(5_000);
+        }
+
+        @Test
+        @DisplayName("un hijo que escribe sin parar se mata en cuanto pasa de lo que puede decir, no a los 20 s")
+        void queNoCalla() {
+            IsolatedCertificateInspector queNoCalla =
+                    HijosFalsos.inspector(HijosFalsos.QueNoCalla.class, Duration.ofSeconds(20));
+            long inicio = System.nanoTime();
+
+            assertThatThrownBy(() -> queNoCalla.countPages(PdfDePrueba.conPaginas(1, "no-calla")))
+                    .isInstanceOf(CertificatePdfInvalidException.class);
+            assertThat((System.nanoTime() - inicio) / 1_000_000L).isLessThan(5_000);
+        }
+    }
+
+    @Nested
     class ElEntornoDelHijo {
 
         private final Path carpeta = Path.of("/tmp");
@@ -376,11 +405,19 @@ class IsolatedCertificateInspectorTest {
         }
 
         @Test
-        @DisplayName("una copia de más de cuatro veces el PDF es demasiado grande")
+        @DisplayName("la copia llega hasta el doble del PDF y un mega, y nunca pasa de 24 MB")
         void copiaDesmedida() throws Exception {
-            byte[] copia = new byte[4 * 1000 + 1024 * 1024 + 1];
+            int tope = 2 * 1000 + 1024 * 1024;
+            assertThat(IsolatedCertificateInspector.leerRespuesta(respuesta(0, 3, 1, tope, new byte[tope]), true, 1000)
+                    .copia()).hasSize(tope);
+            rota(respuesta(0, 3, 1, tope + 1, new byte[tope + 1]), true);
 
-            rota(respuesta(0, 3, 1, copia.length, copia), true);
+            int veinteMegas = 20 * 1024 * 1024;
+            int maxima = (int) IsolatedCertificateInspector.COPIA_MAXIMA;
+            assertThat(IsolatedCertificateInspector.maximoDeCopia(veinteMegas)).isEqualTo(maxima);
+            assertThatThrownBy(() -> IsolatedCertificateInspector.leerRespuesta(
+                    respuesta(0, 3, 1, maxima + 1, new byte[0]), true, veinteMegas))
+                    .isInstanceOf(IsolatedCertificateInspector.Fallo.class);
         }
     }
 
