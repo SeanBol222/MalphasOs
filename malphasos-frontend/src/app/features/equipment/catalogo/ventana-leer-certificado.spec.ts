@@ -725,6 +725,20 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
         expect(filaU().value).toBe('0,3');
       });
 
+      it('mientras llegan las unidades, la propuesta se lee como texto y no como un desplegable vacío', async () => {
+        await abrir();
+        await escoger(pdf());
+        await pulsar('Leer certificado');
+        await responderA(fixture, http, URL_LEER, unaFila('u-mg', 17), CREADO);
+
+        const fila = raiz().querySelector('[data-fila="0"]')!;
+        expect(fila.querySelector('select')).toBeNull();
+        expect(texto(fila.querySelector('[data-unidad]'))).toBe('mg');
+
+        await conFactores();
+        expect(unidadDeLaFila().value).toBe('u-mg');
+      });
+
       it('con una unidad propuesta ofrece solo ella y las que se convierten a ella', async () => {
         await abrir();
         await leer(unaFila('u-mg', 17), conFactores);

@@ -634,9 +634,14 @@
                               <span class="text-neutral-700" data-sin-unidades>Sin unidades</span>
                             } @else if (
                               !fila.escogeUnidad &&
-                              (unidades.isError() || fila.opciones.length <= 1)
+                              (unidades.isPending() ||
+                                unidades.isError() ||
+                                fila.opciones.length <= 1)
                             ) {
-                              <!-- Una unidad propuesta que no se convierte a ninguna otra es texto fijo. -->
+                              <!--
+                                Una unidad propuesta que no se convierte a ninguna otra es texto fijo; y
+                                mientras llegan las unidades, también, en vez de un desplegable vacío.
+                              -->
                               <b class="inline-block min-w-[3rem]" data-unidad>{{
                                 fila.simbolo
                               }}</b>
