@@ -73,11 +73,21 @@ export class AreaApi {
     }));
   }
 
+  /**
+   * Renombra el área. Caduca también los equipos y su hoja de vida, que muestran el nombre del área: la
+   * ventana de renombrar dice que siguen en el área «con el nombre nuevo», y tiene que ser verdad sin recargar
+   * la página (2026-12-18).
+   */
   editar() {
     return injectMutation(() => ({
       mutationFn: ({ id, cambio }: { id: string; cambio: CambioDeArea }) =>
         firstValueFrom(this.http.patch<AreaDeServicio>(`${this.url}/${id}`, cambio)),
-      onSuccess: () => this.invalidar(),
+      onSuccess: () => {
+        void this.queryClient.invalidateQueries({ queryKey: EquipoApi.CLAVE });
+        void this.queryClient.invalidateQueries({ queryKey: EquipoApi.CLAVE_HOJA_DE_VIDA });
+
+        return this.invalidar();
+      },
     }));
   }
 

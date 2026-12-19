@@ -297,6 +297,29 @@ describe('Puerta al API de los equipos y del catálogo', () => {
       expect(cache.getQueryState(lista)?.isInvalidated).toBe(true);
     });
 
+    it('renombrar un área caduca también los equipos y su hoja de vida, que dicen su nombre', async () => {
+      const claves = [
+        [...SedeApi.CLAVE, 's1', 'areas'],
+        [...EquipoApi.CLAVE_RESUMEN, 'por-area', 'c1'],
+        [...EquipoApi.CLAVE_HOJA_DE_VIDA, 'e1', 'datos'],
+      ];
+      for (const clave of claves) {
+        cache.setQueryDefaults(clave, { gcTime: Infinity });
+        cache.setQueryData(clave, {});
+      }
+      const renombrar = TestBed.runInInjectionContext(() => TestBed.inject(AreaApi).editar());
+
+      const hecho = renombrar.mutateAsync({ id: 'a1', cambio: { nombre: 'Urgencias adultos' } });
+      await asentar();
+      http.expectOne({ method: 'PATCH', url: URL_AREA }).flush({ id: 'a1' });
+      await hecho;
+      await asentar();
+
+      for (const clave of claves) {
+        expect(cache.getQueryState(clave)?.isInvalidated, clave.join('/')).toBe(true);
+      }
+    });
+
     it('sabe distinguir el 409 de «tiene equipos» de cualquier otro fallo', async () => {
       const { HttpErrorResponse } = await import('@angular/common/http');
       const con = (status: number, code: string) =>
