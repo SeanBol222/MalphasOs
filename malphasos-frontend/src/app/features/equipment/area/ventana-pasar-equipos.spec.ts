@@ -378,6 +378,24 @@ describe('Ventana de pasar equipos a otra área', () => {
       http.expectNone({ method: 'PATCH', url: URL_TRASLADO });
     });
 
+    it('lo que queda se cuenta contra lo que había al mandar, aunque la lista se refresque entre tanto', async () => {
+      await abrir();
+      await elegirDestino();
+      botonDe(raiz(), 'Quitar todos').click();
+      fixture.detectChanges();
+      fila('e1aaaa-1').querySelector<HTMLInputElement>('input')!.click();
+      fixture.detectChanges();
+      await enviar();
+      const traslado = http.expectOne({ method: 'PATCH', url: URL_TRASLADO });
+      // Mientras tanto la lista se refresca y ya no trae el que se está pasando ni otro.
+      await refrescarLista([EQUIPOS[2]]);
+      traslado.flush({ trasladados: ['e1aaaa-1'], rechazados: [] });
+      await atenderRecargas();
+
+      // Había 3 activos al mandar y pasó 1: quedan 2, no «1 − 1 = 0, ya se puede cerrar».
+      expect(resultados[0].quedan).toBe(2);
+    });
+
     it('un 400 ERR_EQUIPMENT_007 con el destino aún abierto no se explica como destino cerrado', async () => {
       await abrir();
       await elegirDestino();

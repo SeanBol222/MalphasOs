@@ -580,6 +580,9 @@ export class VentanaPasarEquipos {
       return;
     }
     this.rechazo.set(null);
+    // Cuántos activos había al mandar: la lista puede refrescarse mientras tanto, y lo que queda se cuenta
+    // contra lo que había, o daría negativo y diría «quedó sin equipos» sin serlo (2026-12-18).
+    const activosAlMandar = this.activos().length;
 
     let respuesta: TrasladoEnTandas;
     try {
@@ -595,7 +598,7 @@ export class VentanaPasarEquipos {
       origen: this.area.data()?.nombre ?? '',
       destino,
       pasaron: respuesta.trasladados.length,
-      quedan: this.activos().length - respuesta.trasladados.length,
+      quedan: Math.max(0, activosAlMandar - respuesta.trasladados.length),
       origenAbierta: !!this.area.data()?.estadoActivo,
       rechazados: respuesta.rechazados.map((rechazo) => {
         const fila = filas.get(rechazo.idEquipo);
