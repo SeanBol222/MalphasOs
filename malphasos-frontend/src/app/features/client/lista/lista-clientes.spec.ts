@@ -592,6 +592,13 @@ describe('Listado de clientes', () => {
       expect(raiz().querySelector('[data-tarjeta]')!.closest('ul')!.classList).toContain(
         '@4xl:hidden',
       );
+      // Si un valor muy largo la desliza de lado, se puede deslizar también con el teclado.
+      const envoltorio = raiz().querySelector('[data-envoltorio-de-la-tabla]')!;
+      expect(envoltorio.getAttribute('role')).toBe('region');
+      expect(envoltorio.getAttribute('tabindex')).toBe('0');
+      expect(envoltorio.getAttribute('aria-label')).toBe(
+        'Clientes registrados, se desplaza de lado',
+      );
       // Ninguna clase de pantalla decide la forma de la lista.
       expect(lista.innerHTML).not.toMatch(/\b(max-)?md:hidden/);
     });

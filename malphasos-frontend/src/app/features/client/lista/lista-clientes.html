@@ -370,8 +370,17 @@
       }
     </ul>
 
-    <!-- El envoltorio que se desliza es la red: si un dato muy largo la ensanchara, se desliza la tabla. -->
-    <div class="hidden overflow-x-auto @4xl:block" data-envoltorio-de-la-tabla>
+    <!--
+      El envoltorio que se desliza es la red: si un dato muy largo la ensanchara, se desliza la tabla. Lleva
+      su nombre y entra en el orden del teclado para que también se pueda deslizar sin ratón.
+    -->
+    <div
+      class="hidden overflow-x-auto @4xl:block"
+      role="region"
+      aria-label="Clientes registrados, se desplaza de lado"
+      tabindex="0"
+      data-envoltorio-de-la-tabla
+    >
       <table class="tabla">
         <caption class="sr-only">
           Clientes registrados
