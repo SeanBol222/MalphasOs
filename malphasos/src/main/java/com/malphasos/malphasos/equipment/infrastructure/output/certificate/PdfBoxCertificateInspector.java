@@ -10,6 +10,7 @@ import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
@@ -23,7 +24,12 @@ import org.springframework.stereotype.Component;
  * se deja de contar pasado el tope, porque basta saber que lo pasa. <b>Y se abre un PDF a la vez</b>: es la primera vez
  * que el sistema abre con PDFBox bytes que no generó él, sin un tope de memoria por documento, y dos de 20 MB a la vez
  * no deben poder sumar.
+ *
+ * <p><b>Y una bomba de descompresión no se abre</b> (QA, V77): antes de PDFBox se mide cuánto se inflan los flujos de
+ * objetos ({@link ObjectStreamInflationBound}), y lo que aun así pida más memoria de la que hay se rechaza como un PDF
+ * ilegible, dentro del semáforo, sin que la aplicación caiga.
  */
+@Slf4j
 @Component
 public class PdfBoxCertificateInspector implements CertificatePdfPort {
 
@@ -32,6 +38,18 @@ public class PdfBoxCertificateInspector implements CertificatePdfPort {
     @Override
     public int countPages(byte[] pdf) {
         unoALaVez.acquireUninterruptibly();
+        try {
+            return contar(pdf);
+        } finally {
+            unoALaVez.release();
+        }
+    }
+
+    private int contar(byte[] pdf) {
+        if (ObjectStreamInflationBound.excede(pdf, ObjectStreamInflationBound.MAXIMO_INFLADO)) {
+            log.warn("Un PDF de certificado infla sus flujos de objetos por encima del tope: se rechaza como ilegible");
+            throw new CertificatePdfInvalidException("no se puede abrir");
+        }
         try (PDDocument documento = Loader.loadPDF(pdf)) {
             int paginas = 0;
             for (PDPage ignorada : documento.getPages()) {
@@ -52,8 +70,8 @@ public class PdfBoxCertificateInspector implements CertificatePdfPort {
             throw propio;
         } catch (IOException | RuntimeException roto) {
             throw new CertificatePdfInvalidException("no se puede abrir");
-        } finally {
-            unoALaVez.release();
+        } catch (OutOfMemoryError bomba) {
+            throw sinMemoria();
         }
     }
 
@@ -61,6 +79,17 @@ public class PdfBoxCertificateInspector implements CertificatePdfPort {
     @Override
     public byte[] withoutRestrictions(byte[] pdf) {
         unoALaVez.acquireUninterruptibly();
+        try {
+            return copiaSinRestricciones(pdf);
+        } finally {
+            unoALaVez.release();
+        }
+    }
+
+    private byte[] copiaSinRestricciones(byte[] pdf) {
+        if (ObjectStreamInflationBound.excede(pdf, ObjectStreamInflationBound.MAXIMO_INFLADO)) {
+            throw new CertificatePdfInvalidException("no se pudo preparar para leerlo");
+        }
         try (PDDocument documento = Loader.loadPDF(pdf)) {
             if (!documento.isEncrypted()) {
                 return pdf;
@@ -73,8 +102,20 @@ public class PdfBoxCertificateInspector implements CertificatePdfPort {
             return copia.toByteArray();
         } catch (IOException | RuntimeException roto) {
             throw new CertificatePdfInvalidException("no se pudo preparar para leerlo");
-        } finally {
-            unoALaVez.release();
+        } catch (OutOfMemoryError bomba) {
+            throw sinMemoria();
         }
+    }
+
+    /**
+     * Un PDF que al abrirlo pide más memoria de la que hay —una bomba de descompresión: unos megas que se inflan a
+     * gigas en el flujo de objetos donde viven las páginas— no se puede leer. PDFBox infla esos flujos enteros en
+     * memoria y no respeta un tope de caché para ellos, así que el único punto de contención es aquí: dentro del
+     * semáforo, con un solo PDF abriéndose a la vez, la memoria que no alcanzó es la de este PDF, y al soltarlo
+     * vuelve. Una línea de registro, sin nada del archivo.
+     */
+    private static CertificatePdfInvalidException sinMemoria() {
+        log.warn("Un PDF de certificado pidió más memoria de la que hay al abrirlo: se rechaza como ilegible");
+        return new CertificatePdfInvalidException("no se puede abrir");
     }
 }

@@ -106,4 +106,34 @@ class PdfBoxCertificateInspectorTest {
             hilos.shutdownNow();
         }
     }
+
+    @Test
+    @DisplayName("una bomba de descompresión en el flujo de las páginas no se abre: se rechaza en segundos")
+    void bombaDeDescompresion() {
+        byte[] bomba = PdfDePrueba.bombaDeDescompresion(512L * 1024 * 1024);
+        long inicio = System.nanoTime();
+
+        assertThatThrownBy(() -> inspector.countPages(bomba)).isInstanceOf(CertificatePdfInvalidException.class);
+        assertThatThrownBy(() -> inspector.withoutRestrictions(bomba)).isInstanceOf(CertificatePdfInvalidException.class);
+        assertThat((System.nanoTime() - inicio) / 1_000_000_000L).isLessThan(30);
+        // Y el inspector sigue abriendo: el semáforo se devolvió.
+        assertThat(inspector.countPages(PdfDePrueba.conPaginas(2, "despues"))).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("un flujo de objetos que se infla poco, como el de un PDF normal, se abre")
+    void flujoNormal() {
+        byte[] pequena = PdfDePrueba.bombaDeDescompresion(1024 * 1024);
+
+        assertThat(inspector.countPages(pequena)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("los PDF que guarda PDFBox llevan flujos de objetos, y se miden sin rechazarlos")
+    void pdfComprimido() {
+        byte[] pdf = PdfDePrueba.conPaginas(30, "comprimido");
+
+        assertThat(new String(pdf, java.nio.charset.StandardCharsets.ISO_8859_1)).contains("/ObjStm");
+        assertThat(inspector.countPages(pdf)).isEqualTo(30);
+    }
 }
