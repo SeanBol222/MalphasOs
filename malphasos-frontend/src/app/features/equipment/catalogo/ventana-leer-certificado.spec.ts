@@ -237,6 +237,49 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       expect(raiz().querySelector('[data-aviso-archivo]')).toBeNull();
     });
 
+    it('soltar un archivo: en la caja lo escoge, en la del escogido lo cambia, y fuera no navega ni escoge', async () => {
+      await abrir();
+      /** Un drop con su archivo; dice si quedó cancelado, que es lo que evita que la pestaña abra el PDF. */
+      const soltar = (donde: Element, archivo: File) => {
+        const evento = new Event('drop', { bubbles: true, cancelable: true });
+        Object.defineProperty(evento, 'dataTransfer', { value: { files: [archivo] } });
+        donde.dispatchEvent(evento);
+
+        return evento.defaultPrevented;
+      };
+      const arrastrarEncima = (donde: Element) => {
+        const evento = new Event('dragover', { bubbles: true, cancelable: true });
+        donde.dispatchEvent(evento);
+
+        return evento.defaultPrevented;
+      };
+
+      expect(arrastrarEncima(raiz().querySelector('[data-que-pasa]')!)).toBe(true);
+      expect(soltar(raiz().querySelector('[data-que-pasa]')!, pdf('fuera.pdf'))).toBe(true);
+      await asentar(fixture);
+      expect(raiz().querySelector('[data-archivo]')).toBeNull();
+
+      expect(soltar(raiz().querySelector('[data-soltar] p')!, pdf('uno.pdf'))).toBe(true);
+      await asentar(fixture);
+      expect(texto(raiz().querySelector('[data-nombre-archivo]'))).toBe('uno.pdf');
+
+      soltar(raiz().querySelector('[data-archivo]')!, pdf('dos.pdf'));
+      await asentar(fixture);
+      expect(texto(raiz().querySelector('[data-nombre-archivo]'))).toBe('dos.pdf');
+
+      // Mientras lee, soltar otro no lo cambia.
+      await pulsar('Leer certificado');
+      expect(soltar(dialogo(), pdf('tres.pdf'))).toBe(true);
+      await asentar(fixture);
+      http
+        .expectOne(URL_LEER)
+        .flush(lectura({ estado: 'FALLIDA', motivo: 'SERVICIO_NO_RESPONDE', propuesta: null }));
+      await asentar(fixture);
+      await pulsar('Escribir a mano');
+      await responderALasUnidades(fixture, http);
+      expect(texto(raiz().querySelector('[data-mitad-pdf]'))).toContain('dos.pdf');
+    });
+
     it('el archivo escogido dice su nombre y su tamaño, y se puede escoger otro', async () => {
       await abrir();
       await escoger(pdf());

@@ -601,7 +601,8 @@ export class VentanaLeerCertificado implements OnDestroy {
 
   protected alSoltar(evento: DragEvent): void {
     evento.preventDefault();
-    if (!this.ocupada()) {
+    const enSuCaja = (evento.target as Element | null)?.closest?.('[data-soltar], [data-archivo]');
+    if (enSuCaja && this.paso() === 'subir' && !this.ocupada()) {
       this.escoger(evento.dataTransfer?.files?.[0]);
     }
   }

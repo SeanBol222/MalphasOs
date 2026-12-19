@@ -1,4 +1,13 @@
-<div class="fixed inset-0 z-50 flex justify-center bg-ink/75 px-2 pt-6 pb-2 text-ink md:py-4">
+<!--
+  Un archivo soltado en cualquier parte de la ventana, o en el fondo, no se abre en la pestaña: el
+  navegador dejaría la aplicación por el PDF. Solo cuenta soltado en la caja de arrastrar o en la del
+  archivo escogido.
+-->
+<div
+  class="fixed inset-0 z-50 flex justify-center bg-ink/75 px-2 pt-6 pb-2 text-ink md:py-4"
+  (dragover)="$event.preventDefault()"
+  (drop)="alSoltar($event)"
+>
   <!--
     La ventana se mide a sí misma (@container): lo que cambia de forma —los pasos, los datos junto al PDF—
     depende de su ancho, no del de la pantalla, que con el menú lateral miente.
@@ -106,8 +115,6 @@
           } @else {
             <div
               class="flex flex-col items-center gap-1 border-2 border-dashed border-neutral-500 bg-neutral-100 px-2 py-3.5 text-center"
-              (dragover)="$event.preventDefault()"
-              (drop)="alSoltar($event)"
               data-soltar
             >
               <svg class="size-[2rem] text-neutral-700" icono="subir"></svg>
