@@ -504,6 +504,11 @@ export class VentanaPasarEquipos {
     }
     const cuantos = this.vigentes().size;
 
+    // Sin ninguno elegido el botón está apagado, y «Pasar 0 equipos» no dice nada (QA, 2026-12-18).
+    if (cuantos === 0) {
+      return 'Pasar equipos';
+    }
+
     return cuantos === 1 ? 'Pasar 1 equipo' : `Pasar ${cuantos} equipos`;
   });
 

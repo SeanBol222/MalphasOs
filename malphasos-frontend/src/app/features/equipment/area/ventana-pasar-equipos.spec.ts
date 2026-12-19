@@ -224,7 +224,8 @@ describe('Ventana de pasar equipos a otra área', () => {
     botonDe(raiz(), 'Quitar todos').click();
     fixture.detectChanges();
     expect(texto(raiz().querySelector('[data-cuenta]'))).toBe('0 de 3 elegidos');
-    expect(botonPasar()).toBe('Pasar 0 equipos');
+    expect(botonPasar()).toBe('Pasar equipos');
+    expect(pasarBoton().getAttribute('aria-disabled')).toBe('true');
 
     botonDe(raiz(), 'Elegir todos').click();
     fixture.detectChanges();
@@ -381,6 +382,7 @@ describe('Ventana de pasar equipos a otra área', () => {
 
       expect(raiz().querySelector('[data-sin-equipos]')).not.toBeNull();
       expect(pasarBoton().getAttribute('aria-disabled')).toBe('true');
+      expect(botonPasar()).toBe('Pasar equipos');
       await enviar();
       http.expectNone({ method: 'PATCH', url: URL_TRASLADO });
     });
