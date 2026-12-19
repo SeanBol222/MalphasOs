@@ -4,7 +4,7 @@ description: client_hexagon — Client, Headquarter, ServiceArea, Manager. Patr�
 tags: [dominio, backend, gestion-clientes, "reusable:media", "describe:ambos"]
 source: Backend/sigma-bb/src/main/java/.../client_hexagon/
 estado: incompleto
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 # Dominio Cliente (`client_hexagon`)
@@ -22,6 +22,10 @@ updated: 2026-12-18
 > del cliente. `DocumentEmails` se llama ahora `DocumentContacts`. Un informe ya cerrado imprime los de hoy. (Decía,
 > arriba, «los dos primeros vigentes son los únicos que salen» sin que nadie los elija, solo para los correos: cierto
 > hasta ese día.) Ver [[decisiones-tecnicas-malphasos]] y [[esquema-bd-malphasos]].
+>
+> **Y desde el 2026-12-18 y 2026-12-19 las pantallas de `V76` y del cierre de un área existen** (tercera ola de la ronda única, solo frontend, sin migración): la ficha del cliente tiene la ventana **«Contactos en los documentos»**
+> (`PATCH /clients/{id}/document-contacts`, solo `client.write`; `d2e73589`), y la ficha de la sede explica el 409 `ERR_CLIENT_012` al cerrar un área con equipos y ofrece «Pasar equipos a otra área» (`ebcde33c`); cerrar un área
+> ahora pide confirmación. Lo escogido se cruza con los contactos vigentes: uno retirado no ocupa cupo. **La sede sigue sin guarda de cierre** (usuario, 2026-12-17). Ver [[decisiones-tecnicas-malphasos]].
 >
 > **Y desde el 2026-12-18 (por la tarde) un área de servicio con equipos activos no se cierra** (decidido por el usuario el 2026-12-17, sin migración): `ServiceAreaService.deactivate` responde 404 si no existe,
 > **204 sin mirar equipos si ya estaba cerrada**, **409 `ERR_CLIENT_012`** si está abierta y tiene equipos activos —los dados de baja no cuentan—, y si no, la cierra. El dato es de `equipment` y llega por

@@ -4,7 +4,7 @@ description: Que es la hoja de vida de un equipo en MalphasOS -un compilado de s
 tags: [dominio, equipos, reportes, hoja-de-vida, "describe:malphasos"]
 source: malphasos/src/main/java/com/malphasos/malphasos/equipment/application/services/lifeSheet/LifeSheetService.java
 estado: estable
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 # La hoja de vida de un equipo
@@ -26,7 +26,7 @@ updated: 2026-12-18
 > **el PDF ya no imprime la fila «Responsable» del recuadro «Cliente»**, y «Teléfonos» ocupa todo el ancho. La pantalla
 > y el API **conservan** el responsable, y el de cada servicio del historial no se toca. (Decía, arriba, que el bloque
 > llevaba dos correos «sin que nadie los elija» y todos los teléfonos: cierto hasta el 2026-12-18.) La ventana para escoger
-> —«Contactos en los documentos», desde la hoja de vida— **aún no está construida**. Ver [[decisiones-tecnicas-malphasos]].
+> —«Contactos en los documentos», desde la hoja de vida— **entró el 2026-12-18** (`d2e73589`; antes decía «aún no está construida»): la pantalla de la hoja de vida lleva la línea «En los documentos», con los contactos que salen hoy, y quien tiene `client.write` abre la ventana para escogerlos; si falla la consulta del cliente del equipo, muestra un aviso con «Reintentar». Ver [[decisiones-tecnicas-malphasos]].
 
 **Construida el 2026-10-04, en cuatro tandas, y cierra RF-22, RF-24, RF-26 y RF-27.** Antes de empezar
 se construyó lo que no era: un historial de reportes presentado como hoja de vida. La aclaración del
