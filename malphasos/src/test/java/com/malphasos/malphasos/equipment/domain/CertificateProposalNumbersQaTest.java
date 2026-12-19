@@ -93,6 +93,28 @@ class CertificateProposalNumbersQaTest {
         assertThat(u.dudoso()).isFalse();
     }
 
+    @Test
+    @DisplayName("el k propuesto es el del punto de la mayor U, no el del primero, aunque los k distintos lo marquen")
+    void elKDelPuntoElegido() {
+        List<Point> puntos = List.of(
+                new Point("°C", "°C", "15 °C", "0.25", "2", false, 1, Confidence.ALTA),
+                new Point("°C", "°C", "40 °C", "0.30", "2.1", false, 2, Confidence.ALTA),
+                new Point("°C", "°C", "25 °C", "0.26", "2", false, 3, Confidence.ALTA));
+        CertificateExtraction leido = new CertificateExtraction(true, new Field("TH-1", 1, Confidence.ALTA),
+                new Field("LE-1", 1, Confidence.ALTA), Field.VACIO, Field.VACIO, Field.VACIO, Field.VACIO, puntos,
+                10, 10);
+
+        CertificateProposal.Uncertainty u = CertificateProposalRule.propose(leido, "TH-1", UNIDADES, 3, HOY)
+                .orElseThrow().incertidumbres().getFirst();
+
+        assertThat(u.incertidumbre()).isEqualByComparingTo("0.30");
+        assertThat(u.factorCobertura()).isEqualByComparingTo("2.1");
+        assertThat(u.pagina()).isEqualTo(2);
+        assertThat(u.punto()).isEqualTo("40 °C");
+        assertThat(u.puntosLeidos()).isEqualTo(3);
+        assertThat(u.dudoso()).isTrue();
+    }
+
     @ParameterizedTest(name = "«{0}» se propone como {1}, marcado: puede llevar separador de miles")
     @CsvSource(delimiter = '|', value = {"1,234|1.234", "1.234|1.234", "+2,500|2.5"})
     @DisplayName("un número que puede leerse con separador de miles se propone, pero marcado para revisar con su nota")
