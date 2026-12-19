@@ -785,6 +785,31 @@ describe('Equipos patrón', () => {
       );
     });
 
+    it('«subido el …» es el día de Bogotá, no el de Greenwich: un PDF subido a las 8:30 de la noche es de ese día', async () => {
+      const antes = process.env['TZ'];
+      process.env['TZ'] = 'America/Bogota';
+      try {
+        const deNoche = {
+          ...CON_CERTIFICADO[0],
+          certificadoPdf: { ...CON_CERTIFICADO[0].certificadoPdf, subido: '2026-12-20T01:30:00Z' },
+        };
+        montar(ADMIN);
+        fixture.detectChanges();
+        await responderA(fixture, http, URL, [deNoche]);
+        await abrirFicha('Termohigrómetro de ejemplo');
+        await responderA(fixture, http, URL_DISPONIBILIDAD, { lecturaDisponible: true });
+        await responderALasUnidades(fixture, http);
+
+        expect(texto(panel()!.querySelector('[data-datos-pdf]'))).toContain('subido el 19 dic 2026');
+      } finally {
+        if (antes === undefined) {
+          delete process.env['TZ'];
+        } else {
+          process.env['TZ'] = antes;
+        }
+      }
+    });
+
     it('sin clave en el servidor, el botón es «Subir el PDF del certificado» y nada sale del servidor (R15)', async () => {
       await abrirConCertificado(ADMIN, false);
 

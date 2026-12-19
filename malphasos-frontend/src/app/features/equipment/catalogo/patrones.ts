@@ -11,7 +11,7 @@ import { RouterLink } from '@angular/router';
 import { CatalogoApi } from '../catalogo-api';
 import { Sesion } from '../../../core/auth/sesion';
 import { traducirError } from '../../../core/errores/traducir';
-import { fechaCorta, fechaIso, HOY } from '../../../core/fechas';
+import { fechaCorta, fechaCortaDeInstante, fechaIso, HOY } from '../../../core/fechas';
 import { Patron } from '../../../core/api/tipos';
 import { normalizar } from '../../../core/texto';
 import { CabeceraDePieza } from './cabecera-de-pieza';
@@ -300,6 +300,8 @@ export class Patrones {
 
   protected readonly tamanoDeArchivo = tamanoDeArchivo;
   protected readonly fechaCorta = fechaCorta;
+  /** «subido el …»: un instante, que se dice en la zona de quien mira. */
+  protected readonly fechaCortaDeInstante = fechaCortaDeInstante;
 
   /** Mientras el formulario tiene cambios sin guardar, no se sube un certificado: al volver se perderían. */
   protected abrirLectura(): void {
