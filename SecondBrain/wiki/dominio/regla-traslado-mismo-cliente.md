@@ -4,7 +4,7 @@ description: Una unidad de equipo solo se traslada a áreas de su propio cliente
 tags: [dominio, equipment, client, invariantes, fronteras-entre-modulos, "describe:malphasos"]
 source: malphasos/src/main/java/com/malphasos/malphasos/equipment/application/services/clientEquipment/ClientEquipmentService.java
 estado: estable
-updated: 2026-09-13
+updated: 2026-12-18
 ---
 
 # El traslado de una unidad no cruza de cliente
@@ -124,6 +124,14 @@ Todos verificados sobre el código de `3c002b2`, y **recomprobados el 2026-09-12
 - **`findOwningClient` puede lanzar dos excepciones que el advice de `equipment` no mapea igual de bien**, y esto **no lo reportó nadie: salió de leer el javadoc del puerto al lado del catálogo de errores del módulo**. `HeadquarterNotFoundException` **no tiene manejador** en `EquipmentControllerAdvice` ni en `GlobalControllerAdvice`, así que saldría como **500**; y una `ServiceAreaNotFoundException` lanzada por el **área actual** de la unidad se traduce a 404 `ERR_EQUIPMENT_009`, que el llamante leerá como "el área de destino no existe". Las dos son hoy poco alcanzables —ambas columnas son `NOT NULL` con clave foránea— pero el contrato del puerto las declara por escrito.
 
   > **Precisión del 2026-09-12**, que la redacción de arriba no daba: el 500 **hoy es inalcanzable por el API**, no solo poco probable. `area_servicio.k_id_sede` es `NOT NULL` con `FOREIGN KEY ... REFERENCES sede`, y **ninguna sede se borra de verdad** —borrado lógico universal, y los puertos de `client` no declaran `delete`—, así que un área siempre apunta a una sede que existe, por construcción. Sigue siendo un hueco del contrato de error; **no es un fallo explotable**. El `tester` lo confirmó el 2026-09-10 y **decidió no escribir la prueba REST a propósito**: fijar ese 500 con una prueba lo habría consagrado como el comportamiento esperado. Lo que sí dejó escrito es que `ServiceAreaService.findOwningClient` lanza `HeadquarterNotFoundException` cuando la sede falta (`findOwningClientDeSedeInexistente`), que es una prueba del contrato del puerto y no del código de estado.
+
+## El traslado de varios, y por qué no es «todo o nada» (2026-12-18)
+
+Para poder cerrar un área con equipos (un área con equipos activos ya no se cierra: ver [[dominio-cliente]]) se construyó, el 2026-12-18, **el traslado de varios equipos a un área**: `PATCH /v1/api/client-equipments/service-area/{idAreaServicio}` con `equipment.assign`, de 1 a 500 identificadores sin repetidos ni nulos. **Las mismas reglas que el traslado de uno**: `relocate` y `relocateMany` comparten las guardas (`moveTo`), de modo que la del mismo cliente (`ERR_EQUIPMENT_010`) se aplica a cada equipo; un equipo que no existe (`006`) o está en una orden sin ejecutar (`021`) tampoco pasa.
+
+**Responde equipo por equipo** —`trasladados` y `rechazados`, y estos con su código y su mensaje—, y un rechazado **no impide a los demás** (decisión de la arquitecta, A3): con «todo o nada», un solo equipo en una orden sin ejecutar impediría vaciar el área. Una transacción para los que pasan, y cada evento se publica después de persistir. Fallos del lote entero: destino inexistente 404, destino cerrado 400, lista vacía o de más de 500 o con nulos o repetidos 400. Medido por QA sobre una copia de la base de desarrollo: un lote de 500, de 0,48 a 0,72 s y 1503 sentencias en una transacción.
+
+**Lo que no hace, y está en [[deuda-tecnica-y-riesgos]]**: no mira el alcance de lectura de quien lo pide (hoy nadie con alcance acotado tiene `equipment.assign`), y los equipos dados de baja se trasladan sin comprobación. Las dos son preexistentes: valían ya para el traslado de uno. Ver [[decisiones-tecnicas-malphasos]].
 
 ## Notas relacionadas
 

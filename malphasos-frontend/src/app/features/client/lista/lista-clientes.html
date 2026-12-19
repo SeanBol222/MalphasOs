@@ -12,24 +12,15 @@
   </div>
 
   @if (creaClientes()) {
+    <!-- El botón nuevo, rojo y con su icono (2026-12-18, cambio 14): el único rojo de la lista. -->
     <button
       type="button"
-      class="boton-primario ml-auto flex min-h-tactil items-center gap-1"
+      class="boton-fuerte ml-auto min-h-tactil"
       data-nuevo-cliente
       (click)="abrirAlta()"
     >
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        aria-hidden="true"
-      >
-        <path d="M12 5v14M5 12h14" />
-      </svg>
-      Nuevo<span class="max-md:sr-only"> cliente</span>
+      <svg icono="mas"></svg>
+      Nuevo cliente
     </button>
   }
 </div>
@@ -316,61 +307,81 @@
     </button>
   </div>
 } @else {
-  <div class="mt-3" [class.opacity-60]="listado.isPlaceholderData()">
-    <!--
-      En un teléfono, una tarjeta por cliente que lleva a su ficha (2026-12-06): el borde izquierdo es rojo
-      si tiene equipos fuera de servicio, negro si los tiene en servicio y gris si no tiene ninguno.
-    -->
-    <ul class="flex flex-col gap-1 md:hidden">
+  <!--
+    Con la forma nueva desde el 2026-12-18 (cambio 14, maquetas «Clientes-Lista» y «Clientes-Lista-Movil»):
+    una flecha al final de cada fila, los retirados en gris con la palabra «Retirado», tarjetas con filo de
+    tinta y «Ver más» plano. Tabla o tarjetas se decide por el ancho de la LISTA, no el de la pantalla: con
+    el menú lateral, una tableta le deja el de un teléfono. La tabla pide unos 56rem; por debajo, tarjetas,
+    y la página nunca se desliza de lado.
+  -->
+  <div
+    class="@container mt-3"
+    [class.opacity-60]="listado.isPlaceholderData()"
+    data-ancho-de-la-lista
+  >
+    <ul class="flex flex-col gap-1 @4xl:hidden" aria-label="Clientes registrados">
       @for (cliente of filas(); track cliente.id) {
         <li>
           <a
-            class="flex flex-col gap-0.5 border border-l-4 border-neutral-300 bg-white px-2 py-1.5 no-underline"
-            [class]="veEquipos() ? cliente.borde : 'border-l-ink'"
+            class="flex items-start gap-1.5 border border-l-[3px] border-neutral-300 bg-white px-1.75 py-1.5 no-underline"
+            [class]="cliente.activo ? 'border-l-ink' : 'border-l-neutral-400 text-neutral-700'"
             [routerLink]="['/clientes', cliente.id]"
             [attr.data-tarjeta]="cliente.id"
           >
-            <span class="flex items-center justify-between gap-1">
-              <span class="text-[1.0625rem] font-extrabold">{{ cliente.razonSocial }}</span>
-              <span
-                class="inline-flex h-[26px] min-w-[44px] shrink-0 items-center justify-center border border-ink px-0.5 text-xs font-extrabold tracking-[0.06em]"
-                aria-hidden="true"
-                >{{ cliente.sigla }}</span
+            <span
+              class="inline-flex h-[2.25rem] min-w-[2.75rem] shrink-0 items-center justify-center border-2 border-current px-0.5 text-xs font-black tracking-[0.04em]"
+              aria-hidden="true"
+              >{{ cliente.sigla }}</span
+            >&ngsp;<span class="min-w-0 flex-1">
+              <!--
+                El blanco del final de cada línea: Angular quita el que hay entre dos elementos, y un lector
+                de pantalla leería «Norte900123456».
+              -->
+              <span class="block font-extrabold underline [overflow-wrap:anywhere]"
+                >{{ cliente.razonSocial }}&ngsp;</span
               >
-            </span>
-            <span class="text-sm text-neutral-700"
-              >{{ cliente.tipoDocumento }} {{ cliente.documento }} · {{ cliente.ciudades }}</span
-            >
-            <span class="text-sm">
-              @if (veEquipos()) {
-                <b>{{ cliente.equipos }}</b> {{ cliente.equipos === 1 ? 'equipo' : 'equipos' }} ·
+              @if (!cliente.activo) {
+                <span class="block text-[0.8125rem] font-bold" data-retirado>Retirado&ngsp;</span>
               }
-              {{ cliente.sedes }} {{ cliente.sedes === 1 ? 'sede' : 'sedes' }}
-              @if (veEquipos() && cliente.fuera) {
-                · <b class="text-accent-700">{{ cliente.estadoDeEquipos }}</b>
-              }
-            </span>
-            @if (veEquipos()) {
-              <span class="text-sm text-neutral-700 tabular-nums">
-                Último servicio {{ cliente.ultimoServicio }}
+              <span class="block text-sm tabular-nums [overflow-wrap:anywhere]"
+                >{{ cliente.documento }} · {{ cliente.ciudades }}</span
+              >
+              &ngsp;<span
+                class="mt-0.5 flex flex-wrap justify-between gap-x-1 text-[0.8125rem] text-neutral-700"
+              >
+                <span>
+                  @if (veEquipos()) {
+                    <b class="text-ink tabular-nums">{{ cliente.equipos }}</b>
+                    {{ cliente.equipos === 1 ? 'equipo' : 'equipos' }} ·
+                  }
+                  {{ cliente.sedes }} {{ cliente.sedes === 1 ? 'sede' : 'sedes' }}
+                </span>
+                @if (veEquipos()) {
+                  @if (cliente.fuera) {
+                    <span class="font-bold text-ink">{{ cliente.estadoDeEquipos }}</span>
+                  } @else {
+                    <span class="tabular-nums">{{ cliente.ultimoServicio }}</span>
+                  }
+                }
               </span>
-            }
+            </span>
           </a>
         </li>
       }
     </ul>
 
     <!--
-      En una ventana estrecha la tabla no cabe y se salia de la pantalla: se desplaza de lado dentro de
-      su caja, con su barra (2026-11-22, pedido por el usuario).
+      El envoltorio que se desliza es la red: si un dato muy largo la ensanchara, se desliza la tabla. Lleva
+      su nombre y entra en el orden del teclado para que también se pueda deslizar sin ratón.
     -->
     <div
-      class="overflow-x-auto max-md:hidden"
+      class="hidden overflow-x-auto @4xl:block"
       role="region"
       aria-label="Clientes registrados, se desplaza de lado"
       tabindex="0"
+      data-envoltorio-de-la-tabla
     >
-      <table class="tabla min-w-[56rem]">
+      <table class="tabla">
         <caption class="sr-only">
           Clientes registrados
         </caption>
@@ -389,24 +400,31 @@
               <th scope="col" class="w-[9rem] text-right">Equipos</th>
               <th scope="col" class="w-[8rem]">Último servicio</th>
             }
+            <th scope="col" class="w-[3rem]"><span class="sr-only">Abrir</span></th>
           </tr>
         </thead>
         <tbody>
           @for (cliente of filas(); track cliente.id) {
-            <tr [attr.data-cliente]="cliente.id">
+            <!-- Un cliente retirado va en gris: se ve sin leer nada más. -->
+            <tr [attr.data-cliente]="cliente.id" [class.text-neutral-700]="!cliente.activo">
               <td>
                 <span class="flex items-center gap-1.5">
                   <!-- La sigla en su caja: es la que encabeza los números de hoja de vida del cliente. -->
                   <span
-                    class="inline-flex h-[28px] min-w-[44px] shrink-0 items-center justify-center border border-ink px-0.5 text-xs font-extrabold tracking-[0.06em]"
+                    class="inline-flex h-[2.25rem] min-w-[2.75rem] shrink-0 items-center justify-center border-2 px-0.5 text-xs font-black tracking-[0.04em]"
+                    [class]="cliente.activo ? 'border-ink' : 'border-neutral-400'"
                     aria-hidden="true"
                     >{{ cliente.sigla }}</span
                   >&ngsp;<a
-                    class="font-bold text-accent-700 underline underline-offset-[3px]"
+                    class="min-w-0 font-bold underline underline-offset-[3px] [overflow-wrap:anywhere]"
+                    [class.text-neutral-700]="!cliente.activo"
                     [routerLink]="['/clientes', cliente.id]"
                   >
                     {{ cliente.razonSocial }}
                   </a>
+                  @if (!cliente.activo) {
+                    &ngsp;<span class="text-[0.8125rem] font-bold" data-retirado>Retirado</span>
+                  }
                 </span>
               </td>
               <td class="tabular-nums">
@@ -423,12 +441,23 @@
                   <span class="block font-extrabold">{{ cliente.equipos }}</span
                   >&ngsp;<span
                     class="block text-sm whitespace-nowrap"
-                    [class]="cliente.fuera ? 'font-bold text-accent-700' : 'text-neutral-700'"
+                    [class]="cliente.fuera ? 'font-bold' : 'text-neutral-700'"
                     >{{ cliente.estadoDeEquipos }}</span
                   >
                 </td>
-                <td class="tabular-nums text-neutral-800">{{ cliente.ultimoServicio }}</td>
+                <td class="tabular-nums">{{ cliente.ultimoServicio }}</td>
               }
+              <!-- La flecha dice que la fila se abre; el enlace con nombre es el del nombre. -->
+              <td class="text-right text-neutral-700">
+                <a
+                  class="inline-flex min-h-tactil items-center"
+                  tabindex="-1"
+                  aria-hidden="true"
+                  [routerLink]="['/clientes', cliente.id]"
+                  data-flecha
+                  ><svg icono="flecha"></svg
+                ></a>
+              </td>
             </tr>
           }
         </tbody>
@@ -439,21 +468,20 @@
     Por tandas (2026-12-04): al acercarse al final, appAlLlegar pide la siguiente al servidor; el botón
     queda para el teclado y el lector de pantalla, y dice cuántos trae.
   -->
-  <div
-    class="flex flex-wrap items-center gap-2 border border-neutral-300 bg-white px-2 py-1.5 text-sm md:border-t-0"
-  >
-    <span class="tabular-nums text-neutral-800" aria-live="polite" data-pintadas>{{
+  <div class="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+    <span class="text-sm text-neutral-700 tabular-nums" aria-live="polite" data-pintadas>{{
       rango()
     }}</span>
     @if (listado.hasNextPage()) {
       <button
         type="button"
-        class="boton-secundario ml-auto min-h-tactil"
+        class="boton-plano min-h-tactil"
         data-ver-mas
         [disabled]="listado.isFetchingNextPage()"
         (appAlLlegar)="verMas()"
         (click)="verMas()"
       >
+        <svg icono="mas"></svg>
         {{
           listado.isFetchingNextPage()
             ? 'Cargando…'

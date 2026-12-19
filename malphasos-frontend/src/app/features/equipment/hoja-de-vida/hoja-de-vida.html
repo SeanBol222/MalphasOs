@@ -160,6 +160,53 @@
           </div>
         }
       </dl>
+      <!--
+        Lo que el cliente imprime en sus documentos (V76, 2026-12-18, maqueta «Contactos»): como mucho dos
+        teléfonos y dos correos. Lo ve quien ve la hoja; escogerlos, solo quien edita el cliente, en una
+        ventana. El botón va plano, sin fondo gris.
+      -->
+      <div
+        class="flex basis-full flex-wrap items-center gap-x-2 gap-y-1 border-t border-neutral-300 px-2 py-1.5"
+        data-en-documentos
+      >
+        <dl class="min-w-0 flex-[999_1_15rem]">
+          <dt class="text-xs tracking-[0.08em] text-neutral-700 uppercase">En los documentos</dt>
+          <dd class="font-semibold tabular-nums [overflow-wrap:anywhere]" data-telefonos>
+            {{ enDocumentos().telefonos }}
+          </dd>
+          <dd class="font-semibold [overflow-wrap:anywhere]" data-correos>
+            {{ enDocumentos().correos }}
+          </dd>
+        </dl>
+        @if (escogeContactos()) {
+          <button
+            class="boton-plano min-h-tactil"
+            type="button"
+            [attr.aria-disabled]="!idCliente() || null"
+            data-escoger-contactos
+            (click)="abrirContactos()"
+          >
+            <svg icono="lapiz"></svg>
+            Escoger contactos
+          </button>
+          @if (sinCliente()) {
+            <!-- El aviso y, como su hermano y no dentro, el botón que vuelve a preguntar. -->
+            <p class="basis-full text-sm font-semibold" role="alert" data-sin-cliente>
+              No se pudo saber de qué cliente es este equipo, y sin eso no se pueden escoger sus
+              contactos.
+            </p>
+            <button
+              class="boton-plano min-h-tactil"
+              type="button"
+              data-reintentar-cliente
+              (click)="reintentarCliente()"
+            >
+              <svg icono="repetir"></svg>
+              Reintentar
+            </button>
+          }
+        }
+      </div>
     </section>
 
     <div class="mt-3 flex flex-wrap items-start gap-3 max-md:contents">
@@ -745,6 +792,10 @@
   <!-- La hoja de vida en PDF, en una ventana sobre la ficha (2026-12-05): el PDF se pide al abrirla. -->
   @if (documentoAbierto()) {
     <app-ventana-del-documento [id]="id()" [hoja]="hoja.data()!" (cerrar)="cerrarDocumento()" />
+  }
+
+  @if (contactosAbiertos() && idCliente(); as idCliente) {
+    <app-ventana-contactos-en-documentos [idCliente]="idCliente" (cerrar)="cerrarContactos()" />
   }
 
   @if (historialAbierto()) {

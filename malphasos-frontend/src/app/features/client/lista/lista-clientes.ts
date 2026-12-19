@@ -19,6 +19,7 @@ import { Buscador, Opcion, opcionesDe } from '../../../shared/buscador/buscador'
 import { UbicacionApi } from '../../location/ubicacion-api';
 import { nombreCompleto, PersonaApi } from '../../person/persona-api';
 import { VentanaNuevoCliente } from './ventana-nuevo-cliente';
+import { Icono } from '../../../shared/icono/icono';
 
 /** Cuántos clientes trae cada tanda: los primeros al abrir y otros tantos al bajar (2026-12-04). */
 export const TAMANO_DE_TANDA = 15;
@@ -55,6 +56,7 @@ export const ESPERA_DEL_BUSCADOR_MS = 300;
     NgTemplateOutlet,
     Buscador,
     VentanaNuevoCliente,
+    Icono,
   ],
   templateUrl: './lista-clientes.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -292,6 +294,8 @@ function aFila(cliente: FilaDeResumenDeClientes) {
 
   return {
     id: cliente.id!,
+    /** Un retirado va en gris, con la palabra «Retirado»: solo aparecen pidiendo los retirados. */
+    activo: cliente.estadoActivo !== false,
     sigla: cliente.sigla ?? '',
     razonSocial: cliente.razonSocial ?? '',
     documento: cliente.documento ?? '',
@@ -302,14 +306,12 @@ function aFila(cliente: FilaDeResumenDeClientes) {
     sedes: cliente.sedes ?? 0,
     equipos,
     fuera,
-    /** Lo que dice debajo del número de equipos: en rojo si hay alguno fuera de servicio. */
+    /** Lo que dice debajo del número de equipos: en negrita si hay alguno fuera de servicio. */
     estadoDeEquipos: fuera
       ? `${fuera} fuera de servicio`
       : equipos
         ? 'Todos en servicio'
         : 'Sin equipos',
-    /** El borde de la tarjeta en un teléfono: rojo con equipos fuera de servicio, gris sin equipos. */
-    borde: fuera ? 'border-l-accent-700' : equipos ? 'border-l-ink' : 'border-l-neutral-300',
     ultimoServicio: fechaCorta(cliente.ultimoServicio),
   };
 }

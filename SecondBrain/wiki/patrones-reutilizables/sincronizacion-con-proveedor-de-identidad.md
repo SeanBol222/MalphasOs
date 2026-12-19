@@ -4,7 +4,7 @@ description: Dos sistemas de registro sin transaccion compartida - en que orden 
 tags: [patron, identidad, keycloak, seguridad, "describe:malphasos"]
 source: malphasos/src/main/java/com/malphasos/malphasos/person/ (MalphasOS)
 estado: estable
-updated: 2026-09-09
+updated: 2026-12-18
 ---
 
 # Sincronizar una entidad con el proveedor de identidad
@@ -94,6 +94,13 @@ Añadir `case 404` a `translateClientFailure` cambió la conducta de `deleteUser
 2. El cliente **lanza** un `WebApplicationException` con 404 → pasa por `translateClientFailure` → antes daba `KeycloakConnectionException`, ahora da `KeycloakUserNotFoundException`.
 
 Es inocuo: su único llamante, `rollbackUser`, captura `RuntimeException` y lo único que cambia es el texto del log. Pero **era un cambio real de conducta en una operación que ya existía**, y el criterio que vale la pena retener es el del hallazgo: *un `switch` de traducción compartido tiene tantos llamantes como métodos lo usen, y añadirle un caso los modifica a todos*. Los dos caminos quedaron fijados con pruebas.
+
+## Una contraseña que genera el sistema y un cierre de sesiones que puede fallar (2026-12-18)
+
+Dos cambios del 2026-12-18 siguen la misma regla del orden: **primero la identidad, después el dato, y lo que se entrega solo sale si todo terminó**.
+
+- **La contraseña temporal sale del servidor** (`TemporaryPasswordGenerator`) y se entrega a quien la pide solo cuando la operación completa terminó: si la ficha no se guarda tras crear el usuario, el usuario se borra y la excepción se lleva el fallo, no la contraseña. El nombre de usuario que se devuelve es **el que Keycloak guardó** (en minúsculas), que es con el que se entra.
+- **Restablecer = poner la contraseña y cerrar las sesiones** (`PersonIdentityPort.closeSessions`, decidido por el usuario). Son dos llamadas HTTP a Keycloak sin transacción que las abarque, así que el orden decide: se pone la contraseña y **después** se cierran las sesiones, y **si el cierre falla, la operación falla y la contraseña no se devuelve**, aunque ya esté puesta. Quien restablece reintenta; el reintento genera otra y vuelve a cerrar. Devolverla sin el cierre haría creer que la cuenta quedó a salvo. Por la misma razón `resetPassword` dejó de ser `@Transactional`: no hay por qué tener una conexión de la base ocupada durante dos llamadas HTTP. Lo que no cubre: los tokens de acceso ya emitidos.
 
 ## Cómo generalizarlo
 

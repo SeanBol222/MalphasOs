@@ -211,6 +211,16 @@ Decidido por el usuario el 2026-12-17: el pie de abajo, con los botones finales,
 - **El rótulo de un botón del pie no se parte** (`white-space: nowrap`); en teléfono «Cancelar» conserva su ancho y el principal toma el resto.
 - El contraste del `boton-claro` y del apagado sobre negro está medido y lo fija `design-system.spec.ts`.
 
+## Las piezas de las tres pantallas rediseñadas (2026-12-18)
+
+Del rediseño de Personas, Empresa e Importar datos (maquetas aprobadas por el usuario el 2026-12-17); el detalle de lo construido está en [[arquitectura-frontend-malphasos]]:
+
+- **Cabecera con cajas y franja de tinta** (la ficha de una persona, distribución B, elegida por el usuario: la misma arquitectura que la ficha de la orden) y **recuadros que filtran** en la lista de personas, con **tarjetas** en teléfono. **Un solo rojo a la vez**: «Editar datos» en rojo y, al confirmar un retiro, el rojo pasa a «Confirmar retiro».
+- **Bloques numerados con su estado** (las altas, Empresa, Importar): cada bloque dice a la derecha «Completo», «Opcional» o lo que le falta, y el estado «Completo» lleva un chulo que **no es un botón**; el botón final queda apagado hasta tener lo obligatorio.
+- **Panel de tinta a un lado**: «Así sale en los documentos» en Empresa (la vista del membrete, igual al papel) y «Estado de la carga» en Importar, con **una barra de tres tramos** y una frase de lo que sigue; baja debajo de los bloques cuando no cabe al lado, **por ancho del contenedor**.
+- **Botones sin chulo**: cada acción lleva su icono propio —lupa en «Validar», bandeja en «Aplicar», disquete en «Guardar» **también en Personas, las altas y Empresa**, aunque sus maquetas mostraran el chulo (decisión del usuario, 2026-12-18)—.
+- **La contraseña generada va en letra de ancho fijo (`font-mono`) solo dentro de su recuadro**: **es la única excepción a la familia única de la marca (Archivo)** y está **pendiente de confirmar con el usuario**.
+
 ## Las dos extensiones propias
 
 Señaladas como tales porque el manual manda:

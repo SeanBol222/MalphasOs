@@ -3,7 +3,7 @@ name: dominio-equipo-mantenimiento
 description: equipment_hexagon — Equipment, EquipmentType, Brand, Manufacturer, Model, TechnicalVerification, MetrologicalData. El corazón del negocio de mantenimiento preventivo y la referencia arquitectónica principal
 tags: [dominio, backend, mantenimiento-preventivo, nucleo-malphasos, "reusable:alta", "describe:ambos"]
 source: Backend/sigma-bb/src/main/java/.../equipment_hexagon/
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 # Dominio Equipo y Mantenimiento Preventivo (`equipment_hexagon`)
@@ -15,6 +15,11 @@ updated: 2026-12-16
 > Se **reconstruyó, no se portó**, y siete defectos de esta parte del original quedaron corregidos por el camino. Lo que esta nota describe es el original; lo que MalphasOS hace de verdad está en [[migracion-equipment-hallazgos]]. **Donde las dos difieran, manda esa nota.**
 >
 > **Ampliación del 2026-09-09**: el traslado de una unidad ya no puede cruzar de cliente. Esta línea añadía que la regla **estaba construida sin verificar**; lo estuvo hasta el **2026-09-10**, cuando entraron 13 pruebas en `43de295` — corregido el 2026-09-12. Antes de tocar `ClientEquipmentService`, leer [[regla-traslado-mismo-cliente]].
+
+> **Y desde el 2026-12-18 (por la tarde) los equipos se trasladan de varios en varios**: `PATCH /v1/api/client-equipments/service-area/{idAreaServicio}` con `equipment.assign` (administradores e ingenieros),
+> hasta 500 equipos, y la respuesta es **equipo por equipo** —`trasladados` y `rechazados`, cada uno con el `ERR_EQUIPMENT_006`, `010` o `021` que tendría su traslado solo—. Un rechazado no impide a los demás
+> (un equipo en una orden sin ejecutar no puede quedarse a vaciar un área), y `relocate` y `relocateMany` comparten las guardas. Existe para poder cerrar un área con equipos: ver [[regla-traslado-mismo-cliente]]
+> y [[dominio-cliente]]. `equipment` implementa además `ServiceAreaEquipmentPort`, que `client` declara. Sin migración. Ver [[decisiones-tecnicas-malphasos]].
 
 ## Modelo de dominio y relaciones
 

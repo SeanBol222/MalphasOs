@@ -3,7 +3,7 @@ name: seguridad-keycloak-backend
 description: Resource server OAuth2/JWT + admin client de Keycloak, dos piezas separadas con responsabilidades distintas
 tags: [arquitectura, backend, seguridad, keycloak, "reusable:alta", "describe:ambos"]
 source: Backend/sigma-bb/src/main/java/.../bootstrap/config/keycloak/, bootstrap/config/security/
-updated: 2026-09-26
+updated: 2026-12-18
 ---
 
 # Seguridad — Keycloak en el backend
@@ -100,6 +100,10 @@ Añadir la propiedad a `src/main/resources/application.yaml` no basta: `src/test
 ## Reutilizable en MalphasOS
 
 `reusable:alta` — el patrón completo (resource server + admin client + role converter desde `resource_access`) es portable prácticamente sin cambios, solo actualizando `CLIENT_ID`, nombre de realm y prefijos de propiedades. Es una de las piezas más maduras y consistentes de todo el backend original. Ya está migrado.
+
+## Las sesiones y los tokens (2026-12-18)
+
+El resource server valida el JWT y no consulta a Keycloak en cada petición: **un token de acceso ya emitido sigue abriendo el API hasta que caduca** (300 s en el realm de desarrollo), aunque la cuenta se retire o se restablezca. **Desde el 2026-12-18 restablecer una contraseña cierra además las sesiones abiertas de la cuenta** (`PersonIdentityPort.closeSessions`, decisión del usuario): el token de refresco deja de servir —QA lo comprobó contra un Keycloak 26.6.1 real: refrescar responde 400 `invalid_grant`— y el de acceso en curso vive hasta caducar. Ver [[modelo-de-permisos]] y [[sincronizacion-con-proveedor-de-identidad]].
 
 ## Notas relacionadas
 

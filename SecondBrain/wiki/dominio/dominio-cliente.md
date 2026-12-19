@@ -23,6 +23,12 @@ updated: 2026-12-18
 > arriba, «los dos primeros vigentes son los únicos que salen» sin que nadie los elija, solo para los correos: cierto
 > hasta ese día.) Ver [[decisiones-tecnicas-malphasos]] y [[esquema-bd-malphasos]].
 >
+> **Y desde el 2026-12-18 (por la tarde) un área de servicio con equipos activos no se cierra** (decidido por el usuario el 2026-12-17, sin migración): `ServiceAreaService.deactivate` responde 404 si no existe,
+> **204 sin mirar equipos si ya estaba cerrada**, **409 `ERR_CLIENT_012`** si está abierta y tiene equipos activos —los dados de baja no cuentan—, y si no, la cierra. El dato es de `equipment` y llega por
+> `ServiceAreaEquipmentPort` (`hasActiveEquipment`), que `client` declara y `equipment` implementa, sin ciclo. **La regla no se le puso a la sede** (usuario, 2026-12-17: «la sede no importa por el momento»):
+> cerrar una sede sigue como antes. Para sacar los equipos hay un traslado de varios; ver [[regla-traslado-mismo-cliente]]. (Hasta ese día cerrar un área era inmediato y sin vuelta atrás, porque no existe reabrir,
+> y dejaba a sus equipos sin poder entrar en órdenes nuevas ni forma de sacarlos.) Ver [[decisiones-tecnicas-malphasos]].
+>
 > Tiene **supervisores** —`supervisor_cliente`, con su cargo—, que son su única gente con cuenta: ven lo
 > de ese cliente y aprueban sus órdenes en todas sus sedes. Lo que sigue describe el original y cómo se
 > migró. Ver [[esquema-bd-malphasos]] y [[decisiones-tecnicas-malphasos]].
