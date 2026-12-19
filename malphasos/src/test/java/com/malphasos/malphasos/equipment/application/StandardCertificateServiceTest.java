@@ -294,6 +294,31 @@ class StandardCertificateServiceTest {
         }
 
         @Test
+        @DisplayName("las unidades en uso se consultan antes de la lectura que se cobra (V78)")
+        void unidadesEnUsoAntes() {
+            when(lector.read(any(), any())).thenReturn(leido);
+
+            servicio.upload(subir(PDF, true));
+
+            org.mockito.InOrder orden = org.mockito.Mockito.inOrder(metrologia, uso, lector);
+            orden.verify(metrologia).findAllActiveUnits();
+            orden.verify(uso).unitsInUse(patron.getId());
+            orden.verify(lector).read(any(), any());
+        }
+
+        @Test
+        @DisplayName("si la base falla al buscar las unidades en uso, no se lee: no se paga nada")
+        void sinUnidadesNoSeLee() {
+            when(uso.unitsInUse(any())).thenThrow(new IllegalStateException("sin base"));
+
+            CertificateReading lectura = servicio.upload(subir(PDF, true)).lectura();
+
+            verify(lector, never()).read(any(), any());
+            assertThat(lectura.getEstado()).isEqualTo(CertificateReadingState.FALLIDA);
+            assertThat(lectura.getTokensEntrada()).isNull();
+        }
+
+        @Test
         @DisplayName("lo que no es un certificado queda FALLIDA / NO_ES_CERTIFICADO, y el archivo guardado (D11)")
         void noEsCertificado() {
             when(lector.read(any(), any())).thenReturn(new CertificateExtraction(false, Field.VACIO, Field.VACIO,

@@ -169,11 +169,13 @@ public class StandardCertificateService implements StandardCertificateServicePor
     private void leer(CertificateReading lectura, ReferenceStandard patron, byte[] contenido, int paginas) {
         long inicio = System.nanoTime();
         try {
+            // Todo lo que se consulta en la base va antes de la lectura, que se cobra: un fallo de la base después
+            // tiraría lo ya pagado. La U se propone en las unidades en que el patrón se usa (V78).
             List<UnitOption> unidades = unidadesParaLeer();
+            Set<UUID> enUso = referenceStandardUsagePort.unitsInUse(patron.getId());
             CertificateExtraction leido = certificateReaderPort.read(paraLeer(contenido), unidades);
-            // La U se propone en las unidades en que el patrón se usa, convertida dentro de su magnitud (V78).
             Optional<CertificateProposal> propuesta = CertificateProposalRule.propose(leido, patron.getSerie(),
-                    unidades, referenceStandardUsagePort.unitsInUse(patron.getId()), paginas, LocalDate.now(reloj));
+                    unidades, enUso, paginas, LocalDate.now(reloj));
 
             if (propuesta.isPresent()) {
                 lectura.propose(propuesta.get(), leido.tokensEntrada(), leido.tokensSalida());
