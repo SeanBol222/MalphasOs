@@ -431,4 +431,100 @@ class CertificateProposalRuleTest {
             assertThat(u.dudoso()).isTrue();
         }
     }
+
+    @Nested
+    class NumerosDudosos {
+
+        private CertificateProposal.Uncertainty uno(String u) {
+            return proponer(conPuntos(punto("°C", u, "2"))).incertidumbres().getFirst();
+        }
+
+        private void leida(String u, String valor, boolean dudoso, String nota) {
+            CertificateProposal.Uncertainty propuesta = uno(u);
+
+            if (valor == null) {
+                assertThat(propuesta.incertidumbre()).as(u).isNull();
+            } else {
+                assertThat(propuesta.incertidumbre()).as(u).isEqualByComparingTo(valor);
+            }
+            assertThat(propuesta.dudoso()).as(u).isEqualTo(dudoso);
+            assertThat(propuesta.nota()).as(u).isEqualTo(nota);
+        }
+
+        private static final String SIN_NUMERO = "No se pudo leer el número de ningún punto";
+        private static final String MILES = "Puede llevar un separador de miles: revise el número contra el PDF";
+
+        @Test
+        @DisplayName("«1,234» se propone como 1.234, dudoso, con la nota del separador de miles")
+        void comaConTresCifras() {
+            leida("1,234", "1.234", true, MILES);
+        }
+
+        @Test
+        @DisplayName("«1.234» se propone como 1.234, dudoso, con la nota del separador de miles")
+        void puntoConTresCifras() {
+            leida("1.234", "1.234", true, MILES);
+        }
+
+        @Test
+        @DisplayName("«0,123» no es ambiguo: la parte entera es cero")
+        void ceroConTresCifras() {
+            leida("0,123", "0.123", false, null);
+        }
+
+        @Test
+        @DisplayName("«1.234,5» y «1,234.5», con dos separadores, no se leen")
+        void dosSeparadores() {
+            leida("1.234,5", null, true, SIN_NUMERO);
+            leida("1,234.5", null, true, SIN_NUMERO);
+        }
+
+        @Test
+        @DisplayName("«± 0,3» no se lee: el signo no es un número")
+        void conMasMenos() {
+            leida("± 0,3", null, true, SIN_NUMERO);
+        }
+
+        @Test
+        @DisplayName("«3E-1» es 0.3, sin dudas")
+        void notacionCientifica() {
+            leida("3E-1", "0.3", false, null);
+        }
+
+        @Test
+        @DisplayName("«0,3 %» no se lee: lleva la unidad")
+        void conUnidad() {
+            leida("0,3 %", null, true, SIN_NUMERO);
+        }
+
+        @Test
+        @DisplayName("negativos y cero no se leen")
+        void negativosYCero() {
+            leida("-0.3", null, true, SIN_NUMERO);
+            leida("0", null, true, SIN_NUMERO);
+            leida("0.000", null, true, SIN_NUMERO);
+        }
+
+        @Test
+        @DisplayName("«0.1234567» junto a «0.05»: se propone 0.05 y la nota dice que algún punto no se pudo leer")
+        void unoIlegibleYOtroNo() {
+            CertificateProposal.Uncertainty u = proponer(conPuntos(punto("°C", "0.1234567", "2"),
+                    punto("°C", "0.05", "2"))).incertidumbres().getFirst();
+
+            assertThat(u.incertidumbre()).isEqualByComparingTo("0.05");
+            assertThat(u.dudoso()).isTrue();
+            assertThat(u.nota()).isEqualTo("Algún punto no se pudo leer y no se tuvo en cuenta");
+        }
+
+        @Test
+        @DisplayName("k distintos entre los puntos lo dicen en la nota")
+        void kDistintos() {
+            CertificateProposal.Uncertainty u = proponer(conPuntos(punto("°C", "0.3", "2"), punto("°C", "0.1", "2.1")))
+                    .incertidumbres().getFirst();
+
+            assertThat(u.incertidumbre()).isEqualByComparingTo("0.3");
+            assertThat(u.dudoso()).isTrue();
+            assertThat(u.nota()).isEqualTo("Los puntos traen factores de cobertura distintos");
+        }
+    }
 }

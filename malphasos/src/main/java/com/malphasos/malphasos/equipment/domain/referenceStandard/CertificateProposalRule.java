@@ -29,6 +29,12 @@ public final class CertificateProposalRule {
     static final String NOTA_ALGUNAS_RELATIVAS =
             "Algunos puntos vienen como porcentaje de la lectura y no se tuvieron en cuenta";
     static final String NOTA_SIN_NUMERO = "No se pudo leer el número de ningún punto";
+    static final String NOTA_ALGUNO_ILEGIBLE = "Algún punto no se pudo leer y no se tuvo en cuenta";
+    static final String NOTA_MILES = "Puede llevar un separador de miles: revise el número contra el PDF";
+    static final String NOTA_K_DISTINTOS = "Los puntos traen factores de cobertura distintos";
+
+    private static final java.util.regex.Pattern MILES =
+            java.util.regex.Pattern.compile("^\\+?[1-9][0-9]*[.,][0-9]{3}$");
 
     /** Un número escrito con más de esto no es un número de un certificado: no se intenta leer. */
     private static final int LARGO_NUMERO = 40;
@@ -191,6 +197,8 @@ public final class CertificateProposalRule {
         boolean dudoso = idUnidad == null;
         boolean algunaRelativa = false;
         boolean algunNumeroIlegible = false;
+        boolean algunMilesPosible = false;
+        boolean kDistintos = false;
         BigDecimal unK = null;
 
         for (Point punto : grupo) {
@@ -204,7 +212,7 @@ public final class CertificateProposalRule {
             } else if (unK == null) {
                 unK = k;
             } else if (unK.compareTo(k) != 0) {
-                dudoso = true;
+                kDistintos = true;
             }
 
             if (punto.esRelativa()) {
@@ -217,29 +225,49 @@ public final class CertificateProposalRule {
                 algunNumeroIlegible = true;
                 continue;
             }
+            if (quizaMiles(punto.incertidumbre())) {
+                algunMilesPosible = true;
+            }
             if (mayor == null || u.compareTo(mayor) > 0) {
                 mayor = u;
                 elegido = punto;
             }
         }
 
-        Point referencia = elegido != null ? elegido : grupo.getFirst();
-        String nota = null;
+        List<String> notas = new ArrayList<>();
         if (elegido == null) {
-            dudoso = true;
-            nota = algunaRelativa && !algunNumeroIlegible ? NOTA_RELATIVA : NOTA_SIN_NUMERO;
-        } else if (algunaRelativa) {
-            dudoso = true;
-            nota = NOTA_ALGUNAS_RELATIVAS;
+            notas.add(algunaRelativa && !algunNumeroIlegible ? NOTA_RELATIVA : NOTA_SIN_NUMERO);
+        } else {
+            if (algunaRelativa) {
+                notas.add(NOTA_ALGUNAS_RELATIVAS);
+            }
+            if (algunNumeroIlegible) {
+                notas.add(NOTA_ALGUNO_ILEGIBLE);
+            }
         }
-        if (algunNumeroIlegible) {
-            dudoso = true;
+        if (algunMilesPosible) {
+            notas.add(NOTA_MILES);
         }
+        if (kDistintos) {
+            notas.add(NOTA_K_DISTINTOS);
+        }
+        dudoso = dudoso || !notas.isEmpty();
+
+        Point referencia = elegido != null ? elegido : grupo.getFirst();
 
         return new CertificateProposal.Uncertainty(idUnidad, textoLeido(referencia.unidadComoAparece(), "?"),
                 mayor, elegido == null ? null : factor(elegido.factorCobertura()),
                 pagina(referencia.pagina(), paginas), textoLeido(referencia.punto(), null), grupo.size(), dudoso,
-                nota);
+                notas.isEmpty() ? null : String.join(". ", notas));
+    }
+
+    /**
+     * «1,234» o «1.234»: un solo separador seguido de exactamente tres cifras y una parte entera que no es cero. Se lee
+     * como decimal, pero puede ser un separador de miles —1234—: se propone marcado para revisar.
+     */
+    static boolean quizaMiles(String texto) {
+        String limpio = limpio(texto);
+        return limpio != null && MILES.matcher(limpio).matches();
     }
 
     private static String textoLeido(String valor, String siFalta) {
