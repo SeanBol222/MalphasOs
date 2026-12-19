@@ -4,13 +4,8 @@ import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 import { proveerApiSimulado } from '../../../testing/entorno';
-import {
-  CertificadoApi,
-  ConfirmacionDeCertificado,
-  esCorte,
-  LecturaDeCertificado,
-  segundosDeEspera,
-} from './certificado-api';
+import { CertificadoApi, esCorte, segundosDeEspera } from './certificado-api';
+import { ConfirmacionDeCertificado, LecturaDeCertificado } from '../../core/api/tipos';
 
 const URL = 'http://localhost:8081/v1/api/reference-standards';
 

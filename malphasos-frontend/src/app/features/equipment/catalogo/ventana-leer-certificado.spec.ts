@@ -6,11 +6,7 @@ import { botonDe, esperarPieAlFondo, esperarPieDeTinta } from '../../../../testi
 import { ID_CELSIUS } from '../../../../testing/catalogo';
 import { ID_HR, responderALasUnidades } from '../../../../testing/plantilla-de-calibracion';
 import { VER_PDF_EN_EL_NAVEGADOR } from '../../../shared/visor-pdf/visor-pdf';
-import {
-  LecturaDeCertificado,
-  PatronConCertificado,
-  PropuestaDeCertificado,
-} from '../certificado-api';
+import { LecturaDeCertificado, Patron, PropuestaDeCertificado } from '../../../core/api/tipos';
 import { VentanaLeerCertificado } from './ventana-leer-certificado';
 
 const API = 'http://localhost:8081/v1/api/reference-standards';
@@ -19,7 +15,7 @@ const URL_SUBIR = `${API}/p1/certificate-readings?leer=false`;
 const URL_CONFIRMAR = `${API}/p1/certificates`;
 
 /** Todo inventado: ningún laboratorio, cliente ni certificado de verdad. */
-const PATRON: PatronConCertificado = {
+const PATRON: Patron = {
   id: 'p1',
   nombre: 'Termohigrómetro de ejemplo',
   serie: 'TH-0000',
@@ -102,7 +98,7 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
   let fixture: ComponentFixture<VentanaLeerCertificado>;
   let http: HttpTestingController;
   let cerrada: number;
-  let guardados: PatronConCertificado[];
+  let guardados: Patron[];
   let pdfsVistos: number;
   let creadas: string[];
   let liberadas: string[];
@@ -129,7 +125,7 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
     }
   });
 
-  async function abrir(lecturaDisponible = true, patron: PatronConCertificado = PATRON) {
+  async function abrir(lecturaDisponible = true, patron: Patron = PATRON) {
     TestBed.configureTestingModule({
       providers: [...proveerApiSimulado(), { provide: VER_PDF_EN_EL_NAVEGADOR, useValue: true }],
     });
@@ -418,7 +414,7 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
             ...PROPUESTA,
             resolucion: { valor: '0,1 °C', pagina: 1, dudoso: false },
             incertidumbres: [
-              { ...PROPUESTA.incertidumbres[0], incertidumbre: 0, factorCobertura: 0.5 },
+              { ...PROPUESTA.incertidumbres![0], incertidumbre: 0, factorCobertura: 0.5 },
               {
                 idUnidad: null,
                 unidadLeida: 'Pa',
@@ -654,6 +650,48 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       expect(botonDe(raiz(), 'PDF').getAttribute('aria-pressed')).toBe('true');
     });
 
+    it('la nota de una unidad se muestra: sin número legible no propone U, y con puntos mezclados marca dudosa la mayor absoluta', async () => {
+      await abrir();
+      await leer(
+        lectura({
+          propuesta: {
+            ...PROPUESTA,
+            resolucion: { valor: '0,1 °C', pagina: 1, dudoso: false },
+            incertidumbres: [
+              {
+                ...PROPUESTA.incertidumbres![0],
+                incertidumbre: null,
+                factorCobertura: null,
+                pagina: null,
+                punto: null,
+                dudoso: true,
+                nota: 'No se pudo leer el número de ningún punto',
+              },
+              {
+                ...PROPUESTA.incertidumbres![1],
+                dudoso: true,
+                nota: 'Algunos puntos vienen como porcentaje de la lectura',
+              },
+            ],
+          },
+        }),
+      );
+      await escribir('certificado-vencimientoCertificado', '2027-11-12');
+
+      const [sinNumero, mezclada] = raiz().querySelectorAll('[data-fila]');
+      // Sin «·» delante: no hay puntos que contar ni página.
+      expect(texto(sinNumero.querySelector('[data-de-donde]'))).toBe(
+        'REVISE No se pudo leer el número de ningún punto Ya la comparé y está bien',
+      );
+      expect(sinNumero.querySelector<HTMLInputElement>('[id^="certificado-u-"]')!.value).toBe('');
+      expect(texto(mezclada.querySelector('[data-de-donde]'))).toBe(
+        'REVISE La mayor de 4 puntos: punto 80 %HR · Algunos puntos vienen como porcentaje de la lectura · pág. 2 · Ver en el PDF: U de %HR Ya la comparé y está bien',
+      );
+      expect(estado()).toBe(
+        'Faltan 4 cosas para guardar: escribir la U de °C, escribir el k de °C, revisar la U de °C y revisar la U de %HR.',
+      );
+    });
+
     it('lo que vino de la IA se pinta como texto, nunca como HTML (R22)', async () => {
       await abrir();
       await leer(
@@ -663,7 +701,7 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
             rango: { valor: '<b>10 a 50</b>', pagina: 1, dudoso: false },
             incertidumbres: [
               {
-                ...PROPUESTA.incertidumbres[0],
+                ...PROPUESTA.incertidumbres![0],
                 idUnidad: null,
                 unidadLeida: '<img src=x onerror="alert(1)">',
                 punto: '<script>alert(2)</script>',
@@ -801,6 +839,36 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       );
       botonDe(dialogo(), 'Reintentar');
     });
+
+    it.each([
+      ['la validación de la petición', 'ERR_INVALID_DATA_002'],
+      ['una regla del módulo', 'ERR_EQUIPMENT_007'],
+    ])(
+      'guardar: datos que el servidor no acepta por %s se explican, y no ofrecen reintentar',
+      async (_, code) => {
+        await abrir();
+        await leer();
+        await escribir('certificado-vencimientoCertificado', '2027-11-12');
+        await marcar(raiz().querySelector('[data-dato="resolucion"] [data-comparado]')!);
+
+        await pulsar('Guardar');
+        await responderA(
+          fixture,
+          http,
+          URL_CONFIRMAR,
+          { code, message: 'Invalid data', details: [] },
+          {
+            status: 400,
+            statusText: 'Bad Request',
+          },
+        );
+
+        expect(texto(raiz().querySelector('[data-fallo-guardar]'))).toBe(
+          'El servidor no aceptó los datos del certificado. Revise que la calibración no sea posterior al vencimiento, que cada U sea mayor que cero con k desde 1 y una sola por unidad, y que ningún dato sea demasiado largo.',
+        );
+        expect(guardados).toEqual([]);
+      },
+    );
 
     it('guardar: una decisión del servidor se dice; sin respuesta, lo escrito sigue y se vuelve a pulsar', async () => {
       await abrir();

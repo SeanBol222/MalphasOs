@@ -21,9 +21,12 @@ import { OrdenMovil } from './orden-movil';
 import { ColumnaOrdenable, Sentido, compararEn, invertido } from './columna-ordenable';
 import { Icono } from '../../../shared/icono/icono';
 import { FocoQueVuelve } from '../../../shared/foco/foco-que-vuelve';
-import { ArchivoDeCertificado, CertificadoApi, PatronConCertificado } from '../certificado-api';
+import { CertificadoApi } from '../certificado-api';
 import { tamanoDeArchivo, VentanaLeerCertificado } from './ventana-leer-certificado';
 import { VentanaPdfDelCertificado } from './ventana-pdf-del-certificado';
+
+/** Un PDF guardado del patrón, el vigente o el de un certificado anterior: lo que hace falta para verlo. */
+type ArchivoGuardado = { readonly huella?: string; readonly nombre?: string };
 
 /** Cuántos días antes del vencimiento se avisa. Es el umbral de RF-41, que todavía no se construye. */
 export const DIAS_DE_AVISO = 30;
@@ -261,7 +264,7 @@ export class Patrones {
   );
 
   /** El patrón abierto, con su PDF vigente y sus certificados anteriores. */
-  protected readonly conCertificado = computed(() => this.editado() as PatronConCertificado | null);
+  protected readonly conCertificado = computed(() => this.editado());
   protected readonly anteriores = computed(
     () => this.conCertificado()?.certificadosAnteriores ?? [],
   );
@@ -313,7 +316,7 @@ export class Patrones {
   }
 
   /** Lo guardado cambia el patrón: el formulario se rehace con él, para no volver a mandar lo de antes. */
-  protected alGuardarCertificado(patron: PatronConCertificado): void {
+  protected alGuardarCertificado(patron: Patron): void {
     this.empezarAEditar(patron);
   }
 
@@ -328,7 +331,7 @@ export class Patrones {
     }
   }
 
-  protected verPdf(archivo: ArchivoDeCertificado, certificado: string): void {
+  protected verPdf(archivo: ArchivoGuardado, certificado: string): void {
     this.foco.recordar();
     this.pdfAbierto.set(this.aLaVista(archivo, certificado));
   }
@@ -338,21 +341,21 @@ export class Patrones {
     this.foco.devolver(true, '[data-leer-certificado]');
   }
 
-  protected descargarPdf(archivo: ArchivoDeCertificado): void {
+  protected descargarPdf(archivo: ArchivoGuardado): void {
     if (this.descarga.isPending()) {
       return;
     }
     this.descarga.mutate({
       idPatron: this.editado()!.id!,
-      huella: archivo.huella,
-      nombre: archivo.nombre,
+      huella: archivo.huella ?? '',
+      nombre: archivo.nombre ?? '',
     });
   }
 
-  private aLaVista(archivo: ArchivoDeCertificado, certificado: string) {
+  private aLaVista(archivo: ArchivoGuardado, certificado: string) {
     return {
-      huella: archivo.huella,
-      nombre: archivo.nombre,
+      huella: archivo.huella ?? '',
+      nombre: archivo.nombre ?? '',
       contexto: `${this.editado()?.nombre ?? ''} · Certificado ${certificado}`,
     };
   }

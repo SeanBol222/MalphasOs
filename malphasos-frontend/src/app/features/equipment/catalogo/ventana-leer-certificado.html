@@ -375,8 +375,8 @@
                   >
                     <p class="font-extrabold">Este certificado parece de otro patrón.</p>
                     <p class="mt-0.5 text-sm">
-                      @if (leida.serie.valor) {
-                        El certificado dice serie <b>{{ leida.serie.valor }}</b> y este patrón es
+                      @if (leida.serie?.valor) {
+                        El certificado dice serie <b>{{ leida.serie?.valor }}</b> y este patrón es
                         <b>{{ patron().serie }}</b
                         >.
                       } @else {
@@ -596,7 +596,7 @@
                                 [for]="'certificado-unidad-' + fila.origen.clave"
                                 >Unidad de
                                 {{
-                                  fila.origen.leida
+                                  fila.origen.leida?.unidadLeida
                                     ? '«' + fila.origen.leida.unidadLeida + '»'
                                     : 'la fila ' + (fila.indice + 1)
                                 }}</label
@@ -680,18 +680,13 @@
                                   unidad.</b
                                 >
                               }
-                              @if (leida.incertidumbre !== null) {
-                                {{
-                                  leida.puntosLeidos > 1
-                                    ? 'La mayor de ' + leida.puntosLeidos + ' puntos'
-                                    : 'Un solo punto'
-                                }}{{ leida.punto ? ': punto ' + leida.punto : '' }}
-                              }
+                              <!-- Los puntos, la nota y la página, con «·» solo entre los que hay. -->
+                              {{ fila.puntos }}
                               @if (leida.nota) {
-                                · <b data-nota>{{ leida.nota }}</b>
+                                {{ fila.puntos ? '· ' : '' }}<b data-nota>{{ leida.nota }}</b>
                               }
                               @if (leida.pagina) {
-                                · pág. {{ leida.pagina }} ·
+                                {{ fila.puntos || leida.nota ? '· ' : '' }}pág. {{ leida.pagina }} ·
                                 <button
                                   type="button"
                                   class="font-bold underline underline-offset-2"

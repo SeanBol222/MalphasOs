@@ -24,16 +24,15 @@ import {
 } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { CatalogoApi } from '../catalogo-api';
+import { CertificadoApi, esCorte, segundosDeEspera } from '../certificado-api';
 import {
-  CertificadoApi,
-  esCorte,
+  FechaLeida,
   IncertidumbreLeida,
-  Leido,
   LecturaDeCertificado,
-  PatronConCertificado,
+  Patron,
   PropuestaDeCertificado,
-  segundosDeEspera,
-} from '../certificado-api';
+  TextoLeido,
+} from '../../../core/api/tipos';
 import { codigoDe, rechazadoPorElServidor, traducirError } from '../../../core/errores/traducir';
 import { fechaCorta } from '../../../core/fechas';
 import { Icono } from '../../../shared/icono/icono';
@@ -140,6 +139,14 @@ function aNumero(texto: string): number | null {
   return /^\d+(\.\d+)?$/.test(limpio) ? Number(limpio) : null;
 }
 
+/**
+ * Los dos «datos inválidos» con que el servidor puede rechazar lo confirmado: el de la validación de la
+ * petición (un campo que falta o se pasa de largo) y el del módulo (una regla del dominio: U ≤ 0, k < 1,
+ * una unidad repetida, la calibración después del vencimiento). Los dos son 400, una decisión del
+ * servidor, y dicen poco por sí solos: la ventana los explica con lo que se puede revisar.
+ */
+const DATOS_NO_ACEPTADOS: readonly string[] = ['ERR_INVALID_DATA_002', 'ERR_EQUIPMENT_007'];
+
 const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 const NUMERO = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1 });
@@ -188,13 +195,13 @@ function enumerar(cosas: readonly string[]): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VentanaLeerCertificado implements OnDestroy {
-  readonly patron = input.required<PatronConCertificado>();
+  readonly patron = input.required<Patron>();
   /** Si el servidor tiene clave para leer certificados: sin ella, solo se sube el PDF. */
   readonly lecturaDisponible = input.required<boolean>();
 
   readonly cerrar = output<void>();
   /** El patrón como quedó al guardar: quien abrió la ventana rehace con él lo que muestra. */
-  readonly guardado = output<PatronConCertificado>();
+  readonly guardado = output<Patron>();
   /** «Ver el PDF» del paso 3: quien abrió la ventana la cierra y abre el visor del PDF vigente. */
   readonly verPdf = output<void>();
 
@@ -310,7 +317,8 @@ export class VentanaLeerCertificado implements OnDestroy {
   protected readonly serieNoCoincide = computed(() => {
     const propuesta = this.propuesta();
 
-    return !!propuesta && !propuesta.serie.coincide;
+    // Sin serie leída, no casa: es lo que decide el servidor, que entonces exige confirmarla.
+    return !!propuesta && !propuesta.serie?.coincide;
   });
 
   /** Lo que se pinta de cada dato: qué se leyó, de qué página, qué había antes y si hay que revisarlo. */
@@ -321,8 +329,10 @@ export class VentanaLeerCertificado implements OnDestroy {
     const iniciales = this.iniciales();
 
     return CAMPOS.map((campo) => {
-      const leido: Leido<string> | null =
-        propuesta && campo.clave !== 'vencimientoCertificado' ? propuesta[campo.clave] : null;
+      const leido: TextoLeido | FechaLeida | null =
+        propuesta && campo.clave !== 'vencimientoCertificado'
+          ? (propuesta[campo.clave] ?? null)
+          : null;
       const hoy = (patron[campo.clave] ?? '').trim();
       const escrito = (valores[campo.clave] ?? '').trim();
       const revise = !!leido?.dudoso;
@@ -371,9 +381,17 @@ export class VentanaLeerCertificado implements OnDestroy {
       const u = aNumero(valor.incertidumbre ?? '');
       const k = aNumero(valor.factorCobertura ?? '');
       const revise = !!origen.leida?.dudoso;
+      const leida = origen.leida;
 
       return {
         origen,
+        /** De cuántos puntos salió la U propuesta; vacío si no hubo número que proponer. */
+        puntos:
+          !leida || leida.incertidumbre === null || leida.incertidumbre === undefined
+            ? ''
+            : `${(leida.puntosLeidos ?? 0) > 1 ? `La mayor de ${leida.puntosLeidos} puntos` : 'Un solo punto'}${
+                leida.punto ? `: punto ${leida.punto}` : ''
+              }`,
         indice,
         simbolo,
         nombre,
@@ -415,7 +433,7 @@ export class VentanaLeerCertificado implements OnDestroy {
     for (const fila of this.filasPintadas()) {
       if (fila.sinUnidad) {
         faltan.push(
-          fila.origen.leida
+          fila.origen.leida?.unidadLeida
             ? `escoger la unidad de «${fila.origen.leida.unidadLeida}»`
             : `escoger la unidad de ${fila.nombre}`,
         );
@@ -460,6 +478,10 @@ export class VentanaLeerCertificado implements OnDestroy {
     const fallo = this.falloAlGuardar();
     if (!fallo) {
       return '';
+    }
+
+    if (DATOS_NO_ACEPTADOS.includes(codigoDe(fallo))) {
+      return 'El servidor no aceptó los datos del certificado. Revise que la calibración no sea posterior al vencimiento, que cada U sea mayor que cero con k desde 1 y una sola por unidad, y que ningún dato sea demasiado largo.';
     }
 
     return rechazadoPorElServidor(fallo)
@@ -653,7 +675,7 @@ export class VentanaLeerCertificado implements OnDestroy {
     const patron = this.patron();
     const propuesta = aMano ? null : (this.lectura()?.propuesta ?? null);
     const valor = (clave: Exclude<Clave, 'vencimientoCertificado'>) =>
-      propuesta ? (propuesta[clave].valor ?? '') : (patron[clave] ?? '');
+      propuesta ? (propuesta[clave]?.valor ?? '') : (patron[clave] ?? '');
     const iniciales: Record<Clave, string> = {
       certificado: valor('certificado'),
       empresaCalibradora: valor('empresaCalibradora'),
@@ -664,7 +686,7 @@ export class VentanaLeerCertificado implements OnDestroy {
     };
 
     const filas: OrigenDeFila[] = propuesta
-      ? propuesta.incertidumbres.map((leida) =>
+      ? (propuesta.incertidumbres ?? []).map((leida) =>
           this.origen(leida, false, {
             idUnidad: leida.idUnidad ?? '',
             incertidumbre: aTexto(leida.incertidumbre),
@@ -697,7 +719,7 @@ export class VentanaLeerCertificado implements OnDestroy {
     this.paso.set('revisar');
   }
 
-  protected verEnElPdf(pagina: number | null): void {
+  protected verEnElPdf(pagina: number | null | undefined): void {
     if (pagina) {
       this.irAHoja.set({ numero: pagina });
     }
@@ -746,7 +768,7 @@ export class VentanaLeerCertificado implements OnDestroy {
       const patron = await this.confirmacion.mutateAsync({
         idPatron: antes.id!,
         confirmacion: {
-          idLectura: this.lectura()!.id,
+          idLectura: this.lectura()!.id!,
           certificado: valores.certificado.trim(),
           empresaCalibradora: opcional(valores.empresaCalibradora),
           fechaCalibracion: valores.fechaCalibracion || null,

@@ -190,7 +190,7 @@
                   <p class="font-extrabold [overflow-wrap:anywhere]" data-nombre-pdf>{{ pdf.nombre }}</p>
                   <p class="text-[0.8125rem] text-neutral-700 tabular-nums" data-datos-pdf>
                     {{ pdf.paginas }} {{ pdf.paginas === 1 ? 'página' : 'páginas' }} ·
-                    {{ tamanoDeArchivo(pdf.tamanoBytes) }} · subido el {{ fechaCorta(pdf.subido)
+                    {{ tamanoDeArchivo(pdf.tamanoBytes ?? 0) }} · subido el {{ fechaCorta(pdf.subido)
                     }}{{ pdf.subidoPor ? ' por ' + pdf.subidoPor : '' }}
                   </p>
                 } @else {
@@ -448,7 +448,7 @@
                             class="boton-plano min-h-tactil"
                             type="button"
                             data-ver-anterior
-                            (click)="verPdf(anterior.pdf, anterior.certificado)"
+                            (click)="verPdf(anterior.pdf, anterior.certificado ?? '')"
                           >
                             <svg icono="ojo"></svg>
                             Ver<span class="sr-only"> el PDF del certificado {{ anterior.certificado }}</span>

@@ -71,6 +71,18 @@ describe('La ventana del PDF de un certificado', () => {
     expect(liberadas).toEqual(['blob:prueba/1']);
   });
 
+  it('si el patrón ya no existe, lo dice antes que nada (404 ERR_EQUIPMENT_017)', async () => {
+    http.expectOne(URL_PDF).flush(new Blob([JSON.stringify({ code: 'ERR_EQUIPMENT_017' })]), {
+      status: 404,
+      statusText: 'Not Found',
+    });
+    await asentar(fixture);
+
+    expect(raiz().querySelector('[role="alert"]')?.textContent).toContain(
+      'Ese equipo patrón no existe.',
+    );
+  });
+
   it('si el PDF no es de ese patrón, lo dice con el mensaje del catálogo', async () => {
     http.expectOne(URL_PDF).flush(new Blob([JSON.stringify({ code: 'ERR_EQUIPMENT_039' })]), {
       status: 404,

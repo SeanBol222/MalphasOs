@@ -7,141 +7,14 @@ import {
 } from '@tanstack/angular-query-experimental';
 import { firstValueFrom, Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Patron } from '../../core/api/tipos';
+import {
+  ConfirmacionDeCertificado,
+  DisponibilidadDeLectura,
+  LecturaDeCertificado,
+  Patron,
+} from '../../core/api/tipos';
 import { guardarArchivo, pedirArchivo, pedirPdf } from '../../core/api/pdf';
 import { CatalogoApi } from './catalogo-api';
-
-// --- Contrato del API, escrito a mano ---------------------------------------------------------------
-//
-// Copiado del diseño «Leer el certificado de un patrón con IA» (2026-12-19, «Contrato del API»), con sus
-// nombres, tipos y nulos, porque el servidor se construye a la vez y todavía no volcó su contrato. Cuando
-// vuelque `contracts/openapi/equipment.json` y se regenere `equipment.contrato.ts`, estos tipos se cambian
-// por los generados y cada diferencia se anota: no se absorbe en silencio.
-
-/** Si el servidor tiene clave para leer certificados, y los topes de un PDF. */
-export interface DisponibilidadDeLectura {
-  readonly lecturaDisponible: boolean;
-  readonly maximoBytes: number;
-  readonly maximoPaginas: number;
-}
-
-/** Un dato leído del certificado: su valor, la página de la que salió y si la lectura es dudosa. */
-export interface Leido<T> {
-  readonly valor: T | null;
-  readonly pagina: number | null;
-  readonly dudoso: boolean;
-}
-
-/** SUBIDA: se guardó sin leer. FALLIDA: la IA no pudo, y {@link LecturaDeCertificado.motivo} dice por qué. */
-export type EstadoDeLectura = 'SUBIDA' | 'PROPUESTA' | 'FALLIDA';
-
-export type MotivoDeFallo = 'NO_ES_CERTIFICADO' | 'SERVICIO_NO_RESPONDE' | 'RESPUESTA_INVALIDA';
-
-/** El PDF guardado, por su huella SHA-256. */
-export interface ArchivoDeCertificado {
-  readonly huella: string;
-  readonly nombre: string;
-  readonly paginas: number;
-  readonly tamanoBytes: number;
-}
-
-/** La incertidumbre propuesta de una unidad: la mayor de los puntos de esa unidad que se leyeron. */
-export interface IncertidumbreLeida {
-  /** Nulo: la unidad leída no está en el catálogo. */
-  readonly idUnidad: string | null;
-  /** Como aparece en el certificado. */
-  readonly unidadLeida: string;
-  /** Nula si no se pudo decidir, como cuando todos los puntos vienen en porcentaje de la lectura. */
-  readonly incertidumbre: number | null;
-  readonly factorCobertura: number | null;
-  readonly pagina: number | null;
-  /** El punto del que salió, «40 °C». */
-  readonly punto: string | null;
-  readonly puntosLeidos: number;
-  readonly dudoso: boolean;
-  readonly nota: string | null;
-}
-
-/** Lo que la IA propone: nada se guarda hasta confirmarlo. El vencimiento nunca se propone. */
-export interface PropuestaDeCertificado {
-  readonly serie: {
-    readonly valor: string | null;
-    readonly pagina: number | null;
-    readonly coincide: boolean;
-  };
-  readonly certificado: Leido<string>;
-  readonly empresaCalibradora: Leido<string>;
-  /** Fecha ISO, «2026-11-12». */
-  readonly fechaCalibracion: Leido<string>;
-  readonly rango: Leido<string>;
-  readonly resolucion: Leido<string>;
-  readonly incertidumbres: readonly IncertidumbreLeida[];
-}
-
-/** Respuesta 201 de subir un PDF: `POST /reference-standards/{id}/certificate-readings`. */
-export interface LecturaDeCertificado {
-  /** La lectura, que se cita al confirmar. */
-  readonly id: string;
-  readonly estado: EstadoDeLectura;
-  /** Solo en FALLIDA. */
-  readonly motivo: MotivoDeFallo | null;
-  readonly archivo: ArchivoDeCertificado;
-  /** Solo en PROPUESTA. */
-  readonly propuesta: PropuestaDeCertificado | null;
-}
-
-/** Cuerpo de `POST /reference-standards/{id}/certificates`. */
-export interface ConfirmacionDeCertificado {
-  readonly idLectura: string;
-  /** Obligatorio, hasta 80. */
-  readonly certificado: string;
-  /** Hasta 120. */
-  readonly empresaCalibradora: string | null;
-  /** ISO; no posterior al vencimiento. */
-  readonly fechaCalibracion: string | null;
-  readonly vencimientoCertificado: string;
-  /** Hasta 120. */
-  readonly rango: string | null;
-  /** Hasta 80. */
-  readonly resolucion: string | null;
-  /** Puede ir vacía, no faltar. */
-  readonly incertidumbres: readonly {
-    readonly idUnidad: string;
-    readonly incertidumbre: number;
-    readonly factorCobertura: number;
-  }[];
-  /** Obligatorio en true cuando la serie leída no coincide. */
-  readonly serieConfirmada: boolean;
-}
-
-/** El PDF del certificado vigente, en `ReferenceStandardResponse.certificadoPdf`. */
-export interface PdfDelCertificado extends ArchivoDeCertificado {
-  /** Instante ISO. */
-  readonly subido: string;
-  /** El nombre de quien lo subió; nulo: el SuperUsuario. */
-  readonly subidoPor: string | null;
-}
-
-/** Un certificado que se renovó, en `ReferenceStandardResponse.certificadosAnteriores`. */
-export interface CertificadoAnterior {
-  readonly id: string;
-  readonly certificado: string;
-  readonly empresaCalibradora: string | null;
-  readonly fechaCalibracion: string | null;
-  readonly vencimiento: string;
-  /** Instante ISO. */
-  readonly reemplazado: string;
-  readonly pdf: ArchivoDeCertificado | null;
-}
-
-/** `ReferenceStandardResponse` con los dos campos que gana con la lectura de certificados. */
-export type PatronConCertificado = Patron & {
-  readonly certificadoPdf?: PdfDelCertificado | null;
-  /** El más reciente primero. */
-  readonly certificadosAnteriores?: readonly CertificadoAnterior[];
-};
-
-// --- Fin del contrato escrito a mano -----------------------------------------------------------------
 
 /** Si un fallo es la petición cortada con «Dejar de leer», que no es un error que haya que decir. */
 export function esCorte(fallo: unknown): boolean {
@@ -245,10 +118,7 @@ export class CertificadoApi {
         confirmacion: ConfirmacionDeCertificado;
       }) =>
         firstValueFrom(
-          this.http.post<PatronConCertificado>(
-            `${this.api}/${idPatron}/certificates`,
-            confirmacion,
-          ),
+          this.http.post<Patron>(`${this.api}/${idPatron}/certificates`, confirmacion),
         ),
       onSuccess: () => {
         // Lo mismo que guardar un patrón desde el catálogo, y sin esperarlo: ver CatalogoApi.
