@@ -950,5 +950,101 @@ describe('Equipos patrón', () => {
       expect(raiz().querySelector('app-ventana-leer-certificado')).toBeNull();
       expect(document.activeElement).toBe(raiz().querySelector('[data-leer-certificado]'));
     });
+
+    /** Abre la ventana de leer, sube el PDF sin leerlo y escribe un certificado nuevo, listo para guardar. */
+    async function irAGuardarUnCertificadoNuevo(): Promise<HTMLElement> {
+      await abrirConCertificado();
+      raiz().querySelector<HTMLButtonElement>('[data-leer-certificado]')!.click();
+      await asentar(fixture);
+      const ventana = raiz().querySelector<HTMLElement>('app-ventana-leer-certificado')!;
+      const entrada = ventana.querySelector<HTMLInputElement>('#certificado-archivo')!;
+      Object.defineProperty(entrada, 'files', {
+        value: [new File(['%PDF-1.7'], 'certificado-TH-0000-2026.pdf', { type: 'application/pdf' })],
+      });
+      entrada.dispatchEvent(new Event('change'));
+      await asentar(fixture);
+      botonDe(ventana, 'Leer certificado').click();
+      await asentar(fixture);
+      await responderA(fixture, http, `${URL}/p9/certificate-readings?leer=true`, {
+        id: 'lec1',
+        estado: 'SUBIDA',
+        motivo: null,
+        archivo: { huella: 'a'.repeat(64), nombre: 'certificado-TH-0000-2026.pdf', paginas: 3, tamanoBytes: 8 },
+        propuesta: null,
+      });
+      escribir('certificado-certificado', 'LE-2026-0412');
+      escribir('certificado-vencimientoCertificado', '2027-11-12');
+      await asentar(fixture);
+
+      return ventana;
+    }
+
+    const NUEVO = {
+      ...CON_CERTIFICADO[0],
+      certificado: 'LE-2026-0412',
+      vencimientoCertificado: '2027-11-12',
+    };
+    const guardarCambios = () =>
+      [...raiz().querySelectorAll<HTMLButtonElement>('[data-botones] button')].find(
+        (b) => b.textContent?.trim() === 'Guardar cambios',
+      )!;
+
+    it('si guardar queda sin respuesta y luego dice «ya se guardó», al cerrar vuelve a pedir el patrón y hasta entonces no deja guardar', async () => {
+      const ventana = await irAGuardarUnCertificadoNuevo();
+
+      botonDe(ventana, 'Guardar').click();
+      await asentar(fixture);
+      await responderA(fixture, http, `${URL}/p9/certificates`, null, { status: 0, statusText: 'Unknown' });
+      // No se sabe si se guardó: la lista se vuelve a pedir, y llega todavía la vieja.
+      http.match(URL).forEach((peticion) => peticion.flush(CON_CERTIFICADO));
+      await asentar(fixture);
+      expect(guardarCambios().disabled).toBe(true);
+
+      botonDe(ventana, 'Guardar').click();
+      await asentar(fixture);
+      await responderA(fixture, http, `${URL}/p9/certificates`, { code: 'ERR_EQUIPMENT_037' }, {
+        status: 409,
+        statusText: 'Conflict',
+      });
+      http.match(URL).forEach((peticion) => peticion.flush(CON_CERTIFICADO));
+      await asentar(fixture);
+
+      botonDe(ventana, 'Cancelar').click();
+      await asentar(fixture);
+      expect(raiz().querySelector('app-ventana-leer-certificado')).toBeNull();
+      // Mientras vuelve, el formulario tiene el certificado de antes y «Guardar cambios» sigue apagado.
+      expect(raiz().querySelector<HTMLInputElement>('#patronCertificado')!.value).toBe('LE-2025-0398');
+      expect(guardarCambios().disabled).toBe(true);
+      expect(texto(raiz().querySelector('[data-por-recargar]'))).toBe(
+        'Comprobando cómo quedó el certificado antes de dejar guardar…',
+      );
+      guardarCambios().click();
+      http.expectNone({ method: 'PATCH', url: `${URL}/p9` });
+
+      await responderA(fixture, http, `${URL}/p9`, NUEVO);
+
+      expect(raiz().querySelector<HTMLInputElement>('#patronCertificado')!.value).toBe('LE-2026-0412');
+      expect(guardarCambios().disabled).toBe(false);
+      expect(raiz().querySelector('[data-por-recargar]')).toBeNull();
+    });
+
+    it('si guardar sale bien pero la lista no se puede recargar, al volver a abrir el patrón trae lo guardado', async () => {
+      const ventana = await irAGuardarUnCertificadoNuevo();
+
+      botonDe(ventana, 'Guardar').click();
+      await asentar(fixture);
+      await responderA(fixture, http, `${URL}/p9/certificates`, NUEVO);
+      http.match(URL).forEach((peticion) => peticion.flush(null, { status: 503, statusText: 'Unavailable' }));
+      await asentar(fixture);
+      botonDe(ventana, 'Cerrar').click();
+      await asentar(fixture);
+
+      boton('Cancelar').click();
+      await asentar(fixture);
+      // De la lista en la caché, que ya tiene lo guardado: no se pidió otra vez.
+      await abrirFicha('Termohigrómetro de ejemplo');
+
+      expect(raiz().querySelector<HTMLInputElement>('#patronCertificado')!.value).toBe('LE-2026-0412');
+    });
   });
 });

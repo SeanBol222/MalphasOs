@@ -100,6 +100,7 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
   let cerrada: number;
   let guardados: Patron[];
   let pdfsVistos: number;
+  let inciertos: number;
   let creadas: string[];
   let liberadas: string[];
   const { createObjectURL, revokeObjectURL } = URL;
@@ -136,6 +137,8 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
     cerrada = 0;
     guardados = [];
     pdfsVistos = 0;
+    inciertos = 0;
+    fixture.componentInstance.incierto.subscribe(() => (inciertos += 1));
     fixture.componentInstance.cerrar.subscribe(() => (cerrada += 1));
     fixture.componentInstance.guardado.subscribe((patron) => guardados.push(patron));
     fixture.componentInstance.verPdf.subscribe(() => (pdfsVistos += 1));
@@ -867,6 +870,8 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
           'El servidor no aceptó los datos del certificado. Revise que la calibración no sea posterior al vencimiento, que cada U sea mayor que cero con k desde 1 y una sola por unidad, y que ningún dato sea demasiado largo.',
         );
         expect(guardados).toEqual([]);
+        // Una decisión del servidor no cambió nada: no hay que volver a pedir el patrón.
+        expect(inciertos).toBe(0);
       },
     );
 
@@ -894,6 +899,8 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       expect(raiz().querySelector('[data-fallo-guardar]')!.nextElementSibling).toBe(
         raiz().querySelector('[data-faltan]'),
       );
+      // 037: ya estaba guardado; quien abrió la ventana tiene que volver a pedir el patrón.
+      expect(inciertos).toBe(1);
 
       await pulsar('Guardar');
       await responderA(fixture, http, URL_CONFIRMAR, null, { status: 0, statusText: 'Unknown' });
@@ -902,6 +909,8 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       );
       expect(campo('vencimientoCertificado').value).toBe('2027-11-12');
       expect(guardados).toEqual([]);
+      // Sin respuesta tampoco se sabe cómo quedó.
+      expect(inciertos).toBe(2);
     });
   });
 

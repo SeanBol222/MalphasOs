@@ -14,6 +14,7 @@ import {
   Patron,
 } from '../../core/api/tipos';
 import { guardarArchivo, pedirArchivo, pedirPdf } from '../../core/api/pdf';
+import { codigoDe, rechazadoPorElServidor } from '../../core/errores/traducir';
 import { CatalogoApi } from './catalogo-api';
 
 /** Si un fallo es la petición cortada con «Dejar de leer», que no es un error que haya que decir. */
@@ -49,7 +50,10 @@ export function segundosDeEspera(fallo: unknown, ahora: Date = new Date()): numb
  * del catálogo invalida ese prefijo, y con la disponibilidad o un PDF dentro, guardar una marca los volvería
  * a pedir. Un PDF se pide por su huella, que no cambia nunca.
  *
- * <p>Confirmar cambia el patrón, de modo que invalida lo mismo que guardar un patrón desde el catálogo.
+ * <p>Confirmar cambia el patrón, de modo que invalida lo mismo que guardar un patrón desde el catálogo. Y
+ * además deja la respuesta en la lista y en el detalle: si la recarga de la lista falla o tarda, la ventana
+ * del patrón se volvería a abrir con el certificado de antes, y «Guardar cambios» lo devolvería al servidor,
+ * deshaciendo la renovación.
  */
 @Injectable({ providedIn: 'root' })
 export class CertificadoApi {
@@ -120,12 +124,41 @@ export class CertificadoApi {
         firstValueFrom(
           this.http.post<Patron>(`${this.api}/${idPatron}/certificates`, confirmacion),
         ),
-      onSuccess: () => {
-        // Lo mismo que guardar un patrón desde el catálogo, y sin esperarlo: ver CatalogoApi.
-        void this.queryClient.invalidateQueries({ queryKey: CatalogoApi.CLAVE });
-        void this.queryClient.invalidateQueries({ queryKey: ['hoja-de-vida'] });
+      onSuccess: (patron, { idPatron }) => {
+        this.queryClient.setQueryData<Patron[]>([...CatalogoApi.CLAVE, 'patrones'], (lista) =>
+          Array.isArray(lista)
+            ? lista.map((otro) => (otro.id === idPatron ? patron : otro))
+            : lista,
+        );
+        this.queryClient.setQueryData([...CatalogoApi.CLAVE, 'patrones', idPatron], patron);
+        this.caducarElPatron();
+      },
+      // Sin respuesta (sin red, 5xx) no se sabe si se guardó, y 037 dice que ya se guardó: lo que la
+      // pantalla tiene del patrón puede ser viejo.
+      onError: (fallo) => {
+        if (codigoDe(fallo) === 'ERR_EQUIPMENT_037' || !rechazadoPorElServidor(fallo)) {
+          this.caducarElPatron();
+        }
       },
     }));
+  }
+
+  /**
+   * El patrón como está hoy en el servidor, sin caché: tras una confirmación de la que no se sabe cómo
+   * terminó, la ventana del patrón se rehace con él antes de dejar guardar nada.
+   */
+  recargarPatron(idPatron: string): Promise<Patron> {
+    return this.queryClient.fetchQuery({
+      queryKey: [...CatalogoApi.CLAVE, 'patrones', idPatron],
+      queryFn: () => firstValueFrom(this.http.get<Patron>(`${this.api}/${idPatron}`)),
+      staleTime: 0,
+    });
+  }
+
+  /** Lo mismo que guardar un patrón desde el catálogo, y sin esperarlo: ver CatalogoApi. */
+  private caducarElPatron(): void {
+    void this.queryClient.invalidateQueries({ queryKey: CatalogoApi.CLAVE });
+    void this.queryClient.invalidateQueries({ queryKey: ['hoja-de-vida'] });
   }
 
   /**

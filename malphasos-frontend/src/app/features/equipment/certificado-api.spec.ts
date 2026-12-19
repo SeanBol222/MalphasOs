@@ -156,6 +156,80 @@ describe('Puerta al API del certificado de un patrón', () => {
     expect(caducado([...CertificadoApi.CLAVE, 'disponibilidad'])).toBe(false);
   });
 
+  describe('lo que confirmar deja en la caché del patrón', () => {
+    const LISTA = ['catalogo', 'patrones'];
+    const DETALLE = ['catalogo', 'patrones', 'p1'];
+
+    beforeEach(() => {
+      for (const clave of [LISTA, DETALLE]) {
+        cache.setQueryDefaults(clave, { gcTime: Infinity });
+      }
+      cache.setQueryData(LISTA, [
+        { id: 'p1', certificado: 'LE-2025-0398' },
+        { id: 'p2', certificado: 'OTRO' },
+      ]);
+      cache.setQueryData(DETALLE, { id: 'p1', certificado: 'LE-2025-0398' });
+    });
+
+    async function confirmarCon(
+      cuerpo: object | null,
+      opciones?: { status: number; statusText: string },
+    ): Promise<void> {
+      const confirmar = TestBed.runInInjectionContext(() => api.confirmar());
+      const hecho = confirmar
+        .mutateAsync({ idPatron: 'p1', confirmacion: CONFIRMACION })
+        .catch(() => undefined);
+      await asentar();
+      http.expectOne(`${URL}/p1/certificates`).flush(cuerpo, opciones);
+      await hecho;
+      await asentar();
+    }
+
+    const caducado = (clave: readonly unknown[]) => cache.getQueryState(clave)?.isInvalidated;
+
+    it('al guardar, la respuesta queda en la lista y en el detalle, aunque la recarga falle después', async () => {
+      await confirmarCon({ id: 'p1', certificado: 'LE-2026-0412' });
+
+      expect(cache.getQueryData(LISTA)).toEqual([
+        { id: 'p1', certificado: 'LE-2026-0412' },
+        { id: 'p2', certificado: 'OTRO' },
+      ]);
+      expect(cache.getQueryData(DETALLE)).toEqual({ id: 'p1', certificado: 'LE-2026-0412' });
+      expect(caducado(LISTA)).toBe(true);
+    });
+
+    it.each([
+      ['sin respuesta', null, { status: 0, statusText: 'Unknown' }],
+      ['con un 502', null, { status: 502, statusText: 'Bad Gateway' }],
+      [
+        'con 037, ya guardada',
+        { code: 'ERR_EQUIPMENT_037' },
+        { status: 409, statusText: 'Conflict' },
+      ],
+    ])('%s no se sabe cómo quedó el patrón: lo caduca', async (_, cuerpo, opciones) => {
+      await confirmarCon(cuerpo, opciones);
+
+      expect(caducado(LISTA)).toBe(true);
+      expect(caducado(DETALLE)).toBe(true);
+      expect(cache.getQueryData(DETALLE)).toEqual({ id: 'p1', certificado: 'LE-2025-0398' });
+    });
+
+    it('una decisión del servidor (400) no cambió nada: no caduca', async () => {
+      await confirmarCon({ code: 'ERR_EQUIPMENT_007' }, { status: 400, statusText: 'Bad Request' });
+
+      expect(caducado(LISTA)).toBe(false);
+    });
+
+    it('recargar el patrón lo pide al servidor aunque esté en la caché', async () => {
+      const recarga = api.recargarPatron('p1');
+      await asentar();
+      http.expectOne(`${URL}/p1`).flush({ id: 'p1', certificado: 'LE-2026-0412' });
+
+      await expect(recarga).resolves.toEqual({ id: 'p1', certificado: 'LE-2026-0412' });
+      expect(cache.getQueryData(DETALLE)).toEqual({ id: 'p1', certificado: 'LE-2026-0412' });
+    });
+  });
+
   it('trae un PDF guardado por su huella, como binario, con el nombre que dice el servidor', async () => {
     const huella = 'b'.repeat(64);
     const consulta = TestBed.runInInjectionContext(() => api.pdf(signal('p1'), signal(huella)));

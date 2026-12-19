@@ -204,6 +204,11 @@ export class VentanaLeerCertificado implements OnDestroy {
   readonly guardado = output<Patron>();
   /** «Ver el PDF» del paso 3: quien abrió la ventana la cierra y abre el visor del PDF vigente. */
   readonly verPdf = output<void>();
+  /**
+   * Guardar falló sin saberse si el servidor lo hizo (sin red, 5xx) o diciendo que ya estaba hecho (037):
+   * quien abrió la ventana tiene que volver a pedir el patrón antes de dejar guardar nada encima.
+   */
+  readonly incierto = output<void>();
 
   private readonly certificados = inject(CertificadoApi);
   private readonly formBuilder = inject(FormBuilder);
@@ -791,6 +796,9 @@ export class VentanaLeerCertificado implements OnDestroy {
       this.guardado.emit(patron);
     } catch (fallo) {
       this.falloAlGuardar.set(fallo);
+      if (codigoDe(fallo) === 'ERR_EQUIPMENT_037' || !rechazadoPorElServidor(fallo)) {
+        this.incierto.emit();
+      }
     }
   }
 

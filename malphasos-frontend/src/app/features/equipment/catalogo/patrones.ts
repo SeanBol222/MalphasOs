@@ -310,13 +310,30 @@ export class Patrones {
     this.leyendoCertificado.set(true);
   }
 
+  /**
+   * Una confirmación de la que no se sabe cómo terminó (sin red, 5xx) o que el servidor dice ya hecha (037):
+   * el formulario puede tener el certificado de antes, y «Guardar cambios» lo devolvería al servidor,
+   * archivando el recién confirmado y borrando sus incertidumbres. Hasta volver a pedir el patrón, no se
+   * guarda.
+   */
+  protected readonly porRecargar = signal(false);
+  protected readonly recargaFallida = signal(false);
+
+  protected alQuedarIncierto(): void {
+    this.porRecargar.set(true);
+  }
+
   protected cerrarLectura(): void {
     this.leyendoCertificado.set(false);
+    if (this.porRecargar()) {
+      void this.recargar(this.editado()!.id!);
+    }
     this.foco.devolver(true, '[data-leer-certificado]');
   }
 
   /** Lo guardado cambia el patrón: el formulario se rehace con él, para no volver a mandar lo de antes. */
   protected alGuardarCertificado(patron: Patron): void {
+    this.porRecargar.set(false);
     this.empezarAEditar(patron);
   }
 
@@ -511,7 +528,22 @@ export class Patrones {
     this.descarga.reset();
   }
 
+  private async recargar(id: string): Promise<void> {
+    this.recargaFallida.set(false);
+    try {
+      const patron = await this.certificados.recargarPatron(id);
+      if (this.editado()?.id === id) {
+        this.porRecargar.set(false);
+        this.empezarAEditar(patron);
+      }
+    } catch {
+      this.recargaFallida.set(true);
+    }
+  }
+
   protected cancelar(): void {
+    this.porRecargar.set(false);
+    this.recargaFallida.set(false);
     this.formulario.reset();
     this.leyendoCertificado.set(false);
     this.pdfAbierto.set(null);
@@ -521,6 +553,9 @@ export class Patrones {
   }
 
   protected guardar(): void {
+    if (this.porRecargar()) {
+      return;
+    }
     if (this.formulario.invalid) {
       this.formulario.markAllAsTouched();
 

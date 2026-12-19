@@ -558,10 +558,21 @@
           class="pie-de-ventana flex flex-wrap items-center justify-between"
           data-botones
         >
-          <p class="text-sm">
-            Los campos marcados con <span aria-hidden="true">*</span> son
-            obligatorios.
-          </p>
+          @if (porRecargar()) {
+            <!-- Tras una confirmación de la que no se sabe cómo terminó: no se guarda hasta volver a pedirlo. -->
+            <p class="text-sm" role="status" data-por-recargar>
+              {{
+                recargaFallida()
+                  ? 'No se pudo volver a pedir el patrón: cierre esta ventana y ábralo de nuevo antes de guardar.'
+                  : 'Comprobando cómo quedó el certificado antes de dejar guardar…'
+              }}
+            </p>
+          } @else {
+            <p class="text-sm">
+              Los campos marcados con <span aria-hidden="true">*</span> son
+              obligatorios.
+            </p>
+          }
           <div class="flex max-md:w-full">
             <button class="boton-claro min-h-tactil" type="button" (click)="cancelar()">
               <svg icono="x"></svg>
@@ -570,7 +581,7 @@
             <button
               class="boton-fuerte min-h-tactil"
               type="button"
-              [disabled]="alta.isPending() || cambio.isPending()"
+              [disabled]="alta.isPending() || cambio.isPending() || porRecargar()"
               (click)="guardar()"
             >
               <svg [icono]="editado() ? 'disquete' : 'mas'"></svg>
@@ -592,6 +603,7 @@
         [lecturaDisponible]="lecturaDisponible()"
         (cerrar)="cerrarLectura()"
         (guardado)="alGuardarCertificado($event)"
+        (incierto)="alQuedarIncierto()"
         (verPdf)="verPdfVigente()"
       />
     }
