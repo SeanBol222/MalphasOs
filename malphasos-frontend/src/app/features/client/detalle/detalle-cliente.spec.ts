@@ -56,12 +56,12 @@ const ID_PAIS = '22222222-2222-2222-2222-222222222222';
 const CLIENTE = {
   id: ID,
   razonSocial: 'Hospital Central',
-  documento: '900123456',
+  documento: '900000000-1',
   tipoIdentificacion: 'NIT_JURIDICO',
   idPais: ID_PAIS,
   estadoActivo: true,
-  correos: [{ id: 'c1', valor: 'contacto@hospital.co', estadoActivo: true }],
-  telefonos: [{ id: 't1', valor: '6011234567', estadoActivo: true }],
+  correos: [{ id: 'c1', valor: 'contacto@clinica-ejemplo.test', estadoActivo: true }],
+  telefonos: [{ id: 't1', valor: '6010000001', estadoActivo: true }],
   // El nombre viene con el cliente (2026-11-02); p2 no tiene ficha, y el servidor no lo nombra.
   supervisores: [
     { idPersona: 'p1', nombre: 'Carolina Vélez', cargo: 'Ingeniera biomédica' },
@@ -224,7 +224,7 @@ describe('Ficha de un cliente', () => {
     await abrir();
 
     expect(texto()).toContain('Hospital Central');
-    expect(texto()).toContain('900123456');
+    expect(texto()).toContain('900000000-1');
     // El contrato da codigos —NIT_JURIDICO, un UUID de pais—; las palabras las pone el frontend.
     expect(texto()).toContain('NIT jurídico');
     expect(texto()).toContain('Colombia');
@@ -259,8 +259,8 @@ describe('Ficha de un cliente', () => {
   it('ensena sus correos y telefonos', async () => {
     await abrir();
 
-    expect(texto()).toContain('contacto@hospital.co');
-    expect(texto()).toContain('6011234567');
+    expect(texto()).toContain('contacto@clinica-ejemplo.test');
+    expect(texto()).toContain('6010000001');
   });
 
   describe('Los contactos retirados', () => {
@@ -269,12 +269,12 @@ describe('Ficha de un cliente', () => {
     const CON_RETIRADOS = {
       ...CLIENTE,
       correos: [
-        { id: 'c0', valor: 'viejo@hospital.co', estadoActivo: false },
-        { id: 'c1', valor: 'contacto@hospital.co', estadoActivo: true },
+        { id: 'c0', valor: 'viejo@clinica-ejemplo.test', estadoActivo: false },
+        { id: 'c1', valor: 'contacto@clinica-ejemplo.test', estadoActivo: true },
       ],
       telefonos: [
-        { id: 't0', valor: '6019999999', estadoActivo: false },
-        { id: 't1', valor: '6011234567', estadoActivo: true },
+        { id: 't0', valor: '6010000009', estadoActivo: false },
+        { id: 't1', valor: '6010000001', estadoActivo: true },
       ],
     };
 
@@ -286,18 +286,18 @@ describe('Ficha de un cliente', () => {
     it('no se ven ni se ofrecen para quitar: ni correos ni teléfonos', async () => {
       await abrir(CON_RETIRADOS);
 
-      expect(texto()).not.toContain('viejo@hospital.co');
-      expect(texto()).not.toContain('6019999999');
-      expect(texto()).toContain('contacto@hospital.co');
-      expect(texto()).toContain('6011234567');
-      expect(quitar()).toEqual(['Retirar contacto@hospital.co', 'Retirar 6011234567']);
+      expect(texto()).not.toContain('viejo@clinica-ejemplo.test');
+      expect(texto()).not.toContain('6010000009');
+      expect(texto()).toContain('contacto@clinica-ejemplo.test');
+      expect(texto()).toContain('6010000001');
+      expect(quitar()).toEqual(['Retirar contacto@clinica-ejemplo.test', 'Retirar 6010000001']);
     });
 
     it('si todos están retirados, la ficha dice que no hay ninguno', async () => {
       await abrir({
         ...CLIENTE,
-        correos: [{ id: 'c0', valor: 'viejo@hospital.co', estadoActivo: false }],
-        telefonos: [{ id: 't0', valor: '6019999999', estadoActivo: false }],
+        correos: [{ id: 'c0', valor: 'viejo@clinica-ejemplo.test', estadoActivo: false }],
+        telefonos: [{ id: 't0', valor: '6010000009', estadoActivo: false }],
       });
 
       expect(texto()).toContain('Sin correos registrados.');
@@ -584,7 +584,7 @@ describe('Ficha de un cliente', () => {
     await asentar();
 
     const campo = raiz().querySelector<HTMLInputElement>('#correoNuevo')!;
-    campo.value = 'nuevo@hospital.co';
+    campo.value = 'nuevo@clinica-ejemplo.test';
     campo.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     pulsar('Añadir');
@@ -592,7 +592,7 @@ describe('Ficha de un cliente', () => {
 
     const alta = http.expectOne({ method: 'POST', url: `${URL}/emails` });
 
-    expect(alta.request.body).toEqual({ valor: 'nuevo@hospital.co' });
+    expect(alta.request.body).toEqual({ valor: 'nuevo@clinica-ejemplo.test' });
     alta.flush(CLIENTE);
     await asentar();
 
@@ -651,7 +651,7 @@ describe('Ficha de un cliente', () => {
   it('retirar un telefono llama al sub-recurso con su identificador', async () => {
     await abrir();
 
-    raiz().querySelector<HTMLButtonElement>('button[aria-label="Retirar 6011234567"]')!.click();
+    raiz().querySelector<HTMLButtonElement>('button[aria-label="Retirar 6010000001"]')!.click();
     await asentar();
 
     http.expectOne({ method: 'DELETE', url: `${URL}/phones/t1` }).flush(null);
@@ -723,8 +723,8 @@ describe('Ficha de un cliente', () => {
     it('ve el contacto y no lo toca: ni quitar ni añadir', async () => {
       await abrirSoloLectura();
 
-      expect(texto()).toContain('contacto@hospital.co');
-      expect(texto()).toContain('6011234567');
+      expect(texto()).toContain('contacto@clinica-ejemplo.test');
+      expect(texto()).toContain('6010000001');
       expect(botones()).not.toContain('Retirar');
       expect(botones()).not.toContain('Añadir correo');
       expect(botones()).not.toContain('Añadir teléfono');

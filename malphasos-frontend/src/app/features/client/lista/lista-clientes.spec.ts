@@ -16,9 +16,9 @@ const URL_PAISES = `${API}/countries`;
 const FILAS = [
   {
     id: 'c1',
-    razonSocial: 'Clínica del Norte',
+    razonSocial: 'Clínica de ejemplo uno',
     sigla: 'CDN',
-    documento: '900123456',
+    documento: '900000000-1',
     tipoIdentificacion: 'NIT_JURIDICO',
     estadoActivo: true,
     ciudades: ['Bogotá', 'Chía'],
@@ -30,9 +30,9 @@ const FILAS = [
   },
   {
     id: 'c2',
-    razonSocial: 'Hospital San Rafael',
-    sigla: 'HSR',
-    documento: '860015888',
+    razonSocial: 'Clínica de ejemplo dos',
+    sigla: 'CED',
+    documento: '900000000-2',
     tipoIdentificacion: 'NIT_JURIDICO',
     estadoActivo: true,
     ciudades: [],
@@ -188,8 +188,8 @@ describe('Listado de clientes', () => {
 
     expect(filas().map((f) => f.getAttribute('data-cliente'))).toEqual(['c1', 'c2']);
     expect(celdas(filas()[0])).toEqual([
-      'CDN Clínica del Norte',
-      '900123456 NIT jurídico',
+      'CDN Clínica de ejemplo uno',
+      '900000000-1 NIT jurídico',
       'Bogotá · Chía',
       '2',
       '9 Todos en servicio',
@@ -610,9 +610,9 @@ describe('Listado de clientes', () => {
       const texto = (id: string) =>
         raiz().querySelector(`[data-tarjeta="${id}"]`)?.textContent?.replace(/\s+/g, ' ').trim();
       expect(texto('c1')).toBe(
-        'CDN Clínica del Norte 900123456 · Bogotá · Chía 9 equipos · 2 sedes 2 fuera de servicio',
+        'CDN Clínica de ejemplo uno 900000000-1 · Bogotá · Chía 9 equipos · 2 sedes 2 fuera de servicio',
       );
-      expect(texto('c2')).toBe('HSR Hospital San Rafael 860015888 · — 0 equipos · 1 sede —');
+      expect(texto('c2')).toBe('CED Clínica de ejemplo dos 900000000-2 · — 0 equipos · 1 sede —');
     });
   });
 
