@@ -578,6 +578,8 @@ describe('Ventana de pasar equipos a otra área', () => {
     const aviso = raiz().querySelector('[data-sin-lista]')!;
     expect(aviso.getAttribute('role')).toBe('alert');
     expect(texto(aviso)).toContain('No se pudieron cargar los equipos del área.');
+    // Y por qué, traducido: un 503 sin código es el mensaje de respaldo (QA, 2026-12-18).
+    expect(texto(aviso)).toContain('No se pudo completar la operación. Intente de nuevo.');
     expect(raiz().querySelector('[data-sin-equipos]')).toBeNull();
     expect(pasarBoton().getAttribute('aria-disabled')).toBe('true');
 
