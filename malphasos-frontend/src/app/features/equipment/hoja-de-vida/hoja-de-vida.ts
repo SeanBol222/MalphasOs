@@ -143,6 +143,23 @@ export class HojaDeVida {
       this.filaDelEquipo.data()?.filas?.find((fila) => fila.id === this.id())?.idCliente ?? null,
   );
 
+  /**
+   * Si no se pudo saber de qué cliente es el equipo: la consulta falló, o respondió sin él. Sin esto el
+   * botón se quedaba apagado para siempre y sin decir por qué (revisión, 2026-12-18).
+   */
+  protected readonly sinCliente = computed(
+    () =>
+      this.escogeContactos() &&
+      !this.filaDelEquipo.isFetching() &&
+      (this.filaDelEquipo.isError() || (this.filaDelEquipo.isSuccess() && !this.idCliente())),
+  );
+
+  protected reintentarCliente(): void {
+    if (!this.filaDelEquipo.isFetching()) {
+      void this.filaDelEquipo.refetch();
+    }
+  }
+
   /** La franja de arriba: de quién es y dónde está. */
   protected readonly dondeSeEncuentra = computed(() => {
     const i = this.identificacion();

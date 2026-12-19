@@ -189,6 +189,22 @@
             <svg icono="lapiz"></svg>
             Escoger contactos
           </button>
+          @if (sinCliente()) {
+            <!-- El aviso y, como su hermano y no dentro, el botón que vuelve a preguntar. -->
+            <p class="basis-full text-sm font-semibold" role="alert" data-sin-cliente>
+              No se pudo saber de qué cliente es este equipo, y sin eso no se pueden escoger sus
+              contactos.
+            </p>
+            <button
+              class="boton-plano min-h-tactil"
+              type="button"
+              data-reintentar-cliente
+              (click)="reintentarCliente()"
+            >
+              <svg icono="repetir"></svg>
+              Reintentar
+            </button>
+          }
         }
       </div>
     </section>

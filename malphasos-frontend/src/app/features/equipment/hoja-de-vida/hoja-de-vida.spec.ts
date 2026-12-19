@@ -598,6 +598,36 @@ describe('Hoja de vida', () => {
       expect(linea('telefonos')).toBe('Sin teléfonos');
     });
 
+    it('si no se sabe de qué cliente es el equipo lo dice, y «Reintentar» vuelve a preguntar', async () => {
+      montar(['equipment.read', 'report.read', 'client.read', 'client.write']);
+      await abrir(CON_CONTACTOS);
+
+      http
+        .expectOne((peticion) => peticion.url === URL_RESUMEN)
+        .flush({ code: 'ERR_X' }, { status: 503, statusText: 'Service Unavailable' });
+      await asentar(fixture);
+
+      const aviso = raiz().querySelector('[data-sin-cliente]')!;
+      expect(aviso.getAttribute('role')).toBe('alert');
+      expect(texto(aviso)).toBe(
+        'No se pudo saber de qué cliente es este equipo, y sin eso no se pueden escoger sus contactos.',
+      );
+      const reintentar = raiz().querySelector<HTMLButtonElement>('[data-reintentar-cliente]')!;
+      expect(aviso.contains(reintentar)).toBe(false);
+
+      reintentar.click();
+      await asentar(fixture);
+      http
+        .expectOne((peticion) => peticion.url === URL_RESUMEN)
+        .flush({ filas: [{ id: ID, idCliente: ID_CLIENTE }], total: 1 });
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-sin-cliente]')).toBeNull();
+      expect(raiz().querySelector('[data-escoger-contactos]')!.hasAttribute('aria-disabled')).toBe(
+        false,
+      );
+    });
+
     it('con client.write, «Escoger contactos», plano, abre la ventana del cliente del equipo y devuelve el foco', async () => {
       montar(['equipment.read', 'report.read', 'client.read', 'client.write']);
       await abrir(CON_CONTACTOS);
