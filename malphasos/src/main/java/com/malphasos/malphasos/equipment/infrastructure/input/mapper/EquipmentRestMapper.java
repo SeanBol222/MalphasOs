@@ -101,7 +101,8 @@ public class EquipmentRestMapper {
     }
 
     public MeasurementUnitResponse toResponse(MeasurementUnit unidad) {
-        return new MeasurementUnitResponse(unidad.id(), unidad.simbolo(), unidad.nombre());
+        return new MeasurementUnitResponse(unidad.id(), unidad.simbolo(), unidad.nombre(),
+                sinCeros(unidad.factorConversion()));
     }
 
     public List<MeasurementUnitResponse> toUnitList(List<MeasurementUnit> unidades) {
@@ -165,5 +166,14 @@ public class EquipmentRestMapper {
 
     public List<ClientEquipmentResponse> toClientEquipmentList(List<ClientEquipment> unidades) {
         return unidades.stream().map(this::toResponse).toList();
+    }
+
+    /** 0.001000000000 se lee 0.001: la escala de la columna no es un dato. */
+    private static java.math.BigDecimal sinCeros(java.math.BigDecimal valor) {
+        if (valor == null) {
+            return null;
+        }
+        java.math.BigDecimal limpio = valor.stripTrailingZeros();
+        return limpio.scale() < 0 ? limpio.setScale(0) : limpio;
     }
 }
