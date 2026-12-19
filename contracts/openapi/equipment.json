@@ -9200,7 +9200,7 @@
                 }
               }
             },
-            "description" : "Created"
+            "description" : "La lectura: SUBIDA, PROPUESTA o FALLIDA"
           },
           "400" : {
             "content" : {
