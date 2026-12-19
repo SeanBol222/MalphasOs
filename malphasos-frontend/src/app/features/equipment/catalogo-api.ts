@@ -258,8 +258,10 @@ export class CatalogoApi {
    * les faltan las unidades de esa magnitud sin que nadie lo note. Al reintentar, las magnitudes que ya
    * llegaron salen de la cache y solo se vuelve a pedir la que fallo.
    */
-  unidadesConMagnitud() {
+  unidadesConMagnitud(habilitada?: Signal<boolean>) {
     return injectQuery(() => ({
+      // Apagada por la ventana de un patrón sin incertidumbres declaradas: no tiene nada que nombrar.
+      enabled: habilitada ? habilitada() : true,
       queryKey: ['metrologia', 'unidades'],
       queryFn: async (): Promise<UnidadConMagnitud[]> => {
         const magnitudes = await this.queryClient.ensureQueryData(this.opcionesDeMagnitudes());
