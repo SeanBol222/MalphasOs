@@ -12,7 +12,10 @@ import java.io.OutputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.file.attribute.UserPrincipal;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -23,6 +26,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -53,6 +57,10 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
     static final String HIJO = CertificateInspectionChild.class.getName();
     static final String LANZADOR_DEL_JAR = "org.springframework.boot.loader.launch.PropertiesLauncher";
 
+    /** Un recurso de la raíz del JAR que no existe: el lanzador no lee configuración de ningún otro sitio. */
+    static final String CONFIGURACION_DEL_LANZADOR =
+            "classpath:/META-INF/malphasos-sin-configuracion-del-lanzador.properties";
+
     /** Lo único del entorno de la aplicación que pasa al hijo: nada que sea un secreto ni una opción de la JVM. */
     static final Set<String> ENTORNO_PERMITIDO = Set.of("TZ", "LANG", "LC_ALL");
 
@@ -67,6 +75,8 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
     private final Duration tiempo;
     private final Optional<List<String>> lanzamiento;
     private final Semaphore unoALaVez = new Semaphore(1, true);
+    private volatile Path directorio;
+    private volatile UserPrincipal dueno;
 
     public IsolatedCertificateInspector(int memoriaMb, Duration tiempo) {
         this(memoriaMb, tiempo, lanzamiento(
@@ -87,6 +97,45 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
         this.memoriaMb = memoriaMb;
         this.tiempo = tiempo;
         this.lanzamiento = lanzamiento;
+        try {
+            directorioDeTrabajo();
+        } catch (IOException sinCarpeta) {
+            log.error("Revisión de PDF de certificados: no se pudo crear su carpeta de trabajo; se intentará al subir");
+        }
+    }
+
+    /**
+     * La carpeta de trabajo del hijo: vacía, propia y solo del usuario de la aplicación ({@code rwx------}), creada
+     * con un nombre al azar. No es la carpeta temporal compartida porque el lanzador de Spring Boot busca su
+     * configuración en la carpeta de trabajo, y quien pudiera escribir ahí elegiría qué código corre el hijo. Si
+     * desaparece, o deja de ser una carpeta propia y privada, se crea otra.
+     */
+    Path directorioDeTrabajo() throws IOException {
+        Path actual = directorio;
+        if (actual != null && esPrivada(actual, dueno)) {
+            return actual;
+        }
+        synchronized (this) {
+            if (directorio != null && esPrivada(directorio, dueno)) {
+                return directorio;
+            }
+            Path nueva = Files.createTempDirectory("malphasos-revision-pdf-",
+                    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+            dueno = Files.getOwner(nueva, LinkOption.NOFOLLOW_LINKS);
+            directorio = nueva;
+            return nueva;
+        }
+    }
+
+    static boolean esPrivada(Path carpeta, UserPrincipal dueno) {
+        try {
+            return Files.isDirectory(carpeta, LinkOption.NOFOLLOW_LINKS)
+                    && Files.getOwner(carpeta, LinkOption.NOFOLLOW_LINKS).equals(dueno)
+                    && Files.getPosixFilePermissions(carpeta, LinkOption.NOFOLLOW_LINKS)
+                            .equals(PosixFilePermissions.fromString("rwx------"));
+        } catch (IOException | UnsupportedOperationException noSeSabe) {
+            return false;
+        }
     }
 
     @Override
@@ -137,10 +186,10 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
     }
 
     private Respuesta enUnHijo(byte[] pdf, boolean conCopia) throws Fallo {
-        ProcessBuilder constructor = proceso(comando(conCopia), System.getenv());
         Process hijo;
         try {
-            hijo = constructor.start();
+            Path carpeta = directorioDeTrabajo();
+            hijo = proceso(comando(conCopia, carpeta), System.getenv(), carpeta).start();
         } catch (IOException | RuntimeException noArranca) {
             throw new Fallo("NO_ARRANCA");
         }
@@ -190,7 +239,13 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
         return CertificateInspectionChild.CABECERA + (conCopia ? 4L * largoDelPdf + 1024 * 1024 : 0);
     }
 
-    List<String> comando(boolean conCopia) {
+    /**
+     * El comando del hijo. Desde el JAR, el lanzador de Spring Boot se fija a la carpeta privada
+     * ({@code loader.home}) y lee su configuración solo de dentro del JAR ({@code loader.config.location}, un recurso
+     * que no existe): si no, cargaría un {@code loader.properties} de la carpeta de trabajo, y su {@code loader.path}
+     * iría por delante de las clases del propio JAR.
+     */
+    List<String> comando(boolean conCopia, Path carpeta) {
         List<String> comando = new ArrayList<>();
         List<String> base = lanzamiento.orElseThrow();
         comando.add(base.get(0));
@@ -201,6 +256,10 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
         comando.add("-XX:+ExitOnOutOfMemoryError");
         comando.add("-XX:-UsePerfData");
         comando.add("-Djava.awt.headless=true");
+        if (base.contains(LANZADOR_DEL_JAR)) {
+            comando.add("-Dloader.home=" + carpeta.toAbsolutePath());
+            comando.add("-Dloader.config.location=" + CONFIGURACION_DEL_LANZADOR);
+        }
         comando.addAll(base.subList(1, base.size()));
         if (conCopia) {
             comando.add(CertificateInspectionChild.COPIA);
@@ -208,13 +267,13 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
         return comando;
     }
 
-    /** Sin shell, en la carpeta temporal, con el error tirado y el entorno vacío salvo {@link #ENTORNO_PERMITIDO}. */
-    static ProcessBuilder proceso(List<String> comando, Map<String, String> entornoDeLaAplicacion) {
+    /** Sin shell, en su carpeta privada, con el error tirado y el entorno vacío salvo {@link #ENTORNO_PERMITIDO}. */
+    static ProcessBuilder proceso(List<String> comando, Map<String, String> entornoDeLaAplicacion, Path carpeta) {
         ProcessBuilder constructor = new ProcessBuilder(comando);
         Map<String, String> entorno = constructor.environment();
         entorno.clear();
         entorno.putAll(entornoDelHijo(entornoDeLaAplicacion));
-        constructor.directory(new File(System.getProperty("java.io.tmpdir")));
+        constructor.directory(carpeta.toFile());
         constructor.redirectError(ProcessBuilder.Redirect.DISCARD);
         return constructor;
     }
@@ -255,10 +314,21 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
             if (classpath == null || classpath.isBlank()) {
                 return Optional.empty();
             }
-            return Optional.of(List.of(elJava, "-cp", classpath, HIJO));
+            return Optional.of(List.of(elJava, "-cp", absoluto(classpath), HIJO));
         }
         return jarDeSpringBoot(ubicacion)
                 .map(jar -> List.of(elJava, "-cp", jar.toString(), "-Dloader.main=" + HIJO, LANZADOR_DEL_JAR));
+    }
+
+    /**
+     * El classpath con cada entrada absoluta, y sin entradas vacías, que la JVM lee como la carpeta de trabajo: el
+     * hijo corre en otra carpeta, y una entrada relativa ya no diría lo mismo.
+     */
+    static String absoluto(String classpath) {
+        return Arrays.stream(classpath.split(File.pathSeparator))
+                .filter(entrada -> !entrada.isBlank())
+                .map(entrada -> Path.of(entrada).toAbsolutePath().toString())
+                .collect(Collectors.joining(File.pathSeparator));
     }
 
     static Optional<Path> jarDeSpringBoot(String texto) {

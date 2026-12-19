@@ -10,6 +10,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
@@ -188,13 +189,15 @@ class IsolatedCertificateInspectorTest {
     @Nested
     class ElEntornoDelHijo {
 
+        private final Path carpeta = Path.of("/tmp");
+
         @Test
         @DisplayName("la clave de la API de lectura no llega al hijo, ni las opciones de la JVM de la aplicación")
         void sinClave() {
             Map<String, String> aplicacion = Map.of("ANTHROPIC_API_KEY", "sk-ant-inventada", "JAVA_TOOL_OPTIONS",
                     "-Xmx8g", "SPRING_DATASOURCE_PASSWORD", "inventada", "PATH", "/usr/bin", "TZ", "America/Bogota");
 
-            ProcessBuilder proceso = IsolatedCertificateInspector.proceso(List.of("java"), aplicacion);
+            ProcessBuilder proceso = IsolatedCertificateInspector.proceso(List.of("java"), aplicacion, carpeta);
 
             assertThat(proceso.environment()).containsExactly(Map.entry("TZ", "America/Bogota"));
             assertThat(proceso.redirectError()).isEqualTo(ProcessBuilder.Redirect.DISCARD);
@@ -203,7 +206,7 @@ class IsolatedCertificateInspectorTest {
         @Test
         @DisplayName("con el entorno real de esta JVM, el hijo solo recibe lo permitido")
         void conElEntornoReal() {
-            ProcessBuilder proceso = IsolatedCertificateInspector.proceso(List.of("java"), System.getenv());
+            ProcessBuilder proceso = IsolatedCertificateInspector.proceso(List.of("java"), System.getenv(), carpeta);
 
             assertThat(proceso.environment().keySet()).isSubsetOf(IsolatedCertificateInspector.ENTORNO_PERMITIDO)
                     .doesNotContain("ANTHROPIC_API_KEY");
@@ -212,12 +215,55 @@ class IsolatedCertificateInspectorTest {
         @Test
         @DisplayName("el hijo lleva su tope de memoria y muere si se le acaba, sin shell de por medio")
         void elComando() {
-            List<String> comando = inspector.comando(true);
+            List<String> comando = inspector.comando(true, carpeta);
 
             assertThat(comando.get(0)).endsWith("java");
             assertThat(comando).contains("-Xmx256m", "-XX:+ExitOnOutOfMemoryError", IsolatedCertificateInspector.HIJO);
             assertThat(comando.get(comando.size() - 1)).isEqualTo(CertificateInspectionChild.COPIA);
-            assertThat(inspector.comando(false)).doesNotContain(CertificateInspectionChild.COPIA);
+            assertThat(inspector.comando(false, carpeta)).doesNotContain(CertificateInspectionChild.COPIA);
+        }
+    }
+
+    @Nested
+    class LaCarpetaDeTrabajo {
+
+        @Test
+        @DisplayName("es privada: solo del usuario de la aplicación, y no es la carpeta temporal compartida")
+        void privada() throws Exception {
+            Path carpeta = inspector.directorioDeTrabajo();
+
+            assertThat(Files.getPosixFilePermissions(carpeta)).isEqualTo(PosixFilePermissions.fromString("rwx------"));
+            assertThat(carpeta).isNotEqualTo(Path.of(System.getProperty("java.io.tmpdir")));
+            assertThat(inspector.directorioDeTrabajo()).isEqualTo(carpeta);
+        }
+
+        @Test
+        @DisplayName("si desaparece o alguien la abre a otros, se crea otra, y el hijo sigue abriendo")
+        void seRehace() throws Exception {
+            Path primera = inspector.directorioDeTrabajo();
+            Files.setPosixFilePermissions(primera, PosixFilePermissions.fromString("rwxrwxrwx"));
+            Path segunda = inspector.directorioDeTrabajo();
+            Files.delete(segunda);
+            Path tercera = inspector.directorioDeTrabajo();
+
+            assertThat(segunda).isNotEqualTo(primera);
+            assertThat(tercera).isNotEqualTo(segunda).isDirectory();
+            assertThat(inspector.countPages(PdfDePrueba.conPaginas(2, "otra-carpeta"))).isEqualTo(2);
+            Files.delete(primera);
+        }
+
+        @Test
+        @DisplayName("desde el JAR, el lanzador se fija a esa carpeta y solo lee su configuración de dentro del JAR")
+        void elLanzadorNoLeeLaCarpeta() throws Exception {
+            IsolatedCertificateInspector delJar = new IsolatedCertificateInspector(256, Duration.ofSeconds(20),
+                    Optional.of(List.of("java", "-cp", "/app/app.jar",
+                            "-Dloader.main=" + IsolatedCertificateInspector.HIJO,
+                            IsolatedCertificateInspector.LANZADOR_DEL_JAR)));
+            Path carpeta = delJar.directorioDeTrabajo();
+
+            assertThat(delJar.comando(false, carpeta)).contains("-Dloader.home=" + carpeta,
+                    "-Dloader.config.location=" + IsolatedCertificateInspector.CONFIGURACION_DEL_LANZADOR);
+            assertThat(inspector.comando(false, carpeta)).noneMatch(parte -> parte.startsWith("-Dloader."));
         }
     }
 
@@ -227,12 +273,14 @@ class IsolatedCertificateInspectorTest {
         private final String java = ProcessHandle.current().info().command().orElseThrow();
 
         @Test
-        @DisplayName("desde las clases sueltas, con el classpath de la aplicación")
+        @DisplayName("desde las clases sueltas, con el classpath de la aplicación hecho absoluto y sin entradas vacías")
         void desdeLasClases() throws Exception {
             String carpeta = Path.of("target", "classes").toUri().toString();
 
-            assertThat(IsolatedCertificateInspector.lanzamiento(java, carpeta, "a.jar:b", null))
-                    .contains(List.of(java, "-cp", "a.jar:b", IsolatedCertificateInspector.HIJO));
+            String absoluto = Path.of("a.jar").toAbsolutePath() + ":" + Path.of("/b");
+
+            assertThat(IsolatedCertificateInspector.lanzamiento(java, carpeta, "a.jar::/b:", null))
+                    .contains(List.of(java, "-cp", absoluto, IsolatedCertificateInspector.HIJO));
         }
 
         @Test
@@ -345,10 +393,11 @@ class IsolatedCertificateInspectorTest {
         @DisplayName("vacías, como las pasan los compose, valen 256 MB y 20 s; lo que se pone llega al comando")
         void valores() {
             IsolatedCertificateInspector porDefecto = (IsolatedCertificateInspector) config.certificatePdfPort("", "");
-            IsolatedCertificateInspector propio = (IsolatedCertificateInspector) config.certificatePdfPort(" 300 ", "5");
+            IsolatedCertificateInspector propio =
+                    (IsolatedCertificateInspector) config.certificatePdfPort(" 300 ", "5");
 
-            assertThat(porDefecto.comando(false)).contains("-Xmx256m");
-            assertThat(propio.comando(false)).contains("-Xmx300m");
+            assertThat(porDefecto.comando(false, Path.of("/tmp"))).contains("-Xmx256m");
+            assertThat(propio.comando(false, Path.of("/tmp"))).contains("-Xmx300m");
             assertThat(porDefecto.countPages(PdfDePrueba.conPaginas(2, "config"))).isEqualTo(2);
         }
 
@@ -356,7 +405,8 @@ class IsolatedCertificateInspectorTest {
         @DisplayName("menos de 64 MB, un tiempo de cero o algo que no es un número no arrancan")
         void invalidos() {
             assertThatThrownBy(() -> config.certificatePdfPort("32", "")).isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> config.certificatePdfPort("mucha", "")).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> config.certificatePdfPort("mucha", ""))
+                    .isInstanceOf(IllegalArgumentException.class);
             assertThatThrownBy(() -> config.certificatePdfPort("", "0")).isInstanceOf(IllegalArgumentException.class);
         }
     }

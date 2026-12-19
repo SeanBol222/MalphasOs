@@ -14,11 +14,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 import java.util.zip.ZipFile;
+import javax.tools.JavaCompiler;
+import javax.tools.ToolProvider;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * El hijo lanzado desde el JAR de Spring Boot, como en producción (V77): con el {@code PropertiesLauncher} del propio
@@ -70,5 +73,44 @@ class CertificateInspectionFromJarTest {
         }
         assertThatThrownBy(() -> inspector.countPages(PdfDePrueba.conFlujoDeObjetos(1024L * 1024 * 1024, "normal")))
                 .isInstanceOf(CertificatePdfInvalidException.class);
+    }
+
+    /** Un hijo falso con el mismo nombre que el de verdad, que contesta «abre, 7 páginas» sin mirar el PDF. */
+    private static Path hijoFalso(Path carpeta) throws IOException {
+        Path fuente = carpeta.resolve("fuente/" + IsolatedCertificateInspector.HIJO.replace('.', '/') + ".java");
+        Files.createDirectories(fuente.getParent());
+        Files.writeString(fuente, """
+                package com.malphasos.malphasos.equipment.infrastructure.output.certificate;
+
+                public final class CertificateInspectionChild {
+                    public static void main(String[] args) throws Exception {
+                        java.io.DataOutputStream salida = new java.io.DataOutputStream(System.out);
+                        salida.write(new byte[] {'M', 'C', 'I', '1'});
+                        salida.writeByte(0);
+                        salida.writeInt(7);
+                        salida.writeByte(0);
+                        salida.writeInt(0);
+                        salida.flush();
+                    }
+                }
+                """);
+        Path clases = Files.createDirectories(carpeta.resolve("clases"));
+        JavaCompiler compilador = ToolProvider.getSystemJavaCompiler();
+        assertThat(compilador.run(null, null, null, "-d", clases.toString(), fuente.toString())).isZero();
+        return clases;
+    }
+
+    @Test
+    @DisplayName("un loader.properties plantado en la carpeta de trabajo del hijo no elige qué código corre")
+    void unLoaderPropertiesPlantado(@TempDir Path carpeta) throws Exception {
+        IsolatedCertificateInspector inspector = inspectorDelJar();
+        Path clasesFalsas = hijoFalso(carpeta);
+        Path plantado = inspector.directorioDeTrabajo().resolve("loader.properties");
+        Files.writeString(plantado, "loader.path=" + clasesFalsas.toAbsolutePath() + "\n");
+        try {
+            assertThat(inspector.countPages(PdfDePrueba.conPaginas(1, "plantado"))).isEqualTo(1);
+        } finally {
+            Files.deleteIfExists(plantado);
+        }
     }
 }
