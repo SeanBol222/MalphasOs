@@ -109,12 +109,15 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
   let inciertos: number;
   let creadas: string[];
   let liberadas: string[];
+  let blobs: Blob[];
   const { createObjectURL, revokeObjectURL } = URL;
 
   beforeEach(() => {
     creadas = [];
     liberadas = [];
-    URL.createObjectURL = () => {
+    blobs = [];
+    URL.createObjectURL = (blob: Blob | MediaSource) => {
+      blobs.push(blob as Blob);
       const direccion = `blob:prueba/${creadas.length + 1}`;
       creadas.push(direccion);
 
@@ -1216,9 +1219,11 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
     it('al cerrar no queda el archivo en memoria: su dirección local se libera, también al cambiar de archivo (R24)', async () => {
       await abrir();
       await escoger(pdf('uno.pdf'));
-      await escoger(pdf('dos.pdf'));
+      await escoger(new File(['%PDF-1.7'], 'dos.pdf', { type: 'text/html' }));
 
       expect(creadas).toEqual(['blob:prueba/1', 'blob:prueba/2']);
+      // La vista previa es un PDF aunque el navegador declare otro tipo para el archivo.
+      expect(blobs.map((blob) => blob.type)).toEqual(['application/pdf', 'application/pdf']);
       expect(liberadas).toEqual(['blob:prueba/1']);
 
       fixture.destroy();

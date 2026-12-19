@@ -278,7 +278,9 @@ export class VentanaLeerCertificado implements OnDestroy {
   protected readonly direccion = computed(() => {
     const archivo = this.archivo();
 
-    return archivo ? URL.createObjectURL(archivo) : null;
+    // Con el tipo fijo: el que declara el navegador para el archivo escogido no se cree, y el visor lo
+    // mostraría como lo que dijera.
+    return archivo ? URL.createObjectURL(new Blob([archivo], { type: 'application/pdf' })) : null;
   });
   private direccionAnterior: string | null = null;
 
