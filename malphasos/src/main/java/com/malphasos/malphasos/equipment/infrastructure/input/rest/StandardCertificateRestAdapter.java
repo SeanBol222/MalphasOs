@@ -10,6 +10,7 @@ import com.malphasos.malphasos.equipment.infrastructure.input.model.request.Conf
 import com.malphasos.malphasos.equipment.infrastructure.input.model.response.CertificateReadingAvailabilityResponse;
 import com.malphasos.malphasos.equipment.infrastructure.input.model.response.CertificateReadingResponse;
 import com.malphasos.malphasos.equipment.infrastructure.input.model.response.ReferenceStandardResponse;
+import com.malphasos.malphasos.equipment.infrastructure.input.security.CertificateVisibility;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -55,6 +56,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class StandardCertificateRestAdapter {
 
     private final StandardCertificateServicePort standardCertificateServicePort;
+    private final CertificateVisibility certificateVisibility;
 
     @Operation(summary = "Si este servidor lee certificados",
             description = "Sin clave no lee: se puede subir el PDF y escribir los datos a mano.")
@@ -107,7 +109,9 @@ public class StandardCertificateRestAdapter {
                 Boolean.TRUE.equals(request.serieConfirmada()), sesion(autenticacion)));
 
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ReferenceStandardResponse.from(patron,
-                standardCertificateServicePort.certificatesOf(List.of(patron)).get(patron.getId())));
+                certificateVisibility.puedeVer(autenticacion)
+                        ? standardCertificateServicePort.certificatesOf(List.of(patron)).get(patron.getId())
+                        : null));
     }
 
     @Operation(summary = "El PDF de un certificado del patron",

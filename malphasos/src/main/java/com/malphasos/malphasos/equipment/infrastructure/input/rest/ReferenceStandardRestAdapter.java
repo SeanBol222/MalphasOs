@@ -10,15 +10,18 @@ import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStand
 import com.malphasos.malphasos.equipment.infrastructure.input.model.request.DeclareStandardUncertaintiesRequest;
 import com.malphasos.malphasos.equipment.infrastructure.input.model.request.ReferenceStandardRequest;
 import com.malphasos.malphasos.equipment.infrastructure.input.model.response.ReferenceStandardResponse;
+import com.malphasos.malphasos.equipment.infrastructure.input.security.CertificateVisibility;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -41,30 +44,34 @@ public class ReferenceStandardRestAdapter {
 
     private final ReferenceStandardServicePort referenceStandardServicePort;
     private final StandardCertificateServicePort standardCertificateServicePort;
+    private final CertificateVisibility certificateVisibility;
 
     @Operation(summary = "Listar los equipos patron", description = "Vigentes y retirados, por nombre.")
     @PreAuthorize("hasAuthority('equipment.read')")
     @GetMapping
-    public List<ReferenceStandardResponse> getAll() {
+    public List<ReferenceStandardResponse> getAll(Authentication autenticacion) {
         List<ReferenceStandard> patrones = referenceStandardServicePort.findAll();
 
-        return ReferenceStandardResponse.fromList(patrones, standardCertificateServicePort.certificatesOf(patrones));
+        return ReferenceStandardResponse.fromList(patrones, certificateVisibility.puedeVer(autenticacion)
+                ? standardCertificateServicePort.certificatesOf(patrones)
+                : Map.of());
     }
 
     @Operation(summary = "Obtener un equipo patron por su identificador")
     @PreAuthorize("hasAuthority('equipment.read')")
     @GetMapping("/{id}")
-    public ReferenceStandardResponse getById(@PathVariable UUID id) {
-        return respuesta(referenceStandardServicePort.findById(id));
+    public ReferenceStandardResponse getById(@PathVariable UUID id, Authentication autenticacion) {
+        return respuesta(referenceStandardServicePort.findById(id), autenticacion);
     }
 
     @Operation(summary = "Registrar un equipo patron",
             description = "La serie no puede repetir la de otro vigente: 409.")
     @PreAuthorize("hasAuthority('equipment.write')")
     @PostMapping
-    public ResponseEntity<ReferenceStandardResponse> create(@Valid @RequestBody ReferenceStandardRequest request) {
+    public ResponseEntity<ReferenceStandardResponse> create(
+            @Valid @RequestBody ReferenceStandardRequest request, Authentication autenticacion) {
         return ResponseEntity.status(HttpStatus.CREATED).body(respuesta(
-                referenceStandardServicePort.create(comando(null, request))));
+                referenceStandardServicePort.create(comando(null, request)), autenticacion));
     }
 
     @Operation(summary = "Corregir un equipo patron o renovar su certificado",
@@ -73,8 +80,9 @@ public class ReferenceStandardRestAdapter {
                     + " queda sin PDF (V77).")
     @PreAuthorize("hasAuthority('equipment.write')")
     @PatchMapping("/{id}")
-    public ReferenceStandardResponse update(@PathVariable UUID id, @Valid @RequestBody ReferenceStandardRequest request) {
-        return respuesta(referenceStandardServicePort.update(comando(id, request)));
+    public ReferenceStandardResponse update(
+            @PathVariable UUID id, @Valid @RequestBody ReferenceStandardRequest request, Authentication autenticacion) {
+        return respuesta(referenceStandardServicePort.update(comando(id, request)), autenticacion);
     }
 
     @Operation(summary = "Declarar las incertidumbres de su certificado",
@@ -83,9 +91,10 @@ public class ReferenceStandardRestAdapter {
     @PreAuthorize("hasAuthority('equipment.write')")
     @PatchMapping("/{id}/uncertainties")
     public ReferenceStandardResponse declareUncertainties(
-            @PathVariable UUID id, @Valid @RequestBody DeclareStandardUncertaintiesRequest request) {
+            @PathVariable UUID id, @Valid @RequestBody DeclareStandardUncertaintiesRequest request,
+            Authentication autenticacion) {
         return respuesta(referenceStandardServicePort.declareUncertainties(
-                new DeclareStandardUncertaintiesCommand(id, request.toUncertainties())));
+                new DeclareStandardUncertaintiesCommand(id, request.toUncertainties())), autenticacion);
     }
 
     @Operation(summary = "Retirar un equipo patron", description = "No lo borra: deja de poder elegirse.")
@@ -96,10 +105,13 @@ public class ReferenceStandardRestAdapter {
         referenceStandardServicePort.deactivate(new DeactivateReferenceStandardCommand(id));
     }
 
-    /** Con su PDF y sus certificados anteriores (V77). */
-    private ReferenceStandardResponse respuesta(ReferenceStandard patron) {
-        return ReferenceStandardResponse.from(
-                patron, standardCertificateServicePort.certificatesOf(List.of(patron)).get(patron.getId()));
+    /**
+     * Con su PDF y sus certificados anteriores (V77), si quien llama puede verlos; si no, sin ellos y sin consultarlos.
+     */
+    private ReferenceStandardResponse respuesta(ReferenceStandard patron, Authentication autenticacion) {
+        return ReferenceStandardResponse.from(patron, certificateVisibility.puedeVer(autenticacion)
+                ? standardCertificateServicePort.certificatesOf(List.of(patron)).get(patron.getId())
+                : null);
     }
 
     private static SaveReferenceStandardCommand comando(UUID id, ReferenceStandardRequest request) {
