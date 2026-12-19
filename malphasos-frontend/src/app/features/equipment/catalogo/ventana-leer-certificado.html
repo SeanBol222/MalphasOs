@@ -264,7 +264,8 @@
             @if (lectura()?.motivo === 'NO_ES_CERTIFICADO') {
               <p class="font-extrabold">No se encontraron datos de calibración en el archivo.</p>
               <p class="mt-0.5 text-sm">
-                Puede ser otro documento, o un escaneo que no se alcanza a leer.
+                Puede ser otro documento, o un escaneo que no se alcanza a leer. El patrón no
+                cambió.
               </p>
             } @else {
               <p class="font-extrabold">No se pudo leer el certificado.</p>
@@ -274,7 +275,7 @@
                     ? 'La respuesta del servicio de lectura no se pudo usar.'
                     : 'El servicio de lectura no respondió.'
                 }}
-                El archivo sigue aquí y nada se guardó.
+                El patrón no cambió.
               </p>
             }
           </div>
@@ -285,8 +286,7 @@
             </p>
           } @else {
             <p class="text-sm">
-              Puede intentarlo de nuevo, o escribir los datos a mano: el PDF se guarda igual con el
-              patrón.
+              Puede intentarlo de nuevo o escribir los datos a mano, con el PDF al lado.
             </p>
           }
         </div>

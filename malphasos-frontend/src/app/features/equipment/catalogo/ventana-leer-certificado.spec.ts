@@ -1020,8 +1020,13 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       await leer(lectura({ estado: 'FALLIDA', motivo: 'SERVICIO_NO_RESPONDE', propuesta: null }));
 
       expect(texto(raiz().querySelector('[role="alert"][data-fallo-lectura]'))).toBe(
-        'No se pudo leer el certificado. El servicio de lectura no respondió. El archivo sigue aquí y nada se guardó.',
+        'No se pudo leer el certificado. El servicio de lectura no respondió. El patrón no cambió.',
       );
+      // El PDF sí quedó en el servidor (D11): no se dice que nada se guardó.
+      expect(texto(dialogo())).toContain(
+        'Puede intentarlo de nuevo o escribir los datos a mano, con el PDF al lado.',
+      );
+      expect(texto(dialogo())).not.toContain('nada se guardó');
       esperarPieDeTinta(dialogo(), {
         principal: 'Reintentar',
         claros: ['Escribir a mano'],
@@ -1058,7 +1063,7 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       await leer(lectura({ estado: 'FALLIDA', motivo: 'NO_ES_CERTIFICADO', propuesta: null }));
 
       expect(texto(raiz().querySelector('[data-fallo-lectura]'))).toBe(
-        'No se encontraron datos de calibración en el archivo. Puede ser otro documento, o un escaneo que no se alcanza a leer.',
+        'No se encontraron datos de calibración en el archivo. Puede ser otro documento, o un escaneo que no se alcanza a leer. El patrón no cambió.',
       );
       expect(texto(dialogo())).toContain('No se propone ningún dato: nada se inventa.');
 
