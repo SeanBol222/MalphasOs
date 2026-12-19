@@ -234,7 +234,10 @@ export class DetalleSede {
     }));
   });
 
-  /** Las cajas de la cabecera: áreas abiertas, equipos instalados en ellas y órdenes abiertas. */
+  /**
+   * Las cajas de la cabecera: áreas abiertas, equipos activos instalados en la sede —en todas sus áreas,
+   * también las cerradas, porque esos equipos siguen instalados en ella— y órdenes abiertas.
+   */
   protected readonly areasAbiertas = computed(
     () => this.filasDeAreas().filter((area) => area.abierta).length,
   );
