@@ -164,6 +164,19 @@ class StandardCertificateRestAdapterTest {
     }
 
     @Test
+    @DisplayName("un PDF con restricciones del dueño, que abre sin contraseña, se guarda tal como llegó")
+    void conRestriccionesDelDueno() throws Exception {
+        byte[] pdf = PdfDePrueba.cifradoSinContrasenaDeApertura();
+
+        subir(patron, pdf, "false")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.archivo.huella").value(CertificateFile.huellaDe(pdf)))
+                .andExpect(jsonPath("$.archivo.paginas").value(1));
+        assertThat(jdbc.queryForObject("SELECT b_contenido FROM archivo_certificado WHERE k_huella = ?", byte[].class,
+                CertificateFile.huellaDe(pdf))).isEqualTo(pdf);
+    }
+
+    @Test
     @DisplayName("más de 30 páginas responde 400 ERR_EQUIPMENT_032 (R2)")
     void demasiadasPaginas() throws Exception {
         subir(patron, PdfDePrueba.conPaginas(31, "largo"), "false")

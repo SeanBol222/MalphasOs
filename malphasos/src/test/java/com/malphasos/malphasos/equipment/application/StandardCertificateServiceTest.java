@@ -99,6 +99,7 @@ class StandardCertificateServiceTest {
         lenient().when(patrones.findByIdForUpdate(patron.getId())).thenReturn(Optional.of(patron));
         lenient().when(patrones.save(any())).thenAnswer(i -> i.getArgument(0));
         lenient().when(pdf.countPages(any())).thenReturn(3);
+        lenient().when(pdf.withoutRestrictions(any())).thenAnswer(i -> i.getArgument(0));
         lenient().when(archivos.findByHuella(any())).thenReturn(Optional.empty());
         lenient().when(metrologia.findUnitById(celsius))
                 .thenReturn(Optional.of(new MeasurementUnit(celsius, UUID.randomUUID(), "°C", "grado Celsius", true)));
@@ -302,6 +303,32 @@ class StandardCertificateServiceTest {
             assertThat(lectura.getMotivo()).isEqualTo(CertificateReadingFailure.NO_ES_CERTIFICADO);
             assertThat(lectura.getTokensEntrada()).isEqualTo(900);
             verify(archivos).saveIfAbsent(any(), any());
+        }
+
+        @Test
+        @DisplayName("la IA recibe la copia sin restricciones; se guarda el original, con su huella")
+        void leeLaCopiaGuardaElOriginal() {
+            byte[] copia = "%PDF-1.7 copia sin restricciones".getBytes(StandardCharsets.US_ASCII);
+            when(pdf.withoutRestrictions(PDF)).thenReturn(copia);
+            when(lector.read(any(), any())).thenReturn(leido);
+
+            UploadedCertificate subida = servicio.upload(subir(PDF, true));
+
+            verify(lector).read(org.mockito.ArgumentMatchers.eq(copia), any());
+            verify(archivos).saveIfAbsent(any(), org.mockito.ArgumentMatchers.eq(PDF));
+            assertThat(subida.lectura().getHuella()).isEqualTo(CertificateFile.huellaDe(PDF));
+        }
+
+        @Test
+        @DisplayName("si la copia sin restricciones no se puede hacer, FALLIDA y la IA no se llama")
+        void copiaImposible() {
+            when(pdf.withoutRestrictions(any())).thenThrow(new CertificatePdfInvalidException("no se pudo"));
+
+            CertificateReading lectura = servicio.upload(subir(PDF, true)).lectura();
+
+            assertThat(lectura.getEstado()).isEqualTo(CertificateReadingState.FALLIDA);
+            assertThat(lectura.getMotivo()).isEqualTo(CertificateReadingFailure.RESPUESTA_INVALIDA);
+            verify(lector, never()).read(any(), any());
         }
 
         @Test

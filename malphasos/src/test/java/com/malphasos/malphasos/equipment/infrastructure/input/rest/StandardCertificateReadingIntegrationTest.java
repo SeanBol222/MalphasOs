@@ -215,4 +215,23 @@ class StandardCertificateReadingIntegrationTest {
         assertThat(etiquetas).doesNotHaveDuplicates().contains(simbolo);
         assertThat(etiquetas).filteredOn(e -> e.startsWith("% (")).hasSizeGreaterThanOrEqualTo(2);
     }
+
+    @Test
+    @DisplayName("un PDF con restricciones del dueño se le da a la IA sin ellas, y se guarda el original")
+    void conRestriccionesDelDueno() throws Exception {
+        when(lector.read(any(), any())).thenReturn(leido());
+        byte[] pdf = PdfDePrueba.cifradoSinContrasenaDeApertura();
+
+        subir(pdf).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.estado").value("PROPUESTA"))
+                .andExpect(jsonPath("$.archivo.huella").value(CertificateFile.huellaDe(pdf)));
+
+        org.mockito.ArgumentCaptor<byte[]> leido = org.mockito.ArgumentCaptor.forClass(byte[].class);
+        org.mockito.Mockito.verify(lector).read(leido.capture(), any());
+        try (var documento = org.apache.pdfbox.Loader.loadPDF(leido.getValue())) {
+            assertThat(documento.isEncrypted()).isFalse();
+        }
+        assertThat(jdbc.queryForObject("SELECT b_contenido FROM archivo_certificado WHERE k_huella = ?", byte[].class,
+                CertificateFile.huellaDe(pdf))).isEqualTo(pdf);
+    }
 }

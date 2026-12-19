@@ -168,7 +168,7 @@ public class StandardCertificateService implements StandardCertificateServicePor
         long inicio = System.nanoTime();
         try {
             List<UnitOption> unidades = unidadesParaLeer();
-            CertificateExtraction leido = certificateReaderPort.read(contenido, unidades);
+            CertificateExtraction leido = certificateReaderPort.read(paraLeer(contenido), unidades);
             Optional<CertificateProposal> propuesta = CertificateProposalRule.propose(
                     leido, patron.getSerie(), unidades, paginas, LocalDate.now(reloj));
 
@@ -310,6 +310,19 @@ public class StandardCertificateService implements StandardCertificateServicePor
                 .orElseThrow(() -> new CertificateFileNotFoundException(huella));
 
         return new CertificatePdf(archivo, contenido);
+    }
+
+    /**
+     * La API de lectura solo admite PDF sin cifrar: una copia en memoria sin las restricciones del dueño. Lo que se
+     * guarda es el original, con su huella. Si la copia no se puede hacer, la lectura queda fallida.
+     */
+    private byte[] paraLeer(byte[] contenido) {
+        try {
+            return certificatePdfPort.withoutRestrictions(contenido);
+        } catch (CertificatePdfInvalidException noSePudo) {
+            throw new CertificateReaderException(CertificateReadingFailure.RESPUESTA_INVALIDA,
+                    "No se pudo preparar el PDF para leerlo", null, null);
+        }
     }
 
     /**

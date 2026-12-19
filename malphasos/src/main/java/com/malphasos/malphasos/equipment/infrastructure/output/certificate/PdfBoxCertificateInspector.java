@@ -3,6 +3,7 @@ package com.malphasos.malphasos.equipment.infrastructure.output.certificate;
 import com.malphasos.malphasos.equipment.application.ports.output.CertificatePdfPort;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfInvalidException;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.CertificateFile;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.concurrent.Semaphore;
 import org.apache.pdfbox.Loader;
@@ -13,6 +14,10 @@ import org.springframework.stereotype.Component;
 
 /**
  * Abre el PDF con PDFBox para contar sus páginas y saber que se puede leer (V77, R2).
+ *
+ * <p>Un PDF que se abre sin contraseña se acepta aunque lleve restricciones del dueño —impedir editarlo es lo usual en
+ * los certificados de laboratorios acreditados— y se guarda tal como llegó. Solo uno que pide contraseña para abrirse
+ * no sirve.
  *
  * <p><b>Las páginas se cuentan recorriéndolas</b>, no por el {@code /Count} que el archivo declara, que puede mentir; y
  * se deja de contar pasado el tope, porque basta saber que lo pasa. <b>Y se abre un PDF a la vez</b>: es la primera vez
@@ -28,10 +33,6 @@ public class PdfBoxCertificateInspector implements CertificatePdfPort {
     public int countPages(byte[] pdf) {
         unoALaVez.acquireUninterruptibly();
         try (PDDocument documento = Loader.loadPDF(pdf)) {
-            if (documento.isEncrypted()) {
-                throw new CertificatePdfInvalidException("está cifrado");
-            }
-
             int paginas = 0;
             for (PDPage ignorada : documento.getPages()) {
                 paginas++;
@@ -46,11 +47,32 @@ public class PdfBoxCertificateInspector implements CertificatePdfPort {
 
             return paginas;
         } catch (InvalidPasswordException cifrado) {
-            throw new CertificatePdfInvalidException("está cifrado");
+            throw new CertificatePdfInvalidException("pide contraseña para abrirse");
         } catch (CertificatePdfInvalidException propio) {
             throw propio;
         } catch (IOException | RuntimeException roto) {
             throw new CertificatePdfInvalidException("no se puede abrir");
+        } finally {
+            unoALaVez.release();
+        }
+    }
+
+    /** Sin cifrar, tal cual; con restricciones del dueño, una copia que no las lleva. */
+    @Override
+    public byte[] withoutRestrictions(byte[] pdf) {
+        unoALaVez.acquireUninterruptibly();
+        try (PDDocument documento = Loader.loadPDF(pdf)) {
+            if (!documento.isEncrypted()) {
+                return pdf;
+            }
+
+            documento.setAllSecurityToBeRemoved(true);
+            ByteArrayOutputStream copia = new ByteArrayOutputStream(pdf.length);
+            documento.save(copia);
+
+            return copia.toByteArray();
+        } catch (IOException | RuntimeException roto) {
+            throw new CertificatePdfInvalidException("no se pudo preparar para leerlo");
         } finally {
             unoALaVez.release();
         }

@@ -23,19 +23,46 @@ class PdfBoxCertificateInspectorTest {
     }
 
     @Test
-    @DisplayName("uno que pide contraseña está cifrado")
+    @DisplayName("uno que pide contraseña para abrirse no sirve")
     void conContrasena() {
         assertThatThrownBy(() -> inspector.countPages(PdfDePrueba.cifradoConContrasena()))
                 .isInstanceOf(CertificatePdfInvalidException.class)
-                .hasMessageContaining("cifrado");
+                .hasMessageContaining("contraseña");
     }
 
     @Test
-    @DisplayName("uno que abre sin contraseña pero con restricciones también está cifrado")
+    @DisplayName("uno que abre sin contraseña pero con restricciones del dueño se acepta, con sus páginas")
     void conRestricciones() {
-        assertThatThrownBy(() -> inspector.countPages(PdfDePrueba.cifradoSinContrasenaDeApertura()))
-                .isInstanceOf(CertificatePdfInvalidException.class)
-                .hasMessageContaining("cifrado");
+        assertThat(inspector.countPages(PdfDePrueba.cifradoSinContrasenaDeApertura())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("para leerlo, uno con restricciones se copia sin ellas y con las mismas páginas")
+    void sinRestriccionesParaLeer() throws Exception {
+        byte[] original = PdfDePrueba.cifradoSinContrasenaDeApertura();
+
+        byte[] copia = inspector.withoutRestrictions(original);
+
+        assertThat(copia).isNotEqualTo(original);
+        try (var documento = org.apache.pdfbox.Loader.loadPDF(copia)) {
+            assertThat(documento.isEncrypted()).isFalse();
+            assertThat(documento.getNumberOfPages()).isEqualTo(1);
+        }
+    }
+
+    @Test
+    @DisplayName("uno sin restricciones se lee tal cual: la misma copia de bytes")
+    void sinCifrarTalCual() {
+        byte[] original = PdfDePrueba.conPaginas(2, "tal-cual");
+
+        assertThat(inspector.withoutRestrictions(original)).isSameAs(original);
+    }
+
+    @Test
+    @DisplayName("si la copia no se puede hacer, lo dice")
+    void copiaImposible() {
+        assertThatThrownBy(() -> inspector.withoutRestrictions(PdfDePrueba.cifradoConContrasena()))
+                .isInstanceOf(CertificatePdfInvalidException.class);
     }
 
     @Test
