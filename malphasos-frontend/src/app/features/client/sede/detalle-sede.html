@@ -479,8 +479,12 @@
                         role="cell"
                         [attr.colspan]="veEquipos() ? 3 : 2"
                       >
+                        <!--
+                          A todo el ancho de la fila, como en la maqueta «Area-Cerrar»: la medida de lectura
+                          global de los párrafos lo dejaba en 602 px en una fila de 1046 (QA, 2026-12-18).
+                        -->
                         <p
-                          class="border-l-2 border-ink bg-neutral-200 px-1.75 py-1.25 text-[0.9375rem] [overflow-wrap:anywhere]"
+                          class="max-w-none border-l-2 border-ink bg-neutral-200 px-1.75 py-1.25 text-[0.9375rem] [overflow-wrap:anywhere]"
                           [id]="'aviso-' + area.id"
                         >
                           @if (aviso?.caso === 'confirmar') {
@@ -510,7 +514,7 @@
                         @if (aviso?.caso === 'confirmar' && falloAlCerrarArea()) {
                           <!-- Donde se confirmó, no solo arriba de la página (2026-12-18). -->
                           <p
-                            class="mt-0.5 border-l-2 border-accent-700 bg-accent-100 px-1.75 py-1 font-semibold"
+                            class="mt-0.5 max-w-none border-l-2 border-accent-700 bg-accent-100 px-1.75 py-1 font-semibold"
                             role="alert"
                             data-fallo-al-cerrar
                           >

@@ -716,6 +716,8 @@ describe('Ficha de una sede', () => {
 
       it('un área cerrada con equipos dice por qué y solo ofrece pasarlos', async () => {
         await abrirConTodo();
+        // El recuadro ocupa la fila entera, sin la medida de lectura de los párrafos (QA, 2026-12-18).
+        expect(avisoDe('a4')!.querySelector('p')!.classList).toContain('max-w-none');
 
         expect(limpio(avisoDe('a4'))).toBe(
           'Esta área se cerró con 11 equipos adentro. Mientras sigan aquí no pueden entrar en órdenes nuevas.',
