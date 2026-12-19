@@ -3749,7 +3749,7 @@ La que pide la regla del 2026-12-16: todo lo construido desde la `v1.6.0`, más 
 
 **Las tres sin prueba**: dos estilos de la repetibilidad apilada, inalcanzables con 8 enteros y 6 decimales, y que el campo de la foto del equipo se vacíe para poder elegir otra vez el mismo archivo, que jsdom no puede comprobar.
 
-**Código sin llamadores que apareció**, sin retirar: `AmbientConditions.completa()`, `CalibrationRecord.diceLoMismoQue()`, `WorkOrderStandardsServicePort.standardsOf(UUID, ReadScope)` y `lecturasEsperadas` (`tipos.ts`, desde `V74`). **(Decía «sin retirar» hasta el 2026-12-18**: las tres del servidor se borraron ese día por `37ec191b` y `be04d9fe`, decidido por el usuario; `lecturasEsperadas` **sigue** hasta el lote de pantallas que la lleva. Ver «La primera ola de la ronda única de arreglos», al final.)
+**Código sin llamadores que apareció**, sin retirar: `AmbientConditions.completa()`, `CalibrationRecord.diceLoMismoQue()`, `WorkOrderStandardsServicePort.standardsOf(UUID, ReadScope)` y `lecturasEsperadas` (`tipos.ts`, desde `V74`). **(Decía «sin retirar» hasta el 2026-12-18**: las tres del servidor se borraron ese día por `37ec191b` y `be04d9fe`, decidido por el usuario; `lecturasEsperadas` **sigue** hasta el lote de pantallas que la lleva. Ver «La primera ola de la ronda única de arreglos», al final.) **(Lo de «sigue» dejó de ser cierto el 2026-12-19: `lecturasEsperadas` se borró de `tipos.ts` por `85d901d6`, dentro del merge `9bf63ed7`; ver «La cuarta y última ola».)**
 
 **Lecciones**:
 
@@ -3803,7 +3803,7 @@ de producción (`bloque-de-parametro.html`).
 - **Una prueba cuida la promesa**: compara, elemento por elemento, las clases de la tabla sin las de `max-sm:` contra las de antes. QA le halló dos huecos —el interior de las celdas y una clase atada a «no conforme»— y los cubrió.
 
 Pantallas: **2023** pruebas en 98 archivos; 22 mutaciones, todas mueren. **Sin revisar**: Safari, teléfonos reales y lector de pantalla. **Abiertos, para la ronda**: el lector de pantalla con la cabecera escondida, la celda «Serie» de la lista
-de patrones y los rótulos escritos dos veces.
+de patrones y los rótulos escritos dos veces. (**El primero se cerró el 2026-12-19** por `9bf63ed7`: ver «La cuarta y última ola».)
 
 ## La primera ola de la «ronda única de arreglos antes de la etiqueta» (2026-12-18)
 
@@ -3821,7 +3821,7 @@ El usuario decidió el 2026-12-17, al terminar su revisión de la aplicación (`
 
 ### Código sin uso borrado (D19, usuario, 2026-12-18)
 
-Las tres piezas del servidor que la ronda de mutaciones del 2026-12-17 encontró sin llamadores se **borran**, con las pruebas que solo las ejercían a ellas. Sin migración ni cambio de contrato. La comparación que hacía `diceLoMismoQue` pasó a un ayudante de pruebas, `MismaCalibracion`, y se borró `WorkOrderStandardsServiceTest.consultar`, cubierta por `listaConLosAdmitidos`. **Solo esa:** `ParameterRecord`, `CalibrationStandardCopy` y `ReportAccessory` tienen la suya y sí se usan; y `WorkOrderStandardsRestAdapter` tiene un método propio que se llama igual que el borrado. La cuarta pieza, `lecturasEsperadas` de `tipos.ts`, es de pantallas y **sigue en el código**: la borra el lote F6.
+Las tres piezas del servidor que la ronda de mutaciones del 2026-12-17 encontró sin llamadores se **borran**, con las pruebas que solo las ejercían a ellas. Sin migración ni cambio de contrato. La comparación que hacía `diceLoMismoQue` pasó a un ayudante de pruebas, `MismaCalibracion`, y se borró `WorkOrderStandardsServiceTest.consultar`, cubierta por `listaConLosAdmitidos`. **Solo esa:** `ParameterRecord`, `CalibrationStandardCopy` y `ReportAccessory` tienen la suya y sí se usan; y `WorkOrderStandardsRestAdapter` tiene un método propio que se llama igual que el borrado. La cuarta pieza, `lecturasEsperadas` de `tipos.ts`, es de pantallas y **sigue en el código**: la borra el lote F6. (**Dejó de ser cierto el 2026-12-19**: la borró `85d901d6`, dentro de `9bf63ed7`, con su prueba. La función **Java** del mismo nombre, `TypeVerification.lecturasEsperadas()`, no tiene nada que ver y sigue.)
 
 ### Qué contactos del cliente salen en los documentos (D9, `V76`)
 
@@ -3890,7 +3890,7 @@ Continúa la sección anterior. Entraron **ocho merges**, todos del 2026-12-18, 
 
 **Por qué B1 y F1 entraron juntos**: el servidor nuevo rompía la pantalla de Personas de hoy —mandaba un `{password}` que ya se ignora y leía `persona.identificador` de una respuesta que ahora lo trae anidado, de modo que el alta de un supervisor desde un cliente no lo nombraba y «Dar acceso» navegaba a `/personas/undefined`—, así que la rama de pantallas llevó unida la del servidor (merge `c7e85bbb`) y **`main` nunca pasó por ese estado**. Cumple lo que la primera ola dejó escrito («no se une sola»).
 
-**Lo que todavía no entró**, comprobado con `git branch --no-merged main` el 2026-12-18 (ignorando la rama de esta pasada de wiki y las `worktree-agent-…`): `feat/clients-redesign` (Clientes, con la ventana para escoger los contactos de los documentos) y `feat/sites-and-areas-redesign` (Sedes y áreas, con la ventana «Pasar equipos a otra área» y el cierre de un área en tres casos), las dos en construcción. **Hasta que entre la de Sedes, cerrar un área con equipos desde la pantalla de hoy muestra un error genérico**: el servidor ya lo rechaza y la pantalla no sabe explicarlo. (**Dejó de ser cierto el 2026-12-18 y 2026-12-19**: las dos ramas entraron por `d2e73589`, `5d36e91d`, `ebcde33c` y `8e4b8f8f`, y la pantalla de Sedes ya explica el 409 y ofrece «Pasar equipos a otra área»; ver la sección siguiente.) Tampoco están: la corrección de la tabla de exactitud para el lector de pantalla (F6) y el borrado de `lecturasEsperadas` (`tipos.ts`).
+**Lo que todavía no entró**, comprobado con `git branch --no-merged main` el 2026-12-18 (ignorando la rama de esta pasada de wiki y las `worktree-agent-…`): `feat/clients-redesign` (Clientes, con la ventana para escoger los contactos de los documentos) y `feat/sites-and-areas-redesign` (Sedes y áreas, con la ventana «Pasar equipos a otra área» y el cierre de un área en tres casos), las dos en construcción. **Hasta que entre la de Sedes, cerrar un área con equipos desde la pantalla de hoy muestra un error genérico**: el servidor ya lo rechaza y la pantalla no sabe explicarlo. (**Dejó de ser cierto el 2026-12-18 y 2026-12-19**: las dos ramas entraron por `d2e73589`, `5d36e91d`, `ebcde33c` y `8e4b8f8f`, y la pantalla de Sedes ya explica el 409 y ofrece «Pasar equipos a otra área»; ver la sección siguiente.) Tampoco están: la corrección de la tabla de exactitud para el lector de pantalla (F6) y el borrado de `lecturasEsperadas` (`tipos.ts`). (**Entraron el 2026-12-19** por `9bf63ed7` y `b7a838c7`: ver «La cuarta y última ola».)
 
 ### Un área con equipos activos no se cierra, y los equipos se pasan de varios en varios (D15 y D16, usuario, 2026-12-17)
 
@@ -3964,7 +3964,7 @@ Continúa las dos secciones anteriores. Entraron **cinco merges**: Clientes el 2
 | F5 · Sedes y áreas | `ebcde33c`, `8e4b8f8f` (la de QA) | La ficha de la sede rediseñada; «Editar sede», «Renombrar área» y «Registrar equipo» como ventanas sobre la ficha; «Nueva área» como botón con desplegable; «Cerrar» un área pide confirmación y, si tiene equipos activos (409 `ERR_CLIENT_012`), ofrece **«Pasar equipos a otra área»** —la ventana de `PATCH /client-equipments/service-area/{idAreaServicio}`, con el resultado equipo por equipo—; la ficha del área abre las mismas ventanas |
 | QA · prueba intermitente | `d8b3a1f9` | `ClientOverviewIntegrationTest.busca`: ayudante `unicoSin("0675")`, porque el documento seudoaleatorio podía contener los dígitos que la búsqueda pedía. **Cierra la fila de deuda abierta en la segunda ola** |
 
-**Lo que todavía no entró**: la corrección de la tabla de exactitud para el lector de pantalla (F6, D18) y el borrado de `lecturasEsperadas` de `tipos.ts` (D19); la rama `fix/accuracy-table-screen-reader` existe y estaba, al escribir esto, en el mismo commit que `main` (sin commits propios), de modo que `git branch --no-merged main` no la lista todavía. **La última versión sigue siendo la 1.6.0.** Con esto **ya no hay ningún error genérico al cerrar un área con equipos**: la frase de la segunda ola («hasta que entre la pantalla de Sedes…») vale solo hasta `ebcde33c`.
+**Lo que todavía no entró**: la corrección de la tabla de exactitud para el lector de pantalla (F6, D18) y el borrado de `lecturasEsperadas` de `tipos.ts` (D19); la rama `fix/accuracy-table-screen-reader` existe y estaba, al escribir esto, en el mismo commit que `main` (sin commits propios), de modo que `git branch --no-merged main` no la lista todavía. **La última versión sigue siendo la 1.6.0.** Con esto **ya no hay ningún error genérico al cerrar un área con equipos**: la frase de la segunda ola («hasta que entre la pantalla de Sedes…») vale solo hasta `ebcde33c`. (**Dejó de ser cierto ese mismo día**: la rama de F6 entró por `9bf63ed7` y `b7a838c7`; ver «La cuarta y última ola».)
 
 ### Decisiones del usuario que esta ola construyó (2026-12-17 y 2026-12-18)
 
@@ -4004,3 +4004,47 @@ El error al añadir un correo o un teléfono sale arriba de la página (de la fa
 ### Por decidir con el usuario, al verlo en pantalla
 
 Dos decisiones del constructor de Clientes que el usuario no ha visto: la casilla marcada va **sin chulo** (la maqueta «Contactos» dibuja uno) y el aviso «Hay 3 escogidos…»; y las diferencias con las maquetas de Sedes y áreas, listadas en `cambios.md`. Y la regla de cerrar una **sede**, que no se hizo.
+
+## La cuarta y última ola de la «ronda única de arreglos antes de la etiqueta» (2026-12-19)
+
+Con esta ola **la ronda única está completa**: las cuatro olas entraron en `main` con el visto bueno del usuario (2026-12-19, «Sí, únela»). **Solo pantallas** —cuatro archivos del frontend, sin servidor, sin migración (`V76` sigue siendo la última) y **sin etiqueta nueva**: la última es la 1.6.0—. Nada se subió, se etiquetó ni se desplegó. El diseño y la lista del usuario viven fuera de git (`raw/`).
+
+**Qué entró**, por `9bf63ed7` (`fix/accuracy-table-screen-reader`, cinco commits) y `b7a838c7` (`qa/accuracy-table-screen-reader`, un commit de pruebas de QA): en un teléfono, la **tabla de exactitud de la captura de calibración** (y la de posiciones de una balanza) deja de perder su cabecera para el lector de pantalla. Nada cambia desde 640 px.
+
+| Pieza | Commit | Qué hace |
+|---|---|---|
+| R5 · cabecera | `45d510eb` | En teléfono la cabecera pasa de `max-sm:hidden` a `max-sm:sr-only`: no se ve y el lector de pantalla la sigue leyendo, de modo que el error y el valor nominal dejan de leerse sin decir qué son |
+| R7 · el punto «·» | `2d09edf4` | El «·» entre el error y el resultado, dibujado con un `::before` de CSS, ya no se lee en voz alta |
+| D19 · código sin uso | `85d901d6` | `lecturasEsperadas` sale de `core/api/tipos.ts` con su prueba: sin llamadores desde «una lectura por punto» (`V74`) |
+| Segundo punto | `a856f9e5` | El mismo arreglo en el «·» entre el número y el nombre de la posición |
+| «Carga» | `3fb2ac25` | La cabecera «Carga» se esconde en teléfono con su celda |
+| QA | `b92f1b75` (merge `b7a838c7`) | Una prueba: las cabeceras de posiciones llevan `scope="col"` y se esconden con su celda |
+
+### Tres diferencias con el diseño, las tres a propósito (arquitecto, 2026-12-19)
+
+- **R7 no lleva `aria-hidden`**, como pedía el diseño: el «·» es un `::before` de CSS y un pseudoelemento **no admite atributos**; un elemento nuevo habría cambiado la tabla desde 640 px. Se silencia con el **texto alternativo vacío** de `content`: `max-sm:before:content-['·_'/_'']`. En los navegadores sin esa sintaxis (Safari anterior a 17.4, Firefox anterior a 128) el punto no se pinta y nada más cambia; **se acepta, sin regla de reserva**.
+- **Hay un segundo «·»** que el diseño no nombraba: entre el número y el nombre de la posición, en la tabla de posiciones. Lleva el mismo arreglo (`a856f9e5`).
+- **La cabecera «Carga» se esconde en teléfono** (`max-sm:hidden`, `3fb2ac25`), igual que su celda. Al dejar las demás cabeceras para el lector de pantalla (R5), «Carga» anunciaba una columna que las filas no tienen y corría todas las que venían después. La carga se sigue diciendo en la línea de arriba de la tabla. **De aquí sale la regla** (ver [[arquitectura-frontend-malphasos]]): toda cabecera que se esconde en teléfono tiene que esconder también sus celdas, para que cabeceras y celdas coincidan.
+
+### Revisión y QA
+
+- **Revisión de código** (solo lectura): nada impide unir; dependía de que QA comprobara en un navegador que la tabla conserva sus papeles de tabla a 360 px (si no, hacían falta `role` explícitos) y que los dos puntos se siguen pintando. Anotado: `45d510eb` deja por cuatro commits las cabeceras de posiciones corridas (lo arregla `3fb2ac25`; el resultado unido es correcto).
+- **Cifras de `qa-tester`** (2026-12-19; esta pasada de wiki no las recontó): pantallas **2462** pruebas en **109** archivos, cero fallos, sobre la punta `3fb2ac25` más la rama de QA `b92f1b75` —el árbol de `b7a838c7` salvo el merge de wiki `30bb1c63`, que no toca código—; sobre la punta sola eran 2461, y 2458 sobre `main` antes de la rama (cuatro pruebas nuevas, menos la de `lecturasEsperadas`). `ng build` sin avisos; los 8 `npm run contrato:*` sin diferencia. **El servidor no se tocó**: sigue en **3509** `<testcase` en 283 XML de Surefire, medidos sobre `6c0aef13`.
+- **Mutaciones de QA**: 17; 15 mueren con las pruebas del constructor y 2 sobrevivían —quitar `scope` a «Posición» y a «Carga»— y mueren con la prueba nueva de QA.
+- **Medido en un Chromium 159 de verdad a 360 px, con el árbol de accesibilidad de la plataforma, porque jsdom no ve nada de esto**: la tabla **conserva** los papeles de tabla, fila y celda con `display: block` y `flex`, y la cabecera `sr-only`; cada celda queda bajo su cabecera. Sobre el `main` de antes no había **ninguna** cabecera y el nombre de la celda traía «· Falta». Sin `3fb2ac25`, las celdas de posiciones se corren una columna. Los dos puntos se pintan y no entran al nombre de la celda. **6 de 6 comparaciones de píxeles iguales** a 360 y a 1280 px; sin desplazamiento lateral.
+- **No se comprobó**: un lector de pantalla hablando de verdad, ni la aplicación con sesión.
+
+### Sin arreglar, anotado (entra en [[deuda-tecnica-y-riesgos]])
+
+En teléfono **«EMP» se puede anunciar dos veces** en la navegación por tabla (el `::before` «EMP » de la celda y la cabecera «EMP» que ahora se deja expuesta; QA leyó «EMP, EMP ±3»). Se arregla con el mismo texto alternativo vacío, y quedó fuera porque no es R5 ni R7. **No había fila de deuda abierta por R5 ni R7** —salieron de la revisión del 2026-12-17 y se anotaron aquí, en la tabla de exactitud, como «abiertos, para la ronda»—, de modo que no hay fila que tachar.
+
+### Con esto, la ronda única
+
+| Ola | Fecha | Qué entró |
+|---|---|---|
+| 1 | 2026-12-18 por la mañana | El código sin uso del servidor, `V76` y el pie negro de las ventanas |
+| 2 | 2026-12-18 por la tarde | Cerrar un área y pasar equipos, la contraseña temporal generada, y Personas, Empresa e Importar rediseñadas |
+| 3 | 2026-12-18 y 2026-12-19 | Clientes, Sedes y áreas, y la prueba intermitente |
+| 4 | 2026-12-19 | La tabla de exactitud para el lector de pantalla y el borrado de `lecturasEsperadas` |
+
+**Por decidir con el usuario, al verlo en pantalla**: las diferencias que cada constructor tomó respecto de las maquetas (listadas en `cambios.md`, fuera de git) y la regla de cerrar una **sede**, que no se hizo. **Lo que sigue es otro lote, no esta ronda**: la lectura con IA del certificado de calibración de un patrón, decidida por el usuario el 2026-12-19 para la versión 2.0; **no está en `main`** (ver [[hoja-de-ruta-producto]]).
