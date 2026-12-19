@@ -15,4 +15,6 @@ public interface MeasurementUnitRepository extends JpaRepository<MeasurementUnit
      * reconocible que «grado Celsius» antes de «kelvin».
      */
     List<MeasurementUnitEntity> findByMagnitudIdAndEstadoActivoTrueOrderBySimboloAsc(UUID magnitudId);
+
+    List<MeasurementUnitEntity> findByEstadoActivoTrueOrderBySimboloAsc();
 }

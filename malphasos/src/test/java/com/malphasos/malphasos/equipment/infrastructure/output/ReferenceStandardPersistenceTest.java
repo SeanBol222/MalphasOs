@@ -19,7 +19,8 @@ import org.springframework.test.context.jdbc.Sql;
 /** El almacén de equipos patrón, contra PostgreSQL real (V25). */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
-@Sql(statements = "DELETE FROM equipo_patron", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+@Sql(statements = {"DELETE FROM lectura_certificado", "DELETE FROM certificado_anterior_patron",
+        "DELETE FROM equipo_patron", "DELETE FROM archivo_certificado"}, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class ReferenceStandardPersistenceTest {
 
     private static final LocalDate VENCE = LocalDate.of(2027, 3, 31);

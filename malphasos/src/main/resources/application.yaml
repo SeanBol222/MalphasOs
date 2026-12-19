@@ -14,6 +14,10 @@ spring:
     multipart:
       max-file-size: 20MB
       max-request-size: 50MB
+      # La subida se lee al resolver el argumento del controlador y no antes (V77, 2026-12-19): asi el tope de 20 MB
+      # llega al advice del certificado y responde con su codigo. Leida en el DispatcherServlet, la excepcion no
+      # tiene controlador. Las demas subidas responden 413 igual que antes.
+      resolve-lazily: true
 
   # La empresa que presta el servicio vive en la base desde el 2026-10-17, y la edita un administrador.
   # config/empresa.yaml —ignorado por git, porque MalphasOS no lleva datos de ninguna empresa en su
@@ -100,6 +104,16 @@ app:
     # cargado de otro sistema- no la espera. Vacio, sin corte. En un servidor nuevo, el dia que se pone en
     # marcha. Ver ApprovalStart y DESPLIEGUE.md.
     since: ${APP_APPROVAL_SINCE:}
+  # Leer el certificado de un patron con IA (V77, 2026-12-19). Sin clave no se lee nada y nada sale del
+  # servidor: se sube el PDF y se escribe a mano. La clave va en el .env de quien instala, nunca en un
+  # archivo del repositorio, y quien la pone asume el costo. Ver CertificateReadingConfig y DESPLIEGUE.md.
+  certificate-reading:
+    api-key: ${ANTHROPIC_API_KEY:}
+    model: ${APP_CERTIFICATE_READING_MODEL:claude-opus-5-5}
+    # Cada lectura cuesta: las que llevan modelo en los ultimos 60 minutos no pasan de aqui (429).
+    max-per-hour: ${APP_CERTIFICATE_READING_MAX_PER_HOUR:30}
+    # Una lectura que tarda mas queda FALLIDA; el SDK no reintenta.
+    timeout-seconds: ${APP_CERTIFICATE_READING_TIMEOUT_SECONDS:120}
   identity:
     # Al arrancar, marca el correo de la cuenta en las fichas que no lo tienen, preguntando a Keycloak
     # (V40, 2026-10-17). Tras la primera vez no hace ninguna llamada.

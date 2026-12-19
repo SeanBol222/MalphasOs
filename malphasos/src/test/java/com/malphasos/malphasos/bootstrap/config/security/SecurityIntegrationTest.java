@@ -1474,4 +1474,84 @@ class SecurityIntegrationTest {
                {"serie":"SN-0001","idModelo":"%s"}
                """.formatted(ID);
     }
+
+    /**
+     * El certificado en PDF de un patrón (V77): subir, leer y confirmar es solo de los administradores, con
+     * {@code equipment-certificate.write}. {@code equipment.write} no basta, porque la tienen los ingenieros: cada
+     * lectura cuesta y lo confirmado cambia la incertidumbre con la que se calibra. Saber si el servidor lee es de
+     * cualquiera que vea el catálogo.
+     */
+    @Nested
+    @DisplayName("el certificado en PDF de un equipo patron")
+    class CertificadoDelPatron {
+
+        private static final String RAIZ = "/v1/api/reference-standards";
+        private static final String CONFIRMAR = "{\"idLectura\": \"" + ID + "\", \"certificado\": \"C-1\","
+                + " \"vencimientoCertificado\": \"2027-01-31\", \"incertidumbres\": [], \"serieConfirmada\": false}";
+
+        private List<RequestBuilder> escrituras(RequestPostProcessor quien) {
+            return List.of(
+                    multipart(RAIZ + "/" + ID + "/certificate-readings")
+                            .file(new org.springframework.mock.web.MockMultipartFile("archivo", "c.pdf",
+                                    "application/pdf", "%PDF-1.7".getBytes()))
+                            .param("leer", "false").with(quien),
+                    post(RAIZ + "/" + ID + "/certificates").with(quien).contentType(MediaType.APPLICATION_JSON)
+                            .content(CONFIRMAR));
+        }
+
+        @Test
+        @DisplayName("el grupo de administradores sube y confirma")
+        void administradores() throws Exception {
+            for (RequestBuilder peticion : escrituras(comoElGrupo("admins"))) {
+                autorizado(peticion);
+            }
+        }
+
+        @Test
+        @DisplayName("admin.full solo, por la expansion, sube y confirma")
+        void porLaExpansion() throws Exception {
+            for (RequestBuilder peticion : escrituras(conRoles("admin.full"))) {
+                autorizado(peticion);
+            }
+        }
+
+        @ParameterizedTest(name = "{0} no sube ni confirma")
+        @ValueSource(strings = {"engineers", "clients"})
+        @DisplayName("ni ingenieros ni clientes suben ni confirman")
+        void niIngenierosNiClientes(String grupo) throws Exception {
+            for (RequestBuilder peticion : escrituras(comoElGrupo(grupo))) {
+                prohibido(peticion);
+            }
+        }
+
+        @Test
+        @DisplayName("equipment.write no basta para subir ni para confirmar")
+        void escribirEquiposNoBasta() throws Exception {
+            for (RequestBuilder peticion : escrituras(conRoles("equipment.write", "equipment.read"))) {
+                prohibido(peticion);
+            }
+        }
+
+        @ParameterizedTest(name = "{0} ve el PDF")
+        @ValueSource(strings = {"admins", "engineers"})
+        @DisplayName("administradores e ingenieros ven el PDF del certificado")
+        void verElPdf(String grupo) throws Exception {
+            autorizado(get(RAIZ + "/" + ID + "/certificates/" + "a".repeat(64)).with(comoElGrupo(grupo)));
+        }
+
+        @Test
+        @DisplayName("la cuenta de un cliente no ve el PDF del certificado, aunque lea el catalogo (R11)")
+        void elClienteNoVeElPdf() throws Exception {
+            prohibido(get(RAIZ + "/" + ID + "/certificates/" + "a".repeat(64)).with(comoElGrupo("clients")));
+            prohibido(get(RAIZ + "/" + ID + "/certificates/" + "a".repeat(64)).with(conRoles("equipment.read")));
+        }
+
+        @ParameterizedTest(name = "{0} sabe si el servidor lee")
+        @ValueSource(strings = {"admins", "engineers", "clients"})
+        @DisplayName("saber si el servidor lee es de quien ve el catalogo")
+        void disponibilidad(String grupo) throws Exception {
+            autorizado(get(RAIZ + "/certificate-reading").with(comoElGrupo(grupo)));
+            prohibido(get(RAIZ + "/certificate-reading").with(conRoles("client.read")));
+        }
+    }
 }

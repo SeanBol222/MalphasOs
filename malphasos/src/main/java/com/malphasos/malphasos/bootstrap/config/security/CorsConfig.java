@@ -51,8 +51,11 @@ public class CorsConfig {
      * <p>{@code Content-Disposition} trae el nombre del PDF del informe (2026-10-17). Sin exponerla, el
      * navegador la oculta en una petición entre orígenes y el botón descargaba «informe.pdf». Ninguna
      * prueba del frontend lo veía, porque el simulador de HTTP no aplica CORS: apareció en el navegador.
+     *
+     * <p>{@code Retry-After} dice cuándo volver a leer un certificado con IA tras el 429 del tope por hora (V77). Sin
+     * exponerla, la pantalla no puede decirlo cuando el API está en otro origen, que en desarrollo es siempre.
      */
-    private static final List<String> CABECERAS_EXPUESTAS = List.of("Content-Disposition");
+    private static final List<String> CABECERAS_EXPUESTAS = List.of("Content-Disposition", "Retry-After");
 
     /**
      * Cuánto puede el navegador guardar la respuesta al preflight, en segundos.

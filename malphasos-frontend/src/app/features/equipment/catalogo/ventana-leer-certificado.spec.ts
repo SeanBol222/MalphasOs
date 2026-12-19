@@ -1544,6 +1544,21 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       expect(raiz().querySelector('[data-faltan]')).not.toBeNull();
     });
 
+    it.each([
+      ['el servidor, con su código', { code: 'ERR_EQUIPMENT_033' }],
+      ['un proxy, sin código', '<html><body>413 Request Entity Too Large</body></html>'],
+    ])('un 413 de %s no se ofrece reintentar: volver a enviarlo daría lo mismo (R21)', async (_, cuerpo) => {
+      await abrir();
+      await escoger(pdf());
+      await pulsar('Leer certificado');
+      http.expectOne(URL_LEER).flush(cuerpo, { status: 413, statusText: 'Payload Too Large' });
+      await asentar(fixture);
+
+      const pie = [...dialogo().querySelectorAll('button')].map((b) => texto(b));
+      expect(pie).not.toContain('Reintentar');
+      expect(texto(raiz().querySelector('[data-fallo-subida]'))).not.toContain('sigue aquí');
+    });
+
     it('el tope de lecturas por hora dice cuándo volver a intentar', async () => {
       await abrir();
       await escoger(pdf());

@@ -562,6 +562,189 @@
         },
         "type" : "object"
       },
+      "CertificateReadingAvailability" : {
+        "properties" : {
+          "lecturaDisponible" : {
+            "description" : "Falso sin clave: se puede subir el PDF y escribir a mano",
+            "type" : "boolean"
+          },
+          "maximoBytes" : {
+            "example" : 20971520,
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "maximoPaginas" : {
+            "example" : 30,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "CertificateReadingDate" : {
+        "properties" : {
+          "dudoso" : {
+            "type" : "boolean"
+          },
+          "pagina" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "valor" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
+      "CertificateReadingFile" : {
+        "properties" : {
+          "huella" : {
+            "type" : "string"
+          },
+          "nombre" : {
+            "type" : "string"
+          },
+          "paginas" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "tamanoBytes" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "CertificateReadingProposal" : {
+        "properties" : {
+          "certificado" : {
+            "$ref" : "#/components/schemas/CertificateReadingText"
+          },
+          "empresaCalibradora" : {
+            "$ref" : "#/components/schemas/CertificateReadingText"
+          },
+          "fechaCalibracion" : {
+            "$ref" : "#/components/schemas/CertificateReadingDate"
+          },
+          "incertidumbres" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CertificateReadingUncertainty"
+            },
+            "type" : "array"
+          },
+          "rango" : {
+            "$ref" : "#/components/schemas/CertificateReadingText"
+          },
+          "resolucion" : {
+            "$ref" : "#/components/schemas/CertificateReadingText"
+          },
+          "serie" : {
+            "$ref" : "#/components/schemas/CertificateReadingSerial"
+          }
+        },
+        "type" : "object"
+      },
+      "CertificateReadingResponse" : {
+        "properties" : {
+          "archivo" : {
+            "$ref" : "#/components/schemas/CertificateReadingFile"
+          },
+          "estado" : {
+            "description" : "SUBIDA: no se pidio leer. PROPUESTA: la IA leyo. FALLIDA: la IA no pudo",
+            "enum" : [ "SUBIDA", "PROPUESTA", "FALLIDA" ],
+            "type" : "string"
+          },
+          "id" : {
+            "description" : "La lectura; se cita al confirmar",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "motivo" : {
+            "description" : "Solo en FALLIDA",
+            "enum" : [ "NO_ES_CERTIFICADO", "SERVICIO_NO_RESPONDE", "RESPUESTA_INVALIDA" ],
+            "type" : [ "string", "null" ]
+          },
+          "propuesta" : {
+            "description" : "Solo en PROPUESTA",
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/CertificateReadingProposal"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "type" : "object"
+      },
+      "CertificateReadingSerial" : {
+        "properties" : {
+          "coincide" : {
+            "type" : "boolean"
+          },
+          "pagina" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "valor" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
+      "CertificateReadingText" : {
+        "properties" : {
+          "dudoso" : {
+            "type" : "boolean"
+          },
+          "pagina" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "valor" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
+      "CertificateReadingUncertainty" : {
+        "properties" : {
+          "dudoso" : {
+            "type" : "boolean"
+          },
+          "factorCobertura" : {
+            "type" : [ "number", "null" ]
+          },
+          "idUnidad" : {
+            "description" : "Nulo: la unidad leida no esta en el catalogo",
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "incertidumbre" : {
+            "description" : "La mayor de los puntos de esa unidad; nula si no se pudo decidir",
+            "type" : [ "number", "null" ]
+          },
+          "nota" : {
+            "type" : [ "string", "null" ]
+          },
+          "pagina" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "punto" : {
+            "description" : "El punto del que salio",
+            "type" : [ "string", "null" ]
+          },
+          "puntosLeidos" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "unidadLeida" : {
+            "description" : "Como aparece en el certificado",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "ClientEquipmentIdentityRequest" : {
         "properties" : {
           "idModelo" : {
@@ -718,6 +901,77 @@
             "type" : "integer"
           }
         },
+        "type" : "object"
+      },
+      "ConfirmCertificateRequest" : {
+        "properties" : {
+          "certificado" : {
+            "maxLength" : 80,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "empresaCalibradora" : {
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          },
+          "fechaCalibracion" : {
+            "description" : "No posterior al vencimiento",
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "idLectura" : {
+            "description" : "La lectura que se confirma: la que devolvió la subida",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "incertidumbres" : {
+            "description" : "Las del certificado, una por unidad: lo que se envia es lo que queda. Puede ir vacia, no faltar",
+            "items" : {
+              "$ref" : "#/components/schemas/ConfirmedUncertaintyRequest"
+            },
+            "maxItems" : 50,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "rango" : {
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          },
+          "resolucion" : {
+            "maxLength" : 80,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          },
+          "serieConfirmada" : {
+            "description" : "Obligatorio en true cuando la serie leida no coincide con la del patron",
+            "type" : "boolean"
+          },
+          "vencimientoCertificado" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "certificado", "idLectura", "incertidumbres", "serieConfirmada", "vencimientoCertificado" ],
+        "type" : "object"
+      },
+      "ConfirmedUncertaintyRequest" : {
+        "properties" : {
+          "factorCobertura" : {
+            "description" : "El factor de cobertura k, desde 1",
+            "type" : "number"
+          },
+          "idUnidad" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "incertidumbre" : {
+            "description" : "La U expandida, mayor que cero",
+            "type" : "number"
+          }
+        },
+        "required" : [ "factorCobertura", "idUnidad", "incertidumbre" ],
         "type" : "object"
       },
       "CopyCalibrationTemplateRequest" : {
@@ -1838,6 +2092,61 @@
         "required" : [ "nombre" ],
         "type" : "object"
       },
+      "PreviousCertificateFileResponse" : {
+        "properties" : {
+          "huella" : {
+            "type" : "string"
+          },
+          "nombre" : {
+            "type" : "string"
+          },
+          "paginas" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "tamanoBytes" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PreviousCertificateResponse" : {
+        "properties" : {
+          "certificado" : {
+            "type" : "string"
+          },
+          "empresaCalibradora" : {
+            "type" : [ "string", "null" ]
+          },
+          "fechaCalibracion" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "pdf" : {
+            "description" : "Su PDF; nulo si se había escrito a mano",
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/PreviousCertificateFileResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "reemplazado" : {
+            "description" : "Cuándo salió al renovar",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "vencimiento" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "ProtocolRequest" : {
         "properties" : {
           "descripcion" : {
@@ -1971,6 +2280,21 @@
           "certificado" : {
             "type" : "string"
           },
+          "certificadoPdf" : {
+            "description" : "El PDF del certificado vigente (V77); nulo si no se ha subido o si el certificado se escribió a mano",
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/StandardCertificatePdfResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "certificadosAnteriores" : {
+            "description" : "Los certificados que tuvo antes del vigente (V77), el más reciente primero; vacía si no tuvo ninguno",
+            "items" : {
+              "$ref" : "#/components/schemas/PreviousCertificateResponse"
+            },
+            "type" : "array"
+          },
           "codigoInterno" : {
             "type" : "string"
           },
@@ -2071,6 +2395,33 @@
           }
         },
         "required" : [ "codigo", "idEquipo", "mensaje" ],
+        "type" : "object"
+      },
+      "StandardCertificatePdfResponse" : {
+        "properties" : {
+          "huella" : {
+            "type" : "string"
+          },
+          "nombre" : {
+            "type" : "string"
+          },
+          "paginas" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "subido" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "subidoPor" : {
+            "description" : "El nombre de quien lo subió; nulo si fue un SuperUsuario sin ficha",
+            "type" : [ "string", "null" ]
+          },
+          "tamanoBytes" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
         "type" : "object"
       },
       "StandardUncertaintyRequest" : {
@@ -8486,6 +8837,86 @@
         "tags" : [ "ReferenceStandard" ]
       }
     },
+    "/v1/api/reference-standards/certificate-reading" : {
+      "get" : {
+        "description" : "Sin clave no lee: se puede subir el PDF y escribir los datos a mano.",
+        "operationId" : "availability",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CertificateReadingAvailability"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Content Too Large"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Si este servidor lee certificados",
+        "tags" : [ "StandardCertificate" ]
+      }
+    },
     "/v1/api/reference-standards/{id}" : {
       "delete" : {
         "description" : "No lo borra: deja de poder elegirse.",
@@ -8634,7 +9065,7 @@
         "tags" : [ "ReferenceStandard" ]
       },
       "patch" : {
-        "description" : "Los reportes que ya lo usaron no cambian: copiaron lo que tenia ese dia.",
+        "description" : "Los reportes que ya lo usaron no cambian: copiaron lo que tenia ese dia. Si cambia el numero del certificado, el que sale pasa a certificadosAnteriores con su PDF, y el patron queda sin PDF (V77).",
         "operationId" : "update",
         "parameters" : [ {
           "in" : "path",
@@ -8719,6 +9150,320 @@
         },
         "summary" : "Corregir un equipo patron o renovar su certificado",
         "tags" : [ "ReferenceStandard" ]
+      }
+    },
+    "/v1/api/reference-standards/{id}/certificate-readings" : {
+      "post" : {
+        "description" : "Solo un PDF que se abra, sin cifrar, de 1 a 30 paginas y hasta 20 MB; el tipo se mira en los bytes. Que la IA no pueda no es un error: la lectura queda FALLIDA con su motivo y el archivo guardado. 409 si se pide leer y el servidor no tiene clave; 429 si ya se leyeron las de la ultima hora.",
+        "operationId" : "upload",
+        "parameters" : [ {
+          "description" : "Identificador del equipo patron",
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Si la IA lo lee; por defecto, si",
+          "in" : "query",
+          "name" : "leer",
+          "required" : false,
+          "schema" : {
+            "default" : true,
+            "type" : "boolean"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "properties" : {
+                  "archivo" : {
+                    "format" : "binary",
+                    "type" : "string"
+                  }
+                },
+                "required" : [ "archivo" ],
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CertificateReadingResponse"
+                }
+              }
+            },
+            "description" : "La lectura: SUBIDA, PROPUESTA o FALLIDA"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Content Too Large"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Subir el PDF del certificado y, si se pide, leerlo",
+        "tags" : [ "StandardCertificate" ]
+      }
+    },
+    "/v1/api/reference-standards/{id}/certificates" : {
+      "post" : {
+        "description" : "Mismo numero que el vigente: completa. Otro numero: renueva, y el vigente pasa a los anteriores con su PDF. La lectura se confirma una vez.",
+        "operationId" : "confirm",
+        "parameters" : [ {
+          "description" : "Identificador del equipo patron",
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConfirmCertificateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReferenceStandardResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Content Too Large"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Confirmar lo leido",
+        "tags" : [ "StandardCertificate" ]
+      }
+    },
+    "/v1/api/reference-standards/{id}/certificates/{huella}" : {
+      "get" : {
+        "description" : "El vigente, el de un certificado anterior o el de una lectura suya. 404 si esa huella no es de este patron; 400 si no tiene forma de huella.",
+        "operationId" : "pdf",
+        "parameters" : [ {
+          "description" : "Identificador del equipo patron",
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "SHA-256 del PDF, en hexadecimal",
+          "in" : "path",
+          "name" : "huella",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/pdf" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Content Too Large"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GlobalErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EquipmentErrorResponse"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "El PDF de un certificado del patron",
+        "tags" : [ "StandardCertificate" ]
       }
     },
     "/v1/api/reference-standards/{id}/uncertainties" : {
@@ -9016,6 +9761,9 @@
   }, {
     "description" : "Asociacion entre marcas y tipos de equipo",
     "name" : "Equipment"
+  }, {
+    "description" : "El certificado en PDF de un equipo patron y su lectura con IA",
+    "name" : "StandardCertificate"
   }, {
     "description" : "Catalogo de protocolos de mantenimiento preventivo",
     "name" : "Protocol"

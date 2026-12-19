@@ -54,4 +54,10 @@ public class MetrologyCatalogPersistenceAdapter implements MetrologyCatalogPersi
     public Optional<MeasurementUnit> findUnitById(UUID id) {
         return measurementUnitRepository.findById(id).map(mapper::toDomain);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<MeasurementUnit> findAllActiveUnits() {
+        return mapper.toUnitList(measurementUnitRepository.findByEstadoActivoTrueOrderBySimboloAsc());
+    }
 }

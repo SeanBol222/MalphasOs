@@ -3,7 +3,7 @@ name: dominio-equipo-mantenimiento
 description: equipment_hexagon — Equipment, EquipmentType, Brand, Manufacturer, Model, TechnicalVerification, MetrologicalData. El corazón del negocio de mantenimiento preventivo y la referencia arquitectónica principal
 tags: [dominio, backend, mantenimiento-preventivo, nucleo-malphasos, "reusable:alta", "describe:ambos"]
 source: Backend/sigma-bb/src/main/java/.../equipment_hexagon/
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 # Dominio Equipo y Mantenimiento Preventivo (`equipment_hexagon`)
@@ -521,6 +521,18 @@ Mergeado el 2026-12-16 por `fdd82b8a` (agregado) y `c538b496` (editor); sin migr
 prueba `REPETIBILIDAD`, de **1 a 3 puntos** y de **5 a 10 lecturas** por punto; antes, de 2 a 30 lecturas y hasta 200 puntos. `CalibrationFamily.TERMOMETRIA` pasa a 5, 10 y 3 con los mensajes que ya había, y el
 editor de Catálogo › Calibraciones lleva los mismos valores en `FAMILIAS`. Una calibración que ya los pase se lee y se corrige al guardarla. La de ejemplo de desarrollo cabe (10 lecturas). Y el texto de la familia en
 el editor decía «Informe por comparación, con el patrón y el equipo en cada toma» **(corregido el 2026-12-16 por la noche, por decisión del usuario: el patrón se lee una vez por punto y el texto vuelve a «Informe por comparación contra el patrón»; los límites de 1 a 3 puntos y de 5 a 10 lecturas se quedan)**. Ver [[decisiones-tecnicas-malphasos]]; el patrón, en [[dominio-reporte-servicio]].
+
+## El PDF del certificado de un patrón y su lectura con IA (2026-12-19, `V77`)
+
+**Decidido por el usuario el 2026-12-19; en `main` por `6f9284fd`, `2af62d0e`, `a0fce141` y `aea7117c`.** El porqué, las decisiones D1 a D14 y lo que cambiaron las revisiones están en [[decisiones-tecnicas-malphasos]]; las tres tablas, en [[esquema-bd-malphasos]]; las dos autoridades, en [[modelo-de-permisos]]. Aquí, lo que cambia en el agregado `ReferenceStandard`:
+
+- **El certificado vigente sigue siendo del patrón** (`n_certificado`, empresa, fechas, y ahora la huella de su PDF), porque lo leen los reportes, las órdenes y la carga. `ReferenceStandard` gana la huella del PDF vigente y **dice qué certificado salió** al cambiar el número (`ReplacedCertificate`), que el servicio mueve a `PreviousCertificate`.
+- **Valores nuevos del dominio**: `CertificateFile` (el PDF con su huella, páginas y tamaño), `PreviousCertificate`, `CertificateReading` (el registro de cada subida, con los estados `SUBIDA`, `PROPUESTA`, `FALLIDA` y `CONFIRMADA` y la regla «se confirma una vez»), `CertificateProposal` y `CertificateProposalRule`, la regla pura que arma la propuesta desde lo que la IA extrajo. El servicio es `StandardCertificateService` (subir y leer, confirmar, servir el PDF) y la pieza de la IA vive detrás de `CertificateReaderPort`.
+- **Completar o renovar lo decide el número**: igual al vigente (sin espacios en los extremos), completa —cambia los demás datos, pone el PDF y declara las incertidumbres, sin crear anterior—; distinto, renueva —el que sale pasa a «Certificados anteriores» con su PDF y las incertidumbres de antes se borran—. Así una misma ventana adjunta el PDF a un patrón que ya existía y renueva uno vencido. Un patrón retirado no recibe archivos ni confirmaciones (409 `ERR_EQUIPMENT_030`).
+- **La serie del certificado se compara con la del patrón** (sin espacios, guiones ni mayúsculas): si no coincide hay que confirmarlo expresamente (`serieConfirmada`), 409 `ERR_EQUIPMENT_038` si no. Una lectura sin serie leída (`SUBIDA` o `FALLIDA`) no la exige.
+- **La U de cada unidad es la mayor de los puntos leídos** y la propone el servidor, no la IA; un punto relativo («% de la lectura») no cuenta como número. Con k distintos o unidad fuera del catálogo la fila sale dudosa. **El sistema sigue sin convertir unidades**: una U declarada en mg no llega a un parámetro en g, y por eso existe el lote 2 (`V78`, **no mergeado**).
+- **Las dos listas nuevas del API** (`certificadoPdf` y `certificadosAnteriores`, en `ReferenceStandardResponse`) solo viajan a quien tiene `equipment-certificate.read`; el listado trae los anteriores y los archivos por lote, no una consulta por patrón. `PATCH /reference-standards/{id}`, si cambia el número, archiva el que sale y deja el patrón sin huella.
+- **Lo que la IA no sabe**: el vencimiento nunca se propone y los certificados de los patrones del propio laboratorio, que cada certificado lista, no son los del certificado.
 
 ## Reutilizable en MalphasOS
 

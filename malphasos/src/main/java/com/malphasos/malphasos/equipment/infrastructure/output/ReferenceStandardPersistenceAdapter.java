@@ -54,6 +54,16 @@ public class ReferenceStandardPersistenceAdapter implements ReferenceStandardPer
         return referenceStandardRepository.findById(id).map(this::toDomain);
     }
 
+    /** El candado con SQL, y la lectura por JPA después, ya con la fila bloqueada. */
+    @Override
+    @Transactional
+    public Optional<ReferenceStandard> findByIdForUpdate(UUID id) {
+        boolean existe = !jdbcTemplate.queryForList(
+                "SELECT 1 FROM equipo_patron WHERE k_id_equipo_patron = ? FOR UPDATE", Integer.class, id).isEmpty();
+
+        return existe ? referenceStandardRepository.findById(id).map(this::toDomain) : Optional.empty();
+    }
+
     @Override
     @Transactional(readOnly = true)
     public Optional<ReferenceStandard> findActiveBySerie(String serie) {
@@ -76,7 +86,7 @@ public class ReferenceStandardPersistenceAdapter implements ReferenceStandardPer
                 patron.getId(), patron.getNombre(), patron.getMarca(), patron.getSerie(),
                 patron.getCertificado(), patron.getVencimientoCertificado(), ficha.modelo(), ficha.codigoInterno(),
                 ficha.rango(), ficha.resolucion(), ficha.fechaCalibracion(), ficha.empresaCalibradora(),
-                patron.isEstadoActivo()));
+                patron.isEstadoActivo(), patron.getHuellaCertificado()));
 
         jdbcTemplate.update("DELETE FROM incertidumbre_patron WHERE k_id_equipo_patron = ?", patron.getId());
         for (StandardUncertainty incertidumbre : patron.getIncertidumbres()) {
@@ -130,6 +140,6 @@ public class ReferenceStandardPersistenceAdapter implements ReferenceStandardPer
                 entity.getCertificado(), entity.getVencimientoCertificado(),
                 new ReferenceStandardSheet(entity.getModelo(), entity.getCodigoInterno(), entity.getRango(),
                         entity.getResolucion(), entity.getFechaCalibracion(), entity.getEmpresaCalibradora()),
-                entity.isEstadoActivo(), incertidumbres);
+                entity.isEstadoActivo(), incertidumbres, entity.getHuellaCertificado());
     }
 }

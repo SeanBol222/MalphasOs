@@ -21,7 +21,10 @@ import org.springframework.test.context.jdbc.Sql;
 @Sql(
         statements = {
             "DELETE FROM patron_verificacion",
+            "DELETE FROM lectura_certificado",
+            "DELETE FROM certificado_anterior_patron",
             "DELETE FROM equipo_patron",
+            "DELETE FROM archivo_certificado",
             "DELETE FROM verificacion_tipo_equipo",
             "DELETE FROM tipo_equipo"
         },

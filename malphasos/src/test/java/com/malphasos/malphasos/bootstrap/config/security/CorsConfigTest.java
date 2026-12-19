@@ -93,7 +93,17 @@ class CorsConfigTest {
         // Sin ella, el navegador oculta la cabecera entre orígenes y el PDF se descargaba como «informe.pdf».
         mockMvc.perform(get("/v1/api/reports/" + java.util.UUID.randomUUID() + "/pdf")
                         .header("Origin", ORIGEN_PERMITIDO))
-                .andExpect(header().string("Access-Control-Expose-Headers", "Content-Disposition"));
+                .andExpect(header().string("Access-Control-Expose-Headers",
+                        org.hamcrest.Matchers.containsString("Content-Disposition")));
+    }
+
+    @Test
+    @DisplayName("la respuesta deja leer Retry-After: es cuándo volver a leer un certificado tras el 429 (V77)")
+    void cuandoVolverALeerSeLee() throws Exception {
+        // Sin ella, la pantalla no puede decir cuándo volver a intentar cuando el API está en otro origen.
+        mockMvc.perform(get("/v1/api/reference-standards/certificate-reading").header("Origin", ORIGEN_PERMITIDO))
+                .andExpect(header().string("Access-Control-Expose-Headers",
+                        org.hamcrest.Matchers.containsString("Retry-After")));
     }
 
     @Test
