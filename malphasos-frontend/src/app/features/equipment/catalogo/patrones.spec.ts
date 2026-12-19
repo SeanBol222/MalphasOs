@@ -14,6 +14,7 @@ import { HOY } from '../../../core/fechas';
 import { calibracionAntesDelVencimiento, Patrones } from './patrones';
 import { FormControl, FormGroup } from '@angular/forms';
 import { botonDe, esperarIconos } from '../../../../testing/pie-de-ventana';
+import { DIBUJAR_PDF } from '../../../shared/visor-pdf/visor-pdf';
 import { ID_CELSIUS } from '../../../../testing/catalogo';
 import { ID_HR, responderALasUnidades } from '../../../../testing/plantilla-de-calibracion';
 
@@ -52,6 +53,8 @@ describe('Equipos patrón', () => {
         ...proveerSesionFalsa({ autoridades }),
         provideRouter([]),
         { provide: HOY, useValue: () => new Date(2026, 9, 14, 9, 0) },
+        // Los certificados se dibujan con pdf.js, que no corre en el entorno de pruebas.
+        { provide: DIBUJAR_PDF, useValue: () => Promise.resolve(1) },
       ],
     });
     fixture = TestBed.createComponent(Patrones);
@@ -754,7 +757,6 @@ describe('Equipos patrón', () => {
       autoridades: readonly string[] = ADMIN,
       lecturaDisponible: boolean | null = true,
     ): Promise<void> {
-      // Sin matchMedia en el entorno de pruebas, el visor es el del navegador: un iframe.
       montar(autoridades);
       fixture.detectChanges();
       await responderA(fixture, http, URL, CON_CERTIFICADO);

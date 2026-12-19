@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { asentar } from '../../../testing/pantalla';
 import { DIBUJAR_PDF, DibujarPdf, VER_PDF_EN_EL_NAVEGADOR, VisorPdf } from './visor-pdf';
@@ -99,6 +101,71 @@ describe('El visor del PDF', () => {
       fixture.componentRef.setInput('irAHoja', { numero: 2 });
       await asentar(fixture);
       expect(llevadas).toEqual(['2', '2']);
+    });
+  });
+
+  describe('dibujarlo siempre, para un PDF de terceros (2026-12-19, apagado por defecto)', () => {
+    /** Dibuja tres hojas y anota a cuáles se llevó la vista. */
+    function tresHojas(llevadas: string[]): DibujarPdf {
+      return async (_direccion, contenedor) => {
+        for (const numero of [1, 2, 3]) {
+          const hoja = document.createElement('canvas');
+          hoja.dataset['hoja'] = String(numero);
+          hoja.scrollIntoView = () => llevadas.push(hoja.dataset['hoja']!);
+          contenedor.append(hoja);
+        }
+
+        return 3;
+      };
+    }
+
+    it('en un ordenador también lo dibuja con pdf.js, sin el visor del navegador, que ejecutaría sus scripts', async () => {
+      const dibujar = vi.fn(tresHojas([]));
+      const fixture = montar(true, dibujar);
+      fixture.componentRef.setInput('dibujarSiempre', true);
+      await asentar(fixture);
+
+      const raiz = fixture.nativeElement as HTMLElement;
+      expect(raiz.querySelector('iframe')).toBeNull();
+      expect(dibujar).toHaveBeenCalledOnce();
+      expect(raiz.querySelectorAll('[data-visor-hojas] canvas')).toHaveLength(3);
+    });
+
+    it('y en un ordenador lleva a la hoja pedida, también la segunda vez que se pide la misma', async () => {
+      const llevadas: string[] = [];
+      const fixture = montar(true, tresHojas(llevadas));
+      fixture.componentRef.setInput('dibujarSiempre', true);
+      fixture.componentRef.setInput('irAHoja', { numero: 2 });
+      await asentar(fixture);
+      fixture.componentRef.setInput('irAHoja', { numero: 2 });
+      await asentar(fixture);
+
+      expect(llevadas).toEqual(['2', '2']);
+    });
+
+    it('si no se puede dibujar, dice qué botón usar en esa pantalla', async () => {
+      const fixture = montar(true, () => Promise.reject(new Error('dañado')));
+      fixture.componentRef.setInput('dibujarSiempre', true);
+      fixture.componentRef.setInput('siFalla', 'Use «Descargar» para abrirlo.');
+      await asentar(fixture);
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent,
+      ).toContain('No se pudo mostrar el PDF aquí. Use «Descargar» para abrirlo.');
+    });
+
+    it('pdf.js se usa sin su visor ni su caja de scripts: nada que ejecute el JavaScript de un PDF', () => {
+      const fuente = readFileSync(
+        resolve(process.cwd(), 'src/app/shared/visor-pdf/visor-pdf.ts'),
+        'utf8',
+      );
+      const configuracion = readFileSync(resolve(process.cwd(), 'angular.json'), 'utf8');
+
+      expect(fuente).toContain("import('pdfjs-dist')");
+      for (const pieza of ['pdf_viewer', 'enableScripting', 'sandbox', 'enableXfa: true']) {
+        expect(fuente.replace(/\/\*[\s\S]*?\*\//g, ''), pieza).not.toContain(pieza);
+        expect(configuracion, pieza).not.toContain(pieza);
+      }
     });
   });
 
