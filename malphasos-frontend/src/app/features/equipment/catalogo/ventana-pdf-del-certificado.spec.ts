@@ -3,7 +3,11 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { asentar } from '../../../../testing/pantalla';
 import { esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
-import { VER_PDF_EN_EL_NAVEGADOR } from '../../../shared/visor-pdf/visor-pdf';
+import {
+  DIBUJAR_PDF,
+  DibujarPdf,
+  VER_PDF_EN_EL_NAVEGADOR,
+} from '../../../shared/visor-pdf/visor-pdf';
 import { VentanaPdfDelCertificado } from './ventana-pdf-del-certificado';
 
 const HUELLA = 'f'.repeat(64);
@@ -15,14 +19,27 @@ describe('La ventana del PDF de un certificado', () => {
   let http: HttpTestingController;
   let cerrada: number;
   let liberadas: string[];
+  let dibujadas: string[];
+  const dibujar: DibujarPdf = async (direccion, contenedor) => {
+    dibujadas.push(direccion);
+    contenedor.append(document.createElement('canvas'));
+
+    return 1;
+  };
   const { createObjectURL, revokeObjectURL } = URL;
 
   beforeEach(async () => {
     liberadas = [];
+    dibujadas = [];
     URL.createObjectURL = () => 'blob:prueba/1';
     URL.revokeObjectURL = (direccion: string) => liberadas.push(direccion);
     TestBed.configureTestingModule({
-      providers: [...proveerApiSimulado(), { provide: VER_PDF_EN_EL_NAVEGADOR, useValue: true }],
+      providers: [
+        ...proveerApiSimulado(),
+        // Un ordenador: el visor del navegador estaría disponible, y aun así el certificado se dibuja.
+        { provide: VER_PDF_EN_EL_NAVEGADOR, useValue: true },
+        { provide: DIBUJAR_PDF, useValue: dibujar },
+      ],
     });
     fixture = TestBed.createComponent(VentanaPdfDelCertificado);
     http = TestBed.inject(HttpTestingController);
@@ -56,7 +73,9 @@ describe('La ventana del PDF de un certificado', () => {
     });
     await asentar(fixture);
 
-    expect(raiz().querySelector('iframe[data-visor]')!.getAttribute('src')).toBe('blob:prueba/1');
+    // Con pdf.js también en un ordenador: un certificado de un laboratorio no ejecuta sus scripts.
+    expect(raiz().querySelector('iframe')).toBeNull();
+    expect(dibujadas).toEqual(['blob:prueba/1']);
     const descargar = raiz().querySelector<HTMLAnchorElement>('[data-descargar]')!;
     expect(descargar.getAttribute('href')).toBe('blob:prueba/1');
     expect(descargar.getAttribute('download')).toBe('LE-2025-0398.pdf');

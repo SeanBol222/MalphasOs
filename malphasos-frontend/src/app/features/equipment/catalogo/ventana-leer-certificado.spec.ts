@@ -11,7 +11,11 @@ import {
 import { QueryClient } from '@tanstack/angular-query-experimental';
 import { ID_CELSIUS, URL_MAGNITUDES } from '../../../../testing/catalogo';
 import { ID_HR, responderALasUnidades } from '../../../../testing/plantilla-de-calibracion';
-import { VER_PDF_EN_EL_NAVEGADOR } from '../../../shared/visor-pdf/visor-pdf';
+import {
+  DIBUJAR_PDF,
+  DibujarPdf,
+  VER_PDF_EN_EL_NAVEGADOR,
+} from '../../../shared/visor-pdf/visor-pdf';
 import { LecturaDeCertificado, Patron, PropuestaDeCertificado } from '../../../core/api/tipos';
 import { VentanaLeerCertificado } from './ventana-leer-certificado';
 
@@ -110,12 +114,28 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
   let creadas: string[];
   let liberadas: string[];
   let blobs: Blob[];
+  /** Las hojas que se trajeron a la vista, y con qué se dibujó: pdf.js no corre en el entorno de pruebas. */
+  let llevadas: string[];
+  let dibujadas: string[];
+  const dibujar: DibujarPdf = async (direccion, contenedor) => {
+    dibujadas.push(direccion);
+    for (const numero of [1, 2, 3]) {
+      const hoja = document.createElement('canvas');
+      hoja.dataset['hoja'] = String(numero);
+      hoja.scrollIntoView = () => llevadas.push(hoja.dataset['hoja']!);
+      contenedor.append(hoja);
+    }
+
+    return 3;
+  };
   const { createObjectURL, revokeObjectURL } = URL;
 
   beforeEach(() => {
     creadas = [];
     liberadas = [];
     blobs = [];
+    llevadas = [];
+    dibujadas = [];
     URL.createObjectURL = (blob: Blob | MediaSource) => {
       blobs.push(blob as Blob);
       const direccion = `blob:prueba/${creadas.length + 1}`;
@@ -137,7 +157,12 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
 
   async function abrir(lecturaDisponible = true, patron: Patron = PATRON) {
     TestBed.configureTestingModule({
-      providers: [...proveerApiSimulado(), { provide: VER_PDF_EN_EL_NAVEGADOR, useValue: true }],
+      providers: [
+        ...proveerApiSimulado(),
+        // Un ordenador: el visor del navegador estaría disponible, y aun así el certificado se dibuja.
+        { provide: VER_PDF_EN_EL_NAVEGADOR, useValue: true },
+        { provide: DIBUJAR_PDF, useValue: dibujar },
+      ],
     });
     fixture = TestBed.createComponent(VentanaLeerCertificado);
     http = TestBed.inject(HttpTestingController);
@@ -848,22 +873,30 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       await asentar(fixture);
     });
 
-    it('«Ver en el PDF» lleva el visor a esa página, con el archivo escogido, sin volver a pedirlo', async () => {
+    it('«Ver en el PDF» lleva el visor a esa página, también la segunda vez, con el archivo escogido, sin volver a pedirlo', async () => {
       await abrir();
       await leer();
 
-      const marco = () => raiz().querySelector<HTMLIFrameElement>('iframe[data-visor]')!;
-      expect(marco().getAttribute('src')).toBe(creadas[0]);
+      // Dibujado con pdf.js también en un ordenador: el visor del navegador ejecutaría sus scripts.
+      expect(raiz().querySelector('iframe')).toBeNull();
+      expect(dibujadas).toEqual([creadas[0]]);
+      expect(raiz().querySelectorAll('[data-mitad-pdf] canvas')).toHaveLength(3);
       expect(texto(raiz().querySelector('[data-pagina]'))).toBe('3 páginas');
 
-      raiz()
-        .querySelector('[data-fila="0"]')!
-        .querySelector<HTMLButtonElement>('[data-ver-en-pdf]')!
-        .click();
+      const verLaU = () =>
+        raiz()
+          .querySelector('[data-fila="0"]')!
+          .querySelector<HTMLButtonElement>('[data-ver-en-pdf]')!
+          .click();
+      verLaU();
       await asentar(fixture);
-
-      expect(marco().getAttribute('src')).toBe(`${creadas[0]}#page=2`);
+      expect(llevadas).toEqual(['2']);
       expect(texto(raiz().querySelector('[data-pagina]'))).toBe('Página 2 de 3');
+
+      // Tras desplazarse, pedir otra vez la misma hoja vuelve a llevar a ella.
+      verLaU();
+      await asentar(fixture);
+      expect(llevadas).toEqual(['2', '2']);
       // En un contenedor estrecho, pasa a la mitad del PDF.
       expect(raiz().querySelector('[data-mitad-datos]')!.classList).toContain('@max-4xl:hidden');
       expect(raiz().querySelector('[data-mitad-pdf]')!.classList).not.toContain('@max-4xl:hidden');

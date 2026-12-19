@@ -22,6 +22,9 @@ import { CertificadoApi } from '../certificado-api';
  * calibración», o el de un certificado anterior. Sobre la ventana del patrón, con el marco de las demás y
  * el visor de la hoja de vida: el del navegador en un ordenador, las hojas dibujadas en un teléfono.
  *
+ * <p>Se dibuja siempre con pdf.js, también en un ordenador: un certificado lo manda un laboratorio, y el
+ * visor del navegador ejecutaría el JavaScript que trajera (hallazgo de QA, 2026-12-19).
+ *
  * <p>El PDF se pide al abrirla, por su huella, y no queda en la caché al cerrarla: un certificado puede
  * pesar 20 MB. La dirección local la crea la ventana y la libera al cerrarse. «Descargar» guarda el que ya
  * llegó, sin pedirlo otra vez.
@@ -82,6 +85,8 @@ import { CertificadoApi } from '../certificado-api';
               [direccion]="direccion"
               [titulo]="'Certificado ' + nombre() + ', en PDF'"
               [enVentana]="true"
+              [dibujarSiempre]="true"
+              siFalla="Use «Descargar» para abrirlo."
             />
           }
         </div>
