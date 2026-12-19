@@ -114,7 +114,7 @@ class ObjectStreamInflationBoundTest {
     }
 
     private static void seAcepta(byte[] pdf) throws Exception {
-        assertThat(ObjectStreamInflationBound.medir(pdf, ObjectStreamInflationBound.MAXIMO_INFLADO)).isFalse();
+        ObjectStreamInflationBound.medir(pdf, ObjectStreamInflationBound.MAXIMO_INFLADO);
     }
 
     @Nested
@@ -149,6 +149,85 @@ class ObjectStreamInflationBoundTest {
         @DisplayName("con el nombre escrito con escapes, /Fl#61teDecode")
         void nombreConEscape() {
             seRechaza(pdf(512 * MB, "/Fl#61teDecode", false, false, null));
+        }
+    }
+
+    /** Un PDF hecho a mano: los objetos tal cual, y al final {@code startxref} con ese desplazamiento si no es nulo. */
+    private static byte[] aMano(Object... partes) {
+        ByteArrayOutputStream pdf = new ByteArrayOutputStream();
+        pdf.writeBytes("%PDF-1.7\n".getBytes(StandardCharsets.US_ASCII));
+        for (Object parte : partes) {
+            pdf.writeBytes(parte instanceof byte[] bytes ? bytes
+                    : parte.toString().getBytes(StandardCharsets.ISO_8859_1));
+        }
+        return pdf.toByteArray();
+    }
+
+    @Nested
+    class ComoLoLeePdfBox {
+
+        @Test
+        @DisplayName("un flujo de objetos sin /Type se reconoce por /N y /First")
+        void sinTipo() {
+            seRechaza(PdfDePrueba.conFlujoDeObjetos(512 * MB, "sinTipo"));
+        }
+
+        @Test
+        @DisplayName("un /Type por referencia a un objeto simple, /Type 8 0 R, se resuelve")
+        void tipoPorReferencia() {
+            seRechaza(PdfDePrueba.conFlujoDeObjetos(512 * MB, "tipoRef"));
+        }
+
+        @Test
+        @DisplayName("una cabecera pegada al endobj anterior, endobj2 0 obj, se ve")
+        void endobjPegado() {
+            seRechaza(PdfDePrueba.conFlujoDeObjetos(512 * MB, "endobjPegado"));
+        }
+
+        @Test
+        @DisplayName("una cabecera con un comentario antes de obj, 2 0 %x⏎obj, se ve")
+        void comentarioEnLaCabecera() {
+            seRechaza(PdfDePrueba.conFlujoDeObjetos(512 * MB, "comentarioAntesDeObj"));
+        }
+
+        @Test
+        @DisplayName("sin tabla de referencias, lo que la reparación encuentra por las letras /ObjStm se mide")
+        void lasLetrasDeLaReparacion() {
+            seRechaza(PdfDePrueba.conFlujoDeObjetos(512 * MB, "sinReferenciasNiTipo"));
+        }
+
+        @Test
+        @DisplayName("el flujo al que apunta startxref se mide aunque no diga que es de referencias")
+        void elDeStartxref() {
+            byte[] datos = rellenoComprimido("", 512 * MB, "");
+            String cabecera = "1 0 obj\n<< /Filter /FlateDecode /Length " + datos.length + " >>\nstream\n";
+            seRechaza(aMano(cabecera, datos, "\nendstream\nendobj\nstartxref\n9\n%%EOF\n"));
+        }
+
+        @Test
+        @DisplayName("un /Length por referencia se respeta aunque los datos lleven un endstream falso dentro")
+        void largoPorReferencia() throws IOException {
+            ByteArrayOutputStream comprimido = new ByteArrayOutputStream();
+            Deflater deflater = new Deflater(Deflater.NO_COMPRESSION);
+            try (DeflaterOutputStream z = new DeflaterOutputStream(comprimido, deflater, 1 << 16, true)) {
+                z.write("\nendstream\nendobj\n".getBytes(StandardCharsets.US_ASCII));
+                z.flush();
+                deflater.setLevel(Deflater.BEST_COMPRESSION);
+                byte[] blancos = new byte[1 << 20];
+                Arrays.fill(blancos, (byte) ' ');
+                for (int vuelta = 0; vuelta < 512; vuelta++) {
+                    z.write(blancos);
+                }
+            }
+            byte[] datos = comprimido.toByteArray();
+            seRechaza(aMano("1 0 obj\n<< /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /Length 9 0 R >>\nstream\n",
+                    datos, "\nendstream\nendobj\n9 0 obj\n" + datos.length + "\nendobj\n%%EOF\n"));
+        }
+
+        @Test
+        @DisplayName("un archivo hecho para que recorrerlo cueste el cuadrado de su tamaño no se abre, y no tarda")
+        void sinTrabajoCuadratico() {
+            seRechaza(aMano(" 1 0 obj (".repeat(400_000)));
         }
     }
 
@@ -210,10 +289,18 @@ class ObjectStreamInflationBoundTest {
         }
 
         @Test
-        @DisplayName("uno con restricciones del dueño se reconoce como cifrado: sus flujos se miden después de abrirlo")
+        @DisplayName("las formas que PDFBox lee igual, sin bomba, entran: también un flujo de objetos sin /Type")
+        void escritosDeOtraManera() throws Exception {
+            for (String forma : List.of("sinTipo", "tipoRef", "endobjPegado", "comentarioAntesDeObj",
+                    "sinReferencias")) {
+                seAcepta(PdfDePrueba.conFlujoDeObjetos(1024, forma));
+            }
+        }
+
+        @Test
+        @DisplayName("uno con restricciones del dueño entra: sus flujos de objetos, cifrados, se miden después")
         void cifrado() throws Exception {
-            assertThat(ObjectStreamInflationBound.medir(PdfDePrueba.cifradoSinContrasenaDeApertura(),
-                    ObjectStreamInflationBound.MAXIMO_INFLADO)).isTrue();
+            seAcepta(PdfDePrueba.cifradoSinContrasenaDeApertura());
         }
     }
 

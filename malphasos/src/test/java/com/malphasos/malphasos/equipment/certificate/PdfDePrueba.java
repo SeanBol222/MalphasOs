@@ -2,6 +2,11 @@ package com.malphasos.malphasos.equipment.certificate;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.zip.DeflaterOutputStream;
+import java.util.zip.Deflater;
+import java.util.HexFormat;
+import java.util.Arrays;
+import java.nio.charset.StandardCharsets;
 import java.io.UncheckedIOException;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -85,6 +90,107 @@ public final class PdfDePrueba {
     }
 
     private static void fila(java.io.ByteArrayOutputStream filas, int tipo, long campo2, int campo3) {
+        filas.write(tipo);
+        for (int corrimiento = 24; corrimiento >= 0; corrimiento -= 8) {
+            filas.write((int) (campo2 >>> corrimiento) & 0xff);
+        }
+        filas.write((campo3 >>> 8) & 0xff);
+        filas.write(campo3 & 0xff);
+    }
+
+    /**
+     * Un catálogo normal y sus páginas en un flujo de objetos cuyo contenido empieza con {@code relleno} bytes en
+     * blanco: con mucho relleno es una bomba de descompresión; con poco, un PDF honrado (QA, V77). {@code forma} dice
+     * cómo se escribe el flujo de objetos:
+     *
+     * <ul>
+     *   <li>«normal» ({@code /FlateDecode}), «abreviado» ({@code [/Fl]}), «hex» ({@code [/ASCIIHexDecode
+     *       /FlateDecode]}) o «diccionarioLargo» (el {@code /Type} y el {@code /Filter} a más de 4 KB de
+     *       {@code stream});
+     *   <li>«sinTipo» (sin {@code /Type}), «tipoRef» ({@code /Type 8 0 R}), «endobjPegado» ({@code endobj2 0 obj})
+     *       o «comentarioAntesDeObj» ({@code 2 0 %qa⏎obj});
+     *   <li>«sinReferencias» (normal, sin flujo de referencias ni {@code startxref}: PDFBox lo repara) y
+     *       «sinReferenciasNiTipo» (sin referencias, y el flujo solo lleva {@code /QaMarca /ObjStm}, sin {@code /Type}
+     *       ni {@code /N}: la reparación de PDFBox lo encuentra por esas letras y lo infla entero).
+     * </ul>
+     */
+    public static byte[] conFlujoDeObjetos(long relleno, String forma) {
+        try {
+            String paginas = "<< /Type /Pages /Kids [5 0 R] /Count 1 >>\n";
+            String pagina = "<< /Type /Page /Parent 4 0 R /MediaBox [0 0 612 792] >>\n";
+            String indice = "4 " + relleno + " 5 " + (relleno + paginas.length()) + " ";
+            ByteArrayOutputStream comprimido = new ByteArrayOutputStream();
+            try (DeflaterOutputStream z = new DeflaterOutputStream(comprimido, new Deflater(9), 1 << 16)) {
+                z.write(indice.getBytes(StandardCharsets.US_ASCII));
+                byte[] blancos = new byte[1 << 20];
+                Arrays.fill(blancos, (byte) ' ');
+                for (long escrito = 0; escrito < relleno; escrito += blancos.length) {
+                    z.write(blancos, 0, (int) Math.min(blancos.length, relleno - escrito));
+                }
+                z.write((paginas + pagina).getBytes(StandardCharsets.US_ASCII));
+            }
+            byte[] datos = comprimido.toByteArray();
+            String filtro = "/Filter /FlateDecode";
+            String largo = "";
+            switch (forma) {
+                case "abreviado" -> filtro = "/Filter [/Fl]";
+                case "hex" -> {
+                    filtro = "/Filter [/ASCIIHexDecode /FlateDecode]";
+                    datos = (HexFormat.of().formatHex(datos) + ">").getBytes(StandardCharsets.US_ASCII);
+                }
+                case "diccionarioLargo" -> largo = " /QaRelleno (" + "x".repeat(5000) + ")";
+                default -> { }
+            }
+            String tipo = switch (forma) {
+                case "sinTipo" -> "/N 2 /First " + indice.length() + " ";
+                case "tipoRef" -> "/Type 8 0 R /N 2 /First " + indice.length() + " ";
+                case "sinReferenciasNiTipo" -> "/QaMarca /ObjStm ";
+                default -> "/Type /ObjStm /N 2 /First " + indice.length() + " ";
+            };
+            String cabecera = switch (forma) {
+                case "endobjPegado" -> "2 0 obj";
+                case "comentarioAntesDeObj" -> "2 0 %qa\nobj\n";
+                default -> "2 0 obj\n";
+            };
+            boolean sinReferencias = forma.startsWith("sinReferencias");
+
+            ByteArrayOutputStream pdf = new ByteArrayOutputStream();
+            pdf.write("%PDF-1.7\n%\u00e2\u00e3\n".getBytes(StandardCharsets.ISO_8859_1));
+            long uno = pdf.size();
+            String finDelCatalogo = forma.equals("endobjPegado") ? "" : "\n";
+            pdf.write(("1 0 obj\n<< /Type /Catalog /Pages 4 0 R >>\nendobj" + finDelCatalogo)
+                    .getBytes(StandardCharsets.US_ASCII));
+            long dos = pdf.size();
+            pdf.write((cabecera + "<< " + tipo + filtro + largo + " /Length " + datos.length + " >>\nstream\n")
+                    .getBytes(StandardCharsets.US_ASCII));
+            pdf.write(datos);
+            pdf.write("\nendstream\nendobj\n".getBytes(StandardCharsets.US_ASCII));
+            if (forma.equals("tipoRef")) {
+                pdf.write("8 0 obj\n/ObjStm\nendobj\n".getBytes(StandardCharsets.US_ASCII));
+            }
+            if (sinReferencias) {
+                pdf.write("%%EOF\n".getBytes(StandardCharsets.US_ASCII));
+                return pdf.toByteArray();
+            }
+            long tres = pdf.size();
+            ByteArrayOutputStream filas = new ByteArrayOutputStream();
+            filaDeReferencias(filas, 0, 0, 65535);
+            filaDeReferencias(filas, 1, uno, 0);
+            filaDeReferencias(filas, 1, dos, 0);
+            filaDeReferencias(filas, 1, tres, 0);
+            filaDeReferencias(filas, 2, 2, 0);
+            filaDeReferencias(filas, 2, 2, 1);
+            pdf.write(("3 0 obj\n<< /Type /XRef /Size 6 /W [1 4 2] /Root 1 0 R /Length " + filas.size()
+                    + " >>\nstream\n").getBytes(StandardCharsets.US_ASCII));
+            pdf.write(filas.toByteArray());
+            pdf.write(("\nendstream\nendobj\nstartxref\n" + tres + "\n%%EOF\n").getBytes(StandardCharsets.US_ASCII));
+            return pdf.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static void filaDeReferencias(ByteArrayOutputStream filas, int tipo, long campo2, int campo3) {
         filas.write(tipo);
         for (int corrimiento = 24; corrimiento >= 0; corrimiento -= 8) {
             filas.write((int) (campo2 >>> corrimiento) & 0xff);
