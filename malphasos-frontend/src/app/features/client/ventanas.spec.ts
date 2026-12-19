@@ -4,7 +4,8 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { proveerApiSimulado } from '../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../testing/keycloak-falso';
-import { asentar } from '../../../testing/pantalla';
+import { asentar, escribirEnBuscador } from '../../../testing/pantalla';
+import { instalarAlmacenamiento } from '../../../testing/almacenamiento';
 import { VentanaEditarCliente } from './detalle/ventana-editar-cliente';
 import { VentanaNuevaSede } from './detalle/ventana-nueva-sede';
 import { VentanaNuevoCliente } from './lista/ventana-nuevo-cliente';
@@ -134,5 +135,57 @@ describe('Ventana de editar una sede (2026-12-18, cambio 11)', () => {
     raiz.querySelector<HTMLElement>('[data-cerrar]')!.click();
     expect(cerrada).toBe(1);
     fixture.destroy();
+  });
+});
+
+describe('Ventana de editar una sede: Escape y el buscador de la ciudad (2026-12-18)', () => {
+  it('Escape con la lista de ciudades abierta cierra la lista, no la ventana', async () => {
+    const desinstalar = instalarAlmacenamiento();
+    try {
+      TestBed.configureTestingModule({
+        providers: [
+          ...proveerApiSimulado(),
+          ...proveerSesionFalsa({ autoridades: ['admin.full'] }),
+          provideRouter([]),
+        ],
+      });
+      const http = TestBed.inject(HttpTestingController);
+      const fixture = TestBed.createComponent(VentanaEditarSede);
+      fixture.componentRef.setInput('id', 's1');
+      let cerrada = 0;
+      fixture.componentInstance.cerrar.subscribe(() => (cerrada += 1));
+      fixture.detectChanges();
+      await asentar(fixture);
+      http.expectOne('http://localhost:8081/v1/api/headquarters/s1').flush({
+        id: 's1',
+        nombre: 'Sede principal',
+        idCiudad: 'ci1',
+        calle: '1',
+        carrera: '2',
+        numero: '3-4',
+        estadoActivo: true,
+      });
+      http.expectOne('http://localhost:8081/v1/api/cities').flush([
+        { id: 'ci1', nombre: 'Bogotá', idPais: 'co' },
+        { id: 'ci2', nombre: 'Boyacá', idPais: 'co' },
+      ]);
+      await asentar(fixture);
+      await escribirEnBuscador(fixture, 'idCiudad', 'bo');
+      const campo = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        '#idCiudad',
+      )!;
+      expect(campo.getAttribute('aria-expanded')).toBe('true');
+
+      campo.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      expect(cerrada).toBe(0);
+
+      campo.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(cerrada).toBe(1);
+      http.verify();
+      fixture.destroy();
+    } finally {
+      desinstalar();
+    }
   });
 });

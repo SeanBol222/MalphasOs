@@ -481,6 +481,21 @@ describe('Ventana de pasar equipos a otra área', () => {
     expect(cerrada).toBe(1);
   });
 
+  it('Escape con la lista de un buscador abierta cierra la lista, no la ventana (2026-12-18)', async () => {
+    await abrir();
+    await escribirEnBuscador(fixture, 'areaDestino', '');
+    const campo = raiz().querySelector<HTMLInputElement>('#areaDestino')!;
+    expect(campo.getAttribute('aria-expanded')).toBe('true');
+
+    campo.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(cerrada).toBe(0);
+    expect(campo.getAttribute('aria-expanded')).toBe('false');
+
+    campo.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(cerrada).toBe(1);
+  });
+
   it('un solo equipo se dice en singular', async () => {
     await abrir();
     botonDe(raiz(), 'Quitar todos').click();
