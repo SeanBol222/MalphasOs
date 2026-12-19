@@ -1037,6 +1037,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/api/reference-standards/certificate-reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Si este servidor lee certificados
+         * @description Sin clave no lee: se puede subir el PDF y escribir los datos a mano.
+         */
+        get: operations["availability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/api/reference-standards/{id}": {
         parameters: {
             query?: never;
@@ -1057,9 +1077,69 @@ export interface paths {
         head?: never;
         /**
          * Corregir un equipo patron o renovar su certificado
-         * @description Los reportes que ya lo usaron no cambian: copiaron lo que tenia ese dia.
+         * @description Los reportes que ya lo usaron no cambian: copiaron lo que tenia ese dia. Si cambia el numero del certificado, el que sale pasa a certificadosAnteriores con su PDF, y el patron queda sin PDF (V77).
          */
         patch: operations["update"];
+        trace?: never;
+    };
+    "/v1/api/reference-standards/{id}/certificate-readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Subir el PDF del certificado y, si se pide, leerlo
+         * @description Solo un PDF que se abra, sin cifrar, de 1 a 30 paginas y hasta 20 MB; el tipo se mira en los bytes. Que la IA no pueda no es un error: la lectura queda FALLIDA con su motivo y el archivo guardado. 409 si se pide leer y el servidor no tiene clave; 429 si ya se leyeron las de la ultima hora.
+         */
+        post: operations["upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/api/reference-standards/{id}/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirmar lo leido
+         * @description Mismo numero que el vigente: completa. Otro numero: renueva, y el vigente pasa a los anteriores con su PDF. La lectura se confirma una vez.
+         */
+        post: operations["confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/api/reference-standards/{id}/certificates/{huella}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * El PDF de un certificado del patron
+         * @description El vigente, el de un certificado anterior o el de una lectura suya. 404 si esa huella no es de este patron; 400 si no tiene forma de huella.
+         */
+        get: operations["pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/api/reference-standards/{id}/uncertainties": {
@@ -1356,6 +1436,96 @@ export interface components {
             /** @description El nombre del tipo de su equipo del catalogo */
             tipo?: string;
         };
+        CertificateReadingAvailability: {
+            /** @description Falso sin clave: se puede subir el PDF y escribir a mano */
+            lecturaDisponible?: boolean;
+            /**
+             * Format: int32
+             * @example 20971520
+             */
+            maximoBytes?: number;
+            /**
+             * Format: int32
+             * @example 30
+             */
+            maximoPaginas?: number;
+        };
+        CertificateReadingDate: {
+            dudoso?: boolean;
+            /** Format: int32 */
+            pagina?: number | null;
+            /** Format: date */
+            valor?: string | null;
+        };
+        CertificateReadingFile: {
+            huella?: string;
+            nombre?: string;
+            /** Format: int32 */
+            paginas?: number;
+            /** Format: int32 */
+            tamanoBytes?: number;
+        };
+        CertificateReadingProposal: {
+            certificado?: components["schemas"]["CertificateReadingText"];
+            empresaCalibradora?: components["schemas"]["CertificateReadingText"];
+            fechaCalibracion?: components["schemas"]["CertificateReadingDate"];
+            incertidumbres?: components["schemas"]["CertificateReadingUncertainty"][];
+            rango?: components["schemas"]["CertificateReadingText"];
+            resolucion?: components["schemas"]["CertificateReadingText"];
+            serie?: components["schemas"]["CertificateReadingSerial"];
+        };
+        CertificateReadingResponse: {
+            archivo?: components["schemas"]["CertificateReadingFile"];
+            /**
+             * @description SUBIDA: no se pidio leer. PROPUESTA: la IA leyo. FALLIDA: la IA no pudo
+             * @enum {string}
+             */
+            estado?: "SUBIDA" | "PROPUESTA" | "FALLIDA";
+            /**
+             * Format: uuid
+             * @description La lectura; se cita al confirmar
+             */
+            id?: string;
+            /**
+             * @description Solo en FALLIDA
+             * @enum {string|null}
+             */
+            motivo?: "NO_ES_CERTIFICADO" | "SERVICIO_NO_RESPONDE" | "RESPUESTA_INVALIDA" | null;
+            /** @description Solo en PROPUESTA */
+            propuesta?: components["schemas"]["CertificateReadingProposal"] | null;
+        };
+        CertificateReadingSerial: {
+            coincide?: boolean;
+            /** Format: int32 */
+            pagina?: number | null;
+            valor?: string | null;
+        };
+        CertificateReadingText: {
+            dudoso?: boolean;
+            /** Format: int32 */
+            pagina?: number | null;
+            valor?: string | null;
+        };
+        CertificateReadingUncertainty: {
+            dudoso?: boolean;
+            factorCobertura?: number | null;
+            /**
+             * Format: uuid
+             * @description Nulo: la unidad leida no esta en el catalogo
+             */
+            idUnidad?: string | null;
+            /** @description La mayor de los puntos de esa unidad; nula si no se pudo decidir */
+            incertidumbre?: number | null;
+            nota?: string | null;
+            /** Format: int32 */
+            pagina?: number | null;
+            /** @description El punto del que salio */
+            punto?: string | null;
+            /** Format: int32 */
+            puntosLeidos?: number;
+            /** @description Como aparece en el certificado */
+            unidadLeida?: string;
+        };
         ClientEquipmentIdentityRequest: {
             /** Format: uuid */
             idModelo: string;
@@ -1428,6 +1598,36 @@ export interface components {
              * @description Reportes de servicio, en cualquier estado
              */
             reportes?: number;
+        };
+        ConfirmCertificateRequest: {
+            certificado: string;
+            empresaCalibradora?: string | null;
+            /**
+             * Format: date
+             * @description No posterior al vencimiento
+             */
+            fechaCalibracion?: string | null;
+            /**
+             * Format: uuid
+             * @description La lectura que se confirma: la que devolvió la subida
+             */
+            idLectura: string;
+            /** @description Las del certificado, una por unidad: lo que se envia es lo que queda. Puede ir vacia, no faltar */
+            incertidumbres: components["schemas"]["ConfirmedUncertaintyRequest"][];
+            rango?: string | null;
+            resolucion?: string | null;
+            /** @description Obligatorio en true cuando la serie leida no coincide con la del patron */
+            serieConfirmada: boolean;
+            /** Format: date */
+            vencimientoCertificado: string;
+        };
+        ConfirmedUncertaintyRequest: {
+            /** @description El factor de cobertura k, desde 1 */
+            factorCobertura: number;
+            /** Format: uuid */
+            idUnidad: string;
+            /** @description La U expandida, mayor que cero */
+            incertidumbre: number;
         };
         CopyCalibrationTemplateRequest: {
             /** @description Único entre las calibraciones vigentes */
@@ -1975,6 +2175,31 @@ export interface components {
             /** @example Philips */
             nombre: string;
         };
+        PreviousCertificateFileResponse: {
+            huella?: string;
+            nombre?: string;
+            /** Format: int32 */
+            paginas?: number;
+            /** Format: int32 */
+            tamanoBytes?: number;
+        };
+        PreviousCertificateResponse: {
+            certificado?: string;
+            empresaCalibradora?: string | null;
+            /** Format: date */
+            fechaCalibracion?: string | null;
+            /** Format: uuid */
+            id?: string;
+            /** @description Su PDF; nulo si se había escrito a mano */
+            pdf?: components["schemas"]["PreviousCertificateFileResponse"] | null;
+            /**
+             * Format: date-time
+             * @description Cuándo salió al renovar
+             */
+            reemplazado?: string;
+            /** Format: date */
+            vencimiento?: string;
+        };
         ProtocolRequest: {
             /** @example Limpieza externa con paño humedecido y desinfección de superficies de contacto. */
             descripcion: string;
@@ -2046,6 +2271,10 @@ export interface components {
         };
         ReferenceStandardResponse: {
             certificado?: string;
+            /** @description El PDF del certificado vigente (V77); nulo si no se ha subido o si el certificado se escribió a mano */
+            certificadoPdf?: components["schemas"]["StandardCertificatePdfResponse"] | null;
+            /** @description Los certificados que tuvo antes del vigente (V77), el más reciente primero; vacía si no tuvo ninguno */
+            certificadosAnteriores?: components["schemas"]["PreviousCertificateResponse"][];
             codigoInterno?: string;
             empresaCalibradora?: string;
             estadoActivo?: boolean;
@@ -2083,6 +2312,18 @@ export interface components {
             /** Format: uuid */
             idEquipo: string;
             mensaje: string;
+        };
+        StandardCertificatePdfResponse: {
+            huella?: string;
+            nombre?: string;
+            /** Format: int32 */
+            paginas?: number;
+            /** Format: date-time */
+            subido?: string;
+            /** @description El nombre de quien lo subió; nulo si fue un SuperUsuario sin ficha */
+            subidoPor?: string | null;
+            /** Format: int32 */
+            tamanoBytes?: number;
         };
         StandardUncertaintyRequest: {
             /** @description El factor de cobertura k del certificado, desde 1. Si no va, 2, que es lo usual */
@@ -7281,6 +7522,80 @@ export interface operations {
             };
         };
     };
+    availability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CertificateReadingAvailability"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+        };
+    };
     getById: {
         parameters: {
             query?: never;
@@ -7462,6 +7777,253 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+        };
+    };
+    upload: {
+        parameters: {
+            query?: {
+                /** @description Si la IA lo lee; por defecto, si */
+                leer?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description Identificador del equipo patron */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    archivo: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CertificateReadingResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+        };
+    };
+    confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identificador del equipo patron */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmCertificateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReferenceStandardResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+        };
+    };
+    pdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identificador del equipo patron */
+                id: string;
+                /** @description SHA-256 del PDF, en hexadecimal */
+                huella: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EquipmentErrorResponse"];
                 };
             };
             /** @description Internal Server Error */
