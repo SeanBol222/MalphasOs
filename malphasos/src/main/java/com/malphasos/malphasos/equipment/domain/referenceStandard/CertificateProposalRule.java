@@ -230,12 +230,17 @@ public final class CertificateProposalRule {
         boolean algunNumeroIlegible = false;
         boolean algunMilesPosible = false;
         boolean kDistintos = false;
+        String unidadDistinta = null;
         BigDecimal unK = null;
 
         for (Point punto : grupo) {
             UnitOption unidad = porId.get(idDeLaUnidad(punto.unidad(), unidades));
             if (unidad == null || punto.confianza() == Confidence.BAJA) {
                 dudoso = true;
+            }
+            if (unidad != null && unidadDistinta == null && !coincideLaEscrita(unidad.simbolo(), punto.unidadComoAparece())) {
+                unidadDistinta = "La unidad leída (" + unidad.simbolo() + ") no es la escrita en el certificado ("
+                        + textoLeido(punto.unidadComoAparece(), "?") + ")";
             }
 
             BigDecimal k = factor(punto.factorCobertura());
@@ -287,6 +292,9 @@ public final class CertificateProposalRule {
         if (kDistintos) {
             notas.add(NOTA_K_DISTINTOS);
         }
+        if (unidadDistinta != null) {
+            notas.add(unidadDistinta);
+        }
         dudoso = dudoso || !notas.isEmpty();
 
         Point referencia = elegido != null ? elegido : grupo.getFirst();
@@ -309,7 +317,9 @@ public final class CertificateProposalRule {
             BigDecimal valor = mayor;
 
             if (mayor != null && destino != null && !destino.id().equals(unidadDeReferencia.id())) {
-                String desde = "Convertida desde " + conComa(mayor) + " " + unidadLeida;
+                // Con la unidad desde la que de verdad se convirtió, no con la escrita: si no coinciden, la nota lo
+                // dice aparte y la fila sale dudosa.
+                String desde = "Convertida desde " + conComa(mayor) + " " + unidadDeReferencia.simbolo();
                 valor = UnitConverter.convert(mayor, unidadDeReferencia.magnitudId(),
                         unidadDeReferencia.factorConversion(), destino.magnitudId(), destino.factorConversion())
                         .orElse(null);
@@ -353,6 +363,30 @@ public final class CertificateProposalRule {
                 .toList();
 
         return enUso.isEmpty() ? List.of(leida) : enUso;
+    }
+
+    /**
+     * Si la unidad escrita en el certificado es la unidad del catálogo que se eligió, sin mirar mayúsculas, espacios,
+     * «º» por «°» ni la palabra de la magnitud pegada al final —«%HR», «% Hr» y «%hr» son «%»—. Sin unidad escrita no
+     * hay nada que comparar.
+     */
+    static boolean coincideLaEscrita(String simbolo, String escrita) {
+        String limpia = limpio(escrita);
+        if (limpia == null) {
+            return true;
+        }
+
+        String a = normalizadaComoUnidad(simbolo);
+        String b = normalizadaComoUnidad(limpia);
+        return a.equals(b) || sinMagnitudAlFinal(a).equals(sinMagnitudAlFinal(b));
+    }
+
+    private static String normalizadaComoUnidad(String unidad) {
+        return unidad.replace('º', '°').replace('˚', '°').replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
+    }
+
+    private static String sinMagnitudAlFinal(String unidad) {
+        return unidad.startsWith("%") ? unidad.replaceFirst("^%(hr|rh)$", "%") : unidad;
     }
 
     /** Como se escribe en un certificado: con coma decimal y sin ceros de más. */

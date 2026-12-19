@@ -685,5 +685,55 @@ class CertificateProposalRuleTest {
                         assertThat(u.nota()).isEqualTo("Viene como porcentaje de la lectura");
                     });
         }
+
+        @Test
+        @DisplayName("la IA elige «mg» y el certificado dice «g»: la nota dice desde qué se convirtió y la fila sale dudosa")
+        void unidadElegidaDistintaDeLaEscrita() {
+            Point punto = new Point(mg.etiqueta(), "g", "50 g", "0,17", "2", false, 2, Confidence.ALTA);
+
+            assertThat(proponer(java.util.Set.of(g.id()), punto)).singleElement().satisfies(u -> {
+                assertThat(u.idUnidad()).isEqualTo(g.id());
+                assertThat(u.incertidumbre()).isEqualByComparingTo("0.00017");
+                assertThat(u.dudoso()).isTrue();
+                assertThat(u.nota()).contains("La unidad leída (mg) no es la escrita en el certificado (g)")
+                        .contains("Convertida desde 0,17 mg");
+            });
+        }
+
+        @Test
+        @DisplayName("sin conversión también: la unidad escrita que no es la elegida vuelve dudoso al grupo")
+        void distintaSinConversion() {
+            Point punto = new Point(g.etiqueta(), "kg", "5 kg", "0,17", "2", false, 2, Confidence.ALTA);
+
+            assertThat(proponer(java.util.Set.of(), punto)).singleElement().satisfies(u -> {
+                assertThat(u.idUnidad()).isEqualTo(g.id());
+                assertThat(u.dudoso()).isTrue();
+                assertThat(u.nota()).isEqualTo("La unidad leída (g) no es la escrita en el certificado (kg)");
+            });
+        }
+
+        @Test
+        @DisplayName("«%Hr», «% hr» y «%HR» escritos son el %HR o el % de la humedad: no hay duda")
+        void porCientoHumedadEscrito() {
+            for (String escrita : List.of("%Hr", "% hr", "%HR")) {
+                Point punto = new Point(hr.etiqueta(), escrita, "50 %", "1.5", "2", false, 2, Confidence.ALTA);
+                assertThat(proponer(java.util.Set.of(), punto)).as(escrita).singleElement()
+                        .satisfies(u -> assertThat(u.dudoso()).isFalse());
+
+                Point enPorCiento = new Point(porCiento.etiqueta(), escrita, "50 %", "1.5", "2", false, 2,
+                        Confidence.ALTA);
+                assertThat(proponer(java.util.Set.of(), enPorCiento)).as("% " + escrita).singleElement()
+                        .satisfies(u -> assertThat(u.dudoso()).isFalse());
+            }
+        }
+
+        @Test
+        @DisplayName("«ºC» escrito con el ordinal es el °C del catálogo")
+        void ordinalPorGrado() {
+            Point punto = new Point(celsius.etiqueta(), "ºC", "40 ºC", "0.3", "2", false, 2, Confidence.ALTA);
+
+            assertThat(proponer(java.util.Set.of(), punto)).singleElement()
+                    .satisfies(u -> assertThat(u.dudoso()).isFalse());
+        }
     }
 }
