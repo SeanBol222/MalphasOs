@@ -156,4 +156,20 @@ class CertificateProposalNumbersQaTest {
         assertThat(bien.idUnidad()).isEqualTo(dos.getFirst().id());
         assertThat(bien.dudoso()).isFalse();
     }
+
+    @Test
+    @DisplayName("dos unidades con la misma etiqueta —mismo símbolo y misma magnitud— tampoco se adivinan")
+    void etiquetaRepetida() {
+        List<UnitOption> gemelas = List.of(UnitOption.of(UUID.randomUUID(), "mL", "Volumen"),
+                UnitOption.of(UUID.randomUUID(), "mL", "Volumen"));
+        Point punto = new Point("mL (Volumen)", "mL", "5 mL", "0.02", "2", false, 1, Confidence.ALTA);
+        CertificateExtraction leido = new CertificateExtraction(true, new Field("TH-1", 1, Confidence.ALTA),
+                new Field("LE-1", 1, Confidence.ALTA), Field.VACIO, Field.VACIO, Field.VACIO, Field.VACIO,
+                List.of(punto), 10, 10);
+
+        CertificateProposal.Uncertainty u = CertificateProposalRule.propose(leido, "TH-1", gemelas, 3, HOY)
+                .orElseThrow().incertidumbres().getFirst();
+        assertThat(u.idUnidad()).isNull();
+        assertThat(u.dudoso()).isTrue();
+    }
 }
