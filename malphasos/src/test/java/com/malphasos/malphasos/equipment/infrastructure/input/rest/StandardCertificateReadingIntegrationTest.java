@@ -234,4 +234,52 @@ class StandardCertificateReadingIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT b_contenido FROM archivo_certificado WHERE k_huella = ?", byte[].class,
                 CertificateFile.huellaDe(pdf))).isEqualTo(pdf);
     }
+
+    private UUID unidadDe(String magnitud, String simbolo) {
+        return jdbc.queryForObject("SELECT u.k_id_unidad_medida FROM unidad_medida u JOIN magnitud m USING"
+                + " (k_id_magnitud) WHERE m.n_codigo_magnitud = ? AND u.n_simbolo_unidad = ?", UUID.class, magnitud,
+                simbolo);
+    }
+
+    @Test
+    @DisplayName("«83 mg» de un patrón que se usa en g y en kg: dos filas, 0.083 g y 0.000083 kg (V78)")
+    void convertidaALasUnidadesEnUso() throws Exception {
+        UUID tipo = UUID.randomUUID();
+        UUID enGramos = UUID.randomUUID();
+        UUID enKilos = UUID.randomUUID();
+        jdbc.update("INSERT INTO tipo_equipo (k_id_tipo_equipo, n_nombre_tipo_equipo, t_definicion_tecnica,"
+                + " t_recomendaciones_cuidado, t_tecnologia_predominante) VALUES (?, ?, 'D', 'C', 'T')", tipo,
+                "Balanza " + System.nanoTime());
+        for (UUID[] verificacion : new UUID[][] {{enGramos, unidadDe("masa", "g")}, {enKilos, unidadDe("masa", "kg")}}) {
+            jdbc.update("INSERT INTO verificacion_tipo_equipo (k_id_verificacion, k_id_tipo_equipo, k_id_unidad_medida,"
+                    + " n_modalidad_verificacion) VALUES (?, ?, ?, 'patron_equipo_variable')", verificacion[0], tipo,
+                    verificacion[1]);
+            jdbc.update("INSERT INTO patron_verificacion (k_id_verificacion, k_id_equipo_patron) VALUES (?, ?)",
+                    verificacion[0], patron);
+        }
+        String miligramos = "mg (" + jdbc.queryForObject("SELECT n_nombre_magnitud FROM magnitud WHERE"
+                + " n_codigo_magnitud = 'masa'", String.class) + ")";
+        when(lector.read(any(), any())).thenReturn(new CertificateExtraction(true,
+                new Field("X", 1, Confidence.ALTA), new Field("LE-1", 1, Confidence.ALTA), Field.VACIO, Field.VACIO,
+                Field.VACIO, Field.VACIO,
+                List.of(new CertificateExtraction.Point(miligramos, "mg", "50 g", "83", "2", false, 1,
+                        Confidence.ALTA)), 10, 10));
+
+        try {
+            subir(PdfDePrueba.conPaginas(1, "masas-" + UUID.randomUUID()))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.propuesta.incertidumbres.length()").value(2))
+                    .andExpect(jsonPath("$.propuesta.incertidumbres[0].idUnidad").value(unidadDe("masa", "g").toString()))
+                    .andExpect(jsonPath("$.propuesta.incertidumbres[0].incertidumbre").value(0.083))
+                    .andExpect(jsonPath("$.propuesta.incertidumbres[0].unidadLeida").value("mg"))
+                    .andExpect(jsonPath("$.propuesta.incertidumbres[0].nota").value("Convertida desde 83 mg"))
+                    .andExpect(jsonPath("$.propuesta.incertidumbres[0].dudoso").value(false))
+                    .andExpect(jsonPath("$.propuesta.incertidumbres[1].idUnidad").value(unidadDe("masa", "kg").toString()))
+                    .andExpect(jsonPath("$.propuesta.incertidumbres[1].incertidumbre").value(0.000083));
+        } finally {
+            jdbc.update("DELETE FROM patron_verificacion WHERE k_id_equipo_patron = ?", patron);
+            jdbc.update("DELETE FROM verificacion_tipo_equipo WHERE k_id_tipo_equipo = ?", tipo);
+            jdbc.update("DELETE FROM tipo_equipo WHERE k_id_tipo_equipo = ?", tipo);
+        }
+    }
 }

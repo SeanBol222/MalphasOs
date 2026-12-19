@@ -13,6 +13,7 @@ import com.malphasos.malphasos.equipment.application.ports.output.CertificateRea
 import com.malphasos.malphasos.equipment.application.ports.output.MetrologyCatalogPersistencePort;
 import com.malphasos.malphasos.equipment.application.ports.output.PreviousCertificatePort;
 import com.malphasos.malphasos.equipment.application.ports.output.ReferenceStandardPersistencePort;
+import com.malphasos.malphasos.equipment.application.ports.output.ReferenceStandardUsagePort;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.ConfirmCertificateCommand;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.UploadCertificateCommand;
 import com.malphasos.malphasos.equipment.domain.exception.CertificateFileNotFoundException;
@@ -90,6 +91,7 @@ public class StandardCertificateService implements StandardCertificateServicePor
     private final TransactionOperations transacciones;
     private final Clock reloj;
     private final CertificateReadingPolicy certificateReadingPolicy;
+    private final ReferenceStandardUsagePort referenceStandardUsagePort;
 
     @Override
     public boolean readingAvailable() {
@@ -169,8 +171,9 @@ public class StandardCertificateService implements StandardCertificateServicePor
         try {
             List<UnitOption> unidades = unidadesParaLeer();
             CertificateExtraction leido = certificateReaderPort.read(paraLeer(contenido), unidades);
-            Optional<CertificateProposal> propuesta = CertificateProposalRule.propose(
-                    leido, patron.getSerie(), unidades, paginas, LocalDate.now(reloj));
+            // La U se propone en las unidades en que el patrón se usa, convertida dentro de su magnitud (V78).
+            Optional<CertificateProposal> propuesta = CertificateProposalRule.propose(leido, patron.getSerie(),
+                    unidades, referenceStandardUsagePort.unitsInUse(patron.getId()), paginas, LocalDate.now(reloj));
 
             if (propuesta.isPresent()) {
                 lectura.propose(propuesta.get(), leido.tokensEntrada(), leido.tokensSalida());
@@ -339,7 +342,8 @@ public class StandardCertificateService implements StandardCertificateServicePor
                 .forEach(magnitud -> magnitudes.put(magnitud.id(), magnitud.nombre()));
 
         return metrologyCatalogPersistencePort.findAllActiveUnits().stream()
-                .map(unidad -> UnitOption.of(unidad.id(), unidad.simbolo(), magnitudes.get(unidad.magnitudId())))
+                .map(unidad -> UnitOption.of(unidad.id(), unidad.simbolo(), magnitudes.get(unidad.magnitudId()),
+                        unidad.magnitudId(), unidad.factorConversion()))
                 .toList();
     }
 

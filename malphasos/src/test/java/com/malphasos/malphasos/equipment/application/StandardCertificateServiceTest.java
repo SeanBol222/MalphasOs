@@ -84,6 +84,8 @@ class StandardCertificateServiceTest {
     private final CertificatePdfPort pdf = mock(CertificatePdfPort.class);
     private final CertificateReaderPort lector = mock(CertificateReaderPort.class);
     private final EventDispatcherPort eventos = mock(EventDispatcherPort.class);
+    private final com.malphasos.malphasos.equipment.application.ports.output.ReferenceStandardUsagePort uso =
+            mock(com.malphasos.malphasos.equipment.application.ports.output.ReferenceStandardUsagePort.class);
 
     private StandardCertificateService servicio;
     private ReferenceStandard patron;
@@ -93,7 +95,7 @@ class StandardCertificateServiceTest {
     void preparar() {
         servicio = new StandardCertificateService(archivos, anteriores, personas, patrones, metrologia, lecturas, pdf,
                 lector, eventos, TransactionOperations.withoutTransaction(),
-                Clock.fixed(AHORA, ZoneId.of("America/Bogota")), new CertificateReadingPolicy(2));
+                Clock.fixed(AHORA, ZoneId.of("America/Bogota")), new CertificateReadingPolicy(2), uso);
         patron = patron(true);
         lenient().when(patrones.findById(patron.getId())).thenReturn(Optional.of(patron));
         lenient().when(patrones.findByIdForUpdate(patron.getId())).thenReturn(Optional.of(patron));
