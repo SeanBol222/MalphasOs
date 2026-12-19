@@ -34,15 +34,15 @@ public record ConfirmCertificateRequest(
         @Size(max = 120, message = "El rango no puede pasar de 120 caracteres")
         String rango,
         @Schema(types = {"string", "null"})
-        @Size(max = 80, message = "La resolucion no puede pasar de 80 caracteres")
+        @Size(max = 80, message = "La resolución no puede pasar de 80 caracteres")
         String resolucion,
         @Schema(description = "Las del certificado, una por unidad: lo que se envia es lo que queda. Puede ir vacia,"
                 + " no faltar")
-        @NotNull(message = "La lista de incertidumbres es obligatoria, aunque este vacia")
+        @NotNull(message = "La lista de incertidumbres es obligatoria, aunque esté vacía")
         @Size(max = 50, message = "Un certificado declara como mucho 50 incertidumbres")
         List<@NotNull(message = "Cada incertidumbre necesita sus datos") @Valid UncertaintyRequest> incertidumbres,
         @Schema(description = "Obligatorio en true cuando la serie leida no coincide con la del patron")
-        @NotNull(message = "Hay que decir si se comparo la serie")
+        @NotNull(message = "Hay que decir si se comparó la serie")
         Boolean serieConfirmada) {
 
     @Schema(name = "ConfirmedUncertaintyRequest")

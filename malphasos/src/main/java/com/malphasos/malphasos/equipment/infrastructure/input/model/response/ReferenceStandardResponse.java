@@ -69,11 +69,7 @@ public record ReferenceStandardResponse(
             PreviousCertificateFileResponse pdf) {
     }
 
-    /** Sin certificados en PDF ni anteriores: para lo que no los consulta. */
-    public static ReferenceStandardResponse from(ReferenceStandard patron) {
-        return from(patron, StandardCertificates.NINGUNO);
-    }
-
+    /** Con su PDF y sus anteriores; nulo, sin ellos: lo de quien no los puede ver o de un patrón sin ninguno. */
     public static ReferenceStandardResponse from(ReferenceStandard patron, StandardCertificates certificados) {
         StandardCertificates suyos = certificados == null ? StandardCertificates.NINGUNO : certificados;
         ReferenceStandardSheet ficha = patron.getFicha();

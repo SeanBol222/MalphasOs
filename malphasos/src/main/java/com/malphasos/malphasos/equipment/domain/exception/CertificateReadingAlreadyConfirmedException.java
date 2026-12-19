@@ -6,6 +6,6 @@ import java.util.UUID;
 public class CertificateReadingAlreadyConfirmedException extends RuntimeException {
 
     public CertificateReadingAlreadyConfirmedException(UUID idLectura) {
-        super("La lectura de certificado " + idLectura + " ya se confirmo");
+        super("La lectura de certificado " + idLectura + " ya se confirmó");
     }
 }

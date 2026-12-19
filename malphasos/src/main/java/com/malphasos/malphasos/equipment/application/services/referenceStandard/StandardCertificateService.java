@@ -219,16 +219,16 @@ public class StandardCertificateService implements StandardCertificateServicePor
             throw new ReferenceStandardRetiredException(patron.getNombre());
         }
 
-        StandardUncertaintyUnits.require(metrologyCatalogPersistencePort, command.incertidumbres(), patron);
-
         Optional<ReplacedCertificate> saliente = patron.attachCertificate(command.certificado(),
                 command.empresaCalibradora(), command.fechaCalibracion(), command.vencimientoCertificado(),
                 command.rango(), command.resolucion(), lectura.getHuella());
+        // Después de poner el certificado: al renovar, las incertidumbres del saliente ya no están, y una unidad
+        // retirada que solo declaraba él no pasa por «ya la declaraba».
+        StandardUncertaintyUnits.require(metrologyCatalogPersistencePort, command.incertidumbres(), patron);
         patron.declareUncertainties(command.incertidumbres());
 
         Instant ahora = Instant.now(reloj);
         ReferenceStandard guardado = referenceStandardPersistencePort.save(patron);
-        eventDispatcherPort.dispatchAll(patron.pullEvents());
         saliente.ifPresent(certificado -> previousCertificatePort.save(
                 PreviousCertificate.of(patron.getId(), certificado, ahora)));
 
@@ -237,6 +237,9 @@ public class StandardCertificateService implements StandardCertificateServicePor
                         command.resolucion(), command.incertidumbres(), command.serieConfirmada()),
                 operadorDe(command.sesion()), ahora);
         certificateReadingPort.save(lectura);
+
+        // Los eventos salen al final, con todo guardado: el anterior y la lectura también.
+        eventDispatcherPort.dispatchAll(patron.pullEvents());
 
         return guardado;
     }
@@ -357,7 +360,7 @@ public class StandardCertificateService implements StandardCertificateServicePor
      */
     private int exigirPdf(byte[] contenido) {
         if (contenido == null || contenido.length == 0) {
-            throw new CertificatePdfInvalidException("esta vacio");
+            throw new CertificatePdfInvalidException("está vacío");
         }
         if (contenido.length > CertificateFile.MAXIMO_BYTES) {
             throw new CertificatePdfTooLargeException();
@@ -371,7 +374,7 @@ public class StandardCertificateService implements StandardCertificateServicePor
             throw new CertificatePdfTooManyPagesException(paginas, CertificateFile.MAXIMO_PAGINAS);
         }
         if (paginas < 1) {
-            throw new CertificatePdfInvalidException("no tiene paginas");
+            throw new CertificatePdfInvalidException("no tiene páginas");
         }
 
         return paginas;

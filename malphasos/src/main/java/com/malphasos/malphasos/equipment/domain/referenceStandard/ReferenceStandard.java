@@ -105,6 +105,10 @@ public class ReferenceStandard extends AggregateRoot {
     /**
      * Leer de la base no es un hecho del dominio: no emite. Las incertidumbres van siempre, sin una
      * sobrecarga que las omita: un patrón rehidratado sin ellas y guardado después las borraría de la base.
+     *
+     * <p><b>Solo para las pruebas</b> y para construir un patrón que nunca tuvo PDF (V77): deja el patrón sin la
+     * huella de su certificado, y uno rehidratado así y guardado después perdería su PDF. El almacén usa la de diez
+     * argumentos, que la lleva.
      */
     public static ReferenceStandard rehydrate(
             UUID id, String nombre, String marca, String serie, String certificado,

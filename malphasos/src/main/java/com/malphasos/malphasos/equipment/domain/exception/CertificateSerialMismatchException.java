@@ -7,7 +7,7 @@ package com.malphasos.malphasos.equipment.domain.exception;
 public class CertificateSerialMismatchException extends RuntimeException {
 
     public CertificateSerialMismatchException(String leida, String delPatron) {
-        super("La serie del certificado (" + (leida == null ? "no se leyo" : leida) + ") no es la del patron ("
+        super("La serie del certificado (" + (leida == null ? "no se leyó" : leida) + ") no es la del patrón ("
                 + delPatron + "): hay que confirmarla");
     }
 }

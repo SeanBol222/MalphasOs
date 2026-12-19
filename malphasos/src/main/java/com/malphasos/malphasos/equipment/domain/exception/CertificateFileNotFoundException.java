@@ -7,6 +7,6 @@ package com.malphasos.malphasos.equipment.domain.exception;
 public class CertificateFileNotFoundException extends RuntimeException {
 
     public CertificateFileNotFoundException(String huella) {
-        super("El equipo patron no tiene el PDF " + huella);
+        super("El equipo patrón no tiene el PDF " + huella);
     }
 }

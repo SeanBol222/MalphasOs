@@ -206,6 +206,23 @@ class ReferenceStandardServiceTest {
     }
 
     @Test
+    @DisplayName("al renovar a mano, los eventos salen después de guardar el anterior (V77)")
+    void eventosDespuesDelAnterior() {
+        ReferenceStandard existente = vigente("SN-1");
+        when(persistencia.findByIdForUpdate(existente.getId())).thenReturn(Optional.of(existente));
+        when(persistencia.findActiveBySerie("SN-1")).thenReturn(Optional.of(existente));
+        when(persistencia.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        servicio.update(new SaveReferenceStandardCommand(
+                existente.getId(), "Termómetro patrón", null, "SN-1", "C-2", VENCE, SIN_FICHA));
+
+        org.mockito.InOrder orden = org.mockito.Mockito.inOrder(persistencia, anteriores, eventos);
+        orden.verify(persistencia).save(any());
+        orden.verify(anteriores).save(any());
+        orden.verify(eventos).dispatchAll(any());
+    }
+
+    @Test
     @DisplayName("si no cambia el número, no pasa nada a los anteriores y el PDF se conserva (V77)")
     void sinCambioDeNumeroNoArchiva() {
         ReferenceStandard existente = ReferenceStandard.rehydrate(UUID.randomUUID(), "Termómetro patrón", null,

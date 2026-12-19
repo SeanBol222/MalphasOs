@@ -11,8 +11,6 @@ public interface CertificateReadingPort {
     /** La guarda entera: nueva, o con lo que cambió. */
     void save(CertificateReading lectura);
 
-    Optional<CertificateReading> findById(UUID id);
-
     /**
      * La lectura, bloqueando su fila hasta el final de la transacción (R7): de dos confirmaciones a la vez, la segunda
      * espera y la encuentra confirmada.

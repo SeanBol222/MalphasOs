@@ -4,6 +4,7 @@ package com.malphasos.malphasos.equipment.domain.exception;
 public class CertificatePdfTooManyPagesException extends RuntimeException {
 
     public CertificatePdfTooManyPagesException(int paginas, int maximo) {
-        super("El PDF tiene " + paginas + " paginas; un certificado tiene como mucho " + maximo);
+        // Las páginas se dejan de contar pasado el tope: «paginas» dice que lo pasa, no cuántas tiene.
+        super("El PDF tiene más de " + maximo + " páginas; un certificado tiene como mucho " + maximo);
     }
 }

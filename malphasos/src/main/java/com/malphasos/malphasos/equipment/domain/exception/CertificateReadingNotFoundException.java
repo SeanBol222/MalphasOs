@@ -6,6 +6,6 @@ import java.util.UUID;
 public class CertificateReadingNotFoundException extends RuntimeException {
 
     public CertificateReadingNotFoundException(UUID idLectura) {
-        super("El equipo patron no tiene la lectura de certificado " + idLectura);
+        super("El equipo patrón no tiene la lectura de certificado " + idLectura);
     }
 }

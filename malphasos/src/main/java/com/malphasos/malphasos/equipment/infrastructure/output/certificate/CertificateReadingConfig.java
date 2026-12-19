@@ -24,7 +24,7 @@ public class CertificateReadingConfig {
             @Value("${app.certificate-reading.timeout-seconds:120}") int segundos,
             @Value("${app.certificate-reading.base-url:}") String baseUrl) {
         if (apiKey == null || apiKey.isBlank()) {
-            log.info("Lectura de certificados con IA: sin clave, no se lee ningun certificado");
+            log.info("Lectura de certificados con IA: sin clave, no se lee ningún certificado");
             return new UnavailableCertificateReader();
         }
 

@@ -533,6 +533,45 @@ class StandardCertificateServiceTest {
         }
 
         @Test
+        @DisplayName("al renovar, una unidad retirada que solo declaraba el saliente no se acepta; al completar, sí")
+        void unidadRetiradaDelSaliente() {
+            UUID retirada = UUID.randomUUID();
+            when(metrologia.findUnitById(retirada))
+                    .thenReturn(Optional.of(new MeasurementUnit(retirada, UUID.randomUUID(), "°F", "grado", false)));
+            ReferenceStandard conLaRetirada = ReferenceStandard.rehydrate(patron.getId(), "Termohigrómetro", null,
+                    "TH-0000", "CAL-1", VENCE, ReferenceStandardSheet.VACIA, true,
+                    List.of(new StandardUncertainty(retirada, new BigDecimal("0.300000"), new BigDecimal("2.00"))),
+                    HUELLA_VIEJA);
+            when(patrones.findByIdForUpdate(patron.getId())).thenReturn(Optional.of(conLaRetirada));
+            List<StandardUncertainty> enLaRetirada =
+                    List.of(new StandardUncertainty(retirada, new BigDecimal("0.3"), new BigDecimal("2")));
+
+            assertThatThrownBy(() -> servicio.confirm(comando("CAL-2", false, enLaRetirada)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("retirada");
+            verify(patrones, never()).save(any());
+
+            ReferenceStandard completo = ReferenceStandard.rehydrate(patron.getId(), "Termohigrómetro", null,
+                    "TH-0000", "CAL-1", VENCE, ReferenceStandardSheet.VACIA, true,
+                    List.of(new StandardUncertainty(retirada, new BigDecimal("0.300000"), new BigDecimal("2.00"))),
+                    HUELLA_VIEJA);
+            when(patrones.findByIdForUpdate(patron.getId())).thenReturn(Optional.of(completo));
+            assertThat(servicio.confirm(comando("CAL-1", false, enLaRetirada)).getIncertidumbres()).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("los eventos salen al final, con el patrón, el anterior y la lectura ya guardados")
+        void eventosAlFinal() {
+            servicio.confirm(comando("CAL-2", false, unaU()));
+
+            org.mockito.InOrder orden = org.mockito.Mockito.inOrder(patrones, anteriores, lecturas, eventos);
+            orden.verify(patrones).save(any());
+            orden.verify(anteriores).save(any());
+            orden.verify(lecturas).save(any());
+            orden.verify(eventos).dispatchAll(any());
+        }
+
+        @Test
         @DisplayName("una unidad que no existe responde que no existe, y no se guarda nada")
         void unidadInexistente() {
             UUID inventada = UUID.randomUUID();

@@ -81,9 +81,11 @@ public class ReferenceStandardService implements ReferenceStandardServicePort {
         exigirSerieLibre(patron);
         exigirCodigoInternoLibre(patron);
 
-        ReferenceStandard guardado = persistAndPublish(patron);
+        ReferenceStandard guardado = referenceStandardPersistencePort.save(patron);
         saliente.ifPresent(certificado -> previousCertificatePort.save(
                 PreviousCertificate.of(patron.getId(), certificado, Instant.now(reloj))));
+        // Los eventos salen al final, con el anterior también guardado.
+        eventDispatcherPort.dispatchAll(patron.pullEvents());
 
         return guardado;
     }

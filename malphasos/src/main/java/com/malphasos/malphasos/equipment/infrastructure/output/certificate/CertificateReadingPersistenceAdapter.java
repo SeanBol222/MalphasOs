@@ -70,13 +70,6 @@ public class CertificateReadingPersistenceAdapter implements CertificateReadingP
                 lectura.getIdOperador(), instante(lectura.getFechaConfirmado()), lectura.getIdOperadorConfirmo());
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<CertificateReading> findById(UUID id) {
-        return jdbcTemplate.query("SELECT " + COLUMNAS + " FROM lectura_certificado WHERE k_id_lectura = ?",
-                CertificateReadingPersistenceAdapter::lectura, id).stream().findFirst();
-    }
-
     /** Solo dentro de una transacción tiene sentido: el bloqueo dura lo que ella. */
     @Override
     @Transactional

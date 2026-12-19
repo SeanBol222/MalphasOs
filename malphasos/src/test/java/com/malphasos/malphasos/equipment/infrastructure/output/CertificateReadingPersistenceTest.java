@@ -115,7 +115,7 @@ class CertificateReadingPersistenceTest {
         lectura.confirm(confirmado, null, ahora.plusSeconds(60));
         lecturas.save(lectura);
 
-        CertificateReading leida = lecturas.findById(lectura.getId()).orElseThrow();
+        CertificateReading leida = lecturas.findByIdForUpdate(lectura.getId()).orElseThrow();
 
         assertThat(leida.getEstado()).isEqualTo(CertificateReadingState.CONFIRMADA);
         assertThat(leida.getModelo()).isEqualTo("modelo-de-prueba");
@@ -161,7 +161,7 @@ class CertificateReadingPersistenceTest {
         lectura.fail(CertificateReadingFailure.RESPUESTA_INVALIDA, null, null);
         lecturas.save(lectura);
 
-        CertificateReading leida = lecturas.findById(lectura.getId()).orElseThrow();
+        CertificateReading leida = lecturas.findByIdForUpdate(lectura.getId()).orElseThrow();
         assertThat(leida.getEstado()).isEqualTo(CertificateReadingState.FALLIDA);
         assertThat(leida.getMotivo()).isEqualTo(CertificateReadingFailure.RESPUESTA_INVALIDA);
         assertThat(leida.getTokensEntrada()).isNull();

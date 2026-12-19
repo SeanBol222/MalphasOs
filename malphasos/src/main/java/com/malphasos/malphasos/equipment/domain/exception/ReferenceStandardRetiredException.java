@@ -7,6 +7,6 @@ package com.malphasos.malphasos.equipment.domain.exception;
 public class ReferenceStandardRetiredException extends RuntimeException {
 
     public ReferenceStandardRetiredException(String nombre) {
-        super("El equipo patron «" + nombre + "» esta retirado: no recibe certificados");
+        super("El equipo patrón «" + nombre + "» está retirado: no recibe certificados");
     }
 }
