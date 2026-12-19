@@ -9,10 +9,15 @@ import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfInvalidE
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.time.Duration;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
@@ -25,30 +30,56 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * El hijo lanzado desde el JAR de Spring Boot, como en producción (V77): con el {@code PropertiesLauncher} del propio
- * JAR y {@code -Dloader.main}. Necesita el JAR empaquetado en {@code target/}, con el hijo dentro: corre tras
- * {@code ./mvnw package -DskipTests}, y si no está se salta. La ubicación con la que se detecta el JAR,
- * {@code jar:nested:/ruta/app.jar/!BOOT-INF/classes/!/}, es la que da Spring Boot 4.1.1 a las clases de la
- * aplicación dentro del JAR (comprobado a mano con {@code java -jar}).
+ * JAR y {@code -Dloader.main}. Necesita el JAR empaquetado en {@code target/} con el hijo de este código: corre tras
+ * {@code ./mvnw package -DskipTests}, y si no está se salta diciéndolo en el informe de Surefire. La ubicación con la
+ * que se detecta el JAR, {@code jar:nested:/ruta/app.jar/!BOOT-INF/classes/!/}, es la que da Spring Boot 4.1.1 a las
+ * clases de la aplicación dentro del JAR: se comprobó a mano lanzando el JAR con su {@code PropertiesLauncher}.
  */
 class CertificateInspectionFromJarTest {
 
     private static Path jar;
 
-    /** Se mira en cada prueba y no en un {@code @BeforeAll}: así, sin JAR, Surefire la cuenta como saltada. */
+    private static final String CLASE_DEL_HIJO =
+            IsolatedCertificateInspector.HIJO.replace('.', '/') + ".class";
+
+    /**
+     * El JAR de este código: entre los {@code malphasos-*.jar} de {@code target/} —puede haber de otras versiones—,
+     * el más nuevo cuyo hijo es byte a byte el que acaba de compilarse. Se mira en cada prueba y no en un
+     * {@code @BeforeAll}, para que sin JAR Surefire la cuente como saltada, con el motivo en el informe.
+     */
     @BeforeEach
     void elJar() throws IOException {
+        byte[] compilado = Files.readAllBytes(Path.of("target", "classes", CLASE_DEL_HIJO));
+        List<Path> candidatos;
         try (Stream<Path> archivos = Files.list(Path.of("target"))) {
-            jar = archivos.filter(archivo -> archivo.getFileName().toString().matches("malphasos-.*\\.jar"))
-                    .findFirst().orElse(null);
-        } catch (IOException sinTarget) {
-            jar = null;
+            candidatos = archivos.filter(archivo -> archivo.getFileName().toString().matches("malphasos-.*\\.jar"))
+                    .sorted(Comparator.comparing(CertificateInspectionFromJarTest::modificado).reversed())
+                    .toList();
         }
-        assumeTrue(jar != null, "sin JAR empaquetado en target/: ./mvnw package -DskipTests");
-        try (ZipFile zip = new ZipFile(jar.toFile())) {
-            assumeTrue(zip.getEntry("BOOT-INF/classes/" + IsolatedCertificateInspector.HIJO.replace('.', '/')
-                    + ".class") != null, "el JAR de target/ es anterior al hijo: vuelva a empaquetar");
-            assertThat(zip.getEntry(IsolatedCertificateInspector.LANZADOR_DEL_JAR.replace('.', '/') + ".class"))
-                    .as("el JAR de Spring Boot lleva su PropertiesLauncher").isNotNull();
+        jar = null;
+        for (Path candidato : candidatos) {
+            try (ZipFile zip = new ZipFile(candidato.toFile())) {
+                ZipEntry hijo = zip.getEntry("BOOT-INF/classes/" + CLASE_DEL_HIJO);
+                if (hijo != null && Arrays.equals(zip.getInputStream(hijo).readAllBytes(), compilado)) {
+                    assertThat(zip.getEntry(IsolatedCertificateInspector.LANZADOR_DEL_JAR.replace('.', '/') + ".class"))
+                            .as("el JAR de Spring Boot lleva su PropertiesLauncher").isNotNull();
+                    jar = candidato;
+                    break;
+                }
+            } catch (ZipException noEsUnJar) {
+                // Un archivo con nombre de JAR que no lo es: no es el de este código.
+            }
+        }
+        assumeTrue(jar != null, () -> "SALTADA: ningún JAR de target/ lleva el hijo recién compilado ("
+                + candidatos.stream().map(candidato -> candidato.getFileName().toString()).toList()
+                + "); ./mvnw package -DskipTests y vuelva a correrla");
+    }
+
+    private static FileTime modificado(Path archivo) {
+        try {
+            return Files.getLastModifiedTime(archivo);
+        } catch (IOException sinFecha) {
+            return FileTime.fromMillis(0);
         }
     }
 
