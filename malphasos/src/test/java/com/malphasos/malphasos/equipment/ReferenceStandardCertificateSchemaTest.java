@@ -356,4 +356,15 @@ class ReferenceStandardCertificateSchemaTest {
                 .containsExactlyInAnyOrder("IX_archivo_certificado_operador", "IX_lectura_certificado_operador",
                         "IX_lectura_certificado_operador_confirmo");
     }
+
+    @Test
+    @DisplayName("las tres foráneas hacia archivo_certificado tienen su índice")
+    void indicesDeLasForaneasAlArchivo() {
+        assertThat(jdbcTemplate.queryForList(
+                "SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexname IN"
+                        + " ('IX_equipo_patron_archivo_certificado', 'IX_certificado_anterior_patron_archivo',"
+                        + " 'IX_lectura_certificado_archivo')", String.class))
+                .containsExactlyInAnyOrder("IX_equipo_patron_archivo_certificado",
+                        "IX_certificado_anterior_patron_archivo", "IX_lectura_certificado_archivo");
+    }
 }
