@@ -13,6 +13,9 @@ import com.malphasos.malphasos.equipment.infrastructure.input.model.response.Ref
 import com.malphasos.malphasos.equipment.infrastructure.input.security.CertificateVisibility;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.io.IOException;
@@ -71,6 +74,8 @@ public class StandardCertificateRestAdapter {
                     + " los bytes. Que la IA no pueda no es un error: la lectura queda FALLIDA con su motivo y el"
                     + " archivo guardado. 409 si se pide leer y el servidor no tiene clave; 429 si ya se leyeron"
                     + " las de la ultima hora.")
+    @ApiResponse(responseCode = "201", description = "La lectura: SUBIDA, PROPUESTA o FALLIDA",
+            content = @Content(schema = @Schema(implementation = CertificateReadingResponse.class)))
     @PreAuthorize("hasAuthority('equipment-certificate.write')")
     @PostMapping(path = "/{id}/certificate-readings", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<CertificateReadingResponse> upload(
