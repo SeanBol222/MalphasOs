@@ -9,7 +9,7 @@ import {
   esperarPieDeTinta,
 } from '../../../../testing/pie-de-ventana';
 import { QueryClient } from '@tanstack/angular-query-experimental';
-import { ID_CELSIUS, URL_MAGNITUDES } from '../../../../testing/catalogo';
+import { ID_CELSIUS, URL_MAGNITUDES, URL_UNIDADES_DE } from '../../../../testing/catalogo';
 import { ID_HR, responderALasUnidades } from '../../../../testing/plantilla-de-calibracion';
 import { VER_PDF_EN_EL_NAVEGADOR } from '../../../shared/visor-pdf/visor-pdf';
 import { LecturaDeCertificado, Patron, PropuestaDeCertificado } from '../../../core/api/tipos';
@@ -188,14 +188,67 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
   }
 
   /** Escoge el PDF, lo lee y responde con {@code respuesta}; si llega al paso 2, responde las unidades. */
-  async function leer(respuesta: LecturaDeCertificado = lectura()): Promise<void> {
+  async function leer(
+    respuesta: LecturaDeCertificado = lectura(),
+    unidades: () => Promise<void> = () => responderALasUnidades(fixture, http),
+  ): Promise<void> {
     await escoger(pdf());
     await pulsar('Leer certificado');
     await responderA(fixture, http, URL_LEER, respuesta, CREADO);
     if (respuesta.estado !== 'FALLIDA') {
-      await responderALasUnidades(fixture, http);
+      await unidades();
     }
   }
+
+  /** Unidades con su factor de V78, inventadas: masa en g, presión en Pa, temperatura sin factor. */
+  const MAGNITUDES_CON_FACTOR = [
+    { id: 'mag-masa', codigo: 'masa', nombre: 'Masa' },
+    { id: 'mag-temperatura', codigo: 'temperatura', nombre: 'Temperatura' },
+  ];
+  const UNIDADES_CON_FACTOR: Record<string, object[]> = {
+    'mag-masa': [
+      { id: 'u-mg', simbolo: 'mg', nombre: 'miligramo', factorConversion: 0.001 },
+      { id: 'u-g', simbolo: 'g', nombre: 'gramo', factorConversion: 1 },
+      { id: 'u-kg', simbolo: 'kg', nombre: 'kilogramo', factorConversion: 1000 },
+    ],
+    'mag-temperatura': [
+      { id: 'u-c', simbolo: '°C', nombre: 'grado Celsius', factorConversion: null },
+      { id: 'u-k', simbolo: 'K', nombre: 'kelvin', factorConversion: null },
+    ],
+  };
+  const conFactores = async () => {
+    await responderA(fixture, http, URL_MAGNITUDES, MAGNITUDES_CON_FACTOR);
+    for (const magnitud of MAGNITUDES_CON_FACTOR) {
+      await responderA(
+        fixture,
+        http,
+        URL_UNIDADES_DE(magnitud.id),
+        UNIDADES_CON_FACTOR[magnitud.id],
+      );
+    }
+  };
+
+  /** Una propuesta de una sola fila, en {@code idUnidad} y con {@code u}, sin nada más que revisar. */
+  const unaFila = (idUnidad: string, u: number, cambios: Record<string, unknown> = {}) =>
+    lectura({
+      propuesta: {
+        ...PROPUESTA,
+        resolucion: { valor: '0,1 °C', pagina: 1, dudoso: false },
+        incertidumbres: [
+          {
+            ...PROPUESTA.incertidumbres![0],
+            idUnidad,
+            unidadLeida: 'mg',
+            incertidumbre: u,
+            ...cambios,
+          },
+        ],
+      },
+    });
+  const filaU = () =>
+    raiz().querySelector<HTMLInputElement>('[data-fila="0"] [id^="certificado-u-"]')!;
+  const unidadDeLaFila = () => raiz().querySelector<HTMLSelectElement>('[data-fila="0"] select')!;
+  const convertida = () => texto(raiz().querySelector('[data-fila="0"] [data-convertida]'));
 
   describe('paso 1, subir el PDF', () => {
     it('sin archivo: arrastrar o escoger, «Leer certificado» apagado y el aviso de qué pasa con el archivo', async () => {
@@ -398,9 +451,10 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       expect(campo('vencimientoCertificado').getAttribute('aria-required')).toBe('true');
 
       const filas = [...raiz().querySelectorAll('[data-fila]')];
-      expect(filas.map((fila) => texto(fila.querySelector('[data-unidad]')))).toEqual([
-        '°C',
-        '%HR',
+      // Cada fila escoge su unidad, con la propuesta ya escogida.
+      expect(filas.map((fila) => fila.querySelector<HTMLSelectElement>('select')!.value)).toEqual([
+        ID_CELSIUS,
+        ID_HR,
       ]);
       expect(
         filas.map((fila) => fila.querySelector<HTMLInputElement>('[id^="certificado-u-"]')!.value),
@@ -586,6 +640,92 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       await escribir(u, '0,3');
       expect(texto(fila().querySelector('[data-revise]'))).toBe('REVISE');
       expect(estado()).toBe('Falta 1 cosa para guardar: revisar la U de kPa.');
+    });
+
+    describe('convertir la U al cambiar la unidad (C7, C9)', () => {
+      it('de mg a g: exacto, y la fila dice de dónde viene', async () => {
+        await abrir();
+        await leer(unaFila('u-mg', 17), conFactores);
+
+        await escribir(unidadDeLaFila().id, 'u-g');
+
+        expect(filaU().value).toBe('0,017');
+        expect(convertida()).toBe('Convertida desde 17 mg');
+      });
+
+      it('de g a kg', async () => {
+        await abrir();
+        await leer(unaFila('u-g', 0.5), conFactores);
+
+        await escribir(unidadDeLaFila().id, 'u-kg');
+
+        expect(filaU().value).toBe('0,0005');
+        expect(convertida()).toBe('Convertida desde 0,5 g');
+      });
+
+      it('lo que no cabe en seis decimales, hacia arriba, y lo dice', async () => {
+        await abrir();
+        await leer(unaFila('u-g', 0.0001), conFactores);
+
+        await escribir(unidadDeLaFila().id, 'u-kg');
+
+        expect(filaU().value).toBe('0,000001');
+        expect(convertida()).toBe('Convertida desde 0,0001 g, redondeada hacia arriba');
+      });
+
+      it('ida y vuelta: siempre desde lo leído, de modo que volver a mg da el número de partida', async () => {
+        await abrir();
+        await leer(unaFila('u-mg', 17), conFactores);
+
+        await escribir(unidadDeLaFila().id, 'u-g');
+        await escribir(unidadDeLaFila().id, 'u-kg');
+        expect(filaU().value).toBe('0,000017');
+        expect(convertida()).toBe('Convertida desde 17 mg');
+
+        await escribir(unidadDeLaFila().id, 'u-mg');
+        expect(filaU().value).toBe('17');
+        expect(convertida()).toBeUndefined();
+      });
+
+      it('entre unidades sin factor el número no cambia y no hay nota', async () => {
+        await abrir();
+        await leer(unaFila('u-c', 0.3), conFactores);
+
+        await escribir(unidadDeLaFila().id, 'u-k');
+
+        expect(filaU().value).toBe('0,3');
+        expect(convertida()).toBeUndefined();
+      });
+
+      it('con una unidad propuesta solo ofrece las de su magnitud; entre magnitudes no convierte', async () => {
+        await abrir();
+        await leer(unaFila('u-mg', 17), conFactores);
+
+        expect([...unidadDeLaFila().options].map((o) => o.value)).toEqual(['u-mg', 'u-g', 'u-kg']);
+
+        // Una fila añadida a mano ofrece todas: escogida °C y escrita la U, pasarla a g no la convierte.
+        await pulsar('Añadir una unidad');
+        const nueva = raiz().querySelector('[data-fila="1"]')!;
+        await escribir(nueva.querySelector('select')!.id, 'u-c');
+        await escribir(nueva.querySelector('[id^="certificado-u-"]')!.id, '2');
+        await escribir(nueva.querySelector('select')!.id, 'u-g');
+
+        expect(nueva.querySelector<HTMLInputElement>('[id^="certificado-u-"]')!.value).toBe('2');
+        expect(nueva.querySelector('[data-convertida]')).toBeNull();
+      });
+
+      it('escribir la U a mano tras convertir la hace la nueva de partida y quita la nota', async () => {
+        await abrir();
+        await leer(unaFila('u-mg', 17), conFactores);
+        await escribir(unidadDeLaFila().id, 'u-g');
+
+        await escribir(filaU().id, '0,02');
+        expect(convertida()).toBeUndefined();
+
+        await escribir(unidadDeLaFila().id, 'u-mg');
+        expect(filaU().value).toBe('20');
+        expect(convertida()).toBe('Convertida desde 0,02 g');
+      });
     });
 
     it('la U y el k, dentro de los topes del servidor, y la línea de estado dice qué está mal', async () => {

@@ -628,9 +628,19 @@
                           [attr.data-fila]="fila.indice"
                         >
                           <td class="py-1 pr-1.25 @max-2xl:p-0">
-                            @if (fila.escogeUnidad && unidades.isError()) {
-                              <span class="text-neutral-700" data-sin-unidades>Sin unidades</span>
-                            } @else if (fila.escogeUnidad) {
+                            @if (unidades.isError()) {
+                              @if (fila.escogeUnidad) {
+                                <span class="text-neutral-700" data-sin-unidades>Sin unidades</span>
+                              } @else {
+                                <b class="inline-block min-w-[3rem]" data-unidad>{{
+                                  fila.simbolo
+                                }}</b>
+                              }
+                            } @else {
+                              <!--
+                                Toda fila escoge su unidad (2026-12-19): cambiarla por otra de la misma
+                                magnitud convierte la U (C7).
+                              -->
                               <label
                                 class="sr-only"
                                 [for]="'certificado-unidad-' + fila.origen.clave"
@@ -649,18 +659,17 @@
                                   formulario.controls.incertidumbres.at(fila.indice).controls
                                     .idUnidad
                                 "
+                                (change)="alCambiarUnidad(fila.indice, $any($event.target).value)"
                               >
-                                <option value="">Escoja la unidad…</option>
+                                @if (fila.escogeUnidad) {
+                                  <option value="">Escoja la unidad…</option>
+                                }
                                 @for (unidad of fila.opciones; track unidad.id) {
                                   <option [value]="unidad.id">
                                     {{ unidad.simbolo }} · {{ unidad.magnitud }}
                                   </option>
                                 }
                               </select>
-                            } @else {
-                              <b class="inline-block min-w-[3rem]" data-unidad>{{
-                                fila.simbolo
-                              }}</b>
                             }
                           </td>
                           <td
@@ -681,6 +690,7 @@
                                 formulario.controls.incertidumbres.at(fila.indice).controls
                                   .incertidumbre
                               "
+                              (input)="alEscribirU(fila.indice)"
                             />
                           </td>
                           <td
@@ -761,6 +771,11 @@
                               <span class="text-neutral-700">Declarada hoy en el patrón.</span>
                             } @else {
                               <span class="text-neutral-700">Añadida a mano.</span>
+                            }
+                            @if (fila.convertidaDesde) {
+                              <span class="mt-0.25 block font-semibold" data-convertida>{{
+                                fila.convertidaDesde
+                              }}</span>
                             }
                           </td>
                           <td class="py-1 text-right @max-2xl:ml-auto @max-2xl:p-0">

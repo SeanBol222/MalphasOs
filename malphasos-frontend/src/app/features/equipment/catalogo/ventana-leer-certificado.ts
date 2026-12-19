@@ -36,6 +36,7 @@ import {
 import { codigoDe, rechazadoPorElServidor, traducirError } from '../../../core/errores/traducir';
 import { fechaCorta } from '../../../core/fechas';
 import { tamanoDeArchivo } from '../../../core/archivos';
+import { convertirDecimal, sonConvertibles } from '../conversion-de-unidades';
 import { Icono } from '../../../shared/icono/icono';
 import { VisorPdf } from '../../../shared/visor-pdf/visor-pdf';
 import {
@@ -422,6 +423,7 @@ export class VentanaLeerCertificado implements OnDestroy {
         (valor.factorCobertura ?? '').trim() !== origen.inicial.factorCobertura;
       const revise = !!origen.leida?.dudoso;
       const leida = origen.leida;
+      const magnitudPropuesta = this.unidadDe(origen.inicial.idUnidad)?.codigoMagnitud;
 
       return {
         origen,
@@ -435,11 +437,18 @@ export class VentanaLeerCertificado implements OnDestroy {
         indice,
         simbolo,
         nombre,
-        /** La unidad se escoge si no se leyó o si la fila se añadió a mano. */
+        /** Sin unidad propuesta: la fila no se leyó con una del catálogo o se añadió a mano. */
         escogeUnidad: !origen.inicial.idUnidad,
+        // Con una unidad propuesta, solo las de su magnitud: pasar la U de masa a una presión no tiene
+        // sentido. Sin ella, todas. Nunca la de otra fila.
         opciones: (this.unidades.data() ?? []).filter(
-          (unidad) => unidad.id === valor.idUnidad || !usadas.includes(unidad.id!),
+          (unidad) =>
+            unidad.id === valor.idUnidad ||
+            (!usadas.includes(unidad.id!) &&
+              (!magnitudPropuesta || unidad.codigoMagnitud === magnitudPropuesta)),
         ),
+        /** «Convertida desde 17 mg», si la U se convirtió al cambiar la unidad. */
+        convertidaDesde: this.convertidas().get(origen.clave) ?? '',
         revise,
         resuelta: !revise || editada || this.comparados().has(`fila-${origen.clave}`),
         sinUnidad: !valor.idUnidad,
@@ -787,6 +796,8 @@ export class VentanaLeerCertificado implements OnDestroy {
     this.filas.set(filas);
     this.iniciales.set(iniciales);
     this.comparados.set(new Set());
+    this.origenesDeU.set(new Map());
+    this.convertidas.set(new Map());
     this.formulario.reset({ ...iniciales, serieConfirmada: false });
     this.formulario.controls.incertidumbres.setValue(filas.map((fila) => fila.inicial));
 
@@ -821,6 +832,83 @@ export class VentanaLeerCertificado implements OnDestroy {
     const inicial = { idUnidad: '', incertidumbre: '', factorCobertura: '2' };
     this.filas.update((filas) => [...filas, this.origen(null, false, inicial)]);
     this.formulario.controls.incertidumbres.push(this.fila(inicial));
+  }
+
+  /**
+   * La U de cada fila desde la que se convierte (C9): lo leído, o lo último escrito a mano, con su unidad.
+   * Se convierte siempre desde ahí y nunca en cadena, de modo que ir de mg a g, a kg y volver a mg devuelve
+   * el número de partida. Sin entrada, la fila parte de su valor inicial.
+   */
+  private readonly origenesDeU = signal<ReadonlyMap<number, { texto: string; idUnidad: string }>>(
+    new Map(),
+  );
+  /** La nota de cada fila convertida: «Convertida desde 17 mg». */
+  private readonly convertidas = signal<ReadonlyMap<number, string>>(new Map());
+
+  /**
+   * Cambiar la unidad de una fila (C7): si la de partida y la nueva son de la misma magnitud y las dos tienen
+   * factor, la U se convierte desde la de partida, y la fila lo dice; si no, la U no cambia.
+   */
+  protected alCambiarUnidad(indice: number, idDestino: string): void {
+    const fila = this.filas()[indice];
+    if (!fila) {
+      return;
+    }
+    const partida = this.origenesDeU().get(fila.clave) ?? {
+      texto: fila.inicial.incertidumbre,
+      idUnidad: fila.inicial.idUnidad,
+    };
+    const u = this.formulario.controls.incertidumbres.at(indice).controls.incertidumbre;
+    const origen = this.unidadDe(partida.idUnidad);
+    const destino = this.unidadDe(idDestino);
+    let nota = '';
+
+    if (idDestino === partida.idUnidad) {
+      u.setValue(partida.texto);
+    } else if (sonConvertibles(origen, destino)) {
+      const convertida = convertirDecimal(
+        partida.texto,
+        origen!.factorConversion!,
+        destino!.factorConversion!,
+      );
+      if (convertida) {
+        u.setValue(convertida.texto);
+        nota = `Convertida desde ${partida.texto} ${origen!.simbolo}${
+          convertida.redondeada ? ', redondeada hacia arriba' : ''
+        }`;
+      }
+    }
+    this.convertidas.update((antes) => {
+      const despues = new Map(antes);
+      if (nota) {
+        despues.set(fila.clave, nota);
+      } else {
+        despues.delete(fila.clave);
+      }
+
+      return despues;
+    });
+  }
+
+  /** Escribir la U a mano la hace la nueva de partida, en la unidad de ahora, y quita la nota. */
+  protected alEscribirU(indice: number): void {
+    const fila = this.filas()[indice];
+    const valores = this.formulario.controls.incertidumbres.at(indice)?.getRawValue();
+    if (!fila || !valores) {
+      return;
+    }
+    this.origenesDeU.update((antes) =>
+      new Map(antes).set(fila.clave, {
+        texto: valores.incertidumbre.trim(),
+        idUnidad: valores.idUnidad,
+      }),
+    );
+    this.convertidas.update((antes) => {
+      const despues = new Map(antes);
+      despues.delete(fila.clave);
+
+      return despues;
+    });
   }
 
   protected quitarFila(indice: number): void {
@@ -887,7 +975,11 @@ export class VentanaLeerCertificado implements OnDestroy {
   // --- Ayudas ------------------------------------------------------------------------------------------
 
   protected simboloDe(idUnidad: string): string {
-    return this.unidades.data()?.find((unidad) => unidad.id === idUnidad)?.simbolo ?? '';
+    return this.unidadDe(idUnidad)?.simbolo ?? '';
+  }
+
+  private unidadDe(idUnidad: string) {
+    return idUnidad ? this.unidades.data()?.find((unidad) => unidad.id === idUnidad) : undefined;
   }
 
   /** «°C 0,3 · %HR 1,8 (k = 2)»; con k distintos, cada una con el suyo. */
