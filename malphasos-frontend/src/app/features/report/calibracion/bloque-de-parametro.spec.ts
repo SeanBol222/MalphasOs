@@ -361,7 +361,8 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
     it('en las posiciones también se queda la cabecera para el lector de pantalla', async () => {
       await montar(MASA);
 
-      const cabecera = raiz().querySelector('[data-prueba="POSICIONES"] thead')!;
+      const tabla = raiz().querySelector('[data-prueba="POSICIONES"] table')!;
+      const cabecera = tabla.querySelector('thead')!;
       expect(clases(cabecera)).toContain('max-sm:sr-only');
       expect(clases(cabecera)).not.toContain('max-sm:hidden');
       expect([...cabecera.querySelectorAll('th')].map((th) => th.textContent?.trim())).toEqual([
@@ -372,6 +373,25 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
         'Error',
         'Resultado',
       ]);
+      // En un teléfono la carga no está en las filas (la dice el párrafo de encima de la tabla), y su cabecera
+      // tampoco: cada celda que queda va bajo su columna, sin una de más que corra las demás.
+      const enTelefono = (celdas: Iterable<Element>) =>
+        [...celdas].filter((celda) => !clases(celda).includes('max-sm:hidden'));
+      const columnas = enTelefono(cabecera.querySelectorAll('th'));
+      expect(columnas.map((th) => th.textContent?.trim())).toEqual([
+        'N.º',
+        'Posición',
+        'Indicación',
+        'Error',
+        'Resultado',
+      ]);
+      const filas = [...tabla.querySelectorAll('tbody tr')];
+      expect(filas.length).toBeGreaterThan(0);
+      for (const filaDeLaTabla of filas) {
+        expect(enTelefono(filaDeLaTabla.querySelectorAll(':scope > th, :scope > td'))).toHaveLength(
+          columnas.length,
+        );
+      }
     });
 
     it('con valores nominales, el nominal va en su recuadro al lado de la casilla', async () => {

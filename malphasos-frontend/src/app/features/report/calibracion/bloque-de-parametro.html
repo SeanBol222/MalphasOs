@@ -567,7 +567,14 @@
                         </th>
                         @if (prueba.forma === 'POSICIONES') {
                           <th class="border-b-2 border-ink px-0.5 py-0.5" scope="col">Posición</th>
-                          <th class="border-b-2 border-ink px-0.5 py-0.5 text-right" scope="col">
+                          <!--
+                            En un teléfono la celda de la carga no está en las filas: su cabecera tampoco,
+                            o el lector anunciaría una columna que no tienen y correría las demás.
+                          -->
+                          <th
+                            class="border-b-2 border-ink px-0.5 py-0.5 text-right max-sm:hidden"
+                            scope="col"
+                          >
                             Carga
                           </th>
                         } @else {
