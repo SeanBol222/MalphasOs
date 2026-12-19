@@ -218,7 +218,13 @@ export type CambioDeTipoDeEquipo = equipos['schemas']['EquipmentTypeUpdateReques
  * identificadores son correctos y lo que falla es la combinacion.
  */
 export type Magnitud = equipos['schemas']['MagnitudeResponse'];
-export type UnidadDeMedida = equipos['schemas']['MeasurementUnitResponse'];
+/**
+ * Desde `V78` (2026-12-19) cada unidad dice cuántas unidades base de su magnitud vale —mg 0,001 g—, o nulo si
+ * no se convierte. ESCRITO A MANO hasta que el servidor vuelque su contrato: entonces sale del generado.
+ */
+export type UnidadDeMedida = equipos['schemas']['MeasurementUnitResponse'] & {
+  readonly factorConversion?: number | null;
+};
 
 /**
  * Una de las cosas que se verifican en un tipo de equipo.
