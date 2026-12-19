@@ -87,6 +87,8 @@ class RealmAuthorityContractTest {
                         ApiAuthority.EQUIPMENT_ASSIGN,
                         // Anota lo que otra empresa le hizo a un equipo (V61).
                         ApiAuthority.EQUIPMENT_HISTORY_WRITE,
+                        // Ve y descarga el PDF del certificado de un patrón; subirlo no es suyo (V77).
+                        ApiAuthority.EQUIPMENT_CERTIFICATE_READ,
                         ApiAuthority.WORK_ORDER_READ,
                         ApiAuthority.WORK_ORDER_WRITE,
                         ApiAuthority.WORK_ORDER_ASSIGN,
@@ -134,6 +136,15 @@ class RealmAuthorityContractTest {
         assertThat(RealmFixture.rolesDelGrupo("clients")).doesNotContain(ApiAuthority.REPORT_WRITE);
         // Anotar el historial externo no es editar el equipo (V61): el cliente sigue sin equipment.write.
         assertThat(RealmFixture.rolesDelGrupo("clients")).doesNotContain(ApiAuthority.EQUIPMENT_WRITE);
+    }
+
+    @Test
+    @DisplayName("el PDF del certificado de un patron lo ven administradores e ingenieros, no los clientes (V77)")
+    void elCertificadoDelPatronLoVenLosDeLaCasa() {
+        assertThat(RealmFixture.grupos())
+                .filteredOn(grupo -> RealmFixture.rolesDelGrupo(grupo)
+                        .contains(ApiAuthority.EQUIPMENT_CERTIFICATE_READ))
+                .containsExactlyInAnyOrder("admins", "engineers");
     }
 
     @Test

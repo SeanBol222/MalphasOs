@@ -1532,6 +1532,20 @@ class SecurityIntegrationTest {
             }
         }
 
+        @ParameterizedTest(name = "{0} ve el PDF")
+        @ValueSource(strings = {"admins", "engineers"})
+        @DisplayName("administradores e ingenieros ven el PDF del certificado")
+        void verElPdf(String grupo) throws Exception {
+            autorizado(get(RAIZ + "/" + ID + "/certificates/" + "a".repeat(64)).with(comoElGrupo(grupo)));
+        }
+
+        @Test
+        @DisplayName("la cuenta de un cliente no ve el PDF del certificado, aunque lea el catalogo (R11)")
+        void elClienteNoVeElPdf() throws Exception {
+            prohibido(get(RAIZ + "/" + ID + "/certificates/" + "a".repeat(64)).with(comoElGrupo("clients")));
+            prohibido(get(RAIZ + "/" + ID + "/certificates/" + "a".repeat(64)).with(conRoles("equipment.read")));
+        }
+
         @ParameterizedTest(name = "{0} sabe si el servidor lee")
         @ValueSource(strings = {"admins", "engineers", "clients"})
         @DisplayName("saber si el servidor lee es de quien ve el catalogo")

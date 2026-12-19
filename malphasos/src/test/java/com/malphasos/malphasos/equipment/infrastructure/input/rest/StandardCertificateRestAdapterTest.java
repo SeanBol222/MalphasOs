@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -285,5 +286,73 @@ class StandardCertificateRestAdapterTest {
                         .content(confirmar(lectura, "CAL-2", "[]").replace("2026-11-12", "2028-01-01")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("ERR_EQUIPMENT_007"));
+    }
+
+    @Test
+    @DisplayName("el PDF de una lectura suya se sirve en línea, sin caché ni adivinar el tipo (R11)")
+    void elPdfDeUnaLectura() throws Exception {
+        byte[] pdf = PdfDePrueba.conPaginas(1, "servir");
+        subida(pdf);
+
+        mockMvc.perform(get(RUTA + "/" + patron + "/certificates/" + CertificateFile.huellaDe(pdf)))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("application/pdf"))
+                .andExpect(content().bytes(pdf))
+                .andExpect(header().string("Content-Disposition", "inline; filename=\"certificado-ejemplo.pdf\""))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Cache-Control", "private, no-store"));
+    }
+
+    @Test
+    @DisplayName("el PDF vigente y el de un certificado anterior se sirven por su patrón (R11)")
+    void elVigenteYElAnterior() throws Exception {
+        byte[] primero = PdfDePrueba.conPaginas(1, "primero");
+        byte[] segundo = PdfDePrueba.conPaginas(1, "segundo");
+        mockMvc.perform(post(RUTA + "/" + patron + "/certificates").contentType(MediaType.APPLICATION_JSON)
+                        .content(confirmar(JsonPath.read(subida(primero), "$.id"), "CAL-1", "[]")))
+                .andExpect(status().isOk());
+        mockMvc.perform(post(RUTA + "/" + patron + "/certificates").contentType(MediaType.APPLICATION_JSON)
+                        .content(confirmar(JsonPath.read(subida(segundo), "$.id"), "CAL-2", "[]")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.certificadosAnteriores[0].pdf.huella").value(CertificateFile.huellaDe(primero)));
+        // Las lecturas no cuentan: así se ve que el anterior se sirve por serlo.
+        jdbc.update("DELETE FROM lectura_certificado WHERE k_id_equipo_patron = ?", patron);
+
+        mockMvc.perform(get(RUTA + "/" + patron + "/certificates/" + CertificateFile.huellaDe(primero)))
+                .andExpect(status().isOk()).andExpect(content().bytes(primero));
+        mockMvc.perform(get(RUTA + "/" + patron + "/certificates/" + CertificateFile.huellaDe(segundo)))
+                .andExpect(status().isOk()).andExpect(content().bytes(segundo));
+    }
+
+    @Test
+    @DisplayName("el PDF de otro patrón no se sirve por este: 404 ERR_EQUIPMENT_039 (R11)")
+    void elDeOtroPatron() throws Exception {
+        byte[] pdf = PdfDePrueba.conPaginas(1, "ajeno");
+        subida(pdf);
+        String otro = JsonPath.read(mockMvc.perform(post(RUTA).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"nombre": "Otro", "serie": "OT-%d", "certificado": "C-9", "vencimientoCertificado": "2027-01-31"}
+                        """.formatted(System.nanoTime())))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        try {
+            mockMvc.perform(get(RUTA + "/" + otro + "/certificates/" + CertificateFile.huellaDe(pdf)))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("ERR_EQUIPMENT_039"));
+        } finally {
+            jdbc.update("DELETE FROM equipo_patron WHERE k_id_equipo_patron = ?::uuid", otro);
+        }
+    }
+
+    @Test
+    @DisplayName("una huella con forma inválida es un dato inválido, 400 ERR_EQUIPMENT_007; un patrón que no existe, 404")
+    void huellaInvalida() throws Exception {
+        mockMvc.perform(get(RUTA + "/" + patron + "/certificates/abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ERR_EQUIPMENT_007"));
+        mockMvc.perform(get(RUTA + "/" + patron + "/certificates/" + "A".repeat(64)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ERR_EQUIPMENT_007"));
+        mockMvc.perform(get(RUTA + "/" + UUID.randomUUID() + "/certificates/" + "a".repeat(64)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("ERR_EQUIPMENT_017"));
     }
 }

@@ -1,5 +1,6 @@
 package com.malphasos.malphasos.equipment.application.services.referenceStandard;
 
+import com.malphasos.malphasos.equipment.application.model.referenceStandard.CertificatePdf;
 import com.malphasos.malphasos.equipment.application.model.referenceStandard.StandardCertificates;
 import com.malphasos.malphasos.equipment.application.model.referenceStandard.UploadedCertificate;
 import com.malphasos.malphasos.equipment.application.ports.input.StandardCertificateServicePort;
@@ -12,6 +13,7 @@ import com.malphasos.malphasos.equipment.application.ports.output.PreviousCertif
 import com.malphasos.malphasos.equipment.application.ports.output.ReferenceStandardPersistencePort;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.ConfirmCertificateCommand;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.UploadCertificateCommand;
+import com.malphasos.malphasos.equipment.domain.exception.CertificateFileNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfInvalidException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfTooLargeException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfTooManyPagesException;
@@ -200,6 +202,31 @@ public class StandardCertificateService implements StandardCertificateServicePor
         }
 
         return porPatron;
+    }
+
+    /**
+     * Una huella mal formada es un dato inválido; una que no es de este patrón no existe para él, aunque el archivo
+     * exista para otro (R11). Se mira lo barato primero: el vigente, luego los anteriores y las lecturas.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public CertificatePdf pdfOf(UUID idPatron, String huella) {
+        CertificateFile.requireHuella(huella);
+        ReferenceStandard patron = patron(idPatron);
+
+        boolean suyo = huella.equals(patron.getHuellaCertificado())
+                || previousCertificatePort.existsWithFile(patron.getId(), huella)
+                || certificateReadingPort.existsForStandardWithFile(patron.getId(), huella);
+        if (!suyo) {
+            throw new CertificateFileNotFoundException(huella);
+        }
+
+        CertificateFile archivo = certificateFilePort.findByHuella(huella)
+                .orElseThrow(() -> new CertificateFileNotFoundException(huella));
+        byte[] contenido = certificateFilePort.contentOf(huella)
+                .orElseThrow(() -> new CertificateFileNotFoundException(huella));
+
+        return new CertificatePdf(archivo, contenido);
     }
 
     /** El archivo, si no estaba, y la lectura, juntos. Devuelve el archivo tal como quedó guardado (R4). */

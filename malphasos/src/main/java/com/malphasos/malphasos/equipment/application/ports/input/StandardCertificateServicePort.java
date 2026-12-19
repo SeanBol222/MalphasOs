@@ -1,5 +1,6 @@
 package com.malphasos.malphasos.equipment.application.ports.input;
 
+import com.malphasos.malphasos.equipment.application.model.referenceStandard.CertificatePdf;
 import com.malphasos.malphasos.equipment.application.model.referenceStandard.StandardCertificates;
 import com.malphasos.malphasos.equipment.application.model.referenceStandard.UploadedCertificate;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.ConfirmCertificateCommand;
@@ -29,4 +30,10 @@ public interface StandardCertificateServicePort {
 
     /** Confirma lo revisado: completa el certificado vigente o lo renueva (D12, R7 a R10). */
     ReferenceStandard confirm(ConfirmCertificateCommand command);
+
+    /**
+     * El PDF con esa huella, si es de ese patrón (R11): su vigente, el de un certificado anterior suyo o el de una
+     * lectura suya.
+     */
+    CertificatePdf pdfOf(UUID idPatron, String huella);
 }

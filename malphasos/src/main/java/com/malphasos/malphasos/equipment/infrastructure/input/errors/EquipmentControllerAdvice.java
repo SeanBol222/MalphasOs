@@ -13,6 +13,7 @@ import com.malphasos.malphasos.equipment.domain.exception.CalibrationTemplateTyp
 import com.malphasos.malphasos.equipment.domain.exception.ProtocolInUseException;
 import com.malphasos.malphasos.equipment.domain.exception.ProtocolNameTakenException;
 import com.malphasos.malphasos.equipment.domain.exception.ProtocolNotFoundException;
+import com.malphasos.malphasos.equipment.domain.exception.CertificateFileNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfInvalidException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfTooLargeException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfTooManyPagesException;
@@ -388,6 +389,13 @@ public class EquipmentControllerAdvice {
     @ExceptionHandler(CertificateSerialMismatchException.class)
     public EquipmentErrorResponse handleCertificateSerialMismatch(CertificateSerialMismatchException ex) {
         return EquipmentErrorResponse.of(EquipmentErrorCatalog.CERTIFICATE_SERIAL_MISMATCH, List.of(ex.getMessage()));
+    }
+
+    /** La huella no es de un PDF de ese patrón (V77, R11). */
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    @ExceptionHandler(CertificateFileNotFoundException.class)
+    public EquipmentErrorResponse handleCertificateFileNotFound(CertificateFileNotFoundException ex) {
+        return EquipmentErrorResponse.of(EquipmentErrorCatalog.CERTIFICATE_FILE_NOT_FOUND, List.of(ex.getMessage()));
     }
 
     /** Las reglas de los agregados y de los servicios llegan como esto. */

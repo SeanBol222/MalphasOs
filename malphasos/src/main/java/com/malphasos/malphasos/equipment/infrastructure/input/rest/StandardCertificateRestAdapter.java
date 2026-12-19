@@ -1,5 +1,6 @@
 package com.malphasos.malphasos.equipment.infrastructure.input.rest;
 
+import com.malphasos.malphasos.equipment.application.model.referenceStandard.CertificatePdf;
 import com.malphasos.malphasos.equipment.application.ports.input.StandardCertificateServicePort;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.ConfirmCertificateCommand;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.UploadCertificateCommand;
@@ -15,10 +16,13 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -102,6 +106,37 @@ public class StandardCertificateRestAdapter {
 
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ReferenceStandardResponse.from(patron,
                 standardCertificateServicePort.certificatesOf(List.of(patron)).get(patron.getId())));
+    }
+
+    @Operation(summary = "El PDF de un certificado del patron",
+            description = "El vigente, el de un certificado anterior o el de una lectura suya. 404 si esa huella no"
+                    + " es de este patron; 400 si no tiene forma de huella.")
+    @PreAuthorize("hasAuthority('equipment-certificate.read')")
+    @GetMapping(path = "/{id}/certificates/{huella}", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> pdf(
+            @Parameter(description = "Identificador del equipo patron") @PathVariable UUID id,
+            @Parameter(description = "SHA-256 del PDF, en hexadecimal") @PathVariable String huella) {
+        CertificatePdf pdf = standardCertificateServicePort.pdfOf(id, huella);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposicion(pdf.archivo().nombre()))
+                .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
+                .body(pdf.contenido());
+    }
+
+    /**
+     * {@code inline}, con el nombre saneado al subirlo. Uno con letras fuera de ASCII va además codificado (RFC 6266),
+     * que es lo que los navegadores leen; uno en ASCII va tal cual.
+     */
+    private static String disposicion(String nombre) {
+        boolean ascii = nombre.chars().allMatch(c -> c >= 0x20 && c < 0x7f);
+
+        return (ascii
+                ? ContentDisposition.inline().filename(nombre)
+                : ContentDisposition.inline().filename(nombre, StandardCharsets.UTF_8))
+                .build().toString();
     }
 
     /** El {@code sub} del token como persona, o nulo si no lo es: nunca un identificador del cuerpo. */

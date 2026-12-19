@@ -434,6 +434,15 @@
           "attributes": {}
         },
         {
+          "id": "c3e1a7d2-5b48-4f19-9e6a-2d7f0b8c4a51",
+          "name": "equipment-certificate.read",
+          "description": "",
+          "composite": false,
+          "clientRole": true,
+          "containerId": "8d04bc0e-d921-47a4-ba58-fdfbfee4b949",
+          "attributes": {}
+        },
+        {
           "id": "e8b4f0c6-1d27-4a93-b5c2-7f6a9e3d1b84",
           "name": "equipment-certificate.write",
           "description": "",
@@ -678,6 +687,7 @@
           "work-order.write",
           "work-order.approve",
           "equipment-history.write",
+          "equipment-certificate.read",
           "equipment-certificate.write"
         ]
       }
@@ -725,7 +735,8 @@
           "work-order.read",
           "work-order.write",
           "work-order.approve",
-          "equipment-history.write"
+          "equipment-history.write",
+          "equipment-certificate.read"
         ]
       }
     }

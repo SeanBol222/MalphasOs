@@ -90,7 +90,8 @@ public enum EquipmentErrorCatalog {
     CERTIFICATE_READER_UNAVAILABLE("ERR_EQUIPMENT_034", "This server does not read certificates"),
     CERTIFICATE_READING_NOT_FOUND("ERR_EQUIPMENT_036", "Certificate reading not found"),
     CERTIFICATE_READING_ALREADY_CONFIRMED("ERR_EQUIPMENT_037", "The certificate reading is already confirmed"),
-    CERTIFICATE_SERIAL_MISMATCH("ERR_EQUIPMENT_038", "The serial read in the certificate does not match");
+    CERTIFICATE_SERIAL_MISMATCH("ERR_EQUIPMENT_038", "The serial read in the certificate does not match"),
+    CERTIFICATE_FILE_NOT_FOUND("ERR_EQUIPMENT_039", "The reference standard has no such certificate PDF");
 
     private final String code;
     private final String message;
