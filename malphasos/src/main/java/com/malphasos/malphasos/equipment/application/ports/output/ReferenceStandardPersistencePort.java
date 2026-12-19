@@ -12,6 +12,12 @@ public interface ReferenceStandardPersistencePort {
 
     Optional<ReferenceStandard> findById(UUID id);
 
+    /**
+     * El patrón, bloqueando su fila hasta el final de la transacción (V77): dos cambios del certificado a la vez no
+     * archivan dos veces el mismo saliente ni pierden uno. Solo tiene sentido dentro de una transacción.
+     */
+    Optional<ReferenceStandard> findByIdForUpdate(UUID id);
+
     Optional<ReferenceStandard> findActiveBySerie(String serie);
 
     Optional<ReferenceStandard> findActiveByCodigoInterno(String codigoInterno);

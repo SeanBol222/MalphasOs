@@ -89,7 +89,7 @@ class ReferenceStandardServiceTest {
     @DisplayName("corregir uno sin cambiarle la serie no choca consigo mismo")
     void corregirSinCambiarSerie() {
         ReferenceStandard existente = vigente("SN-1");
-        when(persistencia.findById(existente.getId())).thenReturn(Optional.of(existente));
+        when(persistencia.findByIdForUpdate(existente.getId())).thenReturn(Optional.of(existente));
         when(persistencia.findActiveBySerie("SN-1")).thenReturn(Optional.of(existente));
         when(persistencia.save(any())).thenAnswer(i -> i.getArgument(0));
 
@@ -106,7 +106,7 @@ class ReferenceStandardServiceTest {
     @DisplayName("uno que no existe responde que no existe")
     void inexistente() {
         UUID id = UUID.randomUUID();
-        when(persistencia.findById(id)).thenReturn(Optional.empty());
+        when(persistencia.findByIdForUpdate(id)).thenReturn(Optional.empty());
         // Si no se comprobara la existencia, el choque de serie sería lo que fallara: se deja abierto.
         lenient().when(persistencia.findActiveBySerie(any())).thenReturn(Optional.empty());
 
@@ -140,7 +140,7 @@ class ReferenceStandardServiceTest {
     void corregirSinCambiarCodigo() {
         ReferenceStandard existente = ReferenceStandard.rehydrate(
                 UUID.randomUUID(), "Termómetro patrón", null, "SN-1", "C", VENCE, conCodigo("PT-01"), true, List.of());
-        when(persistencia.findById(existente.getId())).thenReturn(Optional.of(existente));
+        when(persistencia.findByIdForUpdate(existente.getId())).thenReturn(Optional.of(existente));
         when(persistencia.findActiveBySerie("SN-1")).thenReturn(Optional.of(existente));
         when(persistencia.findActiveByCodigoInterno("PT-01")).thenReturn(Optional.of(existente));
         when(persistencia.save(any())).thenAnswer(i -> i.getArgument(0));
@@ -157,7 +157,7 @@ class ReferenceStandardServiceTest {
         ReferenceStandard existente = vigente("SN-1");
         ReferenceStandard otro = ReferenceStandard.rehydrate(
                 UUID.randomUUID(), "Barómetro patrón", null, "SN-9", "C", VENCE, conCodigo("PT-01"), true, List.of());
-        when(persistencia.findById(existente.getId())).thenReturn(Optional.of(existente));
+        when(persistencia.findByIdForUpdate(existente.getId())).thenReturn(Optional.of(existente));
         when(persistencia.findActiveBySerie("SN-1")).thenReturn(Optional.of(existente));
         when(persistencia.findActiveByCodigoInterno("PT-01")).thenReturn(Optional.of(otro));
 
@@ -186,7 +186,7 @@ class ReferenceStandardServiceTest {
                 "Laboratorio de ejemplo");
         ReferenceStandard existente = ReferenceStandard.rehydrate(UUID.randomUUID(), "Termómetro patrón", null,
                 "SN-1", "C-1", VENCE, ficha, true, List.of(), "a".repeat(64));
-        when(persistencia.findById(existente.getId())).thenReturn(Optional.of(existente));
+        when(persistencia.findByIdForUpdate(existente.getId())).thenReturn(Optional.of(existente));
         when(persistencia.findActiveBySerie("SN-1")).thenReturn(Optional.of(existente));
         when(persistencia.save(any())).thenAnswer(i -> i.getArgument(0));
 
@@ -210,7 +210,7 @@ class ReferenceStandardServiceTest {
     void sinCambioDeNumeroNoArchiva() {
         ReferenceStandard existente = ReferenceStandard.rehydrate(UUID.randomUUID(), "Termómetro patrón", null,
                 "SN-1", "C-1", VENCE, SIN_FICHA, true, List.of(), "a".repeat(64));
-        when(persistencia.findById(existente.getId())).thenReturn(Optional.of(existente));
+        when(persistencia.findByIdForUpdate(existente.getId())).thenReturn(Optional.of(existente));
         when(persistencia.findActiveBySerie("SN-1")).thenReturn(Optional.of(existente));
         when(persistencia.save(any())).thenAnswer(i -> i.getArgument(0));
 

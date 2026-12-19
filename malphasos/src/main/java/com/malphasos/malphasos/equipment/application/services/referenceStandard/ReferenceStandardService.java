@@ -73,7 +73,9 @@ public class ReferenceStandardService implements ReferenceStandardServicePort {
     @Override
     @Transactional
     public ReferenceStandard update(SaveReferenceStandardCommand command) {
-        ReferenceStandard patron = findById(command.id());
+        // Con la fila bloqueada: dos cambios de número a la vez archivarían dos veces el mismo saliente.
+        ReferenceStandard patron = referenceStandardPersistencePort.findByIdForUpdate(command.id())
+                .orElseThrow(() -> new ReferenceStandardNotFoundException(command.id()));
         Optional<ReplacedCertificate> saliente = patron.update(command.nombre(), command.marca(), command.serie(),
                 command.certificado(), command.vencimientoCertificado(), command.ficha());
         exigirSerieLibre(patron);

@@ -96,6 +96,7 @@ class StandardCertificateServiceTest {
                 Clock.fixed(AHORA, ZoneId.of("America/Bogota")), new CertificateReadingPolicy(2));
         patron = patron(true);
         lenient().when(patrones.findById(patron.getId())).thenReturn(Optional.of(patron));
+        lenient().when(patrones.findByIdForUpdate(patron.getId())).thenReturn(Optional.of(patron));
         lenient().when(patrones.save(any())).thenAnswer(i -> i.getArgument(0));
         lenient().when(pdf.countPages(any())).thenReturn(3);
         lenient().when(archivos.findByHuella(any())).thenReturn(Optional.empty());
@@ -495,7 +496,7 @@ class StandardCertificateServiceTest {
         void retirado() {
             ReferenceStandard retirado = patron(false);
             CertificateReading suya = CertificateReading.uploaded(retirado.getId(), "b".repeat(64), AHORA, null);
-            when(patrones.findById(retirado.getId())).thenReturn(Optional.of(retirado));
+            when(patrones.findByIdForUpdate(retirado.getId())).thenReturn(Optional.of(retirado));
             when(lecturas.findByIdForUpdate(suya.getId())).thenReturn(Optional.of(suya));
 
             assertThatThrownBy(() -> servicio.confirm(new ConfirmCertificateCommand(retirado.getId(), suya.getId(),

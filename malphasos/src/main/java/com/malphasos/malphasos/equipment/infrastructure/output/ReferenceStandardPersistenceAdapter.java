@@ -54,6 +54,16 @@ public class ReferenceStandardPersistenceAdapter implements ReferenceStandardPer
         return referenceStandardRepository.findById(id).map(this::toDomain);
     }
 
+    /** El candado con SQL, y la lectura por JPA después, ya con la fila bloqueada. */
+    @Override
+    @Transactional
+    public Optional<ReferenceStandard> findByIdForUpdate(UUID id) {
+        boolean existe = !jdbcTemplate.queryForList(
+                "SELECT 1 FROM equipo_patron WHERE k_id_equipo_patron = ? FOR UPDATE", Integer.class, id).isEmpty();
+
+        return existe ? referenceStandardRepository.findById(id).map(this::toDomain) : Optional.empty();
+    }
+
     @Override
     @Transactional(readOnly = true)
     public Optional<ReferenceStandard> findActiveBySerie(String serie) {

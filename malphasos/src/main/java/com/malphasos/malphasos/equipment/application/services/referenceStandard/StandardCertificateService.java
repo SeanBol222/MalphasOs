@@ -200,7 +200,10 @@ public class StandardCertificateService implements StandardCertificateServicePor
     @Override
     @Transactional
     public ReferenceStandard confirm(ConfirmCertificateCommand command) {
-        ReferenceStandard patron = patron(command.idPatron());
+        // Con la fila del patrón bloqueada, además de la de la lectura: dos confirmaciones de lecturas distintas a la
+        // vez archivarían dos veces el mismo certificado saliente y perderían uno.
+        ReferenceStandard patron = referenceStandardPersistencePort.findByIdForUpdate(command.idPatron())
+                .orElseThrow(() -> new ReferenceStandardNotFoundException(command.idPatron()));
         CertificateReading lectura = certificateReadingPort.findByIdForUpdate(command.idLectura())
                 .filter(suya -> suya.getIdPatron().equals(patron.getId()))
                 .orElseThrow(() -> new CertificateReadingNotFoundException(command.idLectura()));
