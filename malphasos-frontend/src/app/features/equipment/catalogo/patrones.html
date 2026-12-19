@@ -222,13 +222,17 @@
                     Descargar
                   </button>
                 }
-                @if (puedeLeerCertificado()) {
+                <!--
+                  Solo cuando se sabe si el servidor lee: antes, su nombre podría pasar de «Subir» a
+                  «Leer» delante de quien lo va a pulsar.
+                -->
+                @if (puedeLeerCertificado() && !disponibilidad.isPending()) {
                   <!-- Apagado con cambios sin guardar: al volver de la ventana se perderían. -->
                   <button
                     class="boton-suave min-h-tactil"
                     type="button"
                     data-leer-certificado
-                    [attr.aria-disabled]="formulario.dirty || disponibilidad.isPending() || null"
+                    [attr.aria-disabled]="formulario.dirty || null"
                     (click)="abrirLectura()"
                   >
                     @if (lecturaDisponible()) {
@@ -247,7 +251,7 @@
                 {{ errorDeDescarga() }}
               </p>
             }
-            @if (puedeLeerCertificado()) {
+            @if (puedeLeerCertificado() && !disponibilidad.isPending()) {
               <p class="text-[0.8125rem] text-neutral-700" data-nota-lectura>
                 @if (formulario.dirty) {
                   Guarde o cancele los cambios de este patrón antes de subir un certificado: al volver

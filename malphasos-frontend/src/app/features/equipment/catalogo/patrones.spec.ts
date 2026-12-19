@@ -828,6 +828,23 @@ describe('Equipos patrón', () => {
       expect(texto(raiz().querySelector('[data-anterior="a9"] td'))).toBe('—');
     });
 
+    it('el botón de leer no aparece hasta saber si el servidor lee, para que su nombre no cambie delante', async () => {
+      await abrirConCertificado(ADMIN, null);
+
+      expect(raiz().querySelector('[data-leer-certificado]')).toBeNull();
+      expect(raiz().querySelector('[data-nota-lectura]')).toBeNull();
+
+      await responderA(fixture, http, URL_DISPONIBILIDAD, { lecturaDisponible: true });
+      expect(texto(raiz().querySelector('[data-leer-certificado]'))).toBe('Leer un certificado nuevo');
+    });
+
+    it('si no se pudo saber si el servidor lee, ofrece subir el PDF, que siempre se puede', async () => {
+      await abrirConCertificado(ADMIN, null);
+      await responderA(fixture, http, URL_DISPONIBILIDAD, null, { status: 503, statusText: 'Unavailable' });
+
+      expect(texto(raiz().querySelector('[data-leer-certificado]'))).toBe('Subir el PDF del certificado');
+    });
+
     it('sin clave en el servidor, el botón es «Subir el PDF del certificado» y nada sale del servidor (R15)', async () => {
       await abrirConCertificado(ADMIN, false);
 
