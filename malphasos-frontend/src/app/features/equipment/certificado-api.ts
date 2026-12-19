@@ -108,6 +108,8 @@ export class CertificadoApi {
           senal,
         );
       },
+      // El archivo escogido va en las variables: al cerrar la ventana no se queda en la caché.
+      gcTime: 0,
     }));
   }
 
@@ -124,6 +126,8 @@ export class CertificadoApi {
         firstValueFrom(
           this.http.post<Patron>(`${this.api}/${idPatron}/certificates`, confirmacion),
         ),
+      // Tampoco lo confirmado se queda en la caché al cerrar.
+      gcTime: 0,
       onSuccess: (patron, { idPatron }) => {
         this.queryClient.setQueryData<Patron[]>([...CatalogoApi.CLAVE, 'patrones'], (lista) =>
           Array.isArray(lista)
@@ -171,6 +175,8 @@ export class CertificadoApi {
       queryFn: () => pedirPdf(this.http, this.urlDelPdf(idPatron(), huella()), 'certificado.pdf'),
       enabled: !!idPatron() && !!huella(),
       gcTime: 0,
+      // Un 403 o un 404 no cambian al repetirlos, y cada intento puede bajar 20 MB.
+      retry: false,
       staleTime: Infinity,
     }));
   }

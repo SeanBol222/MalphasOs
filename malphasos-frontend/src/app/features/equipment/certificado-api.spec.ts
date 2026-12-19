@@ -246,6 +246,37 @@ describe('Puerta al API del certificado de un patrón', () => {
     expect(consulta.data()?.pdf).toBeInstanceOf(Blob);
   });
 
+  it('subir y confirmar no dejan en la caché el archivo ni lo confirmado; un PDF fallido no se repite', async () => {
+    const subir = TestBed.runInInjectionContext(() => api.subir());
+    const confirmar = TestBed.runInInjectionContext(() => api.confirmar());
+    TestBed.runInInjectionContext(() => api.pdf(signal('p1'), signal('d'.repeat(64))));
+    const subido = subir.mutateAsync({
+      idPatron: 'p1',
+      archivo: ARCHIVO,
+      leer: false,
+      senal: new AbortController().signal,
+    });
+    const confirmado = confirmar.mutateAsync({ idPatron: 'p1', confirmacion: CONFIRMACION });
+    await asentar();
+    http.expectOne(`${URL}/p1/certificate-readings?leer=false`).flush(LECTURA);
+    http.expectOne(`${URL}/p1/certificates`).flush({ id: 'p1' });
+    http.expectOne(`${URL}/p1/certificates/${'d'.repeat(64)}`).flush(new Blob(['%PDF-1.7']));
+    await Promise.all([subido, confirmado]);
+
+    // Las opciones de cada una: la batería quita los reintentos de todo, así que no se ven repitiendo.
+    expect(
+      cache
+        .getMutationCache()
+        .getAll()
+        .map((mutacion) => mutacion.options.gcTime),
+    ).toEqual([0, 0]);
+    expect(
+      cache
+        .getQueryCache()
+        .find({ queryKey: [...CertificadoApi.CLAVE, 'p1', 'pdf', 'd'.repeat(64)] })?.options.retry,
+    ).toBe(false);
+  });
+
   it('un PDF que no es del patrón responde con el código del catálogo, no un error genérico', async () => {
     const huella = 'c'.repeat(64);
     const consulta = TestBed.runInInjectionContext(() => api.pdf(signal('p1'), signal(huella)));
