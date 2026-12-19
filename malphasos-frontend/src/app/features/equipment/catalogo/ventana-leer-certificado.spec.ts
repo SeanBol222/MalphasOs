@@ -741,6 +741,45 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
         expect(filaU().value).toBe('0,000017');
       });
 
+      it('la nota del servidor se muestra tal cual: una U ya convertida al proponer, y la redondeada, dudosa (C10)', async () => {
+        await abrir();
+        await leer(
+          lectura({
+            propuesta: {
+              ...PROPUESTA,
+              resolucion: { valor: '0,1 °C', pagina: 1, dudoso: false },
+              incertidumbres: [
+                {
+                  ...PROPUESTA.incertidumbres![0],
+                  idUnidad: 'u-g',
+                  unidadLeida: 'mg',
+                  incertidumbre: 0.083,
+                  nota: 'Convertida desde 83 mg',
+                },
+                {
+                  ...PROPUESTA.incertidumbres![0],
+                  idUnidad: 'u-kg',
+                  unidadLeida: 'mg',
+                  incertidumbre: 0.000084,
+                  dudoso: true,
+                  nota: 'Convertida desde 83,1 mg, redondeada hacia arriba',
+                },
+              ],
+            },
+          }),
+          conFactores,
+        );
+
+        const notas = [...raiz().querySelectorAll('[data-fila] [data-nota]')].map(texto);
+        expect(notas).toEqual([
+          'Convertida desde 83 mg',
+          'Convertida desde 83,1 mg, redondeada hacia arriba',
+        ]);
+        expect(texto(raiz().querySelector('[data-fila="1"] [data-revise]'))).toBe('REVISE');
+        // Lo que convirtió el servidor no es una conversión de la pantalla: no se repite debajo.
+        expect(raiz().querySelector('[data-convertida]')).toBeNull();
+      });
+
       it('escribir la U a mano tras convertir la hace la nueva de partida y quita la nota', async () => {
         await abrir();
         await leer(unaFila('u-mg', 17), conFactores);
