@@ -53,7 +53,8 @@ export class EditarSede {
   protected readonly cambio = this.api.editar();
 
   protected readonly formulario = inject(FormBuilder).nonNullable.group({
-    nombre: ['', [Validators.required, Validators.maxLength(50)]],
+    // Validators.required deja pasar los espacios: un nombre de solo espacios no es un nombre (2026-12-18).
+    nombre: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(50)]],
     idCiudad: ['', Validators.required],
     calle: ['', Validators.required],
     carrera: ['', Validators.required],

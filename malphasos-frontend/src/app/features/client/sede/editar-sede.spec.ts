@@ -136,6 +136,16 @@ describe('Edicion de una sede', () => {
     http.expectNone({ method: 'PATCH', url: URL });
   });
 
+  it('un nombre de solo espacios tampoco, y lo dice (2026-12-18)', async () => {
+    await abrir();
+    escribir('nombre', '   ');
+    await enviar();
+
+    http.expectNone({ method: 'PATCH', url: URL });
+    expect(raiz().querySelector('#nombre')!.getAttribute('aria-invalid')).toBe('true');
+    expect(raiz().textContent).toContain('El nombre es obligatorio');
+  });
+
   describe('En la ventana sobre la ficha de la sede (2026-12-18, cambio 11)', () => {
     beforeEach(() => fixture.componentRef.setInput('enVentana', true));
 
