@@ -412,9 +412,9 @@ export class VentanaLeerCertificado implements OnDestroy {
 
     return this.filas().map((origen, indice) => {
       const valor = valores[indice] ?? { idUnidad: '', incertidumbre: '', factorCobertura: '' };
-      const simbolo = valor.idUnidad
-        ? this.simboloDe(valor.idUnidad) || origen.leida?.unidadLeida || ''
-        : '';
+      // El símbolo de la unidad de la fila, solo si se conoce. Nunca la del certificado (unidadLeida): en
+      // una fila convertida, «mg» junto a 0,083 g haría leer un número mil veces equivocado.
+      const simbolo = valor.idUnidad ? this.simboloDe(valor.idUnidad) : '';
       const nombre = simbolo || `la fila ${indice + 1}`;
       // Lo dudoso de una fila es su U: escoger la unidad no la revisa, ni la U que cambia al convertirla
       // (C8). La revisa cambiar de verdad a mano la U —contra lo que tenía antes de escribirla, la de
@@ -483,6 +483,17 @@ export class VentanaLeerCertificado implements OnDestroy {
       if (!dato.resuelto) {
         faltan.push(`revisar ${dato.nombre}`);
       }
+    }
+    // Sin el símbolo de una unidad propuesta no se puede revisar su número: no se guarda hasta tenerlo.
+    const sinSimbolo = this.filasPintadas().find((fila) => !fila.escogeUnidad && !fila.simbolo);
+    if (sinSimbolo) {
+      faltan.push(
+        this.unidades.isPending()
+          ? 'esperar a que carguen las unidades de medida'
+          : this.unidades.isError()
+            ? 'volver a traer las unidades de medida, que no se pudieron cargar'
+            : `escribir de nuevo ${sinSimbolo.nombre}: su unidad no está en el catálogo`,
+      );
     }
     for (const fila of this.filasPintadas()) {
       if (fila.sinUnidad) {

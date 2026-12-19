@@ -642,9 +642,26 @@
                                 Una unidad propuesta que no se convierte a ninguna otra es texto fijo; y
                                 mientras llegan las unidades, también, en vez de un desplegable vacío.
                               -->
-                              <b class="inline-block min-w-[3rem]" data-unidad>{{
-                                fila.simbolo
-                              }}</b>
+                              @if (fila.simbolo) {
+                                <b class="inline-block min-w-[3rem]" data-unidad>{{
+                                  fila.simbolo
+                                }}</b>
+                              } @else {
+                                <!--
+                                  Mientras no se sabe el símbolo, ninguno: nunca el del certificado, que en
+                                  una fila convertida no es el de su número.
+                                -->
+                                <span
+                                  class="inline-block min-w-[3rem] text-neutral-700"
+                                  data-unidad-pendiente
+                                  ><span aria-hidden="true">…</span
+                                  ><span class="sr-only">{{
+                                    unidades.isPending()
+                                      ? 'Cargando la unidad'
+                                      : 'Unidad sin cargar'
+                                  }}</span></span
+                                >
+                              }
                             } @else {
                               <!--
                                 Cambiar la unidad propuesta por otra que se convierte a ella convierte la U
@@ -653,12 +670,7 @@
                               <label
                                 class="sr-only"
                                 [for]="'certificado-unidad-' + fila.origen.clave"
-                                >Unidad de
-                                {{
-                                  fila.origen.leida?.unidadLeida
-                                    ? '«' + fila.origen.leida.unidadLeida + '»'
-                                    : 'la fila ' + (fila.indice + 1)
-                                }}</label
+                                >Unidad de la fila {{ fila.indice + 1 }}</label
                               >
                               <select
                                 class="campo min-h-tactil w-[10rem] max-w-full"
