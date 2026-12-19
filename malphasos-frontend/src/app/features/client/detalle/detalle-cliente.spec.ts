@@ -473,6 +473,28 @@ describe('Ficha de un cliente', () => {
       }
     });
 
+    it('los botones de la cabecera no parten su rótulo: si no caben, bajan de fila enteros', async () => {
+      await abrirConTodo();
+
+      const acciones = () => [
+        ...raiz().querySelectorAll<HTMLButtonElement>('[data-acciones] button'),
+      ];
+      expect(raiz().querySelector('[data-acciones]')!.className).toContain('flex-wrap');
+      for (const boton of acciones()) {
+        expect(boton.className, boton.textContent?.trim()).toContain('whitespace-nowrap');
+      }
+      pulsar('Retirar');
+      await asentar();
+      expect(acciones().map((b) => b.textContent?.trim())).toEqual([
+        'Editar cliente',
+        'Confirmar retiro',
+        'Cancelar',
+      ]);
+      for (const boton of acciones()) {
+        expect(boton.className, boton.textContent?.trim()).toContain('whitespace-nowrap');
+      }
+    });
+
     it('al pedir confirmar el retiro, el rojo pasa a «Confirmar retiro» y el foco va a él', async () => {
       await abrirConTodo();
       pulsar('Retirar');
@@ -1021,6 +1043,27 @@ describe('Ficha de un cliente', () => {
       await abrirCon(QUIEN_NOMBRA);
 
       expect(opciones()).toEqual(['Andrés Mora']);
+    });
+
+    it('en una fila estrecha los botones bajan juntos y el nombre no se parte a mitad de palabra', async () => {
+      await abrirCon(QUIEN_NOMBRA);
+
+      const fila = raiz().querySelector('[data-supervisor] [data-fila-supervisor]')!;
+      expect(fila.className).toContain('flex-wrap');
+      // El nombre tiene base propia: con menos sitio al lado de los botones, los botones bajan.
+      const nombre = fila.querySelector('[data-nombre-y-cargo]')!;
+      expect(nombre.className).toContain('flex-[1_1_7rem]');
+      expect(nombre.className).toContain('min-w-0');
+      expect(nombre.className).not.toMatch(/(^|\s)flex-1(\s|$)/);
+      expect(fila.querySelector('[data-cargo]')!.className).toContain('[overflow-wrap:anywhere]');
+      // Los dos botones van juntos, a la derecha, y no se encogen.
+      const botones = fila.querySelector('[data-acciones-supervisor]')!;
+      expect(botones.className).toContain('ml-auto');
+      expect(botones.className).toContain('shrink-0');
+      expect([...botones.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual([
+        'Cargo',
+        'Retirar',
+      ]);
     });
 
     it('nombrar manda la persona elegida y su cargo al sub-recurso del cliente', async () => {

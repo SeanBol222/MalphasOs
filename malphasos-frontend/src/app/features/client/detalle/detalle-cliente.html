@@ -41,11 +41,12 @@
             </p>
           </div>
 
+          <!-- Ningún rótulo se parte: si no caben, los botones bajan de fila enteros (QA, 2026-12-18). -->
           <div class="flex flex-wrap gap-1" data-acciones>
             @if (editaCliente()) {
               <!-- Rojo mientras nada más pide confirmar; si algo se abre, el rojo es de eso (R25). -->
               <button
-                class="min-h-tactil"
+                class="min-h-tactil whitespace-nowrap"
                 [class]="abierto() === null ? 'boton-fuerte' : 'boton-suave'"
                 type="button"
                 data-editar-cliente-abrir
@@ -59,7 +60,7 @@
             @if (datos.estadoActivo && retiraCliente()) {
               @if (abierto() === 'retirar') {
                 <button
-                  class="boton-fuerte min-h-tactil"
+                  class="boton-fuerte min-h-tactil whitespace-nowrap"
                   type="button"
                   [attr.aria-disabled]="baja.isPending() || null"
                   data-confirmar-retiro
@@ -68,13 +69,17 @@
                   <svg icono="x"></svg>
                   {{ baja.isPending() ? 'Retirando…' : 'Confirmar retiro' }}
                 </button>
-                <button class="boton-plano min-h-tactil" type="button" (click)="cerrar()">
+                <button
+                  class="boton-plano min-h-tactil whitespace-nowrap"
+                  type="button"
+                  (click)="cerrar()"
+                >
                   <svg icono="x"></svg>
                   Cancelar
                 </button>
               } @else {
                 <button
-                  class="boton-plano min-h-tactil"
+                  class="boton-plano min-h-tactil whitespace-nowrap"
                   type="button"
                   data-retirar-cliente
                   (click)="abrir('retirar')"
@@ -313,38 +318,51 @@
                         </button>
                       </div>
                     } @else {
-                      <div class="flex min-h-tactil flex-wrap items-center gap-x-1">
-                        <span class="min-w-0 flex-1">
+                      <!--
+                        El nombre tiene base propia: si con los dos botones al lado le queda menos, los
+                        botones bajan juntos debajo, a la derecha, y el nombre toma la fila entera. Así una
+                        palabra solo se parte si no cabe ni en la fila (QA, 2026-12-18: a 320 px «Ejem/plo»).
+                      -->
+                      <div
+                        class="flex min-h-tactil flex-wrap items-center gap-x-1"
+                        data-fila-supervisor
+                      >
+                        <span class="min-w-0 flex-[1_1_7rem]" data-nombre-y-cargo>
                           <span class="block font-bold [overflow-wrap:anywhere]">{{
                             supervisor.nombre
                           }}</span>
-                          <span class="block text-sm text-neutral-700" data-cargo>
+                          <span
+                            class="block text-sm text-neutral-700 [overflow-wrap:anywhere]"
+                            data-cargo
+                          >
                             {{ supervisor.cargo ?? 'Sin cargo' }}
                           </span>
                         </span>
                         @if (nombraSupervisores()) {
-                          <button
-                            class="boton-plano min-h-tactil"
-                            type="button"
-                            [attr.aria-label]="'Cambiar el cargo de ' + supervisor.nombre"
-                            [attr.data-cambiar-cargo]="supervisor.id"
-                            (click)="editarCargo(supervisor)"
-                          >
-                            <svg icono="lapiz"></svg>
-                            Cargo
-                          </button>
-                          <button
-                            class="boton-plano min-h-tactil"
-                            type="button"
-                            [attr.aria-label]="
-                              'Retirar a ' + supervisor.nombre + ' como supervisor'
-                            "
-                            [disabled]="retiroDeSupervisor.isPending()"
-                            (click)="retirarSupervisor(supervisor.id)"
-                          >
-                            <svg icono="x"></svg>
-                            Retirar
-                          </button>
+                          <span class="ml-auto flex shrink-0 gap-x-1" data-acciones-supervisor>
+                            <button
+                              class="boton-plano min-h-tactil"
+                              type="button"
+                              [attr.aria-label]="'Cambiar el cargo de ' + supervisor.nombre"
+                              [attr.data-cambiar-cargo]="supervisor.id"
+                              (click)="editarCargo(supervisor)"
+                            >
+                              <svg icono="lapiz"></svg>
+                              Cargo
+                            </button>
+                            <button
+                              class="boton-plano min-h-tactil"
+                              type="button"
+                              [attr.aria-label]="
+                                'Retirar a ' + supervisor.nombre + ' como supervisor'
+                              "
+                              [disabled]="retiroDeSupervisor.isPending()"
+                              (click)="retirarSupervisor(supervisor.id)"
+                            >
+                              <svg icono="x"></svg>
+                              Retirar
+                            </button>
+                          </span>
                         }
                       </div>
                     }
