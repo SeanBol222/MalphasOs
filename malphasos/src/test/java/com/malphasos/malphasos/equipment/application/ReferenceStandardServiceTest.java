@@ -8,23 +8,30 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.malphasos.malphasos.equipment.application.ports.output.PreviousCertificatePort;
 import com.malphasos.malphasos.equipment.application.ports.output.ReferenceStandardPersistencePort;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.ReferenceStandardService;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.SaveReferenceStandardCommand;
 import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardInternalCodeTakenException;
 import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardSerialTakenException;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.PreviousCertificate;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandardSheet;
 import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPort;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -40,6 +47,9 @@ class ReferenceStandardServiceTest {
 
     @Mock private ReferenceStandardPersistencePort persistencia;
     @Mock private EventDispatcherPort eventos;
+    // V77: el certificado que sale al cambiar el número pasa a los anteriores, con la hora de la aplicación.
+    @Mock private PreviousCertificatePort anteriores;
+    @Spy private Clock reloj = Clock.fixed(Instant.parse("2026-12-19T15:00:00Z"), ZoneId.of("America/Bogota"));
 
     @InjectMocks private ReferenceStandardService servicio;
 
@@ -79,7 +89,7 @@ class ReferenceStandardServiceTest {
     @DisplayName("corregir uno sin cambiarle la serie no choca consigo mismo")
     void corregirSinCambiarSerie() {
         ReferenceStandard existente = vigente("SN-1");
-        when(persistencia.findById(existente.getId())).thenReturn(Optional.of(existente));
+        when(persistencia.findByIdForUpdate(existente.getId())).thenReturn(Optional.of(existente));
         when(persistencia.findActiveBySerie("SN-1")).thenReturn(Optional.of(existente));
         when(persistencia.save(any())).thenAnswer(i -> i.getArgument(0));
 
@@ -96,7 +106,7 @@ class ReferenceStandardServiceTest {
     @DisplayName("uno que no existe responde que no existe")
     void inexistente() {
         UUID id = UUID.randomUUID();
-        when(persistencia.findById(id)).thenReturn(Optional.empty());
+        when(persistencia.findByIdForUpdate(id)).thenReturn(Optional.empty());
         // Si no se comprobara la existencia, el choque de serie sería lo que fallara: se deja abierto.
         lenient().when(persistencia.findActiveBySerie(any())).thenReturn(Optional.empty());
 
@@ -130,7 +140,7 @@ class ReferenceStandardServiceTest {
     void corregirSinCambiarCodigo() {
         ReferenceStandard existente = ReferenceStandard.rehydrate(
                 UUID.randomUUID(), "Termómetro patrón", null, "SN-1", "C", VENCE, conCodigo("PT-01"), true, List.of());
-        when(persistencia.findById(existente.getId())).thenReturn(Optional.of(existente));
+        when(persistencia.findByIdForUpdate(existente.getId())).thenReturn(Optional.of(existente));
         when(persistencia.findActiveBySerie("SN-1")).thenReturn(Optional.of(existente));
         when(persistencia.findActiveByCodigoInterno("PT-01")).thenReturn(Optional.of(existente));
         when(persistencia.save(any())).thenAnswer(i -> i.getArgument(0));
@@ -147,7 +157,7 @@ class ReferenceStandardServiceTest {
         ReferenceStandard existente = vigente("SN-1");
         ReferenceStandard otro = ReferenceStandard.rehydrate(
                 UUID.randomUUID(), "Barómetro patrón", null, "SN-9", "C", VENCE, conCodigo("PT-01"), true, List.of());
-        when(persistencia.findById(existente.getId())).thenReturn(Optional.of(existente));
+        when(persistencia.findByIdForUpdate(existente.getId())).thenReturn(Optional.of(existente));
         when(persistencia.findActiveBySerie("SN-1")).thenReturn(Optional.of(existente));
         when(persistencia.findActiveByCodigoInterno("PT-01")).thenReturn(Optional.of(otro));
 
@@ -167,5 +177,64 @@ class ReferenceStandardServiceTest {
         servicio.create(new SaveReferenceStandardCommand(null, "Pesas", null, "SN-1", "C", VENCE, SIN_FICHA));
 
         verify(persistencia, never()).findActiveByCodigoInterno(any());
+    }
+
+    @Test
+    @DisplayName("si cambia el número del certificado, el que sale pasa a los anteriores con su PDF (V77)")
+    void archivaElCertificadoQueSale() {
+        ReferenceStandardSheet ficha = new ReferenceStandardSheet(null, null, null, null, LocalDate.of(2026, 3, 1),
+                "Laboratorio de ejemplo");
+        ReferenceStandard existente = ReferenceStandard.rehydrate(UUID.randomUUID(), "Termómetro patrón", null,
+                "SN-1", "C-1", VENCE, ficha, true, List.of(), "a".repeat(64));
+        when(persistencia.findByIdForUpdate(existente.getId())).thenReturn(Optional.of(existente));
+        when(persistencia.findActiveBySerie("SN-1")).thenReturn(Optional.of(existente));
+        when(persistencia.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        ReferenceStandard renovado = servicio.update(new SaveReferenceStandardCommand(
+                existente.getId(), "Termómetro patrón", null, "SN-1", "C-2", VENCE.plusYears(1), ficha));
+
+        ArgumentCaptor<PreviousCertificate> anterior = ArgumentCaptor.forClass(PreviousCertificate.class);
+        verify(anteriores).save(anterior.capture());
+        assertThat(anterior.getValue().idPatron()).isEqualTo(existente.getId());
+        assertThat(anterior.getValue().certificado()).isEqualTo("C-1");
+        assertThat(anterior.getValue().empresaCalibradora()).isEqualTo("Laboratorio de ejemplo");
+        assertThat(anterior.getValue().fechaCalibracion()).isEqualTo(LocalDate.of(2026, 3, 1));
+        assertThat(anterior.getValue().vencimiento()).isEqualTo(VENCE);
+        assertThat(anterior.getValue().huellaCertificado()).isEqualTo("a".repeat(64));
+        assertThat(anterior.getValue().reemplazado()).isEqualTo(Instant.parse("2026-12-19T15:00:00Z"));
+        assertThat(renovado.getHuellaCertificado()).isNull();
+    }
+
+    @Test
+    @DisplayName("al renovar a mano, los eventos salen después de guardar el anterior (V77)")
+    void eventosDespuesDelAnterior() {
+        ReferenceStandard existente = vigente("SN-1");
+        when(persistencia.findByIdForUpdate(existente.getId())).thenReturn(Optional.of(existente));
+        when(persistencia.findActiveBySerie("SN-1")).thenReturn(Optional.of(existente));
+        when(persistencia.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        servicio.update(new SaveReferenceStandardCommand(
+                existente.getId(), "Termómetro patrón", null, "SN-1", "C-2", VENCE, SIN_FICHA));
+
+        org.mockito.InOrder orden = org.mockito.Mockito.inOrder(persistencia, anteriores, eventos);
+        orden.verify(persistencia).save(any());
+        orden.verify(anteriores).save(any());
+        orden.verify(eventos).dispatchAll(any());
+    }
+
+    @Test
+    @DisplayName("si no cambia el número, no pasa nada a los anteriores y el PDF se conserva (V77)")
+    void sinCambioDeNumeroNoArchiva() {
+        ReferenceStandard existente = ReferenceStandard.rehydrate(UUID.randomUUID(), "Termómetro patrón", null,
+                "SN-1", "C-1", VENCE, SIN_FICHA, true, List.of(), "a".repeat(64));
+        when(persistencia.findByIdForUpdate(existente.getId())).thenReturn(Optional.of(existente));
+        when(persistencia.findActiveBySerie("SN-1")).thenReturn(Optional.of(existente));
+        when(persistencia.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        ReferenceStandard corregido = servicio.update(new SaveReferenceStandardCommand(
+                existente.getId(), "Termómetro de referencia", null, "SN-1", " C-1 ", VENCE.plusYears(1), SIN_FICHA));
+
+        verify(anteriores, never()).save(any());
+        assertThat(corregido.getHuellaCertificado()).isEqualTo("a".repeat(64));
     }
 }

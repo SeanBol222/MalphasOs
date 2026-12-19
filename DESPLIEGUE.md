@@ -52,6 +52,7 @@ Llenar `.env.prod`. **Cada contraseña y cada secreto se genera para este servid
 | `MALPHASOS_BACKEND_ADMIN_SECRET` | El secreto con que el backend da de alta personas en Keycloak |
 | `RESPALDO_HORA`, `TZ`, `RESPALDO_DIAS`, `RESPALDO_DIR` | Cuándo, en qué zona horaria, cuántos días y dónde se guardan los respaldos |
 | `APP_APPROVAL_SINCE` | Desde qué día una orden ejecutada espera la aprobación del supervisor, `AAAA-MM-DD`. Lo ejecutado antes —el historial que traiga una carga de datos— no la espera. **El día que el servidor se pone en marcha**, posterior a la última orden de la carga. Vacía, todo el historial saldría «por aprobar» |
+| `ANTHROPIC_API_KEY` | Opcional. La clave de la API de Claude con la que se leen los certificados de los patrones. **Vacía, no se lee ninguno y nada sale del servidor**: se sube el PDF y se escribe a mano. Ver «La lectura de certificados con IA» |
 
 Opcional: los datos de la empresa que presta el servicio, para el membrete de los documentos. Si no se
 ponen, se llenan después desde la pantalla «Empresa»:
@@ -203,6 +204,32 @@ sacar uno con `respaldo.sh ahora` antes de restaurar.
 Probado así el 2026-10-17: se restauró un respaldo con otros datos, las 37 tablas quedaron idénticas a
 las del origen y se generó un PDF; se volvió al respaldo anterior y las 37 tablas volvieron a ser las de
 ese respaldo, con el SuperUsuario entrando como antes.
+
+## La lectura de certificados con IA
+
+Desde la versión 2.0 (`V77`), en Catálogo › Patrones se sube el PDF del certificado de calibración de un
+patrón, y el PDF se guarda con él, en la base y en el respaldo. **Si el servidor tiene clave**, la IA de
+Anthropic lo lee y propone los datos, que una persona revisa contra el PDF antes de guardarlos.
+
+- **La clave.** Se pone en `ANTHROPIC_API_KEY`, en `.env.prod`, y en ningún otro sitio: ni en el
+  repositorio ni en un mensaje. El backend no la escribe en sus registros. Sin ella, la pantalla ofrece
+  «Subir el PDF del certificado» y nada sale del servidor.
+- **El costo.** Cada lectura se cobra a la cuenta de esa clave: **quien la pone asume el costo**. Lo que
+  sale es el PDF del certificado y la lista de unidades del catálogo, con su magnitud; nada de los clientes. Para que un
+  error no lo dispare, no se leen más de `APP_CERTIFICATE_READING_MAX_PER_HOUR` por hora (30 si no se
+  pone): pasado el tope, la pantalla dice cuándo volver a intentar.
+- **Opcionales**, en el mismo `.env.prod`: `APP_CERTIFICATE_READING_MODEL` (por defecto `claude-opus-5-5`),
+  `APP_CERTIFICATE_READING_MAX_PER_HOUR` (30) y `APP_CERTIFICATE_READING_TIMEOUT_SECONDS` (120): una lectura
+  que tarda más queda fallida y se puede reintentar o escribir a mano. Los dos compose las pasan; vacías o
+  sin poner, valen lo de siempre.
+- **`ANTHROPIC_LOG` no se pasa al contenedor**: es la variable con que el SDK registra sus peticiones, y no hace
+  falta para nada.
+- **Los permisos.** Subir y confirmar piden `equipment-certificate.write`, solo de los administradores;
+  ver y descargar el PDF, `equipment-certificate.read`, de administradores e ingenieros. **Un realm ya
+  importado no se vuelve a importar**: en una instalación que ya existía, los administradores las reciben
+  igual —`admin.full` las concede—, pero **los ingenieros no ven el PDF hasta que alguien les ponga el rol**
+  en Keycloak: en la consola, el grupo `engineers` › Role mapping › el cliente `malphasos-api` ›
+  `equipment-certificate.read`. Hay que crear antes los dos roles en ese cliente si no están.
 
 ## Actualizar
 

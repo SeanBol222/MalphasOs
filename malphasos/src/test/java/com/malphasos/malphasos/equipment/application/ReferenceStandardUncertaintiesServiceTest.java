@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.malphasos.malphasos.equipment.application.ports.output.MetrologyCatalogPersistencePort;
+import com.malphasos.malphasos.equipment.application.ports.output.PreviousCertificatePort;
 import com.malphasos.malphasos.equipment.application.ports.output.ReferenceStandardPersistencePort;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.ReferenceStandardService;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.DeclareStandardUncertaintiesCommand;
@@ -20,7 +21,10 @@ import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStand
 import com.malphasos.malphasos.equipment.domain.referenceStandard.StandardUncertainty;
 import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPort;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,6 +33,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -42,6 +47,9 @@ class ReferenceStandardUncertaintiesServiceTest {
     @Mock private ReferenceStandardPersistencePort persistencia;
     @Mock private MetrologyCatalogPersistencePort metrologia;
     @Mock private EventDispatcherPort eventos;
+    // V77: el certificado que sale al cambiar el número pasa a los anteriores, con la hora de la aplicación.
+    @Mock private PreviousCertificatePort anteriores;
+    @Spy private Clock reloj = Clock.fixed(Instant.parse("2026-12-19T15:00:00Z"), ZoneId.of("America/Bogota"));
 
     @InjectMocks private ReferenceStandardService servicio;
 

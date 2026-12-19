@@ -24,6 +24,7 @@
 		<fastexcel.version>0.18.4</fastexcel.version>
 		<jsoup.version>1.21.2</jsoup.version>
 		<pdfbox.version>3.0.3</pdfbox.version>
+		<anthropic-java.version>3.25.0</anthropic-java.version>
 		<jacoco.version>0.8.13</jacoco.version>
 	</properties>
 	<dependencies>
@@ -80,6 +81,14 @@
 			<groupId>org.apache.pdfbox</groupId>
 			<artifactId>pdfbox</artifactId>
 			<version>${pdfbox.version}</version>
+		</dependency>
+
+		<!-- La lectura del certificado de un patron con IA (V77, 2026-12-19): el SDK oficial de Java de
+		     Anthropic, nunca HTTP a mano. Solo se usa si el servidor tiene clave; sin ella, nada sale. -->
+		<dependency>
+			<groupId>com.anthropic</groupId>
+			<artifactId>anthropic-java</artifactId>
+			<version>${anthropic-java.version}</version>
 		</dependency>
 
 		<dependency>

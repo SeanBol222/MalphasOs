@@ -56,7 +56,10 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
-@Sql(statements = "DELETE FROM equipo_patron WHERE k_serie LIKE 'CARGA-%'", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+@Sql(statements = {
+        "DELETE FROM lectura_certificado WHERE k_id_equipo_patron IN (SELECT k_id_equipo_patron FROM equipo_patron WHERE k_serie LIKE 'CARGA-%')",
+        "DELETE FROM certificado_anterior_patron WHERE k_id_equipo_patron IN (SELECT k_id_equipo_patron FROM equipo_patron WHERE k_serie LIKE 'CARGA-%')",
+        "DELETE FROM equipo_patron WHERE k_serie LIKE 'CARGA-%'"}, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class CatalogLoadIntegrationTest {
 
     @Autowired private DataLoadServicePort carga;

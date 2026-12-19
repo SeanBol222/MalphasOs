@@ -59,4 +59,8 @@ public class ReferenceStandardEntity {
 
     @Column(name = "b_estado_activo", nullable = false)
     private boolean estadoActivo;
+
+    /** El PDF del certificado vigente (V77), o nulo. */
+    @Column(name = "k_huella_certificado")
+    private String huellaCertificado;
 }

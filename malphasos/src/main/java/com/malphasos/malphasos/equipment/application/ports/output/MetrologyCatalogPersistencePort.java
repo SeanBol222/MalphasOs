@@ -29,4 +29,7 @@ public interface MetrologyCatalogPersistencePort {
     List<MeasurementUnit> findUnitsByMagnitude(UUID magnitudId);
 
     Optional<MeasurementUnit> findUnitById(UUID id);
+
+    /** Las unidades vigentes de todas las magnitudes, por símbolo: las que se le ofrecen a quien lee un certificado. */
+    List<MeasurementUnit> findAllActiveUnits();
 }

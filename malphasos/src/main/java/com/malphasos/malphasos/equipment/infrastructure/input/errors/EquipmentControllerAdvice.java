@@ -47,6 +47,7 @@ import com.malphasos.malphasos.equipment.infrastructure.input.rest.MetrologyCata
 import com.malphasos.malphasos.equipment.infrastructure.input.rest.ModelRestAdapter;
 import com.malphasos.malphasos.equipment.infrastructure.input.rest.ProtocolRestAdapter;
 import com.malphasos.malphasos.equipment.infrastructure.input.rest.ReferenceStandardRestAdapter;
+import com.malphasos.malphasos.equipment.infrastructure.input.rest.StandardCertificateRestAdapter;
 import com.malphasos.malphasos.location.domain.exception.CountryNotFoundException;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -86,7 +87,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
             InterventionRestAdapter.class,
             EquipmentOverviewRestAdapter.class,
             EquipmentPhotoRestAdapter.class,
-            ExternalInterventionRestAdapter.class
+            ExternalInterventionRestAdapter.class,
+            // El certificado en PDF de un patrón y su lectura con IA (V77): aquí, lo que comparte con el resto del
+            // módulo —el patrón o la unidad que no existen, los datos inválidos—; lo suyo, en
+            // StandardCertificateControllerAdvice.
+            StandardCertificateRestAdapter.class
         })
 public class EquipmentControllerAdvice {
 

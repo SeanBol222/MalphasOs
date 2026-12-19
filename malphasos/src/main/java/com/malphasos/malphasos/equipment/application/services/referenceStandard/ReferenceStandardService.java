@@ -2,19 +2,22 @@ package com.malphasos.malphasos.equipment.application.services.referenceStandard
 
 import com.malphasos.malphasos.equipment.application.ports.input.ReferenceStandardServicePort;
 import com.malphasos.malphasos.equipment.application.ports.output.MetrologyCatalogPersistencePort;
+import com.malphasos.malphasos.equipment.application.ports.output.PreviousCertificatePort;
 import com.malphasos.malphasos.equipment.application.ports.output.ReferenceStandardPersistencePort;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.DeactivateReferenceStandardCommand;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.DeclareStandardUncertaintiesCommand;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.SaveReferenceStandardCommand;
-import com.malphasos.malphasos.equipment.domain.exception.MeasurementUnitNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardNotFoundException;
-import com.malphasos.malphasos.equipment.domain.magnitude.MeasurementUnit;
-import com.malphasos.malphasos.equipment.domain.referenceStandard.StandardUncertainty;
 import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardInternalCodeTakenException;
 import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardSerialTakenException;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.PreviousCertificate;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.ReplacedCertificate;
 import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPort;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -36,6 +39,8 @@ public class ReferenceStandardService implements ReferenceStandardServicePort {
     private final ReferenceStandardPersistencePort referenceStandardPersistencePort;
     private final MetrologyCatalogPersistencePort metrologyCatalogPersistencePort;
     private final EventDispatcherPort eventDispatcherPort;
+    private final PreviousCertificatePort previousCertificatePort;
+    private final Clock reloj;
 
     @Override
     @Transactional(readOnly = true)
@@ -61,16 +66,28 @@ public class ReferenceStandardService implements ReferenceStandardServicePort {
         return persistAndPublish(patron);
     }
 
+    /**
+     * Si cambia el número del certificado, el que sale pasa a los anteriores con su PDF y el patrón queda sin PDF
+     * (V77, 2026-12-19): el nuevo se escribió a mano. Se guarda después del patrón, en la misma transacción.
+     */
     @Override
     @Transactional
     public ReferenceStandard update(SaveReferenceStandardCommand command) {
-        ReferenceStandard patron = findById(command.id());
-        patron.update(command.nombre(), command.marca(), command.serie(), command.certificado(),
-                command.vencimientoCertificado(), command.ficha());
+        // Con la fila bloqueada: dos cambios de número a la vez archivarían dos veces el mismo saliente.
+        ReferenceStandard patron = referenceStandardPersistencePort.findByIdForUpdate(command.id())
+                .orElseThrow(() -> new ReferenceStandardNotFoundException(command.id()));
+        Optional<ReplacedCertificate> saliente = patron.update(command.nombre(), command.marca(), command.serie(),
+                command.certificado(), command.vencimientoCertificado(), command.ficha());
         exigirSerieLibre(patron);
         exigirCodigoInternoLibre(patron);
 
-        return persistAndPublish(patron);
+        ReferenceStandard guardado = referenceStandardPersistencePort.save(patron);
+        saliente.ifPresent(certificado -> previousCertificatePort.save(
+                PreviousCertificate.of(patron.getId(), certificado, Instant.now(reloj))));
+        // Los eventos salen al final, con el anterior también guardado.
+        eventDispatcherPort.dispatchAll(patron.pullEvents());
+
+        return guardado;
     }
 
     @Override
@@ -96,7 +113,7 @@ public class ReferenceStandardService implements ReferenceStandardServicePort {
                     "El equipo patrón «" + patron.getNombre() + "» está retirado: no se le declaran incertidumbres");
         }
 
-        exigirUnidades(command.incertidumbres(), patron);
+        StandardUncertaintyUnits.require(metrologyCatalogPersistencePort, command.incertidumbres(), patron);
         patron.declareUncertainties(command.incertidumbres());
 
         if (!patron.hasPendingEvents()) {
@@ -104,34 +121,6 @@ public class ReferenceStandardService implements ReferenceStandardServicePort {
         }
 
         return persistAndPublish(patron);
-    }
-
-    private void exigirUnidades(List<StandardUncertainty> pedidas, ReferenceStandard patron) {
-        if (pedidas == null) {
-            return;
-        }
-        // Antes de consultar nada: una lista más larga que el tope la rechaza el agregado.
-        if (pedidas.size() > ReferenceStandard.MAXIMO_DE_INCERTIDUMBRES) {
-            throw new IllegalArgumentException("Un certificado declara como mucho "
-                    + ReferenceStandard.MAXIMO_DE_INCERTIDUMBRES + " incertidumbres");
-        }
-
-        for (StandardUncertainty pedida : pedidas) {
-            if (pedida == null || pedida.idUnidad() == null) {
-                continue;
-            }
-
-            MeasurementUnit unidad = metrologyCatalogPersistencePort.findUnitById(pedida.idUnidad())
-                    .orElseThrow(() -> new MeasurementUnitNotFoundException(pedida.idUnidad()));
-
-            boolean yaLaDeclaraba = patron.getIncertidumbres().stream()
-                    .anyMatch(actual -> actual.idUnidad().equals(pedida.idUnidad()));
-
-            if (!unidad.estadoActivo() && !yaLaDeclaraba) {
-                throw new IllegalArgumentException(
-                        "La unidad «" + unidad.simbolo() + "» está retirada: no se declara una incertidumbre en ella");
-            }
-        }
     }
 
     /** Otro vigente con la misma serie, que no sea este mismo. */
