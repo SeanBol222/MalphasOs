@@ -264,7 +264,8 @@ class PersonPersistenceAdapterTest {
                 Integer.class);
 
         assertThat(sinCascada).isEmpty();
-        // Nueve desde V63, con el supervisor de la orden.
-        assertThat(foraneas).isEqualTo(9);
+        // Doce desde V77: el operador que sube un certificado, quien lo lee y quien lo confirma. Nueve desde V63,
+        // con el supervisor de la orden.
+        assertThat(foraneas).isEqualTo(12);
     }
 }
