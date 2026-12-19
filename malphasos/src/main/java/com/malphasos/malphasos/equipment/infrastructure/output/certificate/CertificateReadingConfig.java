@@ -1,6 +1,7 @@
 package com.malphasos.malphasos.equipment.infrastructure.output.certificate;
 
 import com.malphasos.malphasos.equipment.application.model.referenceStandard.CertificateReadingPolicy;
+import com.malphasos.malphasos.equipment.application.ports.output.CertificatePdfPort;
 import com.malphasos.malphasos.equipment.application.ports.output.CertificateReaderPort;
 import java.time.Duration;
 import lombok.extern.slf4j.Slf4j;
@@ -24,6 +25,9 @@ public class CertificateReadingConfig {
     static final String MODELO = "claude-opus-5-5";
     static final int SEGUNDOS = 120;
     static final int MAXIMO_POR_HORA = 30;
+    static final int MEMORIA_DE_LA_REVISION_MB = 256;
+    static final int MINIMO_DE_MEMORIA_DE_LA_REVISION_MB = 64;
+    static final int SEGUNDOS_DE_LA_REVISION = 20;
 
     @Bean
     public CertificateReaderPort certificateReader(
@@ -46,6 +50,23 @@ public class CertificateReadingConfig {
     public CertificateReadingPolicy certificateReadingPolicy(
             @Value("${app.certificate-reading.max-per-hour:}") String maximoPorHora) {
         return new CertificateReadingPolicy(entero(maximoPorHora, MAXIMO_POR_HORA, "max-per-hour"));
+    }
+
+    /**
+     * Quién abre el PDF de un certificado: un proceso aparte, con su tope de memoria y de tiempo, nunca la aplicación
+     * ({@link IsolatedCertificateInspector}).
+     */
+    @Bean
+    public CertificatePdfPort certificatePdfPort(
+            @Value("${app.certificate-reading.inspection-heap-mb:}") String memoriaMb,
+            @Value("${app.certificate-reading.inspection-timeout-seconds:}") String segundos) {
+        int memoria = entero(memoriaMb, MEMORIA_DE_LA_REVISION_MB, "inspection-heap-mb");
+        if (memoria < MINIMO_DE_MEMORIA_DE_LA_REVISION_MB) {
+            throw new IllegalArgumentException("app.certificate-reading.inspection-heap-mb es al menos "
+                    + MINIMO_DE_MEMORIA_DE_LA_REVISION_MB);
+        }
+        return new IsolatedCertificateInspector(memoria,
+                Duration.ofSeconds(entero(segundos, SEGUNDOS_DE_LA_REVISION, "inspection-timeout-seconds")));
     }
 
     /** Vacío, el de siempre; algo que no es un entero positivo, un error al arrancar y no una sorpresa al leer. */

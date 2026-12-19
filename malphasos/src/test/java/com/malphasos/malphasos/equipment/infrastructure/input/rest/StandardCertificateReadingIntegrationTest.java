@@ -2,6 +2,7 @@ package com.malphasos.malphasos.equipment.infrastructure.input.rest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -24,10 +25,13 @@ import com.malphasos.malphasos.equipment.domain.referenceStandard.UnitOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -150,6 +154,26 @@ class StandardCertificateReadingIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.certificado").value("LE-2026-0412"))
                 .andExpect(jsonPath("$.certificadoPdf.huella").isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("uno con restricciones del dueño llega al lector como la copia sin ellas que hizo el proceso aparte")
+    void conRestriccionesSeLeeLaCopia() throws Exception {
+        when(lector.read(any(), any())).thenReturn(leido());
+        byte[] original = PdfDePrueba.cifradoSinContrasenaDeApertura();
+
+        subir(original).andExpect(status().isCreated()).andExpect(jsonPath("$.estado").value("PROPUESTA"));
+
+        ArgumentCaptor<byte[]> leidoPorLaIa = ArgumentCaptor.forClass(byte[].class);
+        verify(lector).read(leidoPorLaIa.capture(), any());
+        assertThat(leidoPorLaIa.getValue()).isNotEqualTo(original);
+        try (PDDocument copia = Loader.loadPDF(leidoPorLaIa.getValue())) {
+            assertThat(copia.isEncrypted()).isFalse();
+            assertThat(copia.getNumberOfPages()).isEqualTo(1);
+        }
+        // Lo que se guarda es el original, con su huella.
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM archivo_certificado WHERE k_huella = ?", Integer.class,
+                CertificateFile.huellaDe(original))).isOne();
     }
 
     @Test
