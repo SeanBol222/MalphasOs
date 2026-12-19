@@ -2130,6 +2130,11 @@ export interface components {
             nombre?: string;
         };
         MeasurementUnitResponse: {
+            /**
+             * @description Cuantas unidades base de su magnitud vale una de esta (V78): 0.001 para mg en una masa medida en g. Nulo: no se convierte
+             * @example 0.001
+             */
+            factorConversion?: number | null;
             /** Format: uuid */
             id?: string;
             /** @example grado Celsius */
@@ -7821,7 +7826,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Created */
+            /** @description La lectura: SUBIDA, PROPUESTA o FALLIDA */
             201: {
                 headers: {
                     [name: string]: unknown;
