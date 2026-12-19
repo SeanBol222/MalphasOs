@@ -181,9 +181,10 @@ public class StandardCertificateService implements StandardCertificateServicePor
         } catch (CertificateReaderException noPudo) {
             lectura.fail(noPudo.motivo(), noPudo.tokensEntrada(), noPudo.tokensSalida());
         } catch (RuntimeException inesperado) {
-            log.warn("La lectura de certificado {} fallo de forma inesperada: {}", lectura.getId(),
-                    inesperado.getClass().getSimpleName());
-            lectura.fail(CertificateReadingFailure.SERVICIO_NO_RESPONDE, null, null);
+            // Un error de programación no se disfraza de «el servicio no respondió»: queda la traza para buscarlo, y
+            // la excepción no lleva ni el PDF ni la clave.
+            log.error("La lectura de certificado {} falló de forma inesperada", lectura.getId(), inesperado);
+            lectura.fail(CertificateReadingFailure.RESPUESTA_INVALIDA, null, null);
         }
 
         log.info("Lectura de certificado {} con {}: {}{} en {} ms, {} tokens de entrada y {} de salida",

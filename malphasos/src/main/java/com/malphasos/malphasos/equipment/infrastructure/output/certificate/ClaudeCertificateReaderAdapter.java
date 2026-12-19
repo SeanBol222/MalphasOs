@@ -3,9 +3,11 @@ package com.malphasos.malphasos.equipment.infrastructure.output.certificate;
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.core.JsonValue;
+import com.anthropic.core.http.StreamResponse;
 import com.anthropic.errors.AnthropicException;
 import com.anthropic.errors.AnthropicInvalidDataException;
 import com.anthropic.errors.AnthropicServiceException;
+import com.anthropic.helpers.MessageAccumulator;
 import com.anthropic.models.messages.Base64PdfSource;
 import com.anthropic.models.messages.ContentBlockParam;
 import com.anthropic.models.messages.DocumentBlockParam;
@@ -13,6 +15,7 @@ import com.anthropic.models.messages.JsonOutputFormat;
 import com.anthropic.models.messages.Message;
 import com.anthropic.models.messages.MessageCreateParams;
 import com.anthropic.models.messages.OutputConfig;
+import com.anthropic.models.messages.RawMessageStreamEvent;
 import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.TextBlockParam;
 import com.anthropic.models.messages.ThinkingConfigAdaptive;
@@ -46,14 +49,19 @@ import tools.jackson.databind.json.JsonMapper;
  * con ella, porque el esquema solo rige la respuesta final. Lo que sale del servidor es el PDF y esos símbolos: nada
  * de clientes.
  *
+ * <p>La respuesta llega con streaming y se recoge en el mensaje final ({@code MessageAccumulator}).
+ *
  * <p><b>Sin reintentos del SDK</b> ({@code maxRetries(0)}): el tiempo de espera es el de una lectura, y una que falla
  * queda FALLIDA para que la persona decida si vuelve a intentar o escribe a mano. <b>La clave solo vive en el
  * cliente del SDK</b>: este objeto no la guarda, y ningún mensaje de error ni registro la nombra.
  */
 public class ClaudeCertificateReaderAdapter implements CertificateReaderPort {
 
-    /** Holgado para el JSON de un certificado de 30 páginas, y por debajo de lo que pide una petición sin streaming. */
-    private static final long MAX_TOKENS = 16_000L;
+    /**
+     * Holgado para el razonamiento, que cuenta contra el tope, y para el JSON de un certificado de 30 páginas: es lo que
+     * la documentación recomienda para una petición con streaming. El tiempo de espera de la lectura sigue mandando.
+     */
+    static final long MAX_TOKENS = 64_000L;
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -112,43 +120,54 @@ public class ClaudeCertificateReaderAdapter implements CertificateReaderPort {
         return modelo;
     }
 
+    /**
+     * Con streaming, recogido en el mensaje final: el razonamiento adaptativo cuenta contra {@code max_tokens}, y una
+     * petición sin streaming con un tope alto puede agotar el tiempo de la conexión. El tiempo de espera del cliente
+     * vale para la lectura entera, también con streaming. Todo lo que el SDK pueda rechazar de la respuesta se lee
+     * dentro de este método, y lo que no tiene la forma pedida es una respuesta inválida, con los tokens que costó.
+     */
     @Override
     public CertificateExtraction read(byte[] pdf, List<UnitOption> unidades) {
-        Message respuesta;
-        try {
-            respuesta = cliente.messages().create(peticion(pdf, unidades));
+        MessageAccumulator acumulado = MessageAccumulator.create();
+        try (StreamResponse<RawMessageStreamEvent> flujo = cliente.messages().createStreaming(peticion(pdf, unidades))) {
+            flujo.stream().forEach(acumulado::accumulate);
         } catch (AnthropicInvalidDataException formaRara) {
             throw new CertificateReaderException(CertificateReadingFailure.RESPUESTA_INVALIDA,
                     "La respuesta del servicio de lectura no tiene la forma de un mensaje", null, null);
         } catch (AnthropicServiceException rechazo) {
             throw new CertificateReaderException(CertificateReadingFailure.SERVICIO_NO_RESPONDE,
-                    "El servicio de lectura respondio " + rechazo.statusCode(), null, null);
+                    "El servicio de lectura respondió " + rechazo.statusCode(), null, null);
         } catch (AnthropicException sinRespuesta) {
             // Conexión, tiempo agotado o un fallo del SDK: no se cuenta lo que dice, solo qué fue.
             throw new CertificateReaderException(CertificateReadingFailure.SERVICIO_NO_RESPONDE,
-                    "El servicio de lectura no respondio (" + sinRespuesta.getClass().getSimpleName() + ")", null,
+                    "El servicio de lectura no respondió (" + sinRespuesta.getClass().getSimpleName() + ")", null,
                     null);
         }
 
-        Integer entrada = tokens(() -> respuesta.usage().inputTokens());
-        Integer salida = tokens(() -> respuesta.usage().outputTokens());
-
-        Optional<StopReason> fin = respuesta.stopReason();
-        if (fin.isEmpty() || !StopReason.END_TURN.equals(fin.get())) {
-            // Una negativa o el tope de tokens dejan una respuesta que no cumple el esquema.
-            throw new CertificateReaderException(CertificateReadingFailure.RESPUESTA_INVALIDA,
-                    "La lectura termino sin respuesta completa (" + fin.map(StopReason::toString).orElse("sin motivo")
-                            + ")", entrada, salida);
-        }
-
-        String texto = respuesta.content().stream()
-                .flatMap(bloque -> bloque.text().stream())
-                .map(bloque -> bloque.text())
-                .collect(Collectors.joining());
-
+        Integer entrada = null;
+        Integer salida = null;
         try {
+            Message respuesta = acumulado.message();
+            entrada = tokens(() -> respuesta.usage().inputTokens());
+            salida = tokens(() -> respuesta.usage().outputTokens());
+
+            Optional<StopReason> fin = respuesta.stopReason();
+            if (fin.isEmpty() || !StopReason.END_TURN.equals(fin.get())) {
+                // Una negativa o el tope de tokens dejan una respuesta que no cumple el esquema.
+                throw new CertificateReaderException(CertificateReadingFailure.RESPUESTA_INVALIDA,
+                        "La lectura terminó sin una respuesta completa (" + fin.map(StopReason::toString)
+                                .orElse("sin motivo") + ")", entrada, salida);
+            }
+
+            String texto = respuesta.content().stream()
+                    .flatMap(bloque -> bloque.text().stream())
+                    .map(bloque -> bloque.text())
+                    .collect(Collectors.joining());
+
             return extraccion(JSON.readTree(texto), entrada, salida);
-        } catch (JacksonException | IllegalArgumentException noCumple) {
+        } catch (CertificateReaderException propia) {
+            throw propia;
+        } catch (AnthropicException | JacksonException | IllegalArgumentException | IllegalStateException noCumple) {
             throw new CertificateReaderException(CertificateReadingFailure.RESPUESTA_INVALIDA,
                     "La respuesta del servicio de lectura no cumple la forma pedida", entrada, salida);
         }

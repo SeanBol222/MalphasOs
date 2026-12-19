@@ -356,12 +356,12 @@ class StandardCertificateServiceTest {
         }
 
         @Test
-        @DisplayName("un fallo inesperado del lector también queda FALLIDA, no un 500")
+        @DisplayName("un fallo inesperado queda FALLIDA / RESPUESTA_INVALIDA, no un 500 ni «el servicio no respondió»")
         void inesperado() {
             when(lector.read(any(), any())).thenThrow(new IllegalStateException("roto"));
 
             assertThat(servicio.upload(subir(PDF, true)).lectura().getMotivo())
-                    .isEqualTo(CertificateReadingFailure.SERVICIO_NO_RESPONDE);
+                    .isEqualTo(CertificateReadingFailure.RESPUESTA_INVALIDA);
         }
 
         @Test

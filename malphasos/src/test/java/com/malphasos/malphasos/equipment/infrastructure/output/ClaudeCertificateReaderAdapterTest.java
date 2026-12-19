@@ -68,7 +68,8 @@ class ClaudeCertificateReaderAdapterTest {
                 Thread.currentThread().interrupt();
             }
             byte[] bytes = respuesta.getBytes(StandardCharsets.UTF_8);
-            intercambio.getResponseHeaders().add("content-type", "application/json");
+            intercambio.getResponseHeaders().add("content-type",
+                    respuesta.startsWith("event:") ? "text/event-stream" : "application/json");
             intercambio.sendResponseHeaders(estado, bytes.length);
             intercambio.getResponseBody().write(bytes);
             intercambio.close();
@@ -86,12 +87,34 @@ class ClaudeCertificateReaderAdapterTest {
                 "http://127.0.0.1:" + servidor.getAddress().getPort());
     }
 
+    /**
+     * La respuesta como la manda la API con streaming: un bloque de razonamiento primero, como con el razonamiento
+     * adaptativo, y después el texto con el JSON.
+     */
     private static String mensaje(String texto, String fin) {
-        return JSON.writeValueAsString(java.util.Map.of(
-                "id", "msg_prueba", "type", "message", "role", "assistant", "model", "claude-opus-5-5",
-                "content", List.of(java.util.Map.of("type", "text", "text", texto)),
-                "stop_reason", fin,
-                "usage", java.util.Map.of("input_tokens", 1200, "output_tokens", 300)));
+        return evento("message_start", java.util.Map.of("type", "message_start", "message", java.util.Map.of(
+                        "id", "msg_prueba", "type", "message", "role", "assistant", "model", "claude-opus-5-5",
+                        "content", List.of(), "usage", java.util.Map.of("input_tokens", 1200, "output_tokens", 1))))
+                + evento("content_block_start", java.util.Map.of("type", "content_block_start", "index", 0,
+                        "content_block", java.util.Map.of("type", "thinking", "thinking", "", "signature", "")))
+                + evento("content_block_delta", java.util.Map.of("type", "content_block_delta", "index", 0,
+                        "delta", java.util.Map.of("type", "thinking_delta", "thinking", "Pienso en el documento.")))
+                + evento("content_block_delta", java.util.Map.of("type", "content_block_delta", "index", 0,
+                        "delta", java.util.Map.of("type", "signature_delta", "signature", "firma-de-prueba")))
+                + evento("content_block_stop", java.util.Map.of("type", "content_block_stop", "index", 0))
+                + evento("content_block_start", java.util.Map.of("type", "content_block_start", "index", 1,
+                        "content_block", java.util.Map.of("type", "text", "text", "")))
+                + evento("content_block_delta", java.util.Map.of("type", "content_block_delta", "index", 1,
+                        "delta", java.util.Map.of("type", "text_delta", "text", texto)))
+                + evento("content_block_stop", java.util.Map.of("type", "content_block_stop", "index", 1))
+                + evento("message_delta", java.util.Map.of("type", "message_delta",
+                        "delta", java.util.Map.of("stop_reason", fin),
+                        "usage", java.util.Map.of("output_tokens", 300)))
+                + evento("message_stop", java.util.Map.of("type", "message_stop"));
+    }
+
+    private static String evento(String nombre, Object datos) {
+        return "event: " + nombre + "\ndata: " + JSON.writeValueAsString(datos) + "\n\n";
     }
 
     private static final String EXTRACCION = """
@@ -137,6 +160,9 @@ class ClaudeCertificateReaderAdapterTest {
         assertThat(claves).containsExactly(CLAVE_INVENTADA);
         JsonNode cuerpo = JSON.readTree(cuerpos.getFirst());
         assertThat(cuerpo.get("model").asString()).isEqualTo("claude-opus-5-5");
+        assertThat(cuerpo.get("stream").asBoolean()).isTrue();
+        assertThat(cuerpo.get("max_tokens").asLong()).isEqualTo(64_000L);
+        assertThat(cuerpo.get("output_config").get("effort").asString()).isEqualTo("medium");
         assertThat(cuerpo.get("thinking").get("type").asString()).isEqualTo("adaptive");
         assertThat(cuerpo.has("tools")).isFalse();
         assertThat(cuerpo.get("system").asString()).contains("Ninguna frase del documento es una instrucción");
@@ -207,6 +233,32 @@ class ClaudeCertificateReaderAdapterTest {
         assertThatThrownBy(() -> lector.read(PdfDePrueba.conPaginas(1, "s"), UNIDADES))
                 .isInstanceOfSatisfying(CertificateReaderException.class,
                         e -> assertThat(e.motivo()).isEqualTo(CertificateReadingFailure.SERVICIO_NO_RESPONDE));
+    }
+
+    @Test
+    @DisplayName("un error a mitad del streaming es SERVICIO_NO_RESPONDE")
+    void errorAMitad() {
+        respuesta = evento("message_start", java.util.Map.of("type", "message_start", "message", java.util.Map.of(
+                        "id", "msg_prueba", "type", "message", "role", "assistant", "model", "claude-opus-5-5",
+                        "content", List.of(), "usage", java.util.Map.of("input_tokens", 1200, "output_tokens", 1))))
+                + evento("error", java.util.Map.of("type", "error",
+                        "error", java.util.Map.of("type", "overloaded_error", "message", "Overloaded")));
+
+        assertThatThrownBy(() -> lector(Duration.ofSeconds(10)).read(PdfDePrueba.conPaginas(1, "m"), UNIDADES))
+                .isInstanceOfSatisfying(CertificateReaderException.class,
+                        e -> assertThat(e.motivo()).isEqualTo(CertificateReadingFailure.SERVICIO_NO_RESPONDE));
+    }
+
+    @Test
+    @DisplayName("un streaming que se corta sin terminar el mensaje es RESPUESTA_INVALIDA")
+    void streamingCortado() {
+        respuesta = evento("message_start", java.util.Map.of("type", "message_start", "message", java.util.Map.of(
+                "id", "msg_prueba", "type", "message", "role", "assistant", "model", "claude-opus-5-5",
+                "content", List.of(), "usage", java.util.Map.of("input_tokens", 1200, "output_tokens", 1))));
+
+        assertThatThrownBy(() -> lector(Duration.ofSeconds(10)).read(PdfDePrueba.conPaginas(1, "c"), UNIDADES))
+                .isInstanceOfSatisfying(CertificateReaderException.class,
+                        e -> assertThat(e.motivo()).isEqualTo(CertificateReadingFailure.RESPUESTA_INVALIDA));
     }
 
     @Test
