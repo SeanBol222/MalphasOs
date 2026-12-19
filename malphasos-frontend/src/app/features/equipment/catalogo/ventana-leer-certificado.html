@@ -570,6 +570,26 @@
                 >
                   Incertidumbres del certificado
                 </h3>
+                <!-- Sin unidades no se puede escoger ninguna: se dice, y se ofrece volver a pedirlas. -->
+                @if (unidades.isError()) {
+                  <div
+                    class="mb-1 border-l-2 border-accent-700 bg-accent-100 px-2 py-1.5"
+                    role="alert"
+                    data-fallo-unidades
+                  >
+                    <p class="font-semibold">
+                      No se pudieron traer las unidades de medida. {{ errorDeUnidades() }}
+                    </p>
+                    <button
+                      class="boton-suave mt-1 min-h-tactil"
+                      type="button"
+                      (click)="unidades.refetch()"
+                    >
+                      <svg icono="repetir"></svg>
+                      Reintentar
+                    </button>
+                  </div>
+                }
                 @if (filasPintadas().length) {
                   <table class="w-full border-collapse text-sm @max-2xl:block">
                     <thead class="@max-2xl:hidden">
@@ -608,7 +628,9 @@
                           [attr.data-fila]="fila.indice"
                         >
                           <td class="py-1 pr-1.25 @max-2xl:p-0">
-                            @if (fila.escogeUnidad) {
+                            @if (fila.escogeUnidad && unidades.isError()) {
+                              <span class="text-neutral-700" data-sin-unidades>Sin unidades</span>
+                            } @else if (fila.escogeUnidad) {
                               <label
                                 class="sr-only"
                                 [for]="'certificado-unidad-' + fila.origen.clave"

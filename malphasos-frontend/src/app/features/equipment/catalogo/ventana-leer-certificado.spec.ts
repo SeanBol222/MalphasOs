@@ -9,7 +9,7 @@ import {
   esperarPieDeTinta,
 } from '../../../../testing/pie-de-ventana';
 import { QueryClient } from '@tanstack/angular-query-experimental';
-import { ID_CELSIUS } from '../../../../testing/catalogo';
+import { ID_CELSIUS, URL_MAGNITUDES } from '../../../../testing/catalogo';
 import { ID_HR, responderALasUnidades } from '../../../../testing/plantilla-de-calibracion';
 import { VER_PDF_EN_EL_NAVEGADOR } from '../../../shared/visor-pdf/visor-pdf';
 import { LecturaDeCertificado, Patron, PropuestaDeCertificado } from '../../../core/api/tipos';
@@ -572,6 +572,42 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       await escribir(u, '12345678,123456');
       await escribir(k, '10,25');
       expect(estado()).toBe('Todo listo para guardar.');
+    });
+
+    it('si las unidades no llegan, lo dice con «Reintentar» en vez de un desplegable vacío', async () => {
+      await abrir();
+      await escoger(pdf());
+      await pulsar('Leer certificado');
+      await responderA(
+        fixture,
+        http,
+        URL_LEER,
+        lectura({
+          propuesta: {
+            ...PROPUESTA,
+            incertidumbres: [
+              { ...PROPUESTA.incertidumbres![0], idUnidad: null, unidadLeida: 'Pa' },
+            ],
+          },
+        }),
+        CREADO,
+      );
+      await responderA(fixture, http, URL_MAGNITUDES, null, {
+        status: 503,
+        statusText: 'Unavailable',
+      });
+
+      const aviso = raiz().querySelector<HTMLElement>('[data-fallo-unidades]')!;
+      expect(texto(aviso)).toContain('No se pudieron traer las unidades de medida.');
+      expect(raiz().querySelector('[data-fila="0"] select')).toBeNull();
+      expect(texto(raiz().querySelector('[data-sin-unidades]'))).toBe('Sin unidades');
+
+      botonDe(aviso, 'Reintentar').click();
+      await asentar(fixture);
+      await responderALasUnidades(fixture, http);
+
+      expect(raiz().querySelector('[data-fallo-unidades]')).toBeNull();
+      expect(raiz().querySelectorAll('[data-fila="0"] select option').length).toBeGreaterThan(1);
     });
 
     it('se puede añadir una unidad que el certificado declara y quitar una fila', async () => {

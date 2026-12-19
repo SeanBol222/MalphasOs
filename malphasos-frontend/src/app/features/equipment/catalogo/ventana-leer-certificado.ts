@@ -254,6 +254,8 @@ export class VentanaLeerCertificado implements OnDestroy {
     computed(() => this.paso() === 'revisar' || this.paso() === 'guardado'),
   );
 
+  protected readonly errorDeUnidades = computed(() => traducirError(this.unidades.error()));
+
   protected readonly tamanoDeArchivo = tamanoDeArchivo;
   protected readonly fechaCorta = fechaCorta;
 
