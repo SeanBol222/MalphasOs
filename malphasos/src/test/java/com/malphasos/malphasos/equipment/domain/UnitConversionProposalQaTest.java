@@ -163,4 +163,21 @@ class UnitConversionProposalQaTest {
         assertThat(filas.getFirst().idUnidad()).isEqualTo(U.get("°C").id());
         assertThat(filas.getFirst().nota()).isNull();
     }
+
+    @Test
+    @DisplayName("una unidad en uso de la misma magnitud pero sin factor no es destino: no sale una fila sin número")
+    void destinoSinFactor() {
+        UnitOption microgramo = unidad("µg", "Masa", MASA, null);
+        List<UnitOption> catalogo = new java.util.ArrayList<>(CATALOGO);
+        catalogo.add(microgramo);
+        CertificateExtraction leido = new CertificateExtraction(true, new Field("PE-1", 1, Confidence.ALTA),
+                new Field("LE-1", 1, Confidence.ALTA), Field.VACIO, Field.VACIO, Field.VACIO, Field.VACIO,
+                List.of(punto("mg", "mg", "83", "2", 1)), 10, 10);
+
+        List<CertificateProposal.Uncertainty> filas = CertificateProposalRule.propose(leido, "PE-1", catalogo,
+                Set.of(microgramo.id(), U.get("g").id()), 5, HOY).orElseThrow().incertidumbres();
+
+        assertThat(filas).extracting(CertificateProposal.Uncertainty::idUnidad).containsExactly(U.get("g").id());
+        assertThat(filas).allMatch(f -> f.incertidumbre() != null);
+    }
 }
