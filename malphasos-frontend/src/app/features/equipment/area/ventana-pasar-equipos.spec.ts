@@ -203,6 +203,9 @@ describe('Ventana de pasar equipos a otra área', () => {
     expect(texto(fila('e1aaaa-1'))).toContain('SN-0001');
     // Un cuadro y no un chulo.
     expect(fila('e1aaaa-1').querySelector('svg')).toBeNull();
+    // La casilla oculta se ancla a su fila: al enfocarla, la lista la trae a la vista (2026-12-18).
+    expect(fila('e1aaaa-1').classList).toContain('relative');
+    expect(fila('e1aaaa-1').querySelector('input')!.classList).toContain('sr-only');
   });
 
   it('una fila se quita y se vuelve a poner, y la cuenta y el botón lo siguen', async () => {

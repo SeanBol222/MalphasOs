@@ -250,13 +250,15 @@ export function frasesDelResultado(resultado: ResultadoDePasar): {
 
                   <!--
                     Cada fila es una caja que se marca entera: un cuadro lleno o vacío, sin chulo. La casilla
-                    de verdad está dentro, oculta, para el teclado y el lector de pantalla.
+                    de verdad está dentro, oculta, para el teclado y el lector de pantalla. La fila es
+                    «relative» para que esa casilla, que es absoluta, se ancle a ella y no a la capa fija de
+                    la ventana: así, al llegar con el tabulador a una fila bajo el pliegue, la lista se desliza.
                   -->
                   <ul class="flex flex-col gap-0.75" aria-label="Equipos del área">
                     @for (equipo of filas(); track equipo.id) {
                       <li>
                         <label
-                          class="flex min-h-tactil cursor-pointer items-center gap-1.5 border border-l-4 px-1.5 py-0.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+                          class="relative flex min-h-tactil cursor-pointer items-center gap-1.5 border border-l-4 px-1.5 py-0.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
                           [class]="
                             equipo.elegido
                               ? 'border-ink bg-white'
