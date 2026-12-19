@@ -458,6 +458,41 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       expect(estado()).toBe('Todo listo para guardar.');
     });
 
+    it('escoger la unidad de una fila dudosa no la da por revisada; editar su U sí, y deshacerlo la vuelve a marcar', async () => {
+      await abrir();
+      await leer(
+        lectura({
+          propuesta: {
+            ...PROPUESTA,
+            resolucion: { valor: '0,1 °C', pagina: 1, dudoso: false },
+            incertidumbres: [
+              {
+                ...PROPUESTA.incertidumbres![0],
+                idUnidad: null,
+                unidadLeida: 'Pa',
+                dudoso: true,
+              },
+            ],
+          },
+        }),
+      );
+      await escribir('certificado-vencimientoCertificado', '2027-11-12');
+      const fila = () => raiz().querySelector('[data-fila="0"]')!;
+      const u = fila().querySelector('[id^="certificado-u-"]')!.id;
+
+      await escribir(fila().querySelector('select')!.id, 'uni-kpa');
+      expect(texto(fila().querySelector('[data-revise]'))).toBe('REVISE');
+      expect(estado()).toBe('Falta 1 cosa para guardar: revisar la U de kPa.');
+
+      await escribir(u, '0,35');
+      expect(fila().querySelector('[data-revise]')).toBeNull();
+      expect(estado()).toBe('Todo listo para guardar.');
+
+      await escribir(u, '0,3');
+      expect(texto(fila().querySelector('[data-revise]'))).toBe('REVISE');
+      expect(estado()).toBe('Falta 1 cosa para guardar: revisar la U de kPa.');
+    });
+
     it('la U y el k, dentro de los topes del servidor, y la línea de estado dice qué está mal', async () => {
       await abrir();
       await leer(

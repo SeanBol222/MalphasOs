@@ -407,8 +407,9 @@ export class VentanaLeerCertificado implements OnDestroy {
         ? this.simboloDe(valor.idUnidad) || origen.leida?.unidadLeida || ''
         : '';
       const nombre = simbolo || `la fila ${indice + 1}`;
+      // Lo dudoso de una fila es su U: escoger la unidad no la revisa; editar la U o el k, o marcar que
+      // se comparó, sí.
       const editada =
-        valor.idUnidad !== origen.inicial.idUnidad ||
         (valor.incertidumbre ?? '').trim() !== origen.inicial.incertidumbre ||
         (valor.factorCobertura ?? '').trim() !== origen.inicial.factorCobertura;
       const revise = !!origen.leida?.dudoso;
