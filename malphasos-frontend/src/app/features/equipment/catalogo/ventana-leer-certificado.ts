@@ -424,7 +424,7 @@ export class VentanaLeerCertificado implements OnDestroy {
           (valor.factorCobertura ?? '').trim() !== origen.inicial.factorCobertura);
       const revise = !!origen.leida?.dudoso;
       const leida = origen.leida;
-      const magnitudPropuesta = this.unidadDe(origen.inicial.idUnidad)?.codigoMagnitud;
+      const propuesta = this.unidadDe(origen.inicial.idUnidad);
 
       return {
         origen,
@@ -440,13 +440,16 @@ export class VentanaLeerCertificado implements OnDestroy {
         nombre,
         /** Sin unidad propuesta: la fila no se leyó con una del catálogo o se añadió a mano. */
         escogeUnidad: !origen.inicial.idUnidad,
-        // Con una unidad propuesta, solo las de su magnitud: pasar la U de masa a una presión no tiene
-        // sentido. Sin ella, todas. Nunca la de otra fila.
+        // Con una unidad propuesta, solo ella y las que se convierten a ella (la misma magnitud, las dos
+        // con factor): cambiar °C por °F dejaría 0,3 °C guardado como 0,3 °F, una U un 45 % más chica, y
+        // nada lo diría. Sin unidad propuesta, todas: no hay número que traicionar. Nunca la de otra fila.
         opciones: (this.unidades.data() ?? []).filter(
           (unidad) =>
             unidad.id === valor.idUnidad ||
             (!usadas.includes(unidad.id!) &&
-              (!magnitudPropuesta || unidad.codigoMagnitud === magnitudPropuesta)),
+              (!origen.inicial.idUnidad ||
+                unidad.id === origen.inicial.idUnidad ||
+                sonConvertibles(propuesta, unidad))),
         ),
         /** «Convertida desde 17 mg», si la U se convirtió al cambiar la unidad. */
         convertidaDesde: this.convertidas().get(origen.clave) ?? '',
@@ -882,6 +885,10 @@ export class VentanaLeerCertificado implements OnDestroy {
           convertida.redondeada ? ', redondeada hacia arriba' : ''
         }`;
       }
+    } else {
+      // Entre unidades que no se convierten, la U vuelve a la de partida: no se queda una conversión
+      // anterior bajo una unidad a la que nunca se convirtió.
+      u.setValue(partida.texto);
     }
     this.convertidas.update((antes) => {
       const despues = new Map(antes);

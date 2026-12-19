@@ -235,6 +235,8 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       { id: 'u-mg', simbolo: 'mg', nombre: 'miligramo', factorConversion: 0.001 },
       { id: 'u-g', simbolo: 'g', nombre: 'gramo', factorConversion: 1 },
       { id: 'u-kg', simbolo: 'kg', nombre: 'kilogramo', factorConversion: 1000 },
+      // De la masa y sin factor: no se convierte a ninguna.
+      { id: 'u-lb', simbolo: 'lb', nombre: 'libra', factorConversion: null },
     ],
     'mag-temperatura': [
       { id: 'u-c', simbolo: '°C', nombre: 'grado Celsius', factorConversion: null },
@@ -476,11 +478,12 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       expect(campo('vencimientoCertificado').getAttribute('aria-required')).toBe('true');
 
       const filas = [...raiz().querySelectorAll('[data-fila]')];
-      // Cada fila escoge su unidad, con la propuesta ya escogida.
-      expect(filas.map((fila) => fila.querySelector<HTMLSelectElement>('select')!.value)).toEqual([
-        ID_CELSIUS,
-        ID_HR,
+      // Unidades que no se convierten a ninguna otra: van como texto, como en la maqueta.
+      expect(filas.map((fila) => texto(fila.querySelector('[data-unidad]')))).toEqual([
+        '°C',
+        '%HR',
       ]);
+      expect(raiz().querySelector('[data-fila] select')).toBeNull();
       expect(
         filas.map((fila) => fila.querySelector<HTMLInputElement>('[id^="certificado-u-"]')!.value),
       ).toEqual(['0,3', '1,8']);
@@ -712,30 +715,42 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
         expect(convertida()).toBeUndefined();
       });
 
-      it('entre unidades sin factor el número no cambia y no hay nota', async () => {
+      it('una unidad propuesta que no se convierte a ninguna otra es texto fijo: 0,3 °C no se guarda como 0,3 K', async () => {
         await abrir();
         await leer(unaFila('u-c', 0.3), conFactores);
 
-        await escribir(unidadDeLaFila().id, 'u-k');
-
+        const fila = raiz().querySelector('[data-fila="0"]')!;
+        expect(fila.querySelector('select')).toBeNull();
+        expect(texto(fila.querySelector('[data-unidad]'))).toBe('°C');
         expect(filaU().value).toBe('0,3');
-        expect(convertida()).toBeUndefined();
       });
 
-      it('con una unidad propuesta solo ofrece las de su magnitud; entre magnitudes no convierte', async () => {
+      it('con una unidad propuesta ofrece solo ella y las que se convierten a ella', async () => {
         await abrir();
         await leer(unaFila('u-mg', 17), conFactores);
 
+        // Ni la libra, que es de la masa pero sin factor, ni las de otra magnitud.
         expect([...unidadDeLaFila().options].map((o) => o.value)).toEqual(['u-mg', 'u-g', 'u-kg']);
+      });
 
-        // Una fila añadida a mano ofrece todas: escogida °C y escrita la U, pasarla a g no la convierte.
+      it('una fila añadida a mano ofrece todas; entre unidades que no se convierten la U vuelve a la de partida', async () => {
+        await abrir();
+        await leer(unaFila('u-mg', 17), conFactores);
         await pulsar('Añadir una unidad');
         const nueva = raiz().querySelector('[data-fila="1"]')!;
-        await escribir(nueva.querySelector('select')!.id, 'u-c');
-        await escribir(nueva.querySelector('[id^="certificado-u-"]')!.id, '2');
-        await escribir(nueva.querySelector('select')!.id, 'u-g');
+        const u = () => nueva.querySelector<HTMLInputElement>('[id^="certificado-u-"]')!;
+        expect([...nueva.querySelectorAll('option')].map((o) => o.value)).toEqual(
+          expect.arrayContaining(['u-c', 'u-k', 'u-lb']),
+        );
 
-        expect(nueva.querySelector<HTMLInputElement>('[id^="certificado-u-"]')!.value).toBe('2');
+        await escribir(nueva.querySelector('select')!.id, 'u-g');
+        await escribir(u().id, '2');
+        await escribir(nueva.querySelector('select')!.id, 'u-kg');
+        expect(u().value).toBe('0,002');
+
+        // °C no se convierte desde g: la U vuelve a la escrita, no se queda la de kg, y sin nota.
+        await escribir(nueva.querySelector('select')!.id, 'u-c');
+        expect(u().value).toBe('2');
         expect(nueva.querySelector('[data-convertida]')).toBeNull();
       });
 
