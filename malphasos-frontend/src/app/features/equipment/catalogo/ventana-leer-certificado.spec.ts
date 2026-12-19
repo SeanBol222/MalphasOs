@@ -714,6 +714,33 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
         expect(nueva.querySelector('[data-convertida]')).toBeNull();
       });
 
+      it('convertir una fila dudosa no la revisa: «REVISE» sigue hasta editar la U o el k o marcar la casilla (C8)', async () => {
+        await abrir();
+        await leer(unaFila('u-mg', 17, { dudoso: true }), conFactores);
+        await escribir('certificado-vencimientoCertificado', '2027-11-12');
+        const revise = () => texto(raiz().querySelector('[data-fila="0"] [data-revise]'));
+
+        await escribir(unidadDeLaFila().id, 'u-g');
+        expect(filaU().value).toBe('0,017');
+        expect(revise()).toBe('REVISE');
+        expect(estado()).toBe('Falta 1 cosa para guardar: revisar la U de g.');
+
+        await escribir(raiz().querySelector('[data-fila="0"] [id^="certificado-k-"]')!.id, '2,1');
+        expect(raiz().querySelector('[data-fila="0"] [data-revise]')).toBeNull();
+        expect(estado()).toBe('Todo listo para guardar.');
+      });
+
+      it('una fila dudosa convertida también se revisa con la casilla', async () => {
+        await abrir();
+        await leer(unaFila('u-mg', 17, { dudoso: true }), conFactores);
+        await escribir(unidadDeLaFila().id, 'u-kg');
+
+        await marcar(raiz().querySelector('[data-fila="0"] [data-comparado]')!);
+
+        expect(raiz().querySelector('[data-fila="0"] [data-revise]')).toBeNull();
+        expect(filaU().value).toBe('0,000017');
+      });
+
       it('escribir la U a mano tras convertir la hace la nueva de partida y quita la nota', async () => {
         await abrir();
         await leer(unaFila('u-mg', 17), conFactores);

@@ -416,11 +416,12 @@ export class VentanaLeerCertificado implements OnDestroy {
         ? this.simboloDe(valor.idUnidad) || origen.leida?.unidadLeida || ''
         : '';
       const nombre = simbolo || `la fila ${indice + 1}`;
-      // Lo dudoso de una fila es su U: escoger la unidad no la revisa; editar la U o el k, o marcar que
-      // se comparó, sí.
+      // Lo dudoso de una fila es su U: escoger la unidad no la revisa, ni la U que cambia al convertirla
+      // (C8); editar la U o el k a mano, o marcar que se comparó, sí.
       const editada =
-        (valor.incertidumbre ?? '').trim() !== origen.inicial.incertidumbre ||
-        (valor.factorCobertura ?? '').trim() !== origen.inicial.factorCobertura;
+        this.tocadasAMano().has(origen.clave) &&
+        ((valor.incertidumbre ?? '').trim() !== origen.inicial.incertidumbre ||
+          (valor.factorCobertura ?? '').trim() !== origen.inicial.factorCobertura);
       const revise = !!origen.leida?.dudoso;
       const leida = origen.leida;
       const magnitudPropuesta = this.unidadDe(origen.inicial.idUnidad)?.codigoMagnitud;
@@ -797,6 +798,7 @@ export class VentanaLeerCertificado implements OnDestroy {
     this.iniciales.set(iniciales);
     this.comparados.set(new Set());
     this.origenesDeU.set(new Map());
+    this.tocadasAMano.set(new Set());
     this.convertidas.set(new Map());
     this.formulario.reset({ ...iniciales, serieConfirmada: false });
     this.formulario.controls.incertidumbres.setValue(filas.map((fila) => fila.inicial));
@@ -842,6 +844,9 @@ export class VentanaLeerCertificado implements OnDestroy {
   private readonly origenesDeU = signal<ReadonlyMap<number, { texto: string; idUnidad: string }>>(
     new Map(),
   );
+  /** Las filas cuya U o cuyo k se escribieron a mano: solo eso, y no convertir, revisa una dudosa. */
+  private readonly tocadasAMano = signal<ReadonlySet<number>>(new Set());
+
   /** La nota de cada fila convertida: «Convertida desde 17 mg». */
   private readonly convertidas = signal<ReadonlyMap<number, string>>(new Map());
 
@@ -897,6 +902,7 @@ export class VentanaLeerCertificado implements OnDestroy {
     if (!fila || !valores) {
       return;
     }
+    this.tocarAMano(indice);
     this.origenesDeU.update((antes) =>
       new Map(antes).set(fila.clave, {
         texto: valores.incertidumbre.trim(),
@@ -909,6 +915,14 @@ export class VentanaLeerCertificado implements OnDestroy {
 
       return despues;
     });
+  }
+
+  /** Escribir el k a mano también revisa la fila. */
+  protected tocarAMano(indice: number): void {
+    const fila = this.filas()[indice];
+    if (fila) {
+      this.tocadasAMano.update((antes) => new Set(antes).add(fila.clave));
+    }
   }
 
   protected quitarFila(indice: number): void {
