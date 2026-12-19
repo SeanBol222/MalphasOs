@@ -60,3 +60,27 @@ export function detallesDe(fallo: unknown): readonly string[] {
 
   return (fallo.error as ErrorDelApi | null)?.details ?? [];
 }
+
+/**
+ * El código de error del API de un fallo de HTTP —{@code ERR_CLIENT_012}—, o la cadena vacía si no es un
+ * fallo del API o no trae código (la red, un proxy).
+ */
+export function codigoDe(fallo: unknown): string {
+  return fallo instanceof HttpErrorResponse
+    ? ((fallo.error as ErrorDelApi | null)?.code ?? '')
+    : '';
+}
+
+/**
+ * Las respuestas con que el servidor dice que no a lo mandado después de leerlo: datos inválidos, algo que no
+ * existe, una regla que no se cumple. Gemela de la de la captura de la calibración.
+ */
+const DECISIONES_DEL_SERVIDOR: readonly number[] = [400, 404, 409, 422];
+
+/**
+ * Si el servidor recibió lo mandado y decidió que no: solo entonces se puede afirmar que no hizo nada. Sin
+ * red (estado 0), con un 408, un 429 o un 5xx —también los de un proxy— no se sabe si llegó a hacerlo.
+ */
+export function rechazadoPorElServidor(fallo: unknown): boolean {
+  return fallo instanceof HttpErrorResponse && DECISIONES_DEL_SERVIDOR.includes(fallo.status);
+}

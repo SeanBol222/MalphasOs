@@ -354,6 +354,12 @@ export class Buscador implements ControlValueAccessor, Validator {
     }
 
     if (evento.key === 'Escape') {
+      // Si cierra una lista que estaba abierta, la tecla se queda aquí: dentro de una ventana, subir hasta
+      // el diálogo la cerraría entera y se perdería lo escrito (2026-12-18). Con la lista cerrada sigue su
+      // camino, y Escape cierra la ventana como siempre.
+      if (this.abierto()) {
+        evento.stopPropagation();
+      }
       this.abierto.set(false);
       this.resaltada.set(-1);
     }

@@ -339,6 +339,61 @@ describe('Registro de un equipo en un area', () => {
   describe('Dentro de la ventana del listado (2026-12-06)', () => {
     beforeEach(() => fixture.componentRef.setInput('enVentana', true));
 
+    // Con el área dada, la ventana pide además su sede y su cliente, para nombrarlos con candado.
+    async function abrir(datos: Parameters<typeof responderAlCatalogo>[2] = {}): Promise<void> {
+      fixture.detectChanges();
+      await responderA(fixture, http, URL_AREA, AREA);
+      await responderA(fixture, http, `${API}/headquarters/${ID_SEDE}`, SEDES[0]);
+      await responderA(fixture, http, `${API}/clients/${ID_CLIENTE}`, CLIENTES[0]);
+      await responderAlCatalogo(fixture, http, datos);
+    }
+
+    it('con el área dada dice dónde se instala con candados, sin preguntarlo (2026-12-18)', async () => {
+      await abrir();
+
+      const bloque = raiz().querySelector('[data-donde-con-candado]')!;
+      const datos = [...bloque.querySelectorAll('dt')].map((dt) => [
+        dt.textContent?.trim(),
+        dt.nextElementSibling?.textContent?.trim(),
+      ]);
+
+      expect(datos).toEqual([
+        ['Cliente', 'Hospital Central'],
+        ['Sede', 'Sede Norte'],
+        ['Área de servicio', 'Urgencias'],
+      ]);
+      expect(bloque.querySelectorAll('dd [data-icono="candado"]')).toHaveLength(3);
+      // Un nombre de cliente largo parte en vez de cortarse con puntos suspensivos.
+      for (const valor of bloque.querySelectorAll('dd span')) {
+        expect(valor.classList).toContain('[overflow-wrap:anywhere]');
+        expect(valor.classList).not.toContain('truncate');
+      }
+      // No son campos: no se eligen.
+      expect(bloque.querySelectorAll('input, select')).toHaveLength(0);
+      expect(raiz().querySelector('#idAreaElegida')).toBeNull();
+      // Y los bloques se numeran desde él: 1, 2, 3 y 4.
+      const numeros = [...raiz().querySelectorAll('span[aria-hidden="true"].size-\\[26px\\]')].map(
+        (n) => n.textContent?.trim(),
+      );
+      expect(numeros).toEqual(['1', '2', '3', '4']);
+    });
+
+    it('mientras registra, «Cancelar» no avisa: el equipo puede quedar registrado', async () => {
+      let cancelado = 0;
+      fixture.componentInstance.cancelado.subscribe(() => (cancelado += 1));
+      await abrir();
+      elegirModelo();
+      await enviar();
+      botonDe(raiz(), 'Cancelar').click();
+
+      expect(cancelado).toBe(0);
+      expect(botonDe(raiz(), 'Cancelar').getAttribute('aria-disabled')).toBe('true');
+      http.expectOne({ method: 'POST', url: URL_EQUIPOS_DEL_AREA }).flush({ id: 'ec1' });
+      await asentar(fixture);
+      http.match(() => true).forEach((p) => p.flush([]));
+      await asentar(fixture);
+    });
+
     it('no pone título propio: lo pone la ventana', async () => {
       await abrir();
 

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { detallesDe, traducirError } from './traducir';
+import { codigoDe, detallesDe, rechazadoPorElServidor, traducirError } from './traducir';
 import { MENSAJE_DE_RESPALDO } from './catalogos';
 
 /** Un fallo con la forma exacta en que el backend devuelve sus errores. */
@@ -47,6 +47,15 @@ describe('Traducir errores del API', () => {
     );
   });
 
+  it('los de cerrar un área con equipos y pasarlos a otra tienen su frase (2026-12-18)', () => {
+    expect(traducirError(fallo('ERR_CLIENT_012', [], 409))).toBe(
+      'Esa área tiene equipos activos. Páselos a otra área antes de cerrarla.',
+    );
+    expect(traducirError(fallo('ERR_EQUIPMENT_021', [], 409))).toBe(
+      'Ese equipo está en una orden sin ejecutar: no se puede pasar a otra área.',
+    );
+  });
+
   it('distingue "no existe" de "datos invalidos", que es lo que el backend se molesto en separar', () => {
     // Fundirlos en un "ha ocurrido un error" tiraria a la basura esa decision del servidor.
     expect(traducirError(fallo('ERR_CLIENT_001'))).not.toBe(traducirError(fallo('ERR_CLIENT_005')));
@@ -71,5 +80,25 @@ describe('Traducir errores del API', () => {
       'El documento es obligatorio',
     ]);
     expect(detallesDe(new Error('nada'))).toEqual([]);
+  });
+});
+
+describe('Leer un fallo del API (2026-12-18)', () => {
+  it('codigoDe da el código del API, o nada si no es un fallo del API o no lo trae', () => {
+    expect(codigoDe(fallo('ERR_CLIENT_012', [], 409))).toBe('ERR_CLIENT_012');
+    expect(codigoDe(new HttpErrorResponse({ status: 0, error: new ProgressEvent('error') }))).toBe(
+      '',
+    );
+    expect(codigoDe(new Error('otra cosa'))).toBe('');
+  });
+
+  it('solo 400, 404, 409 y 422 son una decisión del servidor', () => {
+    for (const status of [400, 404, 409, 422]) {
+      expect(rechazadoPorElServidor(fallo('X', [], status)), String(status)).toBe(true);
+    }
+    for (const status of [0, 401, 403, 408, 429, 500, 502, 504]) {
+      expect(rechazadoPorElServidor(fallo('X', [], status)), String(status)).toBe(false);
+    }
+    expect(rechazadoPorElServidor(new Error('red'))).toBe(false);
   });
 });

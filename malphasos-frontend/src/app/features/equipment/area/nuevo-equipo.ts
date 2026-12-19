@@ -40,6 +40,8 @@ import { Icono } from '../../../shared/icono/icono';
  * <p>Duplicar el formulario habria sido la via directa a que uno de los dos se quedara sin un arreglo. <b>Y
  * desde el 2026-12-06 hay un tercero</b>: la ventana que abre «Registrar equipo» sobre el listado
  * —{@code enVentana}—, que pone ella el título y recibe el aviso de registrado o cancelado en vez de navegar.
+ * <b>Y desde el 2026-12-18 la ventana se abre también con el área dada</b>, desde la ficha de una sede o de
+ * un área: entonces cliente, sede y área salen con candado en vez de preguntarse.
  *
  * <p><b>El modelo se elige de lo general a lo concreto: tipo, marca y modelo</b>, decidido el
  * 2026-10-04. Antes era una sola lista de modelos etiquetada «tipo · marca · fabricante», y eso tenia
@@ -144,14 +146,37 @@ export class NuevoEquipo {
     (this.areas.data() ?? []).filter((area) => area.estadoActivo),
   );
 
-  protected readonly enviando = computed(() => this.alta.isPending());
+  /** Público para la ventana, que no se cierra mientras registra. */
+  readonly enviando = computed(() => this.alta.isPending());
   protected readonly mensajeDeError = computed(() =>
     this.alta.isError() ? traducirError(this.alta.error()) : '',
   );
   protected readonly detalles = computed(() => detallesDe(this.alta.error()));
 
-  /** Los bloques van numerados; el primero, dónde se instala, solo existe si el área no viene dada. */
-  protected readonly numeroDe = (bloque: number) => (this.areaFijada() ? bloque - 1 : bloque);
+  /**
+   * Con el área dada y en la ventana (2026-12-18, cambio 13), el primer bloque dice dónde se instala con
+   * candados en vez de preguntarlo: quien la abre desde un área no tiene que elegirla, pero sí ver dónde va.
+   */
+  protected readonly dondeConCandado = computed(() => this.areaFijada() && this.enVentana());
+
+  /** Los bloques van numerados; el primero, dónde se instala, no existe en la página con el área dada. */
+  protected readonly numeroDe = (bloque: number) =>
+    this.areaFijada() && !this.enVentana() ? bloque - 1 : bloque;
+
+  // La sede y el cliente del área dada, solo para nombrarlos en los candados: en la página no se piden.
+  private readonly sedeFijada = inject(SedeApi).detalle(
+    computed(() => (this.dondeConCandado() ? (this.area.data()?.idSede ?? '') : '')),
+  );
+  private readonly clienteFijado = inject(ClienteApi).detalle(
+    computed(() => this.sedeFijada.data()?.idCliente ?? ''),
+  );
+
+  /** Cliente, sede y área, con lo que se sepa de cada uno mientras llega. */
+  protected readonly datosConCandado = computed(() => [
+    { etiqueta: 'Cliente', valor: this.clienteFijado.data()?.razonSocial ?? '…' },
+    { etiqueta: 'Sede', valor: this.sedeFijada.data()?.nombre ?? '…' },
+    { etiqueta: 'Área de servicio', valor: this.area.data()?.nombre ?? '…' },
+  ]);
 
   protected malo(campo: string): boolean {
     const control = this.formulario.get(campo);
@@ -176,6 +201,13 @@ export class NuevoEquipo {
     this.formulario.patchValue({ idMarcaElegida: '', idModelo: '' });
   }
 
+  /** «Cancelar» de la ventana: mientras registra no la cierra, porque el equipo puede quedar registrado. */
+  protected cancelar(): void {
+    if (!this.enviando()) {
+      this.cancelado.emit();
+    }
+  }
+
   protected marcaCambio(): void {
     this.formulario.patchValue({ idModelo: '' });
   }
@@ -194,6 +226,10 @@ export class NuevoEquipo {
   }
 
   protected enviar(): void {
+    if (this.enviando()) {
+      return;
+    }
+
     if (this.formulario.invalid || this.sinDestino()) {
       this.formulario.markAllAsTouched();
 

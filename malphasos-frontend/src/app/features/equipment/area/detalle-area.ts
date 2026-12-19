@@ -6,6 +6,11 @@ import { CatalogoApi } from '../catalogo-api';
 import { EquipoApi } from '../equipo-api';
 import { Sesion } from '../../../core/auth/sesion';
 import { traducirError } from '../../../core/errores/traducir';
+import { Icono } from '../../../shared/icono/icono';
+import { VentanaRegistrarEquipo } from '../lista/ventana-registrar-equipo';
+import { ResultadoDePasar, VentanaPasarEquipos } from './ventana-pasar-equipos';
+import { ResultadoDePasarEquipos } from './resultado-de-pasar';
+import { FocoQueVuelve } from '../../../shared/foco/foco-que-vuelve';
 
 /**
  * Un area de servicio con los equipos instalados en ella.
@@ -20,10 +25,21 @@ import { traducirError } from '../../../core/errores/traducir';
  * <p><b>Y es donde se pone la serie real</b> a un equipo que se registro sin ella (2026-11-03): el servidor
  * le dio una provisional, y quien lee la placa la cambia aqui. Solo la provisional se cambia: lo dice el
  * servidor en {@code serieProvisional}, y la pantalla no repite la regla.
+ *
+ * <p><b>Desde el 2026-12-18</b> (cambios 13 y 16) «Registrar equipo» abre la ventana de Equipos con esta área
+ * dada, y «Pasar equipos a otra área» abre la ventana que los saca a otra del mismo cliente; al terminar, la
+ * ficha dice cuántos pasaron. El resto de la pantalla no se rediseñó.
  */
 @Component({
   selector: 'app-detalle-area',
-  imports: [RouterLink, ReactiveFormsModule],
+  imports: [
+    Icono,
+    RouterLink,
+    ReactiveFormsModule,
+    ResultadoDePasarEquipos,
+    VentanaPasarEquipos,
+    VentanaRegistrarEquipo,
+  ],
   templateUrl: './detalle-area.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -60,6 +76,18 @@ export class DetalleArea {
   });
 
   protected readonly cargando = computed(() => this.equipos.isPending());
+
+  /** Si tiene equipos activos: solo entonces hay algo que pasar a otra área. */
+  protected readonly hayActivos = computed(() =>
+    (this.equipos.data() ?? []).some((equipo) => equipo.estadoActivo),
+  );
+
+  /** La ventana abierta sobre la ficha, si hay una, y lo que tenía el foco al abrirla. */
+  protected readonly ventana = signal<'registrar' | 'pasar' | null>(null);
+  private readonly foco = new FocoQueVuelve();
+
+  /** Lo que la ficha dice al terminar de pasar equipos (role="status"). */
+  protected readonly resultado = signal<ResultadoDePasar | null>(null);
 
   /**
    * Cada equipo con su modelo en palabras: «tipo · marca · fabricante».
@@ -118,6 +146,36 @@ export class DetalleArea {
     }
 
     this.edicion.mutate({ id, cambio: { serie } }, { onSuccess: () => this.poniendoSerie.set(null) });
+  }
+
+  protected abrir(ventana: 'registrar' | 'pasar'): void {
+    this.foco.recordar();
+    this.ventana.set(ventana);
+  }
+
+  /**
+   * Cierra la ventana y devuelve el foco a quien la abrió; si ya no está, o no va a seguir estando, a lo que
+   * la ficha dice del resultado.
+   *
+   * <p>Tras pasar equipos, «Pasar equipos a otra área» solo existe mientras el área tenga alguno. Si no quedó
+   * ninguno ({@code quienAbrioSigue} en falso), el botón se irá cuando los recuentos se refresquen, que puede
+   * ser antes o después de cerrar: el destino se decide por lo que respondió el servidor y no por lo que hay
+   * en la página en ese instante, o el foco acabaría en el {@code body} (2026-12-18).
+   */
+  protected cerrarVentana(quienAbrioSigue = true): void {
+    this.ventana.set(null);
+    // Si quien la abrió ya no está —el área se quedó sin equipos aunque el traslado no se confirmara—, lo
+    // dicho del resultado; si no hay nada dicho, «Registrar equipo» o la vuelta a la sede: nunca el body.
+    this.foco.devolver(quienAbrioSigue, [
+      '[data-resultado]',
+      '[data-registrar-equipo]',
+      'a[href^="/sedes/"]',
+    ]);
+  }
+
+  protected alPasar(resultado: ResultadoDePasar): void {
+    this.resultado.set(resultado);
+    this.cerrarVentana(resultado.quedan > 0);
   }
 
   protected darDeBaja(id: string): void {

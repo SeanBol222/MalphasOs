@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable, Signal } from '@angular/core';
 import {
   injectMutation,
@@ -9,6 +9,8 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AreaDeServicio, CambioDeArea, NuevaArea } from '../../core/api/tipos';
 import { SedeApi } from './sede-api';
+import { codigoDe } from '../../core/errores/traducir';
+import { EquipoApi } from '../equipment/equipo-api';
 
 /**
  * La unica puerta al servidor para el agregado area de servicio.
@@ -71,19 +73,57 @@ export class AreaApi {
     }));
   }
 
+  /**
+   * Renombra el área. Caduca también los equipos y su hoja de vida, que muestran el nombre del área: la
+   * ventana de renombrar dice que siguen en el área «con el nombre nuevo», y tiene que ser verdad sin recargar
+   * la página (2026-12-18).
+   */
   editar() {
     return injectMutation(() => ({
       mutationFn: ({ id, cambio }: { id: string; cambio: CambioDeArea }) =>
         firstValueFrom(this.http.patch<AreaDeServicio>(`${this.url}/${id}`, cambio)),
-      onSuccess: () => this.invalidar(),
+      onSuccess: () => {
+        void this.queryClient.invalidateQueries({ queryKey: EquipoApi.CLAVE });
+        void this.queryClient.invalidateQueries({ queryKey: EquipoApi.CLAVE_HOJA_DE_VIDA });
+
+        return this.invalidar();
+      },
     }));
   }
 
+  /**
+   * Cierra el área. Desde el 2026-12-18 (cambio 15) el servidor no cierra una con equipos activos: 409
+   * {@code ERR_CLIENT_012}. La pantalla ya no lo intenta si sabe que tiene equipos, pero otro usuario puede
+   * registrar uno entre tanto; entonces los conteos que creía la pantalla eran viejos y se piden de nuevo.
+   *
+   * <p>Cerrarla caduca además los equipos y su hoja de vida, que dicen en qué área está cada uno.
+   */
   cerrar() {
     return injectMutation(() => ({
       mutationFn: (id: string) => firstValueFrom(this.http.delete<void>(`${this.url}/${id}`)),
-      onSuccess: () => this.invalidar(),
+      onSuccess: () => {
+        void this.queryClient.invalidateQueries({ queryKey: EquipoApi.CLAVE });
+        void this.queryClient.invalidateQueries({ queryKey: EquipoApi.CLAVE_HOJA_DE_VIDA });
+
+        return this.invalidar();
+      },
+      onError: (fallo: unknown) => {
+        // Los conteos y la lista de equipos del área: la ventana de pasarlos, que se abre desde ese aviso,
+        // tiene que traer el equipo recién registrado (2026-12-18).
+        if (AreaApi.tieneEquipos(fallo)) {
+          void this.queryClient.invalidateQueries({ queryKey: EquipoApi.CLAVE });
+        }
+      },
     }));
+  }
+
+  /** Si el servidor no cerró el área porque tiene equipos activos: 409 {@code ERR_CLIENT_012}. */
+  static tieneEquipos(fallo: unknown): boolean {
+    return (
+      fallo instanceof HttpErrorResponse &&
+      fallo.status === 409 &&
+      codigoDe(fallo) === 'ERR_CLIENT_012'
+    );
   }
 
   /**

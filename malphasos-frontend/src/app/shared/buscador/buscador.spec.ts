@@ -386,6 +386,22 @@ describe('Campo de búsqueda', () => {
       expect(sugerencias()).toEqual([]);
       expect(fixture.componentInstance.control.value).toBe('');
     });
+
+    it('Escape que cierra una lista abierta no sube: la ventana que lo contiene no se cierra (2026-12-18)', () => {
+      const arriba = vi.fn();
+      raiz().addEventListener('keydown', arriba);
+      escribir('co');
+
+      expect(entrada().getAttribute('aria-expanded')).toBe('true');
+      teclear('Escape');
+      expect(arriba).not.toHaveBeenCalled();
+
+      // Con la lista ya cerrada, Escape sigue su camino.
+      expect(entrada().getAttribute('aria-expanded')).toBe('false');
+      teclear('Escape');
+      expect(arriba).toHaveBeenCalledTimes(1);
+      raiz().removeEventListener('keydown', arriba);
+    });
   });
 
   describe('Lo que WCAG exige y no se ve', () => {
