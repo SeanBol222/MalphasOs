@@ -37,6 +37,12 @@ import { codigoDe, rechazadoPorElServidor, traducirError } from '../../../core/e
 import { fechaCorta } from '../../../core/fechas';
 import { Icono } from '../../../shared/icono/icono';
 import { VisorPdf } from '../../../shared/visor-pdf/visor-pdf';
+import {
+  leerDecimal,
+  leerFactor,
+  problemaDelNumero,
+  textoDecimal,
+} from './plantilla-de-calibracion';
 
 /** El tope de un PDF, el del contrato: lo mismo comprueba el servidor. */
 export const MAXIMO_BYTES = 20 * 1024 * 1024;
@@ -127,16 +133,38 @@ interface OrigenDeFila {
   readonly inicial: { idUnidad: string; incertidumbre: string; factorCobertura: string };
 }
 
-/** «0,3» de 0.3: como se escribe un decimal aquí. */
-function aTexto(numero: number | null | undefined): string {
-  return numero === null || numero === undefined ? '' : String(numero).replace('.', ',');
+/**
+ * Qué está mal en la U o en el k escritos, en palabras para la línea de estado; nulo si nada. Los topes son
+ * los del servidor: la U, hasta 8 cifras enteras y 6 decimales y mayor que cero; el k, hasta 2 y 2, desde 1.
+ */
+function problemaDeU(texto: string, nombre: string): string | null {
+  switch (problemaDelNumero(texto, 8, 6)) {
+    case 'vacio':
+      return `escribir la U de ${nombre}`;
+    case 'no-es-numero':
+      return `escribir la U de ${nombre} como un número`;
+    case 'enteras':
+      return `la U de ${nombre} tiene como mucho 8 cifras enteras`;
+    case 'decimales':
+      return `la U de ${nombre} tiene como mucho 6 decimales`;
+  }
+
+  return (leerDecimal(texto) ?? 0) > 0 ? null : `la U de ${nombre} tiene que ser mayor que cero`;
 }
 
-/** 0.3 de «0,3» o de «0.3»; nulo si no es un número sin signo. */
-function aNumero(texto: string): number | null {
-  const limpio = texto.trim().replace(',', '.');
+function problemaDeK(texto: string, nombre: string): string | null {
+  switch (problemaDelNumero(texto, 2, 2)) {
+    case 'vacio':
+      return `escribir el k de ${nombre}`;
+    case 'no-es-numero':
+      return `escribir el k de ${nombre} como un número`;
+    case 'enteras':
+      return `el k de ${nombre} tiene como mucho 2 cifras enteras`;
+    case 'decimales':
+      return `el k de ${nombre} tiene como mucho 2 decimales`;
+  }
 
-  return /^\d+(\.\d+)?$/.test(limpio) ? Number(limpio) : null;
+  return (leerFactor(texto) ?? 0) >= 1 ? null : `el k de ${nombre} es desde 1`;
 }
 
 /**
@@ -363,7 +391,7 @@ export class VentanaLeerCertificado implements OnDestroy {
     (this.patron().incertidumbres ?? [])
       .map(
         (u) =>
-          `${this.simboloDe(u.idUnidad ?? '')} ${aTexto(u.incertidumbre)} (k = ${aTexto(u.factorCobertura)})`,
+          `${this.simboloDe(u.idUnidad ?? '')} ${textoDecimal(u.incertidumbre)} (k = ${textoDecimal(u.factorCobertura)})`,
       )
       .join(' · '),
   );
@@ -383,8 +411,6 @@ export class VentanaLeerCertificado implements OnDestroy {
         valor.idUnidad !== origen.inicial.idUnidad ||
         (valor.incertidumbre ?? '').trim() !== origen.inicial.incertidumbre ||
         (valor.factorCobertura ?? '').trim() !== origen.inicial.factorCobertura;
-      const u = aNumero(valor.incertidumbre ?? '');
-      const k = aNumero(valor.factorCobertura ?? '');
       const revise = !!origen.leida?.dudoso;
       const leida = origen.leida;
 
@@ -408,8 +434,8 @@ export class VentanaLeerCertificado implements OnDestroy {
         revise,
         resuelta: !revise || editada || this.comparados().has(`fila-${origen.clave}`),
         sinUnidad: !valor.idUnidad,
-        uMala: u === null || u <= 0,
-        kMalo: k === null || k < 1,
+        problemaDeU: problemaDeU(valor.incertidumbre ?? '', nombre),
+        problemaDeK: problemaDeK(valor.factorCobertura ?? '', nombre),
         repetida: !!valor.idUnidad && usadas.indexOf(valor.idUnidad) !== indice,
       };
     });
@@ -445,11 +471,10 @@ export class VentanaLeerCertificado implements OnDestroy {
       } else if (fila.repetida) {
         faltan.push(`quitar una de las dos filas de ${fila.nombre}`);
       }
-      if (fila.uMala) {
-        faltan.push(`escribir la U de ${fila.nombre}`);
-      }
-      if (fila.kMalo) {
-        faltan.push(`escribir el k de ${fila.nombre}`);
+      for (const problema of [fila.problemaDeU, fila.problemaDeK]) {
+        if (problema) {
+          faltan.push(problema);
+        }
       }
       if (!fila.resuelta) {
         faltan.push(`revisar la U de ${fila.nombre}`);
@@ -694,15 +719,15 @@ export class VentanaLeerCertificado implements OnDestroy {
       ? (propuesta.incertidumbres ?? []).map((leida) =>
           this.origen(leida, false, {
             idUnidad: leida.idUnidad ?? '',
-            incertidumbre: aTexto(leida.incertidumbre),
-            factorCobertura: aTexto(leida.factorCobertura),
+            incertidumbre: textoDecimal(leida.incertidumbre),
+            factorCobertura: textoDecimal(leida.factorCobertura),
           }),
         )
       : (patron.incertidumbres ?? []).map((hoy) =>
           this.origen(null, true, {
             idUnidad: hoy.idUnidad ?? '',
-            incertidumbre: aTexto(hoy.incertidumbre),
-            factorCobertura: aTexto(hoy.factorCobertura),
+            incertidumbre: textoDecimal(hoy.incertidumbre),
+            factorCobertura: textoDecimal(hoy.factorCobertura),
           }),
         );
 
@@ -765,8 +790,8 @@ export class VentanaLeerCertificado implements OnDestroy {
     const opcional = (texto: string) => texto.trim() || null;
     const incertidumbres = valores.incertidumbres.map((fila) => ({
       idUnidad: fila.idUnidad,
-      incertidumbre: aNumero(fila.incertidumbre)!,
-      factorCobertura: aNumero(fila.factorCobertura)!,
+      incertidumbre: leerDecimal(fila.incertidumbre)!,
+      factorCobertura: leerFactor(fila.factorCobertura)!,
     }));
 
     try {
@@ -826,13 +851,13 @@ export class VentanaLeerCertificado implements OnDestroy {
     const mismoK = filas.every((fila) => fila.factorCobertura === filas[0].factorCobertura);
     const partes = filas.map(
       (fila) =>
-        `${this.simboloDe(fila.idUnidad)} ${aTexto(fila.incertidumbre)}${
-          mismoK ? '' : ` (k = ${aTexto(fila.factorCobertura)})`
+        `${this.simboloDe(fila.idUnidad)} ${textoDecimal(fila.incertidumbre)}${
+          mismoK ? '' : ` (k = ${textoDecimal(fila.factorCobertura)})`
         }`,
     );
 
     return `Incertidumbres: ${partes.join(' · ')}${
-      mismoK ? ` (k = ${aTexto(filas[0].factorCobertura)})` : ''
+      mismoK ? ` (k = ${textoDecimal(filas[0].factorCobertura)})` : ''
     }.`;
   }
 

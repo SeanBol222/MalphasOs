@@ -9,6 +9,7 @@ import {
   FAMILIAS,
   grupoDePrueba,
   leerDecimal,
+  leerFactor,
   LIMITES_GENERALES,
   limitesDeRepetibilidad,
   MAXIMO_DE_PARAMETROS,
@@ -18,6 +19,7 @@ import {
   ParametroEnEdicion,
   PlantillaEnEdicion,
   plantillaEnEdicion,
+  problemaDelNumero,
   problemasDe,
   PruebaEnEdicion,
   reglaDelAlcance,
@@ -74,6 +76,25 @@ const UNIDADES = [
 
 describe('Reglas de la plantilla de calibracion', () => {
   describe('numeros', () => {
+    it('el factor k: dos cifras enteras y dos decimales como mucho, con coma o punto', () => {
+      expect(leerFactor('2')).toBe(2);
+      expect(leerFactor(' 2,25 ')).toBe(2.25);
+      expect(leerFactor('99.99')).toBe(99.99);
+      expect(leerFactor('100')).toBeNull();
+      expect(leerFactor('2,125')).toBeNull();
+      expect(leerFactor('')).toBeNull();
+      expect(leerFactor('-2')).toBeNull();
+    });
+
+    it('dice por qué un número no cabe: vacío, no es un número, cifras enteras o decimales', () => {
+      expect(problemaDelNumero('  ', 8, 6)).toBe('vacio');
+      expect(problemaDelNumero('1e3', 8, 6)).toBe('no-es-numero');
+      expect(problemaDelNumero('-1', 8, 6)).toBe('no-es-numero');
+      expect(problemaDelNumero('123456789', 8, 6)).toBe('enteras');
+      expect(problemaDelNumero('1,1234567', 8, 6)).toBe('decimales');
+      expect(problemaDelNumero('12345678,123456', 8, 6)).toBeNull();
+    });
+
     it('acepta coma o punto, y rechaza lo que la base no guardaria', () => {
       expect(leerDecimal('1,5')).toBe(1.5);
       expect(leerDecimal('1.5')).toBe(1.5);

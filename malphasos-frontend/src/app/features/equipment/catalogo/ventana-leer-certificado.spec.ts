@@ -436,7 +436,7 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       await escribir('certificado-vencimientoCertificado', '2027-11-12');
 
       expect(estado()).toBe(
-        'Faltan 4 cosas para guardar: escribir la U de °C, escribir el k de °C, escoger la unidad de «Pa» y revisar la U de la fila 2.',
+        'Faltan 4 cosas para guardar: la U de °C tiene que ser mayor que cero, el k de °C es desde 1, escoger la unidad de «Pa» y revisar la U de la fila 2.',
       );
       const segunda = raiz().querySelectorAll('[data-fila]')[1];
       expect(texto(segunda.querySelector('[data-de-donde]'))).toContain(
@@ -455,6 +455,38 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       expect(estado()).toBe('Falta 1 cosa para guardar: escoger la unidad de «Pa».');
 
       await escribir(segunda.querySelector('select')!.id, 'uni-kpa');
+      expect(estado()).toBe('Todo listo para guardar.');
+    });
+
+    it('la U y el k, dentro de los topes del servidor, y la línea de estado dice qué está mal', async () => {
+      await abrir();
+      await leer(
+        lectura({
+          propuesta: { ...PROPUESTA, resolucion: { valor: '0,1 °C', pagina: 1, dudoso: false } },
+        }),
+      );
+      await escribir('certificado-vencimientoCertificado', '2027-11-12');
+      const fila = raiz().querySelector('[data-fila="0"]')!;
+      const u = fila.querySelector('[id^="certificado-u-"]')!.id;
+      const k = fila.querySelector('[id^="certificado-k-"]')!.id;
+
+      const casos: [string, string, string][] = [
+        [u, '0,1234567', 'la U de °C tiene como mucho 6 decimales'],
+        [u, '123456789', 'la U de °C tiene como mucho 8 cifras enteras'],
+        [u, '1e3', 'escribir la U de °C como un número'],
+        [k, '2,125', 'el k de °C tiene como mucho 2 decimales'],
+        [k, '100', 'el k de °C tiene como mucho 2 cifras enteras'],
+      ];
+      for (const [id, valor, problema] of casos) {
+        await escribir(u, '0,3');
+        await escribir(k, '2');
+        await escribir(id, valor);
+        expect(estado(), valor).toBe(`Falta 1 cosa para guardar: ${problema}.`);
+        expect(guardar().getAttribute('aria-disabled')).toBe('true');
+      }
+
+      await escribir(u, '12345678,123456');
+      await escribir(k, '10,25');
       expect(estado()).toBe('Todo listo para guardar.');
     });
 
