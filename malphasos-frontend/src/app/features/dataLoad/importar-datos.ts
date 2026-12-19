@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { traducirError } from '../../core/errores/traducir';
+import { tamanoDeArchivo } from '../../core/archivos';
 import { InformeDeCarga, ProblemaDeCarga } from '../../core/api/tipos';
 import { Icono } from '../../shared/icono/icono';
 import { CargaApi } from './carga-api';
@@ -43,21 +44,6 @@ const NUMERO = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1 });
 
 export function numero(valor: number): string {
   return NUMERO.format(valor);
-}
-
-/** El tamaño de un archivo elegido, para la lista (2026-12-18): «8,4 MB», «512 KB», «900 B». */
-export function tamanoDeArchivo(bytes: number): string {
-  if (bytes < 1024) {
-    return `${numero(bytes)} B`;
-  }
-  // Se decide la unidad por lo que se va a escribir, ya redondeado: 1.048.575 bytes son «1 MB» y no
-  // «1.024 KB».
-  const kilobytes = Math.round((bytes / 1024) * 10) / 10;
-  if (kilobytes < 1024) {
-    return `${numero(kilobytes)} KB`;
-  }
-
-  return `${numero(bytes / (1024 * 1024))} MB`;
 }
 
 /**

@@ -35,6 +35,7 @@ import {
 } from '../../../core/api/tipos';
 import { codigoDe, rechazadoPorElServidor, traducirError } from '../../../core/errores/traducir';
 import { fechaCorta } from '../../../core/fechas';
+import { tamanoDeArchivo } from '../../../core/archivos';
 import { Icono } from '../../../shared/icono/icono';
 import { VisorPdf } from '../../../shared/visor-pdf/visor-pdf';
 import {
@@ -183,20 +184,6 @@ function problemaDeK(texto: string, nombre: string): string | null {
 const DATOS_NO_ACEPTADOS: readonly string[] = ['ERR_INVALID_DATA_002', 'ERR_EQUIPMENT_007'];
 
 const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/;
-
-const NUMERO = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1 });
-
-/** «438 KB», «1,2 MB»: el tamaño de un archivo, como en Importar datos. */
-export function tamanoDeArchivo(bytes: number): string {
-  if (bytes < 1024) {
-    return `${NUMERO.format(bytes)} B`;
-  }
-  const kilobytes = Math.round((bytes / 1024) * 10) / 10;
-
-  return kilobytes < 1024
-    ? `${NUMERO.format(kilobytes)} KB`
-    : `${NUMERO.format(bytes / (1024 * 1024))} MB`;
-}
 
 /** «a», «a y b», «a, b y c». */
 function enumerar(cosas: readonly string[]): string {

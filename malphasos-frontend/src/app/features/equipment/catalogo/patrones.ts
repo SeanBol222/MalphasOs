@@ -22,7 +22,8 @@ import { ColumnaOrdenable, Sentido, compararEn, invertido } from './columna-orde
 import { Icono } from '../../../shared/icono/icono';
 import { FocoQueVuelve } from '../../../shared/foco/foco-que-vuelve';
 import { CertificadoApi } from '../certificado-api';
-import { tamanoDeArchivo, VentanaLeerCertificado } from './ventana-leer-certificado';
+import { VentanaLeerCertificado } from './ventana-leer-certificado';
+import { tamanoDeArchivo } from '../../../core/archivos';
 import { VentanaPdfDelCertificado } from './ventana-pdf-del-certificado';
 
 /** Un PDF guardado del patrón, el vigente o el de un certificado anterior: lo que hace falta para verlo. */
