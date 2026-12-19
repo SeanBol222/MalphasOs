@@ -98,8 +98,10 @@ export class AreaApi {
         return this.invalidar();
       },
       onError: (fallo: unknown) => {
+        // Los conteos y la lista de equipos del área: la ventana de pasarlos, que se abre desde ese aviso,
+        // tiene que traer el equipo recién registrado (2026-12-18).
         if (AreaApi.tieneEquipos(fallo)) {
-          void this.queryClient.invalidateQueries({ queryKey: EquipoApi.CLAVE_RESUMEN });
+          void this.queryClient.invalidateQueries({ queryKey: EquipoApi.CLAVE });
         }
       },
     }));

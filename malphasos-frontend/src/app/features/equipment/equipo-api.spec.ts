@@ -277,10 +277,13 @@ describe('Puerta al API de los equipos y del catálogo', () => {
       }
     });
 
-    it('con equipos (409 ERR_CLIENT_012) vuelve a pedir los conteos, que eran viejos', async () => {
+    it('con equipos (409 ERR_CLIENT_012) vuelve a pedir los conteos y la lista del área, que eran viejos', async () => {
       const conteos = [...EquipoApi.CLAVE_RESUMEN, 'por-area', 'c1'];
-      cache.setQueryDefaults(conteos, { gcTime: Infinity });
-      cache.setQueryData(conteos, []);
+      const lista = EquipoApi.claveDeArea('a1');
+      for (const clave of [conteos, lista]) {
+        cache.setQueryDefaults(clave, { gcTime: Infinity });
+        cache.setQueryData(clave, []);
+      }
 
       const hecho = cerrar().mutateAsync('a1');
       await asentar();
@@ -291,6 +294,7 @@ describe('Puerta al API de los equipos y del catálogo', () => {
       await expect(hecho).rejects.toMatchObject({ status: 409 });
       await asentar();
       expect(cache.getQueryState(conteos)?.isInvalidated).toBe(true);
+      expect(cache.getQueryState(lista)?.isInvalidated).toBe(true);
     });
 
     it('sabe distinguir el 409 de «tiene equipos» de cualquier otro fallo', async () => {
