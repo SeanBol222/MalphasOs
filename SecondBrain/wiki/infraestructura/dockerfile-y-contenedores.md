@@ -3,7 +3,7 @@ name: dockerfile-y-contenedores
 description: Cómo se contenedorizan el backend y, desde el 2026-10-04, el frontend — build en dos etapas, usuario sin privilegios, healthcheck real vía Actuator y nginx sin proxy — y, desde el 2026-10-17, Gotenberg, que convierte el informe en PDF
 tags: [infraestructura, docker, "reusable:media", "describe:ambos"]
 source: Backend/sigma-bb/Dockerfile (original), malphasos/Dockerfile y malphasos-frontend/Dockerfile (MalphasOS)
-updated: 2026-12-14
+updated: 2026-12-19
 ---
 
 # Dockerfile y contenedores
@@ -108,6 +108,14 @@ command:
 - **El compose de producción solo cambia al desplegar.** El de desarrollo se recreó el 2026-12-14 (decía 2026-12-11) y se comprobó.
 - **Las pruebas de los PDF arrancan Gotenberg con esa misma orden**, leída de `docker-compose.prod.yaml`
   (`GotenbergDelCompose`), y otra prueba exige que los dos compose coincidan. Ver [[decisiones-tecnicas-malphasos]].
+
+## La clave de la lectura de certificados con IA (2026-12-19, `V77`)
+
+El servicio de la aplicación, **en los dos compose**, recibe `ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}` y tres opcionales —`APP_CERTIFICATE_READING_MODEL` (por defecto `claude-opus-5-5`), `APP_CERTIFICATE_READING_MAX_PER_HOUR` (30) y `APP_CERTIFICATE_READING_TIMEOUT_SECONDS` (120)—, que vacías valen lo de siempre; un valor que no es un entero positivo detiene el arranque. **La clave va en el `.env` de quien instala (en producción, `.env.prod`), que git ignora, y no se escribe en ningún archivo del repositorio ni en un registro**; `.env.prod.example` no se tocó (regla: ningún `.env*`) y `DESPLIEGUE.md` explica la variable. Sin clave el servidor arranca diciendo «sin clave, no se lee ningún certificado» y no sale ninguna conexión. **Quien pone la clave asume el costo.** El compose de producción solo se editó: no se ejecuta ni se despliega hasta que el usuario lo decida. Ver [[decisiones-tecnicas-malphasos]].
+
+- **`ANTHROPIC_LOG` no se pasa a ningún contenedor y no debe pasarse**: con `debug` el SDK registraría el PDF en base64.
+- **La llamada saliente no tiene restricción de red**: el contenedor de la aplicación puede llamar a cualquier sitio, y la lista de permitidos de Gotenberg (arriba) no la cubre. Fila de deuda.
+- **Recomendación al usuario, sin aplicar**: que la JVM salga ante una falta de memoria (`-XX:+ExitOnOutOfMemoryError`) y el contenedor se reinicie, en vez de quedar vivo con el montón dañado. Es una decisión de despliegue; la imagen no lo lleva. La lectura abre por primera vez PDF de terceros, con un tope de inflado medido antes de abrirlos y un solo análisis a la vez.
 
 ## Reutilizable en MalphasOS
 
