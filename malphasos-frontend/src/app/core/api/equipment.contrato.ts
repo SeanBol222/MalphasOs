@@ -7821,7 +7821,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Created */
+            /** @description La lectura: SUBIDA, PROPUESTA o FALLIDA */
             201: {
                 headers: {
                     [name: string]: unknown;
