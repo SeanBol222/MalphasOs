@@ -3,7 +3,7 @@ name: docker-compose
 description: 5 servicios orquestados — Postgres con initdb ordenado por prefijo, Keycloak compartiendo la instancia de Postgres, RabbitMQ, pgAdmin, backend
 tags: [infraestructura, docker, "reusable:alta", "describe:ambos"]
 source: docker-compose.yaml
-updated: 2026-11-26
+updated: 2026-12-19
 ---
 
 # `docker-compose.yaml` — orquestación
@@ -62,6 +62,8 @@ puerto publicado y una comprobación de salud que en pruebas había que apagar. 
 nunca falló, porque el realm ya existía y `--import-realm` lo saltaba; **una instalación nueva no habría
 arrancado**. Se corrigió, y el guion que deriva el realm de producción comprueba desde entonces que todo
 identificador sea un UUID.
+
+**Y desde el 2026-12-19 el servicio de la aplicación recibe `ANTHROPIC_API_KEY` y tres variables opcionales** de la lectura de certificados con IA (`V77`), en los dos compose, desde el `.env`; vacías, la función se apaga y nada sale del servidor. Ver [[dockerfile-y-contenedores]].
 
 ## Reutilizable en MalphasOS
 

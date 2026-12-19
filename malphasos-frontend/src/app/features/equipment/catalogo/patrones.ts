@@ -11,7 +11,7 @@ import { RouterLink } from '@angular/router';
 import { CatalogoApi } from '../catalogo-api';
 import { Sesion } from '../../../core/auth/sesion';
 import { traducirError } from '../../../core/errores/traducir';
-import { fechaCorta, fechaIso, HOY } from '../../../core/fechas';
+import { fechaCorta, fechaCortaDeInstante, fechaIso, HOY } from '../../../core/fechas';
 import { Patron } from '../../../core/api/tipos';
 import { normalizar } from '../../../core/texto';
 import { CabeceraDePieza } from './cabecera-de-pieza';
@@ -20,6 +20,14 @@ import { VentanaDeAlta } from './ventana-de-alta';
 import { OrdenMovil } from './orden-movil';
 import { ColumnaOrdenable, Sentido, compararEn, invertido } from './columna-ordenable';
 import { Icono } from '../../../shared/icono/icono';
+import { FocoQueVuelve } from '../../../shared/foco/foco-que-vuelve';
+import { CertificadoApi } from '../certificado-api';
+import { VentanaLeerCertificado } from './ventana-leer-certificado';
+import { tamanoDeArchivo } from '../../../core/archivos';
+import { VentanaPdfDelCertificado } from './ventana-pdf-del-certificado';
+
+/** Un PDF guardado del patrón, el vigente o el de un certificado anterior: lo que hace falta para verlo. */
+type ArchivoGuardado = { readonly huella?: string; readonly nombre?: string };
 
 /** Cuántos días antes del vencimiento se avisa. Es el umbral de RF-41, que todavía no se construye. */
 export const DIAS_DE_AVISO = 30;
@@ -80,6 +88,8 @@ const opcional = (valor: string) => valor.trim() || undefined;
     RouterLink,
     Segmentos,
     VentanaDeAlta,
+    VentanaLeerCertificado,
+    VentanaPdfDelCertificado,
   ],
   templateUrl: './patrones.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -230,6 +240,162 @@ export class Patrones {
   protected readonly editado = signal<Patron | null>(null);
   protected readonly editando = computed(() => this.editado()?.id ?? null);
 
+  // --- El certificado en PDF y su lectura (2026-12-19, maqueta «La ventana del patrón») ----------------
+
+  private readonly certificados = inject(CertificadoApi);
+  private readonly foco = new FocoQueVuelve();
+
+  /**
+   * Subir y leer un certificado es de administradores; ver su PDF, también de ingenieros (D9 del diseño):
+   * {@code equipment.write}, que abre esta ventana, lo tienen los dos.
+   */
+  protected readonly puedeLeerCertificado = computed(() =>
+    this.sesion.puede('equipment-certificate.write'),
+  );
+  protected readonly puedeVerCertificado = computed(() =>
+    this.sesion.puede('equipment-certificate.read'),
+  );
+
+  /** Si el servidor puede leer certificados: lo pregunta solo quien puede subir uno, al abrir un patrón. */
+  protected readonly disponibilidad = this.certificados.disponibilidad(
+    computed(() => this.puedeLeerCertificado() && !!this.editado()),
+  );
+  protected readonly lecturaDisponible = computed(
+    () => !!this.disponibilidad.data()?.lecturaDisponible,
+  );
+
+  protected readonly anteriores = computed(
+    () => this.editado()?.certificadosAnteriores ?? [],
+  );
+
+  protected readonly descarga = this.certificados.descargar();
+  protected readonly errorDeDescarga = computed(() =>
+    this.descarga.isError() ? traducirError(this.descarga.error()) : '',
+  );
+
+  protected readonly leyendoCertificado = signal(false);
+  protected readonly pdfAbierto = signal<{
+    huella: string;
+    nombre: string;
+    contexto: string;
+  } | null>(null);
+
+  /** Las unidades, para decir las incertidumbres de hoy; solo si el patrón abierto declara alguna. */
+  private readonly unidades = this.api.unidadesConMagnitud(
+    computed(() => !!this.editado()?.incertidumbres?.length),
+  );
+
+  /** «°C: U 0,3 (k = 2) · %HR: U 1,8 (k = 2)», como en la maqueta. */
+  protected readonly resumenDeIncertidumbres = computed(() =>
+    (this.editado()?.incertidumbres ?? [])
+      .map((u) => {
+        const simbolo = this.unidades.data()?.find((unidad) => unidad.id === u.idUnidad)?.simbolo;
+        const numero = (n: number | undefined) => String(n ?? '').replace('.', ',');
+
+        return `${simbolo ?? '…'}: U ${numero(u.incertidumbre)} (k = ${numero(u.factorCobertura)})`;
+      })
+      .join(' · '),
+  );
+
+  protected readonly tamanoDeArchivo = tamanoDeArchivo;
+
+  /** «3 páginas · 412 KB · subido el 14 nov 2025 por Ana Admin», con lo que el contrato traiga. */
+  protected readonly datosDelPdf = computed(() => {
+    const pdf = this.editado()?.certificadoPdf;
+    if (!pdf) {
+      return '';
+    }
+
+    return [
+      pdf.paginas ? `${pdf.paginas} ${pdf.paginas === 1 ? 'página' : 'páginas'}` : '',
+      pdf.tamanoBytes ? tamanoDeArchivo(pdf.tamanoBytes) : '',
+      pdf.subido
+        ? `subido el ${fechaCortaDeInstante(pdf.subido)}${pdf.subidoPor ? ` por ${pdf.subidoPor}` : ''}`
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  });
+  protected readonly fechaCorta = fechaCorta;
+
+  /** Mientras el formulario tiene cambios sin guardar, no se sube un certificado: al volver se perderían. */
+  protected abrirLectura(): void {
+    if (this.formulario.dirty || this.disponibilidad.isPending()) {
+      return;
+    }
+    this.foco.recordar();
+    this.leyendoCertificado.set(true);
+  }
+
+  /**
+   * Una confirmación de la que no se sabe cómo terminó (sin red, 5xx) o que el servidor dice ya hecha (037):
+   * el formulario puede tener el certificado de antes, y «Guardar cambios» lo devolvería al servidor,
+   * archivando el recién confirmado y borrando sus incertidumbres. Hasta volver a pedir el patrón, no se
+   * guarda.
+   */
+  protected readonly porRecargar = signal(false);
+  protected readonly recargaFallida = signal(false);
+
+  protected alQuedarIncierto(): void {
+    this.porRecargar.set(true);
+  }
+
+  protected cerrarLectura(): void {
+    this.leyendoCertificado.set(false);
+    if (this.porRecargar()) {
+      void this.recargar(this.editado()!.id!);
+    }
+    this.foco.devolver(true, '[data-leer-certificado]');
+  }
+
+  /** Lo guardado cambia el patrón: el formulario se rehace con él, para no volver a mandar lo de antes. */
+  protected alGuardarCertificado(patron: Patron): void {
+    this.porRecargar.set(false);
+    this.empezarAEditar(patron);
+  }
+
+  /** «Ver el PDF» del paso 3: la ventana de leer se cierra y se abre la del PDF que acaba de quedar. */
+  protected verPdfVigente(): void {
+    const patron = this.editado();
+    this.leyendoCertificado.set(false);
+    if (patron?.certificadoPdf) {
+      this.pdfAbierto.set(this.aLaVista(patron.certificadoPdf, patron.certificado ?? ''));
+    } else {
+      this.foco.devolver(true, '[data-leer-certificado]');
+    }
+  }
+
+  protected verPdf(archivo: ArchivoGuardado, certificado: string): void {
+    this.foco.recordar();
+    this.pdfAbierto.set(this.aLaVista(archivo, certificado));
+  }
+
+  protected cerrarPdf(): void {
+    this.pdfAbierto.set(null);
+    this.foco.devolver(true, '[data-leer-certificado]');
+  }
+
+  protected descargarPdf(archivo: ArchivoGuardado): void {
+    if (this.descarga.isPending()) {
+      return;
+    }
+    this.descarga.mutate({
+      idPatron: this.editado()!.id!,
+      huella: archivo.huella ?? '',
+      nombre: archivo.nombre ?? '',
+    });
+  }
+
+  private aLaVista(archivo: ArchivoGuardado, certificado: string) {
+    return {
+      huella: archivo.huella ?? '',
+      nombre: archivo.nombre ?? '',
+      contexto: [this.editado()?.nombre, certificado && `Certificado ${certificado}`]
+        .filter(Boolean)
+        .join(' · '),
+    };
+  }
+
   /** «Lo que mide», plegado como lo opcional de las demás altas (2026-12-06). */
   protected readonly mideAbierto = signal(false);
   protected readonly resumenDeLoQueMide = computed(() => {
@@ -378,16 +544,37 @@ export class Patrones {
     this.editado.set(patron);
     this.confirmandoRetiro.set(false);
     this.mideAbierto.set(false);
+    this.descarga.reset();
+  }
+
+  private async recargar(id: string): Promise<void> {
+    this.recargaFallida.set(false);
+    try {
+      const patron = await this.certificados.recargarPatron(id);
+      if (this.editado()?.id === id) {
+        this.porRecargar.set(false);
+        this.empezarAEditar(patron);
+      }
+    } catch {
+      this.recargaFallida.set(true);
+    }
   }
 
   protected cancelar(): void {
+    this.porRecargar.set(false);
+    this.recargaFallida.set(false);
     this.formulario.reset();
+    this.leyendoCertificado.set(false);
+    this.pdfAbierto.set(null);
     this.editado.set(null);
     this.confirmandoRetiro.set(false);
     this.altaAbierta.set(false);
   }
 
   protected guardar(): void {
+    if (this.porRecargar()) {
+      return;
+    }
     if (this.formulario.invalid) {
       this.formulario.markAllAsTouched();
 

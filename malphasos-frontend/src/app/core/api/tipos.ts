@@ -148,6 +148,21 @@ export type Protocolo = equipos['schemas']['ProtocolResponse'];
 export type NuevoProtocolo = equipos['schemas']['ProtocolRequest'];
 export type Patron = equipos['schemas']['ReferenceStandardResponse'];
 export type NuevoPatron = equipos['schemas']['ReferenceStandardRequest'];
+/**
+ * El certificado de un patrón en PDF y su lectura con IA (V77, 2026-12-19). {@link Patron} trae el PDF
+ * vigente y los certificados anteriores; lo leído llega como propuesta y se confirma revisado.
+ */
+export type DisponibilidadDeLectura = equipos['schemas']['CertificateReadingAvailability'];
+export type LecturaDeCertificado = equipos['schemas']['CertificateReadingResponse'];
+export type PropuestaDeCertificado = equipos['schemas']['CertificateReadingProposal'];
+/** Un dato leído: su valor, la página de la que salió y si la lectura es dudosa. */
+export type TextoLeido = equipos['schemas']['CertificateReadingText'];
+export type FechaLeida = equipos['schemas']['CertificateReadingDate'];
+/** La incertidumbre propuesta de una unidad: la mayor de los puntos de esa unidad. */
+export type IncertidumbreLeida = equipos['schemas']['CertificateReadingUncertainty'];
+export type ConfirmacionDeCertificado = equipos['schemas']['ConfirmCertificateRequest'];
+export type PdfDelCertificado = equipos['schemas']['StandardCertificatePdfResponse'];
+export type CertificadoAnterior = equipos['schemas']['PreviousCertificateResponse'];
 export type ProtocoloAsignado = equipos['schemas']['AssignedProtocolResponse'];
 export type AsignacionDeProtocolos = equipos['schemas']['AssignProtocolsRequest'];
 /** Los patrones con que se hace cada verificación de un tipo (V60), por identificador. */

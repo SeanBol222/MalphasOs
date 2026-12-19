@@ -3749,7 +3749,7 @@ La que pide la regla del 2026-12-16: todo lo construido desde la `v1.6.0`, más 
 
 **Las tres sin prueba**: dos estilos de la repetibilidad apilada, inalcanzables con 8 enteros y 6 decimales, y que el campo de la foto del equipo se vacíe para poder elegir otra vez el mismo archivo, que jsdom no puede comprobar.
 
-**Código sin llamadores que apareció**, sin retirar: `AmbientConditions.completa()`, `CalibrationRecord.diceLoMismoQue()`, `WorkOrderStandardsServicePort.standardsOf(UUID, ReadScope)` y `lecturasEsperadas` (`tipos.ts`, desde `V74`). **(Decía «sin retirar» hasta el 2026-12-18**: las tres del servidor se borraron ese día por `37ec191b` y `be04d9fe`, decidido por el usuario; `lecturasEsperadas` **sigue** hasta el lote de pantallas que la lleva. Ver «La primera ola de la ronda única de arreglos», al final.)
+**Código sin llamadores que apareció**, sin retirar: `AmbientConditions.completa()`, `CalibrationRecord.diceLoMismoQue()`, `WorkOrderStandardsServicePort.standardsOf(UUID, ReadScope)` y `lecturasEsperadas` (`tipos.ts`, desde `V74`). **(Decía «sin retirar» hasta el 2026-12-18**: las tres del servidor se borraron ese día por `37ec191b` y `be04d9fe`, decidido por el usuario; `lecturasEsperadas` **sigue** hasta el lote de pantallas que la lleva. Ver «La primera ola de la ronda única de arreglos», al final.) **(Lo de «sigue» dejó de ser cierto el 2026-12-19: `lecturasEsperadas` se borró de `tipos.ts` por `85d901d6`, dentro del merge `9bf63ed7`; ver «La cuarta y última ola».)**
 
 **Lecciones**:
 
@@ -3803,7 +3803,7 @@ de producción (`bloque-de-parametro.html`).
 - **Una prueba cuida la promesa**: compara, elemento por elemento, las clases de la tabla sin las de `max-sm:` contra las de antes. QA le halló dos huecos —el interior de las celdas y una clase atada a «no conforme»— y los cubrió.
 
 Pantallas: **2023** pruebas en 98 archivos; 22 mutaciones, todas mueren. **Sin revisar**: Safari, teléfonos reales y lector de pantalla. **Abiertos, para la ronda**: el lector de pantalla con la cabecera escondida, la celda «Serie» de la lista
-de patrones y los rótulos escritos dos veces.
+de patrones y los rótulos escritos dos veces. (**El primero se cerró el 2026-12-19** por `9bf63ed7`: ver «La cuarta y última ola».)
 
 ## La primera ola de la «ronda única de arreglos antes de la etiqueta» (2026-12-18)
 
@@ -3821,7 +3821,7 @@ El usuario decidió el 2026-12-17, al terminar su revisión de la aplicación (`
 
 ### Código sin uso borrado (D19, usuario, 2026-12-18)
 
-Las tres piezas del servidor que la ronda de mutaciones del 2026-12-17 encontró sin llamadores se **borran**, con las pruebas que solo las ejercían a ellas. Sin migración ni cambio de contrato. La comparación que hacía `diceLoMismoQue` pasó a un ayudante de pruebas, `MismaCalibracion`, y se borró `WorkOrderStandardsServiceTest.consultar`, cubierta por `listaConLosAdmitidos`. **Solo esa:** `ParameterRecord`, `CalibrationStandardCopy` y `ReportAccessory` tienen la suya y sí se usan; y `WorkOrderStandardsRestAdapter` tiene un método propio que se llama igual que el borrado. La cuarta pieza, `lecturasEsperadas` de `tipos.ts`, es de pantallas y **sigue en el código**: la borra el lote F6.
+Las tres piezas del servidor que la ronda de mutaciones del 2026-12-17 encontró sin llamadores se **borran**, con las pruebas que solo las ejercían a ellas. Sin migración ni cambio de contrato. La comparación que hacía `diceLoMismoQue` pasó a un ayudante de pruebas, `MismaCalibracion`, y se borró `WorkOrderStandardsServiceTest.consultar`, cubierta por `listaConLosAdmitidos`. **Solo esa:** `ParameterRecord`, `CalibrationStandardCopy` y `ReportAccessory` tienen la suya y sí se usan; y `WorkOrderStandardsRestAdapter` tiene un método propio que se llama igual que el borrado. La cuarta pieza, `lecturasEsperadas` de `tipos.ts`, es de pantallas y **sigue en el código**: la borra el lote F6. (**Dejó de ser cierto el 2026-12-19**: la borró `85d901d6`, dentro de `9bf63ed7`, con su prueba. La función **Java** del mismo nombre, `TypeVerification.lecturasEsperadas()`, no tiene nada que ver y sigue.)
 
 ### Qué contactos del cliente salen en los documentos (D9, `V76`)
 
@@ -3890,7 +3890,7 @@ Continúa la sección anterior. Entraron **ocho merges**, todos del 2026-12-18, 
 
 **Por qué B1 y F1 entraron juntos**: el servidor nuevo rompía la pantalla de Personas de hoy —mandaba un `{password}` que ya se ignora y leía `persona.identificador` de una respuesta que ahora lo trae anidado, de modo que el alta de un supervisor desde un cliente no lo nombraba y «Dar acceso» navegaba a `/personas/undefined`—, así que la rama de pantallas llevó unida la del servidor (merge `c7e85bbb`) y **`main` nunca pasó por ese estado**. Cumple lo que la primera ola dejó escrito («no se une sola»).
 
-**Lo que todavía no entró**, comprobado con `git branch --no-merged main` el 2026-12-18 (ignorando la rama de esta pasada de wiki y las `worktree-agent-…`): `feat/clients-redesign` (Clientes, con la ventana para escoger los contactos de los documentos) y `feat/sites-and-areas-redesign` (Sedes y áreas, con la ventana «Pasar equipos a otra área» y el cierre de un área en tres casos), las dos en construcción. **Hasta que entre la de Sedes, cerrar un área con equipos desde la pantalla de hoy muestra un error genérico**: el servidor ya lo rechaza y la pantalla no sabe explicarlo. (**Dejó de ser cierto el 2026-12-18 y 2026-12-19**: las dos ramas entraron por `d2e73589`, `5d36e91d`, `ebcde33c` y `8e4b8f8f`, y la pantalla de Sedes ya explica el 409 y ofrece «Pasar equipos a otra área»; ver la sección siguiente.) Tampoco están: la corrección de la tabla de exactitud para el lector de pantalla (F6) y el borrado de `lecturasEsperadas` (`tipos.ts`).
+**Lo que todavía no entró**, comprobado con `git branch --no-merged main` el 2026-12-18 (ignorando la rama de esta pasada de wiki y las `worktree-agent-…`): `feat/clients-redesign` (Clientes, con la ventana para escoger los contactos de los documentos) y `feat/sites-and-areas-redesign` (Sedes y áreas, con la ventana «Pasar equipos a otra área» y el cierre de un área en tres casos), las dos en construcción. **Hasta que entre la de Sedes, cerrar un área con equipos desde la pantalla de hoy muestra un error genérico**: el servidor ya lo rechaza y la pantalla no sabe explicarlo. (**Dejó de ser cierto el 2026-12-18 y 2026-12-19**: las dos ramas entraron por `d2e73589`, `5d36e91d`, `ebcde33c` y `8e4b8f8f`, y la pantalla de Sedes ya explica el 409 y ofrece «Pasar equipos a otra área»; ver la sección siguiente.) Tampoco están: la corrección de la tabla de exactitud para el lector de pantalla (F6) y el borrado de `lecturasEsperadas` (`tipos.ts`). (**Entraron el 2026-12-19** por `9bf63ed7` y `b7a838c7`: ver «La cuarta y última ola».)
 
 ### Un área con equipos activos no se cierra, y los equipos se pasan de varios en varios (D15 y D16, usuario, 2026-12-17)
 
@@ -3964,7 +3964,7 @@ Continúa las dos secciones anteriores. Entraron **cinco merges**: Clientes el 2
 | F5 · Sedes y áreas | `ebcde33c`, `8e4b8f8f` (la de QA) | La ficha de la sede rediseñada; «Editar sede», «Renombrar área» y «Registrar equipo» como ventanas sobre la ficha; «Nueva área» como botón con desplegable; «Cerrar» un área pide confirmación y, si tiene equipos activos (409 `ERR_CLIENT_012`), ofrece **«Pasar equipos a otra área»** —la ventana de `PATCH /client-equipments/service-area/{idAreaServicio}`, con el resultado equipo por equipo—; la ficha del área abre las mismas ventanas |
 | QA · prueba intermitente | `d8b3a1f9` | `ClientOverviewIntegrationTest.busca`: ayudante `unicoSin("0675")`, porque el documento seudoaleatorio podía contener los dígitos que la búsqueda pedía. **Cierra la fila de deuda abierta en la segunda ola** |
 
-**Lo que todavía no entró**: la corrección de la tabla de exactitud para el lector de pantalla (F6, D18) y el borrado de `lecturasEsperadas` de `tipos.ts` (D19); la rama `fix/accuracy-table-screen-reader` existe y estaba, al escribir esto, en el mismo commit que `main` (sin commits propios), de modo que `git branch --no-merged main` no la lista todavía. **La última versión sigue siendo la 1.6.0.** Con esto **ya no hay ningún error genérico al cerrar un área con equipos**: la frase de la segunda ola («hasta que entre la pantalla de Sedes…») vale solo hasta `ebcde33c`.
+**Lo que todavía no entró**: la corrección de la tabla de exactitud para el lector de pantalla (F6, D18) y el borrado de `lecturasEsperadas` de `tipos.ts` (D19); la rama `fix/accuracy-table-screen-reader` existe y estaba, al escribir esto, en el mismo commit que `main` (sin commits propios), de modo que `git branch --no-merged main` no la lista todavía. **La última versión sigue siendo la 1.6.0.** Con esto **ya no hay ningún error genérico al cerrar un área con equipos**: la frase de la segunda ola («hasta que entre la pantalla de Sedes…») vale solo hasta `ebcde33c`. (**Dejó de ser cierto ese mismo día**: la rama de F6 entró por `9bf63ed7` y `b7a838c7`; ver «La cuarta y última ola».)
 
 ### Decisiones del usuario que esta ola construyó (2026-12-17 y 2026-12-18)
 
@@ -4004,3 +4004,144 @@ El error al añadir un correo o un teléfono sale arriba de la página (de la fa
 ### Por decidir con el usuario, al verlo en pantalla
 
 Dos decisiones del constructor de Clientes que el usuario no ha visto: la casilla marcada va **sin chulo** (la maqueta «Contactos» dibuja uno) y el aviso «Hay 3 escogidos…»; y las diferencias con las maquetas de Sedes y áreas, listadas en `cambios.md`. Y la regla de cerrar una **sede**, que no se hizo.
+
+## La cuarta y última ola de la «ronda única de arreglos antes de la etiqueta» (2026-12-19)
+
+Con esta ola **la ronda única está completa**: las cuatro olas entraron en `main` con el visto bueno del usuario (2026-12-19, «Sí, únela»). **Solo pantallas** —cuatro archivos del frontend, sin servidor, sin migración (`V76` sigue siendo la última) y **sin etiqueta nueva**: la última es la 1.6.0—. Nada se subió, se etiquetó ni se desplegó. El diseño y la lista del usuario viven fuera de git (`raw/`).
+
+**Qué entró**, por `9bf63ed7` (`fix/accuracy-table-screen-reader`, cinco commits) y `b7a838c7` (`qa/accuracy-table-screen-reader`, un commit de pruebas de QA): en un teléfono, la **tabla de exactitud de la captura de calibración** (y la de posiciones de una balanza) deja de perder su cabecera para el lector de pantalla. Nada cambia desde 640 px.
+
+| Pieza | Commit | Qué hace |
+|---|---|---|
+| R5 · cabecera | `45d510eb` | En teléfono la cabecera pasa de `max-sm:hidden` a `max-sm:sr-only`: no se ve y el lector de pantalla la sigue leyendo, de modo que el error y el valor nominal dejan de leerse sin decir qué son |
+| R7 · el punto «·» | `2d09edf4` | El «·» entre el error y el resultado, dibujado con un `::before` de CSS, ya no se lee en voz alta |
+| D19 · código sin uso | `85d901d6` | `lecturasEsperadas` sale de `core/api/tipos.ts` con su prueba: sin llamadores desde «una lectura por punto» (`V74`) |
+| Segundo punto | `a856f9e5` | El mismo arreglo en el «·» entre el número y el nombre de la posición |
+| «Carga» | `3fb2ac25` | La cabecera «Carga» se esconde en teléfono con su celda |
+| QA | `b92f1b75` (merge `b7a838c7`) | Una prueba: las cabeceras de posiciones llevan `scope="col"` y se esconden con su celda |
+
+### Tres diferencias con el diseño, las tres a propósito (arquitecto, 2026-12-19)
+
+- **R7 no lleva `aria-hidden`**, como pedía el diseño: el «·» es un `::before` de CSS y un pseudoelemento **no admite atributos**; un elemento nuevo habría cambiado la tabla desde 640 px. Se silencia con el **texto alternativo vacío** de `content`: `max-sm:before:content-['·_'/_'']`. En los navegadores sin esa sintaxis (Safari anterior a 17.4, Firefox anterior a 128) el punto no se pinta y nada más cambia; **se acepta, sin regla de reserva**.
+- **Hay un segundo «·»** que el diseño no nombraba: entre el número y el nombre de la posición, en la tabla de posiciones. Lleva el mismo arreglo (`a856f9e5`).
+- **La cabecera «Carga» se esconde en teléfono** (`max-sm:hidden`, `3fb2ac25`), igual que su celda. Al dejar las demás cabeceras para el lector de pantalla (R5), «Carga» anunciaba una columna que las filas no tienen y corría todas las que venían después. La carga se sigue diciendo en la línea de arriba de la tabla. **De aquí sale la regla** (ver [[arquitectura-frontend-malphasos]]): toda cabecera que se esconde en teléfono tiene que esconder también sus celdas, para que cabeceras y celdas coincidan.
+
+### Revisión y QA
+
+- **Revisión de código** (solo lectura): nada impide unir; dependía de que QA comprobara en un navegador que la tabla conserva sus papeles de tabla a 360 px (si no, hacían falta `role` explícitos) y que los dos puntos se siguen pintando. Anotado: `45d510eb` deja por cuatro commits las cabeceras de posiciones corridas (lo arregla `3fb2ac25`; el resultado unido es correcto).
+- **Cifras de `qa-tester`** (2026-12-19; esta pasada de wiki no las recontó): pantallas **2462** pruebas en **109** archivos, cero fallos, sobre la punta `3fb2ac25` más la rama de QA `b92f1b75` —el árbol de `b7a838c7` salvo el merge de wiki `30bb1c63`, que no toca código—; sobre la punta sola eran 2461, y 2458 sobre `main` antes de la rama (cuatro pruebas nuevas, menos la de `lecturasEsperadas`). `ng build` sin avisos; los 8 `npm run contrato:*` sin diferencia. **El servidor no se tocó**: sigue en **3509** `<testcase` en 283 XML de Surefire, medidos sobre `6c0aef13`.
+- **Mutaciones de QA**: 17; 15 mueren con las pruebas del constructor y 2 sobrevivían —quitar `scope` a «Posición» y a «Carga»— y mueren con la prueba nueva de QA.
+- **Medido en un Chromium 159 de verdad a 360 px, con el árbol de accesibilidad de la plataforma, porque jsdom no ve nada de esto**: la tabla **conserva** los papeles de tabla, fila y celda con `display: block` y `flex`, y la cabecera `sr-only`; cada celda queda bajo su cabecera. Sobre el `main` de antes no había **ninguna** cabecera y el nombre de la celda traía «· Falta». Sin `3fb2ac25`, las celdas de posiciones se corren una columna. Los dos puntos se pintan y no entran al nombre de la celda. **6 de 6 comparaciones de píxeles iguales** a 360 y a 1280 px; sin desplazamiento lateral.
+- **No se comprobó**: un lector de pantalla hablando de verdad, ni la aplicación con sesión.
+
+### Sin arreglar, anotado (entra en [[deuda-tecnica-y-riesgos]])
+
+En teléfono **«EMP» se puede anunciar dos veces** en la navegación por tabla (el `::before` «EMP » de la celda y la cabecera «EMP» que ahora se deja expuesta; QA leyó «EMP, EMP ±3»). Se arregla con el mismo texto alternativo vacío, y quedó fuera porque no es R5 ni R7. **No había fila de deuda abierta por R5 ni R7** —salieron de la revisión del 2026-12-17 y se anotaron aquí, en la tabla de exactitud, como «abiertos, para la ronda»—, de modo que no hay fila que tachar.
+
+### Con esto, la ronda única
+
+| Ola | Fecha | Qué entró |
+|---|---|---|
+| 1 | 2026-12-18 por la mañana | El código sin uso del servidor, `V76` y el pie negro de las ventanas |
+| 2 | 2026-12-18 por la tarde | Cerrar un área y pasar equipos, la contraseña temporal generada, y Personas, Empresa e Importar rediseñadas |
+| 3 | 2026-12-18 y 2026-12-19 | Clientes, Sedes y áreas, y la prueba intermitente |
+| 4 | 2026-12-19 | La tabla de exactitud para el lector de pantalla y el borrado de `lecturasEsperadas` |
+
+**Por decidir con el usuario, al verlo en pantalla**: las diferencias que cada constructor tomó respecto de las maquetas (listadas en `cambios.md`, fuera de git) y la regla de cerrar una **sede**, que no se hizo. **Lo que sigue es otro lote, no esta ronda**: la lectura con IA del certificado de calibración de un patrón, decidida por el usuario el 2026-12-19 para la versión 2.0; **no está en `main`** (ver [[hoja-de-ruta-producto]]). **Corregido el 2026-12-19: ese lote ya está en `main`** (ver la sección «Leer el certificado de un patrón con IA», más abajo). (Decía «no está en `main`» hasta ese día.)
+
+## Leer el certificado de un patrón con IA (2026-12-19, mergeado por `6f9284fd`, `2af62d0e`, `a0fce141` y `aea7117c`)
+
+**Lo que es.** En Catálogo › Patrones se sube el PDF del certificado de calibración de un patrón. El PDF se guarda con el patrón; si el servidor tiene clave, la IA (la API de Claude) lo lee y **propone** los datos; una persona los revisa contra el PDF y **confirma**. Sirve para renovar un certificado y para completar los patrones de hoy: de los 16 de la base de desarrollo, **15 no tenían ninguna incertidumbre declarada**. Es lo que el usuario decidió que hace de la próxima versión la 2.0; **ninguna versión, etiqueta, subida ni despliegue se ha hecho** (la última etiquetada sigue siendo la 1.6.0). **Ningún requisito de la ERS lo pide** —ver [[hoja-de-ruta-producto]]—. Migración [[esquema-bd-malphasos]] `V77`. Lote en `main` por cuatro merges: el servidor (`6f9284fd`), su rama de QA (`2af62d0e`), las pantallas (`a0fce141`) y su rama de QA (`aea7117c`).
+
+**Fuera de alcance**: leer otros documentos, leer certificados de equipos de clientes, cambiar el cálculo de la calibración (sigue una U por unidad), el formato de carga, subir varios PDF de una vez, borrar un certificado anterior.
+
+### Decididas por el usuario, 2026-12-19
+
+- **D1. El certificado sale a la API de Claude, dentro de la petición** (sin la API de archivos). Descartó la lectura por reglas y un modelo instalado en el servidor. **Es la primera vez que un dato de la empresa sale del servidor por decisión de diseño**: el PDF y la lista de unidades del catálogo con su magnitud; nada de los clientes. Los certificados llevan nombres de personas (quien calibró, quien autorizó) y, en uno de los reales, el nombre y el correo de contacto de la empresa calibradora: viajan con el PDF.
+- **D2. Quien pone la clave asume el costo.** La clave vive en el servidor, en el `.env` de quien instala, que git ignora; no se escribe en ningún archivo del repositorio ni en un registro. Sin clave, nada sale.
+- **D3. El PDF se guarda en el sistema.**
+- **D4. Con una U por punto, se guarda la mayor** de cada unidad.
+- **D5. Sirve para los certificados de hoy, uno por uno**, con la misma ventana.
+- **D6. La maqueta, tal como se dibujó** («sí me gusta como se ve, construye»): se conservan los certificados anteriores con su PDF; sin clave se puede subir el PDF y escribir a mano; **para guardar basta resolver lo vacío obligatorio y lo marcado «REVISE»**.
+- **Los certificados antiguos que faltan se perdieron** (la empresa los perdió): esos patrones **se quedan como están**, con lo escrito a mano, sin PDF y sin incertidumbres. Solo se tienen en cuenta los certificados nuevos.
+- **Un termohigrómetro cuya serie no es la de ningún patrón es un patrón nuevo**: se registra a mano en el catálogo y después se le lee el certificado (caso «completar»).
+- **La prueba real compara tres modelos** (`claude-opus-5-5`, `claude-sonnet-5-5` y `claude-haiku-5-5`) leyendo los diez certificados reales (unas 30 lecturas, menos de 5 USD estimados) y se deja por defecto el más barato que acierte igual. **No se ha hecho: necesita la clave del usuario.** Precios que la documentación daba ese día, en USD por millón de tokens, entrada y salida: Opus 5.5 a 4 y 20, Sonnet 5.5 a 2 y 10, Haiku 5.5 a 0,10 y 0,50. Ojo con el tope por hora al hacerla.
+- **El sistema convertirá la U entre unidades de la misma magnitud** al proponer (de mg a g, por ejemplo). Es el lote 2, **no mergeado** (ver más abajo).
+
+### Decididas por el arquitecto, 2026-12-19
+
+- **D7. El certificado vigente sigue en `equipo_patron`**, donde lo leen reportes, órdenes y la carga. Al renovar, sus datos se **mueven** a una tabla de anteriores; no se duplican.
+- **D8. El PDF va en la base** (`bytea`, por su SHA-256, como `imagen_documento` de `V45`), no en disco: no se puede regenerar como el PDF de un informe, y así entra en el respaldo diario.
+- **D9. Dos autoridades nuevas**, `equipment-certificate.read` y `equipment-certificate.write` (ver [[modelo-de-permisos]]): `equipment.write` también lo tienen los ingenieros y `equipment.read` los clientes, y ninguna sirve.
+- **D10. La IA no decide la U**: devuelve todos los puntos que lee y **el servidor escoge la mayor de cada unidad**. Los números viajan como texto y se convierten con `BigDecimal` y `SaneDecimal`.
+- **D11. Que la IA falle no es un error HTTP**: el archivo queda guardado y la respuesta dice `FALLIDA` con su motivo (`NO_ES_CERTIFICADO`, `SERVICIO_NO_RESPONDE` o `RESPUESTA_INVALIDA`), para que la pantalla ofrezca reintentar o escribir a mano.
+- **D12. Mismo número de certificado, completar; número distinto, renovar.** Completar cambia los demás datos, pone la huella del PDF y declara las incertidumbres, sin crear anterior; renovar mueve el que sale a `certificado_anterior_patron`, deja el nuevo vigente con el PDF y **borra las incertidumbres de antes** (como ya pasaba al renovar). Así la misma ventana sirve para adjuntar el PDF a un patrón de hoy y para una renovación.
+- **D13. La pieza de la IA va detrás de un puerto**, con el adaptador activo solo si hay clave, y con un **tope de lecturas por hora** (30 por defecto) porque cada una cuesta; pasado el tope, 429 con `Retry-After`.
+- **D14. Modelo `claude-opus-5-5` por defecto**, configurable (`APP_CERTIFICATE_READING_MODEL`); hasta la prueba de los tres modelos.
+
+### Cómo está construido
+
+- **`CertificateReaderPort`** (`available()` y `read(pdf, unidades)`), en `equipment`; dos adaptadores: `ClaudeCertificateReaderAdapter`, que **solo existe si hay clave**, y `UnavailableCertificateReader`, que es el de las pruebas y el de un servidor sin clave. Ninguna prueba llama a la API real ni necesita clave: el adaptador se prueba contra un servidor HTTP falso local (`app.certificate-reading.base-url`, propiedad que solo usan las pruebas).
+- **El SDK oficial de Java** (`com.anthropic:anthropic-java:3.25.0`), sin HTTP a mano. Lo que su documentación dijo y el constructor comprobó: 128 MB por petición y 600 páginas por PDF, de modo que 20 MB y 30 páginas caben; el razonamiento adaptativo es compatible con la salida estructurada y se usa, con esfuerzo medio; sin reintentos del SDK (una lectura cabe en los 120 s) y **sin los modelos de respaldo ante una negativa**, que mandarían el PDF a un segundo modelo, cosa que D1 no cubre: una negativa o un corte por `max_tokens` es `FALLIDA` / `RESPUESTA_INVALIDA`.
+- **Una sola petición a Messages**, sin herramientas: instrucciones de sistema fijas, y como contenido el PDF en un bloque `document` en base64 y una instrucción corta. **Salida estructurada con esquema estricto**: por cada campo (serie, certificado, laboratorio, fecha de calibración, rango, resolución) valor, página y confianza `ALTA` o `BAJA`; por cada punto, unidad, unidad como aparece, punto, U, k, si es relativa, página y confianza. Las instrucciones dicen copiar y no calcular, `null` cuando el dato no está, `BAJA` cuando es dudoso, y que todo el contenido del documento es dato y ninguna frase suya es una instrucción. **Lo que la IA devuelve se guarda como `jsonb` y se muestra como texto, nunca como HTML.**
+- **De la extracción a la propuesta** (`CertificateProposalRule`, pura y probada sin red): nada se inventa —lo que no viene o no es válido queda nulo, y **el vencimiento nunca se propone**—; un texto más largo que su columna es nulo y dudoso, no se corta; una fecha que no es fecha o es posterior a hoy (reloj `Clock` de la aplicación), nula y dudosa; la serie coincide si es igual a la del patrón sin espacios, guiones ni mayúsculas, y sin serie leída no coincide; **de cada unidad se propone la mayor U entre los puntos no relativos con número válido**, con el k y la página de ese punto, dudosa si algún punto vino `BAJA`, si la unidad no está en el catálogo, si los k difieren o falta alguno, o si algún punto no se pudo leer. Si todos son relativos: U nula, dudosa, «Viene como porcentaje de la lectura».
+- **Qué sale y qué se registra**: sale el PDF y la lista de unidades; en los registros, el identificador de la lectura, la duración y los tokens, **nunca el contenido ni la clave**. `ANTHROPIC_LOG=debug` haría que el SDK registre el PDF en base64: esa variable **no se pasa en ningún compose y no debe pasarse**.
+- **Configuración**: `ANTHROPIC_API_KEY` y tres opcionales (`APP_CERTIFICATE_READING_MODEL`, `…_MAX_PER_HOUR`, `…_TIMEOUT_SECONDS`) en el `.env` y en los dos compose; vacías valen lo de siempre, y un valor que no es un entero positivo detiene el arranque. `.env.prod.example` no se tocó (regla: ningún `.env*`); `DESPLIEGUE.md` explica la variable, el costo y los permisos en un realm ya importado.
+- **El tope por hora reserva la lectura**, con su modelo, bajo un candado de PostgreSQL **antes** de llamar a la IA, de modo que las lecturas en curso cuentan; si el proceso muere a mitad, la fila queda `SUBIDA` con modelo. «Dejar de leer» corta la petición en el navegador, pero la lectura ya empezada cuenta en el tope.
+- **Los anteriores y el `PATCH` de siempre**: si el formulario de siempre cambia el número del certificado, el que sale entra también en anteriores con su huella y el patrón queda sin huella (el nuevo se escribió a mano); si el número no cambia, la huella se conserva.
+- **El PDF se sirve solo si su huella es de ese patrón** —su PDF vigente, el de un anterior suyo o el de una lectura suya—, con `Cache-Control: private, no-store`, `nosniff` e `inline`; 404 `ERR_EQUIPMENT_039` si no. Los códigos nuevos van de `ERR_EQUIPMENT_030` a `039`; las escrituras responden `no-store`.
+- **No es una pieza provisional**: es una pieza permanente detrás de un puerto, no el parche de un cliente que se va a retirar; por eso **no entra en [[piezas-provisionales]]**.
+
+### Lo que las tres revisiones y QA cambiaron, y por qué
+
+Revisión de seguridad, revisión de código del servidor, revisión de código de las pantallas, y dos pasadas de QA. Ninguna impidió el diseño; **cuatro hallazgos impedían unir y se arreglaron antes** (F1, Q1, Q2 y Q4).
+
+- **F1, el «%» es de dos unidades** (impedía unir). `V10` siembra «%» en humedad relativa y en concentración, y la regla tomaba la primera coincidencia: la U de un termohigrómetro podía quedar en la unidad equivocada **sin marca de duda**. Ahora la IA recibe etiquetas únicas —«% (Humedad relativa)»— y una respuesta que casa con más de una unidad, o con ninguna, queda **sin unidad y dudosa**.
+- **Dos confirmaciones a la vez archivaban dos veces el mismo certificado.** Se bloquea la fila del patrón (`findByIdForUpdate`) al confirmar y en el `PATCH`; probado con dos hilos reales, y quitar el `FOR UPDATE` tumba las dos pruebas de concurrencia. El bloqueo de la fila de la lectura es equivalente (el del patrón serializa antes) y se dejó.
+- **Un PDF con restricciones de propietario se acepta** (decisión del arquitecto; cambia lo primero que se construyó, que lo rechazaba como cifrado). **Cuatro de los diez certificados reales eran así** («solo imprimir»), de modo que sin el cambio se habrían rechazado todos los de masas. El archivo se guarda tal cual; la documentación de la API pide PDF sin cifrado, así que **a la IA va una copia en memoria sin restricciones**; si la copia no se puede hacer, `FALLIDA` / `RESPUESTA_INVALIDA`. Solo un PDF que pide contraseña para abrirse es 400 `ERR_EQUIPMENT_031`.
+- **Las páginas se cuentan recorriéndolas** y se paran en la 31, en vez de fiarse del `/Count` que el PDF declara (S2).
+- **Un solo análisis de PDF a la vez** (semáforo) (S1): PDFBox abre por primera vez bytes ajenos, sin tope de memoria ni de tiempo. **El `-XX:+ExitOnOutOfMemoryError` en la imagen es una decisión de despliegue y se le anota al usuario, sin aplicar** (ver [[deuda-tecnica-y-riesgos]]).
+- **`certificadoPdf` y `certificadosAnteriores` solo viajan a quien tiene `equipment-certificate.read`** (`CertificateVisibility`, capa REST); a los demás, `null` y lista vacía (S3, en línea con D9). Sin eso una cuenta de cliente (`equipment.read`) habría visto en `GET /reference-standards` quién subió el certificado, los nombres de archivo, las huellas y los anteriores.
+- **El guardado de una lectura no puede deshacer una confirmación**: `ON CONFLICT … DO UPDATE … WHERE n_estado <> 'CONFIRMADA'` (S5).
+- **La vista previa del paso 2 crea su dirección local con tipo fijo `application/pdf`** (S6), no con el que declara el navegador.
+- **La marca del separador de miles**: «1,234» y «1.234» se proponen pero **dudosos, con nota** («Puede llevar un separador de miles: revise el número contra el PDF»), porque pueden ser miles. Los certificados reales mezclan ambas convenciones. «0.30», «0,30» y «3E-1» se proponen limpios; todo lo demás raro queda nulo (tabla medida por QA).
+- **Lectura por flujo y `max_tokens` de 64000**, no el 16000 inicial ni los 32000 que se le dijeron al constructor: **el razonamiento cuenta contra el tope**, y la guía del skill para este modelo pedía más. Los 120 s siguen acotando la lectura, y el adaptador **no disfraza un error propio de «el servicio no responde»**.
+- **La bomba de descompresión** (hallazgo de QA, impedía unir). Un PDF de 4,2 MB que se infla a 4 GB respondía 500 por falta de memoria en vez de 400. **Ni los ajustes de memoria de PDFBox ni atrapar la falta de memoria bastaban**: PDFBox 3.0.3 infla un flujo de objetos entero en memoria sin mirar su caché, y con un montón grande (5 GB en la máquina de QA) no falla: infló los 4 GB en 42 s y la subida respondió **201**. Lo que hace el trabajo es **un tope medido antes de abrir el archivo** (`ObjectStreamInflationBound`): se inflan solo los `/ObjStm` y `/XRef` con `/FlateDecode`, sin guardar nada, y pasados **64 MB** el archivo se rechaza con 400 `ERR_EQUIPMENT_031`. El `catch` de `OutOfMemoryError` queda de respaldo, porque un flujo de objetos cifrado no se puede medir antes. QA: 4 GB a 400 en menos de 1 s con el montón por defecto y con 384 MB; 63 MB inflados, 201; 65 MB, 400; un PDF honesto de 30 páginas con flujos de objetos, 201. **Sin arreglar, anotado**: el tope no ve tres formas de escribir el mismo flujo (`/Filter [/Fl]`, una cadena `[/ASCIIHexDecode /FlateDecode]` y un diccionario de más de 4 KB); se manda al servidor en la rama del lote 2. **Y el `catch` no tiene prueba**: quitarlo sobrevive a la batería, porque el tope rechaza antes; solo se prueba con un montón de 384 MB.
+- **Los certificados se dibujan siempre con pdf.js** (Q4, impedía unir; decisión del arquitecto). El visor propio de Chrome, dentro de un `iframe` de la aplicación, **ejecuta el JavaScript de un PDF**, y estos vienen de terceros. Opción nueva de `visor-pdf`, `dibujarSiempre`, **apagada por defecto**: los visores de la hoja de vida y del informe quedaron idénticos a los de `main`. **El costo, dicho**: en escritorio, sin búsqueda, sin imprimir y **sin seleccionar ni copiar texto del PDF**; el zoom «Alejar»/«Acercar» de 100 a 200 % compensa en parte.
+- **«Guardar cambios» podía devolver el certificado viejo y deshacer una confirmación**: si la respuesta de confirmar se perdía, o la lista estaba desactualizada, el formulario del patrón mandaba el número de antes. Ahora tras confirmar se escribe la respuesta en la caché, y **tras un fallo que no sea una decisión del servidor el formulario se recarga antes de poder guardar**.
+- **Escoger la unidad ya no cuenta como revisar una fila dudosa**: solo editar U o k, o marcar la casilla.
+- **Un dato que la IA no leyó**: rango y resolución se rellenan con lo que el patrón tiene hoy (son del aparato) y la nota «No se encontró en el certificado: se conserva lo de hoy»; empresa calibradora y fecha de calibración quedan vacías con «antes: X» (son del certificado). Decisión del arquitecto.
+- **Menores**: «subido el…» salía con la fecha del día siguiente en las subidas de la noche (el instante viene en UTC); U y k fuera de los topes del servidor encendían «Guardar»; el archivo escogido no queda en memoria tras cerrar; soltar un PDF fuera de la zona ya no saca de la aplicación (el arrastre se cancela en todo el fondo de la ventana); `Retry-After` se expone por CORS para que el 429 pueda decir cuándo; «Atrás» y «Cancelar» se apagan mientras guarda.
+- **El tope de 20 MB llega al manejador del certificado** gracias a `spring.servlet.multipart.resolve-lazily: true` (global): leída antes, la excepción no tiene controlador. Medido por QA con HTTP real: 20 MB justos, 201; un byte más, 413 `ERR_EQUIPMENT_033`; las otras tres subidas siguen dando 413, con **una diferencia respecto de `main`: el cuerpo del 413 es ahora el JSON por defecto de Spring** (antes vacío).
+
+### Reglas de pantalla que valen más allá de este lote
+
+Ver [[arquitectura-frontend-malphasos]] y [[sistema-de-diseno-malphasos]]: **un guardado cuya respuesta se perdió recarga antes de volver a guardar**; **elegir una unidad no es revisar un número**; una vista previa de un `Blob` se crea con tipo `application/pdf`; las mutaciones que llevan un archivo van con `gcTime: 0`, para que el PDF no se quede en la caché; el arrastre se cancela en todo el fondo, no en la zona; y una ventana no se cierra mientras una petición suya está en curso.
+
+### Lo que los diez certificados reales enseñaron
+
+El usuario dejó diez certificados reales en `raw/` (de tres laboratorios; **no salen de ahí**, y esta nota no nombra laboratorio, número, serie ni persona de ninguno). Se miraron con `pdfinfo` y `pdftotext` y uno se abrió entero; **ninguno pasó por la función del producto ni por una clave**. Todos traen texto (ninguno es un escaneo), de 2 a 4 páginas y de 35 KB a 1 MB. Lo que mostraron, que es lo que hay que mirar primero en la prueba real:
+
+- **PDF con restricción de propietario** (cuatro de los diez), ver arriba.
+- **El factor k casi nunca es 2**: 1,65, 1,96, 1,97, y en una balanza analítica cambia por punto (de 2,1 a 2,9). Con k distintos la fila sale «REVISE».
+- **Fechas escritas día/mes/año** en un laboratorio, y **miles con punto** (20.000,89) en uno y **con espacio** (5 000,033) en otro; la balanza trae la U con «±».
+- **Los certificados de los patrones del propio laboratorio** están listados dentro de cada certificado, con sus números y fechas de próxima calibración: no son los del certificado, y son la trampa más probable para la lectura.
+- En un formato los datos de cabecera (serie, fechas, instrumento) están en el texto del PDF pero lejos de su rótulo: solo se emparejan bien mirando la página.
+- **Las U de las masas vienen en mg** (y en g en los juegos de 10 y 20 kg), y las verificaciones del catálogo miden en g y en kg: una U declarada en mg no le llega a un parámetro en g. De ahí el lote 2.
+- Nueve de los diez eran el certificado vigente de un patrón ya registrado (el caso «completar»); el décimo, una serie que no es la de ningún patrón. El vencimiento no viene en ninguno, como se había supuesto. Dos datos del catálogo no cuadran con los certificados (un laboratorio y un código interno): se corrigen a mano.
+
+### Lote 2: convertir la U entre unidades (`V78`), **no mergeado**
+
+Decidido por el usuario el mismo día («sí pasemos de miligramos a gramos la incertidumbre»); **está en construcción en dos ramas apiladas** sobre las de este lote y se une después, con su propio QA. No existe en `main`: `V78` no está aplicada y ninguna pantalla convierte. Lo único que este lote dice de él es que existe.
+
+### Qué no se comprobó
+
+La API real de Claude (no hay clave), Firefox y Safari, y un lector de pantalla hablando de verdad. Lo medido en el navegador lo hizo QA con un Chromium propio y con Keycloak y API falsos.
+
+### Cifras de `qa-tester` (2026-12-19; esta pasada de wiki no las recontó)
+
+Sobre el árbol combinado del lote, que es el de `aea7117c`: **servidor 3809 elementos `<testcase` en 305 XML de Surefire**, cero fallos, en el orden por defecto y en el alfabético inverso (eran 3509 en 283, medidos sobre `6c0aef13`); **pantallas 2560 pruebas en 114 archivos**, cero fallos (eran 2462 en 109); `ng build` sin avisos; los 8 `npm run contrato:*` sin diferencia. Los commits nuevos construyen y pasan solos. **Mutaciones**: primera pasada, 36 en el servidor; sobre las puntas finales, **49 en el servidor** (47 mueren, una sobrevivía y murió con una prueba nueva de QA, una es equivalente) y **25 en las pantallas** (una sobrevivía —que un 413 no es reintentable— y quedó cubierta; una es equivalente). **Quitar el `catch` de `OutOfMemoryError` sobrevive a la batería** y solo se prueba con un montón pequeño. **`V77` ensayada dos veces sobre una copia de la base de desarrollo**: aplica, y los 16 patrones con sus incertidumbres quedan idénticos byte a byte. La sesión principal la aplicó a la base de desarrollo el mismo día (Flyway en 77) y recontó 45 tablas, 66 foráneas y 87 `CHECK`.
+
+### Deuda que dejó
+
+Ver [[deuda-tecnica-y-riesgos]]: el tope de inflado, el `catch` sin prueba, las subidas sin tope y sin limpieza, el anterior falso al corregir un número, la llamada saliente sin restricción de red, el «Reintentar» tras un 403, la caché de las plantillas y las órdenes sin caducar, la blandura a 200 %, el commit `aef88743` y la recomendación de salir ante falta de memoria. **El commit `aef88743` (la lectura con Claude) mezcla tres asuntos**; el revisor pidió separarlos y **no se rehízo el historial**, porque QA ya trabajaba sobre esos commits.

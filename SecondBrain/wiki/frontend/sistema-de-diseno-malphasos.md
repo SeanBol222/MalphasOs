@@ -231,6 +231,18 @@ Del rediseño de la ficha del cliente, la lista de clientes, la ficha de la sede
 - **Las cajas para escoger los contactos de los documentos van sin chulo** cuando están marcadas (el constructor lo decidió así; la maqueta «Contactos» dibuja uno): **por confirmar con el usuario**.
 - **Una fila de la lista de supervisores se reacomoda en un teléfono**: el nombre con base de 7rem y los botones bajan juntos; a 390 px caben lado a lado.
 
+## La ventana de leer un certificado (2026-12-19)
+
+Maqueta aprobada por el usuario («sí me gusta como se ve, construye»), con hojas «La ventana del patrón», «Paso 1», «Paso 2», «Teléfono · revisar lo leído» y «Los estados». Reglas de código en [[arquitectura-frontend-malphasos]]:
+
+- **Tres pasos**: escoger el PDF (solo PDF y hasta 20 MB, comprobado antes de enviar, con el aviso «Qué pasa con el archivo»); revisar lo leído al lado del PDF, con cada dato diciendo de qué página salió y qué había antes y «Ver en el PDF» que lleva el visor a esa página; y un resumen de lo guardado, que si fue renovación dice que el anterior pasó a «Certificados anteriores».
+- **Sin clave, la ventana cambia de texto**: se titula «Subir el PDF del certificado», el botón es «Subir el PDF», el paso 2 se llama «Escribir los datos» y en vez del aviso de envío dice «Nada sale del servidor». Con clave el botón es «Leer un certificado nuevo».
+- **«REVISE» y su casilla**: lo dudoso lleva la marca y «Ya la comparé y está bien»; para guardar basta resolver lo vacío obligatorio y lo marcado. La línea de estado (`role="status"`, hermana del aviso, nunca dentro) dice cuántas cosas faltan y cuáles.
+- **Estados**: «El servicio de lectura no respondió. El patrón no cambió.» y «Puede intentarlo de nuevo o escribir los datos a mano, con el PDF al lado.»; el 429 dice cuándo volver a intentar.
+- **Pie negro con icono en cada botón y sin chulo**, como las demás ventanas; el foco vuelve al botón que abrió. En teléfono «Datos | PDF» alterna las dos mitades.
+- **Diferencias con la maqueta que se aceptaron sin arreglar** (las vio QA): la U sale «0,3» donde el certificado dice «0,30» (el contrato la lleva como número); los botones apagados no llevan relleno gris; el foco dibuja su marco en el aviso de la serie y en «Se guardó…»; la línea de estado y los avisos van en una banda sobre el pie; la leyenda dice «Los campos marcados con * son obligatorios.»; en teléfono la ventana no ocupa toda la pantalla. **La ventana del patrón conserva «Renovar el certificado», el aviso de vencimiento y la rejilla de dos columnas de hoy**: la maqueta dibuja cuatro y sin ese botón.
+- **A 200 % de zoom en una pantalla de doble densidad la página del PDF se ve algo blanda** (el visor limita a 3 píxeles por punto) y a 390 px hay 2 px de desplazamiento lateral dentro del visor: anotado, sin arreglar.
+
 ## Las dos extensiones propias
 
 Señaladas como tales porque el manual manda:

@@ -91,6 +91,21 @@ export const CATALOGO_EQUIPMENT: Readonly<Record<string, string>> = {
   ERR_EQUIPMENT_028: 'Ya hay una calibración vigente con ese nombre. Elija otro.',
   ERR_EQUIPMENT_029:
     'Un tipo de equipo tiene reportes de calibración abiertos con datos: no puede entrar, salir ni moverse hasta cerrarlos o vaciarlos.',
+  // El certificado de un patrón, su PDF y su lectura (V77, 2026-12-19).
+  ERR_EQUIPMENT_030: 'Ese equipo patrón está retirado: no recibe certificados.',
+  ERR_EQUIPMENT_031:
+    'El archivo no es un PDF que se pueda leer: puede estar dañado o protegido con contraseña. Escoja otro.',
+  ERR_EQUIPMENT_032: 'El PDF tiene más de 30 páginas. Suba solo el certificado.',
+  ERR_EQUIPMENT_033: 'El PDF pasa de 20 MB. Escoja uno más liviano.',
+  ERR_EQUIPMENT_034:
+    'Este servidor no tiene clave para leer certificados: suba el PDF y escriba los datos a mano.',
+  ERR_EQUIPMENT_035: 'Ya se leyeron muchos certificados en la última hora.',
+  ERR_EQUIPMENT_036:
+    'Esa lectura del certificado ya no existe o es de otro patrón. Vuelva a subir el PDF.',
+  ERR_EQUIPMENT_037: 'Este certificado ya se guardó. Cierre la ventana para ver cómo quedó el patrón.',
+  ERR_EQUIPMENT_038:
+    'La serie del certificado no es la de este patrón: marque la casilla si de verdad es suyo.',
+  ERR_EQUIPMENT_039: 'Ese PDF no es de este patrón.',
 };
 
 /**

@@ -22,16 +22,13 @@ import { CatalogoApi } from '../catalogo-api';
 import { detallesDe, traducirError } from '../../../core/errores/traducir';
 import { fechaCorta } from '../../../core/fechas';
 import { Patron } from '../../../core/api/tipos';
-import { leerDecimal, textoDecimal } from './plantilla-de-calibracion';
+import { leerDecimal, leerFactor, textoDecimal } from './plantilla-de-calibracion';
 
 /** Un certificado declara una incertidumbre por unidad, y son pocas: el tope del servidor. */
 export const MAXIMO_DE_INCERTIDUMBRES = 50;
 
 /** El factor de cobertura que casi todo certificado declara, y el que el servidor da si no se escribe. */
 const FACTOR_USUAL = '2';
-
-/** El factor k tiene como mucho dos cifras enteras y dos decimales, y no baja de 1. */
-const FACTOR = /^\d{1,2}(?:[.,]\d{1,2})?$/;
 
 type FilaDeIncertidumbre = FormGroup<{
   idUnidad: FormControl<string>;
@@ -149,9 +146,7 @@ export class IncertidumbresDelPatron {
     this.escritas().forEach((fila) => {
       const simbolo = this.simboloDe(fila.idUnidad);
       const u = leerDecimal(fila.incertidumbre);
-      const k = FACTOR.test(fila.factorCobertura.trim())
-        ? Number(fila.factorCobertura.trim().replace(',', '.'))
-        : null;
+      const k = leerFactor(fila.factorCobertura);
 
       if (u === null || u <= 0) {
         problemas.push(`La incertidumbre U en ${simbolo} es un número mayor que cero.`);
@@ -243,7 +238,7 @@ export class IncertidumbresDelPatron {
           incertidumbres: this.escritas().map((fila) => ({
             idUnidad: fila.idUnidad,
             incertidumbre: leerDecimal(fila.incertidumbre)!,
-            factorCobertura: Number(fila.factorCobertura.trim().replace(',', '.')),
+            factorCobertura: leerFactor(fila.factorCobertura)!,
           })),
         },
       });
