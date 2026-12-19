@@ -57,3 +57,14 @@ export function fechaCorta(fecha: string | null | undefined): string {
     .replace('.', '')
     .replace(/ de /g, ' ');
 }
+
+/**
+ * «19 dic 2026» de un instante del servidor —«2026-12-20T01:30:00Z»—, en la zona de quien mira: los
+ * diez primeros caracteres son el día en Greenwich, y algo subido en Bogotá a las ocho y media de la noche
+ * saldría con la fecha del día siguiente.
+ */
+export function fechaCortaDeInstante(instante: string | null | undefined): string {
+  const fecha = instante ? new Date(instante) : null;
+
+  return fecha && !Number.isNaN(fecha.getTime()) ? fechaCorta(fechaIso(fecha)) : '—';
+}

@@ -1,0 +1,932 @@
+<!--
+  Un archivo soltado en cualquier parte de la ventana, o en el fondo, no se abre en la pestaña: el
+  navegador dejaría la aplicación por el PDF. Solo cuenta soltado en la caja de arrastrar o en la del
+  archivo escogido.
+-->
+<div
+  class="fixed inset-0 z-50 flex justify-center bg-ink/75 px-2 pt-6 pb-2 text-ink md:py-4"
+  (dragover)="$event.preventDefault()"
+  (drop)="alSoltar($event)"
+>
+  <!--
+    La ventana se mide a sí misma (@container): lo que cambia de forma —los pasos, los datos junto al PDF—
+    depende de su ancho, no del de la pantalla, que con el menú lateral miente.
+  -->
+  <div
+    #dialogo
+    class="@container flex max-h-full w-full flex-col self-start border-t-4 border-accent-700 bg-white max-md:h-full"
+    [class]="paso() === 'revisar' ? 'max-w-[83.75rem] md:h-full' : 'max-w-[47.5rem]'"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="leer-certificado-titulo"
+    cdkTrapFocus
+    (keydown.escape)="cerrarSiSePuede()"
+    data-leer-certificado
+  >
+    <div
+      class="flex items-start justify-between gap-2 border-b border-neutral-300 py-2 pr-1 pl-3 @max-xl:pl-2"
+    >
+      <div class="min-w-0">
+        <p
+          class="text-xs font-bold tracking-[0.14em] text-accent-700 uppercase [overflow-wrap:anywhere]"
+          data-del-patron
+        >
+          {{ delPatron() }}
+        </p>
+        <h2
+          id="leer-certificado-titulo"
+          class="mt-0.5 text-[1.75rem] leading-tight font-extrabold @max-xl:text-[1.375rem]"
+        >
+          {{ titulo() }}
+        </h2>
+      </div>
+      <button
+        #cerrarBoton
+        class="flex h-tactil w-tactil shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-accent"
+        type="button"
+        aria-label="Cerrar"
+        data-cerrar
+        [attr.aria-disabled]="ocupada() || null"
+        (click)="cerrarSiSePuede()"
+      >
+        <svg icono="x"></svg>
+      </button>
+    </div>
+
+    <!-- Los tres pasos; en una ventana estrecha, una sola línea con el actual. -->
+    <ol class="flex border-b border-neutral-300 @max-xl:hidden" aria-label="Pasos" data-pasos>
+      @for (nombre of pasos(); track $index) {
+        <li
+          class="min-w-0 flex-1 border-l border-neutral-300 px-2 py-1.25 first:border-l-0"
+          [class]="pasoActual() === $index + 1 ? 'bg-ink text-white' : 'bg-white'"
+          [attr.aria-current]="pasoActual() === $index + 1 ? 'step' : null"
+        >
+          <span
+            class="block text-[0.6875rem] font-bold tracking-[0.12em] uppercase"
+            [class]="pasoActual() === $index + 1 ? 'text-accent-400' : 'text-neutral-700'"
+            >Paso {{ $index + 1 }}</span
+          >&ngsp;<span class="block text-[1.0625rem] font-extrabold">{{ nombre }}</span>
+        </li>
+      }
+    </ol>
+    <p class="bg-ink px-2 py-1 text-[0.8125rem] font-bold text-white @xl:hidden" data-paso-movil>
+      <span class="text-accent-400">Paso {{ pasoActual() }} de 3</span> ·
+      {{ pasos()[pasoActual() - 1] }}
+    </p>
+
+    @switch (paso()) {
+      @case ('subir') {
+        <div
+          class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pt-2 pb-2.5 @max-xl:px-2"
+        >
+          @if (archivo(); as elegido) {
+            <div
+              class="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-2 border-ink px-2 py-1.75"
+              data-archivo
+            >
+              <span
+                class="flex size-tactil shrink-0 items-center justify-center bg-ink text-white"
+                aria-hidden="true"
+                ><svg icono="archivo"></svg
+              ></span>
+              <div class="min-w-0 flex-[999_1_15rem]">
+                <p class="font-extrabold [overflow-wrap:anywhere]" data-nombre-archivo>
+                  {{ elegido.name }}
+                </p>
+                <p class="text-[0.8125rem] text-neutral-700 tabular-nums">
+                  {{ tamanoDeArchivo(elegido.size) }}
+                </p>
+              </div>
+              <!-- relative: la casilla sr-only se ancla aquí y no a la capa fija de la ventana. -->
+              <label
+                class="boton-plano relative min-h-tactil has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+              >
+                <svg icono="repetir"></svg>
+                Escoger otro
+                <input
+                  id="certificado-archivo"
+                  class="sr-only"
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  (change)="alEscoger($event)"
+                />
+              </label>
+            </div>
+          } @else {
+            <div
+              class="flex flex-col items-center gap-1 border-2 border-dashed border-neutral-500 bg-neutral-100 px-2 py-3.5 text-center"
+              data-soltar
+            >
+              <svg class="size-[2rem] text-neutral-700" icono="subir"></svg>
+              <p class="font-extrabold">Arrastre aquí el PDF del certificado</p>
+              <p class="text-[0.8125rem] text-neutral-700">
+                Solo PDF, hasta 20 MB. Un certificado por lectura.
+              </p>
+              <label
+                class="boton-suave relative mt-0.5 min-h-tactil has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+              >
+                <svg icono="archivo"></svg>
+                Escoger archivo
+                <input
+                  id="certificado-archivo"
+                  class="sr-only"
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  (change)="alEscoger($event)"
+                />
+              </label>
+            </div>
+          }
+
+          @if (avisoDelArchivo(); as aviso) {
+            @if (aviso.error) {
+              <p
+                class="border-l-2 border-accent-700 bg-accent-100 px-2 py-1 font-semibold"
+                role="alert"
+                data-aviso-archivo
+              >
+                {{ aviso.texto }}
+              </p>
+            } @else {
+              <p class="font-semibold" role="status" data-aviso-archivo>{{ aviso.texto }}</p>
+            }
+          }
+
+          <div class="border-l-4 border-ink bg-neutral-100 px-2 py-1.75" data-que-pasa>
+            <p class="font-extrabold">Qué pasa con el archivo</p>
+            @if (lecturaDisponible()) {
+              <p class="mt-0.5 text-sm">
+                Se guarda en este sistema, junto al patrón. Para leerlo se envía una vez a la API de
+                Claude (Anthropic), que no lo usa para entrenar y lo borra en 30 días como máximo.
+              </p>
+            } @else {
+              <p class="mt-0.5 text-sm">
+                Se guarda en este sistema, junto al patrón, y los datos se escriben a mano. Nada
+                sale del servidor.
+              </p>
+            }
+          </div>
+        </div>
+
+        <!-- Lo que el servidor rechaza, fuera de lo que se desplaza y justo encima del pie. -->
+        @if (mensajeDeSubida()) {
+          <div
+            class="max-h-[35dvh] shrink-0 overflow-y-auto border-l-2 border-accent-700 bg-accent-100 px-3 py-1.5"
+            role="alert"
+            data-fallo-subida
+          >
+            <p class="font-semibold">{{ mensajeDeSubida() }}</p>
+            @if (sinClave()) {
+              <button
+                class="boton-suave mt-1 min-h-tactil"
+                type="button"
+                data-subir-sin-leer
+                (click)="enviar(false)"
+              >
+                <svg icono="subir"></svg>
+                Subir el PDF
+              </button>
+            }
+          </div>
+        }
+
+        <div class="pie-de-ventana flex justify-end">
+          <button class="boton-claro min-h-tactil" type="button" (click)="cerrarSiSePuede()">
+            <svg icono="x"></svg>
+            Cancelar
+          </button>
+          <!-- aria-disabled y no disabled: sin archivo sigue alcanzable y no se pierde el foco. -->
+          <button
+            class="boton-fuerte min-h-tactil"
+            type="button"
+            [attr.aria-disabled]="!archivo() || null"
+            data-enviar
+            data-foco-del-paso
+            (click)="enviar(lecturaDisponible())"
+          >
+            @if (reintentable()) {
+              <svg icono="repetir"></svg>
+              Reintentar
+            } @else if (lecturaDisponible()) {
+              <svg icono="esquinas"></svg>
+              Leer certificado
+            } @else {
+              <svg icono="subir"></svg>
+              Subir el PDF
+            }
+          </button>
+        </div>
+      }
+
+      @case ('leyendo') {
+        <div
+          class="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-3 pt-2 pb-2.5 @max-xl:px-2"
+        >
+          <p class="text-lg font-extrabold" role="status" data-leyendo>
+            {{ lecturaDisponible() ? 'Leyendo el certificado…' : 'Subiendo el PDF…' }}
+          </p>
+          <div class="h-1 overflow-hidden bg-neutral-200" aria-hidden="true">
+            <div class="h-1 w-[45%] animate-pulse bg-ink"></div>
+          </div>
+          @if (lecturaDisponible()) {
+            <p class="text-sm">
+              Suele tardar menos de un minuto. No cierre la ventana: mientras lee, la ventana no se
+              cierra sola.
+            </p>
+          } @else {
+            <p class="text-sm">Mientras sube, la ventana no se cierra sola.</p>
+          }
+        </div>
+        <div class="pie-de-ventana flex justify-end">
+          <button
+            class="boton-claro min-h-tactil"
+            type="button"
+            data-foco-del-paso
+            (click)="dejarDeLeer()"
+          >
+            <svg icono="x"></svg>
+            {{ lecturaDisponible() ? 'Dejar de leer' : 'Dejar de subir' }}
+          </button>
+        </div>
+      }
+
+      @case ('fallo') {
+        <div
+          class="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-3 pt-2 pb-2.5 @max-xl:px-2"
+        >
+          <div
+            class="border-l-4 border-accent-700 bg-accent-100 px-1.75 py-1.5"
+            role="alert"
+            tabindex="-1"
+            data-foco-del-paso
+            data-fallo-lectura
+          >
+            @if (lectura()?.motivo === 'NO_ES_CERTIFICADO') {
+              <p class="font-extrabold">No se encontraron datos de calibración en el archivo.</p>
+              <p class="mt-0.5 text-sm">
+                Puede ser otro documento, o un escaneo que no se alcanza a leer. El patrón no
+                cambió.
+              </p>
+            } @else {
+              <p class="font-extrabold">No se pudo leer el certificado.</p>
+              <p class="mt-0.5 text-sm">
+                {{
+                  lectura()?.motivo === 'RESPUESTA_INVALIDA'
+                    ? 'La respuesta del servicio de lectura no se pudo usar.'
+                    : 'El servicio de lectura no respondió.'
+                }}
+                El patrón no cambió.
+              </p>
+            }
+          </div>
+          @if (lectura()?.motivo === 'NO_ES_CERTIFICADO') {
+            <p class="text-sm">
+              No se propone ningún dato: nada se inventa. Puede escoger otro archivo o escribir los
+              datos a mano.
+            </p>
+          } @else {
+            <p class="text-sm">
+              Puede intentarlo de nuevo o escribir los datos a mano, con el PDF al lado.
+            </p>
+          }
+        </div>
+        <div class="pie-de-ventana flex justify-end">
+          <button class="boton-claro min-h-tactil" type="button" (click)="revisar(true)">
+            <svg icono="lapiz"></svg>
+            Escribir a mano
+          </button>
+          @if (lectura()?.motivo === 'NO_ES_CERTIFICADO') {
+            <button class="boton-fuerte min-h-tactil" type="button" (click)="escogerOtro()">
+              <svg icono="repetir"></svg>
+              Escoger otro PDF
+            </button>
+          } @else {
+            <button class="boton-fuerte min-h-tactil" type="button" (click)="enviar(true)">
+              <svg icono="repetir"></svg>
+              Reintentar
+            </button>
+          }
+        </div>
+      }
+
+      @case ('revisar') {
+        <div class="flex min-h-0 flex-1 flex-col">
+          <!-- En un contenedor estrecho, «Datos | PDF» alterna las dos mitades (R23). -->
+          <div class="px-2 pt-1.5 @4xl:hidden">
+            <div
+              class="flex border-2 border-ink"
+              role="group"
+              aria-label="Qué se ve"
+              data-datos-o-pdf
+            >
+              <button
+                type="button"
+                class="min-h-tactil flex-1"
+                [class]="
+                  vista() === 'datos' ? 'bg-ink font-extrabold text-white' : 'bg-white font-bold'
+                "
+                [attr.aria-pressed]="vista() === 'datos'"
+                (click)="vista.set('datos')"
+              >
+                Datos
+              </button>
+              <button
+                type="button"
+                class="min-h-tactil flex-1"
+                [class]="
+                  vista() === 'pdf' ? 'bg-ink font-extrabold text-white' : 'bg-white font-bold'
+                "
+                [attr.aria-pressed]="vista() === 'pdf'"
+                (click)="vista.set('pdf')"
+              >
+                PDF
+              </button>
+            </div>
+          </div>
+
+          <div class="flex min-h-0 flex-1">
+            <section
+              class="flex min-h-0 min-w-0 flex-col bg-neutral-700 @max-4xl:flex-1 @4xl:shrink-0 @4xl:basis-[46%]"
+              [class]="vista() === 'pdf' ? '' : '@max-4xl:hidden'"
+              aria-label="El PDF escogido"
+              data-mitad-pdf
+            >
+              <div
+                class="flex items-center justify-between gap-1 bg-ink px-1.5 py-1 text-[0.8125rem] font-semibold text-paper"
+              >
+                <span class="min-w-0 [overflow-wrap:anywhere]">{{ archivo()?.name }}</span>
+                <span class="shrink-0 tabular-nums" data-pagina>{{ paginaALaVista() }}</span>
+              </div>
+              <div class="min-h-0 flex-1 overflow-y-auto">
+                @if (direccion(); as direccion) {
+                  <app-visor-pdf
+                    class="block h-full"
+                    [direccion]="direccion"
+                    titulo="El certificado escogido, en PDF"
+                    [enVentana]="true"
+                    [irAHoja]="irAHoja()"
+                    [dibujarSiempre]="true"
+                    siFalla="Compárelo con el archivo que tiene en su equipo."
+                  />
+                }
+              </div>
+            </section>
+
+            <div
+              class="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pt-2 pb-2.5 @max-4xl:px-2"
+              [class]="vista() === 'datos' ? '' : '@max-4xl:hidden'"
+              data-mitad-datos
+            >
+              @if (propuesta(); as leida) {
+                @if (serieNoCoincide()) {
+                  <div
+                    class="border-l-4 border-accent-700 bg-accent-100 px-1.75 py-1.5"
+                    role="alert"
+                    tabindex="-1"
+                    data-foco-del-paso
+                    data-serie
+                  >
+                    <p class="font-extrabold">Este certificado parece de otro patrón.</p>
+                    <p class="mt-0.5 text-sm">
+                      @if (leida.serie?.valor) {
+                        El certificado dice serie <b>{{ leida.serie?.valor }}</b> y este patrón es
+                        <b>{{ patron().serie }}</b
+                        >.
+                      } @else {
+                        No se encontró la serie en el certificado, y este patrón es
+                        <b>{{ patron().serie }}</b
+                        >.
+                      }
+                    </p>
+                  </div>
+                  <div>
+                    <label
+                      class="group relative flex min-h-tactil cursor-pointer items-center gap-1.25 border border-neutral-500 px-1.5 py-0.5 text-sm font-bold has-[:checked]:border-2 has-[:checked]:border-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+                      data-confirmar-serie
+                    >
+                      <input
+                        class="sr-only"
+                        type="checkbox"
+                        [formControl]="formulario.controls.serieConfirmada"
+                      />
+                      <span
+                        class="size-[1.25rem] shrink-0 border-2 border-ink group-has-[:checked]:bg-ink"
+                        aria-hidden="true"
+                      ></span>
+                      Sí es de este patrón: la serie está mal escrita en el certificado
+                    </label>
+                    <p class="mt-0.5 text-[0.8125rem] text-neutral-700">
+                      Sin marcar esa casilla no se puede guardar.
+                    </p>
+                  </div>
+                } @else {
+                  <p
+                    class="border-l-4 border-ink bg-neutral-100 px-1.75 py-1.25 text-sm"
+                    tabindex="-1"
+                    data-foco-del-paso
+                    data-serie
+                  >
+                    <b>La serie del certificado es la de este patrón:</b>&ngsp;<span
+                      class="tabular-nums"
+                      >{{ patron().serie }}</span
+                    >. Nada se guarda hasta que usted pulse «Guardar».
+                  </p>
+                }
+              } @else {
+                <p
+                  class="border-l-4 border-ink bg-neutral-100 px-1.75 py-1.25 text-sm"
+                  tabindex="-1"
+                  data-foco-del-paso
+                  data-a-mano
+                >
+                  <b>Escriba los datos mirando el PDF.</b> Empiezan con los de hoy del patrón. Nada
+                  se guarda hasta que usted pulse «Guardar».
+                </p>
+              }
+
+              <div class="grid items-start gap-x-2 gap-y-1.75 @2xl:grid-cols-2">
+                @for (dato of datos(); track dato.clave) {
+                  <div class="min-w-0" [attr.data-dato]="dato.clave">
+                    <label class="block font-semibold" [for]="dato.id"
+                      >{{ dato.etiqueta }}
+                      @if (dato.obligatorio) {
+                        <span class="text-accent-700" aria-hidden="true"> *</span>
+                      }
+                      @if (!dato.resuelto) {
+                        <span
+                          class="ml-0.75 bg-accent-700 px-0.75 text-[0.6875rem] font-extrabold tracking-[0.1em] text-white"
+                          data-revise
+                          >REVISE</span
+                        >
+                      }
+                    </label>
+                    <input
+                      class="campo mt-1 min-h-tactil w-full tabular-nums"
+                      [class]="
+                        !dato.resuelto
+                          ? 'border-2 border-dashed border-ink'
+                          : dato.noVino && dato.obligatorio && dato.vacio
+                            ? 'border-2 border-accent-700'
+                            : ''
+                      "
+                      [id]="dato.id"
+                      [type]="dato.fecha ? 'date' : 'text'"
+                      [attr.maxlength]="dato.maximo"
+                      [attr.aria-required]="dato.obligatorio || null"
+                      [attr.aria-describedby]="propuesta() ? dato.id + '-nota' : null"
+                      [formControl]="formulario.controls[dato.clave]"
+                    />
+                    @if (propuesta()) {
+                      @if (dato.revise) {
+                        <p class="mt-0.5 text-[0.8125rem] font-semibold" [id]="dato.id + '-nota'">
+                          La lectura de este dato es dudosa. Compárela con
+                          {{ dato.leido?.pagina ? 'la página ' + dato.leido?.pagina : 'el PDF' }}.
+                          <button
+                            type="button"
+                            class="font-bold underline underline-offset-2"
+                            data-ver-en-pdf
+                            (click)="verEnElPdf(dato.leido?.pagina ?? null)"
+                          >
+                            Ver en el PDF<span class="sr-only">: {{ dato.etiqueta }}</span>
+                          </button>
+                        </p>
+                        <label
+                          class="group relative mt-0.75 flex min-h-tactil cursor-pointer items-center gap-1.25 border border-neutral-500 px-1.5 py-0.5 text-sm font-bold has-[:checked]:border-2 has-[:checked]:border-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+                          data-comparado
+                        >
+                          <input
+                            class="sr-only"
+                            type="checkbox"
+                            [checked]="comparados().has(dato.clave)"
+                            (change)="alternarComparado(dato.clave)"
+                          />
+                          <span
+                            class="size-[1.25rem] shrink-0 border-2 border-ink group-has-[:checked]:bg-ink"
+                            aria-hidden="true"
+                          ></span>
+                          Ya la comparé y está bien
+                        </label>
+                      } @else if (dato.noVino) {
+                        @if (dato.obligatorio && dato.vacio) {
+                          <p
+                            class="mt-0.5 text-[0.8125rem] font-bold text-accent-700"
+                            [id]="dato.id + '-nota'"
+                          >
+                            {{
+                              dato.clave === 'vencimientoCertificado'
+                                ? 'No viene en el certificado: escríbala.'
+                                : 'No viene en el certificado: escríbalo.'
+                            }}
+                          </p>
+                        } @else if (dato.seConserva) {
+                          <p
+                            class="mt-0.5 text-[0.8125rem] text-neutral-700"
+                            [id]="dato.id + '-nota'"
+                          >
+                            No se encontró en el certificado: se conserva lo de hoy.
+                          </p>
+                        } @else {
+                          <p
+                            class="mt-0.5 text-[0.8125rem] text-neutral-700"
+                            [id]="dato.id + '-nota'"
+                          >
+                            {{
+                              dato.obligatorio
+                                ? 'No viene en el certificado'
+                                : 'No se encontró en el certificado'
+                            }}
+                            · antes: {{ dato.antes }}
+                          </p>
+                        }
+                      } @else {
+                        <p
+                          class="mt-0.5 text-[0.8125rem] text-neutral-700"
+                          [id]="dato.id + '-nota'"
+                        >
+                          @if (dato.leido?.pagina) {
+                            Pág. {{ dato.leido?.pagina }} ·
+                          }
+                          {{ dato.igualQueAntes ? 'igual que antes' : 'antes: ' + dato.antes }}
+                          @if (dato.leido?.pagina) {
+                            ·
+                            <button
+                              type="button"
+                              class="font-bold text-ink underline underline-offset-2"
+                              data-ver-en-pdf
+                              (click)="verEnElPdf(dato.leido?.pagina ?? null)"
+                            >
+                              Ver en el PDF<span class="sr-only">: {{ dato.etiqueta }}</span>
+                            </button>
+                          }
+                        </p>
+                      }
+                    }
+                  </div>
+                }
+              </div>
+
+              <section aria-labelledby="certificado-incertidumbres" data-incertidumbres>
+                <h3
+                  id="certificado-incertidumbres"
+                  class="mb-0.75 text-xs font-extrabold tracking-[0.12em] text-neutral-700 uppercase"
+                >
+                  Incertidumbres del certificado
+                </h3>
+                <!-- Sin unidades no se puede escoger ninguna: se dice, y se ofrece volver a pedirlas. -->
+                @if (unidades.isError()) {
+                  <div
+                    class="mb-1 border-l-2 border-accent-700 bg-accent-100 px-2 py-1.5"
+                    role="alert"
+                    data-fallo-unidades
+                  >
+                    <p class="font-semibold">
+                      No se pudieron traer las unidades de medida. {{ errorDeUnidades() }}
+                    </p>
+                    <button
+                      class="boton-suave mt-1 min-h-tactil"
+                      type="button"
+                      (click)="unidades.refetch()"
+                    >
+                      <svg icono="repetir"></svg>
+                      Reintentar
+                    </button>
+                  </div>
+                }
+                @if (filasPintadas().length) {
+                  <table class="w-full border-collapse text-sm @max-2xl:block">
+                    <thead class="@max-2xl:hidden">
+                      <tr class="border-b-2 border-ink text-left">
+                        <th
+                          scope="col"
+                          class="py-1 pr-1.25 text-[0.6875rem] font-bold tracking-[0.12em] text-neutral-700 uppercase"
+                        >
+                          Unidad
+                        </th>
+                        <th
+                          scope="col"
+                          class="py-1 pr-1.25 text-[0.6875rem] font-bold tracking-[0.12em] text-neutral-700 uppercase"
+                        >
+                          U
+                        </th>
+                        <th
+                          scope="col"
+                          class="py-1 pr-1.25 text-[0.6875rem] font-bold tracking-[0.12em] text-neutral-700 uppercase"
+                        >
+                          k
+                        </th>
+                        <th
+                          scope="col"
+                          class="py-1 pr-1.25 text-[0.6875rem] font-bold tracking-[0.12em] text-neutral-700 uppercase"
+                        >
+                          De dónde salió
+                        </th>
+                        <th scope="col"><span class="sr-only">Quitar</span></th>
+                      </tr>
+                    </thead>
+                    <tbody class="@max-2xl:block">
+                      @for (fila of filasPintadas(); track fila.origen.clave) {
+                        <tr
+                          class="border-b border-neutral-200 @max-2xl:flex @max-2xl:flex-wrap @max-2xl:items-center @max-2xl:gap-x-1.25 @max-2xl:gap-y-0.75 @max-2xl:py-1.25"
+                          [attr.data-fila]="fila.indice"
+                        >
+                          <td class="py-1 pr-1.25 @max-2xl:p-0">
+                            @if (fila.escogeUnidad && unidades.isError()) {
+                              <span class="text-neutral-700" data-sin-unidades>Sin unidades</span>
+                            } @else if (fila.escogeUnidad) {
+                              <label
+                                class="sr-only"
+                                [for]="'certificado-unidad-' + fila.origen.clave"
+                                >Unidad de
+                                {{
+                                  fila.origen.leida?.unidadLeida
+                                    ? '«' + fila.origen.leida.unidadLeida + '»'
+                                    : 'la fila ' + (fila.indice + 1)
+                                }}</label
+                              >
+                              <select
+                                class="campo min-h-tactil w-[10rem] max-w-full"
+                                [id]="'certificado-unidad-' + fila.origen.clave"
+                                aria-required="true"
+                                [formControl]="
+                                  formulario.controls.incertidumbres.at(fila.indice).controls
+                                    .idUnidad
+                                "
+                              >
+                                <option value="">Escoja la unidad…</option>
+                                @for (unidad of fila.opciones; track unidad.id) {
+                                  <option [value]="unidad.id">
+                                    {{ unidad.simbolo }} · {{ unidad.magnitud }}
+                                  </option>
+                                }
+                              </select>
+                            } @else {
+                              <b class="inline-block min-w-[3rem]" data-unidad>{{
+                                fila.simbolo
+                              }}</b>
+                            }
+                          </td>
+                          <td
+                            class="py-1 pr-1.25 @max-2xl:flex @max-2xl:items-center @max-2xl:gap-0.75 @max-2xl:p-0"
+                          >
+                            <label
+                              class="font-semibold @2xl:sr-only"
+                              [for]="'certificado-u-' + fila.origen.clave"
+                              >U<span class="sr-only"> de {{ fila.nombre }}</span></label
+                            >
+                            <input
+                              class="campo min-h-tactil w-[6.5rem] text-right tabular-nums"
+                              [class]="!fila.resuelta ? 'border-2 border-dashed border-ink' : ''"
+                              [id]="'certificado-u-' + fila.origen.clave"
+                              inputmode="decimal"
+                              aria-required="true"
+                              [formControl]="
+                                formulario.controls.incertidumbres.at(fila.indice).controls
+                                  .incertidumbre
+                              "
+                            />
+                          </td>
+                          <td
+                            class="py-1 pr-1.25 @max-2xl:flex @max-2xl:items-center @max-2xl:gap-0.75 @max-2xl:p-0"
+                          >
+                            <label
+                              class="font-semibold @2xl:sr-only"
+                              [for]="'certificado-k-' + fila.origen.clave"
+                              >k<span class="sr-only"> de {{ fila.nombre }}</span></label
+                            >
+                            <input
+                              class="campo min-h-tactil w-[4.5rem] text-right tabular-nums"
+                              [id]="'certificado-k-' + fila.origen.clave"
+                              inputmode="decimal"
+                              aria-required="true"
+                              [formControl]="
+                                formulario.controls.incertidumbres.at(fila.indice).controls
+                                  .factorCobertura
+                              "
+                            />
+                          </td>
+                          <td
+                            class="py-1 pr-1.25 text-[0.8125rem] @max-2xl:basis-full @max-2xl:p-0"
+                            data-de-donde
+                          >
+                            @if (fila.origen.leida; as leida) {
+                              @if (!fila.resuelta) {
+                                <span
+                                  class="mr-0.75 bg-accent-700 px-0.75 text-[0.6875rem] font-extrabold tracking-[0.1em] text-white"
+                                  data-revise
+                                  >REVISE</span
+                                >
+                              }
+                              @if (!leida.idUnidad) {
+                                <b>{{
+                                  leida.unidadLeida
+                                    ? 'El certificado dice «' +
+                                      leida.unidadLeida +
+                                      '»: escoja la unidad.'
+                                    : 'No se reconoció la unidad del certificado: escójala.'
+                                }}</b>
+                              }
+                              <!-- Los puntos, la nota y la página, con «·» solo entre los que hay. -->
+                              {{ fila.puntos }}
+                              @if (leida.nota) {
+                                {{ fila.puntos ? '· ' : '' }}<b data-nota>{{ leida.nota }}</b>
+                              }
+                              @if (leida.pagina) {
+                                {{ fila.puntos || leida.nota ? '· ' : '' }}pág. {{ leida.pagina }} ·
+                                <button
+                                  type="button"
+                                  class="font-bold underline underline-offset-2"
+                                  data-ver-en-pdf
+                                  (click)="verEnElPdf(leida.pagina)"
+                                >
+                                  Ver en el PDF<span class="sr-only">: U de {{ fila.nombre }}</span>
+                                </button>
+                              }
+                              @if (leida.dudoso) {
+                                <label
+                                  class="group relative mt-0.75 flex min-h-tactil cursor-pointer items-center gap-1.25 border border-neutral-500 px-1.5 py-0.5 text-sm font-bold has-[:checked]:border-2 has-[:checked]:border-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+                                  data-comparado
+                                >
+                                  <input
+                                    class="sr-only"
+                                    type="checkbox"
+                                    [checked]="comparados().has('fila-' + fila.origen.clave)"
+                                    (change)="alternarComparado('fila-' + fila.origen.clave)"
+                                  />
+                                  <span
+                                    class="size-[1.25rem] shrink-0 border-2 border-ink group-has-[:checked]:bg-ink"
+                                    aria-hidden="true"
+                                  ></span>
+                                  Ya la comparé y está bien
+                                </label>
+                              }
+                            } @else if (fila.origen.deHoy) {
+                              <span class="text-neutral-700">Declarada hoy en el patrón.</span>
+                            } @else {
+                              <span class="text-neutral-700">Añadida a mano.</span>
+                            }
+                          </td>
+                          <td class="py-1 text-right @max-2xl:ml-auto @max-2xl:p-0">
+                            <button
+                              class="boton-plano min-h-tactil"
+                              type="button"
+                              data-quitar-fila
+                              (click)="quitarFila(fila.indice)"
+                            >
+                              <svg icono="x"></svg>
+                              Quitar<span class="sr-only"> la U de {{ fila.nombre }}</span>
+                            </button>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                } @else if (propuesta()) {
+                  <p class="text-sm" data-sin-incertidumbres>
+                    No se leyó ninguna incertidumbre en el certificado. Si las declara, añádalas a
+                    mano.
+                  </p>
+                }
+                <button
+                  class="boton-suave mt-1 min-h-tactil"
+                  type="button"
+                  data-anadir-fila
+                  (click)="anadirFila()"
+                >
+                  <svg icono="mas"></svg>
+                  Añadir una unidad
+                </button>
+                <p class="mt-0.75 text-[0.8125rem] text-neutral-700" data-antes>
+                  @if (propuesta()) {
+                    El certificado trae una U por punto; se propone la mayor de cada unidad.
+                  }
+                  {{
+                    incertidumbresDeHoy()
+                      ? 'Antes: ' + incertidumbresDeHoy() + '.'
+                      : 'Antes no había ninguna declarada.'
+                  }}
+                </p>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <!--
+          Lo que el servidor rechaza y lo que falta para guardar, fuera de lo que se desplaza y justo encima
+          del pie, como en el paso 1 y en las demás ventanas: se ven aunque los datos estén abajo o se esté
+          mirando el PDF. La línea de estado va junto al aviso, nunca dentro: el lector no relee el aviso.
+        -->
+        @if (mensajeAlGuardar()) {
+          <div
+            class="max-h-[35dvh] shrink-0 overflow-y-auto border-l-2 border-accent-700 bg-accent-100 px-3 py-1.5 @max-xl:px-2"
+            role="alert"
+            data-fallo-guardar
+          >
+            <p class="font-semibold">{{ mensajeAlGuardar() }}</p>
+          </div>
+        }
+        <p
+          class="shrink-0 border-t border-neutral-300 px-3 py-1 font-extrabold @max-xl:px-2"
+          role="status"
+          data-faltan
+        >
+          {{ lineaDeEstado() }}
+        </p>
+
+        <div class="pie-de-ventana flex flex-wrap items-center justify-between">
+          <p class="text-sm @max-xl:hidden">
+            Los campos marcados con <span aria-hidden="true">*</span> son obligatorios.
+          </p>
+          <div class="flex max-md:w-full">
+            <!-- Mientras guarda, ninguno lleva a otro paso: el resultado caería donde ya no se ve. -->
+            @if (serieNoCoincide()) {
+              <button
+                class="boton-claro min-h-tactil"
+                type="button"
+                [attr.aria-disabled]="ocupada() || null"
+                (click)="escogerOtro()"
+              >
+                <svg icono="repetir"></svg>
+                Escoger otro PDF
+              </button>
+            } @else {
+              <button
+                class="boton-claro min-h-tactil"
+                type="button"
+                [attr.aria-disabled]="ocupada() || null"
+                (click)="atras()"
+              >
+                <svg icono="volver"></svg>
+                Atrás
+              </button>
+            }
+            <button
+              class="boton-claro min-h-tactil @max-xl:hidden"
+              type="button"
+              [attr.aria-disabled]="ocupada() || null"
+              (click)="cerrarSiSePuede()"
+            >
+              <svg icono="x"></svg>
+              Cancelar
+            </button>
+            <!-- aria-disabled: el foco no se pierde al pulsarlo mientras guarda (WCAG 2.4.3). -->
+            <button
+              class="boton-fuerte min-h-tactil"
+              type="button"
+              [attr.aria-disabled]="!puedeGuardar() || null"
+              data-guardar
+              (click)="guardar()"
+            >
+              <svg icono="disquete"></svg>
+              {{ confirmacion.isPending() ? 'Guardando…' : 'Guardar' }}
+            </button>
+          </div>
+        </div>
+      }
+
+      @case ('guardado') {
+        @if (resumen(); as hecho) {
+          <div
+            class="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-3 pt-2 pb-2.5 @max-xl:px-2"
+          >
+            <p
+              class="text-lg font-extrabold [overflow-wrap:anywhere]"
+              role="status"
+              tabindex="-1"
+              data-foco-del-paso
+              data-guardado
+            >
+              Se guardó el certificado {{ hecho.certificado }}.
+            </p>
+            <ul class="list-disc pl-2.5 text-sm" data-resumen>
+              <li>Vence el {{ hecho.vence }}.</li>
+              <li>{{ hecho.incertidumbres }}</li>
+              @if (hecho.renovado) {
+                <li>
+                  {{
+                    hecho.anterior ? 'El certificado ' + hecho.anterior : 'El certificado anterior'
+                  }}
+                  pasó a «Certificados anteriores»{{ hecho.anteriorConPdf ? ', con su PDF' : '' }}.
+                </li>
+              } @else {
+                <li>
+                  Se completó el certificado vigente, con el mismo número: ahora lleva su PDF.
+                </li>
+              }
+              <li>Los informes ya cerrados conservan el certificado con el que se hicieron.</li>
+            </ul>
+          </div>
+          <div class="pie-de-ventana flex justify-end">
+            <button class="boton-claro min-h-tactil" type="button" (click)="verPdf.emit()">
+              <svg icono="ojo"></svg>
+              Ver el PDF
+            </button>
+            <button class="boton-fuerte min-h-tactil" type="button" (click)="cerrar.emit()">
+              <svg icono="x"></svg>
+              Cerrar
+            </button>
+          </div>
+        }
+      }
+    }
+  </div>
+</div>

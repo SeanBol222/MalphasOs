@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { ADMINISTRADOR, CLIENT_API, SUPER_ADMINISTRADOR, autoridadesDe } from './autoridades';
@@ -80,6 +80,38 @@ describe('Autoridades', () => {
       expect(autoridadesExigidasPorLasRutas().length).toBeGreaterThan(0);
     });
 
+    it('toda autoridad que una pantalla pregunta con puede() es un rol real del realm', () => {
+      // Las rutas no son el unico sitio donde se nombra una autoridad: un boton se oculta con
+      // `sesion.puede('...')`. Mal escrita, el boton no aparece para nadie y nada falla. Entro con la
+      // lectura del certificado de un patron (2026-12-19), que estrena dos autoridades que ninguna ruta
+      // exige: 'equipment-certificate.read' y 'equipment-certificate.write'.
+      const roles = realm.roles.client[CLIENT_API].map((r) => r.name);
+      const preguntadas = autoridadesPreguntadasPorLasPantallas();
+
+      for (const autoridad of preguntadas) {
+        expect(roles, `una pantalla pregunta por "${autoridad}", que el realm no concede`).toContain(
+          autoridad,
+        );
+      }
+      expect(preguntadas).toEqual(
+        expect.arrayContaining(['equipment-certificate.read', 'equipment-certificate.write']),
+      );
+    });
+
+    it('la lectura del certificado: ver en administradores e ingenieros, escribir solo en administradores', () => {
+      // D9 del diseño: equipment.write lo tienen también los ingenieros y equipment.read los clientes,
+      // así que el PDF y su lectura llevan autoridades propias.
+      const delGrupo = (nombre: string) =>
+        realm.groups.find((g) => g.name === nombre)!.clientRoles[CLIENT_API] ?? [];
+
+      expect(delGrupo('admins')).toEqual(
+        expect.arrayContaining(['equipment-certificate.read', 'equipment-certificate.write']),
+      );
+      expect(delGrupo('engineers')).toContain('equipment-certificate.read');
+      expect(delGrupo('engineers')).not.toContain('equipment-certificate.write');
+      expect(delGrupo('clients').filter((r) => r.startsWith('equipment-certificate.'))).toEqual([]);
+    });
+
     it('el client publico del frontend admite el puerto en el que se sirve', () => {
       // El realm apunta al 5173, que es donde el servidor de desarrollo escucha
       // porque angular.json se ajusto a el. Si alguien cambia el puerto sin
@@ -120,10 +152,35 @@ function autoridadesExigidasPorLasRutas(): string[] {
   ];
 }
 
+/**
+ * Las autoridades que las pantallas preguntan con {@code puede('...')}, leídas de los fuentes de la
+ * aplicación, sin las pruebas: lo que cuenta es el literal escrito en producción.
+ */
+function autoridadesPreguntadasPorLasPantallas(): string[] {
+  const fuentes = (directorio: string): string[] =>
+    readdirSync(directorio, { withFileTypes: true }).flatMap((entrada) => {
+      const ruta = join(directorio, entrada.name);
+      if (entrada.isDirectory()) {
+        return fuentes(ruta);
+      }
+
+      return entrada.name.endsWith('.ts') && !entrada.name.endsWith('.spec.ts') ? [ruta] : [];
+    });
+
+  return [
+    ...new Set(
+      fuentes(resolve(process.cwd(), 'src/app')).flatMap((ruta) =>
+        [...readFileSync(ruta, 'utf8').matchAll(/puede\('([^']+)'\)/g)].map(([, a]) => a),
+      ),
+    ),
+  ];
+}
+
 interface Realm {
   clients: { clientId: string; publicClient: boolean; redirectUris: string[];
     attributes: Record<string, string> }[];
   roles: { client: Record<string, { name: string }[]> };
+  groups: { name: string; clientRoles: Record<string, string[]> }[];
 }
 
 /**

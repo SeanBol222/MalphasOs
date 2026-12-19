@@ -167,6 +167,106 @@
             </div>
           </div>
 
+          <!--
+            El PDF del certificado vigente y su lectura (2026-12-19, maqueta «La ventana del patrón»): solo al
+            corregir un patrón que ya existe. «Ver» y «Descargar» con equipment-certificate.read; el botón de
+            leer o subir, con equipment-certificate.write, y su nombre dice si el servidor puede leer (R15).
+          -->
+          @if (editado() && (puedeLeerCertificado() || puedeVerCertificado())) {
+            <div
+              class="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-l-4 border-ink bg-neutral-100 px-2 py-1.75"
+              data-pdf-vigente
+            >
+              <span
+                class="flex size-tactil shrink-0 items-center justify-center bg-ink text-white"
+                aria-hidden="true"
+                ><svg icono="archivo"></svg
+              ></span>
+              <div class="min-w-0 flex-[999_1_16rem]">
+                <p class="text-xs font-extrabold tracking-[0.12em] text-neutral-700 uppercase">
+                  PDF del certificado vigente
+                </p>
+                @if (editado()?.certificadoPdf; as pdf) {
+                  <p class="font-extrabold [overflow-wrap:anywhere]" data-nombre-pdf>
+                    {{ pdf.nombre || 'PDF del certificado' }}
+                  </p>
+                  <p class="text-[0.8125rem] text-neutral-700 tabular-nums" data-datos-pdf>
+                    {{ datosDelPdf() }}
+                  </p>
+                } @else {
+                  <p class="font-extrabold" data-nombre-pdf>Sin PDF</p>
+                  <p class="text-[0.8125rem] text-neutral-700">
+                    Este certificado se escribió a mano: su PDF no está guardado.
+                  </p>
+                }
+              </div>
+              <div class="flex flex-wrap gap-0.5">
+                @if (editado()?.certificadoPdf && puedeVerCertificado()) {
+                  <button
+                    class="boton-plano min-h-tactil"
+                    type="button"
+                    data-ver-pdf
+                    (click)="verPdf(editado()!.certificadoPdf!, editado()!.certificado ?? '')"
+                  >
+                    <svg icono="ojo"></svg>
+                    Ver
+                  </button>
+                  <button
+                    class="boton-plano min-h-tactil"
+                    type="button"
+                    data-descargar-pdf
+                    [attr.aria-disabled]="descarga.isPending() || null"
+                    (click)="descargarPdf(editado()!.certificadoPdf!)"
+                  >
+                    <svg icono="descargar"></svg>
+                    Descargar
+                  </button>
+                }
+                <!--
+                  Solo cuando se sabe si el servidor lee: antes, su nombre podría pasar de «Subir» a
+                  «Leer» delante de quien lo va a pulsar.
+                -->
+                @if (puedeLeerCertificado() && !disponibilidad.isPending()) {
+                  <!-- Apagado con cambios sin guardar: al volver de la ventana se perderían. -->
+                  <button
+                    class="boton-suave min-h-tactil"
+                    type="button"
+                    data-leer-certificado
+                    [attr.aria-disabled]="formulario.dirty || null"
+                    (click)="abrirLectura()"
+                  >
+                    @if (lecturaDisponible()) {
+                      <svg icono="esquinas"></svg>
+                      Leer un certificado nuevo
+                    } @else {
+                      <svg icono="subir"></svg>
+                      Subir el PDF del certificado
+                    }
+                  </button>
+                }
+              </div>
+            </div>
+            @if (errorDeDescarga()) {
+              <p class="border-l-2 border-accent-700 bg-accent-100 px-1.5 py-1 font-semibold" role="alert">
+                {{ errorDeDescarga() }}
+              </p>
+            }
+            @if (puedeLeerCertificado() && !disponibilidad.isPending()) {
+              <p class="text-[0.8125rem] text-neutral-700" data-nota-lectura>
+                @if (formulario.dirty) {
+                  Guarde o cancele los cambios de este patrón antes de subir un certificado: al volver
+                  se perderían.
+                } @else if (lecturaDisponible()) {
+                  Al renovar: suba el PDF nuevo y el sistema propone el número, las fechas, el
+                  laboratorio y las incertidumbres. Usted los revisa antes de guardar.
+                } @else {
+                  Suba el PDF del certificado para guardarlo con el patrón; los datos se escriben a
+                  mano. Nada sale del servidor.
+                }
+              </p>
+            }
+          }
+
           <!-- Lo que dice el vencimiento escrito, con la fecha de hoy (2026-12-06). -->
           @if (estadoDelVencimiento(); as estado) {
             <div
@@ -310,6 +410,64 @@
             </div>
           }
 
+          @if (resumenDeIncertidumbres()) {
+            <p class="text-sm font-semibold tabular-nums" data-resumen-incertidumbres>
+              {{ resumenDeIncertidumbres() }}
+            </p>
+          }
+
+          <!-- Los certificados que se renovaron, el más reciente primero, con su PDF si lo tenían. -->
+          @if (editado() && anteriores().length) {
+            <div data-certificados-anteriores>
+              <h4
+                id="patron-anteriores"
+                class="mb-0.75 text-xs font-extrabold tracking-[0.12em] text-neutral-700 uppercase"
+              >
+                Certificados anteriores
+              </h4>
+              <table class="tabla tabla-tarjetas" aria-labelledby="patron-anteriores">
+                <thead>
+                  <tr>
+                    <th scope="col">Certificado</th>
+                    <th scope="col">Calibrado</th>
+                    <th scope="col">Venció</th>
+                    <th scope="col">PDF</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (anterior of anteriores(); track anterior.id) {
+                    <tr [attr.data-anterior]="anterior.id">
+                      <td class="font-bold tabular-nums [overflow-wrap:anywhere]">{{ anterior.certificado || '—' }}</td>
+                      <td data-etiqueta="Calibrado" class="whitespace-nowrap tabular-nums">
+                        {{ fechaCorta(anterior.fechaCalibracion) }}
+                      </td>
+                      <td data-etiqueta="Venció" class="whitespace-nowrap tabular-nums">
+                        {{ fechaCorta(anterior.vencimiento) }}
+                      </td>
+                      <td data-etiqueta="PDF">
+                        @if (!anterior.pdf) {
+                          <span class="text-neutral-700">Sin PDF: se escribió a mano</span>
+                        } @else if (puedeVerCertificado()) {
+                          <button
+                            class="boton-plano min-h-tactil"
+                            type="button"
+                            data-ver-anterior
+                            (click)="verPdf(anterior.pdf, anterior.certificado ?? '')"
+                          >
+                            <svg icono="ojo"></svg>
+                            Ver<span class="sr-only"> el PDF del certificado {{ anterior.certificado || 'anterior' }}</span>
+                          </button>
+                        } @else {
+                          <span class="text-neutral-700">Guardado</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
           @if (formulario.touched && formulario.hasError('calibracionPosterior')) {
             <p class="font-semibold text-accent-700">
               La calibración no puede ser posterior al vencimiento de su certificado.
@@ -404,10 +562,21 @@
           class="pie-de-ventana flex flex-wrap items-center justify-between"
           data-botones
         >
-          <p class="text-sm">
-            Los campos marcados con <span aria-hidden="true">*</span> son
-            obligatorios.
-          </p>
+          @if (porRecargar()) {
+            <!-- Tras una confirmación de la que no se sabe cómo terminó: no se guarda hasta volver a pedirlo. -->
+            <p class="text-sm" role="status" data-por-recargar>
+              {{
+                recargaFallida()
+                  ? 'No se pudo volver a pedir el patrón: cierre esta ventana y ábralo de nuevo antes de guardar.'
+                  : 'Comprobando cómo quedó el certificado antes de dejar guardar…'
+              }}
+            </p>
+          } @else {
+            <p class="text-sm">
+              Los campos marcados con <span aria-hidden="true">*</span> son
+              obligatorios.
+            </p>
+          }
           <div class="flex max-md:w-full">
             <button class="boton-claro min-h-tactil" type="button" (click)="cancelar()">
               <svg icono="x"></svg>
@@ -416,7 +585,7 @@
             <button
               class="boton-fuerte min-h-tactil"
               type="button"
-              [disabled]="alta.isPending() || cambio.isPending()"
+              [disabled]="alta.isPending() || cambio.isPending() || porRecargar()"
               (click)="guardar()"
             >
               <svg [icono]="editado() ? 'disquete' : 'mas'"></svg>
@@ -427,6 +596,30 @@
       }
     </div>
     </app-ventana-de-alta>
+
+    <!--
+      Encima de la del patrón y fuera de ella, para que su Escape no la cierre también. El foco vuelve al
+      botón que las abrió.
+    -->
+    @if (leyendoCertificado() && editado(); as patron) {
+      <app-ventana-leer-certificado
+        [patron]="patron"
+        [lecturaDisponible]="lecturaDisponible()"
+        (cerrar)="cerrarLectura()"
+        (guardado)="alGuardarCertificado($event)"
+        (incierto)="alQuedarIncierto()"
+        (verPdf)="verPdfVigente()"
+      />
+    }
+    @if (pdfAbierto(); as abierto) {
+      <app-ventana-pdf-del-certificado
+        [idPatron]="editado()!.id!"
+        [huella]="abierto.huella"
+        [nombre]="abierto.nombre"
+        [contexto]="abierto.contexto"
+        (cerrar)="cerrarPdf()"
+      />
+    }
   }
 
   @if (patrones.isPending()) {

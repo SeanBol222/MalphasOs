@@ -318,6 +318,43 @@ export function leerDecimal(texto: string, conSigno = false): number | null {
   return Number(limpio.replace(',', '.'));
 }
 
+/** El factor de cobertura k: como mucho dos cifras enteras y dos decimales, que es lo que la base guarda. */
+const FACTOR = /^\d{1,2}(?:[.,]\d{1,2})?$/;
+
+/**
+ * Un factor k escrito, o nulo si está en blanco o no es uno que el servidor guardaría. Que no baje de 1 lo
+ * comprueba quien lo usa, para decirlo aparte.
+ */
+export function leerFactor(texto: string): number | null {
+  const limpio = texto.trim();
+
+  return FACTOR.test(limpio) ? Number(limpio.replace(',', '.')) : null;
+}
+
+/**
+ * Por qué un número escrito no cabe en {@code enteras} cifras enteras y {@code decimales} decimales; nulo si
+ * cabe. Sirve para decir qué está mal, no solo que lo está.
+ */
+export function problemaDelNumero(
+  texto: string,
+  enteras: number,
+  decimales: number,
+): 'vacio' | 'no-es-numero' | 'enteras' | 'decimales' | null {
+  const limpio = texto.trim();
+  if (!limpio) {
+    return 'vacio';
+  }
+  const partes = /^(\d+)(?:[.,](\d+))?$/.exec(limpio);
+  if (!partes) {
+    return 'no-es-numero';
+  }
+  if (partes[1].length > enteras) {
+    return 'enteras';
+  }
+
+  return (partes[2] ?? '').length > decimales ? 'decimales' : null;
+}
+
 /** Un número tal como se lee en la pantalla: con coma. */
 export function textoDecimal(valor: number | null | undefined): string {
   return valor === null || valor === undefined ? '' : String(valor).replace('.', ',');
