@@ -327,6 +327,23 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       }
     });
 
+    /*
+     * El punto es un ::before, que no admite aria-hidden: su equivalente es el texto alternativo vacío de
+     * `content` («'· ' / ''»). jsdom no pinta seudoelementos; que el lector no lo diga se mira en un navegador.
+     */
+    it('el «·» entre el error y el resultado se ve en un teléfono y el lector de pantalla no lo dice', async () => {
+      await montar(TEMPERATURA);
+
+      for (const punto of ['X1', 'X2']) {
+        const resultado = clases(fila(punto).querySelector('[data-resultado]'));
+        expect(resultado).toContain("max-sm:before:content-['·_'/_'']");
+        // Sin el texto alternativo, «punto medio» se leía en voz alta entre el error y «Conforme».
+        expect(resultado).not.toContain("max-sm:before:content-['·_']");
+        // Y no es texto de la celda: el resultado se lee tal cual.
+        expect(fila(punto).querySelector('[data-resultado]')?.textContent).not.toContain('·');
+      }
+    });
+
     it('en las posiciones también se queda la cabecera para el lector de pantalla', async () => {
       await montar(MASA);
 
@@ -655,7 +672,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
           'max-sm:pl-0',
           'max-sm:before:font-normal',
           'max-sm:before:text-neutral-700',
-          "max-sm:before:content-['·_']",
+          "max-sm:before:content-['·_'/_'']",
         ]),
       );
       // La línea de los rótulos, con el filete de la cabecera que sustituye, y cada rótulo sobre su casilla.

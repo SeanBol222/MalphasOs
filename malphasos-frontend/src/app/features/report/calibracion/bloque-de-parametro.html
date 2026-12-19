@@ -715,9 +715,12 @@
                             entiende. Solo ahí: en todos los anchos ensanchaba su columna y, de 768 a unos
                             900 px, la casilla de la lectura volvía a cortar «100,05». Si baja a una línea
                             propia, va a la derecha, donde estaba.
+                            El «· » que lo separa del error es solo para la vista: con el texto alternativo
+                            vacío («/ ''») el lector de pantalla no lo dice. Es el aria-hidden de un ::before,
+                            que no admite atributos; un elemento de verdad cambiaría la tabla desde 640 px.
                           -->
                           <td
-                            class="px-0.5 py-0.5 text-right max-sm:order-4 max-sm:ml-auto max-sm:whitespace-nowrap max-sm:pl-0 max-sm:before:font-normal max-sm:before:text-neutral-700 max-sm:before:content-['·_']"
+                            class="px-0.5 py-0.5 text-right max-sm:order-4 max-sm:ml-auto max-sm:whitespace-nowrap max-sm:pl-0 max-sm:before:font-normal max-sm:before:text-neutral-700 max-sm:before:content-['·_'/_'']"
                             [class.font-bold]="v.estado === 'conforme'"
                             [class.font-black]="v.estado === 'no-conforme'"
                             [class.text-accent-700]="v.estado === 'no-conforme'"
