@@ -54,6 +54,18 @@ class ClientOverviewIntegrationTest {
         return String.format("%010d", Math.floorMod(System.nanoTime(), 10_000_000_000L));
     }
 
+    /**
+     * Un {@link #unico()} que no contiene {@code texto}, para que una búsqueda de ese texto no lo encuentre por
+     * azar.
+     */
+    private String unicoSin(String texto) {
+        String valor;
+        do {
+            valor = unico();
+        } while (valor.contains(texto));
+        return valor;
+    }
+
     private UUID unaCiudad(String nombre) {
         if (pais == null) {
             pais = UUID.randomUUID();
@@ -142,7 +154,9 @@ class ClientOverviewIntegrationTest {
     @Test
     @DisplayName("busca en la razon social, la sigla y el documento, sin tildes ni mayusculas; el total sigue a la busqueda")
     void busca() {
-        unCliente("Clínica del Norte", "CDNO", true);
+        UUID norte = unCliente("Clínica del Norte", "CDNO", true);
+        // Su documento sale de unico(): si por azar contuviera «0675», la búsqueda de abajo también lo encontraría.
+        jdbcTemplate.update("UPDATE cliente SET k_documento = ? WHERE k_id_cliente = ?", unicoSin("0675"), norte);
         UUID policia = unCliente("Hospital de la Policía", "HPOL", true);
         jdbcTemplate.update("UPDATE cliente SET k_documento = '830067597' WHERE k_id_cliente = ?", policia);
 
