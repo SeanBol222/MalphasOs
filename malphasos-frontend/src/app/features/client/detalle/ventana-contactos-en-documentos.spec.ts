@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
+import { QueryClient } from '@tanstack/angular-query-experimental';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { asentar, responderA } from '../../../../testing/pantalla';
@@ -171,6 +172,68 @@ describe('La ventana «Contactos en los documentos» (V76)', () => {
 
       expect(casilla('t2').checked).toBe(false);
       expect(texto(bloque('telefonos').querySelector('[data-cuenta]'))).toBe('2 de 2');
+    });
+  });
+
+  describe('Lo que cambia con la ventana abierta, o llega de más', () => {
+    it('un contacto marcado que otro usuario retira deja de ocupar su cupo', async () => {
+      await abrir();
+      await marcar('t1');
+      await marcar('t3');
+      await marcar('t2');
+      await marcar('t4');
+      expect(texto(bloque('telefonos').querySelector('[data-cuenta]'))).toContain('2 de 2');
+
+      // Otro usuario retira t4: la consulta del cliente se rehace sin él.
+      void TestBed.inject(QueryClient).invalidateQueries({ queryKey: ['clientes'] });
+      const sinT4 = {
+        ...CLIENTE,
+        telefonos: CLIENTE.telefonos.map((t) =>
+          t.id === 't4' ? { ...t, estadoActivo: false } : t,
+        ),
+      };
+      await responderA(fixture, http, URL, sinT4);
+
+      expect(texto(bloque('telefonos').querySelector('[data-cuenta]'))).toContain('1 de 2');
+      expect(raiz().querySelector('[data-contacto="t4"]')).toBeNull();
+      expect(casilla('t1').disabled).toBe(false);
+      expect(bloque('telefonos').querySelector('[data-lleno]')).toBeNull();
+
+      guardar().click();
+      await asentar(fixture);
+      const peticion = http.expectOne({ method: 'PATCH', url: URL_ESCOGER });
+      expect(peticion.request.body.idsTelefonos).toEqual(['t2']);
+      peticion.flush(sinT4);
+      await asentar(fixture);
+      http.match(URL).forEach((p) => p.flush(sinT4));
+    });
+
+    it('si lo guardado trae tres de una clase lo dice, y no deja guardar hasta dejar dos', async () => {
+      const conTres = {
+        ...CLIENTE,
+        correos: CLIENTE.correos.map((c) => ({ ...c, enDocumentos: true })),
+      };
+      await abrir(conTres);
+
+      expect(texto(bloque('correos').querySelector('[data-sobran]'))).toBe(
+        'Hay 3 escogidos y salen como mucho dos: quite uno antes de guardar.',
+      );
+      // Cambiar solo los teléfonos no basta: reenviaría los tres correos.
+      await marcar('t1');
+      expect(guardar().getAttribute('aria-disabled')).toBe('true');
+      guardar().click();
+      await asentar(fixture);
+      http.expectNone(URL_ESCOGER);
+
+      await marcar('c3');
+      expect(bloque('correos').querySelector('[data-sobran]')).toBeNull();
+      guardar().click();
+      await asentar(fixture);
+      const peticion = http.expectOne({ method: 'PATCH', url: URL_ESCOGER });
+      expect(peticion.request.body).toEqual({ idsTelefonos: ['t3'], idsCorreos: ['c1', 'c2'] });
+      peticion.flush(CLIENTE);
+      await asentar(fixture);
+      http.match(URL).forEach((p) => p.flush(CLIENTE));
     });
   });
 

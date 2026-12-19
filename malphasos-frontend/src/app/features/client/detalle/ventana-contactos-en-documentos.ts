@@ -171,7 +171,16 @@ const NOMBRE: Readonly<Record<Clase, { titulo: string; uno: string; varios: stri
                   <p class="mt-1 text-[0.8125rem] text-neutral-700" data-explicacion>
                     {{ bloque.explicacion }}
                   </p>
-                  @if (bloque.lleno) {
+                  @if (bloque.sobran) {
+                    <p
+                      class="text-[0.8125rem] font-semibold"
+                      [id]="'lleno-' + bloque.clase"
+                      data-sobran
+                    >
+                      Hay {{ bloque.sobran + 2 }} escogidos y salen como mucho dos: quite
+                      {{ bloque.sobran === 1 ? 'uno' : bloque.sobran }} antes de guardar.
+                    </p>
+                  } @else if (bloque.lleno) {
                     <p
                       class="text-[0.8125rem] font-semibold text-neutral-700"
                       [id]="'lleno-' + bloque.clase"
@@ -266,13 +275,21 @@ export class VentanaContactosEnDocumentos {
     correos: null,
   });
 
-  private readonly elegidos = computed(
-    () =>
-      ({
-        telefonos: this.marcados().telefonos ?? this.guardados().telefonos,
-        correos: this.marcados().correos ?? this.guardados().correos,
-      }) satisfies Record<Clase, readonly string[]>,
-  );
+  /**
+   * Lo que cuenta como escogido: lo marcado a mano o, sin tocar, lo guardado, y en los dos casos solo lo
+   * vigente. Si otro usuario retira un contacto marcado con la ventana abierta, la consulta se rehace sin él
+   * y deja de ocupar un cupo: no queda un «2 de 2» con una sola caja marcada y las demás apagadas.
+   */
+  private readonly elegidos = computed(() => {
+    const vigentes = this.vigentes();
+    const soloVigentes = (clase: Clase, ids: readonly string[]) =>
+      ids.filter((id) => vigentes[clase].some((contacto) => contacto.id === id));
+
+    return {
+      telefonos: soloVigentes('telefonos', this.marcados().telefonos ?? this.guardados().telefonos),
+      correos: soloVigentes('correos', this.marcados().correos ?? this.guardados().correos),
+    } satisfies Record<Clase, readonly string[]>;
+  });
 
   protected readonly bloques = computed(() =>
     (['telefonos', 'correos'] as const).map((clase) =>
@@ -287,8 +304,19 @@ export class VentanaContactosEnDocumentos {
     ),
   );
 
+  /**
+   * Si alguna clase lleva más de dos escogidos. Solo puede venir de lo guardado —dos elecciones a la vez,
+   * deuda anotada en V76—: guardar así reenviaría los tres y el servidor respondería 400. Se dice en la
+   * clase y no se guarda hasta dejar dos.
+   */
+  private readonly sobran = computed(() =>
+    (['telefonos', 'correos'] as const).some(
+      (clase) => this.elegidos()[clase].length > MAXIMO_EN_DOCUMENTOS,
+    ),
+  );
+
   protected readonly puedeGuardar = computed(
-    () => !!this.cliente.data() && this.cambiado() && !this.guardado.isPending(),
+    () => !!this.cliente.data() && this.cambiado() && !this.sobran() && !this.guardado.isPending(),
   );
 
   protected readonly fallo = signal('');
@@ -352,10 +380,13 @@ function bloque(clase: Clase, contactos: readonly Contacto[], elegidos: readonly
   const total = contactos.length;
   const cuantos = elegidos.length;
   const lleno = cuantos >= MAXIMO_EN_DOCUMENTOS && total > MAXIMO_EN_DOCUMENTOS;
+  const sobran = Math.max(cuantos - MAXIMO_EN_DOCUMENTOS, 0);
 
   return {
     clase,
     titulo: nombre.titulo,
+    /** Cuántos hay que quitar antes de guardar, si lo guardado trae más de dos. */
+    sobran,
     /** Cuántos escogidos, de cuántos pueden salir: «1 de 2», «1 de 1»; o que no se ha escogido ninguno. */
     cuenta: !total
       ? ''
