@@ -260,7 +260,9 @@ export class CatalogoApi {
    */
   unidadesConMagnitud(habilitada?: Signal<boolean>) {
     return injectQuery(() => ({
-      // Apagada por la ventana de un patrón sin incertidumbres declaradas: no tiene nada que nombrar.
+      // Sin señal, siempre encendida: la calibración del catálogo y las incertidumbres de un patrón las
+      // necesitan al abrirse. La ventana de un patrón la apaga si no declara incertidumbres, porque solo las
+      // pide para nombrarlas; la de leer un certificado, hasta llegar a revisar lo leído.
       enabled: habilitada ? habilitada() : true,
       queryKey: ['metrologia', 'unidades'],
       queryFn: async (): Promise<UnidadConMagnitud[]> => {

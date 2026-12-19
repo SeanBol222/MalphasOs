@@ -186,7 +186,7 @@
                 <p class="text-xs font-extrabold tracking-[0.12em] text-neutral-700 uppercase">
                   PDF del certificado vigente
                 </p>
-                @if (conCertificado()?.certificadoPdf; as pdf) {
+                @if (editado()?.certificadoPdf; as pdf) {
                   <p class="font-extrabold [overflow-wrap:anywhere]" data-nombre-pdf>
                     {{ pdf.nombre || 'PDF del certificado' }}
                   </p>
@@ -201,12 +201,12 @@
                 }
               </div>
               <div class="flex flex-wrap gap-0.5">
-                @if (conCertificado()?.certificadoPdf && puedeVerCertificado()) {
+                @if (editado()?.certificadoPdf && puedeVerCertificado()) {
                   <button
                     class="boton-plano min-h-tactil"
                     type="button"
                     data-ver-pdf
-                    (click)="verPdf(conCertificado()!.certificadoPdf!, editado()!.certificado ?? '')"
+                    (click)="verPdf(editado()!.certificadoPdf!, editado()!.certificado ?? '')"
                   >
                     <svg icono="ojo"></svg>
                     Ver
@@ -216,7 +216,7 @@
                     type="button"
                     data-descargar-pdf
                     [attr.aria-disabled]="descarga.isPending() || null"
-                    (click)="descargarPdf(conCertificado()!.certificadoPdf!)"
+                    (click)="descargarPdf(editado()!.certificadoPdf!)"
                   >
                     <svg icono="descargar"></svg>
                     Descargar
@@ -601,7 +601,7 @@
       Encima de la del patrón y fuera de ella, para que su Escape no la cierre también. El foco vuelve al
       botón que las abrió.
     -->
-    @if (leyendoCertificado() && conCertificado(); as patron) {
+    @if (leyendoCertificado() && editado(); as patron) {
       <app-ventana-leer-certificado
         [patron]="patron"
         [lecturaDisponible]="lecturaDisponible()"

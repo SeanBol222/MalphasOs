@@ -264,10 +264,8 @@ export class Patrones {
     () => !!this.disponibilidad.data()?.lecturaDisponible,
   );
 
-  /** El patrón abierto, con su PDF vigente y sus certificados anteriores. */
-  protected readonly conCertificado = computed(() => this.editado());
   protected readonly anteriores = computed(
-    () => this.conCertificado()?.certificadosAnteriores ?? [],
+    () => this.editado()?.certificadosAnteriores ?? [],
   );
 
   protected readonly descarga = this.certificados.descargar();
@@ -358,7 +356,7 @@ export class Patrones {
 
   /** «Ver el PDF» del paso 3: la ventana de leer se cierra y se abre la del PDF que acaba de quedar. */
   protected verPdfVigente(): void {
-    const patron = this.conCertificado();
+    const patron = this.editado();
     this.leyendoCertificado.set(false);
     if (patron?.certificadoPdf) {
       this.pdfAbierto.set(this.aLaVista(patron.certificadoPdf, patron.certificado ?? ''));
