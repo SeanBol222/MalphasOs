@@ -5,6 +5,7 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   signal,
@@ -49,6 +50,12 @@ type Ventana =
 interface AvisoDeArea {
   readonly id: string;
   readonly caso: 'confirmar' | 'con-equipos';
+  /**
+   * El sello de los conteos de equipos cuando se puso el aviso. «Tiene equipos» se retira cuando un conteo
+   * más nuevo dice que no le queda ninguno; uno de antes, no: tras un 409 el conteo viejo dice cero mientras
+   * llega el nuevo.
+   */
+  readonly conteoVisto: number;
 }
 
 /**
@@ -372,7 +379,11 @@ export class DetalleSede {
   protected pedirCierreDeArea(area: FilaDeArea): void {
     this.cerrarLoAbierto();
     this.cierreDeArea.reset();
-    this.avisoDeArea.set({ id: area.id, caso: area.equipos ? 'con-equipos' : 'confirmar' });
+    this.avisoDeArea.set({
+      id: area.id,
+      caso: area.equipos ? 'con-equipos' : 'confirmar',
+      conteoVisto: this.conteos.dataUpdatedAt(),
+    });
     this.enfocar(`[data-acciones="${area.id}"] button`);
   }
 
@@ -395,12 +406,44 @@ export class DetalleSede {
       onError: (fallo) => {
         // Otro usuario registró un equipo entre tanto: lo mismo que si se hubiera sabido.
         if (AreaApi.tieneEquipos(fallo)) {
-          this.avisoDeArea.set({ id: area.id, caso: 'con-equipos' });
+          this.avisoDeArea.set({
+            id: area.id,
+            caso: 'con-equipos',
+            conteoVisto: this.conteos.dataUpdatedAt(),
+          });
           this.enfocar(`[data-acciones="${area.id}"] button`);
         }
       },
     });
   }
+
+  /**
+   * «Tiene equipos» sale de los equipos activos de hoy del área (QA, 2026-12-18): si un conteo llegado después
+   * de ponerlo dice que ya no tiene ninguno —se pasaron aunque el servidor no lo confirmara, se cerró la
+   * ventana por cualquier camino—, el aviso y su botón rojo se van. Si el foco estaba en ellos, va a «Cerrar»
+   * de esa fila, que vuelve a estar.
+   */
+  private readonly retirarAvisoSinEquipos = effect(() => {
+    const aviso = this.avisoDeArea();
+
+    if (aviso?.caso !== 'con-equipos' || this.conteos.isFetching()) {
+      return;
+    }
+    if (this.conteos.dataUpdatedAt() === aviso.conteoVisto) {
+      return;
+    }
+    const area = this.filasDeAreas().find((fila) => fila.id === aviso.id);
+
+    if (area && area.equipos === 0) {
+      const enElAviso = this.anfitrion.nativeElement
+        .querySelector(`[data-acciones="${aviso.id}"]`)
+        ?.contains(document.activeElement);
+      this.avisoDeArea.set(null);
+      if (enElAviso) {
+        this.enfocar(`[data-acciones="${aviso.id}"] [data-cerrar-area]`);
+      }
+    }
+  });
 
   /** El aviso de la fila, si es de esta área. */
   protected avisoDe(area: FilaDeArea): AvisoDeArea | null {
@@ -431,8 +474,19 @@ export class DetalleSede {
    * en la página en ese instante, o el foco acabaría en el {@code body} (2026-12-18).
    */
   protected cerrarVentana(quienAbrioSigue = true): void {
+    const abierta = this.ventana();
     this.ventana.set(null);
-    this.foco.devolver(quienAbrioSigue);
+    // Si quien la abrió ya no está —el aviso de «tiene equipos» se fue porque ya no los tiene—, lo dicho
+    // del resultado; si no hay nada dicho, «Cerrar» de esa fila, o su nombre en un área cerrada (QA,
+    // 2026-12-18): nunca el body.
+    const deLaFila =
+      abierta && abierta.tipo !== 'editar'
+        ? [
+            `[data-acciones="${abierta.area.id}"] [data-cerrar-area]`,
+            `[data-area="${abierta.area.id}"] a`,
+          ]
+        : [];
+    this.foco.devolver(quienAbrioSigue, ['[data-resultado]', ...deLaFila]);
   }
 
   protected alPasar(resultado: ResultadoDePasar): void {

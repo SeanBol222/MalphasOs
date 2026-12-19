@@ -6,7 +6,13 @@ import { provideRouter, Router } from '@angular/router';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
-import { asentar, atenderRefresco, responderA } from '../../../../testing/pantalla';
+import {
+  asentar,
+  atenderRefresco,
+  elegirEnBuscador,
+  responderA,
+} from '../../../../testing/pantalla';
+import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
 import { botonDe } from '../../../../testing/pie-de-ventana';
 import { DetalleSede } from './detalle-sede';
 import { ResultadoDePasar, VentanaPasarEquipos } from '../../equipment/area/ventana-pasar-equipos';
@@ -725,6 +731,110 @@ describe('Ficha de una sede', () => {
     });
 
     describe('«Pasar equipos a otra área» (cambio 16)', () => {
+      it('si pasaron sin confirmarlo (504) y se cancela la ventana, el aviso de «tiene equipos» se va (QA, 2026-12-18)', async () => {
+        const desinstalar = instalarAlmacenamiento();
+        try {
+          const UNO = [{ id: 'e1', codigoInterno: 'E1AAAA', serie: 'SN-1', estadoActivo: true }];
+          const RESUMEN = [
+            {
+              id: ID,
+              nombre: 'Sede Norte',
+              idCliente: ID_CLIENTE,
+              abierta: true,
+              areas: [
+                { id: 'a1', nombre: 'Urgencias', abierta: true },
+                { id: 'a3', nombre: 'Almacén', abierta: true },
+              ],
+            },
+          ];
+          // Tras el traslado los recuentos ya no le dan ninguno a Urgencias.
+          let conteos: object[] = CONTEOS;
+          let equiposDeUrgencias: object[] = UNO;
+          const responderTodo = async () => {
+            for (let vuelta = 0; vuelta < 4; vuelta += 1) {
+              await asentar(fixture);
+              for (const p of http.match((r) => r.method === 'GET')) {
+                const url = p.request.url;
+                if (url === `${URL_AREA}/a1`) p.flush(AREAS[0]);
+                else if (url === `${URL_AREA}/a1/equipments`) p.flush(equiposDeUrgencias);
+                else if (url === URL) p.flush(SEDE);
+                else if (url === URL_AREAS) p.flush(AREAS);
+                else if (url === URL_CLIENTE) p.flush(CLIENTE);
+                else if (url === URL_CONTEOS) p.flush(conteos);
+                else if (url === URL_ORDENES) p.flush(ORDENES);
+                else if (url === `${API}/headquarters/summary`) p.flush(RESUMEN);
+                else if (url === `${API}/client-equipments/overview`) p.flush({ filas: [] });
+                else throw new Error(`Petición inesperada: ${url}`);
+              }
+            }
+            await asentar(fixture);
+          };
+
+          await abrirConTodo();
+          // Cerrar un área con equipos: el aviso, con su botón rojo.
+          pulsar(botonDe(acciones('a1'), 'Cerrar'));
+          await asentar(fixture);
+          expect(limpio(avisoDe('a1'))).toContain('No se puede cerrar Urgencias');
+          pulsar(botonDe(acciones('a1'), 'Pasar equipos a otra área'));
+          await responderTodo();
+
+          // En la ventana: el destino y «Pasar 1 equipo».
+          await elegirEnBuscador(fixture, 'areaDestino', 'Almacén');
+          await asentar(fixture);
+          const ventana = raiz().querySelector<HTMLElement>('[data-pasar-equipos]')!;
+          ventana.querySelector('form')!.dispatchEvent(new Event('submit'));
+          await asentar(fixture);
+
+          // El servidor los pasa, pero la respuesta no llega: un 504 del proxy.
+          http
+            .expectOne({ method: 'PATCH', url: `${API}/client-equipments/service-area/a3` })
+            .flush(null, { status: 504, statusText: 'Gateway Timeout' });
+          conteos = CONTEOS.filter((conteo) => conteo.idArea !== 'a1');
+          equiposDeUrgencias = [];
+          await responderTodo();
+          expect(limpio(ventana.querySelector('[role="alert"]'))).toContain(
+            'No se pudo confirmar si pasaron',
+          );
+
+          // Se cancela la ventana.
+          botonDe(ventana, 'Cancelar').click();
+          await responderTodo();
+
+          expect(raiz().querySelector('[data-pasar-equipos]')).toBeNull();
+          expect(limpio(fila('a1').querySelector('[data-equipos] b'))).toBe('0');
+          expect(avisoDe('a1')).toBeNull();
+          expect(botonesDe(acciones('a1'))).toEqual(['Registrar equipo', 'Renombrar', 'Cerrar']);
+          expect(rojosDeLaFicha().map((b) => limpio(b))).toEqual(['Editar sede']);
+          expect(document.activeElement).toBe(botonDe(acciones('a1'), 'Cerrar'));
+        } finally {
+          desinstalar();
+        }
+      });
+
+      it('si los recuentos se refrescan con la ventana abierta y ya no tiene equipos, el aviso también se va', async () => {
+        await abrirConTodo();
+        pulsar(botonDe(acciones('a1'), 'Cerrar'));
+        pulsar(botonDe(acciones('a1'), 'Pasar equipos a otra área'));
+        await atenderVentana();
+
+        void TestBed.inject(QueryClient).invalidateQueries({ queryKey: EquipoApi.CLAVE_RESUMEN });
+        await asentar(fixture);
+        await atenderRefresco(
+          fixture,
+          http,
+          `${URL_CONTEOS}?idCliente=${ID_CLIENTE}`,
+          CONTEOS.filter((conteo) => conteo.idArea !== 'a1'),
+        );
+        expect(avisoDe('a1')).toBeNull();
+
+        raiz()
+          .querySelector('[data-pasar-equipos]')!
+          .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await asentar(fixture);
+        // El botón que la abrió ya no está: el foco va a «Cerrar» de la fila, no al body.
+        expect(document.activeElement).toBe(botonDe(acciones('a1'), 'Cerrar'));
+      });
+
       it('desde el aviso de «Cerrar» abre la ventana del área, y al terminar la ficha dice qué pasó', async () => {
         await abrirConTodo();
         pulsar(botonDe(acciones('a1'), 'Cerrar'));

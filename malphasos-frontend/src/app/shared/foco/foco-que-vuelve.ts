@@ -21,9 +21,10 @@ export class FocoQueVuelve {
 
   /**
    * Devuelve el foco cuando la pantalla se haya pintado: a quien lo tenía si {@code quienSigue} y sigue en la
-   * página; si no, a lo que case con {@code siNo} dentro de la pantalla.
+   * página; si no, al primero de {@code siNo} que exista dentro de la pantalla, en ese orden.
    */
-  devolver(quienSigue = true, siNo = '[data-resultado]'): void {
+  devolver(quienSigue = true, siNo: string | readonly string[] = '[data-resultado]'): void {
+    const alternativas = typeof siNo === 'string' ? [siNo] : siNo;
     const quien = this.quien;
     this.quien = null;
     afterNextRender(
@@ -31,7 +32,11 @@ export class FocoQueVuelve {
         if (quienSigue && quien?.isConnected) {
           quien.focus();
         } else {
-          this.anfitrion.nativeElement.querySelector<HTMLElement>(siNo)?.focus();
+          const raiz = this.anfitrion.nativeElement;
+          alternativas
+            .map((selector) => raiz.querySelector<HTMLElement>(selector))
+            .find((elemento) => !!elemento)
+            ?.focus();
         }
       },
       { injector: this.injector },

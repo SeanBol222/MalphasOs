@@ -164,7 +164,13 @@ export class DetalleArea {
    */
   protected cerrarVentana(quienAbrioSigue = true): void {
     this.ventana.set(null);
-    this.foco.devolver(quienAbrioSigue);
+    // Si quien la abrió ya no está —el área se quedó sin equipos aunque el traslado no se confirmara—, lo
+    // dicho del resultado; si no hay nada dicho, «Registrar equipo» o la vuelta a la sede: nunca el body.
+    this.foco.devolver(quienAbrioSigue, [
+      '[data-resultado]',
+      '[data-registrar-equipo]',
+      'a[href^="/sedes/"]',
+    ]);
   }
 
   protected alPasar(resultado: ResultadoDePasar): void {

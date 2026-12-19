@@ -421,6 +421,19 @@ describe('Equipos de un area', () => {
         expect(document.activeElement).toBe(resultado());
       });
 
+      it('si se cancela tras un traslado sin confirmar y la lista ya no tiene activos, el foco no cae al body', async () => {
+        await abrirLaVentana();
+        await refrescarLista(SOLO_DE_BAJA);
+        expect(pasar()).toBeUndefined();
+
+        raiz()
+          .querySelector('[data-pasar-equipos]')!
+          .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await asentar(fixture);
+
+        expect(document.activeElement).toBe(botonDe(raiz(), 'Registrar equipo'));
+      });
+
       it('sin equipos que queden, refrescando primero: también a la línea de resultado', async () => {
         await abrirLaVentana();
         await refrescarLista(SOLO_DE_BAJA);
