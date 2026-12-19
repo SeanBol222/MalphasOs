@@ -57,6 +57,13 @@ type Clave =
   | 'rango'
   | 'resolucion';
 
+/**
+ * Los datos que son del instrumento y no del certificado: si la lectura no los encuentra, se conserva lo de
+ * hoy del patrón (decisión del arquitecto, 2026-12-19). La empresa y la fecha de calibración son de cada
+ * certificado y se quedan vacías.
+ */
+const DEL_INSTRUMENTO: readonly Clave[] = ['rango', 'resolucion'];
+
 /** Los datos del certificado, en el orden de la maqueta. */
 const CAMPOS: readonly {
   clave: Clave;
@@ -388,6 +395,9 @@ export class VentanaLeerCertificado implements OnDestroy {
         resuelto: !revise || editado || this.comparados().has(campo.clave),
         /** En una propuesta, el dato que no vino: el vencimiento siempre. */
         noVino: !!propuesta && !leido?.valor && !revise,
+        /** No vino y es del instrumento: se conserva lo de hoy, si había algo. */
+        seConserva:
+          !!propuesta && !leido?.valor && !revise && DEL_INSTRUMENTO.includes(campo.clave) && !!hoy,
         vacio: !escrito,
       };
     });
@@ -723,8 +733,17 @@ export class VentanaLeerCertificado implements OnDestroy {
   protected revisar(aMano: boolean): void {
     const patron = this.patron();
     const propuesta = aMano ? null : (this.lectura()?.propuesta ?? null);
-    const valor = (clave: Exclude<Clave, 'vencimientoCertificado'>) =>
-      propuesta ? (propuesta[clave]?.valor ?? '') : (patron[clave] ?? '');
+    const valor = (clave: Exclude<Clave, 'vencimientoCertificado'>) => {
+      if (!propuesta) {
+        return patron[clave] ?? '';
+      }
+      const leido = propuesta[clave];
+      const noVino = !leido?.valor && !leido?.dudoso;
+
+      return (
+        leido?.valor ?? (noVino && DEL_INSTRUMENTO.includes(clave) ? (patron[clave] ?? '') : '')
+      );
+    };
     const iniciales: Record<Clave, string> = {
       certificado: valor('certificado'),
       empresaCalibradora: valor('empresaCalibradora'),

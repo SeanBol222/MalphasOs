@@ -410,6 +410,49 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       );
     });
 
+    it('lo que no se leyó: el rango y la resolución, del instrumento, conservan lo de hoy; la empresa y la fecha, del certificado, quedan vacías', async () => {
+      await abrir();
+      const noVino = { valor: null, pagina: null, dudoso: false };
+      await leer(
+        lectura({
+          propuesta: {
+            ...PROPUESTA,
+            empresaCalibradora: noVino,
+            fechaCalibracion: noVino,
+            rango: noVino,
+            resolucion: noVino,
+          },
+        }),
+      );
+
+      expect(campo('rango').value).toBe('10 °C a 50 °C · 20 %HR a 90 %HR');
+      expect(nota('rango')).toBe('No se encontró en el certificado: se conserva lo de hoy.');
+      expect(campo('resolucion').value).toBe('0,1 °C · 0,1 %HR');
+      expect(nota('resolucion')).toBe('No se encontró en el certificado: se conserva lo de hoy.');
+      expect(campo('empresaCalibradora').value).toBe('');
+      expect(nota('empresaCalibradora')).toBe(
+        'No se encontró en el certificado · antes: Laboratorio de ejemplo',
+      );
+      expect(campo('fechaCalibracion').value).toBe('');
+      expect(nota('fechaCalibracion')).toBe(
+        'No se encontró en el certificado · antes: 12 nov 2025',
+      );
+
+      await escribir('certificado-vencimientoCertificado', '2027-11-12');
+      await pulsar('Guardar');
+      const peticion = http.expectOne(URL_CONFIRMAR);
+      expect(peticion.request.body).toEqual(
+        expect.objectContaining({
+          rango: '10 °C a 50 °C · 20 %HR a 90 %HR',
+          resolucion: '0,1 °C · 0,1 %HR',
+          empresaCalibradora: null,
+          fechaCalibracion: null,
+        }),
+      );
+      peticion.flush(PATRON);
+      await asentar(fixture);
+    });
+
     it('«Guardar» no se enciende hasta resolver lo que falta, y la línea de estado dice cuántas cosas y cuáles (R19)', async () => {
       await abrir();
       await leer();
