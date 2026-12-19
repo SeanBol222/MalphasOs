@@ -56,6 +56,9 @@ export const TRAZOS = {
   // esquinas de un encuadre con una raya en medio, como un escáner. «Leer un certificado nuevo» y «Leer
   // certificado» lo llevan; subirlo sin leerlo lleva «subir».
   esquinas: ['M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M7 12h10'],
+  // «Alejar» en el visor de un certificado (2026-12-19): la raya del «mas» sin su asta. «Acercar» lleva el
+  // «mas».
+  menos: ['M5 12h14'],
 } as const;
 
 export type NombreDeIcono = keyof typeof TRAZOS;
