@@ -35,25 +35,25 @@ class UnitConverterTest {
     @Test
     @DisplayName("83 mg son 0.083 g, exactos")
     void miligramosAGramos() {
-        assertThat(UnitConverter.convert(new BigDecimal("83"), MG, G)).hasValueSatisfying(
+        assertThat(convertir(new BigDecimal("83"), MG, G)).hasValueSatisfying(
                 v -> assertThat(v).isEqualByComparingTo("0.083"));
     }
 
     @Test
     @DisplayName("0.17 g son 0.00017 kg, y 2 kg son 2000 g")
     void gramosYKilos() {
-        assertThat(UnitConverter.convert(new BigDecimal("0.17"), G, KG)).hasValueSatisfying(
+        assertThat(convertir(new BigDecimal("0.17"), G, KG)).hasValueSatisfying(
                 v -> assertThat(v).isEqualByComparingTo("0.00017"));
-        assertThat(UnitConverter.convert(new BigDecimal("2"), KG, G)).hasValueSatisfying(
+        assertThat(convertir(new BigDecimal("2"), KG, G)).hasValueSatisfying(
                 v -> assertThat(v).isEqualByComparingTo("2000"));
     }
 
     @Test
     @DisplayName("1 mmHg son 0.133322387415 kPa; y de vuelta, sin quedar por debajo")
     void presion() {
-        assertThat(UnitConverter.convert(BigDecimal.ONE, MMHG, KPA)).hasValueSatisfying(
+        assertThat(convertir(BigDecimal.ONE, MMHG, KPA)).hasValueSatisfying(
                 v -> assertThat(v).isEqualByComparingTo("0.133322387415"));
-        assertThat(UnitConverter.convert(BigDecimal.ONE, KPA, MMHG)).hasValueSatisfying(v -> {
+        assertThat(convertir(BigDecimal.ONE, KPA, MMHG)).hasValueSatisfying(v -> {
             assertThat(v.multiply(new BigDecimal("133.322387415"))).isGreaterThanOrEqualTo(new BigDecimal("1000"));
             assertThat(v.precision()).isLessThanOrEqualTo(34);
         });
@@ -62,21 +62,27 @@ class UnitConverterTest {
     @Test
     @DisplayName("% y %HR de la humedad relativa son lo mismo")
     void porCientoAHumedad() {
-        assertThat(UnitConverter.convert(new BigDecimal("1.5"), PORCIENTO, HR)).hasValueSatisfying(
+        assertThat(convertir(new BigDecimal("1.5"), PORCIENTO, HR)).hasValueSatisfying(
                 v -> assertThat(v).isEqualByComparingTo("1.5"));
     }
 
     @Test
     @DisplayName("sin factor no se convierte: °C a °F")
     void sinFactor() {
-        assertThat(UnitConverter.convert(BigDecimal.ONE, CELSIUS, FAHRENHEIT)).isEmpty();
-        assertThat(UnitConverter.convert(BigDecimal.ONE, G, unidad(MASA, "oz", null))).isEmpty();
+        assertThat(convertir(BigDecimal.ONE, CELSIUS, FAHRENHEIT)).isEmpty();
+        assertThat(convertir(BigDecimal.ONE, G, unidad(MASA, "oz", null))).isEmpty();
     }
 
     @Test
     @DisplayName("entre magnitudes distintas no se convierte, aunque las dos tengan factor")
     void magnitudesDistintas() {
-        assertThat(UnitConverter.convert(BigDecimal.ONE, G, KPA)).isEmpty();
-        assertThat(UnitConverter.convert(BigDecimal.ONE, HR, G)).isEmpty();
+        assertThat(convertir(BigDecimal.ONE, G, KPA)).isEmpty();
+        assertThat(convertir(BigDecimal.ONE, HR, G)).isEmpty();
+    }
+
+    private static java.util.Optional<BigDecimal> convertir(BigDecimal valor, MeasurementUnit origen,
+                                                             MeasurementUnit destino) {
+        return UnitConverter.convert(valor, origen.magnitudId(), origen.factorConversion(), destino.magnitudId(),
+                destino.factorConversion());
     }
 }

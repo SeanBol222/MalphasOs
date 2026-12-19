@@ -10,6 +10,8 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -17,6 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * De lo que la IA leyó a lo que el servidor propone (V77, D10): pura, sin red ni base, y probada sola.
@@ -36,8 +39,8 @@ public final class CertificateProposalRule {
     static final String NOTA_MILES = "Puede llevar un separador de miles: revise el número contra el PDF";
     static final String NOTA_K_DISTINTOS = "Los puntos traen factores de cobertura distintos";
 
-    private static final java.util.regex.Pattern MILES =
-            java.util.regex.Pattern.compile("^\\+?[1-9][0-9]*[.,][0-9]{3}$");
+    private static final Pattern MILES =
+            Pattern.compile("^\\+?[1-9][0-9]*[.,][0-9]{3}$");
 
     /** Un número escrito con más de esto no es un número de un certificado: no se intenta leer. */
     private static final int LARGO_NUMERO = 40;
@@ -46,12 +49,6 @@ public final class CertificateProposalRule {
     private static final int LARGO_TEXTO_LEIDO = 80;
 
     private CertificateProposalRule() {
-    }
-
-    /** Sin unidades en uso: cada incertidumbre se propone en la unidad leída. */
-    public static Optional<CertificateProposal> propose(
-            CertificateExtraction leido, String seriePatron, List<UnitOption> unidades, int paginas, LocalDate hoy) {
-        return propose(leido, seriePatron, unidades, Set.of(), paginas, hoy);
     }
 
     /**
@@ -308,7 +305,7 @@ public final class CertificateProposalRule {
 
         // Sin un número que convertir, una sola fila, en la unidad leída.
         List<UnitOption> destinos = mayor == null
-                ? java.util.Collections.singletonList(unidadDeReferencia)
+                ? Collections.singletonList(unidadDeReferencia)
                 : destinos(unidadDeReferencia, unidades, unidadesEnUso);
         List<CertificateProposal.Uncertainty> filas = new ArrayList<>();
         for (UnitOption destino : destinos) {
@@ -351,14 +348,14 @@ public final class CertificateProposalRule {
      */
     private static List<UnitOption> destinos(UnitOption leida, List<UnitOption> unidades, Set<UUID> unidadesEnUso) {
         if (leida == null || !leida.convertible()) {
-            return java.util.Collections.singletonList(leida);
+            return Collections.singletonList(leida);
         }
 
         List<UnitOption> enUso = unidades.stream()
                 .filter(u -> unidadesEnUso.contains(u.id()))
                 .filter(UnitOption::convertible)
                 .filter(u -> u.magnitudId().equals(leida.magnitudId()))
-                .sorted(java.util.Comparator.comparing(UnitOption::factorConversion)
+                .sorted(Comparator.comparing(UnitOption::factorConversion)
                         .thenComparing(UnitOption::simbolo))
                 .toList();
 

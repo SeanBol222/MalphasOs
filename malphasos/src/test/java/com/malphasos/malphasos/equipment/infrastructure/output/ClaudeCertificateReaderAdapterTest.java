@@ -40,9 +40,9 @@ class ClaudeCertificateReaderAdapterTest {
     private static final String CLAVE_INVENTADA = "clave-de-prueba-" + UUID.randomUUID();
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final List<UnitOption> UNIDADES =
-            List.of(UnitOption.of(UUID.randomUUID(), "°C", "Temperatura"),
-                    UnitOption.of(UUID.randomUUID(), "%", "Humedad relativa"),
-                    UnitOption.of(UUID.randomUUID(), "%", "Concentración"));
+            List.of(UnitOption.of(UUID.randomUUID(), "°C", "Temperatura", null, null),
+                    UnitOption.of(UUID.randomUUID(), "%", "Humedad relativa", null, null),
+                    UnitOption.of(UUID.randomUUID(), "%", "Concentración", null, null));
 
     private HttpServer servidor;
     private final List<String> cuerpos = new CopyOnWriteArrayList<>();

@@ -23,17 +23,10 @@ public record UnitOption(UUID id, String simbolo, String etiqueta, UUID magnitud
         etiqueta = etiqueta == null || etiqueta.isBlank() ? simbolo : etiqueta;
     }
 
-    /** Sin magnitud ni factor: no se convierte. */
-    public UnitOption(UUID id, String simbolo, String etiqueta) {
-        this(id, simbolo, etiqueta, null, null);
-    }
-
-    /** La etiqueta de una unidad con su magnitud: «°C (Temperatura)». Sin magnitud, el símbolo solo. */
-    public static UnitOption of(UUID id, String simbolo, String magnitud) {
-        return of(id, simbolo, magnitud, null, null);
-    }
-
-    /** Con su magnitud y su factor, para convertir entre unidades de la misma magnitud (V78). */
+    /**
+     * Con la etiqueta de su magnitud —«°C (Temperatura)»; sin magnitud, el símbolo solo—, su magnitud y su factor,
+     * para convertir entre unidades de la misma magnitud (V78).
+     */
     public static UnitOption of(UUID id, String simbolo, String magnitud, UUID magnitudId, BigDecimal factor) {
         return new UnitOption(id, simbolo,
                 magnitud == null || magnitud.isBlank() ? simbolo : simbolo + " (" + magnitud.strip() + ")",

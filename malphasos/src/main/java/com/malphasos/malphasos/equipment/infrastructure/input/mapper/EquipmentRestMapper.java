@@ -23,6 +23,7 @@ import com.malphasos.malphasos.equipment.infrastructure.input.model.response.Typ
 import com.malphasos.malphasos.equipment.infrastructure.input.model.response.VerificationPointResponse;
 import com.malphasos.malphasos.equipment.infrastructure.input.model.response.ManufacturerResponse;
 import com.malphasos.malphasos.equipment.infrastructure.input.model.response.ModelResponse;
+import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
@@ -169,11 +170,11 @@ public class EquipmentRestMapper {
     }
 
     /** 0.001000000000 se lee 0.001: la escala de la columna no es un dato. */
-    private static java.math.BigDecimal sinCeros(java.math.BigDecimal valor) {
+    private static BigDecimal sinCeros(BigDecimal valor) {
         if (valor == null) {
             return null;
         }
-        java.math.BigDecimal limpio = valor.stripTrailingZeros();
+        BigDecimal limpio = valor.stripTrailingZeros();
         return limpio.scale() < 0 ? limpio.setScale(0) : limpio;
     }
 }

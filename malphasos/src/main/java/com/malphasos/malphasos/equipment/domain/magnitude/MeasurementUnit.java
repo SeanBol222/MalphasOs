@@ -23,7 +23,11 @@ import java.util.UUID;
 public record MeasurementUnit(
         UUID id, UUID magnitudId, String simbolo, String nombre, boolean estadoActivo, BigDecimal factorConversion) {
 
-    /** Sin factor de conversión: la unidad no se convierte (V78). */
+    /**
+     * Sin factor de conversión: la unidad no se convierte (V78). <b>Se conserva para las pruebas</b>, que construyen
+     * unidades en 36 sitios de 17 clases sin que el factor les importe; el almacén usa la de seis argumentos, que
+     * lleva el factor de la base.
+     */
     public MeasurementUnit(UUID id, UUID magnitudId, String simbolo, String nombre, boolean estadoActivo) {
         this(id, magnitudId, simbolo, nombre, estadoActivo, null);
     }

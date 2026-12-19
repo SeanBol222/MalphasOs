@@ -15,6 +15,6 @@ public record MeasurementUnitResponse(
         @Schema(description = "Lo que se imprime junto al numero", example = "°C") String simbolo,
         @Schema(example = "grado Celsius") String nombre,
         @Schema(description = "Cuantas unidades base de su magnitud vale una de esta (V78): 0.001 para mg en una masa"
-                + " medida en g. Nulo: no se convierte", types = {"number", "null"}, example = "0.001")
+                + " medida en g. Nulo: no se convierte", types = {"number", "null"})
         BigDecimal factorConversion) {
 }

@@ -23,11 +23,6 @@ public final class UnitConverter {
     private UnitConverter() {
     }
 
-    public static Optional<BigDecimal> convert(BigDecimal valor, MeasurementUnit origen, MeasurementUnit destino) {
-        return convert(valor, origen.magnitudId(), origen.factorConversion(), destino.magnitudId(),
-                destino.factorConversion());
-    }
-
     public static Optional<BigDecimal> convert(
             BigDecimal valor, UUID magnitudOrigen, BigDecimal factorOrigen, UUID magnitudDestino,
             BigDecimal factorDestino) {

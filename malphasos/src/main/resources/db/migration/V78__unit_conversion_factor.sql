@@ -3,7 +3,8 @@
 -- Decidido por el usuario el 2026-12-19, con el arquitecto: el sistema convierte la incertidumbre que propone al leer
 -- un certificado a la unidad en que el patrón se usa —un certificado de masas declara la U en mg y el patrón se usa en
 -- verificaciones que miden en g o en kg—. Para eso cada unidad dice cuántas unidades base de su magnitud vale.
---   · Solo se siembra donde el factor es exacto e inequívoco. Sin factor, la unidad no se convierte.
+--   · Solo se siembra donde el factor es inequívoco. Todos son exactos menos el de psi, que va con doce decimales
+--     (6894.757293168): el exacto no termina. Sin factor, la unidad no se convierte.
 --   · La conversión se hace al proponer y al cambiar la unidad en la revisión, nunca al calcular: lo guardado es lo que
 --     una persona vio y confirmó.
 --

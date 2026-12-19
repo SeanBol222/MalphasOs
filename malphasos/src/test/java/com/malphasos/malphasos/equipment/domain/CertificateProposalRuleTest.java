@@ -12,6 +12,7 @@ import com.malphasos.malphasos.equipment.domain.referenceStandard.UnitOption;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -24,8 +25,8 @@ class CertificateProposalRuleTest {
     private static final UUID CELSIUS = UUID.randomUUID();
     private static final UUID HUMEDAD = UUID.randomUUID();
     private static final UUID CONCENTRACION = UUID.randomUUID();
-    private static final List<UnitOption> UNIDADES = List.of(UnitOption.of(CELSIUS, "°C", "Temperatura"),
-            UnitOption.of(HUMEDAD, "%HR", "Humedad relativa"));
+    private static final List<UnitOption> UNIDADES = List.of(UnitOption.of(CELSIUS, "°C", "Temperatura", null, null),
+            UnitOption.of(HUMEDAD, "%HR", "Humedad relativa", null, null));
 
     private static Field alta(String valor, int pagina) {
         return new Field(valor, pagina, Confidence.ALTA);
@@ -55,7 +56,7 @@ class CertificateProposalRuleTest {
     }
 
     private static CertificateProposal proponer(CertificateExtraction leido) {
-        return CertificateProposalRule.propose(leido, "TH-0000", UNIDADES, 3, HOY).orElseThrow();
+        return CertificateProposalRule.propose(leido, "TH-0000", UNIDADES, Set.of(), 3, HOY).orElseThrow();
     }
 
     @Nested
@@ -67,7 +68,7 @@ class CertificateProposalRuleTest {
             CertificateExtraction leido = new CertificateExtraction(false, alta("TH-0000", 1), alta("X", 1),
                     Field.VACIO, Field.VACIO, Field.VACIO, Field.VACIO, List.of(punto("°C", "0.3", "2")), 1, 1);
 
-            assertThat(CertificateProposalRule.propose(leido, "TH-0000", UNIDADES, 3, HOY)).isEmpty();
+            assertThat(CertificateProposalRule.propose(leido, "TH-0000", UNIDADES, Set.of(), 3, HOY)).isEmpty();
         }
 
         @Test
@@ -76,7 +77,7 @@ class CertificateProposalRuleTest {
             CertificateExtraction leido = new CertificateExtraction(true, new Field("  ", 1, Confidence.ALTA),
                     Field.VACIO, Field.VACIO, Field.VACIO, Field.VACIO, null, List.of(), 1, 1);
 
-            assertThat(CertificateProposalRule.propose(leido, "TH-0000", UNIDADES, 3, HOY)).isEmpty();
+            assertThat(CertificateProposalRule.propose(leido, "TH-0000", UNIDADES, Set.of(), 3, HOY)).isEmpty();
         }
 
         @Test
@@ -85,7 +86,7 @@ class CertificateProposalRuleTest {
             CertificateExtraction leido = new CertificateExtraction(true, Field.VACIO, alta("LE-1", 1),
                     Field.VACIO, Field.VACIO, Field.VACIO, Field.VACIO, List.of(), 1, 1);
 
-            assertThat(CertificateProposalRule.propose(leido, "TH-0000", UNIDADES, 3, HOY)).isPresent();
+            assertThat(CertificateProposalRule.propose(leido, "TH-0000", UNIDADES, Set.of(), 3, HOY)).isPresent();
         }
     }
 
@@ -199,7 +200,7 @@ class CertificateProposalRuleTest {
         @DisplayName("coincide sin espacios, sin guiones y sin mayúsculas")
         void coincide() {
             CertificateProposal propuesta = CertificateProposalRule.propose(extraccion(alta(" th 0000 ", 1),
-                    alta("LE-1", 1), alta("Lab", 1), alta("2026-11-12", 1)), "TH-0000", UNIDADES, 3, HOY).orElseThrow();
+                    alta("LE-1", 1), alta("Lab", 1), alta("2026-11-12", 1)), "TH-0000", UNIDADES, Set.of(), 3, HOY).orElseThrow();
 
             assertThat(propuesta.serie()).isEqualTo(new CertificateProposal.Serial("th 0000", 1, true));
         }
@@ -222,7 +223,7 @@ class CertificateProposalRuleTest {
         @DisplayName("una serie hecha solo de guiones no coincide con nada")
         void soloGuiones() {
             assertThat(CertificateProposalRule.propose(extraccion(alta("--", 1), alta("LE-1", 1), alta("Lab", 1),
-                    alta("2026-11-12", 1)), "-", UNIDADES, 3, HOY).orElseThrow().serie().coincide()).isFalse();
+                    alta("2026-11-12", 1)), "-", UNIDADES, Set.of(), 3, HOY).orElseThrow().serie().coincide()).isFalse();
         }
     }
 
@@ -353,14 +354,14 @@ class CertificateProposalRuleTest {
         @Test
         @DisplayName("«%» es de dos unidades: solo, queda sin unidad y dudoso; con su magnitud, es la suya")
         void unSimboloDeDosUnidades() {
-            List<UnitOption> conDosPorCiento = List.of(UnitOption.of(HUMEDAD, "%", "Humedad relativa"),
-                    UnitOption.of(CONCENTRACION, "%", "Concentración"));
+            List<UnitOption> conDosPorCiento = List.of(UnitOption.of(HUMEDAD, "%", "Humedad relativa", null, null),
+                    UnitOption.of(CONCENTRACION, "%", "Concentración", null, null));
 
             List<CertificateProposal.Uncertainty> us = CertificateProposalRule.propose(conPuntos(
                     new Point("%", "%", "50 %", "1.5", "2", false, 2, Confidence.ALTA),
                     new Point("% (Humedad relativa)", "%HR", "60 %HR", "2.0", "2", false, 2, Confidence.ALTA),
                     new Point("% (Concentración)", "%", "21 %", "0.5", "2", false, 2, Confidence.ALTA)),
-                    "TH-0000", conDosPorCiento, 3, HOY).orElseThrow().incertidumbres();
+                    "TH-0000", conDosPorCiento, Set.of(), 3, HOY).orElseThrow().incertidumbres();
 
             assertThat(us).hasSize(3);
             assertThat(us.get(0).idUnidad()).isNull();
