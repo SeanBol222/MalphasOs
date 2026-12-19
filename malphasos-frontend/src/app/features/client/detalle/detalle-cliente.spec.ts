@@ -1249,6 +1249,28 @@ describe('Ficha de un cliente', () => {
       await atenderRecargas();
     });
 
+    it('si mientras se guarda un cargo se abre el de otro, la respuesta no cierra el otro (QA)', async () => {
+      // La prueba del correo cubre cerrarSiSigueAbierto('correo'); la del cargo, que además mira de quién
+      // es el campo abierto, no la ejercía: devolverle «() => this.cerrar()» dejaba la batería en verde.
+      await abrirCon(QUIEN_NOMBRA);
+      raiz().querySelector<HTMLButtonElement>('[data-cambiar-cargo="p1"]')!.click();
+      fixture.detectChanges();
+      escribirEn('cargo-p1', 'Jefa de biomédica');
+      pulsar('Guardar');
+      await asentar();
+      const peticion = http.expectOne(`${URL}/supervisors/p1`);
+
+      raiz().querySelector<HTMLButtonElement>('[data-cambiar-cargo="p2"]')!.click();
+      await asentar();
+      peticion.flush(CLIENTE);
+      await asentar();
+      http.match(URL).forEach((p) => p.flush(CLIENTE));
+      await atenderRecargas();
+
+      expect(raiz().querySelector('#cargo-p2')).not.toBeNull();
+      expect(raiz().querySelector('#cargo-p1')).toBeNull();
+    });
+
     it('retirar a uno llama al sub-recurso con su identificador', async () => {
       await abrirCon(QUIEN_NOMBRA);
 
