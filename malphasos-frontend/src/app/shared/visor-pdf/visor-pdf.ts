@@ -69,6 +69,8 @@ async function dibujarConPdfJs(direccion: string, contenedor: HTMLElement): Prom
       lienzo.className = 'block w-full bg-white shadow-sm';
       lienzo.setAttribute('role', 'img');
       lienzo.setAttribute('aria-label', `Hoja ${numero} de ${documento.numPages}`);
+      // Para ir a una hoja con {@link VisorPdf.irAHoja}.
+      lienzo.dataset['hoja'] = String(numero);
       contenedor.append(lienzo);
       await hoja.render({ canvas: lienzo, viewport: vista }).promise;
     }
@@ -125,6 +127,14 @@ export class VisorPdf {
    * una página, y las hojas sobre gris oscuro, como en un visor de documentos.
    */
   readonly enVentana = input(false);
+  /**
+   * La hoja a la que llevar el visor (2026-12-19, «Ver en el PDF» al revisar lo leído de un certificado).
+   * Apagada por defecto: las demás pantallas no la ponen y quedan idénticas. Es un objeto y no un número
+   * para que pedir otra vez la misma hoja, tras desplazarse, vuelva a llevar a ella en un teléfono. En el
+   * visor del navegador va como {@code #page=} en la dirección, que es lo que entienden los de Chrome y
+   * Firefox.
+   */
+  readonly irAHoja = input<{ readonly numero: number } | null>(null);
 
   protected readonly enNavegador = signal(inject(VER_PDF_EN_EL_NAVEGADOR)).asReadonly();
   private readonly dibujar = inject(DIBUJAR_PDF);
@@ -134,9 +144,13 @@ export class VisorPdf {
   protected readonly estado = signal<'dibujando' | 'listo' | 'fallo'>('dibujando');
 
   /** Una dirección blob: creada por la pantalla, no un dato del servidor: es lo único que se marca seguro. */
-  protected readonly segura = computed<SafeResourceUrl>(() =>
-    this.sanitizer.bypassSecurityTrustResourceUrl(this.direccion()),
-  );
+  protected readonly segura = computed<SafeResourceUrl>(() => {
+    const hoja = this.irAHoja();
+
+    return this.sanitizer.bypassSecurityTrustResourceUrl(
+      hoja ? `${this.direccion()}#page=${hoja.numero}` : this.direccion(),
+    );
+  });
 
   /** Cada dibujo lleva su turno: si llega otro PDF mientras se dibuja uno, el viejo no pinta encima. */
   private turno = 0;
@@ -154,6 +168,17 @@ export class VisorPdf {
         () => mio === this.turno && this.estado.set('listo'),
         () => mio === this.turno && this.estado.set('fallo'),
       );
+    });
+
+    // En un teléfono, la hoja pedida se trae a la vista cuando ya está dibujada.
+    effect(() => {
+      const hoja = this.irAHoja();
+      if (!hoja || this.enNavegador() || this.estado() !== 'listo') {
+        return;
+      }
+      this.hojas()
+        ?.nativeElement.querySelector<HTMLElement>(`[data-hoja="${hoja.numero}"]`)
+        ?.scrollIntoView?.({ block: 'start' });
     });
   }
 }

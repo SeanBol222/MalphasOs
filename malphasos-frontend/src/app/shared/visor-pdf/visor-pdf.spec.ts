@@ -60,6 +60,48 @@ describe('El visor del PDF', () => {
     expect(aviso?.textContent).toContain('Use «Exportar PDF» para abrirlo');
   });
 
+  describe('ir a una hoja (2026-12-19, apagado por defecto)', () => {
+    it('sin pedirlo, la dirección del visor del navegador es la misma de siempre', async () => {
+      const fixture = montar(true, vi.fn<DibujarPdf>());
+      await asentar(fixture);
+
+      const marco = fixture.nativeElement.querySelector('iframe[data-visor]') as HTMLIFrameElement;
+      expect(marco.getAttribute('src')).toBe('blob:prueba/1');
+    });
+
+    it('en un ordenador, la hoja va en la dirección como #page=', async () => {
+      const fixture = montar(true, vi.fn<DibujarPdf>());
+      fixture.componentRef.setInput('irAHoja', { numero: 2 });
+      await asentar(fixture);
+
+      const marco = fixture.nativeElement.querySelector('iframe[data-visor]') as HTMLIFrameElement;
+      expect(marco.getAttribute('src')).toBe('blob:prueba/1#page=2');
+    });
+
+    it('en un teléfono, trae a la vista la hoja pedida cuando ya está dibujada, y otra vez si se vuelve a pedir', async () => {
+      const llevadas: string[] = [];
+      const dibujar = vi.fn<DibujarPdf>(async (_direccion, contenedor) => {
+        for (const numero of [1, 2, 3]) {
+          const hoja = document.createElement('canvas');
+          hoja.dataset['hoja'] = String(numero);
+          hoja.scrollIntoView = () => llevadas.push(hoja.dataset['hoja']!);
+          contenedor.append(hoja);
+        }
+
+        return 3;
+      });
+      const fixture = montar(false, dibujar);
+      fixture.componentRef.setInput('irAHoja', { numero: 2 });
+      await asentar(fixture);
+
+      expect(llevadas).toEqual(['2']);
+
+      fixture.componentRef.setInput('irAHoja', { numero: 2 });
+      await asentar(fixture);
+      expect(llevadas).toEqual(['2', '2']);
+    });
+  });
+
   it('un PDF nuevo se vuelve a dibujar, y el dibujo viejo que termina tarde no lo pisa', async () => {
     const pendientes: { resolver: () => void; rechazar: () => void }[] = [];
     const dibujar = vi.fn<DibujarPdf>(
