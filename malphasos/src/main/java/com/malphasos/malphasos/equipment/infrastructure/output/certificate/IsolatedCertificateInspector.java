@@ -25,6 +25,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 
@@ -48,7 +49,8 @@ import lombok.extern.slf4j.Slf4j;
  * ninguno de los dos, no se abre nada: todas las subidas se rechazan diciendo que se intente más tarde, y el registro
  * lo dice al arrancar. Nunca se vuelve a abrir el PDF en el proceso de la aplicación.
  *
- * <p>Se revisa un PDF a la vez: cada hijo pide su memoria, y dos a la vez sumarían.
+ * <p>Se revisa un PDF a la vez: cada hijo pide su memoria, y dos a la vez sumarían. La cola tiene tope: cuatro
+ * esperando como mucho, y nadie espera más del doble del tiempo máximo de un hijo.
  */
 @Slf4j
 public class IsolatedCertificateInspector implements CertificatePdfPort {
@@ -70,10 +72,16 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
     private static final String NO_SE_PREPARA = "no se pudo preparar para leerlo";
     private static final String MAS_TARDE = "no se pudo revisar ahora; inténtelo de nuevo más tarde";
 
+    /** Cuántos pueden esperar turno a la vez; el siguiente se rechaza en el acto. */
+    static final int MAXIMO_EN_COLA = 4;
+
     private final int memoriaMb;
     private final Duration tiempo;
     private final Optional<List<String>> lanzamiento;
+    private final Duration espera;
+    private final int maximoEnCola;
     private final Semaphore unoALaVez = new Semaphore(1, true);
+    private final AtomicInteger esperando = new AtomicInteger();
     private volatile Path directorio;
     private volatile UserPrincipal dueno;
 
@@ -93,8 +101,15 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
     }
 
     IsolatedCertificateInspector(int memoriaMb, Duration tiempo, Optional<List<String>> lanzamiento) {
+        this(memoriaMb, tiempo, tiempo.multipliedBy(2), MAXIMO_EN_COLA, lanzamiento);
+    }
+
+    IsolatedCertificateInspector(int memoriaMb, Duration tiempo, Duration espera, int maximoEnCola,
+            Optional<List<String>> lanzamiento) {
         this.memoriaMb = memoriaMb;
         this.tiempo = tiempo;
+        this.espera = espera;
+        this.maximoEnCola = maximoEnCola;
         this.lanzamiento = lanzamiento;
         try {
             directorioDeTrabajo();
@@ -165,7 +180,7 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
             log.error("Un PDF de certificado no se revisó: NO_SE_SABE_LANZAR");
             throw new CertificatePdfInvalidException(MAS_TARDE);
         }
-        unoALaVez.acquireUninterruptibly();
+        esperarTurno();
         try {
             return enUnHijo(pdf, conCopia);
         } catch (Fallo fallo) {
@@ -178,6 +193,33 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
         } finally {
             unoALaVez.release();
         }
+    }
+
+    /**
+     * El turno para lanzar un hijo, que es uno a la vez: con más de {@link #MAXIMO_EN_COLA} esperando se rechaza en el
+     * acto ({@code COLA_LLENA}), y quien espera más del doble del tiempo máximo de un hijo se va ({@code ESPERA}). Los
+     * dos piden volver a intentarlo más tarde: el PDF puede estar bien.
+     */
+    private void esperarTurno() {
+        if (esperando.incrementAndGet() > maximoEnCola) {
+            esperando.decrementAndGet();
+            throw masTarde("COLA_LLENA");
+        }
+        try {
+            if (!unoALaVez.tryAcquire(espera.toMillis(), TimeUnit.MILLISECONDS)) {
+                throw masTarde("ESPERA");
+            }
+        } catch (InterruptedException interrumpido) {
+            Thread.currentThread().interrupt();
+            throw masTarde("ESPERA");
+        } finally {
+            esperando.decrementAndGet();
+        }
+    }
+
+    private static CertificatePdfInvalidException masTarde(String codigo) {
+        log.warn("Un PDF de certificado no se revisó: {}", codigo);
+        return new CertificatePdfInvalidException(MAS_TARDE);
     }
 
     private static <T> T rechazo(String codigo, String motivo) {

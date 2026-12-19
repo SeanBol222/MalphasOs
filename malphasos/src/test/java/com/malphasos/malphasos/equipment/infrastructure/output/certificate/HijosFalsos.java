@@ -18,8 +18,12 @@ final class HijosFalsos {
 
     /** Un inspector que lanza ese hijo falso, con su tope de memoria y de tiempo. */
     static IsolatedCertificateInspector inspector(Class<?> hijo, Duration tiempo) {
+        return inspector(hijo, tiempo, tiempo.multipliedBy(2), IsolatedCertificateInspector.MAXIMO_EN_COLA);
+    }
+
+    static IsolatedCertificateInspector inspector(Class<?> hijo, Duration tiempo, Duration espera, int enCola) {
         String java = ProcessHandle.current().info().command().orElseThrow();
-        return new IsolatedCertificateInspector(256, tiempo,
+        return new IsolatedCertificateInspector(256, tiempo, espera, enCola,
                 Optional.of(List.of(java, "-cp", System.getProperty("java.class.path"), hijo.getName())));
     }
 

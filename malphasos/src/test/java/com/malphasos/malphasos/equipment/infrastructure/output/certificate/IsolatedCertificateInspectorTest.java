@@ -16,6 +16,11 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -212,6 +217,64 @@ class IsolatedCertificateInspectorTest {
             assertThatThrownBy(() -> queNoCalla.countPages(PdfDePrueba.conPaginas(1, "no-calla")))
                     .isInstanceOf(CertificatePdfInvalidException.class);
             assertThat((System.nanoTime() - inicio) / 1_000_000L).isLessThan(5_000);
+        }
+    }
+
+    @Nested
+    class LaCola {
+
+        private final ExecutorService hilos = Executors.newCachedThreadPool();
+
+        @AfterEach
+        void cerrar() {
+            hilos.shutdownNow();
+        }
+
+        private Future<?> ocupado(IsolatedCertificateInspector inspector) {
+            return hilos.submit(() -> {
+                try {
+                    inspector.countPages(PdfDePrueba.conPaginas(1, "ocupa"));
+                } catch (CertificatePdfInvalidException esperado) {
+                    // El hijo dormido se mata a su tiempo: «no se puede abrir».
+                }
+            });
+        }
+
+        @Test
+        @DisplayName("con cuatro esperando turno, el quinto se rechaza en el acto pidiendo volver más tarde")
+        void colaLlena() throws Exception {
+            IsolatedCertificateInspector dormido = HijosFalsos.inspector(HijosFalsos.QueDuerme.class,
+                    Duration.ofSeconds(1), Duration.ofSeconds(30), 4);
+            List<Future<?>> enMarcha = new java.util.ArrayList<>();
+            enMarcha.add(ocupado(dormido));
+            Thread.sleep(300);
+            for (int i = 0; i < 4; i++) {
+                enMarcha.add(ocupado(dormido));
+            }
+            Thread.sleep(300);
+            long inicio = System.nanoTime();
+
+            assertThatThrownBy(() -> dormido.countPages(PdfDePrueba.conPaginas(1, "quinto")))
+                    .isInstanceOf(CertificatePdfInvalidException.class).hasMessageContaining("más tarde");
+            assertThat((System.nanoTime() - inicio) / 1_000_000L).isLessThan(200);
+            for (Future<?> uno : enMarcha) {
+                uno.get(30, TimeUnit.SECONDS);
+            }
+        }
+
+        @Test
+        @DisplayName("quien espera turno más de lo que toca se va pidiendo volver más tarde")
+        void esperaDemasiado() throws Exception {
+            IsolatedCertificateInspector dormido = HijosFalsos.inspector(HijosFalsos.QueDuerme.class,
+                    Duration.ofSeconds(3), Duration.ofMillis(300), 4);
+            Future<?> primero = ocupado(dormido);
+            Thread.sleep(300);
+            long inicio = System.nanoTime();
+
+            assertThatThrownBy(() -> dormido.countPages(PdfDePrueba.conPaginas(1, "segundo")))
+                    .isInstanceOf(CertificatePdfInvalidException.class).hasMessageContaining("más tarde");
+            assertThat((System.nanoTime() - inicio) / 1_000_000L).isBetween(250L, 2_000L);
+            primero.get(30, TimeUnit.SECONDS);
         }
     }
 
