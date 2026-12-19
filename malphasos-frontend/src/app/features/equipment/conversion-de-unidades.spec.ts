@@ -6,6 +6,7 @@ const G = { codigoMagnitud: 'masa', factorConversion: 1 };
 const KG = { codigoMagnitud: 'masa', factorConversion: 1000 };
 const MMHG = { codigoMagnitud: 'presion', factorConversion: 133.322387415 };
 const KPA = { codigoMagnitud: 'presion', factorConversion: 1000 };
+const PSI = { codigoMagnitud: 'presion', factorConversion: 6894.757293168 };
 const CELSIUS = { codigoMagnitud: 'temperatura', factorConversion: null };
 const KELVIN = { codigoMagnitud: 'temperatura', factorConversion: null };
 
@@ -42,6 +43,42 @@ describe('Convertir una incertidumbre entre unidades', () => {
       texto: '0,133323',
       redondeada: true,
     });
+  });
+
+  it('mmHg a kPa y psi a kPa, con los factores de V78 como llegan en el JSON (cuentas hechas a mano)', () => {
+    // 2,5 × 133,322387415 ÷ 1000 = 0,3333059685375 → hacia arriba, 0,333306.
+    expect(convertirDecimal('2,5', MMHG.factorConversion, KPA.factorConversion)).toEqual({
+      texto: '0,333306',
+      redondeada: true,
+    });
+    // 1 × 6894,757293168 ÷ 1000 = 6,894757293168 → 6,894758.
+    expect(convertirDecimal('1', PSI.factorConversion, KPA.factorConversion)).toEqual({
+      texto: '6,894758',
+      redondeada: true,
+    });
+    // 0,5 × 6894,757293168 ÷ 1000 = 3,447378646584 → 3,447379.
+    expect(convertirDecimal('0,5', PSI.factorConversion, KPA.factorConversion)?.texto).toBe(
+      '3,447379',
+    );
+    // 1000 psi en kPa: 6894,757293168 → 6894,757294; y 1 kPa en psi: 1000 ÷ 6894,757293168 =
+    // 0,14503773773… → 0,145038.
+    expect(convertirDecimal('1000', PSI.factorConversion, KPA.factorConversion)?.texto).toBe(
+      '6894,757294',
+    );
+    expect(convertirDecimal('1', KPA.factorConversion, PSI.factorConversion)?.texto).toBe(
+      '0,145038',
+    );
+  });
+
+  it('el factor se lee de su texto decimal, no del binario: sin dígitos que el servidor no mandó', () => {
+    // 1.000.000 × 9077,98267254417 = 9.077.982.672,54417, exacto; con toFixed(12) salía …,544171.
+    expect(convertirDecimal('1000000', 9077.98267254417, 1)).toEqual({
+      texto: '9077982672,54417',
+      redondeada: false,
+    });
+    // Un factor que JavaScript escribe con exponente.
+    expect(convertirDecimal('3', 1e-7, 1)).toEqual({ texto: '0,000001', redondeada: true });
+    expect(convertirDecimal('30', 1e-7, 1)).toEqual({ texto: '0,000003', redondeada: false });
   });
 
   it('lo que no es un número no se convierte', () => {

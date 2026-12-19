@@ -16,9 +16,6 @@ export interface UnidadConvertible {
 /** Los decimales con que se guarda una U: los de numeric(14,6). */
 const DECIMALES = 6;
 
-/** Los decimales con que la base guarda un factor: numeric(24,12). */
-const DECIMALES_DEL_FACTOR = 12;
-
 /** Si de una se puede pasar a la otra: la misma magnitud, y las dos con factor. */
 export function sonConvertibles(
   origen: UnidadConvertible | undefined,
@@ -43,11 +40,20 @@ function escalado(texto: string): { entero: bigint; escala: number } | null {
   return { entero: BigInt(partes[1] + decimales), escala: decimales.length };
 }
 
-/** El factor como entero de doce decimales: los que guarda la base, escritos sin exponente. */
-function factorEscalado(factor: number): bigint {
-  const { entero } = escalado(factor.toFixed(DECIMALES_DEL_FACTOR))!;
+/**
+ * Un factor, que llega como número de JSON —133.322387415—, como entero y su escala, leído de su texto
+ * decimal más corto: el que escribió el servidor, sin los dígitos del binario de por medio. toFixed(12)
+ * los cambiaba en factores de quince cifras, como 9077.98267254417, que salía 9077.982672544171. Admite
+ * el exponente con que JavaScript escribe los muy chicos o muy grandes («1e-7»).
+ */
+function escaladoDeNumero(numero: number): { entero: bigint; escala: number } {
+  const [mantisa, exponente = '0'] = String(numero).toLowerCase().split('e');
+  const base = escalado(mantisa)!;
+  const desplazamiento = Number(exponente);
 
-  return entero;
+  return desplazamiento >= base.escala
+    ? { entero: base.entero * 10n ** BigInt(desplazamiento - base.escala), escala: 0 }
+    : { entero: base.entero, escala: base.escala - desplazamiento };
 }
 
 /**
@@ -61,12 +67,14 @@ export function convertirDecimal(
   factorDestino: number,
 ): { texto: string; redondeada: boolean } | null {
   const valor = escalado(texto);
-  if (!valor || factorOrigen <= 0 || factorDestino <= 0) {
+  if (!valor || !(factorOrigen > 0) || !(factorDestino > 0)) {
     return null;
   }
-  // valor / 10^escala × origen / 10^12 ÷ (destino / 10^12), llevado a millonésimas.
-  const numerador = valor.entero * factorEscalado(factorOrigen) * 10n ** BigInt(DECIMALES);
-  const denominador = 10n ** BigInt(valor.escala) * factorEscalado(factorDestino);
+  const origen = escaladoDeNumero(factorOrigen);
+  const destino = escaladoDeNumero(factorDestino);
+  // (valor / 10^a) × (origen / 10^b) ÷ (destino / 10^c), llevado a millonésimas.
+  const numerador = valor.entero * origen.entero * 10n ** BigInt(DECIMALES + destino.escala);
+  const denominador = 10n ** BigInt(valor.escala + origen.escala) * destino.entero;
   const cociente = numerador / denominador;
   const redondeada = numerador % denominador !== 0n;
   const millonesimas = redondeada ? cociente + 1n : cociente;
