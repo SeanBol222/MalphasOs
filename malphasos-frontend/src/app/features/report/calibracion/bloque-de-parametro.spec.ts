@@ -344,6 +344,20 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       }
     });
 
+    it('en las posiciones, el «·» entre el número y la posición tampoco se lee', async () => {
+      await montar(MASA);
+
+      const filas = [...raiz().querySelectorAll('[data-prueba="POSICIONES"] tbody tr')];
+      expect(filas.length).toBeGreaterThan(0);
+      for (const filaDeLaTabla of filas) {
+        const posicion = filaDeLaTabla.querySelector('td')!;
+        expect(clases(posicion)).toContain("max-sm:before:content-['·_'/_'']");
+        // Sin el texto alternativo, «punto medio» se leía entre el número y el nombre de la posición.
+        expect(clases(posicion)).not.toContain("max-sm:before:content-['·_']");
+        expect(posicion.textContent).not.toContain('·');
+      }
+    });
+
     it('en las posiciones también se queda la cabecera para el lector de pantalla', async () => {
       await montar(MASA);
 
@@ -386,7 +400,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
           'max-sm:order-1',
           'max-sm:flex-1',
           'max-sm:font-bold',
-          "max-sm:before:content-['·_']",
+          "max-sm:before:content-['·_'/_'']",
         ]),
       );
       // El número no crece ni se encoge: la que llena la línea, y la que cede, es la posición.

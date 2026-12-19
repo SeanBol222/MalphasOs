@@ -626,10 +626,11 @@
                           @if (prueba.forma === 'POSICIONES') {
                             <!--
                               La posición es la que cede: se parte por palabras y, si no tiene espacios,
-                              por letras, sin salirse de su sitio.
+                              por letras, sin salirse de su sitio. El «· » que la separa del número es
+                              solo para la vista, como el del resultado: texto alternativo vacío.
                             -->
                             <td
-                              class="px-0.5 py-0.5 max-sm:order-1 max-sm:min-w-0 max-sm:flex-1 max-sm:font-bold max-sm:break-words max-sm:before:content-['·_']"
+                              class="px-0.5 py-0.5 max-sm:order-1 max-sm:min-w-0 max-sm:flex-1 max-sm:font-bold max-sm:break-words max-sm:before:content-['·_'/_'']"
                             >
                               {{ punto.punto.posicion }}
                             </td>
