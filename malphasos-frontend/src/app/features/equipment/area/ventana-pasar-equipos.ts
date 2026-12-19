@@ -199,6 +199,25 @@ export function frasesDelResultado(resultado: ResultadoDePasar): {
 
                 @if (equipos.isPending()) {
                   <p class="text-neutral-700" role="status">Cargando los equipos…</p>
+                } @else if (equipos.isError()) {
+                  <!-- No es «no tiene equipos»: no se sabe cuáles tiene (2026-12-18). -->
+                  <div
+                    class="flex flex-wrap items-center gap-1 border-l-2 border-accent-700 bg-accent-100 px-2 py-1"
+                    role="alert"
+                    data-sin-lista
+                  >
+                    <p class="min-w-0 flex-1 font-semibold">
+                      No se pudieron cargar los equipos del área. {{ falloDeLaLista() }}
+                    </p>
+                    <button
+                      class="boton-plano min-h-tactil"
+                      type="button"
+                      (click)="equipos.refetch()"
+                    >
+                      <svg icono="repetir"></svg>
+                      Reintentar
+                    </button>
+                  </div>
                 } @else if (!activos().length) {
                   <p class="text-neutral-700" data-sin-equipos>
                     Esta área no tiene equipos activos que pasar.
@@ -388,6 +407,9 @@ export class VentanaPasarEquipos {
   );
 
   protected readonly equipos = this.equipoApi.listarDe(this.idArea);
+  protected readonly falloDeLaLista = computed(() =>
+    this.equipos.isError() ? traducirError(this.equipos.error()) : '',
+  );
   /** Solo los activos: los dados de baja no cuentan para cerrar el área y no se ofrecen. */
   protected readonly activos = computed(() =>
     (this.equipos.data() ?? []).filter((equipo) => equipo.estadoActivo && !!equipo.id),

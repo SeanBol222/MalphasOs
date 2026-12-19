@@ -492,6 +492,36 @@ describe('Ventana de pasar equipos a otra área', () => {
     expect(resultados[0].quedan).toBe(0);
   });
 
+  it('si la lista de equipos no carga, lo dice y ofrece reintentar: no es «no tiene equipos»', async () => {
+    fixture.detectChanges();
+    await responder((p) => p.url === `${API}/service-areas/a1`, AREA);
+    for (let vuelta = 0; vuelta < 20; vuelta += 1) {
+      fixture.detectChanges();
+      const lista = http.match(`${API}/service-areas/a1/equipments`);
+      if (lista.length) {
+        lista[0].flush(null, { status: 503, statusText: 'Service Unavailable' });
+        break;
+      }
+      await asentar(fixture);
+    }
+    await responder((p) => p.url === `${API}/headquarters/s1`, SEDE);
+    await responder((p) => p.url === `${API}/clients/c1`, CLIENTE);
+    await responder((p) => p.url === `${API}/headquarters/summary`, SEDES);
+
+    const aviso = raiz().querySelector('[data-sin-lista]')!;
+    expect(aviso.getAttribute('role')).toBe('alert');
+    expect(texto(aviso)).toContain('No se pudieron cargar los equipos del área.');
+    expect(raiz().querySelector('[data-sin-equipos]')).toBeNull();
+    expect(pasarBoton().getAttribute('aria-disabled')).toBe('true');
+
+    botonDe(aviso, 'Reintentar').click();
+    await responder((p) => p.url === `${API}/service-areas/a1/equipments`, EQUIPOS);
+    await responder((p) => p.url === `${API}/client-equipments/overview`, NOMBRES);
+
+    expect(raiz().querySelector('[data-sin-lista]')).toBeNull();
+    expect(texto(raiz().querySelector('[data-cuenta]'))).toBe('3 de 3 elegidos');
+  });
+
   it('un área sin equipos activos lo dice, y no hay nada que pasar', async () => {
     fixture.detectChanges();
     await responder((p) => p.url === `${API}/service-areas/a1`, AREA);
