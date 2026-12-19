@@ -555,7 +555,12 @@
                     class="w-full border-collapse text-sm max-sm:block"
                     [attr.aria-label]="prueba.titulo"
                   >
-                    <thead class="max-sm:hidden">
+                    <!--
+                      En un teléfono la cabecera no se ve (la sustituye la línea de rótulos de arriba), pero se
+                      queda para el lector de pantalla: sin ella el error y el nominal se leen sin decir qué son.
+                      Las celdas son las mismas, solo reacomodadas, así que cada una sigue bajo su columna.
+                    -->
+                    <thead class="max-sm:sr-only">
                       <tr class="text-left text-xs font-bold text-neutral-700">
                         <th class="border-b-2 border-ink px-0.5 py-0.5" scope="col">
                           {{ prueba.forma === 'POSICIONES' ? 'N.º' : 'Punto' }}

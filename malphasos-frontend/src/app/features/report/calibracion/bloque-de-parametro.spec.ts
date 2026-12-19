@@ -281,16 +281,66 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       expect(clases(fila('X1').querySelector('[data-resultado]'))).toContain('max-sm:order-4');
     });
 
-    it('la cabecera de la tabla se esconde y los rótulos van una vez, con su unidad', async () => {
+    it('la cabecera de la tabla no se ve y los rótulos van una vez, con su unidad', async () => {
       await montar(TEMPERATURA);
 
       const exactitud = raiz().querySelector('[data-prueba="EXACTITUD"]')!;
-      expect(clases(exactitud.querySelector('thead'))).toContain('max-sm:hidden');
+      expect(clases(exactitud.querySelector('thead'))).toContain('max-sm:sr-only');
       expect(rotulos('EXACTITUD')).toEqual(['Lectura del patrón (°C)', 'Lectura del equipo (°C)']);
       const linea = exactitud.querySelector('[data-rotulos-movil]')!;
       expect(clases(linea)).toContain('sm:hidden');
       // Cada casilla ya dice qué es: la línea es para quien mira, y no se lee dos veces.
       expect(linea.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    /*
+     * jsdom no mide ni arma el árbol de accesibilidad: esto fija las clases y la forma de la tabla. Que el lector
+     * de pantalla diga la columna de cada celda a 360 px se mira en un navegador.
+     */
+    it('en un teléfono la cabecera se queda para el lector de pantalla, con una columna por celda', async () => {
+      await montar(HUMEDAD);
+
+      const exactitud = raiz().querySelector('[data-prueba="EXACTITUD"] table')!;
+      const cabecera = exactitud.querySelector('thead')!;
+      // Sin ella, el error y el nominal se leían sin decir qué son: se esconde a la vista, no al lector.
+      expect(clases(cabecera)).toContain('max-sm:sr-only');
+      for (const elemento of [cabecera, ...cabecera.querySelectorAll('*')]) {
+        expect(clases(elemento)).not.toContain('max-sm:hidden');
+        expect(clases(elemento)).not.toContain('hidden');
+        expect(elemento.getAttribute('aria-hidden')).toBeNull();
+      }
+      const columnas = [...cabecera.querySelectorAll('th')];
+      expect(columnas.map((th) => th.textContent?.trim())).toEqual([
+        'Punto',
+        'Valor nominal',
+        'EMP',
+        'Lectura del equipo',
+        'Error',
+        'Resultado',
+      ]);
+      expect(columnas.every((th) => th.getAttribute('scope') === 'col')).toBe(true);
+      // Las celdas no se copian para el teléfono: cada fila tiene una por columna, en el orden de la cabecera.
+      for (const filaDeLaTabla of exactitud.querySelectorAll('tbody tr')) {
+        expect(filaDeLaTabla.querySelectorAll(':scope > th, :scope > td')).toHaveLength(
+          columnas.length,
+        );
+      }
+    });
+
+    it('en las posiciones también se queda la cabecera para el lector de pantalla', async () => {
+      await montar(MASA);
+
+      const cabecera = raiz().querySelector('[data-prueba="POSICIONES"] thead')!;
+      expect(clases(cabecera)).toContain('max-sm:sr-only');
+      expect(clases(cabecera)).not.toContain('max-sm:hidden');
+      expect([...cabecera.querySelectorAll('th')].map((th) => th.textContent?.trim())).toEqual([
+        'N.º',
+        'Posición',
+        'Carga',
+        'Indicación',
+        'Error',
+        'Resultado',
+      ]);
     });
 
     it('con valores nominales, el nominal va en su recuadro al lado de la casilla', async () => {
