@@ -2130,10 +2130,7 @@ export interface components {
             nombre?: string;
         };
         MeasurementUnitResponse: {
-            /**
-             * @description Cuantas unidades base de su magnitud vale una de esta (V78): 0.001 para mg en una masa medida en g. Nulo: no se convierte
-             * @example 0.001
-             */
+            /** @description Cuantas unidades base de su magnitud vale una de esta (V78): 0.001 para mg en una masa medida en g. Nulo: no se convierte */
             factorConversion?: number | null;
             /** Format: uuid */
             id?: string;
