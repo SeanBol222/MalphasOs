@@ -121,6 +121,7 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
             }
             Path nueva = Files.createTempDirectory("malphasos-revision-pdf-",
                     PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+            nueva.toFile().deleteOnExit();
             dueno = Files.getOwner(nueva, LinkOption.NOFOLLOW_LINKS);
             directorio = nueva;
             return nueva;
