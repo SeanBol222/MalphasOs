@@ -233,7 +233,19 @@ Anthropic lo lee y propone los datos, que una persona revisa contra el PDF antes
   backend. Dos ajustes, en `application.yaml`: `APP_CERTIFICATE_READING_INSPECTION_HEAP_MB` (256, al menos
   64) y `APP_CERTIFICATE_READING_INSPECTION_TIMEOUT_SECONDS` (20); **los compose no los pasan**, de modo que
   valen lo de siempre salvo que se añadan al `environment` del backend. Con 256 MB entra un PDF honrado cuyo
-  flujo de objetos se infla hasta unos 230 MB; uno mayor se rechaza como ilegible.
+  flujo de objetos se infla hasta unos 230 MB; uno mayor se rechaza como ilegible. Se abre uno a la vez, con
+  cuatro esperando turno como mucho: con más, la subida pide volver a intentarlo más tarde.
+- **Ese proceso aparte protege la memoria, no es una caja de arena**: corre como el mismo usuario, con la
+  misma red y los mismos archivos que el backend. Para quien despliega se recomienda, en este orden:
+  1. `app.jar` del usuario `root` —copiado sin `--chown`—, para que el proceso no pueda reescribir su
+     propio código;
+  2. `security_opt: [no-new-privileges:true]` y `cap_drop: [ALL]` en el backend;
+  3. `read_only: true` con un `tmpfs` en `/tmp`;
+  4. `mem_limit` con unos 300 MB de holgura sobre lo que use el backend, para el proceso aparte, y un
+     `pids_limit`;
+  5. y, como única separación de verdad, abrir los PDF en un contenedor aparte, sin red ni secretos.
+
+  Ni el `Dockerfile` ni los compose lo hacen hoy: son decisiones de quien despliega.
 - **Los permisos.** Subir y confirmar piden `equipment-certificate.write`, solo de los administradores;
   ver y descargar el PDF, `equipment-certificate.read`, de administradores e ingenieros. **Un realm ya
   importado no se vuelve a importar**: en una instalación que ya existía, los administradores las reciben

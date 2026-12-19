@@ -20,7 +20,8 @@ import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
  * PDF es una bomba de descompresión, lo que se acaba es la memoria de este proceso, que muere, y no la de la
  * aplicación.
  *
- * <p>Lee un PDF de la entrada estándar, lo abre, cuenta sus páginas recorriéndolas —hasta 31: basta saber que pasa de
+ * <p>Recibe su tiempo máximo en milisegundos como primer argumento y se detiene solo al pasarlo. Lee un PDF de la
+ * entrada estándar, lo abre, cuenta sus páginas recorriéndolas —hasta 31: basta saber que pasa de
  * 30— y, si se le pide con {@code --copia}, escribe una copia sin las restricciones del dueño. Contesta por la salida
  * estándar con un protocolo binario fijo y no dice nada más: la salida y el error estándar se tapan antes de tocar
  * PDFBox, para que ni un registro de la librería, con trozos del contenido, salga del proceso ni se mezcle con la
@@ -45,6 +46,9 @@ public final class CertificateInspectionChild {
 
     static final String COPIA = "--copia";
 
+    /** El código con el que el hijo se detiene a sí mismo al pasar su tiempo. */
+    static final int SALIDA_POR_TIEMPO = 4;
+
     /** Una página más que el tope del certificado: basta saber que lo pasa. */
     static final int MAXIMO_PAGINAS_CONTADAS = 31;
 
@@ -60,11 +64,32 @@ public final class CertificateInspectionChild {
         System.setOut(nada);
         System.setErr(nada);
 
-        boolean copia = args.length == 1 && COPIA.equals(args[0]);
+        if (args.length < 1 || args.length > 2 || (args.length == 2 && !COPIA.equals(args[1]))) {
+            Runtime.getRuntime().halt(2);
+        }
+        detenerseA(Long.parseLong(args[0]));
+        boolean copia = args.length == 2;
         byte[] pdf = leerEntrada(System.in);
         try (OutputStream salida = new BufferedOutputStream(respuesta)) {
             responder(pdf, copia, salida);
         }
+    }
+
+    /**
+     * Un hilo que detiene el proceso al pasar su tiempo, aunque el padre ya no esté para matarlo: un hijo huérfano no
+     * corre para siempre. {@code halt} y no {@code exit}: no espera a nada.
+     */
+    static void detenerseA(long milisegundos) {
+        Thread reloj = new Thread(() -> {
+            try {
+                Thread.sleep(milisegundos);
+            } catch (InterruptedException interrumpido) {
+                Thread.currentThread().interrupt();
+            }
+            Runtime.getRuntime().halt(SALIDA_POR_TIEMPO);
+        }, "tiempo-del-hijo");
+        reloj.setDaemon(true);
+        reloj.start();
     }
 
     private static byte[] leerEntrada(InputStream entrada) throws IOException {
