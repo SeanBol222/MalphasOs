@@ -48,6 +48,11 @@ export const DIBUJAR_PDF = new InjectionToken<DibujarPdf>('DIBUJAR_PDF', {
   factory: () => dibujarConPdfJs,
 });
 
+/**
+ * Sin el visor de pdf.js (pdf_viewer) ni su caja de scripts: solo el documento y el lienzo de cada hoja. Así
+ * pdf.js no ejecuta el JavaScript que traiga un PDF —eso lo haría el visor con enableScripting y su sandbox,
+ * que aquí no se cargan—, y por eso los certificados de terceros se dibujan siempre por aquí.
+ */
 async function dibujarConPdfJs(direccion: string, contenedor: HTMLElement): Promise<number> {
   const pdfjs = await import('pdfjs-dist');
   // Copiado de node_modules a /pdfjs por angular.json: se sirve del mismo origen.
@@ -102,9 +107,7 @@ async function dibujarConPdfJs(direccion: string, contenedor: HTMLElement): Prom
         <p class="mt-3 text-neutral-700" role="status">Mostrando el PDF…</p>
       } @else if (estado() === 'fallo') {
         <div class="mt-3 border-l-2 border-accent-700 bg-accent-100 p-2" role="alert">
-          <p class="font-semibold">
-            No se pudo mostrar el PDF aquí. Use «Exportar PDF» para abrirlo.
-          </p>
+          <p class="font-semibold">No se pudo mostrar el PDF aquí. {{ siFalla() }}</p>
         </div>
       }
       <div
@@ -135,8 +138,18 @@ export class VisorPdf {
    * Firefox.
    */
   readonly irAHoja = input<{ readonly numero: number } | null>(null);
+  /**
+   * Dibujarlo siempre con pdf.js, también en un ordenador (2026-12-19, hallazgo de QA). El visor del
+   * navegador ejecuta el JavaScript que traiga el PDF, y en un iframe del mismo origen sin sandbox: vale para
+   * lo que genera el servidor —la hoja de vida, el informe—, no para un certificado que manda un
+   * laboratorio. Apagado por defecto: las demás pantallas siguen con el visor del navegador.
+   */
+  readonly dibujarSiempre = input(false);
+  /** Qué hacer si no se puede dibujar: cada pantalla nombra su botón. */
+  readonly siFalla = input('Use «Exportar PDF» para abrirlo.');
 
-  protected readonly enNavegador = signal(inject(VER_PDF_EN_EL_NAVEGADOR)).asReadonly();
+  private readonly navegadorPuede = inject(VER_PDF_EN_EL_NAVEGADOR);
+  protected readonly enNavegador = computed(() => this.navegadorPuede && !this.dibujarSiempre());
   private readonly dibujar = inject(DIBUJAR_PDF);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly hojas = viewChild<ElementRef<HTMLElement>>('hojas');
