@@ -363,6 +363,11 @@ describe('Registro de un equipo en un area', () => {
         ['Área de servicio', 'Urgencias'],
       ]);
       expect(bloque.querySelectorAll('dd [data-icono="candado"]')).toHaveLength(3);
+      // Un nombre de cliente largo parte en vez de cortarse con puntos suspensivos.
+      for (const valor of bloque.querySelectorAll('dd span')) {
+        expect(valor.classList).toContain('[overflow-wrap:anywhere]');
+        expect(valor.classList).not.toContain('truncate');
+      }
       // No son campos: no se eligen.
       expect(bloque.querySelectorAll('input, select')).toHaveLength(0);
       expect(raiz().querySelector('#idAreaElegida')).toBeNull();

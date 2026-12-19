@@ -630,7 +630,12 @@ describe('El resultado de pasar equipos, en frases', () => {
     });
 
     expect(frases.rechazos).toEqual(['7D6E5F · Tensiómetro: está en una orden sin ejecutar.']);
-    expect(frases.incompleto).toBe('3 no se llegaron a mandar. Revise los datos del equipo.');
+    expect(frases.incompleto).toBe(
+      '3 equipos no se llegaron a mandar. Revise los datos del equipo.',
+    );
+    expect(frasesDelResultado({ ...base, noEnviados: 1, fallo: '' }).incompleto).toBe(
+      '1 equipo no se llegó a mandar.',
+    );
   });
 
   it('lo que no se pudo confirmar se dice, y entonces no afirma lo que queda (2026-12-18)', () => {

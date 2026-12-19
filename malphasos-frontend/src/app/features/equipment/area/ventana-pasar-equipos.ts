@@ -90,9 +90,11 @@ export function frasesDelResultado(resultado: ResultadoDePasar): {
   const rechazos = resultado.rechazados.map(
     (rechazo) => `${rechazo.uid} · ${rechazo.nombre}: ${rechazo.motivo}.`,
   );
-  const incompleto = resultado.noEnviados
-    ? `${resultado.noEnviados} no se llegaron a mandar. ${resultado.fallo}`.trim()
-    : '';
+  const noEnviados =
+    resultado.noEnviados === 1
+      ? '1 equipo no se llegó a mandar.'
+      : `${resultado.noEnviados} equipos no se llegaron a mandar.`;
+  const incompleto = resultado.noEnviados ? `${noEnviados} ${resultado.fallo}`.trim() : '';
 
   const sinConfirmar =
     resultado.sinConfirmar === 1

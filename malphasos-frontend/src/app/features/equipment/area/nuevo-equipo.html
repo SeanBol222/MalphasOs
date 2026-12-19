@@ -62,9 +62,10 @@
           @for (dato of datosConCandado(); track dato.etiqueta) {
             <div class="min-w-0">
               <dt class="font-semibold">{{ dato.etiqueta }}</dt>
-              <dd class="mt-1 flex min-h-tactil min-w-0 items-center gap-1 bg-[#f1f1f1] px-1.5">
+              <dd class="mt-1 flex min-h-tactil min-w-0 items-center gap-1 bg-[#f1f1f1] px-1.5 py-1">
                 <svg class="shrink-0" icono="candado"></svg>
-                <span class="min-w-0 truncate" [attr.title]="dato.valor">{{ dato.valor }}</span>
+                <!-- Un nombre largo parte en líneas en vez de cortarse (2026-12-18). -->
+                <span class="min-w-0 [overflow-wrap:anywhere]">{{ dato.valor }}</span>
               </dd>
             </div>
           }
