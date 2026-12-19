@@ -140,6 +140,10 @@ services:
       # La lectura del certificado de un patron con IA (V77): la clave va en el .env, nunca aqui. Sin ella no
       # se lee nada y nada sale del servidor. Quien la pone asume el costo; ver DESPLIEGUE.md.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Opcionales: vacias, valen lo de siempre (claude-opus-5-5, 30 por hora, 120 s).
+      APP_CERTIFICATE_READING_MODEL: ${APP_CERTIFICATE_READING_MODEL:-}
+      APP_CERTIFICATE_READING_MAX_PER_HOUR: ${APP_CERTIFICATE_READING_MAX_PER_HOUR:-}
+      APP_CERTIFICATE_READING_TIMEOUT_SECONDS: ${APP_CERTIFICATE_READING_TIMEOUT_SECONDS:-}
       # Los PDF de los informes cerrados, guardados para no convertirlos cada vez (2026-12-05). Son
       # regenerables: el volumen no entra en el respaldo, y si se borra se vuelven a convertir.
       APP_PDF_STORE_DIR: /var/lib/malphasos/informes

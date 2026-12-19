@@ -307,14 +307,29 @@ class ClaudeCertificateReaderAdapterTest {
     void sinClave() {
         CertificateReadingConfig config = new CertificateReadingConfig();
 
-        assertThat(config.certificateReader("", "claude-opus-5-5", 120, "")).isInstanceOf(UnavailableCertificateReader.class)
+        assertThat(config.certificateReader("", "claude-opus-5-5", "120", "")).isInstanceOf(UnavailableCertificateReader.class)
                 .satisfies(l -> assertThat(l.available()).isFalse());
-        assertThat(config.certificateReader("   ", "claude-opus-5-5", 120, "")).isInstanceOf(UnavailableCertificateReader.class);
-        assertThat(config.certificateReader(CLAVE_INVENTADA, "claude-opus-5-5", 120,
+        assertThat(config.certificateReader("   ", "claude-opus-5-5", "120", "")).isInstanceOf(UnavailableCertificateReader.class);
+        assertThat(config.certificateReader(CLAVE_INVENTADA, "claude-opus-5-5", "120",
                 "http://127.0.0.1:" + servidor.getAddress().getPort()))
                 .isInstanceOf(ClaudeCertificateReaderAdapter.class)
                 .satisfies(l -> assertThat(l.available()).isTrue());
         assertThat(llamadas.get()).isZero();
+    }
+
+    @Test
+    @DisplayName("las opcionales vacías, como las pasan los compose, valen lo de siempre")
+    void opcionalesVacias() {
+        CertificateReadingConfig config = new CertificateReadingConfig();
+
+        assertThat(config.certificateReader(CLAVE_INVENTADA, "", "", "http://127.0.0.1:1").model())
+                .isEqualTo("claude-opus-5-5");
+        assertThat(config.certificateReadingPolicy("").maximoPorHora()).isEqualTo(30);
+        assertThat(config.certificateReadingPolicy(" 12 ").maximoPorHora()).isEqualTo(12);
+        assertThat(config.certificateReader(CLAVE_INVENTADA, " claude-de-prueba ", "5", "http://127.0.0.1:1").model())
+                .isEqualTo("claude-de-prueba");
+        assertThatThrownBy(() -> config.certificateReadingPolicy("muchas")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> config.certificateReader(CLAVE_INVENTADA, "", "0", "")).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

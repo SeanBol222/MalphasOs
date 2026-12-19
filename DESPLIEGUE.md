@@ -215,13 +215,15 @@ Anthropic lo lee y propone los datos, que una persona revisa contra el PDF antes
   repositorio ni en un mensaje. El backend no la escribe en sus registros. Sin ella, la pantalla ofrece
   «Subir el PDF del certificado» y nada sale del servidor.
 - **El costo.** Cada lectura se cobra a la cuenta de esa clave: **quien la pone asume el costo**. Lo que
-  sale es el PDF del certificado y la lista de símbolos de las unidades; nada de los clientes. Para que un
+  sale es el PDF del certificado y la lista de unidades del catálogo, con su magnitud; nada de los clientes. Para que un
   error no lo dispare, no se leen más de `APP_CERTIFICATE_READING_MAX_PER_HOUR` por hora (30 si no se
   pone): pasado el tope, la pantalla dice cuándo volver a intentar.
-- **Opcionales**: `APP_CERTIFICATE_READING_MODEL` (por defecto `claude-opus-5-5`) y
-  `APP_CERTIFICATE_READING_TIMEOUT_SECONDS` (120): una lectura que tarda más queda fallida y se puede
-  reintentar o escribir a mano. Estas tres no las pasa el compose de producción: para cambiarlas hay que
-  añadirlas al servicio `app`.
+- **Opcionales**, en el mismo `.env.prod`: `APP_CERTIFICATE_READING_MODEL` (por defecto `claude-opus-5-5`),
+  `APP_CERTIFICATE_READING_MAX_PER_HOUR` (30) y `APP_CERTIFICATE_READING_TIMEOUT_SECONDS` (120): una lectura
+  que tarda más queda fallida y se puede reintentar o escribir a mano. Los dos compose las pasan; vacías o
+  sin poner, valen lo de siempre.
+- **`ANTHROPIC_LOG` no se pasa al contenedor**: es la variable con que el SDK registra sus peticiones, y no hace
+  falta para nada.
 - **Los permisos.** Subir y confirmar piden `equipment-certificate.write`, solo de los administradores;
   ver y descargar el PDF, `equipment-certificate.read`, de administradores e ingenieros. **Un realm ya
   importado no se vuelve a importar**: en una instalación que ya existía, los administradores las reciben
