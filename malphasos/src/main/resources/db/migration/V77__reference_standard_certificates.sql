@@ -41,6 +41,8 @@ CREATE TABLE archivo_certificado
     CONSTRAINT "CHK_archivo_certificado_tamano" CHECK (i_tamano_bytes BETWEEN 1 AND 20971520)
 );
 
+CREATE INDEX "IX_archivo_certificado_operador" ON archivo_certificado (k_id_operador);
+
 COMMENT ON TABLE archivo_certificado IS
     'El PDF de un certificado de calibración de un equipo patrón, una vez por la huella SHA-256 de sus bytes.';
 COMMENT ON COLUMN archivo_certificado.k_huella IS 'SHA-256 de los bytes, en hexadecimal y minúsculas.';
@@ -113,6 +115,9 @@ CREATE TABLE lectura_certificado
     -- Con CASE: un CHECK se satisface con NULL, y el motivo es opcional.
     CONSTRAINT "CHK_lectura_certificado_motivo" CHECK (CASE WHEN n_motivo IS NULL THEN true
         ELSE n_motivo IN ('NO_ES_CERTIFICADO', 'SERVICIO_NO_RESPONDE', 'RESPUESTA_INVALIDA') END),
+    -- Una lectura fallida dice por qué: es lo que la pantalla le muestra a la persona.
+    CONSTRAINT "CHK_lectura_certificado_fallida" CHECK (CASE WHEN n_estado = 'FALLIDA' THEN n_motivo IS NOT NULL
+        ELSE true END),
     -- Confirmada, con lo confirmado y cuándo; sin confirmar, sin nada de eso.
     CONSTRAINT "CHK_lectura_certificado_confirmada" CHECK (CASE WHEN n_estado = 'CONFIRMADA'
         THEN t_confirmado IS NOT NULL AND f_confirmado IS NOT NULL
@@ -127,6 +132,10 @@ CREATE TABLE lectura_certificado
 
 CREATE INDEX "IX_lectura_certificado_patron" ON lectura_certificado (k_id_equipo_patron, f_lectura DESC);
 CREATE INDEX "IX_lectura_certificado_fecha" ON lectura_certificado (f_lectura);
+-- Las foráneas hacia persona, como en V54: dar cuenta a una ficha cambia su identificador en cascada (V56), y
+-- sin índice cada cambio recorrería la tabla entera.
+CREATE INDEX "IX_lectura_certificado_operador" ON lectura_certificado (k_id_operador);
+CREATE INDEX "IX_lectura_certificado_operador_confirmo" ON lectura_certificado (k_id_operador_confirmo);
 
 COMMENT ON TABLE lectura_certificado IS
     'Cada subida del PDF de un certificado: lo que la IA propuso, si lo leyó, y lo que una persona confirmó.';

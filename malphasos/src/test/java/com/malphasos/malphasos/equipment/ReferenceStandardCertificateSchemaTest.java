@@ -337,4 +337,23 @@ class ReferenceStandardCertificateSchemaTest {
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("FK_lectura_certificado_operador_confirmo");
     }
+
+    @Test
+    @DisplayName("una lectura fallida dice por qué")
+    void fallidaSinMotivo() {
+        assertThatThrownBy(() -> lectura("FALLIDA", null, null, null, null, null, null))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("CHK_lectura_certificado_fallida");
+    }
+
+    @Test
+    @DisplayName("las tres foráneas hacia persona tienen su índice, como las de V54")
+    void indicesDeLasForaneasAPersona() {
+        assertThat(jdbcTemplate.queryForList(
+                "SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexname IN"
+                        + " ('IX_archivo_certificado_operador', 'IX_lectura_certificado_operador',"
+                        + " 'IX_lectura_certificado_operador_confirmo')", String.class))
+                .containsExactlyInAnyOrder("IX_archivo_certificado_operador", "IX_lectura_certificado_operador",
+                        "IX_lectura_certificado_operador_confirmo");
+    }
 }
