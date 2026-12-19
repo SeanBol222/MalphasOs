@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpRequest } from '@angular/common/http';
 import { HttpTestingController } from '@angular/common/http/testing';
+import { QueryClient } from '@tanstack/angular-query-experimental';
 import { proveerApiSimulado } from '../../../../testing/entorno';
+import { EquipoApi } from '../equipo-api';
 import { instalarAlmacenamiento } from '../../../../testing/almacenamiento';
 import {
   asentar,
@@ -342,6 +344,54 @@ describe('Ventana de pasar equipos a otra área', () => {
     );
     expect(resultados).toEqual([]);
     expect(cerrada).toBe(0);
+  });
+
+  describe('Los elegidos siguen a la lista cuando se refresca (2026-12-18)', () => {
+    async function refrescarLista(equipos: object[]): Promise<void> {
+      void TestBed.inject(QueryClient).invalidateQueries({ queryKey: EquipoApi.CLAVE });
+      await atenderRecargas(equipos);
+    }
+
+    it('un elegido que ya no está no cuenta en la cuenta, en el botón ni en lo que se manda', async () => {
+      await abrir();
+      await elegirDestino();
+      await refrescarLista(EQUIPOS.filter((equipo) => equipo.id !== 'e2bbbb-2'));
+
+      expect(texto(raiz().querySelector('[data-cuenta]'))).toBe('2 de 2 elegidos');
+      expect(botonPasar()).toBe('Pasar 2 equipos');
+      await enviar();
+      const traslado = http.expectOne({ method: 'PATCH', url: URL_TRASLADO });
+      expect(traslado.request.body).toEqual({ idsEquipos: ['e1aaaa-1', 'e3cccc-3'] });
+      traslado.flush({ trasladados: ['e1aaaa-1', 'e3cccc-3'], rechazados: [] });
+      await atenderRecargas();
+      expect(resultados[0].pasaron).toBe(2);
+    });
+
+    it('si la lista se queda sin activos, el botón se apaga y nunca se manda una lista vacía', async () => {
+      await abrir();
+      await elegirDestino();
+      await refrescarLista([EQUIPOS[3]]);
+
+      expect(raiz().querySelector('[data-sin-equipos]')).not.toBeNull();
+      expect(pasarBoton().getAttribute('aria-disabled')).toBe('true');
+      await enviar();
+      http.expectNone({ method: 'PATCH', url: URL_TRASLADO });
+    });
+
+    it('un 400 ERR_EQUIPMENT_007 con el destino aún abierto no se explica como destino cerrado', async () => {
+      await abrir();
+      await elegirDestino();
+      await enviar();
+      http
+        .expectOne({ method: 'PATCH', url: URL_TRASLADO })
+        .flush({ code: 'ERR_EQUIPMENT_007' }, { status: 400, statusText: 'Bad Request' });
+      // El resumen refrescado sigue ofreciendo «Consulta externa»: no se cerró.
+      await atenderRecargas();
+
+      expect(texto(raiz().querySelector('[role="alert"]'))).toBe(
+        'No pasó ningún equipo: el servidor no aceptó la lista. Revise los equipos elegidos y vuelva a intentarlo.',
+      );
+    });
   });
 
   describe('Lo que no decidió el servidor no se da por hecho (2026-12-18)', () => {

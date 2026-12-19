@@ -206,7 +206,7 @@ export function frasesDelResultado(resultado: ResultadoDePasar): {
                 } @else {
                   <div class="mb-1.5 flex flex-wrap items-center justify-between gap-1">
                     <p class="font-bold" aria-live="polite" data-cuenta>
-                      <span class="tabular-nums">{{ elegidos().size }}</span> de
+                      <span class="tabular-nums">{{ vigentes().size }}</span> de
                       <span class="tabular-nums">{{ activos().length }}</span> elegidos
                     </p>
                     <span class="-mr-1.5 inline-flex flex-wrap gap-0.5">
@@ -406,6 +406,21 @@ export class VentanaPasarEquipos {
   protected readonly elegidos = signal<ReadonlySet<string>>(new Set());
   private iniciada = false;
 
+  /**
+   * Los elegidos que siguen en la lista (2026-12-18). La lista se refresca con la ventana abierta —el traslado
+   * caduca los equipos, y otro usuario puede dar uno de baja—, y un elegido que ya no está no cuenta: ni en
+   * «N de M elegidos», ni en el botón, ni en lo que se manda.
+   */
+  protected readonly vigentes = computed(() => {
+    const elegidos = this.elegidos();
+
+    return new Set(
+      this.activos()
+        .map((equipo) => equipo.id!)
+        .filter((id) => elegidos.has(id)),
+    );
+  });
+
   protected readonly filas = computed(() => {
     const nombres = new Map((this.nombres.data()?.filas ?? []).map((fila) => [fila.id, fila]));
     const elegidos = this.elegidos();
@@ -447,7 +462,7 @@ export class VentanaPasarEquipos {
 
   protected readonly puedePasar = computed(
     () =>
-      this.elegidos().size > 0 &&
+      this.vigentes().size > 0 &&
       !!this.elegido().idArea &&
       this.opcionesDeArea().some((area) => area.id === this.elegido().idArea) &&
       !this.traslado.isPending(),
@@ -456,12 +471,24 @@ export class VentanaPasarEquipos {
     if (this.traslado.isPending()) {
       return 'Pasando…';
     }
-    const cuantos = this.elegidos().size;
+    const cuantos = this.vigentes().size;
 
     return cuantos === 1 ? 'Pasar 1 equipo' : `Pasar ${cuantos} equipos`;
   });
 
-  protected readonly fallo = signal('');
+  /**
+   * Por qué falló el traslado entero. Un 400 {@code ERR_EQUIPMENT_007} es un destino cerrado o una lista que el
+   * servidor no acepta: se dice lo primero solo si el área ya no se ofrece cuando el resumen de las sedes se
+   * refresca —el traslado lo caduca—; mientras tanto, o si sigue abierta, lo segundo.
+   */
+  private readonly rechazo = signal<{ readonly error: unknown; readonly idArea: string } | null>(
+    null,
+  );
+  protected readonly fallo = computed(() => {
+    const rechazo = this.rechazo();
+
+    return rechazo ? this.porQueNoPasoNinguno(rechazo.error, rechazo.idArea) : '';
+  });
 
   private readonly cerrarBoton = viewChild.required<ElementRef<HTMLButtonElement>>('cerrarBoton');
 
@@ -525,17 +552,18 @@ export class VentanaPasarEquipos {
     }
     const idAreaDestino = this.elegido().idArea ?? '';
     const destino = this.opcionesDeArea().find((area) => area.id === idAreaDestino)?.etiqueta ?? '';
-    // En el orden de la lista, no en el de los clics.
-    const idsEquipos = this.activos()
-      .map((equipo) => equipo.id!)
-      .filter((id) => this.elegidos().has(id));
-    this.fallo.set('');
+    // En el orden de la lista, no en el de los clics; y nunca una lista vacía.
+    const idsEquipos = [...this.vigentes()];
+    if (!idsEquipos.length) {
+      return;
+    }
+    this.rechazo.set(null);
 
     let respuesta: TrasladoEnTandas;
     try {
       respuesta = await this.traslado.mutateAsync({ idAreaDestino, idsEquipos });
     } catch (error) {
-      this.fallo.set(this.porQueNoPasoNinguno(error));
+      this.rechazo.set({ error, idArea: idAreaDestino });
 
       return;
     }
@@ -567,7 +595,7 @@ export class VentanaPasarEquipos {
    * existe o ya no está abierto, casi siempre. Si no —sin red, un 408, un 429, un 5xx—, no se sabe: pudo
    * hacerlo sin que llegara la respuesta, y la lista ya se pidió de nuevo (2026-12-18).
    */
-  private porQueNoPasoNinguno(error: unknown): string {
+  private porQueNoPasoNinguno(error: unknown, idArea: string): string {
     if (!rechazadoPorElServidor(error)) {
       return `No se pudo confirmar si pasaron: ${SE_ACTUALIZO_LA_LISTA}`;
     }
@@ -577,7 +605,11 @@ export class VentanaPasarEquipos {
       return 'No pasó ningún equipo: el área de destino ya no existe. Elija otra.';
     }
     if (codigo === 'ERR_EQUIPMENT_007') {
-      return 'No pasó ningún equipo: el área de destino ya no está abierta. Elija otra.';
+      const sigueAbierta = this.opcionesDeArea().some((area) => area.id === idArea);
+
+      return sigueAbierta
+        ? 'No pasó ningún equipo: el servidor no aceptó la lista. Revise los equipos elegidos y vuelva a intentarlo.'
+        : 'No pasó ningún equipo: el área de destino ya no está abierta. Elija otra.';
     }
 
     return `No pasó ningún equipo. ${traducirError(error)}`;
