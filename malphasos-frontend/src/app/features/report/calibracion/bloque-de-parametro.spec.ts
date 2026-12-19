@@ -394,6 +394,27 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       }
     });
 
+    /*
+     * QA, 2026-12-19: medido en Chromium a 360 px, el lector recibe cada celda de las posiciones bajo su cabecera.
+     * Eso se sostiene si la cabecera que se esconde en un teléfono es la de la misma columna que la celda que se
+     * esconde, y si cada cabecera dice que es de columna, como en la exactitud.
+     */
+    it('en las posiciones, cada cabecera es de columna y se esconde en un teléfono junto con su celda', async () => {
+      await montar(MASA);
+
+      const tabla = raiz().querySelector('[data-prueba="POSICIONES"] table')!;
+      const cabeceras = [...tabla.querySelectorAll('thead th')];
+      expect(cabeceras.map((th) => th.getAttribute('scope'))).toEqual(cabeceras.map(() => 'col'));
+      const escondida = (celda: Element) => clases(celda).includes('max-sm:hidden');
+      const filas = [...tabla.querySelectorAll('tbody tr')];
+      expect(filas.length).toBeGreaterThan(0);
+      for (const filaDeLaTabla of filas) {
+        const celdas = [...filaDeLaTabla.querySelectorAll(':scope > th, :scope > td')];
+        expect(celdas.map(escondida)).toEqual(cabeceras.map(escondida));
+        expect(celdas[0].getAttribute('scope')).toBe('row');
+      }
+    });
+
     it('con valores nominales, el nominal va en su recuadro al lado de la casilla', async () => {
       await montar(HUMEDAD);
 
