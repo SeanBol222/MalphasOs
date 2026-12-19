@@ -176,6 +176,17 @@
             data-fallo-subida
           >
             <p class="font-semibold">{{ mensajeDeSubida() }}</p>
+            @if (sinClave()) {
+              <button
+                class="boton-suave mt-1 min-h-tactil"
+                type="button"
+                data-subir-sin-leer
+                (click)="enviar(false)"
+              >
+                <svg icono="subir"></svg>
+                Subir el PDF
+              </button>
+            }
           </div>
         }
 

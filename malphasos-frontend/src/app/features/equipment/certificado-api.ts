@@ -80,6 +80,16 @@ export class CertificadoApi {
   }
 
   /**
+   * Olvida si el servidor lee: cuando responde 034 es que le quitaron la clave después de preguntarlo, y la
+   * respuesta de antes sigue en la caché.
+   */
+  olvidarDisponibilidad(): void {
+    void this.queryClient.invalidateQueries({
+      queryKey: [...CertificadoApi.CLAVE, 'disponibilidad'],
+    });
+  }
+
+  /**
    * Sube el PDF y, con {@code leer}, lo lee: la respuesta llega cuando la lectura termina, que puede tardar
    * un minuto. {@code senal} la corta («Dejar de leer»): la promesa se rechaza con un {@code AbortError}.
    */

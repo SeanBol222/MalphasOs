@@ -2,7 +2,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { asentar, responderA } from '../../../../testing/pantalla';
-import { botonDe, esperarPieAlFondo, esperarPieDeTinta } from '../../../../testing/pie-de-ventana';
+import {
+  botonDe,
+  esperarIconos,
+  esperarPieAlFondo,
+  esperarPieDeTinta,
+} from '../../../../testing/pie-de-ventana';
+import { QueryClient } from '@tanstack/angular-query-experimental';
 import { ID_CELSIUS } from '../../../../testing/catalogo';
 import { ID_HR, responderALasUnidades } from '../../../../testing/plantilla-de-calibracion';
 import { VER_PDF_EN_EL_NAVEGADOR } from '../../../shared/visor-pdf/visor-pdf';
@@ -958,6 +964,45 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       );
       expect(raiz().querySelector('[data-archivo]')).toBeNull();
       expect(botonDe(dialogo(), 'Leer certificado')).toBeTruthy();
+    });
+
+    it('si al servidor le quitaron la clave (034), lo vuelve a preguntar y ofrece subir el PDF sin leerlo', async () => {
+      await abrir();
+      const cache = TestBed.inject(QueryClient);
+      const disponibilidad = ['certificado-de-patron', 'disponibilidad'];
+      cache.setQueryDefaults(disponibilidad, { gcTime: Infinity });
+      cache.setQueryData(disponibilidad, { lecturaDisponible: true });
+      await escoger(pdf());
+      await pulsar('Leer certificado');
+      await responderA(
+        fixture,
+        http,
+        URL_LEER,
+        { code: 'ERR_EQUIPMENT_034' },
+        {
+          status: 409,
+          statusText: 'Conflict',
+        },
+      );
+
+      expect(cache.getQueryState(disponibilidad)?.isInvalidated).toBe(true);
+      const aviso = raiz().querySelector('[data-fallo-subida]')!;
+      expect(texto(aviso)).toBe(
+        'Este servidor no tiene clave para leer certificados: suba el PDF y escriba los datos a mano. Subir el PDF',
+      );
+      esperarIconos(aviso as HTMLElement, { 'Subir el PDF': 'subir' });
+
+      botonDe(aviso, 'Subir el PDF').click();
+      await asentar(fixture);
+      await responderA(
+        fixture,
+        http,
+        URL_SUBIR,
+        lectura({ estado: 'SUBIDA', propuesta: null }),
+        CREADO,
+      );
+      await responderALasUnidades(fixture, http);
+      expect(raiz().querySelector('[data-a-mano]')).not.toBeNull();
     });
 
     it('sin respuesta del servidor conserva el archivo y ofrece reintentar', async () => {

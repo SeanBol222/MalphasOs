@@ -291,6 +291,11 @@ export class VentanaLeerCertificado implements OnDestroy {
     return this.reintentable() ? `${mensaje} El archivo sigue aquí.` : mensaje;
   });
 
+  /** El servidor ya no lee (034): el aviso ofrece subir el PDF sin leerlo. */
+  protected readonly sinClave = computed(
+    () => codigoDe(this.falloDeSubida()) === 'ERR_EQUIPMENT_034',
+  );
+
   /** Si lo que falló puede no haber llegado al servidor (sin red, 408, 429, 5xx): se ofrece reintentar. */
   protected readonly reintentable = computed(() => {
     const fallo = this.falloDeSubida();
@@ -663,6 +668,10 @@ export class VentanaLeerCertificado implements OnDestroy {
         });
       } else {
         this.falloDeSubida.set(fallo);
+        // Al servidor le quitaron la clave después de preguntarle: se le vuelve a preguntar.
+        if (codigoDe(fallo) === 'ERR_EQUIPMENT_034') {
+          this.certificados.olvidarDisponibilidad();
+        }
         // Un archivo que el servidor no acepta no se vuelve a ofrecer: hay que escoger otro.
         if (
           ['ERR_EQUIPMENT_031', 'ERR_EQUIPMENT_032', 'ERR_EQUIPMENT_033'].includes(codigoDe(fallo))
