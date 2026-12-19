@@ -837,6 +837,27 @@ describe('Ficha de una sede', () => {
         expect(document.activeElement).toBe(botonDe(acciones('a1'), 'Cerrar'));
       });
 
+      it('sin ventana abierta y con el foco en el aviso, si el área se queda sin equipos el foco pasa a «Cerrar»', async () => {
+        await abrirConTodo();
+        pulsar(botonDe(acciones('a1'), 'Cerrar'));
+        // El foco queda en el aviso, en «Entendido»; otro usuario saca los equipos y los recuentos se refrescan.
+        botonDe(acciones('a1'), 'Entendido').focus();
+
+        void TestBed.inject(QueryClient).invalidateQueries({ queryKey: EquipoApi.CLAVE_RESUMEN });
+        await asentar(fixture);
+        await atenderRefresco(
+          fixture,
+          http,
+          `${URL_CONTEOS}?idCliente=${ID_CLIENTE}`,
+          CONTEOS.filter((conteo) => conteo.idArea !== 'a1'),
+        );
+        await asentar(fixture);
+
+        expect(avisoDe('a1')).toBeNull();
+        // El botón que tenía el foco se fue con el aviso: el foco no se pierde en el body.
+        expect(document.activeElement).toBe(botonDe(acciones('a1'), 'Cerrar'));
+      });
+
       it('desde el aviso de «Cerrar» abre la ventana del área, y al terminar la ficha dice qué pasó', async () => {
         await abrirConTodo();
         pulsar(botonDe(acciones('a1'), 'Cerrar'));
