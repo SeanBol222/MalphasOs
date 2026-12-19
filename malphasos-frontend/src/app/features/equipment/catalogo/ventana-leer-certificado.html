@@ -699,6 +699,11 @@
                                 formulario.controls.incertidumbres.at(fila.indice).controls
                                   .incertidumbre
                               "
+                              [attr.aria-describedby]="
+                                fila.convertidaDesde
+                                  ? 'certificado-convertida-' + fila.origen.clave
+                                  : null
+                              "
                               (input)="alEscribirU(fila.indice)"
                             />
                           </td>
@@ -782,9 +787,12 @@
                               <span class="text-neutral-700">Añadida a mano.</span>
                             }
                             @if (fila.convertidaDesde) {
-                              <span class="mt-0.25 block font-semibold" data-convertida>{{
-                                fila.convertidaDesde
-                              }}</span>
+                              <span
+                                class="mt-0.25 block font-semibold"
+                                [id]="'certificado-convertida-' + fila.origen.clave"
+                                data-convertida
+                                >{{ fila.convertidaDesde }}</span
+                              >
                             }
                           </td>
                           <td class="py-1 text-right @max-2xl:ml-auto @max-2xl:p-0">

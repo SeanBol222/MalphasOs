@@ -679,6 +679,12 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
 
         expect(filaU().value).toBe('0,017');
         expect(convertida()).toBe('Convertida desde 17 mg');
+        // Quien usa un lector de pantalla oye, al llegar a la U, que se convirtió y desde qué.
+        const nota = filaU().getAttribute('aria-describedby')!;
+        expect(texto(document.getElementById(nota))).toBe('Convertida desde 17 mg');
+
+        await escribir(filaU().id, '0,02');
+        expect(filaU().hasAttribute('aria-describedby')).toBe(false);
       });
 
       it('de g a kg', async () => {
