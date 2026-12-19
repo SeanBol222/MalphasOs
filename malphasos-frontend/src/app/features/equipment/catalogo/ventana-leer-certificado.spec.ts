@@ -1173,10 +1173,22 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       expect(texto(raiz().querySelector('[role="alert"][data-fallo-guardar]'))).toBe(
         'Este certificado ya se guardó. Cierre la ventana para ver cómo quedó el patrón.',
       );
-      // La línea de estado es hermana del aviso, justo después, y no está dentro.
+      // La línea de estado es hermana del aviso, justo después, y no está dentro; los dos, fuera de lo
+      // que se desplaza y justo encima del pie.
       expect(raiz().querySelector('[data-fallo-guardar]')!.nextElementSibling).toBe(
         raiz().querySelector('[data-faltan]'),
       );
+      expect(raiz().querySelector('[data-faltan]')!.nextElementSibling!.classList).toContain(
+        'pie-de-ventana',
+      );
+      expect(
+        raiz().querySelector('[data-fallo-guardar]')!.closest('[data-mitad-datos]'),
+      ).toBeNull();
+      expect(
+        raiz()
+          .querySelector('[data-fallo-guardar]')!
+          .closest('.overflow-y-auto:not([data-fallo-guardar])'),
+      ).toBeNull();
       // 037: ya estaba guardado; quien abrió la ventana tiene que volver a pedir el patrón.
       expect(inciertos).toBe(1);
 

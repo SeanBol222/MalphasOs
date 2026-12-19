@@ -808,21 +808,31 @@
                   }}
                 </p>
               </section>
-
-              <!-- La línea de estado va junto al aviso, nunca dentro: el lector no relee el aviso. -->
-              @if (mensajeAlGuardar()) {
-                <div
-                  class="border-l-2 border-accent-700 bg-accent-100 px-2 py-1.5"
-                  role="alert"
-                  data-fallo-guardar
-                >
-                  <p class="font-semibold">{{ mensajeAlGuardar() }}</p>
-                </div>
-              }
-              <p class="font-extrabold" role="status" data-faltan>{{ lineaDeEstado() }}</p>
             </div>
           </div>
         </div>
+
+        <!--
+          Lo que el servidor rechaza y lo que falta para guardar, fuera de lo que se desplaza y justo encima
+          del pie, como en el paso 1 y en las demás ventanas: se ven aunque los datos estén abajo o se esté
+          mirando el PDF. La línea de estado va junto al aviso, nunca dentro: el lector no relee el aviso.
+        -->
+        @if (mensajeAlGuardar()) {
+          <div
+            class="max-h-[35dvh] shrink-0 overflow-y-auto border-l-2 border-accent-700 bg-accent-100 px-3 py-1.5 @max-xl:px-2"
+            role="alert"
+            data-fallo-guardar
+          >
+            <p class="font-semibold">{{ mensajeAlGuardar() }}</p>
+          </div>
+        }
+        <p
+          class="shrink-0 border-t border-neutral-300 px-3 py-1 font-extrabold @max-xl:px-2"
+          role="status"
+          data-faltan
+        >
+          {{ lineaDeEstado() }}
+        </p>
 
         <div class="pie-de-ventana flex flex-wrap items-center justify-between">
           <p class="text-sm @max-xl:hidden">
