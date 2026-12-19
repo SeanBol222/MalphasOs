@@ -14,6 +14,10 @@ spring:
     multipart:
       max-file-size: 20MB
       max-request-size: 50MB
+      # La subida se lee al resolver el argumento del controlador y no antes (V77, 2026-12-19): asi el tope de 20 MB
+      # llega al advice del certificado y responde con su codigo. Leida en el DispatcherServlet, la excepcion no
+      # tiene controlador. Las demas subidas responden 413 igual que antes.
+      resolve-lazily: true
 
   # La empresa que presta el servicio vive en la base desde el 2026-10-17, y la edita un administrador.
   # config/empresa.yaml —ignorado por git, porque MalphasOS no lleva datos de ninguna empresa en su

@@ -373,6 +373,18 @@ class RestAuthorizationCoverageTest {
     }
 
     @Test
+    @DisplayName("equipment-certificate.write protege subir y confirmar el certificado de un patron, y nada mas (V77)")
+    void equipmentCertificateWriteProtegeSoloElCertificado() {
+        List<String> operaciones = todasLasOperaciones().stream()
+                .filter(m -> ApiAuthority.EQUIPMENT_CERTIFICATE_WRITE.equals(autoridadDe(m)))
+                .map(RestAuthorizationCoverageTest::nombre)
+                .toList();
+
+        assertThat(operaciones).containsExactlyInAnyOrder(
+                "StandardCertificateRestAdapter#upload", "StandardCertificateRestAdapter#confirm");
+    }
+
+    @Test
     @DisplayName("no existe engineer.write: al encargado se le asigna, no se le escribe")
     void noExisteEngineerWrite() {
         assertThat(VOCABULARIO).doesNotContain("engineer.write");

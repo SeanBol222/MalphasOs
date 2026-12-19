@@ -135,4 +135,15 @@ class RealmAuthorityContractTest {
         // Anotar el historial externo no es editar el equipo (V61): el cliente sigue sin equipment.write.
         assertThat(RealmFixture.rolesDelGrupo("clients")).doesNotContain(ApiAuthority.EQUIPMENT_WRITE);
     }
+
+    @Test
+    @DisplayName("subir y confirmar el certificado de un patron es solo de los administradores (V77)")
+    void elCertificadoDelPatronLoEscribenLosAdministradores() {
+        // Cada lectura con IA cuesta y lo confirmado cambia la incertidumbre con la que se calibra: el ingeniero, que
+        // tiene equipment.write, no la recibe.
+        assertThat(RealmFixture.grupos())
+                .filteredOn(grupo -> RealmFixture.rolesDelGrupo(grupo)
+                        .contains(ApiAuthority.EQUIPMENT_CERTIFICATE_WRITE))
+                .containsExactly("admins");
+    }
 }

@@ -127,6 +127,13 @@ public final class ApiAuthority {
    */
   public static final String EQUIPMENT_HISTORY_WRITE = "equipment-history.write";
 
+  /**
+   * Subir el PDF del certificado de un equipo patrón, leerlo con IA y confirmar lo leído (V77, 2026-12-19). Aparte
+   * de {@link #EQUIPMENT_WRITE}, que tienen también los ingenieros: cada lectura cuesta y lo confirmado cambia la
+   * incertidumbre con la que se calibra. Solo los administradores.
+   */
+  public static final String EQUIPMENT_CERTIFICATE_WRITE = "equipment-certificate.write";
+
   public static final String WORK_ORDER_READ = "work-order.read";
   public static final String WORK_ORDER_WRITE = "work-order.write";
   public static final String WORK_ORDER_ASSIGN = "work-order.assign";
@@ -189,6 +196,7 @@ public final class ApiAuthority {
           EQUIPMENT_WRITE,
           EQUIPMENT_ASSIGN,
           EQUIPMENT_HISTORY_WRITE,
+          EQUIPMENT_CERTIFICATE_WRITE,
           WORK_ORDER_READ,
           WORK_ORDER_WRITE,
           WORK_ORDER_ASSIGN,

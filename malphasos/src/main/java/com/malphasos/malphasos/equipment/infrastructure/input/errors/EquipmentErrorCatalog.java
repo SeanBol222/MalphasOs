@@ -77,7 +77,20 @@ public enum EquipmentErrorCatalog {
     CALIBRATION_TEMPLATE_NOT_FOUND("ERR_EQUIPMENT_027", "Calibration template not found"),
     CALIBRATION_TEMPLATE_NAME_TAKEN("ERR_EQUIPMENT_028", "An active calibration template with that name already exists"),
     CALIBRATION_TEMPLATE_TYPE_IN_OPEN_REPORTS("ERR_EQUIPMENT_029",
-            "The equipment type has open calibration drafts with data");
+            "The equipment type has open calibration drafts with data"),
+
+    // V77: el certificado en PDF de un patron y su lectura con IA. El patron retirado, la lectura ya confirmada y la
+    // serie sin confirmar son conflictos con el estado; leer sin clave es un conflicto con como esta instalado el
+    // servidor. El PDF que no sirve es un dato invalido, pero con codigo propio para que la pantalla sepa que fue el
+    // archivo; y el que pesa de mas va con 413, como el tope de la subida.
+    REFERENCE_STANDARD_RETIRED("ERR_EQUIPMENT_030", "The reference standard is retired"),
+    CERTIFICATE_PDF_INVALID("ERR_EQUIPMENT_031", "The file is not a readable PDF"),
+    CERTIFICATE_PDF_TOO_MANY_PAGES("ERR_EQUIPMENT_032", "The PDF has more than 30 pages"),
+    CERTIFICATE_PDF_TOO_LARGE("ERR_EQUIPMENT_033", "The PDF is larger than 20 MB"),
+    CERTIFICATE_READER_UNAVAILABLE("ERR_EQUIPMENT_034", "This server does not read certificates"),
+    CERTIFICATE_READING_NOT_FOUND("ERR_EQUIPMENT_036", "Certificate reading not found"),
+    CERTIFICATE_READING_ALREADY_CONFIRMED("ERR_EQUIPMENT_037", "The certificate reading is already confirmed"),
+    CERTIFICATE_SERIAL_MISMATCH("ERR_EQUIPMENT_038", "The serial read in the certificate does not match");
 
     private final String code;
     private final String message;
