@@ -1,0 +1,364 @@
+package com.malphasos.malphasos.equipment.infrastructure.output.certificate;
+
+import com.malphasos.malphasos.equipment.application.ports.output.CertificatePdfPort;
+import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfInvalidException;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * Revisa el PDF de un certificado en un proceso aparte (V77, R2): cuenta sus páginas, dice si pide contraseña y hace la
+ * copia sin restricciones del dueño para la lectura. <b>La aplicación nunca abre con PDFBox, en su propio proceso, un
+ * PDF que no generó ella</b>: una bomba de descompresión —unos megas que PDFBox infla a gigas en memoria al abrirlo—
+ * se come la memoria de {@link CertificateInspectionChild}, una JVM corta con un tope de memoria y de tiempo, que muere
+ * sin tocar la de la aplicación.
+ *
+ * <p>El hijo se lanza con el mismo {@code java} que corre la aplicación, sin shell, con el entorno vacío —salvo la
+ * zona horaria y el idioma: <b>la clave de la API de lectura no llega nunca al hijo</b>, ni las opciones de la JVM de
+ * la aplicación—, con su error estándar tirado y el PDF por la entrada estándar. Lo que contesta se lee como lo que es,
+ * una entrada no fiable: tamaño acotado, protocolo exacto y páginas de 1 a 31. Cualquier fallo —no termina a tiempo,
+ * se queda sin memoria, sale con otro código, contesta algo roto o demasiado grande— es «un PDF que no se puede
+ * abrir», con una línea de registro que dice solo el motivo.
+ *
+ * <p><b>De dónde se lanza</b>: desde las clases sueltas (las pruebas, {@code mvn spring-boot:run}), con el classpath
+ * de la aplicación; desde el JAR de Spring Boot (producción, {@code java -jar app.jar}), con el lanzador de Spring Boot
+ * que sabe leer las bibliotecas anidadas, {@code PropertiesLauncher}, y {@code -Dloader.main}. Si no se reconoce
+ * ninguno de los dos, no se abre nada: todas las subidas se rechazan diciendo que se intente más tarde, y el registro
+ * lo dice al arrancar. Nunca se vuelve a abrir el PDF en el proceso de la aplicación.
+ *
+ * <p>Se revisa un PDF a la vez: cada hijo pide su memoria, y dos a la vez sumarían.
+ */
+@Slf4j
+public class IsolatedCertificateInspector implements CertificatePdfPort {
+
+    static final String HIJO = CertificateInspectionChild.class.getName();
+    static final String LANZADOR_DEL_JAR = "org.springframework.boot.loader.launch.PropertiesLauncher";
+
+    /** Lo único del entorno de la aplicación que pasa al hijo: nada que sea un secreto ni una opción de la JVM. */
+    static final Set<String> ENTORNO_PERMITIDO = Set.of("TZ", "LANG", "LC_ALL");
+
+    /** El hijo que se queda sin memoria sale con este código ({@code -XX:+ExitOnOutOfMemoryError}). */
+    static final int SALIDA_SIN_MEMORIA = 3;
+
+    private static final String NO_SE_ABRE = "no se puede abrir";
+    private static final String NO_SE_PREPARA = "no se pudo preparar para leerlo";
+    private static final String MAS_TARDE = "no se pudo revisar ahora; inténtelo de nuevo más tarde";
+
+    private final int memoriaMb;
+    private final Duration tiempo;
+    private final Optional<List<String>> lanzamiento;
+    private final Semaphore unoALaVez = new Semaphore(1, true);
+
+    public IsolatedCertificateInspector(int memoriaMb, Duration tiempo) {
+        this(memoriaMb, tiempo, lanzamiento(
+                ProcessHandle.current().info().command().orElse(null),
+                ubicacionDelHijo(),
+                System.getProperty("java.class.path"),
+                System.getProperty("java.home")));
+        log.info("Revisión de PDF de certificados: en un proceso aparte, {} MB y {} s; se lanza {}", memoriaMb,
+                tiempo.toSeconds(), lanzamiento.map(comando -> comando.contains(LANZADOR_DEL_JAR) ? "desde el JAR"
+                        : "desde las clases").orElse("de ninguna manera: se rechazará toda subida"));
+        if (lanzamiento.isEmpty()) {
+            log.error("Revisión de PDF de certificados: no se reconoce cómo se ejecuta la aplicación; no se abrirá "
+                    + "ningún PDF de certificado");
+        }
+    }
+
+    IsolatedCertificateInspector(int memoriaMb, Duration tiempo, Optional<List<String>> lanzamiento) {
+        this.memoriaMb = memoriaMb;
+        this.tiempo = tiempo;
+        this.lanzamiento = lanzamiento;
+    }
+
+    @Override
+    public int countPages(byte[] pdf) {
+        Respuesta respuesta = revisar(pdf, false, NO_SE_ABRE);
+        return switch (respuesta.resultado()) {
+            case CertificateInspectionChild.ABRE -> respuesta.paginas();
+            case CertificateInspectionChild.PIDE_CONTRASENA -> rechazo("PIDE_CONTRASENA",
+                    "pide contraseña para abrirse");
+            case CertificateInspectionChild.SIN_PAGINAS -> rechazo("SIN_PAGINAS", "no tiene páginas");
+            default -> rechazo("ROTO", NO_SE_ABRE);
+        };
+    }
+
+    /** Sin cifrar, tal cual; con restricciones del dueño, la copia sin ellas que hizo el hijo. */
+    @Override
+    public byte[] withoutRestrictions(byte[] pdf) {
+        Respuesta respuesta = revisar(pdf, true, NO_SE_PREPARA);
+        if (respuesta.resultado() != CertificateInspectionChild.ABRE) {
+            return rechazo("NO_SE_PREPARA", NO_SE_PREPARA);
+        }
+        return respuesta.cifrado() ? respuesta.copia() : pdf;
+    }
+
+    private Respuesta revisar(byte[] pdf, boolean conCopia, String motivo) {
+        if (lanzamiento.isEmpty()) {
+            log.error("Un PDF de certificado no se revisó: NO_SE_SABE_LANZAR");
+            throw new CertificatePdfInvalidException(MAS_TARDE);
+        }
+        unoALaVez.acquireUninterruptibly();
+        try {
+            return enUnHijo(pdf, conCopia);
+        } catch (Fallo fallo) {
+            if (fallo.codigo.equals("NO_ARRANCA")) {
+                log.error("Un PDF de certificado no se revisó: {}", fallo.codigo);
+                throw new CertificatePdfInvalidException(MAS_TARDE);
+            }
+            log.warn("Un PDF de certificado no se abre: {}", fallo.codigo);
+            throw new CertificatePdfInvalidException(motivo);
+        } finally {
+            unoALaVez.release();
+        }
+    }
+
+    private static <T> T rechazo(String codigo, String motivo) {
+        log.warn("Un PDF de certificado no se abre: {}", codigo);
+        throw new CertificatePdfInvalidException(motivo);
+    }
+
+    private Respuesta enUnHijo(byte[] pdf, boolean conCopia) throws Fallo {
+        ProcessBuilder constructor = proceso(comando(conCopia), System.getenv());
+        Process hijo;
+        try {
+            hijo = constructor.start();
+        } catch (IOException | RuntimeException noArranca) {
+            throw new Fallo("NO_ARRANCA");
+        }
+        try {
+            Thread.ofVirtual().start(() -> escribir(hijo, pdf));
+            Lectura lectura = new Lectura(hijo, maximoDeSalida(pdf.length, conCopia));
+            Thread lector = Thread.ofVirtual().start(lectura);
+
+            if (!hijo.waitFor(tiempo.toMillis(), TimeUnit.MILLISECONDS)) {
+                hijo.destroyForcibly();
+                throw new Fallo("TIEMPO");
+            }
+            if (!lector.join(Duration.ofSeconds(5))) {
+                throw new Fallo("SALIDA_SIN_FIN");
+            }
+            if (lectura.demasiado) {
+                throw new Fallo("SALIDA_DEMASIADO_GRANDE");
+            }
+            int salida = hijo.exitValue();
+            if (salida == SALIDA_SIN_MEMORIA) {
+                throw new Fallo("SIN_MEMORIA");
+            }
+            if (salida != 0) {
+                throw new Fallo("SALIO_CON_" + salida);
+            }
+            return leerRespuesta(lectura.bytes(), conCopia, pdf.length);
+        } catch (InterruptedException interrumpido) {
+            Thread.currentThread().interrupt();
+            throw new Fallo("INTERRUMPIDO");
+        } finally {
+            if (hijo.isAlive()) {
+                hijo.destroyForcibly();
+            }
+        }
+    }
+
+    private static void escribir(Process hijo, byte[] pdf) {
+        try (OutputStream entrada = hijo.getOutputStream()) {
+            entrada.write(pdf);
+        } catch (IOException muerto) {
+            // El hijo terminó antes de leerlo todo: lo dice su código de salida.
+        }
+    }
+
+    /** La respuesta más grande que se admite: la cabecera y, si se pidió, una copia de hasta cuatro veces el PDF. */
+    static long maximoDeSalida(int largoDelPdf, boolean conCopia) {
+        return CertificateInspectionChild.CABECERA + (conCopia ? 4L * largoDelPdf + 1024 * 1024 : 0);
+    }
+
+    List<String> comando(boolean conCopia) {
+        List<String> comando = new ArrayList<>();
+        List<String> base = lanzamiento.orElseThrow();
+        comando.add(base.get(0));
+        comando.add("-Xmx" + memoriaMb + "m");
+        comando.add("-Xss1m");
+        comando.add("-XX:+UseSerialGC");
+        comando.add("-XX:TieredStopAtLevel=1");
+        comando.add("-XX:+ExitOnOutOfMemoryError");
+        comando.add("-XX:-UsePerfData");
+        comando.add("-Djava.awt.headless=true");
+        comando.addAll(base.subList(1, base.size()));
+        if (conCopia) {
+            comando.add(CertificateInspectionChild.COPIA);
+        }
+        return comando;
+    }
+
+    /** Sin shell, en la carpeta temporal, con el error tirado y el entorno vacío salvo {@link #ENTORNO_PERMITIDO}. */
+    static ProcessBuilder proceso(List<String> comando, Map<String, String> entornoDeLaAplicacion) {
+        ProcessBuilder constructor = new ProcessBuilder(comando);
+        Map<String, String> entorno = constructor.environment();
+        entorno.clear();
+        entorno.putAll(entornoDelHijo(entornoDeLaAplicacion));
+        constructor.directory(new File(System.getProperty("java.io.tmpdir")));
+        constructor.redirectError(ProcessBuilder.Redirect.DISCARD);
+        return constructor;
+    }
+
+    static Map<String, String> entornoDelHijo(Map<String, String> entornoDeLaAplicacion) {
+        Map<String, String> entorno = new TreeMap<>();
+        entornoDeLaAplicacion.forEach((clave, valor) -> {
+            if (ENTORNO_PERMITIDO.contains(clave) && valor != null) {
+                entorno.put(clave, valor);
+            }
+        });
+        return entorno;
+    }
+
+    private static String ubicacionDelHijo() {
+        try {
+            return CertificateInspectionChild.class.getProtectionDomain().getCodeSource().getLocation().toString();
+        } catch (RuntimeException sinUbicacion) {
+            return null;
+        }
+    }
+
+    /**
+     * Cómo se lanza el hijo, o nada si no se reconoce cómo corre la aplicación. Las clases sueltas —una carpeta, o un
+     * JAR normal— van con el classpath de la aplicación; el JAR de Spring Boot, cuyas clases se ven como
+     * {@code jar:nested:/ruta/app.jar/!BOOT-INF/classes/!/}, con su {@code PropertiesLauncher}.
+     */
+    static Optional<List<String>> lanzamiento(String java, String ubicacion, String classpath, String javaHome) {
+        String ejecutable = java;
+        if ((ejecutable == null || !Files.isExecutable(Path.of(ejecutable))) && javaHome != null) {
+            ejecutable = Path.of(javaHome, "bin", "java").toString();
+        }
+        if (ejecutable == null || !Files.isExecutable(Path.of(ejecutable)) || ubicacion == null) {
+            return Optional.empty();
+        }
+        String elJava = ejecutable;
+        if (ubicacion.startsWith("file:")) {
+            if (classpath == null || classpath.isBlank()) {
+                return Optional.empty();
+            }
+            return Optional.of(List.of(elJava, "-cp", classpath, HIJO));
+        }
+        return jarDeSpringBoot(ubicacion)
+                .map(jar -> List.of(elJava, "-cp", jar.toString(), "-Dloader.main=" + HIJO, LANZADOR_DEL_JAR));
+    }
+
+    static Optional<Path> jarDeSpringBoot(String texto) {
+        String prefijo = "jar:nested:";
+        int fin = texto.indexOf("/!");
+        if (!texto.startsWith(prefijo) || fin < 0) {
+            return Optional.empty();
+        }
+        try {
+            Path jar = Path.of(new URI("file:" + texto.substring(prefijo.length(), fin)));
+            return Files.isRegularFile(jar) ? Optional.of(jar) : Optional.empty();
+        } catch (URISyntaxException | RuntimeException noEsUnaRuta) {
+            return Optional.empty();
+        }
+    }
+
+    /** Lo que contestó el hijo, ya comprobado. */
+    record Respuesta(int resultado, int paginas, boolean cifrado, byte[] copia) {
+    }
+
+    /** Por qué no hay respuesta del hijo: solo el código va al registro. */
+    static final class Fallo extends Exception {
+        final String codigo;
+
+        Fallo(String codigo) {
+            super(codigo, null, false, false);
+            this.codigo = codigo;
+        }
+    }
+
+    /**
+     * La respuesta del hijo, leída como una entrada no fiable: la cabecera exacta, un resultado conocido, de 1 a 31
+     * páginas si abre, ninguna marca desconocida, una copia solo si se pidió y el documento estaba cifrado, del largo
+     * que dice y sin nada detrás.
+     */
+    static Respuesta leerRespuesta(byte[] salida, boolean conCopia, int largoDelPdf) throws Fallo {
+        if (salida.length < CertificateInspectionChild.CABECERA || salida.length > maximoDeSalida(largoDelPdf,
+                conCopia)) {
+            throw new Fallo("SALIDA_ROTA");
+        }
+        try (DataInputStream datos = new DataInputStream(new ByteArrayInputStream(salida))) {
+            byte[] magia = datos.readNBytes(CertificateInspectionChild.MAGIA.length);
+            if (!Arrays.equals(magia, CertificateInspectionChild.MAGIA)) {
+                throw new Fallo("SALIDA_ROTA");
+            }
+            int resultado = datos.readUnsignedByte();
+            int paginas = datos.readInt();
+            int marcas = datos.readUnsignedByte();
+            int largo = datos.readInt();
+            boolean cifrado = marcas == CertificateInspectionChild.CIFRADO;
+
+            boolean resultadoConocido = resultado >= CertificateInspectionChild.ABRE
+                    && resultado <= CertificateInspectionChild.SIN_PAGINAS;
+            boolean paginasValidas = resultado == CertificateInspectionChild.ABRE
+                    ? paginas >= 1 && paginas <= CertificateInspectionChild.MAXIMO_PAGINAS_CONTADAS
+                    : paginas == 0;
+            boolean copiaEsperada = conCopia && cifrado && resultado == CertificateInspectionChild.ABRE;
+            boolean largoValido = copiaEsperada ? largo > 0 : largo == 0;
+            if (!resultadoConocido || !paginasValidas || (marcas & ~CertificateInspectionChild.CIFRADO) != 0
+                    || !largoValido || largo != salida.length - CertificateInspectionChild.CABECERA) {
+                throw new Fallo("SALIDA_ROTA");
+            }
+            return new Respuesta(resultado, paginas, cifrado, datos.readNBytes(largo));
+        } catch (IOException noSeLee) {
+            throw new Fallo("SALIDA_ROTA");
+        }
+    }
+
+    /** Lee la salida del hijo hasta su fin o hasta pasar del tope, y entonces lo mata. */
+    private static final class Lectura implements Runnable {
+        private final Process hijo;
+        private final long maximo;
+        private final ByteArrayOutputStream leido = new ByteArrayOutputStream();
+        private volatile boolean demasiado;
+
+        Lectura(Process hijo, long maximo) {
+            this.hijo = hijo;
+            this.maximo = maximo;
+        }
+
+        @Override
+        public void run() {
+            byte[] trozo = new byte[64 * 1024];
+            try (InputStream salida = hijo.getInputStream()) {
+                int n;
+                while ((n = salida.read(trozo)) >= 0) {
+                    if (leido.size() + (long) n > maximo) {
+                        demasiado = true;
+                        hijo.destroyForcibly();
+                        return;
+                    }
+                    leido.write(trozo, 0, n);
+                }
+            } catch (IOException cortada) {
+                // El hijo murió a media respuesta: lo que se leyó no pasa la comprobación.
+            }
+        }
+
+        byte[] bytes() {
+            return leido.toByteArray();
+        }
+    }
+}
