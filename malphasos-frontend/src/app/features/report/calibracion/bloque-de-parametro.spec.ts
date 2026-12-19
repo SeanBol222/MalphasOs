@@ -281,16 +281,117 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
       expect(clases(fila('X1').querySelector('[data-resultado]'))).toContain('max-sm:order-4');
     });
 
-    it('la cabecera de la tabla se esconde y los rótulos van una vez, con su unidad', async () => {
+    it('la cabecera de la tabla no se ve y los rótulos van una vez, con su unidad', async () => {
       await montar(TEMPERATURA);
 
       const exactitud = raiz().querySelector('[data-prueba="EXACTITUD"]')!;
-      expect(clases(exactitud.querySelector('thead'))).toContain('max-sm:hidden');
+      expect(clases(exactitud.querySelector('thead'))).toContain('max-sm:sr-only');
       expect(rotulos('EXACTITUD')).toEqual(['Lectura del patrón (°C)', 'Lectura del equipo (°C)']);
       const linea = exactitud.querySelector('[data-rotulos-movil]')!;
       expect(clases(linea)).toContain('sm:hidden');
       // Cada casilla ya dice qué es: la línea es para quien mira, y no se lee dos veces.
       expect(linea.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    /*
+     * jsdom no mide ni arma el árbol de accesibilidad: esto fija las clases y la forma de la tabla. Que el lector
+     * de pantalla diga la columna de cada celda a 360 px se mira en un navegador.
+     */
+    it('en un teléfono la cabecera se queda para el lector de pantalla, con una columna por celda', async () => {
+      await montar(HUMEDAD);
+
+      const exactitud = raiz().querySelector('[data-prueba="EXACTITUD"] table')!;
+      const cabecera = exactitud.querySelector('thead')!;
+      // Sin ella, el error y el nominal se leían sin decir qué son: se esconde a la vista, no al lector.
+      expect(clases(cabecera)).toContain('max-sm:sr-only');
+      for (const elemento of [cabecera, ...cabecera.querySelectorAll('*')]) {
+        expect(clases(elemento)).not.toContain('max-sm:hidden');
+        expect(clases(elemento)).not.toContain('hidden');
+        expect(elemento.getAttribute('aria-hidden')).toBeNull();
+      }
+      const columnas = [...cabecera.querySelectorAll('th')];
+      expect(columnas.map((th) => th.textContent?.trim())).toEqual([
+        'Punto',
+        'Valor nominal',
+        'EMP',
+        'Lectura del equipo',
+        'Error',
+        'Resultado',
+      ]);
+      expect(columnas.every((th) => th.getAttribute('scope') === 'col')).toBe(true);
+      // Las celdas no se copian para el teléfono: cada fila tiene una por columna, en el orden de la cabecera.
+      for (const filaDeLaTabla of exactitud.querySelectorAll('tbody tr')) {
+        expect(filaDeLaTabla.querySelectorAll(':scope > th, :scope > td')).toHaveLength(
+          columnas.length,
+        );
+      }
+    });
+
+    /*
+     * El punto es un ::before, que no admite aria-hidden: su equivalente es el texto alternativo vacío de
+     * `content` («'· ' / ''»). jsdom no pinta seudoelementos; que el lector no lo diga se mira en un navegador.
+     */
+    it('el «·» entre el error y el resultado se ve en un teléfono y el lector de pantalla no lo dice', async () => {
+      await montar(TEMPERATURA);
+
+      for (const punto of ['X1', 'X2']) {
+        const resultado = clases(fila(punto).querySelector('[data-resultado]'));
+        expect(resultado).toContain("max-sm:before:content-['·_'/_'']");
+        // Sin el texto alternativo, «punto medio» se leía en voz alta entre el error y «Conforme».
+        expect(resultado).not.toContain("max-sm:before:content-['·_']");
+        // Y no es texto de la celda: el resultado se lee tal cual.
+        expect(fila(punto).querySelector('[data-resultado]')?.textContent).not.toContain('·');
+      }
+    });
+
+    it('en las posiciones, el «·» entre el número y la posición tampoco se lee', async () => {
+      await montar(MASA);
+
+      const filas = [...raiz().querySelectorAll('[data-prueba="POSICIONES"] tbody tr')];
+      expect(filas.length).toBeGreaterThan(0);
+      for (const filaDeLaTabla of filas) {
+        const posicion = filaDeLaTabla.querySelector('td')!;
+        expect(clases(posicion)).toContain("max-sm:before:content-['·_'/_'']");
+        // Sin el texto alternativo, «punto medio» se leía entre el número y el nombre de la posición.
+        expect(clases(posicion)).not.toContain("max-sm:before:content-['·_']");
+        expect(posicion.textContent).not.toContain('·');
+      }
+    });
+
+    it('en las posiciones también se queda la cabecera para el lector de pantalla', async () => {
+      await montar(MASA);
+
+      const tabla = raiz().querySelector('[data-prueba="POSICIONES"] table')!;
+      const cabecera = tabla.querySelector('thead')!;
+      expect(clases(cabecera)).toContain('max-sm:sr-only');
+      expect(clases(cabecera)).not.toContain('max-sm:hidden');
+      expect([...cabecera.querySelectorAll('th')].map((th) => th.textContent?.trim())).toEqual([
+        'N.º',
+        'Posición',
+        'Carga',
+        'Indicación',
+        'Error',
+        'Resultado',
+      ]);
+      // En un teléfono la carga no está en las filas (la dice el párrafo de encima de la tabla), y su cabecera
+      // tampoco: cada celda que queda va bajo su columna, sin una de más que corra las demás.
+      const enTelefono = (celdas: Iterable<Element>) =>
+        [...celdas].filter((celda) => !clases(celda).includes('max-sm:hidden'));
+      const columnas = enTelefono(cabecera.querySelectorAll('th'));
+      expect(columnas.map((th) => th.textContent?.trim())).toEqual([
+        'N.º',
+        'Posición',
+        'Indicación',
+        'Error',
+        'Resultado',
+      ]);
+      const filas = [...tabla.querySelectorAll('tbody tr')];
+      expect(filas.length).toBeGreaterThan(0);
+      for (const filaDeLaTabla of filas) {
+        expect(enTelefono(filaDeLaTabla.querySelectorAll(':scope > th, :scope > td'))).toHaveLength(
+          columnas.length,
+        );
+      }
     });
 
     it('con valores nominales, el nominal va en su recuadro al lado de la casilla', async () => {
@@ -319,7 +420,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
           'max-sm:order-1',
           'max-sm:flex-1',
           'max-sm:font-bold',
-          "max-sm:before:content-['·_']",
+          "max-sm:before:content-['·_'/_'']",
         ]),
       );
       // El número no crece ni se encoge: la que llena la línea, y la que cede, es la posición.
@@ -605,7 +706,7 @@ describe('Un parámetro de la calibración en la ficha del reporte', () => {
           'max-sm:pl-0',
           'max-sm:before:font-normal',
           'max-sm:before:text-neutral-700',
-          "max-sm:before:content-['·_']",
+          "max-sm:before:content-['·_'/_'']",
         ]),
       );
       // La línea de los rótulos, con el filete de la cabecera que sustituye, y cada rótulo sobre su casilla.
