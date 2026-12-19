@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.malphasos.malphasos.equipment.certificate.PdfDePrueba;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.junit.jupiter.api.DisplayName;
@@ -51,5 +53,36 @@ class CertificateInspectionChildTest {
         }
         assertThat(respuesta(PdfDePrueba.cifradoSinContrasenaDeApertura(), false).copia()).isEmpty();
         assertThat(respuesta(PdfDePrueba.conPaginas(2, "c"), true).copia()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("el hijo se detiene solo al pasar su tiempo, aunque nadie lo mate: un huérfano no corre para siempre")
+    void seDetieneSolo() throws Exception {
+        String java = ProcessHandle.current().info().command().orElseThrow();
+        Process hijo = new ProcessBuilder(java, "-cp", System.getProperty("java.class.path"),
+                CertificateInspectionChild.class.getName(), "500")
+                .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+        try {
+            // La entrada no se cierra nunca: el hijo se queda esperando el PDF.
+            assertThat(hijo.waitFor(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(hijo.exitValue()).isEqualTo(CertificateInspectionChild.SALIDA_POR_TIEMPO);
+        } finally {
+            hijo.destroyForcibly();
+        }
+    }
+
+    @Test
+    @DisplayName("sin su tiempo, o con argumentos que no conoce, el hijo no abre nada")
+    void argumentosRaros() throws Exception {
+        String java = ProcessHandle.current().info().command().orElseThrow();
+        for (List<String> argumentos : List.of(List.<String>of(), List.of("500", "--otra"), List.of("500", "a", "b"))) {
+            List<String> comando = new java.util.ArrayList<>(List.of(java, "-cp", System.getProperty("java.class.path"),
+                    CertificateInspectionChild.class.getName()));
+            comando.addAll(argumentos);
+            Process hijo = new ProcessBuilder(comando).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            assertThat(hijo.waitFor(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(hijo.exitValue()).isNotZero();
+            assertThat(hijo.getInputStream().readAllBytes()).isEmpty();
+        }
     }
 }

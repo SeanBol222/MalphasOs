@@ -312,6 +312,8 @@ class IsolatedCertificateInspectorTest {
             assertThat(comando.get(0)).endsWith("java");
             assertThat(comando).contains("-Xmx256m", "-XX:+ExitOnOutOfMemoryError", IsolatedCertificateInspector.HIJO);
             assertThat(comando.get(comando.size() - 1)).isEqualTo(CertificateInspectionChild.COPIA);
+            assertThat(comando.get(comando.size() - 2)).as("el tiempo del hijo, un segundo más que el del padre")
+                    .isEqualTo("21000");
             assertThat(inspector.comando(false, carpeta)).doesNotContain(CertificateInspectionChild.COPIA);
         }
     }

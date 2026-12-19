@@ -307,6 +307,8 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
             comando.add("-Dloader.config.location=" + CONFIGURACION_DEL_LANZADOR);
         }
         comando.addAll(base.subList(1, base.size()));
+        // El hijo se detiene solo un segundo después de que el padre lo mataría: si el padre muere, no queda vivo.
+        comando.add(String.valueOf(tiempo.plusSeconds(1).toMillis()));
         if (conCopia) {
             comando.add(CertificateInspectionChild.COPIA);
         }
