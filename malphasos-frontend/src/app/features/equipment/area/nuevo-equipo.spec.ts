@@ -382,6 +382,7 @@ describe('Registro de un equipo en un area', () => {
       botonDe(raiz(), 'Cancelar').click();
 
       expect(cancelado).toBe(0);
+      expect(botonDe(raiz(), 'Cancelar').getAttribute('aria-disabled')).toBe('true');
       http.expectOne({ method: 'POST', url: URL_EQUIPOS_DEL_AREA }).flush({ id: 'ec1' });
       await asentar(fixture);
       http.match(() => true).forEach((p) => p.flush([]));

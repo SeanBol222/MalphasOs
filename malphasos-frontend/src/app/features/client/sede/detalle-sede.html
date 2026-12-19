@@ -210,7 +210,7 @@
             <button
               class="boton-plano ml-auto min-h-tactil"
               type="button"
-              aria-controls="nueva-area"
+              [attr.aria-controls]="desplegandoArea() ? 'nueva-area' : null"
               [attr.aria-expanded]="desplegandoArea()"
               data-nueva-area
               (click)="alternarNuevaArea()"
@@ -397,6 +397,7 @@
                             <button
                               class="boton-fuerte min-h-tactil"
                               type="button"
+                              [attr.aria-label]="'Pasar equipos a otra área, desde ' + area.nombre"
                               [attr.aria-describedby]="'aviso-' + area.id"
                               (click)="abrir({ tipo: 'pasar', area })"
                             >
@@ -506,6 +507,16 @@
                             sigan aquí no pueden entrar en órdenes nuevas.
                           }
                         </p>
+                        @if (aviso?.caso === 'confirmar' && falloAlCerrarArea()) {
+                          <!-- Donde se confirmó, no solo arriba de la página (2026-12-18). -->
+                          <p
+                            class="mt-0.5 border-l-2 border-accent-700 bg-accent-100 px-1.75 py-1 font-semibold"
+                            role="alert"
+                            data-fallo-al-cerrar
+                          >
+                            {{ falloAlCerrarArea() }}
+                          </p>
+                        }
                       </td>
                     </tr>
                   }

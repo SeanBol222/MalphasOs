@@ -128,6 +128,7 @@ describe('Ventana de renombrar un área', () => {
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     botonDe(raiz(), 'Cancelar').click();
     expect(cerrada).toBe(0);
+    expect(botonDe(raiz(), 'Cancelar').getAttribute('aria-disabled')).toBe('true');
 
     guardando.flush({ id: 'a1' });
     await asentar(fixture);

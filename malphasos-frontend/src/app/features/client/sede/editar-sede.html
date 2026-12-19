@@ -147,7 +147,12 @@
   <!-- En la ventana, los botones quedan abajo a la vista aunque el formulario se desplace. -->
   <div [class]="enVentana() ? 'pie-de-ventana flex flex-wrap justify-end' : 'mt-3 flex gap-2'">
     @if (enVentana()) {
-      <button class="boton-claro min-h-tactil" type="button" (click)="cancelar()">
+      <button
+        class="boton-claro min-h-tactil"
+        type="button"
+        [attr.aria-disabled]="enviando() || null"
+        (click)="cancelar()"
+      >
         <svg icono="x"></svg>
         Cancelar
       </button>

@@ -459,12 +459,14 @@ describe('Ficha de una sede', () => {
 
         expect(campo()).toBeNull();
         expect(nuevaArea().getAttribute('aria-expanded')).toBe('false');
-        expect(nuevaArea().getAttribute('aria-controls')).toBe('nueva-area');
+        // Solo apunta al panel cuando el panel existe (2026-12-18).
+        expect(nuevaArea().hasAttribute('aria-controls')).toBe(false);
 
         pulsar(nuevaArea());
         await asentar(fixture);
 
         expect(nuevaArea().getAttribute('aria-expanded')).toBe('true');
+        expect(nuevaArea().getAttribute('aria-controls')).toBe('nueva-area');
         expect(raiz().querySelector('#nueva-area')).not.toBeNull();
         expect(document.activeElement).toBe(campo());
         expect(campo()!.getAttribute('aria-required')).toBe('true');
@@ -597,6 +599,10 @@ describe('Ficha de una sede', () => {
         ).toBe('pasar');
         expect(rojosDeLaFicha().map((b) => limpio(b))).toEqual(['Pasar equipos a otra área']);
         expect(document.activeElement).toBe(botonDe(acciones('a1'), 'Pasar equipos a otra área'));
+        // Para quien no ve la fila, el botón dice de qué área (2026-12-18).
+        expect(
+          botonDe(acciones('a1'), 'Pasar equipos a otra área').getAttribute('aria-label'),
+        ).toBe('Pasar equipos a otra área, desde Urgencias');
       });
 
       it('«Entendido» lo quita y el foco vuelve a «Cerrar»', async () => {
@@ -683,6 +689,23 @@ describe('Ficha de una sede', () => {
         expect(botonesDe(acciones('a3'))).toEqual(['Pasar equipos a otra área', 'Entendido']);
         // No es un error de la pantalla: el aviso está en la fila, no arriba.
         expect(raiz().querySelector('[role="alert"]')).toBeNull();
+      });
+
+      it('otro fallo al cerrar se dice en la fila donde se confirmó, no arriba de la página', async () => {
+        await abrirConTodo();
+        pulsar(botonDe(acciones('a3'), 'Cerrar'));
+        pulsar(botonDe(acciones('a3'), 'Confirmar cierre'));
+        await asentar(fixture);
+        http
+          .expectOne({ method: 'DELETE', url: `${URL_AREA}/a3` })
+          .flush({ code: 'ERR_CLIENT_003' }, { status: 404, statusText: 'Not Found' });
+        await asentar(fixture);
+
+        const fallo = avisoDe('a3')!.querySelector('[data-fallo-al-cerrar]')!;
+        expect(fallo.getAttribute('role')).toBe('alert');
+        expect(limpio(fallo)).toBe('Esa área de servicio no existe o fue cerrada.');
+        expect(raiz().querySelectorAll('[role="alert"]')).toHaveLength(1);
+        expect(botonesDe(acciones('a3'))).toEqual(['Confirmar cierre', 'Cancelar']);
       });
 
       it('un área cerrada con equipos dice por qué y solo ofrece pasarlos', async () => {

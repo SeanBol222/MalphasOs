@@ -336,7 +336,7 @@
       [class]="enVentana() ? '' : 'gap-2 max-md:grid max-md:grid-cols-2'"
     >
     @if (enVentana()) {
-      <button class="boton-claro min-h-tactil" type="button" (click)="cancelar()">
+      <button class="boton-claro min-h-tactil" type="button" [attr.aria-disabled]="enviando() || null" (click)="cancelar()">
         <svg icono="x"></svg>
         Cancelar
       </button>

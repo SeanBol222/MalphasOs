@@ -368,7 +368,12 @@ export function frasesDelResultado(resultado: ResultadoDePasar): {
             }
 
             <div class="pie-de-ventana flex flex-wrap justify-end">
-              <button class="boton-claro min-h-tactil" type="button" (click)="intentarCerrar()">
+              <button
+                class="boton-claro min-h-tactil"
+                type="button"
+                [attr.aria-disabled]="traslado.isPending() || null"
+                (click)="intentarCerrar()"
+              >
                 <svg icono="x"></svg>
                 Cancelar
               </button>

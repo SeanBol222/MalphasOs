@@ -520,6 +520,8 @@ describe('Ventana de pasar equipos a otra área', () => {
     raiz().querySelector<HTMLElement>('[data-cerrar]')!.click();
     botonDe(raiz(), 'Cancelar').click();
     expect(cerrada).toBe(0);
+    // «Cancelar» dice también que no sirve ahora, como la equis.
+    expect(botonDe(raiz(), 'Cancelar').getAttribute('aria-disabled')).toBe('true');
 
     traslado.flush({ trasladados: ['e1aaaa-1', 'e2bbbb-2', 'e3cccc-3'], rechazados: [] });
     await asentar(fixture);

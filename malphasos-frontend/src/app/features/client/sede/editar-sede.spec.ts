@@ -201,6 +201,7 @@ describe('Edicion de una sede', () => {
       await enviar();
       botonDe(raiz(), 'Cancelar').click();
       expect(cancelado).toBe(0);
+      expect(botonDe(raiz(), 'Cancelar').getAttribute('aria-disabled')).toBe('true');
 
       http.expectOne({ method: 'PATCH', url: URL }).flush(SEDE);
       await asentar(fixture);

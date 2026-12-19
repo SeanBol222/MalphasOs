@@ -176,16 +176,19 @@ export class DetalleSede {
   });
 
   protected readonly hayError = computed(
-    () =>
-      this.sede.isError() ||
-      this.cierre.isError() ||
-      this.areas.isError() ||
-      (this.cierreDeArea.isError() && !AreaApi.tieneEquipos(this.cierreDeArea.error())),
+    () => this.sede.isError() || this.cierre.isError() || this.areas.isError(),
   );
   protected readonly mensajeDeError = computed(() =>
-    traducirError(
-      this.sede.error() ?? this.cierre.error() ?? this.areas.error() ?? this.cierreDeArea.error(),
-    ),
+    traducirError(this.sede.error() ?? this.cierre.error() ?? this.areas.error()),
+  );
+  /**
+   * Un fallo al cerrar un área que no es «tiene equipos» —ese tiene su propio aviso— se dice en la fila donde
+   * se confirmó, no arriba de la página, lejos del botón (2026-12-18).
+   */
+  protected readonly falloAlCerrarArea = computed(() =>
+    this.cierreDeArea.isError() && !AreaApi.tieneEquipos(this.cierreDeArea.error())
+      ? traducirError(this.cierreDeArea.error())
+      : '',
   );
   protected readonly falloDelAlta = computed(() =>
     this.altaDeArea.isError() ? traducirError(this.altaDeArea.error()) : '',
