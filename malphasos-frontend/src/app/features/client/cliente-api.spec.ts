@@ -112,5 +112,70 @@ describe('Puerta al API de clientes', () => {
     });
   });
 
+  describe('Añadir o retirar un contacto cambia lo que se imprime (V76)', () => {
+    const ID = 'cl-1';
+    const IMPRESOS = [
+      ['hoja-de-vida', 'eq-1', 'datos'],
+      ['hoja-de-vida', 'eq-1', 'pdf'],
+      ['reportes', 'r-1', 'informe'],
+      ['reportes', 'r-1', 'pdf'],
+    ];
+
+    function sembrar(): QueryClient {
+      const cache = TestBed.inject(QueryClient);
+      for (const clave of IMPRESOS) {
+        cache.setQueryDefaults(clave, { gcTime: Infinity });
+        cache.setQueryData(clave, {});
+      }
+
+      return cache;
+    }
+
+    /** Cada operación de contacto: cómo se manda y qué petición sale. */
+    const casos: [string, (api: ClienteApi) => void, string, string][] = [
+      [
+        'añadir un correo',
+        (api) => api.agregarCorreo().mutate({ id: ID, valor: 'a@ejemplo.test' }),
+        'POST',
+        `${URL}/${ID}/emails`,
+      ],
+      [
+        'añadir un teléfono',
+        (api) => api.agregarTelefono().mutate({ id: ID, valor: '601 000 0001' }),
+        'POST',
+        `${URL}/${ID}/phones`,
+      ],
+      [
+        'retirar un correo',
+        (api) => api.quitarCorreo().mutate({ id: ID, idContacto: 'c1' }),
+        'DELETE',
+        `${URL}/${ID}/emails/c1`,
+      ],
+      [
+        'retirar un teléfono',
+        (api) => api.quitarTelefono().mutate({ id: ID, idContacto: 't1' }),
+        'DELETE',
+        `${URL}/${ID}/phones/t1`,
+      ],
+    ];
+
+    for (const [nombre, mandar, verbo, url] of casos) {
+      it(`${nombre} caduca la hoja de vida y el documento de los informes`, async () => {
+        const cache = sembrar();
+        TestBed.runInInjectionContext(() => mandar(TestBed.inject(ClienteApi)));
+        await asentar();
+        http.expectOne({ method: verbo, url }).flush(verbo === 'POST' ? { id: ID } : null);
+        await asentar();
+
+        expect(IMPRESOS.map((clave) => cache.getQueryState(clave)?.isInvalidated)).toEqual([
+          true,
+          true,
+          true,
+          true,
+        ]);
+      });
+    }
+  });
+
   afterEach(() => http.verify());
 });

@@ -219,13 +219,7 @@ export class ClienteApi {
       mutationFn: ({ id, contactos }: { id: string; contactos: ContactosEnDocumentos }) =>
         firstValueFrom(this.http.patch<Cliente>(`${this.url}/${id}/document-contacts`, contactos)),
       onSuccess: () => {
-        // Con la clave escrita y no con EquipoApi: equipo-api ya importa este módulo por SedeApi.
-        void this.queryClient.invalidateQueries({ queryKey: ['hoja-de-vida'] });
-        void this.queryClient.invalidateQueries({
-          predicate: ({ queryKey }) =>
-            queryKey[0] === ReporteApi.CLAVE[0] &&
-            (queryKey[2] === 'informe' || queryKey[2] === 'pdf'),
-        });
+        this.invalidarDocumentos();
 
         return this.invalidar();
       },
@@ -257,7 +251,11 @@ export class ClienteApi {
     return injectMutation(() => ({
       mutationFn: ({ id, valor }: { id: string; valor: string }) =>
         firstValueFrom(this.http.post<Cliente>(`${this.url}/${id}/${recurso}`, { valor })),
-      onSuccess: () => this.invalidar(),
+      onSuccess: () => {
+        this.invalidarDocumentos();
+
+        return this.invalidar();
+      },
     }));
   }
 
@@ -265,8 +263,28 @@ export class ClienteApi {
     return injectMutation(() => ({
       mutationFn: ({ id, idContacto }: { id: string; idContacto: string }) =>
         firstValueFrom(this.http.delete<void>(`${this.url}/${id}/${recurso}/${idContacto}`)),
-      onSuccess: () => this.invalidar(),
+      onSuccess: () => {
+        this.invalidarDocumentos();
+
+        return this.invalidar();
+      },
     }));
+  }
+
+  /**
+   * Caduca lo que imprime los contactos del cliente: la hoja de vida de sus equipos —la ficha y el PDF— y
+   * el documento de sus informes —su vista y su PDF— (V76). No solo al escoger: añadir o retirar un
+   * contacto puede cambiar lo que sale, porque retirar uno escogido le quita la marca y, sin elección,
+   * salen los dos primeros vigentes. Se lanza sin esperar: son PDF que solo se vuelven a pedir si están
+   * abiertos.
+   */
+  private invalidarDocumentos(): void {
+    // Con la clave escrita y no con EquipoApi: equipo-api ya importa este módulo por SedeApi.
+    void this.queryClient.invalidateQueries({ queryKey: ['hoja-de-vida'] });
+    void this.queryClient.invalidateQueries({
+      predicate: ({ queryKey }) =>
+        queryKey[0] === ReporteApi.CLAVE[0] && (queryKey[2] === 'informe' || queryKey[2] === 'pdf'),
+    });
   }
 
   /**
