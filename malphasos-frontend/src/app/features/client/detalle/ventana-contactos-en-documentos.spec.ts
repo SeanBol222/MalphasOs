@@ -257,6 +257,42 @@ describe('La ventana «Contactos en los documentos» (V76)', () => {
       await asentar(fixture);
       http.match(URL).forEach((p) => p.flush(CLIENTE));
     });
+
+    it('un solo clic en una caja apagada no la deja marcada a la vista (QA)', async () => {
+      // «Un tercero no se puede marcar» pulsa la caja y luego la casilla: sin noMarcarSiApagada() el
+      // primer clic la marca y el segundo la desmarca, y acababa en falso igual. Con un solo clic, la
+      // casilla nativa se quedaba marcada —la caja en tinta, como escogida— aunque la cuenta siguiera
+      // en dos.
+      await abrir();
+
+      casilla('t2').click();
+      await asentar(fixture);
+
+      expect(casilla('t2').checked).toBe(false);
+      expect(caja('t2').querySelector('input:checked')).toBeNull();
+      expect(cuenta('telefonos')).toBe('2 de 2');
+    });
+
+    it('aunque una caja apagada llegara a cambiar, el tope sigue en dos y lo que se manda también (QA)', async () => {
+      // El clic en una caja apagada lo cancela noMarcarSiApagada(), así que nunca llega a alternar():
+      // quitar el tope de alternar() no rompía nada. Un «change» sintético sí llega, y es lo que haría
+      // una tecnología de apoyo o una extensión que ignore aria-disabled.
+      await abrir();
+      await marcar('c3');
+
+      casilla('t2').dispatchEvent(new Event('change'));
+      await asentar(fixture);
+
+      expect(cuenta('telefonos')).toBe('2 de 2');
+      expect(casilla('t2').checked).toBe(false);
+      guardar().click();
+      await asentar(fixture);
+      const peticion = http.expectOne({ method: 'PATCH', url: URL_ESCOGER });
+      expect(peticion.request.body).toEqual({ idsTelefonos: ['t1', 't3'], idsCorreos: ['c3'] });
+      peticion.flush(CLIENTE);
+      await asentar(fixture);
+      http.match(URL).forEach((p) => p.flush(CLIENTE));
+    });
   });
 
   describe('Qué sale hoy y por qué', () => {
