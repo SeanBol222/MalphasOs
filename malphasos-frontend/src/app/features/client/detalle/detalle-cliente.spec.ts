@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
+import { QueryClient } from '@tanstack/angular-query-experimental';
 import { proveerApiSimulado } from '../../../../testing/entorno';
 import { proveerSesionFalsa } from '../../../../testing/keycloak-falso';
 import { DetalleCliente } from './detalle-cliente';
@@ -362,6 +363,38 @@ describe('Ficha de un cliente', () => {
       );
     });
 
+    it('si solo se escogieron los correos, o las dos clases, el porqué lo dice por clase (QA)', async () => {
+      // Las dos ramas que faltaban del porqué: con los correos escogidos y los teléfonos sin escoger la
+      // frase es la simétrica, y con las dos escogidas, una sola. Lo escogido lo dice enDocumentos de los
+      // vigentes; lo que sale, la lista del servidor.
+      const soloCorreos = {
+        ...CON_ELECCION,
+        telefonos: CON_ELECCION.telefonos.map((t) => ({ ...t, enDocumentos: false })),
+        telefonosEnDocumentos: ['t1', 't2'],
+        correos: CON_ELECCION.correos.map((c) => ({ ...c, enDocumentos: c.id === 'c3' })),
+        correosEnDocumentos: ['c3'],
+      };
+      await abrir(soloCorreos);
+
+      expect(linea('telefonos-en-documentos')).toBe('601 000 0001 · 601 000 0002');
+      expect(linea('correos-en-documentos')).toBe('gerencia@clinica-ejemplo.test');
+      expect(linea('por-que')).toBe(
+        'Los correos los escogió alguien; de los teléfonos salen los dos primeros registrados. Es lo que sale impreso en sus hojas de vida e informes.',
+      );
+
+      TestBed.resetTestingModule();
+      montar();
+      await abrir({
+        ...soloCorreos,
+        telefonos: CON_ELECCION.telefonos,
+        telefonosEnDocumentos: ['t1', 't3'],
+      });
+
+      expect(linea('por-que')).toBe(
+        'Los escogió alguien. Es lo que sale impreso en sus hojas de vida e informes.',
+      );
+    });
+
     it('en Contacto, cada uno que sale lo dice debajo en palabras y va en negrita, sin otro color', async () => {
       await abrir(CON_ELECCION);
 
@@ -597,6 +630,85 @@ describe('Ficha de un cliente', () => {
         ),
       ).toContain('Ada Ejemplo Sin cargo Cargo Retirar');
       expect(document.activeElement).toBe(registrar);
+    });
+
+    /**
+     * Revisión de seguridad (QA, 2026-12-18): cerrada la ventana del alta abierta desde la ficha, la
+     * contraseña generada no queda ni en la ficha ni en la caché de consultas y mutaciones. Nace tapada,
+     * así que se destapa antes para comprobar que estuvo.
+     */
+    async function hastaLaContrasenaDestapada(): Promise<HTMLElement> {
+      TestBed.resetTestingModule();
+      montar(['client.read', 'client.write', 'person.read', 'person.write', 'location.read']);
+      await abrir();
+      await atenderTodo(CLIENTE);
+      raiz().querySelector<HTMLButtonElement>('[data-registrar-supervisor]')!.click();
+      await atenderTodo(CLIENTE);
+      const ventana = raiz().querySelector<HTMLElement>('[data-nueva-persona]')!;
+      escribirEn('cedula', '1000000009');
+      escribirEn('primerNombre', 'Ada');
+      escribirEn('primerApellido', 'Ejemplo');
+      escribirEn('nombreUsuario', 'aejemplo');
+      escribirEn('correo-0', 'ada@clinica-ejemplo.test');
+      await asentar();
+      ventana.querySelector('form')!.dispatchEvent(new Event('submit'));
+      await asentar();
+      http.expectOne({ method: 'POST', url: `${URL_PERSONAS}/supervisors` }).flush(CREDENCIALES);
+      await asentar();
+      http.expectOne({ method: 'POST', url: `${URL}/supervisors/p9` }).flush(CON_EL_NUEVO);
+      await atenderTodo(CON_EL_NUEVO);
+
+      expect(raiz().innerHTML).not.toContain(CREDENCIALES.passwordTemporal);
+      const mostrar = ventana.querySelector<HTMLButtonElement>('[data-mostrar]')!;
+      expect(mostrar.textContent?.trim()).toBe('Mostrar');
+      mostrar.click();
+      await asentar();
+      expect(texto()).toContain(CREDENCIALES.passwordTemporal);
+
+      return ventana;
+    }
+
+    /** Las consultas y las mutaciones de la caché, serializadas. */
+    function enLaCache(): string {
+      const cliente = TestBed.inject(QueryClient);
+
+      return JSON.stringify([
+        cliente
+          .getQueryCache()
+          .getAll()
+          .map((consulta) => consulta.state),
+        cliente
+          .getMutationCache()
+          .getAll()
+          .map((mutacion) => mutacion.state),
+      ]);
+    }
+
+    it('tras «Listo», la contraseña no queda en la ficha ni en la caché (QA, seguridad)', async () => {
+      const ventana = await hastaLaContrasenaDestapada();
+
+      [...ventana.querySelectorAll<HTMLButtonElement>('button')]
+        .find((b) => b.textContent?.trim() === 'Listo')!
+        .click();
+      await atenderTodo(CON_EL_NUEVO);
+
+      expect(raiz().querySelector('[data-nueva-persona]')).toBeNull();
+      expect(raiz().innerHTML).not.toContain(CREDENCIALES.passwordTemporal);
+      expect(enLaCache()).not.toContain(CREDENCIALES.passwordTemporal);
+      // La caché sí guardó lo de esta alta: no es que esté vacía.
+      expect(enLaCache()).toContain('Ada Ejemplo');
+    });
+
+    it('tras la equis, tampoco (QA, seguridad)', async () => {
+      const ventana = await hastaLaContrasenaDestapada();
+
+      ventana.querySelector<HTMLButtonElement>('[data-cerrar]')!.click();
+      await atenderTodo(CON_EL_NUEVO);
+
+      expect(raiz().querySelector('[data-nueva-persona]')).toBeNull();
+      expect(raiz().innerHTML).not.toContain(CREDENCIALES.passwordTemporal);
+      expect(enLaCache()).not.toContain(CREDENCIALES.passwordTemporal);
+      expect(enLaCache()).toContain('Ada Ejemplo');
     });
   });
 
