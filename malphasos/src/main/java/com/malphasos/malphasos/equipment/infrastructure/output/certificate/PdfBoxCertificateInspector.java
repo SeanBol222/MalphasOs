@@ -5,8 +5,18 @@ import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfInvalidE
 import com.malphasos.malphasos.equipment.domain.referenceStandard.CertificateFile;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Semaphore;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDocument;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObjectKey;
+import org.apache.pdfbox.cos.COSStream;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
@@ -25,9 +35,10 @@ import org.springframework.stereotype.Component;
  * que el sistema abre con PDFBox bytes que no generó él, sin un tope de memoria por documento, y dos de 20 MB a la vez
  * no deben poder sumar.
  *
- * <p><b>Y una bomba de descompresión no se abre</b> (QA, V77): antes de PDFBox se mide cuánto se inflan los flujos de
- * objetos ({@link ObjectStreamInflationBound}), y lo que aun así pida más memoria de la que hay se rechaza como un PDF
- * ilegible, dentro del semáforo, sin que la aplicación caiga.
+ * <p><b>Y una bomba de descompresión no se abre</b> (QA, V77): antes de PDFBox se mide cuánto se decodifican los
+ * flujos de objetos y de referencias por su cadena de filtros ({@link ObjectStreamInflationBound}); los de objetos de un
+ * documento cifrado, con el documento ya abierto y antes de leer ninguna página. Lo que aun así pida más memoria de la
+ * que hay se rechaza como un PDF ilegible, dentro del semáforo, sin que la aplicación caiga.
  */
 @Slf4j
 @Component
@@ -46,11 +57,9 @@ public class PdfBoxCertificateInspector implements CertificatePdfPort {
     }
 
     private int contar(byte[] pdf) {
-        if (ObjectStreamInflationBound.excede(pdf, ObjectStreamInflationBound.MAXIMO_INFLADO)) {
-            log.warn("Un PDF de certificado infla sus flujos de objetos por encima del tope: se rechaza como ilegible");
-            throw new CertificatePdfInvalidException("no se puede abrir");
-        }
+        boolean cifrado = medirAntesDeAbrir(pdf, "no se puede abrir");
         try (PDDocument documento = Loader.loadPDF(pdf)) {
+            medirDespuesDeAbrir(documento, cifrado, "no se puede abrir");
             int paginas = 0;
             for (PDPage ignorada : documento.getPages()) {
                 paginas++;
@@ -64,7 +73,7 @@ public class PdfBoxCertificateInspector implements CertificatePdfPort {
             }
 
             return paginas;
-        } catch (InvalidPasswordException cifrado) {
+        } catch (InvalidPasswordException conContrasena) {
             throw new CertificatePdfInvalidException("pide contraseña para abrirse");
         } catch (CertificatePdfInvalidException propio) {
             throw propio;
@@ -87,10 +96,9 @@ public class PdfBoxCertificateInspector implements CertificatePdfPort {
     }
 
     private byte[] copiaSinRestricciones(byte[] pdf) {
-        if (ObjectStreamInflationBound.excede(pdf, ObjectStreamInflationBound.MAXIMO_INFLADO)) {
-            throw new CertificatePdfInvalidException("no se pudo preparar para leerlo");
-        }
+        boolean cifrado = medirAntesDeAbrir(pdf, "no se pudo preparar para leerlo");
         try (PDDocument documento = Loader.loadPDF(pdf)) {
+            medirDespuesDeAbrir(documento, cifrado, "no se pudo preparar para leerlo");
             if (!documento.isEncrypted()) {
                 return pdf;
             }
@@ -105,6 +113,71 @@ public class PdfBoxCertificateInspector implements CertificatePdfPort {
         } catch (OutOfMemoryError bomba) {
             throw sinMemoria();
         }
+    }
+
+    /** Los flujos de objetos y de referencias, medidos sobre los bytes; dice si el documento está cifrado. */
+    private static boolean medirAntesDeAbrir(byte[] pdf, String motivo) {
+        try {
+            return ObjectStreamInflationBound.medir(pdf, ObjectStreamInflationBound.MAXIMO_INFLADO);
+        } catch (ObjectStreamInflationBound.NoSeAbre noSeAbre) {
+            log.warn("Un PDF de certificado no se abre: {}", noSeAbre.getMessage());
+            throw new CertificatePdfInvalidException(motivo);
+        }
+    }
+
+    /**
+     * Los flujos de objetos de un documento cifrado, que sobre los bytes no se pueden decodificar: con el documento ya
+     * abierto, PDFBox entrega sus datos descifrados y todavía sin decodificar, y se miden igual, antes de leer ninguna
+     * página. Abrir el documento no los infla: PDFBox los lee cuando se pide un objeto de dentro.
+     */
+    private static void medirDespuesDeAbrir(PDDocument documento, boolean cifrado, String motivo) throws IOException {
+        if (!cifrado && !documento.isEncrypted()) {
+            return;
+        }
+        long total = 0;
+        COSDocument cos = documento.getDocument();
+        try {
+            for (Map.Entry<COSObjectKey, Long> entrada : cos.getXrefTable().entrySet()) {
+                if (entrada.getValue() == null || entrada.getValue() <= 0) {
+                    continue;
+                }
+                COSBase objeto = cos.getObjectFromPool(entrada.getKey()).getObject();
+                if (!(objeto instanceof COSStream flujo) || !COSName.OBJ_STM.equals(flujo.getCOSName(COSName.TYPE))) {
+                    continue;
+                }
+                try (InputStream crudo = flujo.createRawInputStream()) {
+                    total += ObjectStreamInflationBound.contar(crudo, nombres(flujo.getFilters()),
+                            ObjectStreamInflationBound.MAXIMO_INFLADO - total);
+                }
+                if (total > ObjectStreamInflationBound.MAXIMO_INFLADO) {
+                    throw new ObjectStreamInflationBound.NoSeAbre("los flujos de objetos se inflan por encima del tope");
+                }
+            }
+        } catch (ObjectStreamInflationBound.NoSeAbre noSeAbre) {
+            log.warn("Un PDF de certificado cifrado no se abre: {}", noSeAbre.getMessage());
+            throw new CertificatePdfInvalidException(motivo);
+        }
+    }
+
+    private static List<String> nombres(COSBase filtros) throws ObjectStreamInflationBound.NoSeAbre {
+        List<String> nombres = new ArrayList<>();
+        if (filtros == null) {
+            return nombres;
+        }
+        if (filtros instanceof COSName nombre) {
+            nombres.add(nombre.getName());
+            return nombres;
+        }
+        if (filtros instanceof COSArray lista) {
+            for (COSBase elemento : lista) {
+                if (!(elemento instanceof COSName nombre)) {
+                    throw new ObjectStreamInflationBound.NoSeAbre("una cadena de filtros que no se deja leer");
+                }
+                nombres.add(nombre.getName());
+            }
+            return nombres;
+        }
+        throw new ObjectStreamInflationBound.NoSeAbre("una cadena de filtros que no se deja leer");
     }
 
     /**
