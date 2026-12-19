@@ -37,6 +37,10 @@ public class CertificateReadingPersistenceAdapter implements CertificateReadingP
 
     private final JdbcTemplate jdbcTemplate;
 
+    /**
+     * Nueva, o con lo que cambió. Una confirmada no se vuelve a escribir: ningún guardado tardío —el de una lectura que
+     * terminó después de que alguien la confirmara— puede deshacer una confirmación.
+     */
     @Override
     @Transactional
     public void save(CertificateReading lectura) {
@@ -56,6 +60,7 @@ public class CertificateReadingPersistenceAdapter implements CertificateReadingP
                     i_tokens_salida = EXCLUDED.i_tokens_salida,
                     f_confirmado = EXCLUDED.f_confirmado,
                     k_id_operador_confirmo = EXCLUDED.k_id_operador_confirmo
+                WHERE lectura_certificado.n_estado <> 'CONFIRMADA'
                 """,
                 lectura.getId(), lectura.getIdPatron(), lectura.getHuella(), lectura.getEstado().name(),
                 lectura.getMotivo() == null ? null : lectura.getMotivo().name(), lectura.getModelo(),

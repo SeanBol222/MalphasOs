@@ -130,6 +130,29 @@ class CertificateReadingPersistenceTest {
     }
 
     @Test
+    @DisplayName("una lectura confirmada no se vuelve a escribir: un guardado tardío no deshace la confirmación")
+    void laConfirmacionNoSeDeshace() {
+        ReferenceStandard patron = patron();
+        String huella = archivo();
+        Instant ahora = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        CertificateReading lectura = CertificateReading.reading(patron.getId(), huella, "modelo", ahora, null);
+        lecturas.save(lectura);
+        CertificateReading enMemoriaVieja = CertificateReading.rehydrate(lectura.getId(), patron.getId(), huella,
+                CertificateReadingState.SUBIDA, null, "modelo", null, null, null, null, ahora, null, null, null);
+        lectura.confirm(new ConfirmedCertificate(lectura.getId(), "C-2", null, null, VENCE, null, null, List.of(),
+                false), null, ahora.plusSeconds(5));
+        lecturas.save(lectura);
+
+        enMemoriaVieja.fail(CertificateReadingFailure.SERVICIO_NO_RESPONDE, 10, 1);
+        lecturas.save(enMemoriaVieja);
+
+        CertificateReading leida = lecturas.findByIdForUpdate(lectura.getId()).orElseThrow();
+        assertThat(leida.getEstado()).isEqualTo(CertificateReadingState.CONFIRMADA);
+        assertThat(leida.getMotivo()).isNull();
+        assertThat(leida.getConfirmado().certificado()).isEqualTo("C-2");
+    }
+
+    @Test
     @DisplayName("una lectura fallida guarda su motivo y sus tokens nulos")
     void fallida() {
         ReferenceStandard patron = patron();
