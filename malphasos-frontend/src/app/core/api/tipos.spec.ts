@@ -1,7 +1,6 @@
 import {
   algunPatronVencido,
   lecturasDeLaVerificacion,
-  lecturasEsperadas,
   patronVencido,
   ReporteDeServicio,
   TipoDeEquipo,
@@ -88,10 +87,6 @@ describe('Una lectura por punto (2026-12-14)', () => {
   });
   const reporte = (lecturas: object[]) =>
     ({ estado: 'BORRADOR', resultado: 'OPERATIVO', lecturas }) as ReporteDeServicio;
-
-  it('un tipo pide una lectura por punto, también cuando dos puntos valen lo mismo', () => {
-    expect(lecturasEsperadas(OXIMETRO)).toBe(4);
-  });
 
   it('el panel cuenta los puntos por identificador: el primer 98 no llena el segundo', () => {
     const cuenta = lecturasDeLaVerificacion(

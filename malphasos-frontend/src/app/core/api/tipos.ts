@@ -261,20 +261,6 @@ export function seVerifica(tipo: TipoDeEquipo | undefined): boolean {
   return !!tipo?.verificaciones?.length;
 }
 
-/**
- * Cuantas lecturas pide un reporte completo de este tipo: una por punto, sumado. Con patron y equipo
- * variables no hay puntos, y no cuenta: cuantas tomar lo decide el ingeniero. (Hasta el 2026-12-14 eran
- * los puntos por las lecturas por punto.)
- */
-export function lecturasEsperadas(tipo: TipoDeEquipo | undefined): number {
-  return (tipo?.verificaciones ?? []).reduce(
-    (total, verificacion) =>
-      total +
-      (mantieneAlgoConstante(verificacion.modalidad) ? (verificacion.puntos?.length ?? 0) : 0),
-    0,
-  );
-}
-
 export type Fabricante = equipos['schemas']['ManufacturerResponse'];
 export type NuevoFabricante = equipos['schemas']['ManufacturerRequest'];
 
