@@ -36,6 +36,11 @@ app:
   pdf:
     # Sin Gotenberg en las pruebas de contexto: cerrar un informe no lo convierte en segundo plano.
     generate-on-finish: false
+  # Ninguna prueba lee un certificado con la API de verdad ni necesita clave (V77): sin clave, el lector es el que
+  # no lee. El adaptador de Claude se prueba contra un servidor HTTP falso local.
+  certificate-reading:
+    api-key: ""
+    max-per-hour: 30
   # Una empresa inventada, la misma de config/empresa.example.yaml: MalphasOS no lleva los datos de
   # ninguna empresa real, tampoco en sus pruebas. Desde el 2026-10-17 solo siembra la base de pruebas
   # en el primer arranque del contexto, como en una instalación nueva.

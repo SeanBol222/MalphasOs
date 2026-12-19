@@ -1,11 +1,13 @@
 package com.malphasos.malphasos.equipment.application.services.referenceStandard;
 
 import com.malphasos.malphasos.equipment.application.model.referenceStandard.CertificatePdf;
+import com.malphasos.malphasos.equipment.application.model.referenceStandard.CertificateReadingPolicy;
 import com.malphasos.malphasos.equipment.application.model.referenceStandard.StandardCertificates;
 import com.malphasos.malphasos.equipment.application.model.referenceStandard.UploadedCertificate;
 import com.malphasos.malphasos.equipment.application.ports.input.StandardCertificateServicePort;
 import com.malphasos.malphasos.equipment.application.ports.output.CertificateFilePort;
 import com.malphasos.malphasos.equipment.application.ports.output.CertificatePdfPort;
+import com.malphasos.malphasos.equipment.application.ports.output.CertificateReaderException;
 import com.malphasos.malphasos.equipment.application.ports.output.CertificateReaderPort;
 import com.malphasos.malphasos.equipment.application.ports.output.CertificateReadingPort;
 import com.malphasos.malphasos.equipment.application.ports.output.MetrologyCatalogPersistencePort;
@@ -19,22 +21,30 @@ import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfTooLarge
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfTooManyPagesException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificateReaderUnavailableException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificateReadingAlreadyConfirmedException;
+import com.malphasos.malphasos.equipment.domain.exception.CertificateReadingLimitException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificateReadingNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificateSerialMismatchException;
 import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardRetiredException;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.CertificateExtraction;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.CertificateFile;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.CertificateProposal;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.CertificateProposalRule;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.CertificateReading;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.CertificateReadingFailure;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.CertificateReadingState;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ConfirmedCertificate;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.PreviousCertificate;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReplacedCertificate;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.UnitOption;
 import com.malphasos.malphasos.person.application.ports.input.PersonCommunicationPort;
 import com.malphasos.malphasos.shared.application.ports.output.EventDispatcherPort;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -45,6 +55,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
@@ -57,9 +68,13 @@ import org.springframework.transaction.support.TransactionOperations;
  * abierta ese tiempo retendría una conexión de la base. El archivo y la lectura se guardan en una; la IA lee fuera; lo
  * que respondió se guarda en otra.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class StandardCertificateService implements StandardCertificateServicePort {
+
+    /** La ventana del tope de lecturas: la última hora. */
+    private static final Duration VENTANA_DEL_TOPE = Duration.ofHours(1);
 
     private static final byte[] CABECERA_PDF = "%PDF-".getBytes(StandardCharsets.US_ASCII);
 
@@ -74,6 +89,7 @@ public class StandardCertificateService implements StandardCertificateServicePor
     private final EventDispatcherPort eventDispatcherPort;
     private final TransactionOperations transacciones;
     private final Clock reloj;
+    private final CertificateReadingPolicy certificateReadingPolicy;
 
     @Override
     public boolean readingAvailable() {
@@ -109,8 +125,74 @@ public class StandardCertificateService implements StandardCertificateServicePor
             return guardar(archivo, contenido, lectura);
         }
 
-        // Sin clave no se llega aquí. Con ella, la lectura con IA entra con su adaptador.
-        throw new CertificateReaderUnavailableException();
+        UploadedCertificate subida = reservar(patron, archivo, contenido, operador, ahora);
+        CertificateReading lectura = subida.lectura();
+        leer(lectura, patron, contenido, archivo.paginas());
+        transacciones.executeWithoutResult(estado -> certificateReadingPort.save(lectura));
+
+        return new UploadedCertificate(lectura, subida.archivo());
+    }
+
+    /**
+     * Con el candado del tope tomado (R13): si ya se leyeron las de la última hora, 429 sin guardar nada; si no, el
+     * archivo y una lectura en curso, con el modelo puesto, que cuenta para el tope mientras la IA lee.
+     */
+    private UploadedCertificate reservar(
+            ReferenceStandard patron, CertificateFile archivo, byte[] contenido, UUID operador, Instant ahora) {
+        return transacciones.execute(estado -> {
+            Instant desde = ahora.minus(VENTANA_DEL_TOPE);
+            if (certificateReadingPort.lockAndCountReadSince(desde) >= certificateReadingPolicy.maximoPorHora()) {
+                long segundos = certificateReadingPort.oldestReadSince(desde)
+                        .map(masAntigua -> Duration.between(ahora, masAntigua.plus(VENTANA_DEL_TOPE)).toSeconds())
+                        .orElse(VENTANA_DEL_TOPE.toSeconds());
+                throw new CertificateReadingLimitException(certificateReadingPolicy.maximoPorHora(),
+                        Math.max(1, segundos));
+            }
+
+            CertificateReading lectura = CertificateReading.reading(patron.getId(), archivo.huella(),
+                    certificateReaderPort.model(), ahora, operador);
+            certificateFilePort.saveIfAbsent(archivo, contenido);
+            certificateReadingPort.save(lectura);
+
+            return new UploadedCertificate(lectura,
+                    certificateFilePort.findByHuella(archivo.huella()).orElse(archivo));
+        });
+    }
+
+    /**
+     * La IA lee fuera de toda transacción, y lo que responde pasa por la regla del servidor (D10). Que no pueda no es
+     * un error HTTP (D11): la lectura queda FALLIDA con su motivo. En el registro, la lectura, la duración y los
+     * tokens; nunca el contenido ni la clave.
+     */
+    private void leer(CertificateReading lectura, ReferenceStandard patron, byte[] contenido, int paginas) {
+        long inicio = System.nanoTime();
+        try {
+            List<UnitOption> unidades = metrologyCatalogPersistencePort.findAllActiveUnits().stream()
+                    .map(unidad -> new UnitOption(unidad.id(), unidad.simbolo()))
+                    .toList();
+            CertificateExtraction leido = certificateReaderPort.read(contenido, unidades);
+            Optional<CertificateProposal> propuesta = CertificateProposalRule.propose(
+                    leido, patron.getSerie(), unidades, paginas, LocalDate.now(reloj));
+
+            if (propuesta.isPresent()) {
+                lectura.propose(propuesta.get(), leido.tokensEntrada(), leido.tokensSalida());
+            } else {
+                lectura.fail(CertificateReadingFailure.NO_ES_CERTIFICADO, leido.tokensEntrada(),
+                        leido.tokensSalida());
+            }
+        } catch (CertificateReaderException noPudo) {
+            lectura.fail(noPudo.motivo(), noPudo.tokensEntrada(), noPudo.tokensSalida());
+        } catch (RuntimeException inesperado) {
+            log.warn("La lectura de certificado {} fallo de forma inesperada: {}", lectura.getId(),
+                    inesperado.getClass().getSimpleName());
+            lectura.fail(CertificateReadingFailure.SERVICIO_NO_RESPONDE, null, null);
+        }
+
+        log.info("Lectura de certificado {} con {}: {}{} en {} ms, {} tokens de entrada y {} de salida",
+                lectura.getId(), lectura.getModelo(), lectura.getEstado(),
+                lectura.getMotivo() == null ? "" : " (" + lectura.getMotivo() + ")",
+                Duration.ofNanos(System.nanoTime() - inicio).toMillis(), lectura.getTokensEntrada(),
+                lectura.getTokensSalida());
     }
 
     /**

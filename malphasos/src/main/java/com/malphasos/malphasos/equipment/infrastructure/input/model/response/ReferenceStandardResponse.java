@@ -32,7 +32,7 @@ public record ReferenceStandardResponse(
         @Schema(description = "Lo que declara el certificado vigente, una por unidad (V70); vacía si no declara ninguna")
         List<UncertaintyResponse> incertidumbres,
         @Schema(description = "El PDF del certificado vigente (V77); nulo si no se ha subido o si el certificado"
-                + " se escribió a mano", nullable = true)
+                + " se escribió a mano", types = {"object", "null"})
         CertificatePdfResponse certificadoPdf,
         @Schema(description = "Los certificados que tuvo antes del vigente (V77), el más reciente primero; vacía si"
                 + " no tuvo ninguno")
@@ -49,7 +49,7 @@ public record ReferenceStandardResponse(
             int paginas,
             int tamanoBytes,
             Instant subido,
-            @Schema(description = "El nombre de quien lo subió; nulo si fue un SuperUsuario sin ficha", nullable = true)
+            @Schema(description = "El nombre de quien lo subió; nulo si fue un SuperUsuario sin ficha", types = {"string", "null"})
             String subidoPor) {
     }
 
@@ -61,11 +61,11 @@ public record ReferenceStandardResponse(
     public record PreviousCertificateResponse(
             UUID id,
             String certificado,
-            @Schema(nullable = true) String empresaCalibradora,
-            @Schema(nullable = true) LocalDate fechaCalibracion,
+            @Schema(types = {"string", "null"}) String empresaCalibradora,
+            @Schema(types = {"string", "null"}) LocalDate fechaCalibracion,
             LocalDate vencimiento,
             @Schema(description = "Cuándo salió al renovar") Instant reemplazado,
-            @Schema(description = "Su PDF; nulo si se había escrito a mano", nullable = true)
+            @Schema(description = "Su PDF; nulo si se había escrito a mano", types = {"object", "null"})
             PreviousCertificateFileResponse pdf) {
     }
 

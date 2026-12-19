@@ -20,11 +20,11 @@ public record CertificateReadingResponse(
         @Schema(description = "SUBIDA: no se pidio leer. PROPUESTA: la IA leyo. FALLIDA: la IA no pudo",
                 allowableValues = {"SUBIDA", "PROPUESTA", "FALLIDA"})
         String estado,
-        @Schema(description = "Solo en FALLIDA", nullable = true,
+        @Schema(description = "Solo en FALLIDA", types = {"string", "null"},
                 allowableValues = {"NO_ES_CERTIFICADO", "SERVICIO_NO_RESPONDE", "RESPUESTA_INVALIDA"})
         String motivo,
         File archivo,
-        @Schema(description = "Solo en PROPUESTA", nullable = true)
+        @Schema(description = "Solo en PROPUESTA", types = {"object", "null"})
         Proposal propuesta) {
 
     @Schema(name = "CertificateReadingFile")
@@ -32,32 +32,32 @@ public record CertificateReadingResponse(
     }
 
     @Schema(name = "CertificateReadingSerial")
-    public record Serial(@Schema(nullable = true) String valor, @Schema(nullable = true) Integer pagina,
+    public record Serial(@Schema(types = {"string", "null"}) String valor, @Schema(types = {"integer", "null"}) Integer pagina,
                          boolean coincide) {
     }
 
     @Schema(name = "CertificateReadingText")
-    public record Text(@Schema(nullable = true) String valor, @Schema(nullable = true) Integer pagina,
+    public record Text(@Schema(types = {"string", "null"}) String valor, @Schema(types = {"integer", "null"}) Integer pagina,
                        boolean dudoso) {
     }
 
     @Schema(name = "CertificateReadingDate")
-    public record Date(@Schema(nullable = true) LocalDate valor, @Schema(nullable = true) Integer pagina,
+    public record Date(@Schema(types = {"string", "null"}) LocalDate valor, @Schema(types = {"integer", "null"}) Integer pagina,
                        boolean dudoso) {
     }
 
     @Schema(name = "CertificateReadingUncertainty")
     public record Uncertainty(
-            @Schema(description = "Nulo: la unidad leida no esta en el catalogo", nullable = true) UUID idUnidad,
+            @Schema(description = "Nulo: la unidad leida no esta en el catalogo", types = {"string", "null"}) UUID idUnidad,
             @Schema(description = "Como aparece en el certificado") String unidadLeida,
-            @Schema(description = "La mayor de los puntos de esa unidad; nula si no se pudo decidir", nullable = true)
+            @Schema(description = "La mayor de los puntos de esa unidad; nula si no se pudo decidir", types = {"number", "null"})
             BigDecimal incertidumbre,
-            @Schema(nullable = true) BigDecimal factorCobertura,
-            @Schema(nullable = true) Integer pagina,
-            @Schema(description = "El punto del que salio", nullable = true) String punto,
+            @Schema(types = {"number", "null"}) BigDecimal factorCobertura,
+            @Schema(types = {"integer", "null"}) Integer pagina,
+            @Schema(description = "El punto del que salio", types = {"string", "null"}) String punto,
             int puntosLeidos,
             boolean dudoso,
-            @Schema(nullable = true) String nota) {
+            @Schema(types = {"string", "null"}) String nota) {
     }
 
     @Schema(name = "CertificateReadingProposal")

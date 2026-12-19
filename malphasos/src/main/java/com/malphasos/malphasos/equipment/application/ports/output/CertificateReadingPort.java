@@ -1,6 +1,7 @@
 package com.malphasos.malphasos.equipment.application.ports.output;
 
 import com.malphasos.malphasos.equipment.domain.referenceStandard.CertificateReading;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -20,4 +21,13 @@ public interface CertificateReadingPort {
 
     /** Si alguna lectura de ese patrón subió ese PDF. */
     boolean existsForStandardWithFile(UUID idPatron, String huella);
+
+    /**
+     * Cuántas lecturas con modelo hay desde ese instante, con un candado que dura la transacción: dos subidas a la vez
+     * no pasan las dos el tope por hora. Se llama dentro de la transacción que guarda la lectura nueva.
+     */
+    long lockAndCountReadSince(Instant desde);
+
+    /** La más antigua de las que llevan modelo desde ese instante: de ella sale cuándo se puede volver a leer. */
+    Optional<Instant> oldestReadSince(Instant desde);
 }

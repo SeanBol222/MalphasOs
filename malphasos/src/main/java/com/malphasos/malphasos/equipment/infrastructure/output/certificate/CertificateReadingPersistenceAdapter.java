@@ -90,6 +90,28 @@ public class CertificateReadingPersistenceAdapter implements CertificateReadingP
                 Boolean.class, idPatron, huella));
     }
 
+    /** Un candado de la transacción con una llave propia: solo lo toman las subidas que van a leer. */
+    @Override
+    @Transactional
+    public long lockAndCountReadSince(Instant desde) {
+        jdbcTemplate.query("SELECT pg_advisory_xact_lock(hashtext('lectura_certificado.tope'))", fila -> { });
+        Long cuantas = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM lectura_certificado WHERE n_modelo IS NOT NULL AND f_lectura >= ?",
+                Long.class, Timestamp.from(desde));
+
+        return cuantas == null ? 0 : cuantas;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Instant> oldestReadSince(Instant desde) {
+        Timestamp masAntigua = jdbcTemplate.queryForObject(
+                "SELECT min(f_lectura) FROM lectura_certificado WHERE n_modelo IS NOT NULL AND f_lectura >= ?",
+                Timestamp.class, Timestamp.from(desde));
+
+        return Optional.ofNullable(masAntigua).map(Timestamp::toInstant);
+    }
+
     private static Timestamp instante(Instant instante) {
         return instante == null ? null : Timestamp.from(instante);
     }

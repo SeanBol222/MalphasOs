@@ -88,6 +88,7 @@ public enum EquipmentErrorCatalog {
     CERTIFICATE_PDF_TOO_MANY_PAGES("ERR_EQUIPMENT_032", "The PDF has more than 30 pages"),
     CERTIFICATE_PDF_TOO_LARGE("ERR_EQUIPMENT_033", "The PDF is larger than 20 MB"),
     CERTIFICATE_READER_UNAVAILABLE("ERR_EQUIPMENT_034", "This server does not read certificates"),
+    CERTIFICATE_READING_LIMIT("ERR_EQUIPMENT_035", "Too many certificate readings in the last hour"),
     CERTIFICATE_READING_NOT_FOUND("ERR_EQUIPMENT_036", "Certificate reading not found"),
     CERTIFICATE_READING_ALREADY_CONFIRMED("ERR_EQUIPMENT_037", "The certificate reading is already confirmed"),
     CERTIFICATE_SERIAL_MISMATCH("ERR_EQUIPMENT_038", "The serial read in the certificate does not match"),

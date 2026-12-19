@@ -23,17 +23,17 @@ public record ConfirmCertificateRequest(
         @NotBlank(message = "El certificado es obligatorio")
         @Size(max = 80, message = "El certificado no puede pasar de 80 caracteres")
         String certificado,
-        @Schema(nullable = true)
+        @Schema(types = {"string", "null"})
         @Size(max = 120, message = "La empresa calibradora no puede pasar de 120 caracteres")
         String empresaCalibradora,
-        @Schema(description = "No posterior al vencimiento", nullable = true)
+        @Schema(description = "No posterior al vencimiento", types = {"string", "null"})
         LocalDate fechaCalibracion,
         @NotNull(message = "El vencimiento del certificado es obligatorio")
         LocalDate vencimientoCertificado,
-        @Schema(nullable = true)
+        @Schema(types = {"string", "null"})
         @Size(max = 120, message = "El rango no puede pasar de 120 caracteres")
         String rango,
-        @Schema(nullable = true)
+        @Schema(types = {"string", "null"})
         @Size(max = 80, message = "La resolucion no puede pasar de 80 caracteres")
         String resolucion,
         @Schema(description = "Las del certificado, una por unidad: lo que se envia es lo que queda. Puede ir vacia,"

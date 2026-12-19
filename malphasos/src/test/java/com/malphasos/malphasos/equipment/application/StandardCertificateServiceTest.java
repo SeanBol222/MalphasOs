@@ -9,7 +9,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.malphasos.malphasos.equipment.application.model.referenceStandard.CertificateReadingPolicy;
 import com.malphasos.malphasos.equipment.application.model.referenceStandard.UploadedCertificate;
+import com.malphasos.malphasos.equipment.application.ports.output.CertificateReaderException;
 import com.malphasos.malphasos.equipment.application.ports.output.CertificateFilePort;
 import com.malphasos.malphasos.equipment.application.ports.output.CertificatePdfPort;
 import com.malphasos.malphasos.equipment.application.ports.output.CertificateReaderPort;
@@ -25,12 +27,16 @@ import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfTooLarge
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfTooManyPagesException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificateReaderUnavailableException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificateReadingAlreadyConfirmedException;
+import com.malphasos.malphasos.equipment.domain.exception.CertificateReadingLimitException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificateReadingNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificateSerialMismatchException;
 import com.malphasos.malphasos.equipment.domain.exception.MeasurementUnitNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardNotFoundException;
 import com.malphasos.malphasos.equipment.domain.exception.ReferenceStandardRetiredException;
 import com.malphasos.malphasos.equipment.domain.magnitude.MeasurementUnit;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.CertificateExtraction;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.CertificateExtraction.Confidence;
+import com.malphasos.malphasos.equipment.domain.referenceStandard.CertificateExtraction.Field;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.CertificateFile;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.CertificateProposal;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.CertificateReading;
@@ -87,7 +93,7 @@ class StandardCertificateServiceTest {
     void preparar() {
         servicio = new StandardCertificateService(archivos, anteriores, personas, patrones, metrologia, lecturas, pdf,
                 lector, eventos, TransactionOperations.withoutTransaction(),
-                Clock.fixed(AHORA, ZoneId.of("America/Bogota")));
+                Clock.fixed(AHORA, ZoneId.of("America/Bogota")), new CertificateReadingPolicy(2));
         patron = patron(true);
         lenient().when(patrones.findById(patron.getId())).thenReturn(Optional.of(patron));
         lenient().when(patrones.save(any())).thenAnswer(i -> i.getArgument(0));
@@ -243,6 +249,123 @@ class StandardCertificateServiceTest {
             when(archivos.findByHuella(CertificateFile.huellaDe(PDF))).thenReturn(Optional.of(primero));
 
             assertThat(servicio.upload(subir(PDF, false)).archivo()).isEqualTo(primero);
+        }
+    }
+
+    @Nested
+    class LeerConIa {
+
+        private final CertificateExtraction leido = new CertificateExtraction(true,
+                new Field("OTRA-1", 1, Confidence.ALTA), new Field("LE-2026-0412", 1, Confidence.ALTA),
+                new Field("Laboratorio de ejemplo", 1, Confidence.ALTA), new Field("2026-11-12", 1, Confidence.ALTA),
+                Field.VACIO, Field.VACIO,
+                List.of(new CertificateExtraction.Point("°C", "°C", "40 °C", "0.3", "2", false, 2, Confidence.ALTA)),
+                1200, 300);
+
+        @BeforeEach
+        void conClave() {
+            lenient().when(lector.available()).thenReturn(true);
+            lenient().when(lector.model()).thenReturn("modelo-de-prueba");
+            lenient().when(lecturas.lockAndCountReadSince(any())).thenReturn(0L);
+            lenient().when(metrologia.findAllActiveUnits())
+                    .thenReturn(List.of(new MeasurementUnit(celsius, UUID.randomUUID(), "°C", "grado Celsius", true)));
+        }
+
+        @Test
+        @DisplayName("lo leído pasa por la regla y queda PROPUESTA, con el modelo y los tokens")
+        void propuesta() {
+            when(lector.read(any(), any())).thenReturn(leido);
+
+            CertificateReading lectura = servicio.upload(subir(PDF, true)).lectura();
+
+            assertThat(lectura.getEstado()).isEqualTo(CertificateReadingState.PROPUESTA);
+            assertThat(lectura.getModelo()).isEqualTo("modelo-de-prueba");
+            assertThat(lectura.getTokensEntrada()).isEqualTo(1200);
+            assertThat(lectura.getPropuesta().certificado().valor()).isEqualTo("LE-2026-0412");
+            assertThat(lectura.getPropuesta().serie().coincide()).isFalse();
+            assertThat(lectura.getPropuesta().incertidumbres()).singleElement()
+                    .satisfies(u -> assertThat(u.idUnidad()).isEqualTo(celsius));
+            // Se guarda dos veces: en curso, para el tope, y con lo que respondió.
+            verify(lecturas, org.mockito.Mockito.times(2)).save(lectura);
+        }
+
+        @Test
+        @DisplayName("lo que no es un certificado queda FALLIDA / NO_ES_CERTIFICADO, y el archivo guardado (D11)")
+        void noEsCertificado() {
+            when(lector.read(any(), any())).thenReturn(new CertificateExtraction(false, Field.VACIO, Field.VACIO,
+                    Field.VACIO, Field.VACIO, Field.VACIO, Field.VACIO, List.of(), 900, 20));
+
+            CertificateReading lectura = servicio.upload(subir(PDF, true)).lectura();
+
+            assertThat(lectura.getEstado()).isEqualTo(CertificateReadingState.FALLIDA);
+            assertThat(lectura.getMotivo()).isEqualTo(CertificateReadingFailure.NO_ES_CERTIFICADO);
+            assertThat(lectura.getTokensEntrada()).isEqualTo(900);
+            verify(archivos).saveIfAbsent(any(), any());
+        }
+
+        @Test
+        @DisplayName("si el servicio no responde, FALLIDA con su motivo y no un error (D11)")
+        void servicioCaido() {
+            when(lector.read(any(), any())).thenThrow(new CertificateReaderException(
+                    CertificateReadingFailure.SERVICIO_NO_RESPONDE, "no", null, null));
+
+            CertificateReading lectura = servicio.upload(subir(PDF, true)).lectura();
+
+            assertThat(lectura.getEstado()).isEqualTo(CertificateReadingState.FALLIDA);
+            assertThat(lectura.getMotivo()).isEqualTo(CertificateReadingFailure.SERVICIO_NO_RESPONDE);
+        }
+
+        @Test
+        @DisplayName("una respuesta que no cumple la forma queda FALLIDA / RESPUESTA_INVALIDA, con lo que costó")
+        void respuestaInvalida() {
+            when(lector.read(any(), any())).thenThrow(new CertificateReaderException(
+                    CertificateReadingFailure.RESPUESTA_INVALIDA, "no", 1000, 50));
+
+            CertificateReading lectura = servicio.upload(subir(PDF, true)).lectura();
+
+            assertThat(lectura.getMotivo()).isEqualTo(CertificateReadingFailure.RESPUESTA_INVALIDA);
+            assertThat(lectura.getTokensSalida()).isEqualTo(50);
+        }
+
+        @Test
+        @DisplayName("un fallo inesperado del lector también queda FALLIDA, no un 500")
+        void inesperado() {
+            when(lector.read(any(), any())).thenThrow(new IllegalStateException("roto"));
+
+            assertThat(servicio.upload(subir(PDF, true)).lectura().getMotivo())
+                    .isEqualTo(CertificateReadingFailure.SERVICIO_NO_RESPONDE);
+        }
+
+        @Test
+        @DisplayName("con el tope de la hora lleno: 429 con los segundos que faltan, sin guardar ni leer (R13)")
+        void tope() {
+            when(lecturas.lockAndCountReadSince(AHORA.minusSeconds(3600))).thenReturn(2L);
+            when(lecturas.oldestReadSince(AHORA.minusSeconds(3600))).thenReturn(Optional.of(AHORA.minusSeconds(3000)));
+
+            assertThatThrownBy(() -> servicio.upload(subir(PDF, true)))
+                    .isInstanceOfSatisfying(CertificateReadingLimitException.class,
+                            e -> assertThat(e.segundosParaReintentar()).isEqualTo(600));
+            verify(archivos, never()).saveIfAbsent(any(), any());
+            verify(lector, never()).read(any(), any());
+        }
+
+        @Test
+        @DisplayName("una por debajo del tope sí se lee")
+        void bajoElTope() {
+            when(lecturas.lockAndCountReadSince(any())).thenReturn(1L);
+            when(lector.read(any(), any())).thenReturn(leido);
+
+            assertThat(servicio.upload(subir(PDF, true)).lectura().getEstado())
+                    .isEqualTo(CertificateReadingState.PROPUESTA);
+        }
+
+        @Test
+        @DisplayName("subir sin leer no cuenta ni mira el tope")
+        void sinLeerNoCuenta() {
+            servicio.upload(subir(PDF, false));
+
+            verify(lecturas, never()).lockAndCountReadSince(any());
+            verify(lector, never()).read(any(), any());
         }
     }
 

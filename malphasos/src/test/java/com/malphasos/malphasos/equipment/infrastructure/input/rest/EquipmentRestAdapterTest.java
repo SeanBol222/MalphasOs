@@ -777,6 +777,11 @@ class EquipmentRestAdapterTest {
                 .contains("/v1/api/calibration-templates/{id}/equipment-types")
                 .contains("/v1/api/calibration-templates/{id}/reference-standards")
                 .contains("/v1/api/calibration-templates/{id}/parameters/{idParametro}/reference-standards")
+                // El certificado en PDF de un patron y su lectura con IA, de V77: cuelgan de /reference-standards/**.
+                .contains("/v1/api/reference-standards/certificate-reading")
+                .contains("/v1/api/reference-standards/{id}/certificate-readings")
+                .contains("/v1/api/reference-standards/{id}/certificates")
+                .contains("/v1/api/reference-standards/{id}/certificates/{huella}")
                 // El traslado por lote, del 2026-12-18: cabe en el patron de las unidades, y por eso se nombra.
                 .contains("/v1/api/client-equipments/service-area/{idAreaServicio}")
                 // Las dos escrituras por tipo salieron con V75: que no vuelvan sin que nadie se entere.
@@ -803,6 +808,33 @@ class EquipmentRestAdapterTest {
         assertThat(deUnTipo.get("oneOf").toString())
                 .contains("#/components/schemas/EquipmentTypeCalibrationRefResponse")
                 .contains("{\"type\":\"null\"}");
+    }
+
+    @Test
+    @DisplayName("el contrato dice qué campos del certificado de un patrón pueden ser nulos (V77)")
+    void nulosDelCertificado() throws Exception {
+        var esquemas = jsonMapper.readTree(mockMvc.perform(get("/v3/api-docs/equipment"))
+                        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .get("components").get("schemas");
+
+        assertThat(esquemas.get("ReferenceStandardResponse").get("properties").get("certificadoPdf").toString())
+                .contains("\"null\"");
+        assertThat(esquemas.get("StandardCertificatePdfResponse").get("properties").get("subidoPor").toString())
+                .contains("\"null\"");
+        var anterior = esquemas.get("PreviousCertificateResponse").get("properties");
+        for (String campo : List.of("empresaCalibradora", "fechaCalibracion", "pdf")) {
+            assertThat(anterior.get(campo).toString()).describedAs(campo).contains("\"null\"");
+        }
+        var lectura = esquemas.get("CertificateReadingResponse").get("properties");
+        assertThat(lectura.get("motivo").toString()).contains("\"null\"");
+        assertThat(lectura.get("propuesta").toString()).contains("\"null\"");
+        var incertidumbre = esquemas.get("CertificateReadingUncertainty").get("properties");
+        for (String campo : List.of("idUnidad", "incertidumbre", "factorCobertura", "pagina", "punto", "nota")) {
+            assertThat(incertidumbre.get(campo).toString()).describedAs(campo).contains("\"null\"");
+        }
+        assertThat(incertidumbre.get("puntosLeidos").toString()).doesNotContain("\"null\"");
+        assertThat(esquemas.get("CertificateReadingText").get("properties").get("valor").toString())
+                .contains("\"null\"");
     }
 
     @Test
