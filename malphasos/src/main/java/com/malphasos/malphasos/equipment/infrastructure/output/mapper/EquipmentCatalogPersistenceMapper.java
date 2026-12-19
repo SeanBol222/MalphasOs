@@ -247,7 +247,8 @@ public class EquipmentCatalogPersistenceMapper {
                 entity.getMagnitud().getId(),
                 entity.getSimbolo(),
                 entity.getNombre(),
-                entity.isEstadoActivo());
+                entity.isEstadoActivo(),
+                entity.getFactorConversion());
     }
 
     public List<MeasurementUnit> toUnitList(List<MeasurementUnitEntity> entities) {
@@ -266,6 +267,7 @@ public class EquipmentCatalogPersistenceMapper {
         magnitud.setId(unidad.magnitudId());
 
         return new MeasurementUnitEntity(
-                unidad.id(), magnitud, unidad.simbolo(), unidad.nombre(), unidad.estadoActivo());
+                unidad.id(), magnitud, unidad.simbolo(), unidad.nombre(), unidad.estadoActivo(),
+                unidad.factorConversion());
     }
 }

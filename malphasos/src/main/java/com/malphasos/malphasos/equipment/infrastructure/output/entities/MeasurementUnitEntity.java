@@ -7,6 +7,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -42,4 +43,8 @@ public class MeasurementUnitEntity {
 
     @Column(name = "b_estado_activo", nullable = false)
     private boolean estadoActivo;
+
+    /** Cuántas unidades base de su magnitud vale una de esta (V78); nulo, no se convierte. */
+    @Column(name = "d_factor_conversion", precision = 24, scale = 12)
+    private BigDecimal factorConversion;
 }
