@@ -4,7 +4,7 @@ description: El manual de marca traducido a decisiones de interfaz: tokens, cont
 tags: [frontend, diseno, marca, accesibilidad, "describe:malphasos"]
 source: Documentation/FrontendDesign/BrandManual/ y DeclaracionDeDisenoFrontend.tex
 estado: estable
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 # Sistema de diseño de MalphasOS
@@ -220,6 +220,16 @@ Del rediseño de Personas, Empresa e Importar datos (maquetas aprobadas por el u
 - **Panel de tinta a un lado**: «Así sale en los documentos» en Empresa (la vista del membrete, igual al papel) y «Estado de la carga» en Importar, con **una barra de tres tramos** y una frase de lo que sigue; baja debajo de los bloques cuando no cabe al lado, **por ancho del contenedor**.
 - **Botones sin chulo**: cada acción lleva su icono propio —lupa en «Validar», bandeja en «Aplicar», disquete en «Guardar» **también en Personas, las altas y Empresa**, aunque sus maquetas mostraran el chulo (decisión del usuario, 2026-12-18)—.
 - **La contraseña generada va en letra de ancho fijo (`font-mono`) solo dentro de su recuadro**: **es la única excepción a la familia única de la marca (Archivo)** y está **pendiente de confirmar con el usuario**.
+
+## Las piezas de Clientes y de Sedes y áreas (2026-12-18 y 2026-12-19)
+
+Del rediseño de la ficha del cliente, la lista de clientes, la ficha de la sede y la del área (maquetas aprobadas el 2026-12-17); las reglas de código están en [[arquitectura-frontend-malphasos]]:
+
+- **Editar es una ventana sobre la ficha**, no una página: «Editar sede», «Renombrar área», «Registrar equipo» y «Contactos en los documentos», con el pie negro de las demás ventanas. La página de antes se conserva para un enlace guardado.
+- **«Nueva área» es un botón con desplegable**, y «Nueva sede» y «Registrar» van planos. Un solo rojo a la vez.
+- **Cerrar un área pide confirmación**, con tres casos: sin equipos (cierra), con equipos activos (explica el 409 y ofrece «Pasar equipos a otra área») y ya cerrada. La ventana de pasar equipos pinta el resultado **equipo por equipo**.
+- **Las cajas para escoger los contactos de los documentos van sin chulo** cuando están marcadas (el constructor lo decidió así; la maqueta «Contactos» dibuja uno): **por confirmar con el usuario**.
+- **Una fila de la lista de supervisores se reacomoda en un teléfono**: el nombre con base de 7rem y los botones bajan juntos; a 390 px caben lado a lado.
 
 ## Las dos extensiones propias
 

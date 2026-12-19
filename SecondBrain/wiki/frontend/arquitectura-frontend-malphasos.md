@@ -4,7 +4,7 @@ description: Como se construye el frontend de MalphasOS -Angular, por modulo de 
 tags: [frontend, arquitectura, angular, "describe:malphasos"]
 source: Documentation/FrontendDesign/DeclaracionDeDisenoFrontend.tex
 estado: estable
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 # Arquitectura del frontend de MalphasOS
@@ -562,6 +562,21 @@ Tres pantallas rediseñadas sobre las maquetas que el usuario aprobó el 2026-12
 - **Un nombre por dibujo en `shared/icono/icono.ts`, y los nombres dicen la forma, no la acción.** Dos ramas pusieron nombres de acción a dibujos que ya existían (`editar` y `lapiz`; `reactivar` y `repetir`) y chocaron al unirse; se dejó **un solo nombre por dibujo** (`lapiz`, `repetir`) y se añadieron `lapiz`, `lupa`, `bandeja`, `repetir`, `subir` y `archivo`. Con la pieza ya común (ver la sección del pie negro), el riesgo es duplicarla sin saberlo: antes de añadir un icono, mirar si el dibujo existe.
 - **Un formulario de edición que se reutiliza con otra ficha se reinicia**: si el router reutiliza el componente de la ficha al cambiar de persona, el formulario abierto y sucio conservaba lo escrito y «Guardar» podía mandar **los nombres de la anterior**. Era un fallo preexistente; ver arriba la regla del `input.required()` y su `effect()`, que pone y quita en la misma pasada.
 - **Sigue valiendo, y esta ola lo demostró otra vez: los defectos de medida solo se ven en un navegador de verdad.** Los tres de contenedor, el pie fijo sobre el foco y el desplegable tapado los vio QA midiendo en Chromium, no jsdom.
+
+## Lo que enseñó el rediseño de Clientes y de Sedes y áreas (2026-12-18 y 2026-12-19, `d2e73589` y `ebcde33c`)
+
+Dos pantallas rediseñadas sobre las maquetas que el usuario aprobó el 2026-12-17 (ver [[decisiones-tecnicas-malphasos]]). Las reglas que salieron, cada una con su caso:
+
+- **Una casilla o un radio `sr-only` necesita `relative` en su `<label>`**: sin él, el navegador no trae el control a la vista al enfocarlo, porque su posición no es la de su rótulo. Caso: las cajas de la ventana «Contactos en los documentos». (Es el arreglo de la fila de deuda «el foco en radios y casillas `sr-only`», de la primera ola, **solo para esta ventana**: la fila sigue abierta para las otras tres que la tienen.)
+- **Una caja apagada se marca con `aria-disabled` y el clic se cancela en un método**, no con `disabled`: así sigue alcanzable con Tab y el lector de pantalla puede decir por qué está apagada. **Un manejador de plantilla que devuelve `false` cancela todos los clics**, también los permitidos: la cancelación va en un método que decide caso por caso. Es la regla del botón que no pierde el foco (arriba), aplicada a las casillas.
+- **Un guardado cierra solo su propio formulario** (`cerrarSiSigueAbierto`): el `onSuccess` de una mutación llega cuando llega, y si cerrara «lo que esté abierto» cerraría otra ventana abierta mientras tanto.
+- **Lo escogido se cruza con lo vigente de hoy**: un contacto retirado no puede ocupar uno de los dos cupos de «en los documentos»; la ventana parte del cruce y, si queda más de lo permitido, lo dice y no deja guardar.
+- **Un aviso que se deriva de datos usa `dataUpdatedAt`**, para no creerle a un conteo más viejo que lo ya sabido. Caso: el aviso «tiene equipos» de un área seguía en pantalla tras un traslado que el servidor no confirmó; ahora sale del conteo de hoy.
+- **Una línea de estado siempre presente y vacía no toma un hueco de la maqueta**: su anfitrión es `display: contents` y su contenido es `sr-only` mientras está vacía. (Es la contraparte visual de «una línea de estado va junto al aviso, nunca dentro», del 2026-12-11.)
+- **«Lo decidió el servidor» son 400, 404, 409 y 422; 0, 408, 429 y 5xx son «no se pudo confirmar»** (`core/errores/traducir.ts`: `codigoDe` y `rechazadoPorElServidor`). **Extiende la regla ya escrita el 2026-12-11** para la captura de la calibración (arriba, «qué fallo rehace lo escrito y cuál lo conserva»): ahora vale para todo lo que mande una lista de cosas, y es la que hace que «Pasar equipos a otra área» no afirme que no pasó nada cuando la conexión se cortó a medias.
+- **El foco vuelve con varias alternativas** (`shared/foco/foco-que-vuelve.ts`, `FocoQueVuelve.devolver`): quien abrió la ventana puede ya no existir —el área quedó vacía y su botón desapareció—, así que se devuelve a quien lo tenía si sigue en la página y, si no, al primero de una lista de selectores que exista. Es la regla de «el foco vuelve a quien abrió solo si sigue en la página» (2026-12-14) con la salida que le faltaba.
+- **Escape en el campo de búsqueda compartido (`buscador`) detiene la propagación solo si cerró una lista abierta**: con la lista cerrada la tecla sigue su camino y cierra la ventana; con la lista abierta, cerrar la ventana habría perdido lo escrito. QA lo comprobó en las cinco pantallas que usan el campo.
+- **Se mide en un navegador**: sin desplazamiento lateral de 320 a 1440 px (Clientes), 28 comparaciones píxel a píxel antes y después de una limpieza de la ficha de Sedes (0 píxeles distintos). Lo que sigue sin arreglar de lo medido —la tabla de equipos del área a 768 px, el nombre de área larguísimo, las opciones largas del buscador— está en [[deuda-tecnica-y-riesgos]].
 
 ## Por dónde se empieza
 

@@ -4,7 +4,7 @@ description: Que falta por construir en MalphasOS -backend y frontend- ordenado 
 tags: [malphasos, planificacion, hoja-de-ruta, "describe:malphasos"]
 source: Documentation/IEEE830/IEEE830.tex apartado 3.2 y Documentation/wiki/ (28 notas), contrastados contra malphasos/
 estado: estable
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 # Hoja de ruta del producto
@@ -894,7 +894,7 @@ viven fuera de git (`raw/`). **La primera ola entró el 2026-12-18** (seis merge
 | Entró | Qué |
 |---|---|
 | Código sin uso del servidor | Tres piezas borradas (decisión del usuario, 2026-12-18); la cuarta, de pantallas, sigue |
-| **`V76`** · contactos en los documentos | Se escogen qué 2 teléfonos y qué 2 correos del cliente salen en los documentos —también en los informes cerrados—; el PDF de la hoja de vida deja de imprimir el «Responsable» del cliente. **Solo el servidor**: la ventana para escoger no está construida |
+| **`V76`** · contactos en los documentos | Se escogen qué 2 teléfonos y qué 2 correos del cliente salen en los documentos —también en los informes cerrados—; el PDF de la hoja de vida deja de imprimir el «Responsable» del cliente. **Solo el servidor**: la ventana para escoger no está construida (**entró el 2026-12-18**, por `d2e73589`: ver la tercera ola) |
 | Pie negro | Las 18 ventanas sobrepuestas, con iconos en los botones; solo pantallas |
 
 **Lo que falta de la ronda, sin unir y sin darlo por hecho**: la **contraseña temporal generada por el sistema** (construida y
@@ -924,9 +924,21 @@ detalle, las decisiones fechadas y las cifras están en [[decisiones-tecnicas-ma
 
 **Lo que todavía no entró**, comprobado con `git branch --no-merged main` el 2026-12-18 por la tarde (ignorando la rama de esta pasada de wiki y las `worktree-agent-…`):
 `feat/clients-redesign` (Clientes, con la ventana para escoger los contactos de los documentos) y `feat/sites-and-areas-redesign` (Sedes y áreas, con la ventana «Pasar equipos a otra área» y el
-cierre de un área en tres casos), las dos en construcción. **Hasta que entre la de Sedes, cerrar un área con equipos desde la pantalla de hoy muestra un error genérico**: el servidor ya lo rechaza.
+cierre de un área en tres casos), las dos en construcción. **Hasta que entre la de Sedes, cerrar un área con equipos desde la pantalla de hoy muestra un error genérico**: el servidor ya lo rechaza. (**Las dos entraron después**, el 2026-12-18 y el 2026-12-19: ver la sección siguiente; el error genérico ya no existe.)
 Quedan además la corrección de la tabla de exactitud para el lector de pantalla y el borrado de `lecturasEsperadas`. **La última versión sigue siendo la 1.6.0.** Quedan por decidir con el
 usuario, al verlo en pantalla, las diferencias que cada constructor tomó respecto de las maquetas (ver la sección en [[decisiones-tecnicas-malphasos]]) y la regla de cerrar una **sede**, que no se hizo.
+
+## La ronda única de arreglos antes de la etiqueta: tercera ola (2026-12-18 y 2026-12-19)
+
+Entraron **cinco merges**: `d2e73589` y `5d36e91d` (Clientes, 2026-12-18), `ebcde33c` y `8e4b8f8f` (Sedes y áreas, 2026-12-19) y `d8b3a1f9` (la prueba intermitente, 2026-12-19). **Solo pantallas**, salvo esa prueba del servidor: **`V76` sigue siendo la última migración** y **la última versión sigue siendo la 1.6.0**; no hay tag ni despliegue por esto. El detalle, las decisiones fechadas y las cifras están en [[decisiones-tecnicas-malphasos]].
+
+| Entró | Qué |
+|---|---|
+| Clientes | Ficha y lista rediseñadas; **la ventana «Contactos en los documentos»** (la pantalla de `V76`: el cliente escoge qué dos teléfonos y qué dos correos salen en sus documentos; solo `client.write`), la línea «En los documentos» en la hoja de vida y registrar un supervisor desde la ficha del cliente |
+| Sedes y áreas | Ficha de la sede rediseñada; «Editar sede», «Renombrar área» y «Registrar equipo» como ventanas; «Nueva área» con desplegable; **cerrar un área pide confirmación y, si tiene equipos activos, ofrece «Pasar equipos a otra área»** (la pantalla del traslado de varios de la segunda ola); la ficha del área abre las mismas ventanas |
+| Prueba intermitente | `ClientOverviewIntegrationTest.busca` ya no falla al azar (cierra su fila de deuda) |
+
+**Con esto las dos pantallas que la segunda ola dejó en construcción están en `main`** y los contratos `client.contrato.ts` y `equipment.contrato.ts` se regeneraron sin diferencias. **Lo que falta de la ronda**: la corrección de la tabla de exactitud para el lector de pantalla (D18) y el borrado de `lecturasEsperadas` (D19), en la rama `fix/accuracy-table-screen-reader`, cuarta y última ola, en construcción: `git branch --no-merged main` **no la lista todavía** (comprobado el 2026-12-19, ignorando la rama de esta pasada de wiki y las `worktree-agent-…`) porque no tiene commits propios; su existencia se comprobó con `git branch --list`. Quedan por decidir con el usuario, al verlo en pantalla, las diferencias que cada constructor tomó respecto de las maquetas, y la regla de cerrar una **sede**, que no se hizo («la sede no importa por el momento», usuario, 2026-12-17).
 
 ## Los dos correos de los documentos: queda decidir tres clientes (2026-12-11, `V72`)
 
@@ -934,7 +946,7 @@ usuario, al verlo en pantalla, las diferencias que cada constructor tomó respec
 primeros vigentes por posición de registro. **Falta una decisión del usuario y no es de código**: de los **tres
 clientes que tienen más de dos** —con 4, 7 y 10 correos en desarrollo, contados el 2026-12-11— hay que decir cuáles
 dos van primero, y se arregla **en el archivo de carga** que está en `raw/`, no en el código, porque los correos
-entran en el orden del archivo. Ver [[decisiones-tecnicas-malphasos]]. **Con `V76` (2026-12-18) esa decisión se podrá tomar también en pantalla**: el cliente escoge qué dos salen, cuando se construya la ventana (`feat/clients-redesign`, aún sin unir el 2026-12-18 por la tarde); hasta entonces siguen saliendo los dos primeros.
+entran en el orden del archivo. Ver [[decisiones-tecnicas-malphasos]]. **Con `V76` (2026-12-18) esa decisión se podrá tomar también en pantalla**: el cliente escoge qué dos salen, cuando se construya la ventana (`feat/clients-redesign`, aún sin unir el 2026-12-18 por la tarde); hasta entonces siguen saliendo los dos primeros. **Se construyó el 2026-12-18** (`d2e73589`): la ventana «Contactos en los documentos», desde la ficha del cliente y desde la hoja de vida, solo con `client.write`.
 
 ## El orden propuesto
 

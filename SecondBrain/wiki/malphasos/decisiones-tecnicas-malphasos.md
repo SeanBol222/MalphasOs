@@ -2,7 +2,7 @@
 name: decisiones-tecnicas-malphasos
 description: Registro cronológico de decisiones técnicas tomadas al construir MalphasOS, con su justificación y en qué se apartan del proyecto original
 tags: [malphasos, decisiones, adr, "describe:malphasos"]
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 # Decisiones técnicas de MalphasOS
@@ -3890,7 +3890,7 @@ Continúa la sección anterior. Entraron **ocho merges**, todos del 2026-12-18, 
 
 **Por qué B1 y F1 entraron juntos**: el servidor nuevo rompía la pantalla de Personas de hoy —mandaba un `{password}` que ya se ignora y leía `persona.identificador` de una respuesta que ahora lo trae anidado, de modo que el alta de un supervisor desde un cliente no lo nombraba y «Dar acceso» navegaba a `/personas/undefined`—, así que la rama de pantallas llevó unida la del servidor (merge `c7e85bbb`) y **`main` nunca pasó por ese estado**. Cumple lo que la primera ola dejó escrito («no se une sola»).
 
-**Lo que todavía no entró**, comprobado con `git branch --no-merged main` el 2026-12-18 (ignorando la rama de esta pasada de wiki y las `worktree-agent-…`): `feat/clients-redesign` (Clientes, con la ventana para escoger los contactos de los documentos) y `feat/sites-and-areas-redesign` (Sedes y áreas, con la ventana «Pasar equipos a otra área» y el cierre de un área en tres casos), las dos en construcción. **Hasta que entre la de Sedes, cerrar un área con equipos desde la pantalla de hoy muestra un error genérico**: el servidor ya lo rechaza y la pantalla no sabe explicarlo. Tampoco están: la corrección de la tabla de exactitud para el lector de pantalla (F6) y el borrado de `lecturasEsperadas` (`tipos.ts`).
+**Lo que todavía no entró**, comprobado con `git branch --no-merged main` el 2026-12-18 (ignorando la rama de esta pasada de wiki y las `worktree-agent-…`): `feat/clients-redesign` (Clientes, con la ventana para escoger los contactos de los documentos) y `feat/sites-and-areas-redesign` (Sedes y áreas, con la ventana «Pasar equipos a otra área» y el cierre de un área en tres casos), las dos en construcción. **Hasta que entre la de Sedes, cerrar un área con equipos desde la pantalla de hoy muestra un error genérico**: el servidor ya lo rechaza y la pantalla no sabe explicarlo. (**Dejó de ser cierto el 2026-12-18 y 2026-12-19**: las dos ramas entraron por `d2e73589`, `5d36e91d`, `ebcde33c` y `8e4b8f8f`, y la pantalla de Sedes ya explica el 409 y ofrece «Pasar equipos a otra área»; ver la sección siguiente.) Tampoco están: la corrección de la tabla de exactitud para el lector de pantalla (F6) y el borrado de `lecturasEsperadas` (`tipos.ts`).
 
 ### Un área con equipos activos no se cierra, y los equipos se pasan de varios en varios (D15 y D16, usuario, 2026-12-17)
 
@@ -3950,4 +3950,57 @@ Esta pasada de wiki **no recontó** ninguna prueba (correr las baterías exige D
 - Pantallas: **2291** pruebas en **104** archivos, cero fallos; `ng build` sin avisos.
 - Los 8 `npm run contrato:*` sin diferencias **salvo dos esperadas**: `client.contrato.ts` y `equipment.contrato.ts`, que regeneran los lotes de pantallas que faltan (Clientes y Sedes y áreas).
 
-**La prueba intermitente.** `ClientOverviewIntegrationTest.busca` (de `b48d26c0`, 2026-12-16) le da a un cliente un documento seudoaleatorio de 10 cifras (`unico()`); cuando contiene «0675», la búsqueda de «0675» devuelve **dos** clientes y la prueba falla. Cerca del 0,07 % por corrida. Es **código de pruebas** y no de producción; se arregla con un documento fijo que no pueda contenerlo.
+**La prueba intermitente.** `ClientOverviewIntegrationTest.busca` (de `b48d26c0`, 2026-12-16) le da a un cliente un documento seudoaleatorio de 10 cifras (`unico()`); cuando contiene «0675», la búsqueda de «0675» devuelve **dos** clientes y la prueba falla. Cerca del 0,07 % por corrida. Es **código de pruebas** y no de producción; se arregla con un documento fijo que no pueda contenerlo. **Arreglada el 2026-12-19 por `d8b3a1f9`** (rama de QA): ver la sección siguiente.
+
+## La tercera ola de la «ronda única de arreglos antes de la etiqueta» (2026-12-18 y 2026-12-19)
+
+Continúa las dos secciones anteriores. Entraron **cinco merges**: Clientes el 2026-12-18 y Sedes y áreas más la corrección de una prueba el 2026-12-19. **Solo pantallas**, salvo el arreglo de una clase de pruebas del servidor: **sin migración** (`V76` sigue siendo la última) y **sin etiqueta nueva** (la última es la 1.6.0). Nada se subió, se etiquetó ni se desplegó. El diseño y la lista del usuario viven fuera de git (`raw/`).
+
+### Lo que entró, y lo que no
+
+| Lote | Merges | Qué es |
+|---|---|---|
+| F4 · Clientes | `d2e73589`, `5d36e91d` (la de pruebas de QA) | La ficha del cliente rediseñada; **la ventana «Contactos en los documentos»**, la pantalla de `V76` (`PATCH /clients/{id}/document-contacts`); la línea «En los documentos» en la hoja de vida; la lista de clientes con la forma nueva; y registrar un supervisor desde la ficha, con la ventana del alta de Personas y el cliente ya puesto |
+| F5 · Sedes y áreas | `ebcde33c`, `8e4b8f8f` (la de QA) | La ficha de la sede rediseñada; «Editar sede», «Renombrar área» y «Registrar equipo» como ventanas sobre la ficha; «Nueva área» como botón con desplegable; «Cerrar» un área pide confirmación y, si tiene equipos activos (409 `ERR_CLIENT_012`), ofrece **«Pasar equipos a otra área»** —la ventana de `PATCH /client-equipments/service-area/{idAreaServicio}`, con el resultado equipo por equipo—; la ficha del área abre las mismas ventanas |
+| QA · prueba intermitente | `d8b3a1f9` | `ClientOverviewIntegrationTest.busca`: ayudante `unicoSin("0675")`, porque el documento seudoaleatorio podía contener los dígitos que la búsqueda pedía. **Cierra la fila de deuda abierta en la segunda ola** |
+
+**Lo que todavía no entró**: la corrección de la tabla de exactitud para el lector de pantalla (F6, D18) y el borrado de `lecturasEsperadas` de `tipos.ts` (D19); la rama `fix/accuracy-table-screen-reader` existe y estaba, al escribir esto, en el mismo commit que `main` (sin commits propios), de modo que `git branch --no-merged main` no la lista todavía. **La última versión sigue siendo la 1.6.0.** Con esto **ya no hay ningún error genérico al cerrar un área con equipos**: la frase de la segunda ola («hasta que entre la pantalla de Sedes…») vale solo hasta `ebcde33c`.
+
+### Decisiones del usuario que esta ola construyó (2026-12-17 y 2026-12-18)
+
+| N.º | Decisión |
+|---|---|
+| D9 | **Solo los administradores escogen** los contactos de los documentos; el servidor lo decide con `client.write`, no la pantalla (la pantalla lo oculta). La elección es del cliente y vale para todos sus equipos |
+| D10, D14 | Ficha de cliente y lista de clientes con la forma nueva; «Nueva sede» y «Registrar» planos |
+| D11, D13 | **Editar en una ventana sobre la ficha y no en una página aparte**: «Editar sede», «Renombrar área» y «Registrar equipo». La ficha del área abre **la misma ventana** de «Registrar equipo» que la lista de equipos (con cliente, sede y área ya puestos, con candado) |
+| D12 | «Nueva área» es **un botón con desplegable**; **cerrar un área pide confirmación** |
+| D15, D16 | Un área con equipos activos no se cierra y se ofrece «Pasar equipos a otra área» (la regla es de la segunda ola; aquí entró su pantalla) |
+| — | **La sede no tiene guarda de cierre**: «la sede no importa por el momento» (usuario, 2026-12-17). Cerrar una sede sigue como antes |
+
+Las direcciones de las páginas que pasaron a ventana **se conservan** (A7: `/sedes/:id/editar`, `/areas/:id/equipos/nuevo`), para un enlace guardado. **Datos de ejemplo**: una revisión halló en dos pruebas un nombre de institución y unos correos que parecían reales; se cambiaron por datos inventados (`eca9d1bd`). **Ni el repositorio ni el wiki nombran clientes reales ni sus correos.**
+
+### Reglas que quedaron
+
+- **Los escogidos se cruzan con los vigentes.** Un contacto retirado no ocupa uno de los dos cupos; si el cliente tiene guardados más de dos vigentes, la ventana lo dice y no deja guardar hasta quedar en dos por clase. La ventana manda **siempre las dos listas**, en el orden de registro; con las dos vacías vuelven los dos primeros (A5).
+- **Todo cambio de contactos invalida lo que pinte un documento**: `invalidarDocumentos()` se llama al escoger y **también al añadir o retirar un contacto**, porque la hoja de vida y los informes imprimen los de hoy.
+- **Un guardado cierra solo su propio formulario** (`cerrarSiSigueAbierto`): el `onSuccess` de un guardado cerraría lo que esté abierto cuando llega la respuesta, y no es lo suyo.
+- **«Pasar equipos a otra área»**: solo 400, 404, 409 y 422 son **«el servidor lo decidió»** y pueden decir que no se pasó; con 0 (sin red), 408, 429 o 5xx el mensaje es «No se pudo confirmar si pasaron…» y la lista no se da por rehecha (`sinConfirmar`). El resultado se pinta equipo por equipo (`trasladados` y `rechazados` con `ERR_EQUIPMENT_006`, `010` o `021`: un rechazado no impide a los demás). Los elegidos se cruzan con los equipos activos de hoy; `quedan` se calcula de una foto previa al envío; si falla la lista de equipos, aviso con «Reintentar».
+- **El aviso «tiene equipos» sale del conteo de hoy**, con `dataUpdatedAt`: un conteo más viejo que lo ya sabido no se cree (caso: el aviso viejo tras un traslado que el servidor no confirmó). **Un 409 al cerrar invalida toda la clave de equipos**; **renombrar un área invalida equipos y hojas de vida**; y un nombre de sede **solo de espacios no se guarda**.
+- **Los rótulos y los atajos de las piezas compartidas**: Escape en `shared/buscador` detiene la propagación **solo si cerró una lista abierta**, para que una ventana no se cierre con él; y el foco vuelve con varias alternativas (`FocoQueVuelve`, `shared/foco/foco-que-vuelve.ts`), porque quien abrió la ventana puede ya no existir. Las reglas generales están en [[arquitectura-frontend-malphasos]].
+
+### Revisión y QA (cifras de `qa-tester`)
+
+- **Revisión de seguridad** de Clientes y de Sedes: nada que impidiera unir (en Sedes, tres notas bajas de mensajes). **Revisión de código**: nada que impidiera unir; nueve arreglos en Clientes (`896c64f8` a `eca9d1bd`) y once puntos más dos preexistentes en Sedes (catorce commits, `f0ba6ad7` a `b07fd3f9`), más cuatro arreglos de QA en Sedes (`9c110ba2`, `9e73349d`, `510626f8`, `ab29a467`).
+- **Pantallas: 2458 pruebas en 109 archivos, cero fallos**, medidas por `qa-tester` el 2026-12-19 sobre el árbol combinado de `main` más Clientes, Sedes y áreas y las pruebas de QA —el árbol del merge `8e4b8f8f`—; `ng build` sin avisos; **los 8 `npm run contrato:*` se regeneran sin ninguna diferencia** (las dos esperadas tras la segunda ola, `client.contrato.ts` y `equipment.contrato.ts`, ya se regeneraron). Eran **2291 en 104**, sobre `6c0aef13`.
+- **Servidor: no se volvió a medir en esta ola** (solo pantallas); sigue en **3509** `<testcase` en 283 XML de Surefire, medidos sobre `6c0aef13`. El arreglo de la prueba intermitente cambia una clase sin añadir casos; QA la corrió **25 veces seguidas en verde** (20 sobre la base vieja y 5 sobre `main`).
+- **Mutaciones** (regla de QA del 2026-12-16): en Clientes **45, todas mueren** (tres gracias a pruebas nuevas de QA) y una equivalente (el predicado de la caché de informes); en Sedes y áreas, **76 en la primera pasada y 10 más en la final, y mueren todas salvo tres equivalentes** (N5, A:C4 y D10 en la lista de QA); una sobrevivió y quedó cubierta con una prueba nueva de QA. **Ningún defecto de producción abierto.**
+- **Visto en un Chromium de verdad por QA, no en jsdom**: sin desplazamiento lateral de 320 a 1440 px en las pantallas de Clientes; **28 comparaciones píxel a píxel** de la ficha de Sedes antes y después de una limpieza, con 0 píxeles distintos; humo de Clientes y Sedes a 1440, 768 y 360 px sin errores de consola; y Escape comprobado en las cinco pantallas que usan el campo de búsqueda compartido. Un defecto de Clientes (las filas de supervisores a 320 y 360 px) se arregló por `3e330bab`: a 390 px caben lado a lado con 1 px de margen y a 388 bajan.
+- Esta pasada de wiki **no recontó** ninguna prueba (correr las baterías exige Docker y no se tocó).
+
+### Sin arreglar, anotado (entra en [[deuda-tecnica-y-riesgos]])
+
+El error al añadir un correo o un teléfono sale arriba de la página (de la familia del aviso arriba del cuerpo); en la ventana del alta de una persona, a 360 px, el título «Quién es» se parte; la tabla de equipos de la ficha del área sobra 6 px a 768 (preexistente); un nombre de área muy largo sin espacios no se parte en el `h1` de la ficha del área (preexistente); las opciones largas del buscador se cortan sin puntos suspensivos (preexistente); y la línea «Se cerró el área X.» se queda a unos 640 px. (Chromium reenvía un solo `PATCH` cuando se corta la conexión: inofensivo, porque el traslado es idempotente.)
+
+### Por decidir con el usuario, al verlo en pantalla
+
+Dos decisiones del constructor de Clientes que el usuario no ha visto: la casilla marcada va **sin chulo** (la maqueta «Contactos» dibuja uno) y el aviso «Hay 3 escogidos…»; y las diferencias con las maquetas de Sedes y áreas, listadas en `cambios.md`. Y la regla de cerrar una **sede**, que no se hizo.

@@ -3,7 +3,7 @@ name: modelo-de-permisos
 description: Las 22 autoridades del API, la expansion en dos escalones que separa al super usuario del administrador, la escalera de quien puede crear a quien, y la unica excepcion a la autoridad literal
 tags: [malphasos, seguridad, keycloak, autorizacion, "reusable:media", "describe:malphasos"]
 estado: estable
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 # Modelo de permisos de MalphasOS
@@ -197,6 +197,10 @@ Ninguna autoridad nueva: el vocabulario sigue como estaba. Cambia **quién puede
 - **Quién traslada equipos**: `equipment.assign` —**administradores e ingenieros**—, y lo mismo para el traslado de uno que para el de varios (`PATCH /client-equipments/service-area/{idAreaServicio}`). Quien tiene el alcance acotado a un cliente no tiene `equipment.assign` hoy, y por eso el traslado **no mira el alcance de lectura de quien lo pide**: es una suposición, no una guarda, y está anotada en [[deuda-tecnica-y-riesgos]]. La pantalla oculta el botón sin la autoridad; el servidor autoriza.
 - **La contraseña temporal ya no la escribe nadie**: la genera el servidor al restablecer, en «Dar acceso» y en las tres altas, y **quién puede pedirla es quien ya podía** —`PersonWriteGuard.canWrite` para restablecer y «Dar acceso»; `super.person.write` o `person.write` según el tipo del alta—. Quien administra a una persona **conoce su contraseña temporal** hasta que ella la cambia en su primer inicio de sesión (Keycloak la obliga a cambiarla): es la misma exposición que antes, ahora sin que quien la entrega pueda elegir una débil. Las cinco respuestas llevan `Cache-Control: no-store`.
 - **Restablecer cierra además las sesiones abiertas de la cuenta** (decisión del usuario, 2026-12-18; `PersonIdentityPort.closeSessions`). Es lo que cierra, en parte, la fila de abajo de los tokens. Ver [[decisiones-tecnicas-malphasos]].
+
+## Lo que añadió la tercera ola de la ronda única (2026-12-19)
+
+Ninguna autoridad nueva y ningún cambio de servidor. **Quién escoge los contactos que salen en los documentos de un cliente** (`PATCH /clients/{id}/document-contacts`, `V76`): quien tiene `client.write`; el usuario dijo que escogen **solo los administradores** (2026-12-17 y 2026-12-18) y el servidor lo decide por esa autoridad, no por el rol (esta pasada no recontó quién más la tiene); la ventana «Contactos en los documentos» solo se ofrece con esa autoridad (el frontend oculta, el servidor autoriza). Cerrar un área o pasar equipos desde las pantallas nuevas usa las mismas autoridades de la ola anterior (`service-area.write`, `equipment.assign`): la pantalla oculta lo que el usuario no puede hacer y el servidor sigue decidiendo. Ver [[decisiones-tecnicas-malphasos]].
 
 ## Lo que este modelo todavía no hace
 

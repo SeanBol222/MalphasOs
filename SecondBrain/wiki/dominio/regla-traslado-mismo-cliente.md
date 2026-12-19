@@ -4,7 +4,7 @@ description: Una unidad de equipo solo se traslada a áreas de su propio cliente
 tags: [dominio, equipment, client, invariantes, fronteras-entre-modulos, "describe:malphasos"]
 source: malphasos/src/main/java/com/malphasos/malphasos/equipment/application/services/clientEquipment/ClientEquipmentService.java
 estado: estable
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 # El traslado de una unidad no cruza de cliente
@@ -130,6 +130,8 @@ Todos verificados sobre el código de `3c002b2`, y **recomprobados el 2026-09-12
 Para poder cerrar un área con equipos (un área con equipos activos ya no se cierra: ver [[dominio-cliente]]) se construyó, el 2026-12-18, **el traslado de varios equipos a un área**: `PATCH /v1/api/client-equipments/service-area/{idAreaServicio}` con `equipment.assign`, de 1 a 500 identificadores sin repetidos ni nulos. **Las mismas reglas que el traslado de uno**: `relocate` y `relocateMany` comparten las guardas (`moveTo`), de modo que la del mismo cliente (`ERR_EQUIPMENT_010`) se aplica a cada equipo; un equipo que no existe (`006`) o está en una orden sin ejecutar (`021`) tampoco pasa.
 
 **Responde equipo por equipo** —`trasladados` y `rechazados`, y estos con su código y su mensaje—, y un rechazado **no impide a los demás** (decisión de la arquitecta, A3): con «todo o nada», un solo equipo en una orden sin ejecutar impediría vaciar el área. Una transacción para los que pasan, y cada evento se publica después de persistir. Fallos del lote entero: destino inexistente 404, destino cerrado 400, lista vacía o de más de 500 o con nulos o repetidos 400. Medido por QA sobre una copia de la base de desarrollo: un lote de 500, de 0,48 a 0,72 s y 1503 sentencias en una transacción.
+
+**La pantalla entró el 2026-12-19** (`ebcde33c`): la ventana «Pasar equipos a otra área», que abren la ficha de la sede y la del área, pinta el resultado equipo por equipo; solo 400, 404, 409 y 422 cuentan como «el servidor lo decidió» y con cualquier otro fallo dice «No se pudo confirmar si pasaron…» (el traslado es idempotente, así que reintentar es inofensivo). Ver [[decisiones-tecnicas-malphasos]].
 
 **Lo que no hace, y está en [[deuda-tecnica-y-riesgos]]**: no mira el alcance de lectura de quien lo pide (hoy nadie con alcance acotado tiene `equipment.assign`), y los equipos dados de baja se trasladan sin comprobación. Las dos son preexistentes: valían ya para el traslado de uno. Ver [[decisiones-tecnicas-malphasos]].
 
