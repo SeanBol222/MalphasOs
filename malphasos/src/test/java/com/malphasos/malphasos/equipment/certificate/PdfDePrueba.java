@@ -25,6 +25,16 @@ public final class PdfDePrueba {
         return guardar(documento(paginas, marca), null, null);
     }
 
+    /**
+     * Uno con esas páginas que declara otra cantidad en el {@code /Count} de su árbol de páginas: un archivo que miente
+     * sobre cuántas tiene.
+     */
+    public static byte[] conCountFalso(int paginas, int declaradas) {
+        PDDocument documento = documento(paginas, "count-falso");
+        documento.getPages().getCOSObject().setInt(org.apache.pdfbox.cos.COSName.COUNT, declaradas);
+        return guardar(documento, null, null);
+    }
+
     /** Uno que pide contraseña para abrirse. */
     public static byte[] cifradoConContrasena() {
         return guardar(documento(1, "cifrado"), "abrir", "duenio");
