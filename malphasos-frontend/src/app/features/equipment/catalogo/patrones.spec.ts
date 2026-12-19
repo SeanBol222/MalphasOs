@@ -13,6 +13,9 @@ import { buscarConLaLupa } from '../../../../testing/catalogo';
 import { HOY } from '../../../core/fechas';
 import { calibracionAntesDelVencimiento, Patrones } from './patrones';
 import { FormControl, FormGroup } from '@angular/forms';
+import { botonDe, esperarIconos } from '../../../../testing/pie-de-ventana';
+import { ID_CELSIUS } from '../../../../testing/catalogo';
+import { ID_HR, responderALasUnidades } from '../../../../testing/plantilla-de-calibracion';
 
 const URL = 'http://localhost:8081/v1/api/reference-standards';
 
@@ -677,5 +680,275 @@ describe('Equipos patrón', () => {
     expect(
       raiz().querySelector('[data-patron="p2"] td:nth-child(4) span:last-child')?.className ?? '',
     ).toContain('text-accent-700');
+  });
+
+  /**
+   * El PDF del certificado y su lectura (2026-12-19, maqueta «La ventana del patrón»). Todo inventado:
+   * ningún laboratorio ni certificado de verdad.
+   */
+  describe('el certificado en PDF y su lectura', () => {
+    const HUELLA = 'f'.repeat(64);
+    const HUELLA_ANTERIOR = 'e'.repeat(64);
+    const URL_DISPONIBILIDAD = `${URL}/certificate-reading`;
+    const CON_CERTIFICADO = [
+      {
+        id: 'p9',
+        nombre: 'Termohigrómetro de ejemplo',
+        serie: 'TH-0000',
+        certificado: 'LE-2025-0398',
+        empresaCalibradora: 'Laboratorio de ejemplo',
+        fechaCalibracion: '2025-11-12',
+        vencimientoCertificado: '2026-11-12',
+        incertidumbres: [
+          { idUnidad: ID_CELSIUS, incertidumbre: 0.3, factorCobertura: 2 },
+          { idUnidad: ID_HR, incertidumbre: 1.8, factorCobertura: 2 },
+        ],
+        estadoActivo: true,
+        certificadoPdf: {
+          huella: HUELLA,
+          nombre: 'LE-2025-0398.pdf',
+          paginas: 3,
+          tamanoBytes: 421888,
+          subido: '2025-11-14T15:00:00Z',
+          subidoPor: 'Ana Admin',
+        },
+        certificadosAnteriores: [
+          {
+            id: 'a1',
+            certificado: 'LE-2024-0371',
+            empresaCalibradora: 'Laboratorio de ejemplo',
+            fechaCalibracion: '2024-11-10',
+            vencimiento: '2025-11-10',
+            reemplazado: '2025-11-14T15:00:00Z',
+            pdf: { huella: HUELLA_ANTERIOR, nombre: 'LE-2024-0371.pdf', paginas: 2, tamanoBytes: 300000 },
+          },
+          {
+            id: 'a2',
+            certificado: 'LE-2023-0344',
+            empresaCalibradora: null,
+            fechaCalibracion: '2023-11-08',
+            vencimiento: '2024-11-08',
+            reemplazado: '2024-11-10T15:00:00Z',
+            pdf: null,
+          },
+        ],
+      },
+    ];
+    const ADMIN = ['equipment.read', 'equipment.write', 'equipment-certificate.read', 'equipment-certificate.write'];
+
+    const { createObjectURL, revokeObjectURL } = globalThis.URL;
+    beforeEach(() => {
+      globalThis.URL.createObjectURL = () => 'blob:prueba/1';
+      globalThis.URL.revokeObjectURL = () => undefined;
+    });
+    afterEach(() => {
+      globalThis.URL.createObjectURL = createObjectURL;
+      globalThis.URL.revokeObjectURL = revokeObjectURL;
+    });
+
+    const panel = () => raiz().querySelector<HTMLElement>('[data-pdf-vigente]');
+    const texto = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim();
+
+    /** Abre la ventana del patrón con su certificado y responde a lo que pida al abrirse. */
+    async function abrirConCertificado(
+      autoridades: readonly string[] = ADMIN,
+      lecturaDisponible: boolean | null = true,
+    ): Promise<void> {
+      // Sin matchMedia en el entorno de pruebas, el visor es el del navegador: un iframe.
+      montar(autoridades);
+      fixture.detectChanges();
+      await responderA(fixture, http, URL, CON_CERTIFICADO);
+      await abrirFicha('Termohigrómetro de ejemplo');
+      if (lecturaDisponible !== null) {
+        await responderA(fixture, http, URL_DISPONIBILIDAD, {
+          lecturaDisponible,
+          maximoBytes: 20971520,
+          maximoPaginas: 30,
+        });
+      }
+      await responderALasUnidades(fixture, http);
+    }
+
+    it('al corregir: el PDF vigente con «Ver», «Descargar» y «Leer un certificado nuevo», y lo que declara', async () => {
+      await abrirConCertificado();
+
+      expect(texto(panel()!.querySelector('[data-nombre-pdf]'))).toBe('LE-2025-0398.pdf');
+      expect(texto(panel()!.querySelector('[data-datos-pdf]'))).toBe(
+        '3 páginas · 412 KB · subido el 14 nov 2025 por Ana Admin',
+      );
+      esperarIconos(panel()!, { Ver: 'ojo', Descargar: 'descargar', 'Leer un certificado nuevo': 'esquinas' });
+      expect(texto(raiz().querySelector('[data-nota-lectura]'))).toBe(
+        'Al renovar: suba el PDF nuevo y el sistema propone el número, las fechas, el laboratorio y las incertidumbres. Usted los revisa antes de guardar.',
+      );
+      expect(texto(raiz().querySelector('[data-resumen-incertidumbres]'))).toBe(
+        '°C: U 0,3 (k = 2) · %HR: U 1,8 (k = 2)',
+      );
+    });
+
+    it('sin clave en el servidor, el botón es «Subir el PDF del certificado» y nada sale del servidor (R15)', async () => {
+      await abrirConCertificado(ADMIN, false);
+
+      expect(botonDe(panel()!, 'Subir el PDF del certificado').querySelector('[data-icono="subir"]')).not.toBeNull();
+      expect(texto(raiz().querySelector('[data-nota-lectura]'))).toContain('Nada sale del servidor.');
+    });
+
+    it('un ingeniero ve y descarga el PDF, pero no sube ni lee: y no pregunta si hay lectura (R15)', async () => {
+      await abrirConCertificado(['equipment.read', 'equipment.write', 'equipment-certificate.read'], null);
+
+      expect(texto(panel())).toContain('LE-2025-0398.pdf');
+      expect(raiz().querySelector('[data-leer-certificado]')).toBeNull();
+      expect(raiz().querySelector('[data-nota-lectura]')).toBeNull();
+      http.expectNone(URL_DISPONIBILIDAD);
+      expect(raiz().querySelector('[data-ver-pdf]')).not.toBeNull();
+    });
+
+    it('sin las autoridades del certificado no hay panel ni «Ver» en los anteriores', async () => {
+      await abrirConCertificado(['equipment.read', 'equipment.write'], null);
+
+      expect(panel()).toBeNull();
+      expect(raiz().querySelector('[data-ver-anterior]')).toBeNull();
+      expect(texto(raiz().querySelector('[data-anterior="a1"] td[data-etiqueta="PDF"]'))).toBe('Guardado');
+      http.expectNone(URL_DISPONIBILIDAD);
+    });
+
+    it('en el alta no hay panel del certificado ni certificados anteriores', async () => {
+      montar(ADMIN);
+      fixture.detectChanges();
+      await responderA(fixture, http, URL, CON_CERTIFICADO);
+      abrirAlta();
+      await asentar(fixture);
+
+      expect(panel()).toBeNull();
+      expect(raiz().querySelector('[data-certificados-anteriores]')).toBeNull();
+      http.expectNone(URL_DISPONIBILIDAD);
+    });
+
+    it('los certificados anteriores, el más reciente primero, con «Ver» o diciendo que se escribió a mano', async () => {
+      await abrirConCertificado();
+
+      const filas = [...raiz().querySelectorAll('[data-anterior]')];
+      expect(filas.map((fila) => texto(fila.querySelector('td')))).toEqual(['LE-2024-0371', 'LE-2023-0344']);
+      expect(texto(filas[0].querySelector('td[data-etiqueta="Venció"]'))).toBe('10 nov 2025');
+      expect(texto(filas[1].querySelector('td[data-etiqueta="PDF"]'))).toBe('Sin PDF: se escribió a mano');
+
+      filas[0].querySelector<HTMLButtonElement>('[data-ver-anterior]')!.click();
+      await asentar(fixture);
+      http
+        .expectOne(`${URL}/p9/certificates/${HUELLA_ANTERIOR}`)
+        .flush(new Blob(['%PDF-1.7']), { headers: { 'Content-Disposition': 'inline; filename="LE-2024-0371.pdf"' } });
+      await asentar(fixture);
+
+      const visor = raiz().querySelector('[data-pdf-del-certificado]')!;
+      expect(texto(visor.querySelector('h2'))).toBe('LE-2024-0371.pdf');
+      expect(texto(visor.querySelector('p'))).toBe('Termohigrómetro de ejemplo · Certificado LE-2024-0371');
+    });
+
+    it('«Ver» abre el PDF vigente encima y, al cerrarlo, el foco vuelve a la ventana del patrón', async () => {
+      await abrirConCertificado();
+      const ver = raiz().querySelector<HTMLButtonElement>('[data-ver-pdf]')!;
+      ver.focus();
+      ver.click();
+      await asentar(fixture);
+      http.expectOne(`${URL}/p9/certificates/${HUELLA}`).flush(new Blob(['%PDF-1.7']));
+      await asentar(fixture);
+
+      const visor = raiz().querySelector<HTMLElement>('[data-pdf-del-certificado]')!;
+      // Fuera de la ventana del patrón: su Escape no la cierra también.
+      expect(visor.closest('[data-ventana-de-alta]')).toBeNull();
+      visor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await asentar(fixture);
+
+      expect(raiz().querySelector('[data-pdf-del-certificado]')).toBeNull();
+      expect(raiz().querySelector('[data-ventana-de-alta]')).not.toBeNull();
+      expect(document.activeElement).toBe(ver);
+    });
+
+    it('«Descargar» trae el PDF vigente por su huella', async () => {
+      await abrirConCertificado();
+      const clics: string[] = [];
+      const clicOriginal = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () {
+        clics.push(this.download);
+      };
+      try {
+        raiz().querySelector<HTMLButtonElement>('[data-descargar-pdf]')!.click();
+        await asentar(fixture);
+        http
+          .expectOne(`${URL}/p9/certificates/${HUELLA}`)
+          .flush(new Blob(['%PDF-1.7']), { headers: { 'Content-Disposition': 'inline; filename="LE-2025-0398.pdf"' } });
+        await asentar(fixture);
+      } finally {
+        HTMLAnchorElement.prototype.click = clicOriginal;
+      }
+
+      expect(clics).toEqual(['LE-2025-0398.pdf']);
+    });
+
+    it('con cambios sin guardar no se sube un certificado: al volver se perderían', async () => {
+      await abrirConCertificado();
+      escribir('patronNombre', 'Otro nombre');
+      await asentar(fixture);
+
+      const leer = raiz().querySelector<HTMLButtonElement>('[data-leer-certificado]')!;
+      expect(leer.getAttribute('aria-disabled')).toBe('true');
+      expect(texto(raiz().querySelector('[data-nota-lectura]'))).toBe(
+        'Guarde o cancele los cambios de este patrón antes de subir un certificado: al volver se perderían.',
+      );
+      leer.click();
+      await asentar(fixture);
+      expect(raiz().querySelector('[data-leer-certificado][role="dialog"], app-ventana-leer-certificado')).toBeNull();
+    });
+
+    it('al guardar lo leído, el formulario del patrón se rehace con lo guardado, y el foco vuelve al botón', async () => {
+      await abrirConCertificado();
+      const leer = raiz().querySelector<HTMLButtonElement>('[data-leer-certificado]')!;
+      leer.focus();
+      leer.click();
+      await asentar(fixture);
+
+      const ventana = raiz().querySelector<HTMLElement>('app-ventana-leer-certificado')!;
+      expect(ventana.closest('[data-ventana-de-alta]')).toBeNull();
+      const entrada = ventana.querySelector<HTMLInputElement>('#certificado-archivo')!;
+      Object.defineProperty(entrada, 'files', {
+        value: [new File(['%PDF-1.7'], 'certificado-TH-0000-2026.pdf', { type: 'application/pdf' })],
+      });
+      entrada.dispatchEvent(new Event('change'));
+      await asentar(fixture);
+      botonDe(ventana, 'Leer certificado').click();
+      await asentar(fixture);
+      await responderA(fixture, http, `${URL}/p9/certificate-readings?leer=true`, {
+        id: 'lec1',
+        estado: 'SUBIDA',
+        motivo: null,
+        archivo: { huella: 'a'.repeat(64), nombre: 'certificado-TH-0000-2026.pdf', paginas: 3, tamanoBytes: 8 },
+        propuesta: null,
+      });
+      escribir('certificado-certificado', 'LE-2026-0412');
+      escribir('certificado-vencimientoCertificado', '2027-11-12');
+      await asentar(fixture);
+      botonDe(ventana, 'Guardar').click();
+      await asentar(fixture);
+
+      const nuevo = {
+        ...CON_CERTIFICADO[0],
+        certificado: 'LE-2026-0412',
+        vencimientoCertificado: '2027-11-12',
+        certificadoPdf: { ...CON_CERTIFICADO[0].certificadoPdf, huella: 'a'.repeat(64), nombre: 'certificado-TH-0000-2026.pdf' },
+      };
+      http.expectOne(`${URL}/p9/certificates`).flush(nuevo);
+      await asentar(fixture);
+      // Lo que se guarda caduca el catálogo: la lista se vuelve a pedir.
+      http.match(URL).forEach((peticion) => peticion.flush([nuevo]));
+      await asentar(fixture);
+
+      expect(raiz().querySelector<HTMLInputElement>('#patronCertificado')!.value).toBe('LE-2026-0412');
+      expect(raiz().querySelector<HTMLInputElement>('#patronVence')!.value).toBe('2027-11-12');
+      expect(texto(panel()!.querySelector('[data-nombre-pdf]'))).toBe('certificado-TH-0000-2026.pdf');
+
+      botonDe(ventana, 'Cerrar').click();
+      await asentar(fixture);
+      expect(raiz().querySelector('app-ventana-leer-certificado')).toBeNull();
+      expect(document.activeElement).toBe(raiz().querySelector('[data-leer-certificado]'));
+    });
   });
 });
