@@ -664,6 +664,50 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       expect(resumen).not.toContain('Certificados anteriores');
     });
 
+    it('mientras guarda, «Atrás», «Escoger otro PDF» y «Cancelar» se apagan y no llevan a otro paso', async () => {
+      await abrir();
+      await leer(
+        lectura({
+          propuesta: {
+            ...PROPUESTA,
+            serie: { valor: 'TH-9999', pagina: 1, coincide: false },
+            resolucion: { valor: '0,1 °C', pagina: 1, dudoso: false },
+          },
+        }),
+      );
+      await escribir('certificado-vencimientoCertificado', '2027-11-12');
+      await marcar(raiz().querySelector('[data-confirmar-serie]')!);
+      await pulsar('Guardar');
+
+      for (const nombre of ['Escoger otro PDF', 'Cancelar']) {
+        expect(botonDe(dialogo(), nombre).getAttribute('aria-disabled'), nombre).toBe('true');
+        await pulsar(nombre);
+      }
+      expect(raiz().querySelector('[data-mitad-datos]')).not.toBeNull();
+      expect(cerrada).toBe(0);
+
+      await responderA(fixture, http, URL_CONFIRMAR, PATRON);
+      expect(raiz().querySelector('[data-guardado]')).not.toBeNull();
+    });
+
+    it('mientras guarda, «Atrás» tampoco vuelve al paso 1', async () => {
+      await abrir();
+      await leer(
+        lectura({
+          propuesta: { ...PROPUESTA, resolucion: { valor: '0,1 °C', pagina: 1, dudoso: false } },
+        }),
+      );
+      await escribir('certificado-vencimientoCertificado', '2027-11-12');
+      await pulsar('Guardar');
+
+      expect(botonDe(dialogo(), 'Atrás').getAttribute('aria-disabled')).toBe('true');
+      await pulsar('Atrás');
+      expect(raiz().querySelector('[data-mitad-datos]')).not.toBeNull();
+
+      await responderA(fixture, http, URL_CONFIRMAR, PATRON);
+      expect(raiz().querySelector('[data-guardado]')).not.toBeNull();
+    });
+
     it('el pie: «Atrás», «Cancelar» y «Guardar» con su disquete, y «Atrás» vuelve con el mismo archivo', async () => {
       await abrir();
       await leer();

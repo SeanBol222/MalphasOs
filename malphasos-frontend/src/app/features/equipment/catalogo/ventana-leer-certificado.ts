@@ -683,6 +683,9 @@ export class VentanaLeerCertificado implements OnDestroy {
 
   /** «Escoger otro PDF»: vuelve al paso 1 sin archivo. */
   protected escogerOtro(): void {
+    if (this.ocupada()) {
+      return;
+    }
     this.archivo.set(null);
     this.lectura.set(null);
     this.falloDeSubida.set(null);
@@ -692,6 +695,9 @@ export class VentanaLeerCertificado implements OnDestroy {
 
   /** «Atrás»: vuelve al paso 1 con el mismo archivo; lo leído se descarta. */
   protected atras(): void {
+    if (this.ocupada()) {
+      return;
+    }
     this.lectura.set(null);
     this.falloAlGuardar.set(null);
     this.paso.set('subir');

@@ -789,13 +789,24 @@
             Los campos marcados con <span aria-hidden="true">*</span> son obligatorios.
           </p>
           <div class="flex max-md:w-full">
+            <!-- Mientras guarda, ninguno lleva a otro paso: el resultado caería donde ya no se ve. -->
             @if (serieNoCoincide()) {
-              <button class="boton-claro min-h-tactil" type="button" (click)="escogerOtro()">
+              <button
+                class="boton-claro min-h-tactil"
+                type="button"
+                [attr.aria-disabled]="ocupada() || null"
+                (click)="escogerOtro()"
+              >
                 <svg icono="repetir"></svg>
                 Escoger otro PDF
               </button>
             } @else {
-              <button class="boton-claro min-h-tactil" type="button" (click)="atras()">
+              <button
+                class="boton-claro min-h-tactil"
+                type="button"
+                [attr.aria-disabled]="ocupada() || null"
+                (click)="atras()"
+              >
                 <svg icono="volver"></svg>
                 Atrás
               </button>
@@ -803,6 +814,7 @@
             <button
               class="boton-claro min-h-tactil @max-xl:hidden"
               type="button"
+              [attr.aria-disabled]="ocupada() || null"
               (click)="cerrarSiSePuede()"
             >
               <svg icono="x"></svg>
