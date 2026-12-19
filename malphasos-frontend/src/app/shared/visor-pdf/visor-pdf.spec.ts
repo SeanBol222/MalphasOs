@@ -154,6 +154,128 @@ describe('El visor del PDF', () => {
       ).toContain('No se pudo mostrar el PDF aquí. Use «Descargar» para abrirlo.');
     });
 
+    describe('acercar y alejar', () => {
+      /** Tres hojas de 900 px de alto, una cada 1000 px; anota a cuáles se llevó la vista. */
+      function hojasConAltura(llevadas: string[]): DibujarPdf {
+        return async (_direccion, contenedor) => {
+          contenedor.replaceChildren();
+          for (const numero of [1, 2, 3]) {
+            const hoja = document.createElement('canvas');
+            hoja.dataset['hoja'] = String(numero);
+            Object.defineProperty(hoja, 'offsetTop', { value: (numero - 1) * 1000 });
+            Object.defineProperty(hoja, 'offsetHeight', { value: 900 });
+            hoja.scrollIntoView = () => llevadas.push(hoja.dataset['hoja']!);
+            contenedor.append(hoja);
+          }
+
+          return 3;
+        };
+      }
+
+      function montarConZoom(dibujar: DibujarPdf) {
+        const fixture = montar(true, dibujar);
+        fixture.componentRef.setInput('dibujarSiempre', true);
+
+        return fixture;
+      }
+
+      const boton = (raiz: HTMLElement, nombre: string) =>
+        raiz.querySelector<HTMLButtonElement>(`[aria-label="${nombre}"]`)!;
+
+      it('sin dibujarlo siempre no hay barra: las demás pantallas quedan iguales', async () => {
+        const fixture = montar(
+          false,
+          vi.fn<DibujarPdf>(async () => 1),
+        );
+        await asentar(fixture);
+
+        expect((fixture.nativeElement as HTMLElement).querySelector('[data-zoom]')).toBeNull();
+      });
+
+      it('del 100 % al 200 %, redibujando a la escala nueva, con los extremos apagados sin perder el foco', async () => {
+        const dibujar = vi.fn(hojasConAltura([]));
+        const fixture = montarConZoom(dibujar);
+        await asentar(fixture);
+        const raiz = fixture.nativeElement as HTMLElement;
+        const nivel = () => raiz.querySelector('[data-nivel]')?.textContent?.trim();
+
+        expect(nivel()).toBe('100 %');
+        expect(dibujar).toHaveBeenLastCalledWith('blob:prueba/1', expect.any(HTMLElement), 1);
+        expect(boton(raiz, 'Alejar').getAttribute('aria-disabled')).toBe('true');
+        expect(boton(raiz, 'Alejar').querySelector('[data-icono="menos"]')).not.toBeNull();
+        expect(boton(raiz, 'Acercar').querySelector('[data-icono="mas"]')).not.toBeNull();
+
+        const acercar = boton(raiz, 'Acercar');
+        acercar.focus();
+        for (const esperado of ['125 %', '150 %', '200 %']) {
+          acercar.click();
+          await asentar(fixture);
+          expect(nivel()).toBe(esperado);
+        }
+        expect(dibujar.mock.calls.map((llamada) => llamada[2])).toEqual([1, 1.25, 1.5, 2]);
+        expect(acercar.getAttribute('aria-disabled')).toBe('true');
+        expect(document.activeElement).toBe(acercar);
+
+        // En el extremo no hace nada.
+        acercar.click();
+        await asentar(fixture);
+        expect(nivel()).toBe('200 %');
+        expect(dibujar).toHaveBeenCalledTimes(4);
+
+        boton(raiz, 'Alejar').click();
+        await asentar(fixture);
+        expect(nivel()).toBe('150 %');
+        expect(boton(raiz, 'Alejar').hasAttribute('aria-disabled')).toBe(false);
+      });
+
+      it('la hoja que se estaba mirando sigue a la vista al acercar', async () => {
+        const llevadas: string[] = [];
+        const fixture = montarConZoom(hojasConAltura(llevadas));
+        await asentar(fixture);
+        const raiz = fixture.nativeElement as HTMLElement;
+        const contenedor = raiz.querySelector<HTMLElement>('[data-visor-hojas]')!;
+        contenedor.scrollTop = 1500;
+
+        boton(raiz, 'Acercar').click();
+        await asentar(fixture);
+
+        expect(llevadas).toEqual(['2']);
+      });
+
+      it('«Ver en el PDF» lleva a la hoja también con el zoom puesto, y acercar no vuelve a llevar a ella', async () => {
+        const llevadas: string[] = [];
+        const fixture = montarConZoom(hojasConAltura(llevadas));
+        fixture.componentRef.setInput('irAHoja', { numero: 3 });
+        await asentar(fixture);
+        const raiz = fixture.nativeElement as HTMLElement;
+        expect(llevadas).toEqual(['3']);
+
+        // Al acercar se conserva la hoja a la vista (aquí la primera: el doble no desplaza nada).
+        boton(raiz, 'Acercar').click();
+        await asentar(fixture);
+        expect(llevadas).toEqual(['3', '1']);
+
+        fixture.componentRef.setInput('irAHoja', { numero: 3 });
+        await asentar(fixture);
+        expect(llevadas).toEqual(['3', '1', '3']);
+      });
+
+      it('las hojas se desplazan en su propio contenedor, en las dos direcciones', async () => {
+        const fixture = montarConZoom(hojasConAltura([]));
+        await asentar(fixture);
+        const contenedor = (fixture.nativeElement as HTMLElement).querySelector(
+          '[data-visor-hojas]',
+        )!;
+
+        expect(contenedor.className.split(/\s+/)).toEqual(
+          expect.arrayContaining(['overflow-auto', 'min-h-0', 'flex-1', 'items-start']),
+        );
+        expect(contenedor.parentElement!.className.split(/\s+/)).toEqual(
+          expect.arrayContaining(['flex', 'h-full', 'min-h-0', 'flex-col']),
+        );
+      });
+    });
+
     it('pdf.js se usa sin su visor ni su caja de scripts: nada que ejecute el JavaScript de un PDF', () => {
       const fuente = readFileSync(
         resolve(process.cwd(), 'src/app/shared/visor-pdf/visor-pdf.ts'),

@@ -100,6 +100,11 @@ describe('El icono de un botón', () => {
     expect(TRAZOS.esquinas).toEqual(['M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M7 12h10']);
   });
 
+  it('«menos» es el «mas» sin su asta: alejar y acercar en el visor de un certificado', () => {
+    expect(TRAZOS.menos).toEqual(['M5 12h14']);
+    expect(TRAZOS.mas).toContain('M12 5v14M5 12h14');
+  });
+
   it('un nombre por dibujo: ninguno repite los trazos de otro', () => {
     const dibujos = Object.values(TRAZOS).map((trazos) => trazos.join(' '));
 
