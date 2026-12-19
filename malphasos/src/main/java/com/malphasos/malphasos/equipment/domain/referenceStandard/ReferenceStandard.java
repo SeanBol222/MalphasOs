@@ -69,6 +69,12 @@ public class ReferenceStandard extends AggregateRoot {
      */
     private final List<StandardUncertainty> incertidumbres = new ArrayList<>();
 
+    /**
+     * La huella del PDF del certificado vigente (V77), o nula: no se ha subido, o el certificado se escribió a mano.
+     * Va con el certificado: si cambia su número, el PDF de antes ya no es el suyo.
+     */
+    private String huellaCertificado;
+
     private ReferenceStandard(
             UUID id, String nombre, String marca, String serie, String certificado,
             LocalDate vencimientoCertificado, ReferenceStandardSheet ficha, boolean estadoActivo) {
@@ -104,9 +110,23 @@ public class ReferenceStandard extends AggregateRoot {
             UUID id, String nombre, String marca, String serie, String certificado,
             LocalDate vencimientoCertificado, ReferenceStandardSheet ficha, boolean estadoActivo,
             List<StandardUncertainty> incertidumbres) {
+        return rehydrate(id, nombre, marca, serie, certificado, vencimientoCertificado, ficha, estadoActivo,
+                incertidumbres, null);
+    }
+
+    /**
+     * Con la huella del PDF de su certificado vigente (V77). Es la que usa el almacén: la de arriba lo deja sin PDF, y
+     * un patrón rehidratado con ella y guardado después perdería el suyo. Por eso solo la usan las pruebas y quien
+     * construye un patrón que nunca tuvo PDF.
+     */
+    public static ReferenceStandard rehydrate(
+            UUID id, String nombre, String marca, String serie, String certificado,
+            LocalDate vencimientoCertificado, ReferenceStandardSheet ficha, boolean estadoActivo,
+            List<StandardUncertainty> incertidumbres, String huellaCertificado) {
         ReferenceStandard patron = new ReferenceStandard(
                 id, nombre, marca, serie, certificado, vencimientoCertificado, ficha, estadoActivo);
         patron.incertidumbres.addAll(incertidumbres);
+        patron.huellaCertificado = huellaCertificado;
 
         return patron;
     }
@@ -123,8 +143,14 @@ public class ReferenceStandard extends AggregateRoot {
      * <p><b>Si cambia el número del certificado, se borran las incertidumbres que declaraba</b> (V70): eran
      * las de aquel certificado, y dejarlas haría pasar por vigentes valores que nadie revisó contra el
      * nuevo. Renovar solo el vencimiento, o corregir un dato que no es el número, no las toca.
+     *
+     * <p><b>Y el certificado que sale se devuelve</b> (V77, 2026-12-19): número, empresa, fechas y la huella de su PDF,
+     * para que quien guarda lo pase a los anteriores. El patrón queda sin PDF, porque el nuevo se escribió a mano. Sin
+     * cambio de número no sale ninguno y la huella se conserva.
+     *
+     * @return el certificado que salió, si cambió el número
      */
-    public void update(
+    public Optional<ReplacedCertificate> update(
             String nuevoNombre, String nuevaMarca, String nuevaSerie, String nuevoCertificado,
             LocalDate nuevoVencimiento, ReferenceStandardSheet nuevaFicha) {
         String n = obligatorio(nuevoNombre, "nombre", LARGO_NOMBRE);
@@ -136,10 +162,13 @@ public class ReferenceStandard extends AggregateRoot {
 
         if (n.equals(nombre) && Objects.equals(m, marca) && s.equals(serie) && c.equals(certificado)
                 && v.equals(vencimientoCertificado) && f.equals(ficha)) {
-            return;
+            return Optional.empty();
         }
 
         String certificadoAnterior = this.certificado;
+        Optional<ReplacedCertificate> saliente = c.equals(certificadoAnterior)
+                ? Optional.empty()
+                : Optional.of(certificadoVigente());
         this.nombre = n;
         this.marca = m;
         this.serie = s;
@@ -148,13 +177,78 @@ public class ReferenceStandard extends AggregateRoot {
         this.ficha = f;
         registerEvent(new ReferenceStandardUpdatedEvent(metadataFor(ReferenceStandardUpdatedEvent.TYPE), payload()));
 
-        if (!c.equals(certificadoAnterior) && !incertidumbres.isEmpty()) {
-            int borradas = incertidumbres.size();
-            incertidumbres.clear();
-            registerEvent(new ReferenceStandardUncertaintiesClearedEvent(
-                    metadataFor(ReferenceStandardUncertaintiesClearedEvent.TYPE),
-                    new ReferenceStandardUncertaintiesClearedPayload(id, certificadoAnterior, c, borradas)));
+        if (saliente.isPresent()) {
+            this.huellaCertificado = null;
+            borrarIncertidumbres(certificadoAnterior, c);
         }
+
+        return saliente;
+    }
+
+    /**
+     * Pone el certificado que una persona confirmó contra su PDF (V77, 2026-12-19), con la huella de ese PDF. Si el
+     * número es el vigente —comparado sin espacios en los extremos— <b>completa</b>: cambia los demás datos del
+     * certificado y el PDF, y no sale ninguno. Si es otro, <b>renueva</b>: el vigente sale, con su PDF, y sus
+     * incertidumbres se borran como al cambiar el número con {@link #update}. Nombre, marca, serie, modelo y código
+     * interno no cambian: no son del certificado.
+     *
+     * <p>Un patrón retirado no recibe certificados: como a un tipo retirado, no se le cambia nada.
+     *
+     * @return el certificado que salió, si se renovó
+     */
+    public Optional<ReplacedCertificate> attachCertificate(
+            String nuevoCertificado, String empresaCalibradora, LocalDate fechaCalibracion,
+            LocalDate nuevoVencimiento, String rango, String resolucion, String huella) {
+        if (!estadoActivo) {
+            throw new IllegalArgumentException(
+                    "El equipo patrón «" + nombre + "» está retirado: no recibe certificados");
+        }
+
+        String c = obligatorio(nuevoCertificado, "certificado", LARGO_CERTIFICADO);
+        LocalDate v = exigirFecha(nuevoVencimiento);
+        ReferenceStandardSheet f = exigirFicha(new ReferenceStandardSheet(ficha.modelo(), ficha.codigoInterno(),
+                rango, resolucion, fechaCalibracion, empresaCalibradora), v);
+        String h = CertificateFile.requireHuella(huella);
+
+        if (c.equals(certificado) && v.equals(vencimientoCertificado) && f.equals(ficha)
+                && h.equals(huellaCertificado)) {
+            return Optional.empty();
+        }
+
+        String certificadoAnterior = this.certificado;
+        Optional<ReplacedCertificate> saliente = c.equals(certificadoAnterior)
+                ? Optional.empty()
+                : Optional.of(certificadoVigente());
+
+        this.certificado = c;
+        this.vencimientoCertificado = v;
+        this.ficha = f;
+        this.huellaCertificado = h;
+        registerEvent(new ReferenceStandardUpdatedEvent(metadataFor(ReferenceStandardUpdatedEvent.TYPE), payload()));
+
+        if (saliente.isPresent()) {
+            borrarIncertidumbres(certificadoAnterior, c);
+        }
+
+        return saliente;
+    }
+
+    /** El certificado vigente tal como está, para pasarlo a los anteriores. */
+    private ReplacedCertificate certificadoVigente() {
+        return new ReplacedCertificate(certificado, ficha.empresaCalibradora(), ficha.fechaCalibracion(),
+                vencimientoCertificado, huellaCertificado);
+    }
+
+    private void borrarIncertidumbres(String certificadoAnterior, String certificadoNuevo) {
+        if (incertidumbres.isEmpty()) {
+            return;
+        }
+
+        int borradas = incertidumbres.size();
+        incertidumbres.clear();
+        registerEvent(new ReferenceStandardUncertaintiesClearedEvent(
+                metadataFor(ReferenceStandardUncertaintiesClearedEvent.TYPE),
+                new ReferenceStandardUncertaintiesClearedPayload(id, certificadoAnterior, certificadoNuevo, borradas)));
     }
 
     /**
