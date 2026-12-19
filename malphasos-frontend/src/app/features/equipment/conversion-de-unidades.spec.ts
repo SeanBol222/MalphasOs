@@ -93,4 +93,19 @@ describe('Convertir una incertidumbre entre unidades', () => {
     expect(sonConvertibles(MG, { codigoMagnitud: 'masa', factorConversion: null })).toBe(false);
     expect(sonConvertibles(undefined, G)).toBe(false);
   });
+
+  // La misma tabla, literal, que UnitConversionProposalQaTest del servidor: si los dos lados dejan de
+  // escribir el mismo número, falla al menos uno.
+  it.each([
+    ['1,7', MG, KG, '0,000002', true],
+    ['2,5', MMHG, KPA, '0,333306', true],
+    ['1', KPA, PSI, '0,145038', true],
+    ['0,17', G, KG, '0,00017', false],
+    ['83', MG, G, '0,083', false],
+  ] as const)('%s con factor %o en la de %o es «%s» (la tabla del servidor)', (u, desde, hacia, texto, redondeada) => {
+    expect(convertirDecimal(u, desde.factorConversion!, hacia.factorConversion!)).toEqual({
+      texto,
+      redondeada,
+    });
+  });
 });
