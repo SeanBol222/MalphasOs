@@ -770,6 +770,45 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
         expect(estado()).toBe('Todo listo para guardar.');
       });
 
+      it('tras convertir, volver a escribir el mismo k o la misma U no revisa; cambiar el k sí', async () => {
+        await abrir();
+        await leer(unaFila('u-mg', 17, { dudoso: true }), conFactores);
+        await escribir('certificado-vencimientoCertificado', '2027-11-12');
+        const fila = () => raiz().querySelector('[data-fila="0"]')!;
+        const k = () => fila().querySelector('[id^="certificado-k-"]')!.id;
+        const revise = () => texto(fila().querySelector('[data-revise]'));
+        await escribir(unidadDeLaFila().id, 'u-g');
+
+        // Borrar el k y volver a escribir el mismo.
+        await escribir(k(), '');
+        await escribir(k(), '2');
+        expect(revise()).toBe('REVISE');
+
+        // Borrar la U convertida y volver a escribirla igual.
+        await escribir(filaU().id, '');
+        await escribir(filaU().id, '0,017');
+        expect(revise()).toBe('REVISE');
+        expect(estado()).toBe('Falta 1 cosa para guardar: revisar la U de g.');
+
+        await escribir(k(), '2,1');
+        expect(fila().querySelector('[data-revise]')).toBeNull();
+        expect(estado()).toBe('Todo listo para guardar.');
+      });
+
+      it('una U cambiada de verdad a mano revisa la fila, también si después se convierte', async () => {
+        await abrir();
+        await leer(unaFila('u-mg', 17, { dudoso: true }), conFactores);
+        const revise = () => texto(raiz().querySelector('[data-fila="0"] [data-revise]'));
+        await escribir(unidadDeLaFila().id, 'u-g');
+
+        await escribir(filaU().id, '0,018');
+        expect(revise()).toBeUndefined();
+
+        await escribir(unidadDeLaFila().id, 'u-mg');
+        expect(filaU().value).toBe('18');
+        expect(revise()).toBeUndefined();
+      });
+
       it('una fila dudosa convertida también se revisa con la casilla', async () => {
         await abrir();
         await leer(unaFila('u-mg', 17, { dudoso: true }), conFactores);

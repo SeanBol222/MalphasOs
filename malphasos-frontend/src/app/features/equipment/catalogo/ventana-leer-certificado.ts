@@ -417,11 +417,12 @@ export class VentanaLeerCertificado implements OnDestroy {
         : '';
       const nombre = simbolo || `la fila ${indice + 1}`;
       // Lo dudoso de una fila es su U: escoger la unidad no la revisa, ni la U que cambia al convertirla
-      // (C8); editar la U o el k a mano, o marcar que se comparó, sí.
+      // (C8). La revisa cambiar de verdad a mano la U —contra lo que tenía antes de escribirla, la de
+      // partida o su conversión— o el k —contra el propuesto—, o marcar que se comparó. Volver a escribir
+      // lo mismo no es revisar.
       const editada =
-        this.tocadasAMano().has(origen.clave) &&
-        ((valor.incertidumbre ?? '').trim() !== origen.inicial.incertidumbre ||
-          (valor.factorCobertura ?? '').trim() !== origen.inicial.factorCobertura);
+        !!this.origenesDeU().get(origen.clave)?.aMano ||
+        (valor.factorCobertura ?? '').trim() !== origen.inicial.factorCobertura;
       const revise = !!origen.leida?.dudoso;
       const leida = origen.leida;
       const propuesta = this.unidadDe(origen.inicial.idUnidad);
@@ -801,7 +802,7 @@ export class VentanaLeerCertificado implements OnDestroy {
     this.iniciales.set(iniciales);
     this.comparados.set(new Set());
     this.origenesDeU.set(new Map());
-    this.tocadasAMano.set(new Set());
+    this.uPuesta.set(new Map());
     this.convertidas.set(new Map());
     this.formulario.reset({ ...iniciales, serieConfirmada: false });
     this.formulario.controls.incertidumbres.setValue(filas.map((fila) => fila.inicial));
@@ -844,11 +845,14 @@ export class VentanaLeerCertificado implements OnDestroy {
    * Se convierte siempre desde ahí y nunca en cadena, de modo que ir de mg a g, a kg y volver a mg devuelve
    * el número de partida. Sin entrada, la fila parte de su valor inicial.
    */
-  private readonly origenesDeU = signal<ReadonlyMap<number, { texto: string; idUnidad: string }>>(
-    new Map(),
-  );
-  /** Las filas cuya U o cuyo k se escribieron a mano: solo eso, y no convertir, revisa una dudosa. */
-  private readonly tocadasAMano = signal<ReadonlySet<number>>(new Set());
+  private readonly origenesDeU = signal<
+    ReadonlyMap<number, { texto: string; idUnidad: string; aMano: boolean }>
+  >(new Map());
+  /**
+   * La U que puso la pantalla en cada fila —la inicial o la de su última conversión—: escribir a mano solo
+   * revisa si deja otra distinta. Sin entrada, la inicial.
+   */
+  private readonly uPuesta = signal<ReadonlyMap<number, string>>(new Map());
 
   /** La nota de cada fila convertida: «Convertida desde 17 mg». */
   private readonly convertidas = signal<ReadonlyMap<number, string>>(new Map());
@@ -865,6 +869,7 @@ export class VentanaLeerCertificado implements OnDestroy {
     const partida = this.origenesDeU().get(fila.clave) ?? {
       texto: fila.inicial.incertidumbre,
       idUnidad: fila.inicial.idUnidad,
+      aMano: false,
     };
     const u = this.formulario.controls.incertidumbres.at(indice).controls.incertidumbre;
     const origen = this.unidadDe(partida.idUnidad);
@@ -872,7 +877,7 @@ export class VentanaLeerCertificado implements OnDestroy {
     let nota = '';
 
     if (idDestino === partida.idUnidad) {
-      u.setValue(partida.texto);
+      this.ponerU(fila.clave, u, partida.texto);
     } else if (sonConvertibles(origen, destino)) {
       const convertida = convertirDecimal(
         partida.texto,
@@ -880,7 +885,7 @@ export class VentanaLeerCertificado implements OnDestroy {
         destino!.factorConversion!,
       );
       if (convertida) {
-        u.setValue(convertida.texto);
+        this.ponerU(fila.clave, u, convertida.texto);
         nota = `Convertida desde ${partida.texto} ${origen!.simbolo}${
           convertida.redondeada ? ', redondeada hacia arriba' : ''
         }`;
@@ -888,7 +893,7 @@ export class VentanaLeerCertificado implements OnDestroy {
     } else {
       // Entre unidades que no se convierten, la U vuelve a la de partida: no se queda una conversión
       // anterior bajo una unidad a la que nunca se convirtió.
-      u.setValue(partida.texto);
+      this.ponerU(fila.clave, u, partida.texto);
     }
     this.convertidas.update((antes) => {
       const despues = new Map(antes);
@@ -902,6 +907,12 @@ export class VentanaLeerCertificado implements OnDestroy {
     });
   }
 
+  /** Pone la U desde la pantalla, y la recuerda: es contra la que se mide si después se edita a mano. */
+  private ponerU(clave: number, control: FormControl<string>, texto: string): void {
+    control.setValue(texto);
+    this.uPuesta.update((antes) => new Map(antes).set(clave, texto));
+  }
+
   /** Escribir la U a mano la hace la nueva de partida, en la unidad de ahora, y quita la nota. */
   protected alEscribirU(indice: number): void {
     const fila = this.filas()[indice];
@@ -909,11 +920,13 @@ export class VentanaLeerCertificado implements OnDestroy {
     if (!fila || !valores) {
       return;
     }
-    this.tocarAMano(indice);
+    const texto = valores.incertidumbre.trim();
+    const puesta = this.uPuesta().get(fila.clave) ?? fila.inicial.incertidumbre;
     this.origenesDeU.update((antes) =>
       new Map(antes).set(fila.clave, {
-        texto: valores.incertidumbre.trim(),
+        texto,
         idUnidad: valores.idUnidad,
+        aMano: texto !== puesta.trim(),
       }),
     );
     this.convertidas.update((antes) => {
@@ -922,14 +935,6 @@ export class VentanaLeerCertificado implements OnDestroy {
 
       return despues;
     });
-  }
-
-  /** Escribir el k a mano también revisa la fila. */
-  protected tocarAMano(indice: number): void {
-    const fila = this.filas()[indice];
-    if (fila) {
-      this.tocadasAMano.update((antes) => new Set(antes).add(fila.clave));
-    }
   }
 
   protected quitarFila(indice: number): void {
