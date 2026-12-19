@@ -26,7 +26,8 @@ import org.springframework.test.context.jdbc.Sql;
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @Sql(
-        statements = {"DELETE FROM incertidumbre_patron", "DELETE FROM equipo_patron"},
+        statements = {"DELETE FROM incertidumbre_patron", "DELETE FROM lectura_certificado",
+            "DELETE FROM certificado_anterior_patron", "DELETE FROM equipo_patron", "DELETE FROM archivo_certificado"},
         executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 class ReferenceStandardUncertaintiesPersistenceTest {
 
