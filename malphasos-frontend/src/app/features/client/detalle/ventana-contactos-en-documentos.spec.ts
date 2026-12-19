@@ -361,6 +361,23 @@ describe('La ventana «Contactos en los documentos» (V76)', () => {
       expect(cerrada).toHaveBeenCalledTimes(1);
     });
 
+    it('cambiar solo los teléfonos reenvía los correos ya escogidos, no una lista vacía', async () => {
+      await abrir({
+        ...CLIENTE,
+        correos: CLIENTE.correos.map((c) => ({ ...c, enDocumentos: c.id === 'c1' })),
+      });
+      await marcar('t1');
+      guardar().click();
+      await asentar(fixture);
+
+      const peticion = http.expectOne({ method: 'PATCH', url: URL_ESCOGER });
+      // Una lista vacía sería «nadie escoge»: se perdería la elección de los correos.
+      expect(peticion.request.body).toEqual({ idsTelefonos: ['t3'], idsCorreos: ['c1'] });
+      peticion.flush(CLIENTE);
+      await asentar(fixture);
+      http.match(URL).forEach((p) => p.flush(CLIENTE));
+    });
+
     it('desmarcar todos manda la lista vacía, que es volver a los dos primeros', async () => {
       await abrir();
       await marcar('t1');
