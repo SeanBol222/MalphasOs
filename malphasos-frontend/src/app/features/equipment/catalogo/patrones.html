@@ -187,11 +187,11 @@
                   PDF del certificado vigente
                 </p>
                 @if (conCertificado()?.certificadoPdf; as pdf) {
-                  <p class="font-extrabold [overflow-wrap:anywhere]" data-nombre-pdf>{{ pdf.nombre }}</p>
+                  <p class="font-extrabold [overflow-wrap:anywhere]" data-nombre-pdf>
+                    {{ pdf.nombre || 'PDF del certificado' }}
+                  </p>
                   <p class="text-[0.8125rem] text-neutral-700 tabular-nums" data-datos-pdf>
-                    {{ pdf.paginas }} {{ pdf.paginas === 1 ? 'página' : 'páginas' }} ·
-                    {{ tamanoDeArchivo(pdf.tamanoBytes ?? 0) }} · subido el {{ fechaCortaDeInstante(pdf.subido)
-                    }}{{ pdf.subidoPor ? ' por ' + pdf.subidoPor : '' }}
+                    {{ datosDelPdf() }}
                   </p>
                 } @else {
                   <p class="font-extrabold" data-nombre-pdf>Sin PDF</p>
@@ -433,7 +433,7 @@
                 <tbody>
                   @for (anterior of anteriores(); track anterior.id) {
                     <tr [attr.data-anterior]="anterior.id">
-                      <td class="font-bold tabular-nums [overflow-wrap:anywhere]">{{ anterior.certificado }}</td>
+                      <td class="font-bold tabular-nums [overflow-wrap:anywhere]">{{ anterior.certificado || '—' }}</td>
                       <td data-etiqueta="Calibrado" class="whitespace-nowrap tabular-nums">
                         {{ fechaCorta(anterior.fechaCalibracion) }}
                       </td>
@@ -451,7 +451,7 @@
                             (click)="verPdf(anterior.pdf, anterior.certificado ?? '')"
                           >
                             <svg icono="ojo"></svg>
-                            Ver<span class="sr-only"> el PDF del certificado {{ anterior.certificado }}</span>
+                            Ver<span class="sr-only"> el PDF del certificado {{ anterior.certificado || 'anterior' }}</span>
                           </button>
                         } @else {
                           <span class="text-neutral-700">Guardado</span>

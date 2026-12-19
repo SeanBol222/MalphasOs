@@ -410,7 +410,9 @@ export class VentanaLeerCertificado implements OnDestroy {
     (this.patron().incertidumbres ?? [])
       .map(
         (u) =>
-          `${this.simboloDe(u.idUnidad ?? '')} ${textoDecimal(u.incertidumbre)} (k = ${textoDecimal(u.factorCobertura)})`,
+          `${[this.simboloDe(u.idUnidad ?? ''), textoDecimal(u.incertidumbre)].filter(Boolean).join(' ')}${
+            u.factorCobertura ? ` (k = ${textoDecimal(u.factorCobertura)})` : ''
+          }`,
       )
       .join(' · '),
   );
@@ -545,7 +547,9 @@ export class VentanaLeerCertificado implements OnDestroy {
     certificado: string;
     vence: string;
     incertidumbres: string;
-    /** El número del que salió al renovar; nulo si se completó el mismo. */
+    /** Si se renovó: el número cambió. */
+    renovado: boolean;
+    /** El número del que salió al renovar; nulo si se completó el mismo, o si el patrón no lo tenía. */
     anterior: string | null;
     anteriorConPdf: boolean;
   } | null>(null);
@@ -556,6 +560,23 @@ export class VentanaLeerCertificado implements OnDestroy {
   protected readonly ocupada = computed(
     () => this.subida.isPending() || this.confirmacion.isPending(),
   );
+
+  /** «Patrón · nombre · serie», con lo que haya. */
+  protected readonly delPatron = computed(() =>
+    ['Patrón', this.patron().nombre, this.patron().serie].filter(Boolean).join(' · '),
+  );
+
+  /** La página a la vista y cuántas tiene el PDF, con lo que se sepa. */
+  protected readonly paginaALaVista = computed(() => {
+    const paginas = this.lectura()?.archivo?.paginas;
+    const hoja = this.irAHoja();
+
+    if (hoja) {
+      return paginas ? `Página ${hoja.numero} de ${paginas}` : `Página ${hoja.numero}`;
+    }
+
+    return paginas ? `${paginas} ${paginas === 1 ? 'página' : 'páginas'}` : '';
+  });
 
   protected readonly titulo = computed(() =>
     this.lecturaDisponible() ? 'Leer el certificado' : 'Subir el PDF del certificado',
@@ -854,7 +875,8 @@ export class VentanaLeerCertificado implements OnDestroy {
         certificado: valores.certificado.trim(),
         vence: fechaCorta(valores.vencimientoCertificado),
         incertidumbres: this.resumenDeIncertidumbres(incertidumbres),
-        anterior: renovado ? (antes.certificado ?? null) : null,
+        renovado,
+        anterior: renovado ? antes.certificado?.trim() || null : null,
         anteriorConPdf: !!antes.certificadoPdf,
       });
       this.paso.set('guardado');

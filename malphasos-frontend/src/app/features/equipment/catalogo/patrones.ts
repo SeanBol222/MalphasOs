@@ -299,9 +299,25 @@ export class Patrones {
   );
 
   protected readonly tamanoDeArchivo = tamanoDeArchivo;
+
+  /** «3 páginas · 412 KB · subido el 14 nov 2025 por Ana Admin», con lo que el contrato traiga. */
+  protected readonly datosDelPdf = computed(() => {
+    const pdf = this.editado()?.certificadoPdf;
+    if (!pdf) {
+      return '';
+    }
+
+    return [
+      pdf.paginas ? `${pdf.paginas} ${pdf.paginas === 1 ? 'página' : 'páginas'}` : '',
+      pdf.tamanoBytes ? tamanoDeArchivo(pdf.tamanoBytes) : '',
+      pdf.subido
+        ? `subido el ${fechaCortaDeInstante(pdf.subido)}${pdf.subidoPor ? ` por ${pdf.subidoPor}` : ''}`
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  });
   protected readonly fechaCorta = fechaCorta;
-  /** «subido el …»: un instante, que se dice en la zona de quien mira. */
-  protected readonly fechaCortaDeInstante = fechaCortaDeInstante;
 
   /** Mientras el formulario tiene cambios sin guardar, no se sube un certificado: al volver se perderían. */
   protected abrirLectura(): void {
@@ -375,7 +391,9 @@ export class Patrones {
     return {
       huella: archivo.huella ?? '',
       nombre: archivo.nombre ?? '',
-      contexto: `${this.editado()?.nombre ?? ''} · Certificado ${certificado}`,
+      contexto: [this.editado()?.nombre, certificado && `Certificado ${certificado}`]
+        .filter(Boolean)
+        .join(' · '),
     };
   }
 

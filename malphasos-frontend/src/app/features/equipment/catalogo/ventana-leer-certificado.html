@@ -31,7 +31,7 @@
           class="text-xs font-bold tracking-[0.14em] text-accent-700 uppercase [overflow-wrap:anywhere]"
           data-del-patron
         >
-          Patrón · {{ patron().nombre }} · {{ patron().serie }}
+          {{ delPatron() }}
         </p>
         <h2
           id="leer-certificado-titulo"
@@ -355,14 +355,7 @@
                 class="flex items-center justify-between gap-1 bg-ink px-1.5 py-1 text-[0.8125rem] font-semibold text-paper"
               >
                 <span class="min-w-0 [overflow-wrap:anywhere]">{{ archivo()?.name }}</span>
-                <span class="shrink-0 tabular-nums" data-pagina>
-                  @if (irAHoja(); as hoja) {
-                    Página {{ hoja.numero }} de {{ lectura()?.archivo?.paginas }}
-                  } @else {
-                    {{ lectura()?.archivo?.paginas }}
-                    {{ lectura()?.archivo?.paginas === 1 ? 'página' : 'páginas' }}
-                  }
-                </span>
+                <span class="shrink-0 tabular-nums" data-pagina>{{ paginaALaVista() }}</span>
               </div>
               <div class="min-h-0 flex-1 overflow-y-auto">
                 @if (direccion(); as direccion) {
@@ -722,10 +715,13 @@
                                 >
                               }
                               @if (!leida.idUnidad) {
-                                <b
-                                  >El certificado dice «{{ leida.unidadLeida }}»: escoja la
-                                  unidad.</b
-                                >
+                                <b>{{
+                                  leida.unidadLeida
+                                    ? 'El certificado dice «' +
+                                      leida.unidadLeida +
+                                      '»: escoja la unidad.'
+                                    : 'No se reconoció la unidad del certificado: escójala.'
+                                }}</b>
                               }
                               <!-- Los puntos, la nota y la página, con «·» solo entre los que hay. -->
                               {{ fila.puntos }}
@@ -902,11 +898,12 @@
             <ul class="list-disc pl-2.5 text-sm" data-resumen>
               <li>Vence el {{ hecho.vence }}.</li>
               <li>{{ hecho.incertidumbres }}</li>
-              @if (hecho.anterior) {
+              @if (hecho.renovado) {
                 <li>
-                  El certificado {{ hecho.anterior }} pasó a «Certificados anteriores»{{
-                    hecho.anteriorConPdf ? ', con su PDF' : ''
-                  }}.
+                  {{
+                    hecho.anterior ? 'El certificado ' + hecho.anterior : 'El certificado anterior'
+                  }}
+                  pasó a «Certificados anteriores»{{ hecho.anteriorConPdf ? ', con su PDF' : '' }}.
                 </li>
               } @else {
                 <li>

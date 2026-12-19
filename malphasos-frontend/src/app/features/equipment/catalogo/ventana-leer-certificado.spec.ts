@@ -937,6 +937,47 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       );
     });
 
+    it('lo que el contrato deja opcional no deja frases a medias', async () => {
+      await abrir(true, {
+        ...PATRON,
+        serie: undefined,
+        certificado: undefined,
+        certificadoPdf: null,
+      });
+      expect(texto(raiz().querySelector('[data-del-patron]'))).toBe(
+        'Patrón · Termohigrómetro de ejemplo',
+      );
+      await leer(
+        lectura({
+          archivo: { huella: 'a'.repeat(64), nombre: 'c.pdf' },
+          propuesta: {
+            ...PROPUESTA,
+            resolucion: { valor: '0,1 °C', pagina: 1, dudoso: false },
+            incertidumbres: [{ ...PROPUESTA.incertidumbres![0], idUnidad: null, unidadLeida: '' }],
+          },
+        }),
+      );
+
+      expect(texto(raiz().querySelector('[data-pagina]'))).toBe('');
+      raiz()
+        .querySelector<HTMLButtonElement>('[data-dato="certificado"] [data-ver-en-pdf]')!
+        .click();
+      await asentar(fixture);
+      expect(texto(raiz().querySelector('[data-pagina]'))).toBe('Página 1');
+      expect(texto(raiz().querySelector('[data-de-donde]'))).toContain(
+        'No se reconoció la unidad del certificado: escójala.',
+      );
+      expect(texto(raiz().querySelector('[data-de-donde]'))).not.toContain('«»');
+
+      await escribir(raiz().querySelector('[data-fila="0"] select')!.id, ID_CELSIUS);
+      await escribir('certificado-vencimientoCertificado', '2027-11-12');
+      await pulsar('Guardar');
+      await responderA(fixture, http, URL_CONFIRMAR, PATRON);
+      expect(texto(raiz().querySelector('[data-resumen] li:nth-child(3)'))).toBe(
+        'El certificado anterior pasó a «Certificados anteriores».',
+      );
+    });
+
     it('lo que vino de la IA se pinta como texto, nunca como HTML (R22)', async () => {
       await abrir();
       await leer(

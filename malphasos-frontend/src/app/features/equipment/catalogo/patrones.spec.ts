@@ -810,6 +810,24 @@ describe('Equipos patrón', () => {
       }
     });
 
+    it('del PDF vigente dice lo que el contrato traiga, sin frases a medias', async () => {
+      const aMedias = {
+        ...CON_CERTIFICADO[0],
+        certificadoPdf: { huella: HUELLA },
+        certificadosAnteriores: [{ id: 'a9', vencimiento: '2025-11-10', pdf: null }],
+      };
+      montar(ADMIN);
+      fixture.detectChanges();
+      await responderA(fixture, http, URL, [aMedias]);
+      await abrirFicha('Termohigrómetro de ejemplo');
+      await responderA(fixture, http, URL_DISPONIBILIDAD, { lecturaDisponible: true });
+      await responderALasUnidades(fixture, http);
+
+      expect(texto(panel()!.querySelector('[data-nombre-pdf]'))).toBe('PDF del certificado');
+      expect(texto(panel()!.querySelector('[data-datos-pdf]'))).toBe('');
+      expect(texto(raiz().querySelector('[data-anterior="a9"] td'))).toBe('—');
+    });
+
     it('sin clave en el servidor, el botón es «Subir el PDF del certificado» y nada sale del servidor (R15)', async () => {
       await abrirConCertificado(ADMIN, false);
 
