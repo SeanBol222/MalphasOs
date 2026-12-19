@@ -10,10 +10,12 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { PersonaApi } from '../person/persona-api';
+import { ReporteApi } from '../report/reporte-api';
 import {
   CambioDeCliente,
   Cliente,
   ConsultaDeClientes,
+  ContactosEnDocumentos,
   NuevoCliente,
   ResumenDeClientes,
 } from '../../core/api/tipos';
@@ -201,6 +203,29 @@ export class ClienteApi {
     }));
   }
 
+  /**
+   * Escoge qué teléfonos y qué correos del cliente salen en sus documentos, como mucho dos de cada clase
+   * (V76, 2026-12-18). Reemplaza la elección entera; una lista vacía es que nadie escoge esa clase, y
+   * vuelven a salir los dos primeros vigentes.
+   *
+   * <p>La elección vale para todo lo que el cliente imprime, también los informes ya cerrados, así que
+   * guardar caduca, además del cliente, <b>la hoja de vida</b> de sus equipos —la ficha y el PDF— y <b>el
+   * documento de un informe</b> —su vista y su PDF—: con la caché de antes la pantalla seguiría enseñando
+   * los contactos viejos. Lo del cliente se espera, para que la pantalla que lo pidió lo vea al cerrar la
+   * ventana; lo demás se lanza sin esperar, porque son PDF que solo se vuelven a pedir si están abiertos.
+   */
+  escogerContactos() {
+    return injectMutation(() => ({
+      mutationFn: ({ id, contactos }: { id: string; contactos: ContactosEnDocumentos }) =>
+        firstValueFrom(this.http.patch<Cliente>(`${this.url}/${id}/document-contacts`, contactos)),
+      onSuccess: () => {
+        this.invalidarDocumentos();
+
+        return this.invalidar();
+      },
+    }));
+  }
+
   agregarCorreo() {
     return this.altaDeContacto('emails');
   }
@@ -226,7 +251,11 @@ export class ClienteApi {
     return injectMutation(() => ({
       mutationFn: ({ id, valor }: { id: string; valor: string }) =>
         firstValueFrom(this.http.post<Cliente>(`${this.url}/${id}/${recurso}`, { valor })),
-      onSuccess: () => this.invalidar(),
+      onSuccess: () => {
+        this.invalidarDocumentos();
+
+        return this.invalidar();
+      },
     }));
   }
 
@@ -234,8 +263,28 @@ export class ClienteApi {
     return injectMutation(() => ({
       mutationFn: ({ id, idContacto }: { id: string; idContacto: string }) =>
         firstValueFrom(this.http.delete<void>(`${this.url}/${id}/${recurso}/${idContacto}`)),
-      onSuccess: () => this.invalidar(),
+      onSuccess: () => {
+        this.invalidarDocumentos();
+
+        return this.invalidar();
+      },
     }));
+  }
+
+  /**
+   * Caduca lo que imprime los contactos del cliente: la hoja de vida de sus equipos —la ficha y el PDF— y
+   * el documento de sus informes —su vista y su PDF— (V76). No solo al escoger: añadir o retirar un
+   * contacto puede cambiar lo que sale, porque retirar uno escogido le quita la marca y, sin elección,
+   * salen los dos primeros vigentes. Se lanza sin esperar: son PDF que solo se vuelven a pedir si están
+   * abiertos.
+   */
+  private invalidarDocumentos(): void {
+    // Con la clave escrita y no con EquipoApi: equipo-api ya importa este módulo por SedeApi.
+    void this.queryClient.invalidateQueries({ queryKey: ['hoja-de-vida'] });
+    void this.queryClient.invalidateQueries({
+      predicate: ({ queryKey }) =>
+        queryKey[0] === ReporteApi.CLAVE[0] && (queryKey[2] === 'informe' || queryKey[2] === 'pdf'),
+    });
   }
 
   /**

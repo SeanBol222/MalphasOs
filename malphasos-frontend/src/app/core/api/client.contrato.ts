@@ -85,6 +85,26 @@ export interface paths {
         patch: operations["updateClient"];
         trace?: never;
     };
+    "/v1/api/clients/{id}/document-contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Escoger que contactos salen en los documentos
+         * @description Como mucho 2 telefonos y 2 correos, vigentes y de este cliente (V76). Reemplaza la eleccion entera: quedan escogidos los nombrados y dejan de estarlo los demas. Una lista vacia es que nadie escoge esa clase de contacto, y salen los dos primeros vigentes. Vale para la hoja de vida y los informes, tambien los ya cerrados al imprimirse.
+         */
+        patch: operations["chooseDocumentContacts"];
+        trace?: never;
+    };
     "/v1/api/clients/{id}/emails": {
         parameters: {
             query?: never;
@@ -459,7 +479,7 @@ export interface components {
         ClientResponse: {
             /** @description Sus correos en el orden de registro; los anteriores a V72, en el orden en que los imprimia su ultimo informe. Tambien los retirados (V72) */
             correos?: components["schemas"]["ContactResponse"][];
-            /** @description Los correos que salen en sus informes y hojas de vida: los dos primeros vigentes de correos, por su identificador; como mucho 2, y nadie los elige (V72) */
+            /** @description Los correos que salen en sus informes y hojas de vida, por su identificador y como mucho 2: los escogidos o, si no hay ninguno escogido, los dos primeros vigentes de correos (V72, V76) */
             correosEnDocumentos?: string[];
             documento?: string;
             estadoActivo?: boolean;
@@ -475,7 +495,10 @@ export interface components {
             sigla?: string;
             /** @description Quienes lo supervisan: tienen cuenta, ven lo de este cliente y aprueban sus ordenes */
             supervisores?: components["schemas"]["ClientSupervisorResponse"][];
+            /** @description Sus telefonos en el orden de registro (V76). Tambien los retirados */
             telefonos?: components["schemas"]["ContactResponse"][];
+            /** @description Los telefonos que salen en sus informes y hojas de vida, con la misma regla que correosEnDocumentos (V76) */
+            telefonosEnDocumentos?: string[];
             /** @enum {string} */
             tipoIdentificacion?: "NIT_JURIDICO" | "NIT_NATURAL" | "CC" | "CE";
         };
@@ -510,10 +533,18 @@ export interface components {
             valor: string;
         };
         ContactResponse: {
+            /** @description Si alguien lo escogio para salir en los documentos (V76). Que salga lo dice correosEnDocumentos o telefonosEnDocumentos: sin ninguno escogido salen los dos primeros */
+            enDocumentos?: boolean;
             estadoActivo?: boolean;
             /** Format: uuid */
             id?: string;
             valor?: string;
+        };
+        DocumentContactsRequest: {
+            /** @description De 0 a 2 correos del cliente, vigentes y sin repetir (V76) */
+            idsCorreos: string[];
+            /** @description De 0 a 2 telefonos del cliente, vigentes y sin repetir (V76) */
+            idsTelefonos: string[];
         };
         EquipmentErrorResponse: {
             code?: string;
@@ -1017,6 +1048,68 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ClientUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClientResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClientErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClientErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GlobalErrorResponse"];
+                };
+            };
+        };
+    };
+    chooseDocumentContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentContactsRequest"];
             };
         };
         responses: {

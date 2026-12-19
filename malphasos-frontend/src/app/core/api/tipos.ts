@@ -26,6 +26,8 @@ export type TipoIdentificacion = NuevoCliente['tipoIdentificacion'];
 
 export type Contacto = components['schemas']['ContactResponse'];
 export type NuevoContacto = components['schemas']['ContactRequest'];
+/** Qué teléfonos y qué correos del cliente salen en sus documentos: de 0 a 2 de cada clase (V76). */
+export type ContactosEnDocumentos = components['schemas']['DocumentContactsRequest'];
 
 export type Sede = components['schemas']['HeadquarterResponse'];
 export type ResumenDeSede = components['schemas']['HeadquarterSummaryResponse'];
