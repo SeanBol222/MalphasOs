@@ -135,6 +135,8 @@ describe('La ventana «Contactos en los documentos» (V76)', () => {
     );
     // Ni un dibujo dentro de la caja: el cuadro lleno o vacío es la marca.
     expect(marcada.querySelector('svg')).toBeNull();
+    // La casilla escondida se ancla a su caja: enfocarla trae la caja a la vista al bajar con el teclado.
+    expect(marcada.classList).toContain('relative');
   });
 
   describe('Como mucho dos de cada clase', () => {

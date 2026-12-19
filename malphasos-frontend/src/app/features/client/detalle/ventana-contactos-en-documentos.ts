@@ -131,8 +131,12 @@ const NOMBRE: Readonly<Record<Clase, { titulo: string; uno: string; varios: stri
                     <ul class="flex flex-col gap-0.75">
                       @for (contacto of bloque.contactos; track contacto.id) {
                         <li>
+                          <!--
+                            relative: la casilla sr-only se ancla a la caja y no a la capa fija de la
+                            ventana, así que enfocarla con el teclado trae la caja a la vista.
+                          -->
                           <label
-                            class="group flex min-h-[3.25rem] cursor-pointer items-center gap-1.5 border border-neutral-500 bg-white px-1.75 py-0.75 has-[:checked]:border-2 has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:disabled]:cursor-not-allowed has-[:disabled]:border-dashed has-[:disabled]:border-neutral-400 has-[:disabled]:bg-neutral-100 has-[:disabled]:text-neutral-700 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+                            class="group relative flex min-h-[3.25rem] cursor-pointer items-center gap-1.5 border border-neutral-500 bg-white px-1.75 py-0.75 has-[:checked]:border-2 has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:disabled]:cursor-not-allowed has-[:disabled]:border-dashed has-[:disabled]:border-neutral-400 has-[:disabled]:bg-neutral-100 has-[:disabled]:text-neutral-700 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
                             [attr.data-contacto]="contacto.id"
                           >
                             <input
