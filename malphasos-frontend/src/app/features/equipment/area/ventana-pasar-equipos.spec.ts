@@ -142,7 +142,10 @@ describe('Ventana de pasar equipos a otra área', () => {
    * Lo que se vuelve a pedir tras el traslado, que caduca la sede, sus áreas y los equipos: cada petición con
    * la forma de su respuesta, no un comodín.
    */
-  async function atenderRecargas(equipos: object[] = EQUIPOS): Promise<void> {
+  async function atenderRecargas(
+    equipos: object[] = EQUIPOS,
+    sedes: object[] = SEDES,
+  ): Promise<void> {
     for (let vuelta = 0; vuelta < 3; vuelta += 1) {
       await asentar(fixture);
       for (const peticion of http.match(() => true)) {
@@ -156,7 +159,7 @@ describe('Ventana de pasar equipos a otra área', () => {
         } else if (url === `${API}/clients/c1`) {
           peticion.flush(CLIENTE);
         } else if (url === `${API}/headquarters/summary`) {
-          peticion.flush(SEDES);
+          peticion.flush(sedes);
         } else if (url === `${API}/client-equipments/overview`) {
           peticion.flush(NOMBRES);
         } else {
@@ -282,9 +285,7 @@ describe('Ventana de pasar equipos a otra área', () => {
         { idEquipo: 'e3cccc-3', codigo: 'ERR_EQUIPMENT_021', mensaje: 'In an open order' },
       ],
     });
-    await asentar(fixture);
-    http.match(() => true).forEach((p) => p.flush([]));
-    await asentar(fixture);
+    await atenderRecargas();
 
     expect(resultados).toEqual([
       {
@@ -314,9 +315,7 @@ describe('Ventana de pasar equipos a otra área', () => {
         { idEquipo: 'e2bbbb-2', codigo: 'ERR_EQUIPMENT_010', mensaje: 'Other client' },
       ],
     });
-    await asentar(fixture);
-    http.match(() => true).forEach((p) => p.flush([]));
-    await asentar(fixture);
+    await atenderRecargas();
 
     expect(resultados[0].rechazados.map((r) => r.motivo)).toEqual([
       'ya no existe',
@@ -333,9 +332,14 @@ describe('Ventana de pasar equipos a otra área', () => {
     http
       .expectOne({ method: 'PATCH', url: URL_TRASLADO })
       .flush({ code: 'ERR_EQUIPMENT_007' }, { status: 400, statusText: 'Bad Request' });
-    await asentar(fixture);
-    http.match(() => true).forEach((p) => p.flush([]));
-    await asentar(fixture);
+    // El resumen refrescado ya no ofrece «Consulta externa»: se cerró entre tanto. Cada recarga, con su forma.
+    await atenderRecargas(
+      EQUIPOS,
+      SEDES.map((sede) => ({
+        ...sede,
+        areas: sede.areas.map((area) => (area.id === 'a2' ? { ...area, abierta: false } : area)),
+      })),
+    );
 
     const aviso = raiz().querySelector<HTMLElement>('[role="alert"]')!;
     expect(texto(aviso)).toBe(
@@ -514,6 +518,8 @@ describe('Ventana de pasar equipos a otra área', () => {
 
     expect(botonPasar()).toBe('Pasando…');
     await enviar();
+    // El segundo envío no salió: la única petición es la que ya está en vuelo.
+    http.expectNone({ method: 'PATCH', url: URL_TRASLADO });
     raiz()
       .querySelector('[role="dialog"]')!
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -524,9 +530,8 @@ describe('Ventana de pasar equipos a otra área', () => {
     expect(botonDe(raiz(), 'Cancelar').getAttribute('aria-disabled')).toBe('true');
 
     traslado.flush({ trasladados: ['e1aaaa-1', 'e2bbbb-2', 'e3cccc-3'], rechazados: [] });
-    await asentar(fixture);
-    http.match(() => true).forEach((p) => p.flush([]));
-    await asentar(fixture);
+    await atenderRecargas([]);
+    expect(resultados).toHaveLength(1);
     expect(resultados[0].quedan).toBe(0);
   });
 
