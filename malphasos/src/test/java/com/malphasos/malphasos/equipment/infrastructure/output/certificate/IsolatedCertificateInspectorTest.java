@@ -310,7 +310,9 @@ class IsolatedCertificateInspectorTest {
             List<String> comando = inspector.comando(true, carpeta);
 
             assertThat(comando.get(0)).endsWith("java");
-            assertThat(comando).contains("-Xmx256m", "-XX:+ExitOnOutOfMemoryError", IsolatedCertificateInspector.HIJO);
+            assertThat(comando).contains("-Xmx256m", "-XX:+ExitOnOutOfMemoryError", IsolatedCertificateInspector.HIJO,
+                    "-XX:MaxMetaspaceSize=64m", "-XX:MaxDirectMemorySize=16m", "-XX:ReservedCodeCacheSize=16m",
+                    "-XX:ActiveProcessorCount=1", "-XX:-CreateCoredumpOnCrash", "-XX:ErrorFile=/dev/null");
             assertThat(comando.get(comando.size() - 1)).isEqualTo(CertificateInspectionChild.COPIA);
             assertThat(comando.get(comando.size() - 2)).as("el tiempo del hijo, un segundo más que el del padre")
                     .isEqualTo("21000");

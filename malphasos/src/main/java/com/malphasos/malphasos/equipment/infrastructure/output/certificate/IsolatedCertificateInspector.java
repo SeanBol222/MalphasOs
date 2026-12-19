@@ -301,6 +301,13 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
         comando.add("-XX:TieredStopAtLevel=1");
         comando.add("-XX:+ExitOnOutOfMemoryError");
         comando.add("-XX:-UsePerfData");
+        // Lo que no es el montón también con tope, un solo procesador, y sin volcados ni informes de error en disco.
+        comando.add("-XX:MaxMetaspaceSize=64m");
+        comando.add("-XX:MaxDirectMemorySize=16m");
+        comando.add("-XX:ReservedCodeCacheSize=16m");
+        comando.add("-XX:ActiveProcessorCount=1");
+        comando.add("-XX:-CreateCoredumpOnCrash");
+        comando.add("-XX:ErrorFile=/dev/null");
         comando.add("-Djava.awt.headless=true");
         if (base.contains(LANZADOR_DEL_JAR)) {
             comando.add("-Dloader.home=" + carpeta.toAbsolutePath());
