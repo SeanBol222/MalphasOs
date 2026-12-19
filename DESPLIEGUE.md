@@ -224,6 +224,16 @@ Anthropic lo lee y propone los datos, que una persona revisa contra el PDF antes
   sin poner, valen lo de siempre.
 - **`ANTHROPIC_LOG` no se pasa al contenedor**: es la variable con que el SDK registra sus peticiones, y no hace
   falta para nada.
+- **Cada PDF subido se abre en una JVM aparte, no en la de la aplicación.** Al subir un certificado —con
+  clave o sin ella— el backend arranca un segundo proceso `java` dentro de su mismo contenedor, le pasa el
+  PDF, cuenta sus páginas y lo cierra: **alrededor de un tercio de segundo y hasta unos 300 MB de memoria**
+  mientras dura (256 MB de montón más lo de la JVM; un PDF normal de tres páginas usa unos 120 MB). Así un
+  PDF hecho para inflarse a gigas al abrirlo agota la memoria de ese proceso y no la del backend. Se abre
+  uno a la vez; los demás esperan su turno. El servidor tiene que tener esa memoria libre además de la del
+  backend. Dos ajustes, en `application.yaml`: `APP_CERTIFICATE_READING_INSPECTION_HEAP_MB` (256, al menos
+  64) y `APP_CERTIFICATE_READING_INSPECTION_TIMEOUT_SECONDS` (20); **los compose no los pasan**, de modo que
+  valen lo de siempre salvo que se añadan al `environment` del backend. Con 256 MB entra un PDF honrado cuyo
+  flujo de objetos se infla hasta unos 230 MB; uno mayor se rechaza como ilegible.
 - **Los permisos.** Subir y confirmar piden `equipment-certificate.write`, solo de los administradores;
   ver y descargar el PDF, `equipment-certificate.read`, de administradores e ingenieros. **Un realm ya
   importado no se vuelve a importar**: en una instalación que ya existía, los administradores las reciben
@@ -260,3 +270,11 @@ docker compose -f docker-compose.prod.yaml --env-file .env.prod logs -f <servici
   con el del realm. El realm lo tomó de `MALPHASOS_BACKEND_ADMIN_SECRET` **la primera vez**: si se cambió
   después en `.env.prod`, hay que cambiarlo también en Keycloak.
 - **El PDF dice que el servicio que lo convierte no respondió**: Gotenberg está caído o reiniciándose.
+- **Toda subida de un certificado responde «El archivo no es un PDF que se pueda leer: no se pudo revisar
+  ahora; inténtelo de nuevo más tarde»** (400 `ERR_EQUIPMENT_031`), también con un PDF bueno: el backend no
+  pudo arrancar el proceso aparte que abre el PDF. El registro del backend lo dice en una línea de error:
+  `Un PDF de certificado no se revisó: NO_ARRANCA` —el contenedor no pudo crear el proceso, casi siempre por
+  falta de memoria— o, al arrancar, `no se reconoce cómo se ejecuta la aplicación` —el backend no corre como
+  `java -jar app.jar` ni desde sus clases—. Nunca se abre el PDF en el proceso del backend como alternativa.
+  Si un PDF concreto se rechaza con `no se puede abrir` y el registro dice `SIN_MEMORIA` o `TIEMPO`, el
+  proceso aparte se quedó sin memoria o sin tiempo con ese archivo.
