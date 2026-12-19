@@ -392,6 +392,17 @@ export class DetalleCliente {
     }
   }
 
+  /**
+   * Al llegar la respuesta de un guardado, cierra lo que lo mandó solo si sigue abierto: mientras decía
+   * «Añadiendo…» se pudo abrir otra cosa —confirmar el retiro del cliente, otro cargo— y cerrarla sería
+   * cerrar lo que el usuario está mirando.
+   */
+  private cerrarSiSigueAbierto(que: Exclude<Abierto, null>, deQuien?: string): void {
+    if (this.abierto() === que && (!deQuien || this.editandoCargoDe() === deQuien)) {
+      this.cerrar();
+    }
+  }
+
   protected agregarCorreo(): void {
     if (this.altaDeCorreo.isPending()) {
       return;
@@ -404,7 +415,7 @@ export class DetalleCliente {
 
     this.altaDeCorreo.mutate(
       { id: this.id(), valor: this.correoNuevo.value },
-      { onSuccess: () => this.cerrar() },
+      { onSuccess: () => this.cerrarSiSigueAbierto('correo') },
     );
   }
 
@@ -420,7 +431,7 @@ export class DetalleCliente {
 
     this.altaDeTelefono.mutate(
       { id: this.id(), valor: this.telefonoNuevo.value },
-      { onSuccess: () => this.cerrar() },
+      { onSuccess: () => this.cerrarSiSigueAbierto('telefono') },
     );
   }
 
@@ -458,7 +469,7 @@ export class DetalleCliente {
 
     this.cambioDeCargo.mutate(
       { id: this.id(), idPersona, cargo: this.cargoEditado.value },
-      { onSuccess: () => this.cerrar() },
+      { onSuccess: () => this.cerrarSiSigueAbierto('cargo', idPersona) },
     );
   }
 

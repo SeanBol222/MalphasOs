@@ -608,6 +608,30 @@ describe('Ficha de un cliente', () => {
     expect(document.activeElement).toBe(raiz().querySelector('[data-anadir-correo]'));
   });
 
+  it('si mientras se añade un correo se abre otra cosa, la respuesta no la cierra', async () => {
+    await abrir();
+    raiz().querySelector<HTMLButtonElement>('[data-anadir-correo]')!.click();
+    await asentar();
+    const campo = raiz().querySelector<HTMLInputElement>('#correoNuevo')!;
+    campo.value = 'nuevo@clinica-ejemplo.test';
+    campo.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    pulsar('Añadir');
+    await asentar();
+    const alta = http.expectOne({ method: 'POST', url: `${URL}/emails` });
+
+    // Mientras dice «Añadiendo…», se pide retirar al cliente.
+    raiz().querySelector<HTMLButtonElement>('[data-retirar-cliente]')!.click();
+    await asentar();
+    alta.flush(CLIENTE);
+    await asentar();
+    http.match(URL).forEach((p) => p.flush(CLIENTE));
+    await atenderRecargas();
+
+    expect(raiz().querySelector('[data-confirmar-retiro]')).not.toBeNull();
+    expect(texto()).toContain('No se borra nada');
+  });
+
   it('un correo mal escrito no llega al servidor', async () => {
     await abrir();
     raiz().querySelector<HTMLButtonElement>('[data-anadir-correo]')!.click();
