@@ -1,6 +1,6 @@
 ---
 name: modelo-de-permisos
-description: Las 22 autoridades del API, la expansion en dos escalones que separa al super usuario del administrador, la escalera de quien puede crear a quien, y la unica excepcion a la autoridad literal
+description: Las 26 autoridades del API (el título de la sección del vocabulario conserva «22», de cuando se escribió), la expansion en dos escalones que separa al super usuario del administrador, la escalera de quien puede crear a quien, y la unica excepcion a la autoridad literal
 tags: [malphasos, seguridad, keycloak, autorizacion, "reusable:media", "describe:malphasos"]
 estado: estable
 updated: 2026-12-19
@@ -21,6 +21,10 @@ updated: 2026-12-19
 > el cliente quien contrata la calibración —decidido por el usuario—, pero **sin `equipment.write`**, así que
 > no toca nada más del equipo, y el alcance lo limita a los equipos de sus clientes. Son **24**
 > autoridades, **21** de recurso.
+>
+> **Y el 2026-12-19 entraron `equipment-certificate.read` y `equipment-certificate.write`** (`V77`, la lectura
+> del certificado de un patrón con IA): son **26** autoridades, **23** de recurso. (Decía **24** hasta ese día.)
+> Ver «Lo que añadió la lectura de certificados» más abajo.
 
 Escrito el 2026-09-08, al cerrar la tanda que lo construyó (nueve commits, `e68f83e`…`2de115f`, rama `feat/permission-model`). Antes de esa tanda **el modelo de permisos no existía**: las 83 operaciones REST exigían `admin.full` y el realm solo se lo daba al grupo `admins`. Ver [[seguridad-keycloak-backend]] para las piezas de seguridad y [[keycloak-configuracion]] para el realm.
 
@@ -201,6 +205,22 @@ Ninguna autoridad nueva: el vocabulario sigue como estaba. Cambia **quién puede
 ## Lo que añadió la tercera ola de la ronda única (2026-12-19)
 
 Ninguna autoridad nueva y ningún cambio de servidor. **Quién escoge los contactos que salen en los documentos de un cliente** (`PATCH /clients/{id}/document-contacts`, `V76`): quien tiene `client.write`; el usuario dijo que escogen **solo los administradores** (2026-12-17 y 2026-12-18) y el servidor lo decide por esa autoridad, no por el rol (esta pasada no recontó quién más la tiene); la ventana «Contactos en los documentos» solo se ofrece con esa autoridad (el frontend oculta, el servidor autoriza). Cerrar un área o pasar equipos desde las pantallas nuevas usa las mismas autoridades de la ola anterior (`service-area.write`, `equipment.assign`): la pantalla oculta lo que el usuario no puede hacer y el servidor sigue decidiendo. Ver [[decisiones-tecnicas-malphasos]].
+
+## Lo que añadió la lectura de certificados (2026-12-19, `V77`)
+
+Dos autoridades de recurso nuevas, y por qué hicieron falta dos y no se reutilizó una:
+
+| Autoridad | Qué protege | Quién la tiene |
+|---|---|---|
+| `equipment-certificate.write` | subir un PDF, **leerlo con IA** (que cuesta dinero a quien puso la clave), leer una lectura y **confirmarla** | solo los administradores (`admins`) |
+| `equipment-certificate.read` | ver y descargar el PDF de un certificado, vigente o anterior | administradores e ingenieros |
+
+- **Por qué dos nuevas**: `equipment.write` también la tienen los ingenieros, y `equipment.read`, los clientes; ninguna de las dos sirve ni para limitar quién gasta la clave de la IA ni para que una cuenta de cliente no vea los certificados. Decisión del arquitecto (D9), 2026-12-19.
+- **La respuesta del patrón depende de la autoridad de lectura**: `certificadoPdf` y `certificadosAnteriores` viajan solo a quien tiene `equipment-certificate.read`; a los demás, `null` y lista vacía (`CertificateVisibility`, en la capa REST). La subida y la confirmación exigen la de escritura, y el PDF se sirve solo si su huella es de **ese** patrón (404 `ERR_EQUIPMENT_039` si no) y con la de lectura; un cliente recibe 403. Probado de extremo a extremo con una matriz de papeles.
+- **Entran por la expansión de `admin.full`** —`ApiAuthority.expand`, un solo sitio— y por los dos realm (`docker/keycloak/import/` y `docker/keycloak/produccion/`). **Un realm ya importado no se vuelve a importar** (`IGNORE_EXISTING`): en una instalación que ya existía, el administrador las recibe igual por la expansión, pero **los ingenieros no ven el PDF hasta que alguien les ponga el rol `equipment-certificate.read` en Keycloak**, en el grupo `engineers`; hay que crear antes los dos roles en el cliente `malphasos-api` si no están. Está dicho en `DESPLIEGUE.md`.
+- **El límite, dicho con honestidad (hallazgo S4 de la revisión de seguridad)**: `equipment-certificate.write` cuida **la subida, el costo de la IA y el adjuntar un PDF**; **no cuida la U**. Un ingeniero, que tiene `equipment.write`, **puede seguir declarando incertidumbres** con `PATCH /reference-standards/{id}/uncertainties` y **cambiar el número del certificado** con el `PATCH` de siempre, lo que archiva el PDF vigente como certificado anterior. Ya era así antes del lote y no se cambió: lo que la IA propone no se vuelve más autorizado que lo que un ingeniero puede escribir a mano.
+- **El frontend oculta, el servidor autoriza**: sin `equipment-certificate.write` no hay botón de leer o subir; sin `…read`, no hay «Ver» ni «Descargar». Una prueba compara contra el realm cada `puede('…')` que nombran las pantallas.
+- **Los identificadores de los dos roles** son los mismos en los dos realm. Ver [[decisiones-tecnicas-malphasos]].
 
 ## Lo que este modelo todavía no hace
 
