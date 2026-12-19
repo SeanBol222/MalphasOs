@@ -56,6 +56,9 @@ ALTER TABLE equipo_patron
     ADD CONSTRAINT "FK_equipo_patron_archivo_certificado"
         FOREIGN KEY (k_huella_certificado) REFERENCES archivo_certificado (k_huella);
 
+-- Las foráneas hacia archivo_certificado, con su índice como las demás: borrar o buscar un archivo no recorre la tabla.
+CREATE INDEX "IX_equipo_patron_archivo_certificado" ON equipo_patron (k_huella_certificado);
+
 COMMENT ON COLUMN equipo_patron.k_huella_certificado IS
     'El PDF del certificado vigente; nulo si no se ha subido o si el certificado se escribió a mano.';
 
@@ -80,6 +83,7 @@ CREATE TABLE certificado_anterior_patron
 
 CREATE INDEX "IX_certificado_anterior_patron_patron"
     ON certificado_anterior_patron (k_id_equipo_patron, f_reemplazado DESC);
+CREATE INDEX "IX_certificado_anterior_patron_archivo" ON certificado_anterior_patron (k_huella_certificado);
 
 COMMENT ON TABLE certificado_anterior_patron IS
     'Los certificados que un equipo patrón tuvo antes del vigente, movidos aquí al renovarlo, con su PDF si lo tenían.';
@@ -132,6 +136,7 @@ CREATE TABLE lectura_certificado
 
 CREATE INDEX "IX_lectura_certificado_patron" ON lectura_certificado (k_id_equipo_patron, f_lectura DESC);
 CREATE INDEX "IX_lectura_certificado_fecha" ON lectura_certificado (f_lectura);
+CREATE INDEX "IX_lectura_certificado_archivo" ON lectura_certificado (k_huella_certificado);
 -- Las foráneas hacia persona, como en V54: dar cuenta a una ficha cambia su identificador en cascada (V56), y
 -- sin índice cada cambio recorrería la tabla entera.
 CREATE INDEX "IX_lectura_certificado_operador" ON lectura_certificado (k_id_operador);
