@@ -335,4 +335,29 @@ class IsolatedCertificateInspectorTest {
             rota(respuesta(0, 3, 1, copia.length, copia), true);
         }
     }
+
+    @Nested
+    class LaConfiguracion {
+
+        private final CertificateReadingConfig config = new CertificateReadingConfig();
+
+        @Test
+        @DisplayName("vacías, como las pasan los compose, valen 256 MB y 20 s; lo que se pone llega al comando")
+        void valores() {
+            IsolatedCertificateInspector porDefecto = (IsolatedCertificateInspector) config.certificatePdfPort("", "");
+            IsolatedCertificateInspector propio = (IsolatedCertificateInspector) config.certificatePdfPort(" 300 ", "5");
+
+            assertThat(porDefecto.comando(false)).contains("-Xmx256m");
+            assertThat(propio.comando(false)).contains("-Xmx300m");
+            assertThat(porDefecto.countPages(PdfDePrueba.conPaginas(2, "config"))).isEqualTo(2);
+        }
+
+        @Test
+        @DisplayName("menos de 64 MB, un tiempo de cero o algo que no es un número no arrancan")
+        void invalidos() {
+            assertThatThrownBy(() -> config.certificatePdfPort("32", "")).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> config.certificatePdfPort("mucha", "")).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> config.certificatePdfPort("", "0")).isInstanceOf(IllegalArgumentException.class);
+        }
+    }
 }
