@@ -96,6 +96,10 @@ describe('El icono de un botón', () => {
     expect(TRAZOS.pasar).not.toEqual(TRAZOS.ir);
   });
 
+  it('el de leer un certificado es el de su maqueta: las cuatro esquinas de un encuadre y una raya', () => {
+    expect(TRAZOS.esquinas).toEqual(['M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M7 12h10']);
+  });
+
   it('un nombre por dibujo: ninguno repite los trazos de otro', () => {
     const dibujos = Object.values(TRAZOS).map((trazos) => trazos.join(' '));
 

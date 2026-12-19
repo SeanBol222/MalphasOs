@@ -52,6 +52,10 @@ export const TRAZOS = {
   // equipos a otra área». No es «ir»: lleva la raya de donde salen. «Nueva área» usa el «desplegar» de
   // Personas —abierto, el mismo girado— y «Volver al cliente», su «volver»: un nombre por dibujo.
   pasar: ['M4 12h14M13 6l6 6-6 6M4 5v14'],
+  // El de leer el certificado de un patrón (2026-12-19, maqueta «La ventana del patrón»): las cuatro
+  // esquinas de un encuadre con una raya en medio, como un escáner. «Leer un certificado nuevo» y «Leer
+  // certificado» lo llevan; subirlo sin leerlo lleva «subir».
+  esquinas: ['M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M7 12h10'],
 } as const;
 
 export type NombreDeIcono = keyof typeof TRAZOS;
