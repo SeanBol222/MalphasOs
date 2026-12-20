@@ -106,6 +106,8 @@ export const CATALOGO_EQUIPMENT: Readonly<Record<string, string>> = {
   ERR_EQUIPMENT_038:
     'La serie del certificado no es la de este patrón: marque la casilla si de verdad es suyo.',
   ERR_EQUIPMENT_039: 'Ese PDF no es de este patrón.',
+  // El PDF no se pudo revisar ahora —la cola llena, la espera acabada—, y no por el archivo (2026-12-19).
+  ERR_EQUIPMENT_040: 'El certificado no se pudo revisar ahora.',
 };
 
 /**
