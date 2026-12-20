@@ -192,4 +192,26 @@ class ClaudeCertificateReaderEdgesQaTest {
                     assertThat(e.tokensSalida()).isEqualTo(300);
                 });
     }
+
+    @Test
+    @DisplayName("un evento que no tiene la forma de un mensaje es una respuesta inválida, no un servicio caído")
+    void eventoSinForma() {
+        respuesta = "event: message_start\ndata: {\"type\": \"message_start\", \"message\": 42}\n\n";
+
+        assertThatThrownBy(() -> lector().read(PdfDePrueba.conPaginas(1, "q"), UNIDADES))
+                .isInstanceOfSatisfying(CertificateReaderException.class,
+                        e -> assertThat(e.motivo()).isEqualTo(CertificateReadingFailure.RESPUESTA_INVALIDA));
+    }
+
+    @Test
+    @DisplayName("unos tokens que no caben en un entero no se cuentan: quedan nulos")
+    void tokensEnormes() {
+        respuesta = mensaje("max_tokens", extraccion("[" + PUNTO + "]")).replace("\"input_tokens\":1200",
+                "\"input_tokens\":3000000000");
+
+        assertThat(respuesta).contains("3000000000");
+        assertThatThrownBy(() -> lector().read(PdfDePrueba.conPaginas(1, "q"), UNIDADES))
+                .isInstanceOfSatisfying(CertificateReaderException.class,
+                        e -> assertThat(e.tokensEntrada()).isNull());
+    }
 }
