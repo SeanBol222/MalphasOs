@@ -529,3 +529,35 @@ reemplazó en su sitio un solo párrafo, «Versiones»; no hubo otra corrección
   después y la afirmación caducaría con el propio paso. Las tres comprobaciones en un navegador dejan de
   figurar aquí como condición de la versión; su fila sigue en [[deuda-tecnica-y-riesgos]] hasta que la pasada
   de wiki de la versión la ajuste.
+
+### 2026-12-20 — la 2.0.0, etiquetada y subida
+
+En la pasada de wiki que registra que la versión 2.0.0 se unió, se etiquetó y se subió. Se reemplazó en su sitio
+el mismo párrafo, «Versiones»; no hubo otra corrección.
+
+- **«Versiones»**: decía «la de hoy es la **2.0.0** (2026-12-20), la que declaran `malphasos/pom.xml` y los
+  `package.json` del frontend y del tema de Keycloak […] **Nada se ha desplegado desde la 1.6.0.**», sin decir
+  nada de la etiqueta ni de la subida. Ahora dice que la última es la **2.0.0**, etiquetada `v2.0.0` sobre el
+  merge `c3b21942` y subida con `main` el 2026-12-20; que **nada se ha desplegado y el servidor en línea sigue en
+  la 1.6.0**, y que desplegar, cargar datos reales y poner la clave de la API en el servidor real son del
+  usuario; y que de las tres comprobaciones en un navegador dos siguen sin confirmación suya (escoger dos veces
+  el mismo PDF y el salto de hoja del visor). **Por qué**: el usuario pidió subir y etiquetar el 2026-12-20 («ya
+  las revisé, se ven bien haz el push y el tag»), y se hizo; el párrafo del commit de versión se abstuvo de
+  decirlo porque caducaba con el propio paso (ver la entrada anterior), y ahora que ocurrió, vale. El merge
+  `c3b21942` es un commit concreto; el hash de `main` no se escribe. La tercera comprobación, el `span 2` de
+  `hv-ancho` (M016), la miró el usuario ese día y dijo que se ve bien; no figura en el archivo, que no la
+  nombraba, y su traza está en [[deuda-tecnica-y-riesgos]].
+
+### 2026-12-20 — «Pruebas»: lo que cambió dentro de `malphasos/` desde `e87589b7`
+
+Segunda corrección de la pasada de la 2.0.0, a aviso de la sesión principal. Se reemplazó en su sitio una frase del
+párrafo «Pruebas».
+
+- **«Pruebas»**: decía «Nadie corrió la suite del servidor sobre el árbol combinado final, pero los merges
+  posteriores a `e87589b7` no tocan `malphasos/`». Ahora dice que nadie corrió la suite del servidor sobre el árbol
+  combinado final y que, desde `e87589b7`, lo único que cambió dentro de `malphasos/` es el número de versión de
+  `pom.xml` (`25df1715`). **Por qué**: la frase era cierta cuando se escribió (`git diff --stat e87589b7 0ec83707 --
+  malphasos` salía vacío), y dejó de serlo con el commit de versión: `git diff --stat e87589b7 main -- malphasos` da
+  un archivo, `malphasos/pom.xml`, con una inserción y un borrado (la línea 13, de `1.6.0` a `2.0.0`) y nada más. El
+  cambio no altera el comportamiento, pero la cifra de 4031 ya no vale «sobre un árbol idéntico», y el archivo no debe
+  decirlo.
