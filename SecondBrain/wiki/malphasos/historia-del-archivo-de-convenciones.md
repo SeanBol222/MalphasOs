@@ -547,3 +547,17 @@ el mismo párrafo, «Versiones»; no hubo otra corrección.
   `c3b21942` es un commit concreto; el hash de `main` no se escribe. La tercera comprobación, el `span 2` de
   `hv-ancho` (M016), la miró el usuario ese día y dijo que se ve bien; no figura en el archivo, que no la
   nombraba, y su traza está en [[deuda-tecnica-y-riesgos]].
+
+### 2026-12-20 — «Pruebas»: lo que cambió dentro de `malphasos/` desde `e87589b7`
+
+Segunda corrección de la pasada de la 2.0.0, a aviso de la sesión principal. Se reemplazó en su sitio una frase del
+párrafo «Pruebas».
+
+- **«Pruebas»**: decía «Nadie corrió la suite del servidor sobre el árbol combinado final, pero los merges
+  posteriores a `e87589b7` no tocan `malphasos/`». Ahora dice que nadie corrió la suite del servidor sobre el árbol
+  combinado final y que, desde `e87589b7`, lo único que cambió dentro de `malphasos/` es el número de versión de
+  `pom.xml` (`25df1715`). **Por qué**: la frase era cierta cuando se escribió (`git diff --stat e87589b7 0ec83707 --
+  malphasos` salía vacío), y dejó de serlo con el commit de versión: `git diff --stat e87589b7 main -- malphasos` da
+  un archivo, `malphasos/pom.xml`, con una inserción y un borrado (la línea 13, de `1.6.0` a `2.0.0`) y nada más. El
+  cambio no altera el comportamiento, pero la cifra de 4031 ya no vale «sobre un árbol idéntico», y el archivo no debe
+  decirlo.
