@@ -4220,3 +4220,15 @@ Después de la 2.0.0 (`c3b21942`) y de los merges de wiki posteriores. El usuari
 Notas tocadas: [[deuda-tecnica-y-riesgos]] (la fila, tachada con fecha y quién; y la nota de recuento), [[hoja-de-ruta-producto]] (lo que queda tras la 2.0.0 ya no incluye B072 ni E018), [[decisiones-tecnicas-malphasos]] (nota fechada en «La versión 2.0.0»), [[historia-del-archivo-de-convenciones]] (la traza de «Versiones» y de la cifra de abiertas), `index.md` (dos resúmenes) y `CONVENCIONES.md` de la raíz (esos dos sitios, en su lugar). **Sin nota nueva.**
 
 **Pendiente, y no hecho**: el despliegue y la carga real, del usuario.
+
+## [2026-12-20] ingest | El servidor en línea, en la 2.0.0 y con los datos reales
+
+No hay diff de código: es un hecho que cambió, dicho por el usuario; **ninguna sesión vio el servidor ni corrió el compose de producción**. **El usuario decidió no actualizar desde la 1.6.0**: el servidor solo tenía datos de prueba, así que lo tumbó con sus volúmenes e instaló la 2.0.0 desde cero, creó el SuperUsuario, validó el paquete de carga (sin errores) y lo aplicó una vez. **Cuentas pegadas por él desde el servidor**: `cliente` 108, `equipo_cliente` 3032, `orden_trabajo` 2809, `reporte_servicio` 7526. Los pasos «Actualizar desde la 1.6.0» de `CHANGELOG.md` no se usaron y siguen sin probarse en un servidor. Del usuario queda la clave de la API, los PDF de los certificados de los patrones, «Dar acceso» y el endurecimiento del despliegue.
+
+**Medido por la sesión principal** (no por QA ni por esta pasada), con el servidor de `main` de ese día (merge `612ad1ac`, `V78`) sobre una base vacía desechable: el paquete real valida 200 sin errores, se aplica entero en 74 s y deja 108, 3032, 2809, 7526 y 157 personas, con todas las hojas de vida y los reportes compuestos a HTML. **Hallazgo**: validar el mismo paquete sobre una base que ya lo tiene da `valida=false` con 998 errores (890 + 108); es la regla que impide cargar dos veces, no un defecto, pero parece un paquete malo.
+
+**Medido por esta pasada** con la receta de [[deuda-tecnica-y-riesgos]]: **174 filas, 63 tachadas, 111 abiertas** (eran 173, 63 y 110: entra una fila abierta y no se cierra ninguna, porque el despliegue y la carga no eran filas); las notas del wiki, 59, sin cambio.
+
+Notas tocadas: [[hoja-de-ruta-producto]] (sección nueva y la viñeta de la 2.0.0 corregida con traza), [[decisiones-tecnicas-malphasos]] (la frase «nada se ha desplegado» corregida con traza, y sección nueva con la decisión de instalar de cero y el comportamiento de `dataload`), [[deuda-tecnica-y-riesgos]] (fila nueva y la nota de recuento), [[historia-del-archivo-de-convenciones]] (la traza de «Versiones» y de la cifra), `index.md` (dos resúmenes) y `CONVENCIONES.md` de la raíz (esos dos sitios). **Sin nota nueva.**
+
+**Pendiente, y no hecho**: del usuario, la clave de la API, los PDF de los certificados, «Dar acceso» y el endurecimiento.
