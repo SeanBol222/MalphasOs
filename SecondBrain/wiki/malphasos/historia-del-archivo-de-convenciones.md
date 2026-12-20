@@ -477,3 +477,34 @@ mismo tipo:
 - `shared/domain`, «el **único** evento con consumidor es el cierre de un reporte»: la copia no dice que sea el único; ahora dice que el cierre de un reporte tiene consumidor.
 - `work-order`, «en una calibración admite los [patrones] de los parámetros que lleguen a alguno»: mezclaba dos reglas; ahora: admite también los de los parámetros de la plantilla, y el único que pone sola cuenta solo los que llegan a algún parámetro.
 - Frontend, «la hoja de vida y los informes los compone y convierte el servidor; la pantalla muestra el PDF. Una fecha de servicio no pasa por `Date`…»: la copia dice que la pantalla muestra el PDF de la hoja de vida, y da las dos fechas como trampas de la hoja impresa, no como regla general; ahora lo dice así. Y `app-buscador` «ofrece lo usado» pasa a «con nada escrito ofrece solo lo ya usado».
+
+### 2026-12-20 — la segunda ronda completa de mutaciones: pruebas, versiones y deuda
+
+Tras los merges de la segunda ronda completa (`92a61098` y `a358c2c3`) y del arreglo del verbo de «Importar
+datos» (`0ec83707`). Se reemplazaron en su sitio tres afirmaciones; no hubo otra corrección.
+
+- **«Pruebas»**: decía «**3924** elementos `<testcase` en 317 XML de Surefire, más una prueba de QA añadida
+  después y verde por separado (el árbol de `76f617cc` tiene 3925), y **2590** del frontend en 115 archivos,
+  medidos por `qa-tester` el 2026-12-20 sobre el árbol combinado de `main` en `e14c96c9` más las dos ramas de
+  QA del segundo lote de la lectura del certificado con IA: cero fallos, en el orden por defecto y en el
+  alfabético inverso; `ng build` sin avisos; los 8 `npm run contrato:*` sin diferencia». Ahora dice **4031**
+  en 333 XML (`e87589b7`, cero fallos en los dos órdenes) y **2677** pruebas en 116 archivos (`a4c0bb75`, cero
+  fallos, `ng build` sin avisos, los 8 contratos sin diferencia), las dos medidas por `qa-tester`, cada una
+  sobre su commit. **Por qué**: la segunda ronda añadió 106 pruebas al servidor y 83 a las pantallas, y el
+  arreglo del verbo, cuatro más. **Dos precisiones**: el archivo ya no cita una cifra del árbol combinado de
+  `main`, porque **nadie corrió la suite del servidor sobre el árbol final**; lo que sí se comprobó, con
+  `git diff --stat e87589b7 0ec83707 -- malphasos` (vacío), es que los merges posteriores no tocan el
+  servidor, y por eso la cifra de `e87589b7` vale para él. Y el orden alfabético inverso consta para el
+  servidor; de las dos corridas del frontend (2673) y de la de 2677 lo entregado a esta pasada no dice en qué
+  orden fueron, de modo que el archivo ya no lo afirma para el frontend. La «prueba de QA añadida
+  después» de la cifra anterior ya está dentro del 4031.
+- **«Versiones»**: decía «Para la 2.0 faltan la ronda completa de mutaciones y la decisión de versión del
+  usuario». Ahora dice que las dos rondas completas están hechas (2026-12-17 y 2026-12-20, 3054 mutaciones,
+  solo pruebas, sin defecto de producción) y que faltan la decisión de versión del usuario y tres
+  comprobaciones suyas en un navegador. **Por qué**: la regla de QA del 2026-12-16 exige la ronda antes de
+  cada versión, y la segunda se hizo el 2026-12-20 a petición del usuario; lo que no se puede probar con
+  jsdom quedó para su mirada.
+- **«Antes de decidir…», filas de deuda**: decía «**171** filas de deuda propia, **109 abiertas**» y ahora
+  «**173** … **111 abiertas**», recontadas con la receta de la propia nota el 2026-12-20: la ronda no cerró
+  ninguna fila y abrió dos (dos piezas del servidor que solo usan las pruebas, y tres comprobaciones que solo
+  se ven en un navegador).

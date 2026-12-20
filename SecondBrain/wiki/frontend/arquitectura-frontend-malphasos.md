@@ -362,6 +362,18 @@ Dos cosas que conviene llevarse:
 
 El entorno de pruebas de Angular reinicia el TestBed en un `beforeEach` propio, de modo que **la primera prueba monta bien y la segunda encuentra el módulo ya instanciado**. Montar va en el `beforeEach` del archivo; para cambiar de autoridades en un caso concreto, `TestBed.resetTestingModule()` y volver a montar, que es lo que hacen las pantallas con permisos distintos.
 
+### `responderA` contesta la primera petición y se traga las demás (2026-12-20)
+
+Lo destapó la segunda ronda completa de mutaciones. `responderA`, en `src/testing/pantalla.ts`, toma con `match()` **todas** las peticiones pendientes que casan y contesta **la primera**: una prueba de «un segundo clic no manda una segunda petición» escrita con él **pasa aunque salgan dos**, porque la segunda ya se consumió sin que nada la cuente. Las pruebas de doble clic o de petición repetida usan **`expectOne`**, que falla si hay dos. Es la misma familia que la trampa de `http.match()` de arriba, vista desde el otro lado: lo que consume peticiones no sirve para contarlas.
+
+### Una «muerte» por tiempo agotado no es una muerte (2026-12-20)
+
+En la misma ronda, cuatro mutaciones «morían» con la suite completa y **sobrevivían al repetirlas solas**: la prueba que las mataba era una lenta (501 equipos, con tope de 5 s) y se agotaba por la carga de correr tres carriles a la vez, no porque la regla estuviera cuidada. **Una muerte por `Timeout` se repite sola antes de contarla**, y si sobrevive tiene que ganar una prueba que la mate de verdad.
+
+### Un `node_modules/node_modules` que apunta a sí mismo rompe la copia (2026-12-20)
+
+Es del **entorno** y no del repositorio: la copia principal del frontend trae un enlace `node_modules/node_modules` a sí mismo, y al copiarla a otro árbol Angular se resuelve dos veces (NG0203) y la base cae en 2303 pruebas. Se borra el enlace **en la copia**, no en el original. Quien arme un worktree para correr la batería lo comprueba antes de culpar a las pruebas.
+
 ## La ventana de la sesión (2026-10-17)
 
 El nombre al pie de la barra lateral es un botón que abre `VentanaDeUsuario` (`features/person/ventana/`):
