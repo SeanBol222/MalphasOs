@@ -670,6 +670,25 @@ describe('Ventana de pasar equipos a otra área', () => {
       expect(pasarBoton().getAttribute('aria-disabled')).toBe('true');
     });
 
+    it('si el área elegida se cierra mientras tanto, deja de valer como destino', async () => {
+      await abrir();
+      await elegirDestino();
+      expect(pasarBoton().getAttribute('aria-disabled')).toBeNull();
+
+      void TestBed.inject(QueryClient).invalidateQueries();
+      await atenderRecargas(EQUIPOS, [
+        {
+          ...SEDES[0],
+          areas: SEDES[0].areas.map((a) => (a.id === 'a2' ? { ...a, abierta: false } : a)),
+        },
+        ...SEDES.slice(1),
+      ]);
+
+      expect(pasarBoton().getAttribute('aria-disabled')).toBe('true');
+      await enviar();
+      http.expectNone({ method: 'PATCH', url: URL_TRASLADO });
+    });
+
     it('si el área de origen ya estaba cerrada, el resultado no la da por abierta', async () => {
       await abrirCon({ ...AREA, estadoActivo: false }, SEDES);
       await elegirDestino();
