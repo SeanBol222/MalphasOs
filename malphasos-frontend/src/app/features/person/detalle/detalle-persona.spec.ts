@@ -791,6 +791,18 @@ describe('Ficha de una persona', () => {
       expect(botones()).not.toContain('Restablecer contraseña');
     });
 
+    it('«Generar contraseña» pulsado otra vez mientras la genera no pide otra (QA)', async () => {
+      await abrir(INGENIERA);
+      await generar();
+      pulsar('Generándola…');
+      await asentar(fixture);
+
+      const [peticion, ...otras] = http.match(`${URL}/${ID}/password`);
+      expect(otras).toHaveLength(0);
+      peticion.flush({ nombreUsuario: 'ghopper', passwordTemporal: 'Abcd-Efgh-Jkmn-Pqrs' });
+      await asentar(fixture);
+    });
+
     it('la contraseña no se queda en la caché de mutaciones: solo en la ficha (R4)', async () => {
       await abrir(INGENIERA);
       await generar();
@@ -918,6 +930,19 @@ describe('Ficha de una persona', () => {
       pulsar('Crear la cuenta', acceso());
       await asentar(fixture);
     }
+
+    it('«Crear la cuenta» pulsado otra vez mientras la crea no la pide dos veces (QA)', async () => {
+      await abrir(CON_CORREO, SIN_CUENTA);
+      await crearCuenta('ghopper');
+      pulsar('Creándola…', acceso());
+      await asentar(fixture);
+
+      const [peticion, ...otras] = http.match((r) => r.method !== 'GET');
+      expect(otras).toHaveLength(0);
+      // Un rechazo: la prueba mira cuántas salieron, no lo que pasa después de crearla.
+      peticion.flush({ code: 'ERR_PERSON_001' }, { status: 409, statusText: 'Conflict' });
+      await asentar(fixture);
+    });
 
     it('dice que no tiene cuenta, ofrece dársela y no ofrece restablecer una contraseña que no existe', async () => {
       await abrir(CON_CORREO, SIN_CUENTA);
