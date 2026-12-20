@@ -4290,7 +4290,9 @@ Las decisiones del usuario sobre la versión, la etiqueta, el empuje y el despli
 
 Trae **trece migraciones, siete de las cuales mueven datos** (cifras del cuerpo del commit, no recontadas por esta pasada): el `CHANGELOG.md` pide respaldar la base antes de actualizar.
 
-**Se etiquetó con dos comprobaciones de navegador pendientes**, por decisión del usuario de etiquetar: escoger dos veces seguidas el mismo PDF (B072) y que «Ver en el PDF» salte a la hoja correcta (E018); no hay confirmación explícita suya de haberlas mirado. La tercera, el `span 2` de `hv-ancho` (M016), la miró el 2026-12-20 y dijo que se ve bien. Siguen en una fila abierta de [[deuda-tecnica-y-riesgos]].
+**Se etiquetó con dos comprobaciones de navegador pendientes**, por decisión del usuario de etiquetar: escoger dos veces seguidas el mismo PDF (B072) y que «Ver en el PDF» salte a la hoja correcta (E018); no había confirmación explícita suya de haberlas mirado. La tercera, el `span 2` de `hv-ancho` (M016), la miró el 2026-12-20 y dijo que se ve bien. Siguían en una fila abierta de [[deuda-tecnica-y-riesgos]].
+
+**Nota del 2026-12-20, más tarde ese día**: el usuario miró a mano, en la aplicación local, B072 y E018 («ya revisé las otras dos»); con M016, **las tres comprobaciones de la segunda ronda completa están hechas** y la fila de [[deuda-tecnica-y-riesgos]] quedó tachada. Lo anterior sigue siendo cierto del momento de la etiqueta. Lo cerrado es la mirada del usuario: **ninguna prueba automática las cubre**, porque jsdom no mide ni dibuja.
 
 **Subida, medida por la sesión principal con `git`** (no por esta pasada): antes de subir el remoto estaba en la 1.6.0 más 99 commits (2026-12-09); se subieron 978 commits, de un solo autor, sin líneas de atribución, sin rutas prohibidas (`raw/`, `config/empresa.yaml`, `.env`) y sin secretos —el único texto con forma de clave es una clave inventada de una prueba—.
 

@@ -561,3 +561,17 @@ párrafo «Pruebas».
   un archivo, `malphasos/pom.xml`, con una inserción y un borrado (la línea 13, de `1.6.0` a `2.0.0`) y nada más. El
   cambio no altera el comportamiento, pero la cifra de 4031 ya no vale «sobre un árbol idéntico», y el archivo no debe
   decirlo.
+
+### 2026-12-20 — las tres comprobaciones de navegador, hechas
+
+Tercera pasada del día sobre «Versiones» y sobre la línea de la deuda, a petición de la sesión principal, después de
+que el usuario mirara a mano las dos comprobaciones que faltaban.
+
+- **«Versiones»**: decía «Quedan sin confirmar suya dos comprobaciones en un navegador (escoger dos veces el mismo
+  PDF y el salto de hoja del visor)». Ahora dice que las tres comprobaciones que solo se ven en un navegador las hizo
+  el usuario a mano el 2026-12-20 y que ninguna prueba las cubre. **Por qué**: el usuario miró en la aplicación
+  local escoger dos veces el mismo PDF (B072) y el salto de «Ver en el PDF» (E018) («ya revisé las otras dos») y,
+  antes ese día, el `span 2` de `hv-ancho` (M016); la fila de [[deuda-tecnica-y-riesgos]] quedó tachada.
+- **«Antes de decidir…», filas de deuda**: decía «**173** filas de deuda propia, **111 abiertas**» y ahora «**173**
+  … **110 abiertas**», recontadas el 2026-12-20 con la receta de la propia nota (173 filas, 63 tachadas, 110
+  abiertas): la fila de los comportamientos de navegador se tachó y no entró ninguna nueva.
