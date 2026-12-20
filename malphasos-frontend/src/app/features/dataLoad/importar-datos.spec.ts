@@ -489,6 +489,15 @@ describe('Importar datos', () => {
       expect(boton('Validar')!.disabled).toBe(false);
     });
 
+    it('un solo registro nuevo se dice en singular (QA)', async () => {
+      await elegir('1-catalogo.json');
+      await validar({ ...VALIDA, resumen: [{ seccion: 'tiposEquipo', nuevos: 1, existentes: 0 }] });
+      boton('Aplicar')!.click();
+      await asentar(fixture);
+
+      expect(texto('[data-explicacion]')).toContain('1 registro nuevo.');
+    });
+
     it('el foco pasa al botón nuevo cuando el pulsado desaparece, y nunca se queda en la página', async () => {
       const activo = () => document.activeElement as HTMLElement;
       await elegir('1-catalogo.json');
