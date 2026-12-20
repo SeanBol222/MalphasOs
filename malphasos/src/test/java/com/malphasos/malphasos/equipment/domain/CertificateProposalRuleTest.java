@@ -12,6 +12,7 @@ import com.malphasos.malphasos.equipment.domain.referenceStandard.UnitOption;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -24,8 +25,8 @@ class CertificateProposalRuleTest {
     private static final UUID CELSIUS = UUID.randomUUID();
     private static final UUID HUMEDAD = UUID.randomUUID();
     private static final UUID CONCENTRACION = UUID.randomUUID();
-    private static final List<UnitOption> UNIDADES = List.of(UnitOption.of(CELSIUS, "°C", "Temperatura"),
-            UnitOption.of(HUMEDAD, "%HR", "Humedad relativa"));
+    private static final List<UnitOption> UNIDADES = List.of(UnitOption.of(CELSIUS, "°C", "Temperatura", null, null),
+            UnitOption.of(HUMEDAD, "%HR", "Humedad relativa", null, null));
 
     private static Field alta(String valor, int pagina) {
         return new Field(valor, pagina, Confidence.ALTA);
@@ -55,7 +56,7 @@ class CertificateProposalRuleTest {
     }
 
     private static CertificateProposal proponer(CertificateExtraction leido) {
-        return CertificateProposalRule.propose(leido, "TH-0000", UNIDADES, 3, HOY).orElseThrow();
+        return CertificateProposalRule.propose(leido, "TH-0000", UNIDADES, Set.of(), 3, HOY).orElseThrow();
     }
 
     @Nested
@@ -67,7 +68,7 @@ class CertificateProposalRuleTest {
             CertificateExtraction leido = new CertificateExtraction(false, alta("TH-0000", 1), alta("X", 1),
                     Field.VACIO, Field.VACIO, Field.VACIO, Field.VACIO, List.of(punto("°C", "0.3", "2")), 1, 1);
 
-            assertThat(CertificateProposalRule.propose(leido, "TH-0000", UNIDADES, 3, HOY)).isEmpty();
+            assertThat(CertificateProposalRule.propose(leido, "TH-0000", UNIDADES, Set.of(), 3, HOY)).isEmpty();
         }
 
         @Test
@@ -76,7 +77,7 @@ class CertificateProposalRuleTest {
             CertificateExtraction leido = new CertificateExtraction(true, new Field("  ", 1, Confidence.ALTA),
                     Field.VACIO, Field.VACIO, Field.VACIO, Field.VACIO, null, List.of(), 1, 1);
 
-            assertThat(CertificateProposalRule.propose(leido, "TH-0000", UNIDADES, 3, HOY)).isEmpty();
+            assertThat(CertificateProposalRule.propose(leido, "TH-0000", UNIDADES, Set.of(), 3, HOY)).isEmpty();
         }
 
         @Test
@@ -85,7 +86,7 @@ class CertificateProposalRuleTest {
             CertificateExtraction leido = new CertificateExtraction(true, Field.VACIO, alta("LE-1", 1),
                     Field.VACIO, Field.VACIO, Field.VACIO, Field.VACIO, List.of(), 1, 1);
 
-            assertThat(CertificateProposalRule.propose(leido, "TH-0000", UNIDADES, 3, HOY)).isPresent();
+            assertThat(CertificateProposalRule.propose(leido, "TH-0000", UNIDADES, Set.of(), 3, HOY)).isPresent();
         }
     }
 
@@ -199,7 +200,7 @@ class CertificateProposalRuleTest {
         @DisplayName("coincide sin espacios, sin guiones y sin mayúsculas")
         void coincide() {
             CertificateProposal propuesta = CertificateProposalRule.propose(extraccion(alta(" th 0000 ", 1),
-                    alta("LE-1", 1), alta("Lab", 1), alta("2026-11-12", 1)), "TH-0000", UNIDADES, 3, HOY).orElseThrow();
+                    alta("LE-1", 1), alta("Lab", 1), alta("2026-11-12", 1)), "TH-0000", UNIDADES, Set.of(), 3, HOY).orElseThrow();
 
             assertThat(propuesta.serie()).isEqualTo(new CertificateProposal.Serial("th 0000", 1, true));
         }
@@ -222,7 +223,7 @@ class CertificateProposalRuleTest {
         @DisplayName("una serie hecha solo de guiones no coincide con nada")
         void soloGuiones() {
             assertThat(CertificateProposalRule.propose(extraccion(alta("--", 1), alta("LE-1", 1), alta("Lab", 1),
-                    alta("2026-11-12", 1)), "-", UNIDADES, 3, HOY).orElseThrow().serie().coincide()).isFalse();
+                    alta("2026-11-12", 1)), "-", UNIDADES, Set.of(), 3, HOY).orElseThrow().serie().coincide()).isFalse();
         }
     }
 
@@ -353,14 +354,14 @@ class CertificateProposalRuleTest {
         @Test
         @DisplayName("«%» es de dos unidades: solo, queda sin unidad y dudoso; con su magnitud, es la suya")
         void unSimboloDeDosUnidades() {
-            List<UnitOption> conDosPorCiento = List.of(UnitOption.of(HUMEDAD, "%", "Humedad relativa"),
-                    UnitOption.of(CONCENTRACION, "%", "Concentración"));
+            List<UnitOption> conDosPorCiento = List.of(UnitOption.of(HUMEDAD, "%", "Humedad relativa", null, null),
+                    UnitOption.of(CONCENTRACION, "%", "Concentración", null, null));
 
             List<CertificateProposal.Uncertainty> us = CertificateProposalRule.propose(conPuntos(
                     new Point("%", "%", "50 %", "1.5", "2", false, 2, Confidence.ALTA),
                     new Point("% (Humedad relativa)", "%HR", "60 %HR", "2.0", "2", false, 2, Confidence.ALTA),
                     new Point("% (Concentración)", "%", "21 %", "0.5", "2", false, 2, Confidence.ALTA)),
-                    "TH-0000", conDosPorCiento, 3, HOY).orElseThrow().incertidumbres();
+                    "TH-0000", conDosPorCiento, Set.of(), 3, HOY).orElseThrow().incertidumbres();
 
             assertThat(us).hasSize(3);
             assertThat(us.get(0).idUnidad()).isNull();
@@ -525,6 +526,215 @@ class CertificateProposalRuleTest {
             assertThat(u.incertidumbre()).isEqualByComparingTo("0.3");
             assertThat(u.dudoso()).isTrue();
             assertThat(u.nota()).isEqualTo("Los puntos traen factores de cobertura distintos");
+        }
+    }
+
+    /** La U en la unidad en que el patrón se usa, convertida dentro de su magnitud (V78, C1 a C6). */
+    @Nested
+    class Conversion {
+
+        private final UUID masa = UUID.randomUUID();
+        private final UUID humedad = UUID.randomUUID();
+        private final UUID temperatura = UUID.randomUUID();
+        private final UnitOption mg = UnitOption.of(UUID.randomUUID(), "mg", "Masa", masa, new java.math.BigDecimal("0.001"));
+        private final UnitOption g = UnitOption.of(UUID.randomUUID(), "g", "Masa", masa, java.math.BigDecimal.ONE);
+        private final UnitOption kg = UnitOption.of(UUID.randomUUID(), "kg", "Masa", masa, new java.math.BigDecimal("1000"));
+        private final UnitOption porCiento = UnitOption.of(UUID.randomUUID(), "%", "Humedad relativa", humedad,
+                java.math.BigDecimal.ONE);
+        private final UnitOption hr = UnitOption.of(UUID.randomUUID(), "%HR", "Humedad relativa", humedad,
+                java.math.BigDecimal.ONE);
+        private final UnitOption celsius = UnitOption.of(UUID.randomUUID(), "°C", "Temperatura", temperatura, null);
+        private final List<UnitOption> catalogo = List.of(mg, g, kg, porCiento, hr, celsius);
+
+        private Point en(UnitOption unidad, String u) {
+            return new Point(unidad.etiqueta(), unidad.simbolo(), "punto de " + u, u, "2", false, 2, Confidence.ALTA);
+        }
+
+        private List<CertificateProposal.Uncertainty> proponer(java.util.Set<UUID> enUso, Point... puntos) {
+            return CertificateProposalRule.propose(conPuntos(puntos), "TH-0000", catalogo, enUso, 3, HOY)
+                    .orElseThrow().incertidumbres();
+        }
+
+        @Test
+        @DisplayName("mg → g: 17 mg leídos, el patrón se usa en g: 0.017 g, con la nota y sin volverse dudosa")
+        void miligramosAGramos() {
+            assertThat(proponer(java.util.Set.of(g.id()), en(mg, "17"))).singleElement().satisfies(u -> {
+                assertThat(u.idUnidad()).isEqualTo(g.id());
+                assertThat(u.incertidumbre()).isEqualByComparingTo("0.017");
+                assertThat(u.unidadLeida()).isEqualTo("mg");
+                assertThat(u.factorCobertura()).isEqualByComparingTo("2");
+                assertThat(u.pagina()).isEqualTo(2);
+                assertThat(u.dudoso()).isFalse();
+                assertThat(u.nota()).isEqualTo("Convertida desde 17 mg");
+            });
+        }
+
+        @Test
+        @DisplayName("g → g y kg: una fila por unidad en uso; la de la unidad leída, sin nota")
+        void gramosAGramosYKilos() {
+            List<CertificateProposal.Uncertainty> filas = proponer(java.util.Set.of(g.id(), kg.id()), en(g, "0.17"));
+
+            assertThat(filas).extracting(CertificateProposal.Uncertainty::idUnidad).containsExactly(g.id(), kg.id());
+            assertThat(filas.get(0).incertidumbre()).isEqualByComparingTo("0.17");
+            assertThat(filas.get(0).nota()).isNull();
+            assertThat(filas.get(1).incertidumbre()).isEqualByComparingTo("0.00017");
+            assertThat(filas.get(1).nota()).isEqualTo("Convertida desde 0,17 g");
+            assertThat(filas).allSatisfy(u -> assertThat(u.dudoso()).isFalse());
+        }
+
+        @Test
+        @DisplayName("«83 mg» para un patrón usado en g y kg: 0.083 g y 0.000083 kg, las dos convertidas desde 83 mg")
+        void ochentaYTresMiligramos() {
+            List<CertificateProposal.Uncertainty> filas = proponer(java.util.Set.of(g.id(), kg.id()), en(mg, "83"));
+
+            assertThat(filas).hasSize(2);
+            assertThat(filas.get(0).idUnidad()).isEqualTo(g.id());
+            assertThat(filas.get(0).incertidumbre()).isEqualByComparingTo("0.083");
+            assertThat(filas.get(1).idUnidad()).isEqualTo(kg.id());
+            assertThat(filas.get(1).incertidumbre()).isEqualByComparingTo("0.000083");
+            assertThat(filas).allSatisfy(u -> {
+                assertThat(u.nota()).isEqualTo("Convertida desde 83 mg");
+                assertThat(u.dudoso()).isFalse();
+                assertThat(u.unidadLeida()).isEqualTo("mg");
+            });
+        }
+
+        @Test
+        @DisplayName("«1,7 mg» en kg no cabe en seis decimales: se redondea hacia arriba, dudosa y con nota (C4)")
+        void redondeoHaciaArriba() {
+            assertThat(proponer(java.util.Set.of(kg.id()), en(mg, "1,7"))).singleElement().satisfies(u -> {
+                assertThat(u.idUnidad()).isEqualTo(kg.id());
+                assertThat(u.incertidumbre()).isEqualByComparingTo("0.000002");
+                assertThat(u.dudoso()).isTrue();
+                assertThat(u.nota()).isEqualTo("Convertida desde 1,7 mg, redondeada hacia arriba");
+            });
+        }
+
+        @Test
+        @DisplayName("una conversión que no cabe en ocho cifras enteras queda sin U, dudosa (C4)")
+        void noCabe() {
+            assertThat(proponer(java.util.Set.of(mg.id()), en(kg, "1000"))).singleElement().satisfies(u -> {
+                assertThat(u.idUnidad()).isEqualTo(mg.id());
+                assertThat(u.incertidumbre()).isNull();
+                assertThat(u.dudoso()).isTrue();
+                assertThat(u.nota()).startsWith("Convertida desde 1000 kg");
+            });
+        }
+
+        @Test
+        @DisplayName("«0,17 g» y «83 mg» en un certificado son un grupo, y gana 0,17 g (C1)")
+        void mezclados() {
+            assertThat(proponer(java.util.Set.of(g.id()), en(mg, "83"), en(g, "0,17"))).singleElement()
+                    .satisfies(u -> {
+                        assertThat(u.idUnidad()).isEqualTo(g.id());
+                        assertThat(u.incertidumbre()).isEqualByComparingTo("0.17");
+                        assertThat(u.puntosLeidos()).isEqualTo(2);
+                        assertThat(u.unidadLeida()).isEqualTo("g");
+                        assertThat(u.nota()).isNull();
+                    });
+        }
+
+        @Test
+        @DisplayName("un patrón que no se usa en esa magnitud conserva la unidad leída (C2)")
+        void sinUsoEnLaMagnitud() {
+            assertThat(proponer(java.util.Set.of(celsius.id()), en(mg, "83"))).singleElement().satisfies(u -> {
+                assertThat(u.idUnidad()).isEqualTo(mg.id());
+                assertThat(u.incertidumbre()).isEqualByComparingTo("83");
+                assertThat(u.nota()).isNull();
+            });
+        }
+
+        @Test
+        @DisplayName("una unidad leída sin factor, °C, va como hoy aunque el patrón se use en otras")
+        void sinFactor() {
+            assertThat(proponer(java.util.Set.of(g.id(), kg.id()), en(celsius, "0.3"))).singleElement()
+                    .satisfies(u -> {
+                        assertThat(u.idUnidad()).isEqualTo(celsius.id());
+                        assertThat(u.incertidumbre()).isEqualByComparingTo("0.3");
+                        assertThat(u.nota()).isNull();
+                    });
+        }
+
+        @Test
+        @DisplayName("«% (Humedad relativa)» leído y %HR en uso: la fila va en %HR")
+        void porCientoAHumedad() {
+            assertThat(proponer(java.util.Set.of(hr.id()), en(porCiento, "1.5"))).singleElement().satisfies(u -> {
+                assertThat(u.idUnidad()).isEqualTo(hr.id());
+                assertThat(u.incertidumbre()).isEqualByComparingTo("1.5");
+                assertThat(u.dudoso()).isFalse();
+                assertThat(u.nota()).isEqualTo("Convertida desde 1,5 %");
+            });
+        }
+
+        @Test
+        @DisplayName("lo dudoso del grupo sigue dudoso en todas sus filas (C5)")
+        void dudosoEnTodas() {
+            Point bajo = new Point(mg.etiqueta(), "mg", "50 g", "83", "2", false, 2, Confidence.BAJA);
+
+            assertThat(proponer(java.util.Set.of(g.id(), kg.id()), bajo)).hasSize(2)
+                    .allSatisfy(u -> assertThat(u.dudoso()).isTrue());
+        }
+
+        @Test
+        @DisplayName("sin número que convertir, una sola fila en la unidad leída")
+        void todosRelativos() {
+            assertThat(proponer(java.util.Set.of(g.id(), kg.id()),
+                    new Point(mg.etiqueta(), "mg", "1", "0.5", "2", true, 2, Confidence.ALTA))).singleElement()
+                    .satisfies(u -> {
+                        assertThat(u.idUnidad()).isEqualTo(mg.id());
+                        assertThat(u.incertidumbre()).isNull();
+                        assertThat(u.nota()).isEqualTo("Viene como porcentaje de la lectura");
+                    });
+        }
+
+        @Test
+        @DisplayName("la IA elige «mg» y el certificado dice «g»: la nota dice desde qué se convirtió y la fila sale dudosa")
+        void unidadElegidaDistintaDeLaEscrita() {
+            Point punto = new Point(mg.etiqueta(), "g", "50 g", "0,17", "2", false, 2, Confidence.ALTA);
+
+            assertThat(proponer(java.util.Set.of(g.id()), punto)).singleElement().satisfies(u -> {
+                assertThat(u.idUnidad()).isEqualTo(g.id());
+                assertThat(u.incertidumbre()).isEqualByComparingTo("0.00017");
+                assertThat(u.dudoso()).isTrue();
+                assertThat(u.nota()).contains("La unidad leída (mg) no es la escrita en el certificado (g)")
+                        .contains("Convertida desde 0,17 mg");
+            });
+        }
+
+        @Test
+        @DisplayName("sin conversión también: la unidad escrita que no es la elegida vuelve dudoso al grupo")
+        void distintaSinConversion() {
+            Point punto = new Point(g.etiqueta(), "kg", "5 kg", "0,17", "2", false, 2, Confidence.ALTA);
+
+            assertThat(proponer(java.util.Set.of(), punto)).singleElement().satisfies(u -> {
+                assertThat(u.idUnidad()).isEqualTo(g.id());
+                assertThat(u.dudoso()).isTrue();
+                assertThat(u.nota()).isEqualTo("La unidad leída (g) no es la escrita en el certificado (kg)");
+            });
+        }
+
+        @Test
+        @DisplayName("«%Hr», «% hr» y «%HR» escritos son el %HR o el % de la humedad: no hay duda")
+        void porCientoHumedadEscrito() {
+            for (String escrita : List.of("%Hr", "% hr", "%HR")) {
+                Point punto = new Point(hr.etiqueta(), escrita, "50 %", "1.5", "2", false, 2, Confidence.ALTA);
+                assertThat(proponer(java.util.Set.of(), punto)).as(escrita).singleElement()
+                        .satisfies(u -> assertThat(u.dudoso()).isFalse());
+
+                Point enPorCiento = new Point(porCiento.etiqueta(), escrita, "50 %", "1.5", "2", false, 2,
+                        Confidence.ALTA);
+                assertThat(proponer(java.util.Set.of(), enPorCiento)).as("% " + escrita).singleElement()
+                        .satisfies(u -> assertThat(u.dudoso()).isFalse());
+            }
+        }
+
+        @Test
+        @DisplayName("«ºC» escrito con el ordinal es el °C del catálogo")
+        void ordinalPorGrado() {
+            Point punto = new Point(celsius.etiqueta(), "ºC", "40 ºC", "0.3", "2", false, 2, Confidence.ALTA);
+
+            assertThat(proponer(java.util.Set.of(), punto)).singleElement()
+                    .satisfies(u -> assertThat(u.dudoso()).isFalse());
         }
     }
 }

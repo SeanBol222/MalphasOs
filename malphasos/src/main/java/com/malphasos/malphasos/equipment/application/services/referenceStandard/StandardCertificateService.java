@@ -13,9 +13,11 @@ import com.malphasos.malphasos.equipment.application.ports.output.CertificateRea
 import com.malphasos.malphasos.equipment.application.ports.output.MetrologyCatalogPersistencePort;
 import com.malphasos.malphasos.equipment.application.ports.output.PreviousCertificatePort;
 import com.malphasos.malphasos.equipment.application.ports.output.ReferenceStandardPersistencePort;
+import com.malphasos.malphasos.equipment.application.ports.output.ReferenceStandardUsagePort;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.ConfirmCertificateCommand;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.UploadCertificateCommand;
 import com.malphasos.malphasos.equipment.domain.exception.CertificateFileNotFoundException;
+import com.malphasos.malphasos.equipment.domain.exception.CertificateInspectionUnavailableException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfInvalidException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfTooLargeException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfTooManyPagesException;
@@ -90,6 +92,7 @@ public class StandardCertificateService implements StandardCertificateServicePor
     private final TransactionOperations transacciones;
     private final Clock reloj;
     private final CertificateReadingPolicy certificateReadingPolicy;
+    private final ReferenceStandardUsagePort referenceStandardUsagePort;
 
     @Override
     public boolean readingAvailable() {
@@ -167,10 +170,13 @@ public class StandardCertificateService implements StandardCertificateServicePor
     private void leer(CertificateReading lectura, ReferenceStandard patron, byte[] contenido, int paginas) {
         long inicio = System.nanoTime();
         try {
+            // Todo lo que se consulta en la base va antes de la lectura, que se cobra: un fallo de la base después
+            // tiraría lo ya pagado. La U se propone en las unidades en que el patrón se usa (V78).
             List<UnitOption> unidades = unidadesParaLeer();
+            Set<UUID> enUso = referenceStandardUsagePort.unitsInUse(patron.getId());
             CertificateExtraction leido = certificateReaderPort.read(paraLeer(contenido), unidades);
-            Optional<CertificateProposal> propuesta = CertificateProposalRule.propose(
-                    leido, patron.getSerie(), unidades, paginas, LocalDate.now(reloj));
+            Optional<CertificateProposal> propuesta = CertificateProposalRule.propose(leido, patron.getSerie(),
+                    unidades, enUso, paginas, LocalDate.now(reloj));
 
             if (propuesta.isPresent()) {
                 lectura.propose(propuesta.get(), leido.tokensEntrada(), leido.tokensSalida());
@@ -318,7 +324,10 @@ public class StandardCertificateService implements StandardCertificateServicePor
 
     /**
      * La API de lectura solo admite PDF sin cifrar: una copia en memoria sin las restricciones del dueño. Lo que se
-     * guarda es el original, con su huella. Si la copia no se puede hacer, la lectura queda fallida.
+     * guarda es el original, con su huella. Si la copia no se puede hacer por el archivo, la lectura queda fallida
+     * con la respuesta inválida; si es porque la revisión no se pudo hacer ahora —la cola llena, o el proceso que la
+     * hace no arrancó—, queda fallida como un servicio que no respondió, que se puede reintentar. En los dos casos no
+     * se envía nada a leer.
      */
     private byte[] paraLeer(byte[] contenido) {
         try {
@@ -326,6 +335,9 @@ public class StandardCertificateService implements StandardCertificateServicePor
         } catch (CertificatePdfInvalidException noSePudo) {
             throw new CertificateReaderException(CertificateReadingFailure.RESPUESTA_INVALIDA,
                     "No se pudo preparar el PDF para leerlo", null, null);
+        } catch (CertificateInspectionUnavailableException ahoraNo) {
+            throw new CertificateReaderException(CertificateReadingFailure.SERVICIO_NO_RESPONDE,
+                    "No se pudo preparar el PDF para leerlo ahora", null, null);
         }
     }
 
@@ -339,7 +351,8 @@ public class StandardCertificateService implements StandardCertificateServicePor
                 .forEach(magnitud -> magnitudes.put(magnitud.id(), magnitud.nombre()));
 
         return metrologyCatalogPersistencePort.findAllActiveUnits().stream()
-                .map(unidad -> UnitOption.of(unidad.id(), unidad.simbolo(), magnitudes.get(unidad.magnitudId())))
+                .map(unidad -> UnitOption.of(unidad.id(), unidad.simbolo(), magnitudes.get(unidad.magnitudId()),
+                        unidad.magnitudId(), unidad.factorConversion()))
                 .toList();
     }
 

@@ -224,6 +224,28 @@ Anthropic lo lee y propone los datos, que una persona revisa contra el PDF antes
   sin poner, valen lo de siempre.
 - **`ANTHROPIC_LOG` no se pasa al contenedor**: es la variable con que el SDK registra sus peticiones, y no hace
   falta para nada.
+- **Cada PDF subido se abre en una JVM aparte, no en la de la aplicación.** Al subir un certificado —con
+  clave o sin ella— el backend arranca un segundo proceso `java` dentro de su mismo contenedor, le pasa el
+  PDF, cuenta sus páginas y lo cierra: **alrededor de un tercio de segundo y hasta unos 300 MB de memoria**
+  mientras dura (256 MB de montón más lo de la JVM; un PDF normal de tres páginas usa unos 120 MB). Así un
+  PDF hecho para inflarse a gigas al abrirlo agota la memoria de ese proceso y no la del backend. Se abre
+  uno a la vez; los demás esperan su turno. El servidor tiene que tener esa memoria libre además de la del
+  backend. Dos ajustes, en `application.yaml`: `APP_CERTIFICATE_READING_INSPECTION_HEAP_MB` (256, al menos
+  64) y `APP_CERTIFICATE_READING_INSPECTION_TIMEOUT_SECONDS` (20); **los compose no los pasan**, de modo que
+  valen lo de siempre salvo que se añadan al `environment` del backend. Con 256 MB entra un PDF honrado cuyo
+  flujo de objetos se infla hasta unos 230 MB; uno mayor se rechaza como ilegible. Se abre uno a la vez, con
+  cuatro esperando turno como mucho: con más, la subida contesta 503 y pide volver a intentarlo en un momento.
+- **Ese proceso aparte protege la memoria, no es una caja de arena**: corre como el mismo usuario, con la
+  misma red y los mismos archivos que el backend. Para quien despliega se recomienda, en este orden:
+  1. `app.jar` del usuario `root` —copiado sin `--chown`—, para que el proceso no pueda reescribir su
+     propio código;
+  2. `security_opt: [no-new-privileges:true]` y `cap_drop: [ALL]` en el backend;
+  3. `read_only: true` con un `tmpfs` en `/tmp`;
+  4. `mem_limit` con unos 300 MB de holgura sobre lo que use el backend, para el proceso aparte, y un
+     `pids_limit`;
+  5. y, como única separación de verdad, abrir los PDF en un contenedor aparte, sin red ni secretos.
+
+  Ni el `Dockerfile` ni los compose lo hacen hoy: son decisiones de quien despliega.
 - **Los permisos.** Subir y confirmar piden `equipment-certificate.write`, solo de los administradores;
   ver y descargar el PDF, `equipment-certificate.read`, de administradores e ingenieros. **Un realm ya
   importado no se vuelve a importar**: en una instalación que ya existía, los administradores las reciben
@@ -260,3 +282,13 @@ docker compose -f docker-compose.prod.yaml --env-file .env.prod logs -f <servici
   con el del realm. El realm lo tomó de `MALPHASOS_BACKEND_ADMIN_SECRET` **la primera vez**: si se cambió
   después en `.env.prod`, hay que cambiarlo también en Keycloak.
 - **El PDF dice que el servicio que lo convierte no respondió**: Gotenberg está caído o reiniciándose.
+- **Toda subida de un certificado responde «El certificado no se pudo revisar ahora; inténtelo de nuevo en un
+  momento.»** (503 `ERR_EQUIPMENT_040`), también con un PDF bueno: el backend no pudo arrancar el proceso aparte
+  que abre el PDF. El registro del backend lo dice en una línea de error: `Un PDF de certificado no se revisó:
+  NO_ARRANCA` —el contenedor no pudo crear el proceso, casi siempre por falta de memoria— o, al arrancar, `no se
+  reconoce cómo se ejecuta la aplicación` —el backend no corre como `java -jar app.jar` ni desde sus clases—.
+  Nunca se abre el PDF en el proceso del backend como alternativa. El mismo 503 sale, de vez en cuando, si
+  varias subidas coinciden: con cuatro esperando turno la siguiente se rechaza (`COLA_LLENA`), o una espera de
+  más de 40 s se corta (`ESPERA`); la pantalla ofrece volver a intentarlo con el mismo archivo. En cambio, si un
+  PDF concreto se rechaza con 400 `ERR_EQUIPMENT_031` y el registro dice `SIN_MEMORIA` o `TIEMPO`, el proceso
+  aparte se quedó sin memoria o sin tiempo con ese archivo.

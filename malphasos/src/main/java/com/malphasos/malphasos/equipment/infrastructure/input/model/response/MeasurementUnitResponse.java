@@ -1,6 +1,7 @@
 package com.malphasos.malphasos.equipment.infrastructure.input.model.response;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
@@ -12,5 +13,8 @@ import java.util.UUID;
 public record MeasurementUnitResponse(
         UUID id,
         @Schema(description = "Lo que se imprime junto al numero", example = "°C") String simbolo,
-        @Schema(example = "grado Celsius") String nombre) {
+        @Schema(example = "grado Celsius") String nombre,
+        @Schema(description = "Cuantas unidades base de su magnitud vale una de esta (V78): 0.001 para mg en una masa"
+                + " medida en g. Nulo: no se convierte", types = {"number", "null"})
+        BigDecimal factorConversion) {
 }

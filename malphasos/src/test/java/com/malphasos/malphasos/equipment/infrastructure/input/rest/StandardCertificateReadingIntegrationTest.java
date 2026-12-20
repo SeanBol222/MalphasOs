@@ -2,6 +2,7 @@ package com.malphasos.malphasos.equipment.infrastructure.input.rest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -24,10 +25,13 @@ import com.malphasos.malphasos.equipment.domain.referenceStandard.UnitOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -153,6 +157,26 @@ class StandardCertificateReadingIntegrationTest {
     }
 
     @Test
+    @DisplayName("uno con restricciones del dueño llega al lector como la copia sin ellas que hizo el proceso aparte")
+    void conRestriccionesSeLeeLaCopia() throws Exception {
+        when(lector.read(any(), any())).thenReturn(leido());
+        byte[] original = PdfDePrueba.cifradoSinContrasenaDeApertura();
+
+        subir(original).andExpect(status().isCreated()).andExpect(jsonPath("$.estado").value("PROPUESTA"));
+
+        ArgumentCaptor<byte[]> leidoPorLaIa = ArgumentCaptor.forClass(byte[].class);
+        verify(lector).read(leidoPorLaIa.capture(), any());
+        assertThat(leidoPorLaIa.getValue()).isNotEqualTo(original);
+        try (PDDocument copia = Loader.loadPDF(leidoPorLaIa.getValue())) {
+            assertThat(copia.isEncrypted()).isFalse();
+            assertThat(copia.getNumberOfPages()).isEqualTo(1);
+        }
+        // Lo que se guarda es el original, con su huella.
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM archivo_certificado WHERE k_huella = ?", Integer.class,
+                CertificateFile.huellaDe(original))).isOne();
+    }
+
+    @Test
     @DisplayName("si la IA no puede, 201 FALLIDA con su motivo y el archivo guardado (D11)")
     void fallida() throws Exception {
         when(lector.read(any(), any())).thenThrow(new CertificateReaderException(
@@ -233,5 +257,53 @@ class StandardCertificateReadingIntegrationTest {
         }
         assertThat(jdbc.queryForObject("SELECT b_contenido FROM archivo_certificado WHERE k_huella = ?", byte[].class,
                 CertificateFile.huellaDe(pdf))).isEqualTo(pdf);
+    }
+
+    private UUID unidadDe(String magnitud, String simbolo) {
+        return jdbc.queryForObject("SELECT u.k_id_unidad_medida FROM unidad_medida u JOIN magnitud m USING"
+                + " (k_id_magnitud) WHERE m.n_codigo_magnitud = ? AND u.n_simbolo_unidad = ?", UUID.class, magnitud,
+                simbolo);
+    }
+
+    @Test
+    @DisplayName("«83 mg» de un patrón que se usa en g y en kg: dos filas, 0.083 g y 0.000083 kg (V78)")
+    void convertidaALasUnidadesEnUso() throws Exception {
+        UUID tipo = UUID.randomUUID();
+        UUID enGramos = UUID.randomUUID();
+        UUID enKilos = UUID.randomUUID();
+        jdbc.update("INSERT INTO tipo_equipo (k_id_tipo_equipo, n_nombre_tipo_equipo, t_definicion_tecnica,"
+                + " t_recomendaciones_cuidado, t_tecnologia_predominante) VALUES (?, ?, 'D', 'C', 'T')", tipo,
+                "Balanza " + System.nanoTime());
+        for (UUID[] verificacion : new UUID[][] {{enGramos, unidadDe("masa", "g")}, {enKilos, unidadDe("masa", "kg")}}) {
+            jdbc.update("INSERT INTO verificacion_tipo_equipo (k_id_verificacion, k_id_tipo_equipo, k_id_unidad_medida,"
+                    + " n_modalidad_verificacion) VALUES (?, ?, ?, 'patron_equipo_variable')", verificacion[0], tipo,
+                    verificacion[1]);
+            jdbc.update("INSERT INTO patron_verificacion (k_id_verificacion, k_id_equipo_patron) VALUES (?, ?)",
+                    verificacion[0], patron);
+        }
+        String miligramos = "mg (" + jdbc.queryForObject("SELECT n_nombre_magnitud FROM magnitud WHERE"
+                + " n_codigo_magnitud = 'masa'", String.class) + ")";
+        when(lector.read(any(), any())).thenReturn(new CertificateExtraction(true,
+                new Field("X", 1, Confidence.ALTA), new Field("LE-1", 1, Confidence.ALTA), Field.VACIO, Field.VACIO,
+                Field.VACIO, Field.VACIO,
+                List.of(new CertificateExtraction.Point(miligramos, "mg", "50 g", "83", "2", false, 1,
+                        Confidence.ALTA)), 10, 10));
+
+        try {
+            subir(PdfDePrueba.conPaginas(1, "masas-" + UUID.randomUUID()))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.propuesta.incertidumbres.length()").value(2))
+                    .andExpect(jsonPath("$.propuesta.incertidumbres[0].idUnidad").value(unidadDe("masa", "g").toString()))
+                    .andExpect(jsonPath("$.propuesta.incertidumbres[0].incertidumbre").value(0.083))
+                    .andExpect(jsonPath("$.propuesta.incertidumbres[0].unidadLeida").value("mg"))
+                    .andExpect(jsonPath("$.propuesta.incertidumbres[0].nota").value("Convertida desde 83 mg"))
+                    .andExpect(jsonPath("$.propuesta.incertidumbres[0].dudoso").value(false))
+                    .andExpect(jsonPath("$.propuesta.incertidumbres[1].idUnidad").value(unidadDe("masa", "kg").toString()))
+                    .andExpect(jsonPath("$.propuesta.incertidumbres[1].incertidumbre").value(0.000083));
+        } finally {
+            jdbc.update("DELETE FROM patron_verificacion WHERE k_id_equipo_patron = ?", patron);
+            jdbc.update("DELETE FROM verificacion_tipo_equipo WHERE k_id_tipo_equipo = ?", tipo);
+            jdbc.update("DELETE FROM tipo_equipo WHERE k_id_tipo_equipo = ?", tipo);
+        }
     }
 }

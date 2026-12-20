@@ -114,6 +114,11 @@ app:
     max-per-hour: ${APP_CERTIFICATE_READING_MAX_PER_HOUR:30}
     # Una lectura que tarda mas queda FALLIDA; el SDK no reintenta.
     timeout-seconds: ${APP_CERTIFICATE_READING_TIMEOUT_SECONDS:120}
+    # El PDF de un certificado se abre en una JVM aparte, nunca en la de la aplicacion: una bomba de
+    # descompresion se come la memoria de ese proceso, no la de esta. Su tope de memoria (MB, al menos 64)
+    # y su tiempo maximo; pasado cualquiera de los dos, el PDF "no se puede abrir" (400 ERR_EQUIPMENT_031).
+    inspection-heap-mb: ${APP_CERTIFICATE_READING_INSPECTION_HEAP_MB:256}
+    inspection-timeout-seconds: ${APP_CERTIFICATE_READING_INSPECTION_TIMEOUT_SECONDS:20}
   identity:
     # Al arrancar, marca el correo de la cuenta en las fichas que no lo tienen, preguntando a Keycloak
     # (V40, 2026-10-17). Tras la primera vez no hace ninguna llamada.

@@ -22,6 +22,7 @@ import com.malphasos.malphasos.equipment.application.ports.output.ReferenceStand
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.StandardCertificateService;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.ConfirmCertificateCommand;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.UploadCertificateCommand;
+import com.malphasos.malphasos.equipment.domain.exception.CertificateInspectionUnavailableException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfInvalidException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfTooLargeException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfTooManyPagesException;
@@ -84,6 +85,8 @@ class StandardCertificateServiceTest {
     private final CertificatePdfPort pdf = mock(CertificatePdfPort.class);
     private final CertificateReaderPort lector = mock(CertificateReaderPort.class);
     private final EventDispatcherPort eventos = mock(EventDispatcherPort.class);
+    private final com.malphasos.malphasos.equipment.application.ports.output.ReferenceStandardUsagePort uso =
+            mock(com.malphasos.malphasos.equipment.application.ports.output.ReferenceStandardUsagePort.class);
 
     private StandardCertificateService servicio;
     private ReferenceStandard patron;
@@ -93,7 +96,7 @@ class StandardCertificateServiceTest {
     void preparar() {
         servicio = new StandardCertificateService(archivos, anteriores, personas, patrones, metrologia, lecturas, pdf,
                 lector, eventos, TransactionOperations.withoutTransaction(),
-                Clock.fixed(AHORA, ZoneId.of("America/Bogota")), new CertificateReadingPolicy(2));
+                Clock.fixed(AHORA, ZoneId.of("America/Bogota")), new CertificateReadingPolicy(2), uso);
         patron = patron(true);
         lenient().when(patrones.findById(patron.getId())).thenReturn(Optional.of(patron));
         lenient().when(patrones.findByIdForUpdate(patron.getId())).thenReturn(Optional.of(patron));
@@ -244,6 +247,21 @@ class StandardCertificateServiceTest {
         }
 
         @Test
+        @DisplayName("si el PDF no se pudo revisar ahora, la subida se rechaza con cuándo volver, sin guardar ni leer")
+        void revisionNoDisponible() {
+            when(lector.available()).thenReturn(true);
+            when(pdf.countPages(any())).thenThrow(new CertificateInspectionUnavailableException(20));
+
+            for (boolean leer : new boolean[] {false, true}) {
+                assertThatThrownBy(() -> servicio.upload(subir(PDF, leer)))
+                        .isInstanceOfSatisfying(CertificateInspectionUnavailableException.class,
+                                ahoraNo -> assertThat(ahoraNo.segundosParaReintentar()).isEqualTo(20));
+            }
+            verify(archivos, never()).saveIfAbsent(any(), any());
+            verify(lector, never()).read(any(), any());
+        }
+
+        @Test
         @DisplayName("la respuesta dice el archivo como quedó guardado: el de la primera subida (R4)")
         void elArchivoGuardado() {
             CertificateFile primero = new CertificateFile(CertificateFile.huellaDe(PDF), "primero.pdf", 3, PDF.length,
@@ -292,6 +310,31 @@ class StandardCertificateServiceTest {
         }
 
         @Test
+        @DisplayName("las unidades en uso se consultan antes de la lectura que se cobra (V78)")
+        void unidadesEnUsoAntes() {
+            when(lector.read(any(), any())).thenReturn(leido);
+
+            servicio.upload(subir(PDF, true));
+
+            org.mockito.InOrder orden = org.mockito.Mockito.inOrder(metrologia, uso, lector);
+            orden.verify(metrologia).findAllActiveUnits();
+            orden.verify(uso).unitsInUse(patron.getId());
+            orden.verify(lector).read(any(), any());
+        }
+
+        @Test
+        @DisplayName("si la base falla al buscar las unidades en uso, no se lee: no se paga nada")
+        void sinUnidadesNoSeLee() {
+            when(uso.unitsInUse(any())).thenThrow(new IllegalStateException("sin base"));
+
+            CertificateReading lectura = servicio.upload(subir(PDF, true)).lectura();
+
+            verify(lector, never()).read(any(), any());
+            assertThat(lectura.getEstado()).isEqualTo(CertificateReadingState.FALLIDA);
+            assertThat(lectura.getTokensEntrada()).isNull();
+        }
+
+        @Test
         @DisplayName("lo que no es un certificado queda FALLIDA / NO_ES_CERTIFICADO, y el archivo guardado (D11)")
         void noEsCertificado() {
             when(lector.read(any(), any())).thenReturn(new CertificateExtraction(false, Field.VACIO, Field.VACIO,
@@ -317,6 +360,18 @@ class StandardCertificateServiceTest {
             verify(lector).read(org.mockito.ArgumentMatchers.eq(copia), any());
             verify(archivos).saveIfAbsent(any(), org.mockito.ArgumentMatchers.eq(PDF));
             assertThat(subida.lectura().getHuella()).isEqualTo(CertificateFile.huellaDe(PDF));
+        }
+
+        @Test
+        @DisplayName("si la copia no se pudo hacer ahora, FALLIDA como servicio que no respondió, y la IA no se llama")
+        void copiaAhoraNo() {
+            when(pdf.withoutRestrictions(any())).thenThrow(new CertificateInspectionUnavailableException(20));
+
+            CertificateReading lectura = servicio.upload(subir(PDF, true)).lectura();
+
+            assertThat(lectura.getEstado()).isEqualTo(CertificateReadingState.FALLIDA);
+            assertThat(lectura.getMotivo()).isEqualTo(CertificateReadingFailure.SERVICIO_NO_RESPONDE);
+            verify(lector, never()).read(any(), any());
         }
 
         @Test

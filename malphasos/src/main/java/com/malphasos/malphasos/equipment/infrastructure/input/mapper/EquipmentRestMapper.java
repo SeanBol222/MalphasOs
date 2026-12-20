@@ -23,6 +23,7 @@ import com.malphasos.malphasos.equipment.infrastructure.input.model.response.Typ
 import com.malphasos.malphasos.equipment.infrastructure.input.model.response.VerificationPointResponse;
 import com.malphasos.malphasos.equipment.infrastructure.input.model.response.ManufacturerResponse;
 import com.malphasos.malphasos.equipment.infrastructure.input.model.response.ModelResponse;
+import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
@@ -101,7 +102,8 @@ public class EquipmentRestMapper {
     }
 
     public MeasurementUnitResponse toResponse(MeasurementUnit unidad) {
-        return new MeasurementUnitResponse(unidad.id(), unidad.simbolo(), unidad.nombre());
+        return new MeasurementUnitResponse(unidad.id(), unidad.simbolo(), unidad.nombre(),
+                sinCeros(unidad.factorConversion()));
     }
 
     public List<MeasurementUnitResponse> toUnitList(List<MeasurementUnit> unidades) {
@@ -165,5 +167,14 @@ public class EquipmentRestMapper {
 
     public List<ClientEquipmentResponse> toClientEquipmentList(List<ClientEquipment> unidades) {
         return unidades.stream().map(this::toResponse).toList();
+    }
+
+    /** 0.001000000000 se lee 0.001: la escala de la columna no es un dato. */
+    private static BigDecimal sinCeros(BigDecimal valor) {
+        if (valor == null) {
+            return null;
+        }
+        BigDecimal limpio = valor.stripTrailingZeros();
+        return limpio.scale() < 0 ? limpio.setScale(0) : limpio;
     }
 }

@@ -12,6 +12,7 @@ import com.malphasos.malphasos.equipment.domain.referenceStandard.UnitOption;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,7 +28,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class CertificateProposalNumbersQaTest {
 
     private static final UUID CELSIUS = UUID.fromString("00000000-0000-0000-0000-0000000000c1");
-    private static final List<UnitOption> UNIDADES = List.of(UnitOption.of(CELSIUS, "°C", "Temperatura"));
+    private static final List<UnitOption> UNIDADES = List.of(UnitOption.of(CELSIUS, "°C", "Temperatura", null, null));
     private static final LocalDate HOY = LocalDate.of(2026, 12, 19);
 
     private static CertificateProposal.Uncertainty unPunto(String u, String k) {
@@ -36,7 +37,7 @@ class CertificateProposalNumbersQaTest {
                 new Field("LE-1", 1, Confidence.ALTA), Field.VACIO, Field.VACIO, Field.VACIO, Field.VACIO,
                 List.of(punto), 10, 10);
 
-        CertificateProposal propuesta = CertificateProposalRule.propose(leido, "TH-1", UNIDADES, 3, HOY).orElseThrow();
+        CertificateProposal propuesta = CertificateProposalRule.propose(leido, "TH-1", UNIDADES, Set.of(), 3, HOY).orElseThrow();
         assertThat(propuesta.incertidumbres()).hasSize(1);
         return propuesta.incertidumbres().getFirst();
     }
@@ -104,7 +105,7 @@ class CertificateProposalNumbersQaTest {
                 new Field("LE-1", 1, Confidence.ALTA), Field.VACIO, Field.VACIO, Field.VACIO, Field.VACIO, puntos,
                 10, 10);
 
-        CertificateProposal.Uncertainty u = CertificateProposalRule.propose(leido, "TH-1", UNIDADES, 3, HOY)
+        CertificateProposal.Uncertainty u = CertificateProposalRule.propose(leido, "TH-1", UNIDADES, Set.of(), 3, HOY)
                 .orElseThrow().incertidumbres().getFirst();
 
         assertThat(u.incertidumbre()).isEqualByComparingTo("0.30");
@@ -136,14 +137,14 @@ class CertificateProposalNumbersQaTest {
     @Test
     @DisplayName("un símbolo que es de dos unidades del catálogo no se adivina: sin unidad y dudoso")
     void simboloAmbiguo() {
-        List<UnitOption> dos = List.of(UnitOption.of(UUID.randomUUID(), "%", "Humedad relativa"),
-                UnitOption.of(UUID.randomUUID(), "%", "Concentración"));
+        List<UnitOption> dos = List.of(UnitOption.of(UUID.randomUUID(), "%", "Humedad relativa", null, null),
+                UnitOption.of(UUID.randomUUID(), "%", "Concentración", null, null));
         Point punto = new Point("%", "%HR", "80 %HR", "1.8", "2", false, 2, Confidence.ALTA);
         CertificateExtraction leido = new CertificateExtraction(true, new Field("TH-1", 1, Confidence.ALTA),
                 new Field("LE-1", 1, Confidence.ALTA), Field.VACIO, Field.VACIO, Field.VACIO, Field.VACIO,
                 List.of(punto), 10, 10);
 
-        CertificateProposal.Uncertainty u = CertificateProposalRule.propose(leido, "TH-1", dos, 3, HOY)
+        CertificateProposal.Uncertainty u = CertificateProposalRule.propose(leido, "TH-1", dos, Set.of(), 3, HOY)
                 .orElseThrow().incertidumbres().getFirst();
         assertThat(u.idUnidad()).isNull();
         assertThat(u.dudoso()).isTrue();
@@ -151,7 +152,7 @@ class CertificateProposalNumbersQaTest {
         Point porEtiqueta = new Point("% (Humedad relativa)", "%HR", "80 %HR", "1.8", "2", false, 2, Confidence.ALTA);
         CertificateProposal.Uncertainty bien = CertificateProposalRule.propose(new CertificateExtraction(true,
                         new Field("TH-1", 1, Confidence.ALTA), new Field("LE-1", 1, Confidence.ALTA), Field.VACIO,
-                        Field.VACIO, Field.VACIO, Field.VACIO, List.of(porEtiqueta), 10, 10), "TH-1", dos, 3, HOY)
+                        Field.VACIO, Field.VACIO, Field.VACIO, List.of(porEtiqueta), 10, 10), "TH-1", dos, Set.of(), 3, HOY)
                 .orElseThrow().incertidumbres().getFirst();
         assertThat(bien.idUnidad()).isEqualTo(dos.getFirst().id());
         assertThat(bien.dudoso()).isFalse();
@@ -160,14 +161,14 @@ class CertificateProposalNumbersQaTest {
     @Test
     @DisplayName("dos unidades con la misma etiqueta —mismo símbolo y misma magnitud— tampoco se adivinan")
     void etiquetaRepetida() {
-        List<UnitOption> gemelas = List.of(UnitOption.of(UUID.randomUUID(), "mL", "Volumen"),
-                UnitOption.of(UUID.randomUUID(), "mL", "Volumen"));
+        List<UnitOption> gemelas = List.of(UnitOption.of(UUID.randomUUID(), "mL", "Volumen", null, null),
+                UnitOption.of(UUID.randomUUID(), "mL", "Volumen", null, null));
         Point punto = new Point("mL (Volumen)", "mL", "5 mL", "0.02", "2", false, 1, Confidence.ALTA);
         CertificateExtraction leido = new CertificateExtraction(true, new Field("TH-1", 1, Confidence.ALTA),
                 new Field("LE-1", 1, Confidence.ALTA), Field.VACIO, Field.VACIO, Field.VACIO, Field.VACIO,
                 List.of(punto), 10, 10);
 
-        CertificateProposal.Uncertainty u = CertificateProposalRule.propose(leido, "TH-1", gemelas, 3, HOY)
+        CertificateProposal.Uncertainty u = CertificateProposalRule.propose(leido, "TH-1", gemelas, Set.of(), 3, HOY)
                 .orElseThrow().incertidumbres().getFirst();
         assertThat(u.idUnidad()).isNull();
         assertThat(u.dudoso()).isTrue();
