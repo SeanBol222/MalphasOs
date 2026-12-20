@@ -1317,4 +1317,61 @@ describe('Ficha de un cliente', () => {
     http.match(URL_CIUDADES).forEach((p) => p.flush([]));
     http.verify();
   });
+
+  describe('un segundo clic mientras la primera petición sigue en curso (QA, ronda completa 2)', () => {
+    async function escribirYAnadir(
+      boton: string,
+      campo: string,
+      valor: string,
+    ): Promise<HTMLButtonElement> {
+      raiz().querySelector<HTMLButtonElement>(boton)!.click();
+      await asentar();
+      const entrada = raiz().querySelector<HTMLInputElement>(campo)!;
+      entrada.value = valor;
+      entrada.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      const anadir = raiz().querySelector<HTMLButtonElement>('form button[type="submit"]')!;
+      anadir.click();
+      await asentar();
+      expect(anadir.getAttribute('aria-disabled')).toBe('true');
+      anadir.click();
+      await asentar();
+
+      return anadir;
+    }
+
+    it('«Añadir» un correo dos veces lo manda una sola', async () => {
+      await abrir();
+      await escribirYAnadir('[data-anadir-correo]', '#correoNuevo', 'nuevo@clinica-ejemplo.test');
+
+      http.expectOne({ method: 'POST', url: `${URL}/emails` }).flush(CLIENTE);
+      await asentar();
+      await atenderRecargas();
+    });
+
+    it('«Añadir» un teléfono dos veces lo manda una sola', async () => {
+      await abrir();
+      await escribirYAnadir('[data-anadir-telefono]', '#telefonoNuevo', '6010000009');
+
+      http.expectOne({ method: 'POST', url: `${URL}/phones` }).flush(CLIENTE);
+      await asentar();
+      await atenderRecargas();
+    });
+
+    it('«Confirmar retiro» dos veces retira una sola', async () => {
+      await abrir();
+      pulsar('Retirar');
+      await asentar();
+      const confirmar = raiz().querySelector<HTMLButtonElement>('[data-confirmar-retiro]')!;
+      confirmar.click();
+      await asentar();
+      expect(confirmar.getAttribute('aria-disabled')).toBe('true');
+      confirmar.click();
+      await asentar();
+
+      http.expectOne({ method: 'DELETE', url: URL }).flush(null);
+      await asentar();
+      await atenderRecargas();
+    });
+  });
 });
