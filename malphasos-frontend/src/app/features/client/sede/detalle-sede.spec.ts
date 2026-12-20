@@ -1132,6 +1132,39 @@ describe('Ficha de una sede', () => {
       await atenderRefresco(fixture, http, URL_ORDENES, ORDENES);
     });
 
+    it('tras cerrar un área, pasar equipos de otra dice solo lo que pasó, no el cierre de antes', async () => {
+      await abrirConTodo();
+      pulsar(botonDe(acciones('a3'), 'Cerrar'));
+      pulsar(botonDe(acciones('a3'), 'Confirmar cierre'));
+      await asentar(fixture);
+      http.expectOne({ method: 'DELETE', url: `${URL_AREA}/a3` }).flush(null);
+      await asentar(fixture);
+      await atenderRefresco(fixture, http, URL, SEDE);
+      await atenderRefresco(fixture, http, URL_AREAS, AREAS);
+      await atenderRefresco(fixture, http, `${URL_CONTEOS}?idCliente=${ID_CLIENTE}`, CONTEOS);
+      await atenderRefresco(fixture, http, URL_ORDENES, ORDENES);
+      expect(limpio(raiz().querySelector('[role="status"]'))).toBe('Se cerró el área Almacén.');
+
+      pulsar(botonDe(acciones('a1'), 'Cerrar'));
+      pulsar(botonDe(acciones('a1'), 'Pasar equipos a otra área'));
+      await atenderVentana();
+      fixture.debugElement.query(By.directive(VentanaPasarEquipos)).componentInstance.pasados.emit({
+        origen: 'Urgencias',
+        destino: 'Consulta externa',
+        pasaron: 34,
+        quedan: 0,
+        origenAbierta: true,
+        rechazados: [],
+        noEnviados: 0,
+        sinConfirmar: 0,
+        fallo: '',
+      });
+      await asentar(fixture);
+
+      expect(limpio(raiz().querySelector('[role="status"]'))).not.toContain('Se cerró');
+      http.match(() => true).forEach((p) => p.flush([]));
+    });
+
     it('tras un 409 de «tiene equipos», volver a pedir el cierre no arrastra ese fallo como error', async () => {
       await abrir();
       pulsar(botonDe(acciones('a3'), 'Cerrar'));
