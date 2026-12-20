@@ -1808,6 +1808,63 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       expect(estado()).toBe('Todo listo para guardar.');
     });
 
+    it('lo que había antes dice cada U de hoy con su k', async () => {
+      await abrir(true, {
+        ...PATRON,
+        incertidumbres: [{ idUnidad: ID_CELSIUS, incertidumbre: 0.25, factorCobertura: 2 }],
+      });
+      await leer();
+
+      expect(texto(raiz().querySelector('[data-antes]'))).toContain('0,25 (k = 2)');
+    });
+
+    it('dos filas de la misma unidad no se guardan: hay que quitar una', async () => {
+      await abrir();
+      await leer(
+        lectura({
+          propuesta: {
+            ...PROPUESTA,
+            resolucion: { valor: '0,1 °C', pagina: 1, dudoso: false },
+            incertidumbres: [
+              PROPUESTA.incertidumbres![0],
+              { ...PROPUESTA.incertidumbres![0], incertidumbre: 0.4, punto: '10 °C' },
+            ],
+          },
+        }),
+      );
+      await escribir('certificado-vencimientoCertificado', '2027-11-12');
+
+      expect(estado()).toBe('Falta 1 cosa para guardar: quitar una de las dos filas de °C.');
+      expect(guardar().getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('pulsar «Guardar» otra vez mientras guarda no manda una segunda confirmación', async () => {
+      await abrir();
+      await leer();
+      await escribir('certificado-vencimientoCertificado', '2027-11-12');
+      await marcar(raiz().querySelector('[data-dato="resolucion"] [data-comparado]')!);
+
+      guardar().click();
+      await asentar(fixture);
+      guardar().click();
+      await asentar(fixture);
+
+      // expectOne falla si salieron dos.
+      await responderA(fixture, http, URL_CONFIRMAR, PATRON);
+      expect(raiz().querySelector('[data-guardado]')).not.toBeNull();
+    });
+
+    it('si la ventana se destruye mientras lee, la petición se corta', async () => {
+      await abrir();
+      await escoger(pdf());
+      await pulsar('Leer certificado');
+      const peticion = http.expectOne(URL_LEER);
+
+      fixture.destroy();
+
+      expect(peticion.cancelled).toBe(true);
+    });
+
     it('el vencimiento nunca se toma de la propuesta, aunque el servidor lo mandara', async () => {
       await abrir();
       await leer(
