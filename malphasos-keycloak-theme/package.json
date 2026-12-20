@@ -1,6 +1,6 @@
 {
     "name": "malphasos-keycloak-theme",
-    "version": "1.6.0",
+    "version": "2.0.0",
     "description": "Tema de Keycloak de MalphasOS: login y consola de administracion con la marca del producto",
     "type": "module",
     "scripts": {

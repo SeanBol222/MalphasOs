@@ -3,6 +3,177 @@
 Lo que trae cada versión, para quien usa y despliega MalphasOS. El detalle de cada decisión y de cómo se
 construyó está en `SecondBrain/`; los requisitos, en la ERS de `Documentation/`.
 
+## [2.0.0] — 2026-12-20
+
+La calibración de equipos completa, desde su plantilla hasta el informe en PDF; leer con IA el certificado de un
+patrón; los patrones de cada orden de calibración; una ronda de arreglos a las pantallas de personas, empresa,
+clientes, sedes e importación; y los PDF y los listados bastante más rápidos. Es la versión mayor porque
+MalphasOS ahora calibra y no solo verifica, y porque por primera vez un dato de la empresa puede salir del
+servidor: el PDF de un certificado, a la API de Claude, solo si quien instala pone una clave.
+
+### Calibración
+
+- **Una calibración se define una vez y se le asocian tipos de equipo**, en Catálogo › Calibraciones. Es de una
+  de dos familias —**balanzas, básculas y grameras**, o **termohigrómetros y termómetros**—, que decide cómo
+  se arma y cómo se imprime su informe; se puede duplicar para cambiarle los puntos. Un tipo sin calibración
+  asociada sigue por la verificación de siempre.
+- **Cada calibración lleva sus parámetros, pruebas y puntos**: exactitud, posiciones y repetibilidad, cada punto
+  con su error máximo permitido. **Un punto puede no tener valor nominal** —una calibración por comparación,
+  como la de un termohigrómetro—, y entonces el error se calcula contra la lectura del patrón que el
+  ingeniero anota. En balanzas la repetibilidad admite de 1 a 3 puntos y de 5 a 10 lecturas por punto; los
+  termohigrómetros, los mismos límites.
+- **Las lecturas se toman en el reporte**, con un bloque por parámetro: la resolución, la lectura de cada
+  punto y los patrones que decidieron ese parámetro. En un termohigrómetro **el patrón se lee una vez por
+  punto** y se dan después las lecturas del equipo. Las condiciones ambientales —temperatura y humedad al
+  empezar y al terminar— son obligatorias para cerrar; la presión, opcional. Si cambia la calibración del
+  catálogo mientras un reporte está abierto, las lecturas viejas no se calculan y piden enviarse otra vez.
+- **El cálculo sigue la GUM**: desviación estándar de las lecturas, incertidumbre del patrón según su
+  certificado, resolución del equipo, todo combinado en cuadratura, y la incertidumbre expandida con k = 2.
+  Las hojas de cálculo que se usaban antes multiplicaban las incertidumbres; esta versión no. Un punto es
+  conforme si su error no pasa del máximo permitido, y los puntos donde el error más la incertidumbre sí lo
+  pasan llevan un asterisco. La incertidumbre se redondea siempre hacia arriba.
+- **Al cerrar, el resultado se congela**: corregir después la calibración del catálogo no cambia un informe
+  ya entregado.
+- **El «Informe de calibración» sale en su propio PDF**, en vez del informe técnico, con el diseño de su
+  familia: en balanzas, el plato visto desde arriba con las posiciones y la repetibilidad en columnas; en
+  termohigrómetros, el patrón y el equipo por punto, y la gráfica debajo. Lleva la aclaración propia de la
+  empresa, que se edita en Administración › Empresa, y no imprime el desglose de la incertidumbre. Va también
+  dentro del ZIP de la orden.
+- **Las lecturas con muchos decimales caben**: una balanza de 0,00001 g ya no deja el informe con una columna
+  cortada.
+- **En un teléfono**, la tabla de exactitud muestra cada punto en dos líneas, y un lector de pantalla sigue
+  leyendo sus cabeceras.
+
+### Patrones de medición
+
+- **El PDF del certificado de un patrón se guarda con él** (Catálogo › Patrones), en la base y en el respaldo, y
+  se ve desde la ficha. Al subir un certificado con el mismo número se completan los datos del patrón; con otro
+  número, se renueva y el anterior queda en el historial del patrón, con su PDF.
+- **Leerlo con IA es opcional y siempre lo confirma una persona.** Solo si el servidor tiene clave, la IA de
+  Anthropic lee el PDF y propone el número, el laboratorio, la fecha, el rango, la resolución y la incertidumbre;
+  cada dato dudoso sale marcado «REVISE» y no se guarda sin resolverlo. **El vencimiento nunca se propone.** Sin
+  clave, nada sale del servidor: se sube el PDF y se escribe a mano. Si la lectura falla, el archivo queda
+  guardado y se puede reintentar o escribir a mano.
+- **De varias incertidumbres de una unidad se propone la mayor**, y **se convierte entre unidades de la misma
+  magnitud** —de miligramos a gramos, por ejemplo—, siempre redondeando hacia arriba; la fila convertida lo
+  dice. Donde la conversión no es exacta (temperatura, frecuencia, concentración) no se convierte.
+- **La orden de calibración elige los patrones por tipo de equipo y por parámetro**, en una ventana sobre su
+  ficha: dice qué patrones llegan a cada parámetro con su incertidumbre, y el motivo si alguno no llega
+  (retirado, certificado vencido, sin incertidumbre en esa unidad). El único patrón que el catálogo admite se
+  pone solo si llega a algún parámetro.
+
+### Órdenes de trabajo y reportes
+
+- **Un correctivo no tiene periodicidad**: es lo que se dañó y se arregla en el momento. La pantalla quita el
+  campo y dice por qué. Los correctivos que ya existían la pierden; lo ya cerrado no cambia.
+- **Quien recibe firma desde la ficha de la orden**, y solo un reporte ya cerrado: un reporte, un área o la
+  orden entera. Si quien recibe no está registrado, se escribe su nombre —obligatorio—, su cédula y su cargo.
+- **Cerrar un reporte abre una ventana** que dice qué se va a congelar, y los botones de la ficha de la
+  orden llevan icono.
+- **Cerrar un reporte, la firma de quien recibe y la aprobación de la orden llevan la hora de la empresa**
+  (`America/Bogota`), no la del servidor.
+
+### Equipos y hoja de vida
+
+- **La hoja de vida se abre como una ficha**, con el diseño del reporte, y el PDF detrás de «Ver documento»,
+  en una ventana. Dice el próximo servicio —el último preventivo más su periodicidad—, se edita desde ella
+  (placa, proveedor, fecha y valor de compra, y la serie real de un equipo con serie provisional), y se
+  corrige el modelo y la serie de un equipo que ningún reporte cita. Los reportes de un equipo salen en una
+  ventana, y en un teléfono las secciones se pliegan.
+- **El número de la hoja de vida termina en el identificador del equipo** —«HV-ABC-DFBAEC» en vez de
+  «HV-ABC-0001»—, también en las ya impresas: un informe viejo, descargado otra vez, sale con el número
+  nuevo.
+- **El modelo lleva su rango y su resolución** en la ficha técnica, y los imprime la hoja de vida.
+- **La historia adicional admite «Verificación metrológica»**, y un «Otro» dice qué fue.
+- **Una lectura por punto en cada verificación**, y los puntos van en el orden en que se recorren y pueden
+  repetirse: el simulador de un oxímetro recorre 85, 95, 98 y 98 %SpO₂. Las verificaciones por tomas no
+  cambian.
+- **La hoja de vida impresa** pone el cliente a la izquierda y el equipo a la derecha, y ya no imprime la fila
+  «Responsable» del recuadro del cliente.
+
+### Clientes, sedes y personas
+
+- **Qué dos teléfonos y qué dos correos del cliente salen en sus documentos** —hoja de vida, informe técnico e
+  informe de calibración— lo escoge un administrador, en una ventana de la ficha del cliente. Si nadie
+  escoge, salen los dos primeros vigentes. Un informe ya cerrado también imprime los de hoy; lo demás sigue
+  congelado.
+- **Las siglas de un cliente se recalculan solas** cuando cambia su razón social, y ya no se corrigen a mano.
+- **Un área con equipos activos no se cierra.** La pantalla de la sede lo explica y ofrece **«Pasar equipos a
+  otra área»**, de varios en varios, con el resultado equipo por equipo; uno que está en una orden sin
+  ejecutar no se pasa y los demás sí. Cerrar una sede sigue como antes.
+- **La contraseña temporal la genera el sistema** —16 caracteres, en cuatro grupos, sin los que se
+  confunden—: al restablecer, en «Dar acceso» y en las tres altas de personas. Nadie la escribe. Sale tapada,
+  con «Mostrar» y «Copiar», y se borra al cerrar la ventana. **Restablecer cierra además las sesiones
+  abiertas de la cuenta**; si no puede cerrarlas, no entrega la contraseña. Los tokens de acceso ya emitidos
+  siguen valiendo hasta que caducan.
+- **Personas, Clientes, Sedes y áreas, Empresa e Importar datos se rediseñaron**: fichas con una franja
+  oscura, listas con recuadros que filtran, y las altas y ediciones en ventanas sobre la ficha. En Empresa,
+  «Así sale en los documentos» muestra el membrete igual a como se imprime, y ya no deja guardar el
+  formulario vacío si los datos no cargaron. En Importar datos, con un solo registro nuevo, ahora dice «Entra
+  1 registro nuevo» y «Entró 1 registro nuevo».
+- **Las ventanas llevan el pie negro**, con icono en cada botón y «Guardar» con el disquete en todas partes.
+
+### Rapidez
+
+- **El PDF de un informe cerrado se convierte una vez** y se guarda: el ZIP de una orden de 30 informes baja
+  de unos 14 segundos a medio segundo la segunda vez. Gotenberg arranca con Chromium encendido y lo reinicia
+  cada 1000 conversiones, y el informe técnico y la hoja de vida se arman en menos pasos.
+- **Los listados se piden de 15 en 15 al bajar** —órdenes, equipos, clientes, personas y las pestañas del
+  catálogo— y el servidor arma cada fila, en vez de bajar todo para cruzarlo en el navegador.
+- **El informe técnico reparte mejor sus hojas**: dos partes, cada una en hoja nueva; la que cabe entera no se
+  parte.
+
+### Carga de datos
+
+- **El formato de carga cambió, sin cambiar de versión (`malphasos-carga/1`)**: los puntos de una verificación
+  van en el orden en que se recorren y pueden repetirse, y **`cantidadDatos` ya no existe**: un archivo que lo
+  traiga se rechaza al validar. Un modelo puede traer `rango` y `resolucion`. Un correctivo se carga sin
+  periodicidad. Los correos de un cliente entran en el orden del archivo, y los dos primeros son los que se
+  imprimen; los teléfonos, igual.
+
+### Otros
+
+- **El login de Keycloak lleva el icono de MalphasOS** en la pestaña.
+
+### Actualizar desde la 1.6.0
+
+- **Trece migraciones, `V66` a `V78`**, que aplica el backend al arrancar. **Respaldar la base antes**:
+  siete mueven datos.
+  - Mueven datos: **`V68`** cambia el número de la hoja de vida de todos los equipos, también dentro de los
+    informes cerrados y las órdenes ejecutadas, y los PDF guardados se rehacen solos; **`V69`** quita la
+    periodicidad de los correctivos existentes; **`V72`** y **`V76`** numeran los correos y los teléfonos de
+    cada cliente —con el orden en que ya salían impresos— y añaden la marca de los escogidos; **`V74`** numera los
+    puntos de cada verificación, quita la cantidad de lecturas por punto y deja en cada borrador su primera
+    lectura; **`V75`** pasa cada plantilla de calibración a una calibración con nombre y familia, y si una no
+    cumple las reglas de su familia **se detiene y dice cuántas son y por qué**; **`V78`** pone el factor de
+    conversión de 31 de las 46 unidades.
+  - No mueven datos: `V66` y `V67` —la verificación metrológica y el «Otro» de la historia adicional, y el rango y la
+    resolución del modelo—, `V70` y `V71` —las
+    tablas de la calibración y el punto sin nominal—, `V73` —la aclaración propia de la empresa— y `V77` —el PDF
+    del certificado de un patrón, sus certificados anteriores y las lecturas con IA—.
+- **Dos permisos nuevos en Keycloak, `equipment-certificate.read` y `equipment-certificate.write`.** Un realm ya
+  importado **no relee el archivo**: en una instalación que ya está en marcha, los administradores los reciben
+  igual, pero **los ingenieros no ven el PDF de un certificado hasta que alguien los cree y se los ponga**: dos
+  roles del cliente `malphasos-api`, y `equipment-certificate.read` en el grupo `engineers`. Subir y confirmar
+  un certificado es solo de los administradores.
+- **Una variable nueva y opcional, `ANTHROPIC_API_KEY`**, en `.env.prod`. **Vacía, nada sale del servidor** y los
+  certificados se escriben a mano. **Con ella, el PDF del certificado —y la lista de unidades del catálogo, sin
+  nada de los clientes— sale a la API de Claude, y quien pone la clave asume el costo de cada lectura.** Hay un
+  tope de 30 lecturas por hora (`APP_CERTIFICATE_READING_MAX_PER_HOUR`) y dos ajustes más, el modelo
+  (`APP_CERTIFICATE_READING_MODEL`, por defecto `claude-opus-5-5`) y el tiempo de espera
+  (`APP_CERTIFICATE_READING_TIMEOUT_SECONDS`, 120 s). Ver «La lectura de certificados con IA» en
+  `DESPLIEGUE.md`.
+- **Cada PDF de certificado que se sube se abre en un proceso `java` aparte** dentro del contenedor del
+  backend, un tercio de segundo y hasta unos 300 MB de memoria: el servidor necesita esa memoria libre además de
+  la del backend. `DESPLIEGUE.md` explica los errores que da si no la hay y lo que se recomienda endurecer.
+- **Los dos compose cambian**: el backend lleva `TZ: America/Bogota`, un volumen nuevo `malphasos-informes` con
+  los PDF guardados de los informes cerrados —**no entra en el respaldo, a propósito**, porque se regeneran;
+  hasta unos 2 GB de disco— y las variables de la lectura de certificados; y Gotenberg arranca con una orden
+  nueva, que además **limita lo que Chromium puede cargar a la página que convierte**. Hay que recrear los
+  contenedores.
+- **Un paquete de carga hecho para la 1.6.0 hay que regenerarlo** con el formato nuevo: ya no lleva
+  `cantidadDatos`.
+
 ## [1.6.0] — 2026-12-04
 
 Un supervisor por orden, el código interno de cada equipo, el informe técnico y la hoja de vida con cabecera en

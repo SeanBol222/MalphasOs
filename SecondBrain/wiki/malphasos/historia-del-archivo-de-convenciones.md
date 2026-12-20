@@ -509,3 +509,23 @@ datos» (`0ec83707`). Se reemplazaron en su sitio tres afirmaciones; no hubo otr
   «**173** … **111 abiertas**», recontadas con la receta de la propia nota el 2026-12-20: la ronda no cerró
   ninguna fila y abrió dos (dos piezas del servidor que solo usan las pruebas, y tres comprobaciones que solo
   se ven en un navegador).
+
+### 2026-12-20 — la versión 2.0.0
+
+En el commit que declara la versión 2.0.0 (`pom.xml` y los dos `package.json`, con su `CHANGELOG.md`). Se
+reemplazó en su sitio un solo párrafo, «Versiones»; no hubo otra corrección.
+
+- **«Versiones»**: decía «la última etiquetada es la **1.6.0** (2026-12-04); `CHANGELOG.md` dice qué trajo cada
+  una. `main` la sobrepasa sin etiqueta: `V66` a `V78`, toda la calibración hasta su PDF […], los patrones de
+  una orden, la ronda única de arreglos del 2026-12-17 al 19, y el PDF del certificado de un patrón con su
+  lectura con IA y la conversión de la U. […] **Nada se ha subido, etiquetado ni desplegado desde la 1.6.0.**
+  Para la 2.0 faltan la decisión de versión del usuario y tres comprobaciones suyas en un navegador (el
+  `span 2` de `hv-ancho`, escoger dos veces el mismo PDF y el salto de hoja del visor)». Ahora dice que la
+  versión de hoy es la **2.0.0** (2026-12-20), la que declaran el `pom.xml` y los dos `package.json`, que trajo
+  lo mismo que antes se atribuía a `main` por encima de la 1.6.0, y que **nada se ha desplegado desde la
+  1.6.0**; ya no dice que nada se haya subido ni etiquetado, ni que falten la decisión de versión ni las tres
+  comprobaciones. **Por qué**: el usuario decidió el número 2.0 el 2026-12-20 y pidió la etiqueta y la subida;
+  este archivo declara solo la versión del commit y no dice que esté etiquetada ni subida, porque eso ocurre
+  después y la afirmación caducaría con el propio paso. Las tres comprobaciones en un navegador dejan de
+  figurar aquí como condición de la versión; su fila sigue en [[deuda-tecnica-y-riesgos]] hasta que la pasada
+  de wiki de la versión la ajuste.
