@@ -1849,8 +1849,9 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       guardar().click();
       await asentar(fixture);
 
-      // expectOne falla si salieron dos.
-      await responderA(fixture, http, URL_CONFIRMAR, PATRON);
+      // expectOne falla si salieron dos (responderA contestaría la primera y se tragaría la otra).
+      http.expectOne(URL_CONFIRMAR).flush(PATRON);
+      await asentar(fixture);
       expect(raiz().querySelector('[data-guardado]')).not.toBeNull();
     });
 
