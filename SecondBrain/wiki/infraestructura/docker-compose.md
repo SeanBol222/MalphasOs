@@ -3,7 +3,7 @@ name: docker-compose
 description: 5 servicios orquestados — Postgres con initdb ordenado por prefijo, Keycloak compartiendo la instancia de Postgres, RabbitMQ, pgAdmin, backend
 tags: [infraestructura, docker, "reusable:alta", "describe:ambos"]
 source: docker-compose.yaml
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # `docker-compose.yaml` — orquestación
@@ -63,7 +63,7 @@ nunca falló, porque el realm ya existía y `--import-realm` lo saltaba; **una i
 arrancado**. Se corrigió, y el guion que deriva el realm de producción comprueba desde entonces que todo
 identificador sea un UUID.
 
-**Y desde el 2026-12-19 el servicio de la aplicación recibe `ANTHROPIC_API_KEY` y tres variables opcionales** de la lectura de certificados con IA (`V77`), en los dos compose, desde el `.env`; vacías, la función se apaga y nada sale del servidor. Ver [[dockerfile-y-contenedores]].
+**Y desde el 2026-12-19 el servicio de la aplicación recibe `ANTHROPIC_API_KEY` y tres variables opcionales** de la lectura de certificados con IA (`V77`), en los dos compose, desde el `.env`; vacías, la función se apaga y nada sale del servidor. Ver [[dockerfile-y-contenedores]]. **Y desde el 2026-12-20 la aplicación arranca una segunda JVM al subir un certificado** (la revisión del PDF, en un proceso aparte): sus dos ajustes, `APP_CERTIFICATE_READING_INSPECTION_HEAP_MB` y `…_INSPECTION_TIMEOUT_SECONDS`, **no se pasan en ningún compose** y valen lo de siempre; necesita unos 300 MB libres además de los del backend, y las recomendaciones de endurecimiento (`cap_drop`, `no-new-privileges`, raíz de solo lectura, `mem_limit`, `pids_limit`) **no están aplicadas**: son del usuario. Ver [[dockerfile-y-contenedores]].
 
 ## Reutilizable en MalphasOS
 

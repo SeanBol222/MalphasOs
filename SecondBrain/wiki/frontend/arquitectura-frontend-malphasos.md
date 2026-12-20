@@ -4,7 +4,7 @@ description: Como se construye el frontend de MalphasOS -Angular, por modulo de 
 tags: [frontend, arquitectura, angular, "describe:malphasos"]
 source: Documentation/FrontendDesign/DeclaracionDeDisenoFrontend.tex
 estado: estable
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # Arquitectura del frontend de MalphasOS
@@ -591,7 +591,7 @@ Una tabla de la captura de calibración que en un teléfono se reacomoda en dos 
 La ventana de tres pasos de Catálogo › Patrones (`features/equipment/catalogo/ventana-leer-certificado.ts`, con `certificado-api.ts` y la ventana `ventana-pdf-del-certificado.ts` que muestra un PDF guardado). El porqué de la función, en [[decisiones-tecnicas-malphasos]]; cómo se ve, en [[sistema-de-diseno-malphasos]]. Reglas que valen para cualquier ventana parecida:
 
 - **Un guardado cuya respuesta se perdió recarga antes de poder volver a guardar.** Si confirmar falla sin que el servidor haya decidido nada (0, 408, 429, 5xx), el formulario del patrón **se recarga antes de poder guardar**; si no, «Guardar cambios» mandaría el certificado de antes y **desharía la confirmación**. Y tras confirmar con éxito se escribe la respuesta en la caché. Solo 400, 404, 409 y 422 son una decisión del servidor que rehace lo escrito; el cuerpo de error se lee del campo `code`, la forma del módulo.
-- **Escoger la unidad no es revisar un número.** Una fila que la IA marcó dudosa («REVISE») se resuelve editando U o k, o marcando «Ya la comparé y está bien»; elegir la unidad de un desplegable no cuenta, porque cambia el símbolo sin que nadie haya mirado el número.
+- **Escoger la unidad no es revisar un número.** Una fila que la IA marcó dudosa («REVISE») se resuelve editando U o k, o marcando «Ya la comparé y está bien»; elegir la unidad de un desplegable no cuenta, porque cambia el símbolo sin que nadie haya mirado el número. **Desde el 2026-12-20 elegir una unidad convertible además convierte el número** (ver la sección siguiente), y **convertir tampoco cuenta como revisar**.
 - **La vista previa de un `Blob` se crea con tipo fijo `application/pdf`**, no con el que declara el navegador (hallazgo S6 de seguridad), y el archivo escogido no queda en memoria al cerrar la ventana.
 - **Una mutación que lleva un archivo va con `gcTime: 0`**: la subida del PDF no se queda en la caché de consultas. Las claves de caché de la función son propias (`['certificado-de-patron', …]`), fuera de `['catalogo']`, y confirmar invalida lo mismo que invalida guardar un patrón desde el catálogo. **Pero no caduca la caché de los patrones de una plantilla ni de una orden** (ya pasaba con la pantalla de incertidumbres; fila de deuda).
 - **El arrastre se cancela en todo el fondo de la ventana, no solo en la zona de soltar**: soltar un PDF fuera de la zona sacaba de la aplicación, porque el navegador abría el archivo.
@@ -601,6 +601,20 @@ La ventana de tres pasos de Catálogo › Patrones (`features/equipment/catalogo
 - **Lo que decide la pantalla se mide por el contenedor**: «Datos | PDF» alterna las dos mitades en un teléfono con `@container`, no con la ventana del navegador.
 - **La prueba contra el realm cubre cada `puede('…')` de las pantallas** (`autoridades.spec.ts`), no solo las de las rutas: un nombre de autoridad inventado deja de pasar en silencio.
 - **Con el marco de las ventanas copiado, las ventanas nuevas lo copian otra vez**: sigue la fila de deuda del marco, ahora con las del certificado; y lo de debajo de una ventana sigue en el árbol de accesibilidad, porque el marco declara `aria-modal` sin volver inerte el resto.
+
+## Lo que enseñó convertir la U en la ventana de leer un certificado (2026-12-20, `76f617cc`)
+
+Lo que cambió con `V78`: cada fila de incertidumbre tiene un **desplegable de unidad** (la maqueta la dibujaba como texto fijo) y el servidor ya propone la U convertida a las unidades en que el patrón se usa. El porqué, en [[decisiones-tecnicas-malphasos]]. Reglas que valen para cualquier pantalla que convierta o redondee un número que se firma:
+
+- **Aritmética decimal exacta con enteros en la pantalla** (`features/equipment/conversion-de-unidades.ts`, `BigInt`), nunca coma flotante: 0,1 + 0,2 no es 0,3 en un `double` y una U es lo que se firma. Lo que no cabe en seis decimales se redondea **hacia arriba**, como en el servidor, y la fila lo dice.
+- **Un factor se lee de su texto decimal y no del `double`**: el contrato lo lleva como número de JSON, y pasarlo por `toFixed(12)` cambiaba los dígitos de un factor de quince cifras. Se toma el decimal más corto que escribió el servidor (`String(numero)`), incluido el exponente con que JavaScript escribe los muy chicos o muy grandes.
+- **Un valor convertido parte siempre de lo leído, nunca de una conversión anterior**: pasar de mg a g, a kg y volver a mg devuelve el número original, sin acumular redondeos.
+- **Convertir no es revisar**: una fila dudosa sigue pidiendo editar U o k a mano, o la casilla. Reescribir el mismo k tras convertir tampoco apaga «REVISE».
+- **Una unidad propuesta solo ofrece las unidades a las que se convierte**: una fila con unidad propuesta lista **esa y las convertibles a ella** (la misma magnitud, las dos con factor); si no hay ninguna, es texto fijo. Un desplegable con todas las unidades dejaba guardar 0,3 °C como «0,3 °F» sin que nada avisara. Una fila sin unidad reconocida o añadida a mano ofrece todas, y no convierte.
+- **Nunca se pinta la unidad del certificado junto a un número convertido**: el símbolo sale solo de la lista de unidades del catálogo, y mientras no se sabe se pinta «…» y «Guardar» queda apagado con su motivo (también si la consulta de unidades falla).
+- **La nota del servidor se muestra tal cual** y va ligada al campo con `aria-describedby`; redondear en la pantalla pone la nota pero **no** vuelve dudosa la fila, porque eso solo lo marca el servidor.
+- **El aviso 503 `ERR_EQUIPMENT_040`** («El certificado no se pudo revisar ahora.») **conserva el archivo escogido** y ofrece «Reintentar» diciendo cuántos segundos esperar (los de `Retry-After`): es una decisión del servidor de no atender ahora, no del archivo, y por eso no vale descartarlo. **El 031 sigue siendo «escoja otro archivo»**. La ventana trata un 5xx como «no se pudo confirmar», sin cambio.
+- **El visor de certificados** (pdf.js, con zoom «Alejar» y «Acercar» de 100 a 200 %) **no cambió** en este lote: lo anotado en la sección anterior sigue en pie.
 
 ## Por dónde se empieza
 
