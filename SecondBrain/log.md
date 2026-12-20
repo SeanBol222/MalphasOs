@@ -4170,3 +4170,9 @@ Corrección de lo que la entrada anterior de este día dejó escrito («la prueb
 
 Notas tocadas: [[decisiones-tecnicas-malphasos]] (subsección «La prueba de los tres modelos» y las líneas que decían «sin correr», corregidas con traza), [[hoja-de-ruta-producto]] (la prueba hecha; para la 2.0 queda la ronda completa de mutaciones y las decisiones del usuario), [[deuda-tecnica-y-riesgos]] (fila nueva: la unidad equivocada de la misma magnitud con confianza alta, que el servidor no detecta; **recontada con la receta de la nota: 171 filas, 62 tachadas, 109 abiertas**, eran 170, 62 y 108), `index.md` y el `CONVENCIONES.md` de la raíz. Notas: 58, sin cambio.
 
+
+## [2026-12-20] ingest | El `CONVENCIONES.md` de la raíz, archivado literal antes de adelgazarlo
+
+Decidido por el usuario el 2026-12-20 («si, prepara la rama»): el `CONVENCIONES.md` de la raíz pesa unos 192 000 caracteres (191 666 bytes en `main`), se importa entero en cada sesión y en cada subagente, y la mayor parte es historia. Se adelgaza a lo que está en vigor, y **antes**, en un commit propio, se archiva entero: nota nueva [[historia-del-archivo-de-convenciones]], con una introducción, la copia literal de `git show main:CONVENCIONES.md` entre las marcas `<!-- INICIO DE LA COPIA LITERAL -->` y `<!-- FIN DE LA COPIA LITERAL -->` —comprobada con `diff` y `cmp` contra `main`: idéntica byte a byte— y el encabezado vacío «Cambios desde el 2026-12-20», donde desde ahora se añade la traza de lo que el archivo de la raíz deje de decir. Sin diff de código: no es una pasada tras un merge.
+
+Notas tocadas: la nueva y `index.md` (sección 3, «Cómo se llegó hasta aquí», y el pie). **Notas: 59 con `find wiki -name '*.md'`** (eran 58).
