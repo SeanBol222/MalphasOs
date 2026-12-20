@@ -2026,12 +2026,14 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       expect(anclas[1].previousElementSibling).toBe(dialogo());
     });
 
-    it('el selector de archivos solo ofrece PDF', async () => {
+    it('el selector de archivos solo ofrece PDF, también el de «Escoger otro»', async () => {
       await abrir();
+      const accept = () => raiz().querySelector('#certificado-archivo')!.getAttribute('accept');
+      expect(accept()).toBe('application/pdf,.pdf');
 
-      expect(raiz().querySelector('#certificado-archivo')!.getAttribute('accept')).toBe(
-        'application/pdf,.pdf',
-      );
+      await escoger(pdf());
+      expect(raiz().querySelector('[data-archivo]')).not.toBeNull();
+      expect(accept()).toBe('application/pdf,.pdf');
     });
 
     it('mientras lee dice cuánto suele tardar', async () => {
