@@ -66,13 +66,16 @@ del camino de uno al otro. Punto de entrada: `SecondBrain/index.md` y `SecondBra
 son los de `V19` y `V20` (la sigla y el número `HV-<sigla>-0001`, que bloquea la fila del cliente), con
 `sigla_base` como gemela de la regla en Java y una prueba que las compara.
 
-**Versiones**: la de hoy es la **2.0.0** (2026-12-20), la que declaran `malphasos/pom.xml` y los `package.json`
-del frontend y del tema de Keycloak; `CHANGELOG.md` dice qué trajo cada una. La 2.0.0 trajo `V66` a `V78`, toda
+**Versiones**: la última es la **2.0.0** (2026-12-20), la que declaran `malphasos/pom.xml` y los `package.json`
+del frontend y del tema de Keycloak, etiquetada `v2.0.0` sobre el merge `c3b21942` y subida con `main` ese
+día; `CHANGELOG.md` dice qué trajo cada una. La 2.0.0 trajo `V66` a `V78`, toda
 la calibración hasta su PDF (con los informes de balanzas y termometría), los patrones de una orden, la ronda
 única de arreglos del 2026-12-17 al 19, y el PDF del certificado de un patrón con su lectura con IA y la
 conversión de la U. Las dos rondas completas de mutaciones están hechas (2026-12-17 y 2026-12-20, 3054
 mutaciones, ningún defecto que cambie un dato; las ramas de QA son solo pruebas). **Nada se ha desplegado
-desde la 1.6.0.** Producción: ver `DESPLIEGUE.md`; Gotenberg lleva `--chromium-allow-list` en los dos compose, para que Chromium solo cargue la página que convierte.
+desde la 1.6.0: el servidor en línea sigue en ella**, y desplegar, cargar datos reales y poner la clave de la
+API en el servidor real son del usuario. Quedan sin confirmar suya dos comprobaciones en un navegador (escoger
+dos veces el mismo PDF y el salto de hoja del visor). Producción: ver `DESPLIEGUE.md`; Gotenberg lleva `--chromium-allow-list` en los dos compose, para que Chromium solo cargue la página que convierte.
 
 **Ramas**: este archivo no las sigue; lo que queda fuera de `main` lo dice `git branch --no-merged main`.
 

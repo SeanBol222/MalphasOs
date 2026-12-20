@@ -529,3 +529,21 @@ reemplazó en su sitio un solo párrafo, «Versiones»; no hubo otra corrección
   después y la afirmación caducaría con el propio paso. Las tres comprobaciones en un navegador dejan de
   figurar aquí como condición de la versión; su fila sigue en [[deuda-tecnica-y-riesgos]] hasta que la pasada
   de wiki de la versión la ajuste.
+
+### 2026-12-20 — la 2.0.0, etiquetada y subida
+
+En la pasada de wiki que registra que la versión 2.0.0 se unió, se etiquetó y se subió. Se reemplazó en su sitio
+el mismo párrafo, «Versiones»; no hubo otra corrección.
+
+- **«Versiones»**: decía «la de hoy es la **2.0.0** (2026-12-20), la que declaran `malphasos/pom.xml` y los
+  `package.json` del frontend y del tema de Keycloak […] **Nada se ha desplegado desde la 1.6.0.**», sin decir
+  nada de la etiqueta ni de la subida. Ahora dice que la última es la **2.0.0**, etiquetada `v2.0.0` sobre el
+  merge `c3b21942` y subida con `main` el 2026-12-20; que **nada se ha desplegado y el servidor en línea sigue en
+  la 1.6.0**, y que desplegar, cargar datos reales y poner la clave de la API en el servidor real son del
+  usuario; y que de las tres comprobaciones en un navegador dos siguen sin confirmación suya (escoger dos veces
+  el mismo PDF y el salto de hoja del visor). **Por qué**: el usuario pidió subir y etiquetar el 2026-12-20 («ya
+  las revisé, se ven bien haz el push y el tag»), y se hizo; el párrafo del commit de versión se abstuvo de
+  decirlo porque caducaba con el propio paso (ver la entrada anterior), y ahora que ocurrió, vale. El merge
+  `c3b21942` es un commit concreto; el hash de `main` no se escribe. La tercera comprobación, el `span 2` de
+  `hv-ancho` (M016), la miró el usuario ese día y dijo que se ve bien; no figura en el archivo, que no la
+  nombraba, y su traza está en [[deuda-tecnica-y-riesgos]].

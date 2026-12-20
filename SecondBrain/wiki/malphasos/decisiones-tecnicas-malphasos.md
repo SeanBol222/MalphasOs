@@ -4051,7 +4051,7 @@ En teléfono **«EMP» se puede anunciar dos veces** en la navegación por tabla
 
 ## Leer el certificado de un patrón con IA (2026-12-19, mergeado por `6f9284fd`, `2af62d0e`, `a0fce141` y `aea7117c`)
 
-**Lo que es.** En Catálogo › Patrones se sube el PDF del certificado de calibración de un patrón. El PDF se guarda con el patrón; si el servidor tiene clave, la IA (la API de Claude) lo lee y **propone** los datos; una persona los revisa contra el PDF y **confirma**. Sirve para renovar un certificado y para completar los patrones de hoy: de los 16 de la base de desarrollo, **15 no tenían ninguna incertidumbre declarada**. Es lo que el usuario decidió que hace de la próxima versión la 2.0; **ninguna versión, etiqueta, subida ni despliegue se ha hecho** (la última etiquetada sigue siendo la 1.6.0). **Ningún requisito de la ERS lo pide** —ver [[hoja-de-ruta-producto]]—. Migración [[esquema-bd-malphasos]] `V77`. Lote en `main` por cuatro merges: el servidor (`6f9284fd`), su rama de QA (`2af62d0e`), las pantallas (`a0fce141`) y su rama de QA (`aea7117c`).
+**Lo que es.** En Catálogo › Patrones se sube el PDF del certificado de calibración de un patrón. El PDF se guarda con el patrón; si el servidor tiene clave, la IA (la API de Claude) lo lee y **propone** los datos; una persona los revisa contra el PDF y **confirma**. Sirve para renovar un certificado y para completar los patrones de hoy: de los 16 de la base de desarrollo, **15 no tenían ninguna incertidumbre declarada**. Es lo que el usuario decidió que hace de la próxima versión la 2.0; **ninguna versión, etiqueta, subida ni despliegue se ha hecho** (la última etiquetada sigue siendo la 1.6.0). (**Dejó de ser cierto el 2026-12-20**: la 2.0.0 se etiquetó y se subió ese día; el despliegue no. Ver «La versión 2.0.0», al final de esta nota.) **Ningún requisito de la ERS lo pide** —ver [[hoja-de-ruta-producto]]—. Migración [[esquema-bd-malphasos]] `V77`. Lote en `main` por cuatro merges: el servidor (`6f9284fd`), su rama de QA (`2af62d0e`), las pantallas (`a0fce141`) y su rama de QA (`aea7117c`).
 
 **Fuera de alcance**: leer otros documentos, leer certificados de equipos de clientes, cambiar el cálculo de la calibración (sigue una U por unidad), el formato de carga, subir varios PDF de una vez, borrar un certificado anterior.
 
@@ -4239,6 +4239,8 @@ El costo total, unos **1,89 USD**, se calculó con los tokens medidos a precio d
 
 ### Qué falta para la versión 2.0
 
+(**Corregido el 2026-12-20, más tarde ese día: la versión 2.0.0 se decidió, se etiquetó y se subió; ver la sección «La versión 2.0.0», al final de esta nota. Lo que sigue era cierto cuando se escribió.**)
+
 Las decisiones del usuario sobre la versión, la etiqueta, el empuje y el despliegue; **tres comprobaciones en un navegador que solo él puede hacer** (ver «La segunda ronda completa», abajo); y, si el usuario lo quiere, confirmar que Opus 5.5 se queda como modelo por defecto. (**Decía que faltaba también la ronda completa de mutaciones, cierto hasta el 2026-12-20**: se hizo ese día y está en la sección siguiente.) (**La prueba de los tres modelos, que figuraba aquí como pendiente, se hizo el 2026-12-20**; ver arriba.)
 
 ## La segunda ronda completa antes de una versión (2026-12-20, mergeada por `92a61098` y `a358c2c3`)
@@ -4275,3 +4277,21 @@ Las decisiones del usuario sobre la versión, la etiqueta, el empuje y el despli
 ### El verbo de «Importar datos» con un solo registro nuevo (2026-12-20, mergeado por `0ec83707`, commit `a4c0bb75`)
 
 **Decidido por el usuario el 2026-12-20**: corregirlo antes de la versión, en una rama aparte. **Lo halló QA en la segunda fase**: con exactamente un registro nuevo la pantalla decía «Entran 1 registro nuevo.» (antes de aplicar) y «Entraron 1 registro nuevo.» (aplicada): el sustantivo ya concordaba y el verbo, no. **Ahora dice «Entra 1 registro nuevo.» y «Entró 1 registro nuevo.»**; con 0 o con varios, como antes. La frase entera —verbo y cuenta— se arma en **un solo sitio** (`entranRegistrosNuevos`, en `importar-datos.ts`, derivada de `totales().nuevos`) y la plantilla no decide el número gramatical. **No se tocaron** las cabeceras de columna «Entran» y «Entraron», que son títulos de una columna de cifras y no una frase. Solo pantallas: ni servidor ni contrato. **Medido por `qa-tester` sobre `a4c0bb75`: 2677 pruebas en 116 archivos, cero fallos** (cuatro más que la punta de QA), `ng build` sin avisos, los 8 contratos sin diferencia, y **las 8 mutaciones del arreglo mueren**. **No se miró en un navegador real.**
+
+## La versión 2.0.0: mayor, etiquetada y subida (2026-12-20)
+
+**Decidido por el usuario el 2026-12-20**: la siguiente versión es la **2.0.0**, y no la 1.7.0. El commit de versión es `25df1715` (`chore: version 2.0.0`: `pom.xml`, los dos `package.json` y `CHANGELOG.md`), unido a `main` por el merge `c3b21942` con el visto bueno del usuario; la etiqueta anotada `v2.0.0` («MalphasOS 2.0.0») está sobre ese merge, y `main` y la etiqueta se subieron a GitHub ese día, por petición suya («ya las revisé, se ven bien haz el push y el tag»).
+
+**Por qué es mayor** (las tres razones del cuerpo del commit `25df1715`):
+
+1. **MalphasOS pasa de verificar a calibrar**: la calibración completa, desde la plantilla por familias hasta el informe en PDF (`V70` a `V76`), con los patrones de cada orden.
+2. **Por primera vez un dato de la empresa puede salir del servidor**: el PDF de un certificado de patrón va a la API de Claude (`V77`, `V78`), solo si quien instala pone la clave; sin ella, nada sale. Ver la sección de la lectura con IA, arriba.
+3. **El formato de carga cambió**: un paquete hecho para la 1.6.0 hay que regenerarlo.
+
+Trae **trece migraciones, siete de las cuales mueven datos** (cifras del cuerpo del commit, no recontadas por esta pasada): el `CHANGELOG.md` pide respaldar la base antes de actualizar.
+
+**Se etiquetó con dos comprobaciones de navegador pendientes**, por decisión del usuario de etiquetar: escoger dos veces seguidas el mismo PDF (B072) y que «Ver en el PDF» salte a la hoja correcta (E018); no hay confirmación explícita suya de haberlas mirado. La tercera, el `span 2` de `hv-ancho` (M016), la miró el 2026-12-20 y dijo que se ve bien. Siguen en una fila abierta de [[deuda-tecnica-y-riesgos]].
+
+**Subida, medida por la sesión principal con `git`** (no por esta pasada): antes de subir el remoto estaba en la 1.6.0 más 99 commits (2026-12-09); se subieron 978 commits, de un solo autor, sin líneas de atribución, sin rutas prohibidas (`raw/`, `config/empresa.yaml`, `.env`) y sin secretos —el único texto con forma de clave es una clave inventada de una prueba—.
+
+**Nada se ha desplegado: el servidor en línea sigue en la 1.6.0.** Desplegar, cargar datos reales y poner la clave de la API en el servidor real son tareas del usuario y nunca de una sesión; lo que hay que hacer al actualizar está en `CHANGELOG.md` («Actualizar desde la 1.6.0») y en `DESPLIEGUE.md`.
