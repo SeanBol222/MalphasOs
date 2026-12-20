@@ -647,8 +647,12 @@ describe('Ventana de pasar equipos a otra área', () => {
       await asentar(fixture);
       expect(casilla('e2bbbb-2').checked).toBe(false);
 
+      // La lista vuelve distinta (otro registró un equipo): con la misma, la caché ni avisaría.
       void TestBed.inject(QueryClient).invalidateQueries();
-      await atenderRecargas();
+      await atenderRecargas([
+        ...EQUIPOS,
+        { id: 'e5eeee-5', codigoInterno: 'E5E5E5', serie: 'SN-0005', estadoActivo: true },
+      ]);
 
       expect(casilla('e2bbbb-2').checked).toBe(false);
       expect(casilla('e1aaaa-1').checked).toBe(true);
