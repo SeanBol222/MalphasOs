@@ -575,3 +575,18 @@ que el usuario mirara a mano las dos comprobaciones que faltaban.
 - **«Antes de decidir…», filas de deuda**: decía «**173** filas de deuda propia, **111 abiertas**» y ahora «**173**
   … **110 abiertas**», recontadas el 2026-12-20 con la receta de la propia nota (173 filas, 63 tachadas, 110
   abiertas): la fila de los comportamientos de navegador se tachó y no entró ninguna nueva.
+
+### 2026-12-20 — el servidor en línea, en la 2.0.0 con la carga real
+
+Cuarta pasada del día sobre «Versiones» y sobre la línea de la deuda.
+
+- **«Versiones»**: decía «**Nada se ha desplegado desde la 1.6.0: el servidor en línea sigue en ella**, y desplegar,
+  cargar datos reales y poner la clave de la API en el servidor real son del usuario». Ahora dice que el servidor
+  en línea está en la 2.0.0 desde el 2026-12-20, instalada desde cero por el usuario (no se actualizó desde la
+  1.6.0), con la carga real aplicada (108 clientes, 3032 equipos de cliente, 2809 órdenes y 7526 reportes, cuentas que
+  él pegó desde el servidor), y que le quedan la clave de la API, los PDF de los certificados de los patrones y dar
+  acceso. **Por qué**: el servidor solo tenía datos de prueba, el usuario decidió instalar de cero en vez de
+  actualizar y lo hizo ese día; ninguna sesión vio el servidor, de modo que las cifras son suyas.
+- **«Antes de decidir…», filas de deuda**: decía «**173** filas de deuda propia, **110 abiertas**» y ahora «**174** …
+  **111 abiertas**», recontadas el 2026-12-20 con la receta de la propia nota (174 filas, 63 tachadas, 111
+  abiertas): entró una fila abierta (validar el paquete de carga sobre una base que ya lo tiene) y ninguna se cerró.

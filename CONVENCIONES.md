@@ -40,7 +40,7 @@ del camino de uno al otro. Punto de entrada: `SecondBrain/index.md` y `SecondBra
 - `wiki/malphasos/decisiones-tecnicas-malphasos.md` — toda decisión tomada, con quién, cuándo y por qué.
 - `wiki/malphasos/modelo-de-permisos.md` — quién puede hacer qué, y por qué se decide en un solo sitio.
 - `wiki/base-de-datos/esquema-bd-malphasos.md` — **el esquema de hoy con diagramas** y la historia de cada migración. Hoy: **45** tablas, **66** foráneas (ninguna compuesta), **88** `CHECK`, **13** índices únicos parciales y **78** migraciones, recontados con `information_schema`, `pg_constraint` y `pg_indexes` sobre la base de desarrollo con `V78` aplicada (2026-12-20). Lleva el guion `verificar-esquema.py`, que exige que cada columna dibujada exista.
-- `wiki/patrones-reutilizables/deuda-tecnica-y-riesgos.md` — **68** defectos conocidos del original y **173** filas de deuda propia, **110 abiertas**, contadas con la receta que la propia nota lleva dentro el 2026-12-20. La cifra cuenta lo registrado: una fila resuelta se tacha y se queda, porque su porqué sigue valiendo. **Consultar antes de tocar cualquier pieza.**
+- `wiki/patrones-reutilizables/deuda-tecnica-y-riesgos.md` — **68** defectos conocidos del original y **174** filas de deuda propia, **111 abiertas**, contadas con la receta que la propia nota lleva dentro el 2026-12-20. La cifra cuenta lo registrado: una fila resuelta se tacha y se queda, porque su porqué sigue valiendo. **Consultar antes de tocar cualquier pieza.**
 - `wiki/malphasos/checklist-reutilizacion.md` — el registro **cerrado** de la migración; no es una lista de pendientes.
 - `wiki/malphasos/migracion-*-hallazgos.md` — qué apareció al migrar cada módulo.
 - `wiki/arquitectura/evolucion-arquitectonica-crud-a-cqrs.md` — Generación 1 (CRUD anémico, no replicar) contra Generación 2 (agregados y eventos, el patrón a seguir).
@@ -72,9 +72,11 @@ día; `CHANGELOG.md` dice qué trajo cada una. La 2.0.0 trajo `V66` a `V78`, tod
 la calibración hasta su PDF (con los informes de balanzas y termometría), los patrones de una orden, la ronda
 única de arreglos del 2026-12-17 al 19, y el PDF del certificado de un patrón con su lectura con IA y la
 conversión de la U. Las dos rondas completas de mutaciones están hechas (2026-12-17 y 2026-12-20, 3054
-mutaciones, ningún defecto que cambie un dato; las ramas de QA son solo pruebas). **Nada se ha desplegado
-desde la 1.6.0: el servidor en línea sigue en ella**, y desplegar, cargar datos reales y poner la clave de la
-API en el servidor real son del usuario. Las tres comprobaciones que solo se ven en un navegador las hizo el
+mutaciones, ningún defecto que cambie un dato; las ramas de QA son solo pruebas). **El servidor en línea
+está en la 2.0.0 desde el 2026-12-20**, instalada desde cero por el usuario (no se actualizó desde la 1.6.0),
+con la carga real aplicada: 108 clientes, 3032 equipos de cliente, 2809 órdenes y 7526 reportes, cuentas que él
+pegó desde el servidor. Le quedan a él la clave de la API, subir a mano los PDF de los certificados de los
+patrones y dar acceso a las personas cargadas. Las tres comprobaciones que solo se ven en un navegador las hizo el
 usuario a mano el 2026-12-20; ninguna prueba las cubre. Producción: ver `DESPLIEGUE.md`; Gotenberg lleva `--chromium-allow-list` en los dos compose, para que Chromium solo cargue la página que convierte.
 
 **Ramas**: este archivo no las sigue; lo que queda fuera de `main` lo dice `git branch --no-merged main`.
