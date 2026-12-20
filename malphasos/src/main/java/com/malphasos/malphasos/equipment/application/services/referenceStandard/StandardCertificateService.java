@@ -17,6 +17,7 @@ import com.malphasos.malphasos.equipment.application.ports.output.ReferenceStand
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.ConfirmCertificateCommand;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.UploadCertificateCommand;
 import com.malphasos.malphasos.equipment.domain.exception.CertificateFileNotFoundException;
+import com.malphasos.malphasos.equipment.domain.exception.CertificateInspectionUnavailableException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfInvalidException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfTooLargeException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfTooManyPagesException;
@@ -323,7 +324,10 @@ public class StandardCertificateService implements StandardCertificateServicePor
 
     /**
      * La API de lectura solo admite PDF sin cifrar: una copia en memoria sin las restricciones del dueño. Lo que se
-     * guarda es el original, con su huella. Si la copia no se puede hacer, la lectura queda fallida.
+     * guarda es el original, con su huella. Si la copia no se puede hacer por el archivo, la lectura queda fallida
+     * con la respuesta inválida; si es porque la revisión no se pudo hacer ahora —la cola llena, o el proceso que la
+     * hace no arrancó—, queda fallida como un servicio que no respondió, que se puede reintentar. En los dos casos no
+     * se envía nada a leer.
      */
     private byte[] paraLeer(byte[] contenido) {
         try {
@@ -331,6 +335,9 @@ public class StandardCertificateService implements StandardCertificateServicePor
         } catch (CertificatePdfInvalidException noSePudo) {
             throw new CertificateReaderException(CertificateReadingFailure.RESPUESTA_INVALIDA,
                     "No se pudo preparar el PDF para leerlo", null, null);
+        } catch (CertificateInspectionUnavailableException ahoraNo) {
+            throw new CertificateReaderException(CertificateReadingFailure.SERVICIO_NO_RESPONDE,
+                    "No se pudo preparar el PDF para leerlo ahora", null, null);
         }
     }
 

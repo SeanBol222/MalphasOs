@@ -1,6 +1,7 @@
 package com.malphasos.malphasos.equipment.infrastructure.output.certificate;
 
 import com.malphasos.malphasos.equipment.application.ports.output.CertificatePdfPort;
+import com.malphasos.malphasos.equipment.domain.exception.CertificateInspectionUnavailableException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfInvalidException;
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
@@ -70,7 +71,8 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
 
     private static final String NO_SE_ABRE = "no se puede abrir";
     private static final String NO_SE_PREPARA = "no se pudo preparar para leerlo";
-    private static final String MAS_TARDE = "no se pudo revisar ahora; inténtelo de nuevo más tarde";
+    /** Cuándo volver a intentar si el hijo no arrancó: poco, porque suele ser un momento sin memoria. */
+    static final long REINTENTO_SI_NO_ARRANCA = 10;
 
     /** Cuántos pueden esperar turno a la vez; el siguiente se rechaza en el acto. */
     static final int MAXIMO_EN_COLA = 4;
@@ -178,7 +180,7 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
     private Respuesta revisar(byte[] pdf, boolean conCopia, String motivo) {
         if (lanzamiento.isEmpty()) {
             log.error("Un PDF de certificado no se revisó: NO_SE_SABE_LANZAR");
-            throw new CertificatePdfInvalidException(MAS_TARDE);
+            throw new CertificateInspectionUnavailableException(REINTENTO_SI_NO_ARRANCA);
         }
         esperarTurno();
         try {
@@ -186,7 +188,7 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
         } catch (Fallo fallo) {
             if (fallo.codigo.equals("NO_ARRANCA")) {
                 log.error("Un PDF de certificado no se revisó: {}", fallo.codigo);
-                throw new CertificatePdfInvalidException(MAS_TARDE);
+                throw new CertificateInspectionUnavailableException(REINTENTO_SI_NO_ARRANCA);
             }
             log.warn("Un PDF de certificado no se abre: {}", fallo.codigo);
             throw new CertificatePdfInvalidException(motivo);
@@ -198,7 +200,7 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
     /**
      * El turno para lanzar un hijo, que es uno a la vez: con más de {@link #MAXIMO_EN_COLA} esperando se rechaza en el
      * acto ({@code COLA_LLENA}), y quien espera más del doble del tiempo máximo de un hijo se va ({@code ESPERA}). Los
-     * dos piden volver a intentarlo más tarde: el PDF puede estar bien.
+     * dos son un 503 con cuándo volver a intentar, no un veredicto sobre el archivo: el PDF puede estar bien.
      */
     private void esperarTurno() {
         if (esperando.incrementAndGet() > maximoEnCola) {
@@ -217,9 +219,10 @@ public class IsolatedCertificateInspector implements CertificatePdfPort {
         }
     }
 
-    private static CertificatePdfInvalidException masTarde(String codigo) {
+    /** La cola llena o la espera acabada: se vuelve a intentar cuando habrá terminado la revisión en curso. */
+    private CertificateInspectionUnavailableException masTarde(String codigo) {
         log.warn("Un PDF de certificado no se revisó: {}", codigo);
-        return new CertificatePdfInvalidException(MAS_TARDE);
+        return new CertificateInspectionUnavailableException(Math.max(1, tiempo.toSeconds()));
     }
 
     private static <T> T rechazo(String codigo, String motivo) {

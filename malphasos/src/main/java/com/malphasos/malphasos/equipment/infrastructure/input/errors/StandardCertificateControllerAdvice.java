@@ -1,6 +1,7 @@
 package com.malphasos.malphasos.equipment.infrastructure.input.errors;
 
 import com.malphasos.malphasos.equipment.domain.exception.CertificateFileNotFoundException;
+import com.malphasos.malphasos.equipment.domain.exception.CertificateInspectionUnavailableException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfInvalidException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfTooLargeException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfTooManyPagesException;
@@ -58,6 +59,20 @@ public class StandardCertificateControllerAdvice {
     @ExceptionHandler(CertificatePdfTooLargeException.class)
     public EquipmentErrorResponse handleCertificatePdfTooLarge(CertificatePdfTooLargeException ex) {
         return EquipmentErrorResponse.of(EquipmentErrorCatalog.CERTIFICATE_PDF_TOO_LARGE, List.of(ex.getMessage()));
+    }
+
+    /**
+     * El PDF no se pudo revisar ahora, y no por el archivo: la cola de revisiones está llena, la espera se acabó o el
+     * proceso que lo abre no arrancó (V77). 503 con {@code Retry-After} en segundos, y otro código que el 031: la
+     * pantalla ofrece volver a intentarlo con el mismo archivo en vez de pedir otro.
+     */
+    @ExceptionHandler(CertificateInspectionUnavailableException.class)
+    public ResponseEntity<EquipmentErrorResponse> handleCertificateInspectionUnavailable(
+            CertificateInspectionUnavailableException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.segundosParaReintentar()))
+                .body(EquipmentErrorResponse.of(EquipmentErrorCatalog.CERTIFICATE_INSPECTION_UNAVAILABLE,
+                        List.of(ex.getMessage())));
     }
 
     /** Se pidió leer y el servidor no tiene clave (V77, R1). */

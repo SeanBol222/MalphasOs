@@ -22,6 +22,7 @@ import com.malphasos.malphasos.equipment.application.ports.output.ReferenceStand
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.StandardCertificateService;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.ConfirmCertificateCommand;
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.UploadCertificateCommand;
+import com.malphasos.malphasos.equipment.domain.exception.CertificateInspectionUnavailableException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfInvalidException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfTooLargeException;
 import com.malphasos.malphasos.equipment.domain.exception.CertificatePdfTooManyPagesException;
@@ -246,6 +247,21 @@ class StandardCertificateServiceTest {
         }
 
         @Test
+        @DisplayName("si el PDF no se pudo revisar ahora, la subida se rechaza con cuándo volver, sin guardar ni leer")
+        void revisionNoDisponible() {
+            when(lector.available()).thenReturn(true);
+            when(pdf.countPages(any())).thenThrow(new CertificateInspectionUnavailableException(20));
+
+            for (boolean leer : new boolean[] {false, true}) {
+                assertThatThrownBy(() -> servicio.upload(subir(PDF, leer)))
+                        .isInstanceOfSatisfying(CertificateInspectionUnavailableException.class,
+                                ahoraNo -> assertThat(ahoraNo.segundosParaReintentar()).isEqualTo(20));
+            }
+            verify(archivos, never()).saveIfAbsent(any(), any());
+            verify(lector, never()).read(any(), any());
+        }
+
+        @Test
         @DisplayName("la respuesta dice el archivo como quedó guardado: el de la primera subida (R4)")
         void elArchivoGuardado() {
             CertificateFile primero = new CertificateFile(CertificateFile.huellaDe(PDF), "primero.pdf", 3, PDF.length,
@@ -344,6 +360,18 @@ class StandardCertificateServiceTest {
             verify(lector).read(org.mockito.ArgumentMatchers.eq(copia), any());
             verify(archivos).saveIfAbsent(any(), org.mockito.ArgumentMatchers.eq(PDF));
             assertThat(subida.lectura().getHuella()).isEqualTo(CertificateFile.huellaDe(PDF));
+        }
+
+        @Test
+        @DisplayName("si la copia no se pudo hacer ahora, FALLIDA como servicio que no respondió, y la IA no se llama")
+        void copiaAhoraNo() {
+            when(pdf.withoutRestrictions(any())).thenThrow(new CertificateInspectionUnavailableException(20));
+
+            CertificateReading lectura = servicio.upload(subir(PDF, true)).lectura();
+
+            assertThat(lectura.getEstado()).isEqualTo(CertificateReadingState.FALLIDA);
+            assertThat(lectura.getMotivo()).isEqualTo(CertificateReadingFailure.SERVICIO_NO_RESPONDE);
+            verify(lector, never()).read(any(), any());
         }
 
         @Test
