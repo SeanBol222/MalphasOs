@@ -184,6 +184,19 @@ function problemaDeK(texto: string, nombre: string): string | null {
  */
 const DATOS_NO_ACEPTADOS: readonly string[] = ['ERR_INVALID_DATA_002', 'ERR_EQUIPMENT_007'];
 
+/** «en unos 20 segundos», «en unos 2 minutos», o «en un momento» si el servidor no lo dijo. */
+function cuandoReintentar(segundos: number | null): string {
+  if (segundos === null || segundos <= 0) {
+    return 'en un momento';
+  }
+  if (segundos < 60) {
+    return `en unos ${segundos} segundos`;
+  }
+  const minutos = Math.round(segundos / 60);
+
+  return minutos === 1 ? 'en un minuto' : `en unos ${minutos} minutos`;
+}
+
 const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /** «a», «a y b», «a, b y c». */
@@ -285,6 +298,11 @@ export class VentanaLeerCertificado implements OnDestroy {
       return `${mensaje} Vuelva a intentarlo ${
         minutos === null ? 'más tarde' : `en ${minutos === 1 ? '1 minuto' : `${minutos} minutos`}`
       }: el archivo sigue aquí.`;
+    }
+    // La revisión del PDF no se pudo hacer ahora (cola llena, espera acabada): no es el archivo, que se
+    // queda para volver a intentarlo con el mismo, cuando diga Retry-After.
+    if (codigoDe(fallo) === 'ERR_EQUIPMENT_040') {
+      return `${mensaje} Vuelva a intentarlo ${cuandoReintentar(segundosDeEspera(fallo))}. El archivo sigue aquí.`;
     }
 
     return this.reintentable() ? `${mensaje} El archivo sigue aquí.` : mensaje;

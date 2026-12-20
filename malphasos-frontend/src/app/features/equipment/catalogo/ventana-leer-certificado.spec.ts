@@ -1464,6 +1464,55 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       expect(raiz().querySelector('[data-archivo]')).toBeNull();
     });
 
+    it('si el PDF no se pudo revisar ahora (503 040), conserva el archivo y dice cuándo volver a intentar', async () => {
+      await abrir();
+      await escoger(pdf());
+      await pulsar('Leer certificado');
+      http.expectOne(URL_LEER).flush(
+        {
+          code: 'ERR_EQUIPMENT_040',
+          message: 'El certificado no se pudo revisar ahora; inténtelo de nuevo en un momento.',
+        },
+        { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '20' } },
+      );
+      await asentar(fixture);
+
+      expect(texto(raiz().querySelector('[data-fallo-subida]'))).toBe(
+        'El certificado no se pudo revisar ahora. Vuelva a intentarlo en unos 20 segundos. El archivo sigue aquí.',
+      );
+      expect(texto(raiz().querySelector('[data-nombre-archivo]'))).toBe(
+        'certificado-TH-0000-2026.pdf',
+      );
+
+      // «Reintentar» lo vuelve a mandar, el mismo.
+      await pulsar('Reintentar');
+      await responderA(fixture, http, URL_LEER, lectura(), CREADO);
+      await responderALasUnidades(fixture, http);
+      expect(raiz().querySelector('[data-faltan]')).not.toBeNull();
+    });
+
+    it('si el PDF no se pudo revisar ahora y el servidor no dice cuándo, «en un momento»', async () => {
+      await abrir();
+      await escoger(pdf());
+      await pulsar('Leer certificado');
+      await responderA(
+        fixture,
+        http,
+        URL_LEER,
+        { code: 'ERR_EQUIPMENT_040' },
+        {
+          status: 503,
+          statusText: 'Service Unavailable',
+        },
+      );
+
+      expect(texto(raiz().querySelector('[data-fallo-subida]'))).toBe(
+        'El certificado no se pudo revisar ahora. Vuelva a intentarlo en un momento. El archivo sigue aquí.',
+      );
+      expect(raiz().querySelector('[data-archivo]')).not.toBeNull();
+      botonDe(dialogo(), 'Reintentar');
+    });
+
     it('el servidor no acepta el archivo: lo dice y hay que escoger otro', async () => {
       await abrir();
       await escoger(pdf());
