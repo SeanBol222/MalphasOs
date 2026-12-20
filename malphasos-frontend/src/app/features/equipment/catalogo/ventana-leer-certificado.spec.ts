@@ -1866,6 +1866,157 @@ describe('La ventana «Leer el certificado» de un patrón', () => {
       expect(peticion.cancelled).toBe(true);
     });
 
+    it('un archivo vacío no se escoge, y lo dice', async () => {
+      await abrir();
+      await escoger(pdf('vacio.pdf', 0));
+
+      expect(texto(raiz().querySelector('[data-aviso-archivo]'))).toBe(
+        'Ese archivo está vacío: escoja el PDF del certificado.',
+      );
+      expect(raiz().querySelector('[data-archivo]')).toBeNull();
+    });
+
+    it('si el servidor perdió la clave (034) y se sube sin leer, el paso se llama «Escribir los datos»', async () => {
+      await abrir();
+      await escoger(pdf());
+      await pulsar('Leer certificado');
+      await responderA(
+        fixture,
+        http,
+        URL_LEER,
+        { code: 'ERR_EQUIPMENT_034' },
+        { status: 409, statusText: 'Conflict' },
+      );
+      botonDe(raiz().querySelector<HTMLElement>('[data-fallo-subida]')!, 'Subir el PDF').click();
+      await asentar(fixture);
+      await responderA(
+        fixture,
+        http,
+        URL_SUBIR,
+        lectura({ estado: 'SUBIDA', propuesta: null }),
+        CREADO,
+      );
+      await responderALasUnidades(fixture, http);
+
+      expect(texto(raiz().querySelector('[aria-current="step"]'))).toContain('Escribir los datos');
+    });
+
+    it('un archivo que el servidor no puede abrir (032) tampoco se vuelve a ofrecer', async () => {
+      await abrir();
+      await escoger(pdf());
+      await pulsar('Leer certificado');
+      await responderA(
+        fixture,
+        http,
+        URL_LEER,
+        { code: 'ERR_EQUIPMENT_032' },
+        { status: 400, statusText: 'Bad Request' },
+      );
+
+      expect(raiz().querySelector('[data-archivo]')).toBeNull();
+      expect(botonDe(dialogo(), 'Leer certificado')).toBeTruthy();
+    });
+
+    it('un dato dudoso sin valor queda vacío para escribirlo, no se rellena con lo de hoy', async () => {
+      await abrir();
+      await leer(
+        lectura({
+          propuesta: { ...PROPUESTA, rango: { valor: null, pagina: 1, dudoso: true } },
+        }),
+      );
+
+      expect(campo('rango').value).toBe('');
+    });
+
+    it('a mano, las filas son las U de hoy del patrón', async () => {
+      await abrir(true, {
+        ...PATRON,
+        incertidumbres: [{ idUnidad: ID_CELSIUS, incertidumbre: 0.25, factorCobertura: 2 }],
+      });
+      await leer(lectura({ estado: 'FALLIDA', motivo: 'SERVICIO_NO_RESPONDE', propuesta: null }));
+      await pulsar('Escribir a mano');
+      await responderALasUnidades(fixture, http);
+
+      expect(raiz().querySelectorAll('[data-fila]')).toHaveLength(1);
+      expect(filaU().value).toBe('0,25');
+    });
+
+    it('volver a leer olvida lo comparado y la serie confirmada: se revisan otra vez', async () => {
+      const otraSerie = lectura({
+        propuesta: { ...PROPUESTA, serie: { valor: 'TH-9999', pagina: 1, coincide: false } },
+      });
+      await abrir();
+      await leer(otraSerie);
+      await escribir('certificado-vencimientoCertificado', '2027-11-12');
+      const antes = estado();
+      await marcar(raiz().querySelector('[data-dato="resolucion"] [data-comparado]')!);
+      await marcar(raiz().querySelector('[data-confirmar-serie]')!);
+      expect(estado()).toBe('Todo listo para guardar.');
+
+      // Con otra serie, el pie ofrece «Escoger otro PDF» en vez de «Atrás».
+      await pulsar('Escoger otro PDF');
+      await escoger(pdf());
+      await pulsar('Leer certificado');
+      await responderA(fixture, http, URL_LEER, otraSerie, CREADO);
+      await escribir('certificado-vencimientoCertificado', '2027-11-12');
+
+      expect(estado()).toBe(antes);
+      expect(
+        raiz().querySelector<HTMLInputElement>('[data-confirmar-serie] input[type="checkbox"]')!
+          .checked,
+      ).toBe(false);
+    });
+
+    it('«Ya la comparé» se puede desmarcar, y el dato vuelve a pedir revisión', async () => {
+      await abrir();
+      await leer();
+      await escribir('certificado-vencimientoCertificado', '2027-11-12');
+      const antes = estado();
+      const comparado = raiz().querySelector('[data-dato="resolucion"] [data-comparado]')!;
+
+      await marcar(comparado);
+      expect(estado()).toBe('Todo listo para guardar.');
+      await marcar(comparado);
+      expect(estado()).toBe(antes);
+    });
+
+    it('una fila añadida nace con k = 2', async () => {
+      await abrir();
+      await leer();
+      await pulsar('Añadir una unidad');
+
+      const tercera = raiz().querySelectorAll('[data-fila]')[2];
+      expect(tercera.querySelector<HTMLInputElement>('[id^="certificado-k-"]')!.value).toBe('2');
+    });
+
+    it('el número del certificado viaja sin los espacios de alrededor', async () => {
+      await abrir();
+      await leer();
+      await escribir('certificado-vencimientoCertificado', '2027-11-12');
+      await marcar(raiz().querySelector('[data-dato="resolucion"] [data-comparado]')!);
+      await escribir('certificado-certificado', '  LE-2026-0500  ');
+
+      await pulsar('Guardar');
+      const peticion = http.expectOne(URL_CONFIRMAR);
+      expect(peticion.request.body.certificado).toBe('LE-2026-0500');
+      peticion.flush(PATRON);
+      await asentar(fixture);
+    });
+
+    it('a mano y sin ninguna U, el resumen dice que no hay incertidumbres declaradas', async () => {
+      await abrir();
+      await leer(lectura({ estado: 'FALLIDA', motivo: 'SERVICIO_NO_RESPONDE', propuesta: null }));
+      await pulsar('Escribir a mano');
+      await responderALasUnidades(fixture, http);
+
+      await pulsar('Guardar');
+      await responderA(fixture, http, URL_CONFIRMAR, PATRON);
+
+      expect(texto(raiz().querySelector('[data-resumen]'))).toContain(
+        'Sin incertidumbres declaradas.',
+      );
+    });
+
     it('el vencimiento nunca se toma de la propuesta, aunque el servidor lo mandara', async () => {
       await abrir();
       await leer(
