@@ -9,6 +9,8 @@ public interface CertificatePdfPort {
      *
      * @throws com.malphasos.malphasos.equipment.domain.exception.CertificatePdfInvalidException si no se puede abrir,
      *     pide contraseña para abrirse o no tiene páginas
+     * @throws com.malphasos.malphasos.equipment.domain.exception.CertificateInspectionUnavailableException si no se
+     *     pudo revisar ahora, y no por el archivo
      */
     int countPages(byte[] pdf);
 
@@ -18,6 +20,8 @@ public interface CertificatePdfPort {
      * tal cual.
      *
      * @throws com.malphasos.malphasos.equipment.domain.exception.CertificatePdfInvalidException si no se puede hacer
+     * @throws com.malphasos.malphasos.equipment.domain.exception.CertificateInspectionUnavailableException si no se
+     *     pudo revisar ahora, y no por el archivo
      */
     byte[] withoutRestrictions(byte[] pdf);
 }

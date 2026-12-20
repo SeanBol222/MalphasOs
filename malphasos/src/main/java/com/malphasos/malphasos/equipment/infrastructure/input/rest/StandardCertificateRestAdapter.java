@@ -6,6 +6,7 @@ import com.malphasos.malphasos.equipment.application.services.referenceStandard.
 import com.malphasos.malphasos.equipment.application.services.referenceStandard.commands.UploadCertificateCommand;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.CertificateFile;
 import com.malphasos.malphasos.equipment.domain.referenceStandard.ReferenceStandard;
+import com.malphasos.malphasos.equipment.infrastructure.input.errors.EquipmentErrorResponse;
 import com.malphasos.malphasos.equipment.infrastructure.input.model.request.ConfirmCertificateRequest;
 import com.malphasos.malphasos.equipment.infrastructure.input.model.response.CertificateReadingAvailabilityResponse;
 import com.malphasos.malphasos.equipment.infrastructure.input.model.response.CertificateReadingResponse;
@@ -13,6 +14,7 @@ import com.malphasos.malphasos.equipment.infrastructure.input.model.response.Ref
 import com.malphasos.malphasos.equipment.infrastructure.input.security.CertificateVisibility;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -73,9 +75,15 @@ public class StandardCertificateRestAdapter {
             description = "Solo un PDF que se abra, sin cifrar, de 1 a 30 paginas y hasta 20 MB; el tipo se mira en"
                     + " los bytes. Que la IA no pueda no es un error: la lectura queda FALLIDA con su motivo y el"
                     + " archivo guardado. 409 si se pide leer y el servidor no tiene clave; 429 si ya se leyeron"
-                    + " las de la ultima hora.")
+                    + " las de la ultima hora; 503 ERR_EQUIPMENT_040 si el PDF no se pudo revisar ahora, y no por el"
+                    + " archivo: se vuelve a intentar con el mismo pasados los segundos de Retry-After.")
     @ApiResponse(responseCode = "201", description = "La lectura: SUBIDA, PROPUESTA o FALLIDA",
             content = @Content(schema = @Schema(implementation = CertificateReadingResponse.class)))
+    @ApiResponse(responseCode = "503", description = "ERR_EQUIPMENT_040: el PDF no se pudo revisar ahora (la cola de"
+            + " revisiones llena, la espera acabada o el proceso que lo abre sin arrancar); nada se guardo ni se leyo",
+            headers = @Header(name = HttpHeaders.RETRY_AFTER, description = "Segundos hasta volver a intentarlo",
+                    schema = @Schema(type = "integer")),
+            content = @Content(schema = @Schema(implementation = EquipmentErrorResponse.class)))
     @PreAuthorize("hasAuthority('equipment-certificate.write')")
     @PostMapping(path = "/{id}/certificate-readings", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<CertificateReadingResponse> upload(

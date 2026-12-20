@@ -1,5 +1,6 @@
 package com.malphasos.malphasos.equipment.infrastructure.output.certificate;
 
+import com.malphasos.malphasos.equipment.application.ports.output.CertificatePdfPort;
 import java.io.BufferedOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -11,7 +12,7 @@ import java.util.Optional;
  * Hijos que no son el de verdad, para probar lo que el padre hace cuando el hijo se porta mal: cada uno es un
  * {@code main} que se lanza con el classpath de las pruebas y no mira el PDF.
  */
-final class HijosFalsos {
+public final class HijosFalsos {
 
     private HijosFalsos() {
     }
@@ -25,6 +26,28 @@ final class HijosFalsos {
         String java = ProcessHandle.current().info().command().orElseThrow();
         return new IsolatedCertificateInspector(256, tiempo, espera, enCola,
                 Optional.of(List.of(java, "-cp", System.getProperty("java.class.path"), hijo.getName())));
+    }
+
+    /** Una cola siempre llena: el turno se rechaza en el acto (COLA_LLENA), con el tiempo de un hijo de 2 s. */
+    public static CertificatePdfPort colaLlena() {
+        return inspector(QueDuerme.class, Duration.ofSeconds(2), Duration.ofSeconds(4), 0);
+    }
+
+    /** Un hijo dormido con 2 s de tiempo y 300 ms de espera de turno: quien llega detrás se va (ESPERA). */
+    public static CertificatePdfPort dormidoConPocaEspera() {
+        return inspector(QueDuerme.class, Duration.ofSeconds(2), Duration.ofMillis(300),
+                IsolatedCertificateInspector.MAXIMO_EN_COLA);
+    }
+
+    /** Un hijo que no arranca: el ejecutable no existe (NO_ARRANCA). */
+    public static CertificatePdfPort sinArrancar() {
+        return new IsolatedCertificateInspector(256, Duration.ofSeconds(20),
+                Optional.of(List.of("/no/existe/java", "-cp", "x", IsolatedCertificateInspector.HIJO)));
+    }
+
+    /** Un hijo que se duerme con el PDF y se mata a su tiempo, 1 s: es el archivo, no el turno. */
+    public static CertificatePdfPort dormidoConElArchivo() {
+        return inspector(QueDuerme.class, Duration.ofSeconds(1));
     }
 
     private static DataOutputStream cabecera(int resultado, int paginas, int marcas, int largo) throws IOException {
