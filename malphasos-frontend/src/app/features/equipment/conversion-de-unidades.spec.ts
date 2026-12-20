@@ -94,6 +94,46 @@ describe('Convertir una incertidumbre entre unidades', () => {
     expect(sonConvertibles(undefined, G)).toBe(false);
   });
 
+  describe('casos límite (QA, ronda completa 2)', () => {
+    it('sin factor en la unidad de origen tampoco se convierte, aunque la de destino lo tenga', () => {
+      expect(sonConvertibles({ codigoMagnitud: 'masa', factorConversion: null }, KG)).toBe(false);
+      expect(sonConvertibles({ codigoMagnitud: 'masa', factorConversion: 0 }, KG)).toBe(false);
+    });
+
+    it('dos unidades sin magnitud no son de la misma magnitud, aunque las dos tengan factor', () => {
+      expect(sonConvertibles({ factorConversion: 1 }, { factorConversion: 1000 })).toBe(false);
+    });
+
+    it('la misma magnitud se compara de verdad: masa y presión no se convierten, con factor las dos', () => {
+      expect(sonConvertibles(KG, KPA)).toBe(false);
+      expect(sonConvertibles(KPA, KG)).toBe(false);
+    });
+
+    it('lo escrito con espacios alrededor se lee igual', () => {
+      expect(convertirDecimal('  17 ', MG.factorConversion, G.factorConversion)).toEqual({
+        texto: '0,017',
+        redondeada: false,
+      });
+    });
+
+    it('un factor cero o negativo no convierte: no sale un cero ni un error', () => {
+      expect(convertirDecimal('1', 0, G.factorConversion)).toBeNull();
+      expect(convertirDecimal('1', G.factorConversion, 0)).toBeNull();
+      expect(convertirDecimal('1', -1, G.factorConversion)).toBeNull();
+      expect(convertirDecimal('1', G.factorConversion, -1000)).toBeNull();
+    });
+
+    it('un factor tan grande que JavaScript lo escribe con exponente positivo se lee entero', () => {
+      // String(1e21) es «1e+21»: 1 × 10^21 ÷ 1, sin redondeo.
+      expect(convertirDecimal('1', 1e21, 1)).toEqual({
+        texto: '1000000000000000000000',
+        redondeada: false,
+      });
+      // 2 ÷ 2,5e21 = 8e-22: no cabe en seis decimales, sube a la millonésima.
+      expect(convertirDecimal('2', 1, 2.5e21)).toEqual({ texto: '0,000001', redondeada: true });
+    });
+  });
+
   // La misma tabla, literal, que UnitConversionProposalQaTest del servidor: si los dos lados dejan de
   // escribir el mismo número, falla al menos uno.
   it.each([
