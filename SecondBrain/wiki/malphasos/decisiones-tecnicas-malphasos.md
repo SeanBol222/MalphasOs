@@ -4065,7 +4065,7 @@ En teléfono **«EMP» se puede anunciar dos veces** en la navegación por tabla
 - **D6. La maqueta, tal como se dibujó** («sí me gusta como se ve, construye»): se conservan los certificados anteriores con su PDF; sin clave se puede subir el PDF y escribir a mano; **para guardar basta resolver lo vacío obligatorio y lo marcado «REVISE»**.
 - **Los certificados antiguos que faltan se perdieron** (la empresa los perdió): esos patrones **se quedan como están**, con lo escrito a mano, sin PDF y sin incertidumbres. Solo se tienen en cuenta los certificados nuevos.
 - **Un termohigrómetro cuya serie no es la de ningún patrón es un patrón nuevo**: se registra a mano en el catálogo y después se le lee el certificado (caso «completar»).
-- **La prueba real compara tres modelos** (`claude-opus-5-5`, `claude-sonnet-5-5` y `claude-haiku-5-5`) leyendo los diez certificados reales (unas 30 lecturas, menos de 5 USD estimados) y se deja por defecto el más barato que acierte igual. **No se ha hecho** (**corregido el 2026-12-20**: decía «necesita la clave del usuario»; el usuario creó su clave ese día y la puso en su `.env` local, y la hoja de respuestas está en revisión suya; **las lecturas siguen sin correrse, no hay ningún resultado**). Precios que la documentación daba ese día, en USD por millón de tokens, entrada y salida: Opus 5.5 a 4 y 20, Sonnet 5.5 a 2 y 10, Haiku 5.5 a 0,10 y 0,50. Ojo con el tope por hora al hacerla.
+- **La prueba real compara tres modelos** (`claude-opus-5-5`, `claude-sonnet-5-5` y `claude-haiku-5-5`) leyendo los diez certificados reales (unas 30 lecturas, menos de 5 USD estimados) y se deja por defecto el más barato que acierte igual. **Se hizo el 2026-12-20** (**corregido ese día**: decía «No se ha hecho: necesita la clave del usuario»; el usuario puso su clave en su `.env` local, aprobó la hoja de respuestas y mandó las lecturas; **el resultado está en la sección del final y dice que queda Opus 5.5**, que ya era el valor por defecto). Precios que la documentación daba ese día, en USD por millón de tokens, entrada y salida: Opus 5.5 a 4 y 20, Sonnet 5.5 a 2 y 10, Haiku 5.5 a 0,10 y 0,50. Ojo con el tope por hora al hacerla.
 - **El sistema convierte la U entre unidades de la misma magnitud** al proponer (de mg a g, por ejemplo). Es el lote 2, **mergeado el 2026-12-20**: ver la sección «Convertir la U entre unidades y abrir los PDF en un proceso aparte», al final. (Decía «convertirá» y «no mergeado» hasta el 2026-12-20.)
 
 ### Decididas por el arquitecto, 2026-12-19
@@ -4077,7 +4077,7 @@ En teléfono **«EMP» se puede anunciar dos veces** en la navegación por tabla
 - **D11. Que la IA falle no es un error HTTP**: el archivo queda guardado y la respuesta dice `FALLIDA` con su motivo (`NO_ES_CERTIFICADO`, `SERVICIO_NO_RESPONDE` o `RESPUESTA_INVALIDA`), para que la pantalla ofrezca reintentar o escribir a mano.
 - **D12. Mismo número de certificado, completar; número distinto, renovar.** Completar cambia los demás datos, pone la huella del PDF y declara las incertidumbres, sin crear anterior; renovar mueve el que sale a `certificado_anterior_patron`, deja el nuevo vigente con el PDF y **borra las incertidumbres de antes** (como ya pasaba al renovar). Así la misma ventana sirve para adjuntar el PDF a un patrón de hoy y para una renovación.
 - **D13. La pieza de la IA va detrás de un puerto**, con el adaptador activo solo si hay clave, y con un **tope de lecturas por hora** (30 por defecto) porque cada una cuesta; pasado el tope, 429 con `Retry-After`.
-- **D14. Modelo `claude-opus-5-5` por defecto**, configurable (`APP_CERTIFICATE_READING_MODEL`); hasta la prueba de los tres modelos.
+- **D14. Modelo `claude-opus-5-5` por defecto**, configurable (`APP_CERTIFICATE_READING_MODEL`); hasta la prueba de los tres modelos, que se hizo el 2026-12-20 y lo confirmó (ver la sección del final).
 
 ### Cómo está construido
 
@@ -4136,7 +4136,7 @@ Decidido por el usuario el mismo día («sí pasemos de miligramos a gramos la i
 
 ### Qué no se comprobó
 
-(**Actualizado el 2026-12-20**: la clave existe desde ese día, pero **ninguna prueba ha llamado a la API real**; el usuario hizo una lectura real desde la pantalla y salió bien, y la prueba de los tres modelos no se ha corrido.) La API real de Claude (no hay clave en la batería ni en QA), Firefox y Safari, y un lector de pantalla hablando de verdad. Lo medido en el navegador lo hizo QA con un Chromium propio y con Keycloak y API falsos.
+(**Actualizado el 2026-12-20**: la clave existe desde ese día, pero **ninguna prueba de la batería ni de QA ha llamado a la API real**; el usuario hizo una lectura real desde la pantalla y salió bien, y **la prueba de los tres modelos —60 lecturas con la API real, medidas por la sesión principal y no por QA— se corrió ese mismo día, después de escribirse esta línea**: ver la sección del final.) La API real de Claude (no hay clave en la batería ni en QA), Firefox y Safari, y un lector de pantalla hablando de verdad. Lo medido en el navegador lo hizo QA con un Chromium propio y con Keycloak y API falsos.
 
 ### Cifras de `qa-tester` (2026-12-19; esta pasada de wiki no las recontó)
 
@@ -4153,7 +4153,7 @@ Segundo lote de «leer el certificado de un patrón con IA» (el primero, arriba
 ### Decididas
 
 - **Por el usuario, 2026-12-19:** «sí pasemos de miligramos a gramos la incertidumbre» —el sistema convierte entre unidades de la misma magnitud al proponer—. **El instrumento de uno de los diez certificados reales es un patrón nuevo**: se registra a mano en el catálogo y después se le lee el certificado.
-- **Por el usuario, 2026-12-20:** «si, únela cuando QA dé verde» (este merge). Creó su clave de la API y la puso en el `.env` local, **nunca en el repositorio**; **aprobó la prueba con tres modelos** y la **hoja de respuestas** está en revisión suya. **Las lecturas no se han corrido: no hay ningún resultado.** Preguntó además si esto solo se puede con la API de Claude: **hoy sí**, hay un solo adaptador, pero la lectura va detrás de `CertificateReaderPort` y otro proveedor sería otro adaptador más una opción de configuración; no se pidió construirlo.
+- **Por el usuario, 2026-12-20:** «si, únela cuando QA dé verde» (este merge). Creó su clave de la API y la puso en el `.env` local, **nunca en el repositorio**; **aprobó la prueba con tres modelos**, luego **la hoja de respuestas y las lecturas** («si apruebo manda las pruebas»), que **se corrieron ese día**: el resultado, en la subsección «La prueba de los tres modelos». (Decía «la hoja de respuestas está en revisión suya» y «las lecturas no se han corrido» hasta ese momento.) Preguntó además si esto solo se puede con la API de Claude: **hoy sí**, hay un solo adaptador, pero la lectura va detrás de `CertificateReaderPort` y otro proveedor sería otro adaptador más una opción de configuración; no se pidió construirlo.
 - **Por el arquitecto, 2026-12-19:** E1 a E4 (la conversión) y **D15** (PDFBox no abre nunca un PDF ajeno dentro del proceso de la aplicación).
 
 ### La conversión de la U (`V78`)
@@ -4214,8 +4214,29 @@ Segundo lote de «leer el certificado de un patrón con IA» (el primero, arriba
 - **Los diez certificados reales** (están en `raw/` y **no salen de ahí**; esta nota no nombra laboratorio, número, serie ni persona, ni los valores de ninguna incertidumbre): **los diez los acepta la inspección**, con sus páginas correctas, en unos 0,36 s cada uno dentro de la imagen; QA los informó solo por índice. Las dificultades que mostraron, sin identificar nada: **cuatro con restricción de propietario** (la copia sin restricciones abre, sin cifrado y con las mismas páginas), **cinco con flujos de objetos**, y formatos de tres laboratorios distintos. Aceptar no es leer: **ninguno ha pasado por la IA en la prueba de modelos**, que no se ha corrido.
 - **Diez subidas lentas a la vez, con el jar empaquetado**: cinco rechazadas al instante con 503 `ERR_EQUIPMENT_040` y `Retry-After: 20`; tres en turno con 400 `ERR_EQUIPMENT_031` (lo son del archivo); dos con 503 tras esperar; una subida honrada mandada entretanto recibió 503 y, reintentada tras la espera, 201.
 - **En el navegador**: a 1440 y a 390 px sin desplazamiento lateral, y el aviso del 503 con «Reintentar» y el archivo conservado.
-- **Sin comprobar por nadie**: la API real de Claude en una prueba, Firefox y Safari, un lector de pantalla hablando de verdad, y la imagen bajo un límite de memoria del contenedor.
+- **Sin comprobar por QA**: la API real de Claude en una prueba (la sesión principal sí la ejerció, con la prueba de los tres modelos de abajo), Firefox y Safari, un lector de pantalla hablando de verdad, y la imagen bajo un límite de memoria del contenedor.
+
+### La prueba de los tres modelos (2026-12-20, medida por la sesión principal, no por QA)
+
+**Hecha el 2026-12-20**, con la hoja de respuestas y las lecturas aprobadas por el usuario («si apruebo manda las pruebas»). **60 lecturas**: los diez certificados reales de `raw/` × Opus 5.5, Sonnet 5.5 y Haiku 5.5 × 2 corridas, con **el `ClaudeCertificateReaderAdapter` y la `CertificateProposalRule` del propio sistema**, tomados del jar de la aplicación en marcha (el árbol de `76f617cc`), con las 46 unidades del catálogo en su orden y la copia sin restricciones para los PDF con restricción de propietario; **solo cambió el modelo**. Las dos corridas de cada modelo no son una repetición estadística: miden si la respuesta es estable. **El arnés, la hoja de respuestas, las 60 respuestas y el resultado calificado viven en `raw/`, fuera de git, y no salen de ahí; esta nota no nombra laboratorio, número, serie, archivo, instrumento ni valor de ninguna incertidumbre.** La clave viajó como variable de entorno y no se escribió en ningún sitio. Ninguna lectura falló y ninguna se reintentó.
+
+Calificado como lo que el sistema **propondría**, cada dato correcto, vacío, dudoso (marcado «REVISE») o **equivocado sin aviso**:
+
+| Modelo | Datos | Correctos | Vacíos | Dudosos | Equivocados sin aviso | USD por certificado | s por lectura | Corridas iguales |
+|---|---|---|---|---|---|---|---|---|
+| Opus 5.5 | 168 | 165 | 1 | 0 | **0** | ~0,064 | 9,5 | 9 de 10 |
+| Sonnet 5.5 | 172 | 158 | 8 | 2 | **2** | ~0,029 | 6,5 | 10 de 10 |
+| Haiku 5.5 | 170 | 162 | 4 | 1 | **1** | ~0,002 | 9,1 | 8 de 10 |
+
+El costo total, unos **1,89 USD**, se calculó con los tokens medidos a precio de lista, **no con la factura**. Con Opus a unos 0,064 USD por certificado, los dieciséis patrones al año cuestan alrededor de 1 USD.
+
+- **Los tres errores sin aviso son el mismo, en certificados de masas**: el modelo devolvió **la incertidumbre en gramos donde el certificado dice miligramos —un error de mil veces—, con confianza alta y diciendo que la unidad que vio era «g»**. Lo hizo Sonnet en las dos corridas de un certificado y Haiku en una de las dos de otro. **El servidor no puede notarlo**: la comprobación «la unidad escrita coincide con la elegida» pasa, porque el propio modelo dice que leyó «g». **Solo lo atrapa quien compara contra el PDF.** Y con la conversión de `V78`, la unidad equivocada se convierte después con fidelidad. Es la fila nueva de [[deuda-tecnica-y-riesgos]].
+- **Una unidad de latidos por minuto escrita en forma abreviada en español**: Sonnet (las dos veces) y Haiku (una de dos) no la reconocieron como la `lpm` del catálogo; la fila sale sin unidad, marcada y visible. Opus la reconoció las dos veces.
+- **Las trampas previstas las pasaron los tres**: fechas día/mes, k distintos por punto con «REVISE», los patrones del propio laboratorio listados en el certificado, separadores de miles y varias tablas en la misma unidad.
+- **Un dato que la hoja de respuestas tenía demasiado estrecho** (un rango que los tres modelos leyeron y la hoja decía que no venía) se contó aparte y no como error: es defecto de la hoja.
+- **Conclusión, por la regla acordada** (se descarta el modelo con algún dato equivocado sin aviso): **queda Opus 5.5, que ya es el valor por defecto** (`APP_CERTIFICATE_READING_MODEL`); **no hay que cambiar nada en el código**. La decisión final es del usuario.
+- **Límite de la prueba**: diez certificados de tres laboratorios y dos corridas; cero errores en veinte lecturas no es cero para siempre, y **la revisión humana contra el PDF sigue siendo la que decide**. Sonnet y Haiku no se descartan por precio sino por esa regla; con otros certificados el resultado podría cambiar.
 
 ### Qué falta para la versión 2.0
 
-La **prueba de los tres modelos** (aprobada, con la hoja de respuestas en revisión del usuario; **las lecturas no se han corrido**), la **ronda completa de mutaciones** que pide la regla del usuario antes de cada versión, y las decisiones del usuario sobre la versión, la etiqueta, el empuje y el despliegue.
+La **ronda completa de mutaciones** que pide la regla del usuario antes de cada versión, y las decisiones del usuario sobre la versión, la etiqueta, el empuje y el despliegue; y, si el usuario lo quiere, confirmar que Opus 5.5 se queda como modelo por defecto. (**La prueba de los tres modelos, que figuraba aquí como pendiente, se hizo el 2026-12-20**; ver arriba.)
