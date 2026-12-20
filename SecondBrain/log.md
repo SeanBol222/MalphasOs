@@ -4210,3 +4210,13 @@ Notas tocadas: [[hoja-de-ruta-producto]] (sección nueva «La 2.0.0 salió el 20
 ## [2026-12-20] lint | «Los merges posteriores no tocan `malphasos/`» dejó de ser cierto con la versión
 
 Corrección a aviso de la sesión principal. El párrafo «Pruebas» del `CONVENCIONES.md` de la raíz decía que los merges posteriores a `e87589b7` no tocan `malphasos/`; con `git diff --stat e87589b7 main -- malphasos` (esta pasada, 2026-12-20) da **un archivo, `malphasos/pom.xml`, una inserción y un borrado**: el número de versión (`1.6.0` a `2.0.0`, commit `25df1715`) y nada más. Ahora el archivo dice que nadie corrió la suite del servidor sobre el árbol combinado final y que eso es lo único que cambió ahí. Traza en [[historia-del-archivo-de-convenciones]]; matiz con fecha en [[decisiones-tecnicas-malphasos]]. Las entradas fechadas anteriores de este registro (la del 2026-12-20 sobre la segunda ronda, que dice «vacío» sobre `0ec83707`) **siguen siendo ciertas para ese commit** y no se tocan. Sin nota nueva; 59 notas.
+
+## [2026-12-20] ingest | Las tres comprobaciones de navegador, hechas por el usuario
+
+Después de la 2.0.0 (`c3b21942`) y de los merges de wiki posteriores. El usuario miró a mano, en la aplicación local, **escoger dos veces seguidas el mismo PDF en la ventana de leer un certificado (B072) y que «Ver en el PDF» salte a la hoja correcta (E018)** («ya revisé las otras dos»); con el `span 2` de `hv-ancho` (M016), que miró antes ese día, **las tres comprobaciones de la segunda ronda completa están hechas**. **Ninguna prueba automática las cubre**: jsdom no mide ni dibuja, y lo cerrado es la mirada, no una prueba. La versión se había etiquetado con B072 y E018 pendientes, por decisión suya, y eso sigue siendo cierto del momento de la etiqueta.
+
+**Medido por esta pasada** con la receta de [[deuda-tecnica-y-riesgos]]: **173 filas de deuda propia, 63 tachadas, 110 abiertas** (eran 173, 62 y 111: se tachó la fila de los comportamientos de navegador y no entró ninguna nueva); las notas del wiki, 59, sin cambio.
+
+Notas tocadas: [[deuda-tecnica-y-riesgos]] (la fila, tachada con fecha y quién; y la nota de recuento), [[hoja-de-ruta-producto]] (lo que queda tras la 2.0.0 ya no incluye B072 ni E018), [[decisiones-tecnicas-malphasos]] (nota fechada en «La versión 2.0.0»), [[historia-del-archivo-de-convenciones]] (la traza de «Versiones» y de la cifra de abiertas), `index.md` (dos resúmenes) y `CONVENCIONES.md` de la raíz (esos dos sitios, en su lugar). **Sin nota nueva.**
+
+**Pendiente, y no hecho**: el despliegue y la carga real, del usuario.
